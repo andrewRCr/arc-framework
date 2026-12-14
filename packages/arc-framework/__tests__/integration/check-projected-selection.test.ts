@@ -1,10 +1,14 @@
 /** Projected feedback through public handlers, real Git, and live ignored file content. */
 import { afterEach, expect, it, vi } from "vitest";
 import { appendFile, mkdir, readFile, writeFile } from "node:fs/promises";
-import { dirname, join } from "node:path";
+import { dirname, join, resolve } from "node:path";
+import { load } from "js-yaml";
 import { handleCheckIncrement, handleCheckRun, handleCheckSegment } from "../../src/commands/check.js";
 import type { CheckScopeOptions } from "../../src/handlers/check/run-cli.js";
 import type { ProjectedSelectionReader } from "../../src/lib/checks/projected-selection.js";
+import { CheckDeclarationSchema } from "../../src/lib/checks/declaration.js";
+import { SlugSchema } from "../../src/lib/kernel/index.js";
+import { selectProjectedMarkdown, type SelectionEntry } from "../../src/lib/store/projection/selection.js";
 import { createDeclaredCheckRepository } from "../fixtures/checks/repository.js";
 import { removeGitBackedDirs } from "../helpers/temp-repo.js";
 import { runHandlerAt } from "../helpers/handler.js";
@@ -45,6 +49,32 @@ async function named(root: string, reader: ProjectedSelectionReader, options: Ch
     { readProjectedSelection: reader }));
   return { ...result, envelope: JSON.parse(result.stdout) };
 }
+
+it("leaves both personal inbox names out of projected Markdown lint", async () => {
+  const id = "lint:md:selection";
+  const declaration = CheckDeclarationSchema.parse(load(await readFile(
+    resolve(import.meta.dirname, "../../../../.arc/system/arc-checks.yml"), "utf8")));
+  const check = declaration.checks[id];
+  if (check === undefined) throw new Error(`Missing declaration: ${id}`);
+  const root = await createDeclaredCheckRepository({ [id]: { mode: check.mode, command: check.command, inputs: check.inputs } });
+  repositories.push(root);
+  const oldInbox = ".arc/user/test-user/USER-INBOX.md";
+  const newInbox = ".arc/user/test-user/INBOX.USER.md";
+  const editable: SelectionEntry = { kind: "record", protected: false, markers: null, changed: true, withheld: false };
+  const oldEntry = { kind: "ownerless", withheld: true } as const;
+  const entries = { [oldInbox]: oldEntry, [newInbox]: editable, [changedPath]: editable };
+  for (const path of Object.keys(entries)) {
+    await mkdir(dirname(join(root, path)), { recursive: true });
+    await writeFile(join(root, path), "# Projected Markdown\n");
+  }
+
+  const paths = selectProjectedMarkdown(entries, SlugSchema.parse("test-user"));
+  expect(paths).toEqual([newInbox, changedPath]);
+  const result = await named(root, async () => ({ status: "ok", paths }), { dryRun: true }, [id]);
+  expect(result.exitCode, result.stdout + result.stderr).toBe(0);
+  expect(result.envelope.result.checks).toMatchObject([{ id, outcome: "would run", mode: "selection",
+    batches: [[...check.command, changedPath]] }]);
+});
 
 it.each(["increment", "segment"] as const)("checks changed live ignored content at %s", async form => {
   const { root, reader } = await fixture();

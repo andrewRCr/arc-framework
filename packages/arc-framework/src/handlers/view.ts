@@ -78,7 +78,7 @@ export const ViewCommandInputSchema = z.object({
   editor: z.boolean(),
   forSlug: z.string().refine(
     (value) => SlugSchema.safeParse(value).success,
-    { message: "Invalid work-unit slug" },
+    { message: "Invalid design-unit slug" },
   ).optional(),
 }).strict().superRefine((value, refinement) => {
   if (value.editor && (value.path || value.current)) {
@@ -285,7 +285,8 @@ export function createViewDependencies(
         const work = await store.list({ family: "work-item" });
         return work.status === "ok" && work.result.status === "absent" ? {
           ...target,
-          message: `Work unit "${slug}" is unavailable in this checkout. Run arc sync to fetch project state, then retry.`,
+          message: `Design unit "${slug}" is unavailable in this checkout. `
+            + "Run arc sync to fetch project state, then retry.",
         } : target;
       }
       const composition = await resolveCallerComposedLifecycleIndex({
@@ -335,7 +336,7 @@ export async function resolveComposedViewTarget(input: {
     return {
       status: "unavailable", slug: input.slug,
       message: warnings.map((warning) => warning.rendered).join(" ")
-        || `Work unit "${input.slug}" has indeterminate started metadata.`,
+        || `Design unit "${input.slug}" has indeterminate started metadata.`,
     };
   }
   const record = input.composition.recordsBySlug.get(input.slug)?.selected;

@@ -12,13 +12,13 @@ import { StateVersionSchema } from "../../src/lib/store/identity.js";
 describe("personal writes", () => {
   it("writes the existing inbox transform's exact bytes and returns their new digest", async () => {
     const h = await personalFixture();
-    await h.plant("USER-INBOX.md", inboxBytes);
+    await h.plant("INBOX.USER.md", inboxBytes);
     const reference = personalReference("personal/inbox");
     const next = removeInboxEntry(inboxBytes, "First capture");
     expect(next.removed).toBe(true);
     const result = success(await h.store.write({ action: "put", reference, expected: personalDigest(inboxBytes),
       content: next.content, provenance: personalProvenance }));
-    expect(await readFile(h.path("USER-INBOX.md"), "utf8")).toBe(next.content);
+    expect(await readFile(h.path("INBOX.USER.md"), "utf8")).toBe(next.content);
     expect(result.version).toBe(personalDigest(next.content));
   });
 
@@ -36,19 +36,19 @@ describe("personal writes", () => {
 
   it("refuses stale digests and succeeds after re-reading and re-applying", async () => {
     const h = await personalFixture();
-    await h.plant("USER-INBOX.md", inboxBytes);
+    await h.plant("INBOX.USER.md", inboxBytes);
     const reference = personalReference("personal/inbox");
     const mutation = { action: "put" as const, reference, expected: personalDigest("stale"), content: "new bytes", provenance: personalProvenance };
     expect(await h.store.write(mutation)).toMatchObject({ status: "refused", refusal: { code: "version-conflict", records: [reference] } });
-    expect(await readFile(h.path("USER-INBOX.md"), "utf8")).toBe(inboxBytes);
+    expect(await readFile(h.path("INBOX.USER.md"), "utf8")).toBe(inboxBytes);
     const current = success(await h.store.read({ reference }));
     success(await h.store.write({ ...mutation, expected: current.version }));
-    expect(await readFile(h.path("USER-INBOX.md"), "utf8")).toBe("new bytes");
+    expect(await readFile(h.path("INBOX.USER.md"), "utf8")).toBe("new bytes");
   });
 
   it("serializes racing whole-file writers so exactly one stale generation wins", async () => {
     const h = await personalFixture();
-    await h.plant("USER-INBOX.md", inboxBytes);
+    await h.plant("INBOX.USER.md", inboxBytes);
     const reference = personalReference("personal/inbox");
     const results = await Promise.all(["left", "right"].map((content) => h.store.write({ action: "put", reference,
       expected: personalDigest(inboxBytes), content, provenance: personalProvenance })));
@@ -94,7 +94,7 @@ describe("personal writes", () => {
 
   it("refuses personal history terminally and saved-state reads recoverably", async () => {
     const h = await personalFixture();
-    await h.plant("USER-INBOX.md", inboxBytes);
+    await h.plant("INBOX.USER.md", inboxBytes);
     const reference = personalReference("personal/inbox");
     expect(await h.store.history({ reference })).toMatchObject({ status: "refused", refusal: { code: "unsupported", class: "terminal", case: "personal-history" } });
     expect(await h.store.read({ reference, asOf: StateVersionSchema.parse("saved-state") })).toMatchObject({ status: "refused", refusal: { code: "unsupported", class: "recoverable", case: "uncovered-state-version" } });

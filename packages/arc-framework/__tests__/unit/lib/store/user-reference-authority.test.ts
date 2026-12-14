@@ -19,7 +19,7 @@ async function renamed() {
     expected: original.version, content: original.content.replaceAll("former", "current"), placement: { kind: "active" }, provenance: { verb: "rename", lifecycleAction: "rename" } }));
   return h;
 }
-const surfaces = { userInbox: { path: "USER-INBOX.md", content: "## Work Unit\n\n- _WU_Target:_ `former`\n" },
+const surfaces = { userInbox: { path: "INBOX.USER.md", content: "## Work Unit\n\n- _WU_Target:_ `former`\n" },
   workingMemory: { path: "WORKING-MEMORY.md", content: "Read the former design before continuing." } };
 it("rewrites a managed former-name link through lookup and advises on the name in prose", async () => {
   const h = await renamed(), authority = await analyze(h.store);
@@ -55,7 +55,7 @@ it("keeps the in-repo decomposition projection free of store-only successors", (
   expect(enumerateTransitionReferenceTransitions({ status: "valid", groups: [{ origin: "former", records: [record] }] })).toEqual({ status: "valid", transitions: [{ subject: "former", outcome: { kind: "decompose" } }] });
 });
 
-const terminalSurfaces = { ...surfaces, stateOffBranch: true, userInbox: { path: "USER-INBOX.md",
+const terminalSurfaces = { ...surfaces, stateOffBranch: true, userInbox: { path: "INBOX.USER.md",
   content: "# Inbox\n\n## Work Unit\n\n### **Managed former target**\n\n- _WU_Target:_ `former`\n- _Id:_ `12345678`\n" } };
 async function retire(h: Awaited<ReturnType<typeof renamed>>, kind: "abandon" | "decompose", target = "current") {
   const found = lifecycleSuccess(await h.store.lookup({ kind: "slug", slug: OwnerIdentitySchema.parse({ type: "work-item", name: target }).name }));
@@ -79,7 +79,7 @@ it.each(["abandon", "decompose"] as const)("retains managed and prose former-nam
   const result = projectUserReferenceSessionResult(await analyze(h.store), terminalSurfaces);
   expect(result.plan?.edits).toEqual([]);
   expect(result.plan?.advisories).toEqual(expect.arrayContaining([
-    expect.objectContaining({ path: "USER-INBOX.md", subject: "former", kind: "terminal", disposition: "remove-or-retarget" }),
+    expect.objectContaining({ path: "INBOX.USER.md", subject: "former", kind: "terminal", disposition: "remove-or-retarget" }),
     expect.objectContaining({ path: "WORKING-MEMORY.md", subject: "former", kind: "terminal", disposition: "remove-or-retarget" }),
   ]));
   expect(result.plan?.advisories).toHaveLength(2);

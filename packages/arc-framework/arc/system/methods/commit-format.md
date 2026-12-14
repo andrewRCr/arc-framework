@@ -38,8 +38,8 @@ A decision bullet names the choice, the alternative, and why in plain prose, as 
 ### Literal workflow subject identities
 
 A workflow's literal subject remains canonical after its placeholders are rendered. Treat every `{name}`,
-`{work-name}`, `{origin}`, `{slug}`, `<slug>`, and WU-name component of `<position>` as an identity. Render every
-identity exactly while the complete subject fits `hooks.subject_max_length`. If it does not fit, substitute every
+`{work-name}`, `{origin}`, `{slug}`, `<slug>`, and design-unit name component of `<position>` as an identity. Render
+every identity exactly while the complete subject fits `hooks.subject_max_length`. If it does not fit, substitute every
 identity in that subject with its final hyphen-delimited segment; if that still does not fit, substitute every
 identity with `wu`. If the complete subject still does not fit, use the exact whole-subject fallback `fix(w): wu`.
 Do not mix fallback tiers or invent another abbreviation.
@@ -107,8 +107,8 @@ No → `docs`"
 - **Subject body** — SPECIFIC work. Describe the change itself, not the task that motivated it — task
   references, phase numbers, and other traceability metadata route through the `Context:` footer (see
   [commit-footer](commit-footer.md)). A ceremony commits only the tracked files it changes and saves its state;
-  for such a commit, lead with the action verb, as in `integrate <wu-name>`. Start it lowercase; acronyms and names
-  such as `ARC` or `GitHub` keep their case.
+  for such a commit, lead with the action verb, as in `integrate <design-unit-name>`. Start it lowercase; acronyms and
+  names such as `ARC` or `GitHub` keep their case.
 
 - **Footer parenthetical** — LIFECYCLE ACTION. `(prepublication)`, `(integration)`, `(incidental during ...)`.
   Machine-parse SoT; see [commit-footer](commit-footer.md) for the full set and chain semantics.

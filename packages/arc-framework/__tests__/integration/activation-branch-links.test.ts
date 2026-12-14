@@ -80,7 +80,7 @@ it("uses the checked-out activation branch for the push when its name differs fr
   expect(result).toMatchObject({ status: "activated", branch: prior.ref });
   expect(lifecycleSuccess(await h.store.read({ reference: h.meta.reference })).links?.branches).toContainEqual(prior);
   expect((await h.exec("git", ["branch", "--show-current"])).stdout.trim()).toBe(prior.ref);
-  const workflow = await readFile(new URL("../../arc/system/workflows/arc/work-unit-lifecycle/activate-work-unit.md", import.meta.url), "utf8");
+  const workflow = await readFile(new URL("../../arc/system/workflows/arc/design-unit-lifecycle/activate-design-unit.md", import.meta.url), "utf8");
   const step = workflow.slice(workflow.indexOf("### 4)"), workflow.indexOf("### 5)"));
   const operand = step.match(/`workflowPush`[^\n]*`-u origin ([^`]+)`/u)?.[1];
   expect(operand, `The upstream push must target the activated branch ${prior.ref}`).toBe("{branch}");

@@ -199,7 +199,7 @@ it("fans out from an unclaimed writer whose own checkout has no projection", asy
 
 it("keeps a linked inbox copy separate and propagates its saved capture back to primary", async () => {
   const content = "# User Inbox\n\n## Errand\n\n## Work Unit\n\n---\n";
-  const path = ".arc/user/andrew/USER-INBOX.md";
+  const path = ".arc/user/andrew/INBOX.USER.md";
   const { h, sibling, input, store, file } = await createFanOutFixture(directories, { kind: "personal/inbox", path, content });
   await endProjection(input);
   const own = await h.file(), entry = sibling.index.entries[path];

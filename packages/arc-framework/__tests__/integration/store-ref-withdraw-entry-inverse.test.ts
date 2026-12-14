@@ -100,7 +100,7 @@ describe.each(["default", "separate"] as const)("whole withdrawal entry inverse 
     expect(success(await h.a.store.push()).publishes.every(({ status }) => status !== "failed")).toBe(true);
   });
   describe.each(["project", "personal"] as const)("%s inbox", scope => {
-    const empty = scope === "project" ? "# Atomic Inbox\n\n## Inbox\n\n" : "# User Inbox\n\n## Errand\n\n## Work Unit\n\n";
+    const empty = scope === "project" ? "# Project Inbox\n\n## Inbox\n\n" : "# User Inbox\n\n## Errand\n\n## Work Unit\n\n";
     it.each(scenarios(empty))("withdraws $name using original and published ancestry", async scenario => {
       const h = await refSyncFixture(layout);
       const made = success(await h.a.store.write({ action: "put", expected: null,

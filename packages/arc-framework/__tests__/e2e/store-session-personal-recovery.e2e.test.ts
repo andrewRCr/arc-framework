@@ -145,7 +145,7 @@ it("retains the saved task baseline and shows uncaptured Git work, stops on an u
 
 it("reports the same file bytes for a load-set entry at session start and in recovery", async () => {
   const f = await activeWork();
-  const brief = ".arc/reference/briefs/AGENT-BRIEF.PROJECT.md";
+  const brief = ".arc/reference/agent-briefs/AGENT-BRIEF.PROJECT.md";
   const content = "# Project brief — café ✓\n";
   await writeFile(join(f.root, brief), content);
   await git(f.root, ["add", brief]);

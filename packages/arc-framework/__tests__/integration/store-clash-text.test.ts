@@ -26,7 +26,7 @@ it.each(["pause", "handover", "resume", "set-class", "teardown"] as const)("%s p
   expect(result.exitCode).toBe(1);
   if (primary.reference.owner.type === "person" || other.reference.owner.type === "person") throw new Error("Expected work-item identities");
   const text = result.stdout + result.stderr;
-  expect(text).toContain("work unit `example`");
+  expect(text).toContain("design unit `example`");
   expect(text).toContain(primary.reference.owner.uid); expect(text).toContain(other.reference.owner.uid);
   expect(text).toContain(`arc rename ${primary.reference.owner.uid} <new-slug>`);
   expect(text).toContain(`arc rename ${other.reference.owner.uid} <new-slug>`);
@@ -65,7 +65,7 @@ it("resumes after the cohort is renamed and keeps the name unambiguous through c
   expect(refused.exitCode).toBe(1);
   if (cohort.reference.owner.type === "person") throw new Error("Expected a cohort identity");
   expect(refused.stdout + refused.stderr).toContain(`arc rename ${cohort.reference.owner.uid} <new-slug>`);
-  expect(refused.stdout + refused.stderr).toContain("work unit `example`");
+  expect(refused.stdout + refused.stderr).toContain("design unit `example`");
   expect(refused.stdout + refused.stderr).toContain("cohort `example`");
   const renamed = { ...cohort.reference, owner: { ...cohort.reference.owner, name: SlugSchema.parse("group") } };
   lifecycleSuccess(await h.store.write({ action: "put", reference: renamed, expected: cohort.version,
@@ -103,7 +103,7 @@ it("resumes after the Errand closes and retains the completed work-unit winner",
   expect(refused.exitCode).toBe(1);
   if (errandReference.owner.type === "person") throw new Error("Expected an Errand identity");
   expect(refused.stdout + refused.stderr).toContain(`arc errand close ${errandReference.owner.uid}`);
-  expect(refused.stdout + refused.stderr).toContain(`work unit \`${primary.reference.owner.name}\``);
+  expect(refused.stdout + refused.stderr).toContain(`design unit \`${primary.reference.owner.name}\``);
   expect(refused.stdout + refused.stderr).toContain(`Errand \`${primary.reference.owner.name}\``);
   const placement = { kind: "completed" as const, quarter: ArchiveQuarterSchema.parse("2026-q4") };
   success(await fixture.store.write({ ...recordPut(errand, { placement,
@@ -131,7 +131,7 @@ it("reopen refuses an already-clashed subject before contacting the host", async
   try { process.env.PATH = `${bin}:${oldPath ?? ""}`; result = await repairCli(f, ["reopen", "example"], { store }); }
   finally { if (oldPath === undefined) delete process.env.PATH; else process.env.PATH = oldPath; }
   expect(result.exitCode).toBe(1);
-  expect(result.stdout + result.stderr).toContain("work unit `example`");
+  expect(result.stdout + result.stderr).toContain("design unit `example`");
   if (primary.reference.owner.type === "person" || other.reference.owner.type === "person") throw new Error("Expected work-item identities");
   expect(result.stdout + result.stderr).toContain(primary.reference.owner.uid);
   expect(result.stdout + result.stderr).toContain(other.reference.owner.uid);

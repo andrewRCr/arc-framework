@@ -218,7 +218,7 @@ it("keeps an unreadable or incomplete archive listing unobservable until the inv
 it.each(["unreadable", "incomplete"] as const)("keeps a project inbox unobservable while the project identity listing is %s", async failure => {
   const { f } = await createAdoptionFixture();
   await seed(f, f.reference("project-registry/identity"));
-  const path = ".arc/backlog/ATOMIC-INBOX.md";
+  const path = ".arc/backlog/INBOX.PROJECT.md";
   await mkdir(join(f.root, dirname(path)), { recursive: true });
   await writeFile(join(f.root, path), "Shared capture with no record.\n");
   let restored = false;

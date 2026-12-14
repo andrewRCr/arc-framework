@@ -12,7 +12,7 @@ override-active: false
 >   loop-exit (ready ends the shaping loop), `create-spec` at entry (ready proceeds to discovery). One judgment,
 >   two fire points.
 >
-> - **Contract:** Given the draft (or `[none]`) plus WU context, return `{ ready: boolean, gaps: [...] }`. The
+> - **Contract:** Given the draft (or `[none]`) plus design-unit context, return `{ ready: boolean, gaps: [...] }`. The
 >   method owns the **criterion**; the caller owns the **routing** — both fire points read the same verdict and
 >   diverge only on how they handle not-ready.
 
@@ -34,9 +34,9 @@ gaps that block it — each tagged by kind, so the caller can route without re-j
 2. **A stateable success signal exists.** The author can name a concrete outcome or behavior that will show the
    work succeeded — the seed of the spec's success criteria. An aspiration too vague to observe ("make it
    cleaner") does not count.
-3. **The inbound list is drained.** `arc inbox <slug>`, with the work unit's UID in place of the slug when it is
-   `personal` or `project`, reports the work unit's pending count as zero. Read the list; do not drain it — draining is
-   the caller's act, prompted by the not-ready verdict this check produces.
+3. **The inbound list is drained.** `arc inbox <slug>`, with the design unit's UID in place of the slug when it is
+   `personal` or `project`, reports the design unit's pending count as zero. Read the list; do not drain it — draining
+   is the caller's act, prompted by the not-ready verdict this check produces.
 
 4. **Every settled decision carries an ADR disposition.** Each decision the draft settles records one, in its
    decision prose, against [strategy-adr-methodology][adr-methodology] § When to Write an ADR. With no draft, the
@@ -48,16 +48,16 @@ gaps that block it — each tagged by kind, so the caller can route without re-j
 
 An ADR disposition is one of four:
 
-- **A new ADR** the work unit will deliver.
+- **A new ADR** the design unit will deliver.
 - **An amendment** to a named ADR.
-- **Covered by** a named ADR that records the decision: one the work unit delivers or amends, or a Proposed or
+- **Covered by** a named ADR that records the decision: one the design unit delivers or amends, or a Proposed or
   Accepted ADR already on the base branch that records the decision unchanged.
 - **`none`**, naming the strategy's "Don't write an ADR for" category (a tactical choice, one obvious from code,
   or a temporary one), or stating that the decision meets none of its five criteria.
 
 A missing disposition is a `needs-detail` gap. "Covered by" naming any other ADR is also a `needs-detail` gap: a
-number naming no ADR on the base branch and none the work unit delivers, a Superseded or Deprecated ADR, or an ADR
-that is neither on the base branch nor the work unit's own. Close it by citing a qualifying ADR or choosing another
+number naming no ADR on the base branch and none the design unit delivers, a Superseded or Deprecated ADR, or an ADR
+that is neither on the base branch nor the design unit's own. Close it by citing a qualifying ADR or choosing another
 disposition.
 
 **The bar is identical at every planning depth** · `[invariant]`. Depth (via

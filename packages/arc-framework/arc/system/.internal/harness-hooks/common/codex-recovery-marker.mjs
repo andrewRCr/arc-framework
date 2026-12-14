@@ -78,7 +78,7 @@ function nonEmptyString(value) {
  * transcript. Codex anchors hook `cwd` to the session root even when an
  * ARC-declared transient runs in another checkout, while the transcript retains
  * the command's actual cwd. Only ready transient candidates may redirect the
- * hook; moving a work-unit branch never transfers recovery authority.
+ * hook; moving a design-unit branch never transfers recovery authority.
  */
 export function resolveCodexExecutionCheckout(raw) {
   const transcriptPath = hookTranscriptPath(raw);

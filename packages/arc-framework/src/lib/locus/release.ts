@@ -39,7 +39,8 @@ async function releaseUnderLock(ctx: LocusReleaseContext, slug?: string): Promis
   const target = slug === undefined ? ctx.cwd : await namedReleaseCheckout(ctx.store, ports, slug, ctx.identity);
   if (target === null) return refused(`No checkout here holds '${slug}'. Run arc locus --json to inspect this machine's checkouts.`);
   const occupancy = await inspectCheckoutMarker({ cwd: target, store: ctx.store, identity: ctx.identity });
-  if (occupancy.kind === "clear") return refused(`Checkout ${target} has no work-unit marker to release. Run arc locus --json to inspect this machine's checkouts.`);
+  if (occupancy.kind === "clear") return refused(`Checkout ${target} has no design-unit marker to release.`
+    + " Run arc locus --json to inspect this machine's checkouts.");
   if (occupancy.kind === "unreadable") return refused(occupancy.reason);
   const authority = await releaseAuthority(ctx.store, ctx.identity, occupancy);
   if (authority !== null) return refused(authority);
@@ -85,12 +86,16 @@ async function releaseAuthority(store: Store, identity: string, occupancy: Extra
   if (occupancy.kind === "unbound") return null;
   if (occupancy.missingRecord) return null;
   if (occupancy.workUnit === null) return occupancy.reason;
-  if (occupancy.workUnit.conflicts.length > 0) return `The work-unit record has unresolved conflicts.${describeRecordConflicts(occupancy.workUnit.conflicts)}`;
+  if (occupancy.workUnit.conflicts.length > 0) return "The design-unit record has unresolved conflicts."
+    + describeRecordConflicts(occupancy.workUnit.conflicts);
   const fields = ParsedMetaRecordSchema.parse(occupancy.workUnit.fields);
   WorkUnitStateSchema.parse(fields.state);
-  if (fields.owner === null) return "The work-unit owner is unavailable. Repair the owner before releasing its checkout.";
+  if (fields.owner === null)
+    return "The design-unit owner is unavailable. Repair the owner before releasing its checkout.";
   if (fields.owner !== identity || occupancy.workUnit.placement?.kind === "backlog") return null;
-  if (occupancy.workUnit.placement?.kind === "completed" || fields.state === "Shipped") return `The work unit has ended; run arc teardown ${await teardownOperand(store, occupancy.workUnit.reference.owner)}.`;
+  if (occupancy.workUnit.placement?.kind === "completed" || fields.state === "Shipped")
+    return "The design unit has ended; run arc teardown "
+      + `${await teardownOperand(store, occupancy.workUnit.reference.owner)}.`;
   if (fields.pause !== null) { MetaPauseSchema.parse(fields.pause); return null; }
   return occupancy.reason;
 }

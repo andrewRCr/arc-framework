@@ -222,8 +222,8 @@ it("refuses attestation with the owner refusal when the stored boundary names an
       content: JSON.stringify({ ...JSON.parse(stored.content) as object, workUnit: "other" }), provenance: testProvenance }));
     if (foreign.version === undefined) throw new Error("Expected the foreign boundary's version");
     expect(await h.attest()).toMatchObject({ status: "rejected",
-      reason: "The bound work item's submission boundary belongs to work unit `other`, not `example`.",
-      remedy: { text: expect.stringContaining("Name work unit `other`, or run the command from `example`'s checkout.") } });
+      reason: "The bound work item's submission boundary belongs to design unit `other`, not `example`.",
+      remedy: { text: expect.stringContaining("Name design unit `other`, or run the command from `example`'s checkout.") } });
     expect(process.exitCode).toBe(1);
     process.exitCode = 0;
     lifecycleSuccess(await h.reference.store.write({ action: "put", reference, expected: foreign.version, content: stored.content,

@@ -15,7 +15,7 @@ When constitutional documents change, update related files to keep documentation
 
 **Update these files:**
 
-- `briefs/AGENT-BRIEF.PROJECT.md` - Project overview and features section
+- `agent-briefs/AGENT-BRIEF.PROJECT.md` - Project overview and features section
 
 **Why**: PROJECT-PRD is the source of truth for project vision. Changes here ripple to reference
 docs that summarize that vision.
@@ -25,7 +25,7 @@ docs that summarize that vision.
 **Update these files:**
 
 - Version number in DEV-RULES.PROJECT.md header (increment version, update hash)
-- All `briefs/*.md` files - If protocols or quality standards change
+- All `agent-briefs/*.md` files - If protocols or quality standards change
 - Team communication about rule changes (if applicable)
 
 **Why**: Development rules govern AI behavior. Version tracking helps identify when behavioral issues stem from rule
@@ -35,7 +35,7 @@ changes versus AI interpretation.
 
 **Update these files:**
 
-- `briefs/AGENT-BRIEF.PROJECT.md` - Technology stack and patterns section
+- `agent-briefs/AGENT-BRIEF.PROJECT.md` - Technology stack and patterns section
 
 **Why**: Technical architecture decisions cascade to implementation patterns and project timelines.
 
@@ -59,7 +59,7 @@ When tempted to duplicate content:
 
 ### Keep AI Instructions Lean
 
-When updating `briefs/` docs:
+When updating `agent-briefs/` docs:
 
 - **Do**: Reference other docs for details
 - **Do**: Provide quick lookup/navigation guides

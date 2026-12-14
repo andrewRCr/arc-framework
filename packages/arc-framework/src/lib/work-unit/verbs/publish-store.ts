@@ -96,18 +96,18 @@ type ReconciledPublication = { status: "ready"; reconcile: Extract<PublishResult
 async function reconcilePublication(ctx: CurrentWuReconcileHost, params: PublishParams, metaPath: string,
   reference: RecordReference, reject: PublicationReject): Promise<ReconciledPublication> {
   const prepared = await ctx.currentWuReconcile.prepare({ slug: params.name, metaPath, reference });
-  if (prepared.status === "conflict") return reject(`Current-work-unit reconcile refused: ${prepared.reason}`);
+  if (prepared.status === "conflict") return reject(`Current design-unit reconcile refused: ${prepared.reason}`);
   const applied = await ctx.currentWuReconcile.apply(prepared.prepared);
   if (applied.status === "conflict") {
     const reason = applied.refusal?.condition ?? applied.reason;
     const remedy = applied.remedy ?? applied.refusal?.remedy;
     return { status: "reconcile-failed", metaPath, reconcile: applied, reason,
-      remedy: spineRemedy(reason, remedy?.text ?? "Prepare the work unit again",
-        remedy?.argv ?? ["arc", "wu", "reconcile", params.name, "--apply"]) };
+      remedy: spineRemedy(reason, remedy?.text ?? "Prepare the design unit again",
+        remedy?.argv ?? ["arc", "design-unit", "reconcile", params.name, "--apply"]) };
   }
   if (applied.status !== "clean" && applied.prepared.plan.advisories.length > 0 && params.allowAdvisories !== true) {
     return { status: "reconcile-pending", metaPath, reconcile: applied, reason: "Reconcile advisories require review.",
-      remedy: spineRemedy("Reconcile advisories remain", "Inspect the reconcile", ["arc", "wu", "reconcile", params.name]) };
+      remedy: spineRemedy("Reconcile advisories remain", "Inspect the reconcile", ["arc", "design-unit", "reconcile", params.name]) };
   }
   return { status: "ready", reconcile: applied };
 }
@@ -129,11 +129,13 @@ async function inspectPublication(ctx: ExecuteTransitionContext & { store: Store
   const parsed = readLifecycleMetaFields(read.result);
   if (parsed.status === "refused") return reject(parsed.refusal.condition, parsed.refusal);
   const meta = parsed.result, metaPath = await workUnitMetaPath(ctx.cwd, read.result);
-  if (meta.state !== "Active" && meta.state !== "Integrating" && meta.state !== "Shipped") return reject("Publication requires an Active, Integrating, or Shipped work unit.");
+  if (meta.state !== "Active" && meta.state !== "Integrating" && meta.state !== "Shipped") return reject(
+    "Publication requires an Active, Integrating, or Shipped design unit.",
+  );
   const pause = await checkAdvancingPause(ctx.store, params.name, read.result);
   if (pause.status === "rejected") return reject(pause.reason, pause.refusal, pause.remedy);
   const branch = await linkedWorkBranch(ctx, read.result);
-  if (branch === null) return reject("The work unit has no unambiguous branch link; activate its work branch first.");
+  if (branch === null) return reject("The design unit has no unambiguous branch link; activate its work branch first.");
   const candidate = await readPublicationCandidate(ctx.store, read.result);
   if (candidate.status === "refused") return reject(candidate.refusal.condition, candidate.refusal);
   if (!params.candidateCurrent || candidate.result?.candidateId !== params.candidateId) return reject("The current Candidate identity is absent or stale; re-attest it.");

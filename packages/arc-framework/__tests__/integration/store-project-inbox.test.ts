@@ -11,7 +11,7 @@ import { trackedWriteFixture } from "../helpers/store/tracked-write-fixture.js";
 import { success, testProvenance } from "../helpers/store/suite-tools.js";
 
 const reference = recordReferences["project-inbox/inbox"](OwnerIdentitySchema.parse({ type: "project", name: "project" }));
-const inboxPath = ".arc/backlog/ATOMIC-INBOX.md";
+const inboxPath = ".arc/backlog/INBOX.PROJECT.md";
 
 describe("project inbox surface", () => {
   it("maps the semantic scope to the existing viewer at a path no installed file occupies", async () => {
@@ -49,6 +49,6 @@ describe("project inbox surface", () => {
     else success(await h.store.batch({ writes: [mutation], provenance: testProvenance }));
     expect(await readFile(path, "utf8")).toBe(content);
     expect(success(await h.store.read({ reference })).content).toBe(content);
-    await expect(access(join(h.root, ".arc/ATOMIC-INBOX.md"))).rejects.toMatchObject({ code: "ENOENT" });
+    await expect(access(join(h.root, ".arc/INBOX.PROJECT.md"))).rejects.toMatchObject({ code: "ENOENT" });
   });
 });

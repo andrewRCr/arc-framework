@@ -24,8 +24,8 @@ async function nativeFixture() {
     { match: ["rev-parse", "--verify", "HEAD^{commit}"], responses: [{ stdout: head }] },
     { match: ["rev-parse", "HEAD"], responses: [{ stdout: head }] },
     { match: ["merge-base", "--all", head, base], responses: [{ stdout: base }] },
-    { match: ["diff", "--cached", "--name-only", "-z", base, "--"], responses: [{ stdout: "" }] },
-    { match: ["diff", "--name-only", "-z", base, head, "--"], responses: [{ stdout: "" }] },
+    { match: ["diff", "--cached", "--name-only", "--no-renames", "-z", base, "--"], responses: [{ stdout: "" }] },
+    { match: ["diff", "--name-only", "--no-renames", "-z", base, head, "--"], responses: [{ stdout: "" }] },
   ] });
   onTestFinished(checkout.cleanup);
   const subject = createCandidateSubjectSnapshot([]);

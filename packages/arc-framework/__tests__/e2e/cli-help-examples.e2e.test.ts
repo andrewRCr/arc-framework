@@ -7,7 +7,7 @@ import { runCli } from "../helpers/run-cli.js";
 const pages = [
   { path: ["start"], examples: ["arc start my-work", "arc start fresh-work --new", "arc start my-work --here"], notes: ["planned target", "new target"] },
   { path: ["status"], examples: ["arc status my-work --json", "arc status --project", "arc status --session-init --json"], notes: ["mutually exclusive", "--conflicts"] },
-  { path: ["view"], examples: ["arc view tasks --current", "arc view spec --for my-work"], notes: ["for a person", "existing work unit", "session-notes displays the work unit's meta", "projected file in this checkout"] },
+  { path: ["view"], examples: ["arc view tasks --current", "arc view spec --for my-work"], notes: ["for a person", "existing design unit", "session-notes displays the design unit's meta", "projected file in this checkout"] },
   { path: ["errand", "open"], examples: ["arc errand open my-fix", "arc errand open my-fix --from-inbox personal:1a2b3c4d", "arc errand open my-fix --isolate"], notes: ["existing personal inbox entry", "Get an entry ID from arc inbox personal or arc inbox project"] },
   { path: ["errand", "next"], examples: ["arc errand next --json"], notes: ["without opening it"] },
   { path: ["sync"], examples: ["arc sync --dry-run", "arc sync"], notes: ["Pull and publish ARC state", "planned store and branch actions"] },
@@ -48,7 +48,7 @@ describe("workflow help examples", () => {
     const purpose = start.stdout.slice(0, start.stdout.indexOf("Examples:")).replace(/\s+/gu, " ");
     expect(purpose).toContain("isolated worktree");
     expect(purpose).toContain("detached HEAD");
-    expect(purpose).toContain("Start a work unit in the ref store");
+    expect(purpose).toContain("Start a design unit in the ref store");
     const commit = await runCli(["release", "commit", "--help"]);
     const commitPurpose = commit.stdout.slice(0, commit.stdout.indexOf("Examples:")).replace(/\s+/gu, " ");
     expect(commitPurpose).toContain("validation");

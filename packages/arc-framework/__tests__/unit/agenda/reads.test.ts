@@ -36,7 +36,7 @@ describe("agenda resume reads", () => {
   });
 
   it("bounds each group and isolates oversized reads without decreasing groups", async () => {
-    const oversized = ".arc/reference/briefs/AGENT-BRIEF.PROJECT.md";
+    const oversized = ".arc/reference/agent-briefs/AGENT-BRIEF.PROJECT.md";
     const value = await input({ sizes: { [oversized]: READ_GROUP_BUDGET_BYTES + 1 } });
     value.read.size = async path => path === oversized ? READ_GROUP_BUDGET_BYTES + 1 : Math.floor(READ_GROUP_BUDGET_BYTES / 2);
     const reads = (await compileResumeReads(value)).filter(step => step.type === "read");
@@ -96,7 +96,7 @@ describe("agenda resume reads", () => {
 
   it("adds the contributor brief for a contributor", async () => {
     const steps = await compileResumeReads(await input({ contributor: true }));
-    expect(steps).toEqual(expect.arrayContaining([expect.objectContaining({ type: "read", path: ".arc/reference/briefs/AGENT-BRIEF.CONTRIBUTOR.md" })]));
+    expect(steps).toEqual(expect.arrayContaining([expect.objectContaining({ type: "read", path: ".arc/reference/agent-briefs/AGENT-BRIEF.CONTRIBUTOR.md" })]));
   });
 
   it("reports a selected role without a workflow", async () => {

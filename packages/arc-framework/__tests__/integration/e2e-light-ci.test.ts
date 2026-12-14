@@ -7,7 +7,7 @@ import { createTempRepo, cleanupTempDir, execFileAsync } from "../helpers/integr
 import { runScript } from "../helpers/run-script.js";
 
 const repositoryRoot = resolve(import.meta.dirname, "../../../..");
-const prosePath = "packages/arc-framework/arc/system/workflows/arc/work-unit-lifecycle/decompose-work-unit.md";
+const prosePath = "packages/arc-framework/arc/system/workflows/arc/design-unit-lifecycle/decompose-design-unit.md";
 const hookPath = ".arc/system/.internal/githooks/pre-push";
 const roots: string[] = [];
 

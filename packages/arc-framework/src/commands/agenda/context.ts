@@ -56,7 +56,8 @@ export async function compileResumeContext(input: AgendaCompileInput): Promise<A
   const steps = await compileResumeReads(input, effective);
   if (fields.sessionContextAbsent) {
     const meta = steps.findIndex(step => step.type === "read" && step.path === context.metaPath);
-    steps.splice(meta < 0 ? steps.length : meta + 1, 0, await renderCheckoutHistory(input, "The work unit's meta records no session context."));
+    steps.splice(meta < 0 ? steps.length : meta + 1, 0,
+      await renderCheckoutHistory(input, "The design unit's meta records no session context."));
   }
   if (override.warning !== null) steps.push(override.warning);
   const lagging = laggingProjectedHandoff(metaContent, projectedMetaContent ?? await readProjectedForComparison(input, context.metaPath),
@@ -233,7 +234,10 @@ async function unitReferences(store: FreshnessStore, owners: readonly OwnerIdent
 
 function missedListing(diagnostics: readonly Pick<StoreRefusal, "condition" | "remedy">[]): Pick<StoreRefusal, "condition" | "remedy"> {
   const [first] = diagnostics;
-  return first ?? { condition: "The work unit's record listing missed records.", remedy: { text: "Repair the work unit's records, then retry." } };
+  return first ?? {
+    condition: "The design unit's record listing missed records.",
+    remedy: { text: "Repair the design unit's records, then retry." },
+  };
 }
 
 function findBaselineWrite(entries: HistoryEntry[], baseline: StateVersion, metaReference: RecordReference): HistoryEntry | null {

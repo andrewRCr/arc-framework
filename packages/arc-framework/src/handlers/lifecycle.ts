@@ -102,7 +102,7 @@ import {
   type TeardownResult,
 } from "../lib/work-unit/verbs/teardown.js";
 import type { StoreRecord } from "../lib/store/read.js";
-import type { OwnerIdentity } from "../lib/store/identity.js";
+import { RecordVersionSchema, type OwnerIdentity } from "../lib/store/identity.js";
 import type { StoreRefusal, StoreResult } from "../lib/store/refusal.js";
 import { handleStoreMaterialize } from "./materialize-store.js";
 import { usesOffBranchState, readWorkUnit } from "../lib/store/lifecycle-write.js";
@@ -116,7 +116,7 @@ import { runSetStage } from "../lib/work-unit/verbs/set-stage.js";
 import {
   runFinalizeStage,
 } from "../lib/work-unit/verbs/finalize-stage.js";
-import { runRepointDesign } from "../lib/work-unit/verbs/repoint-design.js";
+import { readRepointDraftAudit, runRepointDesign } from "../lib/work-unit/verbs/repoint-design.js";
 import {
   findMaterializableWorkUnits,
   type MaterializableWorkUnit,
@@ -156,7 +156,9 @@ async function resolveCurrentWuOwner(cwd: string, store?: Store): Promise<OwnerI
 async function resolveStageWorkUnit(base: VerbBase, store: Store | undefined, verb: string): Promise<OwnerIdentity | null> {
   const owner = await resolveCurrentWuOwner(base.cwd, usesOffBranchState(store) ? store : base.store);
   if (owner !== null && "exits" in owner) { refuseUnboundTarget(owner); return null; }
-  if (owner === null) refuse(`\`arc ${verb}\` needs exactly one active work unit to target — none resolved in this worktree.`);
+  if (owner === null) refuse(
+    `\`arc ${verb}\` needs exactly one active design unit to target — none resolved in this worktree.`,
+  );
   return owner;
 }
 
@@ -197,7 +199,7 @@ export async function resolveVerbTargetOrReport(
     refuseWithRemedy(
       reason,
       spineRemedy(
-        "Lifecycle commands require one resolvable work-unit target.",
+        "Lifecycle commands require one resolvable design-unit target.",
         "Inspect the current lifecycle state, then retry with an explicit target",
         ["arc", "status", "--json"],
       ),
@@ -242,7 +244,7 @@ async function resolveTransformComposition(
     baseBranch: settings["branch.base"],
   });
   if (expandedInFlight.candidateExpansion.status !== "complete") {
-    throw new Error("Could not completely expand remote work-unit candidates.");
+    throw new Error("Could not completely expand remote design-unit candidates.");
   }
   return await resolveComposedLifecycleIndex({
     cwd: base.cwd,
@@ -358,13 +360,17 @@ export const TeardownCommandInputSchema = z.object({
   yes: z.boolean().optional(),
 }).strict().superRefine((value, refinement) => {
   if (value.branch !== undefined && (value.name !== undefined || value.husk !== undefined)) {
-    refinement.addIssue({ code: "custom", path: ["branch"], message: "--branch cannot be combined with a work-unit name or --husk." });
+    refinement.addIssue({
+      code: "custom",
+      path: ["branch"],
+      message: "--branch cannot be combined with a design-unit name or --husk.",
+    });
   }
   if (value.branch === undefined && value.name === undefined && value.husk !== undefined) {
     refinement.addIssue({
       code: "custom",
       path: ["name"],
-      message: "`arc teardown` requires a work-unit name when --husk is supplied.",
+      message: "`arc teardown` requires a design-unit name when --husk is supplied.",
     });
   }
 });
@@ -384,7 +390,14 @@ export const FinalizeCommandInputSchema = z.object({
 
 export const RepointDesignCommandInputSchema = z.object({
   event: z.enum(["draft-created", "spec-finalized"]),
-}).strict();
+  slug: SlugSchema.optional(),
+  auditDraft: z.boolean().optional(),
+  auditedDraftVersion: RecordVersionSchema.optional(),
+}).strict().refine(({ event, auditDraft, auditedDraftVersion }) =>
+  event === "spec-finalized" || (!auditDraft && auditedDraftVersion === undefined),
+{ message: "Draft audit options require spec-finalized." }).refine(({ auditDraft, auditedDraftVersion }) =>
+  !auditDraft || auditedDraftVersion === undefined,
+{ message: "--audit-draft and --audited-draft-version cannot be combined." });
 export const RenameCommandInputSchema = z.object({
   slug: z.union([SlugSchema, z.uuid()]),
   newSlug: SlugSchema,
@@ -492,7 +505,8 @@ export const lifecycleCommandInputRegistrations = [
   {
     commandPath: "repoint-design",
     schema: RepointDesignCommandInputSchema,
-    schemaFields: { "operand.event": "event" },
+    schemaFields: { "operand.event": "event", "operand.slug": "slug", "option.audit-draft": "auditDraft",
+      "option.audited-draft-version": "auditedDraftVersion" },
   },
   {
     commandPath: "rename",
@@ -542,6 +556,23 @@ export const lifecycleCommandInputPolicyDeclarations = [
       automation: { noInput: "same", flags: ["--json"], acceptedSyntax: [] },
       mutationBoundary: "output selection", subprocess: "none",
     })],
+  },
+  {
+    commandPath: "repoint-design",
+    aliases: [],
+    sites: [
+      declareCliOptionSite("audit-draft", {
+        acquisition: "machine-mode", schemaOwnership: "owned", schemaField: "auditDraft",
+        cancellation: "not-applicable", automation: { noInput: "same", flags: ["--audit-draft"], acceptedSyntax: [] },
+        mutationBoundary: "read-only draft snapshot", subprocess: "none",
+      }),
+      declareCliOptionSite("audited-draft-version", {
+        acquisition: "optional", schemaOwnership: "owned", schemaField: "auditedDraftVersion",
+        cancellation: "not-applicable",
+        automation: { noInput: "preserve-absent", flags: ["--audited-draft-version"], acceptedSyntax: ["--audited-draft-version <version>"] },
+        mutationBoundary: "draft retirement version check", subprocess: "none",
+      }),
+    ],
   },
   {
     commandPath: "publish",
@@ -641,7 +672,7 @@ export async function handleStub(
     refuse(result.reason);
     return;
   }
-  reportOutcome("Stubbed", [`Work unit: ${parsed.data.name}`, `Meta:      ${result.metaPath}`], result.outcome);
+  reportOutcome("Stubbed", [`Design unit: ${parsed.data.name}`, `Meta:        ${result.metaPath}`], result.outcome);
 }
 
 /** `arc rename <slug> <new-slug>` — atomically rename a work unit or cohort and its applicable identities. */
@@ -713,7 +744,7 @@ async function handleBacklogMove(
     refuse(result.reason, result.refusal);
     return;
   }
-  reportOutcome(label, [`Work unit: ${target}`, `Meta:      ${result.metaPath}`], result.outcome);
+  reportOutcome(label, [`Design unit: ${target}`, `Meta:        ${result.metaPath}`], result.outcome);
 }
 
 /** `arc promote <slug>` — raise a provisional stub to planned (Class ratchet enforced by `runPromote`). */
@@ -763,7 +794,7 @@ export async function handlePromote(
     refuse(result.reason, result.refusal);
     return;
   }
-  reportOutcome("Promoted", [`Work unit: ${target}`, `Meta:      ${result.metaPath}`], result.outcome);
+  reportOutcome("Promoted", [`Design unit: ${target}`, `Meta:        ${result.metaPath}`], result.outcome);
 }
 
 async function recordedPromoteClass(base: VerbBase, executor: Awaited<ReturnType<typeof buildExecutor>>["executor"], target: string)
@@ -837,8 +868,11 @@ export async function handleActivate(
     refuse(result.reason);
     return;
   }
-  reportOutcome("Activated", [`Work unit: ${target}`, `Branch:    ${result.branch ?? `${type}/${target}`}`, ...(!usesOffBranchState(executor.store) ? [`Meta:      ${result.metaPath}`] : []),
-    ...(result.removedDraft === undefined ? [] : [`Removed:   ${result.removedDraft}`]),
+  reportOutcome("Activated", [
+    `Design unit: ${target}`,
+    `Branch:      ${result.branch ?? `${type}/${target}`}`,
+    ...(!usesOffBranchState(executor.store) ? [`Meta:        ${result.metaPath}`] : []),
+    ...(result.removedDraft === undefined ? [] : [`Removed:     ${result.removedDraft}`]),
     ...(result.report ?? []), ...(result.remoteDelete === undefined ? [] : [result.remoteDelete.text])], result.outcome);
 }
 
@@ -865,7 +899,12 @@ export async function handleDeactivate(slug: string | undefined, context?: Inter
   }
   reportOutcome(
     "Deactivated",
-    [`Work unit: ${target}`, `Branch:    ${result.branch ?? `plan/${target}`}`, ...(!usesOffBranchState(executor.store) ? [`Meta:      ${result.metaPath}`] : []), ...(result.report ?? [])],
+    [
+      `Design unit: ${target}`,
+      `Branch:      ${result.branch ?? `plan/${target}`}`,
+      ...(!usesOffBranchState(executor.store) ? [`Meta:        ${result.metaPath}`] : []),
+      ...(result.report ?? []),
+    ],
     result.outcome,
   );
 }
@@ -938,13 +977,13 @@ export async function handleResume(
     refuse(result.reason);
     return;
   }
-  reportOutcome("Resumed", [`Work unit: ${target}`, `Meta:      ${result.metaPath}`], result.outcome);
+  reportOutcome("Resumed", [`Design unit: ${target}`, `Meta:        ${result.metaPath}`], result.outcome);
 }
 
 function formatMaterializeCandidates(candidates: readonly MaterializableWorkUnit[]): string {
-  if (candidates.length === 0) return "No remote-only work units are available to materialize.";
+  if (candidates.length === 0) return "No remote-only design units are available to materialize.";
   return [
-    "Remote-only work units available to materialize:",
+    "Remote-only design units available to materialize:",
     ...candidates.map((c) => `- ${c.name} (${c.branch})`),
   ].join("\n");
 }
@@ -987,7 +1026,7 @@ async function resolveMaterializeCandidate(
   const { candidates: discovered } = findMaterializableWorkUnits({ entries, identity: base.identity });
   const candidates = discovered.filter((candidate): candidate is MaterializableWorkUnit & { branch: string } => candidate.branch !== undefined);
   if (!target) {
-    refuse(`\`arc materialize <slug>\` requires a work-unit name.\n\n${formatMaterializeCandidates(candidates)}`);
+    refuse(`\`arc materialize <slug>\` requires a design-unit name.\n\n${formatMaterializeCandidates(candidates)}`);
     return null;
   }
 
@@ -1077,9 +1116,9 @@ export async function handleMaterialize(
     reportMaterializeOutcome(
       "Materialized (in place)",
       [
-        `Work unit: ${candidate.name}`,
-        `Branch:    ${candidate.branch}`,
-        `Worktree:  ${result.worktreePath}`,
+        `Design unit: ${candidate.name}`,
+        `Branch:      ${candidate.branch}`,
+        `Worktree:    ${result.worktreePath}`,
         ``,
         `Re-run session init to resume.`,
       ],
@@ -1116,9 +1155,9 @@ export async function handleMaterialize(
     reportMaterializeOutcome(
       "Materialized",
       [
-        `Work unit: ${candidate.name}`,
-        `Branch:    ${candidate.branch}`,
-        `Worktree:  ${result.worktreePath}`,
+        `Design unit: ${candidate.name}`,
+        `Branch:      ${candidate.branch}`,
+        `Worktree:    ${result.worktreePath}`,
         ``,
         `Re-run session init in the materialized checkout to resume.`,
       ],
@@ -1190,8 +1229,9 @@ export async function resolvePublicationTarget(base: Pick<VerbBase, "cwd" | "sto
   const current = await resolveCurrentWorkUnit({ cwd: base.cwd, store });
   if (current.status === "unbound") { refuseUnboundTarget(current.unbound, json); return null; }
   if (current.status === "resolved") return publicationRecordTarget(await store.read({ reference: current.candidate.reference }), json);
-  refuseWithRemedy(`Supply a work-unit slug; this checkout's current work unit is ${current.status}.`,
-    spineRemedy("Publication requires one selected work unit", "Inspect the current work unit", ["arc", "status", "--json"]), json);
+  refuseWithRemedy(`Supply a design-unit slug; this checkout's current design unit is ${current.status}.`,
+    spineRemedy("Publication requires one selected design unit", "Inspect the current design unit",
+      ["arc", "status", "--json"]), json);
   return null;
 }
 function publicationRecordTarget(read: StoreResult<StoreRecord>, json: boolean): PublicationTarget | null {
@@ -1291,7 +1331,7 @@ export async function handleReopen(
     refuse(result.reason, result.refusal, result.remedy);
     return;
   }
-  reportOutcome("Reopened", [`Work unit: ${target}`, `Meta:      ${result.metaPath}`], result.outcome);
+  reportOutcome("Reopened", [`Design unit: ${target}`, `Meta:        ${result.metaPath}`], result.outcome);
 }
 
 // ---------------------------------------------------------------------------
@@ -1357,9 +1397,10 @@ export async function handleAbandon(
   if (!plan.legal) {
     refuse(
       state === "nonexistent"
-        ? `\`${target}\` is not a known work unit.`
-        : `\`abandon\` cannot act on a \`${state}\` work unit — withdraw an unmerged \`Integrating\` WU with \`arc reopen\` first; `
-          + `post-merge backout is a new origin-linked work unit.`,
+        ? `\`${target}\` is not a known design unit.`
+        : `\`abandon\` cannot act on a \`${state}\` design unit — `
+          + "withdraw an unmerged `Integrating` design unit with `arc reopen` first; "
+          + `post-merge backout is a new origin-linked design unit.`,
     );
     return;
   }
@@ -1393,9 +1434,9 @@ export async function handleAbandon(
     refuse(result.reason);
     return;
   }
-  const abandonedLines = [`Work unit: ${target}`];
+  const abandonedLines = [`Design unit: ${target}`];
   if (retirementCleanupRequired(result.lifecycle)) {
-    abandonedLines.push(`Cleanup:   after landing — \`arc teardown ${target}\``);
+    abandonedLines.push(`Cleanup:     after landing — \`arc teardown ${target}\``);
   }
   reportOutcome("Abandoned", abandonedLines, result.outcome);
 }
@@ -1453,10 +1494,10 @@ export async function handleArchive(
     return;
   }
   for (const warning of result.warnings) p.log.warn(warning);
-  const lines = [`Work unit: ${target}`, `Archive:   ${result.destination.toDir}`];
-  if (result.cohortSwept !== null) lines.push(`Cohort:    ${result.cohortSwept} (last member shipped)`);
+  const lines = [`Design unit: ${target}`, `Archive:     ${result.destination.toDir}`];
+  if (result.cohortSwept !== null) lines.push(`Cohort:      ${result.cohortSwept} (last member shipped)`);
   if (result.nestedParentSwept !== null) {
-    lines.push(`Cohort:    ${result.nestedParentSwept} (nested parent — last member shipped)`);
+    lines.push(`Cohort:      ${result.nestedParentSwept} (nested parent — last member shipped)`);
   }
   if (result.continuation !== undefined) {
     p.log.warn(`Workspace close failed (${result.continuation.reason}); run \`arc user close ${target}\`.`);
@@ -1523,14 +1564,14 @@ function reportTeardownResult(
   const liveHusk = result.worktreeRemoved === null ? result.husk : null;
   const lines = [
     ...(options.leadingLines ?? []),
-    `Branch:    ${branchLine}`,
+    `Branch:      ${branchLine}`,
     ...(liveHusk === null
-      ? [`Worktree:  ${result.worktreeRemoved ?? "(none — in-place)"}`]
+      ? [`Worktree:    ${result.worktreeRemoved ?? "(none — in-place)"}`]
       : [
-          `Husk:      ${liveHusk.worktreePath} (detached; physical removal deferred)`,
-          `Marker:    ${liveHusk.stamped ? "stamped" : "externally managed"}`,
+          `Husk:        ${liveHusk.worktreePath} (detached; physical removal deferred)`,
+          `Marker:      ${liveHusk.stamped ? "stamped" : "externally managed"}`,
         ]),
-    `Prune:     ${result.pruned ? "done" : "skipped"}`,
+    `Prune:       ${result.pruned ? "done" : "skipped"}`,
   ];
   p.note(lines.join("\n"), liveHusk === null ? options.tornDownTitle : options.huskedTitle);
   if (liveHusk?.stamped === true) {
@@ -1581,7 +1622,7 @@ export async function handleTeardown(
   const branchArg = input.branch;
   if (branchArg !== undefined && branchArg !== "") {
     if (wuName) {
-      refuse("`arc teardown --branch <branch>` cannot also take a work-unit name.");
+      refuse("`arc teardown --branch <branch>` cannot also take a design-unit name.");
       return;
     }
     if (input.husk !== undefined) {
@@ -1681,7 +1722,7 @@ export async function handleTeardown(
       ? "(already reaped)"
       : `${result.branch} ${describeBranchDeletion(result)}`;
   reportTeardownResult(result, branchLine, {
-    leadingLines: [`Work unit: ${wuName}`],
+    leadingLines: [`Design unit: ${wuName}`],
     tornDownTitle: "Torn down",
     huskedTitle: "Worktree husked",
     primaryWorktreePath: await resolvePrimaryWorktreePath(exec),
@@ -1713,7 +1754,7 @@ export async function handleSetClass(workClass: string, slug?: string, context?:
   if (executor.store === undefined) { refuse("The lifecycle executor has no operational store binding."); return; }
   const result = await runSetClass({ cwd: base.cwd, store: executor.store }, { name: input.slug, workClass: input.workClass });
   if (result.status === "rejected") { refuse(result.reason, result.refusal); return; }
-  p.note(`Work unit: ${result.name}\nClass: ${result.workClass}`, "Class set");
+  p.note(`Design unit: ${result.name}\nClass: ${result.workClass}`, "Class set");
   p.outro("Done.");
 }
 
@@ -1745,7 +1786,7 @@ export async function handleSetStage(
     return;
   }
   const lines = [
-    `Work unit:        ${slug}`,
+    `Design unit:      ${slug}`,
     `Current Workflow: ${result.stage}`,
   ];
   if (result.advanced) lines.push("Next Action:      [begin current workflow]");
@@ -1804,7 +1845,7 @@ export async function handleFinalizeStage(
     refuse(result.reason, result.refusal);
     return;
   }
-  const lines = [`Work unit:   ${slug}`, `Fire-point:  ${result.firePoint}`];
+  const lines = [`Design unit: ${slug}`, `Fire-point:  ${result.firePoint}`];
   if (result.workClass !== null) lines.push(`Class:       ${result.workClass}`);
   if (result.taskList !== null) lines.push(`Task List:   ${result.taskList}`);
   if (result.nextAction !== null) lines.push(`Next Action: ${result.nextAction}`);
@@ -1818,7 +1859,7 @@ export async function handleFinalizeStage(
 // ---------------------------------------------------------------------------
 
 /**
- * `arc repoint-design <event>` — advance the current work unit's `Design`
+ * `arc repoint-design <event> [slug]` — advance the named or current design unit's `Design`
  * pointer at a planning moment: `draft-created` (`[none] → draft-<name>.md`) or
  * `spec-finalized` (`draft-<name>.md → spec-<name>.md`), fired by the
  * `draft-design` / `create-spec` workflows so the field tracks the authoritative
@@ -1830,12 +1871,14 @@ export async function handleFinalizeStage(
  */
 export async function handleRepointDesign(
   event: string | undefined,
+  slug: string | undefined,
+  options: { auditDraft?: boolean; auditedDraftVersion?: string },
   context?: InteractionContext,
 ): Promise<void> {
-  p.intro("arc repoint-design");
+  if (!options.auditDraft) p.intro("arc repoint-design");
   const input = parseLifecycleCommand(
     RepointDesignCommandInputSchema,
-    { event: event?.trim() },
+    { event: event?.trim(), slug: slug?.trim(), auditDraft: options.auditDraft, auditedDraftVersion: options.auditedDraftVersion },
     ["repoint-design"],
   );
   if (input === null) return;
@@ -1843,22 +1886,44 @@ export async function handleRepointDesign(
   if (base === null) return;
 
   const { executor } = await buildExecutor(base);
-  const owner = await resolveStageWorkUnit(base, executor.store, "repoint-design");
+  const owner = input.slug === undefined
+    ? await resolveStageWorkUnit(base, executor.store, "repoint-design")
+    : await resolveNamedRepointOwner(executor.store, input.slug);
   if (owner === null) return;
-  const slug = owner.name;
-
+  if (input.auditDraft) {
+    if (executor.store === undefined) {
+      refuse("A readable ARC store is required to audit the stored draft.");
+      return;
+    }
+    const audit = await readRepointDraftAudit(executor.store, owner);
+    if (audit.status === "refused") refuse(audit.refusal.condition, audit.refusal);
+    else process.stdout.write(`${JSON.stringify({ draft: audit.result })}\n`);
+    return;
+  }
   const currentDesign = usesOffBranchState(executor.store) ? undefined
-    : parseMetaRecord(await readFile(materializeActiveMetaPath(base.cwd, slug), "utf8")).design;
+    : parseMetaRecord(await readFile(materializeActiveMetaPath(base.cwd, owner.name), "utf8")).design;
 
-  const result = await runRepointDesign(executor, { owner, event: input.event, currentDesign });
+  const auditedDraftVersion = input.auditedDraftVersion === "absent" ? null : input.auditedDraftVersion;
+  const result = await runRepointDesign(executor, { owner, event: input.event, currentDesign, auditedDraftVersion });
   if (result.status === "rejected") {
     refuse(result.reason, result.refusal);
     return;
   }
   p.note(
-    [`Work unit: ${slug}`, `Design:    ${result.design}`, `Meta:      ${result.metaPath}`,
-      ...(result.removedDraft === undefined ? [] : [`Removed:   ${result.removedDraft}`])].join("\n"),
+    [`Design unit: ${owner.name}`, `Design:      ${result.design}`, `Meta:        ${result.metaPath}`,
+      ...(result.removedDraft === undefined ? [] : [`Removed:     ${result.removedDraft}`])].join("\n"),
     "Design repointed",
   );
   p.outro("Done.");
+}
+
+async function resolveNamedRepointOwner(store: Store | undefined, slug: string): Promise<OwnerIdentity | null> {
+  if (store === undefined) { refuse("A readable ARC store is required to select a design unit by slug."); return null; }
+  const read = await readWorkUnit(store, slug);
+  if (read.status === "refused") { refuse(read.refusal.condition, read.refusal); return null; }
+  if (read.result.placement?.kind !== "active") {
+    refuse(`\`${slug}\` has no active design unit to repoint. Start its stub or name an active design unit.`);
+    return null;
+  }
+  return read.result.reference.owner;
 }

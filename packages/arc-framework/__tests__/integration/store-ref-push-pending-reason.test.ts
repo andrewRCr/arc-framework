@@ -26,7 +26,7 @@ describe.each(["default", "separate"] as const)("pending publication reasons in 
       { action: "put", reference: personal, expected: document.version, content: "Pending personal.\n" },
     ], provenance }));
     const inbox = RecordReferenceSchema.parse({ owner: { type: "project", name: "project" }, kind: "project-inbox/inbox" });
-    const content = "# Atomic Inbox\n\n## Inbox\n\nIndependent of the pending end.\n";
+    const content = "# Project Inbox\n\n## Inbox\n\nIndependent of the pending end.\n";
     success(await h.b.store.write({ action: "put", reference: inbox, expected: null, content, provenance }));
     const live = expandStoredPath(made.reference).ref, history = live.replace("refs/arc/", "refs/arc/history/");
     const personalRef = expandStoredPath(personal).ref, barrier = createManualStepBarrier();

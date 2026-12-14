@@ -5,7 +5,7 @@ import { boundWorkUnitSubject } from "../../helpers/store/bound-checkout.js";
 import { createRetirementHarness } from "../../helpers/store/retirement-harness.js";
 
 const workflow = readFileSync(
-  new URL("../../../arc/system/workflows/arc/work-unit-lifecycle/deactivate-work-unit.md", import.meta.url),
+  new URL("../../../arc/system/workflows/arc/design-unit-lifecycle/deactivate-design-unit.md", import.meta.url),
   "utf8",
 );
 
@@ -22,7 +22,7 @@ it.each(["Abandon with history loss", "Move the work to a successor"])(
     const abandonSteps = workflow.slice(workflow.indexOf("## Steps (Case A-delete"), workflow.indexOf("## Case B —"));
     expect(selected?.replace(/\s+/gu, " ")).toMatch(/\bA-delete\b/u);
     const route = [sharedIntro, selected?.split("\n\n")[0], sharedEnding, abandonSteps].join("\n");
-    const firstAction = route.match(/\barc\s+reopen\b|\breopen-work-unit\b|\bgh pr close\b|\barc abandon\b/u)?.[0];
+    const firstAction = route.match(/\barc\s+reopen\b|\breopen-design-unit\b|\bgh pr close\b|\barc abandon\b/u)?.[0];
 
     expect(firstAction, "First PR or retirement action for the Integrating source").toMatch(/reopen/u);
   },

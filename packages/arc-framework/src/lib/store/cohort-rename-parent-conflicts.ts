@@ -230,7 +230,8 @@ function describeConflict(conflict: ParentConflict): string {
 }
 
 function describeOwner(reference: RecordReference): string {
-  return `${reference.kind === "cohort/document" ? "cohort" : "work unit"} ${reference.owner.name} (UID ${ownerUid(reference)})`;
+  return `${reference.kind === "cohort/document" ? "cohort" : "design unit"} `
+    + `${reference.owner.name} (UID ${ownerUid(reference)})`;
 }
 
 function ownerUid(reference: RecordReference): string {

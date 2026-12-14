@@ -15,16 +15,16 @@ const exec: GitExec = async () => ({ stderr: "", stdout:
 
 describe("inbox addresses", () => {
   it("projects the project inbox to its existing repository-relative surface", () => {
-    expect(resolveArcPath({ kind: "inbox", scope: { kind: "project"}})).toBe(".arc/backlog/ATOMIC-INBOX.md");
+    expect(resolveArcPath({ kind: "inbox", scope: { kind: "project"}})).toBe(".arc/backlog/INBOX.PROJECT.md");
   });
 
   it.each([primary, linked])("materializes the identity inbox under the selected global root from %s", async (cwd) => {
     const resolver = await resolveUserSurfaceResolver({ cwd, identity, exec});
     const address = resolveArcPath({ kind: "inbox", scope: { kind: "identity", identity}});
-    expect(address).toBe(".arc/user/andrew/USER-INBOX.md");
+    expect(address).toBe(".arc/user/andrew/INBOX.USER.md");
     // The existing working-memory path establishes the selected repository root without guessing Git topology.
     const root = dirname(dirname(dirname(dirname(resolver.workingMemoryPath))));
-    expect(materializeArcPath(root, address)).toBe(resolver.identityGlobalPath("USER-INBOX.md"));
-    expect(materializeArcPath(root, address)).toBe(join(primary, ".arc/user/andrew/USER-INBOX.md"));
+    expect(materializeArcPath(root, address)).toBe(resolver.identityGlobalPath("INBOX.USER.md"));
+    expect(materializeArcPath(root, address)).toBe(join(primary, ".arc/user/andrew/INBOX.USER.md"));
   });
 });

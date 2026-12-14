@@ -70,7 +70,7 @@ export async function runUserInboxMutation(
           },
         };
       }
-      throw new Error("USER-INBOX is missing.");
+      throw new Error("INBOX.USER is missing.");
     }
     const result = mutateInboxEntries(content, options.mutations);
     return {
@@ -103,7 +103,7 @@ export async function removeCurrentInboxEntry(
     try {
       sourceDigest = inboxEntrySourceDigest(content, options.title);
     } catch (error) {
-      if (error instanceof Error && error.message.startsWith("Missing USER-INBOX entry")) {
+      if (error instanceof Error && error.message.startsWith("Missing INBOX.USER entry")) {
         return { result: { removed: false } };
       }
       throw error;
@@ -120,7 +120,7 @@ export async function unmarkCurrentInboxEntry(
   dependencies: UserInboxMutationDependencies = {},
 ): Promise<{ changed: boolean; postImage: UserInboxPostImage }> {
   const transaction = await withLockedUserInbox(options, ({ content }) => {
-    if (content === null) throw new Error("USER-INBOX is missing.");
+    if (content === null) throw new Error("INBOX.USER is missing.");
     const entry = inspectInboxEntry(content, options.title);
     if (!entry.executeBound) return { result: { changed: false } };
     const result = mutateInboxEntries(content, [{

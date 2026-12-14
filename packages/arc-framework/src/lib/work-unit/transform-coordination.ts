@@ -96,7 +96,7 @@ export function findIntegratingDependentAdvisories(
       origin,
       ...(partition.writablePath === undefined ? {} : { writablePath: partition.writablePath }),
       text:
-        `Work unit \`${partition.dependent}\` is Integrating with a live \`Depends On\` edge to \`${origin}\`. `
+        `Design unit \`${partition.dependent}\` is Integrating with a live \`Depends On\` edge to \`${origin}\`. `
         + "Coordinate before transforming the origin; this transform will not mutate that dependent.",
     }));
 }

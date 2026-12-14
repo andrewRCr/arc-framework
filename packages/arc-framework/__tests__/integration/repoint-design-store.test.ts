@@ -65,7 +65,7 @@ async function resolveConflict(store: TestStore, reference: RecordReference): Pr
 describe("repoint-design spec-finalized over the ref backend", () => {
   it("distinguishes spec finalization from the stage command in the pause workflow", async () => {
     const workflow = await readFile(
-      new URL("../../arc/system/workflows/arc/work-unit-lifecycle/park-work-unit.md", import.meta.url), "utf8",
+      new URL("../../arc/system/workflows/arc/design-unit-lifecycle/park-design-unit.md", import.meta.url), "utf8",
     );
     const intro = workflow.split("## Steps")[0];
     expect(intro).toMatch(/`arc set-stage`[^.]*\brefuses\b[^.]*\bresumes\b/u);

@@ -22,7 +22,7 @@ it("joins with CLI-selected identity, invokes the bound pull and reports designa
   await mkdir(join(cwd, ".arc/system"), { recursive: true });
   await writeFile(join(cwd, ".arc/system/arc-config.yml"), "pm.mode: none\n");
   const h = createLifecycleHarness(); h.store.environment.identity = "alice";
-  const existingInbox = await h.seed(personalReference("personal/inbox", undefined, "alice"), "# USER-INBOX\n\nSelected Alice\n");
+  const existingInbox = await h.seed(personalReference("personal/inbox", undefined, "alice"), "# User Inbox\n\nSelected Alice\n");
   const pull = vi.spyOn(h.store, "pull").mockImplementation(async () => {
     const record = await h.store.read({ reference: personalReference("personal/inbox", undefined, "alice") });
     if (record.status !== "ok") throw new Error(record.refusal.condition);

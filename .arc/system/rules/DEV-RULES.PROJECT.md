@@ -235,6 +235,9 @@ non-final paragraph lines below 75 columns when the next word would fit within 1
   author or team perspective, never a transcript of human-AI interaction. "Approved after review", "Pending
   review", "Decided to defer this" — not "The user approved the approach", "Pending user review".
 
+- **Spelled-out terms**: `DU`, like `WU`, is internal shorthand only. User-facing surfaces (shipped prose and CLI
+  output) spell out "design unit", or say "work item" where either a design unit or an Errand is meant.
+
 - **Reference-style links**: Prefer reference-style links for cross-file references, with the definitions collected
   after one trailing `---` per file — the separator doubles as the EOF indicator, since link definitions render
   invisibly. Names are lowercase, descriptive, hyphenated (`[dev-rules]`); short links (same directory or one level
@@ -295,7 +298,7 @@ in-flight, or what's coming.
 **Internal-dev-facing** — read only by people developing ARC:
 
 - this repository's own filled-in copy of a configurable file: `.arc/system/rules/DEV-RULES.PROJECT.md` (this file),
-  `.arc/reference/QUICK-REFERENCE.md`, `.arc/reference/briefs/AGENT-BRIEF.PROJECT.md`, and
+  `.arc/reference/QUICK-REFERENCE.md`, `.arc/reference/agent-briefs/AGENT-BRIEF.PROJECT.md`, and
   `.arc/reference/PROJECT-PRD.md`
 - what the recipe does not install: the ADRs in `.arc/reference/adr/`, the project strategies in
   `.arc/reference/strategies/project/`, `.arc/active/**`, `.arc/backlog/**`, `.arc/user/**`, and any `notes-*.md`

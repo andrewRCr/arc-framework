@@ -45,7 +45,7 @@ describe("runStatusUserView", () => {
     expect(result.output).toContain("| in-flight-awareness | Active | Heavy | —          | agile-parallelism |");
     // No ready WUs injected — the Ready section renders its empty note.
     expect(result.output).toContain("## Ready");
-    expect(result.output).toContain("No ready work units for `andrew`.");
+    expect(result.output).toContain("No ready design units for `andrew`.");
   });
 
   it("merges the local ready slice into a Ready section alongside In Flight", async () => {
@@ -190,7 +190,7 @@ describe("runStatusUserView", () => {
     });
 
     expect(result.source).toBe("rendered");
-    expect(result.output).toContain("No in-flight work units for `andrew`.");
+    expect(result.output).toContain("No in-flight design units for `andrew`.");
     expect(result.output).toContain("| ready-thing | Heavy");
   });
 

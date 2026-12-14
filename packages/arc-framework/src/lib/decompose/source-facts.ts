@@ -32,7 +32,7 @@ export function deriveDecomposeSource(input: DecomposeOriginRecords): DecomposeR
   const sourceKind = sourceKindFor(primary, meta.result.state);
   if (sourceKind === null) return { status: "refused", reason: "origin-state",
     class: primary.placement?.kind === "completed" ? "terminal" : "recoverable", locus: "State",
-    remedy: { text: primary.placement?.kind === "completed" ? "Archived work units cannot begin a cut."
+    remedy: { text: primary.placement?.kind === "completed" ? "Archived design units cannot begin a cut."
       : `Run ${renderV3DecomposeArgv(["arc", "reopen", owner.name])} for an Integrating origin, then ${renderV3DecomposeArgv(["arc", "deactivate", owner.name])} for a retirement; or ${renderV3DecomposeArgv(decomposeDiscardArgv(owner.name))} to discard an in-flight cut.` } };
   const profile = decomposePlanningProfile(input, meta.result);
   if (profile.status === "refused") return profile;

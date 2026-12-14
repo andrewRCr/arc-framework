@@ -20,7 +20,9 @@ export function createTaskCloseOperations(ids: readonly string[], resolveContext
     get retryArgs() { return selected.length === 0 ? ["--close"] : [`--close=${selected.join(",")}`]; },
     precheck: async () => {
       const ctx = await resolveContext();
-      if (ctx === null) return { status: "refused", check: "current-work-unit", reason: "The current work unit does not resolve.", remedy: { text: "Run session-init to select the current work unit." } };
+      if (ctx === null) return { status: "refused", check: "current-work-unit",
+        reason: "The current design unit does not resolve.",
+        remedy: { text: "Run session-init to select the current design unit." } };
       const result = await prepareTaskClose(ctx, { ids }, { precommit: true });
       if (result.status === "refused") return { status: "refused", check: result.code, reason: result.reason,
         remedy: result.code === "unsupported" ? { text: releaseCloseStep() } : result.remedy };
@@ -30,7 +32,8 @@ export function createTaskCloseOperations(ids: readonly string[], resolveContext
     },
     close: async () => {
       const ctx = await resolveContext();
-      if (ctx === null) return { status: "refused", reason: "The current work unit no longer resolves.", remedy: continuation };
+      if (ctx === null) return { status: "refused", reason: "The current design unit no longer resolves.",
+        remedy: continuation };
       const result = await runTaskClose(ctx, { ids: selected, refreshed });
       if (result.status === "closed") report(result);
       return result.status === "refused" ? result : { status: "closed" };

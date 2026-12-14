@@ -116,7 +116,7 @@ function workUnitPlan(row: DerivedCheckoutRow, subject: DerivedWorkUnitSubject):
     return refusal({
       row,
       reason: "locus-unresolved",
-      message: "The current work-unit checkout has no complete workflow/session projection.",
+      message: "The current design-unit checkout has no complete workflow/session projection.",
     });
   }
   return HandoffLocusPlanSchema.parse({

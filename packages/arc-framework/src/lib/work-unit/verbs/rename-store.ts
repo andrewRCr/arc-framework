@@ -247,9 +247,11 @@ async function holderBranch(ctx: StoreRenameContext, holder: string | null): Pro
 }
 function keptLocalBranch(subject: StoreRenameSubject, link: BranchLink, ownership: StoreResult<LookupResult> | undefined, target: string): RenameKeptBranch {
   const owner = subject.primary.reference.owner;
-  if (owner.type !== "work-item" || owner.uid === undefined) throw new Error("A branch catch-up requires the selected work-unit UID.");
+  if (owner.type !== "work-item" || owner.uid === undefined) throw new Error(
+    "A branch catch-up requires the selected design-unit UID.",
+  );
   return { branch: link.ref, reason: branchOwnershipReason(ownership), catchUp: {
-    text: "Run the rename again on the machine holding this work unit's checkout to move its branch.",
+    text: "Run the rename again on the machine holding this design unit's checkout to move its branch.",
     argv: ["arc", "rename", owner.uid, target],
   } };
 }
@@ -309,7 +311,8 @@ function catchUpPushRemedy(cwd: string, branch: BranchRename): Remedy {
     argv: ["git", "-C", cwd, "push", "-u", "origin", branch.newBranch] };
 }
 function storePreservationRemedy(branch: BranchRename): string {
-  return `If these commits belong to this work unit, run git fetch origin +refs/heads/${branch.oldBranch}:refs/remotes/origin/${branch.oldBranch}, `
+  return `If these commits belong to this design unit, run git fetch origin `
+    + `+refs/heads/${branch.oldBranch}:refs/remotes/origin/${branch.oldBranch}, `
     + `merge refs/remotes/origin/${branch.oldBranch} into ${branch.newBranch}, then delete ${branch.oldBranch} after preserving them. `
     + "If the branch belongs to another holder, leave it in place. Retry the rename to finish while keeping the old remote branch.";
 }

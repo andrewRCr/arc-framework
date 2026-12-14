@@ -274,7 +274,7 @@ it("names the ways to get a review vehicle and completes preparation after marke
   const h = await fixture();
   await unlink(resolveWorktreeMarkerPath(h.cwd));
   const version = lifecycleSuccess(await h.store.version());
-  expect(await h.run()).toMatchObject({ error: { code: "invalid-input", message: expect.stringContaining("work unit or Errand") },
+  expect(await h.run()).toMatchObject({ error: { code: "invalid-input", message: expect.stringContaining("work item") },
     remedy: { text: expect.stringContaining("arc errand open"), argv: ["arc", "review", "local", "prepare", "-"], stdin: h.request } });
   expect(lifecycleSuccess(await h.store.version())).toBe(version);
   await h.occupy("chore/repair", { kind: "errand", slug: "repair", claimId: h.claimId });

@@ -142,7 +142,7 @@ describe.each([["shipped", PKG_ARC_DIR], ["project", ARC_DIR]])("%s setup refere
 
   it("describes in-flight records as selected by the checkout's view and pins", async () => {
     const readme = await readFile(join(root, "README.md"), "utf8");
-    const membership = readme.split(/\r?\n/u).find(line => line.includes("in-flight/<wu>/"));
+    const membership = readme.split(/\r?\n/u).find(line => line.includes("in-flight/<slug>/"));
     expect(membership).toMatch(/\bview\b.*\bpins\b/iu);
   });
 
@@ -310,7 +310,7 @@ describe("framework sync (self-hosting drift check)", () => {
       "system/methods/review-triage.md",
       "system/methods/validate-criteria.md",
       "system/workflows/arc/supplemental/run-errand.md",
-      "system/workflows/arc/work-unit-lifecycle/integrate-work-unit.md",
+      "system/workflows/arc/design-unit-lifecycle/integrate-design-unit.md",
     ];
 
     for (const path of paths) {

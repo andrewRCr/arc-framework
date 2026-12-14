@@ -69,7 +69,7 @@ it.each(cases.flatMap(test => [false, true].map(second => ({ ...test, second }))
 it.each([false, true].flatMap(second => [false, true].map(operand => ({ second, operand }))))(
   "reconcile uses its exact checkout owner through the clash, second=$second, operand=$operand", async test => {
     const { f, h, store, records } = await fixture(test.second);
-    const result = await repairCli(f, ["wu", "reconcile", ...(test.operand ? ["example"] : []), "--json"], { store });
+    const result = await repairCli(f, ["design-unit", "reconcile", ...(test.operand ? ["example"] : []), "--json"], { store });
     expect(result.exitCode ?? 0, result.stdout + result.stderr).toBe(0);
     expect(result.result).toMatchObject({ status: "clean", slug: "example",
       dependency: { before: [test.second ? "other-dependency" : "first-dependency"] } });

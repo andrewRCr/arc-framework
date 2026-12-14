@@ -78,7 +78,9 @@ async function replace(input: StorePromotionOptions, source: OrdinaryErrandRecor
   const inherited = basis.links?.branches?.find((link) => link.repository === options.repository && workBranchName(link.ref) === source.branch);
   if (inherited === undefined) return refused("The Errand's exact repository-qualified branch link is missing.");
   await options.exec("git", ["check-ref-format", "--branch", branch], { cwd: options.cwd });
-  if (await localBranchExists(options, branch)) return refused(`The target branch ${branch} already exists; choose another work-unit name or type.`);
+  if (await localBranchExists(options, branch))
+    return refused(`The target branch ${branch} already exists;`
+    + ` choose another design-unit name or type.`);
   const tip = CommitShaSchema.parse((await options.exec("git", ["--no-replace-objects", "rev-parse", "--verify", `refs/heads/${source.branch}^{commit}`],
     { cwd: options.cwd, objectAccess: "local-only" })).stdout.trim());
   const reference = RecordReferenceSchema.parse({ ...basis.reference, kind: "work-item/meta", owner: { ...basis.reference.owner, name: options.name } });

@@ -1,4 +1,4 @@
-/** USER-INBOX captures selected by the work unit their `WU_Target` line names. */
+/** INBOX.USER captures selected by the work unit their `WU_Target` line names. */
 
 import { describe, expect, it } from "vitest";
 
@@ -117,7 +117,7 @@ describe("listInboxEntriesNamingTarget", () => {
 
     expect(listing.entries).toEqual([{ title: "Readable", section: "Work Unit", held: false }]);
     expect(listing.diagnostics).toEqual([
-      "USER-INBOX Work Unit entry missing bold title: ### `[ ]` missing bold title",
+      "INBOX.USER Work Unit entry missing bold title: ### `[ ]` missing bold title",
       "A line naming seam-lifecycle sits outside any readable inbox entry: - `WU_Target: seam-lifecycle`",
     ]);
   });

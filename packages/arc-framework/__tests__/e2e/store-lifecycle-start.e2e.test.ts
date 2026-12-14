@@ -38,7 +38,7 @@ it("cold-starts on the protected base with one Planning primary and ignored chec
 
   const started = await h.run(["start", "--here", "--yes"]);
 
-  expectLifecycleResult(started, 0, /Cold-started[\s\S]*Work unit:\s+main/u);
+  expectLifecycleResult(started, 0, /Cold-started[\s\S]*Design unit:\s+main/u);
   const subject = await expectPlanningClaim(h.repo, h.repo, "main");
   expect(await readLifecycleInventory(h.repo)).toMatchObject([{ reference: { kind: "work-item/meta",
     owner: { name: "main", uid: subject.uid } }, fields: { state: "Planning" } }]);
@@ -101,8 +101,8 @@ it("requires a name on detached HEAD and cold-starts there after a corrupt marke
 }, LIFECYCLE_TIMEOUT_MS);
 
 it.each([
-  { holder: "held work unit", message: /work unit 'reserved'[\s\S]*current name/iu },
-  { holder: "former name", message: /work unit 'renamed'[\s\S]*former name/iu },
+  { holder: "held work unit", message: /design unit 'reserved'[\s\S]*current name/iu },
+  { holder: "former name", message: /design unit 'renamed'[\s\S]*former name/iu },
   { holder: "Errand", message: /Errand 'reserved'[\s\S]*current name/iu },
 ])("refuses a name held by a $holder and starts under an available name", async ({ holder, message }) => {
   const h = await lifecycleRepository();

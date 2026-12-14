@@ -129,7 +129,7 @@ happened, never from its own estimate of how far it was influenced. The first ca
   folding. The runner is `author`.
 - **Separation failure.** The caller's inputs carried author conclusions, suspected weak spots, preferred fixes, or
   self-verification claims. The runner is `separation-failure`: the check ran with the author's reasoning in view.
-- **Incidental exposure.** The agent loaded author-side session files itself, such as the work unit's session context
+- **Incidental exposure.** The agent loaded author-side session files itself, such as the design unit's session context
   or a personal WORKING-MEMORY during compaction recovery or session init. The runner is `independent`, and
   `verdict` names each file loaded. Nothing those files assert counts as verified; every claim is still checked at
   source.

@@ -275,7 +275,7 @@ describe("recovery-audit wire compatibility", () => {
     const ready = await runArcNoTty(["recover", "audit"], fixture.cwd);
     expect(ready.exitCode, ready.stderr).toBe(0);
     expect(ready.stdout).toMatch(/^recover-audit: ready\nCheckout: /u);
-    expect(ready.stdout).toContain("Resume: process-task-loop for work unit ");
+    expect(ready.stdout).toContain("Resume: process-task-loop for design unit ");
     expect(ready.stdout).not.toContain("Recovery stopped");
     expect(Buffer.byteLength(ready.stdout)).toBeLessThanOrEqual(2048);
   });

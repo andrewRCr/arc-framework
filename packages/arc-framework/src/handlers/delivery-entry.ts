@@ -178,7 +178,7 @@ export async function inspectActiveRepositoryDeliveryEntry(
   const exec = invocation.exec ?? createGitExec(interaction?.subprocess);
   const bound = resolveReviewInvocation({ ...invocation, cwd, exec });
   const active = raiseNativeResolutionRefusal(await resolveActiveWu({ cwd, store: bound.store, projectId: bound.projectId }));
-  if (active.status !== "resolved" || active.name === "") throw new Error("Active work unit unavailable");
+  if (active.status !== "resolved" || active.name === "") throw new Error("Active design unit unavailable");
   let taskListPath: string;
   if (bound.store.capabilities.stateOffBranch) {
     const stored = unwrapReviewRecordResult(bound.store, await readStoredDeliveryEntryInput(cwd, bound.store, active.name, bound.workItem));

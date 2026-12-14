@@ -9,7 +9,7 @@ const inbox = personalReference("personal/inbox"), memory = personalReference("p
 const content = "# Inbox\n\n## Work Unit\n\n### **Remove me**\n\nA capture.\n\n### **Keep me**\n\nOther prose.\n";
 it("reads and mutates the selected in-repo record when caller filesystem reads have no copy", async () => {
   const h = await personalFixture();
-  await h.plant("USER-INBOX.md", content);
+  await h.plant("INBOX.USER.md", content);
   const io = { ...createUserIOContext(), exec: h.exec, readFile: async () => { throw Object.assign(new Error("Caller has no workspace copy"), { code: "ENOENT" }); } };
   const result = await removeCurrentInboxEntry({ cwd: h.root, io, identity: "andrew", store: h.store, title: "Remove me" });
   expect(result).toMatchObject({ removed: true, postImage: { state: "present", content: expect.stringContaining("Keep me") } });
@@ -24,7 +24,7 @@ it("user add seeds the selected in-repo Store rather than the caller's direct wr
   expect(lifecycleSuccess(await h.store.read({ reference: memory })).content).toBe("# Seed memory\n");
 });
 it("recomputes a legacy title removal after another writer advances its version", async () => {
-  const h = await personalFixture(); await h.plant("USER-INBOX.md", content);
+  const h = await personalFixture(); await h.plant("INBOX.USER.md", content);
   const write = h.store.write.bind(h.store);
   let advanced = false;
   vi.spyOn(h.store, "write").mockImplementation(async input => {
@@ -41,7 +41,7 @@ it("recomputes a legacy title removal after another writer advances its version"
   expect(lifecycleSuccess(await h.store.read({ reference: inbox })).content).toBe(result.postImage.content);
 });
 it("refuses persistent version contention without dropping the capture", async () => {
-  const h = await personalFixture(); await h.plant("USER-INBOX.md", content);
+  const h = await personalFixture(); await h.plant("INBOX.USER.md", content);
   vi.spyOn(h.store, "write").mockImplementation(async input => ({ status: "refused", refusal: { code: "version-conflict", class: "recoverable", records: [input.reference],
     condition: "Another writer keeps advancing this record.", remedy: { text: "Retry once the other writer finishes." } } }));
   await expect(removeCurrentInboxEntry({ cwd: h.root, io: { ...createUserIOContext(), exec: h.exec }, identity: "andrew", store: h.store, title: "Remove me" }))
@@ -59,7 +59,7 @@ it("legacy reconcile reads and writes the selected Store instead of different ca
   await writeFile(join(h.root, ".arc/system/arc-config.yml"), "branch.base: main\nbranch.protection: partial\n");
   await writeTransitionRecord(h.root, LineageRecordSchema.parse({ schemaVersion: 2, origin: { name: "former" }, kind: "rename", successors: [{ name: "current" }], incoming: [] }));
   await h.exec("git", ["add", ".arc/system"]); await h.exec("git", ["commit", "-m", "Record rename authority"]);
-  await h.plant("USER-INBOX.md", "# Caller filesystem inbox\n");
+  await h.plant("INBOX.USER.md", "# Caller filesystem inbox\n");
   await h.plant("WORKING-MEMORY.md", "# Caller filesystem memory\n");
   await h.exec("git", ["checkout", "-b", "feat/dependent"]);
   await h.plant("dependent/SESSION-NOTES.md", "# Caller filesystem session context\n");
@@ -67,10 +67,10 @@ it("legacy reconcile reads and writes the selected Store instead of different ca
   const memoryBytes = "# Memory\n\nThe former workflow remains useful prose.\n";
   const sessionBytes = "# Session context\n\nThe former note stays advisory.\n";
   const read = h.ports.fs.readFile, write = h.ports.fs.writeFile;
-  h.ports.fs.readFile = path => path === h.path("USER-INBOX.md") ? Promise.resolve(selectedInbox)
+  h.ports.fs.readFile = path => path === h.path("INBOX.USER.md") ? Promise.resolve(selectedInbox)
     : path === h.path("WORKING-MEMORY.md") ? Promise.resolve(memoryBytes)
     : path === h.path("dependent/SESSION-NOTES.md") ? Promise.resolve(sessionBytes) : read(path);
-  h.ports.fs.writeFile = (path, value) => { if (path === h.path("USER-INBOX.md")) { selectedInbox = value; return Promise.resolve(); } return write(path, value); };
+  h.ports.fs.writeFile = (path, value) => { if (path === h.path("INBOX.USER.md")) { selectedInbox = value; return Promise.resolve(); } return write(path, value); };
   const storeWrite = h.store.write.bind(h.store);
   let competing = true;
   vi.spyOn(h.store, "write").mockImplementation(async input => {

@@ -461,10 +461,10 @@ describe("parseMetaFile — formatting tolerance", () => {
     const content = metaFileBody({
       state: "Integrating",
       branch: "technical/foo",
-      extra: "- **Next Action:** integrate-work-unit Step 7 — push and create PR",
+      extra: "- **Next Action:** integrate-design-unit Step 7 — push and create PR",
     });
     const parsed = parseMetaFile(content);
-    expect(parsed.nextAction).toBe("integrate-work-unit Step 7 — push and create PR");
+    expect(parsed.nextAction).toBe("integrate-design-unit Step 7 — push and create PR");
   });
 });
 

@@ -11,10 +11,10 @@ import { parseWorkflowFrontmatter } from "../../src/scripts/audit-method-trigger
 
 const root = resolve(import.meta.dirname, "../../../..");
 
-const prepareWorkflow = "system/workflows/arc/work-unit-lifecycle/prepare-work-unit.md";
+const prepareWorkflow = "system/workflows/arc/design-unit-lifecycle/prepare-design-unit.md";
 
 const workflows = {
-  integrate: "system/workflows/arc/work-unit-lifecycle/integrate-work-unit.md",
+  integrate: "system/workflows/arc/design-unit-lifecycle/integrate-design-unit.md",
   deliver: "system/workflows/arc/supplemental/deliver-stack.md",
   errand: "system/workflows/arc/supplemental/run-errand.md",
 } as const;

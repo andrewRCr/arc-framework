@@ -17,7 +17,7 @@ import type {
 export function buildActiveStatusSummary(result: ActiveStatusResult): string {
   const lines: string[] = [];
   const count = result.candidates.length;
-  const noun = count === 1 ? "work unit" : "work units";
+  const noun = count === 1 ? "design unit" : "design units";
   lines.push(`${count} active ${noun} (layout: ${result.layout}):`);
 
   if (count === 0) {
@@ -45,7 +45,7 @@ export function buildActiveSessionInitSummary(result: ActiveSessionInitResult): 
   const lines: string[] = [];
 
   if (result.resolution === "none") {
-    lines.push("No active work unit.");
+    lines.push("No active design unit.");
   } else if (result.resolution === "single") {
     lines.push(`Resolved: ${result.path ?? "(unknown)"}`);
     if (result.companions !== undefined) {

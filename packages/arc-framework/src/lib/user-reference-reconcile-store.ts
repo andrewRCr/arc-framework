@@ -62,7 +62,7 @@ async function acquireSessionContext(checkoutRoot: string, store: Store, records
   if (selected.status === "refused") return selected;
   const meta = records.find(record => sameReference(record.reference, selected.result.reference));
   if (meta?.reference.kind !== "work-item/meta") return invalid(selected.result.reference,
-    "The selected work unit is not in the acquired metadata authority. Read its current record again, then retry.");
+    "The selected design unit is not in the acquired metadata authority. Read its current record again, then retry.");
   const fields = readLifecycleMetaFields(meta);
   if (fields.status === "refused") return fields;
   return { status: "ok", result: { record: meta, surface: { path: await workUnitMetaPath(checkoutRoot, meta), content: fields.result.sessionContext ?? "" } } };

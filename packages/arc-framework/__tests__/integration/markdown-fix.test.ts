@@ -39,15 +39,15 @@ async function fixture(paths: readonly string[] = []) {
 
 it("unions present Git and full projected paths with canonical exclusions and literal deduplication", async () => {
   const projected = ".arc/active/current/[literal] # notes.md";
-  const excluded = ".arc/user/alice/nested/USER-INBOX.md";
+  const excluded = [".arc/user/alice/nested/USER-INBOX.md", ".arc/user/alice/nested/INBOX.USER.md"];
   const overlap = ".arc/active/current/notes-overlap.md";
-  const { root, io } = await fixture([projected, projected, excluded, overlap]);
+  const { root, io } = await fixture([projected, projected, ...excluded, overlap]);
   await rm(join(root, "missing.md"));
-  for (const path of [projected, overlap, excluded, "new.md", "ignored.md", ".venv-notes.md"]) await write(root, path);
+  for (const path of [projected, overlap, ...excluded, "new.md", "ignored.md", ".venv-notes.md"]) await write(root, path);
   await execa("git", ["add", "-f", "--", `:(literal)${overlap}`], { cwd: root });
   const result = await resolveMarkdownFixCorpus(root, io);
   expect(result.paths).toEqual([projected, overlap, "new.md", "tracked.md"]);
-  expect([...result.projectedPaths].sort()).toEqual([projected, excluded, overlap].sort());
+  expect([...result.projectedPaths].sort()).toEqual([projected, ...excluded, overlap].sort());
 });
 
 const fixable = "# Heading\n\nTrailing whitespace. \n";

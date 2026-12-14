@@ -24,6 +24,7 @@ and personal skills use no prefix.
 - `arc-plan` — Collaborative exploration setup: context gathering, framing questions, freeform (on-demand)
 - `arc-commit` — Atomic commit, triaging one commit or a split (during session)
 - `arc-inbox` — Route a discovered concern now when committed, or capture it for later with a candidate home
-- `arc-errand` — Run an out-of-work-unit errand now from the current session, dispatching into run-errand (during session)
+- `arc-errand` — Run an errand now, outside the current design unit, from the current session, dispatching into
+  run-errand (during session)
 - `arc-handoff` — Session handoff (end of session)
-- `arc-housekeep` — Drain the personal inbox between work units, routing each entry to its home (between sessions)
+- `arc-housekeep` — Drain the personal inbox between design units, routing each entry to its home (between sessions)

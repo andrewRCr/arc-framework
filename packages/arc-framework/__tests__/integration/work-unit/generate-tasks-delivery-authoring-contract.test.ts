@@ -119,7 +119,7 @@ describe("generate-tasks delivery authoring contract", () => {
 
       expect(memberCloseOut).toMatch(softWrappedProse("member-scope verification parent"));
       expect(memberCloseOut).toContain("— validate criteria at member scope");
-      expect(memberCloseOut).toMatch(softWrappedProse("sole terminal work-unit verification task"));
+      expect(memberCloseOut).toMatch(softWrappedProse("sole terminal design-unit verification task"));
       expect(memberCloseOut).not.toMatch(softWrappedProse("ordinary implementation parent"));
     }
   });
@@ -217,7 +217,7 @@ describe("generate-tasks delivery authoring contract", () => {
   it("teaches the member verifier shape in every shipped task-authoring reference", () => {
     const suffix = "— validate criteria at member scope";
     const references = [
-      "arc/reference/templates/arc/work-unit/template-tasks.md",
+      "arc/reference/templates/arc/design-unit/template-tasks.md",
       "arc/reference/strategies/arc/strategy-task-list-formatting.md",
     ];
 
@@ -228,7 +228,7 @@ describe("generate-tasks delivery authoring contract", () => {
       expect(installed).toBe(packaged);
       expect(packaged).toContain(suffix);
       expect(packaged).toMatch(/member(?:(?!\r?\n[ \t]*(?:>[ \t]*)?\r?\n)[\s\S])*range[\s\S]*?final[\s\S]{0,160}?(?:parent|task)/iu);
-      expect(packaged).toMatch(softWrappedPattern(/sole\s+terminal\s+work-unit\s+verification\s+task/u));
+      expect(packaged).toMatch(softWrappedPattern(/sole\s+terminal\s+design-unit\s+verification\s+task/u));
     }
   });
 });

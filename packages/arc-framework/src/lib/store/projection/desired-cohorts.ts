@@ -30,7 +30,8 @@ export async function addCurrentCohortCopies(root: ProjectionRootState, inventor
     }
     if (read.result.placement !== undefined || ParsedCohortDocumentSchema.parse(read.result.fields).parent !== (names[level - 1] ?? null)) {
       root.context.report?.({ path: root.checkout, copy: null, mark: { reason: `No live cohort ${name} has the required Parent.`,
-        remedy: { text: "Repair the work unit's Cohort field or the cohort document's Parent, then refresh again." } } });
+        remedy: { text: "Repair the design unit's Cohort field or the cohort document's Parent, then refresh again." },
+      } });
       continue;
     }
     files.set(resolveArcPath({ kind: "cohort-copy", cohort, location: { kind: "own", claim: root.claim, layoutActive: root.layoutActive } }), read.result);

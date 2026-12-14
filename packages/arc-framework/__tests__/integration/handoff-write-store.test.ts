@@ -74,7 +74,7 @@ it("checks Markdown introduced by the handoff after writing the meta and before 
   const base = "system/workflows/arc/session-lifecycle";
   for (const path of [`../../arc/${base}/session-handoff.template.md`, `../../../../.arc/${base}/session-handoff.md`]) {
     const workflow = await readFile(join(import.meta.dirname, path), "utf8");
-    const active = workflow.split("## Active-WU Handoff Format")[1]?.split("## Sync")[0] ?? "";
+    const active = workflow.split("## Active Design Unit Handoff Format")[1]?.split("## Sync")[0] ?? "";
     const afterWrite = active.split("arc handoff write -")[1];
     expect(afterWrite, "The handoff wrote ###Blockers (MD018) without a Markdown check on the written meta")
       .toMatch(/Markdown[\s\S]*written meta[\s\S]*correct[\s\S]*request[\s\S]*recheck[\s\S]*Sync/u);
@@ -129,7 +129,7 @@ it("preserves a refusing version's repair, then succeeds once that read is repai
 });
 it("names the work-unit checkout when no current work unit is held, then succeeds there", async () => {
   const h = await fixture(false);
-  expect(await runHandoffWrite({ ...h, request })).toMatchObject({ status: "refused", refusal: { remedy: { text: expect.stringContaining("work unit's checkout") } } });
+  expect(await runHandoffWrite({ ...h, request })).toMatchObject({ status: "refused", refusal: { remedy: { text: expect.stringContaining("design unit's checkout") } } });
   await writeWorktreeMarker(h.cwd, { createdFor: boundWorkUnitSubject(h.meta), spawningIdentity: "test-user", spawnedByArc: false, createdAt: "2026-10-16T00:00:00Z" });
   expect((await runHandoffWrite({ ...h, request })).status).toBe("written");
 });
@@ -155,7 +155,7 @@ it("routes a held, archived work unit awaiting merge through handoff without rew
   const plan = deriveHandoffLocusPlan(frame);
   expect(plan).toMatchObject({ kind: "release-work-unit", checkoutPath: h.cwd, sessionType: "integration" });
   const write = await runHandoffWrite({ ...h, request: {
-    schemaVersion: 1, sessionContext: "Awaiting merge.", nextAction: "integrate-work-unit Step 10 — resume the merge gate",
+    schemaVersion: 1, sessionContext: "Awaiting merge.", nextAction: "integrate-design-unit Step 10 — resume the merge gate",
   } });
   expect(write).toMatchObject({ status: "refused", refusal: { code: "no-current-work-unit" } });
   expect(lifecycleSuccess(await h.store.read({ reference: h.meta.reference }))).toEqual(archived);
@@ -182,20 +182,20 @@ it("routes a contributor with a local-only contribution through between-work-uni
   expect(lifecycleSuccess(await h.store.read({ reference: h.meta.reference })).content).toBe(h.meta.content);
 
   for (const root of workspaceCopies) {
-    const brief = await readFile(join(import.meta.dirname, root, "reference/briefs/AGENT-BRIEF.CONTRIBUTOR.md"), "utf8");
-    expect(brief, root).toMatch(/without a (?:bound|held) work unit[\s\S]*between-work-units/iu);
+    const brief = await readFile(join(import.meta.dirname, root, "reference/agent-briefs/AGENT-BRIEF.CONTRIBUTOR.md"), "utf8");
+    expect(brief, root).toMatch(/without a (?:bound|held) design unit[\s\S]*between-work-units/iu);
   }
 });
 it.each(workspaceCopies)("documents portable contributor handoff surfaces in %s", async (root) => {
   const readme = await readFile(join(import.meta.dirname, root, "user/README.md"), "utf8");
   expect(readme, "Personal planning guidance should lead to handoff without an owned work unit")
-    .toMatch(/contributor[\s\S]*between-work-units/iu);
+    .toMatch(/contributor[\s\S]*handoff between design units/iu);
   expect(readme).toMatch(/`scratch\/`[^\n]*portable|portable[^\n]*`scratch\/`/iu);
 
   const workflowFile = root === "../../arc" ? "session-handoff.template.md" : "session-handoff.md";
   const workflow = await readFile(join(import.meta.dirname, root, "system/workflows/arc/session-lifecycle", workflowFile), "utf8");
-  const between = workflow.split("## Between-WUs Handoff Path")[1]?.split("## Active-WU Handoff Format")[0];
-  expect(between).toMatch(/contributor[\s\S]*maintainer-owned work-unit records/iu);
+  const between = workflow.split("## Handoff Path Between Design Units")[1]?.split("## Active Design Unit Handoff Format")[0];
+  expect(between).toMatch(/contributor[\s\S]*maintainer-owned design-unit records/iu);
 });
 it("maintains once after the landed write and reports only excessive measurements", async () => {
   const h = await fixture();

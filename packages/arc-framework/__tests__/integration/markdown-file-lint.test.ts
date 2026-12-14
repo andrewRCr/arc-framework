@@ -12,6 +12,13 @@ import { copyLiveTree } from "../helpers/copy-live-tree.js";
 let root: string;
 let outside: string;
 
+const excludedPaths = [
+  ".arc/user/andrew/WORKING-MEMORY.md",
+  ".arc/user/andrew/nested/USER-INBOX.md",
+  ".arc/user/andrew/nested/INBOX.USER.md",
+  ".arc/temp-probe.md",
+];
+
 async function write(path: string, content: string): Promise<void> {
   await mkdir(dirname(join(root, path)), { recursive: true });
   await writeFile(join(root, path), content);
@@ -30,7 +37,7 @@ beforeAll(async () => {
   await write(".markdownlint-cli2.jsonc", JSON.stringify({ config: { default: true, MD013: false }, ...MARKDOWN_SELECTION }));
   await write("docs/valid.md", "# Valid\n");
   await write("docs/invalid.md", "# Invalid\n\nTrailing whitespace.  \n\n");
-  for (const path of [".arc/user/andrew/WORKING-MEMORY.md", ".arc/user/andrew/nested/USER-INBOX.md", ".arc/temp-probe.md"]) {
+  for (const path of excludedPaths) {
     await write(path, "# Excluded\n");
   }
   outside = `${root}-outside.md`;
@@ -72,7 +79,7 @@ async function lintFileEntry(paths: string[]) {
   });
 }
 
-it.each([".arc/user/andrew/WORKING-MEMORY.md", ".arc/user/andrew/nested/USER-INBOX.md", ".arc/temp-probe.md"])(
+it.each(excludedPaths)(
   "refuses the explicitly excluded path %s", async path => {
     const result = await lint([path]);
     expect(result.exitCode).toBe(1);

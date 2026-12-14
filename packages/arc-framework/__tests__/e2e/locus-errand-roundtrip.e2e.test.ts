@@ -384,7 +384,7 @@ describe("ordinary Errand promotion over the in-repo store", () => {
     const remote = await createBareRemote(repository);
     const harness = await createCodexHarness();
     const inboxDir = join(repository, ".arc", "user", "test-user");
-    const inboxPath = join(inboxDir, "USER-INBOX.md");
+    const inboxPath = join(inboxDir, "INBOX.USER.md");
     await writeFile(
       inboxPath,
       "# User Inbox\n\n## Work Unit\n\n### `[ ]` **Grow this concern**\n\n- _Observation:_ promote me.\n\n---\n",
@@ -443,7 +443,7 @@ describe("ordinary Errand promotion over the in-repo store", () => {
     const remote = await createBareRemote(repository);
     const harness = await createCodexHarness();
     const inboxDir = join(repository, ".arc", "user", "test-user");
-    const inboxPath = join(inboxDir, "USER-INBOX.md");
+    const inboxPath = join(inboxDir, "INBOX.USER.md");
     const replacement = "# User Inbox\n\n## Work Unit\n\n### `[ ]` **Grow this concern**\n\n"
       + "- _Observation:_ replacement generation.\n\n---\n";
     await writeFile(

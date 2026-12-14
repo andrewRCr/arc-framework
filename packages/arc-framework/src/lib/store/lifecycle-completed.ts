@@ -80,7 +80,11 @@ export async function readStoreCompletedBranches(store: Store, projectId?: () =>
   if (listing.result.status === "unreadable") return { status: "unavailable", reason: `${listing.result.condition} ${listing.result.remedy.text}` };
   const branches = new Map<string, { name: string; link: BranchLink }>();
   if (listing.result.status === "absent") return { status: "ready", branches };
-  if (listing.result.missed || listing.result.diagnostics.length > 0) return { status: "unavailable", reason: listing.result.diagnostics.map((item) => `${item.condition} ${item.remedy.text}`).join("; ") || "Completed work-unit inventory is incomplete; repair it, then retry." };
+  if (listing.result.missed || listing.result.diagnostics.length > 0) return {
+    status: "unavailable",
+    reason: listing.result.diagnostics.map((item) => `${item.condition} ${item.remedy.text}`).join("; ")
+      || "Completed design-unit inventory is incomplete; repair it, then retry.",
+  };
   for (const entry of listing.result.index.entries()) {
     for (const link of entry.links?.branches ?? []) if (link.repository === project.id) branches.set(workBranchName(link.ref), { name: entry.reference.owner.name, link });
   }

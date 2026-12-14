@@ -155,7 +155,7 @@ describe("partial state fetch completeness", () => {
   it("retains a rewrite notice when another fetched ref stays incomplete", async () => {
     const h = await partialFixture("0", true);
     const inbox = RecordReferenceSchema.parse({ kind: "project-inbox/inbox", owner: { type: "project", name: "project" } });
-    success(await h.a.store.write({ action: "put", reference: inbox, expected: null, content: "# Atomic Inbox\n\n## Inbox\n\nKept inbox.\n", provenance }));
+    success(await h.a.store.write({ action: "put", reference: inbox, expected: null, content: "# Project Inbox\n\n## Inbox\n\nKept inbox.\n", provenance }));
     success(await h.a.store.push());
     success(await h.partial.store.pull());
     const home = expandStoredPath(inbox), kept = (await h.partial.git(["rev-parse", home.ref])).stdout.trim();

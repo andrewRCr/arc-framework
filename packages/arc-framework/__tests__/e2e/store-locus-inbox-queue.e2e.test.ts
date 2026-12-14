@@ -52,7 +52,7 @@ it("refuses duplicate IDs unchanged, accepts repaired stdin, and starts only the
   const initial = await setQueue(root, [later]);
   expect(initial).toMatchObject({ state: "set", members: [{ ...later, title: "Next survey" }] });
   const baseline = await readStoreRecord(root, identity, errandQueue);
-  const personalPath = join(root, ".arc", "user", identity, "USER-INBOX.md");
+  const personalPath = join(root, ".arc", "user", identity, "INBOX.USER.md");
   const bytes = await readFile(personalPath);
   const before = await refSnapshot(root);
   expect(await setQueue(root, [chosen, collision], 1)).toMatchObject({

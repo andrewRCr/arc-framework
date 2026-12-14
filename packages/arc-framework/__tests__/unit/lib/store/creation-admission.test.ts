@@ -155,7 +155,7 @@ it.each(["work-unit", "errand", "cohort"] as const)("renders a live %s's identit
     const result = await checkCreationAdmission(h.store, "shared");
     if (result.kind === "free") throw new Error("Expected a held name");
     const rendered = renderCreationAdmissionRefusal("shared", result);
-    expect(rendered.condition).toContain(kind === "work-unit" ? "work unit" : kind === "errand" ? "Errand" : "cohort");
+    expect(rendered.condition).toContain(kind === "work-unit" ? "design unit" : kind === "errand" ? "Errand" : "cohort");
     expect(rendered.condition).toContain(record.reference.owner.name);
     const owner = record.reference.owner;
     if (owner.type === "person" || owner.uid === undefined) throw new Error("Expected holder UUID");
@@ -175,7 +175,7 @@ it("renders every live tied holder without offering a lifecycle clash repair", a
     if (owner.type === "person" || owner.uid === undefined) throw new Error("Expected holder UUID");
     expect(rendered.condition).toContain(owner.uid);
   }
-  expect(rendered.condition).toContain("work unit"); expect(rendered.condition).toContain("cohort");
+  expect(rendered.condition).toContain("design unit"); expect(rendered.condition).toContain("cohort");
   expect(rendered.remedy.text).toMatch(/choose another name.*wait/iu);
   expect(JSON.stringify(rendered)).not.toMatch(/rename|arc status|close/iu);
 });

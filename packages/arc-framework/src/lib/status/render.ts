@@ -111,7 +111,7 @@ function compareCohort(a: string | undefined, b: string | undefined): number {
 
 /** Header label per column. */
 const COLUMN_HEADERS: Record<StatusColumn, string> = {
-  workUnit: "Work unit",
+  workUnit: "Design unit",
   state: "State",
   class: "Class",
   priority: "Priority",

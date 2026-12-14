@@ -12,8 +12,8 @@ it("refuses a retained selection for another work unit, and binds the named one'
   const other = (await h.seedMeta("other")).reference.owner, { owner } = (await h.seedMeta("example")).reference;
   const input = { cwd: "/unavailable", exec, store: h.store };
   await expect(resolveNamedReviewWorkUnitInvocation({ ...input, workItem: other }, "example")).rejects.toMatchObject({
-    code: "invalid-input", condition: "The selected work item `other` is not work unit `example`.",
-    remedy: { text: "Name work unit `other`, or run the command from `example`'s checkout." } });
+    code: "invalid-input", condition: "The selected work item `other` is not design unit `example`.",
+    remedy: { text: "Name design unit `other`, or run the command from `example`'s checkout." } });
   expect(await resolveNamedReviewWorkUnitInvocation(input, "example")).toMatchObject({
     workItem: owner,
   });

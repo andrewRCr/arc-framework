@@ -18,7 +18,7 @@ import type { GitExec } from "../../src/lib/git/exec.js";
 import { scriptGitExec } from "../helpers/git-exec-fake.js";
 import { useInRepoStoreForEach } from "../helpers/in-repo-store-override.js";
 
-// The USER-INBOX.md file and its execute-bound marks are the in-repo implementation's personal inbox.
+// The laid inbox file and its execute-bound marks are the in-repo implementation's personal inbox.
 useInRepoStoreForEach();
 
 const IDENTITY = "tester";
@@ -63,7 +63,7 @@ beforeEach(async () => {
   cwd = await mkdtemp(join(tmpdir(), "arc-inbox-remove-"));
   const userDir = join(cwd, ".arc", "user", IDENTITY);
   await mkdir(userDir, { recursive: true });
-  inboxPath = join(userDir, "USER-INBOX.md");
+  inboxPath = join(userDir, "INBOX.USER.md");
   await writeFile(inboxPath, INBOX, "utf-8");
 });
 

@@ -16,7 +16,7 @@ export const HELP_GROUPS: Readonly<Record<string, readonly (readonly [string, re
   "": [
     ["Inspect work and context:", ["status", "agenda", "view", "active", "locus", "inbox", "log", "recover"]],
     ["Plan and organize work:", ["start", "stub", "promote", "demote", "rename", "cohort", "decompose", "set-class", "set-stage", "finalize", "repoint-design"]],
-    ["Run and resume work:", ["activate", "deactivate", "pause", "handover", "resume", "materialize", "reopen", "abandon", "task", "wu", "attest", "candidate"]],
+    ["Run and resume work:", ["activate", "deactivate", "pause", "handover", "resume", "materialize", "reopen", "abandon", "task", "design-unit", "attest", "candidate"]],
     ["Review and land work:", ["review", "publish", "integrate", "merge", "base", "delivery", "release", "archive", "teardown"]],
     ["Run errands and synchronize:", ["errand", "route", "handoff", "edit", "save", "sync", "user"]],
     ["Set up and maintain ARC:", ["init", "join", "editor", "update", "health", "diff", "selection", "check", "config", "schema", "store"]],
@@ -126,7 +126,7 @@ export const COMMAND_HELP: Readonly<Record<string, HelpPage>> = {
     purpose: "Plan, run, review, and land development work with ARC.",
     examples: [
       ["arc status --project", "See project work"],
-      ["arc start my-work", "Start a planned work unit"],
+      ["arc start my-work", "Start a planned design unit"],
       ["arc view tasks --current", "Display the current task"],
     ],
     notes: [["Learn more:", "arc <command> --help — Read command-specific help\n"
@@ -137,7 +137,7 @@ export const COMMAND_HELP: Readonly<Record<string, HelpPage>> = {
   "status": {
     summary: "Inspect work, project, and session state",
     examples: [
-      ["arc status my-work --json", "Inspect an existing work unit as JSON"],
+      ["arc status my-work --json", "Inspect an existing design unit as JSON"],
       ["arc status --project", "See the project work list"],
       ["arc status --session-init --json", "Read session initialization context"],
     ],
@@ -228,10 +228,10 @@ export const COMMAND_HELP: Readonly<Record<string, HelpPage>> = {
     purpose: "Display a work artifact for a person from the current ARC work context.",
     examples: [
       ["arc view tasks --current", "Display the current task"],
-      ["arc view spec --for my-work", "Display a named work unit's spec"],
+      ["arc view spec --for my-work", "Display a named design unit's spec"],
     ],
     notes: [["Example context:", "The current task requires a work context with a task list. "
-      + "my-work denotes an existing work unit with a spec."]],
+      + "my-work denotes an existing design unit with a spec."]],
   },
   "errand open": {
     summary: COMMAND_SUMMARIES["errand open"],

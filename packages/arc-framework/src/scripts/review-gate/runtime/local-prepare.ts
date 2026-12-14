@@ -769,7 +769,8 @@ async function settleLocalPreparation(input: LocalAdmissionSettlementInput) {
     if ((admittedProjection !== undefined && currentProjection === undefined)
       || (currentProjection !== undefined && canonicalize(currentProjection) !== canonicalize(projection))) {
       throw new LocalPrepareCommandError(request.deliveryAdmission === undefined
-        ? "reserved work-unit review policy changed before preparation" : "local delivery review policy changed before preparation");
+        ? "reserved design-unit review policy changed before preparation"
+          : "local delivery review policy changed before preparation");
     }
     const currentAttempts = currentLocalPolicyAttempts(owner, target);
     const retryingLocalAttempt = retryingLocalAttemptFor(owner?.attempts ?? [], input);

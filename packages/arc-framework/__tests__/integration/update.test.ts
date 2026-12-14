@@ -285,12 +285,12 @@ describe("update integration — baseline (real recipe)", () => {
     const perFilePaths = [
       ...[
         "assess-boundary-fit", "assess-design-proportionality", "assess-draft-readiness", "adversarial-review",
-        "route-discovered-work", "classify-work-unit", "commit-footer", "commit-format", "code-review-frontline", "code-review-standard",
+        "route-discovered-work", "classify-design-unit", "commit-footer", "commit-format", "code-review-frontline", "code-review-standard",
         "implementation-audit", "review-chunking", "code-review-author", "design-audit",
         "disposition-report",
         "issue-triage", "resolve-plan-segmentation", "resolve-planning-depth",
         "review-model", "planning-review", "code-review", "verification-review", "review-response", "review-triage",
-        "session-state", "source-grounding", "spec-review", "task-audit", "test-first", "testing-standards",
+        "session-state", "source-grounding", "spec-review", "task-audit", "test-sequencing", "testing-standards",
         "validate-criteria",
       ].map((n) => `system/methods/${n}.md`),
       "system/methods/README.md",
@@ -787,6 +787,31 @@ describe("update integration — file add/remove", () => {
     await cleanupTempDir(tempDir);
     if (templateDir) {
       await rm(templateDir, { recursive: true, force: true });
+    }
+  });
+
+  it("normalizes CRLF when replacing a packaged hook and adding a shell script", async () => {
+    const hook = "system/.internal/githooks/commit-msg";
+    const script = "system/example.sh";
+    const readme = "system/.internal/githooks/README.md";
+    const crlf = "#!/bin/sh\r\nexit 0\r\n";
+    const lf = "#!/bin/sh\nexit 0\n";
+    const document = "# Hooks\r\n";
+    await setupInitialState(tempDir, {
+      [hook]: { content: crlf, classification: "Framework" },
+      [readme]: { content: document, classification: "Framework" },
+    });
+    templateDir = await createTemplateDir({ [hook]: crlf, [script]: crlf, [readme]: document });
+
+    await updateCommitted({ cwd: tempDir, io: makeIOContext(tempDir), templateDir, recipe: updateClaims([hook, script, readme]) });
+
+    const manifest = await readManifestFile(tempDir);
+    const pristine = await readPristineStore(tempDir);
+    for (const path of [hook, script, readme]) {
+      const expected = path === readme ? document : lf;
+      expect(await readFile(join(tempDir, ".arc", path), "utf8")).toBe(expected);
+      expect(pristine[path]).toBe(expected);
+      expect(manifest.files[path]?.pristine_hash).toBe(sha256(expected));
     }
   });
 

@@ -1,4 +1,5 @@
 /** Production ports for exact ordinary-v3 Errand completion. */
+import { writeDebugErrorStack } from "../errors.js";
 import { describeErrandBranchOccupant, findErrandBranchOccupant } from "./branch-occupancy.js";
 import { readRuntimeErrand, transitionRuntimeErrand, type ErrandRuntimeStorageOptions } from "../store/errand-runtime-transactions.js";
 
@@ -137,6 +138,7 @@ export async function closeOrdinaryErrandAtRuntime(
       if (landing.kind === "refused") return landing;
       const result = await transitionRuntimeErrand(options, identityIO, transition, `arc: finalize errand ${options.slug}`, remote, landing.capture);
       if (result.kind === "applied" || result.kind === "idempotent") return { kind: result.kind };
+      if (result.kind === "error") writeDebugErrorStack(result.error);
       return result.kind === "refused"
         ? { kind: "refused", reason: result.reason }
         : { kind: "error", message: result.message };
@@ -180,7 +182,10 @@ async function retainCloseTarget(
   if (result.kind === "refused") {
     return { kind: "refused", reason: "identity-conflict", message: result.reason };
   }
-  if (result.kind === "error") return { kind: "error", message: result.message };
+  if (result.kind === "error") {
+    writeDebugErrorStack(result.error);
+    return { kind: "error", message: result.message };
+  }
   if (result.value === null || result.value.state !== "awaiting-merge") {
     return { kind: "error", message: "Retained close evidence did not produce an awaiting-merge identity." };
   }
@@ -217,6 +222,7 @@ async function readReconciledCloseIdentity(
     }
     return { kind: "ready", record: result.value };
   }
+  if (result.kind === "error") writeDebugErrorStack(result.error);
   return result.kind === "refused"
     ? { kind: "refused", reason: result.reason }
     : { kind: "error", message: result.message };

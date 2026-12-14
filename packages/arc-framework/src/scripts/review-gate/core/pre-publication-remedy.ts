@@ -232,8 +232,8 @@ export function prePublicationRoutingMismatchRemedy(workUnit: string, mismatch: 
  */
 export function prePublicationTargetRemedy(): SpineRemedy {
   return spineRemedy(
-    "Pre-publication runs against one existing work unit.",
-    "Name an existing work unit, then re-run",
+    "Pre-publication runs against one existing design unit.",
+    "Name an existing design unit, then re-run",
     ["arc", "status", "--project", "--json"],
   );
 }
@@ -262,7 +262,7 @@ export function prePublicationPendingReviewRefusal(
     remedy: spineRemedy(
       "An admitted review is not completed policy evidence.",
       frontlineReplay
-        ? `From work unit \`${workUnit}\`'s owning checkout, replay the admitted resolve request to resume; `
+        ? `From design unit \`${workUnit}\`'s owning checkout, replay the admitted resolve request to resume; `
           + "to skip a never-started review, replace invocation with { mode: 'skip' }. Then re-enter pre-publication"
         : "Continue that exact operation, then re-enter pre-publication",
       argv,

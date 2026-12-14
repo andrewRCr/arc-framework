@@ -340,7 +340,7 @@ function createBoundLocalPrepareDependencies(input: LocalReviewInvocationInput &
       // class, same rubric. Left unrouted it would fall to the Errand arm below
       // and compose an assurance with no work class at all.
       if (authority.vehicle.kind === "work-unit" || authority.vehicle.kind === "delivery-member") {
-        if (live.meta === null) return { status: "refused", diagnostics: ["work-unit meta unavailable"] };
+        if (live.meta === null) return { status: "refused", diagnostics: ["design-unit meta unavailable"] };
         const composed = composeWorkUnitReviewAssurance(live.meta, methodFiles, rubricPort);
         if (composed.status === "refused") {
           return { status: "refused", diagnostics: [...composed.diagnostics] };

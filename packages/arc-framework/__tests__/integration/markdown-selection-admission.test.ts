@@ -25,8 +25,10 @@ const fixtures = [
   [".arc/completed/probe.md", ""],
   [".arc/user/alice/WORKING-MEMORY.md", "L"],
   [".arc/user/alice/USER-INBOX.md", "L"],
+  [".arc/user/alice/INBOX.USER.md", "L"],
   [".arc/user/alice/nested/WORKING-MEMORY.md", "UL"],
   [".arc/user/alice/nested/USER-INBOX.md", "UL"],
+  [".arc/user/alice/nested/INBOX.USER.md", "UL"],
   [".arc/active/.hidden/temp-probe.md", "L"],
   ["arc/probe.md", ""],
   ["packages/arc-framework/__tests__/fixtures/probe.md", "M"],
@@ -38,6 +40,36 @@ const fixtures = [
   [".arc/Completed/probe.md", "MUL"],
   [".arc/active/current/probe.MD", ""],
 ] as const;
+
+it.each([
+  ["format:tables", "*", false],
+  ["lint:md:selection", "**", true],
+  ["lint:md:underwrap:selection", "*", true],
+  ["lint:md:staged", "*", true],
+  ["lint:md:underwrap", "*", true],
+  ["lint:md", "*", true],
+] as const)("%s excludes both personal inbox spellings", async (id, scope, matchesUserDirectory) => {
+  const declaration = CheckDeclarationSchema.parse(load(await readFile(
+    resolve(repository, ".arc/system/arc-checks.yml"), "utf8")));
+  const inputs = declaration.checks[id]?.inputs ?? [];
+  expect(inputs).toEqual(expect.arrayContaining([
+    `!.arc/user/${scope}/USER-INBOX.md`,
+    `!.arc/user/${scope}/INBOX.USER.md`,
+  ]));
+  if (matchesUserDirectory) {
+    const root = await createTempRepoCore({ prefix: "arc-markdown-inbox-admission-" });
+    roots.push(root);
+    const notes = ".arc/user/alice/design/SESSION-NOTES.md";
+    const candidates = [notes, ".arc/user/alice/USER-INBOX.md", ".arc/user/alice/INBOX.USER.md"];
+    expect(await matchPathList({ git: createRawGitExec(root) }, root, candidates, inputs))
+      .toEqual({ status: "ok", paths: [notes] });
+  }
+});
+
+it.each(["USER-INBOX.md", "INBOX.USER.md"])("excludes %s at the identity root", filename => {
+  expect(isMarkdownPathExcluded(validateMarkdownPath(`.arc/user/alice/${filename}`))).toBe(true);
+  expect(isMarkdownPathExcluded(validateMarkdownPath(`.arc/user/alice/design/${filename}`))).toBe(false);
+});
 
 it("admits exactly each tool's supported operands as ungated feedback", async () => {
   const declaration = CheckDeclarationSchema.parse(load(await readFile(

@@ -21,9 +21,9 @@ export async function checkAdvancingPause(store: Store, slug: string, basis?: St
     const reason = `Metadata fields for \`${slug}\` could not be read.`;
     return { status: "rejected", reason, refusal: { code: "record-malformed", class: "recoverable",
       reference: read.result.reference, rule: "lifecycle.pause-fields", condition: reason,
-      remedy: { text: "Repair the work unit's metadata fields, then retry." } } };
+      remedy: { text: "Repair the design unit's metadata fields, then retry." } } };
   }
   return parsed.data.pause === null ? { status: "clear" } : { status: "rejected",
-    reason: `Work unit \`${slug}\` is paused. Run arc resume ${slug} before advancing its work.`,
-    remedy: { text: "Resume the paused work unit, then retry.", argv: ["arc", "resume", slug] } };
+    reason: `Design unit \`${slug}\` is paused. Run arc resume ${slug} before advancing its work.`,
+    remedy: { text: "Resume the paused design unit, then retry.", argv: ["arc", "resume", slug] } };
 }

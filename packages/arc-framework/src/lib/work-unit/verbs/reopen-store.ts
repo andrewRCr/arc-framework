@@ -53,10 +53,12 @@ async function storedReviewWithdrawal(store: Store, primary: StoreRecord): Promi
   const saved = read.result;
   if (saved.conflicts.length > 0) return { status: "rejected",
     reason: `The integration boundary has unresolved conflicts. ${listRecordConflicts(saved.conflicts)}`,
-    remedy: { text: "Resolve the named conflict records, then retry reopening the work unit." } };
+    remedy: { text: "Resolve the named conflict records, then retry reopening the design unit." } };
   try {
     const boundary = IntegrationBoundaryLocusV2Schema.parse(JSON.parse(saved.content));
-    if (boundary.workUnit !== primary.reference.owner.name) throw new Error("The integration boundary names another work unit.");
+    if (boundary.workUnit !== primary.reference.owner.name) throw new Error(
+      "The integration boundary names another design unit.",
+    );
     const withdrawn = IntegrationBoundaryLocusV2Schema.parse({
       ...projectCandidateReviewBoundary({ workUnit: boundary.workUnit, candidateId: boundary.candidateId,
         candidateSubjectDigest: boundary.candidateSubjectDigest }, 2),
@@ -65,7 +67,7 @@ async function storedReviewWithdrawal(store: Store, primary: StoreRecord): Promi
     return { status: "ready", records: [saved], writes: [recordPut(saved, { content: canonicalize(withdrawn) })] };
   } catch (error) {
     return { status: "rejected", reason: `Repair the integration boundary before reopening, then retry: ${String(error)}`,
-      remedy: { text: "Repair the integration boundary record, then retry reopening the work unit." } };
+      remedy: { text: "Repair the integration boundary record, then retry reopening the design unit." } };
   }
 }
 

@@ -132,7 +132,7 @@ function parseWorkingMemory(content: string): EntryParse[] {
 function parseUserInbox(content: string): EntryParse[] {
   const out: EntryParse[] = [];
   for (const section of ["Errand", "Work Unit"] as const) {
-    parseH3Section(sectionLines(content, section), section, `USER-INBOX ${section}`, out);
+    parseH3Section(sectionLines(content, section), section, `INBOX.USER ${section}`, out);
   }
   return out;
 }

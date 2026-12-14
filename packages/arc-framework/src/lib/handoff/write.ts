@@ -28,16 +28,20 @@ export async function runHandoffWrite(input: { cwd: string; request: unknown; st
   const current = await resolveCurrentWorkUnit({ cwd: input.cwd, store });
   if (current.status === "unbound") return refused("no-current-work-unit", current.unbound.reason,
     current.unbound.exits.map(action => action.text).join("; "));
-  if (current.status !== "resolved") return refused("no-current-work-unit", `This checkout does not resolve one current work unit. ${current.warnings.join(" ")}`,
-    "Run arc handoff write from the work unit's checkout; resolve any ambiguous checkout claims first.");
+  if (current.status !== "resolved") return refused("no-current-work-unit",
+    `This checkout does not resolve one current design unit. ${current.warnings.join(" ")}`,
+    "Run arc handoff write from the design unit's checkout; resolve any ambiguous checkout claims first.");
   const read = await store.read({ reference: current.candidate.reference });
   if (read.status === "refused") return read;
   const meta = read.result;
-  if (meta.conflicts.length > 0) return refused("work-unit-unreadable", `The current work unit's meta has unresolved conflicts.${describeRecordConflicts(meta.conflicts)}`, "Resolve its meta conflicts and retry arc handoff write.");
+  if (meta.conflicts.length > 0) return refused("work-unit-unreadable",
+    `The current design unit's meta has unresolved conflicts.${describeRecordConflicts(meta.conflicts)}`,
+    "Resolve its meta conflicts and retry arc handoff write.");
   const version = await store.version();
   if (version.status === "refused") return version;
   const head = await readHead(input);
-  if (head === null) return refused("git-head-unresolved", "The checkout's HEAD could not be resolved.", "Repair HEAD in the work unit's checkout and retry arc handoff write.");
+  if (head === null) return refused("git-head-unresolved", "The checkout's HEAD could not be resolved.",
+    "Repair HEAD in the design unit's checkout and retry arc handoff write.");
   let content = writeMetaSessionContext(meta.content, request.data.sessionContext);
   content = writeMetaNextAction(content, request.data.nextAction);
   content = writeMetaSessionType(content, request.data.sessionType ?? null);

@@ -78,7 +78,22 @@ Disposition records the approved action:
 - `fix` — correct it in the current bounded review-fix increment.
 - `defer` — leave the target unchanged and record the authorized durable destination and rationale.
 - `reject` — leave the target unchanged because the finding is invalid, conflicts with governing standards, or is
-  outside the reviewed change's responsibility.
+  real but not worth fixing.
+
+Before proposing a valid finding's disposition, weigh how likely its case is in real use, how bad it would be where it
+would really land, whether it is worse than before the change, and what the fix adds. Then recommend one response:
+
+- **fix** — a `fix` that handles the case.
+- **fix smaller** — a `fix` that stops with a clear error, or removes what makes the case possible, instead of
+  handling it.
+- **accept** — a `reject` for a finding that is real and not worth fixing. Its `recommendation` starts `Accept:` and
+  names the case, its likelihood, and the loss; it makes no capture.
+- **defer** — a `defer` for a finding worth doing that is not this change's, naming its home.
+
+Real severe harm — lost work, wrong authority, a silently wrong result — is never accepted for being rare. A finding
+worth doing is never rejected for being outside the change, and a minor finding worth fixing is fixed in the change,
+not deferred. Accepting never drops behavior the work's purpose names, and a shorter review is never the reason. When
+unsure, say so and recommend the fix.
 
 `reportedNit` and `verifiedNit` are legal only with their respective `minor` grades. Neither is a severity or a
 disposition. A verified nit is always record-only. Other verified minor findings follow `minorGating: blocking |
@@ -159,7 +174,7 @@ approved fixes' merits, even when a complete pass follows. Converge the rounds b
 `full-final` stays open after a converged fix check, while incremental closure requires the policy's proved chain.
 Disposition approval and each next activity's authorization remain distinct, even when one reply grants both. A decline
 leaves the approved set unchanged; the governing caller honors the Owner's stop at the new head (an Errand's
-Owner-directed review stop or a work unit's Owner-accepted terminus), confirmed there once before any pass is
+Owner-directed review stop or a design unit's Owner-accepted terminus), confirmed there once before any pass is
 dispatched. Follow `approval-required / obtain-ceiling-override` for a complete pass beyond the ceiling. Fix and delta
 checks spend no complete-pass allowance and neither consume nor inherit a conditional complete-pass authorization.
 

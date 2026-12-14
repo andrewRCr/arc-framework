@@ -72,8 +72,10 @@ function selectRecoveryCheckout(frame: Awaited<ReturnType<PromoteOrdinaryErrandR
   const rows = frame.roster.filter((row) => row.subject?.kind === "work-unit" ? row.subject.uid === uid
     : row.subject?.kind === "errand" && row.subject.key === record.slug && row.subject.claimId === record.claimId);
   const row = rows[0];
-  if (row === undefined) return { kind: "refused", reason: "checkout-missing", message: "Promoted work-unit checkout is unavailable." };
-  if (rows.length > 1) return { kind: "refused", reason: "duplicate-locus", message: "Promoted work-unit session locus is ambiguous." };
+  if (row === undefined) return { kind: "refused", reason: "checkout-missing",
+    message: "Promoted design-unit checkout is unavailable." };
+  if (rows.length > 1) return { kind: "refused", reason: "duplicate-locus",
+    message: "Promoted design-unit session locus is ambiguous." };
   if (row.checkout.branch !== branch && row.checkout.branch !== record.branch) return { kind: "refused", reason: "promotion-source-invalid", message: "The promotion checkout is on neither the Errand branch nor the work branch." };
   return { kind: "ready", checkoutPath: row.checkout.path, allocation: row.checkout.primary ? "primary" : "spawned", parentCheckoutPath: row.parentCheckoutPath };
 }

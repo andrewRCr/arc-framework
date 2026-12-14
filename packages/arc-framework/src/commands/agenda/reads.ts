@@ -75,7 +75,7 @@ async function compileManifestReads(input: AgendaCompileInput, context: AgendaRe
   const group = { id: 0, bytes: 0 };
   const entries = [...context.loadSet.entries];
   if (input.envelope.identity.role === "contributor") entries.splice(2, 0, {
-    path: ".arc/reference/briefs/AGENT-BRIEF.CONTRIBUTOR.md", readMode: { kind: "full" },
+    path: ".arc/reference/agent-briefs/AGENT-BRIEF.CONTRIBUTOR.md", readMode: { kind: "full" },
   });
   for (const entry of entries) steps.push(...await compileRead(input, context, entry, group));
   return steps;

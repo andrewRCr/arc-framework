@@ -103,7 +103,7 @@ When accepted, select the independent rubric by artifact:
 - task list: [task-audit][task-audit], grounding and executability at full depth, over the spec and finished suite;
 - amendment: the original finalization rubric, minus nothing, over the footprint: proportionality, design-audit,
   spec-review's coherence and grounding slices, and task-audit's grounding floor over affected tasks. Supply the
-  work unit's recorded prior findings as context and keep untouched elements outside the review footprint.
+  design unit's recorded prior findings as context and keep untouched elements outside the review footprint.
 
 Invoke [adversarial-review][adversarial-review] with the selected inputs:
 
@@ -129,6 +129,13 @@ primary's conclusions or private loop controls.
 After each returned look, apply [adversarial-review's complete-disposition and continuation protocol][exit-gate].
 Beside every disposition set carrying a fix, offer its [fix check][fold-verification] after author grounding, before
 a successor pass or the final reread. Decide each round on the fixes alone under review-model.
+
+Before proposing a valid finding's disposition, ask whether the plan must settle it: it is hard to undo once built, two
+competent builders would build materially different things, the approach fails if it is wrong, or the build would miss
+it. Settle such a finding now. Otherwise recommend leaving it to the build: a `reject` whose action starts
+`Leave to the build:` and names the case, its likelihood, and the loss; it makes no capture. Leaving a point to the
+build never drops behavior the unit's purpose names, and a shorter review is never the reason. When unsure, say so and
+recommend the fix.
 
 For a determinacy confirmation without a stored draft, settle and return the findings without recording an adversarial
 pass. For other planning passes, record each pass with `arc review adversarial record` following

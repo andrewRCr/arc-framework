@@ -55,7 +55,7 @@ describe("user add", () => {
     await expectPersonalFileSet(tmpDir, "alice");
   });
 
-  it("seeds the same per-user file set under arc-in-git PM mode (no user/ATOMIC-INBOX)", async () => {
+  it("seeds the same personal files under arc-in-git PM mode", async () => {
     // Re-init with arc-in-git so config reflects PM mode
     const tmpDir2 = await createTempRepo();
 
@@ -70,8 +70,7 @@ describe("user add", () => {
 
       expect(result.exitCode).toBe(0);
       await expectPersonalFileSet(tmpDir2, "bob");
-      // Legacy user/ATOMIC-INBOX seed path retired in WOR.
-      expect(await pathExists(join(tmpDir2, ".arc", "user", "bob", "ATOMIC-INBOX.md"))).toBe(false);
+      expect(await pathExists(join(tmpDir2, ".arc", "user", "bob", "INBOX.PROJECT.md"))).toBe(false);
     } finally {
       await cleanupTempDir(tmpDir2);
     }

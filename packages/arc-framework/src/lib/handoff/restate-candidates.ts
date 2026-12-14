@@ -148,7 +148,9 @@ function extractTaskIds(body: string, ids: Set<string>): void {
 }
 
 async function deriveOffBranchCandidates(options: DeriveRestateCandidatesOptions, store: Store): Promise<RestateCandidatesResult> {
-    if (options.cwd === undefined || options.workUnit === undefined) throw new Error("Restating requires the checkout and current work unit. Resolve the work-unit checkout and retry handoff.");
+    if (options.cwd === undefined || options.workUnit === undefined) throw new Error(
+      "Restating requires the checkout and current design unit."
+      + " Resolve the design-unit checkout and retry handoff.");
     const state = await deriveStoreRestateCandidates({ cwd: options.cwd, store, workUnit: options.workUnit,
       ...(options.sync === undefined ? {} : { sync: options.sync }) });
     if (state === null) return fallback();

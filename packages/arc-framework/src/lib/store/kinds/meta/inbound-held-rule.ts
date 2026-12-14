@@ -21,7 +21,7 @@ export async function checkMetaInboundHeld(input: WriteCheckInput, grammar?: Ent
   if (!(archive.status === "known" && archive.value) && !advancing) return [];
   const held = await observeInboundHeld(input.after, input.reference.owner, grammar);
   if (held.status === "unavailable") return fail(held.condition);
-  return held.status === "known" && held.value ? fail("The work item's inbound list still holds an entry.") : [];
+  return held.status === "known" && held.value ? fail("The design unit's inbound list still holds an entry.") : [];
 }
 
 async function observeArchiveEntry(input: WriteCheckInput): Promise<RuleObservation<boolean>> {

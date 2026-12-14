@@ -19,11 +19,11 @@ import { indexOfSoftWrappedProse, softWrappedPattern, softWrappedProse } from ".
 import { lifecycleSuccess } from "../../helpers/store/lifecycle-harness.js";
 
 const workflow = readFileSync(
-  new URL("../../../arc/system/workflows/arc/work-unit-lifecycle/decompose-work-unit.md", import.meta.url),
+  new URL("../../../arc/system/workflows/arc/design-unit-lifecycle/decompose-design-unit.md", import.meta.url),
   "utf8",
 );
 const projectWorkflow = readFileSync(
-  new URL("../../../../../.arc/system/workflows/arc/work-unit-lifecycle/decompose-work-unit.md", import.meta.url),
+  new URL("../../../../../.arc/system/workflows/arc/design-unit-lifecycle/decompose-design-unit.md", import.meta.url),
   "utf8",
 );
 
@@ -300,7 +300,7 @@ describe("decompose workflow contract", () => {
 
       expect(map).toContain("inventoried companion units");
       expect(map).toContain("task-list phases and notes sections");
-      expect(map).toContain("same target or reasoned-drop dispositions as design units");
+      expect(map).toContain("same target or reasoned-drop dispositions as the design's own units");
       expect(map).toContain("started-Planning companion allocation to `retained-origin`");
       expect(map).toContain("Active origins report no companion units");
       expect(map).toContain("its Purpose");
@@ -324,8 +324,8 @@ describe("decompose workflow contract", () => {
       expect(refusal).toContain("surface the complete typed refusal envelope unchanged");
       expect(refusal).toContain("Stop until the reported correction is complete");
       expect(map).toContain("`externalEdges`");
-      expect(map).toContain("new member or live existing-home work unit");
-      expect(map).toContain("work unit outside the cut");
+      expect(map).toContain("new member or a live design unit serving as an existing home");
+      expect(map).toContain("design unit outside the cut");
       expect(map).toContain("`internalEdges`");
       expect(map).toContain("`outgoingDispositions`");
       expect(candidate).not.toMatch(/\bnpx\s+arc\b/u);

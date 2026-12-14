@@ -418,7 +418,7 @@ it.each([false, true])("withholds Candidate steps for a corrective delivery with
   expect(blocked).toMatchObject({ state: "blocked", reason: "status-unavailable",
     target: { headSha: reviewedHead },
     remedy: { argv: ["arc", "review", "status", "--target", expect.any(String)] },
-    detail: expect.stringMatching(/push.*re-run.*status.*new exact target.*work unit.s checkout.*reviewed head/iu) });
+    detail: expect.stringMatching(/push.*re-run.*status.*new exact target.*design unit.s checkout.*reviewed head/iu) });
   if (blocked.state !== "blocked") throw new Error("expected blocked review status");
   expect(blocked.detail).toContain(checkoutHead);
   expect(blocked.detail).toContain(reviewedHead);

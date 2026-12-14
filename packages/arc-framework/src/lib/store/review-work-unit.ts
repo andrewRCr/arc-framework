@@ -21,7 +21,7 @@ interface ReviewLinkedWorkUnit {
 }
 
 /** The repair for a work unit whose branch links select no single work branch. */
-const REPAIR_BRANCH_LINKS = { text: "Repair the work unit's branch links, then retry." };
+const REPAIR_BRANCH_LINKS = { text: "Repair the design unit's branch links, then retry." };
 
 /** Resolve one repository-qualified branch and read the exact generation returned by lookup. */
 export async function readReviewWorkUnitByRef(input: ReviewWorkUnitLookup,
@@ -34,18 +34,24 @@ export async function readReviewWorkUnitByRef(input: ReviewWorkUnitLookup,
   if (reference.kind !== "work-item/meta") return null;
   const record = await readReviewRecord(input.store, reference);
   if (record === null) {
-    throw new ReviewOwnerSelectionError("corrupt-state", `The linked work-unit metadata is missing: ${JSON.stringify(reference)}.`,
-      { text: "Restore the work unit's metadata, or repair its branch link, then retry." });
+    throw new ReviewOwnerSelectionError(
+      "corrupt-state",
+      `The linked design-unit metadata is missing: ${JSON.stringify(reference)}.`,
+      { text: "Restore the design unit's metadata, or repair its branch link, then retry." });
   }
   const meta = toMetaRecord(unwrapReviewRecordResult(input.store, readLifecycleMetaFields(record)));
   if (meta === null) {
-    throw new ReviewOwnerSelectionError("corrupt-state", `The linked work-unit metadata is incomplete: ${JSON.stringify(reference)}.`,
-      { text: "Repair the work unit's metadata, then retry." });
+    throw new ReviewOwnerSelectionError(
+      "corrupt-state",
+      `The linked design-unit metadata is incomplete: ${JSON.stringify(reference)}.`,
+      { text: "Repair the design unit's metadata, then retry." });
   }
   const selected = selectWorkBranchLink(record, { repository, currentBranch: branch });
   if (selected.kind === "ambiguous") throw new ReviewOwnerSelectionError("corrupt-state", selected.reason, REPAIR_BRANCH_LINKS);
   if (selected.kind === "none") {
-    throw new ReviewOwnerSelectionError("corrupt-state", `The selected work unit has no branch link for ${branch}.`, REPAIR_BRANCH_LINKS);
+    throw new ReviewOwnerSelectionError(
+    "corrupt-state", `The selected design unit has no branch link for ${branch}.`, REPAIR_BRANCH_LINKS,
+  );
   }
   return { name: reference.owner.name, path: await workUnitMetaPath(input.cwd, record), branch: workBranchName(selected.link.ref), record, meta };
 }

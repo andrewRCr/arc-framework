@@ -25,7 +25,7 @@ override-active: false
 
 > - **Workflow:** [planning-review](planning-review.md), [verification-review](verification-review.md),
 >   [code-review-frontline](code-review-frontline.md), and [code-review-standard](code-review-standard.md).
-> - **When:** A stage boundary runs its readiness, finalization, task-generation, or work-unit verification gate
+> - **When:** A stage boundary runs its readiness, finalization, task-generation, or design-unit verification gate
 >   and has a supplied rubric to attack.
 >
 > - **Signature:** `adversarial-review(rubric, artifacts, orientation, pass-cap, fold-verification?,
@@ -48,8 +48,7 @@ not itself a rubric: each fire-point supplies the artifact-specific questions, a
 See [Work Planning Strategy § Review at Planning Boundaries][planning-review] for the reasons and ordering.
 
 The properties below are the method's identity contract. An override that drops one of them is no longer
-adversarial review, even though the current method model states that contract as advisory rather than
-tool-enforced.
+adversarial review, though the contract is advisory rather than tool-enforced.
 
 **Fresh context per pass.** Each pass is performed from fresh context so the reviewer is not carrying the
 primary's assumptions, attempted fixes, or preferred reading. The harness-conditional posture and unavailable-
@@ -68,7 +67,7 @@ approved response performance. A permitted successor pass attacks the settled ar
 the original report, so fresh signal — rather than settlement of old signal — determines convergence.
 
 **Launch-neutral and caller-scaled.** The caller owns launch policy. An offer callout marks a discretionary
-invocation whose recommendation posture and pass cap may scale with the work unit's `Class`; a required invocation
+invocation whose recommendation posture and pass cap may scale with the design unit's `Class`; a required invocation
 is unconditional and uses the same mechanism without an offer. The mechanism never weakens the caller's obligation
 or replaces its interlock.
 
@@ -235,13 +234,13 @@ Ordering is `critical` > `major` > `minor`. The `minor` / `major` boundary is th
 reads.
 
 **Severity is not disposition.** Severity measures materiality. Disposition is the primary's verified action on a
-finding: fix it in place, carry it forward durably, or drop it. The primary assigns disposition only after source
-verification and a look across the verified set by [review-model § Shared causes][review-model-shared-causes], and
-obtains approval for the complete set before any finding-driven response.
+finding: fix it in place, carry it forward durably, or drop it, weighed by [review-triage](review-triage.md) or, for
+plans, [planning-review](planning-review.md). The primary assigns disposition only after source verification and a look
+across the verified set by [review-model § Shared causes][review-model-shared-causes], and obtains approval for the
+complete set before any finding-driven response.
 
-Disposition is orthogonal to severity: any severity can be fixed, carried forward, or dropped. Disposing a finding
-settles the approved response backlog; it does not rewrite what the pass surfaced. Carry-forward is therefore not a
-fourth severity, and no disposition flattens a confirmed `critical` or `major` into `minor`.
+Any severity can take any disposition. Disposing a finding settles the approved response backlog without rewriting
+what the pass surfaced: no disposition is a fourth severity or flattens a confirmed `critical` or `major` into `minor`.
 
 ### Exit gate
 
@@ -251,7 +250,7 @@ review evidence.
 
 **Completeness.** Completeness is a property of the disposition backlog. Every reported finding has one approved
 disposition, including a `reject` disposition for an unsupported finding. An undisposed refuted or `minor` finding
-therefore leaves completeness open even when the pass signal converges.
+leaves completeness open even when the pass signal converges.
 
 **Convergence.** Convergence is a property of the pass result and its approved disposition set. A successor pass
 exists to review what a material fix changed, so a pass converges unless its approved dispositions fix a
@@ -341,10 +340,11 @@ planning-workflow re-entry.
 
 **At the owning stage's `high` level.** Offer a return to shaping for the named locus, the `Class` ratchet to
 `Novel` when the design must be invented, or `assess-boundary-fit` when concerns can stand apart; never offer a
-higher level there. An accepted return ends this loop as `re-entered`. Follow
-loop and readiness again before a fresh loop with a fresh cap. Keep this loop's passes and findings in its record.
-The fresh first pass receives the ended loop's findings, not its folds, labeled as that loop's and given as context,
-not the search frontier. An unshaped derivation signal still routes upstream from `create-spec` or `generate-tasks`.
+higher level there. An accepted return ends this loop as `re-entered`, and by the re-entry valve the stage reruns
+its authoring or grounding loop and readiness before a fresh loop with a fresh cap. Keep this loop's passes and
+findings in its record. The fresh first pass gets the ended loop's findings as that loop's labeled context, not its
+folds or the search frontier. An unshaped derivation signal still routes upstream from `create-spec` or
+`generate-tasks`.
 
 **Readiness to advance.** Convergence speaks for the latest pass, not for the stage: whether a planning stage may
 close is the caller's call, and it asks whether the design holds. Once the response is complete, a stage whose folds
@@ -507,9 +507,9 @@ replace the rounds' verification. After the last look, the post-settle coherence
 residual once rounds converge or the Owner stops them with that residual named.
 
 **Kept reviewed versions.** At each pass's launch and each round's launch, copy every present planning artifact of
-the work unit — draft, spec, task list, notes — since folds can extend beyond the reviewed set. Keep the copies under
-`.arc/user/{identity}/.internal/reviewed-versions/{slug}/{sha256}.md`, keyed by work-unit or stub slug and content hash.
-The identity's internal directory is per checkout, a stub groomed before start included, and the store holds no
+the design unit — draft, spec, task list, notes — since folds can extend beyond the reviewed set. Keep the copies under
+`.arc/user/{identity}/.internal/reviewed-versions/{slug}/{sha256}.md`, keyed by design-unit or stub slug and content
+hash. The identity's internal directory is per checkout, a stub groomed before start included, and the store holds no
 record under it, so the copies stay local.
 
 When [Pass record](#pass-record) applies, include each artifact's filename and hash for the pass and each round.
@@ -518,8 +518,8 @@ copies are unavailable in another machine or checkout, scope the fix check from 
 limitation in its report.
 
 **Kept prompts and reports.** Whether fold verification is on or off, save each look's exact prompts before sending
-and its returned reports on receipt, including scoped, chunk, seam, aggregate, and fix-check calls. For the work-unit
-activities in [Pass record](#pass-record), keep them in `adversarial-review/` under the work unit's scratch folder,
+and reports on receipt, including scoped, chunk, seam, aggregate, and fix-check calls. For the design-unit
+activities in [Pass record](#pass-record), keep them in `adversarial-review/` under the design unit's scratch folder,
 `.arc/user/{identity}/scratch/work-unit/{slug}/`, including for a stub groomed before it starts. For other looks, use
 the identity's scratch folder. Keep the files after the loop ends. Name each file `{sha256}.md` from its exact content
 and reuse a name only for identical content.
@@ -527,15 +527,15 @@ and reuse a name only for identical content.
 ### Pass record
 
 For `draft-readiness` with a stored draft, `spec-finalization`, `task-generation`, `design-amendment`, `verification`,
-and `criteria`, record each approved pass with `arc review adversarial record`, naming its activity and work unit,
+and `criteria`, record each approved pass with `arc review adversarial record`, naming its activity and design unit,
 including a stub groomed before it starts. The request carries the rubric, the pass number and its cap, the approval
 and any over-cap approval, the stop reason, and each finding's action and account. The verb adds the versions of the
-work unit's stored artifacts and, for a `verification` or `criteria` pass, the checkout's code head. The request's
+design unit's stored artifacts and, for a `verification` or `criteria` pass, the checkout's code head. The request's
 `report` carries the rest of the entry below. This creates no lane-progress record, stored review-gate operation,
 Candidate, policy binding, or receipt.
 
 Frontline and local standard code review use the producer results, disposition sets, and lane progress described by
-[review-model](review-model.md#cadence-and-records), including for Errands and changes outside work units.
+[review-model](review-model.md#cadence-and-records), including for Errands and changes outside design units.
 
 Each record's `report` names each kept look file's filename, content hash, and role (`prompt` or `report`),
 identifying its pass and any fix-check round, chunk, seam, or aggregate call.
@@ -576,7 +576,7 @@ becomes a clean result or a met criterion by exhausting effort.
 
 Use the existing reports and coverage facts. Do not make recursive audits of reviewers' attention accounts,
 preread/parent-GO handshakes, or a new private controller, schema family, or fixture suite prerequisites to ordinary
-review. Propose any genuinely necessary new machinery separately. Validate findings against source and spot-check
+review. Propose any necessary new machinery separately. Validate findings against source and spot-check
 no-finding accounts proportionately; do not independently prove every ledger entry.
 
 ### Authored-partition carrier mode
@@ -629,7 +629,7 @@ defines correctness for that stage:
 | draft readiness             | draft                                             |
 | create-spec finalization    | draft + spec                                      |
 | generate-tasks finalization | spec + task list                                  |
-| verify-work-unit            | spec + task list + the diff under verification    |
+| verify-design-unit          | spec + task list + the diff under verification    |
 | frontline review            | exact change target + `implementation-audit` lens |
 | standard review             | exact change target + `implementation-audit` lens |
 
@@ -645,13 +645,13 @@ Also include a non-exhaustive key-file pointer list when the stage has known imp
 Keep the list neutral: "key files, not necessarily complete" is orientation, while "the files I think are
 dangerous" is author belief.
 
-At `verify-work-unit`, the pass independently re-validates the spec's success criteria against the diff. Do not
-feed it the implementer's self-verification result, and do not use `[x]` / `[~]` / `[ ]` task markings as evidence
+At `verify-design-unit`, the pass independently re-validates the spec's success criteria against the diff. Do not
+feed it the implementer's self-verification result, or use `[x]` / `[~]` / `[ ]` task markings as evidence
 for whether the implementation satisfies the spec.
 
 At `frontline review` and `standard review`, when the change under review is governed by a spec, also supply that
 spec's scope boundary — the section recording what the work deliberately does not do. Both lanes run routinely on
-errands and off-work-unit changes that have no such boundary; there is nothing extra to supply in those cases.
+errands and changes outside design units that have no such boundary; there is nothing extra to supply.
 
 For those two rows only, a finding whose remedy would cross that boundary must say so plainly and ground the
 crossing in behavior required for correctness, safety, or a stated goal. That the change could be more complete,

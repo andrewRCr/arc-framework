@@ -108,7 +108,7 @@ describe("init", () => {
     const pristineStore = JSON.parse(pristineRaw) as Record<string, string>;
     expect(Object.keys(pristineStore).length).toBeGreaterThan(0);
 
-    expect(await pathExists(join(tmpDir, ".arc/reference/templates/arc/work-unit/template-pull-request.md"))).toBe(false);
+    expect(await pathExists(join(tmpDir, ".arc/reference/templates/arc/design-unit/template-pull-request.md"))).toBe(false);
     const formatMethod = "system/methods/pull-request-format.md";
     expect(await pathExists(join(tmpDir, ".arc", formatMethod))).toBe(true);
     expect(manifest.files[formatMethod]).toMatchObject({ classification: "Configurable" });
@@ -118,7 +118,7 @@ describe("init", () => {
     expect(await pathExists(join(tmpDir, ".arc", "system", "arc-config.yml"))).toBe(true);
     expect(await pathExists(join(tmpDir, ".arc", "system", "arc-checks.yml"))).toBe(false);
     expect(await pathExists(join(tmpDir, ".arc", "system", "rules", "DEV-RULES.ARC.md"))).toBe(true);
-    expect(await pathExists(join(tmpDir, ".arc", "reference", "templates", "arc", "work-unit", "template-draft.md"))).toBe(true);
+    expect(await pathExists(join(tmpDir, ".arc", "reference", "templates", "arc", "design-unit", "template-draft.md"))).toBe(true);
 
     const taskTemplatePath = join(
       tmpDir,
@@ -126,7 +126,7 @@ describe("init", () => {
       "reference",
       "templates",
       "arc",
-      "work-unit",
+      "design-unit",
       "template-tasks.md",
     );
     expect(await pathExists(taskTemplatePath)).toBe(true);
@@ -140,7 +140,7 @@ describe("init", () => {
     }
 
     const decomposeWorkflow = await readFile(
-      join(tmpDir, ".arc", "system", "workflows", "arc", "work-unit-lifecycle", "decompose-work-unit.md"),
+      join(tmpDir, ".arc", "system", "workflows", "arc", "design-unit-lifecycle", "decompose-design-unit.md"),
       "utf-8",
     );
     const authoringIndex = decomposeWorkflow.indexOf("## 4. Author every reported destination");
@@ -207,9 +207,8 @@ describe("init", () => {
       expect(await pathExists(join(tmpDir, ".arc", root)), root).toBe(false);
     }
 
-    // Per-user file set seeded (cross-PM-mode); legacy user/ATOMIC-INBOX retired.
     await expectPersonalFileSet(tmpDir, "test-user");
-    expect(await pathExists(join(tmpDir, ".arc", "user", "test-user", "ATOMIC-INBOX.md"))).toBe(false);
+    expect(await pathExists(join(tmpDir, ".arc", "user", "test-user", "INBOX.PROJECT.md"))).toBe(false);
 
     // Config reflects pm.mode
     const configContent = await readFile(join(tmpDir, ".arc", "system", "arc-config.yml"), "utf-8");
@@ -223,13 +222,13 @@ describe("init", () => {
     const methodNames = [
       "assess-boundary-fit", "assess-design-proportionality", "assess-draft-readiness",
       "assess-evidence-applicability", "adversarial-review",
-      "route-discovered-work", "classify-review-risk", "classify-work-unit", "commit-footer", "commit-format",
+      "route-discovered-work", "classify-review-risk", "classify-design-unit", "commit-footer", "commit-format",
       "code-review-frontline", "code-review-standard",
       "implementation-audit", "review-chunking", "code-review-author", "design-audit",
       "disposition-report",
       "issue-triage", "resolve-plan-segmentation", "resolve-planning-depth",
       "review-model", "planning-review", "code-review", "verification-review", "review-response", "review-triage",
-      "session-state", "source-grounding", "spec-review", "task-audit", "test-first", "testing-standards", "validate-criteria",
+      "session-state", "source-grounding", "spec-review", "task-audit", "test-sequencing", "testing-standards", "validate-criteria",
     ];
 
     for (const name of methodNames) {

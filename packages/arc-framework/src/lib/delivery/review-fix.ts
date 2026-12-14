@@ -322,7 +322,7 @@ export function planDeliveryReviewFixRoute(
           nextAction: "author-terminal",
           publicationRequired: true,
           recommendedActionText:
-            "Verify and commit the approved correction on the exact terminal work-unit branch, push that branch, "
+            "Verify and commit the approved correction on the exact terminal design-unit branch, push that branch, "
             + "then resume; no delivery member rewrite is required.",
         };
       }
@@ -359,7 +359,7 @@ export function planDeliveryReviewFixRoute(
       affectedDeliverableIds: [input.selectedDeliverableId],
       nextAction: "author-terminal",
       recommendedActionText:
-        "Author and verify the approved correction on the exact terminal work-unit branch, commit it, push that "
+        "Author and verify the approved correction on the exact terminal design-unit branch, commit it, push that "
         + "branch, then resume; no delivery member rewrite is required.",
     };
   }

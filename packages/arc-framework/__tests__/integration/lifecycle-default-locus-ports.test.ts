@@ -160,7 +160,7 @@ it("graduation refuses its own crashed marker, then completes after registered C
   const refused = await invoke(h, ["start", "crashed-unit", "--here", "--yes"]);
   expect(refused).toMatchObject({ exitCode: 1 });
   expect(refused.output).toContain(h.cwd);
-  expect(refused.output).toContain("unbound work-unit marker");
+  expect(refused.output).toContain("unbound design-unit marker");
   expect(refused.output).toContain("arc locus release");
   expect(lifecycleSuccess(await h.store.read({ reference: stub.reference }))).toEqual(stub);
   expect((await h.exec("git", ["rev-parse", "HEAD"])).stdout).toBe(h.head);

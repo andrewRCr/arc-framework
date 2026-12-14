@@ -437,7 +437,7 @@ export function mergeInputRefusal(detail: string): IntegrationMergeResult {
     detail: stableDetail,
     coordinates: { approvedTarget: null, observedTarget: null, observedBaseOid: null },
     remedy: spineRemedy(
-      "The merge requires a valid work-unit slug and checkpoint handle.",
+      "The merge requires a valid design-unit slug and checkpoint handle.",
       "Review command usage",
       ["arc", "integrate", "merge", "--help"],
     ),
@@ -477,7 +477,7 @@ const INVALIDATION_DETAILS: Record<IntegrationMergeInvalidationReason, string> =
   "checkpoint-missing": "The persisted checkpoint composition is unavailable.",
   "settlement-invalidated": "The checkpointed settlement no longer applies to the exact approved target.",
   "head-mismatch": "The observed target no longer matches the exact approved head and change request.",
-  "lifecycle-moved": "The work-unit lifecycle is no longer complete at the approved checkpoint.",
+  "lifecycle-moved": "The design-unit lifecycle is no longer complete at the approved checkpoint.",
   "release-blocked": "The merge lock could not be released for the exact approved target.",
   "checks-failed": "Required checks failed on the exact approved target.",
   "merge-method-moved": "The configured merge method no longer matches the checkpointed policy.",

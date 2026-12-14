@@ -28,7 +28,7 @@ describe("resume current-WU reconcile ceremony", () => {
     expect(meta.exitCode, meta.output).toBe(0);
     expect(meta.output).toContain(reason);
 
-    const workflow = await readRepositoryFile("packages/arc-framework/arc/system/workflows/arc/work-unit-lifecycle/resume-work-unit.md");
+    const workflow = await readRepositoryFile("packages/arc-framework/arc/system/workflows/arc/design-unit-lifecycle/resume-design-unit.md");
     const gate = workflow.split("### 1)")[1]?.split("### 2)")[0] ?? "";
     const output: string[] = [];
     for (const [, command] of gate.matchAll(/^arc ([^`#\r\n]+)/gmu)) {
@@ -42,19 +42,19 @@ describe("resume current-WU reconcile ceremony", () => {
 
   it("reconciles from the work unit's own checkout after the pause clears, committing nothing", async () => {
     const [packaged, installed] = await Promise.all([
-      readRepositoryFile("packages/arc-framework/arc/system/workflows/arc/work-unit-lifecycle/resume-work-unit.md"),
-      readRepositoryFile(".arc/system/workflows/arc/work-unit-lifecycle/resume-work-unit.md"),
+      readRepositoryFile("packages/arc-framework/arc/system/workflows/arc/design-unit-lifecycle/resume-design-unit.md"),
+      readRepositoryFile(".arc/system/workflows/arc/design-unit-lifecycle/resume-design-unit.md"),
     ]);
 
     expect(installed).toBe(packaged);
     const materialize = packaged.indexOf("arc materialize {name}");
     const resume = packaged.indexOf("arc resume {name}\n");
-    const reconcile = packaged.indexOf("arc wu reconcile {name} --apply --json");
+    const reconcile = packaged.indexOf("arc design-unit reconcile {name} --apply --json");
 
     expect(materialize).toBeGreaterThanOrEqual(0);
     expect(resume).toBeGreaterThan(materialize);
     expect(reconcile).toBeGreaterThan(resume);
-    expect(packaged).toMatch(softWrappedPattern(/fresh\s+worktree\s+reported\s+by\s+`arc materialize`[\s\S]*arc wu reconcile/u));
+    expect(packaged).toMatch(softWrappedPattern(/fresh\s+worktree\s+reported\s+by\s+`arc materialize`[\s\S]*arc design-unit reconcile/u));
     expect(packaged).not.toContain("--attach-session");
     expect(packaged).not.toContain("chore(arc): resume {name}");
     expect(packaged).not.toContain("chore(arc): reconcile {name} after resume");
@@ -63,7 +63,7 @@ describe("resume current-WU reconcile ceremony", () => {
   });
 
   it("checks for outstanding findings before resuming work after an applied repair", async () => {
-    const workflow = await readRepositoryFile("packages/arc-framework/arc/system/workflows/arc/work-unit-lifecycle/resume-work-unit.md");
+    const workflow = await readRepositoryFile("packages/arc-framework/arc/system/workflows/arc/design-unit-lifecycle/resume-design-unit.md");
     const applied = workflow.match(/^- `applied`[^\n]*(?:\n[ \t]+[^\n]*)*/mu)?.[0] ?? "";
     const rerunsReconcile = /\b(?:re-?run|repeat|recheck)\b/iu.test(applied);
     const gatesOnFindings = /\badvisor(?:y|ies)\b/iu.test(applied) && /\bheld\b/iu.test(applied)

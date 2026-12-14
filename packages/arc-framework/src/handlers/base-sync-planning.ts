@@ -39,7 +39,7 @@ export async function runPlanningBaseSync(ctx: PlanningBaseSyncContext): Promise
 function currentWorkUnitRefusal(current: CurrentWorkUnitResolution): string | null {
   if (current.status === "unbound") return current.unbound.reason;
   return current.warnings.length !== 0 || current.status === "ambiguous"
-    ? current.warnings.join("; ") || "Current work unit is ambiguous" : null;
+    ? current.warnings.join("; ") || "Current design unit is ambiguous" : null;
 }
 async function currentBranch(ctx: PlanningBaseSyncContext): Promise<string | null> {
   try { return (await ctx.exec("git", ["symbolic-ref", "--quiet", "HEAD"], { cwd: ctx.cwd })).stdout.trim(); }

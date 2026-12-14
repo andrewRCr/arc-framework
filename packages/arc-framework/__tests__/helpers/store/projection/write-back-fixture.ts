@@ -153,7 +153,7 @@ export function writeBackFixturePath(reference: RecordReference): string {
   }
   if (kind === "work-item/description") return `.arc/active/in-flight/${name}/errand-${name}.md`;
   if (kind === "personal/document") return `.arc/user/${name}/${String(reference.key)}`;
-  if (kind === "personal/inbox") return `.arc/user/${name}/USER-INBOX.md`;
+  if (kind === "personal/inbox") return `.arc/user/${name}/INBOX.USER.md`;
   if (kind === "personal/working-memory") return `.arc/user/${name}/WORKING-MEMORY.md`;
   if (kind === "cohort/document") return `.arc/backlog/planned/${name}/cohort-${name}.md`;
   throw new Error(`No projected fixture path for ${kind}`);

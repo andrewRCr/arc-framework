@@ -196,11 +196,11 @@ it("reports a store refusal from claim preparation with its own remedy, and publ
 
 it("reports a work-item selection refusal from claim preparation with its own remedy, and publishes once it prepares", async () => {
   const h = await fixture();
-  const refusal = storedWorkUnitMismatch(h.store, "submission boundary", "example", "other", "Submission boundary work unit does not match its path");
+  const refusal = storedWorkUnitMismatch(h.store, "submission boundary", "example", "other", "Submission boundary design unit does not match its path");
   if (!(refusal instanceof ReviewOwnerSelectionError)) throw new Error("Expected the native owner refusal");
   expect(await runPublish(h.ctx, { ...h.params, preparePublicationClaim: () => Promise.reject(refusal) })).toMatchObject({
-    status: "rejected", reason: "The bound work item's submission boundary belongs to work unit `other`, not `example`.",
-    remedy: { text: expect.stringContaining("Name work unit `other`, or run the command from `example`'s checkout."),
+    status: "rejected", reason: "The bound work item's submission boundary belongs to design unit `other`, not `example`.",
+    remedy: { text: expect.stringContaining("Name design unit `other`, or run the command from `example`'s checkout."),
       argv: ["arc", "publish", "example"] } });
   expect(await runPublish(h.ctx, h.params)).toMatchObject({ status: "published" });
 });

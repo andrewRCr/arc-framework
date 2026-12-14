@@ -288,8 +288,8 @@ export function buildPostJoinMessage(result: JoinResult): string {
       "carried by commits.",
       "Use `arc sync` to synchronize your personal records through the store. It",
       "publishes and fetches them only when a state remote is designated.",
-      "When you resume a work unit, session-init reads its session context",
-      "from the work unit's meta.",
+      "When you resume a design unit, session-init reads its session context",
+      "from the design unit's meta.",
     );
   } else if (result.identity) {
     lines.push("");

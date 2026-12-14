@@ -193,7 +193,7 @@ it("cleans up a staged review re-export and resumes after the host observes the 
 
   expect(await h.attest()).toMatchObject({ status: "unchanged", designExport: { path, overwritten: false } });
   expect(await git("diff", "--cached", "--diff-filter=A", "--name-only")).toBe(path);
-  const workflow = await readFile(new URL("../../arc/system/workflows/arc/work-unit-lifecycle/integrate-work-unit.md", import.meta.url), "utf8");
+  const workflow = await readFile(new URL("../../arc/system/workflows/arc/design-unit-lifecycle/integrate-design-unit.md", import.meta.url), "utf8");
   const step = workflow.split("### 10)")[1]?.split("### 11)")[0];
   const restore = step?.match(/`git (restore[^`]+)`/u)?.[1]?.replaceAll("{name}", "example");
   if (restore === undefined) throw new Error("Review-copy cleanup command is missing");

@@ -38,7 +38,7 @@ it("refuses a former operand's current-name clash before started-work dispatch",
     admitColdStart: async () => { admitted = true; },
   });
   expect(admitted).toBe(false); expect(process.exitCode).toBe(1);
-  expect(output).toContain("work unit `example`"); expect(output).toContain("cohort `example`");
+  expect(output).toContain("design unit `example`"); expect(output).toContain("cohort `example`");
   if (primary.reference.owner.type === "person" || group.reference.owner.type === "person") throw new Error("Expected generation identities");
   expect(output).toContain(primary.reference.owner.uid); expect(output).toContain(group.reference.owner.uid);
   expect(lifecycleSuccess(await h.store.read({ reference: primary.reference }))).toEqual(before);

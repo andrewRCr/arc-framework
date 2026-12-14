@@ -6,7 +6,7 @@ override-active: false
 
 # Method: assess-evidence-applicability
 
-> - **Workflow:** [integrate-work-unit], [deliver-stack], [run-errand]
+> - **Workflow:** [integrate-design-unit], [deliver-stack], [run-errand]
 > - **When:** A typed evidence-applicability result explicitly requires judgment over a bounded residual
 >
 > - **Contract:** Recommend only `supplemental` or `fresh` for the supplied residual; deterministic results and
@@ -123,5 +123,5 @@ state; the calling workflow owns the typed continuation and any fresh approval i
 
 [amend-design]: ../workflows/arc/supplemental/amend-design.md
 [deliver-stack]: ../workflows/arc/supplemental/deliver-stack.md
-[integrate-work-unit]: ../workflows/arc/work-unit-lifecycle/integrate-work-unit.md
+[integrate-design-unit]: ../workflows/arc/design-unit-lifecycle/integrate-design-unit.md
 [run-errand]: ../workflows/arc/supplemental/run-errand.md

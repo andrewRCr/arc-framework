@@ -10,7 +10,7 @@ cut-map interface, and no coordinator role. Its realization ships with Decomposi
 `AGENT-BRIEF.ARC` vocabulary entry, the `cohort-*` movable-artifact enumeration in DEV-RULES.ARC, the grouping
 taxonomy + WU-sizing standard in `strategy-work-organization`, the `assess-boundary-fit` decide method, the
 `cohort-{name}.md` record + `template-cohort.md`, the cohort-consistency invariant + its structural guard, and
-the `decompose-work-unit` workflow. Promote to Accepted when that work unit integrates. Two forward seams are
+the `decompose-design-unit` workflow. Promote to Accepted when that work unit integrates. Two forward seams are
 non-blocking constraints, not gates: the merge/rebase delivery discipline for a decomposed stack and the
 shared-cohort-doc concurrency net (Concurrent Work Conventions), and the durable cross-file step-reference
 convention (`composable-workflows`).
@@ -95,7 +95,7 @@ path depth and by how much its doc says.
 **Decomposition — a decide method over an execute workflow.** Whether a concern is one WU or a cohort, and where
 the cuts fall, is the `assess-boundary-fit` **decide** method's judgment (orthogonality not size; two guard rails
 against over- and under-splitting; gated on design maturity). It produces a **cut-map** — members, dependency
-edges, deliverable boundaries, slugs — or "stays one WU." The `decompose-work-unit` **workflow** consumes that
+edges, deliverable boundaries, slugs — or "stays one WU." The `decompose-design-unit` **workflow** consumes that
 cut-map to transform a live WU into a cohort. The cut-map is the single DRY interface between them: the method
 decides and never mutates; the workflow executes and never re-derives the cut.
 
@@ -124,7 +124,7 @@ so the invariant is never defined-but-unenforced.
 movable-artifact enumeration (the constitutive rules are enforced by the cohort-consistency invariant, not
 restated as always-loaded prose). The grouping taxonomy, the path-valued semantics, and the WU-sizing standard
 elaborate in `strategy-work-organization`; the triage and the transformation are the `assess-boundary-fit` method
-and `decompose-work-unit` workflow; the `cohort-{name}.md` record is schema-owned per [ADR-022][adr-022]; and the
+and `decompose-design-unit` workflow; the `cohort-{name}.md` record is schema-owned per [ADR-022][adr-022]; and the
 architectural reasoning — this Context and Decision — is this ADR's, its sole home.
 
 The model parallels the familiar **epic → story** decomposition (a grouping of independently-deliverable units)

@@ -16,7 +16,7 @@ function preconditions(workflow: string): string {
 
 it("saves capture dispositions and folds before removing their sources", async () => {
   const workflow = await readFile(resolve(import.meta.dirname,
-    "../../../arc/system/workflows/arc/work-unit-lifecycle/activate-work-unit.md"), "utf8");
+    "../../../arc/system/workflows/arc/design-unit-lifecycle/activate-design-unit.md"), "utf8");
   const gate = preconditions(workflow);
   const notes = gate.search(/notes(?:-\{name\}\.md| companion)/u);
   const fold = gate.indexOf("fold");
@@ -85,7 +85,7 @@ it.each(["retained aside edit", "rendered conflict"] as const)("retains the sour
   const stored = () => readStoreRecord(h.repo, LIFECYCLE_IDENTITY, notes.reference);
   expect((await stored()).content).not.toContain(disposition);
 
-  const workflow = await readFile(join(h.repo, ".arc/system/workflows/arc/work-unit-lifecycle/activate-work-unit.md"), "utf8");
+  const workflow = await readFile(join(h.repo, ".arc/system/workflows/arc/design-unit-lifecycle/activate-design-unit.md"), "utf8");
   const beforeRemove = preconditions(workflow).split("arc user inbox-remove")[0] ?? "";
   const remove = async (): Promise<void> => {
     if (await workflowSaveBlocked(h, beforeRemove, [path])) return;
@@ -105,7 +105,7 @@ it("preserves the capture when the in-repo backend refuses removal after recordi
   useInRepoStore();
   const h = await lifecycleRepository();
   const notes = ".arc/active/notes-example.md";
-  const inbox = ".arc/user/test-user/USER-INBOX.md";
+  const inbox = ".arc/user/test-user/INBOX.USER.md";
   const title = "Survey concern";
   const disposition = `Dismissed personal capture ${title}: the survey already covers this.`;
   await mkdir(dirname(join(h.repo, notes)), { recursive: true });
@@ -125,7 +125,7 @@ it("preserves the capture when the in-repo backend refuses removal after recordi
   expect(await git(h.repo, ["show", `HEAD:${notes}`])).not.toContain(disposition);
   expect(await readFile(join(h.repo, inbox), "utf8")).toBe(capture);
 
-  const workflow = await readFile(join(h.repo, ".arc/system/workflows/arc/work-unit-lifecycle/activate-work-unit.md"), "utf8");
+  const workflow = await readFile(join(h.repo, ".arc/system/workflows/arc/design-unit-lifecycle/activate-design-unit.md"), "utf8");
   const gate = preconditions(workflow).split("arc user inbox-remove")[0] ?? "";
   if (/`arc save` refuses,[^.]*\b(?:surface|report)\b[^.]*\bcondition\b[^.]*\bremedy\b[^.]*\bcontinue\b/iu.test(gate)) {
     await git(h.repo, ["add", "--", notes]);

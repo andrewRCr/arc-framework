@@ -171,9 +171,9 @@ describe("validateTaskDescriptorSpacing", () => {
   });
 
   it("checks the canonical task-list template", () => {
-    const canonicalPath = "packages/arc-framework/arc/reference/templates/arc/work-unit/template-tasks.md";
+    const canonicalPath = "packages/arc-framework/arc/reference/templates/arc/design-unit/template-tasks.md";
     const canonical = readFileSync(new URL(
-      "../../../arc/reference/templates/arc/work-unit/template-tasks.md",
+      "../../../arc/reference/templates/arc/design-unit/template-tasks.md",
       import.meta.url,
     ), "utf8");
 

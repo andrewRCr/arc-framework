@@ -658,7 +658,7 @@ export async function composeSessionInitStatus(
       const sessionNotesPath = surfaces.sessionNotesPath(SlugSchema.parse(slug));
       return projectUserReferenceSessionResult(authority, {
         userInbox: {
-          path: surfaces.identityGlobalDisplayPath("USER-INBOX.md"),
+          path: surfaces.identityGlobalDisplayPath("INBOX.USER.md"),
           content: await readUserInbox(identity),
         },
         workingMemory: {

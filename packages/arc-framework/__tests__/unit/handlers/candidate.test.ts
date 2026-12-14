@@ -454,7 +454,7 @@ describe("handleCandidateApplicabilityResolve", () => {
     async (_label, offBranch) => {
       const output: string[] = [];
       const request = makeRequest();
-      const condition = "The completed work-unit inventory is incomplete. Metadata for `other` is malformed.";
+      const condition = "The completed design-unit inventory is incomplete. Metadata for `other` is malformed.";
       const resolved = { schemaVersion: 1, mode: "candidate-applicability-resolve", state: "resolved", nextAction: "continue",
         candidateId: request.candidateId, choice: request.choice } as const;
       let repaired = false;
@@ -464,7 +464,7 @@ describe("handleCandidateApplicabilityResolve", () => {
         resolveCompletedWorkUnits: async () => {
           if (repaired) return ["example"];
           throw offBranch ? new ReviewOwnerSelectionError("corrupt-state", condition,
-            { text: "Repair the completed work units' metadata, then retry." }) : new Error(condition);
+            { text: "Repair the completed design units' metadata, then retry." }) : new Error(condition);
         },
         readText: async () => JSON.stringify(request),
         execute: async () => resolved,
@@ -476,7 +476,7 @@ describe("handleCandidateApplicabilityResolve", () => {
       expect(JSON.parse(output.join(""))).toEqual({ schemaVersion: 1, mode: "candidate-applicability-resolve",
         state: "execution-unavailable", nextAction: "stop", reason: "active-work-unit-unavailable",
         ...(offBranch ? { detail: condition, remedy: { invariant: condition, text: expect.stringContaining("Repair the "
-          + "completed work units' metadata, then retry."), argv: ["arc", "candidate", "applicability", "resolve", "example",
+          + "completed design units' metadata, then retry."), argv: ["arc", "candidate", "applicability", "resolve", "example",
           "-"], stdin: request } } : {}) });
       repaired = true;
       output.length = 0;
@@ -494,14 +494,14 @@ describe("handleCandidateApplicabilityResolve", () => {
       resolveCompletedWorkUnits: async () => ["example"],
       readText: async () => JSON.stringify(makeRequest()),
       execute: async () => {
-        throw new ReviewOwnerSelectionError("invalid-input", "`example` is not a completed work unit.", remedy);
+        throw new ReviewOwnerSelectionError("invalid-input", "`example` is not a completed design unit.", remedy);
       },
       write: (text) => output.push(text),
       setExitCode: () => undefined,
     });
 
     expect(JSON.parse(output.join(""))).toMatchObject({ reason: "execution-failed",
-      detail: "`example` is not a completed work unit.", remedy: { text: expect.stringContaining(remedy.text) } });
+      detail: "`example` is not a completed design unit.", remedy: { text: expect.stringContaining(remedy.text) } });
   });
 
   it("keeps an ordinary execution failure closed, with no cause to carry", async () => {

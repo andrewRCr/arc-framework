@@ -68,7 +68,7 @@ describe("agenda synchronization prefix", () => {
   it("applies the published user-reference command after all sync offers and recompiles", async () => {
     const references = projectUserReferenceSessionResult({ status: "ready", ref: "main", remoteEvidence: "exact",
       transitions: [{ subject: "before", outcome: { kind: "rename", targetSlug: "after" } }],
-    }, { userInbox: { path: "USER-INBOX.md",
+    }, { userInbox: { path: "INBOX.USER.md",
       content: "# User Inbox\n\n## Work Unit\n\n### `[ ]` **Concern**\n\n- _WU_Target:_ `before`\n" } }, "/repo");
     const envelope = await sessionInitFixture({
       active: async () => activeSessionInit({ resolution: "single", path: ".arc/active/meta-work.md", sessionType: "execution" }),

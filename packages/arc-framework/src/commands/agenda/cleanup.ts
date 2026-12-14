@@ -67,7 +67,7 @@ function retirementSurface(input: AgendaCompileInput): OrientationSurface | null
   const slot = input.envelope.sweep;
   if (!slot?.ok || slot.value.retirements.length === 0) return null;
   const reports = slot.value.retirements;
-  const lines = [`**Landed retirement cleanup:** ${reports.length} work unit(s) have authoritative cleanup residue:`];
+  const lines = [`**Landed retirement cleanup:** ${reports.length} design unit(s) have authoritative cleanup residue:`];
   const choices: OfferChoice[] = [];
   for (const report of reports) {
     if (report.status === "blocked") {
@@ -184,15 +184,15 @@ function externalDisposition(report: WorktreeReport): string {
 function worktreeLabel(report: WorktreeReport): string {
   switch (report.kind) {
     case "branched": return `\`${report.branch}\``;
-    case "detached": return `\`work unit ${report.workUnit}\` at \`${report.worktreePath}\``;
+    case "detached": return `\`design unit ${report.workUnit}\` at \`${report.worktreePath}\``;
     case "husk": return huskLabel(report);
   }
 }
 
 function huskLabel(report: Extract<WorktreeReport, { kind: "husk" }>): string {
-  if (report.completedWorkUnit !== null) return `\`work unit ${report.completedWorkUnit}\``;
+  if (report.completedWorkUnit !== null) return `\`design unit ${report.completedWorkUnit}\``;
   switch (report.subject.kind) {
-    case "work-unit": return `\`work unit ${report.subject.name}\``;
+    case "work-unit": return `\`design unit ${report.subject.name}\``;
     case "branch": return `\`branch husk ${report.subject.ref}\``;
     case "errand": return `\`errand husk ${report.subject.slug}\``;
   }
@@ -251,7 +251,7 @@ function orphanCommands(report: OrphanBranchReport): PublishedCommand[] {
 }
 
 function orphanReportLine(report: OrphanBranchReport): string {
-  const disposition = report.shippedWorkUnit !== null ? "work unit shipped → clean up?"
+  const disposition = report.shippedWorkUnit !== null ? "design unit shipped → clean up?"
     : report.merged === true ? "merged to base → remove?" : report.merged === null
       ? "remote evidence unavailable; no cleanup authority" : "not merged; surfaced, not removed (never -D)";
   const remedies = orphanRemedies(report).map(action => `\`${action.text}\``).join("; ");

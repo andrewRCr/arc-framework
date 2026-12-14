@@ -527,7 +527,7 @@ export function projectUserReferenceSessionResult(
       recommendedAction: "apply",
       recommendedCommand: ["arc", "user", "reconcile-references", "--apply", "--json"],
       recommendedPromptText: surfaces.stateOffBranch === true
-        ? "User references and personal scratch folders can be reconciled from authoritative work-unit evidence."
+        ? "User references and personal scratch folders can be reconciled from authoritative design-unit evidence."
         : `Managed ${basename(surfaces.userInbox.path, ".md")} references can be reconciled from authoritative rename evidence.`,
     };
   }

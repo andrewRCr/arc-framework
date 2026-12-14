@@ -14,6 +14,7 @@
  */
 
 import { buildErrandNextResult, resolveErrandNext, type ErrandNextResult } from "../commands/errand-next.js";
+import { caughtErrorMessage } from "../lib/errors.js";
 import { runStoreErrandOverlap } from "../lib/errand/store-overlap.js";
 import { resolveQueueExecutionOffer, type QueueExecutionOffer } from "../lib/inbox/offer.js";
 import { formatErrandQueueReport } from "./errand-queue-report.js";
@@ -224,7 +225,7 @@ async function runErrandHandlerBoundary(
       generation: null,
       error: {
         code: errandErrorCode(operation, "handler"),
-        message: error instanceof Error ? error.message : String(error),
+        message: caughtErrorMessage(error),
       },
       recommendedPromptText,
     }), json);
@@ -418,7 +419,7 @@ function emitErrandCheckResult(result: ForeignArtifactDetectionResult, warnings:
   p.intro("arc errand check");
   const caveats = formatErrandCheckCaveats(result);
   if (result.overlaps.length === 0 && caveats.length === 0) {
-    p.note("No in-flight work unit or Errand touches the target — proceed without a caveat.", "Advisory");
+    p.note("No in-flight work item touches the target — proceed without a caveat.", "Advisory");
   } else {
     const lines = result.overlaps.map(
       (o) => `${o.branch ?? o.workItem ?? "unknown work item"}  touches  ${o.matchedPaths.join(", ")}  (${formatOverlapLocation(o)})`,
@@ -1612,7 +1613,7 @@ async function runErrandAbandonHandler(
     result = createTerminalOperationOutcome({
       outcome: "error",
       operation: "errand-abandon",
-      error: { code: "locus.errand-abandon.handler", message: error instanceof Error ? error.message : String(error) },
+      error: { code: "locus.errand-abandon.handler", message: caughtErrorMessage(error) },
       recommendedPromptText: "Inspect the retained Errand identity, residue, refs, and inbox binding before retrying.",
     });
   }
@@ -2158,7 +2159,7 @@ async function resolveLiveInboxAdoption(options: {
   const transaction = await withLockedUserInbox(options, ({ content }) => {
     if (content === null) {
       throw new Error(
-        `USER-INBOX is missing — cannot adopt capture '${title}'. Create the inbox or drop --from-inbox.`,
+        `INBOX.USER is missing — cannot adopt capture '${title}'. Create the inbox or drop --from-inbox.`,
       );
     }
     return { result: inspectInboxEntry(content, title) };

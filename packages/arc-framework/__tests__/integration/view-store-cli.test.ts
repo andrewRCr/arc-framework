@@ -64,7 +64,7 @@ it("reads the explicitly named Planning unit at the pause gate from an Integrati
   expect(named.exitCode, named.stderr).toBe(0);
   expect(parseMetaRecord(named.stdout).state).toBe("Planning");
   const workflow = await readFile(join(import.meta.dirname,
-    "../../arc/system/workflows/arc/work-unit-lifecycle/park-work-unit.md"), "utf8");
+    "../../arc/system/workflows/arc/design-unit-lifecycle/park-design-unit.md"), "utf8");
   const gate = workflow.slice(workflow.indexOf("### 1)"), workflow.indexOf("### 2)"));
   const reads = [...gate.matchAll(/`arc view (meta[^`]*)`/gu)].map(match => match[1]);
   const command = reads.find(read => read?.includes("--for")) ?? reads[0];
@@ -86,7 +86,7 @@ it("keeps integration's paired-design presence check sensitive to a missing decl
     provenance: { verb: "repoint-design", lifecycleAction: "spec-finalized" } }));
 
   const workflow = await readFile(join(import.meta.dirname,
-    "../../arc/system/workflows/arc/work-unit-lifecycle/integrate-work-unit.md"), "utf8");
+    "../../arc/system/workflows/arc/design-unit-lifecycle/integrate-design-unit.md"), "utf8");
   const step = workflow.split("### 4) Spec-presence + alignment checks")[1]?.split("### 5)")[0];
   expect(step).toMatch(/Design:[\s\S]*`arc view meta --for \{name\}`/u);
   expect(step).toMatch(/every declared spec file[\s\S]*both[\s\S]*-prd\.md` and `spec-\{name\}-rfc\.md`/u);

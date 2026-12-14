@@ -37,7 +37,7 @@ it.each(["absent", "completed", "errand", "cohort"] as const)("refuses a home th
     locus: "authoring.destinations.0.target" });
   if (refused.status !== "refused") throw new Error("Expected invalid home.");
   expect(refused.remedy.text).toContain("another");
-  if (state === "cohort") expect(refused.message).toContain("resolves to a cohort rather than a work unit");
+  if (state === "cohort") expect(refused.message).toContain("resolves to a cohort rather than a design unit");
   if (state === "errand") expect(refused.message).toContain("resolves to an Errand");
   const home = await h.seedStub("available-home");
   const repaired = await checkDecomposeHomes(h.ctx, await homeMap(h, "available-home"));
@@ -73,7 +73,7 @@ it("refuses a document home and admits a work-unit destination", async () => {
   expect(refused).toMatchObject({ status: "refused", reason: "document-home", class: "recoverable",
     locus: "authoring.destinations.0.target" });
   if (refused.status !== "refused") throw new Error("Expected document refusal.");
-  expect(refused.remedy.text).toContain("work item or member");
+  expect(refused.remedy.text).toContain("design unit or member");
   await h.seedStub("home");
   expect(await checkDecomposeHomes(h.ctx, await homeMap(h))).toMatchObject({ status: "ok" });
 });

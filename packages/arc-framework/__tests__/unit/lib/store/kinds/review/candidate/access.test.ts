@@ -49,7 +49,7 @@ it.each(["malformed", "wrong-owner"])("rejects %s Candidate content returned by 
     raw.content = valid;
     await expect(readCandidateRecordVersioned("/unavailable", "example", options)).resolves.toEqual({ record: candidateFixture(),
       version: stored.version });
-  } else await expect(read).rejects.toThrow(/belongs to work unit `another`, not `example`/u);
+  } else await expect(read).rejects.toThrow(/belongs to design unit `another`, not `example`/u);
 });
 
 it("writes through the supplied store and returns no tracked path, since no tracked file holds the record", async () => {
@@ -195,8 +195,8 @@ it("refuses natively a bound work item's Candidate naming another work unit, nam
   await h.seed(recordReferences["review/candidate"](other), serializeCandidateManagedRecord(candidateFixture("other")));
   await h.seed(recordReferences["review/candidate"](owner), serializeCandidateManagedRecord(record));
   await expect(readCandidateRecordVersioned("/unavailable", "example", { store: h.store, owner: other })).rejects.toMatchObject({
-    code: "invalid-input", condition: "The bound work item's Candidate record belongs to work unit `other`, not `example`.",
-    remedy: { text: "Name work unit `other`, or run the command from `example`'s checkout." } });
+    code: "invalid-input", condition: "The bound work item's Candidate record belongs to design unit `other`, not `example`.",
+    remedy: { text: "Name design unit `other`, or run the command from `example`'s checkout." } });
   await expect(readCandidateRecord("/unavailable", "example", { store: h.store, owner })).resolves.toEqual(record);
 });
 
@@ -205,7 +205,7 @@ it("refuses a Candidate put under a selected work item another work unit names, 
   const other = (await h.seedMeta("other")).reference.owner, { owner } = (await h.seedMeta("example")).reference;
   const record = candidateFixture();
   expect(() => prepareCandidateRecordPut("example", record, null, other)).toThrow(expect.objectContaining({
-    code: "invalid-input", condition: "The selected work item `other` cannot hold work unit `example`'s review record." }));
+    code: "invalid-input", condition: "The selected work item `other` cannot hold design unit `example`'s review record." }));
   await expect(writeCandidateRecord("/unavailable", "example", record, null, { store: h.store, owner: other }))
     .rejects.toMatchObject({ code: "invalid-input" });
   expect(prepareCandidateRecordPut("example", record, null, owner).reference).toEqual(recordReferences["review/candidate"](owner));
@@ -220,7 +220,7 @@ it("writes a Candidate selected under a work item's earlier name to the work uni
   const record = candidateFixture();
   await expect(writeCandidateRecord("/unavailable", "example", record, null, { store: h.store, owner: stranger }))
     .rejects.toMatchObject({ code: "invalid-input",
-      condition: "The selected work item `former` cannot hold work unit `example`'s review record." });
+      condition: "The selected work item `former` cannot hold design unit `example`'s review record." });
   await writeCandidateRecord("/unavailable", "example", record, null, { store: h.store, owner: earlier });
   await expect(readCandidateRecord("/unavailable", "example", { store: h.store, owner })).resolves.toEqual(record);
 });

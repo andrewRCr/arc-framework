@@ -90,7 +90,7 @@ it("names the missing stored task list and inspects after restoration", async ({
     offBranch: true,
     refusal: {
       code: "not-found", class: "recoverable", reference,
-      condition: "The task-list record for work unit `example` is missing.",
+      condition: "The task-list record for design unit `example` is missing.",
       remedy: { text: "Restore or recreate the task list for `example`, then retry." },
     },
   });

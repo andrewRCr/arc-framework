@@ -410,8 +410,8 @@ describe("trusted review-gate workflows", () => {
 
   it("assembles a provisional candidate only after authoritative review settlement", async () => {
     const [packaged, project, packagedRules, projectRules] = await Promise.all([
-      readRepositoryFile("packages/arc-framework/arc/system/workflows/arc/work-unit-lifecycle/integrate-work-unit.md"),
-      readRepositoryFile(".arc/system/workflows/arc/work-unit-lifecycle/integrate-work-unit.md"),
+      readRepositoryFile("packages/arc-framework/arc/system/workflows/arc/design-unit-lifecycle/integrate-design-unit.md"),
+      readRepositoryFile(".arc/system/workflows/arc/design-unit-lifecycle/integrate-design-unit.md"),
       readRepositoryFile("packages/arc-framework/arc/system/rules/DEV-RULES.ARC.md"),
       readRepositoryFile(".arc/system/rules/DEV-RULES.ARC.md"),
     ]);
@@ -431,7 +431,7 @@ describe("trusted review-gate workflows", () => {
     expect(candidate).toMatch(softWrappedProse("candidate-entry state"));
     expect(candidate).toMatch(softWrappedProse("never merge readiness"));
     expect(candidate).toMatch(softWrappedPattern(/raw\s+local\s+clean\s+report[\s\S]*unattested/iu));
-    expect(candidate).toMatch(softWrappedPattern(/canonical\s+settled\s+WU\s+change\s+set[\s\S]*completed\s+task\s+outcomes/u));
+    expect(candidate).toMatch(softWrappedPattern(/design\s+unit's\s+canonical\s+settled\s+change\s+set[\s\S]*completed\s+task\s+outcomes/u));
     expect(candidate).toMatch(softWrappedPattern(/spec\s+intent\s+and\s+non-goals[\s\S]*success-criteria\s+disposition/u));
     expect(candidate).toMatch(softWrappedProse("verification evidence"));
     expect(candidate).toMatch(softWrappedPattern(/alignment\s+disagreement|failed\s+quality\s+gate|base\s+conflict|unexpected\s+state/u));
@@ -443,7 +443,7 @@ describe("trusted review-gate workflows", () => {
 
   it("keeps composition public and delegates final evidence rendering to the checkpoint", async () => {
     const packaged = await readRepositoryFile(
-      "packages/arc-framework/arc/system/workflows/arc/work-unit-lifecycle/integrate-work-unit.md",
+      "packages/arc-framework/arc/system/workflows/arc/design-unit-lifecycle/integrate-design-unit.md",
     );
     const releaseNotes = sectionBetween(
       packaged,
@@ -451,7 +451,7 @@ describe("trusted review-gate workflows", () => {
       "### 6) Compose Completion Notes",
     );
     expect(releaseNotes).toMatch(softWrappedPattern(/shipped\s+reader\/operator-visible\s+outcomes/u));
-    expect(releaseNotes).toMatch(softWrappedPattern(/WU\s+names\s+or\s+slugs[\s\S]*task\s+or\s+phase\s+references[\s\S]*branches/u));
+    expect(releaseNotes).toMatch(softWrappedPattern(/design-unit\s+names\s+or\s+slugs[\s\S]*task\s+or\s+phase\s+references[\s\S]*branches/u));
     expect(releaseNotes).toMatch(softWrappedPattern(/roadmap\s+pointers[\s\S]*internal\s+review\s+or\s+provider\s+machinery/u));
     expect(releaseNotes).toMatch(softWrappedProse("planned-but-unshipped work"));
     expect(releaseNotes).toMatch(softWrappedPattern(/publicly\s+supported\s+review\s+concepts\s+and\s+configuration[\s\S]*shipped\s+outcome/iu));
@@ -482,9 +482,9 @@ describe("trusted review-gate workflows", () => {
   it("discloses the applicability calls, dispositions, and narrowed tail diff at the merge stop", async () => {
     const [packaged, project] = await Promise.all([
       readRepositoryFile(
-        "packages/arc-framework/arc/system/workflows/arc/work-unit-lifecycle/integrate-work-unit.md",
+        "packages/arc-framework/arc/system/workflows/arc/design-unit-lifecycle/integrate-design-unit.md",
       ),
-      readRepositoryFile(".arc/system/workflows/arc/work-unit-lifecycle/integrate-work-unit.md"),
+      readRepositoryFile(".arc/system/workflows/arc/design-unit-lifecycle/integrate-design-unit.md"),
     ]);
     expect(project).toBe(packaged);
 
@@ -602,8 +602,8 @@ describe("trusted review-gate workflows", () => {
 
   it("uses typed procedures for the late authoritative base-reconcile mutation site", async () => {
     const [packageIntegration, instanceIntegration] = await Promise.all([
-      readRepositoryFile("packages/arc-framework/arc/system/workflows/arc/work-unit-lifecycle/integrate-work-unit.md"),
-      readRepositoryFile(".arc/system/workflows/arc/work-unit-lifecycle/integrate-work-unit.md"),
+      readRepositoryFile("packages/arc-framework/arc/system/workflows/arc/design-unit-lifecycle/integrate-design-unit.md"),
+      readRepositoryFile(".arc/system/workflows/arc/design-unit-lifecycle/integrate-design-unit.md"),
     ]);
     expect(packageIntegration).toBe(instanceIntegration);
     expect(packageIntegration).not.toContain("git fetch origin {base-branch}");
@@ -619,7 +619,7 @@ describe("trusted review-gate workflows", () => {
       .toBeGreaterThan(gate.match(/arc base drift --json/gu)?.length ?? 0);
     const checkpoint = gate.indexOf("arc integrate checkpoint {name}");
     const baseMerge = indexOfSoftWrappedProse(gate, "checkpoint's supplied `remedy.argv` unchanged");
-    const reconcile = gate.indexOf("arc wu reconcile {name} --apply --json");
+    const reconcile = gate.indexOf("arc design-unit reconcile {name} --apply --json");
     const merge = gate.indexOf("arc integrate merge {name} --checkpoint {payload.checkpointHandle}");
     expect(reconcile).toBeGreaterThan(-1);
     expect(checkpoint).toBeGreaterThan(reconcile);
@@ -647,7 +647,7 @@ describe("trusted review-gate workflows", () => {
 
   it("dispatches every exact-base merge result before a later fire point", async () => {
     const packaged = await readRepositoryFile(
-      "packages/arc-framework/arc/system/workflows/arc/work-unit-lifecycle/integrate-work-unit.md",
+      "packages/arc-framework/arc/system/workflows/arc/design-unit-lifecycle/integrate-design-unit.md",
     );
     const gate = sectionBetween(
       packaged,
@@ -745,8 +745,8 @@ describe("trusted review-gate workflows", () => {
 
   it("keeps early drift advisory separate from final authoritative reconciliation", async () => {
     const [packageIntegration, instanceIntegration, packageErrand, instanceErrand] = await Promise.all([
-      readRepositoryFile("packages/arc-framework/arc/system/workflows/arc/work-unit-lifecycle/integrate-work-unit.md"),
-      readRepositoryFile(".arc/system/workflows/arc/work-unit-lifecycle/integrate-work-unit.md"),
+      readRepositoryFile("packages/arc-framework/arc/system/workflows/arc/design-unit-lifecycle/integrate-design-unit.md"),
+      readRepositoryFile(".arc/system/workflows/arc/design-unit-lifecycle/integrate-design-unit.md"),
       readRepositoryFile("packages/arc-framework/arc/system/workflows/arc/supplemental/run-errand.md"),
       readRepositoryFile(".arc/system/workflows/arc/supplemental/run-errand.md"),
     ]);
@@ -780,7 +780,7 @@ describe("trusted review-gate workflows", () => {
 
   it("preserves checkpoint readiness through an exact-head merge window", async () => {
     const packaged = await readRepositoryFile(
-      "packages/arc-framework/arc/system/workflows/arc/work-unit-lifecycle/integrate-work-unit.md",
+      "packages/arc-framework/arc/system/workflows/arc/design-unit-lifecycle/integrate-design-unit.md",
     );
     const gate = sectionBetween(
       packaged,
@@ -807,7 +807,7 @@ describe("trusted review-gate workflows", () => {
 
   it("resumes archived candidates and refires after saved or appended corrections", async () => {
     const packaged = await readRepositoryFile(
-      "packages/arc-framework/arc/system/workflows/arc/work-unit-lifecycle/integrate-work-unit.md",
+      "packages/arc-framework/arc/system/workflows/arc/design-unit-lifecycle/integrate-design-unit.md",
     );
     const resume = sectionBetween(packaged, "### 1) Push the branch and open the PR", "`push-interlock` release");
     expect(resume).toMatch(softWrappedPattern(/`shipped`\s+in\s+`completed`;\s+`open`[\s\S]*Step\s+10/u));
@@ -849,13 +849,13 @@ describe("trusted review-gate workflows", () => {
   });
 
   it("dominates every work-unit lifecycle merge command with products and a final interlock", async () => {
-    const directory = resolve(root, "packages/arc-framework/arc/system/workflows/arc/work-unit-lifecycle");
+    const directory = resolve(root, "packages/arc-framework/arc/system/workflows/arc/design-unit-lifecycle");
     const requiredProduct = new Map([
-      ["integrate-work-unit.md", "arc integrate checkpoint {name}"],
+      ["integrate-design-unit.md", "arc integrate checkpoint {name}"],
     ]);
     let commandCount = 0;
     for (const name of (await readdir(directory)).filter((entry) => entry.endsWith(".md"))) {
-      const workflow = await readRepositoryFile(`packages/arc-framework/arc/system/workflows/arc/work-unit-lifecycle/${name}`);
+      const workflow = await readRepositoryFile(`packages/arc-framework/arc/system/workflows/arc/design-unit-lifecycle/${name}`);
       for (const command of workflow.matchAll(/^\s*(?:gh pr merge|arc integrate merge)[^\n]*/gmu)) {
         commandCount += 1;
         const prefix = workflow.slice(0, command.index);
@@ -870,7 +870,7 @@ describe("trusted review-gate workflows", () => {
 
   it("lands a decomposition through its terminal batch with no pull request or merge", async () => {
     const decompose = await readRepositoryFile(
-      "packages/arc-framework/arc/system/workflows/arc/work-unit-lifecycle/decompose-work-unit.md",
+      "packages/arc-framework/arc/system/workflows/arc/design-unit-lifecycle/decompose-design-unit.md",
     );
 
     expect(decompose).toMatch(softWrappedProse("The terminal batch is the landing"));
@@ -881,8 +881,8 @@ describe("trusted review-gate workflows", () => {
 
   it("guards the post-merge tail on completion and archival products", async () => {
     const [packageIntegration, instanceIntegration] = await Promise.all([
-      readRepositoryFile("packages/arc-framework/arc/system/workflows/arc/work-unit-lifecycle/integrate-work-unit.md"),
-      readRepositoryFile(".arc/system/workflows/arc/work-unit-lifecycle/integrate-work-unit.md"),
+      readRepositoryFile("packages/arc-framework/arc/system/workflows/arc/design-unit-lifecycle/integrate-design-unit.md"),
+      readRepositoryFile(".arc/system/workflows/arc/design-unit-lifecycle/integrate-design-unit.md"),
     ]);
     expect(packageIntegration).toBe(instanceIntegration);
     const resumeEntry = sectionBetween(
@@ -896,7 +896,7 @@ describe("trusted review-gate workflows", () => {
     expect(resumeEntry).toMatch(softWrappedPattern(/do\s+not\s+invoke\s+`arc teardown`/u));
     expect(resumeEntry).not.toContain("arc user close");
     expect(resumeEntry).toMatch(softWrappedPattern(/missing\s+composition\s+into\s+the\s+meta\s+and\s+save\s+it\s+with\s+`arc save`/u));
-    expect(resumeEntry).toMatch(softWrappedPattern(/archive-work-unit\.md[\s\S]*when\s+the\s+archive\s+has\s+not\s+run/u));
+    expect(resumeEntry).toMatch(softWrappedPattern(/archive-design-unit\.md[\s\S]*when\s+the\s+archive\s+has\s+not\s+run/u));
     expect(resumeEntry).not.toMatch(softWrappedProse("repair change request"));
   });
 

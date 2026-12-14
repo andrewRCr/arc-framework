@@ -132,7 +132,7 @@ export async function resolveLocalReviewVehicle(
   }
   const activeIdentity = ReviewIdentifierSchema.parse(context.activeIdentity);
   if ((context.workUnit === null) === (context.errand === null)) {
-    throw new ReviewVehicleUnresolvedError("No single work unit or Errand is active at this checkout to review for.");
+    throw new ReviewVehicleUnresolvedError("No single work item is active at this checkout to review for.");
   }
 
   let vehicle: LocalReviewAuthority["vehicle"];

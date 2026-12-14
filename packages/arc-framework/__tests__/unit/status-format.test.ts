@@ -283,7 +283,7 @@ describe("buildStatusSummary — full mode", () => {
     // Config formatter: "N agent-consumable settings"
     expect(summary).toContain("38 agent-consumable settings");
     // Active formatter: "0 active work units"
-    expect(summary).toContain("0 active work units");
+    expect(summary).toContain("0 active design units");
   });
 
   it("renders an (unavailable) marker for an errored slot", () => {

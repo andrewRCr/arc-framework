@@ -65,7 +65,7 @@ function typeRefusal(primary: StoreRecord, rule: SubjectOperandRule): StoreRefus
   const owner = primary.reference.owner, operand = owner.type === "person" ? owner.name : owner.uid ?? owner.name;
   const remedy = primary.reference.kind === "work-item/record"
     ? { text: `Use arc errand close ${operand}, or name a subject admitted by this verb.`, argv: ["arc", "errand", "close", operand] }
-    : { text: "Use the work-unit lifecycle verbs, or name a subject admitted by this verb." };
+    : { text: "Use the design-unit lifecycle verbs, or name a subject admitted by this verb." };
   return { code: "record-malformed", class: "recoverable", reference: primary.reference, rule: `identity.${rule}-subject`,
     condition: `${primary.reference.kind} '${owner.name}' is not an admitted ${rule} subject.`, remedy };
 }

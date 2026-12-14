@@ -21,9 +21,9 @@ override-active: false
 
 # Method: code-review
 
-> - **Workflow:** [run-errand][run-errand], [prepare-work-unit][prepare-work-unit],
->   [integrate-work-unit][integrate-work-unit], [deliver-stack][deliver-stack], and the author check in
->   [verify-work-unit][verify-work-unit].
+> - **Workflow:** [run-errand][run-errand], [prepare-design-unit][prepare-design-unit],
+>   [integrate-design-unit][integrate-design-unit], [deliver-stack][deliver-stack], and the author check in
+>   [verify-design-unit][verify-design-unit].
 > - **When:** Reviewing a change set, including a fresh target after approved repairs.
 >
 > - **Contract:** Execute only the caller's typed review action over its exact target. Shared procedures preserve
@@ -186,8 +186,8 @@ Off delivery, measure once coverage is known: first/complete review uses the who
 `diffBaseSha: correctionScope.predecessorHeadSha` and the current head with the target's kind and base ref. That gate
 binds the fix range. A private member's retained whole-member selection serves only complete review.
 
-For pre-publication, keep a recorded `stays one WU` decision silent while its evidence is semantically unchanged.
-Otherwise invoke `arc review changeset resolve -` with the exact range and its bound `scopeSelection`.
+For pre-publication, keep a recorded `stays one design unit` decision silent while its evidence is semantically
+unchanged. Otherwise invoke `arc review changeset resolve -` with the exact range and its bound `scopeSelection`.
 `disabled / none`, `below-threshold / continue-review`, `scope-selected / continue-review`, and
 `evidence-unavailable / continue-review` continue without attention text. `delivery-bound / continue-review` renders
 its action and uses the bound plan without also offering chunks. At `consider-chunks / select-review-scope`, render
@@ -371,7 +371,7 @@ must complete before a coverage-required stop can take effect. Honor existing ex
 second confirmation on unchanged re-entry. The caller authenticates and records the decision through its own route.
 
 Pre-publication carries `lanes.standard.terminus: { mode: "owner-accepted" }` after explicit Owner
-acceptance. Work-unit delivery uses the supplied `terminusAction` and its exact acceptance continuation. The published
+acceptance. Design-unit delivery uses the supplied `terminusAction` and its exact acceptance continuation. The published
 singleton and member-target route take no new Owner terminus: state that limit and follow their typed action.
 Do not turn a declined pass into completed review, weaken carrier-native requirements, or invent a stop capability.
 
@@ -417,10 +417,10 @@ coordinates cannot be recovered.
 ---
 
 [run-errand]: ../workflows/arc/supplemental/run-errand.md
-[prepare-work-unit]: ../workflows/arc/work-unit-lifecycle/prepare-work-unit.md
-[integrate-work-unit]: ../workflows/arc/work-unit-lifecycle/integrate-work-unit.md
+[prepare-design-unit]: ../workflows/arc/design-unit-lifecycle/prepare-design-unit.md
+[integrate-design-unit]: ../workflows/arc/design-unit-lifecycle/integrate-design-unit.md
 [deliver-stack]: ../workflows/arc/supplemental/deliver-stack.md
-[verify-work-unit]: ../workflows/arc/work-unit-lifecycle/verify-work-unit.md
+[verify-design-unit]: ../workflows/arc/design-unit-lifecycle/verify-design-unit.md
 [review-model]: review-model.md
 [convergence]: review-model.md#convergence-and-permission
 [re-inspection]: review-model.md#tags-and-the-re-inspection-test

@@ -146,6 +146,6 @@ describe("formatVerbCandidates — non-interactive surface", () => {
   });
 
   it("names the valid from-states when there are no candidates", () => {
-    expect(formatVerbCandidates("resume", [])).toBe("No Parked work unit to resume · usage `arc resume <slug>`");
+    expect(formatVerbCandidates("resume", [])).toBe("No Parked design unit to resume · usage `arc resume <slug>`");
   });
 });

@@ -84,7 +84,8 @@ async function resolveDisposition(input: StoreInput, edge: string, name: string,
   disposition: TransitionReconcileDisposition, visited: ReadonlySet<string>): Promise<EdgeResult> {
   const evidence = [{ subject: name }];
   if (disposition.kind === "drop" || disposition.kind === "abandoned") return { ...empty(), evidence, rewritten: true,
-    drops: [{ retiredSubject: name, reason: disposition.kind === "drop" ? disposition.reason : "retired work unit was abandoned", evidence }] };
+    drops: [{ retiredSubject: name,
+      reason: disposition.kind === "drop" ? disposition.reason : "retired design unit was abandoned", evidence }] };
   const targets = disposition.kind === "retarget" ? [disposition.targetSlug] : disposition.replacementTargets;
   const result: ResolvedEdge = { ...empty(), evidence, rewritten: true };
   for (const [index, target] of targets.entries()) {

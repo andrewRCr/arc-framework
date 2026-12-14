@@ -118,7 +118,7 @@ it("prints the slug-edge write refusal's remedy and leaves both generations unch
   const result = await runStub(h.ctx, { name: "demo", commitment: "planned", priority: "P1", owner: "starter", cls: "Light" });
   expect(result).toMatchObject({ status: "rejected", reason: expect.stringContaining("Depends On edges in `dependent`") });
   if (result.status !== "rejected") throw new Error("Expected the live dependent to hold creation");
-  expect(result.reason).toContain("arc wu reconcile --apply");
+  expect(result.reason).toContain("arc design-unit reconcile --apply");
   expect(lifecycleSuccess(await h.store.version())).toBe(before);
   expect(lifecycleSuccess(await h.store.read({ reference: archived.reference }))).toEqual(archived);
   expect(lifecycleSuccess(await h.store.read({ reference: dependent.reference }))).toEqual(dependent);

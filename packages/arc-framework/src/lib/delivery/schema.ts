@@ -48,7 +48,7 @@ export const DeliveryTaskInventoryParentV1Schema = z.strictObject({
     context.addIssue({
       code: "custom",
       message: isWorkUnitVerification
-        ? "work-unit verification tasks must not carry a semantic digest"
+        ? "design-unit verification tasks must not carry a semantic digest"
         : "assignable tasks must carry a semantic digest",
       path: ["semanticDigest"],
     });

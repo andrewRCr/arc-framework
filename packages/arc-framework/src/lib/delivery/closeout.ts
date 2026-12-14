@@ -119,7 +119,7 @@ export async function closeoutCompletedDelivery(
       recommendedActionText:
         `Delivery closeout stopped for \`${input.workUnitId}\`: ${reason}. `
         + (remedy === undefined
-          ? "Resolve the exact reported state and rerun `arc delivery closeout` with the same work-unit, "
+          ? "Resolve the exact reported state and rerun `arc delivery closeout` with the same design-unit, "
             + "repository, and remote inputs."
           : TERMINAL_REMEDY_ACTIONS[remedy.kind]),
     };
@@ -195,6 +195,6 @@ export async function closeoutCompletedDelivery(
     workUnitId: input.workUnitId,
     planIds: retired.planIds,
     recommendedActionText:
-      `Delivery closeout is complete for \`${input.workUnitId}\`. Continue with ordinary work-unit teardown.`,
+      `Delivery closeout is complete for \`${input.workUnitId}\`. Continue with ordinary design-unit teardown.`,
   };
 }

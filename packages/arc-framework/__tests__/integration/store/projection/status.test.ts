@@ -1,6 +1,6 @@
 /** Composite status reads projection metadata through the registered CLI and reference store. */
-import { readFile, rm, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { dirname, join } from "node:path";
 import { afterEach, expect, it, vi } from "vitest";
 import type { Store } from "../../../../src/lib/store/contract.js";
 
@@ -16,8 +16,9 @@ import { createAdoptionFixture } from "../../../helpers/store/projection/adoptio
 import { readProjectionStatus } from "../../../../src/lib/store/projection/status.js";
 import { createRefusingStore } from "../../../helpers/store/projection/refusing-store.js";
 import { ArchiveQuarterSchema } from "../../../../src/lib/kernel/index.js";
-import { createEngineFixture } from "../../../helpers/store/projection/engine-fixture.js";
-import { removeGitBackedDirs } from "../../../helpers/temp-repo.js";
+import { configureEngineCheckout, createEngineFixture } from "../../../helpers/store/projection/engine-fixture.js";
+import { createTempRepoCore, removeGitBackedDirs } from "../../../helpers/temp-repo.js";
+import { createReferenceFixture } from "../../../helpers/store/reference-fixture.js";
 import { TASK_RULE_CONTENT } from "../../../helpers/store/task-rule-input.js";
 import { createKindRegistry } from "../../../../src/lib/store/registry.js";
 import { PRODUCTION_REGISTRATIONS } from "../../../../src/lib/store/kinds/registrations.js";
@@ -46,6 +47,27 @@ async function statusText(h: { store: Store; checkout: string }, json: boolean):
     return output;
   } finally { stdout.mockRestore(); stderr.mockRestore(); process.chdir(cwd); process.exitCode = exit; }
 }
+
+it("lists a withheld old inbox with instructions for reapplying an edit in its record's file", async () => {
+  const checkout = await createTempRepoCore();
+  directories.push(checkout);
+  await configureEngineCheckout(checkout);
+  const fixture = createReferenceFixture();
+  fixture.identity("andrew");
+  const path = ".arc/user/andrew/USER-INBOX.md";
+  await mkdir(dirname(join(checkout, path)), { recursive: true });
+  await writeFile(join(checkout, path), "# User Inbox\n\nAn entry kept in the old file.\n");
+  const input = { checkout, store: fixture.store };
+  expect(await startProjection(input)).toMatchObject({ kind: "ready" });
+  await endProjection(input);
+
+  const projection = await readProjectionStatus(input);
+  expect(projection).toMatchObject({ kind: "ready", files: expect.arrayContaining([
+    expect.objectContaining({ path, ownerless: true, withheld: true, refused: { reason: expect.stringMatching(/^withheld:/u),
+      remedy: { text: "Copy out anything wanted, then delete the withheld file. If it held an edit to a record, "
+        + "reapply the edit in that record's file once it is projected." } } }),
+  ]) });
+});
 
 it("shows a refused edit and a withheld file, then removes the refusal after a repaired save", async () => {
   const withheld = ".arc/user/andrew/scratch/withheld.md";

@@ -194,7 +194,8 @@ export async function projectCheckoutSubjectMeta(options: {
   let storedCandidate: { path: string; content: string } | null = null;
   if (candidateStore !== null && candidateAuthorityRequired) {
     try {
-      if (options.workUnit === undefined) throw new Error("The work-unit authority for this Candidate is unavailable. Re-read the work unit through the Store, then retry.");
+      if (options.workUnit === undefined) throw new Error("The design-unit authority for this Candidate is unavailable."
+        + " Re-read the design unit through the Store, then retry.");
       const content = await readStoreSubjectCandidate(candidateStore, options.workUnit.record.reference.owner);
       storedCandidate = content === null ? null : { path: `review/candidate for ${options.workUnit.record.reference.owner.name}`, content };
     } catch (error) {
@@ -225,7 +226,7 @@ export async function projectCheckoutSubjectMeta(options: {
             kind: "unresolved",
             code: "candidate-record-schema-skew",
             message: `Candidate record could not be read by this inspecting build's schema: ${candidatePath}. `
-              + `Inspect active work unit '${options.subjectKey}' from checkout ${options.cwd} with its `
+              + `Inspect active design unit '${options.subjectKey}' from checkout ${options.cwd} with its `
               + "checkout-local ARC CLI; if that CLI reports a stale build, apply its stated rebuild remedy and "
               + "retry. This foreign read does not establish cleanup eligibility.",
             metaPath: expectedPath,
@@ -403,7 +404,7 @@ function candidateReRootRequired(
   return {
     kind: "unresolved",
     code: "candidate-re-root-required",
-    message: "Candidate target requires deliberate replacement-root attestation. Resume the work unit outside "
+    message: "Candidate target requires deliberate replacement-root attestation. Resume the design unit outside "
       + "recovery, complete full verification for the current target, then run "
       + `\`${continuation.argv.join(" ")}\`; rerun recovery afterward.`,
     metaPath,
@@ -519,7 +520,7 @@ async function readHeldSubmissionBoundary(options: Pick<Parameters<typeof projec
   const { cwd, subjectKey: workUnit, io, store } = options;
   if (store?.capabilities.stateOffBranch === true) {
     const owner = options.workUnit?.record.reference.owner;
-    if (owner === undefined) throw new Error("Restore the selected work-unit authority before reading its boundary.");
+    if (owner === undefined) throw new Error("Restore the selected design-unit authority before reading its boundary.");
     return readSubmissionBoundary(cwd, workUnit, { store, owner });
   }
   return readSubmissionBoundary(cwd, workUnit, { readFile: path => io.readFile(path) });

@@ -73,10 +73,10 @@ it.each(["supplied", "opened"])("reports files keyed to another work unit as the
     await writeFile(join(h.root, candidatePath), misKeyed);
     await writeFile(join(h.root, boundaryPath), canonicalize(parseIntegrationBoundaryLocus(boundaryFixture("other"))));
     await expect(candidate.readCandidateRecordVersioned(h.root, "example", options))
-      .rejects.toThrow(`Candidate record work unit does not match its path: ${candidatePath}`);
+      .rejects.toThrow(`Candidate record design unit does not match its path: ${candidatePath}`);
     await expect(candidate.readCandidateRecordVersion(h.root, "example", options)).resolves.toBe(digestBytes(Buffer.from(misKeyed)));
     await expect(boundary.readSubmissionBoundaryVersioned(h.root, "example", options))
-      .rejects.toThrow("Submission boundary work unit does not match its path");
+      .rejects.toThrow("Submission boundary design unit does not match its path");
     const record = candidateFixture(), value = parseIntegrationBoundaryLocus(boundaryFixture());
     await writeFile(join(h.root, candidatePath), serializeCandidateManagedRecord(record));
     await writeFile(join(h.root, boundaryPath), canonicalize(value));

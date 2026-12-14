@@ -39,9 +39,11 @@ export async function resolveTeardownSubject(store: Store, subject: TeardownSubj
   const reference = selected.result.reference;
   if (reference.kind !== "work-item/meta") throw new StoreRefusalError({
     code: "record-malformed", class: "recoverable", reference, rule: "lifecycle.work-unit",
-    condition: `\`${slug}\` resolves to ${reference.kind === "cohort/document" ? "a cohort" : "an Errand"} rather than a work unit.`,
-    remedy: { text: reference.kind === "cohort/document" ? `Use the cohort's own commands for \`${slug}\`, or name a work unit.`
-      : `Use the Errand verb for \`${slug}\`, or name a work unit.` },
+    condition: `\`${slug}\` resolves to ${reference.kind === "cohort/document" ? "a cohort" : "an Errand"}`
+      + " rather than a design unit.",
+    remedy: { text: reference.kind === "cohort/document"
+      ? `Use the cohort's own commands for \`${slug}\`, or name a design unit.`
+      : `Use the Errand verb for \`${slug}\`, or name a design unit.` },
   });
   return reference;
 }
@@ -57,7 +59,8 @@ export class NonTerminalRetirementError extends Error {}
 export async function readStoreRetirementEvidence(store: Store, subject: RecordReference): Promise<StoreRetirementEvidence> {
   const owner = subject.owner;
   if (subject.kind !== "work-item/meta" || owner.type !== "work-item" || owner.uid === undefined)
-    throw new Error("Retirement evidence requires a work-unit primary reference with an owner UID; resolve the exact owner, then retry teardown.");
+    throw new Error("Retirement evidence requires a design-unit primary reference with an owner UID; "
+      + "resolve the exact owner, then retry teardown.");
   const name = owner.name;
   const primary = await store.read({ reference: subject });
   if (primary.status === "ok") {
@@ -77,7 +80,7 @@ async function readRetiredOrigin(store: Store, name: string, uid: string): Promi
   const lineage = LineageRecordSchema.parse(read.result.fields);
   if (read.result.reference.owner.type !== "work-item" || lineage.origin.name !== read.result.reference.owner.name
     || (lineage.origin.uid !== undefined && read.result.reference.owner.uid !== lineage.origin.uid)) throw new Error("Terminal lineage does not match its retiring owner; repair the lineage identity before teardown.");
-  if (lineage.kind === "rename") throw new Error(`${name} was renamed; use its current work-unit name for teardown.`);
+  if (lineage.kind === "rename") throw new Error(`${name} was renamed; use its current design-unit name for teardown.`);
   if (lineage.retiredBranches === undefined) throw new Error(`Terminal lineage for ${name} lacks retiredBranches. Repair it with an explicit exact snapshot of trusted pre-transition branch links (including created/adopted authority and original order), using write-back/save or repair-lineage, then retry arc teardown ${uid}; do not infer it from branch names.`);
   return bind(store, read.result, lineage.kind === "abandon" ? "discard" : "landed", lineage.retiredBranches, {
     kind: "lineage", transition: lineage.kind, reference: read.result.reference, version: read.result.version, resultDigest: canonicalDigest(read.result.content),

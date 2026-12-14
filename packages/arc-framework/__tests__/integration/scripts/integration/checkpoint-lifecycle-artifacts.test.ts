@@ -69,7 +69,7 @@ describe("lifecycleArtifactFacts", () => {
 
   it("accepts the Release Notes example in the integration workflow", async () => {
     const workflow = await readFile(new URL(
-      "../../../../arc/system/workflows/arc/work-unit-lifecycle/integrate-work-unit.md",
+      "../../../../arc/system/workflows/arc/design-unit-lifecycle/integrate-design-unit.md",
       import.meta.url,
     ), "utf8");
     const example = /```markdown\n(## Release Notes Entry[\s\S]*?)\n```/u.exec(workflow)?.[1];

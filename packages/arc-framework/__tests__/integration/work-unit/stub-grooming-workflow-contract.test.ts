@@ -59,7 +59,7 @@ it.each([
   const gate = workflow.slice(from, to);
   expect(gate).toMatch(/\bPlanning\b/u);
   expect(gate).toMatch(/\bstarted\b/u);
-  expect(gate).toMatch(/`arc locus`[^.]*\bcheckout holds\s+(?:the selected unit|that started work unit|`?\{name\})/u);
+  expect(gate).toMatch(/`arc locus`[^.]*\bcheckout holds\s+(?:the selected unit|that started design unit|`?\{name\})/u);
   if (start === "**Mark the stage**") expect(gate).toMatch(/\bwithout a draft\b/u);
   if (start === "**Update the meta") {
     expect(gate).toMatch(/\bstub\b[^.]*`arc set-class <Class> \{name\}`/u);

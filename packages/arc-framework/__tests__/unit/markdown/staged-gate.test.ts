@@ -20,7 +20,7 @@ describe("staged Markdown gate", () => {
     "packages/arc-framework/src/lib/markdown/descriptor-spacing.ts",
     "packages/arc-framework/src/lib/task-list/segmentation.ts",
     "packages/arc-framework/src/scripts/lint-markdown-staged.ts",
-    "packages/arc-framework/arc/reference/templates/arc/work-unit/template-tasks.md",
+    "packages/arc-framework/arc/reference/templates/arc/design-unit/template-tasks.md",
     "package.json",
     "packages/arc-framework/package.json",
     "package-lock.json",
@@ -32,6 +32,7 @@ describe("staged Markdown gate", () => {
     "notes.txt",
     ".arc/completed/old.md",
     ".arc/user/andrew/USER-INBOX.md",
+    ".arc/user/andrew/INBOX.USER.md",
     ".arc/active/temp-draft.md",
   ])("ignores unrelated or excluded path %s", (path) => {
     expect(isMarkdownGateTriggerPath(path)).toBe(false);

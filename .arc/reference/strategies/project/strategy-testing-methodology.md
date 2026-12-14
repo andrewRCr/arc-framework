@@ -4,9 +4,10 @@ The canonical deep-dive for testing `@arc-framework/cli` — a TypeScript CLI th
 installation, updates, and session portability. It carries the rationale, the tier map, and worked examples for
 this codebase: the place to understand the whole testing approach in one read.
 
-The operational rules live in the methods, not here — planning-time test sequencing in [`test-first`][test-first]
-and execution-time discipline (assertions, mocking, isolation) in [`testing-standards`][testing-standards]. This
-document references them rather than restating them, so each rule has a single home and this stays the deep-dive.
+The operational rules live in the methods, not here — planning-time test sequencing in
+[`test-sequencing`][test-sequencing] and execution-time discipline (assertions, mocking, isolation) in
+[`testing-standards`][testing-standards]. This document references them rather than restating them, so each rule has a
+single home and this stays the deep-dive.
 
 ## Philosophy: Pragmatic TDD
 
@@ -87,8 +88,8 @@ Full CLI invocation in temporary git repos. Exercises the complete user-facing p
 
 ## Test-First Decisions in This Codebase
 
-The [`test-first`][test-first] method carries the general decision; these are worked examples of how it lands for
-this project's modules — illustrative, not a normative checklist.
+The [`test-sequencing`][test-sequencing] method carries the general decision; these are worked examples of how it lands
+for this project's modules — illustrative, not a normative checklist.
 
 **Written test-first** — clear inputs and outputs, no visual or interactive ambiguity, and bugs propagate
 silently, so writing the tests first catches design issues early and produces better interfaces:
@@ -207,7 +208,7 @@ configuration changed.
 
 ---
 
-[test-first]: ../../../system/methods/test-first.md
+[test-sequencing]: ../../../system/methods/test-sequencing.md
 [testing-standards]: ../../../system/methods/testing-standards.md
 [process-task-loop]: ../../../system/workflows/arc/process-task-loop.md
 [dev-rules-project]: ../../../system/rules/DEV-RULES.PROJECT.md

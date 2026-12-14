@@ -1,6 +1,6 @@
 # Working Memory
 
-> _Personal context spanning work units. Each entry carries an explicit
+> _Personal context spanning design units. Each entry carries an explicit
 > `_Remove when: <trigger>._` line, reviewed at handoff to keep the file actionable.
 > Additions are **proposed, not self-added** — proposed when they arise, at the latest at the next report
 > boundary, landing on approval.

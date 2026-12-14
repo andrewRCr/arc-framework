@@ -41,7 +41,7 @@ Separate concerns, prefer composition over duplication, favor readability when p
 - **Reference-style links**: Prefer reference-style links for cross-file references, with the definitions collected
   after one trailing `---` per file — the separator doubles as the EOF indicator, since link definitions render
   invisibly. Names are lowercase, descriptive, hyphenated (`[dev-rules]`); short links (same directory or one level
-  up) may stay inline; movable ARC WU artifacts use filename-only references per [DEV-RULES.ARC][dev-rules-arc].
+  up) may stay inline; movable ARC records use filename-only references per [DEV-RULES.ARC][dev-rules-arc].
 
 ## File Organization
 

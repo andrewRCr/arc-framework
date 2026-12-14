@@ -118,7 +118,7 @@ it.each(["checkpoint", "merge"] as const)("preserves %s project repair and retur
     expect(restoredProject).toBe(projectId);
     expect(h.primary.links?.branches).toMatchObject([{ repository: restoredProject, ref: "topic/opaque" }]);
     if (command === "checkpoint") expect(await run(undefined, "missing")).toMatchObject({ exitCode: 1, result: {
-      detail: "No stored work unit is named `missing`. Name the work unit to integrate, then retry." } });
+      detail: "No stored design unit is named `missing`. Name the design unit to integrate, then retry." } });
     const execute = command === "merge" ? vi.spyOn(settlement, "executeSettlementPlan") : undefined;
     if (execute !== undefined) {
       await h.reference.seedMeta("other", { branch: null }, { kind: "active" });

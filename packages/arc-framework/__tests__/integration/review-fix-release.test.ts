@@ -52,8 +52,8 @@ describe("review-fix round release", () => {
     const method = shipped("system/methods/code-review.md");
     for (const [path, arms] of [
       ["system/workflows/arc/supplemental/run-errand.md", 2],
-      ["system/workflows/arc/work-unit-lifecycle/integrate-work-unit.md", 2],
-      ["system/workflows/arc/work-unit-lifecycle/prepare-work-unit.md", 1],
+      ["system/workflows/arc/design-unit-lifecycle/integrate-design-unit.md", 2],
+      ["system/workflows/arc/design-unit-lifecycle/prepare-design-unit.md", 1],
       ["system/workflows/arc/supplemental/deliver-stack.md", 1],
     ] as const) {
       const caller = shipped(path);
@@ -72,15 +72,15 @@ describe("review-fix round release", () => {
   it("owns each author and producer fix release once while callers retain lifecycle commits", () => {
     const commit = "`commit-interlock` release — commit the approved fixes as `taskCommit`:";
     const method = shipped("system/methods/code-review.md");
-    const prepare = shipped("system/workflows/arc/work-unit-lifecycle/prepare-work-unit.md");
+    const prepare = shipped("system/workflows/arc/design-unit-lifecycle/prepare-design-unit.md");
     const authoring = shipped("reference/strategies/arc/strategy-workflow-authoring.md");
     const rules = shipped("system/rules/DEV-RULES.ARC.md");
     expect(occurrences(method, commit)).toBe(2);
     expect(occurrences(method, "`push-interlock` release — `workflowPush`:")).toBe(1);
     for (const path of [
       "system/workflows/arc/supplemental/run-errand.md",
-      "system/workflows/arc/work-unit-lifecycle/integrate-work-unit.md",
-      "system/workflows/arc/work-unit-lifecycle/prepare-work-unit.md",
+      "system/workflows/arc/design-unit-lifecycle/integrate-design-unit.md",
+      "system/workflows/arc/design-unit-lifecycle/prepare-design-unit.md",
       "system/methods/code-review-author.md",
     ]) expect(occurrences(shipped(path), commit), path).toBe(0);
     expect(prepare).toMatch(softWrappedProse("commit the re-exported review copy as `taskCommit`"));

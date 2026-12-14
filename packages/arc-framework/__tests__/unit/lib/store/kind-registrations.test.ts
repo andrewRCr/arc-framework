@@ -192,7 +192,7 @@ describe("projected kinds' parsers and entry grammars", () => {
     const projection = mechanism.projection;
     try {
       mechanism.projection = "never";
-      const address = identifyArcFileAddress(".arc/backlog/ATOMIC-INBOX.md");
+      const address = identifyArcFileAddress(".arc/backlog/INBOX.PROJECT.md");
       expect(address && classifyStoreAddress(address)?.kind).toBe(kind);
       // RECORD_LINK_KINDS was selected at import time. Reapply its projection filter after the flag change.
       const projecting = RECORD_LINK_KINDS.filter(candidate => KIND_MECHANISMS[candidate].projection !== "never");

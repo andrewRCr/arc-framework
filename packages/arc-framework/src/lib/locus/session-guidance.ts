@@ -66,7 +66,7 @@ export function deriveDerivedLocusSessionGuidance(
     kind: "ready",
     entering: `${row.kind} at ${row.checkout.path}`,
     ...(row.kind === "work-unit" && row.subject.kind === "work-unit" && row.context?.pause != null
-      ? { pause: `Work unit '${row.subject.key}' is paused: ${row.context.pause.reason}. `
+      ? { pause: `Design unit '${row.subject.key}' is paused: ${row.context.pause.reason}. `
         + (row.context.pause.resumeNotes === null ? "" : `Resume notes: ${row.context.pause.resumeNotes}. `)
         + `Run arc resume ${row.subject.key} before starting work.` } : {}),
     ...(primaryAvailability === undefined ? {} : { primaryAvailability }),

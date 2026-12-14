@@ -40,7 +40,7 @@ it("continues through the in-repo save remedy when planning workflows confirm a 
   const workflows = [
     { file: "create-spec.md", confirmations: 3 },
     { file: "generate-tasks.md", confirmations: 1 },
-    { file: "work-unit-lifecycle/activate-work-unit.md", confirmations: 1 },
+    { file: "design-unit-lifecycle/activate-design-unit.md", confirmations: 1 },
   ];
   const missing = [];
   for (const { file, confirmations } of workflows) {

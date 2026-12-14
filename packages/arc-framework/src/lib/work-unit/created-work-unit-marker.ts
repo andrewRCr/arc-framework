@@ -16,7 +16,7 @@ export async function stampCreatedWorkUnitMarker(options: {
     const marker = current.marker;
     if (marker.provisioning !== undefined || marker.husk !== undefined || marker.createdFor?.kind !== "work-unit"
       || marker.createdFor.name !== options.name || marker.createdFor.uid !== undefined) {
-      throw new Error("The creation's marker is no longer an unbound work-unit claim.");
+      throw new Error("The creation's marker is no longer an unbound design-unit claim.");
     }
     const replaced = await replaceMarker(options.cwd, expected, { ...marker,
       createdFor: { kind: "work-unit", name: options.name, uid: owner.uid } });
@@ -24,6 +24,7 @@ export async function stampCreatedWorkUnitMarker(options: {
     return null;
   } catch (error) {
     const detail = error instanceof Error ? error.message : String(error);
-    return `Work unit ${options.name} remains live, but its checkout marker could not be bound. ${detail} Run arc materialize ${options.name} --here from ${options.cwd}.`;
+    return `Design unit ${options.name} remains live, but its checkout marker could not be bound. ${detail} `
+      + `Run arc materialize ${options.name} --here from ${options.cwd}.`;
   }
 }

@@ -178,7 +178,7 @@ describe("agenda work-unit resume", () => {
   it("orders delivery, locus, degraded probes and published guidance while keeping remedies as text", async () => {
     const references = projectUserReferenceSessionResult({ status: "ready", ref: "main", remoteEvidence: "exact",
       transitions: [{ subject: "origin", outcome: { kind: "decompose" } }],
-    }, { userInbox: { path: "USER-INBOX.md", content: "# User Inbox\n\n## Work Unit\n\n### `[ ]` **Concern**\n\n- _WU_Target:_ `origin`\n" } });
+    }, { userInbox: { path: "INBOX.USER.md", content: "# User Inbox\n\n## Work Unit\n\n### `[ ]` **Concern**\n\n- _WU_Target:_ `origin`\n" } });
     expect(references.recommendedAction).toBe("surface");
     const row = workUnitRow();
     const value = await input({ derivedLocusState: async () => frameWithRow({ ...row, diagnostics: [{ code: "context-unavailable", message: "Inspect a local concern" }] }),
@@ -187,9 +187,9 @@ describe("agenda work-unit resume", () => {
       worktree: async () => { throw new Error("Worktree probe failed"); },
       currentWuReconcile: async params => ({ ...await cleanCurrentWuReconcile(params), status: "pending",
         dependency: { before: ["old"], after: ["new"], replacements: [], drops: [], discharged: [], live: [], conflicts: [] },
-        actions: [{ text: "arc wu reconcile work --json", argv: ["arc", "wu", "reconcile", "work", "--json"] },
-          { text: "arc wu reconcile work --apply --json", argv: ["arc", "wu", "reconcile", "work", "--apply", "--json"], checkout: "/repo" }],
-        recommendedAction: "surface", recommendedCommand: ["arc", "wu", "reconcile", "work", "--apply", "--json"],
+        actions: [{ text: "arc design-unit reconcile work --json", argv: ["arc", "design-unit", "reconcile", "work", "--json"] },
+          { text: "arc design-unit reconcile work --apply --json", argv: ["arc", "design-unit", "reconcile", "work", "--apply", "--json"], checkout: "/repo" }],
+        recommendedAction: "surface", recommendedCommand: ["arc", "design-unit", "reconcile", "work", "--apply", "--json"],
         recommendedPromptText: "Review the pending tracked reconcile." }),
       userReferenceReconcile: async () => references,
       hooksPath: async () => runHooksPathSessionAdvisory({ cwd: "/repo", exec: async () => ({ stdout: "/missing" }), pathExists: () => false }),
@@ -199,7 +199,7 @@ describe("agenda work-unit resume", () => {
     expect(surfaces.map(step => step.surface)).toEqual(["header", "delivery-position", "locus", "degraded-slot", "current-wu-reconcile", "user-references", "hooks-path"]);
     expect(surfaces.find(step => step.surface === "delivery-position")?.text).toBe("Delivery position: 1/2 landed; active operation: none.");
     expect(surfaces.find(step => step.surface === "current-wu-reconcile")?.text).toContain("Review the pending tracked reconcile.");
-    expect(surfaces.find(step => step.surface === "current-wu-reconcile")?.text).toContain("arc wu reconcile work --apply --json");
+    expect(surfaces.find(step => step.surface === "current-wu-reconcile")?.text).toContain("arc design-unit reconcile work --apply --json");
     expect(surfaces.find(step => step.surface === "user-references")?.text).toContain(references.recommendedPromptText);
     expect(surfaces.find(step => step.surface === "user-references")?.text).toContain("arc user reconcile-references --json");
     const hooks = value.envelope.hooksPath;

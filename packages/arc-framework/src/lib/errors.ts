@@ -93,8 +93,8 @@ export function manifestMissingError(command: string): UserFacingError {
 /**
  * Format an unexpected/unhandled error for clean terminal output.
  *
- * Used by the global error boundary to ensure no raw stack traces reach
- * the user. Delegates to `formatError` for known error types; for unknown
+ * Used by the global error boundary for the ordinary diagnostic.
+ * Delegates to `formatError` for known error types; for unknown
  * errors, returns a clean one-line message.
  *
  * @param err - The caught value (may not be an Error)
@@ -105,6 +105,19 @@ export function formatUnexpectedError(err: unknown): string {
     return formatError(err);
   }
   return `✖ ${String(err)}`;
+}
+
+/** Write an available stack to stderr only when the caller opts into stack diagnostics. */
+export function writeDebugErrorStack(error: unknown): void {
+  if (process.env.ARC_DEBUG !== "stack" || !(error instanceof Error)) return;
+  const stack = error.stack;
+  if (stack) process.stderr.write(`${stack}\n`);
+}
+
+/** Retain the original message for a typed result, with any debug stack sent separately. */
+export function caughtErrorMessage(error: unknown): string {
+  writeDebugErrorStack(error);
+  return error instanceof Error ? error.message : String(error);
 }
 
 /** Ensures a string ends with a sentence-terminal punctuation mark. */

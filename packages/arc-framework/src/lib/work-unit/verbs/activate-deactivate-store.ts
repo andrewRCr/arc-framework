@@ -29,7 +29,9 @@ export async function runStoreActivate(ctx: ActivateContext, params: ActivatePar
   const record = entry.fields;
   const pause = await checkAdvancingPause(store, params.name, primary);
   if (pause.status === "rejected") return pause;
-  if (record.state !== "Planning" || primary.placement?.kind !== "active") return { status: "rejected", reason: `${params.name} is not a Planning work unit held in active placement.` };
+  if (record.state !== "Planning" || primary.placement?.kind !== "active") return {
+    status: "rejected", reason: `${params.name} is not a Planning design unit held in active placement.`,
+  };
   const peers = await readOtherPrimaries(store, primary);
   if (peers.status === "rejected") return peers;
   const repository = await resolveProjectIdentity(ctx.projectId);
@@ -44,7 +46,7 @@ export async function runStoreActivate(ctx: ActivateContext, params: ActivatePar
     plan.priorRef === null ? {} : { branches: [{ repository: plan.link.repository, ref: plan.priorRef }] });
   const { remoteDelete } = plan;
   const nextAction = remoteDelete === undefined ? params.nextAction
-    : `${params.nextAction}\nComplete activate-work-unit Step 4 for origin branch ${remoteDelete.branch} at ${remoteDelete.tip}.`;
+    : `${params.nextAction}\nComplete activate-design-unit Step 4 for origin branch ${remoteDelete.branch} at ${remoteDelete.tip}.`;
   const outcome = await executeTransition(ctx, { verb: "activate", slug: params.name, inputs: {
     storeTransition: { ...transition, links, gitSteps: [plan.step], branch: workBranchName(plan.link.ref) },
     softFields: { nextAction },
@@ -72,7 +74,9 @@ async function prepareActivationRecords(ctx: ActivateContext, entry: LifecycleEn
   const name = entry.reference.owner.name;
   const metaPath = await lifecycleArtifactPath(ctx.cwd, entry, "meta");
   const inspected = await ctx.currentWuReconcile.prepare({ slug: name, metaPath, reference: entry.reference });
-  if (inspected.status === "conflict") return { status: "rejected", reason: `Cannot activate ${name}: current-WU reconcile refused (${inspected.reason}).` };
+  if (inspected.status === "conflict") return {
+    status: "rejected", reason: `Cannot activate ${name}: current design-unit reconcile refused (${inspected.reason}).`,
+  };
   const { prepared } = inspected;
   const plan = prepared.storePlan;
   const primary = plan?.records.find(record => sameReference(record.reference, entry.reference));

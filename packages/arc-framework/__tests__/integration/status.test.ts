@@ -1184,7 +1184,7 @@ describe("runSessionInitStatus — sessionType envelope coverage", () => {
       ok: true,
       value: {
         entries: expect.arrayContaining([{
-          path: ".arc/system/workflows/arc/work-unit-lifecycle/prepare-work-unit.md",
+          path: ".arc/system/workflows/arc/design-unit-lifecycle/prepare-design-unit.md",
           readMode: { kind: "full" },
         }]),
       },
@@ -1458,7 +1458,7 @@ describe("runSessionHandoffStatus — inbox-state envelope path", () => {
       ...makeResolvedReleaseModeSessionHandoffProbes(f),
       inboxState: async (id) => {
         const content = await nodeReadFile(
-          join(f.root, ".arc", "user", id, "USER-INBOX.md"),
+          join(f.root, ".arc", "user", id, "INBOX.USER.md"),
           "utf-8",
         ).catch(() => "");
         return runInboxState({ content });
@@ -1466,11 +1466,11 @@ describe("runSessionHandoffStatus — inbox-state envelope path", () => {
     };
   }
 
-  it("counts routable USER-INBOX entries into the handoff envelope slot (present)", async () => {
+  it("counts routable personal inbox entries into the handoff envelope slot (present)", async () => {
     const userDir = join(fixture.root, ".arc", "user", "andrew");
     await mkdir(userDir, { recursive: true });
     await writeFile(
-      join(userDir, "USER-INBOX.md"),
+      join(userDir, "INBOX.USER.md"),
       [
         "# User Inbox",
         "",
@@ -1541,7 +1541,7 @@ describe("runSessionHandoffStatus — inbox-state envelope path", () => {
 });
 
 // Exercises the real read + parse + count + envelope path: a handler-equivalent
-// `inboxState` probe reads `.arc/user/{identity}/USER-INBOX.md` off the fixture
+// `inboxState` probe reads `.arc/user/{identity}/INBOX.USER.md` off the fixture
 // filesystem, so the slot reflects the parser and orchestrator end to end.
 describe("runSessionInitStatus — inbox-state envelope path", () => {
   let fixture: Fixture;
@@ -1560,7 +1560,7 @@ describe("runSessionInitStatus — inbox-state envelope path", () => {
       ...makeSessionInitProbes(f),
       inboxState: async (id) => {
         const content = await nodeReadFile(
-          join(f.root, ".arc", "user", id, "USER-INBOX.md"),
+          join(f.root, ".arc", "user", id, "INBOX.USER.md"),
           "utf-8",
         ).catch(() => "");
         return runInboxState({ content });
@@ -1568,11 +1568,11 @@ describe("runSessionInitStatus — inbox-state envelope path", () => {
     };
   }
 
-  it("counts routable USER-INBOX entries into the envelope slot (present)", async () => {
+  it("counts routable personal inbox entries into the envelope slot (present)", async () => {
     const userDir = join(fixture.root, ".arc", "user", "andrew");
     await mkdir(userDir, { recursive: true });
     await writeFile(
-      join(userDir, "USER-INBOX.md"),
+      join(userDir, "INBOX.USER.md"),
       [
         "# User Inbox",
         "",
@@ -1635,7 +1635,7 @@ describe("runSessionInitStatus — inbox-state envelope path", () => {
 });
 
 // Exercises the repointed staleness sweep end to end: a handler-equivalent
-// errandSweep probe reads the fixture's USER-INBOX, extracts the reminder-
+// errandSweep probe reads the fixture's personal inbox, extracts the reminder-
 // flagged Errand entries, and ages them — confirming the sweep now sources the
 // inbox instead of the retired ERRANDS.md queue.
 describe("runSessionInitStatus — reminder-sweep envelope path", () => {
@@ -1656,7 +1656,7 @@ describe("runSessionInitStatus — reminder-sweep envelope path", () => {
       ...makeSessionInitProbes(f),
       errandSweep: async (id) => {
         const content = await nodeReadFile(
-          join(f.root, ".arc", "user", id, "USER-INBOX.md"),
+          join(f.root, ".arc", "user", id, "INBOX.USER.md"),
           "utf-8",
         ).catch(() => "");
         return runErrandStalenessSweep({
@@ -1672,7 +1672,7 @@ describe("runSessionInitStatus — reminder-sweep envelope path", () => {
     const userDir = join(fixture.root, ".arc", "user", "andrew");
     await mkdir(userDir, { recursive: true });
     await writeFile(
-      join(userDir, "USER-INBOX.md"),
+      join(userDir, "INBOX.USER.md"),
       [
         "# User Inbox",
         "",

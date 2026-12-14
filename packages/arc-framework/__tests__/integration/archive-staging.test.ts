@@ -46,7 +46,7 @@ function integratingMeta(): string {
     `| \`Integrating\` | \`test-user\` | \`feat/demo\` | \`Novel\` | \`P1\` |\n\n` +
     `- **Cohort:** [none]\n- **Depends On:** [none]\n\n` +
     `- **Last Completed:** [none]\n- **Next Task:** [none]\n- **Blockers:** [none]\n\n` +
-    `- **Current Workflow:** integrate-work-unit.md\n` +
+    `- **Current Workflow:** integrate-design-unit.md\n` +
     `- **Next Action:** [none]\n\n---\n`
   );
 }

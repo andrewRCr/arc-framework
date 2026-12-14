@@ -370,15 +370,15 @@ async function evaluateDeliveryMember(
     return [fact(
       "delivery-plan-absent",
       "vehicle.workUnitSlug",
-      "No delivery plan carries the asserted work unit. Reserve one for it, or review this change under "
-      + "the work unit's own vehicle.",
+      "No delivery plan carries the asserted design unit. Reserve one for it, or review this change under "
+      + "the design unit's own vehicle.",
     )];
   }
   if (resolution.status === "plan-mismatch") {
     return [fact(
       "delivery-plan-mismatch",
       "vehicle.planId",
-      "The work unit's delivery plan is not the asserted plan. Re-read the plan id from the current "
+      "The design unit's delivery plan is not the asserted plan. Re-read the plan id from the current "
       + "delivery plan and resubmit.",
     )];
   }
@@ -442,7 +442,7 @@ async function evaluateDeliveryMember(
     facts.push(fact(
       "delivery-member-terminal",
       "vehicle.deliverableId",
-      "The plan's final member reviews under its work unit's own vehicle.",
+      "The plan's final member reviews under its design unit's own vehicle.",
     ));
   }
   return facts;
@@ -461,14 +461,14 @@ async function evaluateManualWorkUnit(
   try {
     record = parseMetaRecord(content);
   } catch {
-    return [fact("malformed-artifact", path, "The active work-unit meta is malformed.")];
+    return [fact("malformed-artifact", path, "The active design-unit meta is malformed.")];
   }
   const position = resolveLifecyclePosition({ path, state: record.state });
   if (position?.phase !== "Integrating" || position.location !== "active") {
     return [fact(
       "wrong-cadence",
       path,
-      "Manual cadence requires an Integrating work-unit meta under .arc/active.",
+      "Manual cadence requires an Integrating design-unit meta under .arc/active.",
     )];
   }
   const facts: ReviewReadinessFact[] = [];
@@ -476,7 +476,7 @@ async function evaluateManualWorkUnit(
     facts.push(fact(
       "branch-mismatch",
       path,
-      "The active work-unit meta branch does not match the pull-request head branch.",
+      "The active design-unit meta branch does not match the pull-request head branch.",
     ));
   }
   facts.push(...lifecycleArtifactFacts(content, path));
@@ -512,7 +512,7 @@ async function findArchiveCandidates(
       const directory = `${quarterPath}/${archiveEntry.name}`;
       const archive = await readDirectory(root, directory, fs);
       if (archive.entries === undefined) {
-        facts.push(archive.fact ?? fact("non-regular-artifact", directory, "The work-unit archive is invalid."));
+        facts.push(archive.fact ?? fact("non-regular-artifact", directory, "The design-unit archive is invalid."));
         continue;
       }
       candidates.push({
@@ -746,7 +746,7 @@ async function evaluateArchivedWorkUnit(
     return [fact(
       "missing-artifact",
       `.arc/completed/**/meta-${request.vehicle.slug}.md`,
-      "The completed work-unit archive is missing.",
+      "The completed design-unit archive is missing.",
     )];
   }
   const candidate = [...archive.candidates].sort((left, right) => (
@@ -762,19 +762,19 @@ async function evaluateArchivedWorkUnit(
   try {
     record = parseMetaRecord(content);
   } catch {
-    return [fact("malformed-artifact", candidate.metaPath, "The archived work-unit meta is malformed.")];
+    return [fact("malformed-artifact", candidate.metaPath, "The archived design-unit meta is malformed.")];
   }
   const position = resolveLifecyclePosition({ path: candidate.metaPath, state: record.state });
   if (position?.phase !== "Shipped" || position.location !== "completed") {
     return [fact(
       "wrong-cadence",
       candidate.metaPath,
-      "With-integration cadence requires a Shipped work-unit meta under .arc/completed.",
+      "With-integration cadence requires a Shipped design-unit meta under .arc/completed.",
     )];
   }
   const facts: ReviewReadinessFact[] = [];
   if (record.branch !== null) {
-    facts.push(fact("branch-mismatch", candidate.metaPath, "The archived work-unit branch must be cleared."));
+    facts.push(fact("branch-mismatch", candidate.metaPath, "The archived design-unit branch must be cleared."));
   }
   if (!/^\d{4}-\d{2}-\d{2}$/u.test(record.completed ?? "")) {
     facts.push(fact("malformed-artifact", candidate.metaPath, "The archived completion date is missing or malformed."));

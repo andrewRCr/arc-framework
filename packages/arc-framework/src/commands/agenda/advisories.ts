@@ -33,7 +33,8 @@ function inFlightSurface(input: AgendaCompileInput): Render | null {
   const reports = inFlight.workUnits.filter(report => report.state !== "stale" || nudge.shouldNudge);
   if (reports.length === 0) return null;
   return { type: "render", surface: "in-flight-work-units",
-    text: [`**Work units in flight:** ${reports.length} owned WU(s) in the completion tail:`, ...reports.map(inFlightReportText)].join("\n"),
+    text: [`**Design units in flight:** ${reports.length} owned design unit(s) in the completion tail:`,
+      ...reports.map(inFlightReportText)].join("\n"),
     ...(reports.some(report => report.state === "stale") ? advisoryMarker(nudge) : {}) };
 }
 
