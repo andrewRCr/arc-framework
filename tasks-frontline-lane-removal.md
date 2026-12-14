@@ -404,7 +404,7 @@ plan decisions.
           the delivery handler's early invalid-response branch raise the shared error, and the in-repository path that
           resolved a frontline fix target went. A standard Candidate beside unrelated frontline history settles.
 
-    - `[ ]` **5.1.b A superseded Candidate**
+    - `[x]` **5.1.b A superseded Candidate**
         - A missing standard owner whose ancestor's named dispositions a frontline performance accounts for stops with
           the shared error; without a matching performance, or with no named dispositions, the restore-owner error
           stays.
