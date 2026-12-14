@@ -269,62 +269,72 @@ that text names a work unit, a planned change or "until". The ADR has no package
 
 ### `[ ]` **5.1 Complete verification** — load and follow `verify-design-unit.md`
 
+- _Quality gates:_ The forced merge gate at `eac803011c` passed 23 checks, leaving 5 to CI. CI run `49342583763` at that
+  head, dispatched with no diagnostic inputs, passed. The increment check passed.
+- _Success criteria:_ 19 criteria: 19 met, criterion 2 with a Deviation note; the walk is in
+  `notes-review-evaluator-isolation.md` § Verification. The independent pass, 1 of 2, and its two fix-check rounds found
+  no critical or major finding: pass 1 had 5 fixed, 1 accepted and 1 rejected; round 1 had 4 fixed and 1 accepted; round
+  2's 2 were fixed by cutting the text back, with no second pass.
+
 ---
 
 ## Success Criteria
 
-- `[ ]` In a review root, and in a directory, a worktree and a separate repository inside it, every command the spec's
+- `[x]` In a review root, and in a directory, a worktree and a separate repository inside it, every command the spec's
   first criterion lists exits non-zero with the refusal and its continuation on stderr, nothing on stdout and no store
   read, while help and version output answer
 
-- `[ ]` A command outside a root's path shape starts no added Git process, and one in a checkout that only looks like a
+- `[x]` A command outside a root's path shape starts no added Git process, and one in a checkout that only looks like a
   root starts exactly one and runs
+    - **Deviation:** A path with two or more root shapes starts one confirming Git process per shape, so a genuine root
+      beneath or overlapping a lookalike place is still found; a path with one shape starts exactly one
+      (`notes-review-evaluator-isolation.md` § Verification, fix-check round 1).
 
-- `[ ]` With either harness's hooks driven by payloads in a root, every command they name is refused with the
+- `[x]` With either harness's hooks driven by payloads in a root, every command they name is refused with the
   continuation and no author file is named; the Codex cases for a cleared marker, a missing clear script and a read-only
   primary checkout end as the spec's third criterion states
 
-- `[ ]` Prepare's instructions name the review root, the disclosure, the reference from each finding to its run and the
+- `[x]` Prepare's instructions name the review root, the disclosure, the reference from each finding to its run and the
   continuation after a compaction, and a complete successor's pointers carry locations only
 
-- `[ ]` The label follows the first rule that applies, the worst contributor governs, and any missing or "cannot say"
+- `[x]` The label follows the first rule that applies, the worst contributor governs, and any missing or "cannot say"
   answer gives no label
 
-- `[ ]` An independent result that names a found report or a harness-loaded file is recorded with its disclosure and
+- `[x]` An independent result that names a found report or a harness-loaded file is recorded with its disclosure and
   label, and the line names the file
 
-- `[ ]` `disclosure-missing`, `author-run` and `separation-failure` each leave no receipt, no state change and no lane
+- `[x]` `disclosure-missing`, `author-run` and `separation-failure` each leave no receipt, no state change and no lane
   attempt beyond the pending one, and only the last offers an acceptance
 
-- `[ ]` The Owner's acceptance records exactly the result it was given for, on the prepared review it was given for, and
+- `[x]` The Owner's acceptance records exactly the result it was given for, on the prepared review it was given for, and
   its findings reach the findings ask from the receipt; another review, another acceptor and a moved target are each
   turned away as the spec's eighth criterion states
 
-- `[ ]` A chunked review is recorded only when every report named as assigned from its pass has its writer's disclosure,
+- `[x]` A chunked review is recorded only when every report named as assigned from its pass has its writer's disclosure,
   and each chunked case of the spec's ninth criterion ends as stated
 
-- `[ ]` A later pass given earlier findings as reported and a list of fix locations counts, and its line shows both
+- `[x]` A later pass given earlier findings as reported and a list of fix locations counts, and its line shows both
 
-- `[ ]` After a stop, the same kind of evaluator attests on the same prepared review under a new `reviewRunId`, and
+- `[x]` After a stop, the same kind of evaluator attests on the same prepared review under a new `reviewRunId`, and
   another kind is refused until the review is cancelled and prepared again
 
-- `[ ]` A delivery member's separation failure stops at attest as a work unit's does
+- `[x]` A delivery member's separation failure stops at attest as a work unit's does
 
-- `[ ]` A repeated attest replays its receipt, a different disclosure is a conflicting replay, an evaluator that never
+- `[x]` A repeated attest replays its receipt, a different disclosure is a conflicting replay, an evaluator that never
   returned is attested as unavailable, and a root holding a leftover worktree or repository is removed
 
-- `[ ]` Resume for an ended review and reduce return the line, "disclosure not recorded" where the receipt has no
+- `[x]` Resume for an ended review and reduce return the line, "disclosure not recorded" where the receipt has no
   disclosure, and `arc review lane read` and `arc review pre-publication` return what they did
 
-- `[ ]` A receipt without the member keeps both its digests, and no stored schema changes except through that member
+- `[x]` A receipt without the member keeps both its digests, and no stored schema changes except through that member
 
-- `[ ]` Both copies of the passages D11 names hold each point it lists and each rule D4 gives the caller, the
+- `[x]` Both copies of the passages D11 names hold each point it lists and each rule D4 gives the caller, the
   package-project sync check passes, and none names a work unit, a planned change or "until"
 
-- `[ ]` A new ADR records D12's decision and everything it covers
+- `[x]` A new ADR records D12's decision and everything it covers
 
-- `[ ]` All quality gates pass (tests, linting, type checking)
+- `[x]` All quality gates pass (tests, linting, type checking)
 
-- `[ ]` Ready for integration
+- `[x]` Ready for integration
 
 ---
