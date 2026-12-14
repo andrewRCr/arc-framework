@@ -1,0 +1,142 @@
+findings:
+  - title: A record-only shard archive can break phase-close attribution for the whole dispatch
+    severity: major
+    locus: "Spec §§3 and 5, lines 154–159 and 267–281, and §8 Keeping it green"
+    evidence: >-
+      In packages/arc-framework/src/lib/vitest-execution.ts:31–42, runtime preparation or lease confirmation
+      can throw before runTestSpecifications starts the JSON reporter. Section 3 still requires a record.
+      .github/actions/full-portability-shard/action.yml:64–71 uploads even on failure. Adding the record to
+      that upload allows an archive with the report name but no report. In src/scripts/portability-verdict.ts:92–104,188–200,
+      readNightly selects every matching unexpired archive for an affected platform unless the run was
+      cancelled, and downloadReports unconditionally reads each expected JSON file. src/lib/portability-verdict/reports.ts:33–43,105–110
+      requires that file.
+    rationale: >-
+      The cause is using one archive name for two outputs that can fail independently. A single absent JSON
+      file aborts comparison even for cases with healthy baseline shards. Preserve the record for the red check
+      and specify how the existing reader handles missing nightly JSON, with affected cases unattributed.
+      Test a pre-run throw beside a healthy shard. Correct §5's claim about cancelled runs in the same passage.
+    fails: "D5 compatibility, failure propagation and fit with DEV-RULES.PROJECT § Platform feedback at phase close."
+
+  - title: The landing proof can lose a failed prepared-copy removal before Vitest sees it
+    severity: major
+    locus: "Spec §§1, 3, 6 linked-git-file and 8, Success Criterion 1"
+    evidence: >-
+      Under packages/arc-framework/__tests__, helpers/delivery-position-suite.ts:420,455–456,711–712
+      cleans a prepared repository and a separate fake-bin root in one Promise.all. e2e/errand.e2e.test.ts:463–472
+      does the same for a prepared copy and a bare remote. helpers/integration.ts:92–93 and e2e/helpers.ts:512–513
+      call removeGitBackedDir in helpers/temp-repo.ts:37–43,63–89. It propagates EPERM immediately and
+      retries EBUSY ten times. In review-input/reports/48514273673 Windows shard 10, both Errand review-response
+      tests record prepared-copy EBUSY after a time limit.
+    rationale: >-
+      The cause is observing only the first rejection of a mixed cleanup. If a different root rejects first,
+      a later prepared-copy failure never reaches the hook's caller. Even a complete Vitest record can then
+      show just an unrelated removal, which §1 allows. Require mixed teardowns to wait for and surface all
+      failed removals, and prove the ordering with the prepared path failing second. The reports cannot
+      measure how often a rejection was lost.
+    fails: "D1 and D3 efficacy and source grounding from the cleanup helper through the landing proof."
+
+  - title: The review failure selector assigns the same errors to a fake and a product capture
+    severity: major
+    locus: "Spec §§2, 6 and 7, especially lines 343–345, 427–429 and 460–461"
+    evidence: >-
+      In each of review-input/48270535003.cases.json and 48514273673.cases.json, 36 Windows first errors
+      in nine files contain unexpected-failure. Only 18 in four files say could not resolve exact change-request
+      authority. Three of the 36 report Filename too long in git worktree, two in review-candidate-supersession.e2e
+      and one in candidate-lineage.test.ts. Section 6 explicitly assigns these to 8840001d, whose scope is
+      confirmed in review-input/captures.md:130–149. Ten others in review-fan-out-lifecycle report a gh API
+      failure. review-status-base-movement contributes none of the 36.
+    rationale: >-
+      The cause is treating an outer error code as one causal trace. Selecting by code puts known product
+      failures under fake-program. Selecting by the quoted message yields a different first list and recheck
+      set. Give the known product trace explicit precedence and define which remaining diagnostics start
+      under the shared fix. This determines which entries require capture text and which hold landing.
+    fails: "Detailed RFC coherence, binding completeness of the shared-fix map and Goal 4."
+
+  - title: The required summary can hide a new timeout in the total
+    severity: major
+    locus: "Draft D2 and D9, spec §4 lines 226–241 and 262–264, §9 and Success Criterion 2"
+    evidence: >-
+      Draft D2 says a new timeout shows in the nightly summary. Section 4 requires totals and individual names
+      for errors after a limit. In review-input/reports/48514273673, 114 of 223 Windows time-limit cases
+      have no later error. Of those, 51 passed in 48270535003, including the interrupted follower read
+      in __tests__/integration/store-ref-backing-role-order.test.ts on Windows shard 10.
+    rationale: >-
+      The cause is specifying individual reporting only for follow-on errors. A count satisfies the enumerated
+      summary and proof while one new timeout can replace a resolved one invisibly. Require each time-limit
+      case's platform, file and task in the summary and exercise a timeout with no later error, including a
+      hook. The record already has this information.
+    fails: "Detailed RFC completeness and D2's interim visibility while time limits stay green."
+
+  - title: The lifted-limit handoff includes a timer whose firing is the behavior under test
+    severity: major
+    locus: "Spec §4 lines 200–216 and §9 lines 532–538, review-input/design-test-suite-contention-hardening.md:105–107,120–124,145–153,189"
+    evidence: >-
+      packages/arc-framework/__tests__/e2e/anchored-sequence.e2e.test.ts:18–31 asks runArcAnchoredSequence
+      for a 2,000 ms timeout, keeps the child alive for 12,000 ms and requires timedOut within 9,000 ms.
+      It passed on Windows in all three reports. Section 4 preserves the requested result. Section 9 and
+      the receiving design lift every limit, helper limits included. review-input/inbound-entry-to-tsch.md
+      supplies no exception for the requested timer.
+    rationale: >-
+      The cause is distinguishing a deliberate timer only when returning its result. Multiplying that
+      timer by five already puts it beyond the assertion bound. At tenfold the child can finish first.
+      The measurement can create an ordinary failure in a healthy test. Carry the distinction into the
+      handoff so the deliberate stimulus stays fixed while the enclosing test's guard scales, or define
+      how the fixture preserves the timing relationship. Exercise it under the lifted configuration.
+    fails: "D2 mechanism validity, propagation of the deliberate-timeout repair and fit with the receiving unit."
+
+  - title: The approved rerun exclusion weakens what three consecutive nights means
+    severity: minor
+    locus: "Draft success signal and D3, spec Goal 1 and §8 Pass, Reruns and Proof, lines 492–514"
+    evidence: >-
+      Section 4 retains a recorded unlisted failure across attempts. Section 8 passes over every multi-attempt
+      night and continues the count. Green Monday, Tuesday still red after a rerun, then green Wednesday
+      and Thursday therefore qualify on Thursday. Draft D3 and Goal 1 still say three consecutive green
+      nightlies. review-input/prior-fixes.md:169–177 records the explicit choice to continue the count.
+    rationale: >-
+      The cause is leaving the original success claim unchanged after narrowing the eligible nights.
+      Preserve the approved rule and state in Goal 1 and Pass that the three are consecutive single-attempt
+      nights and an intervening red rerun can be excluded. Confirm the attempt is stable before counting,
+      rereading on change. Exclusion costs one night per rerun plus that reread if it changes during review.
+      The retained reports show no rerun in three nights.
+    fails: "Charter and proof coherence. The approved operational rule is clear, but the stated guarantee is stronger."
+
+  - title: The empty-hook limit describes only one way Vitest loses the error
+    severity: minor
+    locus: "Spec Stated limits lines 634–637 and §4's synthetic empty error"
+    evidence: >-
+      In the lockfile's @vitest/runner 4.1.12, dist/chunk-artifact.js:3056–3074, failTask marks failure
+      and iterates a thrown array directly. Throwing an empty array adds no error, just like an empty
+      AggregateError. If another hook supplies a listed error on the same task, §4 sees a nonempty
+      error list even with no failed child.
+    rationale: >-
+      The cause is equating a lossy task result with one throw type and one companion failure.
+      No reread of that result can recover the missing payload. This is a correction for the spec and
+      build. Include the loss beside another recorded hook, its unknown frequency, and exposure when the
+      masking failure clears if the empty throw recurs.
+    fails: "Source grounding and the required loss, frequency and closing route for unobservable failures."
+
+withstood:
+  - >-
+    Recomputing the three sets of 23 shards reproduced the December 9 and 10 Windows splits of
+    1,277 and 1,287 failures with 213 and 223 time limits, respectively. The first-list estimate of
+    1,080 Windows names in 200 files and five macOS names, the three duplicate groups and the 37 setup
+    skips also reproduced. The retained JSON cannot independently establish the job-log claim about
+    unhandled errors or the history of every nightly since #1452.
+  - >-
+    The two prototype batches reproduce 279 passes, 58 time limits and 136 remaining failures among
+    473 listed cases. The desktop logs support the hidden-file rewrite and the selected ACL variants.
+    The ACL probe as a whole exited 1. The spec appropriately reserves hosted confirmation and does
+    not infer a separate effect for each combined fix.
+  - >-
+    The outer writer, environment removal and publication after close, admission and lease release address
+    the nested-run and late-error paths. The extra record is proportionate because the JSON reporter loses
+    suite errors and later file errors. The separate timing jobs, check outside ci_ok and Linux burst
+    dispatch match the workflows. Section 9 now applies the later timeout rule to every error in a mixed case.
+  - >-
+    The supplied records cover the named existing receivers and captures, including contention inbound
+    50c6764f, the deadline held there under cc741dc1, the Linux timing leg, tiered gating, dependency
+    review, cycle gate and deferred fake migration. Future queue assignments and conditional captures
+    cannot yet be checked. The naming branch ref was absent. I checked its landed tree through merge
+    a66eed069b and parents 092150db0f and d48c250f89.
+
+verdict: "Andrew, this independent artifact-scope pass found the spec incomplete to build from. I consulted the advisor once on D3. Session-related inputs were review-input/notes-ci-cross-platform-hardening.md, review-input/inbound-entry-to-tsch.md and review-input/captures.md. No personal session context or working memory was loaded."
