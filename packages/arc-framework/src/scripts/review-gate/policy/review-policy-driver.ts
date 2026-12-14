@@ -78,7 +78,7 @@ function lastEligibleAttempt(request: ReviewPassProgressInput): ReviewAttempt | 
   for (let index = request.attempts.length - 1; index >= 0; index -= 1) {
     const attempt = request.attempts[index];
     if (attempt !== undefined
-      && sourceDiagnostic(attempt.sourceId, request.lane, scope, request.target.pullRequest) === null) {
+      && sourceDiagnostic(attempt.sourceId, request.lane, scope, request.target.pullRequest, "stored-attempt") === null) {
       return attempt;
     }
   }

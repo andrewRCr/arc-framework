@@ -1,12 +1,14 @@
 /** Registered review-source capabilities and lane, scope, and target eligibility. */
 import type { z } from "zod";
+import { STORED_FRONTLINE_SOURCE_ELIGIBILITY } from "../../../lib/store/kinds/review/stored-frontline.js";
 import type { ReviewScopeModeSchema } from "../core/review-primitives.js";
-import type { ReviewPolicyRequest, ReviewResolveEnvelope } from "./review-policy-driver.js";
+import type { ReviewPolicyCommandRequest, ReviewPolicyRequest, ReviewResolveEnvelope } from "./review-policy-driver.js";
 type ReviewDiagnostic = ReviewResolveEnvelope["diagnostics"][number];
 type ReviewNextAction = Extract<ReviewResolveEnvelope, { state: "ready" }>["nextAction"];
+type ReviewSourceLane = ReviewPolicyCommandRequest["lane"];
 
 interface ReviewSourceCapability {
-  lanes: readonly ReviewPolicyRequest["lane"][];
+  lanes: readonly ReviewSourceLane[];
   scopes: readonly z.infer<typeof ReviewScopeModeSchema>[];
   requiresPullRequest: boolean;
   nextAction: ReviewNextAction;
@@ -109,14 +111,18 @@ export function selectReviewSources(request: Pick<ReviewPolicyRequest,
   return { sources: selection.slice(forced === undefined ? 0 : selection.indexOf(forced)), refusal: null };
 }
 
-/** Describe a registered source's eligibility for one lane, scope, and target. */
+/** Describe source eligibility for one lane, scope, and target. */
 export function sourceDiagnostic(
   sourceId: string,
-  lane: ReviewPolicyRequest["lane"],
+  lane: ReviewSourceLane,
   scope: z.infer<typeof ReviewScopeModeSchema>,
   pullRequest: number | null,
+  sourceUse: "registered-source" | "stored-attempt" = "registered-source",
 ): ReviewDiagnostic | null {
-  const capability = REVIEW_SOURCE_CAPABILITIES[sourceId];
+  const capability: Pick<ReviewSourceCapability, "lanes" | "scopes" | "requiresPullRequest"> | undefined =
+    sourceUse === "stored-attempt" && sourceId === STORED_FRONTLINE_SOURCE_ELIGIBILITY.sourceId
+      ? STORED_FRONTLINE_SOURCE_ELIGIBILITY
+      : REVIEW_SOURCE_CAPABILITIES[sourceId];
   if (capability === undefined) {
     return { code: "unknown-source", message: `Review source '${sourceId}' has no registered capability.` };
   }
