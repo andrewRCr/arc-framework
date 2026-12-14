@@ -143,8 +143,8 @@ rather than a second full pass (2026-12-14, 8:03 am CT, "yes - agreed"). Files: 
 `pass-1.md` (`f013d580fcc4d38c`), and the reviewed versions `pass-1.reviewed.tasks.md` (`1b77ef3f9bafd8cd`),
 `pass-1.reviewed.spec.md` (`f1b7c21fb39a384b`) and `pass-1.reviewed.notes.md` (`f45d74fe70521b33`).
 
-The new-design fixes were checked for proportionality after approval rather than before the set was presented; each
-removes a gap the task as written could not close, and none adds machinery the spec does not call for.
+`assess-design-proportionality` ran on the eight new-design fixes after the Owner approved the set, not before it was
+presented as the method asks, and returned `proportionate`.
 
 ## For the landing
 
