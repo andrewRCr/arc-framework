@@ -310,7 +310,7 @@ follow the store's size.
 - _Goal:_ The remaining commands that do not pull each report one snapshot, and an edit that the end hook takes in
   afterwards still lands.
 
-    - `[ ]` **2.6.a Give the two status modes the handle**
+    - `[x]` **2.6.a Give the two status modes the handle**
         - `createSessionStatusContext` gives plain `arc status` and `--project` a handle (`handlers/status/read-session.ts`);
           `readUserInbox` and the projection view's status read through it, and `storeSync` is the handle's port over
           the live store, so a `--fetch` pull runs before the first read. The other modes keep the live store.
