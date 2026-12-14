@@ -336,28 +336,28 @@ what the branch writes.
           ordinary error, and the pin test decodes a stored settlement holding a frontline source
           (`review-frontline-refusal.test.ts`).
 
-### `[ ]` **4.4 Lane policy reads the standard lane alone; the source and the settings go — D1, D2, D9**
+### `[x]` **4.4 Lane policy reads the standard lane alone; the source and the settings go — D1, D2, D9**
 
 - _Goal:_ Lane policy resolves from `review.standard_sources` and `review.standard_max_passes` alone, a live request
   for the frontline lane is refused where it reaches lane policy, and nothing reads, validates or ships the frontline
   settings, `arc.frontlineSources` or the `coderabbit-cli` source.
 
-    - `[ ]` **4.4.a Lane policy and the policy driver without the lane**
+    - `[x]` **4.4.a Lane policy and the policy driver without the lane**
         - `resolveConfiguredLanePolicy` takes the standard lane and its two settings; ordinary resolve parses live
           input through a standard-lane schema and refuses the frontline lane as `invalid-input`, and response-policy
           composition refuses it before reading settings. The driver's frontline arms and the Errand's phase closure
           went with `frontline-phase.ts`, `native-frontline-window.ts`, `frontline-source-preferences.ts` and their
           tests; the stored request schema keeps the old lane.
 
-    - `[ ]` **4.4.b The settings and the shipped config**
+    - `[x]` **4.4.b The settings and the shipped config**
         - Both keys left the registry and validation, so an older file gets the unknown-key warning and the reader
           ignores it; both `arc-config.yml` copies describe one review policy and keep their source lists and ceiling.
 
-    - `[ ]` **4.4.c `arc update` anchors on the standard sources**
+    - `[x]` **4.4.c `arc update` anchors on the standard sources**
         - `update.ts` inserts the thresholds after `review.standard_sources`; the test's baseline has neither the
           thresholds nor a frontline key, with later settings that tell an insertion from an append.
 
-    - `[ ]` **4.4.d The `coderabbit-cli` source and the retry contracts**
+    - `[x]` **4.4.d The `coderabbit-cli` source and the retry contracts**
         - The live capability is gone and stored-attempt eligibility still decodes the stored policy fixture and
           refuses its uncounted variant. Both retry contracts compare the local contract alone, normalizing an older
           attempt's missing rubric identity; `frontline-retry-contract.ts` went.
