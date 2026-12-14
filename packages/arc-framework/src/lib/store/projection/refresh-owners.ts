@@ -35,7 +35,7 @@ export async function planOwnerRefresh(input: ProjectionRefreshPlanInput, owners
   return unresolved || desired.unresolved || regrouped;
 }
 
-const IN_FLIGHT = /^\.arc\/active\/in-flight\/([^/]+)\//u;
+const IN_FLIGHT = /^\.arc\/active\/in-flight\/(?:design-units|errands)\/([^/]+)\//u;
 
 /** Under the cohort view the own unit's membership picks the in-flight units, so a pick the index does not hold has moved. */
 function inFlightSelectionMoved(input: ProjectionRefreshPlanInput, desired: DesiredProjection): boolean {

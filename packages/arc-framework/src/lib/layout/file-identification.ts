@@ -1,7 +1,7 @@
 /** Invert file addresses without assigning directory paths a fabricated owner. */
 import { identifyWorkUnitArtifactPath, identifyWorkUnitFileAddress, type ActiveLayoutContext } from "./identification.js";
 import { ArcLayoutAddressSchema, type ArcLayoutAddress } from "./schema.js";
-import { resolveArcPath } from "./projection.js";
+import { inFlightItemOfGroup, resolveArcPath } from "./projection.js";
 /** Caller-established work-item ownership and the checkout's own active coordinates. */
 export interface FileAddressContext {
   readonly active?: ActiveLayoutContext;
@@ -38,11 +38,12 @@ function completedContainer(path: string): Extract<ArcLayoutAddress, { kind: "wo
 }
 
 function activeContainer(path: string, active?: ActiveLayoutContext): Extract<ArcLayoutAddress, { kind: "work-unit-container" }> | null {
-  const other = /^\.arc\/active\/in-flight\/([^/]+)\//u.exec(path);
+  const other = /^\.arc\/active\/in-flight\/([^/]+)\/([^/]+)\//u.exec(path);
   if (other !== null) {
-    const parsed = ArcLayoutAddressSchema.safeParse({ kind: "work-unit-container", slug: other[1],
-      placement: { kind: "active", scope: { kind: "project", location: { kind: "another" } } } });
-    return parsed.success && parsed.data.kind === "work-unit-container" ? parsed.data : null;
+    const item = inFlightItemOfGroup(other[1]);
+    const parsed = item === null ? null : ArcLayoutAddressSchema.safeParse({ kind: "work-unit-container", slug: other[2],
+      placement: { kind: "active", scope: { kind: "project", location: { kind: "another", item } } } });
+    return parsed?.success === true && parsed.data.kind === "work-unit-container" ? parsed.data : null;
   }
   const own = active?.claim === undefined || active.claim === null ? null : ArcLayoutAddressSchema.safeParse({
     kind: "work-unit-container", slug: active.claim,

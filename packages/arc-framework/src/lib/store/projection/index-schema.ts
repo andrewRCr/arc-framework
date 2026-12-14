@@ -145,6 +145,8 @@ const ProjectedUnderSchema = z.strictObject({
   claim: SlugSchema.nullable(),
   claimUid: z.uuid().optional(),
   layoutActive: z.enum(["nested", "flat"]),
+  // Absent in an index laid before other work items were grouped by kind, so the next command re-lays them.
+  layoutInFlight: z.literal("by-kind").optional(),
 });
 
 /** The excludes source and all ordered settings that affect the ignore verdict. */

@@ -226,6 +226,6 @@ function frozenContainerPlacement(local: ProjectionAdmission["local"], record: S
   if (placement.kind === "backlog") return { ...placement, cohort: (cohort ?? "").split("/").filter(Boolean).map(part => SlugSchema.parse(part)) };
   if (placement.kind === "completed") return placement;
   const location = local.claim === record.reference.owner.name
-    ? { kind: "own" as const, claim: local.claim, layoutActive: local.layoutActive } : { kind: "another" as const };
+    ? { kind: "own" as const, claim: local.claim, layoutActive: local.layoutActive } : { kind: "another" as const, item: "design-unit" as const };
   return { kind: "active", scope: { kind: "project", location } };
 }

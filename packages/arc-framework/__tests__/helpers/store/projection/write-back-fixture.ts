@@ -124,7 +124,7 @@ export async function projectRecordForWriteBack(input: { store: Store; record: S
     base: { blob, version: read.result.version }, markers: null, notices: [], unshown: [], protected: false,
     changed: false, pending: false, withheld: false, refused: null, persisted: null, inProgress: null, copies: [] };
   const index: ProjectionIndex = await commitProjectionIndex({ location, checkout, index: {
-    format: PROJECTION_INDEX_FORMAT, state: null, projectedUnder: { view: { mode: "mine", pins: [] }, identity, claim, layoutActive: "nested" },
+    format: PROJECTION_INDEX_FORMAT, state: null, projectedUnder: { view: { mode: "mine", pins: [] }, identity, claim, layoutActive: "nested", layoutInFlight: "by-kind" },
     withheldCopies: [], tripwires: {}, ignoreFiles: null, ignoreGuard: null, entries: { [path]: entry },
   } });
   const reports: WriteBackDiagnostic[] = [];
@@ -151,7 +151,7 @@ export function writeBackFixturePath(reference: RecordReference): string {
   if (kind === "work-item/companion" && typeof reference.key === "string") {
     return `.arc/active/current/${companionStoredName(name, reference.key)}`;
   }
-  if (kind === "work-item/description") return `.arc/active/in-flight/${name}/errand-${name}.md`;
+  if (kind === "work-item/description") return `.arc/active/in-flight/errands/${name}/errand-${name}.md`;
   if (kind === "personal/document") return `.arc/user/${name}/${String(reference.key)}`;
   if (kind === "personal/inbox") return `.arc/user/${name}/INBOX.USER.md`;
   if (kind === "personal/working-memory") return `.arc/user/${name}/WORKING-MEMORY.md`;

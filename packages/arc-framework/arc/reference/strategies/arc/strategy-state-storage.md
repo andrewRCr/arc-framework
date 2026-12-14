@@ -71,10 +71,11 @@ account for edits made elsewhere. Leave the generated base stamp and notices in 
 - **Current work.** `.arc/active/current/` contains the in-flight item claimed by this checkout and, for a design unit,
   copies of its live cohort documents. The project setting `layout.active` defaults to `nested`. `flat` puts
   the checkout's own item and its cohort copies directly in `.arc/active/`.
-- **Other in-flight work.** `.arc/active/in-flight/<slug>/` contains selected views of other active items.
-  The Git setting `arc.inflightView` defaults to `mine`, which selects other items owned by the current identity.
-  `cohort` selects items in the current design unit's exact cohort, and `all` selects every other active item.
-  Add individual slugs with one `arc.inflightPin` entry per item.
+- **Other in-flight work.** `.arc/active/in-flight/design-units/<slug>/` and `.arc/active/in-flight/errands/<slug>/`
+  contain selected views of other active design units and Errands. The Git setting `arc.inflightView` defaults to
+  `mine`, which selects other items owned by the current identity. `cohort` selects items in the current design
+  unit's exact cohort, and `all` selects every other active item. `mine` and `cohort` leave out paused items. Add
+  individual slugs, paused or not, with one `arc.inflightPin` entry per item.
 - **Backlog.** A design unit's folder is under `.arc/backlog/planned/` or `.arc/backlog/provisional/`, following any
   cohort path in its placement. Live cohort documents are under the planned backlog, and the project inbox is
   `.arc/backlog/INBOX.PROJECT.md`.

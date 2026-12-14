@@ -30,7 +30,7 @@ export async function createFanOutFixture(directories: string[], options: { cont
   await h.exec("git", ["worktree", "add", "--detach", requestedCheckout], { cwd: h.checkout });
   const checkout = await realpath(requestedCheckout);
   const siblingPath = options.workItem ? resolveArcPath({ kind: "work-unit-artifact", slug: h.record.reference.owner.name,
-    artifact: "tasks", placement: { kind: "active", scope: { kind: "project", location: { kind: "another" } } } }) : h.path;
+    artifact: "tasks", placement: { kind: "active", scope: { kind: "project", location: { kind: "another", item: "design-unit" } } } }) : h.path;
   const sibling = await seedProjection({ store: h.store, checkout, files: [{ path: siblingPath, reference: h.record.reference }],
     renderer: target => createRecordRenderer({ store: h.store, protection: createProjectionProtection({ store: h.store,
       checkout: target, identity: SlugSchema.parse("andrew"), exec: h.exec }) }) });

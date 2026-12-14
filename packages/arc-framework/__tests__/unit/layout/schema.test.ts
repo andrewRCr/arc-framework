@@ -144,7 +144,9 @@ it("refuses a root path key that names another owner's artifact", () => {
     placement: { kind: "backlog", commitment: "planned", cohort: [] } }).success).toBe(false);
 });
 
-it("reserves the in-flight tree against own-flat companion path keys", () => {
-  expect(ArcLayoutAddressSchema.safeParse({ kind: "work-unit-companion", slug: "beta", key: "in-flight/other/note.txt",
-    placement: { kind: "active", scope: { kind: "project", location: { kind: "own", claim: "beta", layoutActive: "flat" } } } }).success).toBe(false);
-});
+it.each(["in-flight/other/note.txt", "in-flight/errands/other/note.txt", "in-flight/design-units/other/note.txt"])(
+  "reserves the in-flight tree against own-flat companion path key %s", key => {
+    expect(ArcLayoutAddressSchema.safeParse({ kind: "work-unit-companion", slug: "beta", key,
+      placement: { kind: "active", scope: { kind: "project", location: { kind: "own", claim: "beta", layoutActive: "flat" } } } }).success)
+      .toBe(false);
+  });

@@ -152,8 +152,9 @@ backlog/provisional/<cohort>/<slug>/
 `arc stub --cohort` enrolls a new member in the planned tier. Tier changes preserve the cohort path, and ARC
 projects the live cohort documents under the planned backlog. A checkout's own in-flight work projects under
 `active/current/` by default, with copies of its live cohort documents. Other selected in-flight work projects
-under `active/in-flight/<slug>/`. `layout.active: flat` puts the checkout's current work and its cohort copies
-directly in `active/`. See [Concurrent Work][concurrent-work] for the projection layout.
+under `active/in-flight/`, in `design-units/<slug>/` or `errands/<slug>/` by kind. `layout.active: flat` puts the
+checkout's current work and its cohort copies directly in `active/`. See [Concurrent Work][concurrent-work] for the
+projection layout.
 
 ROADMAP reads members' stored metas and placement for both standalone and cohort-wrapped backlog entries.
 

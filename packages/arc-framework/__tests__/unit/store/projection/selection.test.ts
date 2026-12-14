@@ -7,13 +7,13 @@ const identity = SlugSchema.parse("andrew");
 const editable: SelectionEntry = { kind: "record", protected: false, markers: null, changed: false, withheld: false };
 it("selects editable Markdown across projected roots and excludes reserved personal folders", () => {
   const entries = Object.fromEntries([
-    ".arc/active/current/meta-alpha.md", ".arc/active/in-flight/beta/meta-beta.md",
+    ".arc/active/current/meta-alpha.md", ".arc/active/in-flight/design-units/beta/meta-beta.md",
     ".arc/backlog/planned/alpha/scratch/note.md", ".arc/user/andrew/notes.md",
     ".arc/completed/2026-q4/meta-old.md", ".arc/user/andrew/.internal/check.md", ".arc/user/andrew/scratch/note.md",
     ".arc/active/current/diagram.svg", "README.md",
   ].map(path => [path, editable]));
   expect(selectProjectedMarkdown(entries, identity)).toEqual([
-    ".arc/active/current/meta-alpha.md", ".arc/active/in-flight/beta/meta-beta.md",
+    ".arc/active/current/meta-alpha.md", ".arc/active/in-flight/design-units/beta/meta-beta.md",
     ".arc/backlog/planned/alpha/scratch/note.md", ".arc/user/andrew/notes.md",
   ]);
 });

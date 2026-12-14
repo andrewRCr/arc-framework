@@ -186,7 +186,7 @@ it("selects owned in-flight Markdown and omits native protected, conflicted, and
   const placement = await workItemLayoutPlacement(f.root, "old", WorkUnitReadPlacementSchema.parse(old.placement), null);
   const own = Object.keys(projected.index.entries)[0];
   if (own === undefined) throw new Error("No own metadata");
-  const paths = { own, note: ".arc/active/in-flight/beta/research-beta.md", protected: ".arc/active/in-flight/beta/meta-beta.md",
+  const paths = { own, note: ".arc/active/in-flight/design-units/beta/research-beta.md", protected: ".arc/active/in-flight/design-units/beta/meta-beta.md",
     conflict: ".arc/active/current/conflicted-alpha.md",
     old: resolveArcPath({ kind: "work-unit-artifact", slug: SlugSchema.parse("old"), placement, artifact: "meta" }) };
   await unlink(join(f.root, own));

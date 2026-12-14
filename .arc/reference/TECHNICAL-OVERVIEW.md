@@ -52,9 +52,9 @@ to project records from the store into ignored, untracked files. The directory c
   (commit message validation), `arc-config.yml` (flat key-value project settings), `skills/`
   (canonical skill sources rendered to harness-specific subdirectories).
 - **Work surfaces** — The default nested layout projects this checkout's work under `active/current/` and selected
-  peers under `active/in-flight/<slug>/`. `backlog/` projects planned and provisional work, live cohort documents,
-  and the project inbox. `completed/` projects archived work by quarter (`YYYY-qN`). Use `arc status --project`
-  for live project status and readiness.
+  peers under `active/in-flight/`, grouped by kind. `backlog/` projects planned and provisional work, live cohort
+  documents, and the project inbox. `completed/` projects archived work by quarter (`YYYY-qN`). Use
+  `arc status --project` for live project status and readiness.
 
 ### CLI Package (`packages/arc-framework/`)
 

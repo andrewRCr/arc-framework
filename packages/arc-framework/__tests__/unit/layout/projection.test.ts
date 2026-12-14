@@ -146,7 +146,7 @@ describe("resolveArcPath", () => {
 it.each([
   [{ kind: "own", claim: "hyphenated-example", layoutActive: "nested" }, ".arc/active/current"],
   [{ kind: "own", claim: "hyphenated-example", layoutActive: "flat" }, ".arc/active"],
-  [{ kind: "another" }, ".arc/active/in-flight/hyphenated-example"],
+  [{ kind: "another", item: "design-unit" }, ".arc/active/in-flight/design-units/hyphenated-example"],
 ])("resolves an active work item's projected location %j", (location, directory) => {
   const projected = address({ kind: "work-unit-artifact", slug: "hyphenated-example", artifact: "meta",
     placement: { kind: "active", scope: { kind: "project", location } } });

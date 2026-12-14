@@ -290,7 +290,7 @@ it.each([
 
 it.each([
   { placement: { kind: "active", scope: { kind: "project", location: { kind: "own", claim: "demo", layoutActive: "nested" } } }, path: ".arc/active/current/meta-demo.md" },
-  { placement: { kind: "active", scope: { kind: "project", location: { kind: "another" } } }, path: ".arc/active/in-flight/demo/meta-demo.md" },
+  { placement: { kind: "active", scope: { kind: "project", location: { kind: "another", item: "design-unit" } } }, path: ".arc/active/in-flight/design-units/demo/meta-demo.md" },
 ])("projects caller-resolved physical coordinates without trusting the stale path: $path", async ({ placement, path }) => {
   const { WorkUnitPlacementSchema } = await import("../../../src/lib/layout/index.js");
   const result = resolveLoadSetManifest({ ...BASE_INPUT, sessionType: "execution", planningStage: null,
