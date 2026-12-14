@@ -35,6 +35,8 @@ export interface StoreHandle {
   readonly store: Store;
   /** End the command's reads and report a move in place of its composed results. */
   readonly close: () => Promise<StoreMovedRefusal | undefined>;
+  /** Synchronize through the live store, ending any open read session before a pull. */
+  readonly sync: StoreSyncPort;
   /** Wrap a sync port that operates on the live store. */
   readonly wrapSync: (sync: StoreSyncPort) => StoreSyncPort;
 }

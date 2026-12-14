@@ -5,7 +5,6 @@ import { projectTransientInFlightRead, readTransientInFlightIndexes } from "../.
 import { assembleStatusUserView } from "../../lib/status/assemble-user-view.js";
 import { readStoreProjectViewInput } from "../../lib/status/store-project-input.js";
 import type { Store } from "../../lib/store/contract.js";
-import type { StoreSyncPort } from "../../lib/store/operational-sync.js";
 import { usesOffBranchState } from "../../lib/store/lifecycle-write.js";
 import {
   composeProjectReadinessViewResult,
@@ -18,6 +17,7 @@ import { listParkedSlugs } from "../../lib/work-unit/lifecycle-resolver.js";
 import type { StatusCliOptions } from "./input.js";
 import type { SessionStatusContext } from "./session-context.js";
 import { positive } from "./store-session.js";
+import { finishStatusRead } from "./read-session.js";
 import { renderStatusViewRefusal } from "./refusal.js";
 import { pullStoreStatus } from "./store-locus.js";
 import { handleStoreUserStatus, type StoreUserStatusPorts } from "./store-user.js";
@@ -73,7 +73,7 @@ export async function handleProjectStatus(context: SessionStatusContext, opts: S
   const json = Boolean(opts.json);
   const resolved = await resolveAllSettings({ cwd, exec });
   if (context.store !== undefined && usesOffBranchState(context.store)) {
-    await handleStoreProjectStatus(context.cwd, { store: context.store, sync: context.storeSync }, opts, resolved);
+    await handleStoreProjectStatus({ ...context, store: context.store }, opts, resolved);
     return;
   }
   const localOnly = Boolean(opts.local) || opts.fetch === false;
@@ -113,14 +113,20 @@ export async function handleProjectStatus(context: SessionStatusContext, opts: S
   return;
 }
 
-async function handleStoreProjectStatus(cwd: string, operational: { store: Store; sync?: StoreSyncPort }, opts: StatusCliOptions, resolved: ResolvedSettingsResult): Promise<void> {
-  const { store } = operational;
-  const pullWarnings = opts.fetch === true && !opts.local ? await pullStoreStatus(operational) : [];
-  const input = await readStoreProjectViewInput({ cwd, store,
-    reviewAfterDays: positive(resolved.settings["pause.review_after_days"], 14) });
-  if (input.status === "refused") { renderStatusViewRefusal(input.refusal, opts, pullWarnings.map(warning => warning.rendered)); return; }
-  const result = composeProjectReadinessViewResult({ ...input.result,
-    sourceWarnings: [...pullWarnings, ...input.result.sourceWarnings] });
+async function handleStoreProjectStatus(context: SessionStatusContext & { store: Store }, opts: StatusCliOptions, resolved: ResolvedSettingsResult): Promise<void> {
+  const { cwd, store } = context;
+  const pullWarnings = opts.fetch === true && !opts.local ? await pullStoreStatus({ sync: context.storeSync }) : [];
+  const completed = await finishStatusRead(context, opts, async () => {
+    const input = await readStoreProjectViewInput({ cwd, store,
+      reviewAfterDays: positive(resolved.settings["pause.review_after_days"], 14) });
+    if (input.status === "refused") return input;
+    return { status: "ok" as const, result: composeProjectReadinessViewResult({ ...input.result,
+      sourceWarnings: [...pullWarnings, ...input.result.sourceWarnings] }) };
+  });
+  if (completed === null) return;
+  const { result: view } = completed;
+  if (view.status === "refused") { renderStatusViewRefusal(view.refusal, opts, pullWarnings.map(warning => warning.rendered)); return; }
+  const { result } = view;
   if (opts.json) process.stdout.write(`${JSON.stringify(result)}\n`);
   else {
     writeProjectReadinessWarnings(result.warnings);

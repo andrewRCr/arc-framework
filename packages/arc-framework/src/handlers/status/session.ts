@@ -31,6 +31,7 @@ import { readProjectionStatus } from "../../lib/store/projection/status.js";
 import { createProjectionEnginePorts } from "../../lib/store/projection/engine-ports.js";
 import { locateProjection } from "../../lib/store/projection/location.js";
 import { projectionStartEligible } from "../../lib/store/projection/start-observations.js";
+import { finishStatusRead } from "./read-session.js";
 import { readProjectionViewStatus } from "../../lib/store/projection/view-status.js";
 
 function requireGitExecInput(execInput: GitExecInput | undefined): GitExecInput {
@@ -237,7 +238,9 @@ export async function handleCompositeStatus(context: SessionStatusContext, opts:
     projection: () => readProjectionStatus({ store, checkout: cwd, ports: () => ({ ...createProjectionEnginePorts(cwd), exec }),
       view: () => readProjectionViewStatus({ store, checkout: cwd, exec }) }),
   };
-  const result = await runStatus({ identity, role, probes });
+  const completed = await finishStatusRead(context, opts, () => runStatus({ identity, role, probes }));
+  if (completed === null) return;
+  const { result } = completed;
 
   if (json) {
     process.stdout.write(`${JSON.stringify({ ...result, ...(warnings.length ? { warnings } : {}) })}\n`);

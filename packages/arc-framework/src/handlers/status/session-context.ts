@@ -3,9 +3,9 @@ import { describeRecordConflicts } from "../../lib/store/conflict-diagnostics.js
 
 import { OwnerIdentitySchema, recordReferences } from "../../lib/store/identity.js";
 import { parseEntryList } from "../../lib/store/kinds/entry-list.js";
-import { createStore } from "../../lib/store/create.js";
+import type { StoreHandle } from "../../lib/store/create.js";
 import { createDefaultStorePorts } from "../../lib/store/default-ports.js";
-import { bindStoreSyncPort, type StoreSyncPort } from "../../lib/store/operational-sync.js";
+import type { StoreSyncPort } from "../../lib/store/operational-sync.js";
 import type { Store } from "../../lib/store/contract.js";
 import { readdir, readFile } from "node:fs/promises";
 import type { InteractionContext } from "../../lib/command-input/interaction-context.js";
@@ -15,6 +15,7 @@ import { createUserIOContext } from "../../lib/io-context.js";
 import { SlugSchema } from "../../lib/kernel/index.js";
 import { resolveSessionPersonalPaths, type SessionPersonalPaths } from "./personal-paths.js";
 import type { LifecycleIndexFs } from "../../lib/work-unit/lifecycle-index.js";
+import { bindStatusStore, type StatusStoreSelection } from "./read-session.js";
 import { readIdentityPointers } from "../identity-pointers.js";
 
 /** I/O and cached readers bound once for the selected status mode. */
@@ -22,6 +23,7 @@ export interface SessionStatusContext {
   /** One operational store selected by the status invocation. */
   store?: Store;
   storeSync?: StoreSyncPort;
+  closeStore?: StoreHandle["close"];
   cwd: string;
   exec: GitExec;
   transitionExec: RawGitExec;
@@ -49,7 +51,7 @@ export async function createSessionStatusContext(
   transitionExec: RawGitExec,
   localOnlyTransitionExec: RawGitExec,
   interaction?: InteractionContext,
-  operational?: { store: Store; sync?: StoreSyncPort },
+  operational?: StatusStoreSelection,
 ): Promise<SessionStatusContext> {
   const lifecycleFs = {
     readdir: (path: string) => readdir(path, { withFileTypes: true }),
@@ -57,8 +59,10 @@ export async function createSessionStatusContext(
   };
   const io = createUserIOContext(interaction?.subprocess);
   const { identity, role } = await readIdentityPointers(exec);
-  const store = operational?.store ?? createStore(createDefaultStorePorts({ checkoutRoot: cwd, exec, execInput: io.execInput,
-    ...(identity === null ? {} : { identity: SlugSchema.parse(identity) }) }));
+  const resolvedIdentity = identity === null ? null : SlugSchema.parse(identity);
+  const ports = createDefaultStorePorts({ checkoutRoot: cwd, exec, execInput: io.execInput, identity: resolvedIdentity ?? undefined });
+  const { store, sync: storeSync, closeStore } = bindStatusStore(operational && "readSession" in operational
+    ? { ...ports, identity: () => Promise.resolve(resolvedIdentity) } : ports, operational);
   const userSurfaceResolvers = new Map<string, ReturnType<typeof resolveSessionPersonalPaths>>();
   const userSurfacesFor = (id: string): Promise<SessionPersonalPaths> => {
     let resolver = userSurfaceResolvers.get(id);
@@ -75,7 +79,7 @@ export async function createSessionStatusContext(
 
   return {
     cwd, exec, transitionExec, localOnlyTransitionExec, lifecycleFs, io,
-    identity, role, store, storeSync: operational?.sync ?? bindStoreSyncPort(store), userSurfacesFor, readUserInbox,
+    identity, role, store, storeSync, closeStore, userSurfacesFor, readUserInbox,
   };
 }
 

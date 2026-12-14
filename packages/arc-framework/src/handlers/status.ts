@@ -114,6 +114,7 @@ import {
 import { StatusCommandInputSchema, type StatusCliOptions } from "./status/input.js";
 import { handleLifecycleStatus } from "./status/lifecycle.js";
 import { createSessionStatusContext, readWorkingMemoryFromStore } from "./status/session-context.js";
+import { usesStatusReadSession } from "./status/read-session.js";
 import { handleCompositeStatus, handleRecoverStatus, handleSessionHandoffStatus } from "./status/session.js";
 import { handleConflictStatus } from "./status/conflicts.js";
 import { handleProjectStatus, handleUserStatus } from "./status/views.js";
@@ -182,7 +183,8 @@ export async function handleStatus(
     objectAccess: "local-only",
   });
 
-  const context = await createSessionStatusContext(cwd, exec, transitionExec, localOnlyTransitionExec, interaction);
+  const context = await createSessionStatusContext(cwd, exec, transitionExec, localOnlyTransitionExec, interaction,
+    usesStatusReadSession(slug, opts) ? { readSession: true } : undefined);
   if (slug !== undefined) {
     await handleLifecycleStatus(context, slug, opts);
     return;

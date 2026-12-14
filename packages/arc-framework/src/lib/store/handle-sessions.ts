@@ -2,6 +2,7 @@
 import type { Store } from "./contract.js";
 import type { StoreHandle } from "./create.js";
 import type { StoreMovedRefusal, StoreResult } from "./refusal.js";
+import { bindStoreSyncPort, type StoreSyncPort } from "./operational-sync.js";
 import { StoreRefusalError, storeMovedRefusalFrom } from "./refusal-error.js";
 
 /** The physical selection the session opened on. */
@@ -26,6 +27,11 @@ interface SessionSlot {
 /** Give each read the session current when it starts, retaining that session until its reads finish. */
 export function createCommandStore(live: Store, openSession?: OpenSession): StoreHandle {
   const sessions = new CommandStoreSessions(live, openSession);
+  const wrapSync = (sync: StoreSyncPort): StoreSyncPort => ({
+    pull: refs => sessions.change(() => sync.pull(refs), true),
+    maintain: () => sync.maintain(),
+    historyRefs: refusal => sync.historyRefs(refusal),
+  });
   return {
     store: {
       capabilities: live.capabilities,
@@ -42,11 +48,8 @@ export function createCommandStore(live: Store, openSession?: OpenSession): Stor
       push: () => { throw new Error("The store handle cannot push."); },
     },
     close: () => sessions.close(),
-    wrapSync: sync => ({
-      pull: refs => sessions.change(() => sync.pull(refs), true),
-      maintain: () => sync.maintain(),
-      historyRefs: refusal => sync.historyRefs(refusal),
-    }),
+    sync: wrapSync(bindStoreSyncPort(live)),
+    wrapSync,
   };
 }
 
