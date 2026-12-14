@@ -21,6 +21,7 @@ export async function runReviewRootRepair(input: { store: Store; request: unknow
   const request = parsed.data;
   try {
     const view = await readReviewRootRepairView(input.store, request);
+    if (view.outcome.value.lane === "frontline") throw new FrontlineReviewWorkError();
     const context = { schemaVersion: 1 as const, workItem: request.workItem, producerId: request.producerId,
       outcome: { reference: view.outcome.reference, version: view.outcome.version,
         outcomeKey: view.outcomeKey, resultDigest: view.resultDigest },

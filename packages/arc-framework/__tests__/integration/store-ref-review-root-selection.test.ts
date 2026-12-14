@@ -5,6 +5,7 @@ import { success } from "../helpers/store/suite-tools.js";
 import { recordReferences } from "../../src/lib/store/identity.js";
 import { reviewEvidenceRootSelectionKey } from "../../src/lib/store/kinds/review/evidence-root-selection/key.js";
 import { outcomeLaneOperationId } from "../../src/scripts/review-gate/hosts/local/lane-outcome-composition.js";
+import { readNativeApprovedFixPassJudgment } from "../../src/scripts/review-gate/runtime/native-approved-fix-pass.js";
 import { publishNativeConditionalPass } from "../../src/scripts/review-gate/runtime/native-conditional-pass.js";
 import { publishNativeReviewPerformance } from "../../src/scripts/review-gate/runtime/native-review-performance.js";
 
@@ -53,6 +54,35 @@ it.each(["default", "separate"] as const)("refuses conditional-pass authority fr
     authorizedBy: f.fix.value.approval.approvedBy, exhaustedPassCount: f.outcome.logicalPass, nextPass: f.outcome.logicalPass + 1,
     now: "2026-11-03T10:01:00Z" };
   await expect(publishNativeConditionalPass({ ...f.nativeB, capture })).rejects.toThrow(/selected|current approved/u);
+}, 120_000);
+
+it("reads a valid stored frontline selection without granting a standard pass", async () => {
+  const f = await competingReviewRoots("default", "frontline");
+  const dispositionSetId = f.fix.value.dispositionSet.dispositionSetId;
+  await selectRoot(f, dispositionSetId);
+  const response = await f.nativeB.responses.read(f.outcome.attemptId, "authority");
+  expect(response).toMatchObject({ status: "found", authority: "loaded", evidence: [f.fix] });
+  const coordinates = { repositoryId: f.outcome.target.repositoryId, lineage: f.outcome.lineage,
+    producerId: f.outcome.attemptId };
+  const headSha = "e".repeat(40);
+  await publishNativeConditionalPass({ ...f.nativeB, capture: { ...coordinates, lane: "frontline",
+    headSha: f.outcome.target.headSha, dispositionSetId, authorizedBy: f.fix.value.approval.approvedBy,
+    exhaustedPassCount: f.outcome.logicalPass, nextPass: f.outcome.logicalPass + 1, now: "2026-11-03T10:01:00Z" } });
+  const record = await f.nativeB.evidence.readDispositionRecord(f.outcome.attemptId);
+  if (record === null) throw new Error("Expected selected approval");
+  await publishNativeReviewPerformance({ ...f.nativeB, record, performance: { schemaVersion: 1,
+    producerId: f.outcome.attemptId, dispositionSetId,
+    originatingHeadSha: f.outcome.target.headSha, producedHeadSha: headSha, performedAt: "2026-11-03T10:02:00Z" } });
+  expect(await readNativeApprovedFixPassJudgment(f.nativeB, { ...coordinates, lane: "standard",
+    headSha, passCount: f.outcome.logicalPass })).toBeUndefined();
+}, 120_000);
+
+it("syncs both frontline approvals and reports the competing-root rule", async () => {
+  const f = await competingReviewRoots("default", "frontline");
+  const notices = f.merged.pulls.flatMap(pull => pull.notices);
+  expect(notices).toContainEqual(expect.objectContaining({ kind: "rule-broken", rule: "review.evidence.root" }));
+  const evidence = await f.nativeB.evidence.list();
+  expect(evidence).toMatchObject({ status: "complete", records: expect.arrayContaining([f.fix, f.defer]) });
 }, 120_000);
 
 async function selectRoot(f: Awaited<ReturnType<typeof competingReviewRoots>>, selectedRoot: string) {
