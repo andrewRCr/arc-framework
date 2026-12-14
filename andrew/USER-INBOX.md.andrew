@@ -4858,6 +4858,16 @@
   its planner decide on a base merge; use the required-check and native-review semantics integration uses, or report
   readiness as provisional when the cheaper probe can't establish them.
 
+### `[ ]` **Let an unrelated configuration warning stop only the operation that reads that setting**
+- _Created:_ `2026-12-14`
+- _Id:_ `15d887c7`
+
+- _Observation:_ checked on `main` at `2e79aaaa37` (2026-12-14, host-strictness audit): `handlers/review.ts`
+  (`readBaseRef`, and the merge-strategy read) and `delivery-execution.ts` throw on any configuration warning, so an
+  invalid session-pull preference can stop base-ref and merge-method resolution.
+- _Approach:_ the Owner (2026-12-14, 11:44 am CT): refuse an unreadable or invalid setting the operation uses; report
+  other warnings and leave them to their owning operation.
+
 ## Work Unit
 
 ### `[ ]` **Re-derive stub launch from ordinary lifecycle status**
