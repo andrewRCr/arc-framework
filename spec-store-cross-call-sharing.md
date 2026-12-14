@@ -18,7 +18,8 @@
 - **Other read commands:** `arc status`, `arc status --project`, `arc locus` and `arc inbox` (all three selectors)
   within 1 s.
 - **A write's projection fan-out:** within its existing budget, `tenFileFanOut` in `projectionPerformanceBounds`
-  (`lib/store/projection/timings.ts`): 750 ms on Linux, 2,800 ms on macOS and 6,000 ms on Windows.
+  (`lib/store/projection/timings.ts`): 750 ms on Linux, 2,800 ms on macOS and 6,000 ms on Windows. The check holds it to
+  measured bounds instead, which on hosted Linux sit above 750 ms (A1, § 1.6).
 
 The bar is stated for Linux, in a checkout holding a current work unit, at 20 registered checkouts and about 200 live
 records. It includes the local work of the pull and of the code remote's read and excludes real network time, and it
@@ -347,7 +348,12 @@ runs by file. A failure names the command, the fixture size, the count and its r
 #### 1.6 Where time is enforced
 
 - The per-command time cases join `store-ref-projection-timing.test.ts`, whose fixture they extend. They and the
-  existing ten-file fan-out case fail on a median over its bound on every platform that has one. Today that file checks
+  existing ten-file fan-out case fail on a median over its bound on every platform that has one. The fan-out's bounds
+  there are measured on each hosted platform, as the commands' are, rather than read from `tenFileFanOut` (A1): hosted
+  Linux's median was 1,431 to 1,571 ms in three runs on 2026-12-11, about twice the bar's 750 ms, and this design leaves
+  the fan-out's work in each sibling as it is (§ Non-Goals, the tracked-state guard's repeats). `tenFileFanOut` keeps the
+  bar's figures as the threshold of the fan-out notice a checkout reports (`projectionTripwires`), and the latency
+  record states the gap (§ 10). Today that file checks
   only that each median is a finite number, and `store-ref-timing.test.ts` asserts its budgets on Windows alone. Each
   timed sample runs with a subscriber to the projection-start and pull channels only (§ 1.3), shows that evidence as
   § 1.3 requires, and passes the checks of its output once its clock stops, so a sample that skipped a part fails rather
@@ -980,7 +986,7 @@ start's report scope with the supplied checkout observation; the pull's skip; th
 - **New ADR: the latency bar and its check.** It records the bar and what it covers; that Git starts must be equal at
   two store sizes, every count must match its row, below as well as above, and nothing is decoded or parsed twice in one
   session save a kind the bounds table names as not kept, and that these block pull requests; that time is bounded where
-  the timing suites run; that the bounds are a reviewed table with no waiver; what the larger store grows; and that a
+  the timing suites run, the fan-out by measured bounds that on Linux sit above the bar's 750 ms (A1); that the bounds are a reviewed table with no waiver; what the larger store grows; and that a
   unit's session reports on its own unit, except where its branch is gone from the code remote (§ 5).
 - **New ADR: sharing within a command's and a store call's lifetime.** It records the read session (one snapshot for a
   command's reads, taken after its pull, replaced after its own write, and kept across a later pull only where that pull
@@ -1163,6 +1169,8 @@ bounds are set from the fixture once the build lands.
 11. **SC11.** If 2,000 units miss 2 s, a design amendment attributes the miss and sets that size's time bound, while the
     counts still block.
 12. **SC12.** Every test listed under § Testing passes.
+13. **SC13.** The ten-file fan-out case fails on a median over a bound measured on each of Linux, macOS and Windows, and
+    the latency ADR states Linux's bound beside the bar's 750 ms. (A1)
 
 ## Open Questions
 
@@ -1171,4 +1179,5 @@ the bounds table's rows are keyed in code, and the fixture builder's internal sh
 
 ## Amendments
 
-None.
+- **A1** — 2026-12-11 — design: the timing check holds the ten-file fan-out to bounds set from hosted runs, and records
+  its miss of Linux's 750 ms. _Supersedes:_ § 1.6 ¶1. _Trigger:_ door. _Work:_ 6.R. _Revalidated:_ pending → 6.6.
