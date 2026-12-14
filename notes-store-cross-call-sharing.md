@@ -2157,6 +2157,8 @@ read its changed fixtures, 78 files, since the import graph of the store modules
 - The rerun of the failed job (attempt 2) reached the shard's 60-minute stop and was cancelled with no result.
 - A narrow dispatch of the two timed-out files alone, CI run `49395972197`, passed on Windows and macOS. The
   delivery-position files are left to `main`'s nightly, where they already fail.
+- That dispatch's Linux E2E shard 4 failed one case on its time limit, `candidate-lineage-settlement.e2e.test.ts` at
+  30,106 ms, a shard that passed at the same head in `49370662423`. Its rerun, attempt 2, passed.
 
 ## A1 — The fan-out's bound (2026-12-11)
 
