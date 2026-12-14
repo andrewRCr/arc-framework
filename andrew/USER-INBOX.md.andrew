@@ -4858,6 +4858,22 @@
 - _Approach:_ the Owner (2026-12-14, 11:44 am CT): carry the cause into the Errand observation and keep the unrelated
   history and unavailable-evidence stops.
 
+### `[ ]` **Refuse a machine path in a new verified-fix evidence reference**
+- _Created:_ `2026-12-14`
+- _Id:_ `16930ed1`
+
+- _Observation:_ the shipped text now says an evidence reference names a commit, a CI run ID, or a check and its result
+  at a named head, never a local path, but `arc review respond -` still accepts a path in
+  `verifiedFix.verificationEvidenceRefs`. Of 127 closed records' reference lists, 39 hold machine paths, mostly under
+  `/tmp/`. A refusal in `RespondVerifiedFixSchema` would also refuse an exact replay of a response an older build
+  recorded with a path, and a replay with other references conflicts with the record, so that work could never replay
+  its verified fix.
+- _Approach:_ refuse an absolute or home-relative path only when a new response is recorded, with the remedy naming
+  the allowed forms, and let an exact replay of a recorded response through. The delivery-member, Errand and Candidate
+  persistence paths in `respond-command.ts` each detect their own replay, so each needs the check and a test of both
+  arms.
+- _Captured during:_ the guidance queue's 12-14 item 4 (`52fed835`), which landed the text only.
+
 ## Work Unit
 
 ### `[ ]` **Re-derive stub launch from ordinary lifecycle status**
