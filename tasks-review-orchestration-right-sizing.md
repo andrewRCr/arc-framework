@@ -8,58 +8,82 @@
 
 _Purpose:_ Build the Git layer that decides whether a review carries to a moved head, and the pairs each kind of look
 leaves behind, as functions over histories with every acceptance row as a test. It touches no file the frontline
-lane's removal changes, so it is built first and does not wait for that removal.
+lane's removal changes, so it is built first and does not wait for that removal. It proves the decisions and the
+remedy each refusal carries; the commands that act on them are Tasks 2.2 and 2.5 (review entry, hosted settlement)
+and 3.1 and 3.2 (the merge, accepted-stop routing).
 
 _Mode:_ `layer` — closes on a settled comparison layer that decides every acceptance history as the design requires.
 
 _Exit criterion:_ Every row of the design's acceptance tables (local reads, accepted stops, hosted reads) passes as a
-test over a history built in a scratch repository, and the replacement-ref check refuses a clone holding one and
-passes once it is removed.
+test over a history built in a scratch repository, each row owned by one subtask, and the replacement-ref check
+refuses a clone holding one and passes once it is removed.
 
 ### `[ ]` **1.1 The comparison and the local-read histories — D1.3, D1.9, D1.10**
 
 - _Goal:_ Given a starting point (a diff base and a head), an observed remote base tip and the current head, the CLI
   returns exactly one verdict — carries, a difference to read, a conflicted re-application with its paths, reconcile
-  first, or could not run — derived fresh each time and never stored.
+  first, or could not run — derived fresh each time, with no verdict persisted and no new pair made.
 
-- _Approach:_ Two compositions over the same observed tip: the starting point's change re-applied
-  (`git merge-tree --write-tree --merge-base <diff base> <tip> <head>`) and the current head merged into the tip
-  (`git merge-tree --write-tree <tip> <current head>`). Equal clean trees carry. Compose on
-  `readMergeTreeComposition` (`src/lib/git/merge-tree.ts`) in a new module of its own.
+- _Approach:_ First confirm local history is complete (`readHistoryCompleteness` in
+  `src/lib/git/history-completeness.ts`) and that the current head has one merge base with the tip
+  (`resolveSoleMergeBase` in `src/lib/git/base-overlap.ts`, keeping its four outcomes), since a clean composition
+  certifies no merge base by itself. Then two compositions over the same observed tip: the starting point's change
+  re-applied with its recorded diff base exactly as stored (`git merge-tree --write-tree --merge-base <diff base>
+  <tip> <head>`) and the current head merged into the tip (`git merge-tree --write-tree <tip> <current head>`). Equal
+  clean trees carry. Compose on `readMergeTreeComposition` (`src/lib/git/merge-tree.ts`) in a new module of its own.
+
+- _Shape:_ A verdict that calls for a read carries both tree IDs in order (re-applied, then would-land), each
+  conflicted path apart from them even where the trees are equal, and the starting point's head and the current head
+  as commit context. Tasks 1.2, 2.3, 3.1 and 5.3 consume it.
 
 - _Note:_ Where a row's history is underdetermined, fix its commits, refs and pinned pair as its test is written.
   The histories run during planning are described in `notes-review-orchestration-right-sizing.md` § Spec stage.
 
     - `[ ]` **1.1.a The five verdicts**
         - Build `test-first` (one behavior at a time):
-            - clean and equal carries, and nothing is stored
+            - clean and equal carries, and nothing is persisted
             - clean and different is a difference to read
             - a conflicting re-application is a read with each conflicted path named, even where the two trees agree
             - a current head that does not merge cleanly into the tip is reconcile-first, with no comparison
             - could not run, for unverified endpoints, a missing or ambiguous merge base, a Git failure, and a Git
               without `merge-tree --write-tree`: a retry or the named repair, and the normal path reachable after it
-            - where the reviewed commits cannot be recovered, the look no longer describes the head
+            - incomplete local history, as in a shallow clone, is could not run with fetching or deepening as the
+              remedy, never an unrelated history
+            - a transient failure of the merge-tree capability probe (`merge-tree-capability.ts`) reports a retry,
+              not an unsupported Git
+            - where the reviewed commits are confirmed lost, the look no longer describes the head; a retryable
+              failure leaves the starting point in place
             - the same verdict at a moved and an unmoved head; who moved the head never enters
 
     - `[ ]` **1.1.b The replacement-ref check**
+        - The check reads the command's own environment, since ARC strips `GIT_REPLACE_REF_BASE` from the Git
+          processes it starts (`environmentForGitCwd` in `src/lib/git/process-executor.ts`), and lists
+          `refs/replace/` through Git, so packed refs count.
         - Build `test-first` (one behavior at a time):
-            - a clone holding any ref under `refs/replace/` is refused, with removing it as the remedy
-            - a set `GIT_REPLACE_REF_BASE` is refused, with unsetting it as the remedy
+            - a clone holding any ref under `refs/replace/`, loose or packed, is refused, with removing it as the
+              remedy
+            - a set `GIT_REPLACE_REF_BASE` in the command's environment is refused, with unsetting it as the remedy
+            - a failed listing is could not run, never a pass
             - the comparison runs once the ref is removed or the variable unset
-        - The check is a function the review and landing commands call at entry; Tasks 2.2 and 3.1 wire it there.
+        - The check is a function the review and landing commands call at entry; Tasks 2.2 and 3.1 wire it there and
+          test both refusals and the recovery through command entry.
 
-    - `[ ]` **1.1.c The local-read histories**
+    - `[ ]` **1.1.c The local-read verdicts**
+        - Each row of the local-read acceptance table is owned here for its verdict, with the pair given explicitly
+          as the test's input. A row whose outcome names a read asserts here only that a read is owed; Task 1.2.a
+          asserts what it is given, and Task 1.3.a owns the lagging-branch and base-moves-during-read rows.
         - Build `test-first` (one behavior at a time):
-            - every row of the local-read acceptance table, its outcome as the design states it, with the pair given
-              explicitly as the test's input
             - the first-limit rows carry: a read concluded after base took a change's commit that base then
               reverts; and the three fix-with-other-edits rows (adds a file base holds, deletes a file base also
               deleted, removes a reviewed file base also added), with base then undoing its side
             - the second-limit rows carry: a line the review deleted moved elsewhere by base, a `merge=union` path, a
               configured merge driver, base absorbing a reviewed edit on the same path
             - the third-limit row carries: a merge driver configured only locally
+            - the remaining verdict rows: a rebased change, an unchanged history, and a squash, rename, duplicated or
+              adopted commits and an equivalent rebuilt base carry; a head that no longer merges cleanly is
+              reconcile-first; a head with two merge bases could not run (the replacement-ref row is Task 1.1.b's)
             - a head that only passed the comparison never becomes a starting point: base adopts a reviewed edit and
-              reverts it, each hop carries and the whole reads the loss
+              reverts it, each hop carries and the whole calls for a read
 
 ### `[ ]` **1.2 What a fresh read is given — D1.8**
 
@@ -69,8 +93,12 @@ passes once it is removed.
 
     - `[ ]` **1.2.a The read's input**
         - Build `test-first` (one behavior at a time):
+            - each row of the local-read and accepted-stop tables whose outcome names a read is given exactly the
+              content its outcome names
             - reviewed content that base has removed, and unread content that would now land, both show in the
               difference
+            - with base unmoved since the last starting point, a fix that adds a file base had already added before
+              the last read, and changes a second file, is given only the second file (the first limit)
             - a conflicted path with no hunk in the difference is still part of what the read covers
             - the input is a difference between two trees, with no path list and no path bound
             - a local complete pass is given the whole change and, where there is one, that difference
@@ -78,11 +106,14 @@ passes once it is removed.
     - `[ ]` **1.2.b Never-reviewed paths carry**
         - Read `classifyPathTreatment` (`src/lib/evidence-applicability/path-treatment.ts`) with a
           `PathTreatmentContext` naming the owning design unit and its projected paths, as
-          `workUnitPathTreatmentContext` (`src/lib/base-drift/current-adapters.ts`) supplies it for status.
+          `workUnitPathTreatmentContext` (`src/lib/base-drift/current-adapters.ts`) supplies it for status. List both
+          sides of a move (`--no-renames`, as `proveGitDeliveryContribution` lists them).
         - Build `test-first` (one behavior at a time):
             - a difference whose every path is exempt carries: the regenerated roadmap, and the committed spec copy
               where a project tracks one
             - one reviewable path among exempt ones makes the whole difference a read
+            - a rename from a reviewable path to an exempt one makes the difference a read
+            - a failed or malformed path listing is unavailable evidence, never a carry
             - a conflict's paths are never filtered
             - without the context a projected record's path reads `reviewable`; the roadmap is exempt either way
 
@@ -93,6 +124,8 @@ passes once it is removed.
   accepted-stop histories as required.
 
     - `[ ]` **1.3.a A concluded local read's pair**
+        - The pair is derived from the facts captured at the read's admission, and is credited only when an eligible
+          code read concludes having been given the input Task 1.2 defines.
         - Build `test-first` (one behavior at a time):
             - the head is the head the read was admitted on, and the diff base its merge base with the remote tip the
               admitting command observed, never the local base branch
@@ -106,11 +139,12 @@ passes once it is removed.
         - Build `test-first` (one behavior at a time):
             - the head is the one accepted and the diff base its merge base with the tip observed by the command that
               composes the ask; no read lends its base
-            - given with fixes, the head moves to the performed response's `newTarget` and the diff base stays
+            - given with fixes, only `newTarget.headSha` is taken from the performed response, and the diff base stays
+              the ask's, never the fix authorization's (`consumeFixAuthorization`)
             - a stop is offered only at a head with one merge base that merges cleanly into the observed tip
             - every row of the accepted-stop acceptance table, its outcome as the design states it
-            - a stop whose head can no longer be recovered ends as a look whose reviewed commits are lost does: the
-              ask offers a new look or a new stop
+            - a stop whose head is confirmed unrecoverable ends as a look whose reviewed commits are lost does: the
+              ask offers a new look or a new stop; a retryable failure leaves the stop standing
 
 ### `[ ]` **1.4 A hosted read's four conditions and its histories — D1.6, D1.9, D1.10**
 
@@ -119,15 +153,18 @@ passes once it is removed.
   outcomes.
 
     - `[ ]` **1.4.a The four conditions over two observations**
+        - The caller supplies the earlier standing read explicitly, or none, and the completion is bound to the
+          request's exact head and admitted base. The history-completeness check of Task 1.1 precedes every
+          graph-based verdict.
         - Build `test-first` (one behavior at a time):
             - the head's merge base with the base's remote tip is the same commit at request and completion
-            - the completion's tip descends from the request's
+            - the completion's tip is the request's or descends from it
             - the pull request still targets the admitted base at completion
             - where an earlier pair stands, base's move since it changed nothing it covered, at request and at
-              completion: its change re-applied onto the tip then observed gives the same tree as merging its head,
-              both cleanly
-            - the fourth condition exempts the never-reviewed paths of Task 1.2.b, the roadmap included, and never a
-              conflict's paths
+              completion: its change re-applied onto the tip then observed, with that pair's own head on both sides,
+              gives the same tree as merging its head, both cleanly
+            - the fourth condition exempts the never-reviewed paths of Task 1.2.b, listed as that task lists them,
+              the roadmap included, and never a conflict's paths
             - the pair, where all four hold, is the request's merge base and the head the request named
 
     - `[ ]` **1.4.b The three stops and their remedies**
@@ -137,8 +174,11 @@ passes once it is removed.
             - each not-admitted remedy: a retry; a base merge for two merge bases (`ambiguous-merge-base`); confirming
               the branch's base for none (`base-unrelated`, `checkpointUnrelatedBaseRemedy`); for the fourth
               condition, a local read or an accepted stop
-            - a completion not observed keeps its request and counts no pass until observed again
-            - a refused completion where anything observed at completion differs, or the fourth condition fails then
+            - a refused completion only for an observed difference: a changed merge base, none or several included,
+              a tip that does not descend from the request's, or another pull-request base; or the fourth condition
+              failing at completion
+            - a completion whose observation failed refuses nothing: the same request stays open, counts no pass,
+              and a retry can settle it
             - an accepted stop that has since ended is no earlier pair; a read standing before it still is, and where
               none does the owed complete pass is admitted as a first pass is
 
@@ -272,8 +312,9 @@ and the moved-head rule in force.
               before polling (`observeHostedReview` in `src/scripts/review-gate/hosted/await.ts`)
             - they are sealed with the result as an optional member of `HostedSealedResultSchema`, and a replay uses
               the sealed facts (`readHostedAwaitReplay`)
-            - a refused completion is a completed look: its findings are disposed and it counts against the ceiling
-              (`consumedPass` in `recordHostedAwaitAttempt`), and it gives no coverage
+            - a refused completion is a completed look: it keeps its findings for disposal, consumes exactly one pass
+              (`consumedPass` in `recordHostedAwaitAttempt`), and makes no new pair; the earlier pair and any held
+              pass still stand
             - a completion not observed keeps its request, and a retry requests nothing and takes what it finds then
 
     - `[ ]` **2.5.c The owner index keys on the launch's request ID**
@@ -701,8 +742,9 @@ with the CLI carrying every step between asks.
 
     - `[ ]` **5.3.a The fix's read**
         - Build `test-first` (one behavior at a time):
-            - the read is the fix's range where base has not moved since the last starting point and the whole
-              difference where it has, authorized by the review terms with no new approval
+            - the read is the comparison's difference (Task 1.1's contract): with base unmoved since the last
+              starting point, the fix's own change less any edit base already holds, and where base moved, the whole
+              difference; it is authorized by the review terms with no new approval
             - it reports on what it was given and carries forward no finding outside it
             - a repair that did not hold shows as a new finding citing the original; a hosted finding that repeats a
               local one gets the citation when the session verifies it
