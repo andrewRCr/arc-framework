@@ -33,46 +33,36 @@ _Mode:_ `layer` through Phase 2 — closes on a settled reading layer for what o
   fixture committed as record bytes and checked against today's schemas, with the value today's build reads committed
   beside it as the fixed expected value the tolerant readers are held to once those schemas go.
 
-- _Approach:_ Build each record once with the existing builders (`frontlineOutcome` in `review-outcome.ts`,
-  `reviewEvidenceFixture`, the decision fixtures, `boundaryV1Fixture`, `boundaryV2Fixture`, `createFrontlineFixture`,
-  `nativeFrontlineReview`), then commit its serialized bytes and its decoded value. The fixture modules load neither
-  the builders nor any lane module, so the fixtures outlive both.
-
-- _Note:_ The fixtures live in `__tests__/fixtures/stored-frontline/`, one module per record family, with invented
-  finding text. The Phase 3 whole-review tests seed from them.
-
     - `[ ]` **1.2.a Outcomes and decisions**
-        - A frontline outcome with its `frontline` binding, lane and source kind `frontline`; a failed one whose
-          `reason.detail` carries surrounding spaces; a `lane-skip` decision.
+        - A clean frontline outcome, a failed one whose spaced `reason.detail` reads trimmed, and a `lane-skip`
+          decision (`outcomes-and-decisions.ts`).
 
     - `[ ]` **1.2.b Evidence**
-        - A disposition set with its `frontlineBinding`; an evidence record with a `candidate-member` binding; a
-          stored policy request for the frontline lane with a ceiling override and the `coderabbit-cli` source, whose
-          last attempt is a completed whole-target terminal pass; standard-lane requests stored with
-          `frontlineActive: true`.
+        - A disposition set with its `frontlineBinding`, a `candidate-member` evidence record, the frontline policy
+          request with a ceiling override and a completed `coderabbit-cli` terminal pass, its `completedPasses: 0`
+          variant pinned as refused, and a standard request stored with `frontlineActive: true` (`evidence.ts`).
 
     - `[ ]` **1.2.c Operation state, lane progress and in-flight records**
-        - Four fixtures, as the schemas split them: an in-flight record in `frontline-run`, pending, with its bound
-          `responseBinding`; an in-flight lane record for the frontline lane holding an attempt with its `frontline`
-          admission; operation state in `frontline-phase`, the skip marker; and a lane-progress operation holding a
-          frontline attempt.
+        - A pending `frontline-run` in-flight record with its bound `responseBinding`, a frontline lane record with its
+          admission, the `frontline-phase` initial skip and a lane-progress operation with a frontline attempt, the last
+          two as whole stored envelopes (`operations.ts`).
 
     - `[ ]` **1.2.d Integration boundaries and replay tokens**
-        - For each boundary version, two saved actions: a resolver action naming `arc review frontline resolve -`
-          with `request` and `authorizationRequest`, and a respond action whose `frontline` response source has an
-          `outcomeRef` with surrounding spaces.
-        - A version 1 boundary whose `policy` holds a resolve result in an older frontline state.
-        - A replay token naming both lanes, in each token version, as the literal bytes a saved command carries.
+        - Resolver and respond saved actions for each boundary version, the respond `outcomeRef` reading trimmed; a
+          version 1 boundary whose `policy` holds a frontline `skipped` result; a both-lanes token in each version
+          whose frontline part carries a ceiling override beside `frontlineCeilingHeadSha` (`boundaries-and-replay.ts`).
 
     - `[ ]` **1.2.e Saved checkpoints**
-        - A whole saved checkpoint, with its original handle, whose plan holds a `review-response` with a frontline
-          source and a `candidate-response-confirmation`.
+        - A whole saved checkpoint with its handle, holding a frontline `review-response` and a
+          `candidate-response-confirmation` (`checkpoints.ts`).
 
     - `[ ]` **1.2.f Pin each fixture to today's reader**
-        - One unit test reads every fixture through today's public entry point (`decodeReviewOutcome`,
-          `decodeReviewEvidence`, `ReviewDecisionSchema`, `ReviewInFlightRecordSchema`, `ReviewOperationStateSchema`,
-          `decodeReviewIntegrationBoundary`, `decodePrePublicationReplay` with the token's version,
-          `readIntegrationCheckpointComposition`) and asserts the committed expected value.
+        - `stored-frontline-fixtures.test.ts` reads all 20 through today's entry points against committed literals; the
+          checkpoint re-reads through its handle, so its digest is checked.
+
+- _Outcome:_ Literal-only modules in `__tests__/fixtures/stored-frontline/`, importing nothing, so they outlive the
+  builders and the lane's schemas. The token fixtures were widened from a skip-only frontline part so resuming has
+  `frontlineCeilingHeadSha` and a non-skip frontline judgment to drop.
 
 ### `[ ]` **1.3 The cross-build comparison — D3, D4**
 
