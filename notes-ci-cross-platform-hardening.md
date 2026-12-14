@@ -100,3 +100,17 @@ and a new test that both hosted platforms filter out.
 The full per-shard reports of runs `48028489830`, `48270535003` and `48514273673` are kept with the unit's run files,
 since GitHub drops them after 90 days. D3's skip comparison reads `48270535003`. The per-case extracts beside them hold
 only each test's first error.
+
+## From the design
+
+- **Cause labels.** The design and its review records name the shared causes S1–S10. In the spec: S1
+  `posix-keyed-fake`, S2 `posix-root`, S3 `fake-program`, S3b its review "unexpected-failure" cases, S4
+  `path-spelling`, S5 `repository-file-parent`, S6 `restricted-path`, S7 `unreadable-acl`, S8 `linked-git-file`, S9 the
+  filesystem limits, S10 `real-program`.
+- **Three nights** is the Owner's 2026-12-07 definition of a steady suite.
+- **The rule file's sentence** (spec § 11) changes through the rule files' owner, as the agents directory's
+  `arc-framework/IN-FORCE.md` names it when the build reaches it.
+- **`store-ref-adoption-existing`'s** mid-test rename failure is not `linked-git-file`'s; it goes to `per-file`.
+- **Folded at the design's inbound pass** (2026-12-09): `c42fc517` into `path-spelling`, `unreadable-acl`,
+  `fake-program` and the product questions; `edec6112` into `path-spelling` (eight cases); `3ebac08b`, the cleanup half
+  of `edd3e5b5`, into `linked-git-file`'s failed removals after a time limit.
