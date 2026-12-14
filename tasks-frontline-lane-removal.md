@@ -298,25 +298,11 @@ what the branch writes.
   the stored and live request schemas, a new request says `false`, a stored value survives every update, and the two
   replay comparisons leave it out.
 
-    - `ReviewPolicyRequestBaseShape` keeps `frontlineActive` optional with default `false`. No decision reads it once
-      4.4.a removes the policy driver's inactive skip, the one reader it has today.
-    - The flag `composePrePublicationReviewRequest` computes from method activity and routing becomes `false`; the
-      explicit `false` assignments elsewhere stay.
-    - The writers keep the stored flag while applying the corrected request's other fields:
-      `appendAndResolveApprovedPolicy` (`respond-command.ts`), `replayNativeReviewApproval`
-      (`native-review-approval.ts`) and the native successor path (`native-review-successor.ts`), so the write is one
-      `isPolicyProjectionAdvance` and `isReviewEvidenceAdvance` accept. The hosted approval test that expects a
-      submitted `true` to replace a stored `false` (`native-review-approval.test.ts`) expects the stored value kept,
-      and keeps its settlement and idempotence assertions.
-    - The ordinary and the successor replay comparisons in `respond-command.ts` compare the two requests without the
-      flag.
-    - Build `test-first` (one behavior at a time):
-        - A newly composed request says `false`.
-        - A stored request with `true` keeps it through an ordinary update and through a pending policy projection's
-          completion, on the command path and the native publisher, while the projection still corrects the
-          request's other fields.
-        - The ordinary and the successor replay of a stored `true` request accept a submitted `false` one, and still
-          refuse one that differs in another field, `standardReview.reasons` among them.
+- _Outcome:_ Pre-publication writes `frontlineActive: false`; `appendAndResolveApprovedPolicy` and
+  `replayNativeReviewApproval` keep the stored flag while correcting the request's other fields, and the native
+  successor completes through the latter, so each write is one the evidence advance accepts. Both replay comparisons in
+  `respond-command.ts` canonicalize the requests without the flag (`respond-command-policy-replay.test.ts`). The
+  whole-review tests now assert the composed `false` and still replay against their stored `true`.
 
 ### `[ ]` **4.2 Routing produces no frontline activity, action or reason — D1, D5**
 
