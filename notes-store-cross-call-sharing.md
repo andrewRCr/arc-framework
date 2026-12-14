@@ -2128,6 +2128,20 @@ on all three platforms in both.
 | `arc inbox timing-active-0000`        |       1,344 |
 | `arc inbox project`                   |       1,415 |
 
+### Phase 1's Windows and macOS run (2026-12-14)
+
+- Vitest's changed-file selection named 2,038 files, nearly the whole suite, so the dispatch named 29: the changed test
+  files, the tests of changed modules and the tests that read the changed fixtures.
+- Run `48901004107` at `fe58dcfe2a` failed three ways. The store suites' reach analysis could not resolve the timing
+  fixture's rules-file path, which failed every Linux store shard, the concurrency-guard job and the reach tests
+  (`c6b11f6e33`). The new fixture tests ran past limits set from Linux runs on both platforms (`5e15d81d8d`). Three
+  `prepared-repository.test.ts` copy cases failed on Windows with `EPERM` recreating a hidden `.git` file, as on
+  `main`'s nightly run `48753718503` (`f73818ad64`).
+- Run `49306802878` at `5e15d81d8d` passed on Linux, macOS and Windows. Its first Windows attempt failed one case on its
+  time limit, `store-ref-pull-archive.test.ts`'s second-clone renumbering in the separate layout, at 30,119 ms against
+  30,000; the branch does not change that file, and the rerun passed.
+- Hosted Windows took 722 s for the checkouts fixture's three cases and 61 to 97 s for each other fixture file.
+
 ## A1 — The fan-out's bound (2026-12-11)
 
 **Finding.** Tasks 1.5.a and 1.6 fail the timing file on a ten-file fan-out median over `tenFileFanOut` and run it on
