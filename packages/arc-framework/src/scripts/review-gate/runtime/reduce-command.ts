@@ -11,9 +11,9 @@ import type { ReviewOutcome } from "../../../lib/store/kinds/review/outcome/sche
 
 import {
   currentApprovedDispositionNode,
-  ReviewReductionProjectionSchema,
+  StandardReviewReductionProjectionSchema,
   type ApprovedDispositionRecord,
-  type ReviewReductionProjection,
+  type StandardReviewReductionProjection,
 } from "../core/advisory-records.js";
 import { validateReviewReceipt } from "../core/gate-contract-v2.js";
 import {
@@ -84,9 +84,9 @@ export class ReduceCommandError extends Error {
   }
 }
 
-function projection(input: unknown): ReviewReductionProjection {
+function projection(input: unknown): StandardReviewReductionProjection {
   const value = z.record(z.string(), z.unknown()).parse(input);
-  return ReviewReductionProjectionSchema.parse({
+  return StandardReviewReductionProjectionSchema.parse({
     schemaVersion: 1,
     semanticsVersion: "review-advisory/v1",
     ...value,

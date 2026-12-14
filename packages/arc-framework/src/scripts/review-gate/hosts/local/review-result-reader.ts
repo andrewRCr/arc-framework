@@ -1,15 +1,13 @@
-/** Git-common composition of immutable local, frontline, and hosted producer evidence. */
+/** Git-common composition of immutable local and hosted producer evidence. */
 
+import { FrontlineReviewWorkError } from "../../../../lib/store/kinds/review/stored-frontline.js";
 import { isNativeTypedRefusal } from "../../../../lib/store/native-refusal.js";
-import { FrontlineAdmissionSchema } from "../../core/frontline-admission.js";
 import { canonicalDigest, canonicalize, type CanonicalDigest } from "../../../../lib/kernel/index.js";
-import { FrontlineOutcomeRecordSchema, type FrontlineOutcomeRecord } from "../../core/advisory-records.js";
 import { validateReviewReceipt } from "../../core/gate-contract-v2.js";
 import { LocalReviewSourceSchema } from "../../core/local-review-source.js";
 import { ReviewOperationStateSchema } from "../../core/operation-state-schema.js";
 import type {
   ForwardReviewReceiptIndex,
-  FrontlineOutcomeStore,
   LocalReviewSourceStore,
   ReviewOperationStateSnapshotIndex,
   ReviewResultReader,
@@ -23,10 +21,8 @@ import { laneSubjectOwnerMatches } from "../../core/lane-admission.js";
 
 type LaneAttempt = LaneProgressState["attempts"][number];
 type LocalState = Extract<ReviewOperationStateSnapshotRecord["state"], { kind: "local-review" }>;
-type FrontlineState = Extract<ReviewOperationStateSnapshotRecord["state"], { kind: "frontline-run" }>;
 type ProducerCandidate =
   | { kind: "local-review"; record: ReviewOperationStateSnapshotRecord }
-  | { kind: "frontline-run"; record: ReviewOperationStateSnapshotRecord }
   | { kind: "hosted"; record: ReviewOperationStateSnapshotRecord; attempt: LaneAttempt };
 
 function immutableProducerOutcome(attempt: LaneAttempt): LaneAttempt["outcome"] {
@@ -39,7 +35,7 @@ function findProducerCandidates(
 ): ProducerCandidate[] {
   const candidates: ProducerCandidate[] = [];
   for (const record of records) {
-    if ((record.state.kind === "local-review" || record.state.kind === "frontline-run")
+    if (record.state.kind === "local-review"
       && record.state.operationId === producerId) {
       candidates.push({ kind: record.state.kind, record });
     }
@@ -52,56 +48,6 @@ function findProducerCandidates(
   }
   return candidates;
 }
-
-function frontlineOutcomeMatchesState(
-  record: FrontlineOutcomeRecord,
-  state: FrontlineState,
-  originalOutcome: LaneAttempt["outcome"],
-): boolean {
-  return record.operationId === state.operationId
-    && record.repositoryId === state.repositoryId
-    && record.sourceIdentity === state.sourceIdentity
-    && record.outcome.outcome === state.outcome
-    && record.outcome.outcome === originalOutcome
-    && record.outcome.target.targetId === state.targetId
-    && record.outcome.pass === state.logicalPass
-    && canonicalize(record.responseBinding ?? null) === canonicalize(state.responseBinding ?? null);
-}
-
-function frontlineAttemptMatchesState(
-  attempt: LaneAttempt,
-  state: FrontlineState,
-  record: FrontlineOutcomeRecord,
-): boolean {
-  return attempt.attemptId === state.operationId
-    && attempt.logicalPass === state.logicalPass
-    && attempt.retryGeneration === state.retryGeneration
-    && attempt.sourceId === state.sourceIdentity
-    && attempt.headSha === record.outcome.target.headSha;
-}
-
-function frontlineAdmissionMatches(
-  attempt: LaneAttempt,
-  state: FrontlineState,
-  record: FrontlineOutcomeRecord,
-): boolean {
-  const parsed = FrontlineAdmissionSchema.safeParse(attempt.frontline?.admission);
-  const admission = parsed.success ? parsed.data : undefined;
-  const admittedSource = admission?.frontlineReview.source;
-  if (admission === undefined || admittedSource === undefined || admittedSource === null) return false;
-  const expectedSourceBindingId = canonicalDigest(state.responseBinding === undefined
-    ? { domain: "arc.review-gate.frontline-source-binding/v1", source: admittedSource }
-    : { domain: "arc.review-gate.frontline-source-binding/v1", source: admittedSource,
-        responseBinding: state.responseBinding });
-  return record.outcome.pass === admission.logicalPass
-    && record.outcome.maxPasses === admission.maxPasses
-    && canonicalize(record.outcome.source) === canonicalize(admittedSource)
-    && state.policyVersion === admission.policyVersion
-    && state.sourceBindingId === expectedSourceBindingId
-    && canonicalize(state.lineage) === canonicalize(admission.lineage)
-    && canonicalize(record.outcome.target) === canonicalize(admission.target);
-}
-
 
 function localSourceMatchesState(
   source: ReturnType<typeof LocalReviewSourceSchema.parse>,
@@ -185,37 +131,32 @@ function hostedProducerMatchesAdmission(attempt: LaneAttempt): boolean {
     && attempt.headSha === hosted.reviewTarget.headSha;
 }
 
-function uniqueProducerAttempt(
+function uniqueLocalProducerAttempt(
   records: readonly ReviewOperationStateSnapshotRecord[],
   operationId: string,
-  kind: "local" | "frontline",
 ): { lane: LaneProgressState; attempt: LaneAttempt } {
   const matches: { lane: LaneProgressState; attempt: LaneAttempt }[] = [];
   for (const { state } of records) {
     if (state.kind !== "lane-progress") continue;
     for (const attempt of state.attempts) {
-      if (kind === "local"
-        ? attempt.local?.operationId === operationId
-        : attempt.frontline?.admission.operationId === operationId) {
+      if (attempt.local?.operationId === operationId) {
         matches.push({ lane: state, attempt });
       }
     }
   }
   if (matches.length === 0) {
-    throw new LocalReviewResultReaderError("missing-result", `${kind} producer admission is unavailable`);
+    throw new LocalReviewResultReaderError("missing-result", "local producer admission is unavailable");
   }
   if (matches.length !== 1) {
-    throw new LocalReviewResultReaderError("ambiguous-result", `${kind} producer has multiple admissions`);
+    throw new LocalReviewResultReaderError("ambiguous-result", "local producer has multiple admissions");
   }
   const match = matches[0];
   if (match === undefined) throw new LocalReviewResultReaderError("missing-result");
   return match;
 }
 
-function terminalProducerAttempt(attempt: LaneAttempt, kind: "local" | "frontline"): boolean {
-  const coverage = kind === "local"
-    ? attempt.local?.effectiveCoverage
-    : attempt.frontline?.effectiveCoverage;
+function terminalLocalAttempt(attempt: LaneAttempt): boolean {
+  const coverage = attempt.local?.effectiveCoverage;
   const outcome = immutableProducerOutcome(attempt);
   return coverage !== undefined && coverage !== null
     && attempt.terminalProducer
@@ -224,10 +165,9 @@ function terminalProducerAttempt(attempt: LaneAttempt, kind: "local" | "frontlin
 
 function producerLaneMatchesOwner(
   lane: LaneProgressState,
-  producer: LocalState | FrontlineState,
-  expectedLane: "standard" | "frontline",
+  producer: LocalState,
 ): boolean {
-  return lane.lane === expectedLane
+  return lane.lane === "standard"
     && lane.repositoryId === producer.repositoryId
     && laneSubjectOwnerMatches(lane.lineage, producer.lineage);
 }
@@ -247,7 +187,6 @@ export class LocalReviewResultReaderError extends Error {
 export interface LocalReviewResultReaderDependencies {
   operationIndex: ReviewOperationStateSnapshotIndex;
   receiptIndex: ForwardReviewReceiptIndex;
-  outcomeStore: FrontlineOutcomeStore;
   sourceStore: LocalReviewSourceStore;
 }
 
@@ -268,6 +207,9 @@ export class LocalReviewResultReader implements ReviewResultReader {
         version: record.version,
         state: ReviewOperationStateSchema.parse(record.state),
       }));
+      if (records.some(({ state }) => state.kind === "frontline-run" && state.operationId === producerId)) {
+        throw new FrontlineReviewWorkError();
+      }
       const candidates = findProducerCandidates(records, producerId);
       if (candidates.length === 0) {
         throw new LocalReviewResultReaderError("missing-producer", `No review producer matches '${producerId}'.`);
@@ -278,8 +220,7 @@ export class LocalReviewResultReader implements ReviewResultReader {
       const candidate = candidates[0];
       if (candidate === undefined) throw new LocalReviewResultReaderError("missing-result");
       return candidate.kind === "local-review" ? await this.readLocalResult(candidate.record, records)
-        : candidate.kind === "frontline-run" ? await this.readFrontlineResult(candidate.record, records)
-          : this.readHostedResult(candidate.record, candidate.attempt);
+        : this.readHostedResult(candidate.record, candidate.attempt);
     } catch (error) {
       if (error instanceof LocalReviewResultReaderError || isNativeTypedRefusal(error)) throw error;
       throw new LocalReviewResultReaderError(
@@ -297,13 +238,13 @@ export class LocalReviewResultReader implements ReviewResultReader {
     if (state.kind !== "local-review") {
       throw new LocalReviewResultReaderError("corrupt-result", "local producer kind mismatch");
     }
-    const { lane, attempt } = uniqueProducerAttempt(records, state.operationId, "local");
+    const { lane, attempt } = uniqueLocalProducerAttempt(records, state.operationId);
     const local = attempt.local;
     const originalOutcome = immutableProducerOutcome(attempt);
-    if (!producerLaneMatchesOwner(lane, state, "standard")) {
+    if (!producerLaneMatchesOwner(lane, state)) {
       throw new LocalReviewResultReaderError("corrupt-result", "local producer lane owner mismatch");
     }
-    if (local === undefined || !terminalProducerAttempt(attempt, "local")) {
+    if (local === undefined || !terminalLocalAttempt(attempt)) {
       throw new LocalReviewResultReaderError("corrupt-result", "local producer admission is not terminal");
     }
     const [entries, source] = await Promise.all([
@@ -361,61 +302,6 @@ export class LocalReviewResultReader implements ReviewResultReader {
       requirement: state.requirement,
       request: state.request,
       ...(state.deliveryAdmission === undefined ? {} : { deliveryAdmission: state.deliveryAdmission }),
-    };
-  }
-
-  private async readFrontlineResult(
-    producer: ReviewOperationStateSnapshotRecord,
-    records: readonly ReviewOperationStateSnapshotRecord[],
-  ): Promise<ReviewResult> {
-    const state = producer.state;
-    if (state.kind !== "frontline-run") {
-      throw new LocalReviewResultReaderError("corrupt-result", "frontline producer kind mismatch");
-    }
-    const { lane, attempt } = uniqueProducerAttempt(records, state.operationId, "frontline");
-    const frontline = attempt.frontline;
-    const originalOutcome = immutableProducerOutcome(attempt);
-    if (!producerLaneMatchesOwner(lane, state, "frontline")) {
-      throw new LocalReviewResultReaderError("corrupt-result", "frontline producer lane owner mismatch");
-    }
-    if (frontline === undefined || !terminalProducerAttempt(attempt, "frontline")) {
-      throw new LocalReviewResultReaderError("corrupt-result", "frontline producer admission is not terminal");
-    }
-    const reading = await this.dependencies.outcomeStore.readOutcome(state.operationId);
-    if (reading.record === null || reading.outcomeRef === null || reading.version <= 0) {
-      throw new LocalReviewResultReaderError("missing-result", "frontline producer outcome is unavailable");
-    }
-    const record = FrontlineOutcomeRecordSchema.parse(reading.record);
-    const admission = frontline.admission;
-    if (!frontlineOutcomeMatchesState(record, state, originalOutcome)
-      || !frontlineAttemptMatchesState(attempt, state, record)
-      || !frontlineAdmissionMatches(attempt, state, record)
-      || (record.outcome.outcome !== "clean" && record.outcome.outcome !== "findings")) {
-      throw new LocalReviewResultReaderError("corrupt-result", "frontline producer admission mismatch");
-    }
-    return {
-      kind: "frontline",
-      producerId: state.operationId,
-      repositoryId: state.repositoryId,
-      target: record.outcome.target,
-      sourceIdentity: record.sourceIdentity,
-      originalOutcome: record.outcome.outcome,
-      findings: record.outcome.findings,
-      resultDigest: record.outcomeDigest,
-      admission: {
-        lineage: admission.lineage,
-        logicalPass: admission.logicalPass,
-        retryGeneration: admission.retryGeneration,
-        requestedCoverage: admission.requestedCoverage,
-        effectiveCoverage: frontline.effectiveCoverage,
-        scopeMode: "whole-target",
-        policyVersion: admission.policyVersion,
-      },
-      outcomeRef: reading.outcomeRef,
-      sourceBindingId: state.sourceBindingId,
-      executableIdentity: record.executableIdentity,
-      outcome: record.outcome,
-      ...(state.responseBinding === undefined ? {} : { responseBinding: state.responseBinding }),
     };
   }
 

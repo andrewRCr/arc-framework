@@ -430,7 +430,7 @@ export function dependencies(records: ReturnType<typeof fixture>) {
         state: "findings",
         nextAction: "respond",
         payload: {
-          lane: request.lane,
+          lane: "standard",
           scope: request.scopeSelection?.mode ?? "whole-target",
           sourceId: terminalAttempt?.sourceId ?? "delegated-agent",
           pass: Math.max(1, request.completedPasses),

@@ -214,6 +214,16 @@ export const ProposedDispositionSetSchema = z.strictObject({
 });
 export type ProposedDispositionSet = z.infer<typeof ProposedDispositionSetSchema>;
 
+/** A disposition set returned for a standard producer. */
+export const StandardDispositionSetSchema = z.strictObject(DispositionSetSchema.shape).omit({ frontlineBinding: true }).extend({
+  rubricVersion: IdentifierSchema,
+  rubricDigest: CanonicalDigestSchema,
+});
+
+export const StandardProposedDispositionSetSchema = ProposedDispositionSetSchema.extend({
+  dispositionSet: StandardDispositionSetSchema,
+});
+
 const ApprovedDispositionSetObjectSchema = z.strictObject({
   ...DispositionStateFields,
   state: z.literal("approved"),

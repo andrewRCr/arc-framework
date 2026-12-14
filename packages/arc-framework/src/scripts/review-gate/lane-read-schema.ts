@@ -12,7 +12,7 @@ export const ReviewLaneReadRequestSchema = z.strictObject({
 });
 export type ReviewLaneReadRequest = z.infer<typeof ReviewLaneReadRequestSchema>;
 const RejectionSchema = z.strictObject({
-  lane: z.enum(["frontline", "standard"]), findingId: ReviewFindingIdentitySchema,
+  lane: z.literal("standard"), findingId: ReviewFindingIdentitySchema,
   locus: z.string().min(1), title: DispositionTitleSchema.optional(), reason: z.string().min(1),
   sourceVerification: z.enum(["verified", "not-supported"]),
 });

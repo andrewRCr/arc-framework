@@ -2,7 +2,6 @@
 import { expect, it } from "vitest";
 import { OwnerIdentitySchema } from "../../../../../src/lib/store/identity.js";
 import { createHostedHandleFixture } from "../../../../fixtures/hosted-review.js";
-import { createFrontlineFixture } from "../../../../fixtures/frontline-review.js";
 import { localOutcome } from "../../../../fixtures/review-outcome.js";
 import { inFlightFrontlineLane, pendingFrontlineRun } from "../../../../fixtures/stored-frontline/operations.js";
 import {
@@ -29,19 +28,17 @@ it("composes stored frontline lane progress with its pending admission", () => {
   });
 });
 
-it.each(["local", "frontline", "hosted"] as const)("refuses duplicate %s pending admissions and accepts a repaired single admission", kind => {
+it.each(["local", "hosted"] as const)("refuses duplicate %s pending admissions and accepts a repaired single admission", kind => {
   const handle = createHostedHandleFixture(), target = handle.admission.reviewTarget;
   const local = localOutcome({ target });
-  const frontline = createFrontlineFixture(target);
-  const lane = kind === "frontline" ? "frontline" as const : "standard" as const;
-  const lineage = kind === "local" ? local.lineage : kind === "frontline" ? frontline.admission.lineage : handle.admission.lineage;
+  const lane = "standard" as const;
+  const lineage = kind === "local" ? local.lineage : handle.admission.lineage;
   const attempt = projectReviewInFlightAttempt(LaneAttemptSchema.parse({
-    attemptId: kind === "local" ? local.attemptId : kind === "frontline" ? frontline.admission.operationId : handle.admission.admissionId,
+    attemptId: kind === "local" ? local.attemptId : handle.admission.admissionId,
     logicalPass: 1, retryGeneration: 0, headSha: target.headSha, changeRequestId: null,
-    sourceId: kind === "local" ? local.source.sourceId : kind === "frontline" ? frontline.outcomeRecord.sourceIdentity : handle.provider,
+    sourceId: kind === "local" ? local.source.sourceId : handle.provider,
     outcome: "pending", terminalProducer: false,
     ...(kind === "local" ? { local: LaneAttemptSchema.shape.local.unwrap().strip().parse({ ...local.local, effectiveCoverage: null }) }
-      : kind === "frontline" ? { frontline: { admission: frontline.admission, effectiveCoverage: null } }
       : { hosted: { admission: handle.admission, target: handle.target, requestedCoverage: handle.requestedCoverage,
         effectiveCoverage: null, reviewTarget: target, requirement: handle.admission.requirement,
         actorIdentity: handle.admission.actorIdentity, requestFailureReason: null, dispositionSetId: null,

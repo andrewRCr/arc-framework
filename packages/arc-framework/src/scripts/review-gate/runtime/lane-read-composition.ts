@@ -40,14 +40,13 @@ async function readNextContext(input: LaneReadBoundary & {
   workUnitId?: string; sources: readonly string[]; operationStore: ReviewInFlightPort;
   dispositionStore: ApprovedDispositionRecordReader; publisher: RepositoryGitCommonStatePublisher;
 }): Promise<ReviewNextPassContext> {
-  const completePasses = input.progress.filter(owner => owner.lane === "standard")
+  const completePasses = input.progress
     .reduce((count, owner) => count + countCompleteLogicalPasses(owner.attempts), 0);
-  const terminal = input.progress.filter(owner => owner.lane === "standard").flatMap(owner => owner.attempts)
+  const terminal = input.progress.flatMap(owner => owner.attempts)
     .filter(attempt => attempt.terminalProducer).at(-1);
   if (terminal === undefined) return { completePasses, convergence: "none", responseDue: false, incremental: null };
   const resultReader = createReadOnlyRepositoryReviewResultReader(input.publisher, input.target.repositoryId, input);
   const predecessor = await resultReader.readResult(terminal.attemptId);
-  if (predecessor.kind === "frontline") throw new Error("standard lane contains a frontline producer");
   const { obligation, reasons, rubricVersion, rubricDigest, retrigger, count } = predecessor.requirement;
   const boundary = input.workUnitId === undefined ? null : (await readSubmissionBoundaryVersioned(input.cwd, input.workUnitId, { store: input.store, exec: input.exec, owner: input.workItem })).boundary;
   const standardReview = boundary?.reservation?.obligation ?? { obligation, reasons, rubricVersion, rubricDigest, retrigger, count };
@@ -59,7 +58,7 @@ async function readNextContext(input: LaneReadBoundary & {
   const confirm = createLocalContributionConfirmation({ context, repositoryId: input.target.repositoryId,
     baseRef: input.target.baseRef, policyTarget, candidate });
   return deriveReviewNextPassContext({ predecessor, completePasses,
-    completedPasses: input.progress.filter(owner => owner.lane === "standard").reduce((sum, owner) => sum + owner.completedPasses, 0), currentTarget: input.target, currentLineage: input.lineage,
+    completedPasses: input.progress.reduce((sum, owner) => sum + owner.completedPasses, 0), currentTarget: input.target, currentLineage: input.lineage,
     standardReview, resultReader, dispositionStore: input.dispositionStore, rangeProof: input,
     readResponsePerformance: result => readLaneResponsePerformance(input.operationStore, result),
     confirmApplicability: (before, current) => confirm(before, current.target, current.admission.lineage, current),

@@ -11,8 +11,19 @@ import { readReviewRootRepairView } from "./review-root-repair-view.js";
 import { reviewRootSelectionRefusal, reviewRootSelectionPreviewRemedy } from "./kinds/review/evidence-root-selection/remedy.js";
 import { ReviewEvidenceRootSelectionSchema } from "./kinds/review/evidence-root-selection/schema.js";
 import { reviewEvidenceRootSelectionKey } from "./kinds/review/evidence-root-selection/key.js";
+import { StandardReviewEvidenceSchema } from "./kinds/review/evidence/schema.js";
 import { FrontlineReviewWorkError } from "./kinds/review/stored-frontline.js";
 import { completeFrontlineReviewVehicle } from "./frontline-review-vehicle.js";
+
+function standardRepairBranches(branches: Awaited<ReturnType<typeof readReviewRootRepairView>>["branches"]) {
+  return branches.map(branch => ({ ...branch, records: branch.records.map(record => {
+    const { responsePolicyRequest } = record.value;
+    if (responsePolicyRequest.lane === "frontline" || responsePolicyRequest.ceilingOverride?.lane === "frontline") {
+      throw new FrontlineReviewWorkError();
+    }
+    return { ...record, value: StandardReviewEvidenceSchema.parse(record.value) };
+  }) }));
+}
 
 /** Execute an explicit root-repair request against the caller's authoritative ref store. */
 export async function runReviewRootRepair(input: { store: Store; request: unknown; now(): string }): Promise<ReviewRootRepairResult> {
@@ -25,7 +36,7 @@ export async function runReviewRootRepair(input: { store: Store; request: unknow
     const context = { schemaVersion: 1 as const, workItem: request.workItem, producerId: request.producerId,
       outcome: { reference: view.outcome.reference, version: view.outcome.version,
         outcomeKey: view.outcomeKey, resultDigest: view.resultDigest },
-      branches: view.branches, eligibleChoices: view.eligibleChoices,
+      branches: standardRepairBranches(view.branches), eligibleChoices: view.eligibleChoices,
       selector: { observation: view.basis?.selector ?? { reference: view.reference, expected: null }, value: view.selection,
         alternatives: view.alternatives.map(entry => ({ reference: entry.record.reference, version: entry.record.version, value: entry.value })) } };
     if (view.roots.length > 1 && view.eligibleChoices.length === 0) return { status: "ok" as const, result: { ...context, state: "policy-blocked" as const,

@@ -88,10 +88,6 @@ export async function createLocalContinuationFixture(scopeMode: "whole-target" |
       }] : []),
       readReceiptReference: async (ref) => receipts[Number(ref.split("#").at(-1)) - 1] ?? null,
     },
-    outcomeStore: {
-      readOutcome: async () => ({ version: 0, record: null, outcomeRef: null }),
-      appendOutcome: async () => { throw new Error("unexpected frontline outcome"); },
-    },
   });
   return { ...fixture, input, original, moveBase, moveHead, prepare, conclude, resultReader, currentTarget: () => target };
 }

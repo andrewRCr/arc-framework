@@ -29,10 +29,6 @@ function fixture(provider: "codex-pr" | "coderabbit-pr" = "codex-pr") {
     operationIndex: { readOperationSnapshot: async () => ({ status: "complete", records: [{ version: 3, state: lane }] }) },
     receiptIndex: { readReceiptEntries: async () => [], readReceiptReference: async () => null },
     sourceStore: { readSource: async () => null, appendSource: async () => { throw new Error("not used"); } },
-    outcomeStore: {
-      readOutcome: async () => ({ version: 0, record: null, outcomeRef: null }),
-      appendOutcome: async () => { throw new Error("not used"); },
-    },
   });
   const requirement = handle.admission.requirement;
   const request = ReviewPolicyCommandRequestSchema.parse({

@@ -1,75 +1,20 @@
-/** Portable frontline results retain original approval identities without launch coordinates. */
 import { expect, it, onTestFinished } from "vitest";
+
 import { seedNativeFrontlineOutcome } from "../../../../../fixtures/native-frontline-review.js";
-import { approvedRecord } from "../../../../../fixtures/review-response-proof.js";
-import { createNativeReviewApprovalEvidence, publishNativeReviewApproval } from
-  "../../../../../../src/scripts/review-gate/runtime/native-review-approval.js";
+import { reviewEvidenceFixture } from "../../../../../fixtures/review-evidence.js";
 import { composeReviewDispositionRecord } from "../../../../../../src/lib/store/kinds/review/evidence/composed-record.js";
 import { StoredReviewResultReader } from "../../../../../../src/scripts/review-gate/hosts/local/stored-result-reader.js";
-import { validateApprovedDispositionRecordForResult } from "../../../../../../src/scripts/review-gate/core/review-result-disposition.js";
-import { currentApprovedDispositionNode } from "../../../../../../src/scripts/review-gate/core/advisory-records.js";
-import { projectFrontlineFollowUpAdvice, resolveFrontlineFollowUp } from "../../../../../../src/scripts/review-gate/policy/frontline-follow-up.js";
-import { createReviewTarget } from "../../../../../../src/scripts/review-gate/core/gate-contract-v2.js";
-import { FrontlineExecutionOutcomeSchema } from "../../../../../../src/scripts/review-gate/policy/frontline-outcome.js";
+import { FrontlineReviewWorkError } from "../../../../../../src/lib/store/kinds/review/stored-frontline.js";
 
-async function portableFrontline(result: "clean" | "findings" = "findings") {
-  const h = await seedNativeFrontlineOutcome(result);
+it("refuses to produce a live result from a readable historical verdict and approval", async () => {
+  const h = await seedNativeFrontlineOutcome();
   onTestFinished(h.cleanup);
-  const { primary, fixture, ports, outcome } = h;
-  const original = await fixture.reader.readResult(fixture.admission.operationId);
-  if (result === "findings") {
-    const approved = approvedRecord(original, [{ sourceVerification: "verified", verifiedSeverity: "minor", disposition: "defer" }]);
-    const now = () => "2026-10-20T12:02:00Z";
-    const value = createNativeReviewApprovalEvidence(approved, currentApprovedDispositionNode(approved), outcome, now());
-    const record = composeReviewDispositionRecord(outcome, [value], primary.reference.owner);
-    await publishNativeReviewApproval({ ...ports, record, readProjectId: h.projectId, now });
-  }
-  return { h, primary, fixture, original, ...ports };
-}
-
-it("reads the original frontline verdict and composed approval from portable facts alone", async () => {
-  const { h, primary, fixture, original, evidence, responses } = await portableFrontline();
-  const result = await new StoredReviewResultReader({ responses, readProjectId: h.projectId }).readResult(original.producerId);
-  expect(result).toMatchObject({ kind: "frontline", workItem: primary.reference.owner,
-    producerId: original.producerId, target: original.target, findings: original.findings,
-    originalOutcome: original.originalOutcome, resultDigest: original.resultDigest, admission: original.admission });
-  if (result.kind !== "frontline" || original.kind !== "frontline") throw new Error("Expected frontline results");
-  expect(result.sourceBindingId).toBe(original.sourceBindingId);
-  expect(result.outcomeRef).toBe(result.producerId);
-  expect(result.executableIdentity).toEqual(original.executableIdentity);
-  expect(result.responseBinding).toEqual(fixture.outcomeRecord.responseBinding);
-  expect(result.outcome).toEqual({ ...original.outcome, source: { sourceId: original.sourceIdentity, kind: "command", capability: null } });
-  expect(result.outcome.source).not.toHaveProperty("executable");
-  expect(result.outcome.source).not.toHaveProperty("argv");
-  const approval = await evidence.readDispositionRecord(original.producerId);
-  if (approval === null) throw new Error("Expected composed approval");
-  expect(() => validateApprovedDispositionRecordForResult(approval, result)).not.toThrow();
-  expect(projectFrontlineFollowUpAdvice({ outcome: result.outcome,
-    dispositionState: currentApprovedDispositionNode(approval).approvedDisposition }))
-    .toEqual({ action: "stop", reason: "no-approved-material-fix" });
-});
-
-it("retains the bounded material-fix follow-up decision over a portable outcome", async () => {
-  const { h, original, responses } = await portableFrontline();
-  const result = await new StoredReviewResultReader({ responses, readProjectId: h.projectId }).readResult(original.producerId);
-  if (result.kind !== "frontline") throw new Error("Expected portable frontline result");
-  const approval = approvedRecord(result, [{ sourceVerification: "verified", verifiedSeverity: "major", disposition: "fix" }]);
-  const { targetId: ignored, ...coordinates } = result.target;
-  void ignored;
-  const changedTarget = createReviewTarget({ ...coordinates, headSha: "e".repeat(40), headTree: "f".repeat(40) });
-  expect(resolveFrontlineFollowUp({ outcome: result.outcome,
-    dispositionState: currentApprovedDispositionNode(approval).approvedDisposition, changedTarget }))
-    .toEqual({ action: "follow-up", pass: 2, target: changedTarget });
-});
-
-it("reads a clean portable frontline verdict while keeping it unusable as an execution outcome", async () => {
-  const h = await seedNativeFrontlineOutcome("clean");
-  onTestFinished(h.cleanup);
-  const { evidence, responses } = h.ports;
-  const result = await new StoredReviewResultReader({ responses, readProjectId: h.projectId }).readResult(h.outcome.attemptId);
-  expect(result).toMatchObject({ kind: "frontline", producerId: h.outcome.attemptId, originalOutcome: "clean", findings: [] });
-  if (result.kind !== "frontline") throw new Error("Expected a clean frontline result");
-  expect(FrontlineExecutionOutcomeSchema.safeParse(result.outcome).success).toBe(false);
-  expect(await evidence.readDispositionRecord(result.producerId)).toBeNull();
-  expect(projectFrontlineFollowUpAdvice({ outcome: result.outcome })).toEqual({ action: "stop", reason: "outcome-clean" });
+  const { outcome, primary: { reference: { owner } }, ports } = h;
+  const value = reviewEvidenceFixture(outcome);
+  await ports.evidence.create(value);
+  const record = composeReviewDispositionRecord(outcome, [value], owner);
+  expect(record).toMatchObject({ operationId: outcome.attemptId, source: { kind: "frontline" } });
+  expect(await ports.evidence.readDispositionRecord(outcome.attemptId)).toEqual(record);
+  const reader = new StoredReviewResultReader({ responses: ports.responses, readProjectId: h.projectId });
+  await expect(reader.readResult(outcome.attemptId)).rejects.toBeInstanceOf(FrontlineReviewWorkError);
 });

@@ -261,9 +261,6 @@ async function terminalResponseSource(
   const terminal = request.attempts.at(-1);
   if (terminal?.outcome !== "findings") return null;
   const result = await dependencies.resultReader.readResult(terminal.reviewOperationId);
-  if (result.kind === "frontline") {
-    throw new Error("standard findings attempt must name a standard review producer");
-  }
   if (result.originalOutcome !== "findings") {
     throw new Error("terminal findings attempt does not name a findings producer");
   }

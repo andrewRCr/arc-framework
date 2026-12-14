@@ -143,7 +143,7 @@ function producerSource(result: ReviewResult): string {
   return result.kind === "attested-local" ? "delegated-agent" : result.sourceIdentity;
 }
 
-function standardProjection(result: Exclude<ReviewResult, { kind: "frontline" }>): ReviewPolicyCommandRequest["standardReview"] {
+function standardProjection(result: ReviewResult): ReviewPolicyCommandRequest["standardReview"] {
   const requirement = result.requirement;
   return {
     obligation: requirement.obligation,
@@ -156,7 +156,6 @@ function standardProjection(result: Exclude<ReviewResult, { kind: "frontline" }>
 }
 
 function resultMatchesPolicy(result: ReviewResult, request: ReviewPolicyBoundRequest): boolean {
-  if (result.kind === "frontline") return true;
   return canonicalize({ ...standardProjection(result), reasons: [...result.requirement.reasons].sort() })
     === canonicalize({ ...request.standardReview, reasons: [...request.standardReview.reasons].sort() });
 }
@@ -182,7 +181,7 @@ function correctedTerminalRequest(
   request: ReviewPolicyBoundRequest,
   sources: readonly string[],
 ): ReviewPolicyCommandRequest {
-  const lane = result.kind === "frontline" ? "frontline" : "standard";
+  const lane = "standard";
   const scope = resultScope(result);
   const { invocation, terminus, ceilingOverride, additionalPassAuthorization, ...retained } = request;
   const preceding = lane === request.lane ? reconcileReviewFallbackAttempts({
@@ -202,9 +201,9 @@ function correctedTerminalRequest(
     completedPasses: result.admission.logicalPass,
     attempts,
     scopeSelection: { mode: scope, target: request.scopeSelection?.target ?? request.target },
-    standardReview: result.kind === "frontline" ? request.standardReview : standardProjection(result),
+    standardReview: standardProjection(result),
     ...(correctedInvocation === undefined ? {} : { invocation: correctedInvocation }),
-    ...(lane === "standard" && terminus?.schemaVersion === 1 ? { terminus } : {}),
+    ...(terminus?.schemaVersion === 1 ? { terminus } : {}),
     ...compatibleTerminalGrants({ ceilingOverride, additionalPassAuthorization }, lane, result.admission.logicalPass),
   });
 }
@@ -253,8 +252,7 @@ function validateTerminalResult(
   if ((result.originalOutcome === "clean") !== (result.findings.length === 0)) {
     throw new Error("review producer outcome does not match its complete finding set");
   }
-  if (result.kind === "frontline" ? request.lane === "frontline" && result.outcome.maxPasses !== dependencies.maxPasses
-    : result.admission.policyVersion !== result.requirement.policyVersion) {
+  if (result.admission.policyVersion !== result.requirement.policyVersion) {
     throw new Error("review producer policy or rubric does not match the policy request");
   }
   const correctedRequest = correctedTerminalRequest(result, request, dependencies.sources);
@@ -353,7 +351,7 @@ async function deriveVerifiedTerminalSignal(
       | "allowUnapprovedFindings"
   >,
 ): Promise<InternalVerifiedTerminalReviewSignal> {
-  const coverageAdequate = result.kind !== "frontline" && result.requirement.retrigger === "full-final"
+  const coverageAdequate = result.requirement.retrigger === "full-final"
     ? result.admission.effectiveCoverage === "complete"
     : (await resolveIncrementalCoverageBasis(result, {
     resultReader: dependencies.resultReader,

@@ -9,7 +9,6 @@ import { responsePolicyRequestFixture } from "../../../../../fixtures/review-res
 import { canonicalDigest } from "../../../../../../src/lib/kernel/index.js";
 import {
   ApprovedDispositionRecordSchema,
-  createFrontlineOutcomeRecord,
 } from
   "../../../../../../src/scripts/review-gate/core/advisory-records.js";
 import {
@@ -17,8 +16,6 @@ import {
   createDispositionSet,
   proposeDispositionSet,
 } from "../../../../../../src/scripts/review-gate/core/dispositions.js";
-import { createFrontlineAdmission } from
-  "../../../../../../src/scripts/review-gate/core/frontline-admission.js";
 import {
   createReviewReceipt,
   createReviewRequirement,
@@ -31,12 +28,10 @@ import { createLocalReviewSource } from
 import {
   LaneProgressStateSchema,
   LocalReviewStateSchema,
-  FrontlineRunStateSchema,
   type LaneProgressState,
 } from "../../../../../../src/scripts/review-gate/core/operation-state-schema.js";
 import type {
   ForwardReviewReceiptIndex,
-  FrontlineOutcomeStore,
   LocalReviewSourceStore,
   ReviewOperationStateSnapshotIndex,
 } from "../../../../../../src/scripts/review-gate/core/ports.js";
@@ -56,9 +51,6 @@ import {
 } from "../../../../../../src/scripts/review-gate/hosts/local/review-result-reader.js";
 import { projectLocalReviewGuidance } from
   "../../../../../../src/scripts/review-gate/policy/local-review-guidance.js";
-import { normalizeFrontlineOutcome } from
-  "../../../../../../src/scripts/review-gate/policy/frontline-outcome.js";
-import { storedFrontlineRouting } from "../../../../../fixtures/frontline-review.js";
 import { resolveEvidenceBoundReviewPolicy } from
   "../../../../../../src/scripts/review-gate/policy/review-policy-evidence.js";
 
@@ -284,167 +276,9 @@ function readerForLocalFixture(options: {
     readSource: async () => options.missingArtifact === "source" ? null : fixture.source,
     appendSource: async () => ({ sourceRef: fixture.state.sourceRef }),
   };
-  const outcomeStore: FrontlineOutcomeStore = {
-    readOutcome: async () => ({ version: 0, record: null, outcomeRef: null }),
-    appendOutcome: async () => { throw new Error("not used"); },
-  };
   return {
     fixture,
-    reader: new LocalReviewResultReader({ operationIndex, receiptIndex, sourceStore, outcomeStore }),
-  };
-}
-
-function readerForFrontlineFixture(options: {
-  settled?: boolean;
-  runOutcome?: "findings" | "failed";
-  outcomeMissing?: boolean;
-} = {}) {
-  const target = createReviewTarget({
-    schemaVersion: 2,
-    semanticsVersion: "review-gate/v2",
-    kind: "change-set",
-    repositoryId: "repo-1",
-    baseRef: "main",
-    diffBaseSha: oid("a"),
-    diffBaseTree: oid("b"),
-    headSha: oid("c"),
-    headTree: oid("d"),
-  });
-  const source = {
-    sourceId: "review-cli",
-    kind: "command" as const,
-    executable: "reviewer",
-    argv: ["--plain"],
-  };
-  const lineage = { kind: "candidate" as const, candidateId: digest("candidate") };
-  const routingFacts = {
-    schemaVersion: 1,
-    changeSetState: "known",
-    contentKind: "code-bearing",
-    reviewRisk: "routine",
-    changeDeterminacy: "ordinary",
-    ownership: "self",
-    surfaceAuthority: "ordinary",
-    assurance: { workContext: "work-unit", workClass: "Light" },
-    activity: { selfReview: true },
-  } as const;
-  const admission = createFrontlineAdmission({
-    lineage,
-    target,
-    routing: storedFrontlineRouting(routingFacts, "attempt"),
-    frontlineReview: {
-      schemaVersion: 1,
-      semanticsVersion: "frontline-review/v1",
-      action: "attempt",
-      reasons: ["routine-code"],
-      source,
-      maxPasses: 2,
-      promptText: "Review the aggregate candidate.",
-    },
-    logicalPass: 1,
-    retryGeneration: 0,
-    maxPasses: 2,
-  });
-  const outcome = normalizeFrontlineOutcome({
-    providerResult: { kind: "findings", findings: [{
-      findingId: "frontline-finding",
-      severity: "minor",
-      locus: "src/frontline.ts:20",
-      evidenceUrlOrId: "frontline:finding",
-      sourceOrdinal: 1,
-    }] },
-    source,
-    target,
-    pass: 1,
-    maxPasses: 2,
-  });
-  const outcomeRecord = createFrontlineOutcomeRecord({
-    schemaVersion: 1,
-    semanticsVersion: "review-advisory/v1",
-    repositoryId: target.repositoryId,
-    operationId: admission.operationId,
-    sourceIdentity: source.sourceId,
-    executableIdentity: { digest: digest("executable"), qualifiedVersion: "reviewer/1.0.0" },
-    outcome,
-  });
-  const sourceBindingId = canonicalDigest({
-    domain: "arc.review-gate.frontline-source-binding/v1",
-    source,
-  });
-  const run = FrontlineRunStateSchema.parse({
-    schemaVersion: 1,
-    semanticsVersion: "review-operation/v1",
-    operationId: admission.operationId,
-    updatedAt: "2026-09-09T12:00:00Z",
-    kind: "frontline-run",
-    repositoryId: target.repositoryId,
-    targetId: target.targetId,
-    sourceIdentity: source.sourceId,
-    lineage,
-    logicalPass: 1,
-    retryGeneration: 0,
-    outcome: options.runOutcome ?? "findings",
-    policyVersion: admission.policyVersion,
-    sourceBindingId,
-  });
-  const lane = LaneProgressStateSchema.parse({
-    schemaVersion: 1,
-    semanticsVersion: "review-operation/v1",
-    operationId: "lane-progress-frontline",
-    updatedAt: "2026-09-09T12:01:00Z",
-    kind: "lane-progress",
-    lane: "frontline",
-    repositoryId: target.repositoryId,
-    lineage,
-    completedPasses: 1,
-    attempts: [{
-      attemptId: admission.operationId,
-      logicalPass: 1,
-      retryGeneration: 0,
-      changeRequestId: null,
-      headSha: target.headSha,
-      terminalProducer: true,
-      sourceId: source.sourceId,
-      outcome: "findings",
-      frontline: { admission, effectiveCoverage: "complete" },
-    }],
-  });
-  const readableLane = options.settled === true
-    ? LaneProgressStateSchema.parse({
-        ...lane,
-        attempts: lane.attempts.map((attempt) => ({ ...attempt, outcome: "settled-findings" })),
-      })
-    : lane;
-  const operationIndex: ReviewOperationStateSnapshotIndex = {
-    readOperationSnapshot: async () => ({
-      status: "complete",
-      records: [{ version: 1, state: run }, { version: 2, state: readableLane }],
-    }),
-  };
-  const outcomeStore: FrontlineOutcomeStore = {
-    readOutcome: async () => options.outcomeMissing === true
-      ? { version: 0, record: null, outcomeRef: null }
-      : {
-          version: 1,
-          record: outcomeRecord,
-          outcomeRef: "git-common:review-gate/outcomes/frontline.json#1",
-        },
-    appendOutcome: async () => { throw new Error("not used"); },
-  };
-  const receiptIndex: ForwardReviewReceiptIndex = {
-    readReceiptEntries: async () => [],
-    readReceiptReference: async () => null,
-  };
-  const sourceStore: LocalReviewSourceStore = {
-    readSource: async () => null,
-    appendSource: async () => { throw new Error("not used"); },
-  };
-  return {
-    admission,
-    outcome,
-    outcomeRecord,
-    run,
-    reader: new LocalReviewResultReader({ operationIndex, receiptIndex, sourceStore, outcomeStore }),
+    reader: new LocalReviewResultReader({ operationIndex, receiptIndex, sourceStore }),
   };
 }
 
@@ -528,15 +362,11 @@ function readerForHostedFixture(options: {
     readSource: async () => null,
     appendSource: async () => { throw new Error("not used"); },
   };
-  const outcomeStore: FrontlineOutcomeStore = {
-    readOutcome: async () => ({ version: 0, record: null, outcomeRef: null }),
-    appendOutcome: async () => { throw new Error("not used"); },
-  };
   return {
     handle,
     terminal,
     lane,
-    reader: new LocalReviewResultReader({ operationIndex, receiptIndex, sourceStore, outcomeStore }),
+    reader: new LocalReviewResultReader({ operationIndex, receiptIndex, sourceStore }),
   };
 }
 
@@ -611,49 +441,6 @@ describe("local review result reader", () => {
     const { fixture, reader } = readerForLocalFixture({ laneMutation });
 
     await expect(reader.readResult(fixture.state.operationId)).rejects.toMatchObject({
-      code: "corrupt-result",
-    });
-  });
-
-  it("resolves one exact frontline outcome with its admitted executable context", async () => {
-    const fixture = readerForFrontlineFixture();
-
-    await expect(fixture.reader.readResult(fixture.admission.operationId)).resolves.toMatchObject({
-      kind: "frontline",
-      producerId: fixture.admission.operationId,
-      target: fixture.outcome.target,
-      sourceIdentity: fixture.outcome.source.sourceId,
-      originalOutcome: "findings",
-      findings: fixture.outcome.findings,
-      resultDigest: fixture.outcomeRecord.outcomeDigest,
-      outcomeRef: "git-common:review-gate/outcomes/frontline.json#1",
-      sourceBindingId: fixture.run.sourceBindingId,
-      admission: {
-        lineage: fixture.admission.lineage,
-        logicalPass: 1,
-        retryGeneration: 0,
-        requestedCoverage: "complete",
-        effectiveCoverage: "complete",
-        scopeMode: "whole-target",
-        policyVersion: fixture.admission.policyVersion,
-      },
-    });
-  });
-
-  it("retains the immutable frontline findings result after lane settlement", async () => {
-    const fixture = readerForFrontlineFixture({ settled: true });
-
-    await expect(fixture.reader.readResult(fixture.admission.operationId)).resolves.toMatchObject({
-      kind: "frontline",
-      originalOutcome: "findings",
-      findings: fixture.outcome.findings,
-    });
-  });
-
-  it("rejects a frontline producer when its run outcome contradicts the terminal evidence", async () => {
-    const fixture = readerForFrontlineFixture({ runOutcome: "failed" });
-
-    await expect(fixture.reader.readResult(fixture.admission.operationId)).rejects.toMatchObject({
       code: "corrupt-result",
     });
   });
@@ -815,18 +602,6 @@ describe("local review result reader", () => {
     },
   );
 
-  it("keeps a missing frontline outcome an operational refusal until repaired", async () => {
-    const options = { outcomeMissing: true };
-    const { run, reader } = readerForFrontlineFixture(options);
-    await expect(reader.readResult(run.operationId)).rejects.toMatchObject({
-      code: "missing-result", message: expect.stringContaining("unavailable"),
-    });
-    options.outcomeMissing = false;
-    await expect(reader.readResult(run.operationId)).resolves.toMatchObject({
-      kind: "frontline", producerId: run.operationId,
-    });
-  });
-
   it("does not prescribe hosted await for an existing producer with missing artifacts", async () => {
     const { fixture, reader } = readerForLocalFixture({ missingArtifact: "receipt" });
     const request = responsePolicyRequestFixture({
@@ -861,10 +636,6 @@ describe("local review result reader", () => {
         readSource: async () => null,
         appendSource: async () => { throw new Error("not used"); },
       },
-      outcomeStore: {
-        readOutcome: async () => ({ version: 0, record: null, outcomeRef: null }),
-        appendOutcome: async () => { throw new Error("not used"); },
-      },
     });
 
     await expect(reader.readResult(fixture.terminal.attemptId)).rejects.toMatchObject({
@@ -884,9 +655,7 @@ describe("local review result reader", () => {
         producerId: result.producerId,
         resultDigest: result.resultDigest,
         policyVersion: context.policyVersion,
-        ...(context.kind === "rubric"
-          ? { rubricVersion: context.rubricVersion, rubricDigest: context.rubricDigest }
-          : { frontlineBinding: context.frontlineBinding }),
+        rubricVersion: context.rubricVersion, rubricDigest: context.rubricDigest,
         proposedBy: "arc-cli/0.1.0",
         proposedVerification: "full",
         findings: result.findings.map((finding) => ({
@@ -1003,9 +772,7 @@ describe("local review result reader", () => {
         producerId: result.producerId,
         resultDigest: result.resultDigest,
         policyVersion: context.policyVersion,
-        ...(context.kind === "rubric"
-          ? { rubricVersion: context.rubricVersion, rubricDigest: context.rubricDigest }
-          : { frontlineBinding: context.frontlineBinding }),
+        rubricVersion: context.rubricVersion, rubricDigest: context.rubricDigest,
         proposedBy: "arc-cli/0.1.0",
         proposedVerification: "full",
         findings: result.findings.map((finding) => {

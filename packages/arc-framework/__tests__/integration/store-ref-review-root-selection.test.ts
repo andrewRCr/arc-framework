@@ -6,6 +6,7 @@ import { recordReferences } from "../../src/lib/store/identity.js";
 import { reviewEvidenceRootSelectionKey } from "../../src/lib/store/kinds/review/evidence-root-selection/key.js";
 import { outcomeLaneOperationId } from "../../src/scripts/review-gate/hosts/local/lane-outcome-composition.js";
 import { readNativeApprovedFixPassJudgment } from "../../src/scripts/review-gate/runtime/native-approved-fix-pass.js";
+import { createApprovedFixReviewDecision } from "../../src/lib/store/kinds/review/decision/approved-fix.js";
 import { publishNativeConditionalPass } from "../../src/scripts/review-gate/runtime/native-conditional-pass.js";
 import { publishNativeReviewPerformance } from "../../src/scripts/review-gate/runtime/native-review-performance.js";
 
@@ -20,9 +21,9 @@ it.each(["default", "separate"] as const)("retains both independently approved r
     refusal: { code: "record-malformed", rule: "review.evidence.root" } });
 }, 120_000);
 
-it.each((["default", "separate"] as const).flatMap(layout => (["local", "frontline"] as const).map(source => ({ layout, source }))))(
-  "composes the selected $source response without rewriting either approval ($layout)", async ({ layout, source }) => {
-  const f = await competingReviewRoots(layout, source);
+it.each(["default", "separate"] as const)(
+  "composes the selected standard response without rewriting either approval (%s)", async layout => {
+  const f = await competingReviewRoots(layout);
   const listed = await selectRoot(f, f.fix.value.dispositionSet.dispositionSetId);
   const after = success(await f.b.store.list({ family: "review", kind: "review/evidence", owner: f.owner }));
   if (after.status !== "complete") throw new Error("expected complete evidence");
@@ -65,14 +66,12 @@ it("reads a valid stored frontline selection without granting a standard pass", 
   const coordinates = { repositoryId: f.outcome.target.repositoryId, lineage: f.outcome.lineage,
     producerId: f.outcome.attemptId };
   const headSha = "e".repeat(40);
-  await publishNativeConditionalPass({ ...f.nativeB, capture: { ...coordinates, lane: "frontline",
-    headSha: f.outcome.target.headSha, dispositionSetId, authorizedBy: f.fix.value.approval.approvedBy,
-    exhaustedPassCount: f.outcome.logicalPass, nextPass: f.outcome.logicalPass + 1, now: "2026-11-03T10:01:00Z" } });
-  const record = await f.nativeB.evidence.readDispositionRecord(f.outcome.attemptId);
-  if (record === null) throw new Error("Expected selected approval");
-  await publishNativeReviewPerformance({ ...f.nativeB, record, performance: { schemaVersion: 1,
+  await f.nativeB.decisions.create(createApprovedFixReviewDecision({ ...coordinates, lane: "frontline",
+    originatingHeadSha: f.outcome.target.headSha, dispositionSetId, authorizedBy: f.fix.value.approval.approvedBy,
+    exhaustedPassCount: f.outcome.logicalPass, capturedAt: "2026-11-03T10:01:00Z" }));
+  await f.nativeB.evidence.advance({ ...f.fix.value, performance: { schemaVersion: 1,
     producerId: f.outcome.attemptId, dispositionSetId,
-    originatingHeadSha: f.outcome.target.headSha, producedHeadSha: headSha, performedAt: "2026-11-03T10:02:00Z" } });
+    originatingHeadSha: f.outcome.target.headSha, producedHeadSha: headSha, performedAt: "2026-11-03T10:02:00Z" } }, f.fix.version);
   expect(await readNativeApprovedFixPassJudgment(f.nativeB, { ...coordinates, lane: "standard",
     headSha, passCount: f.outcome.logicalPass })).toBeUndefined();
 }, 120_000);

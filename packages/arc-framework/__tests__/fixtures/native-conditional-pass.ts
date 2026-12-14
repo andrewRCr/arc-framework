@@ -16,9 +16,9 @@ import { createDispositionSet, approveDispositionSet } from "../../src/scripts/r
 import { publishNativeReviewSuccessor } from "../../src/scripts/review-gate/runtime/native-review-successor.js";
 
 
-export async function createNativeConditionalPassFixture(kind: "local" | "frontline" | "hosted", approve = true, lineage?: LaneSubjectLineage, frontlineMaxPasses?: number,
+export async function createNativeConditionalPassFixture(kind: "local" | "hosted", approve = true, lineage?: LaneSubjectLineage,
   disposition: "fix" | "defer" = "fix") {
-  const f = await createNativeReviewApprovalFixture(kind, disposition, lineage, frontlineMaxPasses);
+  const f = await createNativeReviewApprovalFixture(kind, disposition, lineage);
   const approval = approve ? await publishNativeReviewApproval(f.input) : null;
   const decisions = createReviewDecisionPort(f.h.store, f.primary.reference.owner);
   const capture = { lane: f.outcome.lane, repositoryId: f.outcome.target.repositoryId, headSha: f.outcome.target.headSha,
@@ -29,8 +29,8 @@ export async function createNativeConditionalPassFixture(kind: "local" | "frontl
     decisions, responses: f.input.responses, readProjectId: f.input.readProjectId, capture } };
 }
 
-export async function createNativeConditionalAdmissionFixture(kind: "local" | "frontline", perform = true, lineage?: LaneSubjectLineage, frontlineMaxPasses?: number) {
-  const f = await createNativeConditionalPassFixture(kind, true, lineage, frontlineMaxPasses);
+export async function createNativeConditionalAdmissionFixture(kind: "local", perform = true, lineage?: LaneSubjectLineage) {
+  const f = await createNativeConditionalPassFixture(kind, true, lineage);
   const decision = await publishNativeConditionalPass(f.input), authorizationId = reviewDecisionKey(decision.value);
   const { value } = performedEvidenceFixture("candidate", f.outcome);
   if (value.performance === undefined) throw new Error("Expected a complete performance");

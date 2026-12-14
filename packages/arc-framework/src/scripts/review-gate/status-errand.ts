@@ -184,7 +184,6 @@ async function producerBelongsToErrand(
   if (result.kind === "attested-local") {
     return localProducerBelongsToErrand(result, errand);
   }
-  if (result.kind !== "hosted") return false;
   const owner = await readLaneProgressOwner(store, {
     lane: "standard",
     repositoryId: result.repositoryId,
@@ -569,7 +568,7 @@ async function readUnreviewedErrandHead(input: {
       completePasses: countCompleteLogicalPasses(owner.attempts),
       maxPasses: configured.maxPasses, ceilingOverride: input.ceilingOverride });
   }
-  if (result.kind === "frontline" || result.repositoryId !== repositoryId
+  if (result.repositoryId !== repositoryId
     || result.target.headSha !== historical.headSha
     || !await producerBelongsToErrand(result, store, errand)) {
     return blocked("The Errand's completed review producer does not match its claim.");
@@ -894,7 +893,7 @@ export async function readErrandRoutedObligation(options: ReviewInvocationInput 
     const terminal = latest.attempt;
     const resultReader = createRepositoryReviewResultReader(publisher, input);
     const result = await resultReader.readResult(terminal.attemptId);
-    if (result.kind === "frontline" || result.admission.lineage.kind !== "head-bound"
+    if (result.admission.lineage.kind !== "head-bound"
       || result.admission.lineage.vehicleKind !== "errand"
       || result.admission.lineage.vehicleIdentity !== selected.record.claimId
       || result.target.headSha !== input.target.headSha) {

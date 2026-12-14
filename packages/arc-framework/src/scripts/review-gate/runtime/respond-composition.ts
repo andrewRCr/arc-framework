@@ -133,7 +133,6 @@ export async function resolveRespondPolicyTarget(
   baseRef: string,
 ): Promise<{ repository: string; pullRequest: number | null } | null> {
   if (current.kind === "hosted") return current.hostedTarget;
-  if (current.kind !== "attested-local") return null;
   const branch = (await input.exec("git", ["rev-parse", "--abbrev-ref", "HEAD"], {
     cwd: input.cwd,
   })).stdout.trim();
@@ -218,20 +217,6 @@ function samePinnedMember(
     && member.head === vehicle.head;
 }
 
-async function observePrivatePinnedMember(input: {
-  result: ReviewResult;
-  vehicle: DeliveryReviewMemberVehicle;
-  privateDeliveryTargets: ReturnType<typeof createPreBindingDeliveryReviewTargetDependencies>;
-}): Promise<ReviewResult["target"] | null> {
-  const read = await composePreBindingDeliveryReviewTargets({
-    workUnitId: input.vehicle.workUnitId,
-    baseRef: input.result.target.baseRef,
-  }, input.privateDeliveryTargets);
-  const matches = read.status === "composed" ? read.targets.filter(({ vehicle: member }) =>
-    samePinnedMember(member, input.vehicle)) : [];
-  return matches.length === 1 ? matches[0]?.target ?? null : null;
-}
-
 async function observePublicPinnedMember(input: {
   result: ReviewResult;
   vehicle: DeliveryReviewMemberVehicle;
@@ -254,17 +239,19 @@ async function observePublicPinnedMember(input: {
   });
 }
 
-function pinnedCorrectionVehicle(result: ReviewResult): DeliveryReviewMemberVehicle | null {
+function pinnedCorrectionMember(result: ReviewResult): {
+  vehicle: DeliveryReviewMemberVehicle; pullRequest: number;
+} | null {
   const lineage = result.admission.lineage;
   if (result.target.kind !== "delivery-member" || lineage.kind !== "delivery-member") return null;
-  const vehicle = result.kind === "hosted" ? result.vehicle
-    : result.kind === "attested-local" ? result.deliveryAdmission?.vehicle
-      : result.responseBinding?.deliveryMember;
+  const coordinates = result.kind === "hosted" ? { vehicle: result.vehicle, target: result.hostedTarget } : result.deliveryAdmission;
+  const vehicle = coordinates?.vehicle;
   return vehicle !== undefined
     && vehicle.planId === lineage.planId
     && vehicle.deliverableId === lineage.deliverableId
     && vehicle.workUnitId === lineage.workUnitId
-    && vehicle.head === result.target.headSha ? vehicle : null;
+    && vehicle.head === result.target.headSha && coordinates !== undefined
+    ? { vehicle, pullRequest: coordinates.target.pullRequest } : null;
 }
 
 /** Re-observe the planned member itself; a successor checkout may have a different HEAD. */
@@ -273,29 +260,11 @@ async function observePinnedCorrectionMember(input: {
   readonly exec: GitExec;
   readonly cwd: string;
   readonly deliveryMembers: RepositoryDeliveryMemberLookup;
-  readonly privateDeliveryTargets: ReturnType<typeof createPreBindingDeliveryReviewTargetDependencies>;
 }): Promise<ReviewResult["target"] | null> {
-  const { result } = input;
-  const vehicle = pinnedCorrectionVehicle(result);
-  if (vehicle === null) return null;
-  const pullRequest = result.kind === "hosted" ? result.hostedTarget.pullRequest
-    : result.kind === "attested-local" ? result.deliveryAdmission?.target.pullRequest : null;
+  const member = pinnedCorrectionMember(input.result);
+  if (member === null) return null;
   try {
-    if (pullRequest === null || pullRequest === undefined) {
-      return await observePrivatePinnedMember({
-        result,
-        vehicle,
-        privateDeliveryTargets: input.privateDeliveryTargets,
-      });
-    }
-    return await observePublicPinnedMember({
-      result,
-      vehicle,
-      pullRequest,
-      exec: input.exec,
-      cwd: input.cwd,
-      deliveryMembers: input.deliveryMembers,
-    });
+    return await observePublicPinnedMember({ ...input, ...member });
   } catch (error) {
     rethrowNativeRefusal(error);
     return null;
@@ -478,7 +447,6 @@ async function readRespondProvisionalPassFacts(context: RespondPolicyContext,
   assessment: Parameters<RespondCommandDependencies["readProvisionalPassFacts"]>[0]) {
   const { input, publisher, family, prepare, settings, rawGit, deliveryMembers, privateDeliveryTargets } = context;
   const { result, proposal, configuredSources, configuredMaxPasses } = assessment;
-  if (result.kind === "frontline") throw new Error("standard pass facts require a standard producer");
   const selected = await readRespondCandidate(input, result.admission.lineage);
   const dispositionStore = family.ports.dispositions;
   const resultReader = createRepositoryReviewResultReader(publisher, input);
@@ -601,7 +569,6 @@ function createBoundRespondDependencies(input: ReviewInvocationInput & ReviewInv
       exec: input.exec,
       cwd: input.cwd,
       deliveryMembers,
-      privateDeliveryTargets,
     }),
     resolveLocalActors: async (evaluatorIdentity, admittedAuthorIdentity) => {
       try {

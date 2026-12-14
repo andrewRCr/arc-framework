@@ -55,10 +55,13 @@ export async function competingReviewRoots(layout: "default" | "separate", sourc
   const seedState = (await f.a.git(["rev-parse", `refs/arc/work/${owner.uid}`])).stdout.trim();
   success(await f.a.store.push());
   success(await f.b.store.pull());
-  const fix = await publishNativeReviewApproval({ ...a,
-    record: composeReviewDispositionRecord(outcome, [reviewEvidenceFixture(outcome, "fix")], owner) });
-  const defer = await publishNativeReviewApproval({ ...b,
-    record: composeReviewDispositionRecord(outcome, [reviewEvidenceFixture(outcome, "defer")], owner) });
+  const approve = (ports: typeof a, disposition: "fix" | "defer") => {
+    const value = reviewEvidenceFixture(outcome, disposition);
+    return outcome.lane === "frontline" ? ports.evidence.create(value)
+      : publishNativeReviewApproval({ ...ports, record: composeReviewDispositionRecord(outcome, [value], owner) });
+  };
+  const fix = await approve(a, "fix");
+  const defer = await approve(b, "defer");
   success(await f.a.store.push());
   const merged = success(await f.b.store.pull());
   return { ...f, owner, outcome, fix, defer, merged, seedState, nativeA: a, nativeB: b, errand };

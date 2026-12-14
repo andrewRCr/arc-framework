@@ -11,10 +11,11 @@ import type { ReviewOutcome } from "../../../../../../src/lib/store/kinds/review
 import { createReviewOutcomePort } from "../../../../../../src/lib/store/kinds/review/outcome/access.js";
 import { createReviewReceipt, createReviewTarget } from "../../../../../../src/scripts/review-gate/core/gate-contract-v2.js";
 import { canonicalDigest } from "../../../../../../src/lib/kernel/index.js";
-import { recordLocalReceiptConclusion, recordLaneAttempt, recordHostedRequestAdmission, acknowledgeHostedRequest,
+import { recordLocalReceiptConclusion, recordHostedRequestAdmission, acknowledgeHostedRequest,
 } from "../../../../../../src/scripts/review-gate/lane-progress.js";
 import { createHostedHandleFixture, createHostedTerminalAttemptFixture } from "../../../../../fixtures/hosted-review.js";
-import { createFrontlineFixture } from "../../../../../fixtures/frontline-review.js";
+import { inFlightFrontlineLane, pendingFrontlineRun } from "../../../../../fixtures/stored-frontline/operations.js";
+import { ReviewInFlightRecordSchema } from "../../../../../../src/scripts/review-gate/core/in-flight-state-schema.js";
 import { lifecycleSuccess } from "../../../../../helpers/store/lifecycle-harness.js";
 import { bindNativeReviewPorts } from "../../../../../helpers/store/native-review-ports.js";
 import { createProjectIdentityReader, ProjectIdentityError } from "../../../../../../src/lib/store/project-identity.js";
@@ -171,18 +172,23 @@ it("refuses a new local attempt at a finished pass and admits its next pass", as
   expect(await h.operations.publishOperation(next, 0)).toEqual({ version: 1 });
 });
 
-it("round-trips a frontline admission and pending run through native execution state", async () => {
-  const h = await fixture(), { admission, run } = createFrontlineFixture(h.local.target);
-  const progress = await recordLaneAttempt(h.operations, { lane: "frontline", repositoryId: h.local.repositoryId,
-    lineage: admission.lineage, logicalPass: admission.logicalPass, retryGeneration: admission.retryGeneration,
-    attemptId: admission.operationId, changeRequestId: null, headSha: admission.target.headSha,
-    sourceId: admission.frontlineReview.source!.sourceId, outcome: "pending", consumedPass: false,
-    frontline: { admission, effectiveCoverage: null }, now: run.updatedAt });
-  await h.operations.publishOperation({ ...run, outcome: "pending" }, 0);
-  expect(await h.operations.readOperation(progress.operationId)).toEqual({ version: 1,
-    state: { ...progress, workItem: h.primary.reference.owner } });
-  expect(await h.operations.readOperation(run.operationId)).toMatchObject({ version: 1, state: { outcome: "pending" } });
-  expect(await h.publisher.list({ root: "review-gate", namespace: "operations" })).toEqual([]);
+it("ignores a persisted frontline owner while keeping its pending execution readable", async () => {
+  const h = await fixture(), { owner } = h.primary.reference;
+  if (owner.type !== "work-item" || owner.uid === undefined) throw new Error("Expected an exact owner");
+  const location = { root: "review-gate", namespace: "in-flight" } as const;
+  const keep = async (saved: typeof inFlightFrontlineLane | typeof pendingFrontlineRun) => {
+    const record = ReviewInFlightRecordSchema.parse(JSON.parse(saved.bytes));
+    const name = nativeReviewInFlightRecordName(owner.uid!, record.operationId);
+    const content = JSON.stringify({ ...record, state: { ...record.state, workItem: owner } });
+    await h.publisher.update(location, name, () => ({ kind: "write", content, result: undefined }));
+    return { ...record, name, content };
+  };
+  const lane = await keep(inFlightFrontlineLane);
+  const run = await keep(pendingFrontlineRun);
+  expect(await h.operations.readOperation(lane.operationId)).toEqual({ version: lane.version, state: null });
+  expect(await h.operations.readOperation(run.operationId)).toMatchObject({ version: run.version, state: { outcome: "pending" } });
+  expect(await h.publisher.read(location, lane.name)).toBe(lane.content);
+  expect(await h.publisher.read(location, run.name)).toBe(run.content);
 });
 
 it("round-trips hosted acknowledgment and prunes it by its admission identity", async () => {

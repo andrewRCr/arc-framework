@@ -201,7 +201,6 @@ async function candidateFix(local = false, member = false, hostedFirst = false, 
     return reader.readResult(hostedLaneAttemptId(handle));
   };
   const first = await review(1, true);
-  if (first.kind === "frontline") throw new Error("expected standard result");
   const firstProducerId = first.producerId;
   const firstHead = first.target.headSha;
   let record = approvedRecord(first, [{ sourceVerification: "verified",
@@ -415,7 +414,6 @@ describe("pre-publication correction confirmation", () => {
         await git("commit", "-am", "apply author check fix");
       }
       const headSha = await git("rev-parse", "HEAD");
-      if (predecessor.kind === "frontline") throw new Error("expected standard predecessor");
       const { obligation, reasons, rubricVersion, rubricDigest, retrigger, count } = predecessor.requirement;
       const target = await deriveLocalReviewTargetFromCoordinates({ cwd, exec: fixture.exec, repositoryId: predecessor.repositoryId,
         coordinates: { kind: "change-set", baseRef: "main", diffBaseSha: base, headSha } });
@@ -463,7 +461,7 @@ describe("pre-publication correction confirmation", () => {
   it.each([false, true])("keeps the published singleton's plain-commit cadence with full-final=%s", async fullFinal => {
     const fixture = await candidateFix(true, false, true, false, fullFinal);
     const { cwd, exec, git, current, base } = fixture;
-    if (current.kind === "frontline" || fixture.candidate === null) throw new Error("expected Candidate review");
+    if (fixture.candidate === null) throw new Error("expected Candidate review");
     await writeFile(join(cwd, "source.ts"), "export const value = 3;\n");
     await git("commit", "-am", "plain successor after convergence");
     const checkpoint = createIntegrationCheckpointDependencies({ cwd, exec });
@@ -565,7 +563,6 @@ describe("pre-publication correction confirmation", () => {
 
   it("closes a private full-final Candidate only after its clean fix check and complete successor", async () => {
     const fixture = await candidateFix(true, false, false, false, true, ["delegated-agent"]);
-    if (fixture.current.kind === "frontline") throw new Error("expected standard fix check");
     expect(fixture.current.admission.effectiveCoverage).toBe("incremental");
     const routingFacts = { contentKind: "code-bearing", reviewRisk: "sensitive", changeDeterminacy: "ordinary",
       ownership: "self", surfaceAuthority: "ordinary" };
@@ -592,7 +589,6 @@ describe("pre-publication correction confirmation", () => {
     await inProcessReview.attest(fixture.cwd, localReviewResult(prepared.payload, "private-complete-successor", []));
     const terminal = await createRepositoryReviewResultReader(new RepositoryGitCommonStatePublisher(fixture.exec, fixture.cwd))
       .readResult(prepared.payload.operationId);
-    if (terminal.kind === "frontline") throw new Error("expected standard complete pass");
     expect(terminal.admission.effectiveCoverage).toBe("complete");
     const after = await compose();
     expect(resolveReviewPolicy(after.standard)).toMatchObject({ state: "pass-complete", nextAction: "none" });
@@ -612,7 +608,6 @@ describe("pre-publication correction confirmation", () => {
   it.each(["resolve", "respond"] as const)("re-binds a private Candidate's local fix at %s", async surface => {
     const fixture = await candidateFix(true);
     const { current, cwd, exec } = fixture;
-    if (current.kind === "frontline") throw new Error("expected standard result");
     const request = { ...responsePolicyRequestFixture({ repository: `local/${current.repositoryId}`,
       pullRequest: null, headSha: current.target.headSha, sourceId: "delegated-agent",
       reviewOperationId: current.producerId, completedPasses: 2,
@@ -661,7 +656,6 @@ describe("pre-publication correction confirmation", () => {
   ])("requires complete coverage from $expectedRoute.nextSource after a base move following an unchecked material fix",
   async ({ sources, expectedRoute }) => {
     const { cwd, exec, git, base, candidate, predecessor } = await candidateFix(false, true, false, true);
-    if (predecessor.kind === "frontline") throw new Error("expected standard result");
     const lineage = predecessor.admission.lineage;
     if (lineage.kind !== "delivery-member" || candidate === null) throw new Error("expected delivery Candidate");
     const reservation = createStandardReviewReservation({ candidateId: candidate.attestation.candidateId,

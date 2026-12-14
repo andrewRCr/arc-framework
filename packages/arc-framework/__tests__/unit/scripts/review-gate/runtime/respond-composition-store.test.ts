@@ -26,7 +26,7 @@ it("exports the invocation Store's spec through the response composition", async
 });
 
 it("withdraws conditional authority against the supplied Store's current approved fix", async () => {
-  const f = await createNativeConditionalPassFixture("frontline");
+  const f = await createNativeConditionalPassFixture("local");
   const checkout = await createReviewCheckout(f.h);
   onTestFinished(checkout.cleanup);
   const dependencies = createRespondDependencies({ cwd: checkout.cwd, exec: checkout.exec,

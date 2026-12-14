@@ -35,7 +35,7 @@ function errorCode(error: unknown): string | null {
 
 function reviewErrorCode(mode: ReviewFamilyMode, error: unknown): string | null {
   if (error instanceof FrontlineReviewWorkError) {
-    if (mode === "review-respond") return "invalid-input";
+    if (mode === "review-respond" || mode === "review-resolve") return "invalid-input";
     if (mode === "review-reduce") return "corrupt-state";
   }
   return mode === "review-resolve" && error instanceof LocalReviewResultReaderError

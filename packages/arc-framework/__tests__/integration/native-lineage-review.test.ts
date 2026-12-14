@@ -99,7 +99,8 @@ async function fixture(kind: "local" | "private-frontline" | "history" | "hosted
     approvedBy: "andrew", approvedAt: "2026-10-20T18:01:00Z" }), binding: kind !== "private-frontline"
       ? { kind: "candidate" as const, candidate } : { kind: "candidate-member" as const, candidate, deliveryMember: member } };
   const record = composeReviewDispositionRecord(outcome, [value], primary.reference.owner);
-  await publishNativeReviewApproval({ outcomes, evidence, record, readProjectId: h.reference.projectId,
+  if (kind === "private-frontline") await evidence.create(value);
+  else await publishNativeReviewApproval({ outcomes, evidence, record, readProjectId: h.reference.projectId,
     now: () => "2026-10-20T18:01:00Z", responses });
   await writeFile(join(cwd, "reviewed.txt"), "changed and repaired\n");
   await git("commit", "-am", "Apply approved repair");

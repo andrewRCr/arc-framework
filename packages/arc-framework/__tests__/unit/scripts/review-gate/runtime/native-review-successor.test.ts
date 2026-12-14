@@ -14,7 +14,7 @@ import { publishNativeReviewApproval } from "../../../../../src/scripts/review-g
 import { publishNativeReviewSuccessor } from "../../../../../src/scripts/review-gate/runtime/native-review-successor.js";
 import { bindNativeReviewPorts } from "../../../../helpers/store/native-review-ports.js";
 
-async function nativeSuccessor(kind: "local" | "frontline" | "hosted", tags?: "absent" | "present", frontlineActive = false) {
+async function nativeSuccessor(kind: "local" | "hosted", tags?: "absent" | "present", frontlineActive = false) {
   const f = await createNativeReviewApprovalFixture(kind, tags === undefined ? "defer" : "fix");
   const tagged = { ...f.input, record: { ...f.input.record, approvedDispositionLineage: f.input.record.approvedDispositionLineage.map(node => ({
     ...node, responsePolicyRequest: { ...node.responsePolicyRequest, frontlineActive },
@@ -40,7 +40,7 @@ async function nativeSuccessor(kind: "local" | "frontline" | "hosted", tags?: "a
   return { ...f, prior, next, input: { ...f.input, record, inFlight, store: f.h.store } };
 }
 
-it.each(["local", "frontline", "hosted"] as const)("links a %s successor atomically and composes the new current set", async kind => {
+it.each(["local", "hosted"] as const)("links a %s successor atomically and composes the new current set", async kind => {
   const { h, prior, next, input } = await nativeSuccessor(kind);
   const stored = await publishNativeReviewSuccessor(input);
   const parent = await input.evidence.read(prior.value.dispositionSet.dispositionSetId);
@@ -95,7 +95,7 @@ it("refuses superseded native approval replays and continues with the current ta
 });
 
 it("refuses succession after performance and preserves replay of the performed response", async () => {
-  const { outcome, primary, prior, input } = await nativeSuccessor("frontline");
+  const { outcome, primary, prior, input } = await nativeSuccessor("local");
   const performanceInput = { outcomes: input.outcomes, evidence: input.evidence, readProjectId: input.readProjectId,
     record: composeReviewDispositionRecord(outcome, [prior.value], primary.reference.owner),
     performance: { schemaVersion: 1 as const, producerId: outcome.attemptId,
@@ -140,7 +140,7 @@ it("keeps the predecessor policy when linking a native successor", async () => {
   expect(predecessor?.value).toEqual({ ...prior.value, successorDispositionSetId: successor.value.dispositionSet.dispositionSetId });
 });
 
-it.each(["frontline", "local"] as const)("finishes the %s successor's pending projection while keeping its stored flag", async kind => {
+it.each(["hosted", "local"] as const)("finishes the %s successor's pending projection while keeping its stored flag", async kind => {
   const { prior, next, input } = await nativeSuccessor(kind);
   const record = { ...input.record, approvedDispositionLineage: input.record.approvedDispositionLineage.map(node => ({ ...node,
     ...(node.approvedDisposition.dispositionSet.dispositionSetId === input.record.currentDispositionSetId

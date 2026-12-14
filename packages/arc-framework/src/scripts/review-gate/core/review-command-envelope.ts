@@ -16,9 +16,8 @@ import { SlugSchema } from "../../../lib/kernel/schema/slug.js";
 import {
   SpineRemedySchema,
 } from "../../integration/spine-refusal.js";
-import { FrontlineFollowUpAdviceSchema } from "../policy/frontline-follow-up.js";
 import {
-  ReviewPolicyCommandRequestSchema,
+  ReviewPolicyResultRequestSchema,
   ReviewResolveEnvelopeSchema,
 } from "../policy/review-policy-driver.js";
 import { PrePublicationScopeMismatchSchema } from "./pre-publication-scope-mismatch.js";
@@ -28,9 +27,9 @@ import { ReviewCommandErrorCodeSchema, ReviewPrePublicationRefusalCodeSchema } f
   "./review-command-error-codes.js";
 import type { ReviewPrePublicationRefusalCode } from "./review-command-error-codes.js";
 import { ReviewAdversarialUnsupportedEnvelopeSchema } from "./adversarial-record-schema.js";
-import { ErrandReviewBindingSchema, ReviewReductionProjectionSchema } from "./advisory-records.js";
+import { ErrandReviewBindingSchema, StandardReviewReductionProjectionSchema } from "./advisory-records.js";
 import { NormalizedReviewFindingsSchema } from "./finding-records.js";
-import { ProposedDispositionSetSchema } from "./disposition-records.js";
+import { StandardProposedDispositionSetSchema } from "./disposition-records.js";
 import { ProvisionalPassAssessmentSchema } from "./provisional-pass-assessment.js";
 import { ApprovalPolicyBindingSchema } from "../policy/approval-policy-binding.js";
 import { FixAuthorizationSchema } from "./fix-authorization-records.js";
@@ -354,11 +353,10 @@ const DispositionPayloadSchema = z.strictObject({
   /**
    * The request the response evaluated, at the reviewed head; after a fix advances the head, re-enter at the new head.
    */
-  policyRequest: ReviewPolicyCommandRequestSchema.optional(),
+  policyRequest: ReviewPolicyResultRequestSchema.optional(),
   policy: ReviewResolveEnvelopeSchema.optional(),
   conditionalPassAuthorizationId: CanonicalDigestSchema.optional(),
   supersession: DispositionSupersessionResultSchema.optional(),
-  frontlineFollowUp: FrontlineFollowUpAdviceSchema.optional(),
   hostedSettlementPlan: HostedSettlementPlanSchema.optional(),
 });
 const DeliveryMemberResponsePayloadSchema = z.strictObject({
@@ -397,7 +395,7 @@ export const RespondEnvelopeSchema = z.union([
     "obtain-approval",
     z.strictObject({
       operationId: IdentifierSchema,
-      proposal: ProposedDispositionSetSchema,
+      proposal: StandardProposedDispositionSetSchema,
       supersession: z.strictObject({
         predecessorDispositionSetId: CanonicalDigestSchema,
         expectedFixPaths: z.array(z.string().trim().min(1)),
@@ -494,7 +492,7 @@ export const RespondEnvelopeSchema = z.union([
       recordPath: DurableReferenceSchema.optional(),
       implementationChanged: z.boolean(),
       dispositionReportText: z.string().trim().min(1),
-      policyRequest: ReviewPolicyCommandRequestSchema,
+      policyRequest: ReviewPolicyResultRequestSchema,
       conditionalPassAuthorizationId: CanonicalDigestSchema.optional(),
     }),
   ),
@@ -508,7 +506,7 @@ export const RespondEnvelopeSchema = z.union([
       recordPath: DurableReferenceSchema.optional(),
       implementationChanged: z.boolean(),
       dispositionReportText: z.string().trim().min(1),
-      policyRequest: ReviewPolicyCommandRequestSchema,
+      policyRequest: ReviewPolicyResultRequestSchema,
       conditionalPassAuthorizationId: CanonicalDigestSchema.optional(),
     }),
   ),
@@ -564,16 +562,10 @@ export const RespondEnvelopeSchema = z.union([
 const ReductionBasePayload = {
   ...CurrentOperationPayloadShape,
 };
-const ReductionResponseSourceSchema = z.discriminatedUnion("kind", [
-  z.strictObject({
-    kind: z.literal("attested-local"),
-    receiptRef: DurableReferenceSchema,
-  }),
-  z.strictObject({
-    kind: z.literal("frontline"),
-    outcomeRef: DurableReferenceSchema,
-  }),
-]);
+const ReductionResponseSourceSchema = z.strictObject({
+  kind: z.literal("attested-local"),
+  receiptRef: DurableReferenceSchema,
+});
 export const ReduceEnvelopeSchema = z.union([
   envelopeVariant(
     "review-reduce",
@@ -581,7 +573,7 @@ export const ReduceEnvelopeSchema = z.union([
     "respond",
     z.strictObject({
       ...ReductionBasePayload,
-      projection: ReviewReductionProjectionSchema,
+      projection: StandardReviewReductionProjectionSchema,
       responseSource: ReductionResponseSourceSchema,
     }),
   ),
@@ -589,7 +581,7 @@ export const ReduceEnvelopeSchema = z.union([
     "review-reduce",
     "settled",
     "none",
-    z.strictObject({ ...ReductionBasePayload, projection: ReviewReductionProjectionSchema }),
+    z.strictObject({ ...ReductionBasePayload, projection: StandardReviewReductionProjectionSchema }),
   ),
   envelopeVariant(
     "review-reduce",
@@ -597,9 +589,7 @@ export const ReduceEnvelopeSchema = z.union([
     "none",
     z.strictObject({
       ...ReductionBasePayload,
-      projection: ReviewReductionProjectionSchema,
-      frontlineOutcomeRef: DurableReferenceSchema.optional(),
-      frontlineFollowUp: FrontlineFollowUpAdviceSchema.optional(),
+      projection: StandardReviewReductionProjectionSchema,
     }),
   ),
   envelopeVariant(
@@ -608,19 +598,8 @@ export const ReduceEnvelopeSchema = z.union([
     "retry",
     z.strictObject({
       ...ReductionBasePayload,
-      retryCommand: z.enum(["local-attest", "frontline-run"]),
+      retryCommand: z.literal("local-attest"),
       requestRef: DurableReferenceSchema,
-    }),
-  ),
-  envelopeVariant(
-    "review-reduce",
-    "retryable",
-    "operator-repair",
-    z.strictObject({
-      ...ReductionBasePayload,
-      retryCommand: z.literal("frontline-run"),
-      requestRef: DurableReferenceSchema,
-      retryOfOperationId: IdentifierSchema,
     }),
   ),
   envelopeVariant(

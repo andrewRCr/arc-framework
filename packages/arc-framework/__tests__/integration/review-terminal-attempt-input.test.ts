@@ -12,9 +12,9 @@ import { deriveLocalReviewTarget } from "../../src/scripts/review-gate/hosts/loc
 import { laneProgressOperationId } from "../../src/scripts/review-gate/lane-progress.js";
 import { ReviewPolicyCommandRequestSchema } from "../../src/scripts/review-gate/policy/review-policy-driver.js";
 import { STANDARD_REVIEW_RUBRIC_IDENTITY } from "../../src/scripts/review-gate/policy/standard-review.js";
-import { createCleanFrontlineFixture } from "../fixtures/frontline-review.js";
+import { pendingFrontlineRun } from "../fixtures/stored-frontline/operations.js";
+import { FrontlineRunStateSchema } from "../../src/scripts/review-gate/core/operation-state-schema.js";
 import { runArcWithStdin } from "../e2e/helpers.js";
-import { LocalFrontlineOutcomeStore } from "../../src/scripts/review-gate/hosts/local/frontline-outcome-store.js";
 import { responsePolicyRequestFixture } from "../fixtures/review-response-policy.js";
 import { createHostedTerminalAttemptFixture, publishHostedTerminalProgressFixture } from "../fixtures/hosted-review.js";
 import { makeGitExec } from "../helpers/integration.js";
@@ -145,39 +145,28 @@ describe("terminal attempt recovery through the CLI and repository records", () 
     const publisher = new RepositoryGitCommonStatePublisher(exec, root);
     const repositoryId = await resolveRepositoryIdentity(publisher);
     const target = await deriveLocalReviewTarget({ exec, cwd: root, baseRef: "main", repositoryId });
-    const { admission, run, lane, outcomeRecord } = createCleanFrontlineFixture(target);
+    const run = FrontlineRunStateSchema.parse({ ...pendingFrontlineRun.expected.state, repositoryId,
+      targetId: target.targetId, lineage: { kind: "head-bound", vehicleKind: "review-target",
+        vehicleIdentity: target.targetId, headSha: target.headSha } });
     const store = new LocalReviewOperationStateStore(publisher);
-    const outcomes = new LocalFrontlineOutcomeStore(publisher);
     await store.publishOperation(run, 0);
-    await store.publishOperation(lane, 0);
-    await outcomes.appendOutcome(outcomeRecord, 0);
     const request = responsePolicyRequestFixture({ headSha: target.headSha,
-      sourceId: "codex-pr", reviewOperationId: admission.operationId });
+      sourceId: "codex-pr", reviewOperationId: run.operationId });
     const input = join(root, ".git/terminal-request.json");
     await writeFile(input, JSON.stringify({ ...request, frontlineActive: true,
       attempts: request.attempts.map(attempt => ({ ...attempt, outcome: "clean" })),
       ceilingOverride: { target: request.target, lane: "standard", exhaustedPassCount: 0, nextPass: 1 },
       additionalPassAuthorization: { target: request.target, lane: "standard",
-        precedingProducerId: admission.operationId, completedPasses: 1, nextPass: 2 } }));
+        precedingProducerId: run.operationId, completedPasses: 1, nextPass: 2 } }));
     const before = await store.readOperationSnapshot();
-    const outcomeBefore = await outcomes.readOutcome(admission.operationId);
     const refusal = await runCli(["review", "resolve", input], { cwd: root });
     expect(refusal.exitCode, refusal.stderr).toBe(1);
     const error = ReviewCommandErrorEnvelopeSchema.parse(JSON.parse(refusal.stdout));
-    expect(error.error.code).toBe("invalid-input");
-    if (error.mode !== "review-resolve" || !("remedy" in error) || error.remedy === undefined) throw new Error("expected a corrected-input remedy");
-    expect(error.remedy.stdin).toMatchObject({ lane: "frontline", completedPasses: 1,
-      attempts: [{ sourceId: "coderabbit-cli", reviewOperationId: admission.operationId, outcome: "clean" }] });
-    expect(error.remedy.stdin).not.toHaveProperty("ceilingOverride");
-    expect(error.remedy.stdin).not.toHaveProperty("additionalPassAuthorization");
-    await writeFile(input, JSON.stringify(error.remedy.stdin));
-    const replay = await runCli(["review", "resolve", input], { cwd: root });
-    expect(replay.exitCode, replay.stderr).toBe(1);
-    expect(JSON.parse(replay.stdout)).toMatchObject({
-      error: { code: "invalid-input", message: expect.stringMatching(/lane[\s\S]*standard/iu) },
+    expect(error).toMatchObject({
+      error: { code: "invalid-input", message: "This ARC version has no frontline review lane." },
+      remedy: { text: expect.stringContaining("Finish the unit, through its merge") },
     });
+    expect(error).not.toHaveProperty("remedy.stdin");
     expect(await store.readOperationSnapshot()).toEqual(before);
-    expect(await outcomes.readOutcome(admission.operationId)).toEqual(outcomeBefore);
   });
-
 });

@@ -7,7 +7,7 @@ import { reviewOutcomeKey } from "../../../../../src/lib/store/kinds/review/outc
 import { publishNativeReviewApproval } from "../../../../../src/scripts/review-gate/runtime/native-review-approval.js";
 
 
-it.each(["local", "frontline", "hosted"] as const)("publishes one %s approval under its disposition set and immutable result key", async kind => {
+it.each(["local", "hosted"] as const)("publishes one %s approval under its disposition set and immutable result key", async kind => {
   const { primary, outcome, approved, input } = await nativeApproval(kind);
   const stored = await publishNativeReviewApproval(input);
   expect(stored.reference.owner).toEqual(primary.reference.owner);
@@ -65,7 +65,7 @@ it.each([false, true])("finishes pending policy projection while retaining the s
 });
 
 it("refuses a replacement approval for an existing set and replays the original after repair", async () => {
-  const { input } = await nativeApproval("frontline");
+  const { input } = await nativeApproval("local");
   const first = await publishNativeReviewApproval(input);
   const approved = approveDispositionState({ proposed: proposeDispositionSet(first.value.dispositionSet),
     approvedBy: "another-approver", approvedAt: "2026-10-20T13:00:00Z" });

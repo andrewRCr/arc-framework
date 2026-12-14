@@ -15,7 +15,7 @@ import {
   ReviewAdditionalPassAuthorizationSchema,
   type ReviewAdditionalPassAuthorization,
 } from "../policy/review-additional-pass.js";
-import { ReviewCeilingOverrideSchema, type ReviewCeilingOverride } from "../policy/review-ceiling-override.js";
+import { ReviewCeilingOverrideSchema, StandardReviewCeilingOverrideSchema, type ReviewCeilingOverride } from "../policy/review-ceiling-override.js";
 import {
   ReviewIdentifierSchema,
   ReviewRequirementV2Schema,
@@ -305,7 +305,7 @@ export interface HostedRequestEnvelope {
   additionalPassAuthorization?: ReviewAdditionalPassAuthorization;
 }
 
-export const HostedRequestEnvelopeSchema: z.ZodType<HostedRequestEnvelope> = z.strictObject({
+const HostedRequestEnvelopeObjectSchema = z.strictObject({
   schemaVersion: z.literal(1),
   target: HostedTargetSchema,
   provider: HostedProviderIdSchema,
@@ -315,7 +315,9 @@ export const HostedRequestEnvelopeSchema: z.ZodType<HostedRequestEnvelope> = z.s
   invocation: HostedSourceInvocationSchema.optional(),
   ceilingOverride: ReviewCeilingOverrideSchema.optional(),
   additionalPassAuthorization: ReviewAdditionalPassAuthorizationSchema.optional(),
-}).superRefine((request, context) => {
+});
+
+function validateHostedRequest(request: HostedRequestEnvelope, context: z.RefinementCtx): void {
   if (request.coverage === "incremental" && request.correctionScope === undefined) {
     context.addIssue({
       code: "custom",
@@ -352,7 +354,15 @@ export const HostedRequestEnvelopeSchema: z.ZodType<HostedRequestEnvelope> = z.s
       message: ERRAND_HOSTED_INVOCATION_REFUSAL,
     });
   }
-});
+}
+
+export const HostedRequestEnvelopeSchema: z.ZodType<HostedRequestEnvelope> =
+  HostedRequestEnvelopeObjectSchema.superRefine(validateHostedRequest);
+
+/** Submit-ready hosted action returned by the standard policy resolver. */
+export const HostedRequestActionSchema = HostedRequestEnvelopeObjectSchema.extend({
+  ceilingOverride: StandardReviewCeilingOverrideSchema.optional(),
+}).superRefine(validateHostedRequest);
 
 export type HostedRequestOutcome =
   | {

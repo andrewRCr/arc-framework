@@ -31,7 +31,6 @@ it("measures the fix separately from the contribution and observes files added o
   const fixture = await createLocalContinuationFixture("whole-target", "Light", reviewed);
   await fixture.conclude(fixture.original, "clean");
   const root = await fixture.resultReader.readResult(fixture.original.operationId);
-  if (root.kind === "frontline") throw new Error("expected standard review");
   await writeFile(join(cwd, "src/example.ts"), "export const value = 3;\n");
   await writeFile(join(cwd, "src/new.ts"), "export const extra = true;\n");
   await git("add", "."); await git("commit", "-m", "plain successor");

@@ -23,7 +23,7 @@ import {
 } from "./review-additional-pass.js";
 export { ReviewAdditionalPassAuthorizationSchema } from "./review-additional-pass.js";
 export type { ReviewAdditionalPassAuthorization } from "./review-additional-pass.js";
-import { ReviewCeilingOverrideSchema, ReviewCeilingJudgmentSchema } from "./review-ceiling-override.js";
+import { ReviewCeilingOverrideSchema, ReviewCeilingJudgmentSchema, StandardReviewCeilingOverrideSchema } from "./review-ceiling-override.js";
 export { ReviewCeilingOverrideSchema } from "./review-ceiling-override.js";
 export type { ReviewCeilingOverride } from "./review-ceiling-override.js";
 import {
@@ -32,7 +32,7 @@ import {
   ResolvedOwnerAcceptedReviewTerminusSchema,
 } from "./review-terminus.js";
 import { StandardReviewObligationProjectionSchema } from "./standard-review-projection-schema.js";
-import { HostedRequestEnvelopeSchema } from "../hosted/request.js";
+import { HostedRequestActionSchema } from "../hosted/request.js";
 import { changeRequestContinuation, REVIEW_SOURCE_CAPABILITIES, selectReviewSources, sourceDiagnostic } from "./review-source-eligibility.js";
 export { sourceDiagnostic } from "./review-source-eligibility.js";
 import { ReviewNextPassContextSchema, incrementalNextPass, nextLookCoverage, validateReviewNextPassContext,
@@ -251,6 +251,14 @@ export const StandardReviewPolicyCommandRequestSchema = z.strictObject({
   lane: z.literal("standard"),
 }).superRefine((request, context) => { validatePolicyCommandInput(request, context, true); }).readonly();
 
+/** Policy facts returned for the standard review lane. */
+export const ReviewPolicyResultRequestSchema = z.strictObject({
+  ...ReviewPolicyRequestBaseShape,
+  lane: z.literal("standard"),
+  invocation: StandardPolicyInvocationSchema.optional(),
+  ceilingOverride: StandardReviewCeilingOverrideSchema.optional(),
+}).superRefine((request, context) => { validatePolicyCommandInput(request, context, true); }).readonly();
+
 /** Authority-bound policy input; native termini are supplied only by the owning composition. */
 export const ReviewPolicyBoundRequestSchema = z.strictObject({
   ...ReviewPolicyRequestBaseShape,
@@ -389,7 +397,7 @@ export const ReviewResolveEnvelopeSchema = z.discriminatedUnion("state", [
     state: z.literal("stale-target"),
     nextAction: z.literal("select-scope"),
     payload: z.strictObject({
-      lane: z.enum(["frontline", "standard"]),
+      lane: z.literal("standard"),
       consumedPass: z.literal(false),
       selectedTarget: ReviewPolicyTargetSchema,
       currentTarget: ReviewPolicyTargetSchema,
@@ -410,18 +418,6 @@ export const ReviewResolveEnvelopeSchema = z.discriminatedUnion("state", [
   }),
   z.strictObject({
     ...ReviewResolveHeaderShape,
-    state: z.literal("skipped"),
-    nextAction: z.literal("none"),
-    payload: z.strictObject({
-      lane: z.literal("frontline"),
-      scope: ReviewScopeModeSchema,
-      consumedPass: z.literal(false),
-      attemptedSources: z.array(ReviewAttemptSchema).readonly(),
-      reason: z.enum(["inactive", "no-source", "invocation-skip", "phase-closed", "source-scope-ineligible"]),
-    }),
-  }),
-  z.strictObject({
-    ...ReviewResolveHeaderShape,
     state: z.literal("no-op"),
     nextAction: z.literal("none"),
     payload: z.strictObject({
@@ -436,7 +432,7 @@ export const ReviewResolveEnvelopeSchema = z.discriminatedUnion("state", [
     state: z.literal("invalid-override"),
     nextAction: z.literal("stop"),
     payload: z.strictObject({
-      lane: z.enum(["frontline", "standard"]),
+      lane: z.literal("standard"),
       scope: ReviewScopeModeSchema,
       consumedPass: z.literal(false),
       attemptedSources: z.array(ReviewAttemptSchema).readonly(),
@@ -448,13 +444,13 @@ export const ReviewResolveEnvelopeSchema = z.discriminatedUnion("state", [
     state: z.literal("approval-required"),
     nextAction: z.literal("obtain-ceiling-override"),
     payload: z.strictObject({
-      lane: z.enum(["frontline", "standard"]),
+      lane: z.literal("standard"),
       scope: ReviewScopeModeSchema,
       consumedPass: z.literal(false),
       attemptedSources: z.array(ReviewAttemptSchema).readonly(),
       consequence: z.strictObject({
         target: ReviewPolicyTargetSchema,
-        lane: z.enum(["frontline", "standard"]),
+        lane: z.literal("standard"),
         exhaustedPassCount: CompletedReviewPassCountSchema,
         nextPass: ReviewPassSchema,
       }).readonly(),
@@ -465,7 +461,7 @@ export const ReviewResolveEnvelopeSchema = z.discriminatedUnion("state", [
     state: z.literal("chunk-pending"),
     nextAction: z.literal("continue-chunks"),
     payload: z.strictObject({
-      lane: z.enum(["frontline", "standard"]),
+      lane: z.literal("standard"),
       scope: z.literal("chunked"),
       sourceId: ReviewSourceIdSchema,
       pass: ReviewPassSchema,
@@ -479,7 +475,7 @@ export const ReviewResolveEnvelopeSchema = z.discriminatedUnion("state", [
     state: z.literal("pass-complete"),
     nextAction: z.literal("none"),
     payload: z.strictObject({
-      lane: z.enum(["frontline", "standard"]),
+      lane: z.literal("standard"),
       scope: ReviewScopeModeSchema,
       sourceId: ReviewSourceIdSchema,
       pass: ReviewPassSchema,
@@ -494,7 +490,7 @@ export const ReviewResolveEnvelopeSchema = z.discriminatedUnion("state", [
     state: z.literal("findings"),
     nextAction: z.literal("respond"),
     payload: z.strictObject({
-      lane: z.enum(["frontline", "standard"]),
+      lane: z.literal("standard"),
       scope: ReviewScopeModeSchema,
       sourceId: ReviewSourceIdSchema,
       pass: ReviewPassSchema,
@@ -510,7 +506,7 @@ export const ReviewResolveEnvelopeSchema = z.discriminatedUnion("state", [
     state: z.literal("coverage-required"),
     nextAction: z.literal("select-coverage"),
     payload: z.strictObject({
-      lane: z.enum(["frontline", "standard"]),
+      lane: z.literal("standard"),
       scope: ReviewScopeModeSchema,
       sourceId: ReviewSourceIdSchema,
       pass: ReviewPassSchema,
@@ -526,7 +522,7 @@ export const ReviewResolveEnvelopeSchema = z.discriminatedUnion("state", [
     state: z.literal("blocked"),
     nextAction: z.literal("stop"),
     payload: z.strictObject({
-      lane: z.enum(["frontline", "standard"]),
+      lane: z.literal("standard"),
       scope: ReviewScopeModeSchema,
       sourceId: ReviewSourceIdSchema,
       outcome: ReviewAttemptOutcomeSchema,
@@ -539,7 +535,7 @@ export const ReviewResolveEnvelopeSchema = z.discriminatedUnion("state", [
     state: z.literal("unavailable"),
     nextAction: z.literal("stop"),
     payload: z.strictObject({
-      lane: z.enum(["frontline", "standard"]),
+      lane: z.literal("standard"),
       scope: ReviewScopeModeSchema,
       consumedPass: z.literal(false),
       attemptedSources: z.array(ReviewAttemptSchema).readonly(),
@@ -561,11 +557,11 @@ export const ReviewResolveEnvelopeSchema = z.discriminatedUnion("state", [
   z.strictObject({
     ...ReviewResolveHeaderShape,
     state: z.literal("ready"),
-    nextAction: z.enum(["run-frontline", "local-prepare", "hosted-request"]),
+    nextAction: z.enum(["local-prepare", "hosted-request"]),
     /** The submit-ready hosted request for an Errand's first pass, whose every input this request holds. */
-    action: HostedRequestEnvelopeSchema.optional(),
+    action: HostedRequestActionSchema.optional(),
     payload: z.strictObject({
-      lane: z.enum(["frontline", "standard"]),
+      lane: z.literal("standard"),
       scope: ReviewScopeModeSchema,
       sourceId: ReviewSourceIdSchema,
       pass: ReviewPassSchema,

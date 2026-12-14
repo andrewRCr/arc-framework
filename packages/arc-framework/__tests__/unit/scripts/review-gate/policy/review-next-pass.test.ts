@@ -15,7 +15,6 @@ function input(predecessor: ReviewResult | null, severity: "major" | "minor" = "
   retrigger: "full-final" | "incremental" = "full-final", verification: Verification = "focused",
 ): ReviewNextPassInput & { currentTarget: ReviewResult["target"] } {
   let result = predecessor ?? cleanHostedResult();
-  if (result.kind === "frontline") throw new Error("expected standard producer");
   if (result.requirement.retrigger !== retrigger) {
     const { obligation, reasons, rubricVersion, rubricDigest, count } = result.requirement;
     const requirement = createReviewRequirement({ target: result.target,
@@ -47,7 +46,6 @@ function input(predecessor: ReviewResult | null, severity: "major" | "minor" = "
 
 function localCorrectionResult(predecessor: ReviewResult, scope: IncrementalReviewScope,
   originalOutcome: "findings" | "clean" = "findings"): ReviewResult {
-  if (predecessor.kind === "frontline") throw new Error("expected standard producer");
   const logicalPass = predecessor.admission.logicalPass + 1;
   const { targetId: ignored, ...coordinates } = predecessor.target;
   void ignored;

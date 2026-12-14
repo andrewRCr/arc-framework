@@ -5,8 +5,8 @@ import { reviewOutcomeResultDigest, reviewOutcomeDispositionContext } from
 import { dispositionSourceContextForResult } from
   "../../../../../../../src/scripts/review-gate/core/review-result-disposition.js";
 import { createLocalContinuationFixture } from "../../../../../../fixtures/local-review-continuation.js";
-import { createFrontlineFixture } from "../../../../../../fixtures/frontline-review.js";
-import { frontlineOutcome } from "../../../../../../fixtures/review-outcome.js";
+
+import { frontlineCleanOutcome } from "../../../../../../fixtures/stored-frontline/outcomes-and-decisions.js";
 
 describe("portable result identities", () => {
   it("reproduces the production local reader's digest and approval context from stored facts alone", async () => {
@@ -29,11 +29,12 @@ describe("portable result identities", () => {
     expect(reviewOutcomeDispositionContext(outcome)).toEqual(dispositionSourceContextForResult(result));
   });
 
-  it("returns the frontline producer's original digest and approval context", async () => {
-    const fixture = createFrontlineFixture();
-    const result = await fixture.reader.readResult(fixture.admission.operationId);
-    const outcome = ReviewOutcomeSchema.parse(frontlineOutcome());
-    expect(reviewOutcomeResultDigest(outcome)).toBe(result.resultDigest);
-    expect(reviewOutcomeDispositionContext(outcome)).toEqual(dispositionSourceContextForResult(result));
+  it("retains the original digest and binding from a stored outcome", () => {
+    const outcome = ReviewOutcomeSchema.parse(JSON.parse(frontlineCleanOutcome.bytes));
+    const { frontline, attemptId } = frontlineCleanOutcome.expected;
+    expect(reviewOutcomeResultDigest(outcome)).toBe(frontline.outcomeDigest);
+    expect(reviewOutcomeDispositionContext(outcome)).toMatchObject({ producerId: attemptId,
+      frontlineBinding: { operationId: attemptId, sourceBindingId: frontline.sourceBindingId,
+        outcomeDigest: frontline.outcomeDigest } });
   });
 });

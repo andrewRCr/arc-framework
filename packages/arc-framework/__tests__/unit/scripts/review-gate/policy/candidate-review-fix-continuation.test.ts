@@ -1,3 +1,4 @@
+import { SlugSchema } from "../../../../../src/lib/kernel/schema/slug.js";
 import { describe, expect, it, onTestFinished } from "vitest";
 
 import { FrontlineReviewWorkError } from "../../../../../src/lib/store/kinds/review/stored-frontline.js";
@@ -282,21 +283,16 @@ it("validates pending Candidate authority from stored outcomes and approved evid
 
 async function storedFrontlineCandidateApproval(boundCandidateId?: `sha256:${string}`) {
   const { seedNativeFrontlineOutcome } = await import("../../../../fixtures/native-frontline-review.js");
-  const { approvedRecord } = await import("../../../../fixtures/review-response-proof.js");
-  const { createNativeReviewApprovalEvidence } = await import("../../../../../src/scripts/review-gate/runtime/native-review-approval.js");
-  const { currentApprovedDispositionNode } = await import("../../../../../src/scripts/review-gate/core/advisory-records.js");
+  const { reviewEvidenceFixture } = await import("../../../../fixtures/review-evidence.js");
   const candidate = candidateRecord();
   const h = await seedNativeFrontlineOutcome("findings", boundCandidateId ?? candidate.attestation.candidateId);
   onTestFinished(h.cleanup);
-  const { fixture, primary: { reference: { owner } }, ports, outcome } = h;
-  const producer = await fixture.reader.readResult(fixture.admission.operationId);
-  const initial = approvedRecord(producer, [{ sourceVerification: "verified", verifiedSeverity: "major", disposition: "fix" }]);
-  const original = ApprovedDispositionRecordSchema.parse({ ...initial,
-    candidate: { workUnit: "example", candidateId: candidate.attestation.candidateId },
-    deliveryMember: fixture.outcomeRecord.responseBinding?.deliveryMember });
-  await ports.evidence.create(createNativeReviewApprovalEvidence(original, currentApprovedDispositionNode(original),
-    outcome, "2026-10-20T12:02:00Z"));
-  return { h, owner, candidate, producer, original };
+  const { primary: { reference: { owner } }, ports, outcome, member } = h;
+  const evidence = reviewEvidenceFixture(outcome, "fix");
+  await ports.evidence.create({ ...evidence, binding: { kind: "candidate-member",
+    candidate: { workUnit: SlugSchema.parse("example"), candidateId: candidate.attestation.candidateId },
+    deliveryMember: member } });
+  return { h, owner, candidate };
 }
 
 async function readStoredPendingAuthority(boundCandidateId?: `sha256:${string}`) {

@@ -228,7 +228,6 @@ function approvedLocalRecord(
 }
 
 function incrementalPolicy(result: ReviewResult): ReviewResult {
-  if (result.kind === "frontline") throw new Error("expected standard producer");
   const { obligation, reasons, rubricVersion, rubricDigest, count } = result.requirement;
   const requirement = createReviewRequirement({ target: result.target,
     projection: { obligation, reasons, rubricVersion, rubricDigest, count, retrigger: "incremental" },
@@ -253,7 +252,7 @@ function dependencies(
   };
   return {
     resultReader,
-    ...(result.kind === "frontline" ? {} : { nextPassContext: { ...firstReviewNextPassContext, completePasses: result.admission.effectiveCoverage === "complete" ? 1 : 0 } }),
+    nextPassContext: { ...firstReviewNextPassContext, completePasses: result.admission.effectiveCoverage === "complete" ? 1 : 0 },
     dispositionStore,
     confirmTarget: vi.fn(async () => currentTarget),
   };
