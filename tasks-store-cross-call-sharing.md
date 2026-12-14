@@ -431,7 +431,7 @@ included, and its median on hosted Linux at the small size is within its bar.
           sessionless; with record decodes not kept, the counts comparison reports the repeated decode.
         - Tests: `store-ref-session-counts.test.ts`, `store-ref-read-session.test.ts` (integration).
 
-### `[ ]` **3.2 Decide placement before decoding — § 3.2**
+### `[x]` **3.2 Decide placement before decoding — § 3.2**
 
 - _Goal:_ A listing asked for certain placements decodes only the units there, and still reports every defect it reports
   today.
