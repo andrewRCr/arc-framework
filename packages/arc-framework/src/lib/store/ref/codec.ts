@@ -117,6 +117,7 @@ function decodeRecordValue(context: RefBackendContext, input: RecordDecode): Sto
     version: refRecordVersion(reference, object.oid, metadata, formatVersion),
     ...(placement ? { placement } : {}), ...(primary && metadata.primary?.links ? { links: metadata.primary.links } : {}),
     ...(primary && reference.owner.type === "work-item" ? { aliases: metadata.formerSlugs ?? [] } : {}),
+    ...(reference.kind === "lineage/transition" ? { aliases: formerNames } : {}),
   });
   return record.success ? record.data : recordDiagnostic(path, { kind: "malformed", condition: record.error.message }, saved);
 }

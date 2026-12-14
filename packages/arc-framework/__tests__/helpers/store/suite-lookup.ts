@@ -50,7 +50,23 @@ export function registerLookupAssertions(context: SuiteContext): void {
     `terminal-alias-lookup-only:${operation}:${synced ? "synced" : "local"}`, fixture => checkDirectAliasBoundary(fixture, operation, synced));
   assertion(context, "lineage", "terminal-origin-former-slug-lookup", async fixture => {
     const { work, lineage } = await retireRenamed(fixture, "renamed-terminal");
-    expect(success(await fixture.reopen().lookup({ kind: "lineage", origin: work.reference.owner.name })).reference).toEqual(lineage.reference);
+    const store = fixture.reopen();
+    expect(success(await store.lookup({ kind: "lineage", origin: work.reference.owner.name })).reference).toEqual(lineage.reference);
+    const unrenamed = await seed(fixture, fixture.reference("work-item/meta"));
+    const other = await seed(fixture, singletonReference(unrenamed.reference.owner, "lineage/transition"));
+    success(await fixture.store.write({ action: "remove", reference: unrenamed.reference, expected: unrenamed.version, provenance: testProvenance }));
+    const saved = success(await store.version());
+    for (const asOf of [undefined, saved]) {
+      const mode = asOf === undefined ? "live" : "saved";
+      const listing = success(await store.list({ family: "lineage", kind: "lineage/transition", asOf }));
+      expect.soft(listing, `${mode} listing`).toMatchObject({ status: "complete", diagnostics: [], records: expect.arrayContaining([
+        expect.objectContaining({ reference: lineage.reference, aliases: [work.reference.owner.name] }),
+        expect.objectContaining({ reference: other.reference, aliases: [] }),
+      ]) });
+      expect.soft(success(await store.read({ reference: lineage.reference, asOf })).aliases, `${mode} renamed point read`)
+        .toEqual([work.reference.owner.name]);
+      expect.soft(success(await store.read({ reference: other.reference, asOf })).aliases, `${mode} unrenamed point read`).toEqual([]);
+    }
   });
   assertion(context, "lineage", "terminal-origin-former-slug-ambiguity", async fixture => {
     const first = await retireRenamed(fixture, "first-terminal");
