@@ -2,10 +2,14 @@
 import { z } from "zod";
 import { RecordVersionSchema } from "../../../lib/store/identity.js";
 import { canonicalize } from "../../../lib/kernel/canonical/canonical-json.js";
-import { ReviewLaneJudgmentSchema } from "./review-policy-driver.js";
 import { PrePublicationLaneJudgmentsSchema } from "./pre-publication-request.js";
 import { CanonicalDigestSchema } from "../../../lib/kernel/index.js";
-import { GitObjectIdSchema, ReviewTargetSchema } from "../core/gate-contract-v2-schema.js";
+import {
+  GitObjectIdSchema, ReviewCanonicalDigestSchema, ReviewIdentifierSchema, ReviewTargetSchema,
+} from "../core/gate-contract-v2-schema.js";
+import { CompletedReviewPassCountSchema, ReviewPassSchema } from "../core/review-pass.js";
+import { ReviewScopeModeSchema } from "../core/review-primitives.js";
+import { ReviewCeilingJudgmentSchema } from "./review-ceiling-override.js";
 
 export const AttestationOrderingRecoverySchema = z.strictObject({
   candidateId: CanonicalDigestSchema,
@@ -14,6 +18,7 @@ export const AttestationOrderingRecoverySchema = z.strictObject({
   currentHead: GitObjectIdSchema,
   expectedBoundaryVersion: RecordVersionSchema,
 });
+/** Version one stored lane judgments as opaque JSON. */
 export const PrePublicationReplayInputSchema = z.strictObject({
   candidateId: CanonicalDigestSchema.optional(),
   candidateSubjectDigest: CanonicalDigestSchema.optional(),
@@ -49,21 +54,56 @@ export function replayTokenFromAction(command: string, workUnit: string): string
   return z.string().regex(/^[A-Za-z0-9_-]+$/u).parse(argv[5]);
 }
 
+const StoredReplayLaneSchema = z.strictObject({
+  scopeMode: ReviewScopeModeSchema.optional(),
+  invocation: z.discriminatedUnion("mode", [
+    z.strictObject({ mode: z.literal("skip") }).readonly(),
+    z.strictObject({ mode: z.literal("force"), sourceId: z.string().regex(/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/u) }).readonly(),
+  ]).optional(),
+  ceilingOverride: ReviewCeilingJudgmentSchema.optional(),
+  additionalPassAuthorization: z.strictObject({
+    headSha: GitObjectIdSchema,
+    precedingProducerId: ReviewIdentifierSchema,
+    completedPasses: CompletedReviewPassCountSchema,
+    nextPass: ReviewPassSchema,
+    decisionKey: ReviewCanonicalDigestSchema.optional(),
+  }).readonly().optional(),
+});
+const StoredReplayLanesSchema = z.strictObject({
+  frontline: StoredReplayLaneSchema.optional(),
+  standard: StoredReplayLaneSchema.optional(),
+}).superRefine((judgments, context) => {
+  if (judgments.standard?.invocation?.mode === "skip") {
+    context.addIssue({
+      code: "custom",
+      message: "frontline invocation override cannot be applied to the standard lane",
+      path: ["standard", "invocation"],
+    });
+  }
+  if (judgments.frontline?.invocation?.mode === "force") {
+    context.addIssue({
+      code: "custom",
+      message: "standard source invocation cannot be applied to the frontline lane",
+      path: ["frontline", "invocation"],
+    });
+  }
+  if (judgments.frontline?.additionalPassAuthorization !== undefined) {
+    context.addIssue({
+      code: "custom",
+      message: "additional review after convergence can be applied only to the standard lane",
+      path: ["frontline", "additionalPassAuthorization"],
+    });
+  }
+});
+
 // Grants remain call inputs until their exact subject has recorded them, including a ceiling imported without a head.
-const ReplayCallLaneSchema = ReviewLaneJudgmentSchema.unwrap().pick({ scopeMode: true, invocation: true,
-  ceilingOverride: true, additionalPassAuthorization: true });
-const ReplayCallLanesSchema = PrePublicationLaneJudgmentsSchema.pipe(z.strictObject({
-  frontline: ReplayCallLaneSchema.optional(), standard: ReplayCallLaneSchema.optional(),
-}));
-const PrePublicationReplayInputV2Schema = z.strictObject({
-  candidateId: CanonicalDigestSchema.optional(), candidateSubjectDigest: CanonicalDigestSchema.optional(),
-  selfReview: z.literal("settled").optional(), changeSet: z.json().optional(),
-  lanes: ReplayCallLanesSchema.optional(), scopeJudgmentTarget: ReviewTargetSchema.optional(),
-  frontlineCeilingHeadSha: GitObjectIdSchema.optional(),
-  attestationOrderingRecovery: AttestationOrderingRecoverySchema.optional(),
-}).refine((replay) => (replay.candidateId === undefined) === (replay.candidateSubjectDigest === undefined),
-  "Candidate replay identity requires both Candidate ID and subject digest");
-export type PrePublicationReplayInputV2 = z.infer<typeof PrePublicationReplayInputV2Schema>;
+const StoredPrePublicationReplayInputV2Schema = PrePublicationReplayInputSchema.safeExtend({
+  lanes: StoredReplayLanesSchema.optional(),
+});
+const PrePublicationReplayInputV2Schema = StoredPrePublicationReplayInputV2Schema.safeExtend({
+  lanes: PrePublicationLaneJudgmentsSchema.pipe(StoredReplayLanesSchema).optional(),
+});
+export type PrePublicationReplayInputV2 = z.infer<typeof StoredPrePublicationReplayInputV2Schema>;
 
 /** Encode caller-owned inputs with opaque store ordering versions and no saved review decisions. */
 export function encodePrePublicationReplayV2(input: unknown): string {
@@ -72,7 +112,7 @@ export function encodePrePublicationReplayV2(input: unknown): string {
 
 /** Decode a store-backed continuation under its strict caller-input schema. */
 export function decodePrePublicationReplayV2(token: string): PrePublicationReplayInputV2 {
-  return PrePublicationReplayInputV2Schema.parse(JSON.parse(Buffer.from(token, "base64url").toString("utf8")));
+  return StoredPrePublicationReplayInputV2Schema.parse(JSON.parse(Buffer.from(token, "base64url").toString("utf8")));
 }
 
 /** Encode the selected replay contract without carrying native review decisions in a continuation. */

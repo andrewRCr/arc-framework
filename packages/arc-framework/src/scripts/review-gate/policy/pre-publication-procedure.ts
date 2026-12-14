@@ -159,9 +159,9 @@ export const PrePublicationReviewEnvelopeSchema = z.union([
   CandidateConvergenceBoundaryV2Schema.safeExtend({ ...PrePublicationEnvelopeFields, policy: z.null() }),
   CandidatePublishReadyBoundaryV2Schema.extend({ ...PrePublicationEnvelopeFields, policy: z.null() }),
   CandidateSelfReviewBoundarySchema.extend(PrePublicationEnvelopeFields),
-  CandidatePolicyReviewBoundarySchema.extend(PrePublicationEnvelopeFields),
+  CandidatePolicyReviewBoundarySchema.extend({ ...PrePublicationEnvelopeFields, policy: ReviewResolveEnvelopeSchema }),
   CandidateReviewResumeBoundarySchema.extend(PrePublicationEnvelopeFields),
-  CandidateFixBoundarySchema.extend(PrePublicationEnvelopeFields),
+  CandidateFixBoundarySchema.extend({ ...PrePublicationEnvelopeFields, policy: ReviewResolveEnvelopeSchema.nullable() }),
   CandidateConvergenceBoundarySchema.safeExtend(PrePublicationEnvelopeFields),
   CandidatePublishReadyBoundarySchema.extend(PrePublicationEnvelopeFields),
 ]);

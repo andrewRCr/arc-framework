@@ -2,6 +2,13 @@
 import { expect, it } from "vitest";
 import { AttestationOrderingRecoverySchema, decodePrePublicationReplay, encodePrePublicationReplayV2, decodePrePublicationReplayV2 } from "../../../../../src/scripts/review-gate/policy/pre-publication-replay.js";
 import { PrePublicationLaneJudgmentsSchema } from "../../../../../src/scripts/review-gate/policy/pre-publication-request.js";
+import { bothLanesReplayV1, bothLanesReplayV2 } from "../../../../fixtures/stored-frontline/boundaries-and-replay.js";
+
+it.each([bothLanesReplayV1, bothLanesReplayV2])("decodes the saved token version $version with both lanes", ({
+  bytes, expected, version,
+}) => {
+  expect(decodePrePublicationReplay(bytes, version)).toStrictEqual(expected);
+});
 
 it.each([
   { frontline: { invocation: { mode: "skip" } } },

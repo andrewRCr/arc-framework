@@ -19,7 +19,7 @@ import { SlugSchema } from "../../../lib/kernel/schema/slug.js";
 import { CanonicalDigestSchema } from "../../../lib/kernel/schema/vocabulary.js";
 import { attestConvergenceArgv } from "../../integration/spine-refusal.js";
 import { GitObjectIdSchema } from "../core/gate-contract-v2-schema.js";
-import { ReviewResolveEnvelopeSchema } from "./review-policy-driver.js";
+import { StoredReviewResolveEnvelopeSchema } from "./integration-boundary-policy-schema.js";
 import { StandardReviewObligationProjectionSchema } from "./standard-review-projection-schema.js";
 import {
   DeliveryReviewMemberTerminusSchema,
@@ -179,7 +179,7 @@ export const CandidateSelfReviewBoundarySchema = z.strictObject({
 export const CandidatePolicyReviewBoundarySchema = z.strictObject({
   ...CandidateReviewBoundaryFields,
   nextAction: ContinuePrePublicationActionSchema,
-  policy: ReviewResolveEnvelopeSchema,
+  policy: StoredReviewResolveEnvelopeSchema,
   reservation: z.null(),
 });
 export const CandidateReviewResumeBoundarySchema = z.strictObject({
@@ -198,7 +198,7 @@ export const CandidateFixBoundarySchema = z.strictObject({
   ...BoundaryCommonShape,
   locus: z.literal("candidate-fix-pending"),
   nextAction: ContinuePrePublicationActionSchema,
-  policy: ReviewResolveEnvelopeSchema.nullable(),
+  policy: StoredReviewResolveEnvelopeSchema.nullable(),
   reservation: z.null(),
 });
 export const CandidateConvergenceBoundarySchema = z.strictObject({

@@ -77,3 +77,28 @@ export const StoredFrontlineOutcomeBindingSchema = z.strictObject({
   }).catchall(z.json()).nullable(),
   responseBinding: z.record(z.string(), z.json()).optional(),
 });
+
+const StoredFrontlineResolveSourceIdSchema = z.string().regex(/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/u);
+const StoredFrontlineResolveInvocationSchema = z.discriminatedUnion("mode", [
+  z.strictObject({ mode: z.literal("inherit"), sourceId: StoredFrontlineResolveSourceIdSchema.optional() }),
+  z.strictObject({ mode: z.literal("force"), sourceId: StoredFrontlineResolveSourceIdSchema.optional() }),
+  z.strictObject({ mode: z.literal("skip") }),
+]);
+
+/** Saved resolver input, with shared coordinate and ceiling schemas supplied by the boundary. */
+export const StoredFrontlineResolveRequestSchema = z.strictObject({
+  schemaVersion: z.literal(1),
+  changeSet: z.unknown(),
+  invocation: StoredFrontlineResolveInvocationSchema,
+  policyJudgment: z.strictObject({ ceilingOverride: z.looseObject({}).optional() }).readonly().optional(),
+  target: z.looseObject({ kind: z.string() }),
+  vehicle: z.looseObject({ kind: z.literal("delivery-member") }).optional(),
+}).superRefine((request, context) => {
+  if ((request.target.kind === "delivery-member") !== (request.vehicle !== undefined)) {
+    context.addIssue({
+      code: "custom",
+      path: ["vehicle"],
+      message: "frontline delivery targets require one exact member vehicle",
+    });
+  }
+});

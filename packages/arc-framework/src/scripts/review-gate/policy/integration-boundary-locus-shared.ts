@@ -5,9 +5,11 @@ import { canonicalize, canonicalDigest } from "../../../lib/kernel/canonical/can
 import { CanonicalDigestSchema } from "../../../lib/kernel/schema/vocabulary.js";
 import { SlugSchema } from "../../../lib/kernel/schema/slug.js";
 import { DeliveryPlanIdSchema } from "../../../lib/delivery/schema.js";
+import { StoredFrontlineResolveRequestSchema } from "../../../lib/store/kinds/review/stored-frontline.js";
 import { GitObjectIdSchema, ReviewIdentifierSchema } from "../core/gate-contract-v2-schema.js";
 import { ReviewResponseSettlementSourceSchema } from "../core/response-plan-schema.js";
-import { FrontlineResolveRequestSchema } from "./frontline-command-schema.js";
+import { ReviewTargetCoordinatesSchema } from "../core/review-target-coordinates.js";
+import { ReviewCeilingJudgmentSchema } from "./review-ceiling-override.js";
 import { StandardReviewObligationProjectionSchema } from "./standard-review-projection-schema.js";
 
 export const CandidateIdSchema = CanonicalDigestSchema;
@@ -21,10 +23,15 @@ export const RunSelfReviewActionSchema = z.strictObject({
   kind: z.literal("run-self-review"),
   ...ActionFields,
 });
+const SavedFrontlineResolveRequestSchema = StoredFrontlineResolveRequestSchema.safeExtend({
+  target: ReviewTargetCoordinatesSchema,
+  vehicle: DeliveryReviewMemberVehicleSchema.optional(),
+  policyJudgment: z.strictObject({ ceilingOverride: ReviewCeilingJudgmentSchema.optional() }).readonly().optional(),
+});
 export const ContinuePrePublicationActionSchema = z.strictObject({
   kind: z.literal("continue-pre-publication-review"),
-  authorizationRequest: FrontlineResolveRequestSchema.optional(),
-  request: FrontlineResolveRequestSchema.optional(),
+  authorizationRequest: SavedFrontlineResolveRequestSchema.optional(),
+  request: SavedFrontlineResolveRequestSchema.optional(),
   resumeCommand: z.string().trim().min(1).optional(),
   responseOperationId: ReviewIdentifierSchema.optional(),
   responseSource: ReviewResponseSettlementSourceSchema.optional(),
