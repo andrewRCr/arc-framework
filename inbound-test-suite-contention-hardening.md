@@ -22,3 +22,17 @@
 - _Captured during:_ `ci-cross-platform-hardening` draft-design, the design review's fresh loop, 2026-12-10 (Owner-approved,
   8:38 am CT).
 
+### `[ ]` **Leave a limit a test checks unlifted in the lifted-limit run**
+- _Shapes:_ `§ Hosted time limits, the lifted-limit run and the hang hand-off`
+- _Created:_ `2026-12-14`
+- _Id:_ `2697995b`
+
+- _Observation:_ the lifted-limit run multiplies every limit, helper limits included. `anchored-sequence.e2e` asks
+  `runArcAnchoredSequence` for a 2-second timeout, keeps its child alive for 12 seconds and requires the timed-out
+  result within 9 seconds, so lifting that limit fails a healthy test, which the run would not read as a hang.
+- _Approach:_ the lifted-limit run leaves alone a limit a test sets as the behavior it checks, as
+  `anchored-sequence.e2e` does. `ci-cross-platform-hardening`'s spec carries the same exception for its own
+  raised-limit run.
+- _Captured during:_ `ci-cross-platform-hardening` create-spec, spec review pass 3 and its fix check (Owner-approved,
+  9:23 and 9:35 am CT 2026-12-14).
+
