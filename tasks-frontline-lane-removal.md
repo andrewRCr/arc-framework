@@ -343,53 +343,27 @@ what the branch writes.
   settings, `arc.frontlineSources` or the `coderabbit-cli` source.
 
     - `[ ]` **4.4.a Lane policy and the policy driver without the lane**
-        - `resolveConfiguredLanePolicy` takes the standard lane only and loses its `preferences` input; its callers in
-          `handlers/review.ts`, `status-singleton.ts`, `status-errand.ts`, `status-composition.ts`,
-          `local-prepare-composition.ts`, `respond-composition.ts` and `pre-publication-composition.ts` drop the
-          argument and `createLocalFrontlineSourcePreferenceReader`.
-        - Ordinary `arc review resolve -` and the response-policy composition (`respond-composition.ts`), which pass a
-          submitted lane, refuse the frontline lane as invalid input before they reach it; a well-formed frontline
-          response has already stopped with 4.3.b's shared error. Reading a stored policy request does not depend on
-          it.
-        - The policy driver's frontline arms go (`review-policy-driver.ts`: the explicit, inactive and no-source skips,
-          the closed phase, the scope decline, the frontline exception in ceiling arithmetic and the `run-frontline`
-          capability path), and so does the Errand's phase closure in ordinary resolution
-          (`errandFrontlinePhaseClosed`, `handlers/review.ts`), the last importer of `frontline-phase.ts` and, through
-          it, `native-frontline-window.ts`; both go here with their tests.
-        - Delete `frontline-source-preferences.ts`, whose `parseReviewSourceIds` moved in 2.1, and its test.
-        - Build `test-first` (one behavior at a time):
-            - `arc review resolve -` naming the frontline lane is refused.
+        - `resolveConfiguredLanePolicy` takes the standard lane and its two settings; ordinary resolve parses live
+          input through a standard-lane schema and refuses the frontline lane as `invalid-input`, and response-policy
+          composition refuses it before reading settings. The driver's frontline arms and the Errand's phase closure
+          went with `frontline-phase.ts`, `native-frontline-window.ts`, `frontline-source-preferences.ts` and their
+          tests; the stored request schema keeps the old lane.
 
     - `[ ]` **4.4.b The settings and the shipped config**
-        - `review.frontline_sources` and `review.frontline_max_passes` leave `lib/config/schema.ts` and
-          `commands/config/validate.ts`; the handler's direct read of the frontline ceiling and the read of
-          `arc.frontlineSources` go. `ConfigSettings` derives its keys from the registry, so the typed config fixtures
-          and indexed-key assertions (`config-format.test.ts`, `status-reader.test.ts`, `config.test.ts`) change here.
-        - The package's `arc-config.yml` and this repository's `.arc/system/arc-config.yml` drop both keys, and the
-          review-sources text around them reads as one lane.
-        - Build `test-first` (one behavior at a time):
-            - A config naming either removed key gets `validateConfigFile`'s unknown-key warning, and
-              `readConfigSettings` ignores it.
-            - `arc config status` lists no frontline setting.
+        - Both keys left the registry and validation, so an older file gets the unknown-key warning and the reader
+          ignores it; both `arc-config.yml` copies describe one review policy and keep their source lists and ceiling.
 
     - `[ ]` **4.4.c `arc update` anchors on the standard sources**
-        - The test's pristine input lacks the thresholds and any frontline key, with another setting after
-          `review.standard_sources`, so inserting there is told apart from appending; the override-preservation case
-          stays.
-        - Build `test-first` (one behavior at a time):
-            - `ensureChangesetAdvisoryThresholds` inserts missing changeset thresholds after `review.standard_sources`
-              in a config that has no frontline keys.
+        - `update.ts` inserts the thresholds after `review.standard_sources`; the test's baseline has neither the
+          thresholds nor a frontline key, with later settings that tell an insertion from an append.
 
     - `[ ]` **4.4.d The `coderabbit-cli` source and the retry contracts**
-        - The entry leaves `REVIEW_SOURCE_CAPABILITIES`.
-        - `authorizedRetryContract` (`outcome/set-rules.ts`) and `consumedRetryContract`
-          (`conditional-retry-contract.ts`) compare the local contract alone; delete `frontline-retry-contract.ts`.
-        - Build `test-first` (one behavior at a time):
-            - With the entry gone, the stored frontline policy request fixture still decodes to its expected value,
-              and its `completedPasses: 0` variant is still refused.
-            - Outcomes one decision admits with the same local contract stay admitted; a differing local contract is
-              still refused.
-            - A conditional retry compares the original local contract with the previous attempt and the replacement.
+        - The live capability is gone and stored-attempt eligibility still decodes the stored policy fixture and
+          refuses its uncounted variant. Both retry contracts compare the local contract alone, normalizing an older
+          attempt's missing rubric identity; `frontline-retry-contract.ts` went.
+
+- _Outcome:_ One commit carries all four subtasks: the settings' last typed consumer is the lane-policy input 4.4.a
+  narrows, and the update test's template is the config 4.4.b changes.
 
 ### `[ ]` **4.5 The older build reads and advances what the branch writes — D3, D4**
 
