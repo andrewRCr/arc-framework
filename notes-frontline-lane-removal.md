@@ -165,6 +165,17 @@ merge base and build commits. The verification run and the landing's run are mar
   rows and equal consecutive versions. Advance mode runs as `advance <writes> <writer checkout>` from the reading
   build's checkout.
 
+### With the reading layer in place (2026-12-14)
+
+- **Builds:** the branch at `3188593b49`, with Phase 2's stored readers, against the merge base `fc21567024`; same
+  invocation as the baseline, corpus `captures/phase2-2026-12-14`.
+- **Result: no difference.** 1,498 records from 506 store refs: 1,487 equal, 11 refused by both, none changed, refused
+  by one build alone or unreported. By kind: outcome 562, evidence 357, decision 62, Candidate 115, integration
+  boundary 115, evidence-root selection 0, in-flight 274, saved checkpoint 13; 131 adversarial passes apart.
+- **Refused by both:** the ten Candidate records of the baseline, and one local outcome in another unit's work ref
+  (`cf71d44e`) whose receipt carries a `disclosure` member, written by a newer build that adds it
+  (`review-evaluator-isolation`'s register row); neither build here reads it.
+
 ## Task list review
 
 `Heavy`, cap 2, fold verification on. Each pass's brief, report and the versions it reviewed are kept beside each other,
