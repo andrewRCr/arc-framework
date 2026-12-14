@@ -163,9 +163,9 @@ with or after its consumers. See `notes-frontline-lane-removal.md` § Task plan 
 - _Goal:_ Over this repository's whole store and this clone's in-flight records and saved checkpoints, the branch
   reads every record to the same value as the merge base's build.
 
-    - Run 1.3's capture and read comparison; record the invocation, both build commits, counts by kind, older
-      refusals and differences in `notes-frontline-lane-removal.md` § Cross-build evidence.
-    - A difference is fixed in the Phase 2 task whose reader caused it before Phase 3 starts.
+- _Outcome:_ The whole store, in-flight records and saved checkpoints read to the merge base's values at `3188593b49`:
+  1,487 equal, none changed or refused by the branch alone; the 11 refused by both are the baseline's ten Candidate
+  records and one newer-build receipt (`notes-frontline-lane-removal.md` § Cross-build evidence).
 
 ## **Phase 3:** The lane's commands out
 
