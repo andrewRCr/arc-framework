@@ -52,11 +52,6 @@
 - _Rank:_ `aJ`
 - _Id:_ `ac713620`
 
-### **Split `active/in-flight/` by kind and leave paused items out of the default view**
-- _Inbox:_ `personal`
-- _Rank:_ `a9`
-- _Id:_ `decaa049`
-
 ### **Drop a queued entry the closing Errand finished instead of reporting it held**
 - _Inbox:_ `personal`
 - _Rank:_ `aK`
