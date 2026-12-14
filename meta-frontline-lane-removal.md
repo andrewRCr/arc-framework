@@ -17,7 +17,7 @@
 - **Next Task:** [none]
 - **Blockers:** [none]
 
-- **Next Action:** activate-work-unit Step 4 — Publish the work branch
+- **Next Action:** Begin Task 1.1 - `tasks-frontline-lane-removal.md` (process-task-loop)
 
 - **State at Handoff:** `aefbf3110910359496dca6b761d48129bc7fe698`
 - **Commit at Handoff:** `6ba21605e7cc2e2952509c14d545f2544f6cf7c3`
