@@ -309,27 +309,13 @@ what the branch writes.
 - _Goal:_ Fresh routing carries no frontline activity, action or reason, while every frontline routing reason a stored
   record or a repeated live request holds still parses, and a review bound to one meets today's mismatch refusals.
 
-- _Note:_ `source-unbound` is also a standard attempt-failure class (`review-policy-attempt.ts`,
-  `operation-state-schema.ts`, `lane-progress.ts`); only the routing reason of that name stops being produced.
-
-    - `bindReviewMethodActivity` stops reading `code-review-frontline`, and `frontlineReview` leaves the activity
-      shape (`activity.ts`, `assurance-schema.ts`).
-    - `applyAssuranceAndActivity` drops `FRONTLINE_ACTION_ORDER`, the decision's `frontlineAction` and the
-      `frontline-inactive` reason (`routing.ts`, `routing-schema.ts`); a project promotion's `frontlineAction` goes
-      (`project-promotion-schema.ts`); the synthetic routing decisions in `reduce-command.ts` and `respond-command.ts`
-      follow, and so do the tests and fixtures that import `FRONTLINE_ACTION_ORDER`, read the activation or type a
-      routing decision (`routing.test.ts`, `routing-totality.test.ts`, `activity.test.ts`,
-      `standard-review-projection.test.ts`, `frontline-review.ts`). Phase 1's records keep their stored routing
-      values.
-    - `CoreRoutingReasonSchema` and `routing-reason-facts.ts` keep `frontline-inactive`, the three
-      `frontline-policy-*` reasons, the two invocation reasons and the four source reasons.
-    - Build `test-first` (one behavior at a time):
-        - Routing with the frontline method off adds no `frontline-inactive`, and no decision carries
-          `frontlineAction`.
-        - A stored record whose requirement holds each retained reason parses, and so does a live request repeating it.
-        - A review whose stored requirement holds `frontline-inactive` is refused against fresh routing, with today's
-          remedy, at terminal producer binding (`ReviewProducerPolicyMismatchError`), at local admission and replay
-          (`assertReservedLocalObligation`), and at the ordinary and successor response replays.
+- _Outcome:_ Activity binds `code-review-author` alone, and the decision, project promotion and both synthetic decisions
+  lose `frontlineAction`; the router no longer adds `frontline-inactive`, while all ten frontline routing reasons stay
+  readable in a stored requirement, a stored approval and a repeated live request. The live admission reader
+  (`core/frontline-admission.ts`) keeps the historical routing shape at its own boundary, since every stored
+  `frontlineAction` and `frontlineReview` sits inside a frontline admission. The frozen activity and decision samples in
+  `review-retained-contracts` drop the two fields, and the response projection test strips the stored action before the
+  narrowed planner reads it.
 
 ### `[ ]` **4.3 The shared error, and `respond` and `reduce` on frontline input — D6, D3**
 
