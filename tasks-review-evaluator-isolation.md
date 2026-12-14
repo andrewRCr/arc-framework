@@ -267,7 +267,7 @@ that text names a work unit, a planned change or "until". The ADR has no package
 
 ## **Phase 5:** Verification
 
-### `[ ]` **5.1 Complete verification** — load and follow `verify-design-unit.md`
+### `[x]` **5.1 Complete verification** — load and follow `verify-design-unit.md`
 
 - _Quality gates:_ The forced merge gate at `eac803011c` passed 23 checks, leaving 5 to CI. CI run `49342583763` at that
   head, dispatched with no diagnostic inputs, passed. The increment check passed.
