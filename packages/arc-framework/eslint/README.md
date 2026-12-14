@@ -31,3 +31,19 @@ the comments before the module's first token, after any shebang. `eslint-plugin-
 exported functions; the plugin's own file-overview rule is not used because it demands an `@file` tag. A module whose
 first statement carries its own doc block passes, since nothing in the comment tells the two apart. Modules and
 exported functions that predate both rules are recorded in `eslint-suppressions.json` as a floor.
+
+`arc/comment-final-period` holds the house comment style's final periods: a comment of one sentence or a fragment ends
+without a period, and one of several sentences ends each paragraph with one. A doc block's description and each of its
+tags are judged apart; consecutive own-line `//` comments form one comment, and a trailing one stands alone. Fenced code
+and list items are fragments, a code span or link never ends a sentence, and a period after `e.g.`, `i.e.`, `etc.` or
+`vs.` ends none. Directive comments, such as `@ts-expect-error`, `eslint-disable` and triple-slash references, are
+skipped. The rule runs only on the files `eslint.config.js` lists as following the style. An area's sweep adds its files
+there and switches on ESLint's `capitalized-comments` for them. To scan other files, name the rule on the command line
+from this directory: `npx eslint --rule '{"arc/comment-final-period": "error"}' <paths>`.
+
+`npm run -s comment-style:check -- <base>`, run from the repository root, checks that a sweep restyles comments and
+nothing else. It compares the working tree with the merge base of `<base>` and HEAD. Code tokens must match, read from
+the parsed syntax tree so text inside a template or regular expression stays code. Directive comments must match
+exactly, and so must a doc block's tag names, types and declared names; its wording may change only in case and final
+periods. A `//` comment may be rewritten. Changed words that name an identifier anywhere in the repository are listed
+for a person to read. The check reads TypeScript and JavaScript only, so shell scripts and Git hooks are checked by hand.
