@@ -46,7 +46,8 @@ reach, since it changed the platform host and the fixes at once.
 
 ## Goals
 
-1. **The suite passes on all three platforms, time limits aside:** on three consecutive nightlies, the run is green
+1. **The suite passes on all three platforms, time limits aside:** on three consecutive single-attempt nightlies, a
+   rerun night passed over (§ 8), the run is green
    on a list that holds only accepted captures (§ 8), and `ci.yml` passes on Linux at each nightly's head.
 2. **The nightly says whether `main` has an unrecorded failure:** every known Windows or macOS failure is an entry
    in a reviewed file, and the nightly is red when any error is neither listed nor part of a time limit.
@@ -140,7 +141,8 @@ An **entry** is one known failure on one platform:
   `text` that no error of its still-failing case contains is reported as unmatched, and leaves only once whoever
   removes it has read why its error is gone. Whoever removes or moves an entry first reads the case's current failure.
 - **A listed case that times out in the run meant to prove its fix** gets one more named-file run on that platform,
-  from a throwaway branch that raises every limit on the case tenfold (two limits can be equal). A pass proves the fix
+  from a throwaway branch that raises every limit on the case tenfold (two limits can be equal), except a limit the
+  test sets as the behavior it checks, as `anchored-sequence.e2e` does. A pass proves the fix
   and removes the entry. Reaching a raised limit is a hang: a defect, and the entry stays for the per-file queue. Any
   other result leaves the entry as it is. The raised limits never reach `main`.
 
@@ -233,6 +235,7 @@ Cases flip between nights: six did on 12-10.
 **The summary** goes to standard output and, in a workflow, to the job summary. It gives:
 
 - totals of failures, time limits and entries, so a green run never reads as a suite with no failures;
+- each time-limit case, by platform, file and name;
 - each red error, with a ready-to-paste entry line where an entry can cover it, and otherwise what must be fixed;
 - listed cases that passed, unmatched entries, and gone entries;
 - every error recorded after a time limit, grouped by its message with paths and numbers masked, keeping a temporary
@@ -260,8 +263,8 @@ Cases flip between nights: six did on 12-10.
     - an unlisted failure in an earlier attempt.
 
   The same tests show what stays green: a failure whose first error is a limit, including one nested in a `cause` or
-  wrapped by `.resolves` (its later errors appear in the summary), a listed case that passed, an unmatched entry, and a
-  gone entry.
+  wrapped by `.resolves` (its later errors appear in the summary), and the summary naming each time-limit case, a hook's
+  and one with no later error included, a listed case that passed, an unmatched entry, and a gone entry.
 
 ### 5. Workflow changes
 
@@ -277,8 +280,11 @@ Cases flip between nights: six did on 12-10.
 - **Workflow contract tests** that pin these jobs (`duration-layout-workflow.test.ts`,
   `review-gate-workflows.test.ts`) move with them.
 - **Named-file runs** (`portability_files`) keep `portability-verdict`; the check reads whole-suite runs.
-- **`portability-verdict`** is unaffected: it reads each artifact's report by file name, and a nightly's artifacts
-  whatever the run's conclusion. A shard job that fails now means its setup, build or upload failed.
+- **`portability-verdict`** reads each artifact's report by file name, and a nightly's artifacts unless the run was
+  cancelled. A shard job that fails now means its setup, build or upload failed. A shard whose runner throws before
+  Vitest's JSON reporter starts (runtime preparation or the lease, `executeVitestSelection`) uploads a record without a
+  report: `portability-verdict` reads that archive as a missing shard, leaving the cases it would compare unattributed
+  with that reason, and its tests read one beside a healthy shard.
 - `store-cross-call-sharing` also edits these workflows' timing jobs; whichever lands second merges.
 
 ### 6. Shared fixes
@@ -339,9 +345,11 @@ order:
 - **Reach includes tests that pass today.** On Windows today the fake never runs and the real program answers. In the
   prototype, where the fakes ran, seven `delivery-position.test.ts` cases that pass on the nightly failed; their cause
   was not traced. The landing run covers them.
-- **Review "unexpected-failure" cases** ("could not resolve exact change-request authority", about 36 in 9 files)
-  start under `fake-program` and are re-read once it lands. Two of their files, `review-fan-out-lifecycle` and
-  `review-status-base-movement`, join `PATH` with `:` in a form the prototype missed, so they were not measured.
+- **Review "unexpected-failure" cases:** each measured night, 36 Windows cases in 9 files fail with that code. The 18
+  in 4 files that say "could not resolve exact change-request authority" start under `fake-program` and are re-read
+  once it lands. The 3 that say `Filename too long` are `8840001d`'s (filesystem limits, below). The other 15 take the
+  cause the trace rules select. `review-fan-out-lifecycle` (10 of those 15) and `review-status-base-movement` (22 other
+  failing cases) join `PATH` with `:` in a form the prototype missed, so they were not measured.
 
 **`real-program`.** Run `validate-links.sh` through `bash`, as `integration/scripts/validate-links.test.ts` does.
 Launch `npm` through execa, which resolves and quotes `npm.cmd`, in place of passing `npm.cmd` to `execFile`, which
@@ -414,7 +422,9 @@ into its directory exit `3221225781`, because they cannot find Git's runtime DLL
   desktop probe of the likely cause, a grandchild process that keeps running in the copy after its parent is killed,
   removed the copy cleanly. The build diagnoses the cause on Windows from one of these cases and fixes it at the helper.
   § 1's landing condition holds it for prepared copies; the verification Errand reads the rest among the errors after a
-  time limit (§ 8).
+  time limit (§ 8). A teardown that removes several roots waits for every removal and reports every failure, so a
+  prepared copy's failed removal never hides behind another root's, as it can today where `delivery-position-suite` and
+  `errand.e2e` remove roots in one `Promise.all`. A test fails the prepared copy's removal second and shows it reported.
 
 **Filesystem limits** take a decision per case under § 10, under `per-file`:
 
@@ -489,7 +499,7 @@ and their failures are on the first list.
     - `primary.ARC` takes none;
     - unclassified sets qualify for the Codex runner only after the re-measure classifies them.
 - **The verification Errand,** last in the queue, confirms Goal 1:
-    - **Pass:** on three consecutive nightlies, the run is green on a list holding only captures it accepts, and a
+    - **Pass:** on three consecutive single-attempt nightlies, the run is green on a list holding only captures it accepts, and a
       `ci.yml` run at each nightly's head passes on Linux. Each Linux run is dispatched with `portability_store_full`
       and no diagnostic input, since without it a ref other than `main` can leave out the three burst suites.
       `store-ref-timing` and `store-ref-projection-timing` also pass on Linux with `ARC_STORE_BURSTS=1` at the last of the
@@ -630,10 +640,11 @@ request.
   moves the entry reads its current failure first.
 - **A second failure inside a message that an entry's `text` matches** is excused until the entry goes. How often is
   unknown.
-- **A hook that fails with no error beside a failing test** in the same suite is not seen: Vitest marks the suite
-  failed for either and records no error for the hook. Loss: the hook's failure waits until the test is fixed, when
-  the suite still fails with no failing test and turns red. Frequency: none seen; it needs a hook that throws an empty
-  `AggregateError`. Route: the test's fix exposes it.
+- **A hook that fails with no error beside another failure on the same task**, a failing child or another error
+  the task records, is not seen: Vitest marks the task failed for either and records no error for the hook. Loss: the
+  hook's failure waits until the other failure is fixed, when the task still fails with no error and turns red.
+  Frequency: none seen; it needs a hook that throws an empty `AggregateError` or an empty array. Route: the other
+  failure's fix exposes it.
 - **An error a test records after a time limit** does not turn the check red until the limit stops firing, which the
   contention unit's limits bring. The summary shows it, and Goal 1's verification reads it.
 - **A listed test that another branch renames** shows the next night as a gone entry and, if it still fails, as one red
@@ -686,7 +697,7 @@ None blocks the build. Two diagnoses are the build's, each with its outcome fixe
 
 - **Removal after a time limit:** the cause of the prepared copies' failed removals (§ 6, `linked-git-file`). § 1 holds
   the landing until none remains.
-- **Review "unexpected-failure" cases:** whether they clear with `fake-program` (§ 6). A case that does not clear
+- **Review "change-request authority" cases:** whether the 18 clear with `fake-program` (§ 6). A case that does not clear
   moves to `per-file` before landing only once its failure no longer matches `fake-program`'s trace.
 
 ## Amendments
