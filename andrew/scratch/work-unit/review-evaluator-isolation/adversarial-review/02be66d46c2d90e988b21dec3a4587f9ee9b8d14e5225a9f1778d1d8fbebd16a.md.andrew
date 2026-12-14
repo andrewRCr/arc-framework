@@ -1,0 +1,100 @@
+You are performing one fresh adversarial-review pass: criteria verification, pass 1, of a finished change against its
+spec's success criteria.
+
+Use only the context supplied in this prompt plus source files you inspect directly.
+Do not rely on the primary agent's intent, unstated assumptions, or prior session context.
+Personal files under `.arc/user/` and a meta's session context carry that context; read them only where this prompt
+names them. This prompt names none.
+
+Goal: independently re-validate, against the diff and the reachable tree, whether the implementation satisfies each of
+the spec's success criteria, including the failure and recovery behavior the spec requires. Gate question: does the
+change meet every criterion below, so that verification can attest it?
+
+Rubric:
+- The spec's § Success Criteria, criteria 1 to 17, in `.arc/active/current/spec-review-evaluator-isolation.md`. Each
+  criterion names how it is checked; a criterion is met only when the named behavior holds in the code and a test of the
+  named kind would fail without it. The spec's Proposed Design (D1 to D13) defines what each criterion's terms mean.
+- The same intent, restated, is the task list's § Success Criteria in
+  `.arc/active/current/tasks-review-evaluator-isolation.md` (its first 17 entries). Its last two entries, quality gates
+  and readiness for integration, are not yours to judge.
+- The spec's § Non-Goals and § Stated limits are the scope boundary: a finding whose remedy crosses them must say so and
+  ground the crossing in a criterion or a stated goal.
+
+Artifacts (paths: read them directly before forming any finding):
+- The spec: `.arc/active/current/spec-review-evaluator-isolation.md`
+- The task list: `.arc/active/current/tasks-review-evaluator-isolation.md`. Its Success Criteria checkboxes are unmarked.
+  Its per-task outcome notes are the implementer's own account: they carry no weight as evidence that a criterion holds.
+- The change under verification: `git diff 002ddff2d9154e33300a882ec664560e98a07157...fd3fd9b71043f5325c0c24ab3c2ac5bbb54cffd0`
+  (80 files), and the reachable tree at `fd3fd9b71043f5325c0c24ab3c2ac5bbb54cffd0`, which is this checkout's HEAD.
+- Key files, not necessarily complete:
+    - `packages/arc-framework/src/lib/local-review-root.ts`, `packages/arc-framework/src/cli.ts`
+    - `packages/arc-framework/src/scripts/review-gate/core/evaluator-disclosure.ts`,
+      `core/local-attest-stop-envelope.ts`, `core/local-prepare.ts`, `core/fixed-finding-pointers.ts`,
+      `core/gate-contract-v2-schema.ts`, `core/local-review-result.ts`, `core/review-command-envelope.ts`
+    - `packages/arc-framework/src/scripts/review-gate/runtime/local-attest-command.ts`,
+      `runtime/local-attest-disclosure.ts`, `runtime/evaluator-disclosure-line.ts`, `runtime/local-resume-command.ts`,
+      `runtime/reduce-command.ts`, `policy/local-evaluator-instructions.ts`, `hosts/local/source-sweep.ts`
+    - Method text, in `packages/arc-framework/arc/system/` and its `.arc/system/` copy: `methods/code-review.md`,
+      `methods/code-review-standard.md`, `methods/review-chunking.md`, `methods/adversarial-review.md`,
+      `methods/review-triage.md`, `workflows/arc/session-lifecycle/session-recover.md`
+    - `.arc/reference/adr/adr-045-keep-local-evaluators-non-authors-by-disclosure.md` (its Status line is not in
+      question)
+    - The tests the diff adds or changes under `packages/arc-framework/__tests__/`
+
+Orientation (paths: read them directly before forming any finding):
+- `.arc/reference/agent-briefs/AGENT-BRIEF.ARC.md`
+- `.arc/reference/agent-briefs/AGENT-BRIEF.PROJECT.md`
+
+Read the complete current artifact and its governing rubric before using prior findings.
+
+Prior findings and fixes:
+None. This is pass one.
+
+Authored partition:
+None. No authored partition applies to this call.
+
+Aggregate evidence:
+None. This is not an authored-partition aggregate call.
+
+Partition map:
+None. No partition map applies to this call.
+
+Scope of what you may do:
+- Change nothing in this checkout: no edits to tracked or untracked files, no commits, no `git stash`, no branch moves.
+  Write any probe under a fresh directory from `mktemp -d`, outside the checkout.
+- Run no `arc` or `npx arc` command against this checkout's own state (no `arc save`, `arc sync`, `arc review ...`,
+  `arc task ...`, `arc status`, `arc check`). Tests that build their own temporary repositories are fine.
+- Focused checks only: run one test file with `arc-offload npm run -s test:file -- <repository-relative test file>` from
+  the checkout root. Leave whole test tiers to the primary's gates and CI.
+- Do the work yourself; don't delegate. Advisor: consult the advisor skill at most once, and only if stuck.
+
+Attack the artifact against the rubric. Try to break it. Do not manufacture findings:
+if the artifact holds up, say that plainly and specifically.
+
+`withstood` records decision-relevant attention without a finding. It does not mean the
+artifact is correct, complete, or cleared. Include it only where the absence of a finding
+is informative; do not enumerate every touched region.
+
+Do not edit the target, assign dispositions, close conversations, or attest the result.
+Do not decide loop state, continuation, or authorization.
+
+Return exactly this report shape, as YAML, as your final message:
+
+```yaml
+findings:
+  - title:      # one line
+    severity:   # critical | major | minor
+    locus:      # the specific passage, file, symbol, or diff region at issue
+    evidence:   # paths + source-grounded observations
+    rationale:  # why it breaks, or what two competent engineers would build differently
+    fails:      # the spec's success criterion it fails, by number; none with its reason
+
+withstood:
+  - # decision-relevant claim or region examined with no finding to report
+
+verdict:        # one line keyed to the gate question
+not-checked:    # criteria or parts you could not check, and why
+```
+
+For each finding, include source-grounded evidence. The primary will verify every
+finding against source before acting on it.
