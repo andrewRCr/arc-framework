@@ -4879,6 +4879,18 @@
 - _Captured during:_ `review-evaluator-isolation`, updating the checkout for `naming-conventions`' landing,
   2026-12-11.
 
+### `[ ]` **Refuse a task capture of a commit another task already holds**
+- _Created:_ `2026-12-14`
+- _Id:_ `714c50f1`
+
+- _Observation:_ `arc task close <ids> --commit <sha>` captures a commit another task has already captured, with no
+  warning, and no verb removes a capture once made. A chained commit-and-close whose commit was refused at message
+  preflight captured the previous task's commit (`0fddfeab94`, Task 2.1.c) for Tasks 2.2.a and 2.2.b; the right commit
+  was added afterwards, but the stray link stays in the store.
+- _Approach:_ Refuse or warn when the named commit is already captured by another task, and consider a way to drop a
+  capture made in error.
+- _Captured during:_ Task 2.2 - `tasks-store-cross-call-sharing.md`
+
 ## Work Unit
 
 ### `[ ]` **Re-derive stub launch from ordinary lifecycle status**
