@@ -12,12 +12,12 @@
 - **Task List:** `tasks-review-evaluator-isolation.md`
 - **Review Rubric:** [none]
 
-- **Current Workflow:** `process-task-loop`
+- **Current Workflow:** `prepare-work-unit`
 - **Last Completed:** [none]
 - **Next Task:** [none]
 - **Blockers:** [none]
 
-- **Next Action:** Finish Remaining Work (5.1's pointer, Phase 4 re-read), then Start Task 5.1 — Complete verification
+- **Next Action:** Run or resume the typed pre-publication review procedure.
 
 - **State at Handoff:** `876e18bd6237c006c56b34429237a2674186985f`
 - **Commit at Handoff:** `703ca286ab73ba210854e8badc997b77692832e6`
