@@ -9,7 +9,7 @@ import { resolveReviewOperationInvocation, ReviewContinuationReferenceError } fr
 /** Select the persisted operation without adding current vehicle or actor requirements. */
 export async function resolveReduceInvocation(options: ReviewInvocationInput, requestInput: unknown): Promise<ReviewInvocationInput> {
   const request = ReduceRequestSchema.parse(requestInput);
-  const input = await resolveReviewOperationInvocation(options, request, "arc review local prepare or arc review frontline resolve");
+  const input = await resolveReviewOperationInvocation(options, request, "arc review local prepare");
   if (!input.store?.capabilities.stateOffBranch || (options.workItem !== undefined && request.operationRef === undefined)) return input;
   try {
     const operations = createReviewCompositionContext(input).family.ports.inFlight;

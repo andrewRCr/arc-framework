@@ -2072,40 +2072,6 @@ reviewCmd
     await (await import("./handlers/review.js")).handleReviewResolve(input ?? "", {}, context);
   }));
 
-const frontlineCmd = reviewCmd
-  .command("frontline")
-  .description("Frontline pre-publication review operations");
-
-frontlineCmd
-  .command("resolve")
-  .description("Resolve explicit change-set facts and one-run intent as JSON")
-  .usage("[file | -] [--schema]")
-  .argument("[input]", "Versioned JSON request file, or - for stdin")
-  .option("--schema", "Print the registered public request schema bundle")
-  .addOption(new Option("--json").hideHelp())
-  .hook("preAction", rejectUnsupportedReviewJson)
-  .action(withInteractionContext({ machineReadable: () => true }, reviewRequestAction("review-frontline-resolve-request",
-    async (input, context) => (await import("./handlers/review.js")).handleReviewFrontlineResolve(input, {}, context))));
-
-frontlineCmd
-  .command("run")
-  .description("Execute one exact-target frontline review as JSON")
-  .usage("[file | -] [--schema]")
-  .argument("[input]", "Versioned JSON request file, or - for stdin")
-  .option("--schema", "Print the registered public request schema bundle")
-  .addOption(new Option("--json").hideHelp())
-  .hook("preAction", rejectUnsupportedReviewJson)
-  .action(withInteractionContext(
-    { machineReadable: true },
-    async (context, input: string | undefined, opts: { schema?: boolean }) => {
-      if (opts.schema === true) {
-        (await import("./handlers/review.js")).handleReviewRequestSchema("review-frontline-run-request", input);
-        return;
-      }
-      await (await import("./handlers/review.js")).handleReviewFrontlineRun(input ?? "", {}, context);
-    },
-  ));
-
 const hostedCmd = reviewCmd
   .command("hosted")
   .description("Hosted pull-request review operations");

@@ -9,7 +9,6 @@ import { ReviewPolicyCommandRequestSchema } from "./policy/review-policy-driver.
 import { ReduceRequestSchema } from "./runtime/reduce-command.js";
 import { RespondRequestSchema } from "./runtime/respond-command.js";
 import { ReviewReadinessRequestSchema } from "./readiness.js";
-import { FrontlineResolveRequestSchema } from "./policy/frontline-command-schema.js";
 import { HostedSettleEnvelopeSchema } from "./hosted/settle.js";
 import { HostedDismissEnvelopeSchema } from "./hosted/dismiss.js";
 import { LocalPrepareRequestSchema } from "./runtime/local-prepare.js";
@@ -26,7 +25,6 @@ export const REVIEW_RESPOND_REQUEST_SCHEMA_ID = "review-respond-request";
 export const REVIEW_HOSTED_REQUEST_REQUEST_SCHEMA_ID = "review-hosted-request-request";
 export const REVIEW_LANE_READ_REQUEST_SCHEMA_ID = "review-lane-read-request";
 export const REVIEW_READINESS_REQUEST_SCHEMA_ID = "review-readiness-request";
-export const REVIEW_FRONTLINE_RESOLVE_REQUEST_SCHEMA_ID = "review-frontline-resolve-request";
 export const REVIEW_HOSTED_SETTLE_REQUEST_SCHEMA_ID = "review-hosted-settle-request";
 export const REVIEW_HOSTED_DISMISS_REQUEST_SCHEMA_ID = "review-hosted-dismiss-request";
 export const REVIEW_LOCAL_PREPARE_REQUEST_SCHEMA_ID = "review-local-prepare-request";
@@ -55,7 +53,6 @@ export function registerReviewRequestCommandSchemas(registry: KernelRegistry): K
     [REVIEW_HOSTED_REQUEST_REQUEST_SCHEMA_ID, HostedRequestEnvelopeSchema],
     [REVIEW_READINESS_REQUEST_SCHEMA_ID, ReviewReadinessRequestSchema],
     [REVIEW_LANE_READ_REQUEST_SCHEMA_ID, ReviewLaneReadRequestSchema],
-    [REVIEW_FRONTLINE_RESOLVE_REQUEST_SCHEMA_ID, FrontlineResolveRequestSchema],
     [REVIEW_HOSTED_SETTLE_REQUEST_SCHEMA_ID, HostedSettleEnvelopeSchema],
     [REVIEW_HOSTED_DISMISS_REQUEST_SCHEMA_ID, HostedDismissEnvelopeSchema],
     [REVIEW_LOCAL_PREPARE_REQUEST_SCHEMA_ID, LocalPrepareRequestSchema],

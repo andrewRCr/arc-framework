@@ -7,7 +7,6 @@ import { readPrePublicationProgress, bindPrePublicationProgress, readAdvancedPre
 import { defaultReviewHandlerBoundary, executeReviewHandler, ReviewCommandInputSchema, reviewCommandInputSchema, type ReviewHandlerBoundary } from "./review-handler.js";
 import { reviewCommandError, type ReviewHandlerErrorPhase } from "./review-handler-errors.js";
 import { rethrowNativeRefusal } from "../lib/store/native-refusal.js";
-import { ReviewVehicleUnresolvedError } from "../lib/store/kinds/review/errors.js";
 export { ReviewCommandInputSchema } from "./review-handler.js";
 import { ProjectIdentityError } from "../lib/store/project-identity.js";
 import { requireNativeReviewDecisionReferences } from "../scripts/review-gate/policy/review-grant-references.js";
@@ -18,11 +17,10 @@ import { createReviewInvocationResolver, resolveReviewInvocation, type ReviewInv
 import { resolveHostedAwaitInvocation, resolveHostedRequestInvocation, retainHostedRequestReference, retainHostedAwaitReference,
   hostedRequestIndexWorkItem, hostedVehicleUnresolved } from "../scripts/review-gate/runtime/hosted-invocation.js";
 import { resolveReviewSourceInvocation } from "../scripts/review-gate/runtime/source-invocation.js";
-import { retainReviewOperationReference, reviewContinuationRequestError, resolveReviewOperationInvocation, ReviewContinuationReferenceError } from "../scripts/review-gate/runtime/continuation-invocation.js";
+import { retainReviewOperationReference, reviewContinuationRequestError, ReviewContinuationReferenceError } from "../scripts/review-gate/runtime/continuation-invocation.js";
 import { resolveNativeOwnerlessReviewPolicy } from "../scripts/review-gate/runtime/review-policy-context.js";
 import { resolveLocalReviewInvocation, resolveLocalReviewResumeInvocation, resolveLocalReviewAttestInvocation, resolveLocalReviewCancelInvocation, resolveReviewPolicyInvocation } from "../scripts/review-gate/runtime/local-review-invocation.js";
 import { resolveReduceInvocation } from "../scripts/review-gate/runtime/reduce-invocation.js";
-import { resolveFrontlineRunInvocation } from "../scripts/review-gate/runtime/frontline-invocation.js";
 import { createReviewCompositionContext } from "../scripts/review-gate/runtime/composition-context.js";
 import { readReviewLane } from "../scripts/review-gate/runtime/lane-read-composition.js";
 import {
@@ -76,12 +74,8 @@ import { SlugSchema } from "../lib/kernel/schema/slug.js";
 import {
   readCandidateRecord,
 } from "../lib/store/kinds/review/candidate/access.js";
-import { readRepositoryCandidateSupersessionChain } from "../lib/store/kinds/review/candidate/history.js";
 import type { Store } from "../lib/store/contract.js";
 import { sameOwner } from "../lib/store/identity.js";
-import type {
-  CandidateSupersessionAncestor,
-} from "../lib/work-unit/candidate-attestation.js";
 import { readAncestry } from "../lib/work-unit/git-decomposition-object-readers.js";
 import { resolveArcRoot } from "../lib/paths.js";
 import {
@@ -94,8 +88,6 @@ import type { SpineRemedy } from "../scripts/integration/spine-refusal.js";
 
 import { resolveReviewActiveWu, resolveNamedReviewWorkUnitInvocation } from "../scripts/review-gate/runtime/review-work-unit.js";
 import {
-  FrontlineResolveEnvelopeSchema,
-  FrontlineRunEnvelopeSchema,
   ReviewChunkingResolveEnvelopeSchema,
   LocalAttestEnvelopeSchema,
   LocalPrepareEnvelopeSchema,
@@ -117,12 +109,6 @@ import {
   type ReviewChunkingResolveCommandRequest,
   type ReviewChunkingResolveRequest,
 } from "../scripts/review-gate/core/review-chunking-command-schema.js";
-import {
-  FrontlineRunCommandRequestSchema,
-  FrontlineRunRequestSchema,
-  type FrontlineRunCommandRequest,
-  type FrontlineRunRequest,
-} from "../scripts/review-gate/core/frontline-run-command-schema.js";
 import { DeliveryBindingLookup } from "../scripts/review-gate/core/delivery-binding-lookup.js";
 import {
   createLocalFrontlineSourcePreferenceReader,
@@ -178,13 +164,6 @@ import {
   bindReviewSourceReference,
 } from "../scripts/review-gate/core/review-source-reference.js";
 import {
-  FrontlineCommandRequestSchema,
-  FrontlineResolveRequestSchema,
-  resolveFrontlineCommand,
-  type FrontlineCommandRequest,
-  type FrontlineResolveRequest,
-} from "../scripts/review-gate/policy/frontline-command.js";
-import {
   LaneSubjectLineageSchema,
   type LaneSubjectLineage,
 } from "../scripts/review-gate/core/lane-admission.js";
@@ -193,11 +172,9 @@ import {
   confirmNonDeliveryIncrementalApplicability,
 } from
   "../scripts/review-gate/policy/local-review-coverage-selection.js";
-import { readLiveErrandClaimId, readLocalReviewLiveContext, corroborateLocalReviewOwner } from
+import { readLiveErrandClaimId, readLocalReviewLiveContext } from
   "../scripts/review-gate/hosts/local/live-context.js";
-import { createNativeFrontlineSkipRecorder } from "../scripts/review-gate/runtime/native-frontline-window.js";
 import { createHostedPassJudgmentContext } from "../scripts/review-gate/runtime/native-hosted-pass-judgments.js";
-import { createNativeFrontlinePassJudgmentResolver } from "../scripts/review-gate/runtime/native-frontline-pass-judgments.js";
 import {
   projectReviewPolicyAttempt,
   ReviewPolicyCommandRequestSchema,
@@ -244,9 +221,7 @@ import { resolveAcceptableDeliveryBaseRefs } from
   "../scripts/review-gate/core/delivery-member-lookup.js";
 import { resolveReviewHeadRef } from "../scripts/review-gate/core/review-subject.js";
 import { readMergeLockSetting } from "../scripts/review-gate/hosts/local/merge-lock-config.js";
-import { FrontlineSourceRegistry } from "../scripts/review-gate/policy/frontline-source.js";
 import { resolveReviewChunkingCommand } from "../scripts/review-gate/policy/review-chunking-command.js";
-import { CODERABBIT_FRONTLINE_REGISTRATION } from "../scripts/review-gate/providers/coderabbit/frontline-execution.js";
 import {
   HostedRequestEnvelopeSchema,
   HostedRequestResultSchema,
@@ -277,7 +252,6 @@ import {
   acknowledgeHostedRequest,
   hostedLaneAttemptId,
   laneContinuationOperationId,
-  readLaneProgressOwner,
   readLaneProgressOwnerVersioned,
   readLaneResponsePerformance,
   readLaneProgress,
@@ -339,12 +313,6 @@ import {
 } from "../scripts/review-gate/hosted/gh-process.js";
 import { CodeRabbitHostedAdapter } from "../scripts/review-gate/hosted/coderabbit.js";
 import { CodexHostedAdapter } from "../scripts/review-gate/hosted/codex.js";
-import { frontlineResolveRemedy, frontlineRetryRemedy } from "../scripts/review-gate/runtime/frontline-retry-remedy.js";
-import { createFrontlineRunDependencies, type CodeRabbitProcessOptions } from "../scripts/review-gate/runtime/frontline-run-composition.js";
-import {
-  FrontlineRunCommandError,
-  runFrontlineReviewCommand,
-} from "../scripts/review-gate/runtime/frontline-run-command.js";
 import { createLocalPrepareDependencies } from "../scripts/review-gate/runtime/local-prepare-composition.js";
 import {
   LocalPrepareRequestSchema,
@@ -398,7 +366,6 @@ import {
 import { createGhChangeRequestResolutionPort } from "../scripts/review-gate/hosts/github/change-request.js";
 import {
   composeDeliveryMemberTarget,
-  assertLocalReviewTargetBase,
   confirmLocalReviewTarget,
   deriveLocalReviewTarget,
   deriveLocalReviewTargetFromCoordinates,
@@ -464,7 +431,6 @@ const REVIEW_JSON_COMMAND_PATHS = [] as const;
 /** Schema-discoverable request boundaries; every review request root is registered. */
 export const REVIEW_PUBLIC_REQUEST_SCHEMA_PATHS = [
   "review changeset resolve",
-  "review frontline run",
   "review resolve",
   "review hosted await",
   "review reduce",
@@ -473,7 +439,6 @@ export const REVIEW_PUBLIC_REQUEST_SCHEMA_PATHS = [
   "review readiness",
   "review lane read",
   "review adversarial record",
-  "review frontline resolve",
   "review hosted settle",
   "review hosted dismiss",
   "review local prepare",
@@ -1370,19 +1335,6 @@ export const reviewCommandInputPolicyDeclarations = [
       },
     )],
   },
-  {
-    commandPath: "review frontline run", aliases: [], sites: [
-      "scripts/review-gate/providers/coderabbit/executable.ts",
-      "scripts/review-gate/providers/coderabbit/process.ts",
-    ].map((file) => declareInteractionSite(
-      { file, kind: "subprocess", callee: "execa", occurrence: 1 },
-      {
-        acquisition: "subprocess", schemaOwnership: "none", cancellation: "not-applicable",
-        automation: { noInput: "same", flags: [], acceptedSyntax: [] },
-        mutationBoundary: "frontline provider subprocess boundary", subprocess: "close-stdin",
-      },
-    )),
-  },
 ] satisfies readonly CommandInputDeclaration[];
 
 export interface ReviewResolveHandlerDependencies {
@@ -1404,9 +1356,7 @@ function errandFrontlineLineage(claimId: string, headSha: string): LaneSubjectLi
 }
 
 /**
- * Read whether the active Errand has closed its opening frontline phase, from the record `frontline resolve` reads.
- * Only a pre-change-request frontline request for an Errand subject consults it; an open change request already
- * closes the phase, and a work unit reaches frontline through its pre-publication request.
+ * Check the active Errand's recorded opening frontline phase for a request without an open change request.
  */
 async function errandFrontlinePhaseClosed(
   request: ReviewPolicyCommandRequest,
@@ -1892,16 +1842,6 @@ export async function handleReviewResolve(
   });
 }
 
-export interface ReviewFrontlineResolveHandlerDependencies {
-  resolveRoot(cwd: string): string | null;
-  readText(source: string): Promise<string>;
-  deriveRequest(request: FrontlineResolveRequest, root: string): Promise<FrontlineCommandRequest>;
-  resolve(request: FrontlineCommandRequest, root: string): Promise<unknown>;
-  write(text: string): void;
-  setExitCode(code: number): void;
-}
-
-
 type HostedReviewHandlerMode =
   | "review-hosted-request"
   | "review-hosted-await"
@@ -2308,284 +2248,6 @@ async function resolveHostedProgressContext(input: ReviewInvocationOptions & {
   };
 }
 
-async function resolveFrontlineSupersessionAncestors(
-  root: string,
-  exec: GitExec,
-  lineage: LaneSubjectLineage,
-  invocation: ReviewInvocationOptions = {},
-): Promise<readonly CandidateSupersessionAncestor[]> {
-  if (lineage.kind !== "candidate") return [];
-  const bound = resolveReviewInvocation({ ...invocation, cwd: root, exec });
-  const live = await readLocalReviewLiveContext({ ...bound, exec, cwd: root });
-  const workUnitId = live.context.workUnit?.identity;
-  if (workUnitId === undefined) {
-    throw new Error("frontline Candidate supersession authority is unavailable");
-  }
-  const record = await readCandidateRecord(root, workUnitId, { exec, store: bound.store, owner: bound.workItem });
-  if (record === null || record.attestation.candidateId !== lineage.candidateId) {
-    throw new Error("frontline Candidate supersession authority is unavailable");
-  }
-  return readRepositoryCandidateSupersessionChain({ ...bound, cwd: root, workUnit: workUnitId, record, exec });
-}
-
-async function deriveFrontlineCommandRequest(
-  request: FrontlineResolveRequest,
-  root: string,
-  exec: GitExec,
-  invocation: ReviewInvocationOptions = {},
-): Promise<FrontlineCommandRequest> {
-  const publisher = new RepositoryGitCommonStatePublisher(exec, root);
-  const repositoryId = await resolveRepositoryIdentity(publisher, undefined, invocation);
-  const target = await deriveLocalReviewTargetFromCoordinates({
-    exec, cwd: root, repositoryId, coordinates: request.target,
-  });
-  await assertLocalReviewTargetBase({ exec, cwd: root, target });
-  return FrontlineCommandRequestSchema.parse({ ...request, target });
-}
-
-class PlannedFrontlineMemberRefreshError extends Error {
-  constructor(readonly workUnitId: string, reason: string) {
-    super(reason);
-  }
-}
-
-async function resolveDeliveryMemberFrontlineLineage(input: ReviewInvocationOptions & {
-  root: string;
-  exec: GitExec;
-  target: FrontlineCommandRequest["target"];
-  vehicle: NonNullable<FrontlineCommandRequest["vehicle"]>;
-  activeWorkUnit: string | null;
-}): Promise<LaneSubjectLineage> {
-  const { root, exec, target, vehicle } = input;
-  if (input.activeWorkUnit !== vehicle.workUnitId) {
-    throw new PlannedFrontlineMemberRefreshError(
-      vehicle.workUnitId,
-      "The owning design unit is no longer active in this checkout.",
-    );
-  }
-  const lookup = new RepositoryDeliveryMemberLookup({ ...input, exec, cwd: root });
-  const settings = (await readConfigSettings(root)).settings;
-  const delivery = await lookup.resolveReservationRecords(vehicle.workUnitId, {
-    status: "established",
-    ref: `refs/heads/${settings["branch.base"]}`,
-  });
-  if (delivery.status === "planned") {
-    const composed = await createPrePublicationCompositionDependencies({ ...input, cwd: root, exec })
-      .readDeliveryReviewTargets(vehicle.workUnitId);
-    const matches = composed.status === "composed" && composed.planId === vehicle.planId
-      ? composed.targets.filter((member) => (
-          sameDeliveryReviewMemberVehicle(member.vehicle, vehicle)
-          && canonicalize(member.target) === canonicalize(target)
-        ))
-      : [];
-    if (matches.length !== 1) {
-      throw new PlannedFrontlineMemberRefreshError(
-        vehicle.workUnitId,
-        composed.status === "refused"
-          ? `Current planned delivery evidence is unavailable (${composed.reason}).`
-          : "The planned delivery member or its exact review target has changed.",
-      );
-    }
-  } else {
-    if (delivery.status === "unavailable" || delivery.status === "absent") {
-      throw new PlannedFrontlineMemberRefreshError(
-        vehicle.workUnitId,
-        "Current delivery plan evidence is unavailable.",
-      );
-    }
-    if (delivery.plan.planId !== vehicle.planId) {
-      throw new Error("frontline delivery-member lineage authority is unavailable");
-    }
-    const targets = await lookup.resolveDischargeTargets(vehicle.workUnitId);
-    const matches = targets.status === "resolved"
-      ? targets.targets.filter((candidate) => (
-          candidate.planId === vehicle.planId
-          && candidate.deliverableId === vehicle.deliverableId
-          && candidate.head === vehicle.head
-          && target.kind === "delivery-member"
-          && target.baseRef === settings["branch.base"]
-          && target.headSha === candidate.head
-          && target.diffBaseSha === candidate.base
-        ))
-      : [];
-    if (matches.length !== 1) {
-      throw new Error("frontline delivery-member lineage authority is unavailable");
-    }
-  }
-  return LaneSubjectLineageSchema.parse({
-    kind: "delivery-member",
-    planId: vehicle.planId,
-    workUnitId: vehicle.workUnitId,
-    deliverableId: vehicle.deliverableId,
-  });
-}
-
-async function resolveCandidateFrontlineLineage(input: ReviewInvocationOptions & {
-  root: string;
-  exec: GitExec;
-  operationStore: ReviewOperationStateStore;
-  workUnit: string;
-  target: FrontlineCommandRequest["target"];
-}) {
-  const { root, exec, operationStore, workUnit, target } = input;
-  const boundary = (await readSubmissionBoundaryVersioned(root, workUnit, { exec, store: input.store, owner: input.workItem })).boundary;
-  if (boundary === null || boundary.workUnit !== workUnit) {
-    throw new Error("frontline Candidate lineage authority is unavailable");
-  }
-  const lineage = LaneSubjectLineageSchema.parse({
-    kind: "candidate",
-    candidateId: boundary.candidateId,
-  });
-  const owner = await readLaneProgressOwner(operationStore, {
-    lane: "frontline",
-    repositoryId: target.repositoryId,
-    headSha: target.headSha,
-    lineage,
-  });
-  if (owner?.attempts.some((attempt) => attempt.outcome === "pending"
-    && attempt.frontline !== undefined
-    && canonicalize(attempt.frontline.admission.target) === canonicalize(target)) === true) {
-    return lineage;
-  }
-  const composition = createPrePublicationCompositionDependencies({ ...input, cwd: root, exec });
-  const candidate = await composition.readCandidate(workUnit);
-  const currentTarget = candidate.status === "current" && candidate.candidateId === boundary.candidateId
-    ? await composition.deriveImmutableTarget(candidate.headSha)
-    : null;
-  if (currentTarget?.status !== "resolved"
-    || canonicalize(currentTarget.target) !== canonicalize(target)) {
-    throw new Error("frontline Candidate target does not match the current Candidate review target");
-  }
-  return lineage;
-}
-
-const FRONTLINE_VEHICLE_UNRESOLVED = "Frontline review needs one work item active at this checkout.";
-
-function defaultFrontlineResolveDependencies(context: InteractionContext, invocation: ReviewHandlerInvocationOptions = {}): ReviewFrontlineResolveHandlerDependencies {
-  const exec = invocation.exec ?? createGitExec(context.subprocess);
-  const invocationFor = createReviewInvocationResolver(exec, invocation);
-  return {
-    ...defaultReviewHandlerBoundary(),
-    deriveRequest: (request, root) => deriveFrontlineCommandRequest(request, root, exec, invocationFor(root)),
-    resolve: async (request, root) => {
-      try {
-        const initial = invocationFor(root);
-        const selectedLive = initial.store.capabilities.stateOffBranch
-          ? await readLocalReviewLiveContext({ ...initial, exec, cwd: root }) : null;
-        const selectedOwner = selectedLive === null ? initial.workItem : corroborateLocalReviewOwner(initial.workItem, selectedLive);
-        if (selectedLive !== null && selectedOwner === undefined) {
-          if (request.vehicle !== undefined) throw new PlannedFrontlineMemberRefreshError(request.vehicle.workUnitId,
-            "The owning design unit is no longer active in this checkout.");
-          throw new ReviewVehicleUnresolvedError(FRONTLINE_VEHICLE_UNRESOLVED);
-        }
-        const bound = selectedLive === null ? initial : { ...initial, workItem: selectedOwner };
-        const { publisher, family } = createReviewCompositionContext({ ...bound, cwd: root, exec });
-        const operationStore = family.ports.inFlight;
-        const dispositionStore = family.ports.dispositions;
-        const result = await resolveFrontlineCommand(request, {
-        preferences: createLocalFrontlineSourcePreferenceReader({
-          cwd: root,
-          exec,
-          readFile: (path) => readFile(path, "utf8"),
-        }),
-        registry: new FrontlineSourceRegistry([CODERABBIT_FRONTLINE_REGISTRATION]),
-        operationStore,
-        recordInitialSkip: createNativeFrontlineSkipRecorder({ ...bound, cwd: root, exec }, operationStore.nativeFacts),
-        resolvePassJudgments: createNativeFrontlinePassJudgmentResolver({ ...bound, cwd: root, exec }, operationStore),
-        withLaneOperationLock: (operationId, action) => withRepositoryReviewOperationLock(
-          exec,
-          root,
-          operationId,
-          10_000,
-          action,
-        ),
-        confirmResponseHeadContinuation: createCandidateResponseHeadContinuationReader({
-          ...bound, cwd: root, exec, dispositionStore, operationStore,
-        }),
-        confirmDispositionSetCurrent: (producerId, dispositionSetId) => confirmCurrentDispositionSet(
-          dispositionStore,
-          producerId,
-          dispositionSetId,
-        ),
-        readSettledFindingsAdvice: settledFrontlineAdviceReader(
-          createRepositoryReviewResultReader(publisher, bound), dispositionStore,
-        ),
-        resolveLineage: async (target, vehicle) => {
-          const live = selectedLive ?? await readLocalReviewLiveContext({ ...bound, exec, cwd: root });
-          if (vehicle !== undefined) {
-            return resolveDeliveryMemberFrontlineLineage({
-              ...bound, root, exec, target, vehicle,
-              activeWorkUnit: live.context.workUnit?.identity ?? null,
-            });
-          }
-          if (live.context.workUnit !== null) {
-            return resolveCandidateFrontlineLineage({
-              ...bound, root, exec, operationStore, workUnit: live.context.workUnit.identity, target,
-            });
-          }
-          if (live.context.errand === null) {
-            throw new ReviewVehicleUnresolvedError(FRONTLINE_VEHICLE_UNRESOLVED);
-          }
-          return errandFrontlineLineage(live.context.errand.claimId, target.headSha);
-        },
-        resolveSupersessionAncestors: (lineage) =>
-          resolveFrontlineSupersessionAncestors(root, exec, lineage, bound),
-        readMaxPasses: async () => Number((await readConfigSettings(root)).settings["review.frontline_max_passes"]),
-        now: () => new Date().toISOString(),
-      });
-        return await retainReviewOperationReference({ ...bound, cwd: root, exec }, result);
-      } catch (error) {
-        if (!(error instanceof PlannedFrontlineMemberRefreshError)) throw error;
-        return FrontlineResolveEnvelopeSchema.parse({
-          schemaVersion: 1,
-          mode: "review-frontline-resolve",
-          diagnostics: [{ code: "planned-member-refresh-required", message: error.message }],
-          state: "stale-target",
-          nextAction: "refresh-pre-publication",
-          payload: {
-            workUnit: error.workUnitId,
-            reason: error.message,
-            command: `arc review pre-publication ${error.workUnitId}`,
-          },
-        });
-      }
-    },
-  };
-}
-
-/**
- * Resolve one explicit frontline request and emit exactly one JSON envelope.
- *
- * @param source - JSON request file, or `-` for standard input.
- * @param overrides - Test-only handler boundary overrides.
- * @returns Resolves after stdout and exit status are assigned.
- */
-export async function handleReviewFrontlineResolve(
-  source: string,
-  overrides: Partial<ReviewFrontlineResolveHandlerDependencies> = {},
-  suppliedContext?: InteractionContext,
-  invocation: ReviewHandlerInvocationOptions = {},
-): Promise<void> {
-  const context = suppliedContext ?? resolveProcessInteractionContext({
-    noInput: false,
-    machineReadable: true,
-    yes: "absent",
-  });
-  const dependencies = { ...defaultFrontlineResolveDependencies(context, invocation), ...overrides };
-  await executeReviewHandler({
-    mode: "review-frontline-resolve",
-    source,
-    remedyFor: frontlineResolveRemedy,
-    requestSchema: FrontlineResolveRequestSchema,
-    resultSchema: FrontlineResolveEnvelopeSchema,
-    dependencies,
-    execute: async (request, root) => dependencies.resolve(
-      await dependencies.deriveRequest(FrontlineResolveRequestSchema.parse(request), root),
-      root,
-    ),
-  });
-}
-
 export interface ReviewChunkingResolveHandlerDependencies {
   resolveRoot(cwd: string): string | null;
   readText(source: string): Promise<string>;
@@ -2681,129 +2343,10 @@ export async function handleReviewChunkingResolve(
   });
 }
 
-export interface ReviewFrontlineRunHandlerDependencies {
-  resolveRoot(cwd: string): string | null;
-  readText(source: string): Promise<string>;
-  deriveRequest(request: FrontlineRunRequest, root: string): Promise<FrontlineRunCommandRequest>;
-  run(request: FrontlineRunCommandRequest, root: string): Promise<unknown>;
-  write(text: string): void;
-  setExitCode(code: number): void;
-}
-
-function defaultFrontlineRunDependencies(context: InteractionContext, invocation: FrontlineReviewHandlerInvocationOptions = {}): ReviewFrontlineRunHandlerDependencies {
-  const exec = invocation.exec ?? createGitExec(context.subprocess);
-  const invocationFor = createReviewInvocationResolver(exec, invocation);
-  return {
-    ...defaultReviewHandlerBoundary(),
-    deriveRequest: async (request, root) => {
-      const initial = { ...invocationFor(root), cwd: root, exec };
-      const bound = request.resolution.state === "ready" ? await resolveReviewOperationInvocation(initial,
-        { operationId: request.resolution.payload.admission.operationId, operationRef: request.resolution.payload.operationRef },
-        "arc review frontline resolve") : initial;
-      const publisher = new RepositoryGitCommonStatePublisher(exec, root);
-      const repositoryId = await resolveRepositoryIdentity(publisher, undefined, bound);
-      const target = await deriveLocalReviewTargetFromCoordinates({
-        exec,
-        cwd: root,
-        repositoryId,
-        coordinates: request.target,
-      });
-      if (request.responseBinding === undefined) {
-        return FrontlineRunCommandRequestSchema.parse({ ...request, target });
-      }
-      const selected = await resolveFrontlineRunInvocation({ ...invocationFor(root), cwd: root, exec },
-        { target, resolution: request.resolution });
-      const composition = createPrePublicationCompositionDependencies(selected);
-      const [candidate, delivery, candidateTarget] = await Promise.all([
-        composition.readCandidate(request.responseBinding.candidate.workUnit),
-        composition.readDeliveryReviewTargets(request.responseBinding.candidate.workUnit),
-        composition.deriveImmutableTarget(request.responseBinding.candidate.head),
-      ]);
-      const matchingMember = delivery.status === "composed"
-        ? delivery.targets.filter((member) => (
-            canonicalize(member.target) === canonicalize(target)
-            && sameDeliveryReviewMemberVehicle(member.vehicle, request.responseBinding?.deliveryMember)
-          ))
-        : [];
-      if (candidate.status !== "current"
-        || candidate.candidateId !== request.responseBinding.candidate.candidateId
-        || candidate.headSha !== request.responseBinding.candidate.head
-        || candidateTarget.status !== "resolved"
-        || candidateTarget.target.kind !== "change-set"
-        || candidateTarget.target.headSha !== candidate.headSha
-        || matchingMember.length !== 1) {
-        throw new FrontlineRunCommandError(
-          "Frontline response binding does not match the current Candidate and private delivery plan.",
-        );
-      }
-      const member = matchingMember[0];
-      if (member === undefined) throw new FrontlineRunCommandError("Frontline response binding is ambiguous.");
-      return FrontlineRunCommandRequestSchema.parse({
-        ...request,
-        target,
-        responseBinding: {
-          candidate: {
-            workUnit: request.responseBinding.candidate.workUnit,
-            candidateId: candidate.candidateId,
-            target: candidateTarget.target,
-          },
-          deliveryMember: member.vehicle,
-        },
-      });
-    },
-    run: async (request, root) => {
-      const input = await resolveFrontlineRunInvocation({ ...invocationFor(root), exec, cwd: root }, request);
-      const result = await runFrontlineReviewCommand(request, createFrontlineRunDependencies({
-        ...input, interaction: context.subprocess, codeRabbit: invocation.codeRabbit,
-      }));
-      return retainReviewOperationReference(input, result);
-    },
-  };
-}
-
-/**
- * Execute one exact-target frontline review and emit exactly one JSON envelope.
- *
- * @param source - JSON request file, or `-` for standard input.
- * @param overrides - Test-only handler boundary overrides.
- * @param suppliedContext - Adapter-resolved interaction and subprocess policy.
- * @returns Resolves after stdout and exit status are assigned.
- */
-export async function handleReviewFrontlineRun(
-  source: string,
-  overrides: Partial<ReviewFrontlineRunHandlerDependencies> = {},
-  suppliedContext?: InteractionContext,
-  invocation: FrontlineReviewHandlerInvocationOptions = {},
-): Promise<void> {
-  const context = suppliedContext ?? resolveProcessInteractionContext({
-    noInput: false,
-    machineReadable: true,
-    yes: "absent",
-  });
-  const dependencies = { ...defaultFrontlineRunDependencies(context, invocation), ...overrides };
-  await executeReviewHandler({
-    mode: "review-frontline-run",
-    source,
-    requestSchema: FrontlineRunRequestSchema,
-    resultSchema: FrontlineRunEnvelopeSchema,
-    dependencies,
-    remedyFor: frontlineRetryRemedy,
-    execute: async (request, root) => dependencies.run(
-      await dependencies.deriveRequest(FrontlineRunRequestSchema.parse(request), root),
-      root,
-    ),
-  });
-}
-
 export { handleReviewRequestSchema, type ReviewPublicRequestSchemaId } from "./review-request-schema.js";
 
 /** Operational authority and optional external Git boundaries for review handlers. */
 interface ReviewHandlerInvocationOptions extends ReviewInvocationOptions { exec?: GitExec; rawGit?: RawGitExec }
-
-/** External CodeRabbit process seams for the default frontline handler. */
-interface FrontlineReviewHandlerInvocationOptions extends ReviewHandlerInvocationOptions {
-  codeRabbit?: CodeRabbitProcessOptions;
-}
 
 /** Originating checkout and GitHub process boundaries for hosted handlers. */
 interface HostedReviewHandlerInvocationOptions extends ReviewHandlerInvocationOptions {

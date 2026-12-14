@@ -12,8 +12,7 @@ import { HostedAwaitCommandResultSchema } from "../hosted/await.js";
 import { HostedSettleResultSchema } from "../hosted/settle.js";
 import { HostedDismissResultSchema } from "../hosted/dismiss.js";
 import {
-  FrontlineResolveEnvelopeSchema, ReviewChunkingResolveEnvelopeSchema,
-  FrontlineRunEnvelopeSchema,
+  ReviewChunkingResolveEnvelopeSchema,
   LocalPrepareEnvelopeSchema, LocalAttestEnvelopeSchema, RespondEnvelopeSchema,
   ReduceEnvelopeSchema, LocalResumeEnvelopeSchema, ReviewCommandErrorEnvelopeSchema,
 } from "./review-command-envelope.js";
@@ -25,9 +24,7 @@ export function registerReviewCommandEnvelopeSchemas(registry: KernelRegistry): 
     ["review-lane-read-envelope", ReviewLaneReadEnvelopeSchema],
     ["review-adversarial-record-envelope", ReviewAdversarialRecordEnvelopeSchema],
     ["review-resolve-envelope", ReviewResolveEnvelopeSchema],
-    ["review-frontline-resolve-envelope", FrontlineResolveEnvelopeSchema],
     ["review-chunking-resolve-envelope", ReviewChunkingResolveEnvelopeSchema],
-    ["review-frontline-run-envelope", FrontlineRunEnvelopeSchema],
     ["review-local-prepare-envelope", LocalPrepareEnvelopeSchema],
     ["review-local-attest-envelope", LocalAttestEnvelopeSchema],
     ["review-local-cancel-envelope", LocalCancelEnvelopeSchema],

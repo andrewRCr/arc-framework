@@ -229,7 +229,7 @@ describe("repository command-input inventory", () => {
   it("routes review resolve-family JSON commands under a constant machine-mode policy", () => {
     for (const path of [
       "review resolve", "review merge-method resolve", "review checks await",
-      "review readiness", "review frontline resolve", "review changeset resolve",
+      "review readiness", "review changeset resolve",
     ]) {
       const command = snapshot.source.commands.find((entry) => entry.path === path);
       expect(command?.action?.interactionContext, path).toBe(true);
@@ -291,12 +291,6 @@ describe("repository command-input inventory", () => {
       .map((command) => command.path);
 
     expect(bypasses).toEqual([]);
-  });
-
-  it("routes the close-stdin frontline provider through the interaction-context adapter", () => {
-    const command = snapshot.source.commands.find((entry) => entry.path === "review frontline run");
-
-    expect(command?.action?.interactionContext).toBe(true);
   });
 
   it("classifies runner protocol stdin independently of terminal input for every check form", () => {

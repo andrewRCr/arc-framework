@@ -1,56 +1,10 @@
-/** Immutable skip decisions close the selected vehicle's opening frontline window. */
-import { resolveIdentity } from "../../../lib/git/identity.js";
-import { readCandidateRecord } from "../../../lib/store/kinds/review/candidate/access.js";
-import { ReviewDecisionSchema } from "../../../lib/store/kinds/review/decision/schema.js";
+/** Read a vehicle’s recorded opening-window decisions and bounded follow-up authority. */
 import { reviewDecisionKey } from "../../../lib/store/kinds/review/decision/key.js";
 import { laneSubjectOwnerMatches, type LaneSubjectLineage } from "../core/lane-admission.js";
 import type { NativeReviewFactPorts } from "../core/ports.js";
-import type { ReviewInvocationInput } from "./invocation.js";
-import type { ReviewTarget } from "../core/gate-contract-v2-schema.js";
 import type { ConfirmResponseHeadContinuation } from "../core/response-head-continuation.js";
 import { reviewFactListingError } from "../../../lib/store/kinds/review/fact-access.js";
-import { requireReviewWorkItem } from "../../../lib/store/kinds/review/access-shared.js";
 import { readNativeApprovedFixPassJudgment } from "./native-approved-fix-pass.js";
-
-/** Bind the native skip writer only when this invocation selected native facts. */
-export function createNativeFrontlineSkipRecorder(invocation: ReviewInvocationInput, facts?: NativeReviewFactPorts):
-  ((lineage: LaneSubjectLineage, target: ReviewTarget) => Promise<void>) | undefined {
-  if (facts === undefined) return undefined;
-  return (lineage, target) => recordNativeFrontlineSkip({ invocation, facts, lineage,
-    repositoryId: target.repositoryId, headSha: target.headSha, targetDigest: target.targetId, now: new Date().toISOString() });
-}
-
-/** Record the actual selected subject and active identity without adding owner authorization. */
-export async function recordNativeFrontlineSkip(input: {
-  invocation: ReviewInvocationInput;
-  facts: NativeReviewFactPorts;
-  repositoryId: string;
-  lineage: LaneSubjectLineage;
-  headSha: string;
-  targetDigest?: string;
-  now: string;
-}): Promise<void> {
-  if (await input.facts.readProjectId() !== input.repositoryId) {
-    throw new Error("Restore the review subject's project identity before recording its frontline skip.");
-  }
-  const decidedBy = await resolveIdentity({ exec: (command, args, options) =>
-    input.invocation.exec(command, args, { ...options, cwd: input.invocation.cwd }) });
-  let subjectDigest = input.targetDigest;
-  if (input.lineage.kind === "candidate") {
-    const owner = requireReviewWorkItem(input.invocation.workItem, "A native frontline skip");
-    const candidate = await readCandidateRecord(input.invocation.cwd, owner.name, {
-      ...input.invocation, owner,
-    });
-    if (candidate?.attestation.candidateId !== input.lineage.candidateId) {
-      throw new Error("Restore the selected Candidate before recording its frontline skip.");
-    }
-    subjectDigest = candidate.subject.subjectDigest;
-  }
-  if (subjectDigest === undefined) throw new Error("Resolve the review target before recording its frontline skip.");
-  const value = ReviewDecisionSchema.parse({ schemaVersion: 1, lane: "frontline", choice: { kind: "lane-skip" },
-    subject: { lineage: input.lineage, headSha: input.headSha, subjectDigest }, decidedBy, decidedAt: input.now, basis: null });
-  if (await input.facts.decisions.read(reviewDecisionKey(value)) === null) await input.facts.decisions.create(value);
-}
 
 /** Read complete selected-owner decisions across the supplied validated lineage reach. */
 export async function nativeFrontlineWindowSkipped(facts: NativeReviewFactPorts, input: {

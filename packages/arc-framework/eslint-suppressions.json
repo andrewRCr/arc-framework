@@ -367,7 +367,7 @@
       "count": 5
     },
     "sonarjs/cognitive-complexity": {
-      "count": 5
+      "count": 4
     }
   },
   "src/handlers/start.ts": {
@@ -2194,11 +2194,6 @@
       "count": 1
     }
   },
-  "src/scripts/review-gate/policy/frontline-operation.ts": {
-    "sonarjs/cognitive-complexity": {
-      "count": 1
-    }
-  },
   "src/scripts/review-gate/policy/frontline-phase.ts": {
     "jsdoc/require-jsdoc": {
       "count": 1
@@ -2291,16 +2286,6 @@
       "count": 2
     }
   },
-  "src/scripts/review-gate/providers/coderabbit/frontline-agent.ts": {
-    "sonarjs/cognitive-complexity": {
-      "count": 1
-    }
-  },
-  "src/scripts/review-gate/providers/coderabbit/frontline-execution.ts": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
   "src/scripts/review-gate/readiness.ts": {
     "arc/store-raw-state": {
       "count": 1
@@ -2309,11 +2294,6 @@
       "count": 4
     },
     "sonarjs/cognitive-complexity": {
-      "count": 1
-    }
-  },
-  "src/scripts/review-gate/runtime/frontline-run-command.ts": {
-    "max-lines-per-function": {
       "count": 1
     }
   },

@@ -1,14 +1,16 @@
-/** Actual admitted frontline execution over portable facts and checkout-local pending storage. */
+/** Stored frontline producer facts for history and response reads. */
 import { createReviewHarness } from "../helpers/store/review-harness.js";
 import { createReviewCheckout } from "../helpers/store/review-checkout.js";
 import { createFrontlineMappingFixture } from "./review-mapping.js";
 import { RepositoryGitCommonStatePublisher } from "../../src/lib/git-common-state.js";
-import { recordLaneAttempt } from "../../src/scripts/review-gate/lane-progress.js";
-import { executeFrontlineRun } from "../../src/scripts/review-gate/policy/frontline-operation.js";
-import type { CanonicalDigest } from "../../src/lib/kernel/index.js";
+import { canonicalDigest, type CanonicalDigest } from "../../src/lib/kernel/index.js";
 import { bindNativeReviewPorts } from "../helpers/store/native-review-ports.js";
+import { frontlineOutcome, frontlineOutcomeFromFixture } from "./review-outcome.js";
+import { ReviewOutcomeSchema } from "../../src/lib/store/kinds/review/outcome/schema.js";
+import { createNativeConditionalAdmissionFixture } from "./native-conditional-pass.js";
+import { frontlineCleanOutcome } from "./stored-frontline/outcomes-and-decisions.js";
 
-export async function nativeFrontlineReview(result: "clean" | "findings" = "findings", boundCandidateId?: CanonicalDigest) {
+export async function seedNativeFrontlineOutcome(result: "clean" | "findings" = "findings", boundCandidateId?: CanonicalDigest) {
   const h = createReviewHarness(), projectId = "123e4567-e89b-42d3-a456-426614174099";
   await h.seedProject(projectId);
   const primary = await h.seedMeta("example"), checkout = await createReviewCheckout(h);
@@ -16,26 +18,22 @@ export async function nativeFrontlineReview(result: "clean" | "findings" = "find
     const publisher = new RepositoryGitCommonStatePublisher(checkout.exec, checkout.cwd);
     const ports = bindNativeReviewPorts({ store: h.store, owner: primary.reference.owner,
       publisher, projectId: h.projectId });
-    const { inFlight: operations, outcomes } = ports;
     const { fixture } = await createFrontlineMappingFixture(projectId, result, boundCandidateId);
-    const { admission } = fixture;
-    await recordLaneAttempt(operations, { lane: "frontline", repositoryId: projectId, changeRequestId: null,
-      headSha: admission.target.headSha, lineage: admission.lineage, logicalPass: admission.logicalPass,
-      retryGeneration: admission.retryGeneration, attemptId: admission.operationId,
-      sourceId: fixture.outcomeRecord.sourceIdentity, outcome: "pending", consumedPass: false,
-      frontline: { admission, effectiveCoverage: null }, now: "2026-10-20T12:00:00Z" });
-    return { ...checkout, primary, publisher, outcomes, operations, fixture, ports };
+    const outcome = ReviewOutcomeSchema.parse(result === "clean"
+      ? JSON.parse(frontlineCleanOutcome.bytes) as unknown
+      : frontlineOutcomeFromFixture(fixture));
+    await ports.outcomes.create(outcome);
+    return { ...checkout, primary, fixture, ports, outcome };
   } catch (error) { await checkout.cleanup(); throw error; }
 }
 
-/** Complete a stored frontline run through the run command's immutable outcome writer. */
-export async function completeNativeFrontlineReview(h: Awaited<ReturnType<typeof nativeFrontlineReview>>) {
-  const { admission, outcomeRecord } = h.fixture;
-  await executeFrontlineRun({ operationStore: h.operations, outcomes: h.outcomes,
-    withOperationLock: async (_id, _wait, action) => action(),
-    execute: async () => ({ outcome: outcomeRecord.outcome, executableIdentity: outcomeRecord.executableIdentity }),
-    now: () => "2026-10-20T12:01:00Z" }, { admission, responseBinding: outcomeRecord.responseBinding, lockWaitMs: 1 });
-  const stored = await h.outcomes.read(admission.operationId);
-  if (stored === null) throw new Error("Expected the completed frontline outcome");
-  return stored.value;
+export async function seedFrontlineConditionalWindow(perform: boolean) {
+  return createNativeConditionalAdmissionFixture("frontline", perform,
+    { kind: "candidate", candidateId: canonicalDigest({ candidate: "conditional-review" }) }, 1);
+}
+
+export async function seedCompletedFrontlinePass(h: Awaited<ReturnType<typeof seedFrontlineConditionalWindow>>) {
+  const outcome = ReviewOutcomeSchema.parse({ ...frontlineOutcome({ target: h.target, lineage: h.f.outcome.lineage,
+    logicalPass: h.f.input.capture.nextPass }), admittedBy: h.authorizationId });
+  await h.f.input.outcomes.create(outcome);
 }

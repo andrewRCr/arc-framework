@@ -24,13 +24,12 @@ export function reviewContinuationRequestError(mode: string, error: unknown, req
   if (!requestPhase) return error;
   const producers: Partial<Record<string, string>> = {
     "review-hosted-settle": "arc review hosted await",
-    "review-respond": "the matching local attest/resume, frontline run, hosted await, or reduce command",
+    "review-respond": "the matching local attest/resume, hosted await, or reduce command",
     "review-hosted-await": "arc review hosted request",
-    "review-frontline-run": "arc review frontline resolve",
     "review-local-resume": "arc review local prepare",
     "review-local-attest": "arc review local prepare",
     "review-local-cancel": "arc review local prepare",
-    "review-reduce": "arc review local prepare or arc review frontline resolve",
+    "review-reduce": "arc review local prepare",
   };
   const producer = producers[mode];
   const sourceReferences = mode === "review-respond" || mode === "review-hosted-settle";

@@ -38,6 +38,12 @@ const DORMANT_EMITTED_COMMANDS = [
   "lib/work-unit/verbs/archive.ts:249: arc user close",
 ];
 
+const BOUNDARY_ACTION_SOURCE = "scripts/review-gate/policy/integration-boundary-locus-shared.ts";
+const SAVED_ACTION_COMPARISONS: Readonly<Record<string, string>> = {
+  // This comparison reads the resolver command as stored in a publication boundary.
+  [BOUNDARY_ACTION_SOURCE]: 'const resolvesFrontline = action.command === "arc review frontline resolve -";',
+};
+
 function referenceSection(content: string, heading: string): string {
   return content.split(/^#{2,3} /mu).find((part) => part.startsWith(`${heading}\n`)) ?? "";
 }
@@ -176,6 +182,21 @@ function resolveCommandPath(
   return null;
 }
 
+function unregisteredEmittedCommands(
+  file: string,
+  invocations: ReturnType<typeof emittedInvocations>,
+  sourceText: string,
+  registered: ReadonlySet<string>,
+  operandCommands: ReadonlySet<string> = new Set(),
+): string[] {
+  const comparison = SAVED_ACTION_COMPARISONS[file];
+  const lines = comparison === undefined ? [] : sourceText.split("\n");
+  return invocations
+    .filter((invocation) => resolveCommandPath(invocation.words, registered, operandCommands) === null)
+    .filter(({ lineNumber }) => comparison === undefined || lines[lineNumber - 1]?.trim() !== comparison)
+    .map((invocation) => `${file}:${invocation.lineNumber}: ${invocation.line}`);
+}
+
 describe("documented command surface", () => {
   let registered!: ReadonlySet<string>;
   let operandCommands!: ReadonlySet<string>;
@@ -253,16 +274,15 @@ describe("documented command surface", () => {
   });
 
   it("registers emitted corrective commands", () => {
-    const emitted = Object.entries(sourceFiles)
-      .flatMap(([file, text]) => emittedInvocations(text).map((invocation) => ({ file, invocation })));
+    const scanned = Object.entries(sourceFiles)
+      .map(([file, sourceText]) => ({ file, sourceText, invocations: emittedInvocations(sourceText) }));
     // The scan is derived, so an over-tight filter would pass by finding nothing. The Candidate
     // spine's own next actions are the fixed point that proves it still sees emitted commands.
-    expect(emitted.map(({ invocation }) => invocation.line))
+    expect(scanned.flatMap(({ invocations }) => invocations.map(({ line }) => line)))
       .toEqual(expect.arrayContaining(["arc review pre-publication", "arc publish", "arc attest"]));
 
-    const unregistered = emitted
-      .filter(({ invocation }) => resolveCommandPath(invocation.words, registered, operandCommands) === null)
-      .map(({ file, invocation }) => `${file}:${invocation.lineNumber}: ${invocation.line}`);
+    const unregistered = scanned.flatMap(({ file, sourceText, invocations }) =>
+      unregisteredEmittedCommands(file, invocations, sourceText, registered, operandCommands));
 
     expect(unregistered.sort()).toEqual([...DORMANT_EMITTED_COMMANDS].sort());
   });
@@ -302,6 +322,20 @@ describe("documented command surface", () => {
     const [emitted] = emittedInvocations('const remedy = { argv: ["arc", "not-registered"] };');
 
     expect(resolveCommandPath(emitted?.words ?? [], new Set(["review", "status"]))).toBeNull();
+  });
+
+  it("accepts a saved resolver action comparison when its command is unregistered", () => {
+    const comparison = 'const resolvesFrontline = action.command === "arc review frontline resolve -";';
+
+    expect(unregisteredEmittedCommands(BOUNDARY_ACTION_SOURCE, emittedInvocations(comparison), comparison, new Set(["review"])))
+      .toEqual([]);
+  });
+
+  it("rejects a retired resolver command emitted from the boundary module", () => {
+    const remedy = 'const remedy = { command: "arc review frontline resolve -" };';
+
+    expect(unregisteredEmittedCommands(BOUNDARY_ACTION_SOURCE, emittedInvocations(remedy), remedy, new Set(["review"])))
+      .toEqual([`${BOUNDARY_ACTION_SOURCE}:1: arc review frontline resolve`]);
   });
 
   it("refuses a documented subcommand whose surviving parent group is all that registers", () => {

@@ -20,8 +20,9 @@ export function createFrontlineFixture(target: ReviewTarget = createReviewTarget
   baseRef: "main", diffBaseSha: "a".repeat(40), diffBaseTree: "b".repeat(40),
   headSha: "c".repeat(40), headTree: "d".repeat(40),
 }), options: { lineage?: LaneSubjectLineage; findings?: readonly NormalizedReviewFinding[];
-  responseBinding?: BoundFrontlineResponseBinding; maxPasses?: number } = {}) {
+  responseBinding?: BoundFrontlineResponseBinding; maxPasses?: number; logicalPass?: number } = {}) {
   const maxPasses = options.maxPasses ?? 2;
+  const logicalPass = options.logicalPass ?? 1;
   const source = { sourceId: "coderabbit-cli", kind: "command" as const, executable: "reviewer", argv: ["--plain"] };
   const lineage = options.lineage ?? { kind: "head-bound" as const, vehicleKind: "review-target" as const,
     vehicleIdentity: target.targetId, headSha: target.headSha };
@@ -33,9 +34,9 @@ export function createFrontlineFixture(target: ReviewTarget = createReviewTarget
     routing: { facts, decision: reduceReviewRouting(facts) },
     frontlineReview: { schemaVersion: 1, semanticsVersion: "frontline-review/v1", action: "attempt",
       reasons: ["routine-code"], source, maxPasses, promptText: "Review the complete target." },
-    logicalPass: 1, retryGeneration: 0, maxPasses });
+    logicalPass, retryGeneration: 0, maxPasses });
   const outcome = normalizeFrontlineOutcome({ providerResult: options.findings === undefined ? { kind: "clean" }
-    : { kind: "findings", findings: options.findings.map((finding, index) => ({ ...finding, sourceOrdinal: index + 1 })) }, source, target, pass: 1, maxPasses });
+    : { kind: "findings", findings: options.findings.map((finding, index) => ({ ...finding, sourceOrdinal: index + 1 })) }, source, target, pass: logicalPass, maxPasses });
   const outcomeRecord = createFrontlineOutcomeRecord({ schemaVersion: 1, semanticsVersion: "review-advisory/v1",
     repositoryId: target.repositoryId, operationId: admission.operationId, sourceIdentity: source.sourceId,
     executableIdentity: { digest: canonicalDigest({ executable: source.executable }), qualifiedVersion: "reviewer/1.0.0" },
@@ -43,13 +44,13 @@ export function createFrontlineFixture(target: ReviewTarget = createReviewTarget
   const run = FrontlineRunStateSchema.parse({ schemaVersion: 1, semanticsVersion: "review-operation/v1",
     operationId: admission.operationId, updatedAt: "2026-10-13T00:00:00Z", kind: "frontline-run",
     repositoryId: target.repositoryId, targetId: target.targetId, sourceIdentity: source.sourceId, lineage,
-    logicalPass: 1, retryGeneration: 0, outcome: outcome.outcome, policyVersion: admission.policyVersion,
+    logicalPass, retryGeneration: 0, outcome: outcome.outcome, policyVersion: admission.policyVersion,
     sourceBindingId: computeFrontlineSourceBindingId(source, options.responseBinding),
     ...(options.responseBinding === undefined ? {} : { responseBinding: options.responseBinding }) });
   const lane = LaneProgressStateSchema.parse({ schemaVersion: 1, semanticsVersion: "review-operation/v1",
     operationId: "lane-progress-frontline", updatedAt: "2026-10-13T00:01:00Z", kind: "lane-progress",
     lane: "frontline", repositoryId: target.repositoryId, lineage, completedPasses: 1,
-    attempts: [{ attemptId: admission.operationId, logicalPass: 1, retryGeneration: 0, changeRequestId: null,
+    attempts: [{ attemptId: admission.operationId, logicalPass, retryGeneration: 0, changeRequestId: null,
       headSha: target.headSha, terminalProducer: true, sourceId: source.sourceId, outcome: outcome.outcome,
       frontline: { admission, effectiveCoverage: "complete" } }] });
   const reader = new LocalReviewResultReader({

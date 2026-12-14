@@ -1,6 +1,6 @@
 /** Portable frontline results retain original approval identities without launch coordinates. */
 import { expect, it, onTestFinished } from "vitest";
-import { completeNativeFrontlineReview, nativeFrontlineReview } from "../../../../../fixtures/native-frontline-review.js";
+import { seedNativeFrontlineOutcome } from "../../../../../fixtures/native-frontline-review.js";
 import { approvedRecord } from "../../../../../fixtures/review-response-proof.js";
 import { createNativeReviewApprovalEvidence, publishNativeReviewApproval } from
   "../../../../../../src/scripts/review-gate/runtime/native-review-approval.js";
@@ -14,10 +14,9 @@ import { createReviewTarget } from "../../../../../../src/scripts/review-gate/co
 import { FrontlineExecutionOutcomeSchema } from "../../../../../../src/scripts/review-gate/policy/frontline-outcome.js";
 
 async function portableFrontline(result: "clean" | "findings" = "findings") {
-  const h = await nativeFrontlineReview(result);
+  const h = await seedNativeFrontlineOutcome(result);
   onTestFinished(h.cleanup);
-  const { primary, fixture, ports } = h;
-  const outcome = await completeNativeFrontlineReview(h);
+  const { primary, fixture, ports, outcome } = h;
   const original = await fixture.reader.readResult(fixture.admission.operationId);
   if (result === "findings") {
     const approved = approvedRecord(original, [{ sourceVerification: "verified", verifiedSeverity: "minor", disposition: "defer" }]);
@@ -78,12 +77,12 @@ it("retains the bounded material-fix follow-up decision over a portable outcome"
 });
 
 it("reads a clean portable frontline verdict while keeping it unusable as an execution outcome", async () => {
-  const { h, original, evidence, responses } = await portableFrontline("clean");
-  const result = await new StoredReviewResultReader({ responses, readProjectId: h.projectId }).readResult(original.producerId);
-  expect(result).toMatchObject({ kind: "frontline", producerId: original.producerId, originalOutcome: "clean",
-    resultDigest: original.resultDigest, findings: [] });
-  if (result.kind !== "frontline" || original.kind !== "frontline") throw new Error("Expected clean frontline results");
-  expect(FrontlineExecutionOutcomeSchema.safeParse(original.outcome).success).toBe(true);
+  const h = await seedNativeFrontlineOutcome("clean");
+  onTestFinished(h.cleanup);
+  const { evidence, responses } = h.ports;
+  const result = await new StoredReviewResultReader({ responses, readProjectId: h.projectId }).readResult(h.outcome.attemptId);
+  expect(result).toMatchObject({ kind: "frontline", producerId: h.outcome.attemptId, originalOutcome: "clean", findings: [] });
+  if (result.kind !== "frontline") throw new Error("Expected a clean frontline result");
   expect(FrontlineExecutionOutcomeSchema.safeParse(result.outcome).success).toBe(false);
   expect(await evidence.readDispositionRecord(result.producerId)).toBeNull();
   expect(projectFrontlineFollowUpAdvice({ outcome: result.outcome })).toEqual({ action: "stop", reason: "outcome-clean" });

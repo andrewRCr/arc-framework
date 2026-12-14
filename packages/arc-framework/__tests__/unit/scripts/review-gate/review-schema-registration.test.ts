@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 
 import { describe, expect, it } from "vitest";
-import { assertSchemaAccepts, assertSchemaRefuses } from "../../../helpers/schema-assertion.js";
+import { assertSchemaRefuses } from "../../../helpers/schema-assertion.js";
 import { z } from "zod";
 
 import {
@@ -13,8 +13,6 @@ import {
 import {
   createReviewTarget,
 } from "../../../../src/scripts/review-gate/core/gate-contract-v2.js";
-import { FrontlineRunRequestSchema } from
-  "../../../../src/scripts/review-gate/core/frontline-run-command-schema.js";
 import { ReviewChunkingResolveRequestSchema } from
   "../../../../src/scripts/review-gate/core/review-chunking-command-schema.js";
 import {
@@ -23,8 +21,6 @@ import {
 import {
   assertReviewDurableRecordInventory,
 } from "../../../../src/scripts/review-gate/core/schema-inventory.js";
-import { reduceReviewRouting } from
-  "../../../../src/scripts/review-gate/policy/routing.js";
 
 const kernelIdentities = [
   "priority",
@@ -55,7 +51,6 @@ const reviewIdentities = [
   "frontline-outcome-digest-preimage",
   "frontline-outcome-record",
   "frontline-phase-state",
-  "review-frontline-run-request",
   "frontline-run-state",
   "lane-progress-state",
   "local-review-policy-binding",
@@ -80,9 +75,6 @@ const reviewIdentities = [
   "review-chunking-resolve-request",
   "review-change-request-resolve-result",
   "review-checks-await-result",
-  "review-frontline-resolve-envelope",
-  "review-frontline-resolve-request",
-  "review-frontline-run-envelope",
   "review-hosted-await-envelope",
   "review-hosted-await-request",
   "review-hosted-dismiss-envelope",
@@ -266,110 +258,6 @@ describe("review schema registration", () => {
       schemaVersion: 1,
       target,
     });
-  });
-
-  it("registers only caller-held coordinates for the two public exact-target requests", () => {
-    const registry = createKernelRegistry();
-    registerReviewDomainSchemas(registry);
-    const frontlineResolve = registry.get("review-frontline-resolve-request");
-    if (frontlineResolve === undefined) {
-      throw new Error("expected review-frontline-resolve-request to be registered");
-    }
-    const coordinates = {
-      kind: "change-set" as const,
-      baseRef: "main",
-      diffBaseSha: "a".repeat(40),
-      headSha: "c".repeat(40),
-    };
-    const facts = {
-      schemaVersion: 1 as const,
-      changeSetState: "known" as const,
-      contentKind: "code-bearing" as const,
-      reviewRisk: "routine" as const,
-      changeDeterminacy: "ordinary" as const,
-      ownership: "self" as const,
-      surfaceAuthority: "ordinary" as const,
-      assurance: { workContext: "errand" as const, workClass: "Light" as const },
-      activity: { selfReview: true, frontlineReview: false },
-    };
-    const decision = reduceReviewRouting(facts);
-    const resolution = {
-      schemaVersion: 1,
-      mode: "review-frontline-resolve",
-      diagnostics: [],
-      state: "skipped",
-      nextAction: "none",
-      payload: {
-        routing: {
-          facts,
-          decision,
-        },
-        frontlineReview: {
-          schemaVersion: 1,
-          semanticsVersion: "frontline-review/v1",
-          action: "skip",
-          reasons: decision.reasons,
-          source: null,
-          maxPasses: 0,
-          promptText: null,
-        },
-      },
-    };
-
-    const resolveRequest = {
-      schemaVersion: 1,
-      changeSet: facts,
-      invocation: { mode: "inherit", sourceId: "coderabbit-cli" },
-      target: coordinates,
-    };
-    assertSchemaAccepts(frontlineResolve, resolveRequest);
-    const member = {
-      ...resolveRequest,
-      target: { ...coordinates, kind: "delivery-member" },
-      vehicle: {
-        kind: "delivery-member",
-        planId: "11111111-1111-4111-8111-111111111111",
-        deliverableId: `sha256:${"1".repeat(64)}`,
-        workUnitId: "example",
-        head: coordinates.headSha,
-      },
-    };
-    assertSchemaAccepts(frontlineResolve, member);
-    assertSchemaRefuses(frontlineResolve, { ...member, vehicle: undefined });
-    assertSchemaRefuses(frontlineResolve, { ...resolveRequest, maxPasses: 2 });
-    assertSchemaRefuses(frontlineResolve, {
-      ...resolveRequest, target: { ...coordinates, headTree: "d".repeat(40) },
-    });
-
-    expect(FrontlineRunRequestSchema.parse({
-      schemaVersion: 1,
-      target: coordinates,
-      resolution,
-    })).toMatchObject({ target: coordinates });
-    expect(FrontlineRunRequestSchema.parse({
-      schemaVersion: 1,
-      target: coordinates,
-      resolution,
-      retryOfOperationId: `sha256:${"a".repeat(64)}`,
-    })).toMatchObject({ retryOfOperationId: `sha256:${"a".repeat(64)}` });
-    assertSchemaRefuses(FrontlineRunRequestSchema, {
-      schemaVersion: 1,
-      target: coordinates,
-      resolution,
-      retryOfOperationId: "previous-run",
-    });
-    for (const extra of [
-      { repositoryId: "repo-1" },
-      { diffBaseTree: "b".repeat(40) },
-      { headTree: "d".repeat(40) },
-      { targetId: `sha256:${"e".repeat(64)}` },
-    ]) {
-      assertSchemaRefuses(FrontlineRunRequestSchema, {
-        schemaVersion: 1,
-        target: { ...coordinates, ...extra },
-        resolution,
-      });
-    }
   });
 
   it("keeps review imports and vocabulary out of kernel schema modules", () => {

@@ -281,15 +281,14 @@ it("validates pending Candidate authority from stored outcomes and approved evid
 });
 
 async function storedFrontlineCandidateApproval(boundCandidateId?: `sha256:${string}`) {
-  const { completeNativeFrontlineReview, nativeFrontlineReview } = await import("../../../../fixtures/native-frontline-review.js");
+  const { seedNativeFrontlineOutcome } = await import("../../../../fixtures/native-frontline-review.js");
   const { approvedRecord } = await import("../../../../fixtures/review-response-proof.js");
   const { createNativeReviewApprovalEvidence } = await import("../../../../../src/scripts/review-gate/runtime/native-review-approval.js");
   const { currentApprovedDispositionNode } = await import("../../../../../src/scripts/review-gate/core/advisory-records.js");
   const candidate = candidateRecord();
-  const h = await nativeFrontlineReview("findings", boundCandidateId ?? candidate.attestation.candidateId);
+  const h = await seedNativeFrontlineOutcome("findings", boundCandidateId ?? candidate.attestation.candidateId);
   onTestFinished(h.cleanup);
-  const { fixture, primary: { reference: { owner } }, ports } = h;
-  const outcome = await completeNativeFrontlineReview(h);
+  const { fixture, primary: { reference: { owner } }, ports, outcome } = h;
   const producer = await fixture.reader.readResult(fixture.admission.operationId);
   const initial = approvedRecord(producer, [{ sourceVerification: "verified", verifiedSeverity: "major", disposition: "fix" }]);
   const original = ApprovedDispositionRecordSchema.parse({ ...initial,

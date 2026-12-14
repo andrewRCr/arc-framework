@@ -18,8 +18,6 @@ import {
   handleReviewReadiness,
   handleReviewResolve,
   handleReviewChunkingResolve,
-  handleReviewFrontlineResolve,
-  handleReviewFrontlineRun,
   handleReviewHostedAwait,
   handleReviewHostedRequest,
   handleReviewHostedSettle,
@@ -48,8 +46,6 @@ import {
   createReviewRequirement,
   createReviewTarget,
 } from "../../../src/scripts/review-gate/core/gate-contract-v2.js";
-import { createFrontlineAdmission } from
-  "../../../src/scripts/review-gate/core/frontline-admission.js";
 import {
   createLocalReviewAdmission,
 } from "../../../src/scripts/review-gate/core/local-operation.js";
@@ -57,17 +53,9 @@ import {
   LocalReviewRecordStoreError,
 } from "../../../src/scripts/review-gate/hosts/local/record-store-error.js";
 import { LocalTargetDerivationError } from "../../../src/scripts/review-gate/hosts/local/repository-target.js";
-import { reduceReviewRouting } from "../../../src/scripts/review-gate/policy/routing.js";
 import {
   createLocalReviewReceipt,
 } from "../../../src/scripts/review-gate/runtime/local-attestation.js";
-import {
-  runFrontlineReviewCommand,
-} from "../../../src/scripts/review-gate/runtime/frontline-run-command.js";
-import { FrontlineOperationUncertainError } from
-  "../../../src/scripts/review-gate/policy/frontline-operation.js";
-import { FrontlineRunCommandRequestSchema } from
-  "../../../src/scripts/review-gate/core/frontline-run-command-schema.js";
 import { LocalPrepareRequestSchema } from "../../../src/scripts/review-gate/runtime/local-prepare.js";
 import { ReviewDriverAdmissionError } from "../../../src/scripts/review-gate/policy/review-execution-admission.js";
 import {
@@ -143,80 +131,6 @@ const targetCoordinates = {
   diffBaseSha: target.diffBaseSha,
   headSha: target.headSha,
 };
-const routingFacts = {
-  schemaVersion: 1 as const,
-  changeSetState: "known" as const,
-  contentKind: "code-bearing" as const,
-  reviewRisk: "routine" as const,
-  changeDeterminacy: "ordinary" as const,
-  ownership: "self" as const,
-  surfaceAuthority: "ordinary" as const,
-  assurance: { workContext: "work-unit" as const, workClass: "Light" as const },
-  activity: { selfReview: true, frontlineReview: true },
-};
-const frontlineTarget = createReviewTarget({
-  schemaVersion: 2,
-  semanticsVersion: "review-gate/v2",
-  kind: "change-set",
-  repositoryId: "repo-1",
-  baseRef: "main",
-  diffBaseSha: "a".repeat(40),
-  diffBaseTree: "b".repeat(40),
-  headSha: "c".repeat(40),
-  headTree: "d".repeat(40),
-});
-const frontlineRouting = {
-  facts: routingFacts,
-  decision: reduceReviewRouting(routingFacts),
-};
-const frontlineSemanticRecord = {
-  schemaVersion: 1 as const,
-  semanticsVersion: "frontline-review/v1" as const,
-  action: "attempt" as const,
-  reasons: ["routine-code"],
-  source: {
-    sourceId: "review-cli",
-    kind: "command" as const,
-    executable: "reviewer",
-    argv: ["--plain"],
-  },
-  maxPasses: 2,
-  promptText: "Review the aggregate candidate.",
-};
-const frontlineAdmission = createFrontlineAdmission({
-  lineage: {
-    kind: "candidate",
-    candidateId: canonicalDigest({ candidate: "frontline-handler" }),
-  },
-  target: frontlineTarget,
-  routing: frontlineRouting,
-  frontlineReview: frontlineSemanticRecord,
-  logicalPass: 1,
-  retryGeneration: 0,
-  maxPasses: 2,
-});
-const frontlineRunRequest = {
-  schemaVersion: 1,
-  target: targetCoordinates,
-  resolution: {
-    schemaVersion: 1,
-    mode: "review-frontline-resolve",
-    diagnostics: [],
-    state: "ready",
-    nextAction: "run-frontline",
-    payload: {
-      routing: {
-        facts: frontlineAdmission.routing.facts,
-        decision: frontlineAdmission.routing.decision,
-      },
-      frontlineReview: frontlineAdmission.frontlineReview,
-      pass: frontlineAdmission.logicalPass,
-      maxPasses: frontlineAdmission.maxPasses,
-      admission: frontlineAdmission,
-    },
-  },
-};
-
 describe("handleReviewMergeMethodResolve", () => {
   it("emits the live validation result for the configured method", async () => {
     const write = vi.fn();
@@ -1519,28 +1433,6 @@ describe("hosted review handlers", () => {
   });
 });
 
-describe("handleReviewFrontlineResolve", () => {
-  it("emits the shared invalid-input error envelope for malformed input", async () => {
-    const write = vi.fn();
-    const setExitCode = vi.fn();
-
-    await handleReviewFrontlineResolve("-", {
-      resolveRoot: () => "/repo",
-      readText: async () => "{",
-      resolve: vi.fn(),
-      write,
-      setExitCode,
-    });
-
-    expect(JSON.parse(String(write.mock.calls[0]?.[0]))).toMatchObject({
-      schemaVersion: 1,
-      mode: "review-frontline-resolve",
-      error: { code: "invalid-input" },
-    });
-    expect(setExitCode).toHaveBeenCalledWith(1);
-  });
-});
-
 describe("handleReviewChunkingResolve", () => {
   it("emits exactly one validated success envelope", async () => {
     const write = vi.fn();
@@ -1596,154 +1488,6 @@ describe("handleReviewChunkingResolve", () => {
       error: { code: "invalid-input" },
     });
     expect(setExitCode).toHaveBeenCalledWith(1);
-  });
-});
-
-describe("handleReviewFrontlineRun", () => {
-  it("reads one request and emits one validated durable run envelope", async () => {
-    const write = vi.fn();
-    const run = vi.fn(async () => ({
-      schemaVersion: 1,
-      mode: "review-frontline-run",
-      diagnostics: [],
-      state: "clean",
-      nextAction: "none",
-      payload: {
-        operationId: "frontline-operation",
-        persistedVersion: 2,
-        target: {
-          schemaVersion: 2,
-          semanticsVersion: "review-gate/v2",
-          kind: "change-set",
-          repositoryId: "repo-1",
-          baseRef: "main",
-          diffBaseSha: "a".repeat(40),
-          diffBaseTree: "b".repeat(40),
-          headSha: "c".repeat(40),
-          headTree: "d".repeat(40),
-          targetId: `sha256:${"e".repeat(64)}`,
-        },
-        outcomeRef: "git-common:review-gate/outcomes/run.json#1",
-        outcomeDigest: `sha256:${"f".repeat(64)}`,
-      },
-    }));
-
-    await handleReviewFrontlineRun("-", {
-      resolveRoot: () => "/repo",
-      readText: async () => JSON.stringify(frontlineRunRequest),
-      deriveRequest: async (request) => FrontlineRunCommandRequestSchema.parse({ ...request, target: frontlineTarget }),
-      run,
-      write,
-      setExitCode: vi.fn(),
-    });
-
-    expect(run).toHaveBeenCalledOnce();
-    expect(JSON.parse(String(write.mock.calls[0]?.[0]))).toMatchObject({
-      mode: "review-frontline-run",
-      state: "clean",
-      payload: {
-        operationId: "frontline-operation",
-        persistedVersion: 2,
-      },
-    });
-  });
-
-  it("reports an outcome-less pending review as uncertain with an explicit recovery route", async () => {
-    const write = vi.fn();
-    const setExitCode = vi.fn();
-    const operationId = `sha256:${"a".repeat(64)}`;
-
-    await handleReviewFrontlineRun("-", {
-      resolveRoot: () => "/repo",
-      readText: async () => JSON.stringify(frontlineRunRequest),
-      deriveRequest: async (request) => FrontlineRunCommandRequestSchema.parse({ ...request, target }),
-      run: async () => { throw new FrontlineOperationUncertainError(operationId); },
-      write,
-      setExitCode,
-    });
-
-    expect(JSON.parse(String(write.mock.calls[0]?.[0]))).toMatchObject({
-      mode: "review-frontline-run",
-      error: {
-        code: "uncertain-provider-execution",
-        message: expect.stringContaining(operationId),
-      },
-    });
-    expect(setExitCode).toHaveBeenCalledWith(1);
-  });
-
-  it.each([
-    {
-      label: "non-ready",
-      resolution: {
-        ...frontlineRunRequest.resolution,
-        state: "skipped",
-        nextAction: "none",
-        payload: {
-          routing: frontlineRunRequest.resolution.payload.routing,
-          frontlineReview: frontlineRunRequest.resolution.payload.frontlineReview,
-        },
-      },
-    },
-    {
-      label: "non-executable",
-      resolution: {
-        ...frontlineRunRequest.resolution,
-        payload: {
-          ...frontlineRunRequest.resolution.payload,
-          frontlineReview: {
-            ...frontlineRunRequest.resolution.payload.frontlineReview,
-            action: "offer",
-            source: null,
-          },
-        },
-      },
-    },
-  ])("emits invalid-input for a $label resolution before any effect", async ({ resolution }) => {
-    const write = vi.fn();
-    const setExitCode = vi.fn();
-    const confirmSource = vi.fn();
-    const prepareExecutionTarget = vi.fn();
-    const execute = vi.fn();
-    const withOperationLock = vi.fn();
-    const readOperation = vi.fn();
-    const publishOperation = vi.fn();
-    const readOutcome = vi.fn();
-    const appendOutcome = vi.fn();
-
-    await handleReviewFrontlineRun("-", {
-      resolveRoot: () => "/repo",
-      readText: async () => JSON.stringify({
-        ...frontlineRunRequest,
-        resolution,
-      }),
-      deriveRequest: async (request) => FrontlineRunCommandRequestSchema.parse({ ...request, target: frontlineTarget }),
-      run: (request) => runFrontlineReviewCommand(request, {
-        confirmSource,
-        prepareExecutionTarget,
-        execute,
-        withOperationLock,
-        operationStore: { readOperation, publishOperation },
-        outcomeStore: { readOutcome, appendOutcome },
-        now: () => "2026-07-24T02:33:18Z",
-      }),
-      write,
-      setExitCode,
-    });
-
-    expect(JSON.parse(String(write.mock.calls[0]?.[0]))).toMatchObject({
-      mode: "review-frontline-run",
-      error: { code: "invalid-input" },
-    });
-    expect(setExitCode).toHaveBeenCalledWith(1);
-    expect(confirmSource).not.toHaveBeenCalled();
-    expect(prepareExecutionTarget).not.toHaveBeenCalled();
-    expect(execute).not.toHaveBeenCalled();
-    expect(withOperationLock).not.toHaveBeenCalled();
-    expect(readOperation).not.toHaveBeenCalled();
-    expect(publishOperation).not.toHaveBeenCalled();
-    expect(readOutcome).not.toHaveBeenCalled();
-    expect(appendOutcome).not.toHaveBeenCalled();
   });
 });
 

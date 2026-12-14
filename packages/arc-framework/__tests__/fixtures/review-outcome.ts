@@ -40,10 +40,13 @@ export function hostedOutcome(options: HostedHandleFixtureInput & {
 }
 
 export function frontlineOutcome(options: Parameters<typeof createFrontlineFixture>[1] & { target?: ReviewTarget } = {}) {
-  const { admission, outcomeRecord, run } = createFrontlineFixture(options.target, options);
+  return frontlineOutcomeFromFixture(createFrontlineFixture(options.target, options));
+}
+
+export function frontlineOutcomeFromFixture({ admission, outcomeRecord, run }: ReturnType<typeof createFrontlineFixture>) {
   return {
     schemaVersion: 1, attemptId: admission.operationId, lane: "frontline", lineage: admission.lineage,
-    logicalPass: 1, retryGeneration: 0, source: { sourceId: outcomeRecord.sourceIdentity, kind: "frontline" },
+    logicalPass: admission.logicalPass, retryGeneration: admission.retryGeneration, source: { sourceId: outcomeRecord.sourceIdentity, kind: "frontline" },
     target: admission.target, requestedCoverage: "complete", effectiveCoverage: "complete",
     outcome: outcomeRecord.outcome.outcome, findings: outcomeRecord.outcome.findings, endedAt: "2026-10-19T13:00:00Z",
     frontline: {

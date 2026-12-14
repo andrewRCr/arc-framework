@@ -1,8 +1,6 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  FrontlineResolveEnvelopeSchema,
-  FrontlineRunEnvelopeSchema,
   ReviewChunkingResolveEnvelopeSchema,
   LocalAttestEnvelopeSchema,
   LocalPrepareEnvelopeSchema,
@@ -16,16 +14,9 @@ import {
   createDispositionSet,
   proposeDispositionSet,
 } from "../../../../../src/scripts/review-gate/core/dispositions.js";
-import { createFrontlineAdmission } from
-  "../../../../../src/scripts/review-gate/core/frontline-admission.js";
-import { createReviewTarget } from
-  "../../../../../src/scripts/review-gate/core/gate-contract-v2.js";
 import {
   projectLocalReviewGuidance,
 } from "../../../../../src/scripts/review-gate/policy/local-review-guidance.js";
-import {
-  reduceReviewRouting,
-} from "../../../../../src/scripts/review-gate/policy/routing.js";
 
 const digest: `sha256:${string}` = `sha256:${"a".repeat(64)}`;
 const target = {
@@ -41,71 +32,6 @@ const target = {
   targetId: digest,
 } as const;
 const header = (mode: ReviewCommandMode) => ({ schemaVersion: 1 as const, mode, diagnostics: [] });
-const routingFacts = {
-  schemaVersion: 1,
-  changeSetState: "known",
-  contentKind: "code-bearing",
-  reviewRisk: "routine",
-  changeDeterminacy: "ordinary",
-  ownership: "self",
-  surfaceAuthority: "ordinary",
-  assurance: { workContext: "work-unit", workClass: "Light" },
-  activity: { selfReview: true, frontlineReview: true },
-} as const;
-const routing = { facts: routingFacts, decision: reduceReviewRouting(routingFacts) };
-const source = {
-  sourceId: "review-command",
-  kind: "command",
-  executable: "reviewer",
-  argv: ["--mode", "frontline"],
-} as const;
-const skippedFrontlineReview = {
-  schemaVersion: 1,
-  semanticsVersion: "frontline-review/v1",
-  action: "skip",
-  reasons: ["frontline-policy-skip"],
-  source: null,
-  maxPasses: 0,
-  promptText: null,
-} as const;
-const unboundFrontlineReview = {
-  schemaVersion: 1,
-  semanticsVersion: "frontline-review/v1",
-  action: "offer",
-  reasons: ["frontline-policy-offer", "source-unbound"],
-  source: null,
-  maxPasses: 2,
-  promptText: "Bind a frontline source.",
-} as const;
-const offeredFrontlineReview = {
-  ...unboundFrontlineReview,
-  reasons: ["frontline-policy-offer", "source-project"],
-  source,
-} as const;
-const readyFrontlineReview = {
-  ...offeredFrontlineReview,
-  action: "attempt",
-  reasons: ["frontline-policy-attempt", "source-project"] as string[],
-} as const;
-const readyFrontlineAdmission = createFrontlineAdmission({
-  lineage: { kind: "candidate", candidateId: `sha256:${"b".repeat(64)}` },
-  target: createReviewTarget({
-    schemaVersion: 2,
-    semanticsVersion: "review-gate/v2",
-    kind: "change-set",
-    repositoryId: "repo-1",
-    baseRef: "main",
-    diffBaseSha: "a".repeat(40),
-    diffBaseTree: "b".repeat(40),
-    headSha: "c".repeat(40),
-    headTree: "d".repeat(40),
-  }),
-  routing,
-  frontlineReview: readyFrontlineReview,
-  logicalPass: 1,
-  retryGeneration: 0,
-  maxPasses: 2,
-});
 const guidance = projectLocalReviewGuidance();
 const request = {
   schemaVersion: 2,
@@ -152,14 +78,6 @@ const localResult = {
   reviewRunId: "run-1",
   applicabilityId: null,
   findings: [],
-};
-const frontlineFinding = {
-  findingId: "finding-1",
-  severity: "major",
-  locus: "src/index.ts",
-  evidenceUrlOrId: "Guard the read before indexing.",
-  sourceOrdinal: 1,
-  sourceLabel: "Unguarded index read",
 };
 const dispositionProposal = proposeDispositionSet(createDispositionSet({
   schemaVersion: 2,
@@ -271,50 +189,6 @@ describe("review command envelopes", () => {
         remedy: "continue-bound-delivery",
         recommendedActionText: "Continue through the bound delivery plan.",
       },
-    }],
-    [FrontlineResolveEnvelopeSchema, {
-      ...header("review-frontline-resolve"),
-      state: "skipped", nextAction: "none",
-      payload: { routing, frontlineReview: skippedFrontlineReview },
-    }],
-    [FrontlineResolveEnvelopeSchema, {
-      ...header("review-frontline-resolve"),
-      state: "offered", nextAction: "bind-source",
-      payload: { routing, frontlineReview: unboundFrontlineReview },
-    }],
-    [FrontlineResolveEnvelopeSchema, {
-      ...header("review-frontline-resolve"),
-      state: "offered", nextAction: "obtain-authorization",
-      payload: { routing, frontlineReview: offeredFrontlineReview },
-    }],
-    [FrontlineResolveEnvelopeSchema, {
-      ...header("review-frontline-resolve"),
-      state: "ready", nextAction: "run-frontline",
-      payload: {
-        routing,
-        frontlineReview: readyFrontlineReview,
-        pass: 1,
-        maxPasses: 2,
-        admission: readyFrontlineAdmission,
-      },
-    }],
-    [FrontlineRunEnvelopeSchema, {
-      ...header("review-frontline-run"),
-      state: "clean", nextAction: "none", payload: operationPayload(),
-    }],
-    [FrontlineRunEnvelopeSchema, {
-      ...header("review-frontline-run"),
-      state: "findings", nextAction: "respond", payload: operationPayload({ findings: [frontlineFinding] }),
-    }],
-    [FrontlineRunEnvelopeSchema, {
-      ...header("review-frontline-run"),
-      state: "timed-out", nextAction: "operator-repair",
-      payload: operationPayload({ reason: { class: "execution-timeout" } }),
-    }],
-    [FrontlineRunEnvelopeSchema, {
-      ...header("review-frontline-run"),
-      state: "stale-target", nextAction: "prepare-current-target",
-      payload: operationPayload({ reason: { class: "head-mismatch", expectedHeadSha: "c".repeat(40), observedHeadSha: "d".repeat(40) } }),
     }],
     [LocalPrepareEnvelopeSchema, {
       ...header("review-local-prepare"),
@@ -479,15 +353,6 @@ describe("review command envelopes", () => {
     })).toThrow();
   });
 
-  it("rejects an impossible state/action pair", () => {
-    expect(() => FrontlineResolveEnvelopeSchema.parse({
-      ...header("review-frontline-resolve"),
-      state: "ready",
-      nextAction: "bind-source",
-      payload: { routing, frontlineReview: readyFrontlineReview, pass: 1, maxPasses: 2 },
-    })).toThrow();
-  });
-
   it.each([
     ["a material fix of a minor maximum", {
       proposedSignal: { confirmedFindingCount: 1, maxConfirmedSeverity: "minor", materialFix: true },
@@ -529,49 +394,12 @@ describe("review command envelopes", () => {
     })).toMatchObject({ payload: { provisionalPassAssessment: { potentialStopReason: "cap-exhausted" } } });
   });
 
-  it("rejects a ready frontline pass above its declared allowance", () => {
-    expect(() => FrontlineResolveEnvelopeSchema.parse({
-      ...header("review-frontline-resolve"),
-      state: "ready",
-      nextAction: "run-frontline",
-      payload: {
-        routing,
-        frontlineReview: { ...readyFrontlineReview, maxPasses: 1 },
-        pass: 2,
-        maxPasses: 1,
-      },
-    })).toThrow();
-  });
-
-  it("rejects a ready frontline allowance that disagrees with its semantic record", () => {
-    expect(() => FrontlineResolveEnvelopeSchema.parse({
-      ...header("review-frontline-resolve"),
-      state: "ready",
-      nextAction: "run-frontline",
-      payload: {
-        routing,
-        frontlineReview: readyFrontlineReview,
-        pass: 1,
-        maxPasses: 1,
-      },
-    })).toThrow();
-  });
-
-  it("rejects an untyped frontline routing payload", () => {
-    expect(() => FrontlineResolveEnvelopeSchema.parse({
-      ...header("review-frontline-resolve"),
-      state: "skipped",
-      nextAction: "none",
-      payload: { routing: {}, frontlineReview: skippedFrontlineReview },
-    })).toThrow();
-  });
-
-  it("rejects an untyped frontline semantic payload", () => {
-    expect(() => FrontlineResolveEnvelopeSchema.parse({
-      ...header("review-frontline-resolve"),
-      state: "skipped",
-      nextAction: "none",
-      payload: { routing, frontlineReview: {} },
+  it("rejects an impossible state/action pair", () => {
+    expect(() => LocalPrepareEnvelopeSchema.parse({
+      ...header("review-local-prepare"),
+      state: "exempt",
+      nextAction: "launch-review",
+      payload: {},
     })).toThrow();
   });
 
@@ -625,46 +453,6 @@ describe("review command envelopes", () => {
         reviewAugmentation: { rubricId: "security-audit/v1", dimensions: [] },
       },
     })).toThrow();
-  });
-
-  it.each([
-    ["rate-limited", "operator-repair"],
-    ["transient-unavailable", "operator-repair"],
-    ["source-unbound", "operator-repair"],
-    ["capability-unsupported", "operator-repair"],
-    ["transient-transport", "operator-repair"],
-    ["process-failure", "operator-repair"],
-    ["signal-termination", "operator-repair"],
-    ["unexpected-adapter-failure", "operator-repair"],
-    ["invalid-output", "operator-repair"],
-    ["authorization-rejected", "operator-repair"],
-  ] as const)("maps frontline reason class %s only to %s", (reasonClass, nextAction) => {
-    const state = [
-      "rate-limited", "transient-unavailable", "source-unbound", "capability-unsupported",
-    ].includes(reasonClass)
-      ? "unavailable"
-      : "failed";
-    const envelope = {
-      ...header("review-frontline-run"),
-      state,
-      nextAction,
-      payload: operationPayload({ reason: { class: reasonClass } }),
-    };
-    expect(FrontlineRunEnvelopeSchema.parse(envelope)).toEqual(envelope);
-    expect(() => FrontlineRunEnvelopeSchema.parse({
-      ...envelope,
-      nextAction: "retry",
-    })).toThrow();
-  });
-
-  it("carries findings on a findings run and on no other run state", () => {
-    const run = (state: string, nextAction: string, findings?: unknown[]) => ({
-      ...header("review-frontline-run"), state, nextAction,
-      payload: operationPayload(findings === undefined ? {} : { findings }),
-    });
-    expect(() => FrontlineRunEnvelopeSchema.parse(run("findings", "respond"))).toThrow();
-    expect(() => FrontlineRunEnvelopeSchema.parse(run("findings", "respond", []))).toThrow();
-    expect(() => FrontlineRunEnvelopeSchema.parse(run("clean", "none", [frontlineFinding]))).toThrow();
   });
 
   it.each([
@@ -746,14 +534,3 @@ describe("review command envelopes", () => {
     })).toThrow();
   });
 });
-
-function operationPayload(extra: Record<string, unknown> = {}): Record<string, unknown> {
-  return {
-    operationId: "frontline-1",
-    persistedVersion: 1,
-    target,
-    outcomeRef: "outcome/1",
-    outcomeDigest: digest,
-    ...extra,
-  };
-}
