@@ -161,9 +161,10 @@ merge base and build commits. The verification run and the landing's run are mar
 - **Test-write layout** that advance mode reads and the whole-review tests' capture hook writes:
   `<dir>/<test-key>/manifest.jsonl`, one line per record version,
   `{ "seq", "phase": "seeded" | "written", "kind", "storeRef", "path", "file" }`, with the bytes in `file` beside it.
-  `seq` is the write order within the test. Evidence pairs group by test, ref and path in `seq` order, skipping seeded
-  rows and equal consecutive versions. Advance mode runs as `advance <writes> <writer checkout>` from the reading
-  build's checkout.
+  `seq` is the write order within the test. Evidence pairs group by test, ref and path in `seq` order, skipping equal
+  consecutive versions; a seeded evidence version is the predecessor of the first written one at its path, so the step
+  from an older record is checked, and seeded rows never count as written. Advance mode runs as
+  `advance <writes> <writer checkout>` from the reading build's checkout.
 
 ### With the reading layer in place (2026-12-14)
 
@@ -175,6 +176,22 @@ merge base and build commits. The verification run and the landing's run are mar
 - **Refused by both:** the ten Candidate records of the baseline, and one local outcome in another unit's work ref
   (`cf71d44e`) whose receipt carries a `disclosure` member, written by a newer build that adds it
   (`review-evaluator-isolation`'s register row); neither build here reads it.
+
+### The merge base reads and advances what the branch writes (2026-12-14)
+
+- **Builds:** the branch at `552a2947b3` (Phase 4 complete) as writer, the merge base `fc21567024`'s export as reader.
+- **Invocation:** with `ARC_TEST_REVIEW_CAPTURE_DIR=<runs>/captures/p4-whole-review`, `npm run test:file --` the four
+  whole-review cases (`store-local-review-publication`, `store-hosted-review-checkpoint`, `store-errand-review`) and
+  `pre-publication-owner-accepted`, run on this machine; then, from the base export,
+  `node --import tsx <tool>/tool.ts advance <runs>/captures/p4-whole-review <branch checkout>`.
+- **Result: passes.** Six test runs. Written and decoded by the older build, none refused: outcome 2, evidence 8,
+  decision 2, integration boundary 3; evidence-root selection, Candidate and adversarial pass none. Six evidence
+  advances, all accepted: two in each Errand case, one in the design unit's local and one in its hosted case. No
+  missing kind and no layout issue.
+- **Whole-store read comparison at the same head**, as the baseline's invocation over `captures/phase4-2026-12-14`: no
+  difference. 1,500 records from 506 store refs: 1,488 equal, 12 refused by both (the ten Candidate records and two
+  local outcomes in `cf71d44e` whose receipts carry the newer build's `disclosure` member), none changed or refused by
+  one build alone; in-flight 275, saved checkpoint 13; 131 adversarial passes apart.
 
 ## Task list review
 
