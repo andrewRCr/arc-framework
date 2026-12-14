@@ -267,12 +267,14 @@ Context: <caller's task-list filename or standalone> (code review)
 ```
 
 Once the fix is committed and the worktree is clean, replay the exact approved `arc review respond -` request with
-`verifiedFix` carrying the approved applicability and actual verification evidence, leaving out `supersedes`.
-Require the caller's exact advanced/current response state before any push interlock releases. This is the performed
-response evidence, never a new proposal or provider review. An uncommitted replay follows its commit-then-replay remedy.
-When a Candidate response reports `design-exported` and the review copy is staged, commit only that copy as
-`taskCommit` under the same approved increment before Candidate-currentness or delivery-preparation reads. With no
-staged review copy, continue directly. The typed delivery controller owns any machine commits.
+`verifiedFix` carrying the approved applicability and actual verification evidence, leaving out `supersedes`. Each
+evidence reference names a commit, a CI run ID, or a check and its result at a named head, never a local path, since the
+record that keeps it is shared. Require the caller's exact advanced/current response state before any push interlock
+releases. This is the performed response evidence, never a new proposal or provider review. An uncommitted replay
+follows its commit-then-replay remedy. When a Candidate response reports `design-exported` and the review copy is
+staged, commit only that copy as `taskCommit` under the same approved increment before Candidate-currentness or
+delivery-preparation reads. With no staged review copy, continue directly. The typed delivery controller owns any
+machine commits.
 
 Then push when the caller's route requires it and the configured interlock releases:
 
