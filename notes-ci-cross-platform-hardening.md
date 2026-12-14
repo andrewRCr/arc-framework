@@ -55,6 +55,7 @@ every finding's account and its rounds' complete sets.
 | Fix check 3 |                         1 | 2 fixed, 12:46 pm                                                       |
 | Fix check 4 |                         1 | § 9 cut back to its requirement; one rule per night, 12:55 pm           |
 | Fix check 5 |                         2 | 2 fixed, one restoring a rule the cut-back dropped, 1:06 pm             |
+| Fix check 6 |                         2 | both cut to fail-closed rules, no seventh round, 7:48 am on 12-14       |
 
 Fix check 2 found three causes at their third look: a failure recorded with no error, matching a time limit to a hang's
 entry, and when one of several entries leaves. The Owner chose to state what the record cannot tell apart as limits and
@@ -66,7 +67,9 @@ a hidden defect that lets a whole class of failures pass, which goes back to the
 
 Its fix check drew a fifth look at matching a time limit to its entry; the Owner cut § 9 back to the requirement and
 left the mechanism to the change that counts time limits. `naming-conventions` landed at 12:03 pm (`a66eed069b`), so its
-passages left the spec, and later looks read that commit.
+passages left the spec, and later looks read that commit. Rounds 3–6 kept finding edges in two rules for work after
+landing: how the verification Errand reads a rerun night, and matching a time limit to a hang. The Owner cut both to
+fail-closed rules and sent the spec to pass 3 without a seventh round.
 
 ### Left to the spec and build
 
