@@ -230,24 +230,12 @@ other's last callers, so they go in one commit. See `notes-frontline-lane-remova
   resumes a saved token from its standard part, and records an Owner-accepted stop from the standard half.
 
     - `[ ]` **3.2.a The composition, the procedure and the handler**
-        - These go from pre-publication and its handler: frontline phase closure (`frontlinePhaseClosed`,
-          `settledFrontlineAdviceReader`), the skip recorders (`recordNativeFrontlineSkip`,
-          `createNativeFrontlineSkipRecorder`) and the in-repository skip marker, lane preparation's use of
-          `frontlineResolveRequestFromAdmission`, the procedure's frontline-first resolution with its
-          `arc review frontline resolve -` projection, `pre-publication-remedy.ts`'s frontline replay, lane judgments'
-          frontline closure and ceiling judgment, and `unrecordedLaneAdvisory`'s frontline call. Pre-publication no
-          longer asks lane policy or the policy driver about the frontline lane.
-        - The request's `frontline` part goes with every reader: `ReviewLane` and `ReviewPolicyTarget` stop deriving
-          from it, the pending-review refusal drops `FrontlineResolveRequest`, the handler's resume commands read the
-          standard target, and the skip predicate (`acceptedSingletonFrontlineSkip`) goes with the skip persistence
-          it guards (`pre-publication-contract.ts`, `pre-publication-lane-preparation.ts`, `handlers/review.ts`). The
-          local resume and hosted await remedies, the standard response's `resumeCommand` and
-          `responseBinding.candidate.head` for the root-head check stay.
-        - Tests of what goes go with it, and mixed tests (`review-pre-publication-store.test.ts`,
-          `native-owner-guards.test.ts`, `native-extra-pass.test.ts`) keep their standard ceiling, additional-pass,
-          owner-identity and missing-progress advisory cases. `frontline-phase.ts` and `native-frontline-window.ts`
-          keep importers, and go with the last of them in 4.4.a.
-        - The flag's computation in `composePrePublicationReviewRequest` stays until 4.1.
+        - Pre-publication composes, resolves and binds the standard lane alone: phase closure, the skip recorders and
+          marker, the frontline-first resolution and its resolver projection, the frontline replay remedy and grant
+          binding go, and the request's `frontline` part with them; `ReviewLane` and the target derive from
+          `standard`. The delivery walk now ends on the last member, every member still examined. Composition was split
+          to fit the size gate, pruning its two suppressions. Lane-only tests went; mixed ones keep their standard
+          cases, and the lineage harness resumes a verified fix through standard local findings.
 
     - `[ ]` **3.2.b Fresh `--lanes` and saved replay tokens**
         - Fresh `--lanes` reads through a strict, standard-only form of `PrePublicationLaneJudgmentsSchema`. A replay
