@@ -2,6 +2,7 @@
 import { randomUUID } from "node:crypto";
 import { OwnerIdentitySchema, recordReferences, type RecordReference } from "../store/identity.js";
 import { drawEntryId, writeEntryFields } from "../store/kinds/entry-fields.js";
+import type { StoreRecord } from "../store/read.js";
 import type { Mutation } from "../store/write.js";
 import { isCompletedWorkItemTie, readSlugHistory } from "../store/slug-history.js";
 import { resolveEntryList, resolveWorkItemList, failure, withProvenance, type ResolvedEntryList } from "./lists.js";
@@ -12,8 +13,9 @@ import { openErrandHolding } from "./errand-home.js";
 import { readQueueState, renderQueueSet } from "./queue-storage.js";
 import type { InboxContext, InboxOutcome, InboxRow } from "./types.js";
 import { entryConflictRefusal } from "./conflicts.js";
-/** A start reports its exact qualified capture origin. */
-export interface ErrandAdoption { origin: { title: string; sourceDigest: null; executeBound: false; version: string } | null; writes: Mutation[]; closed?: string }
+/** A start reports its exact qualified capture origin. A plan made against a live Errand names that generation's owner
+ * UID in `resumes`: the open must resume it, since the plan wrote no description for a new generation. */
+export interface ErrandAdoption { origin: { title: string; sourceDigest: null; executeBound: false; version: string } | null; writes: Mutation[]; closed?: string; resumes?: string }
 /** Prepare capture adoption or a fresh text description without writing.
  * @param input - Errand identity and optional qualified source.
  * @param context - Invocation's store and identity.
@@ -28,24 +30,40 @@ export async function prepareErrandAdoption(input: { slug: string; from?: string
   if (source.status === "refused") return source;
   const capture = await readAdoptedCapture(input.slug, input.from, id, source.result, context);
   if (capture.status === "refused") return capture;
-  if (capture.result.kind === "resume") return { status: "ok", result: { origin: capture.result.origin, writes: [] } };
+  // A partial open neither reads nor claims the stored Errand that holds the entry, so it cannot resume it.
+  if (capture.result.kind === "resume") return input.partial ? failure("entry-held", `Entry ${input.from} is held by open Errand ${input.slug}.`,
+    `Resume ${input.slug} in its own checkout.`) : { status: "ok", result: { origin: capture.result.origin, writes: [], ...generation(capture.result.holder) } };
   const { entry, closed } = capture.result;
   const queue = await readQueueState(context);
   if (queue.status === "refused") return queue;
   const writes: Mutation[] = [];
+  let live: StoreRecord | null = null;
   if (!input.partial) {
     const prepared = await prepareCaptureMove(input.slug, source.result, entry, context);
     if (prepared.status === "refused") return prepared;
     writes.push(...prepared.result.writes);
+    live = prepared.result.primary;
   }
   if (queue.result.members.some((member) => member.id === id && member.inbox === inbox)) {
     const rendered = renderQueueSet(queue.result, queue.result.members.filter((member) => member.id !== id || member.inbox !== inbox), new Map());
     writes.push({ action: "put", reference: queue.result.reference, content: rendered.content, expected: queue.result.saved?.version ?? null });
   }
-  return { status: "ok", result: { origin: { title: input.from, sourceDigest: null, executeBound: false, version: entry.version }, writes, ...(closed === undefined ? {} : { closed }) } };
+  return { status: "ok", result: { origin: { title: input.from, sourceDigest: null, executeBound: false, version: entry.version }, writes,
+    ...(closed === undefined ? {} : { closed }), ...resuming(live) } };
 }
 
-async function prepareCaptureMove(slug: string, source: ResolvedEntryList, entry: InboxRow, context: InboxContext): Promise<InboxOutcome<PreparedEntryMove>> {
+/** Name the live generation a plan was made against; a completed or absent primary plans a fresh Errand. */
+function resuming(primary: StoreRecord | null): { resumes?: string } {
+  return primary === null || primary.placement?.kind === "completed" ? {} : generation(primary.reference);
+}
+
+function generation(reference: RecordReference): { resumes?: string } {
+  const owner = reference.owner;
+  return owner.type === "work-item" && owner.uid !== undefined ? { resumes: owner.uid } : {};
+}
+
+async function prepareCaptureMove(slug: string, source: ResolvedEntryList, entry: InboxRow,
+  context: InboxContext): Promise<InboxOutcome<PreparedEntryMove & { primary: StoreRecord | null }>> {
   const destination = await descriptionFor(slug, context);
   if (destination.status === "refused") return destination;
   const conflict = await entryConflictRefusal(destination.result, entry.id, context);
@@ -53,7 +71,8 @@ async function prepareCaptureMove(slug: string, source: ResolvedEntryList, entry
   const held = rowsInList(destination.result);
   if (held.status === "refused") return held;
   if (held.result.some(row => row.id === entry.id)) return failure("id-clash", `Errand ${slug} already holds ID ${entry.id}.`, "Inspect its description before linking this entry.");
-  return prepareEntryMove({ source, destination: destination.result, entry, section: "Description" }, context);
+  const prepared = await prepareEntryMove({ source, destination: destination.result, entry, section: "Description" }, context);
+  return prepared.status === "refused" ? prepared : { status: "ok", result: { ...prepared.result, primary: destination.result.primary } };
 }
 
 async function descriptionFor(slug: string, context: InboxContext): Promise<InboxOutcome<ResolvedEntryList>> {
@@ -100,7 +119,7 @@ async function prepareTextDescription(input: { slug: string; intent?: string; pa
     if (input.partial) return { status: "ok", result: { origin: null, writes: [] } };
     const destination = await descriptionFor(input.slug, context);
     if (destination.status === "refused") return destination;
-    if (destination.result.primary !== null) return { status: "ok", result: { origin: null, writes: [] } };
+    if (destination.result.primary !== null) return { status: "ok", result: { origin: null, writes: [], ...resuming(destination.result.primary) } };
     const rows = rowsInList(destination.result);
     if (rows.status === "refused") return rows;
     const id = drawEntryId(new Set(rows.result.map((row) => row.id)), context.random ?? Math.random);
@@ -117,7 +136,10 @@ function textDescriptionEntry(slug: string, intent?: string): string {
   return `### **${slug}**\n\n<pre><code>${escaped}</code></pre>`;
 }
 
-type AdoptedCapture = { kind: "resume"; origin: NonNullable<ErrandAdoption["origin"]> } | { kind: "capture"; entry: import("./types.js").InboxRow; closed?: string };
+/** A resume names the generation the entry's holder was read live as, even if a later read finds it closed: the open
+ * then refuses rather than plan a fresh Errand from a capture its predecessor holds. */
+type AdoptedCapture = { kind: "resume"; origin: NonNullable<ErrandAdoption["origin"]>; holder: RecordReference }
+  | { kind: "capture"; entry: import("./types.js").InboxRow; closed?: string };
 async function readAdoptedCapture(slug: string, from: string, id: string, source: ResolvedEntryList, context: InboxContext): Promise<InboxOutcome<AdoptedCapture>> {
   const conflict = await entryConflictRefusal(source, id, context);
   if (conflict !== null) return conflict;
@@ -131,7 +153,8 @@ async function readAdoptedCapture(slug: string, from: string, id: string, source
     const held = rowsInList(home.result);
     if (held.status === "refused") return held;
     const row = held.result.find(value => value.id === id);
-    if (row !== undefined) return { status: "ok", result: { kind: "resume", origin: { title: from, sourceDigest: null, executeBound: false, version: row.version } } };
+    if (row !== undefined) return { status: "ok", result: { kind: "resume", origin: { title: from, sourceDigest: null, executeBound: false, version: row.version },
+      holder: holder.result.held.reference } };
   }
   if (holder.result.held !== null) return failure("entry-held", `Entry ${from} is held by open Errand ${holder.result.held.slug}.`, `Resume ${holder.result.held.slug} in its own checkout.`);
   const rows = rowsInList(source);

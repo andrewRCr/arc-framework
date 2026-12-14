@@ -134,16 +134,17 @@ The placement mode follows [§ Execution Modes](#execution-modes) — spawned by
 caller explicitly chooses in-place work. The session locus occupancy guard refuses an in-place start into an
 occupied checkout; it never displaces the current role. Like a fresh start, it writes only records.
 
-After a spawned start, follow the [spawned handoff](#spawned-handoff). On `--here`, run Step 4 Path A in the
-checkout now held for the design unit. Preserve the stub's `Origin`, `Depends On`, and `Cohort` during reconciliation.
+After a spawned start, run Path A's Class and repoint commands from the launching checkout, then follow the
+[spawned handoff](#spawned-handoff). On `--here`, run Step 4 Path A in the checkout now held for the design unit.
+Preserve the stub's `Origin`, `Depends On`, and `Cohort` during reconciliation.
 
 See [Work Planning Strategy][work-planning] for the draft-doc lifecycle.
 
 #### Spawned handoff
 
-Use the worktree path printed by `arc start` to hand off to a fresh session in that worktree. Name Step 4 in
-the handoff and have the next session complete Path B for a fresh design unit or Path A for a graduated stub before
-entering planning.
+Use the worktree path printed by `arc start` to hand off to a fresh session in that worktree. Have the next session
+complete Path B for a fresh design unit. For a started stub, report the completed Path A commands and any remaining
+metadata edits to make in the held checkout before entering planning.
 
 - **Claude Code** — tell the user to start a fresh session in the emitted worktree path and invoke `/arc-session`
   there. `EnterWorktree` is the escape hatch, for a user who asks to keep this session: call it with the emitted path,
@@ -168,10 +169,11 @@ it up to the realized floor via [`classify-design-unit`][classify-design-unit]. 
 `arc set-class <Class> {name}` before reconciling the remaining fields:
 
 1. **Design** → preserve a declared PRD/RFC pair and its `generate-tasks` stage. If the stub has a finalized
-   singleton spec and needs a pointer update, a stage update, or draft retirement, run `arc repoint-design spec-finalized`.
-   If the command refuses, surface the condition and apply the reported remedy. Continue once `Design` names the spec,
-   the draft is retired, and `Current Workflow` is `generate-tasks`. For a stub still at `draft-design`, use the
-   backticked `draft-{name}.md` filename when one exists, or leave `Design` as-is.
+   singleton spec and needs a pointer update, a stage update, or draft retirement,
+   run `arc repoint-design spec-finalized {name}`. If the command refuses, surface the condition and apply the
+   reported remedy. Continue once `Design` names the spec, the draft is retired, and `Current Workflow` is
+   `generate-tasks`. For a stub still at `draft-design`, use the backticked `draft-{name}.md` filename when one
+   exists, or leave `Design` as-is.
 2. **Current Workflow** → use the stage set by `arc start` or by item 1's repoint.
 3. **Next Action** → a within-stage planning note or the `[begin current workflow]` sentinel — never a
    workflow pointer. Leave the spec-readiness call to the consuming session (`arc-plan` → `draft-design`),

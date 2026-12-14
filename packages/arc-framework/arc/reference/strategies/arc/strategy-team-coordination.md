@@ -105,14 +105,14 @@ The outgoing developer runs a standard session handoff with these additions:
 
 2. **Transfer ownership and publish it.** Share the work branch when the design unit has one, and run
    `arc handover <slug> --to <identity>`. After it succeeds, publish the change with `arc sync --json` per the
-   session-handoff workflow. If `state.push.result` is `success` or `noop`, run
-   `arc status <slug> --json --skip-projection` to read the store after the pull. Confirm transfer only if the JSON
-   `owner` names the recipient and there is no conflict for this design unit's meta. Status refuses a design unit whose
-   meta has unresolved conflicts. If the manual interlock skips sync or the state push is `blocked`, `failed`, or
-   `skipped`, report the transfer as pending. Also report it as pending if status fails, `owner` differs from the
-   recipient, or sync reports a conflict for that meta. Give the observed reason and any reported remedy.
-   Resolve the condition, retry handover if the Owner change needs to be reapplied, then run or retry `arc sync --json`
-   and repeat the check.
+   session-handoff workflow. If `state.push.result` is `success` or `noop`, or is `skipped` with detail `no-remote`
+   while the recipient works in the same clone, run `arc status <slug> --json --skip-projection` to read the store
+   after the pull. Confirm transfer only if the JSON `owner` names the recipient and there is no conflict for this
+   design unit's meta. Status refuses a design unit whose meta has unresolved conflicts. If the manual interlock skips
+   sync or the state push is `blocked`, `failed`, or `skipped` outside the same-clone exception, report the transfer
+   as pending. Also report it as pending if status fails, `owner` differs from the recipient, or sync reports a conflict
+   for that meta. Give the observed reason and any reported remedy. Resolve the condition, retry handover if the Owner
+   change needs to be reapplied, then run or retry `arc sync --json` and repeat the check.
 
 ### Incoming Bootstrap
 

@@ -55,7 +55,7 @@ it("starts a paired-spec member through init with both declared files ready for 
     expect.soft(repoint.exitCode, repoint.output).toBe(0);
   }
   expect(stubPath).toMatch(/preserve[^.]*PRD\/RFC pair[^.]*`generate-tasks`/iu);
-  expect(stubPath).toMatch(/singleton spec[^.]*run `arc repoint-design spec-finalized`/u);
+  expect(stubPath).toMatch(/singleton spec[^.]*run `arc repoint-design spec-finalized \{name\}`/u);
   expect(init.split("### 5)")[1]).toMatch(/`generate-tasks`[^.]*every spec in `Design`/u);
 
   expect(await readLifecycleMeta(checkout, name)).toMatchObject(taskInputs);
@@ -64,7 +64,7 @@ it("starts a paired-spec member through init with both declared files ready for 
   }
 }, LIFECYCLE_TIMEOUT_MS);
 
-it("retires a started stub's draft when its singleton spec is already selected for task generation", async () => {
+it("retires a started stub's draft from the launching checkout when its singleton spec is already selected", async () => {
   const h = await lifecycleRepository();
   const name = "specified";
   const owner = OwnerIdentitySchema.parse({ type: "work-item", name });
@@ -89,11 +89,14 @@ it("retires a started stub's draft when its singleton spec is already selected f
   const init = await readFile(join(checkout, ".arc", workflow), "utf8");
   const stubPath = init.split("**Path A — Started from a stub**")[1]?.split("**Path B")[0] ?? "";
   // Only the draft can trigger reconciliation when the spec and stage are already set.
-  const repointCondition = stubPath.match(/\bIf\b[^.]*singleton spec([^.]*)run `arc repoint-design spec-finalized`/iu)?.[1];
-  if (/\bdraft\b/iu.test(repointCondition ?? "")) {
-    const repoint = await h.run(["repoint-design", "spec-finalized"], checkout);
-    expect(repoint.exitCode, repoint.output).toBe(0);
-  }
+  const repointCondition = stubPath.match(/\bIf\b[^.]*singleton spec([^.]*)run `arc repoint-design spec-finalized \{name\}`/iu)?.[1];
+  const wrongTarget = await h.run(["repoint-design", "spec-finalized", "missing"], checkout);
+  expect(wrongTarget.exitCode, wrongTarget.output).toBe(1);
+  expect((await readDraft()).content).toBe(draftContent);
+
+  const repoint = await h.run(["repoint-design", "spec-finalized", name]);
+  expect(repoint.exitCode, repoint.output).toBe(0);
+  expect(repointCondition).toMatch(/\bdraft\b/iu);
 
   await expect(readDraft()).rejects.toThrow(/not-found/u);
   expect(await readLifecycleMeta(checkout, name)).toMatchObject(taskInputs);

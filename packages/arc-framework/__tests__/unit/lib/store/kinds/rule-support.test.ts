@@ -13,5 +13,5 @@ it("retains the named refusal's candidates, tier, and remedy while exact observa
   if (read.status !== "refused" || read.refusal.code !== "ambiguous-match") throw new Error("Expected named ambiguity");
   expect(await observeNamedRecord(view, reference)).toEqual({ status: "ambiguous", condition: read.refusal.condition,
     candidates: read.refusal.candidates, tie: read.refusal.tie, remedy: read.refusal.remedy });
-  expect(await observeRecord(view, reference)).toEqual({ status: "unavailable", condition: read.refusal.condition });
+  expect(await observeRecord(view, reference)).toEqual({ status: "unavailable", condition: read.refusal.condition, remedy: read.refusal.remedy });
 });

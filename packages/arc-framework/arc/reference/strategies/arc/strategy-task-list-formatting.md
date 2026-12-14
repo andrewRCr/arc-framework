@@ -37,7 +37,7 @@ See [`template-tasks.md`][template-tasks] for skeletons.
 - Title uses `Task List:` prefix
 - `**Design:**` names the upstream spec artifact (filename only) — single header field per the chain-of-authority
   model. See [strategy-work-organization.md § Design Unit Artifact Headers][work-org-headers] for the full chain
-  rationale and Spec field generalizability
+  rationale and `Design` field generalizability
 - Horizontal rule (`---`) separates header from tasks
 
 An optional top-level `## Delivery Plan` may appear after that rule and before Phase 1. An unmarked section is

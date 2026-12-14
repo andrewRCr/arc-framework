@@ -102,7 +102,7 @@ import {
   type TeardownResult,
 } from "../lib/work-unit/verbs/teardown.js";
 import type { StoreRecord } from "../lib/store/read.js";
-import type { OwnerIdentity } from "../lib/store/identity.js";
+import { RecordVersionSchema, type OwnerIdentity } from "../lib/store/identity.js";
 import type { StoreRefusal, StoreResult } from "../lib/store/refusal.js";
 import { handleStoreMaterialize } from "./materialize-store.js";
 import { usesOffBranchState, readWorkUnit } from "../lib/store/lifecycle-write.js";
@@ -116,7 +116,7 @@ import { runSetStage } from "../lib/work-unit/verbs/set-stage.js";
 import {
   runFinalizeStage,
 } from "../lib/work-unit/verbs/finalize-stage.js";
-import { runRepointDesign } from "../lib/work-unit/verbs/repoint-design.js";
+import { readRepointDraftAudit, runRepointDesign } from "../lib/work-unit/verbs/repoint-design.js";
 import {
   findMaterializableWorkUnits,
   type MaterializableWorkUnit,
@@ -390,7 +390,14 @@ export const FinalizeCommandInputSchema = z.object({
 
 export const RepointDesignCommandInputSchema = z.object({
   event: z.enum(["draft-created", "spec-finalized"]),
-}).strict();
+  slug: SlugSchema.optional(),
+  auditDraft: z.boolean().optional(),
+  auditedDraftVersion: RecordVersionSchema.optional(),
+}).strict().refine(({ event, auditDraft, auditedDraftVersion }) =>
+  event === "spec-finalized" || (!auditDraft && auditedDraftVersion === undefined),
+{ message: "Draft audit options require spec-finalized." }).refine(({ auditDraft, auditedDraftVersion }) =>
+  !auditDraft || auditedDraftVersion === undefined,
+{ message: "--audit-draft and --audited-draft-version cannot be combined." });
 export const RenameCommandInputSchema = z.object({
   slug: z.union([SlugSchema, z.uuid()]),
   newSlug: SlugSchema,
@@ -498,7 +505,8 @@ export const lifecycleCommandInputRegistrations = [
   {
     commandPath: "repoint-design",
     schema: RepointDesignCommandInputSchema,
-    schemaFields: { "operand.event": "event" },
+    schemaFields: { "operand.event": "event", "operand.slug": "slug", "option.audit-draft": "auditDraft",
+      "option.audited-draft-version": "auditedDraftVersion" },
   },
   {
     commandPath: "rename",
@@ -548,6 +556,23 @@ export const lifecycleCommandInputPolicyDeclarations = [
       automation: { noInput: "same", flags: ["--json"], acceptedSyntax: [] },
       mutationBoundary: "output selection", subprocess: "none",
     })],
+  },
+  {
+    commandPath: "repoint-design",
+    aliases: [],
+    sites: [
+      declareCliOptionSite("audit-draft", {
+        acquisition: "machine-mode", schemaOwnership: "owned", schemaField: "auditDraft",
+        cancellation: "not-applicable", automation: { noInput: "same", flags: ["--audit-draft"], acceptedSyntax: [] },
+        mutationBoundary: "read-only draft snapshot", subprocess: "none",
+      }),
+      declareCliOptionSite("audited-draft-version", {
+        acquisition: "optional", schemaOwnership: "owned", schemaField: "auditedDraftVersion",
+        cancellation: "not-applicable",
+        automation: { noInput: "preserve-absent", flags: ["--audited-draft-version"], acceptedSyntax: ["--audited-draft-version <version>"] },
+        mutationBoundary: "draft retirement version check", subprocess: "none",
+      }),
+    ],
   },
   {
     commandPath: "publish",
@@ -1834,7 +1859,7 @@ export async function handleFinalizeStage(
 // ---------------------------------------------------------------------------
 
 /**
- * `arc repoint-design <event>` — advance the current work unit's `Design`
+ * `arc repoint-design <event> [slug]` — advance the named or current design unit's `Design`
  * pointer at a planning moment: `draft-created` (`[none] → draft-<name>.md`) or
  * `spec-finalized` (`draft-<name>.md → spec-<name>.md`), fired by the
  * `draft-design` / `create-spec` workflows so the field tracks the authoritative
@@ -1846,12 +1871,14 @@ export async function handleFinalizeStage(
  */
 export async function handleRepointDesign(
   event: string | undefined,
+  slug: string | undefined,
+  options: { auditDraft?: boolean; auditedDraftVersion?: string },
   context?: InteractionContext,
 ): Promise<void> {
-  p.intro("arc repoint-design");
+  if (!options.auditDraft) p.intro("arc repoint-design");
   const input = parseLifecycleCommand(
     RepointDesignCommandInputSchema,
-    { event: event?.trim() },
+    { event: event?.trim(), slug: slug?.trim(), auditDraft: options.auditDraft, auditedDraftVersion: options.auditedDraftVersion },
     ["repoint-design"],
   );
   if (input === null) return;
@@ -1859,22 +1886,44 @@ export async function handleRepointDesign(
   if (base === null) return;
 
   const { executor } = await buildExecutor(base);
-  const owner = await resolveStageWorkUnit(base, executor.store, "repoint-design");
+  const owner = input.slug === undefined
+    ? await resolveStageWorkUnit(base, executor.store, "repoint-design")
+    : await resolveNamedRepointOwner(executor.store, input.slug);
   if (owner === null) return;
-  const slug = owner.name;
-
+  if (input.auditDraft) {
+    if (executor.store === undefined) {
+      refuse("A readable ARC store is required to audit the stored draft.");
+      return;
+    }
+    const audit = await readRepointDraftAudit(executor.store, owner);
+    if (audit.status === "refused") refuse(audit.refusal.condition, audit.refusal);
+    else process.stdout.write(`${JSON.stringify({ draft: audit.result })}\n`);
+    return;
+  }
   const currentDesign = usesOffBranchState(executor.store) ? undefined
-    : parseMetaRecord(await readFile(materializeActiveMetaPath(base.cwd, slug), "utf8")).design;
+    : parseMetaRecord(await readFile(materializeActiveMetaPath(base.cwd, owner.name), "utf8")).design;
 
-  const result = await runRepointDesign(executor, { owner, event: input.event, currentDesign });
+  const auditedDraftVersion = input.auditedDraftVersion === "absent" ? null : input.auditedDraftVersion;
+  const result = await runRepointDesign(executor, { owner, event: input.event, currentDesign, auditedDraftVersion });
   if (result.status === "rejected") {
     refuse(result.reason, result.refusal);
     return;
   }
   p.note(
-    [`Design unit: ${slug}`, `Design:      ${result.design}`, `Meta:        ${result.metaPath}`,
+    [`Design unit: ${owner.name}`, `Design:      ${result.design}`, `Meta:        ${result.metaPath}`,
       ...(result.removedDraft === undefined ? [] : [`Removed:     ${result.removedDraft}`])].join("\n"),
     "Design repointed",
   );
   p.outro("Done.");
+}
+
+async function resolveNamedRepointOwner(store: Store | undefined, slug: string): Promise<OwnerIdentity | null> {
+  if (store === undefined) { refuse("A readable ARC store is required to select a design unit by slug."); return null; }
+  const read = await readWorkUnit(store, slug);
+  if (read.status === "refused") { refuse(read.refusal.condition, read.refusal); return null; }
+  if (read.result.placement?.kind !== "active") {
+    refuse(`\`${slug}\` has no active design unit to repoint. Start its stub or name an active design unit.`);
+    return null;
+  }
+  return read.result.reference.owner;
 }

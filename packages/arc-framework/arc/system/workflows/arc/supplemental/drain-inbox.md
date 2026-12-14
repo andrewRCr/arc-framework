@@ -9,9 +9,8 @@ arc:
 
 # Workflow: Drain Inbox
 
-Routing body for the `arc-housekeep` skill, and the shared logic the `session-handoff` path between design units
-dispatches — one workflow, two doors. It reads the personal inbox and, in a **gated, phased** pass, classifies each
-entry, **confirms the routing plan before any write**, routes every entry to its authoritative home, and hands any
+Routing body for the `arc-housekeep` skill. It reads the personal inbox and, in a **gated, phased** pass, classifies
+each entry, **confirms the routing plan before any write**, routes every entry to its authoritative home, and hands any
 committed atomic execution to `run-errand` — leaving the personal inbox with **no un-triaged entries**.
 
 The drain **routes**; routing is not execution. Moving a multi-step note into its stub's inbound list _is_ routing —

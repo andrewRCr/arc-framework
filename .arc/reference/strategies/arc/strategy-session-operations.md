@@ -792,7 +792,7 @@ housekeep flow between design units — _not_ at the integration ceremony; desti
   `strategy-planning-module.md` § Inbox Family and § Shared-Inbox Write Discipline for operational
   details.
 - **`pm.mode: external`** — entries route to the external tracker per the project's integration
-  model. See `strategy-team-coordination.md` § External Tracker Integration.
+  model. See `03_configure-external-integration.md` § Step 2: Set Up Capture Routing.
 - **`pm.mode: none`** — drain destination follows project convention (DEV-RULES.PROJECT may
   codify a target, otherwise developer routes by judgment).
 

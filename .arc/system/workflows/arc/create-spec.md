@@ -288,13 +288,16 @@ a second, separate approval:
 > irreversible — the save, draft retirement (`notes-*` migration + draft removal), and the meta update. State that
 > finalize is about to run and await explicit approval before saving and updating the meta.
 
-1. **Audit the draft for reference content** when a draft fed into this spec. Distinguish binding obligations,
-   settled decisions, and their decisive rationale from supplemental execution context. If binding content is
-   missing, absorb it into the specification and return to [spec-review][spec-review] and the existing review and
-   finalization approvals before migrating content or removing the draft. Route unsettled design through the
-   existing design re-entry. Migrate supplemental context valuable during task generation or execution into
-   `notes-{name}.md` alongside the spec. Keep binding design in the spec and limit the notes to a title and
-   supplemental content. See [DEV-RULES.ARC][dev-rules-arc] § Documentation Boundaries.
+1. **Audit the draft for reference content.** For a started design unit, run
+   `arc repoint-design spec-finalized --audit-draft`. Audit the stored text in `draft.content` and retain its
+   `draft.version` for repointing. A successful `{"draft":null}` records that no draft exists. Do not proceed
+   on a refused read. For a pre-start stub, audit the draft that fed into the spec when one exists.
+   Distinguish binding obligations, settled decisions, and their rationale from supplemental execution context.
+   If binding content is missing, absorb it into the specification and return to [spec-review][spec-review] and
+   the existing review and finalization approvals before migrating content or removing the draft. Route unsettled
+   design through the existing design re-entry. Migrate supplemental context valuable during task generation or
+   execution into `notes-{name}.md` alongside the spec. Keep binding design in the spec and limit the notes to a
+   title and supplemental content. See [DEV-RULES.ARC][dev-rules-arc] § Documentation Boundaries.
 2. **Retire supplemental files** that fed into the draft. Preserve files with independent archival value, such as
    research that belongs in `reference/supplemental/research/`.
 3. **Check and save**: run [planning-review's post-settle reread][planning-reread] as the final review. When notes
@@ -312,8 +315,11 @@ a second, separate approval:
 4. **Update the meta.** For a pre-start stub, persist the resolved Class with `arc set-class <Class> {name}`.
    Its draft stays available until start. For a started design unit in `Planning`, verify that `arc locus` shows
    this checkout holds `{name}`. Persist Class with `arc finalize create-spec --class <Class>` and confirm success
-   before running `arc repoint-design spec-finalized`. The repoint sets `Design` to the spec, retires any draft, and
-   advances to `generate-tasks` with the `[begin current workflow]` sentinel.
+   before running `arc repoint-design spec-finalized --audited-draft-version <version>` with the version from
+   step 1. Pass `absent` in place of the version when the audit returned no draft. If repoint refuses because
+   the draft state changed, repeat the audit and follow the same review and save steps before retrying with the
+   new version or confirmed absence. The repoint sets `Design` to the spec, retires any draft, and advances to
+   `generate-tasks` with the `[begin current workflow]` sentinel.
 
 Leave any moved research uncommitted for the first commit in [activation][activate-design-unit].
 

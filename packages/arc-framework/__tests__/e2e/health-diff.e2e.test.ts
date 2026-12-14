@@ -8,7 +8,7 @@
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
-import { runArc, createTempRepo, cleanupTempDir } from "./helpers.js";
+import { runArc, runArcNoTty, createTempRepo, cleanupTempDir } from "./helpers.js";
 
 describe("health", () => {
   let tmpDir: string;
@@ -59,6 +59,21 @@ describe("diff", () => {
 
   afterEach(async () => {
     await cleanupTempDir(tmpDir);
+  });
+
+  it("prints an unexpected command error's stack only to stderr when requested", async () => {
+    await writeFile(join(tmpDir, ".arc/system/.internal/manifest.json"), "{", "utf8");
+    const args = ["--skip-projection", "diff"];
+    const normal = await runArcNoTty(args, tmpDir, { env: { ARC_DEBUG: "" } });
+    const debug = await runArcNoTty(args, tmpDir, { env: { ARC_DEBUG: "stack" } });
+
+    expect(normal.exitCode).toBe(1);
+    expect(debug.exitCode).toBe(normal.exitCode);
+    expect(debug.stdout).toBe(normal.stdout);
+    expect(normal.stderr).toContain("Malformed JSON in manifest");
+    expect(normal.stderr).not.toMatch(/^\s+at /mu);
+    expect(debug.stderr).toContain(normal.stderr.trim());
+    expect(debug.stderr).toMatch(/^\s+at /mu);
   });
 
   it("with no changes reports clean output", async () => {

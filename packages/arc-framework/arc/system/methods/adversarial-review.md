@@ -44,12 +44,11 @@ override-active: false
 Apply [review-model][review-model] before running or assessing this review.
 
 Adversarial review is the mechanism that runs a supplied rubric from outside the primary's working context. It is
-not itself a rubric: each fire-point supplies the artifact-specific questions, artifacts, and interpretation.
+not a rubric: each fire-point supplies the artifact-specific questions, artifacts, and interpretation.
 See [Work Planning Strategy § Review at Planning Boundaries][planning-review] for the reasons and ordering.
 
 The properties below are the method's identity contract. An override that drops one of them is no longer
-adversarial review, even though the current method model states that contract as advisory rather than
-tool-enforced.
+adversarial review, though the contract is advisory rather than tool-enforced.
 
 **Fresh context per pass.** Each pass is performed from fresh context so the reviewer is not carrying the
 primary's assumptions, attempted fixes, or preferred reading. The harness-conditional posture and unavailable-
@@ -130,7 +129,7 @@ The report schema below is canonical. The primary uses it when validating a pass
 
 ```yaml
 findings:
-  - title:      # one line
+  - title:      # one line, at most 160 characters
     severity:   # critical | major | minor
     locus:      # the specific passage, file, symbol, or diff region at issue
     evidence:   # paths + source-grounded observations
@@ -235,13 +234,13 @@ Ordering is `critical` > `major` > `minor`. The `minor` / `major` boundary is th
 reads.
 
 **Severity is not disposition.** Severity measures materiality. Disposition is the primary's verified action on a
-finding: fix it in place, carry it forward durably, or drop it. The primary assigns disposition only after source
-verification and a look across the verified set by [review-model § Shared causes][review-model-shared-causes], and
-obtains approval for the complete set before any finding-driven response.
+finding: fix it in place, carry it forward durably, or drop it, weighed by [review-triage](review-triage.md) or, for
+plans, [planning-review](planning-review.md). The primary assigns disposition only after source verification and a look
+across the verified set by [review-model § Shared causes][review-model-shared-causes], and obtains approval for the
+complete set before any finding-driven response.
 
-Disposition is orthogonal to severity: any severity can be fixed, carried forward, or dropped. Disposing a finding
-settles the approved response backlog; it does not rewrite what the pass surfaced. Carry-forward is therefore not a
-fourth severity, and no disposition flattens a confirmed `critical` or `major` into `minor`.
+Any severity can take any disposition. Disposing a finding settles the approved response backlog without rewriting
+what the pass surfaced: no disposition is a fourth severity or flattens a confirmed `critical` or `major` into `minor`.
 
 ### Exit gate
 
@@ -251,7 +250,7 @@ review evidence.
 
 **Completeness.** Completeness is a property of the disposition backlog. Every reported finding has one approved
 disposition, including a `reject` disposition for an unsupported finding. An undisposed refuted or `minor` finding
-therefore leaves completeness open even when the pass signal converges.
+leaves completeness open even when the pass signal converges.
 
 **Convergence.** Convergence is a property of the pass result and its approved disposition set. A successor pass
 exists to review what a material fix changed, so a pass converges unless its approved dispositions fix a
@@ -341,10 +340,11 @@ planning-workflow re-entry.
 
 **At the owning stage's `high` level.** Offer a return to shaping for the named locus, the `Class` ratchet to
 `Novel` when the design must be invented, or `assess-boundary-fit` when concerns can stand apart; never offer a
-higher level there. An accepted return ends this loop as `re-entered`. Follow
-loop and readiness again before a fresh loop with a fresh cap. Keep this loop's passes and findings in its record.
-The fresh first pass receives the ended loop's findings, not its folds, labeled as that loop's and given as context,
-not the search frontier. An unshaped derivation signal still routes upstream from `create-spec` or `generate-tasks`.
+higher level there. An accepted return ends this loop as `re-entered`, and by the re-entry valve the stage reruns
+its authoring or grounding loop and readiness before a fresh loop with a fresh cap. Keep this loop's passes and
+findings in its record. The fresh first pass gets the ended loop's findings as that loop's labeled context, not its
+folds or the search frontier. An unshaped derivation signal still routes upstream from `create-spec` or
+`generate-tasks`.
 
 **Readiness to advance.** Convergence speaks for the latest pass, not for the stage: whether a planning stage may
 close is the caller's call, and it asks whether the design holds. Once the response is complete, a stage whose folds
@@ -576,7 +576,7 @@ becomes a clean result or a met criterion by exhausting effort.
 
 Use the existing reports and coverage facts. Do not make recursive audits of reviewers' attention accounts,
 preread/parent-GO handshakes, or a new private controller, schema family, or fixture suite prerequisites to ordinary
-review. Propose any genuinely necessary new machinery separately. Validate findings against source and spot-check
+review. Propose any necessary new machinery separately. Validate findings against source and spot-check
 no-finding accounts proportionately; do not independently prove every ledger entry.
 
 ### Authored-partition carrier mode

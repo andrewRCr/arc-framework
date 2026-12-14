@@ -1,5 +1,6 @@
 /** Exact merged-tail finalization for ordinary v3 Errands. */
 
+import { caughtErrorMessage as message } from "../errors.js";
 import type { LocusChangeRequestV1 } from "../locus/schema/index.js";
 import { projectLocusIdentity, type TransientIdentityRecord } from "./identity-record.js";
 import type { OrdinaryErrandRecord } from "./identity-transitions.js";
@@ -429,8 +430,4 @@ function failure(code: ErrandErrorCode, text: string): TerminalOperationOutcome 
     error: { code, message: text || "Errand close failed" },
     recommendedPromptText: "Inspect the retained Errand identity and exact ref evidence before retrying.",
   });
-}
-
-function message(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
 }

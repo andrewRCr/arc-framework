@@ -28,6 +28,9 @@ export interface ErrandStoreOptions {
   landingCommit?: NonNullable<Links["landingCommit"]>;
   /** Whether the read serves `arc errand open`, which may take a slug that only completed work items hold. */
   opening?: boolean;
+  /** Owner UID of the Errand generation the command's plan was made against; a read that finds another live
+   * generation under the slug refuses, and so does a transition that finds any other. */
+  plannedGeneration?: string;
 }
 /** Exact readable active record, or an actionable expected failure. */
 export type StoreErrandRead = { kind: "ready"; record: TransientIdentityRecord | null }
@@ -44,7 +47,17 @@ type Basis = { kind: "ready"; saved: StoreRecord | null; record: OrdinaryErrandR
  */
 export async function readStoreErrand(options: ErrandStoreOptions, slug: string, claimId?: string): Promise<StoreErrandRead> {
   const basis = await readBasis(options, slug, claimId, false, options.opening === true);
-  return basis.kind === "ready" ? { kind: "ready", record: basis.record } : basis;
+  if (basis.kind !== "ready") return basis;
+  // With no live Errand left, the caller decides what a plan for a gone generation means.
+  return basis.record === null ? { kind: "ready", record: null } : plannedGenerationRefusal(options, slug, basis.saved) ?? { kind: "ready", record: basis.record };
+}
+/** Refuse when the Errand found under the slug is not the generation the command's plan named. */
+function plannedGenerationRefusal(options: ErrandStoreOptions, slug: string, saved: StoreRecord | null): { kind: "refused"; reason: string } | null {
+  if (options.plannedGeneration === undefined) return null;
+  const owner = saved?.reference.owner;
+  if (owner !== undefined && "uid" in owner && owner.uid === options.plannedGeneration) return null;
+  return { kind: "refused", reason: `Errand ${slug} is no longer the generation (UID ${options.plannedGeneration}) this command was `
+    + "planned against. No writes were applied; run it again." };
 }
 /** Apply today's pure ordinary transition once against the version observed through the store.
  * @param options - Invocation and atomic companion writes.
@@ -57,6 +70,8 @@ export async function transitionStoreErrand(options: ErrandStoreOptions, request
   const basis = await readBasis(options, slug, claimId, request.kind === "retire", request.kind === "create");
   if (basis.kind !== "ready") return transactionFailure(basis);
   if (request.kind === "retire" && basis.saved?.placement?.kind === "completed") return { kind: "idempotent", value: null, tip: null };
+  const planned = request.kind === "create" ? null : plannedGenerationRefusal(options, slug, basis.saved);
+  if (planned !== null) return planned;
   const owned = request.kind === "create" ? { ...request, record: { ...request.record, owner: SlugSchema.parse(options.identity) } } : request;
   const transitionOptions = request.kind === "resume" ? { ...options, companionWrites: [] } : options;
   return applyTransform(transitionOptions, slug, basis, ordinaryErrandTransform(owned), request.kind === "retire" ? request.previous : undefined,
