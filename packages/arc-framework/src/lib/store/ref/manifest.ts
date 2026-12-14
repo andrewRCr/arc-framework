@@ -84,6 +84,20 @@ function hashTree(node: ManifestNode, format: ObjectFormat, trees: ManifestTree[
 
 /** Persist a captured manifest and retain it with an expected-value local token ref. */
 export async function saveCapturedManifest(context: RefBackendContext, tips: ReadonlyMap<string, string>): Promise<StateVersion> {
+  const session = context.readSession;
+  if (!session) return persistCapturedManifest(context, tips);
+  while (session.retainedVersion) {
+    try { return await session.retainedVersion; }
+    catch { /* The call that started the attempt gets the failure. Waiters can retry. */ }
+  }
+  session.retainedVersion = persistCapturedManifest(context, session.tips).catch((error: unknown) => {
+    session.retainedVersion = undefined;
+    throw error;
+  });
+  return session.retainedVersion;
+}
+
+async function persistCapturedManifest(context: RefBackendContext, tips: ReadonlyMap<string, string>): Promise<StateVersion> {
   const manifest = buildRefManifest(tips, await readObjectFormat(context));
   const tokenRef = context.readSource?.versionRef ?? "refs/arc/tmp/version";
   if (tips.get(tokenRef) === manifest.version) return manifest.version;
