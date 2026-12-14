@@ -2,7 +2,6 @@
 import { z } from "zod";
 import { RecordVersionSchema } from "../../../lib/store/identity.js";
 import { canonicalize } from "../../../lib/kernel/canonical/canonical-json.js";
-import { PrePublicationLaneJudgmentsSchema } from "./pre-publication-request.js";
 import { CanonicalDigestSchema } from "../../../lib/kernel/index.js";
 import {
   GitObjectIdSchema, ReviewCanonicalDigestSchema, ReviewIdentifierSchema, ReviewTargetSchema,
@@ -100,17 +99,14 @@ const StoredReplayLanesSchema = z.strictObject({
 const StoredPrePublicationReplayInputV2Schema = PrePublicationReplayInputSchema.safeExtend({
   lanes: StoredReplayLanesSchema.optional(),
 });
-const PrePublicationReplayInputV2Schema = StoredPrePublicationReplayInputV2Schema.safeExtend({
-  lanes: PrePublicationLaneJudgmentsSchema.pipe(StoredReplayLanesSchema).optional(),
-});
 export type PrePublicationReplayInputV2 = z.infer<typeof StoredPrePublicationReplayInputV2Schema>;
 
 /** Encode caller-owned inputs with opaque store ordering versions and no saved review decisions. */
 export function encodePrePublicationReplayV2(input: unknown): string {
-  return Buffer.from(canonicalize(PrePublicationReplayInputV2Schema.parse(input)), "utf8").toString("base64url");
+  return Buffer.from(canonicalize(StoredPrePublicationReplayInputV2Schema.parse(input)), "utf8").toString("base64url");
 }
 
-/** Decode a store-backed continuation under its strict caller-input schema. */
+/** Decode a store-backed continuation under its stored contract. */
 export function decodePrePublicationReplayV2(token: string): PrePublicationReplayInputV2 {
   return StoredPrePublicationReplayInputV2Schema.parse(JSON.parse(Buffer.from(token, "base64url").toString("utf8")));
 }

@@ -527,7 +527,7 @@ describe("pre-publication correction confirmation", () => {
         ownership: "self", surfaceAuthority: "ordinary" };
       const compose = async () => {
         const result = await composePrePublicationReviewRequest({ workUnit: "example", selfReview: "settled",
-          changeSet: { changeSetState: "known", ...routingFacts }, lanes: { frontline: { invocation: { mode: "skip" } } } },
+          changeSet: { changeSetState: "known", ...routingFacts }, lanes: {} },
         createPrePublicationCompositionDependencies(fixture));
         if (result.status !== "composed") throw new Error(JSON.stringify(result));
         return result.request;
@@ -571,7 +571,7 @@ describe("pre-publication correction confirmation", () => {
       ownership: "self", surfaceAuthority: "ordinary" };
     const compose = async () => {
       const result = await composePrePublicationReviewRequest({ workUnit: "example", selfReview: "settled",
-        changeSet: { changeSetState: "known", ...routingFacts }, lanes: { frontline: { invocation: { mode: "skip" } } } },
+        changeSet: { changeSetState: "known", ...routingFacts }, lanes: {} },
       createPrePublicationCompositionDependencies(fixture));
       if (result.status !== "composed") throw new Error(JSON.stringify(result));
       return result.request;

@@ -438,7 +438,6 @@ describe("composePrePublicationReviewRequest", () => {
   it("composes only the standard lane with CLI-owned sources and ceilings", async () => {
     const composition = await composePrePublicationReviewRequest({
       workUnit: "example",
-      lanes: { frontline: { invocation: { mode: "skip" } } },
     }, dependencies());
 
     expect(composition.status).toBe("composed");

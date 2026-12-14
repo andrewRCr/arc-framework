@@ -12,7 +12,7 @@ export { ReviewCommandInputSchema } from "./review-handler.js";
 import { ProjectIdentityError } from "../lib/store/project-identity.js";
 import { requireNativeReviewDecisionReferences } from "../scripts/review-gate/policy/review-grant-references.js";
 import { projectIdentitySpineRemedy, reviewFailureRequestRemedy } from "../scripts/review-gate/runtime/project-identity-remedy.js";
-import { decodePrePublicationReplay, encodePrePublicationReplay, replayTokenFromAction } from "../scripts/review-gate/policy/pre-publication-replay.js";
+import { encodePrePublicationReplay, replayTokenFromAction } from "../scripts/review-gate/policy/pre-publication-replay.js";
 import { ReviewLaneReadRequestSchema, ReviewLaneReadEnvelopeSchema, type ReviewLaneReadRequest } from "../scripts/review-gate/lane-read-schema.js";
 import { createReviewInvocationResolver, resolveReviewInvocation, type ReviewInvocationOptions, type ReviewInvocationContext, type ReviewInvocationInput } from "../scripts/review-gate/runtime/invocation.js";
 import { resolveHostedAwaitInvocation, resolveHostedRequestInvocation, retainHostedRequestReference, retainHostedAwaitReference,
@@ -25,8 +25,12 @@ import { resolveReduceInvocation } from "../scripts/review-gate/runtime/reduce-i
 import { resolveFrontlineRunInvocation } from "../scripts/review-gate/runtime/frontline-invocation.js";
 import { createReviewCompositionContext } from "../scripts/review-gate/runtime/composition-context.js";
 import { readReviewLane } from "../scripts/review-gate/runtime/lane-read-composition.js";
-import { advancedPrePublicationReplayRefusal, missingAdvancedPrePublicationJudgment, rebindAdvancedPrePublicationReplay, buildPrePublicationResumeCommand, readPrePublicationCall, scopeJudgmentTargetExamined, prepareSavedPrePublicationJudgment, prePublicationCompositionInput, postAttestJudgmentMismatch,
-  type ReviewPrePublicationJudgment } from "./review-pre-publication-replay.js";
+import {
+  advancedPrePublicationReplayRefusal, buildPrePublicationResumeCommand, decodePrePublicationContinuation,
+  missingAdvancedPrePublicationJudgment, postAttestJudgmentMismatch, prePublicationCompositionInput,
+  prePublicationReplayJudgment, prepareSavedPrePublicationJudgment, readPrePublicationCall,
+  rebindAdvancedPrePublicationReplay, scopeJudgmentTargetExamined, type ReviewPrePublicationJudgment,
+} from "./review-pre-publication-replay.js";
 import { reviewDiscoverableCommandInputSchema } from "./review-request-schema.js";
 import { confirmReviewCorrectionLeg } from "../scripts/review-gate/policy/review-next-pass.js";
 
@@ -4298,7 +4302,7 @@ export async function handleReviewPrePublication(
     if (pending === undefined || version === null) {
       throw new Error("The pending post-attest continuation has no durable boundary version.");
     }
-    const replay = decodePrePublicationReplay(replayTokenFromAction(pending.nextAction.command, input.data.name), replaySchemaVersion);
+    const replay = decodePrePublicationContinuation(replayTokenFromAction(pending.nextAction.command, input.data.name), replaySchemaVersion);
     const recoveryResume = encodePrePublicationReplay({
       ...replay,
       attestationOrderingRecovery: {
@@ -4395,17 +4399,9 @@ export async function handleReviewPrePublication(
     }
     const savedReplay = pending !== undefined
       && currentRootHead === pending.reviewedHead
-      ? decodePrePublicationReplay(replayTokenFromAction(pending.nextAction.command, input.data.name), replaySchemaVersion)
+      ? decodePrePublicationContinuation(replayTokenFromAction(pending.nextAction.command, input.data.name), replaySchemaVersion)
       : null;
-    if (savedReplay !== null) {
-      judgment = {
-        selfReview: savedReplay.selfReview,
-        changeSet: savedReplay.changeSet,
-        lanes: savedReplay.lanes,
-        frontlineCeilingHeadSha: savedReplay.frontlineCeilingHeadSha,
-        scopeJudgmentTarget: savedReplay.scopeJudgmentTarget,
-      };
-    }
+    if (savedReplay !== null) judgment = prePublicationReplayJudgment(savedReplay);
     if (replaySchemaVersion === 2 && missingAdvancedPrePublicationJudgment(beforeCompose, replayInput, savedReplay, input.data)) {
       emitAdvancedReplayRefusal("The Candidate advanced through a verified response without a retained author judgment.");
       return;
@@ -4466,10 +4462,7 @@ export async function handleReviewPrePublication(
           return;
         }
         const lanes = PrePublicationLaneJudgmentsSchema.parse(judgment.lanes ?? {});
-        const requiredLanes = {
-          ...lanes,
-          [mismatch.lane]: { ...lanes[mismatch.lane], scopeMode: mismatch.observedScope },
-        };
+        const requiredLanes = { standard: { ...lanes.standard, scopeMode: mismatch.observedScope } };
         const reentry = beforeCompose.status === "current"
           ? buildPrePublicationResumeCommand({
               schemaVersion: replaySchemaVersion,
@@ -4480,8 +4473,6 @@ export async function handleReviewPrePublication(
               replaySelfReview: judgment.selfReview,
               replayLanes: requiredLanes,
               scopeJudgmentTarget: mismatch.target,
-              currentFrontlineHeadSha: beforeCompose.headSha,
-              frontlineCeilingOverrideApplied: false,
             })
           : null;
         const message = `The ${mismatch.lane} producer used ${mismatch.observedScope} scope, but `
@@ -4578,7 +4569,6 @@ export async function handleReviewPrePublication(
     }
     for (const advisory of composition.advisories) dependencies.warn(`${advisory}\n`);
     routingDiagnostics = composition.routingDiagnostics ?? [];
-    const standardHeadSha = composition.request.standard.target.headSha;
     const postAttestContinuation: PostAttestContinuation = {
       reviewedHead: currentRootHead,
       nextAction: {
@@ -4592,8 +4582,6 @@ export async function handleReviewPrePublication(
           replaySelfReview: composition.request.selfReview === "settled" ? "settled" : judgment.selfReview,
           replayLanes: judgment.lanes,
           scopeJudgmentTarget: judgment.scopeJudgmentTarget,
-          currentFrontlineHeadSha: standardHeadSha,
-          frontlineCeilingOverrideApplied: false,
         }),
         interactionText: "Resume pre-publication review over the converged Candidate.",
       },
@@ -4626,8 +4614,6 @@ export async function handleReviewPrePublication(
         replaySelfReview,
         replayLanes,
         scopeJudgmentTarget: judgment.scopeJudgmentTarget,
-        currentFrontlineHeadSha: standardHeadSha,
-        frontlineCeilingOverrideApplied: false,
       });
       const responseAction = envelope.nextAction.kind === "continue-pre-publication-review"
         && envelope.nextAction.command === "arc review respond -";

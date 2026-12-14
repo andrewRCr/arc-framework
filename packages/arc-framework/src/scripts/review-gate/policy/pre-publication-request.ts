@@ -58,35 +58,13 @@ export type {
 
 /** Per-lane scope, invocation, ceiling, and Owner-terminus judgment, keyed by lane. */
 export const PrePublicationLaneJudgmentsSchema = z.strictObject({
-  frontline: ReviewLaneJudgmentSchema.optional(),
   standard: ReviewLaneJudgmentSchema.optional(),
 }).superRefine((judgments, context) => {
   if (judgments.standard?.invocation?.mode === "skip") {
     context.addIssue({
       code: "custom",
-      message: "frontline invocation override cannot be applied to the standard lane",
+      message: "skip invocation cannot be applied to the standard lane",
       path: ["standard", "invocation"],
-    });
-  }
-  if (judgments.frontline?.invocation?.mode === "force") {
-    context.addIssue({
-      code: "custom",
-      message: "standard source invocation cannot be applied to the frontline lane",
-      path: ["frontline", "invocation"],
-    });
-  }
-  if (judgments.frontline?.terminus !== undefined) {
-    context.addIssue({
-      code: "custom",
-      message: "owner-accepted terminus can be applied only to the standard lane",
-      path: ["frontline", "terminus"],
-    });
-  }
-  if (judgments.frontline?.additionalPassAuthorization !== undefined) {
-    context.addIssue({
-      code: "custom",
-      message: "additional review after convergence can be applied only to the standard lane",
-      path: ["frontline", "additionalPassAuthorization"],
     });
   }
 }).readonly();
@@ -108,15 +86,6 @@ export function consumeOwnerAcceptedTerminus(input: unknown): unknown {
   const standard = { ...parsed.data.standard };
   delete standard.terminus;
   return { ...parsed.data, standard };
-}
-
-/** Remove a one-pass frontline ceiling approval before another exact member is selected. */
-export function consumeFrontlineCeilingOverride(input: unknown): unknown {
-  const parsed = PrePublicationLaneJudgmentsSchema.safeParse(input ?? {});
-  if (!parsed.success || parsed.data.frontline?.ceilingOverride === undefined) return input;
-  const frontline = { ...parsed.data.frontline };
-  delete frontline.ceilingOverride;
-  return { ...parsed.data, frontline };
 }
 
 /** Keep post-publication source routing on the ordered reservation rather than live config order. */

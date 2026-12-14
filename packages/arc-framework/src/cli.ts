@@ -2306,7 +2306,7 @@ reviewCmd
   .option("--change-set <file | ->", "Change-set routing facts as JSON; omitted routes as unestablished")
   .option(
     "--lanes <file | ->",
-    "Per-lane review scope, frontline invocation, and approved ceiling override as JSON",
+    "Standard-lane scope, source invocation, pass grants, and Owner-accepted stop as JSON",
   )
   .option("--resume <token>", "Replay the exact prior pre-publication judgment inputs")
   .addOption(new Option("--json").hideHelp())

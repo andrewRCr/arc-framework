@@ -2376,7 +2376,6 @@ describe("handleReviewPrePublication", () => {
       selfReview: "settled",
       changeSet: undefined,
       lanes: { standard: { scopeMode: "chunked" } },
-      frontlineCeilingHeadSha: undefined,
       scopeJudgmentTarget: request.target,
     });
     expect(JSON.parse(String(resumed.write.mock.calls[0]?.[0]))).toMatchObject({
@@ -2770,20 +2769,15 @@ describe("handleReviewPrePublication", () => {
     }));
   });
 
-  it("persists exact caller judgments as the post-attest replay input", async () => {
+  it("persists the standard caller judgments as the post-attest replay input", async () => {
     const judgment = {
       selfReview: "settled" as const,
       changeSet: { kind: "implementation", sensitivity: "high" },
-      lanes: {
-        frontline: {
-          scope: { mode: "focused", paths: ["src/example.ts"] },
-          coverage: { basis: "predecessor", complete: true },
-        },
-        standard: { terminus: { mode: "owner-accepted" } },
-      },
-      frontlineCeilingHeadSha: target.headSha,
+      lanes: { standard: { terminus: { mode: "owner-accepted" } } },
     };
-    const initialResume = Buffer.from(JSON.stringify(judgment), "utf8").toString("base64url");
+    const initialResume = Buffer.from(JSON.stringify({ ...judgment, lanes: {
+      ...judgment.lanes, frontline: { invocation: { mode: "skip" } },
+    }, frontlineCeilingHeadSha: target.headSha }), "utf8").toString("base64url");
     let persisted: unknown;
     const dependencies = boundary({
       compose: vi.fn(async () => ({
@@ -2844,7 +2838,6 @@ describe("handleReviewPrePublication", () => {
           selfReview: replayed.selfReview === judgment.selfReview
             && canonicalDigest(replayed.changeSet) === canonicalDigest(judgment.changeSet)
             && canonicalDigest(replayed.lanes) === canonicalDigest(judgment.lanes)
-            && replayed.frontlineCeilingHeadSha === judgment.frontlineCeilingHeadSha
             ? "settled" as const
             : "pending" as const,
         },
@@ -2881,7 +2874,7 @@ describe("handleReviewPrePublication", () => {
     ["different resume", { resume: Buffer.from(JSON.stringify({ selfReview: "settled" }), "utf8").toString("base64url") }],
     ["different option", { lanes: "lanes.json" }],
   ])("refuses %s against a matching pending post-attest continuation and resumes with the saved judgment", async (_case, options) => {
-    const savedJudgment = { changeSet: { kind: "implementation" }, lanes: { standard: { scope: "full" } } };
+    const savedJudgment = { changeSet: { kind: "implementation" }, lanes: { standard: { scopeMode: "whole-target" } } };
     const savedToken = Buffer.from(JSON.stringify(savedJudgment), "utf8").toString("base64url");
     const savedCommand = `arc review pre-publication example --resume ${savedToken}`;
     const pending = projectCandidateReviewResumeBoundary({
@@ -2901,7 +2894,7 @@ describe("handleReviewPrePublication", () => {
     });
     const compose = vi.fn(async () => ({ status: "composed" as const, request, advisories: [] }));
     const dependencies = boundary({
-      readText: async () => JSON.stringify({ standard: { scope: "changed" } }),
+      readText: async () => JSON.stringify({ standard: { scopeMode: "chunked" } }),
       readBoundary: async () => ({ boundary: pending, version: `sha256:${"9".repeat(64)}` }),
       compose,
     });
@@ -2929,7 +2922,6 @@ describe("handleReviewPrePublication", () => {
         selfReview: undefined,
         changeSet: savedJudgment.changeSet,
         lanes: savedJudgment.lanes,
-        frontlineCeilingHeadSha: undefined,
       },
     );
   });
@@ -2954,7 +2946,7 @@ describe("handleReviewPrePublication", () => {
     const newRequest = { ...request, candidateId: `sha256:${"d".repeat(64)}` };
     const compose = vi.fn(async () => ({ status: "composed" as const, request: newRequest, advisories: [] }));
     const dependencies = boundary({
-      readText: async () => JSON.stringify({ standard: { scope: "changed" } }),
+      readText: async () => JSON.stringify({ standard: { scopeMode: "chunked" } }),
       readBoundary: async () => ({ boundary: pending, version: `sha256:${"9".repeat(64)}` }),
       readCandidate: async () => ({
         status: "current" as const,
@@ -2980,15 +2972,13 @@ describe("handleReviewPrePublication", () => {
         selfReview: "settled",
         changeSet: undefined,
         lanes: undefined,
-        frontlineCeilingHeadSha: undefined,
       },
     );
     expect(compose).toHaveBeenNthCalledWith(2,
       "/repo", expect.anything(), {
         selfReview: undefined,
         changeSet: undefined,
-        lanes: { standard: { scope: "changed" } },
-        frontlineCeilingHeadSha: undefined,
+        lanes: { standard: { scopeMode: "chunked" } },
       },
     );
   });
@@ -3421,7 +3411,7 @@ describe("handleReviewPrePublication", () => {
       selfReview: "pending" as const,
     };
     const changeSet = { changeSetState: "known", surfaceAuthority: "repository" };
-    const lanes = { frontline: { invocation: { mode: "skip" } }, standard: { scopeMode: "chunked" } };
+    const lanes = { standard: { scopeMode: "chunked" } };
     const first = boundary({
       readText: async (source: string) => JSON.stringify(source === "change.json" ? changeSet : lanes),
       compose: vi.fn(async () => ({ status: "composed", request: openRequest, advisories: [] })),
@@ -3479,7 +3469,6 @@ describe("handleReviewPrePublication", () => {
       },
     };
     const lanes = {
-      frontline: { invocation: { mode: "skip" } },
       standard: { scopeMode: "chunked", terminus: { mode: "owner-accepted" } },
     };
     const dependencies = boundary({
@@ -3500,7 +3489,6 @@ describe("handleReviewPrePublication", () => {
       candidateId: request.candidateId,
       candidateSubjectDigest: request.candidate.subjectDigest,
       lanes: {
-        frontline: { invocation: { mode: "skip" } },
         standard: { scopeMode: "chunked" },
       },
     });
