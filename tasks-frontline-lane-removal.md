@@ -179,7 +179,7 @@ _Design decisions:_ Pre-publication loses its frontline composition before the c
 no longer exists. The commands, their modes and envelope variants and the machinery only they reach are each
 other's last callers, so they go in one commit. See `notes-frontline-lane-removal.md` § Task plan decisions.
 
-### `[ ]` **3.1 Whole-review tests from older-build records**
+### `[x]` **3.1 Whole-review tests from older-build records**
 
 - _Goal:_ A standard review begun on records as an older build wrote them carries on to its end state with the
   reviewed change unmoved, a design unit's approval replaying against a stored `frontlineActive: true`, and each test
@@ -214,11 +214,11 @@ other's last callers, so they go in one commit. See `notes-frontline-lane-remova
           host faked as the fan-out suite fakes it; the composed `true` request replays against the stored approval,
           the thread settles, and the checkpoint is ready with the original hosted reservation satisfied.
 
-    - `[ ]` **3.1.d An Errand's local review is settled**
+    - `[x]` **3.1.d An Errand's local review is settled**
         - `store-errand-review.test.ts`, local case: beside an older pass's standard approval stored `false` and
           frontline history, prepare, attest, reduce and a deferring response settle the Errand at its head.
 
-    - `[ ]` **3.1.e An Errand's hosted review is settled**
+    - `[x]` **3.1.e An Errand's hosted review is settled**
         - Hosted case of the same file: the real request, await, stored approval and settle of a deferred thread,
           routed without `frontline-inactive`; the Errand's own status reads `settled`. Both cases capture their
           attestation and await outcomes as written, which the design-unit cases record as setup.
