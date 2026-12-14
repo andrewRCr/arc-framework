@@ -1,0 +1,49 @@
+findings:
+  - title: The shared continuation omits writers named only by a seam
+    severity: minor
+    locus: packages/arc-framework/src/scripts/review-gate/runtime/local-attest-disclosure.ts:98
+    evidence: >-
+      The new continuation asks for disclosures for reports the aggregate names. The check at lines 127–129 also
+      requires disclosures for reports named by contributors. The unit test at
+      packages/arc-framework/__tests__/unit/scripts/review-gate/runtime/local-attest-disclosure.test.ts:40
+      exercises this exact gap. The aggregate names the seam and lists its disclosure, while the seam names a child
+      whose disclosure is missing. The previous continuation explicitly directed the caller to add each missing writer.
+    rationale: >-
+      The caller can meet every accounting requirement in the new continuation and retry with the child still missing.
+      The remedy should direct the caller to supply the disclosure of every missing writer named by the aggregate or
+      a contributor. It should also describe reports the evaluator actually read, as D1 requires, since a handed report
+      can go unread under L2.
+    fails: "D1, D4, D5, and DEV-RULES.PROJECT § Recovery-complete refusals"
+    repair: R3
+
+  - title: The collision continuation can still retry with two writers sharing an ID
+    severity: minor
+    locus: packages/arc-framework/src/scripts/review-gate/runtime/local-attest-disclosure.ts:102
+    evidence: >-
+      Lines 122–126 still emit one gap per repeated ID and describe it as two contributors. The continuation tells
+      the caller to rerun the evaluator concerned and its readers, then attest. The three-entry case at
+      packages/arc-framework/__tests__/unit/scripts/review-gate/runtime/local-attest-disclosure.test.ts:70
+      checks the wording without testing a retry after one writer is replaced.
+    rationale: >-
+      If three distinct chunks share an ID and none read another's report, replacing one chunk and rerunning the
+      aggregate leaves the other two IDs colliding. The remedy should distinguish duplicate copies of one disclosure
+      from distinct writers sharing an ID, resolve every collision before retrying, and apply D4's rules to the
+      reports that may have read a replaced report.
+    fails: "D4, D5, and DEV-RULES.PROJECT § Recovery-complete refusals"
+    repair: R4
+
+withstood:
+  - >-
+    R1's non-consuming match reaches the genuine root after the overlapping lookalike fails. The overlap unit case,
+    built CLI refusal tests, and both compaction-hook files passed.
+  - >-
+    R3 now provides a rerun route for an aggregate that actually received no same-pass reports. The caller can hand
+    the replacement the reports its role takes, as returned by their writers.
+  - >-
+    R5 routes chunked accounting stops to the CLI continuations in both byte-identical copies of the local review method.
+
+verdict: "Andrew, R1 and R5 closed. R3 addresses the omitted assignment and introduces a gap in seam recovery. R4 still leaves a three-way collision unresolved after the prescribed retry."
+not-checked: >-
+  Seven focused files passed all 130 tests on Linux. The two retry failures were traced in source because the focused
+  tests assert the stops without exercising those continuations. Native macOS and Windows runs, full test tiers, and
+  the package-project sync gate were outside the requested checks. R2 was outside scope.
