@@ -229,7 +229,7 @@ other's last callers, so they go in one commit. See `notes-frontline-lane-remova
   plan's members as the older build does when no frontline pass is owed, refuses a `frontline` key in fresh `--lanes`,
   resumes a saved token from its standard part, and records an Owner-accepted stop from the standard half.
 
-    - `[ ]` **3.2.a The composition, the procedure and the handler**
+    - `[x]` **3.2.a The composition, the procedure and the handler**
         - Pre-publication composes, resolves and binds the standard lane alone: phase closure, the skip recorders and
           marker, the frontline-first resolution and its resolver projection, the frontline replay remedy and grant
           binding go, and the request's `frontline` part with them; `ReviewLane` and the target derive from
