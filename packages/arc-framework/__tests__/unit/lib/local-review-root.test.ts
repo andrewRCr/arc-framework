@@ -48,6 +48,25 @@ describe("local review root recognition", () => {
     expect(calls).toEqual([lookalike]);
   });
 
+  it("recognizes a genuine root beneath a lookalike ancestor, probing each root-shaped place once", async () => {
+    const author = resolve("elsewhere", ...segments);
+    const genuine = join(author, ".git", ...segments);
+    const calls: string[] = [];
+    const exec: GitExec = async (_command, _args, options) => {
+      calls.push(options?.cwd ?? "");
+      return { stdout: `${join(author, ".git")}\n` };
+    };
+    expect(await isLocalReviewRoot(join(genuine, "child"), exec, unchanged)).toBe(true);
+    expect(calls).toEqual([author, genuine]);
+  });
+
+  it("recognizes a root an evaluator made a lookalike directory in", async () => {
+    const lookalikeInside = join(reviewRoot, "work", ...segments);
+    const { exec, calls } = gitCommonDirAt(reviewRoot);
+    expect(await isLocalReviewRoot(lookalikeInside, exec, unchanged)).toBe(true);
+    expect(calls).toEqual([reviewRoot]);
+  });
+
   it("does not recognize a lookalike when Git fails there", async () => {
     const lookalike = resolve("elsewhere", ...segments);
     const { exec, calls } = gitCommonDirAt(reviewRoot);
