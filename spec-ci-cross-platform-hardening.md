@@ -93,7 +93,8 @@ green under § 4, both timing jobs pass on it, and in that run:
 
 - no entry's cause names a shared fix: an entry a fix did not clear moves to `per-file` only once its current failure
   no longer matches the fix's trace (§ 6);
-- no failed removal of a prepared repository copy follows a time limit (§ 6, linked-`.git` file).
+- no failed removal of a prepared repository copy follows a time limit (§ 6, linked-`.git` file), and no teardown hook
+  that removes a prepared copy reaches its time limit, which would cut off the removal's own failure.
 
 A timing miss on that run holds the landing like any other red result: it gets the one free look
 `DEV-RULES.ARC` § Quality gate failure gives a timing bound, and the stop reports both results. That run is a
@@ -283,8 +284,9 @@ Cases flip between nights: six did on 12-10.
 - **`portability-verdict`** reads each artifact's report by file name, and a nightly's artifacts unless the run was
   cancelled. A shard job that fails now means its setup, build or upload failed. A shard whose runner throws before
   Vitest's JSON reporter starts (runtime preparation or the lease, `executeVitestSelection`) uploads a record without a
-  report: `portability-verdict` reads that archive as a missing shard, leaving the cases it would compare unattributed
-  with that reason, and its tests read one beside a healthy shard.
+  report. Such a shard collected no tests, so nothing says which cases it held: when a platform's latest attempt has a
+  shard archive without its report, `portability-verdict` leaves every case on that platform unattributed with that
+  reason, and its tests read one beside a healthy shard and an earlier attempt's report.
 - `store-cross-call-sharing` also edits these workflows' timing jobs; whichever lands second merges.
 
 ### 6. Shared fixes
@@ -345,10 +347,10 @@ order:
 - **Reach includes tests that pass today.** On Windows today the fake never runs and the real program answers. In the
   prototype, where the fakes ran, seven `delivery-position.test.ts` cases that pass on the nightly failed; their cause
   was not traced. The landing run covers them.
-- **Review "unexpected-failure" cases:** each measured night, 36 Windows cases in 9 files fail with that code. The 18
-  in 4 files that say "could not resolve exact change-request authority" start under `fake-program` and are re-read
-  once it lands. The 3 that say `Filename too long` are `8840001d`'s (filesystem limits, below). The other 15 take the
-  cause the trace rules select. `review-fan-out-lifecycle` (10 of those 15) and `review-status-base-movement` (22 other
+- **Review "unexpected-failure" cases:** on 12-09 and 12-10, 36 Windows cases in 9 files failed with that code. The 18
+  in 4 files that say "could not resolve exact change-request authority" start under `fake-program` and are re-read once
+  it lands. The 3 that say `Filename too long` are `8840001d`'s (filesystem limits, below). The other 15 take the cause
+  the trace rules select. `review-fan-out-lifecycle` (10 of those 15) and `review-status-base-movement` (22 other
   failing cases) join `PATH` with `:` in a form the prototype missed, so they were not measured.
 
 **`real-program`.** Run `validate-links.sh` through `bash`, as `integration/scripts/validate-links.test.ts` does.
@@ -509,7 +511,8 @@ and their failures are on the first list.
       splitting a case where needed. A failure that a test change can fix holds the criterion until it is fixed,
       whatever tracks it.
     - **Reruns:** a night whose run has more than one attempt is passed over: it does not count toward the three, and
-      the next night continues them.
+      the next night continues them. The Errand records each night's attempt, and passes the night over if it changes
+      before the proof closes.
     - **Errors after a time limit:** before a night counts, the Errand reads each group in the summary. The failed
       removals of prepared copies must be gone. Any other group is shown to come from the limit, or gets an entry or a
       capture under the same rule as any other failure.
@@ -538,13 +541,14 @@ never clears this unit's work.
   time limit to it, and states what its record cannot tell apart. The same change updates the rule file's sentence
   (§ 11) to say time limits count. If the derived limits have not landed, the Errand leaves the change as a personal
   Errand capture that waits on them.
-- **Hangs come here.** That unit runs the nightly once with every limit lifted by a large factor. A case that still does
-  not finish is a hang, a defect, with an entry on the list. While this unit is open it comes to this unit's inbound
-  list; after landing, to the per-file queue; after the verification Errand closes, to a personal capture ranked by
-  `project-manager.ARC`. Before a case is routed as a hang, the run names the timer that ended it: the case limit, a
-  helper's limit, or the shard's 150-minute cap. A capped shard writes no record and names no case, so it is no
-  evidence that a case hung. `local-vitest-related`'s 13 cases, which end at exactly 90 seconds on Windows where macOS
-  runs them in about 8, are the likely first, and stay with that unit until its lifted-limit run.
+- **Hangs come here.** That unit runs the nightly once with every limit lifted by a large factor, except a limit a test
+  sets as the behavior it checks (§ 2). A case that still does not finish is a hang, a defect, with an entry on the
+  list. While this unit is open it comes to this unit's inbound list; after landing, to the per-file queue; after the
+  verification Errand closes, to a personal capture ranked by `project-manager.ARC`. Before a case is routed as a hang,
+  the run names the timer that ended it: the case limit, a helper's limit, or the shard's 150-minute cap. A capped shard
+  writes no record and names no case, so it is no evidence that a case hung. `local-vitest-related`'s 13 cases, which
+  end at exactly 90 seconds on Windows where macOS runs them in about 8, are the likely first, and stay with that unit
+  until its lifted-limit run.
 - **Deadlines under load go back.** A failure whose cause is a product deadline under load, such as the 120-second sync
   deadline the twenty-clone burst cases can reach (`cc741dc1`), goes to `test-suite-contention-hardening` even when its
   message is not a time limit, listed under that capture. Those cases passed on every measured night.
@@ -640,11 +644,12 @@ request.
   moves the entry reads its current failure first.
 - **A second failure inside a message that an entry's `text` matches** is excused until the entry goes. How often is
   unknown.
-- **A hook that fails with no error beside another failure on the same task**, a failing child or another error
-  the task records, is not seen: Vitest marks the task failed for either and records no error for the hook. Loss: the
-  hook's failure waits until the other failure is fixed, when the task still fails with no error and turns red.
-  Frequency: none seen; it needs a hook that throws an empty `AggregateError` or an empty array. Route: the other
-  failure's fix exposes it.
+- **A hook that fails with no error beside another failure on the same task**, a failing child or another error the task
+  records, is not seen: Vitest marks the task failed for either and records no error for the hook. Loss: the hook's
+  failure waits until the other failure is fixed, when the task still fails with no error and turns red. Frequency: none
+  seen; it needs a hook that throws an empty `AggregateError` or an empty array. Route: for a suite or file, the other
+  failure's fix exposes it; a test listed without `text` keeps covering the empty error until whoever works that entry
+  reads the test's current failure.
 - **An error a test records after a time limit** does not turn the check red until the limit stops firing, which the
   contention unit's limits bring. The summary shows it, and Goal 1's verification reads it.
 - **A listed test that another branch renames** shows the next night as a gone entry and, if it still fails, as one red
