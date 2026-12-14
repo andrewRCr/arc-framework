@@ -7,6 +7,7 @@ import type { LanePolicyAttempt, LaneProgressProjection } from "../lane-progress
 import type { CandidateRead, PrePublicationCompositionDependencies, PrePublicationComposition,
   PrePublicationCompositionInput, ReviewLane, ReviewPolicyTarget } from "./pre-publication-contract.js";
 import { frontlineResolveRequestFromAdmission } from "./frontline-command-schema.js";
+import { FrontlineAdmissionSchema } from "../core/frontline-admission.js";
 import { prePublicationGrantContext } from "./pre-publication-lane-judgments.js";
 
 /** A saved explicit input cannot be rebound to the selected composition. */
@@ -71,7 +72,7 @@ async function refusePendingLaneReview(progress: LaneProgressProjection, lane: R
   const handle = pending.hosted?.handle;
   const admission = pending.frontline?.admission;
   const frontlineRequest = admission?.target.kind === "change-set"
-    ? frontlineResolveRequestFromAdmission(admission) : null;
+    ? frontlineResolveRequestFromAdmission(FrontlineAdmissionSchema.parse(admission)) : null;
   const reference = await dependencies.pendingOperationReference?.(pending);
   const operationRef = reference === undefined ? {} : { operationRef: reference };
   throw new PendingLaneReviewError({

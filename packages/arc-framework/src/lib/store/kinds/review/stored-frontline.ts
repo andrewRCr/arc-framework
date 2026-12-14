@@ -1,5 +1,6 @@
 /** Persisted frontline shapes and the facts needed to read them. */
 import { z } from "zod";
+import { SlugSchema } from "../../../kernel/schema/slug.js";
 import { CanonicalDigestSchema } from "../../../kernel/schema/vocabulary.js";
 
 export const StoredFrontlineDispositionBindingSchema = z.strictObject({
@@ -27,6 +28,39 @@ const StoredFrontlineOutcomeAdmissionSchema = z.strictObject({
   maxPasses: z.int().positive(),
   policyVersion: CanonicalDigestSchema,
   requestedCoverage: z.literal("complete"),
+});
+
+/** Executable and portable admissions share the same stored producer coordinates. */
+export const StoredFrontlineAdmissionSchema = StoredFrontlineOutcomeAdmissionSchema.extend({
+  routing: z.looseObject({}),
+  frontlineReview: z.looseObject({
+    source: z.looseObject({ sourceId: z.string().min(1) }).nullable(),
+  }),
+});
+
+/** Response coordinates with shared target and member schemas supplied by the reader. */
+export const StoredFrontlineResponseBindingSchema = z.strictObject({
+  candidate: z.strictObject({
+    workUnit: SlugSchema,
+    candidateId: CanonicalDigestSchema,
+    target: z.looseObject({ kind: z.string() }),
+  }),
+  deliveryMember: z.looseObject({ workUnitId: z.string() }),
+}).superRefine((binding, context) => {
+  if (binding.candidate.workUnit !== binding.deliveryMember.workUnitId) {
+    context.addIssue({
+      code: "custom",
+      path: ["deliveryMember", "workUnitId"],
+      message: "must match the bound Candidate design unit",
+    });
+  }
+  if (binding.candidate.target.kind !== "change-set") {
+    context.addIssue({
+      code: "custom",
+      path: ["candidate", "target", "kind"],
+      message: "must identify the root Candidate change set",
+    });
+  }
 });
 
 export const StoredFrontlineOutcomeBindingSchema = z.strictObject({

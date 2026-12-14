@@ -1,7 +1,7 @@
 /** Exact durable-admission validation before a frontline run may start or replay. */
 
 import { canonicalize } from "../../../lib/kernel/index.js";
-import type { FrontlineAdmission } from "../core/frontline-admission.js";
+import { FrontlineAdmissionSchema, type FrontlineAdmission } from "../core/frontline-admission.js";
 import { FrontlineAdmissionError } from "../core/frontline-admission-error.js";
 import type { ReviewTarget } from "../core/gate-contract-v2-schema.js";
 import type { LaneProgressState } from "../core/operation-state-schema.js";
@@ -23,6 +23,12 @@ export async function readValidatedFrontlineAdmission(
   const owner = await readLaneProgressOwner(store, {
     lane: "frontline", repositoryId: target.repositoryId, headSha: target.headSha, lineage: admission.lineage,
   });
+  if (owner?.attempts.some(attempt => attempt.attemptId === admission.operationId
+    && attempt.outcome === "pending" && attempt.frontline !== undefined
+    && !FrontlineAdmissionSchema.safeParse(attempt.frontline.admission).success)) {
+    throw new FrontlineAdmissionError("missing-admission",
+      "pending frontline execution requires its executable admission; re-resolve the target");
+  }
   const stored = await store.outcomeWriter?.read(admission.operationId);
   const nativeBindingMatches = stored === undefined || stored === null
     || storedFrontlineAdmissionMatches(stored.value, admission, stored.value.frontline?.responseBinding);

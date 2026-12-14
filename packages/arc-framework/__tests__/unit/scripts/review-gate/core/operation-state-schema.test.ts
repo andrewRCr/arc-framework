@@ -20,6 +20,7 @@ import {
   type ReviewOperationState,
 } from "../../../../../src/scripts/review-gate/core/operation-state-schema.js";
 import type { ReviewOperationStateStore } from "../../../../../src/scripts/review-gate/core/ports.js";
+import { ReviewOperationStoreRecordSchema } from "../../../../../src/scripts/review-gate/core/repository-record-schemas.js";
 import { createHostedAdmission } from
   "../../../../../src/scripts/review-gate/hosted/request.js";
 import { projectLocalReviewGuidance } from
@@ -28,6 +29,7 @@ import {
   createHostedHandleFixture,
   createHostedTerminalAttemptFixture,
 } from "../../../../fixtures/hosted-review.js";
+import { frontlineLaneProgress, frontlinePhaseSkip } from "../../../../fixtures/stored-frontline/operations.js";
 
 const digest = (value: string) => canonicalDigest({ value });
 const objectId = (character: string): string => character.repeat(40);
@@ -243,6 +245,19 @@ const memberReview = {
 };
 
 describe("review operation state schemas", () => {
+  it.each([
+    ["frontline phase closure", frontlinePhaseSkip],
+    ["frontline lane progress", frontlineLaneProgress],
+  ] as const)("reads a stored %s envelope", (_name, { bytes, expected }) => {
+    expect(ReviewOperationStoreRecordSchema.parse(JSON.parse(bytes))).toStrictEqual({
+      schemaVersion: 1,
+      semanticsVersion: "review-operation-store/v1",
+      operationId: expected.operationId,
+      version: 1,
+      state: expected,
+    });
+  });
+
   it("records explicit conditional-pass withdrawal without a successor identity", () => {
     const identity = {
       authorizedBy: "author-1",

@@ -14,6 +14,7 @@ import {
   ReviewOperationStateSchema,
   type ReviewOperationState,
 } from "../../../../../src/scripts/review-gate/core/operation-state-schema.js";
+import { projectPortableFrontlineAdmission } from "../../../../../src/scripts/review-gate/core/portable-frontline-admission.js";
 import type {
   FrontlineOutcomeStore,
   ReviewOperationStateStore,
@@ -193,6 +194,34 @@ async function admittedRun(reviewTarget = target("c")) {
 }
 
 describe("frontline run command", () => {
+  it("refuses to execute a pending frontline attempt with a portable admission", async () => {
+    const { stores, resolution } = await admittedRun();
+    const admission = resolution.payload.admission;
+    const ownerId = laneProgressOperationId({ lane: "frontline", repositoryId: admission.target.repositoryId,
+      headSha: admission.target.headSha, lineage: admission.lineage });
+    const { state, version } = await stores.operationStore.readOperation(ownerId);
+    if (state?.kind !== "lane-progress") throw new Error("expected owner");
+    await stores.operationStore.publishOperation({
+      ...state,
+      attempts: state.attempts.map(attempt => ({
+        ...attempt,
+        frontline: { admission: projectPortableFrontlineAdmission(admission), effectiveCoverage: null },
+      })),
+    }, version);
+
+    await expect(runFrontlineReviewCommand({ schemaVersion: 1, target: admission.target, resolution }, {
+      ...stores,
+      confirmSource: async () => source,
+      prepareExecutionTarget: async () => { throw new Error("unexpected materialization"); },
+      execute: async () => { throw new Error("unexpected provider execution"); },
+      now: () => "2026-09-08T13:01:00Z",
+    })).rejects.toMatchObject({
+      code: "invalid-input",
+      reason: "missing-admission",
+      message: expect.stringContaining("pending frontline execution requires its executable admission"),
+    });
+  });
+
   it.each(["stale-target", "missing-admission"] as const)("distinguishes a %s before execution", async (reason) => {
     const { stores, resolution } = await admittedRun();
     const runTarget = reason === "stale-target" ? target("e") : target("c");

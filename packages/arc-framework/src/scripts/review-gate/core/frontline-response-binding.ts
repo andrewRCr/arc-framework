@@ -1,30 +1,15 @@
 /** Candidate authority retained for a frontline review of one private delivery member. */
 
-import { z } from "zod";
+import type { z } from "zod";
 
 import { DeliveryReviewMemberVehicleSchema } from "../../../lib/delivery/review-vehicle.js";
-import { CandidateIdentitySchema } from "./delivery-member-binding.js";
+import { StoredFrontlineResponseBindingSchema } from "../../../lib/store/kinds/review/stored-frontline.js";
 import { ReviewTargetSchema, type ReviewTarget } from "./gate-contract-v2-schema.js";
 
 /** Trusted durable binding after the public coordinates have been re-derived locally. */
-export const BoundFrontlineResponseBindingSchema = z.strictObject({
-  candidate: CandidateIdentitySchema.extend({ target: ReviewTargetSchema }),
+export const BoundFrontlineResponseBindingSchema = StoredFrontlineResponseBindingSchema.safeExtend({
+  candidate: StoredFrontlineResponseBindingSchema.shape.candidate.extend({ target: ReviewTargetSchema }),
   deliveryMember: DeliveryReviewMemberVehicleSchema,
-}).superRefine((binding, context) => {
-  if (binding.candidate.workUnit !== binding.deliveryMember.workUnitId) {
-    context.addIssue({
-      code: "custom",
-      path: ["deliveryMember", "workUnitId"],
-      message: "must match the bound Candidate design unit",
-    });
-  }
-  if (binding.candidate.target.kind !== "change-set") {
-    context.addIssue({
-      code: "custom",
-      path: ["candidate", "target", "kind"],
-      message: "must identify the root Candidate change set",
-    });
-  }
 });
 export type BoundFrontlineResponseBinding = z.infer<typeof BoundFrontlineResponseBindingSchema>;
 

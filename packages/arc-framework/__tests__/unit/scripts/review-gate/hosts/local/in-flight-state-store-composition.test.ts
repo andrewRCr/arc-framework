@@ -116,14 +116,6 @@ it("composes imported frontline admission without restoring executable paths", a
   expect(result.state.attempts[0]?.frontline?.admission.frontlineReview.source).not.toHaveProperty("executable");
 });
 
-it("keeps executable admission mandatory for a pending frontline attempt", () => {
-  const outcome = ReviewOutcomeSchema.parse(frontlineOutcome({ target }));
-  expect(LaneAttemptSchema.safeParse({ attemptId: outcome.attemptId, logicalPass: outcome.logicalPass,
-    retryGeneration: outcome.retryGeneration, headSha: target.headSha, changeRequestId: null,
-    terminalProducer: false, sourceId: outcome.source.sourceId, outcome: "pending",
-    frontline: { admission: outcome.frontline?.admission, effectiveCoverage: null } }).success).toBe(false);
-});
-
 it("derives settled local findings from the exact stored approved response", async () => {
   const h = await storedLocalApproval();
   const checkout = await createReviewCheckout(h.harness);

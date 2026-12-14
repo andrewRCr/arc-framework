@@ -4,9 +4,30 @@ import { OwnerIdentitySchema } from "../../../../../src/lib/store/identity.js";
 import { createHostedHandleFixture } from "../../../../fixtures/hosted-review.js";
 import { createFrontlineFixture } from "../../../../fixtures/frontline-review.js";
 import { localOutcome } from "../../../../fixtures/review-outcome.js";
-import { ReviewInFlightLaneSchema, projectReviewInFlightAttempt } from "../../../../../src/scripts/review-gate/core/in-flight-state-schema.js";
+import { inFlightFrontlineLane, pendingFrontlineRun } from "../../../../fixtures/stored-frontline/operations.js";
+import {
+  composeReviewInFlightState,
+  projectReviewInFlightAttempt,
+  ReviewInFlightLaneSchema,
+  ReviewInFlightRecordSchema,
+} from "../../../../../src/scripts/review-gate/core/in-flight-state-schema.js";
 import { LaneAttemptSchema } from "../../../../../src/scripts/review-gate/core/operation-state-schema.js";
 import { laneProgressOperationId } from "../../../../../src/scripts/review-gate/lane-progress.js";
+
+it("composes a stored pending frontline run with its bound response", () => {
+  const record = ReviewInFlightRecordSchema.parse(JSON.parse(pendingFrontlineRun.bytes));
+  expect(composeReviewInFlightState(record.state)).toStrictEqual(pendingFrontlineRun.expected.state);
+});
+
+it("composes stored frontline lane progress with its pending admission", () => {
+  const record = ReviewInFlightRecordSchema.parse(JSON.parse(inFlightFrontlineLane.bytes));
+  const { attempts, ...lane } = inFlightFrontlineLane.expected.state;
+  expect(composeReviewInFlightState(record.state)).toStrictEqual({
+    ...lane,
+    completedPasses: 0,
+    attempts: attempts.map(attempt => ({ ...attempt, outcome: "pending", terminalProducer: false })),
+  });
+});
 
 it.each(["local", "frontline", "hosted"] as const)("refuses duplicate %s pending admissions and accepts a repaired single admission", kind => {
   const handle = createHostedHandleFixture(), target = handle.admission.reviewTarget;
