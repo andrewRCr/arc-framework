@@ -9,7 +9,7 @@
 
 - **Origin:** [internal]
 - **Design:** `spec-frontline-lane-removal.md`
-- **Task List:** [none]
+- **Task List:** `tasks-frontline-lane-removal.md`
 - **Review Rubric:** [none]
 
 - **Current Workflow:** `generate-tasks`
@@ -17,7 +17,7 @@
 - **Next Task:** [none]
 - **Blockers:** [none]
 
-- **Next Action:** [begin current workflow]
+- **Next Action:** Task list finalized — ready to activate
 
 - **State at Handoff:** `aefbf3110910359496dca6b761d48129bc7fe698`
 - **Commit at Handoff:** `6ba21605e7cc2e2952509c14d545f2544f6cf7c3`
