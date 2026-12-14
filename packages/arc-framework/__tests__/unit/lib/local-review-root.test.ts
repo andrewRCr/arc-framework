@@ -60,6 +60,18 @@ describe("local review root recognition", () => {
     expect(calls).toEqual([author, genuine]);
   });
 
+  it("recognizes a genuine root whose path overlaps a lookalike place", async () => {
+    const overlappingCommonDir = resolve("overlap", ...segments.slice(0, -1));
+    const genuine = join(overlappingCommonDir, ...segments);
+    const calls: string[] = [];
+    const exec: GitExec = async (_command, _args, options) => {
+      calls.push(options?.cwd ?? "");
+      return { stdout: `${overlappingCommonDir}\n` };
+    };
+    expect(await isLocalReviewRoot(genuine, exec, unchanged)).toBe(true);
+    expect(calls).toEqual([join(overlappingCommonDir, "arc"), genuine]);
+  });
+
   it("recognizes a root an evaluator made a lookalike directory in", async () => {
     const lookalikeInside = join(reviewRoot, "work", ...segments);
     const { exec, calls } = gitCommonDirAt(reviewRoot);

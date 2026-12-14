@@ -14,8 +14,10 @@ export const LOCAL_REVIEW_ROOT_SEGMENTS = [ARC_STATE_DIRECTORY, "review-gate", "
 
 const separator = String.raw`[\\/]`;
 const segment = String.raw`[^\\/]+`;
+/** Every place the path has a root's shape, overlapping ones included, since a lookahead consumes nothing. */
 const rootPattern = new RegExp(
-  `${separator}${LOCAL_REVIEW_ROOT_SEGMENTS.join(separator)}${separator}(?<operationId>${segment})`, "gu",
+  `(?=(?<candidate>${separator}${LOCAL_REVIEW_ROOT_SEGMENTS.join(separator)}${separator}(?<operationId>${segment})))`,
+  "gu",
 );
 
 function normalizeDriveLetter(path: string): string {
@@ -43,10 +45,10 @@ export async function isLocalReviewRoot(
   cwd: string, exec: GitExec, realPath: (path: string) => Promise<string>,
 ): Promise<boolean> {
   for (const match of cwd.matchAll(rootPattern)) {
-    const operationId = match.groups?.operationId;
-    if (operationId === undefined) continue;
+    const { candidate, operationId } = match.groups ?? {};
+    if (candidate === undefined || operationId === undefined) continue;
     // Anchor the Git probe above any repositories the evaluator made inside the root.
-    const checkout = cwd.slice(0, match.index + match[0].length);
+    const checkout = cwd.slice(0, match.index + candidate.length);
     if (await isRootAt(checkout, operationId, exec, realPath)) return true;
   }
   return false;
