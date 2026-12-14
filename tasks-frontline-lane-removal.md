@@ -423,12 +423,12 @@ plan decisions.
   one whose merge the host completed records its landing link, no Candidate response confirmation is composed, and
   `arc attest` stops before it writes or stages anything when it would carry forward a frontline step.
 
-    - `[ ]` **5.2.a The Candidate response confirmation**
+    - `[x]` **5.2.a The Candidate response confirmation**
         - `candidate-response-confirmation.ts` went with its constructor, its settlement dependency and execution arm
           and their tests; lineage composition settles the standard lane only, and the stored plan schema still reads
           the action, its member binding tested on the pinned saved action.
 
-    - `[ ]` **5.2.b `arc integrate merge` and a saved frontline step**
+    - `[x]` **5.2.b `arc integrate merge` and a saved frontline step**
         - `merge-composition.ts` refuses a plan holding a frontline `review-response` or a Candidate confirmation
           before the executor sees any action, so no settlement read runs; a host-merged checkpoint holding both still
           records its landing link through the existing host-first return. Committed with 5.2.a, which shares its
