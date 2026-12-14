@@ -1451,7 +1451,8 @@ that head: `below-threshold`, 3,664 lines in 81 files, target
    `local-attest-disclosure.test.ts` (integration) runs a review prepared as chunked on both storage routes: a missing
    writer, an aggregate that names none and a repeated run each stop with the records unchanged; a contributor's
    separation failure shows every contributor; a seam given its children's summaries and a found sibling are recorded.
-   The unit cases cover each gap's continuations, which follow the spec's form for this stop.
+   The unit cases assert each gap's continuations: D5's two for this stop, attest again once the disclosure is corrected
+   or rerun where it cannot be, with D4's rule that a rerun takes every report that read the rerun one.
 10. `Success Criteria > 10`, `sha256:169d942c0723f3447251d7a379fce32c2396da7c1c846e6340481ff8ceb2e75b`, `[x]`.
     `local-attest-disclosure.test.ts` (integration), whole-target and chunked: a complete successor given earlier
     findings as reported and a list of fix locations counts, and its line shows both.
@@ -1465,7 +1466,8 @@ that head: `below-threshold`, 3,664 lines in 81 files, target
     `local-attest-disclosure.test.ts` (integration) and `source-sweep.test.ts`: a repeated attest replays its receipt, a
     different disclosure is a conflicting replay, an evaluator that never returned is attested as unavailable, and a
     root holding a leftover worktree or repository is removed. Releasing a root that holds a worktree is not shown on
-    hosted Windows, where Git refuses the deep path (held Errand `8840001d`), as approved at Task 3.5.
+    hosted Windows, where Git refuses the deep path (held Errand `8840001d`), as approved at Task 3.5 (§ Build context,
+    Platform evidence for Task 3.5).
 14. `Success Criteria > 14`, `sha256:fbcf02a819ab1b56e1109a178deca82a98a8f074012893aedcd78669ac8e8bb2`, `[x]`.
     `local-resume-command.test.ts` and `reduce-command.test.ts` return the line, and "disclosure not recorded" for a
     receipt without one, and a frontline reduction returns none; no lane-read or pre-publication test changed, and both
@@ -1487,7 +1489,7 @@ that head: `below-threshold`, 3,664 lines in 81 files, target
     `pristine_hash` for `review-triage` and `adversarial-review` (from #1521); recomputing both from the merged package
     copies settles it at integration.
 
-Summary: 19 met, one through a named deviation; none superseded, no gap.
+Summary: 19 met, two through a named deviation (2 and 13); none superseded, no gap.
 
 **Delivery integrity.** `review-evaluator-disclosure.e2e` fails when a local review records without its disclosure,
 records a stop, or takes an acceptance the Owner did not give, and `cli-review-root.test.ts` fails when a command runs
