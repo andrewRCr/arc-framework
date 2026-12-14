@@ -236,19 +236,19 @@ follow the store's size.
         - Tests: `store-ref-inbox-cli.test.ts` (integration) compares each selector's output with the live store's and
           counts one tip listing, one reader and one identity read for each listing.
 
-### `[ ]` **2.2 Answer every other read from the session — § 2.5**
+### `[x]` **2.2 Answer every other read from the session — § 2.5**
 
 - _Goal:_ Whatever a command asks through its session, the answer describes one moment, including the reads that today
   go to live refs whatever version they sit beside.
 
-    - `[ ]` **2.2.a Pin lookups, reads by UID and history**
+    - `[x]` **2.2.a Pin lookups, reads by UID and history**
         - The session keeps one lookup capture of its own (`readCapturedLookupTrees`), shared by the calls that arrive
           while it is acquired, never checked again, and dropped when it met a missing tree or object. Name resolution
           in a session reads it, so a point read by an archived name survives the loss of an unrelated directory.
         - Reads by UID and `history` already answered from the captured tips; a failed ref listing rejects every read.
         - Tests: `store-ref-session-lookup.test.ts` (integration, both layouts).
 
-    - `[ ]` **2.2.b Read other versions through the session**
+    - `[x]` **2.2.b Read other versions through the session**
         - The session keeps each saved version's manifest it reads (`readRefManifest`), dropping one that met a missing
           object, and answers its own version from the captured tips. `changes` already forwarded its input whole with
           a memo for each window.
