@@ -4,23 +4,16 @@ import { STORED_FRONTLINE_SOURCE_ELIGIBILITY } from "../../../lib/store/kinds/re
 import type { ReviewScopeModeSchema } from "../core/review-primitives.js";
 import type { ReviewPolicyCommandRequest, ReviewPolicyRequest, ReviewResolveEnvelope } from "./review-policy-driver.js";
 type ReviewDiagnostic = ReviewResolveEnvelope["diagnostics"][number];
-type ReviewNextAction = Extract<ReviewResolveEnvelope, { state: "ready" }>["nextAction"];
 type ReviewSourceLane = ReviewPolicyCommandRequest["lane"];
 
 interface ReviewSourceCapability {
   lanes: readonly ReviewSourceLane[];
   scopes: readonly z.infer<typeof ReviewScopeModeSchema>[];
   requiresPullRequest: boolean;
-  nextAction: ReviewNextAction;
+  nextAction: "local-prepare" | "hosted-request";
 }
 
 export const REVIEW_SOURCE_CAPABILITIES: Readonly<Record<string, ReviewSourceCapability>> = {
-  "coderabbit-cli": {
-    lanes: ["frontline"],
-    scopes: ["whole-target"],
-    requiresPullRequest: false,
-    nextAction: "run-frontline",
-  },
   "coderabbit-pr": {
     lanes: ["standard"],
     scopes: ["whole-target"],
@@ -84,20 +77,19 @@ function selectMaterialFixReviewSources(configured: readonly string[], selection
 
 /** Select fresh-pass candidates without changing the list that binds recorded attempts. */
 export function selectReviewSources(request: Pick<ReviewPolicyRequest,
-  "lane" | "invocation" | "sources" | "selectionSources" | "configuredSources" | "nextPassContext" | "chosenCoverage">,
+  "invocation" | "sources" | "selectionSources" | "configuredSources" | "nextPassContext" | "chosenCoverage">,
 ): ReviewSourceSelection {
-  const forced = request.lane === "standard" && request.invocation?.mode === "force"
-    ? request.invocation.sourceId : undefined;
+  const forced = request.invocation?.mode === "force" ? request.invocation.sourceId : undefined;
   const selection = request.selectionSources ?? request.sources;
   const configured = request.configuredSources ?? selection;
-  if (request.lane === "standard" && request.nextPassContext?.incremental?.basis === "delta-check") {
+  if (request.nextPassContext?.incremental?.basis === "delta-check") {
     return selectDeltaReviewSources(configured, forced);
   }
-  if (request.lane === "standard" && request.nextPassContext?.convergence === "unconverged") {
+  if (request.nextPassContext?.convergence === "unconverged") {
     return selectMaterialFixReviewSources(configured, selection, forced);
   }
   // A chosen fix check after a converged look runs locally, whatever the configured rank of the complete pass beside it.
-  if (request.lane === "standard" && request.chosenCoverage === "incremental"
+  if (request.chosenCoverage === "incremental"
     && request.nextPassContext?.incremental?.basis === "fix-check" && configured.includes("delegated-agent")) {
     return forced === undefined || forced === "delegated-agent" ? { sources: ["delegated-agent"], refusal: null }
       : { sources: [], refusal: HOSTED_FIX_CHECK_DIAGNOSTIC };

@@ -23,7 +23,7 @@ it("refuses to reduce or respond to native frontline work on an Errand", async (
   await h.reference.seedProject(projectId);
   await git("config", "arc.identity", "andrew");
   await mkdir(join(cwd, ".arc/system"), { recursive: true });
-  await writeFile(join(cwd, ".arc/system/arc-config.yml"), "branch.base: main\nreview.frontline_sources: [coderabbit-cli]\n");
+  await writeFile(join(cwd, ".arc/system/arc-config.yml"), "branch.base: main\n");
   await writeFile(join(cwd, ".gitignore"), ".arc/system/.internal/\n.arc/user/\n");
   await writeFile(join(cwd, "example.ts"), "export const value = 0;\n");
   await git("add", ".");

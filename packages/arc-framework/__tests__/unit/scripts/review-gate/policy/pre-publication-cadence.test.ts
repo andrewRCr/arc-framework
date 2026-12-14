@@ -86,12 +86,12 @@ function cadenceFixture(sources: string[], severity?: "major" | "minor") {
     readDeliveryReviewTargets: async () => ({ status: "absent" }),
     deriveImmutableTarget: async () => ({ status: "resolved", target: exactTarget() }),
     readOwnerTerminusAuthority: async () => ({ status: "authorized", ownerIdentity: "andrew" }),
-    readLanePolicy: async lane => ({ sources: lane === "standard" ? sources : [], maxPasses: 4 }),
-    readLaneProgress: async (lane): Promise<LaneProgressProjection> => lane === "frontline"
-      ? { status: "recorded", completedPasses: 0, completePasses: 0, attempts: [] }
-      : { status: "recorded", completedPasses: 2, completePasses: 1,
-        attempts: performed && severity !== undefined ? [] : [attempt()],
-        ...(performed && severity !== undefined ? { historicalAttempt: { ...attempt(), headSha: terminal.target.headSha } } : {}) },
+    readLanePolicy: async () => ({ sources, maxPasses: 4 }),
+    readLaneProgress: async (): Promise<LaneProgressProjection> => ({
+      status: "recorded", completedPasses: 2, completePasses: 1,
+      attempts: performed && severity !== undefined ? [] : [attempt()],
+      ...(performed && severity !== undefined ? { historicalAttempt: { ...attempt(), headSha: terminal.target.headSha } } : {}),
+    }),
     resultReader: { readResult: async id => { const result = [predecessor, terminal].find(result => result.producerId === id);
       if (result === undefined) throw new Error("missing producer"); return result; } },
     dispositionStore: { readDispositionRecord: async id => records.get(id) ?? null,

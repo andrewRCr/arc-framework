@@ -80,7 +80,7 @@ import {
   LocalTargetDerivationError,
 } from "../hosts/local/repository-target.js";
 import { withRepositoryReviewOperationLock } from "../hosts/local/git-common-state.js";
-import type { RespondCommandDependencies } from "./respond-command.js";
+import { RespondCommandError, type RespondCommandDependencies } from "./respond-command.js";
 import { createLocalPrepareDependencies, createLocalReviewCandidateReader } from "./local-prepare-composition.js";
 import {
   resolveCandidateMutationOwner,
@@ -103,8 +103,6 @@ import {
 import { composePreBindingDeliveryReviewTargets } from
   "../policy/pre-publication-delivery-targets.js";
 import type { ReviewResult } from "../core/review-result.js";
-import { createLocalFrontlineSourcePreferenceReader } from
-  "../hosts/local/frontline-source-preferences.js";
 import { createGhChangeRequestResolutionPort } from "../hosts/github/change-request.js";
 import { resolveChangeRequest } from "../change-request.js";
 import { confirmIncrementalPredecessorApplicability } from
@@ -470,9 +468,6 @@ async function resolveRespondPolicy(context: RespondPolicyContext,
       return Promise.resolve(confirmedProducerTarget);
     },
   };
-  if (request.lane === "frontline") return resolveEvidenceBoundReviewPolicyContinuation(request, {
-    terminalResponsePerformed: false,
-  }, policyDependencies);
   const nextPassContext = await readRespondPolicyNextPassContext({ input, request, confirmedProducerTarget,
     prepare, policyDependencies, configured, currentSettings });
   return resolveEvidenceBoundReviewPolicyContinuation(request, { terminalResponsePerformed: false },
@@ -549,16 +544,12 @@ function createBoundRespondDependencies(input: ReviewInvocationInput & ReviewInv
     settingsPromise ??= readConfigSettings(input.cwd);
     return (await settingsPromise).settings;
   };
-  const readConfiguredLanePolicy: RespondCommandDependencies["readConfiguredLanePolicy"] = async (lane) =>
-    resolveConfiguredLanePolicy({
-      lane,
-      settings: await settings(),
-      preferences: createLocalFrontlineSourcePreferenceReader({
-        cwd: input.cwd,
-        exec: input.exec,
-        readFile: (path) => readFile(path, "utf8"),
-      }),
-    });
+  const readConfiguredLanePolicy: RespondCommandDependencies["readConfiguredLanePolicy"] = async (lane) => {
+    if (lane !== "standard") {
+      throw new RespondCommandError("invalid-input", "Response policy requires the standard lane.");
+    }
+    return resolveConfiguredLanePolicy({ lane, settings: await settings() });
+  };
   const transitionPrefixes = (record: CandidateManagedRecordV1): CandidateManagedRecordV1[] =>
     Array.from({ length: record.transitions.length + 1 }, (_, length) =>
       CandidateManagedRecordV1Schema.parse({

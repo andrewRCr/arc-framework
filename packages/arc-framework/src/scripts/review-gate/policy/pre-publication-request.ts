@@ -421,7 +421,7 @@ async function composeStandardReview(input: ComposeStandardReviewInput) {
     completedPasses,
     attempts: policyAttempts(progress, historicalAttempt),
     ...extraPassAuthority,
-    ...projectPrePublicationTerminus({ lane, judgment, authority: ownerTerminusAuthority, completedPasses, stored: terminus }),
+    ...projectPrePublicationTerminus({ judgment, authority: ownerTerminusAuthority, completedPasses, stored: terminus }),
     ...(judgment?.scopeMode === undefined
       ? {}
       : { scopeSelection: { mode: judgment.scopeMode, target: policyTarget } }),

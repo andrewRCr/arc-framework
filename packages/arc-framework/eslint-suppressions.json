@@ -2194,14 +2194,6 @@
       "count": 1
     }
   },
-  "src/scripts/review-gate/policy/frontline-phase.ts": {
-    "jsdoc/require-jsdoc": {
-      "count": 1
-    },
-    "sonarjs/cognitive-complexity": {
-      "count": 1
-    }
-  },
   "src/scripts/review-gate/policy/hosted-reservation-admission.ts": {
     "jsdoc/require-jsdoc": {
       "count": 1

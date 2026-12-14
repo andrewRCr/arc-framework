@@ -112,9 +112,6 @@ import {
   type ReviewChunkingResolveRequest,
 } from "../scripts/review-gate/core/review-chunking-command-schema.js";
 import { DeliveryBindingLookup } from "../scripts/review-gate/core/delivery-binding-lookup.js";
-import {
-  createLocalFrontlineSourcePreferenceReader,
-} from "../scripts/review-gate/hosts/local/frontline-source-preferences.js";
 import { resolveConfiguredLanePolicy } from "../scripts/review-gate/policy/lane-policy-config.js";
 import { STANDARD_REVIEW_RUBRIC_IDENTITY } from "../scripts/review-gate/policy/standard-review.js";
 import { routingInputDiagnostics } from "../scripts/review-gate/policy/routing-reason-facts.js";
@@ -174,19 +171,15 @@ import {
   confirmNonDeliveryIncrementalApplicability,
 } from
   "../scripts/review-gate/policy/local-review-coverage-selection.js";
-import { readLiveErrandClaimId, readLocalReviewLiveContext } from
+import { readLiveErrandClaimId } from
   "../scripts/review-gate/hosts/local/live-context.js";
 import { createHostedPassJudgmentContext } from "../scripts/review-gate/runtime/native-hosted-pass-judgments.js";
 import {
   projectReviewPolicyAttempt,
-  ReviewPolicyCommandRequestSchema,
+  StandardReviewPolicyCommandRequestSchema,
   ReviewResolveEnvelopeSchema,
   type ReviewPolicyCommandRequest,
 } from "../scripts/review-gate/policy/review-policy-driver.js";
-import {
-  frontlinePhaseClosed,
-  settledFrontlineAdviceReader,
-} from "../scripts/review-gate/policy/frontline-phase.js";
 import {
   assertEvidenceBoundReviewExecutionAdmission,
   resolveEvidenceBoundReviewPolicy,
@@ -292,7 +285,6 @@ import {
 import { currentApprovedDispositionNode } from "../scripts/review-gate/core/advisory-records.js";
 import { createRepositoryReviewResultReader } from
   "../scripts/review-gate/hosts/local/review-result-reader-composition.js";
-import type { ReviewResultReader } from "../scripts/review-gate/core/ports.js";
 import {
   HostedSettleEnvelopeSchema,
   HostedSettleResultSchema,
@@ -1340,47 +1332,14 @@ export const reviewCommandInputPolicyDeclarations = [
   },
 ] satisfies readonly CommandInputDeclaration[];
 
+type StandardReviewPolicyCommandRequest = z.infer<typeof StandardReviewPolicyCommandRequestSchema>;
+
 export interface ReviewResolveHandlerDependencies {
   resolveRoot(cwd: string): string | null;
   readText(source: string): Promise<string>;
-  resolve(request: ReviewPolicyCommandRequest, root: string): Promise<unknown>;
+  resolve(request: StandardReviewPolicyCommandRequest, root: string): Promise<unknown>;
   write(text: string): void;
   setExitCode(code: number): void;
-}
-
-/** Bind an Errand's frontline review to its claim, so phase history holds across every head the Errand reaches. */
-function errandFrontlineLineage(claimId: string, headSha: string): LaneSubjectLineage {
-  return LaneSubjectLineageSchema.parse({
-    kind: "head-bound",
-    vehicleKind: "errand",
-    vehicleIdentity: claimId,
-    headSha,
-  });
-}
-
-/**
- * Check the active Errand's recorded opening frontline phase for a request without an open change request.
- */
-async function errandFrontlinePhaseClosed(
-  request: ReviewPolicyCommandRequest,
-  input: ReviewInvocationOptions & {
-    root: string;
-    exec: GitExec;
-    publisher: RepositoryGitCommonStatePublisher;
-    operationStore: ReviewOperationStateStore;
-    resultReader: ReviewResultReader;
-    dispositionStore: ApprovedDispositionRecordReader;
-  },
-): Promise<boolean> {
-  if (request.lane !== "frontline" || request.target.pullRequest !== null) return false;
-  const live = await readLocalReviewLiveContext({ ...input, exec: input.exec, cwd: input.root });
-  if (live.context.workUnit !== null || live.context.errand === null) return false;
-  return frontlinePhaseClosed(input.operationStore, {
-    repositoryId: await resolveRepositoryIdentity(input.publisher, undefined, input),
-    lineages: [errandFrontlineLineage(live.context.errand.claimId, request.target.headSha)],
-    headSha: request.target.headSha,
-    readSettledFindingsAdvice: settledFrontlineAdviceReader(input.resultReader, input.dispositionStore),
-  });
 }
 
 /**
@@ -1467,20 +1426,15 @@ function createResolveContributionConfirmation(input: ReviewInvocationOptions & 
 }
 
 async function resolveConfiguredReviewPolicy(
-  request: ReviewPolicyCommandRequest,
+  request: StandardReviewPolicyCommandRequest,
   root: string,
   exec: GitExec,
   invocation: ReviewInvocationOptions = {},
 ): Promise<unknown> {
   const { settings } = await readConfigSettings(root);
-  const { sources, maxPasses } = await resolveConfiguredLanePolicy({
+  const { sources, maxPasses } = resolveConfiguredLanePolicy({
     lane: request.lane,
     settings,
-    preferences: createLocalFrontlineSourcePreferenceReader({
-      cwd: root,
-      exec,
-      readFile: (path) => readFile(path, "utf8"),
-    }),
   });
   const bound = await resolveReviewPolicyInvocation({ ...invocation, cwd: root, exec }, request);
   if (bound.store.capabilities.stateOffBranch && bound.workItem === undefined) {
@@ -1492,15 +1446,11 @@ async function resolveConfiguredReviewPolicy(
   const readResponsePerformance = (predecessor: ReviewResult) =>
     readLaneResponsePerformance(operationStore, predecessor);
   const resultReader = createRepositoryReviewResultReader(publisher, bound);
-  const phaseClosed = await errandFrontlinePhaseClosed(request, {
-    ...bound, root, exec, publisher, operationStore, resultReader, dispositionStore,
-  });
   const errandVehicle = await errandStandardVehicle(request, { ...bound, root, exec });
   const dependencies: EvidenceBoundReviewPolicyDependencies = {
     sources,
     maxPasses,
     ...(operationStore.stateOffBranch === true ? { stateOffBranch: true } : {}),
-    ...(phaseClosed ? { frontlinePhaseClosed: true } : {}),
     ...(errandVehicle ? { errandVehicle: true } : {}),
     resultReader,
     dispositionStore,
@@ -1531,7 +1481,7 @@ async function resolveConfiguredReviewPolicy(
       return confirmation.target;
     },
   };
-  if (request.lane === "frontline" || sources.length === 0 || request.standardReview.obligation === "exempt") {
+  if (sources.length === 0 || request.standardReview.obligation === "exempt") {
     const composed = await composeNativePolicyGrants({ ...bound, cwd: root, exec, request,
       operationStore, resultReader, baseBranch: settings["branch.base"], incremental: false });
     return resolveEvidenceBoundReviewPolicy(composed, dependencies);
@@ -1831,11 +1781,11 @@ export async function handleReviewResolve(
   await executeReviewHandler({
     mode: "review-resolve",
     source,
-    requestSchema: ReviewPolicyCommandRequestSchema,
+    requestSchema: StandardReviewPolicyCommandRequestSchema,
     resultSchema: ReviewResolveEnvelopeSchema,
     dependencies,
     execute: (request, root) => {
-      const parsed = ReviewPolicyCommandRequestSchema.parse(request);
+      const parsed = StandardReviewPolicyCommandRequestSchema.parse(request);
       return dependencies.resolve(parsed, root)
         .catch((error: unknown) => staleReviewTargetResult(error, parsed))
         .then(result => requireReviewSourceSelection(result, parsed))
@@ -2033,15 +1983,7 @@ async function resolveHostedProgressContext(input: ReviewInvocationOptions & {
         })
       : [];
     const configuredSources = input.admitCapacity
-      ? (await resolveConfiguredLanePolicy({
-          lane: "standard",
-          settings,
-          preferences: createLocalFrontlineSourcePreferenceReader({
-            cwd: input.root,
-            exec: input.exec,
-            readFile: (path) => readFile(path, "utf8"),
-          }),
-        })).sources
+      ? resolveConfiguredLanePolicy({ lane: "standard", settings }).sources
       : null;
     const errandBinding = "key" in input.vehicle
       ? HostedErrandProgressBindingSchema.parse(input.vehicle)
@@ -2941,14 +2883,9 @@ async function executeDefaultHostedRequest(
         decisionSubjectDigest: context.decisionSubjectDigest,
       });
       const actorIdentity = await port.currentActorIdentity();
-      const policy = await resolveConfiguredLanePolicy({
+      const policy = resolveConfiguredLanePolicy({
         lane: "standard",
         settings,
-        preferences: createLocalFrontlineSourcePreferenceReader({
-          cwd: root,
-          exec,
-          readFile: (path) => readFile(path, "utf8"),
-        }),
       });
       const authorizeCapacity = async ({
         progress,

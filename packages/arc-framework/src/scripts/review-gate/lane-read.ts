@@ -30,7 +30,7 @@ export async function projectReviewLaneRead(input: Omit<Parameters<typeof derive
   // The same sources, context, ceiling, and source selection the policy driver reads: it admits no look on a lane with
   // no sources, an incremental look only from a proven scope, a complete pass at the ceiling only with an override,
   // and no look its sources refuse.
-  const { refusal } = selectReviewSources({ lane: "standard", sources: input.sources, nextPassContext: input.nextPassContext });
+  const { refusal } = selectReviewSources({ sources: input.sources, nextPassContext: input.nextPassContext });
   const nextLooks = input.sources.length === 0 ? { state: "disabled" } : { state: "enabled",
     incremental: input.nextPassContext.incremental?.basis ?? null,
     completePass: input.nextPassContext.completePasses < input.ceiling ? "admitted" : "ceiling-decision",

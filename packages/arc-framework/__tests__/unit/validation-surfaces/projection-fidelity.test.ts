@@ -184,16 +184,15 @@ describe("validation-surface projection fidelity", () => {
       {
         label: "compatible review sources",
         value: {
-          "review.frontline_sources": "[coderabbit-cli, project-reviewer]",
           "review.standard_sources": "[coderabbit-pr, codex-pr, delegated-agent]",
         },
         accepted: true,
       },
       { label: "invalid known value", value: { "branch.protection": "sometimes" }, accepted: false },
       {
-        label: "frontline-incompatible source",
-        value: { "review.frontline_sources": "[coderabbit-pr]" },
-        accepted: false,
+        label: "retired key treated as an unknown setting",
+        value: { "review.frontline_sources": "another-version's value" },
+        accepted: true,
       },
       {
         label: "standard-incompatible source",

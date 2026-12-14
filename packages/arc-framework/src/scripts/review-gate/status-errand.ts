@@ -370,13 +370,9 @@ async function resolveErrandLaneAtHead(input: {
 }): Promise<ReviewResolveEnvelope> {
   const { store, terminal, result, policyTarget } = input;
   const settings = (await readConfigSettings(input.cwd)).settings;
-  const configured = await resolveConfiguredLanePolicy({
+  const configured = resolveConfiguredLanePolicy({
     lane: "standard",
     settings,
-    preferences: {
-      readDeveloperSourceIds: () => Promise.resolve([]),
-      readProjectSourceIds: () => Promise.resolve([]),
-    },
   });
   const requirement = result.requirement;
   const dispositionStore = input.dispositionStore;
@@ -557,10 +553,8 @@ async function readUnreviewedErrandHead(input: {
   const pendingSettlement = pendingHostedSettlement(historical);
   if (pendingSettlement !== null) return projectHostedSettlementRefusal(pendingSettlement);
   const settings = (await readConfigSettings(input.cwd)).settings;
-  const configured = await resolveConfiguredLanePolicy({
+  const configured = resolveConfiguredLanePolicy({
     lane: "standard", settings,
-    preferences: { readDeveloperSourceIds: () => Promise.resolve([]),
-      readProjectSourceIds: () => Promise.resolve([]) },
   });
   const policyTarget = { repository: target.repository, pullRequest: input.pullRequest,
     headSha: target.headSha };

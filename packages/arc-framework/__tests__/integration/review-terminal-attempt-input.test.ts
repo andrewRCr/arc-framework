@@ -13,6 +13,7 @@ import { laneProgressOperationId } from "../../src/scripts/review-gate/lane-prog
 import { ReviewPolicyCommandRequestSchema } from "../../src/scripts/review-gate/policy/review-policy-driver.js";
 import { STANDARD_REVIEW_RUBRIC_IDENTITY } from "../../src/scripts/review-gate/policy/standard-review.js";
 import { createCleanFrontlineFixture } from "../fixtures/frontline-review.js";
+import { runArcWithStdin } from "../e2e/helpers.js";
 import { LocalFrontlineOutcomeStore } from "../../src/scripts/review-gate/hosts/local/frontline-outcome-store.js";
 import { responsePolicyRequestFixture } from "../fixtures/review-response-policy.js";
 import { createHostedTerminalAttemptFixture, publishHostedTerminalProgressFixture } from "../fixtures/hosted-review.js";
@@ -30,6 +31,27 @@ describe("terminal attempt recovery through the CLI and repository records", () 
   // The store reads review evidence from its records, keyed to a work item, so recovery from the repository's
   // machine-local operation records is the in-repo implementation's.
   useInRepoStoreForEach();
+  it("refuses a frontline lane submitted to review resolve on stdin", async () => {
+    const root = await createTempRepoCore({ prefix: "arc-resolve-input-", identity: "andrew" });
+    roots.push(root);
+    const exec = makeGitExec(root);
+    await mkdir(join(root, ".arc/system"), { recursive: true });
+    await writeFile(join(root, ".arc/system/arc-config.yml"), "branch.base: main\n");
+    await exec("git", ["add", "."]);
+    await exec("git", ["commit", "-m", "Configure review"]);
+    const headSha = (await exec("git", ["rev-parse", "HEAD"])).stdout.trim();
+    const request = responsePolicyRequestFixture({ headSha, sourceId: "codex-pr" });
+    const result = await runArcWithStdin(["review", "resolve", "-"], root, JSON.stringify({
+      ...request, lane: "frontline", completedPasses: 0, attempts: [],
+    }));
+
+    expect(JSON.parse(result.stdout)).toMatchObject({
+      mode: "review-resolve",
+      error: { code: "invalid-input", message: expect.stringMatching(/lane[\s\S]*standard/iu) },
+    });
+    expect(result.exitCode, result.stderr).toBe(1);
+  });
+
   it.each(["short pass count", "duplicate source", "forced source", "grant progress"])("recovers %s through the unchanged terminal producer", async scenario => {
     const root = await createTempRepoCore({ prefix: "arc-terminal-input-", identity: "andrew" });
     roots.push(root);
@@ -109,14 +131,13 @@ describe("terminal attempt recovery through the CLI and repository records", () 
     expect(await store.readOperation(operationId)).toEqual(before);
   });
 
-  it("replays a lane correction using its own configured ceiling and no wrong-lane grants", async () => {
+  it("refuses to replay a frontline correction and preserves the stored producer", async () => {
     const root = await createTempRepoCore({ prefix: "arc-terminal-lane-", identity: "andrew" });
     roots.push(root);
     const exec = makeGitExec(root);
     await mkdir(join(root, ".arc/system"), { recursive: true });
     await writeFile(join(root, ".arc/system/arc-config.yml"),
-      "review.standard_sources: [codex-pr]\nreview.standard_max_passes: 3\n"
-      + "review.frontline_sources: [coderabbit-cli]\nreview.frontline_max_passes: 2\n");
+      "review.standard_sources: [codex-pr]\nreview.standard_max_passes: 3\n");
     await exec("git", ["add", "."]);
     await exec("git", ["commit", "-m", "base"]);
     await exec("git", ["switch", "-c", "feature"]);
@@ -151,10 +172,10 @@ describe("terminal attempt recovery through the CLI and repository records", () 
     expect(error.remedy.stdin).not.toHaveProperty("additionalPassAuthorization");
     await writeFile(input, JSON.stringify(error.remedy.stdin));
     const replay = await runCli(["review", "resolve", input], { cwd: root });
-    expect(replay.exitCode, replay.stderr).toBe(0);
-    expect(JSON.parse(replay.stdout)).toMatchObject({ state: "pass-complete", nextAction: "none",
-      payload: { lane: "frontline", completedPasses: 1,
-        verifiedTerminalSignal: { confirmedFindingCount: 0, coverageAdequate: true } } });
+    expect(replay.exitCode, replay.stderr).toBe(1);
+    expect(JSON.parse(replay.stdout)).toMatchObject({
+      error: { code: "invalid-input", message: expect.stringMatching(/lane[\s\S]*standard/iu) },
+    });
     expect(await store.readOperationSnapshot()).toEqual(before);
     expect(await outcomes.readOutcome(admission.operationId)).toEqual(outcomeBefore);
   });

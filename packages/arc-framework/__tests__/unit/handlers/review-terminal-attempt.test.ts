@@ -55,7 +55,7 @@ async function resolve(submitted: unknown, fault?: (result: ReviewResult) => Rev
   await handleReviewResolve("-", {
     resolveRoot: () => "/trusted-repository", readText: async () => JSON.stringify(submitted),
     resolve: parsed => resolveEvidenceBoundReviewPolicy(parsed, {
-      ...(parsed.lane === "standard" ? { nextPassContext: { ...firstReviewNextPassContext, completePasses: 2 } } : {}),
+      nextPassContext: { ...firstReviewNextPassContext, completePasses: 2 },
       sources, maxPasses,
       resultReader: { readResult: async id => { const result = await reader.readResult(id); return fault?.(result) ?? result; } },
       confirmTarget: async () => target,
@@ -73,7 +73,6 @@ const mutations: Mutation[] = [
     attempts: request.attempts.map(attempt => ({ ...attempt, outcome: "findings" })) }) },
   { name: "source", expected: "sourceId", change: request => ({ ...request,
     attempts: request.attempts.map(attempt => ({ ...attempt, sourceId: "coderabbit-pr" })) }) },
-  { name: "lane", expected: "lane", change: request => ({ ...request, lane: "frontline", invocation: undefined }) },
   { name: "scope", expected: "scopeSelection", change: request => ({ ...request,
     scopeSelection: { mode: "chunked", target: request.target } }) },
   { name: "rubric", expected: "standardReview", change: request => ({ ...request,
@@ -93,21 +92,20 @@ describe("terminal review attempt input recovery", () => {
     const corrected = ReviewPolicyCommandRequestSchema.parse(error.remedy.stdin);
     const { invocation: _invocation, ...expectedRequest } = request;
     expect(corrected).toMatchObject(expectedRequest);
-    expect(corrected.invocation).toEqual(expected === "lane" ? undefined : _invocation);
+    expect(corrected.invocation).toEqual(_invocation);
     await expect(resolve(corrected)).resolves.toMatchObject({
       exitCodes: [], result: { state: "pass-complete", nextAction: "none",
         payload: { completedPasses: 2, verifiedTerminalSignal: { confirmedFindingCount: 0, coverageAdequate: true } } },
     });
   });
 
-  it.each(["duplicate source", "wrong lane", "later source", "compatible prefix"])(
+  it.each(["duplicate source", "unconfigured source", "later source", "compatible prefix"])(
     "replays a corrected terminal attempt with %s fallback history", async name => {
       const { request } = fixture();
-      const fallback = { sourceId: name === "wrong lane" ? "coderabbit-cli"
+      const fallback = { sourceId: name === "unconfigured source" ? "unconfigured-reviewer"
         : name === "duplicate source" ? "codex-pr" : "coderabbit-pr", outcome: "rate-limited" as const };
       const terminal = { ...request.attempts[0], sourceId: "delegated-agent" };
-      const submitted = { ...request, lane: name === "wrong lane" ? "frontline" : "standard",
-        ...(name === "wrong lane" ? { invocation: undefined } : {}), attempts: [fallback, terminal] };
+      const submitted = { ...request, attempts: [fallback, terminal] };
       const sources = name === "compatible prefix" ? ["coderabbit-pr", "codex-pr", "delegated-agent"]
         : ["codex-pr", "coderabbit-pr", "delegated-agent"];
       const refusal = await resolve(submitted, undefined, sources);
@@ -176,7 +174,7 @@ describe("terminal review attempt input recovery", () => {
     },
   );
 
-  it.each(["pass count", "lane"])("preserves matching-lane authorizations while correcting %s", async mismatch => {
+  it("preserves authorizations while correcting the standard pass count", async () => {
     const { request } = fixture();
     const terminal = request.attempts[0];
     if (terminal?.outcome !== "clean") throw new Error("expected a clean terminal producer");
@@ -185,8 +183,7 @@ describe("terminal review attempt input recovery", () => {
       additionalPassAuthorization: { target: request.target, lane: "standard",
         precedingProducerId: terminal.reviewOperationId, completedPasses: 2, nextPass: 3 },
     };
-    const refusal = await resolve({ ...request, ...grants,
-      ...(mismatch === "lane" ? { lane: "frontline", invocation: undefined } : { completedPasses: 1 }) }, undefined, undefined, 1);
+    const refusal = await resolve({ ...request, ...grants, completedPasses: 1 }, undefined, undefined, 1);
     const error = ReviewCommandErrorEnvelopeSchema.parse(refusal.result);
     expect(error.error.code).toBe("invalid-input");
     if (error.mode !== "review-resolve" || !("remedy" in error) || error.remedy === undefined) throw new Error("expected a corrected-input remedy");

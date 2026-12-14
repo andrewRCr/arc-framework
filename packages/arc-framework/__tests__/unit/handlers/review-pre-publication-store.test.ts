@@ -85,7 +85,6 @@ async function fixture(project = true, head = "a".repeat(40)) {
     { match: ["diff", "--cached", "--name-only", "--no-renames", "-z", base, "--"], responses: [{ stdout: "" }] },
     { match: ["diff", "--name-only", "--no-renames", "-z", base, head, "--"], responses: [{ stdout: "" }] },
     { match: ["config", "--get", "remote.origin.url"], responses: [{ stdout: "https://github.com/owner/repository.git" }] },
-    { match: ["config", "--get-all", "arc.frontlineSources"], responses: [{ failure: { exitCode: 1 } }] },
     { match: ["rev-parse", "--show-object-format"], responses: [{ stdout: "sha1" }] },
     { match: ["check-ref-format", "refs/heads/main"], responses: [{ stdout: "" }] },
     { match: ["check-ref-format", "--branch", branch], responses: [{ stdout: "" }] },

@@ -52,10 +52,6 @@ import { IntegrationBoundaryLocusV2Schema, CandidateSelfReviewBoundaryV2Schema, 
 const CandidateIdSchema = CanonicalDigestSchema;
 const CandidateSubjectDigestSchema = CanonicalDigestSchema;
 const ReviewEvidenceReferenceSchema = z.string().trim().min(1);
-const StandardPolicyRequestSchema = ReviewPolicyRequestSchema.refine(
-  ({ lane }) => lane === "standard",
-  "standard policy input must select the standard lane",
-);
 
 const PrePublicationCandidateCommonSchema = {
   subjectDigest: CandidateSubjectDigestSchema,
@@ -79,7 +75,7 @@ export const PrePublicationReviewRequestSchema = z.strictObject({
   /** Candidate authority carried while reviewing a private delivery member. */
   responseBinding: DeliveryMemberBindingSchema.optional(),
   selfReview: z.enum(["inactive", "pending", "settled"]),
-  standard: StandardPolicyRequestSchema,
+  standard: ReviewPolicyRequestSchema,
   /** Repository-derived completion of the latest standard findings response. */
   pendingResponse: z.strictObject({
     standard: ReviewResponseSettlementSourceSchema.nullable(),

@@ -616,13 +616,9 @@ export async function readRoutedObligation(
       const resultReader = createRepositoryReviewResultReader(publisher, invocation);
       const snapshot = await store.readOperationSnapshot();
       const repositoryId = await resolveRepositoryIdentity(publisher, undefined, invocation);
-      const policy = await resolveConfiguredLanePolicy({
+      const policy = resolveConfiguredLanePolicy({
         lane: "standard",
         settings,
-        preferences: {
-          readDeveloperSourceIds: () => Promise.resolve([]),
-          readProjectSourceIds: () => Promise.resolve([]),
-        },
       });
       const progress = deliveryTargets.map((memberTarget) => projectHostedReservationPolicyProgress({
         snapshot,

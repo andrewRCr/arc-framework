@@ -38,9 +38,8 @@ async function candidate(backend: "in-repo" | "ref") {
   roots.push(root);
   const configPath = join(root, ".arc", "system", "arc-config.yml");
   const config = (await readFile(configPath, "utf8"))
-    .replace(/^review.frontline_sources:.*$/mu, "review.frontline_sources: [coderabbit-cli]")
     .replace(/^review.standard_sources:.*$/mu, "review.standard_sources: [delegated-agent]");
-  await writeFile(configPath, config);
+  await writeFile(configPath, `${config.trimEnd()}\nreview.frontline_sources: [coderabbit-cli]\n`);
   const methodPath = join(root, ".arc", "system", "methods", "code-review-frontline.md");
   await writeFile(methodPath, (await readFile(methodPath, "utf8")).replace(/^active:.*$/mu, "active: true"));
   await git(root, ["add", "-A"]);

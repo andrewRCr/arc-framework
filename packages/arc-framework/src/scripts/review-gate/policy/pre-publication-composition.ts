@@ -63,7 +63,6 @@ import { bindNativeReviewOperationReference } from "../core/review-operation-ref
 import { resolveAcceptableDeliveryBaseRefs } from "../core/delivery-member-lookup.js";
 import { createGhChangeRequestResolutionPort } from "../hosts/github/change-request.js";
 import { RepositoryDeliveryMemberLookup } from "../hosts/local/delivery-member-lookup.js";
-import { createLocalFrontlineSourcePreferenceReader } from "../hosts/local/frontline-source-preferences.js";
 import { resolveRepositoryIdentity } from "../hosts/local/git-common-state.js";
 import {
   createLocalReviewMethodFilePort,
@@ -913,11 +912,6 @@ export function createPrePublicationCompositionDependencies(options: ReviewInvoc
     readLanePolicy: async (lane) => resolveConfiguredLanePolicy({
       lane,
       settings: await settings(),
-      preferences: createLocalFrontlineSourcePreferenceReader({
-        cwd: input.cwd,
-        exec: input.exec,
-        readFile: (path) => readFile(path, "utf8"),
-      }),
     }),
   };
 }

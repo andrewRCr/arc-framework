@@ -49,7 +49,6 @@ const VALIDATION_DOMAIN_ORDER = [
   "merge.strategy",
   "merge.lock",
   "platform.type",
-  "review.frontline_max_passes",
   "review.standard_max_passes",
   "review.hosted_await_timeout_seconds",
   "review.hosted_await_initial_poll_interval_seconds",
@@ -176,33 +175,6 @@ function renderDomain(
     error(output, `${key}: '${configured}' is not valid (expected: ${allowed.join(" ")})`);
   } else {
     pass(output, `${key}: ${configured}`);
-  }
-}
-
-function renderFrontlineSources(
-  output: ValidationOutput,
-  values: Readonly<Record<string, string>>,
-): void {
-  const key = "review.frontline_sources";
-  const configured = values[key] ?? getArcConfigField(key).defaultValue;
-  const hasOpening = configured.startsWith("[");
-  const hasClosing = configured.endsWith("]");
-  if (hasOpening !== hasClosing) {
-    error(output, `${key} must use matched list brackets`);
-    return;
-  }
-  const source = hasOpening ? configured.slice(1, -1) : configured;
-  const entries = source.split(",").map((entry) => entry.trim()).filter((entry) => entry !== "");
-  for (const entry of entries) {
-    if (!/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/u.test(entry)) {
-      error(output, `${key} entries must be lowercase registry IDs (got '${entry}')`);
-      continue;
-    }
-    if (["coderabbit-pr", "codex-pr", "delegated-agent"].includes(entry)) {
-      error(output, `${key} source '${entry}' is not frontline-compatible`);
-      continue;
-    }
-    pass(output, `${key} entry is a safe registry ID`);
   }
 }
 
@@ -345,7 +317,6 @@ export async function validateConfigFile(
   const invalidKeys = invalidKnownKeys(values);
 
   for (const key of VALIDATION_DOMAIN_ORDER) renderDomain(output, key, values, invalidKeys);
-  renderFrontlineSources(output, values);
   renderStandardSources(output, values);
 
   const locationTemplate = values["worktree.location_template"];

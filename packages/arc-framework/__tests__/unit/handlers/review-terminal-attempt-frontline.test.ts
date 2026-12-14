@@ -13,15 +13,15 @@ function requestFixture() {
   return { ...request, frontlineActive: true, attempts: request.attempts.map(attempt => ({ ...attempt, outcome: "clean" })) };
 }
 
-async function resolve(submitted: unknown, standardMaxPasses = 2, frontlineMaxPasses = 2) {
+async function resolve(submitted: unknown) {
   const { reader, admission } = createCleanFrontlineFixture();
   const output: string[] = [];
   const exitCodes: number[] = [];
   await handleReviewResolve("-", {
     resolveRoot: () => "/trusted-repository", readText: async () => JSON.stringify(submitted),
     resolve: parsed => resolveEvidenceBoundReviewPolicy(parsed, {
-      sources: parsed.lane === "frontline" ? ["coderabbit-cli"] : ["codex-pr"],
-      maxPasses: parsed.lane === "frontline" ? frontlineMaxPasses : standardMaxPasses,
+      sources: ["codex-pr"],
+      maxPasses: 3,
       resultReader: reader, confirmTarget: async () => admission.target,
       dispositionStore: { readDispositionRecord: async () => null },
     }),
@@ -52,20 +52,8 @@ describe("frontline terminal input corrections", () => {
       expect(corrected).not.toHaveProperty(field);
       expect(corrected).toMatchObject({ lane: "frontline", completedPasses: 1,
         attempts: [{ ...request.attempts[0], sourceId: "coderabbit-cli" }] });
-      await expect(resolve(corrected)).resolves.toMatchObject({ exitCodes: [],
-        result: { state: "pass-complete", nextAction: "none", payload: { completedPasses: 1 } } });
+      await expect(resolve(corrected)).resolves.toMatchObject({ exitCodes: [1],
+        result: { error: { code: "invalid-input", message: expect.stringMatching(/lane[\s\S]*standard/iu) } } });
     },
   );
-
-  it("corrects the lane before comparing different configured pass ceilings", async () => {
-    const refusal = await resolve(requestFixture(), 3);
-    expect(refusal.exitCodes).toEqual([1]);
-    const corrected = correction(refusal.result);
-    expect(corrected.lane).toBe("frontline");
-    await expect(resolve(corrected, 3)).resolves.toMatchObject({ exitCodes: [],
-      result: { state: "pass-complete", nextAction: "none", payload: { completedPasses: 1 } } });
-    // Once aligned, an actual mismatch with the frontline configuration remains a producer failure.
-    await expect(resolve(corrected, 3, 3)).resolves.toMatchObject({ exitCodes: [1],
-      result: { error: { code: "unexpected-failure" } } });
-  });
 });

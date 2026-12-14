@@ -87,6 +87,17 @@ it("keeps retry generations independent across local and hosted sources", async 
 const authorizationId = `sha256:${"1".repeat(64)}`;
 const authorized = (value: ReviewOutcome): ReviewOutcome => ({ ...value, admittedBy: authorizationId });
 
+it("admits matching local retries under one decision and refuses a different evaluator", async () => {
+  const first = authorized(local({ outcome: "terminal-failure" }));
+  const retry = authorized(local({ retryGeneration: 1 }));
+  const changed = authorized(local({ retryGeneration: 1, authority: { evaluatorIdentity: "another-reviewer" } }));
+
+  expect(await check([first, retry])).toEqual([]);
+  expect(await check([first, changed])).toEqual([
+    expect.objectContaining({ rule: "review.outcome.authorized-retry-contract" }),
+  ]);
+});
+
 it("refuses duplicate hosted admission identities even under different stored keys", async () => {
   const first = hosted();
   const second = hosted({ artifact: { kind: "issue-comment", id: "comment-2", url: "https://example.invalid/comment-2", createdAt: "2026-10-19T14:00:00Z" } });

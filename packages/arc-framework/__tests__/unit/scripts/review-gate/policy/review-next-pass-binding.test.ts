@@ -105,12 +105,11 @@ describe("next-pass evidence binding", () => {
     ] });
   });
 
-  it("refuses internal context on frontline and command requests", () => {
+  it("refuses a frontline policy and disallows internal context in command requests", () => {
     const { request, dependencies } = fixture();
     const opening = { ...request, target: { ...request.target, pullRequest: null }, attempts: [], completedPasses: 0 };
     const internal = { ...opening, sources: ["coderabbit-cli"], maxPasses: 2, lane: "frontline" };
-    assertSchemaAccepts(ReviewPolicyRequestSchema, internal);
-    assertSchemaRefuses(ReviewPolicyRequestSchema, { ...internal, nextPassContext: dependencies.nextPassContext }, ["nextPassContext"]);
+    assertSchemaRefuses(ReviewPolicyRequestSchema, internal, ["lane"]);
     assertSchemaRefuses(ReviewPolicyCommandRequestSchema, { ...opening, nextPassContext: dependencies.nextPassContext });
   });
 });

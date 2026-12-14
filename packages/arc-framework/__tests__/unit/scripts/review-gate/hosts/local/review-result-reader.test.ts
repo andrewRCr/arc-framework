@@ -817,12 +817,10 @@ describe("local review result reader", () => {
 
   it("keeps a missing frontline outcome an operational refusal until repaired", async () => {
     const options = { outcomeMissing: true };
-    const { run, reader, outcome } = readerForFrontlineFixture(options);
-    const request = responsePolicyRequestFixture({
-      headSha: outcome.target.headSha, reviewOperationId: run.operationId,
-      lane: "frontline", sourceId: run.sourceIdentity,
+    const { run, reader } = readerForFrontlineFixture(options);
+    await expect(reader.readResult(run.operationId)).rejects.toMatchObject({
+      code: "missing-result", message: expect.stringContaining("unavailable"),
     });
-    await expectOperationalRefusal(reader, request);
     options.outcomeMissing = false;
     await expect(reader.readResult(run.operationId)).resolves.toMatchObject({
       kind: "frontline", producerId: run.operationId,

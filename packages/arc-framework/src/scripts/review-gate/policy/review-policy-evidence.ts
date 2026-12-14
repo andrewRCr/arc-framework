@@ -66,8 +66,6 @@ export interface EvidenceBoundReviewPolicyDependencies {
   readonly allowUnapprovedFindings?: boolean;
   /** Pre-publication proved exact lane settlement against the current approved disposition. */
   readonly terminalResponseSettled?: boolean;
-  /** The owning composition proved the subject's opening frontline phase closed from its recorded history. */
-  readonly frontlinePhaseClosed?: boolean;
   /** Backend context retained from the selected invocation; never caller authority. */
   readonly stateOffBranch?: true;
   /** The owning composition proved the invoking checkout is the subject's own Errand. */
@@ -418,14 +416,13 @@ async function deriveVerifiedTerminalSignal(
 /** The repository-proven subject facts the owning composition supplied, as reducer request fields. */
 function provenSubjectFacts(
   dependencies: EvidenceBoundReviewPolicyDependencies,
-): Pick<ReviewPolicyRequest, "stateOffBranch" | "frontlinePhaseClosed" | "errandVehicle" | "nextPassContext" | "selectionSources" | "configuredSources" | "chosenCoverage"> {
+): Pick<ReviewPolicyRequest, "stateOffBranch" | "errandVehicle" | "nextPassContext" | "selectionSources" | "configuredSources" | "chosenCoverage"> {
   return {
     ...(dependencies.selectionSources === undefined ? {} : { selectionSources: dependencies.selectionSources }),
     ...(dependencies.configuredSources === undefined ? {} : { configuredSources: dependencies.configuredSources }),
     ...(dependencies.nextPassContext === undefined ? {} : { nextPassContext: dependencies.nextPassContext }),
     ...(dependencies.chosenCoverage === undefined ? {} : { chosenCoverage: dependencies.chosenCoverage }),
     ...(dependencies.stateOffBranch === true ? { stateOffBranch: true } : {}),
-    ...(dependencies.frontlinePhaseClosed === true ? { frontlinePhaseClosed: true } : {}),
     ...(dependencies.errandVehicle === true ? { errandVehicle: true } : {}),
   };
 }
@@ -442,9 +439,6 @@ export async function bindReviewPolicyEvidence(
   dependencies: EvidenceBoundReviewPolicyDependencies,
 ): Promise<ReviewPolicyRequest> {
   const request = parseEvidenceBoundInput(input, dependencies);
-  if (dependencies.frontlinePhaseClosed === true && request.lane !== "frontline") {
-    throw new Error("frontline phase closure can be applied only to the frontline lane");
-  }
   const lastAttempt = request.attempts.at(-1);
   if (lastAttempt === undefined
     || (lastAttempt.outcome !== "clean" && lastAttempt.outcome !== "findings")) {

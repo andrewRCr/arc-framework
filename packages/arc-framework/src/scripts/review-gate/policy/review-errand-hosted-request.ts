@@ -26,7 +26,7 @@ export function errandFirstPassHostedRequest(
 ): HostedRequestEnvelope | null {
   const provider = HostedProviderIdSchema.safeParse(sourceId);
   const { pullRequest } = request.target;
-  if (request.errandVehicle !== true || request.lane !== "standard" || scope !== "whole-target"
+  if (request.errandVehicle !== true || scope !== "whole-target"
     || request.completedPasses !== 0 || pullRequest === null || !provider.success
     || !request.attempts.every((attempt) => isSafeUnavailable(attempt.outcome))) {
     return null;

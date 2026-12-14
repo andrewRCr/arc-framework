@@ -33,7 +33,6 @@ describe("review-gate canonical serializer inventory", () => {
       "core/conditional-retry-contract.ts",
       "core/dispositions.ts",
       "core/frontline-result.ts",
-      "core/frontline-retry-contract.ts",
       "core/gate-contract-v2-schema.ts",
       "core/gate-contract-v2.ts",
       "core/identity.ts",

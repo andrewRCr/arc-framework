@@ -2,17 +2,16 @@
 import { canonicalize } from "../../../lib/kernel/index.js";
 import type { LaneProgressState, LocalReviewState } from "./operation-state-schema.js";
 import type { ConditionalPendingAdmission } from "../lane-progress-conditional.js";
-import { frontlineRetryContract } from "./frontline-retry-contract.js";
 
 type LaneAttempt = LaneProgressState["attempts"][number];
 
-function localRetryContract(attempt: LaneAttempt): unknown {
+function consumedRetryContract(attempt: LaneAttempt): unknown {
   const local = attempt.local;
   if (local === undefined) return null;
   return {
     logicalPass: attempt.logicalPass, sourceId: attempt.sourceId,
     vehicle: local.vehicle, scopeMode: local.scopeMode, requestedCoverage: local.requestedCoverage,
-    correctionScope: local.correctionScope ?? null, rubricIdentity: local.rubricIdentity,
+    correctionScope: local.correctionScope ?? null, rubricIdentity: local.rubricIdentity ?? null,
     deliveryAdmission: local.deliveryAdmission ?? null,
   };
 }
@@ -27,15 +26,9 @@ export function localReviewRetryActorContract(state: Pick<LocalReviewState,
   };
 }
 
-function consumedRetryContract(attempt: LaneAttempt): unknown {
-  return attempt.frontline === undefined ? localRetryContract(attempt) : frontlineRetryContract(attempt.frontline.admission);
-}
-
 function consumedAttemptRetryable(attempt: LaneAttempt | undefined): boolean {
-  if (attempt === undefined || attempt.terminalProducer) return false;
-  return attempt.frontline === undefined
-    ? attempt.outcome === "stale-target" || attempt.outcome === "terminal-failure"
-    : attempt.outcome !== "pending";
+  return attempt !== undefined && !attempt.terminalProducer
+    && (attempt.outcome === "stale-target" || attempt.outcome === "terminal-failure");
 }
 
 /** Require a pending retry to retain its original consumed admission's source, scope, coverage, and next generation. */
