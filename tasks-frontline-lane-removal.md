@@ -317,19 +317,19 @@ what the branch writes.
   `review-retained-contracts` drop the two fields, and the response projection test strips the stored action before the
   narrowed planner reads it.
 
-### `[ ]` **4.3 The shared error, and `respond` and `reduce` on frontline input — D6, D3**
+### `[x]` **4.3 The shared error, and `respond` and `reduce` on frontline input — D6, D3**
 
 - _Goal:_ Wherever a review command would act on a stored frontline record, it can stop with one shared error whose
   remedy reaches the user unchanged under the command's existing error code; `respond` and `reduce` stop with it on
   frontline input before they write anything, so lane policy can then narrow to the standard lane.
 
-    - `[ ]` **4.3.a The shared error**
+    - `[x]` **4.3.a The shared error**
         - `FrontlineReviewWorkError` in `stored-frontline.ts` is a typed native refusal that every catch between a
           store read and its command passes on; `completeFrontlineReviewVehicle` (`frontline-review-vehicle.ts`) fills
           in "unit" or "Errand" from the primary record. `reduce` reports it as `corrupt-state`, root repair as its
           outcome-binding refusal, merge as `operation-failed`, each with the remedy unchanged.
 
-    - `[ ]` **4.3.b `respond` and `reduce`**
+    - `[x]` **4.3.b `respond` and `reduce`**
         - `respond` stops on a `frontline` source after validating the request and before composing or locking;
           `reduce` stops on a `frontline-run` operation or a native frontline outcome. Their frontline loading,
           projection, follow-up and retry went with `frontline-response.ts` and its tests; malformed input keeps its
