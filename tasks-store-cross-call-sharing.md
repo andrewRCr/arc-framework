@@ -254,7 +254,7 @@ follow the store's size.
           a memo for each window.
         - Tests: `store-ref-session-versions.test.ts` (integration, both layouts).
 
-### `[ ]` **2.3 Retain the session's version once — § 2.4**
+### `[x]` **2.3 Retain the session's version once — § 2.4**
 
 - _Goal:_ A session writes at most one version keeper, and a failure to write it costs only the call that needed it.
 
