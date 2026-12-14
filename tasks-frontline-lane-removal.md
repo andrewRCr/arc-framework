@@ -292,7 +292,7 @@ _Purpose:_ Take the lane out of the request flag's handling and routing, stop `r
 error on frontline input, take the lane out of lane policy, and show the merge base's build still reads and advances
 what the branch writes.
 
-### `[ ]` **4.1 The flag `frontlineActive` kept, written `false` and left out of replays — D4**
+### `[x]` **4.1 The flag `frontlineActive` kept, written `false` and left out of replays — D4**
 
 - _Goal:_ Both builds read and advance each other's evidence and a saved checkpoint keeps its digest: the flag stays in
   the stored and live request schemas, a new request says `false`, a stored value survives every update, and the two
