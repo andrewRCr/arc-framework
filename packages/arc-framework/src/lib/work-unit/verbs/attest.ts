@@ -220,7 +220,7 @@ export const AttestResultSchema = z.union([
     status: z.literal("refused"),
     reason: z.literal("re-root-live-review"),
     candidateId: CandidateDigestSchema,
-    lane: z.enum(["frontline", "standard"]),
+    lane: z.literal("standard"),
     attemptId: z.string().trim().min(1),
     outcome: z.enum(["pending", "partial", "findings", "ambiguous-delivery"]),
     reviewHeadSha: CandidateGitObjectIdSchema,
@@ -262,7 +262,7 @@ export interface AttestContext {
   currentTarget(name: string): Promise<CandidateLineageTarget>;
   effectiveTarget(name: string, record: CandidateManagedRecordV1): Promise<CandidateEffectiveTargetProjection>;
   inspectReRootReviewAuthority(name: string, candidateId: CanonicalDigest): Promise<{
-    lane: "frontline" | "standard";
+    lane: "standard";
     attemptId: string;
     outcome: "pending" | "partial" | "findings" | "ambiguous-delivery";
     reviewHeadSha: string;

@@ -360,31 +360,28 @@ async function attestCandidate(base: VerbBase, input: z.infer<typeof AttestComma
         const { publisher, family } = createReviewCompositionContext({ ...reviewInvocation, cwd: base.cwd, exec: base.io.exec });
         const store = family.ports.inFlight;
         const repositoryId = await resolveRepositoryIdentity(publisher, undefined, reviewInvocation);
-        for (const lane of ["frontline", "standard"] as const) {
-          const owner = await readLaneProgressOwner(store, {
-            lane, repositoryId, headSha: subject.target.revision,
-            lineage: { kind: "candidate", candidateId },
+        const lane = "standard";
+        const owner = await readLaneProgressOwner(store, {
+          lane, repositoryId, headSha: subject.target.revision,
+          lineage: { kind: "candidate", candidateId },
+        });
+        if (owner === null) return null;
+        const live = livePredecessorReviewAttempt(owner);
+        if (live === null) return null;
+        let recordRevision: string;
+        try {
+          recordRevision = await readRepositoryCandidateRecordRevision({
+            ...reviewInvocation, cwd: base.cwd, workUnit: input.name, candidateId,
+            reviewHeadSha: live.reviewHeadSha, exec: base.io.exec,
           });
-          if (owner === null) continue;
-          const live = livePredecessorReviewAttempt(owner);
-          if (live !== null) {
-            let recordRevision: string;
-            try {
-              recordRevision = await readRepositoryCandidateRecordRevision({
-                ...reviewInvocation, cwd: base.cwd, workUnit: input.name, candidateId,
-                reviewHeadSha: live.reviewHeadSha, exec: base.io.exec,
-              });
-            } catch (error) {
-              // A native store's refusal carries its own remedy, not the local Git history one below.
-              rethrowNativeRefusal(error);
-              throw new CandidateReviewRecoveryRefusal(
-                error instanceof Error ? error.message : String(error),
-              );
-            }
-            return { lane, ...live, recordRevision };
-          }
+        } catch (error) {
+          // Pass a native store refusal through with its own remedy.
+          rethrowNativeRefusal(error);
+          throw new CandidateReviewRecoveryRefusal(
+            error instanceof Error ? error.message : String(error),
+          );
         }
-        return null;
+        return { lane, ...live, recordRevision };
       },
       publish: async (publication) => {
         let deliveryLocus: ReturnType<typeof projectCorrectiveDeliveryStatusBoundary> | null = null;
