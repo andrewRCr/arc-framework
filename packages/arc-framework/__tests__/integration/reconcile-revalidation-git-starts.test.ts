@@ -20,12 +20,13 @@ async function measureRevalidation(path: string, command: "session" | "publicati
   return { small, large };
 }
 
-it("keeps Git starts flat in session start's user-reference revalidation", async () => {
-  const { small, large } = await measureRevalidation("session start", "session", async workload => {
-    const result = await composeLoopSession(workload);
-    expect(result.userReferenceReconcile, JSON.stringify(result.active)).toMatchObject({ ok: true, value: { authority: { status: "ready" } } });
-  });
-  expect(large.starts).toBeLessThanOrEqual(small.starts);
+it("does not re-read acquired user-reference records during session start", async () => {
+  const workload = await createLoopWorkload({ units: 2, words: 5, companions: 1 });
+  const measured = await countLoopStarts(await openCommandStore(workload, "session"), "revalidateLifecycleRecords",
+    store => composeLoopSession({ ...workload, store }));
+  expect(measured.result.userReferenceReconcile, JSON.stringify(measured.result.active))
+    .toMatchObject({ ok: true, value: { authority: { status: "ready" } } });
+  expect({ calls: measured.calls, records: measured.items, starts: measured.starts }).toEqual({ calls: 0, records: 0, starts: 0 });
 });
 
 async function applyPublication(workload: LoopWorkload): Promise<void> {
