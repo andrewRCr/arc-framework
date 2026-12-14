@@ -324,36 +324,17 @@ what the branch writes.
   frontline input before they write anything, so lane policy can then narrow to the standard lane.
 
     - `[ ]` **4.3.a The shared error**
-        - One definition, in `stored-frontline.ts` so the store kinds can raise it, as a typed native refusal beside
-          the three `isNativeTypedRefusal` (`native-refusal.ts`) recognizes today. Every catch between a store read
-          and the command that reports it passes it on unchanged, among them `resolveReduceInvocation`'s and the stored
-          result reader's (`stored-result-reader.ts`), which today wrap any error they do not list.
-        - Its remedy: "This unit has frontline review work, and this ARC version has no frontline lane. Finish the
-          unit, through its merge, on an ARC version that has the lane.", with "Errand" for "unit" for an Errand. Code
-          that raises it without the work item's primary record, such as the selection loader
-          (`createReviewSelectionLoader`), leaves the vehicle out, and the command that reports it fills it in from
-          that record.
-        - Each command passes the remedy through: `ReduceCommandError` and the review handler's code-derived remedies
-          (`review-handler-errors.ts`) carry it, root repair reports it as it reports a `StoreRefusalError`, and
-          merge's catch keeps it rather than answering `operation-failed` with a re-checkpoint remedy.
-        - Build `test-first` (one behavior at a time):
-            - A design unit and an Errand each get the command's error code and the remedy with their own word in the
-              final JSON.
-            - Raised where `resolveReduceInvocation`'s catch and the stored result reader's would see it, the error
-              reaches the final JSON unchanged.
+        - `FrontlineReviewWorkError` in `stored-frontline.ts` is a typed native refusal that every catch between a
+          store read and its command passes on; `completeFrontlineReviewVehicle` (`frontline-review-vehicle.ts`) fills
+          in "unit" or "Errand" from the primary record. `reduce` reports it as `corrupt-state`, root repair as its
+          outcome-binding refusal, merge as `operation-failed`, each with the remedy unchanged.
 
     - `[ ]` **4.3.b `respond` and `reduce`**
-        - `arc review respond -` with a well-formed `frontline` response source stops with it before any write,
-          whether it proposes, withdraws or approves; `arc review reduce -` on a pending `frontline-run` operation or
-          an ended native frontline outcome stops with it. `respond-command.ts` and `reduce-command.ts` lose their
-          frontline outcome loading, response source handling, follow-up advice and `reduce`'s `frontline-run` retry.
-        - Delete `frontline-response.ts` with its tests: `frontline-response.test.ts`, and the projection case in
-          `stored-result-reader-frontline.test.ts`.
-        - Build `test-first` (one behavior at a time):
-            - Each command, given frontline input, stops with the shared error in its final JSON and writes nothing,
-              `respond` for a proposal, a withdrawal and an approval; malformed input keeps its ordinary validation
-              error.
-            - A stored settlement holding a frontline response source still decodes.
+        - `respond` stops on a `frontline` source after validating the request and before composing or locking;
+          `reduce` stops on a `frontline-run` operation or a native frontline outcome. Their frontline loading,
+          projection, follow-up and retry went with `frontline-response.ts` and its tests; malformed input keeps its
+          ordinary error, and the pin test decodes a stored settlement holding a frontline source
+          (`review-frontline-refusal.test.ts`).
 
 ### `[ ]` **4.4 Lane policy reads the standard lane alone; the source and the settings go — D1, D2, D9**
 
