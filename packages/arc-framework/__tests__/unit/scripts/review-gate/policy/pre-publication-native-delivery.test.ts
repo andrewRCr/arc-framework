@@ -35,6 +35,20 @@ async function deliveryFixture() {
   return { h, owner, dependencies, listDecisions };
 }
 
+it("examines every private delivery member in plan order and selects the last when no frontline pass is owed", async () => {
+  const { dependencies } = await deliveryFixture();
+  const last = deliveryMember(REPOSITORY, "6", "5", "7");
+  const composed = await composePrePublicationReviewRequest({ workUnit: "example", selfReview: "settled" }, {
+    ...dependencies,
+    readAssurance: async () => ({ status: "resolved", assurance: { workContext: "work-unit", workClass: "Heavy" },
+      activity: { selfReview: true, frontlineReview: false } }),
+    readDeliveryReviewTargets: async () => ({ status: "composed", planId: first.vehicle.planId, targets: [first, second, last] }),
+  });
+  expect(composed, JSON.stringify(composed)).toMatchObject({ status: "composed",
+    examinedTargets: [first.target, second.target, last.target], request: { target: last.target,
+      standard: { target: { headSha: last.target.headSha } }, responseBinding: { deliveryMember: last.vehicle } } });
+});
+
 it("applies a terminus recorded before self-review settled to the member its re-entry selects", async () => {
   const { h, dependencies } = await deliveryFixture();
   const pending = await composePrePublicationReviewRequest({ workUnit: "example", lanes: {
@@ -59,7 +73,7 @@ const grants = [
       precedingProducerId: "producer-2", completedPasses: 2, nextPass: 3 } } } },
 ] as const;
 
-it.each(grants)("binds a retained $name to the selected delivery member", async ({ lane, field, nextPass, lanes }) => {
+it.each(grants)("binds a retained $name to the selected delivery member when an earlier member holds the scope", async ({ lane, field, nextPass, lanes }) => {
   const { dependencies, listDecisions } = await deliveryFixture();
   const input = { workUnit: "example", selfReview: "settled" as const,
     lanes, scopeJudgmentTarget: first.target };
@@ -68,6 +82,18 @@ it.each(grants)("binds a retained $name to the selected delivery member", async 
     request: { target: second.target, [lane]: { [field]: { nextPass, decisionKey: expect.stringMatching(/^sha256:/u) } } } });
   expect(await listDecisions()).toMatchObject([{ lane, subject: { lineage: { kind: "delivery-member",
     deliverableId: second.vehicle.deliverableId }, headSha: second.target.headSha } }]);
+});
+
+it.each(grants)("verifies a saved $name on the selected member before recording any grant", async ({ lanes }) => {
+  const { dependencies, listDecisions } = await deliveryFixture();
+  const composed = await composePrePublicationReviewRequest({ workUnit: "example", selfReview: "settled",
+    lanes, scopeJudgmentTarget: first.target, savedGrantChecks: {
+      candidateId: CANDIDATE_ID, subjectDigest: SUBJECT_DIGEST, rootHeadSha: HEAD,
+      checks: [{ lane: "standard", judgment: lanes.standard }],
+    } }, dependencies);
+  expect(composed, JSON.stringify(composed)).toMatchObject({ status: "refused", savedJudgmentMismatch: true,
+    examinedTargets: [first.target, second.target] });
+  expect(await listDecisions()).toEqual([]);
 });
 
 async function completedGrantFixture(logicalPass: number) {
