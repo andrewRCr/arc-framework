@@ -226,8 +226,10 @@ carrying forward a stored boundary whose saved action is a frontline step, which
 is settled halfway.
 
 `selectReviewEvidenceBranch` keeps its stop for a frontline producer with competing approved roots and no selector, and
-raises the shared error there. Every listing of a unit's review evidence selects a branch for each producer, so such a
-unit is stopped on the new build.
+raises the shared error there. The stored review ports list a unit's responses through `createReviewResponsePort`, which
+selects a branch for each producer, and `NativeReviewInFlightStateStore` reads that listing, so a review command that
+reads such a unit's responses stops on the new build. A reader that lists evidence without selecting a branch, such as
+`deriveReviewReadinessBinding`, which keeps standard-lane records only, reads on as today.
 
 The error's remedy: "This unit has frontline review work, and this ARC version has no frontline lane. Finish the unit,
 through its merge, on an ARC version that has the lane." An Errand's text says "Errand" for "unit". Each command reports
@@ -241,14 +243,15 @@ on the host, and records the landing link without running the plan.
 ### 7. Saved continuations
 
 - **Replay tokens.** An integration boundary's saved command can carry a token with a frontline part
-  (`PrePublicationReplayInputSchema` and its version 2). Decoding drops `lanes.frontline` and `frontlineCeilingHeadSha`
-  and keeps the rest. `prePublicationJudgmentMatchesSaved` compares the caller's judgments with what is left.
+  (`PrePublicationReplayInputSchema` and its version 2). The token decodes as stored. Resuming from it drops
+  `lanes.frontline` and `frontlineCeilingHeadSha` and keeps the rest, and `prePublicationJudgmentMatchesSaved` compares
+  the caller's judgments with what is left.
 - **Saved actions.** A stored boundary's saved action, or a version 1 `policy`, that names
   `arc review frontline resolve -` or a frontline response source is read as stored (§ 3) and is not rewritten. The live
-  result schemas that carry a stored boundary (`PublishedIntegrationBoundaryLocusSchema` and
-  `RoutedReviewObligationSchema`) narrow with the lane (§ 1, Results), so a status read of such a boundary fails where
-  its result is validated, and shows the action as stored where it is not. No live unit holds one, and § 11 looks for
-  them before the merge.
+  results that carry boundary content (`PublishedIntegrationBoundaryLocusSchema`, `RoutedReviewObligationSchema` and the
+  pre-publication result, `PrePublicationReviewEnvelopeSchema`) narrow with the lane (§ 1, Results), so a status read of
+  such a boundary fails where its result is validated, and shows the action as stored where it is not. No live unit
+  holds one, and § 11 looks for them before the merge.
 
 ### 8. The request for an Owner-accepted stop
 
@@ -343,7 +346,7 @@ fetching onto them, and compares their names with the store refs `origin` lists 
 failed. On 2026-12-11 `origin` held two such refs, left by closed Errands.
 
 A token whose only frontline part is the skip that sessions add to an Owner-accepted stop until this change lands
-(§ 8) needs nothing, since decoding drops it (§ 7). Anything else found goes to the Owner before the merge. On
+(§ 8) needs nothing, since resuming drops it (§ 7). Anything else found goes to the Owner before the merge. On
 2026-12-11 a search of the stored records, without decoding tokens, found nothing in a live unit.
 
 **Machine-local leftovers.** On 2026-12-11 this clone's in-flight records held 15 frontline ones, written between
@@ -491,8 +494,8 @@ for the old keys from config validation, and sees the method file listed by `arc
 4. The older build reads, and can advance, the standard-lane outcome, evidence, decision and boundary records the new
    build writes, shown by running the older build's parsers and `isReviewEvidenceAdvance` on them.
 5. A review begun on older records carries on, each case as a whole-review test: a design unit's local review reaches
-   `candidate-publish-ready`; a design unit's hosted review reaches the checkpoint that discharges the same request, with
-   its host faked as the suite does today; an Errand's local review and its hosted review are settled.
+   `candidate-publish-ready`; a design unit's hosted review reaches the checkpoint that discharges the same request,
+   with its host faked as the suite does today; an Errand's local review and its hosted review are settled.
 6. A stored request with `frontlineActive: true` keeps it through every update, a pending policy projection included,
    and replays against a submitted request that says `false`.
 7. New routing produces none of the reasons in § 5, and stored records and live requests that carry them still parse.
