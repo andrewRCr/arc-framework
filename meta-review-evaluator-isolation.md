@@ -17,10 +17,10 @@
 - **Next Task:** [none]
 - **Blockers:** [none]
 
-- **Next Action:** Run or resume the typed pre-publication review procedure.
+- **Next Action:** prepare-design-unit Step 1 — resolve the Candidate preparation locus, then Step 2's pre-publication review
 
-- **State at Handoff:** `876e18bd6237c006c56b34429237a2674186985f`
-- **Commit at Handoff:** `703ca286ab73ba210854e8badc997b77692832e6`
+- **State at Handoff:** `f6164399de927f7ffa504e13199dc7cbec946d0a`
+- **Commit at Handoff:** `c0d78097a4efba2b8ce5d04de863e628239bb196`
 
 - **PR URL:** [none]
 - **Completed:** [none]
@@ -33,13 +33,7 @@
 
 ### Remaining Work Before Returning to Task List
 
-1. Change Task 5.1's pointer from `verify-work-unit.md` to `verify-design-unit.md` (the landing inventory's executable
-   pointer for this unit; the project manager asked for it before verification attests).
-2. Re-read the lines Phase 4 wrote in the methods the rename touched, including Task 4.3's line in `session-recover.md`
-   (no longer cleared through `naming-conventions`' session; its hold ended with the landing), and
-   `adversarial-review.md` against its read budget (49,037 of a recorded 49,041 bytes before the merge). `main`'s
-   `d5d0ca6562` changed the Codex pre-compaction hook the 3.4 tests drive.
-3. Start Task 5.1 — Complete verification.
+[none]
 
 ### Blockers
 
@@ -47,14 +41,9 @@
 
 ### Additional Context
 
-- At verification, hosted Windows fails this unit's own tests where they prepare a review with deep paths:
-  `review-evaluator-disclosure.e2e` and `source-sweep.test.ts`'s worktree case, with Git's "Filename too long" (held
-  Errand `8840001d`, on `main` too). They are tests this unit changed, so `f7fa88e1`'s rerun rule does not cover them:
-  put them to the Owner, citing the notes' "Platform evidence for Task 3.5". `portability:verdict` labels them
-  "branch's" only because the files are new (`cfe47a83`).
-- CI's `lint:adr:status` fails on ADR-045 reading `Proposed` (both attempts of 48817072338); a new ADR merges
-  `Accepted`. Setting it is the Owner's acceptance: ask at verification.
-- A named-file portability dispatch of the whole Phase 2–3 selection ran one shard per platform and hit the 60-minute
-  limit (48798968079); split a large selection by hand until `da75a6b7` lands.
+- CI run `49342583763` at `eac803011c` is the verification run that attests. The one later commit, `c0d78097a4`,
+  exports the spec's review copy and changes no code, so it needs no new run.
+- The next merge of `main` conflicts on `.arc/system/.internal/manifest.json`'s `pristine_hash` for `review-triage`
+  and `adversarial-review` (#1521, `13866f85ab`). Recompute both from the merged package copies.
 
 ---
