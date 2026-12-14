@@ -31,3 +31,23 @@
   (`notes-naming-conventions.md` § Landing notice, in `.arc/completed/2026-q4/46_naming-conventions/`).
 - _Captured during:_ `project-manager.ARC`, forwarding the sweep's landing notice to parked units, 2026-12-11.
 
+### `[ ]` **Let the project's configuration set standard review's obligation and retrigger, not only raise them (host-strictness audit)**
+- _Shapes:_ `code review's default: when a standard review is owed, how it is retriggered, and whether a recommended`
+- _Created:_ `2026-12-14`
+- _Id:_ `7394c70a`
+
+  review is owed when no reader can run it
+- _Observation:_ audit of `main` at `2e79aaaa37` (2026-12-14), audit claim, unverified: standard review's obligation
+  and retrigger mode come from ARC's risk routing (`review-gate/policy/routing.ts`, about 216–245), where a project's
+  promotions can only raise them, so the project's configuration cannot lower an obligation ARC chose; and a
+  `recommended` review that no reader can run still stops progress. `review-orchestration-right-sizing` checked the
+  entry against its spec (2026-12-14): it settles forced local checks and complete re-review after fixes, takes the
+  review terms as routing gives them, and exits an owed review no reader can run through an accepted stop at zero
+  passes; these two parts are routing's, and the cohort record names this unit as owner of code review's default.
+- _Approach:_ the Owner (2026-12-14, 11:44 am CT, "as recommended on all, agreed"): follow the project's configuration
+  where ARC is stricter only by its own choice. Let the project specify the obligation and retrigger by change
+  category, keeping this repository's chosen non-author review; and report a recommended review that cannot run as
+  incomplete, without inventing a clean one, rather than stopping. If routing stops owing it, right-sizing follows with
+  no change.
+- _Captured during:_ `project-manager.ARC`, the host-strictness audit, 2026-12-14.
+
