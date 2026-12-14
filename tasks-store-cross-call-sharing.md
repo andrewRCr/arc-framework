@@ -210,7 +210,7 @@ follow the store's size.
 - _Goal:_ `arc inbox` answers each of its three selectors from one listing of the store's refs and one object reader,
   and prints what it printed before.
 
-    - `[ ]` **2.1.a Open a read-only view over one capture**
+    - `[x]` **2.1.a Open a read-only view over one capture**
         - `withRefReadSession` (`lib/store/create.ts`, built in `ref/backend.ts`) runs a callback against one capture of
           the tips, history included, and one object reader, and closes the reader when the callback settles. Its view
           offers the six reads and neither batched read; the five write-side operations throw.
