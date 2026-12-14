@@ -119,22 +119,11 @@ with or after its consumers. See `notes-frontline-lane-removal.md` § Task plan 
 - _Goal:_ A stored frontline outcome reads to the value the older build read without the lane's modules, never counts
   as standard-lane evidence, and never blocks a standard outcome written beside it.
 
-    - `lib/store/kinds/review/stored-frontline.ts` imports no other review module and holds the tolerant outcome
-      binding: every field as the older build reads it, with `outcomeDigest`, `sourceBindingId` and
-      `admission.policyVersion` typed.
-    - `outcome/schema.ts` reads the binding from it, and `outcome/validation.ts` drops `validateFrontline`; the cases
-      of `bindings.test.ts` and `schema.test.ts` that assert its checks change in this commit. `outcome/frontline.ts`
-      loses the store kind as an importer and goes with its last one in Phase 3.
-    - `validateReviewOutcome` keeps requiring exactly one source binding, and the lane `frontline`, the `frontline`
-      binding and the source kind `frontline` together or not at all.
-    - Build `test-first` (one behavior at a time):
-        - Each outcome fixture decodes to its expected value through `decodeReviewOutcome`, the failed one's
-          `reason.detail` trimmed as the older reader trims it.
-        - An outcome pairing the `frontline` binding with the standard lane, a standard binding with source kind
-          `frontline`, or the frontline lane and binding with source kind `local` is refused; so is one with no source
-          binding or two.
-        - `checkReviewOutcome` admits a standard outcome written beside stored frontline outcomes of the same owner,
-          and refuses one beside a frontline outcome with an unresolved conflict.
+- _Outcome:_ `stored-frontline.ts` holds the tolerant outcome binding, importing only the kernel's digest schema: nested
+  lineage, target, routing and source as stored JSON, the three named fields typed, `reason.detail` trimmed.
+  `validateFrontline` goes and one pairing rule ties lane, binding and source kind; the three live consumers of a
+  response binding parse it with the strict schema before use. Tests: `stored-frontline.test.ts`, and `check.test.ts`
+  admits a standard outcome beside a stored frontline one and refuses one beside a conflict.
 
 ### `[ ]` **2.3 Evidence and decision kinds read their frontline shapes as stored — D3**
 
