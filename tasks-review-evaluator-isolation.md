@@ -271,7 +271,7 @@ that text names a work unit, a planned change or "until". The ADR has no package
 
 - _Quality gates:_ The forced merge gate at `eac803011c` passed 23 checks, leaving 5 to CI. CI run `49342583763` at that
   head, dispatched with no diagnostic inputs, passed. The increment check passed.
-- _Success criteria:_ 19 criteria: 19 met, criterion 2 with a Deviation note; the walk is in
+- _Success criteria:_ 19 criteria: 19 met, criteria 2 and 13 with a Deviation note; the walk is in
   `notes-review-evaluator-isolation.md` § Verification. The independent pass, 1 of 2, and its two fix-check rounds found
   no critical or major finding: pass 1 had 5 fixed, 1 accepted and 1 rejected; round 1 had 4 fixed and 1 accepted; round
   2's 2 were fixed by cutting the text back, with no second pass.
@@ -322,6 +322,9 @@ that text names a work unit, a planned change or "until". The ADR has no package
 
 - `[x]` A repeated attest replays its receipt, a different disclosure is a conflicting replay, an evaluator that never
   returned is attested as unavailable, and a root holding a leftover worktree or repository is removed
+    - **Deviation:** Shown on Linux and macOS. On hosted Windows, the release of a root holding a worktree is not shown:
+      Git refuses the test fixture's deep path (held Errand `8840001d`), as approved at Task 3.5
+      (`notes-review-evaluator-isolation.md` § Build context).
 
 - `[x]` Resume for an ended review and reduce return the line, "disclosure not recorded" where the receipt has no
   disclosure, and `arc review lane read` and `arc review pre-publication` return what they did
