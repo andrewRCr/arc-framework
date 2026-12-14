@@ -18,17 +18,14 @@ _Mode:_ `layer` through Phase 2 — closes on a settled reading layer for what o
   older builds wrote stands in a proposed ADR, and the storage-coupling register names each shape this change keeps.
 
     - `[ ]` **1.1.a Write the stored-records ADR**
-        - Next free number in `.arc/reference/adr/`, `Proposed`; the merge that delivers it accepts it.
-        - Every clause of the rule as § 10 states it: the five numbered rules, additions and older builds, and the
-          rule's review triggers (a change that can neither keep reading a shape nor use a new kind; kept readers past
-          about 500 lines).
-        - Its first application: tolerant stored readers with strict live input, the flag, the routing reason and
-          saved continuations (§§ 3, 4, 5, 7), with the alternatives § Alternatives & Rationale sets aside for them.
-        - The Status section carries the landing order and the two merge notices of § 10.
+        - ADR-045 (`adr-045-keep-stored-records-readable-across-builds.md`), `Proposed`: the five rules, additions
+          and older builds, and the two conditions for looking at the rule again; its first application (tolerant
+          stored readers with strict live input, the flag, the routing reason, saved continuations) with the six
+          alternatives set aside for them. Status carries the landing order and the two merge notices.
 
     - `[ ]` **1.1.b Add the register rows**
-        - In `cohort-state-storage.md` § Storage-coupling register, one row for each stored shape in § 3's table
-          that this change keeps, owned by this unit; persist with `arc save`.
+        - Ten open rows in `cohort-state-storage.md` § Storage-coupling register, one per stored shape in § 3's
+          table, owned by this unit, each naming its tolerant reader and what the new build does with the shape.
 
 ### `[ ]` **1.2 Older-build fixtures for every stored shape — D3**
 
