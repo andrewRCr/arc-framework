@@ -98,7 +98,7 @@
     },
     "reference/strategies/arc/strategy-task-list-formatting.md": {
       "classification": "Framework",
-      "pristine_hash": "bac6d9fb64b81e868a2a4d00ae8a9957867dafbe57770c5e5616d4dd3e67a568"
+      "pristine_hash": "d0d5747eb498e7721abea55c8a67abaff90f78644e0cd0339e1d930d056a2fa4"
     },
     "reference/strategies/arc/strategy-team-coordination.md": {
       "classification": "Framework",
@@ -106,7 +106,7 @@
     },
     "reference/strategies/arc/strategy-work-organization.md": {
       "classification": "Framework",
-      "pristine_hash": "a213766ab539318a2fe893257cfd2dc8a95f71994512007c80476f175ab136ac"
+      "pristine_hash": "44f1c80849e6de5594e37b18670991e308862396bdf22d6a86f6c172a3073648"
     },
     "reference/strategies/arc/strategy-work-planning.md": {
       "classification": "Framework",
@@ -330,7 +330,7 @@
     },
     "system/methods/adversarial-review.md": {
       "classification": "Configurable",
-      "pristine_hash": "c7ba1fc333184f79b434130f9c6512a66e3a5866e6428ba8d03e563f0c1adeca"
+      "pristine_hash": "f72122335a2db8bc57d9e4528b1b33148198b96160a21e2c57a4ca8ec72ba86e"
     },
     "system/methods/assess-boundary-fit.md": {
       "classification": "Configurable",
@@ -554,7 +554,7 @@
     },
     "system/workflows/arc/supplemental/drain-inbox.md": {
       "classification": "Framework",
-      "pristine_hash": "e424555eda099c6577ef4efc304714cd0e17b9def7baca5ee9fb5f64a686ab8e"
+      "pristine_hash": "fe35b0259303f86ea71f769791621c5f6a3444386b3ef2f49cf1e30d185452fb"
     },
     "system/workflows/arc/supplemental/integrate-external-content.md": {
       "classification": "Framework",
@@ -570,7 +570,7 @@
     },
     "system/workflows/arc/supplemental/run-errand.md": {
       "classification": "Framework",
-      "pristine_hash": "452d31a86724b1d77c40d833f1b7955216a73a3dfcbf236cc85518521001f215"
+      "pristine_hash": "210e5fa9de2573de1d223326a2fc72df70200a530ae489b73fa945416455a32c"
     },
     "system/workflows/arc/supplemental/setup-release-wrapper.md": {
       "classification": "Framework",
@@ -598,7 +598,7 @@
     },
     "system/workflows/arc/design-unit-lifecycle/in-flight-scope-check.md": {
       "classification": "Framework",
-      "pristine_hash": "a5b8103bbc702455e52df91c1318372a82b835a5e2b27dfbc417a397a66fd669"
+      "pristine_hash": "52334462d5d883bb4440a2c13e05c33d25a277ed25399a69ecf7e993b5035467"
     },
     "system/workflows/arc/design-unit-lifecycle/integrate-design-unit.md": {
       "classification": "Framework",
