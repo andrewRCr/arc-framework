@@ -44,7 +44,7 @@ override-active: false
 Apply [review-model][review-model] before running or assessing this review.
 
 Adversarial review is the mechanism that runs a supplied rubric from outside the primary's working context. It is
-not itself a rubric: each fire-point supplies the artifact-specific questions, artifacts, and interpretation.
+not a rubric: each fire-point supplies the artifact-specific questions, artifacts, and interpretation.
 See [Work Planning Strategy § Review at Planning Boundaries][planning-review] for the reasons and ordering.
 
 The properties below are the method's identity contract. An override that drops one of them is no longer
@@ -129,7 +129,7 @@ The report schema below is canonical. The primary uses it when validating a pass
 
 ```yaml
 findings:
-  - title:      # one line
+  - title:      # one line, at most 160 characters
     severity:   # critical | major | minor
     locus:      # the specific passage, file, symbol, or diff region at issue
     evidence:   # paths + source-grounded observations
