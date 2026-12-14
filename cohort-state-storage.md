@@ -226,6 +226,12 @@ item refused for missing conflict evidence takes the listing its single read tak
 call with no partial result. A store or view that changes, pins, observes or retries a read does not offer them, so its
 callers read item by item as today.
 
+Amended 2026-12-14 — `store-cross-call-sharing` extends D5 forward in `spec-store-cross-call-sharing.md` § 4: a
+transition record read from the store, listed or read by itself, carries its owner's former names from the registry's
+lineage entry as `aliases`, as a work unit's primary record carries its own, and `StoreRecordSchema` admits them there.
+No stored format changes: the stored record, its format and its version are as before, so a change to the registry's
+names alone leaves the record's version unchanged.
+
 ### Soft coordination
 
 - **Landing.** Every program work unit lands single-branch with chunked review until the program completes. A work
