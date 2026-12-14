@@ -88,8 +88,8 @@ _Mode:_ `layer` through Phase 2 — closes on a settled reading layer for what o
           `isReviewEvidenceAdvance` over adjacent distinct versions, failing on its four conditions.
 
     - `[ ]` **1.3.e The older checkout and a baseline**
-        - The merge base exported and installed once; the baseline shows no difference (`notes-frontline-lane-removal.md`
-          § Cross-build evidence).
+        - The merge base exported and installed once; the baseline shows no difference
+          (`notes-frontline-lane-removal.md` § Cross-build evidence).
 
 ## **Phase 2:** Tolerant stored readers
 
