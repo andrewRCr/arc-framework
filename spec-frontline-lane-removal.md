@@ -225,11 +225,13 @@ carrying forward a stored boundary whose saved action is a frontline step, which
 `arc integrate merge`, the whole saved plan is checked before `executeSettlementPlan` runs its first action, so nothing
 is settled halfway.
 
-`selectReviewEvidenceBranch` keeps its stop for a frontline producer with competing approved roots and no selector, and
-raises the shared error there. The stored review ports list a unit's responses through `createReviewResponsePort`, which
-selects a branch for each producer, and `NativeReviewInFlightStateStore` reads that listing, so a review command that
-reads such a unit's responses stops on the new build. A reader that lists evidence without selecting a branch, such as
-`deriveReviewReadinessBinding`, which keeps standard-lane records only, reads on as today.
+`selectReviewEvidenceBranch` keeps its stop for a frontline producer with competing approved roots and no selector as it
+is, so the store's write and sync checks report it as today. The stored review ports list a unit's responses
+(`createReviewResponsePort`) and its disposition records through one read-side selection
+(`createReviewSelectionLoader`), which selects a branch for each producer and raises the shared error in place of that
+stop for a frontline producer. `NativeReviewInFlightStateStore` reads that listing, so a review command that reads such
+a unit's responses or dispositions stops on the new build. A reader that lists evidence without selecting a branch, such
+as `deriveReviewReadinessBinding`, which keeps standard-lane records only, reads on as today.
 
 The error's remedy: "This unit has frontline review work, and this ARC version has no frontline lane. Finish the unit,
 through its merge, on an ARC version that has the lane." An Errand's text says "Errand" for "unit". Each command reports
@@ -345,8 +347,8 @@ fetching onto them, and compares their names with the store refs `origin` lists 
 `origin` holds and this clone does not is named in the result, not read, and a listing that fails is reported as
 failed. On 2026-12-11 `origin` held two such refs, left by closed Errands.
 
-A token whose only frontline part is the skip that sessions add to an Owner-accepted stop until this change lands
-(§ 8) needs nothing, since resuming drops it (§ 7). Anything else found goes to the Owner before the merge. On
+A token whose only frontline part is a skip, such as the one sessions add to an Owner-accepted stop until this change
+lands (§ 8), needs nothing, since resuming drops it (§ 7). Anything else found goes to the Owner before the merge. On
 2026-12-11 a search of the stored records, without decoding tokens, found nothing in a live unit.
 
 **Machine-local leftovers.** On 2026-12-11 this clone's in-flight records held 15 frontline ones, written between
