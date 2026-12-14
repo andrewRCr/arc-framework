@@ -16,9 +16,9 @@
 - **Next Task:** [none]
 - **Blockers:** [none]
 
-- **Next Action:** generate-tasks — build the task list from `spec-ci-cross-platform-hardening.md`, once this checkout is on `main`
+- **Next Action:** generate-tasks — task list from `spec-ci-cross-platform-hardening.md`, once the checkout is on `main`
 
-- **State at Handoff:** `e664c7d1b801bf3b47d4c7db98927fdf75ccfc68`
+- **State at Handoff:** `0a55b3768b4a14657f661ef4f5095d6a78aa8ab3`
 - **Commit at Handoff:** `5e2698accd5e4647dd33fa36e5be0c8ec685b400`
 
 - **PR URL:** [none]
