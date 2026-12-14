@@ -64,30 +64,30 @@ _Mode:_ `layer` through Phase 2 — closes on a settled reading layer for what o
   builders and the lane's schemas. The token fixtures were widened from a skip-only frontline part so resuming has
   `frontlineCeilingHeadSha` and a non-skip frontline judgment to drop.
 
-### `[ ]` **1.3 The cross-build comparison — D3, D4**
+### `[x]` **1.3 The cross-build comparison — D3, D4**
 
 - _Goal:_ One untracked tool compares, record by record, what the branch's build and the merge base's build read from
   one captured set of records, and checks records one build wrote with the other build's parsers, so a clean result
   comes only from equal reads and real advances.
 
-    - `[ ]` **1.3.a Capture**
+    - `[x]` **1.3.a Capture**
         - Records every `refs/arc/*` name and tip and reads the six review kinds' bytes with Git plumbing, plus the
           in-flight records and saved checkpoints; an unreadable ref or file fails it, and adversarial passes count
           apart.
 
-    - `[ ]` **1.3.b A reader in each checkout**
+    - `[x]` **1.3.b A reader in each checkout**
         - Each checkout's reader decodes with its own kind decoders, in-flight schema and checkpoint reader, printing
           canonical values or refusals with its commit and module root, and refuses to run from the wrong checkout.
 
-    - `[ ]` **1.3.c Compare the reads**
+    - `[x]` **1.3.c Compare the reads**
         - Accounts for every record once in the five outcomes, failing on a change, a branch-only refusal, an
           unreported record or a failed capture; scratch tests cover each combination.
 
-    - `[ ]` **1.3.d Advance mode**
+    - `[x]` **1.3.d Advance mode**
         - Reads another build's test writes from the manifest layout in the notes and runs its
           `isReviewEvidenceAdvance` over adjacent distinct versions, failing on its four conditions.
 
-    - `[ ]` **1.3.e The older checkout and a baseline**
+    - `[x]` **1.3.e The older checkout and a baseline**
         - The merge base exported and installed once; the baseline shows no difference
           (`notes-frontline-lane-removal.md` § Cross-build evidence).
 
