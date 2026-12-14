@@ -2,11 +2,6 @@
 
 ## Queue
 
-### **Bind an Errand open's description plan to the generation it observed**
-- _Inbox:_ `personal`
-- _Rank:_ `a7`
-- _Id:_ `14ea0441`
-
 ### **Revalidate a rename move's settlement against its stamped branch and HEAD**
 - _Inbox:_ `personal`
 - _Rank:_ `aA`
@@ -59,6 +54,11 @@
 
 ### **Split `active/in-flight/` by kind and leave paused items out of the default view**
 - _Inbox:_ `personal`
-- _Rank:_ `aM`
+- _Rank:_ `a9`
 - _Id:_ `decaa049`
+
+### **Drop a queued entry the closing Errand finished instead of reporting it held**
+- _Inbox:_ `personal`
+- _Rank:_ `aK`
+- _Id:_ `3b52f9e5`
 
