@@ -392,7 +392,7 @@ tests at the parsers check what it cannot see, a source a pattern admits, a pars
 saved command held as text (5.5). Stored records keep the tolerant forms. See `notes-frontline-lane-removal.md` § Task
 plan decisions.
 
-### `[ ]` **5.1 A Candidate and competing roots meet frontline work — D6, D3**
+### `[x]` **5.1 A Candidate and competing roots meet frontline work — D6, D3**
 
 - _Goal:_ A Candidate whose named or required response, pending fix or superseded predecessor depends on frontline work
   stops with the shared error, and so does a frontline producer with competing approved roots wherever its responses
@@ -409,7 +409,7 @@ plan decisions.
           the shared error; without a matching performance, or with no named dispositions, the restore-owner error
           stays.
 
-    - `[ ]` **5.1.c Competing roots and root repair**
+    - `[x]` **5.1.c Competing roots and root repair**
         - The selection loader turns a validated competing-root refusal into the shared error only for a frontline
           producer with no selector, so the response list and both disposition reads, `reduce`, a stored authority
           read and an Errand's snapshot report it, while readiness, write and sync keep today's behavior and a stored
