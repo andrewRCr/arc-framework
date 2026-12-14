@@ -329,20 +329,15 @@ follow the store's size.
   nor runs Git's maintenance under an open reader.
 
     - `[ ]` **2.7.a Fetch the landed commit with no ref mapping**
-        - `observeGitDeliveryLandingResult` passes `--refmap=`. Delivery execution calls the same function and takes the
-          same argument.
-        - The cases run on both ref formats, with a configured refspec that maps the landed commit to
-          `refs/replace/<id>`.
-        - Build `test-first` (one behavior at a time):
-            - the fetch brings the commit and writes no ref under `refs/replace/` or `refs/arc/`
-            - a landing is still derived for the merge, squash and rebase strategies
+        - `observeGitDeliveryLandingResult` fetches with `--refmap=`, so delivery position and delivery execution, which
+          both call it, write no ref a configured refspec maps.
+        - Tests: `delivery-landing-fetch.test.ts` (integration, both ref formats, merge, squash and rebase).
 
     - `[ ]` **2.7.b Run delivery's Git through the session's scope**
-        - The handle binds an executor through its session's scope, whose `invoke` closes the object reader before a
-          `fetch`, `maintenance` or `gc`. With no session open the executor passes through.
-        - Build `test-first` (one behavior at a time):
-            - a fetch through the bound executor starts only after the reader has exited
-            - the next read opens a new reader over the same capture, with no second tip listing
+        - `StoreHandle.wrapExec` binds an executor through the open session's scope (`RefOperationScope.bindExec`): a
+          `fetch`, `maintenance` or `gc` waits for the session's reads to drain, closes the object reader and holds
+          reads until it ends. With no session open the call passes through.
+        - Tests: `store-ref-handle-exec.test.ts` (integration).
 
 ### `[ ]` **2.8 Read session start, the agenda and handoff through one session — § 2.1, § 2.2, § 2.7, § 2.8, § 2.9**
 
