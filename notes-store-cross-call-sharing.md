@@ -2236,18 +2236,17 @@ delta, and task-audit's grounding floor over 3.5.R; no independent pass, which t
 
 **Sweep.**
 
-| Element                              | Disposition                                                                    |
-| ------------------------------------ | ------------------------------------------------------------------------------ |
-| § 2.3, its bound paths               | Revised in place (A2)                                                          |
-| § 2.3, what it costs                 | Folded: `arc locus` no longer pulls mid-session                                |
-| § 2.5, a Candidate or review-fix read | Unaffected: the read keeps its retry, which § 2.3 still describes              |
-| § 2.9, store writes                  | Folded: session start makes no history pull                                    |
-| § Testing, the read session          | Revised in place (A2)                                                          |
-| SC12                                 | Unaffected text: it holds the revised § Testing                                |
-| SC14                                 | Appended                                                                       |
-| 2.6.b and 2.8.c (done)               | `_Amended in:_ 3.5.R (A2)`                                                     |
-| 2.4.b, 2.5.b, 2.8.d (done)           | Unaffected: their pulls run on the handle and in handoff                       |
-| 3.5.a and 3.5.b                      | Unaffected text: they remove the walk; 3.5.R lands with them                   |
-| 3.6                                  | Unaffected text: it re-runs the counts and comparison, and closes A2           |
-| Phase 4                              | Unaffected: its pull is session start's own, before the session opens          |
-
+| Element                               | Disposition                                                           |
+| ------------------------------------- | --------------------------------------------------------------------- |
+| § 2.3, its bound paths                | Revised in place (A2)                                                 |
+| § 2.3, what it costs                  | Folded: `arc locus` no longer pulls mid-session                       |
+| § 2.5, a Candidate or review-fix read | Unaffected: the read keeps its retry, which § 2.3 still describes     |
+| § 2.9, store writes                   | Folded: session start makes no history pull                           |
+| § Testing, the read session           | Revised in place (A2)                                                 |
+| SC12                                  | Unaffected text: it holds the revised § Testing                       |
+| SC14                                  | Appended                                                              |
+| 2.6.b and 2.8.c (done)                | `_Amended in:_ 3.5.R (A2)`                                            |
+| 2.4.b, 2.5.b, 2.8.d (done)            | Unaffected: their pulls run on the handle and in handoff              |
+| 3.5.a and 3.5.b                       | Unaffected text: they remove the walk; 3.5.R lands with them          |
+| 3.6                                   | Unaffected text: it re-runs the counts and comparison, and closes A2  |
+| Phase 4                               | Unaffected: its pull is session start's own, before the session opens |
