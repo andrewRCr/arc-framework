@@ -23,7 +23,7 @@ _Mode:_ `layer` through Phase 2 — closes on a settled reading layer for what o
           stored readers with strict live input, the flag, the routing reason, saved continuations) with the six
           alternatives set aside for them. Status carries the landing order and the two merge notices.
 
-    - `[ ]` **1.1.b Add the register rows**
+    - `[x]` **1.1.b Add the register rows**
         - Ten open rows in `cohort-state-storage.md` § Storage-coupling register, one per stored shape in § 3's
           table, owned by this unit, each naming its tolerant reader and what the new build does with the shape.
 
