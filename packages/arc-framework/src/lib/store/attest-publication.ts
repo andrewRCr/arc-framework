@@ -9,9 +9,26 @@ import { writeMetaCurrentWorkflow, writeMetaNextAction } from "./kinds/meta/writ
 import { prepareCandidateRecordPut } from "./kinds/review/candidate/access.js";
 import { prepareSubmissionBoundaryPut } from "./kinds/review/integration-boundary/access.js";
 import type { RecordObservation } from "./write.js";
+import { FrontlineReviewWorkError } from "./kinds/review/stored-frontline.js";
 
 type Publication = Parameters<AttestContext["publish"]>[0];
 type PublishedAttestation = Awaited<ReturnType<AttestContext["publish"]>>;
+
+function isFrontlineAction(action: PublishedIntegrationBoundaryLocus["nextAction"]): boolean {
+  if (action.kind === "run-convergence-verification") return isFrontlineAction(action.postAttestContinuation.nextAction);
+  // The stored reader admits typed resolver requests only for the frontline resolver.
+  return action.kind === "continue-pre-publication-review"
+    && (action.request !== undefined || action.responseSource?.kind === "frontline");
+}
+
+/** Refuse a selected boundary carrying forward retired review work before attestation publishes it. */
+export function assertAttestableBoundary(boundary: PublishedIntegrationBoundaryLocus): void {
+  if (isFrontlineAction(boundary.nextAction)
+    || ("postAttestContinuation" in boundary && boundary.postAttestContinuation !== undefined
+      && isFrontlineAction(boundary.postAttestContinuation.nextAction))) {
+    throw new FrontlineReviewWorkError("unit");
+  }
+}
 /** Exact record bases and the caller's selected publication continuation. */
 export interface StoredAttestationInput {
   cwd: string;
