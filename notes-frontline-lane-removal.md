@@ -53,6 +53,99 @@ The draft's "What the change cut" list counts cuts 8 to 13.
 CT, without a fix check and without a pass over the cap. The last fixes have had no independent read; F1 to F3 are each
 pinned by a success criterion (13, 8 and 3).
 
+## Task plan decisions
+
+The task list's grounding audit, three full-depth task audits of Phases 1 to 7 by another model on 2026-12-11, found 49
+problems, one of them critical. The Owner approved fixing all of them, with the spec's § 6 sentence on which listings
+select a branch corrected and the calls below (2026-12-11, 1:11 pm CT, "ok, agreed").
+
+- **Each commit stands on its own.** Through Phase 5, a task carries every importer, test, fixture and helper its change
+  breaks, so both type checks pass at its commit. A module goes in the commit that removes its last importer, and a type
+  narrows with or after its consumers. Most of the audits' ordering findings were cases of this rule.
+- **The order.** The flag changes (4.1) before routing (4.2) removes the flag's inputs, and pre-publication stops asking
+  lane policy about the frontline lane before lane policy narrows (4.4). The shared error reaches `respond` and `reduce`
+  (4.3) before lane policy narrows, since `respond` writes an approval before it resolves policy, and the other commands
+  that meet frontline work (5.1, 5.2) before results, readers and live input narrow (5.3 to 5.5), so a command meets the
+  error rather than a parse failure. The search of source and tests for the lane runs at 6.6, after the method's
+  registry entry and the tests that read the method go.
+- **The eligibility check on a stored frontline request stays.** With `coderabbit-cli` gone from
+  `REVIEW_SOURCE_CAPABILITIES`, `lastEligibleAttempt` finds no eligible attempt and `validateTerminalPassProgress` stops
+  checking a stored frontline request's `completedPasses`. `stored-frontline.ts` holds the source's eligibility facts
+  for stored reads, since the spec keeps every other check the older reader makes (2.3, 4.4.d).
+- **A superseded Candidate that only a frontline owner accounts for stops with the shared error.** Today
+  `readCandidateInheritedLaneProgress` lets it continue, which would count frontline work as standard progress, and § 3
+  rules that out. One with a response no owner accounts for keeps today's error (5.1.b).
+- **How the shared error reaches the user.** `ReduceCommandError` fixes its code, the review handler derives remedies
+  from codes, root repair catches `StoreRefusalError`, and merge's catch answers `operation-failed` with a re-checkpoint
+  remedy. The error carries its own remedy and the vehicle's kind, read from the work item's primary record, and each
+  command reports it under its own code with the remedy unchanged (4.3.a).
+- **Where the advance check gets the branch's records.** The whole-review harnesses delete their stores, so the 3.1
+  tests share a hook that, when `ARC_TEST_REVIEW_CAPTURE_DIR` is set, copies their review records there after seeding
+  and after each step. A record compared with itself passes `isReviewEvidenceAdvance`, so the advance check needs
+  distinct successive versions of one record (1.3.d).
+- **The command-surface test and the comparison § 7 keeps.** `integration-boundary-locus-shared.ts` keeps comparing a
+  saved command with `arc review frontline resolve -`, and `command-surface-documentation.test.ts` flags every such
+  literal. The comparison goes in the test's exception list with its reason, with a case each way (3.3.c).
+
+### Settled while revising
+
+Applying the approved fixes settled three more points. The Owner approved them, with an independent review of the task
+list, on 2026-12-14 (7:39 am CT, "yes, go ahead").
+
+- **Pre-publication moves into Phase 3, ahead of the commands, and the commands go in one commit with their modes,
+  envelope variants and machinery** (3.2, 3.3). Pre-publication's procedure emits `arc review frontline resolve -` while
+  it composes the frontline lane, so removing the command first leaves a live emitter, and the modes, variants and run
+  and resolve machinery are each other's last callers. Both approved constraints still hold: pre-publication goes before
+  lane policy narrows, and the flag before routing.
+- **A replay token decodes as stored and drops its frontline part on resume** (spec §§ 7 and 11; 2.5, 3.2.b). The
+  fixtures pin the older decoded value with both lanes, and the merge check has to see the frontline part, so dropping
+  it at decoding would hide it from both. The spec said decoding drops it; § 7 and § 11 now say resuming does, and a
+  spec review over both passages found nothing further.
+- **The method file's own upgrade case is evidence, not a committed test** (6.1.a), since source and tests may name the
+  lane only in the Success Criteria's categories; the committed update test stays generic.
+
+### From the task list's review
+
+Pass 1's fixes settled three more design points, approved with the set (the Owner, 2026-12-14, 8:03 am CT, "yes -
+agreed").
+
+- **The shared error is a typed native refusal** beside the three `native-refusal.ts` recognizes, so the in-flight
+  store, the result reader and `reduce`'s invocation pass it through instead of reporting an unavailable snapshot or
+  `corrupt-result`. Code without the work item's primary record, such as `selectReviewEvidenceBranch`, raises it without
+  the vehicle word, and the reporting command fills it in from that record (4.3.a).
+- **A superseded Candidate's two errors are told apart by history.** The supersession reader never continues on a
+  frontline owner's account, but still reads which ancestor responses a frontline producer performed, to choose between
+  the shared error and today's restore-the-owner error (5.1.b).
+- **The merge check's skip exemption.** A token whose only frontline part is a skip needs nothing only when a standard
+  `owner-accepted` terminus decision, not withdrawn, exists for the same unit, Candidate subject and, where the token
+  names one, delivery member. Anything else goes to the Owner (7.2).
+
+## Cross-build evidence
+
+What the comparison (task 1.3's tool) and the merge check (task 7.2's script) found, each run with its invocation, head,
+merge base and build commits. The verification run and the landing's run are marked as such.
+
+## Task list review
+
+`Heavy`, cap 2, fold verification on. Each pass's brief, report and the versions it reviewed are kept beside each other,
+named here by file name and the first 16 hex digits of their SHA-256.
+
+| Pass | Fix checks | Material findings by look | Ended as  |
+| ---- | ---------- | ------------------------- | --------- |
+| 1    | 0          | 19                        | continued |
+
+### Pass 1
+
+One fresh reviewer (Codex, `review` route) at full task-audit depth over the spec and the whole task list, against
+`main` at `a7f9b839bd`: 19 major and 1 minor findings, all confirmed at source and all fixed. Eight fixes were new
+design (F3, F7 to F10, F16 to F18), the rest local corrections. The Owner approved the set and a fix check of the fixes
+rather than a second full pass (2026-12-14, 8:03 am CT, "yes - agreed"). Files: `pass-1.brief.txt` (`739d39b70f49715f`),
+`pass-1.md` (`f013d580fcc4d38c`), and the reviewed versions `pass-1.reviewed.tasks.md` (`1b77ef3f9bafd8cd`),
+`pass-1.reviewed.spec.md` (`f1b7c21fb39a384b`) and `pass-1.reviewed.notes.md` (`f45d74fe70521b33`).
+
+The new-design fixes were checked for proportionality after approval rather than before the set was presented; each
+removes a gap the task as written could not close, and none adds machinery the spec does not call for.
+
 ## For the landing
 
 - Run the check at the merge (the spec, § 11): frontline findings, responses, saved steps and the reason
@@ -61,8 +154,10 @@ pinned by a success criterion (13, 8 and 3).
   with a reason known to be there as a control. Read the local store refs as they are; a fetch onto a local `refs/arc/*`
   name can roll back another session's unpublished state.
 - Verification runs that check (task 7.2's script) and the whole-store comparison against the merge base (task 1.3's
-  tool) at the verified head, and the landing runs both again at the merge (the Owner, 2026-12-11, 12:29 pm CT). A
-  base merge after verification moves the merge base, so the comparison runs against the new one.
+  tool) at the verified head, and gives both results to the Owner. The landing runs both again at the merge from the
+  invocations in § Cross-build evidence, records them there as the landing's run, and gives the results to the Owner
+  before the merge (the Owner, 2026-12-11, 12:29 pm CT). A base merge after verification moves the merge base, so the
+  comparison runs against the new one.
 - When the change lands, close the register's format-versions row in `cohort-state-storage.md`, which this unit owns.
 - Tell `project-manager.ARC` when the merge is close. They ask live sessions to finish or cancel a running review before
   merging `main`, have the four older checkouts merge it, and propose new text to the Owner for working memory
@@ -123,7 +218,6 @@ an edit.
   `review-guidance-cut`, which also changes `code-review-frontline` and `code-review-standard`; `naming-conventions`'
   rename sweep, against the 63 moved exports; and `local-review-default`, which also changes `arc-config.yml` and the
   setup workflow's review-sources text (its inbound `20954b7d` lists its passages that change).
-- Edits to `AGENT-BRIEF.ARC` and `DEV-RULES.PROJECT` go through `naming-conventions`' session until its sweep lands.
 - Defects that go moot with the lane: `70ed5312` and `0811a49e` (folded in `review-orchestration-right-sizing`'s draft),
   and `review-source-authority`'s `c7d9455d` and `26b6845e`.
 - The units that had waited on the dropped version boundary were each routed their part on 2026-12-10:
