@@ -4,6 +4,7 @@ import {
   CandidateSupersessionResolutionError,
   type CandidateSupersessionAncestor,
 } from "../../lib/work-unit/candidate-attestation.js";
+import { FrontlineReviewWorkError } from "../../lib/store/kinds/review/stored-frontline.js";
 import type { LaneProgressState } from "./core/operation-state-schema.js";
 import type { ReviewOperationStateStore } from "./core/ports.js";
 import { countCompleteLogicalPasses, readLaneProgressOwner } from "./lane-progress.js";
@@ -87,7 +88,8 @@ export async function readCandidateInheritedLaneProgress(
       });
       const frontlineDispositionIds = frontlinePerformedDispositionIds(frontlineOwner);
       if (ancestor.reviewDispositionIds !== undefined
-        && ancestor.reviewDispositionIds.every((id) => frontlineDispositionIds.has(id))) continue;
+        && ancestor.reviewDispositionIds.length > 0
+        && ancestor.reviewDispositionIds.every((id) => frontlineDispositionIds.has(id))) throw new FrontlineReviewWorkError("unit");
       throw new CandidateSupersessionResolutionError(
         `The superseded Candidate ${ancestor.candidateId} has review responses that are not accounted for by its frontline owner, but its standard lane owner is missing. Restore the shared review operation and retry pre-publication review.`,
       );
