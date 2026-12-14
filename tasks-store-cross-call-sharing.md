@@ -457,7 +457,7 @@ included, and its median on hosted Linux at the small size is within its bar.
     - Tests: `store-ref-lookup.test.ts`, `store-ref-lookup-ended.test.ts`, `store-ref-lookup-slugs.test.ts`
       (integration), each session answer compared with the live store's.
 
-### `[ ]` **3.4 Carry former names on listed transition records — § 4**
+### `[x]` **3.4 Carry former names on listed transition records — § 4**
 
 - _Goal:_ Whoever lists transition records holds each ended unit's former names, with no further read.
 
@@ -469,7 +469,7 @@ included, and its median on hosted Linux at the small size is within its bar.
         - Tests: `suite-lookup.ts` (conformance), `store-ref-lineage-formats.test.ts` (integration),
           `primary-aliases.test.ts` (unit).
 
-    - `[ ]` **3.4.b Record the change in the cohort's shared contracts**
+    - `[x]` **3.4.b Record the change in the cohort's shared contracts**
         - `cohort-state-storage.md` § Shared contracts gains the 2026-12-14 entry extending D5: a transition record read
           from the store carries its owner's former names as `aliases`, and no stored format changes.
 
