@@ -2,7 +2,6 @@
 import { rename } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, it, vi } from "vitest";
-import { decodeChannel, type DecodeEvent } from "../../src/lib/store/diagnostics.js";
 import type { StoreHandle } from "../../src/lib/store/create.js";
 import { moveReadStore } from "../helpers/store/move-read-store.js";
 import { readGitTrace, readSessionCli, readSessionFixture, tipListings } from "../helpers/store/read-session-cli.js";
@@ -58,13 +57,7 @@ it("pulls a sibling review's missing history and continues on the same store sta
   const history = await removeLocalHistory(f);
   const version = await f.settle();
   const traceFile = join(f.root, "locus-history.json");
-  const sessions = new Set<string>();
-  const observe = (event: unknown) => {
-    const { session } = event as DecodeEvent;
-    if (session !== null) sessions.add(session);
-  };
-  decodeChannel.subscribe(observe);
-  const output = await readSessionCli(f.root, args, { traceFile }).finally(() => decodeChannel.unsubscribe(observe));
+  const output = await readSessionCli(f.root, args, { traceFile });
   expect(output.exitCode, output.stderr).toBe(0);
   expect(JSON.parse(output.stdout), output.stdout).toMatchObject({ ok: true, roster: expect.arrayContaining([
     expect.objectContaining({ subject: expect.objectContaining({ kind: "work-unit", key: sibling.name }), context: expect.objectContaining({ kind: "resolved", sessionType: "integration" }) }),
@@ -72,7 +65,13 @@ it("pulls a sibling review's missing history and continues on the same store sta
   const events = await readGitTrace(traceFile);
   expect.soft(events.some(({ event, argv }) => event === "start" && argv?.includes("fetch")
     && argv.includes("--stdin"))).toBe(true);
-  expect(sessions.size).toBe(2);
+  // The pull ends the first session, and one more opens over the pulled store.
+  const fetched = events.findIndex(({ event, argv }) => event === "start" && argv?.includes("fetch") && argv.includes("--stdin"));
+  const captures = tipListings(events).filter(({ argv }) => argv?.includes("--format=%(objectname) %(refname)")
+    && !argv.includes("--exclude=refs/arc/history/")).map(capture => events.indexOf(capture));
+  expect(fetched).toBeGreaterThan(-1);
+  expect(captures.filter(at => at < fetched)).not.toHaveLength(0);
+  expect(captures.filter(at => at > fetched)).toHaveLength(1);
   expect((await f.exec("git", ["show-ref", "--verify", history])).stdout).toContain(history);
   expect(await f.settle()).toBe(version);
 });
