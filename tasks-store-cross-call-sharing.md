@@ -328,7 +328,7 @@ follow the store's size.
 - _Goal:_ Reading a delivery position in the middle of session start neither changes what the session's reader resolves
   nor runs Git's maintenance under an open reader.
 
-    - `[ ]` **2.7.a Fetch the landed commit with no ref mapping**
+    - `[x]` **2.7.a Fetch the landed commit with no ref mapping**
         - `observeGitDeliveryLandingResult` fetches with `--refmap=`, so delivery position and delivery execution, which
           both call it, write no ref a configured refspec maps.
         - Tests: `delivery-landing-fetch.test.ts` (integration, both ref formats, merge, squash and rebase).
