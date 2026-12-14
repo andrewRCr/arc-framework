@@ -445,7 +445,7 @@ included, and its median on hosted Linux at the small size is within its bar.
     - Tests: `store-ref-list-placement.test.ts`, `store-ref-list-placement-diagnostics.test.ts` (integration), the
       diagnostics compared word for word with the build before.
 
-### `[ ]` **3.3 Resolve names from an index — § 3.1**
+### `[x]` **3.3 Resolve names from an index — § 3.1**
 
 - _Goal:_ Resolving a name through a session costs the same however many units the store holds, with the answer that
   ranking every unit gives today.
