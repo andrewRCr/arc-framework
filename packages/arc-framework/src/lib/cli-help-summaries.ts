@@ -58,6 +58,7 @@ export const COMMAND_SUMMARIES: Readonly<Record<string, string>> = {
   "archive": "Archive a shipped design unit",
   "teardown": "Clean up a retired design unit by slug or UID",
   "set-class": "Set a design unit's Class",
+  "set-priority": "Set a design unit's Priority",
   "set-stage": "Set the current planning stage",
   "finalize": "Record planning ceremony completion facts",
   "attest": "Attest a verified design-unit Candidate",
