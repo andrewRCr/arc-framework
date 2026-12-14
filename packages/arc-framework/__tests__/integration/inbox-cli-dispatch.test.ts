@@ -9,6 +9,17 @@ vi.mock("../../src/lib/store/create.js", async (importOriginal) => {
   const original = await importOriginal<typeof import("../../src/lib/store/create.js")>();
   return { ...original, createStore: (...args: Parameters<typeof original.createStore>) => binding.store ?? original.createStore(...args) };
 });
+const linking = vi.hoisted(() => ({ before: null as (() => Promise<void>) | null }));
+vi.mock("../../src/lib/errand/link-runtime.js", async (importOriginal) => {
+  const original = await importOriginal<typeof import("../../src/lib/errand/link-runtime.js")>();
+  // A test may act between a link's plan and its store transition; otherwise the runtime runs unchanged.
+  return { ...original, linkOrdinaryErrandAtRuntime: async (...args: Parameters<typeof original.linkOrdinaryErrandAtRuntime>) => {
+    const before = linking.before;
+    linking.before = null;
+    await before?.();
+    return original.linkOrdinaryErrandAtRuntime(...args);
+  } };
+});
 import { createTempRepo, cleanupTempDir, makeGitExec, addBareRemote } from "../helpers/integration.js";
 import { runArc } from "../e2e/helpers.js";
 import { createInboxHarness } from "../helpers/inbox-harness.js";
@@ -22,6 +33,7 @@ import { resolveEntryList } from "../../src/lib/inbox/lists.js";
 import { listInbox } from "../../src/lib/inbox/listing.js";
 import { seedImportedUserProjection } from "../helpers/store/projection/imported-user.js";
 import { withInRepoStore } from "../helpers/in-repo-store-override.js";
+import { readStoreErrand, transitionStoreErrand } from "../../src/lib/errand/store-runtime.js";
 it("inserts a capture from a CLI-owned stdin route, then moves it by CLI-parsed ID/version", async () => {
   const cwd = await createTempRepo();
   onTestFinished(() => cleanupTempDir(cwd));
@@ -172,6 +184,35 @@ it("mints a text description and links a project capture beside it from register
   expect((await h.exec("git", ["branch", "--show-current"])).stdout.trim()).toBe(`chore/cli-linked-${owner.uid.slice(0, 8)}`);
   expect((await h.exec("git", ["rev-parse", "HEAD"])).stdout).toBe(h.before);
   expect(await readWorktreeMarker(h.cwd)).toMatchObject({ kind: "present", marker: { createdFor: { kind: "errand", slug: "cli-linked" } } });
+}, 30000);
+it("refuses a link whose planned Errand generation was replaced under its slug before the link applied", async () => {
+  const h = await lifecycleFixture("full"), store = h.h.context.store, slug = SlugSchema.parse("cli-relinked");
+  const options = { store, identity: "test-user" };
+  const ordinary = async () => {
+    const read = await readStoreErrand(options, slug);
+    if (read.kind !== "ready" || read.record?.kind !== "errand" || read.record.purpose !== "errand") throw new Error("Expected an ordinary Errand");
+    return read.record;
+  };
+  expect(await invokeRegistered(h, ["errand", "open", slug, "--intent", "Free typed text", "--json"])).toMatchObject({ result: { outcome: "applied" } });
+  const fresh = await ordinary();
+  expect(await invokeRegistered(h, ["errand", "link", slug, "--from-inbox", "project:12345678", "--json"])).toMatchObject({ result: { outcome: "applied" } });
+  const planned = success(await store.lookup({ kind: "slug", slug })).reference.owner;
+  if (planned.type !== "work-item" || planned.uid === undefined) throw new Error("Expected the Errand owner's UID");
+  // Linking the entry again plans a resume of the generation that holds it; a new open's generation takes the slug first.
+  let version: unknown = null;
+  linking.before = async () => {
+    expect(await transitionStoreErrand(options, { kind: "retire", previous: await ordinary(), reason: "abandon", authorization: "local" }))
+      .toMatchObject({ kind: "applied" });
+    const record = { ...fresh, claimId: randomUUID().replaceAll("-", "") };
+    expect(await transitionStoreErrand(options, { kind: "create", record })).toMatchObject({ kind: "applied" });
+    version = success(await store.version());
+  };
+  const relinked = await invokeRegistered(h, ["errand", "link", slug, "--from-inbox", "project:12345678", "--json"]);
+  expect(relinked, JSON.stringify(relinked.result)).toMatchObject({ result: { outcome: "refused" } });
+  expect(JSON.stringify(relinked.result)).toContain(planned.uid);
+  expect(success(await store.version())).toEqual(version);
+  expect(success(await store.lookup({ kind: "slug", slug })).reference.owner).not.toMatchObject({ uid: planned.uid });
+  expect(await ordinary()).toMatchObject({ origin: "description", originEntry: null });
 }, 30000);
 it.each([false, true])("closes a partial Errand using a marker recorded before ID stamping (edited=%s)", async edited => {
   const h = await lifecycleFixture("partial");
