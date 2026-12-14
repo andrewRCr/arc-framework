@@ -209,7 +209,7 @@ other's last callers, so they go in one commit. See `notes-frontline-lane-remova
           result carries no request; it says `true` and replays against the stored `true`. The merge base's build
           decodes the writes and accepts the evidence advance.
 
-    - `[ ]` **3.1.c A design unit's hosted review reaches the checkpoint that discharges the same request**
+    - `[x]` **3.1.c A design unit's hosted review reaches the checkpoint that discharges the same request**
         - `store-hosted-review-checkpoint.test.ts`: a CodeRabbit pull-request review with one deferred thread, the
           host faked as the fan-out suite fakes it; the composed `true` request replays against the stored approval,
           the thread settles, and the checkpoint is ready with the original hosted reservation satisfied.
