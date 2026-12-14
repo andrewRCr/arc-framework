@@ -258,17 +258,13 @@ follow the store's size.
 
 - _Goal:_ A session writes at most one version keeper, and a failure to write it costs only the call that needed it.
 
-    - Retention runs over the session's captured tips through `saveCapturedManifest`, and the session remembers a
-      success. A call that arrives while an attempt runs shares it, and tries again if that attempt failed.
-    - The cases run on both ref formats.
-    - Build `test-first` (one behavior at a time):
-        - opening a session retains nothing
-        - the first listing that names no version retains it, and so does a first `version()`; later ones write nothing
-        - a listing refused at its own admission, and one that names a version, retain nothing
-        - a held keeper lock refuses that one call, and the next such call retains the version
-        - two calls made together retain the version once; when that attempt meets a held keeper lock, its own call
-          refuses and the waiting one tries again
-        - where a competing checkout's token is the one kept, the version is returned as today
+    - In a session, `saveCapturedManifest` retains over the captured tips and keeps the attempt once it succeeds; a call
+      that arrives during an attempt shares it, and a failed attempt refuses only the call that started it, so a waiting
+      call tries again. A competing checkout's keeper still returns the session's version.
+    - Retention keeps today's place in a listing: after `resolveRefListInput`'s admission, which retains nothing when it
+      refuses, and before the project-owner check, so a listing that check refuses still retains and a held keeper lock
+      keeps its precedence.
+    - Tests: `store-ref-session-versions.test.ts` (integration, both ref formats).
 
 ### `[ ]` **2.4 End the session at a write or a pull — § 2.3**
 
