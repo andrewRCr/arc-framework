@@ -462,20 +462,16 @@ included, and its median on hosted Linux at the small size is within its bar.
 - _Goal:_ Whoever lists transition records holds each ended unit's former names, with no further read.
 
     - `[ ]` **3.4.a Attach the registry's names**
-        - `decodeRecord` sets `aliases` on a transition record from its owner's `lineageFormerSlugs` entry, and
-          `StoreRecordSchema` admits them there. The stored record, its format and its version do not change.
-        - The store's reference model (`__tests__/helpers/store/read.ts`) carries them too, so the conformance suite
-          covers both.
-        - The cases run live and at a version.
-        - Build `test-first` (one behavior at a time):
-            - a listed and a point-read transition record carry their owner's former names, and an owner never renamed
-              carries none
-            - a change to the registry's names alone leaves the record's version as it was
-            - `aliases` on any other record that is not a primary is still refused
+        - `decodeRecord` sets a transition record's `aliases` from its owner's `lineageFormerSlugs` entry, empty for an
+          owner never renamed, and `StoreRecordSchema` admits them on transition and primary records only. The
+          registry's metadata blob is in the decode key, and the record's version leaves the names out.
+        - The reference model (`__tests__/helpers/store/read.ts`) carries them, so the conformance suite covers both.
+        - Tests: `suite-lookup.ts` (conformance), `store-ref-lineage-formats.test.ts` (integration),
+          `primary-aliases.test.ts` (unit).
 
     - `[ ]` **3.4.b Record the change in the cohort's shared contracts**
-        - `cohort-state-storage.md` § Shared contracts gains a dated entry, in the form of the ones there: a transition
-          record read from the store carries its owner's former names as `aliases`, and no stored format changes.
+        - `cohort-state-storage.md` § Shared contracts gains the 2026-12-14 entry extending D5: a transition record read
+          from the store carries its owner's former names as `aliases`, and no stored format changes.
 
 ### `[ ]` **3.5 Build the former-name maps from the registry — § 4**
 
