@@ -440,7 +440,7 @@ plan decisions.
           through its rejection envelope; on both boundary versions nothing is written or staged, and a superseded
           boundary does not stop it.
 
-### `[ ]` **5.3 Results, envelopes, views and outcome readers carry the standard lane only — D1, D3**
+### `[x]` **5.3 Results, envelopes, views and outcome readers carry the standard lane only — D1, D3**
 
 - _Goal:_ No command result carries a frontline state, action or payload, and lane progress, `arc review lane read`
   and the re-root check cover the standard lane only, while the stored validation and composition that read older
@@ -460,7 +460,7 @@ plan decisions.
           `lane-progress-history.test.ts`; `lane-progress-state-validation.test.ts` pins the persisted admission's
           owner check. Lane read's envelope is unchanged by seeded frontline rejections, and it has no schema exception.
 
-    - `[ ]` **5.3.c The re-root check**
+    - `[x]` **5.3.c The re-root check**
         - Attest's re-root check inspects the standard Candidate owner only: a stored frontline operation no longer
           blocks it, and a live standard review still refuses as `re-root-live-review`.
 
