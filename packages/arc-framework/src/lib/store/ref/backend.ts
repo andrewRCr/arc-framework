@@ -6,6 +6,7 @@ import type { z } from "zod";
 import type { StoreConflictInput, StoreConflictResult, StoreCreationDesignationResult, StoreMigrateInput, StoreMigrateResult,
   StoreRemoteInput, StoreRemoteResult } from "../commands.js";
 import type { Store, ReadOnlyStore } from "../contract.js";
+import type { StoreHandle } from "../create.js";
 import type { RefStorePorts } from "../ports.js";
 import type { StoreResult } from "../refusal.js";
 import { PullInputSchema, PushInputSchema } from "../sync.js";
@@ -22,7 +23,7 @@ import { pullRefStore } from "./pull.js";
 import { readSourceContext } from "./read-source-namespace.js";
 import { runRefCreationDesignation, runRefMigrate, runRefRemote } from "./commands.js";
 import { runRefConflict } from "./conflict-command.js";
-import { withRefOperation, wrapRefCommandStore } from "./operation-scope.js";
+import { RefOperationScope, withRefOperation, wrapRefCommandStore } from "./operation-scope.js";
 import { createRefReadCoordinator } from "./read-operation.js";
 import { maintainRefStore } from "./maintain.js";
 import { withOperationIdentity as scoped } from "./operation-identity.js";
@@ -69,7 +70,20 @@ export function createRefReadSourceBackend(ports: RefStorePorts, remote: string)
 
 /** Give a caller one repository-bound view for the duration of its callback. */
 export async function withRefBackendReadSession<T>(ports: RefStorePorts, read: (store: Store) => Promise<T>): Promise<T> {
-  return withRefOperation(createRefBackendContext(ports), async (context) => {
+  const session = await openRefBackendReadSession(ports);
+  let result: T;
+  try { result = await read(session.store); }
+  catch (error) { await session.close().catch(() => undefined); throw error; }
+  await session.close();
+  return result;
+}
+
+/** Capture the ref store and let its caller own the reader's lifetime. */
+export async function openRefBackendReadSession(ports: RefStorePorts): Promise<StoreHandle> {
+  const scope = new RefOperationScope();
+  const close = () => scope.batchReader.close();
+  try {
+    const context = scope.bind(createRefBackendContext(ports));
     const bound = await readRefRepository(context);
     const tipsWithHistory = await readRefTips(bound, { includeHistory: true });
     const tips = new Map([...tipsWithHistory].filter(([ref]) => !ref.startsWith("refs/arc/history/")));
@@ -83,8 +97,11 @@ export async function withRefBackendReadSession<T>(ports: RefStorePorts, read: (
       ...refReadOperations({ ...bound, readSession, identity: () => identity }),
       write: refuseWrite, batch: refuseWrite, push: refuseWrite, pull: refuseWrite, maintain: refuseWrite,
     };
-    return read(store);
-  });
+    return { store, close };
+  } catch (error) {
+    await close().catch(() => undefined);
+    throw error;
+  }
 }
 
 function refuseWrite(): never {
