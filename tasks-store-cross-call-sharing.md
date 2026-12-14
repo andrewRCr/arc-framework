@@ -211,19 +211,13 @@ follow the store's size.
   and prints what it printed before.
 
     - `[ ]` **2.1.a Open a read-only view over one capture**
-        - The session binds the selected repository, lists the tips once, history refs included, and keeps one
-          `RefOperationScope` open until it closes. Its context carries that capture, and `readRefTips` answers from it.
-        - The view offers `read`, `list`, `version`, `history`, `changes` and `lookup`, and neither batched read.
-          `write`, `batch`, `push`, `pull` and `maintain` throw a programming error.
-        - From here each decode and parse event carries the session it ran through.
-        - The cases run in both layouts.
-        - Build `test-first` (one behavior at a time):
-            - two reads and a listing share one tip listing and one object reader
-            - once the capture and the reader are open, a point read and a slug lookup each start no Git process of any
-              kind
-            - a read after another process's write still gives the snapshot's answer
-            - each of the five other operations throws, and the store is unchanged
-            - closing ends the reader's process, after a success and after a thrown error
+        - `withRefReadSession` (`lib/store/create.ts`, built in `ref/backend.ts`) runs a callback against one capture of
+          the tips, history included, and one object reader, and closes the reader when the callback settles. Its view
+          offers the six reads and neither batched read; the five write-side operations throw.
+        - A read by UID asks for the captured commit, so a later write by another process stays out of the snapshot, and
+          a lookup inside a session skips the process-wide lookup cache. Each object read carries the session's ID onto
+          the decode and parse events it feeds.
+        - Tests: `store-ref-read-session.test.ts` (integration, both layouts).
 
     - `[ ]` **2.1.b Hand out a store handle**
         - The handle is composed with the store in `lib/store/create.ts`, where the ref ports are known, so the `Store`
