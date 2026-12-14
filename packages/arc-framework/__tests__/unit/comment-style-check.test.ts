@@ -66,7 +66,7 @@ describe("comment-style check command", () => {
     ];
     const result = runCommentStyleCheck(["main"], port(changes, "// Reads.\nconst a = 1;\n", "// reads\nconst a = 1;\n"));
     expect(result.exitCode).toBe(1);
-    expect(result.output).toContain("Compared 1 source files with 0123456789, the merge base of main and HEAD.");
+    expect(result.output).toContain("Compared 1 source file with 0123456789, the merge base of main and HEAD.");
     expect(result.output).toContain("Not read, since the check reads TypeScript and JavaScript only: scripts/run.sh");
     expect(result.output).toContain("  src/b.ts:1 Status A: a restyle only modifies files.");
   });
@@ -75,5 +75,13 @@ describe("comment-style check command", () => {
     const changes = (): ReturnType<CommentCheckPort["changes"]> => [{ status: "M", path: "src/a.ts" }];
     expect(runCommentStyleCheck(["main"], port(changes, "// Reads.\nconst a = 1;\n", "// reads\nconst a = 1;\n")).exitCode).toBe(0);
     expect(runCommentStyleCheck([], port(changes, "", "")).exitCode).toBe(2);
+  });
+
+  it("stops with a clear message when the base has no merge base with HEAD", () => {
+    const unknown: CommentCheckPort = { ...port(() => [], "", ""), mergeBase: () => { throw new Error("fatal: Not a valid object name nope"); } };
+    expect(runCommentStyleCheck(["nope"], unknown)).toEqual({
+      exitCode: 2,
+      output: "Cannot find the merge base of nope and HEAD. Fetch nope or name another base.",
+    });
   });
 });

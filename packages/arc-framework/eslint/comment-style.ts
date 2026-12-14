@@ -18,11 +18,14 @@ export interface DocBlockParts {
 /** what a comment's final punctuation gets wrong: a period on one sentence, or none on one of several */
 export type PeriodProblem = "drop" | "add";
 
-const directiveStart = new RegExp([
+/** one pattern that matches a comment opening with any of the given directive starts */
+function directiveStarts(patterns: readonly string[]): RegExp {
+  return new RegExp(patterns.map((pattern) => `^(?:${pattern})`).join("|"), "u");
+}
+
+const directiveStart = directiveStarts([
   String.raw`@ts-`,
-  String.raw`eslint(?:-[a-z-]+)?(?:\s|$)`,
-  String.raw`globals?\s`,
-  String.raw`exported\s`,
+  String.raw`eslint-disable(?:-next)?-line(?:\s|$)`,
   String.raw`(?:istanbul|c8|v8)\s+ignore`,
   String.raw`[#@]__(?:PURE|NO_SIDE_EFFECTS)__`,
   String.raw`#\s*sourceMappingURL=`,
@@ -31,8 +34,15 @@ const directiveStart = new RegExp([
   String.raw`@jsx`,
   String.raw`@(?:vitest|jest)-environment`,
   String.raw`#(?:end)?region\b`,
+]);
+
+// ESLint reads these only in a block comment, so in a line comment the same words are prose
+const blockDirectiveStart = directiveStarts([
+  String.raw`eslint(?:-[a-z-]+)?(?:\s|$)`,
+  String.raw`globals?\s`,
+  String.raw`exported\s`,
   String.raw`@(?:license|preserve)\b`,
-].map((pattern) => `^(?:${pattern})`).join("|"), "u");
+]);
 
 const namedTags = new Set(["param", "arg", "argument", "property", "prop", "typedef", "callback", "template"]);
 const tagLine = /^@([A-Za-z][\w-]*)/u;
@@ -50,7 +60,7 @@ export function isDirectiveComment({ kind, value }: CommentText): boolean {
   if (kind === "line" && /^\/\s*</u.test(value)) return true;
   if (kind === "block" && value.startsWith("!")) return true;
   const body = kind === "block" ? value.replace(/^\*?\s*/u, "") : value.trimStart();
-  return directiveStart.test(body);
+  return directiveStart.test(body) || (kind === "block" && blockDirectiveStart.test(body));
 }
 
 /** whether a block comment opens with `/**`, which makes it a doc block */

@@ -26,6 +26,8 @@ describe("directive comments", () => {
   it.each([
     ["line", " @ts-expect-error the fixture is untyped"],
     ["line", " eslint-disable-next-line no-console -- the command prints"],
+    ["line", " eslint-disable-line no-console"],
+    ["block", " exported value "],
     ["block", " eslint-disable max-lines "],
     ["block", " global window "],
     ["line", "/ <reference types=\"node\" />"],
@@ -42,8 +44,18 @@ describe("directive comments", () => {
     ["line", " eslintrc files are not read"],
     ["block", "* @param value the input "],
     ["line", " the @ts-expect-error below covers the fixture"],
+    ["line", " exported for tests"],
+    ["line", " global config overrides the environment"],
+    ["line", " eslint reads the flat config"],
   ] as const)("leaves a %s comment %j to the style", (kind, value) => {
     expect(isDirectiveComment({ kind, value })).toBe(false);
+  });
+
+  it("matches ESLint, which reads a global declaration only in a block comment", () => {
+    const undefinedNames = (code: string): number =>
+      linter.verify(code, [{ rules: { "no-undef": "error" } }]).filter(({ ruleId }) => ruleId === "no-undef").length;
+    expect(undefinedNames("// global value\nvalue;\n")).toBe(1);
+    expect(undefinedNames("/* global value */\nvalue;\n")).toBe(0);
   });
 });
 

@@ -213,7 +213,12 @@ function section(title: string, findings: readonly Finding[]): string[] {
 export function runCommentStyleCheck(argv: readonly string[], port: CommentCheckPort = gitPort()): { exitCode: number; output: string } {
   const [base, ...extra] = argv;
   if (base === undefined || base.startsWith("-") || extra.length > 0) return { exitCode: 2, output: usage };
-  const commit = port.mergeBase(base);
+  let commit: string;
+  try {
+    commit = port.mergeBase(base);
+  } catch {
+    return { exitCode: 2, output: `Cannot find the merge base of ${base} and HEAD. Fetch ${base} or name another base.` };
+  }
   const changes = port.changes(commit);
   const unread = changes.filter(({ path }) => !sourcePath.test(path)).map(({ path }) => path);
   const sources = changes.filter(({ path }) => sourcePath.test(path));
@@ -228,7 +233,7 @@ export function runCommentStyleCheck(argv: readonly string[], port: CommentCheck
     words.push(...result.words);
   }
   const output = [
-    `Compared ${String(modified.length)} source files with ${commit.slice(0, 10)}, the merge base of ${base} and HEAD.`,
+    `Compared ${String(modified.length)} source file${modified.length === 1 ? "" : "s"} with ${commit.slice(0, 10)}, the merge base of ${base} and HEAD.`,
     ...(unread.length === 0 ? [] : [`Not read, since the check reads TypeScript and JavaScript only: ${unread.join(", ")}`]),
     ...section("Problems", problems),
     ...section("Changed words that name an identifier, to read by hand", words),
