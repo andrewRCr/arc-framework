@@ -114,7 +114,7 @@ with or after its consumers. See `notes-frontline-lane-removal.md` § Task plan 
   as `DeliveryMemberBindingSchema` (type `DeliveryMemberBinding`), beside the `CandidateIdentitySchema` it and the
   durable binding share. Bodies unchanged; the lane modules import them from there.
 
-### `[ ]` **2.2 Tolerant outcome reading and the outcome set rules — D3**
+### `[x]` **2.2 Tolerant outcome reading and the outcome set rules — D3**
 
 - _Goal:_ A stored frontline outcome reads to the value the older build read without the lane's modules, never counts
   as standard-lane evidence, and never blocks a standard outcome written beside it.
