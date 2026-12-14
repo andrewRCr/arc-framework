@@ -311,27 +311,17 @@ follow the store's size.
   afterwards still lands.
 
     - `[ ]` **2.6.a Give the two status modes the handle**
-        - `createSessionStatusContext` hands the handle to the modes that are measured. `readUserInbox` and the
-          projection view's status (`readProjectionViewStatus`) read through it, and `storeSync` keeps the live store.
-        - The status modes that are not measured (a named unit, `--user`, `--conflicts`, `--recover`) keep the live
-          store, and with it the restart of one operation when the store moves.
-        - `--fetch` pulls before the first read, so no session is open when it runs.
-        - Build `test-first` (one behavior at a time):
-            - each mode's output equals the live store's on one fixture, with and without `--fetch`
-            - each mode lists the store's tips once for its own reads
-            - a move found inside a probe exits with `store-moved` in place of the report
-            - an edit that the end hook takes in (`runSecondCheck`) lands after the session has ended, and the printed
-              report keeps its snapshot
+        - `createSessionStatusContext` gives plain `arc status` and `--project` a handle (`handlers/status/read-session.ts`);
+          `readUserInbox` and the projection view's status read through it, and `storeSync` is the handle's port over
+          the live store, so a `--fetch` pull runs before the first read. The other modes keep the live store.
+        - Each mode checks the handle before printing (`finishStatusRead`) and prints `store-moved` in place of its
+          report; the end hook's second check still lands a late edit after the session has ended.
+        - Tests: `status-read-session-cli.test.ts` (integration).
 
     - `[ ]` **2.6.b Give `arc locus` the handle**
-        - `handleLocus` composes the store with the identity it resolved and passes the handle to
-          `runDerivedLocusStateProbe`. Its catch turns any error into `locus-read-failed`, so it asks the handle whether
-          the store moved instead of reading the error.
-        - Build `test-first` (one behavior at a time):
-            - the roster and the entering frame equal the live store's on a fixture of several claimed checkouts
-            - the store reads no identity configuration of its own
-            - a sibling's review read whose history is missing here pulls it and succeeds
-            - a move found inside the probe exits with `store-moved`
+        - `handleLocus` composes a handle with the identity it resolved, passes its store to `runDerivedLocusStateProbe`
+          and checks it before rendering, so a move the probe's catch swallowed still exits with `store-moved`.
+        - Tests: `locus-read-session-cli.test.ts` (integration), with a sibling's review read pulling missing history.
 
 ### `[ ]` **2.7 Keep the session across delivery's landing fetch — § 2.3**
 
