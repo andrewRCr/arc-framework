@@ -347,33 +347,24 @@ follow the store's size.
 - _Note:_ `handlers/status.ts` is 914 lines against a limit of 1,000, so new wiring goes in `handlers/status/`.
 
     - `[ ]` **2.8.a Open after the pull settles**
-        - Where the user identity is known, which is where session start pulls (`userSlot` runs no probe without one),
-          `composeSessionInitStatus` has the handle wait for its pull (`getStoreUser`), with a rejection caught, before
-          the first read opens a session. With no identity the handle waits for nothing and starts no pull. Nothing the
-          pull waits for may read through the handle.
-        - Build `test-first` (one behavior at a time):
-            - the first probe to read waits, and sees what the pull merged
-            - a pull that rejects leaves the probes reading local state, as today
-            - with remote sync off, the session opens at the first read
-            - with no user identity, the first read through the handle starts no pull
+        - Session start takes the handle (`usesStatusReadSession`). Where the user identity is known, composition hands
+          the pull (`getStoreUser`) to `StoreHandle.openAfter`, so the first read waits for it to settle while the
+          probes that do not read the store, such as the remote read, run beside it. With no identity nothing waits.
+        - In-scope fix on review: the build first awaited the pull before every probe, putting the remote read behind
+          it; the handle now waits instead, as § 2.2 says.
+        - Tests: `session-init-read-session-cli.test.ts` (integration).
 
     - `[ ]` **2.8.b Read every probe and the agenda from it**
-        - The store-backed probes, the projection-removal slots, the project identity reader and
-          `compileSessionInitAgenda` take the context's handle. Delivery's executor is the one 2.7 binds.
-        - Build `test-first` (one behavior at a time):
-            - session start's envelope and the agenda equal the live store's on one fixture
-            - after the pull, the probes and the agenda's compile share one tip listing
-            - a move found inside a probe stops each command with `store-moved`, the agenda in its own refusal shape
+        - The store-backed probes, the inbox, the project identity reader and the projection-removal checks read
+          through the context's handle, and delivery position (`handlers/status/delivery-position.ts`) runs its Git
+          through the handle's executor. The agenda keeps one context through its compile and refuses a move with
+          `store-moved` in its own refusal shape.
+        - Tests: `session-init-read-session-cli.test.ts` (integration).
 
     - `[ ]` **2.8.c Write the compaction seed from the same snapshot**
-        - The session's version is taken before the check at the end, and `writeSessionCompactionSeed` writes the seed
-          with it once the check has passed. The check sits outside that function's catch, which turns an error into a
-          failed seed and lets the command go on.
-        - Build `test-first` (one behavior at a time):
-            - the seed names the version that the printed result was read at
-            - a pull that also moves a ref, and a store that moves while the pull runs, each stop the command with no
-              seed written, and the rerun writes one
-            - a move found while that version is retained stops the command with no seed written
+        - `prepareSessionCompactionSeed` (`handlers/status/session-seed.ts`) takes the version through the open handle
+          before the check at the end; the seed is written after it passes, outside the writer's catch.
+        - Tests: `session-init-compaction-seed-cli.test.ts` (integration).
 
     - `[ ]` **2.8.d Give handoff the handle**
         - Build `test-first` (one behavior at a time):
