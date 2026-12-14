@@ -481,42 +481,30 @@ included, and its median on hosted Linux at the small size is within its bar.
   where it decides it today.
 
     - `[ ]` **3.5.a Build the reconciles' maps from listed records**
-        - One function builds the map from the listed records' `aliases` under the rules of `appendHistoryAliases`, for
-          `resolveTerminalAliases` and `storeLineageEnumeration`.
-        - Build `test-first` (one behavior at a time):
-            - a unit renamed away and back and then ended maps only its other names
-            - two ended units that share both names are one target
-            - a former name that two ended units with different final names held keeps both targets: the user-reference
-              authority refuses it, the unit's reconcile answers `ambiguous` for that origin alone, and its scan of
-              prose returns one transition for each target
-            - the same name held now by a live unit resolves to that unit, and a query that names a UID is unaffected
+        - `buildTerminalAliasMap` (`lib/store/terminal-alias-map.ts`) maps each former name in the listed records'
+          `aliases` to the distinct final names that held it, leaving out a record's own name; the user-reference
+          authority and the unit's reconcile (`storeLineageEnumeration`) build their maps with it, and a current name
+          still wins in each.
+        - Tests: `user-reference-authority.test.ts`, `store-reconcile-context-aliases.test.ts` (unit),
+          `store-reconcile-transition-fields.test.ts` (integration).
 
     - `[ ]` **3.5.b Move the two fallbacks to the map**
-        - `terminalAliasRecord` and `terminalPrerequisiteRecord` keep their listing and every refusal, read their listed
-          records' `fields`, and look the name up in the same map.
-        - `readTerminalReferenceAliases` then has no caller and goes with its file. A test that seeds a former name only
-          in a unit's history seeds the registry instead.
-        - The cases run for each fallback.
-        - Build `test-first` (one behavior at a time):
-            - a former name resolves to its ended unit with no history read
-            - an incomplete listing and a conflicted transition record are each refused as today
-            - a name that two ended units held is refused for that name alone
+        - `terminalAliasRecord` and `terminalPrerequisiteRecord` read their listed records' `fields` and the same map,
+          keeping their listing, conflict and per-name ambiguity refusals, which now speak of lineage rather than
+          history. `readTerminalReferenceAliases` and its file are gone.
+        - Tests: `terminal-alias-fallbacks.test.ts`, `user-reference-scratch-terminal-aliases.test.ts` (unit).
 
     - `[ ]` **3.5.c Measure session start at the large size**
-        - With a walk for each ended unit gone, the e2e file takes the two session-start commands at the large size.
-          Until Phase 4 their starts still grow there with the pull's lock on each ref.
+        - The counts file takes both session-start commands at the large size: 263 and 271 starts for the agenda and
+          261 and 269 for `arc status --session-init` at the small and large sizes, the difference the pull's lock on
+          each ref.
 
     - `[ ]` **3.5.R Move the locus and seed cases off the former-name pull — § 2.3, § Testing**
         - _Goal:_ With the history walk gone, `arc locus` is shown resolving a sibling's review without its history, and
           session start's seed is shown stopping on a move without a pull it no longer makes (A2).
-        - `locus-read-session-cli.test.ts`'s case "pulls a sibling review's missing history and continues on the same
-          store state" becomes one where the sibling's history is missing here and `arc locus` resolves its review,
-          starts no fetch and leaves the version as it was (SC14).
-        - `session-init-compaction-seed-cli.test.ts`'s two cases where a pull moves a ref or the store retire, with the
-          shared fixture's pull they relied on (`session-review-fixture.ts`). The case where a move is found while the
-          version is retained stays, and the handle's pull refusals stay in `store-ref-handle-pull.test.ts` and
-          handoff's in `handoff-read-session-cli.test.ts`.
-        - Lands in the same commit as 3.5.a, which removes the walk.
+        - The locus case now shows the sibling's review resolving with its history missing, no fetch and the version
+          unchanged (SC14); the compaction seed's two pull-movement cases retired with the fixture's fetch hook.
+        - Tests: `locus-read-session-cli.test.ts`, `session-init-compaction-seed-cli.test.ts` (integration).
 
 ### `[ ]` **3.6 Compare each command with the build before Phase 2** — validate exit criterion at segment scope
 
