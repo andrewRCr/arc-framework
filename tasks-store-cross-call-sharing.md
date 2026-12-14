@@ -323,7 +323,7 @@ follow the store's size.
           and checks it before rendering, so a move the probe's catch swallowed still exits with `store-moved`.
         - Tests: `locus-read-session-cli.test.ts` (integration), with a sibling's review read pulling missing history.
 
-### `[ ]` **2.7 Keep the session across delivery's landing fetch — § 2.3**
+### `[x]` **2.7 Keep the session across delivery's landing fetch — § 2.3**
 
 - _Goal:_ Reading a delivery position in the middle of session start neither changes what the session's reader resolves
   nor runs Git's maintenance under an open reader.
@@ -333,7 +333,7 @@ follow the store's size.
           both call it, write no ref a configured refspec maps.
         - Tests: `delivery-landing-fetch.test.ts` (integration, both ref formats, merge, squash and rebase).
 
-    - `[ ]` **2.7.b Run delivery's Git through the session's scope**
+    - `[x]` **2.7.b Run delivery's Git through the session's scope**
         - `StoreHandle.wrapExec` binds an executor through the open session's scope (`RefOperationScope.bindExec`): a
           `fetch`, `maintenance` or `gc` waits for the session's reads to drain, closes the object reader and holds
           reads until it ends. With no session open the call passes through.
