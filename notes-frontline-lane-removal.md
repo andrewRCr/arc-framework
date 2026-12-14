@@ -80,9 +80,10 @@ select a branch corrected and the calls below (2026-12-11, 1:11 pm CT, "ok, agre
   remedy. The error carries its own remedy and the vehicle's kind, read from the work item's primary record, and each
   command reports it under its own code with the remedy unchanged (4.3.a).
 - **Where the advance check gets the branch's records.** The whole-review harnesses delete their stores, so the 3.1
-  tests share a hook that, when `ARC_TEST_REVIEW_CAPTURE_DIR` is set, copies their review records there after seeding
-  and after each step. A record compared with itself passes `isReviewEvidenceAdvance`, so the advance check needs
-  distinct successive versions of one record (1.3.d).
+  tests and 3.2.d's Owner-accepted stop test share a hook that, when `ARC_TEST_REVIEW_CAPTURE_DIR` is set, copies there
+  the records each test seeds and every record it writes, each version of an evidence record in the order it was
+  written. Snapshots after each step could merge two writes into one transition the older build refuses, so the advance
+  check takes every adjacent pair of distinct versions (1.3.d).
 - **The command-surface test and the comparison § 7 keeps.** `integration-boundary-locus-shared.ts` keeps comparing a
   saved command with `arc review frontline resolve -`, and `command-surface-documentation.test.ts` flags every such
   literal. The comparison goes in the test's exception list with its reason, with a case each way (3.3.c).
@@ -106,19 +107,35 @@ list, on 2026-12-14 (7:39 am CT, "yes, go ahead").
 
 ### From the task list's review
 
-Pass 1's fixes settled three more design points, approved with the set (the Owner, 2026-12-14, 8:03 am CT, "yes -
-agreed").
+Pass 1's fixes and its two fix checks settled these, each approved with its set (the Owner, 2026-12-14: pass 1 at 8:03
+am CT, "yes - agreed"; fix check 1 at 9:11 am CT, "ok, agreed"; fix check 2 at 9:31 am CT, "yes, agreed").
 
-- **The shared error is a typed native refusal** beside the three `native-refusal.ts` recognizes, so the in-flight
-  store, the result reader and `reduce`'s invocation pass it through instead of reporting an unavailable snapshot or
-  `corrupt-result`. Code without the work item's primary record, such as `selectReviewEvidenceBranch`, raises it without
-  the vehicle word, and the reporting command fills it in from that record (4.3.a).
+- **The shared error is a typed native refusal** beside the three `isNativeTypedRefusal` recognizes. Every catch between
+  a store read and the reporting command passes it on unchanged, `resolveReduceInvocation`'s and the stored result
+  reader's among them, which today wrap any error they do not list. Code without the work item's primary record, such as
+  the selection loader, raises it without the vehicle word, and the reporting command fills it in from that record
+  (4.3.a).
+- **Competing roots stop at the read-side selection, not the selector.** `selectReviewEvidenceBranch` keeps its stop, so
+  the store's write and sync checks report competing roots as today; the selection loader that response and disposition
+  reads share (`createReviewSelectionLoader`) raises the shared error in its place for a frontline producer (5.1.c, the
+  spec, § 6).
 - **A superseded Candidate's two errors are told apart by history.** The supersession reader never continues on a
   frontline owner's account, but still reads which ancestor responses a frontline producer performed, to choose between
   the shared error and today's restore-the-owner error (5.1.b).
-- **The merge check's skip exemption.** A token whose only frontline part is a skip needs nothing only when a standard
-  `owner-accepted` terminus decision, not withdrawn, exists for the same unit, Candidate subject and, where the token
-  names one, delivery member. Anything else goes to the Owner (7.2).
+- **One test keeps frontline values out of registered live schemas.** It walks every command request and result schema
+  in the production schema registry and fails on any key or literal value naming `frontline` or `coderabbit-cli`, except
+  the flag, the retained routing reasons and the stored types the slug status query reads (5.3.a, 5.4, 5.5). It replaces
+  lists of the schemas to narrow, which missed nested shapes at three consecutive looks. It cannot see a source a
+  pattern admits, a parser outside the registry or a command held as free text, so the refusals § 7 names for live input
+  are also tested at every parser that takes the field (5.4), and a saved resolver action against the live boundary
+  results (5.5).
+- **Any skip-only token needs nothing at the merge.** Resuming drops a token's frontline part, so a token whose only
+  frontline part is a skip strands no work, whatever decision it came with; the merge check matches no decisions (7.2,
+  the spec, § 11). This cuts what goes to the Owner: tokens whose only frontline part is an ordinary skip are no longer
+  reported.
+- **The whole-review tests replay a stored `true` (the spec, § 10).** A test's approval submits the policy request its
+  caller builds, so the design-unit cases take it from the request the build composes, `true` before 4.1 and `false`
+  after, against the same resolved stored `true`; the Errand cases seed `false`, as older builds wrote (3.1).
 
 ## Cross-build evidence
 
@@ -130,9 +147,9 @@ merge base and build commits. The verification run and the landing's run are mar
 `Heavy`, cap 2, fold verification on. Each pass's brief, report and the versions it reviewed are kept beside each other,
 named here by file name and the first 16 hex digits of their SHA-256.
 
-| Pass | Fix checks | Material findings by look | Ended as  |
-| ---- | ---------- | ------------------------- | --------- |
-| 1    | 0          | 19                        | continued |
+| Pass | Fix checks | Material findings by look | Ended as         |
+| ---- | ---------- | ------------------------- | ---------------- |
+| 1    | 2          | 19, 8, 8                  | `owner-accepted` |
 
 ### Pass 1
 
@@ -145,6 +162,29 @@ rather than a second full pass (2026-12-14, 8:03 am CT, "yes - agreed"). Files: 
 
 `assess-design-proportionality` ran on the eight new-design fixes after the Owner approved the set, not before it was
 presented as the method asks, and returned `proportionate`.
+
+Fix check 1, by the same route over the change between the reviewed and settled versions: 8 major and 3 minor findings,
+all confirmed at source and all fixed. Three causes had drawn findings at three consecutive looks (the stored and live
+schema split, the merge check and the cross-build tool), so the fixes cut back or settle rather than repair: the schema
+test, the skip cut and a one-line record identity for the tool. The other fixes corrected the shared error's path
+through two catches and the selector, the 3.3 claims, the 3.1 flag, and the inventory. `assess-design-proportionality`
+returned `proportionate` for the schema test before the set was presented. The Owner approved the set and a second
+fix-check round over its changes (2026-12-14, 9:11 am CT, "ok, agreed"). Files: `fc1.brief.txt` (`310d0e0276d6139c`),
+`fc1.md` (`724712edab396c17`), and the versions it checked, `fc1.settled.tasks.md` (`8500be1a25fc9868`),
+`fc1.settled.spec.md` (`76e83dea4fd1168e`) and `fc1.settled.notes.md` (`42a45d2a36b7577b`).
+
+Fix check 2, over the change fix check 1's fixes made: 8 major findings, all confirmed at source and all fixed. The
+schema test caught the nested values it was meant to, but not a source admitted by pattern, the parsers outside the
+registry, or a saved resolver action held as free text, so the live-input refusals § 7 names are also tested at every
+parser that takes the field. The shared error moved again, from the response port to the selection loader that
+disposition reads share. Fix check 1's cut of the stored `true` from the whole-review tests had contradicted the spec's
+§ 10 and is reversed. The others corrected test placement in 4.3.a and 5.3.a and named a fourth interim pointer in 3.3.
+The stored and live schema split had then drawn findings at four consecutive looks. Under the Owner's rule for a look
+that again finds many material problems in new places, the fixes were written as rules, and the Owner approved the set
+and stopping the rounds there, over the review method's default of another round (2026-12-14, 9:31 am CT, "yes,
+agreed"). Files: `fc2.brief.txt` (`9c4c4cc811bceac9`), `fc2.md` (`4e74d1235aea9b68`), and the versions it checked,
+`fc2.settled.tasks.md` (`1fa1538db33b6620`), `fc2.settled.spec.md` (`a74978eaf75f872a`) and `fc2.settled.notes.md`
+(`4ab915aeb25fa907`).
 
 ## For the landing
 
