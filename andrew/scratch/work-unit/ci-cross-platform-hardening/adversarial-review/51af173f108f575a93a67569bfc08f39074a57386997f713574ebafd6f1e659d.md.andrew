@@ -1,0 +1,121 @@
+findings:
+  - title: The receiving unit still multiplies the timeout the anchored sequence test exercises
+    severity: major
+    locus: "review-input/spec-after.md §§2, 4 and 9, and review-input/inbound-entry-to-tsch.md"
+    evidence: >-
+      The fold adds the exception only to §2's named-file fix proof. Section 9 still lifts every limit.
+      review-input/design-test-suite-contention-hardening.md:120–153 and :185–189 applies the factor
+      to every declared limit, including helper limits. Inbound 50c6764f supplies no exception.
+      packages/arc-framework/__tests__/e2e/anchored-sequence.e2e.test.ts:18–31 sets a 2-second
+      helper timeout, keeps the child alive for 12 seconds, and requires the timeout result within 9 seconds.
+    rationale: >-
+      The cause is applying the exception only to the sending unit's named-file run. At fivefold,
+      the timer would fire beyond the assertion bound. At tenfold, the child can finish before the
+      timer fires. Carry the exception into §9 and the receiving record, and exercise the test under
+      the lifted configuration.
+    fails: "Closure and propagation of the lifted-limit repair, and behavioral validity of D2's hang measurement."
+
+  - title: Dropping a record-only archive can leave a definitive attribution from incomplete evidence
+    severity: major
+    locus: "review-input/spec-after.md §5 portability-verdict and §8 Keeping it green"
+    evidence: >-
+      readNightly in packages/arc-framework/src/scripts/portability-verdict.ts:91–106 selects
+      matching archives across attempts. compareWithNightly in
+      packages/arc-framework/src/lib/portability-verdict/verdicts.ts:59–89 judges the case from the
+      available occurrences. A focused probe retained an attempt-1 pass and omitted the report
+      from the same shard in attempt 2. compareReports returned "branch's". The probe also showed
+      that assignDurationShards can move the same file when durations change. The nightly workflow
+      can replace that snapshot at .github/workflows/full-portability.yml:25–43.
+    rationale: >-
+      The cause is unspecified case coverage for a missing shard and attempt. A pre-run record
+      has no collected cases. Dropping the missing report can preserve a definitive verdict from
+      older evidence, and shard numbers alone cannot establish that the file stayed in the same
+      partition. Define the evidence that permits attribution and return unattributed where coverage
+      is uncertain. Exercise a healthy shard beside both a missing report and an older occurrence.
+    fails: "Closure, behavioral grounding and completeness of the phase-close attribution repair under D5."
+
+  - title: A cleanup hook can time out before its removal failures reach the shard record
+    severity: major
+    locus: "review-input/spec-after.md §§1, 4, 6 linked-git-file and 8, and Success Criterion 1"
+    evidence: >-
+      packages/arc-framework/__tests__/e2e/errand.e2e.test.ts:463–472 removes a prepared copy and
+      a bare remote in afterEach. packages/arc-framework/vitest.config.ts:139–147 gives that hook
+      a 60-second guard. removeGitBackedDir awaits each rm without a wall-clock bound in
+      packages/arc-framework/__tests__/helpers/temp-repo.ts:44–46 and :63–89. The lockfile's
+      @vitest/runner 4.1.12 wraps afterEach with withTimeout at dist/chunk-artifact.js:746–752
+      and :2261–2311. A focused probe of that wrapper delivered only the hook timeout when an
+      all-settled cleanup later rejected with both removal errors.
+    rationale: >-
+      The cause is that the hook deadline bounds what reaches Vitest independently of what the cleanup
+      callback awaits. The second-rejection test can pass while a landing run still misses a failed
+      prepared-copy removal. Require affirmative cleanup evidence for the affected roots or treat an
+      interrupted cleanup as inconclusive and repeat that part of the proof. This costs another
+      qualifying observation when cleanup exceeds its guard. The retained reports cannot establish
+      how often a late rejection was lost.
+    fails: "Closure and new failure under D1 and D3. The landing proof can omit the failure it is meant to rule out."
+
+  - title: The verification Errand can count a night whose rerun starts during proof collection
+    severity: major
+    locus: "review-input/spec-after.md Goal 1 and §8 Pass, Reruns and Proof, and draft D3"
+    evidence: >-
+      Section 8 excludes multi-attempt runs but records nightly IDs and conclusions while gathering
+      skip comparisons and Linux runs. Section 4 expressly rereads the attempt for its own check
+      at lines 188–194. The shipped PortabilityPort.run exposes run_attempt, and jobs reads by
+      run ID and attempt in packages/arc-framework/src/scripts/portability-verdict.ts:17–25
+      and :216–225. The retained bundles contain only attempt-1 artifacts. The draft's success
+      signal and D3 still say three consecutive nightlies without stating the exclusion.
+    rationale: >-
+      The cause is carrying single-attempt eligibility into the criterion without binding or
+      refreshing its evidence. An Errand can read an eligible run, gather the remaining proof,
+      and count it after a rerun starts. Record the observed attempt and stop and reread if it
+      changes before the proof closes. This costs an attempt refresh per candidate and a replacement
+      night if the changed attempt leaves fewer than three eligible nights. Carry the approved
+      exclusion into the upstream success signal.
+    fails: "Closure and propagation of the rerun correction, and completeness of Goal 1's proof under D3."
+
+  - title: Fixing the companion failure does not always expose an empty hook failure
+    severity: minor
+    locus: "review-input/spec-after.md Stated limits lines 644–648 and §4 lines 220–223"
+    evidence: >-
+      The lockfile's @vitest/runner 4.1.12 failTask at dist/chunk-artifact.js:3056–3074
+      sets failure with zero errors for an empty thrown array or AggregateError. A focused probe
+      showed that the result can retain only a companion error. Section 4 allows an entry without
+      text to cover the synthetic empty error on a test after that companion error clears.
+    rationale: >-
+      The cause is treating removal of the companion failure as sufficient to turn the check red.
+      A recurring empty throw on a test with a textless entry can stay green until that entry is
+      worked. The retained reports cannot establish the frequency of masked occurrences. This is a
+      correction for the spec and build. State the unknown frequency and the route through the
+      test's entry as well as the route for suites and files.
+    fails: "Behavioral grounding of the stated limit, including frequency and route to exposure."
+
+  - title: The review failure counts apply to two of the three retained nights
+    severity: minor
+    locus: "review-input/spec-after.md §6 Review unexpected-failure cases and Open Questions"
+    evidence: >-
+      review-input/48270535003.cases.json and review-input/48514273673.cases.json each contain
+      36 Windows unexpected-failure cases across nine files, with 18 authority messages across
+      four files. review-input/48028489830.cases.json contains 35 across nine files and 17 authority
+      messages. All three contain the three path-length failures in the two files named by the spec.
+    rationale: >-
+      The cause is leaving the measurement window implicit in "each measured night" while §7 reads
+      three. Naming the two nights that support the counts leaves the first-list diagnostic selector
+      unchanged. This is a correction for the spec and build.
+    fails: "Behavioral grounding of the measurement claim."
+
+withstood:
+  - >-
+    The first-list rule now distinguishes the change-request authority diagnostic from the
+    local-review worktree path-length failures covered by capture 8840001d. Both PATH joins
+    named in the fold are present in the test sources and were untouched by the prototype diff.
+  - >-
+    Section 4 names each time-limit case and covers both a hook and a timeout with no later
+    error in its proof. The Windows reports for the last two nights contain 96 and 114 time-limit
+    cases with no later error, respectively.
+  - >-
+    The multiple-removal rule covers the original first-rejection problem when the hook settles
+    within its guard. The locked Vitest failTask records both failures from a flat AggregateError
+    that reaches it. The existing removeGitBackedDirs waits for all removals and throws only the
+    first rejection, so it needs a behavior change to satisfy the new rule.
+
+verdict: "Andrew, this independent fold-scope fix check found incomplete closure of the lifted-limit handoff, missing-shard attribution, cleanup proof and rerun proof. Both kept specs were available. The notes copy omits the review-history edit, which could not be checked. Session-related records read were review-input/notes-ci-cross-platform-hardening.md, review-input/inbound-entry-to-tsch.md and review-input/captures.md. No meta session context or working memory was loaded."
