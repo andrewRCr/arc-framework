@@ -12,12 +12,12 @@ re-run.
 
 _Mode:_ `layer` through Phase 2 — closes on a settled reading layer for what older builds stored.
 
-### `[ ]` **1.1 Record the rule for stored records — D10, D12**
+### `[x]` **1.1 Record the rule for stored records — D10, D12**
 
 - _Goal:_ The rule that a change to a stored machine record holding work in progress or history keeps reading what
   older builds wrote stands in a proposed ADR, and the storage-coupling register names each shape this change keeps.
 
-    - `[ ]` **1.1.a Write the stored-records ADR**
+    - `[x]` **1.1.a Write the stored-records ADR**
         - ADR-045 (`adr-045-keep-stored-records-readable-across-builds.md`), `Proposed`: the five rules, additions
           and older builds, and the two conditions for looking at the rule again; its first application (tolerant
           stored readers with strict live input, the flag, the routing reason, saved continuations) with the six
