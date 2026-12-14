@@ -48,7 +48,8 @@ and derived digest; editorial guidance in this method is not a second identity a
 When `review-chunking` selects bounded scopes, run them only through one curated-scope-capable local carrier
 orchestration. The orchestration retains target identity, partition, and coverage state outside evaluator contexts.
 It launches a fresh bounded evaluator context for every closure chunk and the seam; each receives only its current
-scope, explicit external or pre-existing annotations, and the complete effective rubric.
+scope, explicit external or pre-existing annotations, and the complete effective rubric, and a seam also the summary
+sections its children wrote, as returned.
 
 After complete union and seam coverage, a fresh non-author aggregate context consumes the partition and coverage
 facts plus the structured chunk and seam reports. It may inspect targeted source loci as needed without loading every

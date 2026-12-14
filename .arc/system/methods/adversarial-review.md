@@ -152,8 +152,8 @@ about source, behavior, or the diff are worth spot-checking. Internal judgments 
 convincing or coherent are not independently verifiable. This gradient does not require independent verification of
 every attention entry. `withstood` remains outside severity, disposition, convergence, and evidence attestation.
 
-A code review's `{report-schema}` adds `disclosure`, the printed instructions' five statements, and, for a seam that
-reads the report, `summary`; each names the run's `reviewRunId`.
+A code review's `{report-schema}` may add `disclosure`, the printed instructions' five statements, and, for a seam
+that reads the report, `summary`; each names the run's `reviewRunId`.
 
 **Prompt template:**
 
