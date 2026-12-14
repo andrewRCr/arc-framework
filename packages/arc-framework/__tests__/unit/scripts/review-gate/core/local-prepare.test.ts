@@ -252,7 +252,8 @@ describe("local prepare incremental reviewer instructions", () => {
 
     it("to name its run, and to refer each finding to its report by that run", async () => {
       const { instructions } = await preparedInstructions(...args);
-      expect(instructions).toContain("Report a `reviewRunId` unique to this run");
+      expect(instructions).toContain("Report a `reviewRunId` unique to this run: a letter or digit, then at most 127 "
+        + "letters, digits and `._:/-`.");
       expect(instructions).toContain("`evidenceUrlOrId` is the `reviewRunId` of the run whose report explains it");
     });
 

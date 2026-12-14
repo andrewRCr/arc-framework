@@ -1,7 +1,7 @@
 /** Git adapter for enumerating and releasing local review materializations. */
 
-import { stat } from "node:fs/promises";
-import { join } from "node:path";
+import { realpath, stat } from "node:fs/promises";
+import { isAbsolute, join, relative, resolve } from "node:path";
 
 import type { GitExec } from "../../../../lib/git/exec.js";
 import { resolveGitCommonDir } from "../../../../lib/git/exec.js";
@@ -23,6 +23,20 @@ async function pathExists(path: string): Promise<boolean> {
   } catch {
     return false;
   }
+}
+
+async function realOrResolved(path: string): Promise<string> {
+  try {
+    return await realpath(path);
+  } catch {
+    return resolve(path);
+  }
+}
+
+/** Whether `path` lies strictly below `root`. */
+function isBelow(root: string, path: string): boolean {
+  const offset = relative(root, path);
+  return offset !== "" && !isAbsolute(offset) && offset.split(/[\\/]/u)[0] !== "..";
 }
 
 /** Git-common pin enumeration and exact materialization release. */
@@ -58,6 +72,10 @@ export class RepositoryLocalReviewSourceSweepAdapter {
     const commonDir = await resolveGitCommonDir(this.exec, this.cwd);
     const reviewRoot = join(commonDir, ...LOCAL_REVIEW_ROOT_SEGMENTS, operationId);
     if (await pathExists(reviewRoot)) {
+      // Cleaning deletes a worktree made inside the root but leaves its registration, which keeps its branch taken.
+      for (const nested of await this.worktreesBelow(reviewRoot)) {
+        await git(this.exec, this.cwd, ["worktree", "remove", "--force", "--force", nested]);
+      }
       await git(this.exec, reviewRoot, ["reset", "--hard"]);
       await git(this.exec, reviewRoot, ["clean", "-ffdx"]);
       await git(this.exec, this.cwd, ["worktree", "remove", reviewRoot]);
@@ -75,5 +93,18 @@ export class RepositoryLocalReviewSourceSweepAdapter {
       await git(this.exec, this.cwd, ["update-ref", "-d", reference]);
     }
     await git(this.exec, this.cwd, ["update-ref", "-d", `${LOCAL_PIN_PREFIX}${operationId}`]);
+  }
+
+  /** Worktrees registered below the root, deepest first, so removing one never removes another's directory. */
+  private async worktreesBelow(reviewRoot: string): Promise<string[]> {
+    const listing = (await this.exec("git", ["worktree", "list", "--porcelain", "-z"], { cwd: this.cwd })).stdout;
+    const root = await realOrResolved(reviewRoot);
+    const below: string[] = [];
+    for (const field of listing.split("\0")) {
+      if (!field.startsWith("worktree ")) continue;
+      const path = field.slice("worktree ".length);
+      if (isBelow(root, await realOrResolved(path))) below.push(path);
+    }
+    return below.sort((left, right) => right.length - left.length);
   }
 }

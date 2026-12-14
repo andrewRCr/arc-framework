@@ -14,10 +14,13 @@ export const LOCAL_REVIEW_ROOT_SEGMENTS = [ARC_STATE_DIRECTORY, "review-gate", "
 
 const separator = String.raw`[\\/]`;
 const segment = String.raw`[^\\/]+`;
-/** Every place the path has a root's shape, overlapping ones included, since a lookahead consumes nothing. */
+/**
+ * Every place the path has a root's shape, overlapping ones included, since a lookahead consumes nothing. Case is
+ * ignored because a case-insensitive file system reaches the root under any spelling; the real-path comparison decides.
+ */
 const rootPattern = new RegExp(
   `(?=(?<candidate>${separator}${LOCAL_REVIEW_ROOT_SEGMENTS.join(separator)}${separator}(?<operationId>${segment})))`,
-  "gu",
+  "giu",
 );
 
 function normalizeDriveLetter(path: string): string {

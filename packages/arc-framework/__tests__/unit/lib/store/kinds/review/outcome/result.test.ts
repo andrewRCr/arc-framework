@@ -50,7 +50,8 @@ describe("portable result identities", () => {
       recordedDisclosure(),
       recordedDisclosure({ sessionFiles: [{ name: "AGENTS.md", origins: ["harness"] }] }),
       { ...recordedDisclosure(), contributors: [{ reviewRunId: "chunk-1", statements: recordedDisclosure().statements }] },
-      { statements, label: "independent" as const },
+      { ...acceptedDisclosure(), statements: recordedDisclosure().statements,
+        contributors: [{ reviewRunId: "chunk-1", statements }] },
       acceptedDisclosure(),
       acceptedDisclosure({ acceptedBy: "owner-2" }),
     ].map(async (disclosure) => {

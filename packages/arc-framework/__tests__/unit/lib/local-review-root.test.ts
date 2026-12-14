@@ -96,6 +96,21 @@ describe("local review root recognition", () => {
     expect(await isLocalReviewRoot(linkedRoot, exec, realPath)).toBe(true);
   });
 
+  it("recognizes a root reached under another case on a case-insensitive file system", async () => {
+    const mixedCase = join(commonDir, "ARC", "Review-Gate", "Materializations", "operation-1");
+    const { exec, calls } = gitCommonDirAt(mixedCase);
+    const realPath = async (path: string) => path.toLowerCase();
+    expect(await isLocalReviewRoot(join(mixedCase, "child"), exec, realPath)).toBe(true);
+    expect(calls).toEqual([mixedCase]);
+  });
+
+  it("probes a lookalike spelled in another case once and runs", async () => {
+    const lookalike = resolve("elsewhere", "Arc", "REVIEW-GATE", "materializations", "operation-1");
+    const { exec, calls } = gitCommonDirAt(lookalike, join(lookalike, ".git"));
+    expect(await isLocalReviewRoot(lookalike, exec, unchanged)).toBe(false);
+    expect(calls).toEqual([lookalike]);
+  });
+
   it("allows drive-letter case to differ in Windows real paths", async () => {
     const realPath = async (path: string) => `${path === reviewRoot ? "c" : "C"}:\\author\\.git\\${segments.join("\\")}`;
     const checkout = resolve("other", ...segments);

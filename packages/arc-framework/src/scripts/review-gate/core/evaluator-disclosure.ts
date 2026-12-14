@@ -124,12 +124,21 @@ export const RecordedEvaluatorDisclosureSchema = z.strictObject({
   label: z.enum(["independent", "separation-failure"]),
   acceptance: SeparationAcceptanceSchema.optional(),
 }).superRefine((disclosure, context) => {
-  if ((disclosure.label === "separation-failure") === (disclosure.acceptance !== undefined)) return;
-  context.addIssue({
-    code: "custom",
-    message: "a recorded separation failure carries its acceptance, and an independent run carries none",
-    path: ["acceptance"],
-  });
+  if ((disclosure.label === "separation-failure") !== (disclosure.acceptance !== undefined)) {
+    context.addIssue({
+      code: "custom",
+      message: "a recorded separation failure carries its acceptance, and an independent run carries none",
+      path: ["acceptance"],
+    });
+  }
+  const { statements, contributors } = disclosure;
+  if (deriveEvaluatorLabel({ statements, ...(contributors === undefined ? {} : { contributors }) }) !== disclosure.label) {
+    context.addIssue({
+      code: "custom",
+      message: "a recorded label is the one its statements and its contributors' statements give",
+      path: ["label"],
+    });
+  }
 });
 export type RecordedEvaluatorDisclosure = z.infer<typeof RecordedEvaluatorDisclosureSchema>;
 

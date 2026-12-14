@@ -45,8 +45,8 @@ const DISCLOSURE = [
   `\`\`\`json\n${JSON.stringify(SHAPE_EXAMPLE, null, 2)}\n\`\`\``,
   "In a chunked review, each chunk or seam evaluator puts its `reviewRunId` beside its `statements` in its report. The "
     + "aggregate evaluator lists those, as returned, in `contributors` beside its own `statements`.",
-  "Report a `reviewRunId` unique to this run: at most 128 letters, digits and `._:/-`. Each finding's `evidenceUrlOrId` "
-    + "is the `reviewRunId` of the run whose report explains it, never a path.",
+  "Report a `reviewRunId` unique to this run: a letter or digit, then at most 127 letters, digits and `._:/-`. Each "
+    + "finding's `evidenceUrlOrId` is the `reviewRunId` of the run whose report explains it, never a path.",
 ].join("\n\n");
 
 const AFTER_COMPACTION = [

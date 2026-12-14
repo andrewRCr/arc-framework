@@ -153,6 +153,20 @@ describe("a recorded disclosure", () => {
     assertSchemaRefuses(RecordedEvaluatorDisclosureSchema, { ...recordedDisclosure(), acceptance }, ["acceptance"]);
   });
 
+  it("refuses a label its statements and contributors do not give", () => {
+    const { statements } = acceptedDisclosure();
+    const chunk = { reviewRunId: "chunk-1", statements: acceptedDisclosure().statements };
+    assertSchemaRefuses(RecordedEvaluatorDisclosureSchema, { statements, label: "independent" }, ["label"]);
+    assertSchemaRefuses(RecordedEvaluatorDisclosureSchema,
+      { ...recordedDisclosure(), contributors: [chunk] }, ["label"]);
+    assertSchemaRefuses(RecordedEvaluatorDisclosureSchema,
+      { ...acceptedDisclosure(), statements: recordedDisclosure().statements }, ["label"]);
+    assertSchemaRefuses(RecordedEvaluatorDisclosureSchema,
+      { ...recordedDisclosure({ workedOnChange: true }) }, ["label"]);
+    assertSchemaAccepts(RecordedEvaluatorDisclosureSchema, { ...acceptedDisclosure(),
+      statements: recordedDisclosure().statements, contributors: [chunk] });
+  });
+
   it("never holds an author's run or a missing answer", () => {
     assertSchemaRefuses(RecordedEvaluatorDisclosureSchema, { ...recordedDisclosure(), label: "author-run" }, ["label"]);
     assertSchemaRefuses(RecordedEvaluatorDisclosureSchema,
