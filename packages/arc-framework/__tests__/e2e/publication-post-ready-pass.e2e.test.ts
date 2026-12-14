@@ -199,7 +199,6 @@ describe.each([
       surfaceAuthority: "ordinary",
     }));
     await writeFile(join(root, ".git", "prepublication-lanes.json"), JSON.stringify({
-      frontline: { scopeMode: "whole-target", invocation: { mode: "skip" } },
       standard: { scopeMode: "whole-target", terminus: { mode: "owner-accepted" } },
     }));
 
