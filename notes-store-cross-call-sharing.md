@@ -2142,6 +2142,23 @@ on all three platforms in both.
   30,000; the branch does not change that file, and the rerun passed.
 - Hosted Windows took 722 s for the checkouts fixture's three cases and 61 to 97 s for each other fixture file.
 
+
+### Phase 2's Windows and macOS run (2026-12-14)
+
+Phase 2's selection, at `f980bb9ec8`: its 25 changed test files, the tests of its changed modules and the tests that
+read its changed fixtures, 78 files, since the import graph of the store modules reaches nearly the whole suite. CI run
+`49370662423` (`portability_files`).
+
+- macOS passed every file. Windows failed 24 cases in one shard that took 57 minutes.
+- Pre-existing on `main`: 19 delivery-position cases (16 in `delivery-position.test.ts`, 3 in its e2e file) fail with
+  the nightly `49254464210`'s text, one of them differing only in commit and candidate hashes. The files `main` changed
+  after that nightly (Errand verbs, the error printer, the slug-reuse rule) lie off the delivery-position path.
+- Five time-limit failures at 30 s: two `completed-subject-matrix.test.ts` cases (30.9 and 31.1 s, where the nightly
+  took 9.8 and 11 s), two `errand-promote-store-cli.test.ts` cases and one delivery-position e2e case.
+- The rerun of the failed job (attempt 2) reached the shard's 60-minute stop and was cancelled with no result.
+- A narrow dispatch of the two timed-out files alone, CI run `49395972197`, passed on Windows and macOS. The
+  delivery-position files are left to `main`'s nightly, where they already fail.
+
 ## A1 — The fan-out's bound (2026-12-11)
 
 **Finding.** Tasks 1.5.a and 1.6 fail the timing file on a ten-file fan-out median over `tenFileFanOut` and run it on
