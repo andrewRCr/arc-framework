@@ -339,7 +339,7 @@ follow the store's size.
           reads until it ends. With no session open the call passes through.
         - Tests: `store-ref-handle-exec.test.ts` (integration).
 
-### `[ ]` **2.8 Read session start, the agenda and handoff through one session — § 2.1, § 2.2, § 2.7, § 2.8, § 2.9**
+### `[x]` **2.8 Read session start, the agenda and handoff through one session — § 2.1, § 2.2, § 2.7, § 2.8, § 2.9**
 
 - _Goal:_ Each session command's probes, the agenda compiled from them and the compaction seed describe one snapshot,
   taken after the pull, and nothing in those commands writes what it read.
@@ -366,7 +366,7 @@ follow the store's size.
           before the check at the end; the seed is written after it passes, outside the writer's catch.
         - Tests: `session-init-compaction-seed-cli.test.ts` (integration).
 
-    - `[ ]` **2.8.d Give handoff the handle**
+    - `[x]` **2.8.d Give handoff the handle**
         - `arc status --session-handoff` takes the handle and checks it before printing (`finishStatusRead`); its
           history retry pulls through the handle's sync port, so a missing baseline is pulled once and the command
           goes on at the same version, or stops with `store-moved` when the pull also moved a ref.
@@ -378,7 +378,7 @@ follow the store's size.
         - Tests: `reconcile-revalidation-git-starts.test.ts` now asserts session start re-reads nothing;
           `user-reference-revalidation-cli.test.ts` (integration).
 
-    - `[ ]` **2.8.f Fail on a write through the handle**
+    - `[x]` **2.8.f Fail on a write through the handle**
         - `failOnSessionWrites` (`__tests__/helpers/store/read-only-session-handle.ts`) rejects writes, batches, pushes
           and maintenance through the handle and fails the test at teardown even when a probe caught the error; the
           session start, agenda and handoff tests compose through it.
