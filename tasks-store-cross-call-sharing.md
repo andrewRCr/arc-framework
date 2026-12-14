@@ -346,7 +346,7 @@ follow the store's size.
 
 - _Note:_ `handlers/status.ts` is 914 lines against a limit of 1,000, so new wiring goes in `handlers/status/`.
 
-    - `[ ]` **2.8.a Open after the pull settles**
+    - `[x]` **2.8.a Open after the pull settles**
         - Session start takes the handle (`usesStatusReadSession`). Where the user identity is known, composition hands
           the pull (`getStoreUser`) to `StoreHandle.openAfter`, so the first read waits for it to settle while the
           probes that do not read the store, such as the remote read, run beside it. With no identity nothing waits.
@@ -354,14 +354,14 @@ follow the store's size.
           it; the handle now waits instead, as § 2.2 says.
         - Tests: `session-init-read-session-cli.test.ts` (integration).
 
-    - `[ ]` **2.8.b Read every probe and the agenda from it**
+    - `[x]` **2.8.b Read every probe and the agenda from it**
         - The store-backed probes, the inbox, the project identity reader and the projection-removal checks read
           through the context's handle, and delivery position (`handlers/status/delivery-position.ts`) runs its Git
           through the handle's executor. The agenda keeps one context through its compile and refuses a move with
           `store-moved` in its own refusal shape.
         - Tests: `session-init-read-session-cli.test.ts` (integration).
 
-    - `[ ]` **2.8.c Write the compaction seed from the same snapshot**
+    - `[x]` **2.8.c Write the compaction seed from the same snapshot**
         - `prepareSessionCompactionSeed` (`handlers/status/session-seed.ts`) takes the version through the open handle
           before the check at the end; the seed is written after it passes, outside the writer's catch.
         - Tests: `session-init-compaction-seed-cli.test.ts` (integration).
