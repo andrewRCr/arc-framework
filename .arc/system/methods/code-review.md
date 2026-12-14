@@ -95,7 +95,8 @@ Read each returned disclosure. Attest records a result whose disclosure shows an
 failure the Owner accepted; otherwise it returns one of three stops and records nothing:
 
 - `disclosure-missing / complete-disclosure`: ask the evaluator for the missing answers and attest its result again
-  with them; rerun only where it cannot give them.
+  with them; rerun only where it cannot give them. Where a chunked review's disclosure does not account for its pass,
+  follow the stop's continuations instead.
 - `author-run / rerun-review`: rerun with an evaluator that did not work on the change. No acceptance applies.
 - `separation-failure / accept-or-rerun`: the caller's reasoning reached the evaluator, so the result counts only by
   the Owner's word. Show the Owner the stop's `disclosureLine` and ask whether to accept this result or rerun; never
