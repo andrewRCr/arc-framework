@@ -202,7 +202,7 @@ it("replays a stored local review approval and makes the same Candidate ready to
       const composition = await compose(root, input, judgment);
       if (composition.status !== "composed") throw new Error(JSON.stringify(composition));
       expect(composition.request.standard.standardReview.reasons).not.toContain("frontline-inactive");
-      expect(composition.request.standard.frontlineActive).toBe(true);
+      expect(composition.request.standard.frontlineActive).toBe(false);
       policyRequest = approvalPolicy(composition);
       return composition;
     });

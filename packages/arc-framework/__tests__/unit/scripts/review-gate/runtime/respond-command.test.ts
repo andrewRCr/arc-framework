@@ -2300,10 +2300,11 @@ Approve: 2 fixes → focused verification → commit → push?`,
     });
   });
 
-  it("repairs a pending approved policy projection before fix performance", async () => {
+  it("repairs a pending approved policy projection while retaining the stored frontline flag", async () => {
     const records = fixture();
     const deps = dependencies(records);
     const request = localRequest(records);
+    const storedPolicy = { ...request.policyRequest, frontlineActive: true };
     const originalResolvePolicy = deps.resolvePolicy;
     deps.resolvePolicy = async (policy, target) => {
       if (policy.standardReview.reasons.includes("project:review:stale-policy-context")) {
@@ -2312,7 +2313,7 @@ Approve: 2 fixes → focused verification → commit → push?`,
       return originalResolvePolicy(policy, target);
     };
     const invalidPolicy = {
-      ...request.policyRequest,
+      ...storedPolicy,
       standardReview: {
         ...request.policyRequest.standardReview,
         reasons: ["project:review:stale-policy-context"],
@@ -2323,6 +2324,7 @@ Approve: 2 fixes → focused verification → commit → push?`,
     const pending = await deps.dispositionStore.readDispositionRecord(records.operation.operationId);
     expect(pending === null ? null : currentApprovedDispositionNode(pending).policyProjectionPending)
       .toBe(true);
+    expect(pending && currentApprovedDispositionNode(pending).responsePolicyRequest).toEqual(invalidPolicy);
 
     await expect(respondToReviewCommand(withReviewReport(request), deps)).resolves.toMatchObject({
       state: "ready-to-fix",
@@ -2332,8 +2334,8 @@ Approve: 2 fixes → focused verification → commit → push?`,
     if (resolved === null) throw new Error("approved response disappeared");
     expect(currentApprovedDispositionNode(resolved).policyProjectionPending).toBeUndefined();
     expect(currentApprovedDispositionNode(resolved).responsePolicyRequest)
-      .toEqual(request.policyRequest);
-    await expect(respondToReviewCommand(withReviewReport(request), deps)).resolves.toMatchObject({
+      .toEqual(storedPolicy);
+    await expect(respondToReviewCommand(withReviewReport({ ...request, policyRequest: storedPolicy }), deps)).resolves.toMatchObject({
       state: "ready-to-fix",
       nextAction: "apply-fix",
     });

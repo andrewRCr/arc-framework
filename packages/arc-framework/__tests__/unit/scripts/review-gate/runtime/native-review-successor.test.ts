@@ -14,10 +14,11 @@ import { publishNativeReviewApproval } from "../../../../../src/scripts/review-g
 import { publishNativeReviewSuccessor } from "../../../../../src/scripts/review-gate/runtime/native-review-successor.js";
 import { bindNativeReviewPorts } from "../../../../helpers/store/native-review-ports.js";
 
-async function nativeSuccessor(kind: "local" | "frontline" | "hosted", tags?: "absent" | "present") {
+async function nativeSuccessor(kind: "local" | "frontline" | "hosted", tags?: "absent" | "present", frontlineActive = false) {
   const f = await createNativeReviewApprovalFixture(kind, tags === undefined ? "defer" : "fix");
   const tagged = { ...f.input, record: { ...f.input.record, approvedDispositionLineage: f.input.record.approvedDispositionLineage.map(node => ({
-    ...node, ...(tags === "present" ? { advisoryFixTags: node.approvedDisposition.dispositionSet.findings.map(finding => ({
+    ...node, responsePolicyRequest: { ...node.responsePolicyRequest, frontlineActive },
+    ...(tags === "present" ? { advisoryFixTags: node.approvedDisposition.dispositionSet.findings.map(finding => ({
       findingId: finding.findingId, tag: "new-design" as const })) } : {}) })) } };
   const prior = await publishNativeReviewApproval(tagged);
   const { dispositionSetId: ignored, ...original } = prior.value.dispositionSet;
@@ -25,6 +26,7 @@ async function nativeSuccessor(kind: "local" | "frontline" | "hosted", tags?: "a
   const dispositionSet = createDispositionSet({ ...original, proposedBy: "successor-proposer" });
   const approval = approveDispositionSet({ dispositionSet, approvedBy: "andrew", approvedAt: "2026-10-20T13:00:00Z" });
   const next = ReviewEvidenceSchema.parse({ ...prior.value, dispositionSet, approval,
+    responsePolicyRequest: f.approved.responsePolicyRequest,
     ...(tags === undefined ? {} : { advisoryFixTags: dispositionSet.findings.map(finding => ({
       findingId: finding.findingId, tag: "local-correction" as const })) }),
     predecessorDispositionSetId: prior.value.dispositionSet.dispositionSetId,
@@ -128,16 +130,30 @@ it("carries an actual replied-and-resolved predecessor receipt without changing 
     value: { settlement: settled.value.settlement } });
 });
 
-it("finishes a successor's pending policy projection once while preserving both lineage records", async () => {
-  const { prior, input } = await nativeSuccessor("frontline");
+it("keeps the predecessor policy when linking a native successor", async () => {
+  const { prior, next, input } = await nativeSuccessor("local", undefined, true);
+  expect(prior.value.responsePolicyRequest.frontlineActive).toBe(true);
+
+  const successor = await publishNativeReviewSuccessor(input);
+  expect(successor.value.responsePolicyRequest).toEqual(next.responsePolicyRequest);
+  const predecessor = await input.evidence.read(prior.value.dispositionSet.dispositionSetId);
+  expect(predecessor?.value).toEqual({ ...prior.value, successorDispositionSetId: successor.value.dispositionSet.dispositionSetId });
+});
+
+it.each(["frontline", "local"] as const)("finishes the %s successor's pending projection while keeping its stored flag", async kind => {
+  const { prior, next, input } = await nativeSuccessor(kind);
   const record = { ...input.record, approvedDispositionLineage: input.record.approvedDispositionLineage.map(node => ({ ...node,
     ...(node.approvedDisposition.dispositionSet.dispositionSetId === input.record.currentDispositionSetId
-      ? { policyProjectionPending: true as const } : {}) })) };
+      ? { policyProjectionPending: true as const, responsePolicyRequest: { ...node.responsePolicyRequest, frontlineActive: true,
+        standardReview: { ...node.responsePolicyRequest.standardReview, reasons: ["project:review:stale-policy-context"] as const } } }
+      : {}) })) };
   const pending = await publishNativeReviewSuccessor({ ...input, record });
   expect(pending.value.policyProjectionPending).toBe(true);
+  expect(pending.value.responsePolicyRequest.frontlineActive).toBe(true);
   const parent = await input.evidence.read(prior.value.dispositionSet.dispositionSetId);
   const completed = await publishNativeReviewSuccessor(input);
   expect(completed.value).not.toHaveProperty("policyProjectionPending");
+  expect(completed.value.responsePolicyRequest).toEqual({ ...next.responsePolicyRequest, frontlineActive: true });
   expect(completed.version).not.toBe(pending.version);
   expect(await publishNativeReviewSuccessor(input)).toEqual(completed);
   expect(await input.evidence.read(prior.value.dispositionSet.dispositionSetId)).toEqual(parent);

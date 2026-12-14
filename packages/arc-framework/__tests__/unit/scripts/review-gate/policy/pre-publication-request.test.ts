@@ -932,7 +932,7 @@ describe("composePrePublicationReviewRequest", () => {
       .toContain("per-lane review judgment is not composable");
   });
 
-  it("carries effective method activity into standard policy and self-review", async () => {
+  it("composes a false frontline flag while carrying effective self-review activity", async () => {
     const active = await composePrePublicationReviewRequest({ workUnit: "example" }, dependencies({
       readAssurance: async () => ({
         ...resolvedAssurance,
@@ -946,7 +946,7 @@ describe("composePrePublicationReviewRequest", () => {
       }),
     }));
 
-    expect(active.status === "composed" && active.request.standard.frontlineActive).toBe(true);
+    expect(active.status === "composed" && active.request.standard.frontlineActive).toBe(false);
     expect(active.status === "composed" && active.request.selfReview).toBe("pending");
     expect(inactive.status === "composed" && inactive.request.standard.frontlineActive).toBe(false);
     expect(inactive.status === "composed" && inactive.request.selfReview).toBe("inactive");

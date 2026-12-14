@@ -44,17 +44,21 @@ it.each(["absent", "present"] as const)("retains an absent binding and %s adviso
   expect(await input.evidence.read(first.value.dispositionSet.dispositionSetId)).toEqual(first);
 });
 
-it("finishes pending policy projection once while retaining the original hosted settlement", async () => {
+it.each([false, true])("finishes pending policy projection while retaining the stored %s flag and hosted settlement", async frontlineActive => {
   const { input } = await nativeApproval("hosted");
   const pending = { ...input, record: { ...input.record, approvedDispositionLineage: input.record.approvedDispositionLineage.map(node => ({
-    ...node, policyProjectionPending: true as const })) } };
+    ...node, responsePolicyRequest: { ...node.responsePolicyRequest, frontlineActive },
+    policyProjectionPending: true as const })) } };
   const first = await publishNativeReviewApproval(pending);
   expect(first.value.policyProjectionPending).toBe(true);
+  expect(first.value.responsePolicyRequest.frontlineActive).toBe(frontlineActive);
+  const correctedPolicy = { ...first.value.responsePolicyRequest, frontlineActive: !frontlineActive,
+    standardReview: { ...first.value.responsePolicyRequest.standardReview, reasons: ["project:review:corrected-policy-context"] as const } };
   const corrected = { ...input, record: { ...input.record, approvedDispositionLineage: input.record.approvedDispositionLineage.map(node => ({
-    ...node, responsePolicyRequest: { ...node.responsePolicyRequest, frontlineActive: true } })) } };
+    ...node, responsePolicyRequest: correctedPolicy })) } };
   const second = await publishNativeReviewApproval(corrected);
   expect(second.value).not.toHaveProperty("policyProjectionPending");
-  expect(second.value.responsePolicyRequest.frontlineActive).toBe(true);
+  expect(second.value.responsePolicyRequest).toEqual({ ...correctedPolicy, frontlineActive });
   expect(second.value.settlement).toEqual(first.value.settlement);
   expect(second.version).not.toBe(first.version);
   expect(await publishNativeReviewApproval(corrected)).toEqual(second);

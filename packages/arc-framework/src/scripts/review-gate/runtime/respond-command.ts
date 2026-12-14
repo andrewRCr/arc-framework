@@ -2263,7 +2263,9 @@ async function appendAndResolveApprovedPolicy(
       approvedDispositionLineage: record.approvedDispositionLineage.map((node) => {
         if (node.approvedDisposition.dispositionSet.dispositionSetId
           !== record.currentDispositionSetId) return node;
-        const settled = { ...node, responsePolicyRequest: recordedPolicyRequest };
+        const settled = { ...node, responsePolicyRequest: {
+          ...recordedPolicyRequest, frontlineActive: node.responsePolicyRequest.frontlineActive,
+        } };
         delete settled.policyProjectionPending;
         return settled;
       }),
@@ -2271,6 +2273,11 @@ async function appendAndResolveApprovedPolicy(
     appended = await dependencies.dispositionStore.appendDispositionRecord(resolved);
   }
   return { appended, policy };
+}
+
+function canonicalReplayPolicyRequest({ frontlineActive, ...request }: ReviewPolicyCommandRequest): string {
+  void frontlineActive;
+  return canonicalize(request);
 }
 
 async function settleNewApprovedResponse(
@@ -2347,7 +2354,7 @@ async function settleNewApprovedResponse(
     if (existing !== null) {
       const current = currentApprovedDispositionNode(existing);
       if (current.policyProjectionPending !== true
-        && canonicalize(current.responsePolicyRequest) !== canonicalize(responsePolicyRequest)) {
+        && canonicalReplayPolicyRequest(current.responsePolicyRequest) !== canonicalReplayPolicyRequest(responsePolicyRequest)) {
         throw new RespondCommandError(
           "invalid-input",
           "approved response already resolved a different policy request; replay its exact policy request",
@@ -2406,7 +2413,7 @@ async function settleNewApprovedResponse(
         });
       }
       if (existingCurrent.policyProjectionPending !== true
-        && canonicalize(existingCurrent.responsePolicyRequest) !== canonicalize(responsePolicyRequest)) {
+        && canonicalReplayPolicyRequest(existingCurrent.responsePolicyRequest) !== canonicalReplayPolicyRequest(responsePolicyRequest)) {
         throw new RespondCommandError(
           "invalid-input",
           "approved successor already resolved a different policy request; replay its exact policy request",

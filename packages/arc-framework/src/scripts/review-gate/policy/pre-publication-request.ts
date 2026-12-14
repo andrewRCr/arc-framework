@@ -397,13 +397,12 @@ interface ComposeStandardReviewInput {
   ownerTerminusAuthority: Awaited<ReturnType<PrePublicationCompositionDependencies["readOwnerTerminusAuthority"]>> | null;
   standardReview: ReviewPolicyBoundRequest["standardReview"];
   policy: LanePolicyConfig;
-  frontlineActive: boolean;
   dependencies: PrePublicationCompositionDependencies;
 }
 
 async function composeStandardReview(input: ComposeStandardReviewInput) {
   const { workUnit, candidate, policyTarget, exactTarget, lineage, prepared, callerJudgment,
-    ownerTerminusAuthority, standardReview, frontlineActive, policy, dependencies } = input;
+    ownerTerminusAuthority, standardReview, policy, dependencies } = input;
   const { rawProgress, progress, sameHeadCandidate } = prepared;
   const lane = "standard";
   const { completedPasses, currentLineage, judgment, invocation, extraPassAuthority, terminus } =
@@ -417,7 +416,7 @@ async function composeStandardReview(input: ComposeStandardReviewInput) {
     schemaVersion: 1,
     target: policyTarget,
     lane,
-    frontlineActive,
+    frontlineActive: false,
     standardReview,
     completedPasses,
     attempts: policyAttempts(progress, historicalAttempt),
@@ -687,8 +686,6 @@ export async function composePrePublicationReviewRequest(
     standardReviewInput = await composeStandardReview({
       workUnit: input.workUnit, candidate, policyTarget, exactTarget, lineage, prepared, callerJudgment,
       ownerTerminusAuthority, standardReview, policy, dependencies,
-      frontlineActive: assurance.activity.frontlineReview
-        && routing.decision.frontlineAction !== "skip",
     });
   } catch (error) {
     return withCompositionContext(evidenceCompositionRefusal(error));

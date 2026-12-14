@@ -324,7 +324,7 @@ it("replays a stored hosted review approval and discharges the original admissio
     const composed = await compose();
     expect(composed.pendingResponse.standard).toEqual(source);
     const policyRequest = approvalPolicy(composed);
-    expect(policyRequest).toMatchObject({ target, lane: "standard", frontlineActive: true,
+    expect(policyRequest).toMatchObject({ target, lane: "standard", frontlineActive: false,
       attempts: [{ sourceId: provider, reviewOperationId: operationId }],
     });
     expect(policyRequest.standardReview.reasons).not.toContain("frontline-inactive");
