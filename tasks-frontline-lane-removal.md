@@ -79,9 +79,9 @@ _Mode:_ `layer` through Phase 2 — closes on a settled reading layer for what o
 
 ### `[ ]` **1.3 The cross-build comparison — D3, D4**
 
-- _Goal:_ One untracked tool compares, key by key, what the branch's build and the merge base's build read from one
-  captured set of records, and checks records one build wrote with the other build's parsers, so a clean result comes
-  only from equal reads and real advances.
+- _Goal:_ One untracked tool compares, record by record, what the branch's build and the merge base's build read from
+  one captured set of records, and checks records one build wrote with the other build's parsers, so a clean result
+  comes only from equal reads and real advances.
 
 - _Note:_ Nothing here is committed. The tool lives in `packages/arc-framework/.scratch/cross-build/`; the merge
   base's checkout and its build live in `~/dev/agents/arc-framework/runs/frontline-lane-removal/`. Read the local
@@ -93,19 +93,21 @@ _Mode:_ `layer` through Phase 2 — closes on a settled reading layer for what o
           either build refuses is still captured; and the bytes of every in-flight record under
           `<Git common directory>/arc/review-gate/in-flight` and every saved checkpoint under the identity root's
           `.internal/integration-checkpoints`.
+        - Each record is identified by its store ref and path, and each local file by its directory and path; the
+          reads are compared under that identity.
         - A ref or file that cannot be read fails the capture. `review/adversarial-pass` records are counted and
           reported apart.
 
     - `[ ]` **1.3.b A reader in each checkout**
-        - Each checkout runs a reader from its own sources over the captured corpus: for each path it decodes the key
-          and the record with its own kind's decoder, and prints one canonical value or refusal per key, with its
+        - Each checkout runs a reader from its own sources over the captured corpus: it decodes each record's reference
+          and content with its own kind's decoder, and prints one canonical value or refusal per record, with its
           commit and module root. Neither reader resolves a module from the other checkout.
 
     - `[ ]` **1.3.c Compare the reads**
-        - Every key is accounted for once by what the two builds did: both read it, to an equal or a changed value;
+        - Every record is accounted for once by what the two builds did: both read it, to an equal or a changed value;
           the branch alone refused it; the merge base alone refused it; or both refused it. The last two are listed
           apart as older refusals.
-        - A changed value, a branch-only refusal, a key one reader did not report, or a failed capture fails the
+        - A changed value, a branch-only refusal, a record one reader did not report, or a failed capture fails the
           comparison, and a test exercises each accept and refuse combination. The report gives counts by kind and
           both build identities.
 
@@ -251,25 +253,27 @@ composition out of pre-publication, then remove the `arc review frontline` comma
 _Mode:_ `slice` through Phase 5 — closes on a standard review that, begun on older-build records, carries on to its
 end state with the lane gone.
 
-_Design decisions:_ Pre-publication loses its frontline composition before the commands go, so nothing emits a command
-that no longer exists. The commands, their modes and envelope variants and the machinery only they reach are each
+_Design decisions:_ Pre-publication loses its frontline composition before the commands go, so it emits no command that
+no longer exists. The commands, their modes and envelope variants and the machinery only they reach are each
 other's last callers, so they go in one commit. See `notes-frontline-lane-removal.md` § Task plan decisions.
 
 ### `[ ]` **3.1 Whole-review tests from older-build records**
 
 - _Goal:_ A standard review begun on records as an older build wrote them carries on to its end state with the
-  reviewed change unmoved, a design unit's replaying a fresh request against a stored `frontlineActive: true`, and
-  each test can hand what it wrote to the cross-build comparison.
+  reviewed change unmoved, a design unit's approval replaying against a stored `frontlineActive: true`, and each test
+  can hand what it wrote to the cross-build comparison.
 
 - _Context:_ Each case names its starting records, owner, target, request identity and the approval it consumes. It
   seeds Phase 1's outcome, evidence and decision fixtures that can sit beside a standard review without frontline
   work pending on its subject, and standard-lane records as an older build wrote them, with routing as it is when the
   frontline method is on, so no `frontline-inactive` reason is bound. In the design-unit cases the stored request
-  says `true`, with routing facts whose frontline action is not `skip`, so the request composed for the approval says
-  `true` on today's build and `false` after 4.1, and replays against the stored one both times. Every build composes
-  an Errand's request with `false` (`status-errand.ts`, `hosted-terminal-policy.ts`), so the Errand cases seed
-  `false`, as older builds wrote it. The reviewed change stays unmoved from the first response to the end state. The
-  tests pass on today's build and stay green through Phase 5.
+  says `true`, with routing facts whose frontline action is not `skip`. The approval submits the request this build
+  composes, taken from the policy result the pre-publication step returns (`pre-publication-procedure.ts`), not one a
+  test fixture builds; it says `true` on today's build and `false` after 4.1, and the test asserts that value both
+  times against the same resolved stored `true`. Every build composes an Errand's request with `false`
+  (`status-errand.ts`, `hosted-terminal-policy.ts`), so the Errand cases seed `false`, as older builds wrote it. The
+  reviewed change stays unmoved from the first response to the end state. The tests pass on today's build and stay
+  green through Phase 5.
 
     - `[ ]` **3.1.a The capture hook**
         - A helper the 3.1 tests and 3.2.d's share: when `ARC_TEST_REVIEW_CAPTURE_DIR` names a directory, it copies
@@ -359,9 +363,10 @@ other's last callers, so they go in one commit. See `notes-frontline-lane-remova
   `providers/coderabbit/` included.
 
 - _Note:_ The subtasks land as one commit, so both type checks and `command-surface-documentation.test.ts` pass at it.
-  The structured actions that still point at the lane go with their producers: ordinary resolve's `run-frontline`
-  with the policy driver's frontline arms (4.4.a), and `reduce`'s `frontline-run` retry with its frontline handling
-  (4.3.b).
+  What still points at the lane goes with its producer: ordinary resolve's `run-frontline` with the policy driver's
+  frontline arms (4.4.a), and `reduce`'s `frontline-run` retry and the follow-up advice naming `frontline-resolve`
+  that `respond` and `reduce` return with their frontline handling (4.3.b). Until 5.5's strict results refuse it,
+  `arc review status` can also project a stored boundary's saved resolver action as the next step.
 
     - `[ ]` **3.3.a Registration, help, schemas and handlers**
         - `cli.ts`'s `frontline` command with its two subcommands, and the `--lanes` help text's frontline half;
@@ -375,8 +380,10 @@ other's last callers, so they go in one commit. See `notes-frontline-lane-remova
           their `reviewCommandEnvelopeVariant` variants, the run-request schema that embeds the resolve envelope
           (`frontline-run-command-schema.ts`) and the public error envelope generated from the modes; the CLI and
           schema inventories (`review-cli-surfaces.e2e.test.ts`, `production-schema-ids.ts`) follow.
-        - The schema inventory (`schema-inventory.ts`) drops the command records' IDs and keeps both stored operation
-          variants, and the production registry still constructs.
+        - The request and envelope schema IDs leave their registrations and the test inventories
+          (`production-schema-ids.ts`, `review-schema-registration.test.ts`); the durable inventory
+          (`schema-inventory.ts`) keeps its outcome record and both stored operation variants, and the production
+          registry still constructs.
 
     - `[ ]` **3.3.c Command names surviving modules emit**
         - `continuation-invocation.ts`, `project-identity-remedy.ts`, `source-invocation.ts`, `reduce-invocation.ts`,
@@ -477,19 +484,22 @@ what the branch writes.
 
     - `[ ]` **4.3.a The shared error**
         - One definition, in `stored-frontline.ts` so the store kinds can raise it, as a typed native refusal beside
-          the three `isNativeTypedRefusal` (`native-refusal.ts`) recognizes today, so every caller that passes those
-          through passes it too, the in-flight store and the result reader among them, rather than reporting an
-          unavailable snapshot or `corrupt-result`.
+          the three `isNativeTypedRefusal` (`native-refusal.ts`) recognizes today. Every catch between a store read
+          and the command that reports it passes it on unchanged, among them `resolveReduceInvocation`'s and the stored
+          result reader's (`stored-result-reader.ts`), which today wrap any error they do not list.
         - Its remedy: "This unit has frontline review work, and this ARC version has no frontline lane. Finish the
           unit, through its merge, on an ARC version that has the lane.", with "Errand" for "unit" for an Errand. Code
-          that raises it without the work item's primary record, such as `selectReviewEvidenceBranch`, leaves the
-          vehicle out, and the command that reports it fills it in from that record.
+          that raises it without the work item's primary record, such as the selection loader
+          (`createReviewSelectionLoader`), leaves the vehicle out, and the command that reports it fills it in from
+          that record.
         - Each command passes the remedy through: `ReduceCommandError` and the review handler's code-derived remedies
           (`review-handler-errors.ts`) carry it, root repair reports it as it reports a `StoreRefusalError`, and
           merge's catch keeps it rather than answering `operation-failed` with a re-checkpoint remedy.
         - Build `test-first` (one behavior at a time):
             - A design unit and an Errand each get the command's error code and the remedy with their own word in the
               final JSON.
+            - Raised where `resolveReduceInvocation`'s catch and the stored result reader's would see it, the error
+              reaches the final JSON unchanged.
 
     - `[ ]` **4.3.b `respond` and `reduce`**
         - `arc review respond -` with a well-formed `frontline` response source stops with it before any write,
@@ -499,8 +509,9 @@ what the branch writes.
         - Delete `frontline-response.ts` with its tests: `frontline-response.test.ts`, and the projection case in
           `stored-result-reader-frontline.test.ts`.
         - Build `test-first` (one behavior at a time):
-            - Each command, given frontline input, stops with the shared error and writes nothing, `respond` for a
-              proposal, a withdrawal and an approval; malformed input keeps its ordinary validation error.
+            - Each command, given frontline input, stops with the shared error in its final JSON and writes nothing,
+              `respond` for a proposal, a withdrawal and an approval; malformed input keeps its ordinary validation
+              error.
             - A stored settlement holding a frontline response source still decodes.
 
 ### `[ ]` **4.4 Lane policy reads the standard lane alone; the source and the settings go — D1, D2, D9**
@@ -578,15 +589,17 @@ _Exit criterion:_ The Phase 3 whole-review tests pass with every lane-named modu
 and `arc review frontline` is an unknown command.
 
 _Design decisions:_ The shared error (4.3) reaches each command that meets frontline work before the result types and
-live schemas narrow, so a command reaches the error rather than a parse failure. Every schema a command reads input
-through or returns takes a strict form wherever it carries a lane, a source, a ceiling override, a policy request or a
-saved action, and stored records keep the tolerant forms. See `notes-frontline-lane-removal.md` § Task plan decisions.
+live schemas narrow, so a command reaches the error rather than a parse failure. No schema a command reads input through
+or returns admits a frontline value: one test over the production schema registry checks the literal values (5.3.a), and
+tests at the parsers check what it cannot see, a source a pattern admits, a parser outside the registry (5.4) and a
+saved command held as text (5.5). Stored records keep the tolerant forms. See `notes-frontline-lane-removal.md` § Task
+plan decisions.
 
 ### `[ ]` **5.1 A Candidate and competing roots meet frontline work — D6, D3**
 
 - _Goal:_ A Candidate whose named or required response, pending fix or superseded predecessor depends on frontline work
-  stops with the shared error, and so does a frontline producer with competing approved roots wherever responses are
-  listed, while standard work beside frontline history carries on.
+  stops with the shared error, and so does a frontline producer with competing approved roots wherever its responses
+  or dispositions are read, while standard work beside frontline history carries on.
 
     - `[ ]` **5.1.a A Candidate's frontline response or fix**
         - The selected Candidate's named or required record is checked before either branch of
@@ -609,17 +622,23 @@ saved action, and stored records keep the tolerant forms. See `notes-frontline-l
               the standard owner.
 
     - `[ ]` **5.1.c Competing roots and root repair**
-        - `selectReviewEvidenceBranch` raises the shared error for a frontline producer with competing approved roots
-          and no selector, and keeps its binding, inventory and eligibility checks on an invalid selector; a stored
-          selector is read whatever its producer's lane, and nothing is granted from a frontline producer's selection.
+        - `selectReviewEvidenceBranch` keeps its competing-root stop as it is, so the store's write and sync checks
+          report it as today. The selection loader's `select` (`createReviewSelectionLoader`), which response and
+          disposition reads share, raises the shared error in its place for a frontline producer with competing
+          approved roots and no selector. The selector keeps its binding, inventory and eligibility checks on an
+          invalid selector; a stored selector is read whatever its producer's lane, and nothing is granted from a
+          frontline producer's selection.
         - `arc store repair-review-roots` (`runReviewRootRepair`) stops with it for a frontline producer.
         - Build `test-first` (one behavior at a time):
-            - Listing a unit's responses through the stored ports (`createReviewResponsePort`) with such a frontline
-              producer stops with the shared error, while `deriveReviewReadinessBinding` over the same records reads
-              the standard lane.
+            - Listing a unit's responses (`createReviewResponsePort`) or its disposition records
+              (`listDispositionRecords`, `readDispositionRecord`) with such a frontline producer stops with the shared
+              error, while `deriveReviewReadinessBinding` over the same records reads the standard lane.
+            - The error reaches the final JSON through `reduce` by its operation reference and through an authority
+              read (`stored-result-reader.ts`).
             - An Errand with such a producer, read through a command that takes a snapshot
               (`NativeReviewInFlightStateStore`), reports the shared error with "Errand" in its final JSON.
             - A valid stored selector for a frontline producer reads as stored and grants nothing.
+            - Syncing a store that holds both frontline roots succeeds, reporting them as today.
             - `arc store repair-review-roots` previews and applies a selection for a standard producer beside stored
               frontline records, and refuses a frontline producer with the shared error.
 
@@ -671,11 +690,12 @@ saved action, and stored records keep the tolerant forms. See `notes-frontline-l
           result, its frontline lane on shared states and `ready / run-frontline`, and so do the policy request and
           approval binding it embeds (`approval-policy-binding.ts`); the version 1 boundary's stored `policy` keeps
           2.5's reader.
-        - Every other result schema that embeds a lane, a policy request or a ceiling override takes its strict form:
-          among them the respond results' policy request (`review-command-envelope.ts`) and an approval-required
-          status's ceiling override (`status.ts`). Results that carry a saved action are 5.5's.
+        - Every other result schema a command returns admits no frontline value, nested shapes included.
         - Build `test-first` (one behavior at a time):
-            - The public schemas of these results admit the standard lane only.
+            - One test walks every command result schema in the production schema registry
+              (`createProductionSchemaRegistry`, `projectKernelSchemas`) and fails on any key or literal value naming
+              `frontline` or `coderabbit-cli`, except the `frontlineActive` flag, the retained routing reasons and,
+              until their tasks narrow them, lane read (5.3.b) and the results that carry boundary content (5.5).
 
     - `[ ]` **5.3.b Lane progress and lane read**
         - `lane-progress.ts`, `lane-progress-outcomes.ts`, `lane-read-composition.ts` and `lane-read-schema.ts`
@@ -689,6 +709,7 @@ saved action, and stored records keep the tolerant forms. See `notes-frontline-l
               standard producer reads the same standard-lane progress as without them, and `arc review lane read`
               reports and reads the dispositions of the standard producer only.
             - A persisted frontline admission under the wrong lane owner is still refused.
+            - 5.3.a's schema test covers lane read's result.
 
     - `[ ]` **5.3.c The re-root check**
         - Attest's live-review check before re-rooting a blocked Candidate (`attest.ts`,
@@ -703,8 +724,8 @@ saved action, and stored records keep the tolerant forms. See `notes-frontline-l
           `LocalFrontlineOutcomeStore` in `review-result-reader-composition.ts`, `projectStoredFrontlineOutcome` in
           `stored-result-reader.ts`, `lane-outcome-composition.ts`) drop their frontline variants.
         - The machine-local frontline outcome record's schemas (`advisory-records.ts`), which the repository outcome
-          store embeds, go with their last store reader. The schema inventory (`schema-inventory.ts`) drops their
-          record IDs and keeps both stored operation variants, and the production registry still constructs.
+          store embeds, go with their last store reader. The durable inventory (`schema-inventory.ts`) drops the
+          outcome record's row and keeps both stored operation variants, and the production registry still constructs.
           `composeReviewDispositionRecord` still composes an approved record with its producer's actual source.
         - With these, the modules whose last importers they were go: `frontline-result.ts`, `frontline-follow-up.ts`,
           `frontline-outcome.ts`, `frontline-outcome-store.ts`, `frontline-source-binding.ts` and
@@ -718,22 +739,21 @@ saved action, and stored records keep the tolerant forms. See `notes-frontline-l
   accept `frontlineActive` and the readable routing reasons, and refuse a standard-lane `skip` with a message that no
   longer speaks of a frontline override, while the stored readers keep accepting what they read.
 
-    - Every schema a command reads input through takes a standard-only form, and the stored forms stay: the review
-      policy request (`review-policy-driver.ts`) with its forced `invocation.sourceId`, its `attempts[].sourceId`
-      (`review-policy-attempt.ts`) and a ceiling override's lane (`review-ceiling-override.ts`, and the status requests
-      in `status.ts`); the hosted request's ceiling override (`hosted/request.ts`); local prepare's lane judgment and
-      delivery admission (`local-prepare.ts`, `delivery-local-review-admission.ts`), whose stored form in operation
-      state stays tolerant; and the respond request's response source. `--schema` prints the strict forms, and stored
-      settlements keep the tolerant response source (`response-plan-schema.ts`).
+    - Every schema a command reads input through takes a standard-only form, and the stored forms stay: local
+      prepare's delivery admission keeps its tolerant form in operation state (`delivery-local-review-admission.ts`),
+      and stored settlements keep the tolerant response source (`response-plan-schema.ts`). A source ID's live form
+      refuses `coderabbit-cli`, which its pattern admits. `--schema` prints the strict forms.
     - A well-formed frontline response source reaches 4.3.b's shared error at each place a respond request is parsed
       (`review-handler.ts`, `handlers/review.ts`, `respond-command.ts`), rather than `invalid-input`.
     - Build `test-first` (one behavior at a time):
-        - A live request naming the lane `frontline`, or the source `coderabbit-cli` at the top level, as a forced
-          `invocation.sourceId` or in `attempts[].sourceId`, or a frontline ceiling override inside an otherwise
-          standard request, is refused; `coderabbit-pr` is still accepted.
-        - `arc review hosted request` with a frontline ceiling override, and `arc review local prepare` with a
-          frontline ceiling override or a forced `coderabbit-cli` in its lane judgment, or a frontline ceiling
-          override in its delivery admission, are refused at their own entry points.
+        - 5.3.a's schema test covers every registered command request schema too, with the same exceptions.
+        - The lane value `frontline`, the source `coderabbit-cli` and a `frontline` key in `--lanes` are each refused
+          at every command parser that takes that field, found from the importers of the schemas that type it, beside
+          an otherwise identical standard request that is accepted. Among them: a forced `invocation.sourceId` and
+          `attempts[].sourceId` in the policy request, the lane judgments of fresh `--lanes`
+          (`PrePublicationLaneJudgmentsSchema`) and of local prepare, local prepare's delivery admission, the hosted
+          request's ceiling override, and both status options' `--ceiling-override`
+          (`ReviewStatusTargetInputSchema`, `ReviewStatusWorkUnitInputSchema`), which no registry holds.
         - A live request carrying `frontlineActive`, either value, or repeating a readable routing reason is accepted.
         - A standard-lane `skip` is refused with the new message.
         - A well-formed frontline response source gets the shared error, and a malformed one its ordinary error.
@@ -750,11 +770,15 @@ saved action, and stored records keep the tolerant forms. See `notes-frontline-l
       tolerant shapes, and the slug status query and the reads before validation (`handlers/status/lifecycle.ts`,
       `status-unreserved-obligation.ts`) take the stored types.
     - Build `test-first` (one behavior at a time):
-        - A boundary whose saved action is a frontline step, directly or inside a post-attest continuation, fails where
-          `arc review status` validates the obligation it projects, and `arc status <slug> --json` shows it as stored.
-        - A version 1 boundary whose only frontline part is its `policy` fails the published schema, and
-          `arc review status` reads it as the standard action it projects.
-        - A pre-publication result does not admit a frontline saved action or a version 1 frontline `policy`.
+        - 5.3.a's schema test covers the results that carry boundary content, with the stored types of the slug
+          status query as its only exception there.
+        - `arc status <slug> --json` shows as stored a boundary whose saved action is a frontline step, directly or
+          as a post-attest continuation beside a standard action, and a version 1 boundary whose `policy` is frontline.
+        - `arc review status` reads a version 1 boundary whose only frontline part is its `policy` as the standard
+          action it projects.
+        - The stored resolver-action fixture (1.2.d) is refused by the live boundary result
+          (`PublishedIntegrationBoundaryLocusSchema`), by the pre-publication result and, projected from a current
+          unreserved boundary, by `RoutedReviewObligationSchema`, beside a standard action that passes.
 
 ### `[ ]` **5.6 Sweep what is left in source and tests**
 
@@ -789,8 +813,8 @@ search is clean and every remaining mention in source and tests is accounted for
 
 _Exit criterion:_ A case-insensitive search for `frontline` and `coderabbit-cli` finds nothing under
 `packages/arc-framework/arc/` or in the CLI's help text, `lint:arc:read-budget` passes, and every remaining mention of
-the lane in source and tests is a stored reader, the flag, a readable reason, the shared error, a dropped token part,
-or a test of these.
+the lane in source and tests is a stored or live reader of the spec's § 3, the flag, a readable reason, the shared
+error, a dropped token part, or a test of these.
 
 ### `[ ]` **6.1 The method goes, and the methods read as one lane — D1, D9**
 
@@ -905,10 +929,8 @@ counts and any input it could not read.
       `frontline-inactive`.
     - Its control is a routing reason the store is known to hold; it reports where it found it, and a run that does not
       find it fails.
-    - A token whose only frontline part is a skip needs nothing only when a standard `owner-accepted` terminus
-      decision that has not been withdrawn exists for the same unit, Candidate subject and, where the token names one,
-      delivery member. Any other skip is reported as found, and one it cannot match is reported for the Owner to
-      assess.
+    - A token whose only frontline part is a skip needs nothing, since resuming drops it; a token with any other
+      frontline part is reported as found.
     - It reads the local store refs as they are, compares their names with the `refs/arc/*` refs `origin` lists
       (`git ls-remote`), and names each ref only `origin` holds without reading it.
     - It counts the machine-local leftovers on disk: frontline run and lane-progress in-flight records, and each of the
@@ -916,9 +938,9 @@ counts and any input it could not read.
     - An unreadable input, a store listing reported incomplete or with missed entries, and a failed remote listing are
       each reported as such, never as zero.
     - A rehearsal over a scratch store seeded with Phase 1's records; two independent approvals of one producer,
-      with and without a selector; a record holding `frontline-inactive`; an ordinary-skip token; an Owner-accepted
-      one with its decision; and mismatched, dangling and withdrawn decisions. It reports each case, passes the
-      proven skip and finds its control, kept apart from the seeded cases. Runs with the control removed, an input
+      with and without a selector; a record holding `frontline-inactive`; a skip-only token; and a token with another
+      frontline part. It reports each case, passes the skip-only token and finds its control, kept apart from the
+      seeded cases. Runs with the control removed, an input
       made unreadable and a failed remote listing each fail or report as such.
 
 ### `[ ]` **7.3 Run the merge check over this clone** — validate exit criterion at segment scope
@@ -941,8 +963,8 @@ counts and any input it could not read.
   case-insensitive search for `frontline` and `coderabbit-cli` finds nothing under `packages/arc-framework/arc/` or in
   the CLI's help text.
 
-- `[ ]` Every remaining mention of the lane in source and tests is a stored reader, the flag, a readable routing
-  reason, the shared error, a dropped replay-token part, or a test of these.
+- `[ ]` Every remaining mention of the lane in source and tests is a stored or live reader of the spec's § 3, the flag,
+  a readable routing reason, the shared error, a dropped replay-token part, or a test of these.
 
 - `[ ]` Every stored-shape fixture reads to its older-build value, and at the verified head the comparison of this
   repository's whole store and this clone's in-flight records against the merge base's build shows no difference, a
