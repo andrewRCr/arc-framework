@@ -1,0 +1,184 @@
+You are performing one fresh adversarial-review pass: fix-check round 1 since criteria verification pass 1, over the
+repairs made after that pass.
+
+Use only the context supplied in this prompt plus source files you inspect directly.
+Do not rely on the primary agent's intent, unstated assumptions, or prior session context.
+Personal files under `.arc/user/` and a meta's session context carry that context; read them only where this prompt
+names them. This prompt names none.
+
+Goal: were the approved repairs made, do they hold, and did they break anything? Attack each repair for closure (the
+finding's case is now handled), grounding (the repair does what the spec requires), propagation (every other place the
+same rule lives got the same repair) and new failure (what the repair itself breaks). Read the whole subject for
+context, but this is not a complete pass: a defect that predates the repairs and that they do not touch is out of scope.
+
+Rubric:
+- The spec's § Success Criteria and Proposed Design, copied into this clone at
+  `review-probes/spec-review-evaluator-isolation.md` (D4, D5 and D9 bear most on these repairs). § Non-Goals and
+  § Stated limits are the scope boundary.
+- `DEV-RULES.PROJECT` § Recovery-complete refusals (`.arc/system/rules/DEV-RULES.PROJECT.md`): a recoverable refusal
+  names an actionable remedy.
+
+Artifacts (paths relative to this clone: read them directly before forming any finding):
+- The repairs: `git diff 3944928f02..434250b403` (four commits), at HEAD `434250b403`.
+- The full change they sit in, for context: `git diff 002ddff2d9154e33300a882ec664560e98a07157...434250b403`.
+
+Orientation (read before forming any finding):
+- `.arc/reference/agent-briefs/AGENT-BRIEF.ARC.md`
+- `.arc/reference/agent-briefs/AGENT-BRIEF.PROJECT.md`
+
+Prior findings and fixes:
+The pass-1 report, as its reviewer returned it, is quoted below between the markers. Its seven findings in order are
+numbered P1 to P7 here.
+- Fixed: P1 in `8161728e05`; P2 in `83cf38b8e1`; P3 in `bf76d2c3ce`; P6 and P7 in `434250b403`.
+- Not acted on, and not in scope for this check: P4 and P5.
+
+--- pass-1 report ---
+findings:
+  - title: A lookalike ancestor can hide a genuine review root
+    severity: major
+    locus: packages/arc-framework/src/lib/local-review-root.ts:29
+    evidence: >-
+      `isLocalReviewRoot` probes only the first path match. A scratch Git probe placed an ordinary checkout under
+      `arc/review-gate/materializations/author` and created a linked review root under its Git common directory.
+      The recognizer probed the ordinary checkout and returned false for the genuine root. The CLI hook then
+      returns without issuing the refusal.
+    rationale: >-
+      An ordinary directory layout can let commands in a genuine review root reach later hooks and recovery handlers.
+      D9 requires the refusal there. The probe used no symlinks, so L10 does not cover this case.
+    fails: "1, 3"
+
+  - title: Chunked disclosure stops can prescribe a retry that fails again
+    severity: major
+    locus: packages/arc-framework/src/scripts/review-gate/runtime/local-attest-disclosure.ts:146
+    evidence: >-
+      `samePassDisclosureGaps` distinguishes an aggregate with no assigned same-pass report, duplicate contributor
+      IDs, a contributor using the aggregate's ID, and missing writers. All four conditions get the same
+      continuation to add missing disclosures or rerun a contributor who cannot supply one.
+    rationale: >-
+      Adding a disclosure cannot repair an absent assignment or an ID collision. A caller following the continuation
+      can send the same invalid aggregate again. D5 requires a recovery path that addresses the condition, such as
+      obtaining the aggregate's missing answer or correcting the conflicting run identities.
+    fails: 9
+
+  - title: The chunked cases lack the required integration or end-to-end coverage
+    severity: minor
+    locus: packages/arc-framework/__tests__/unit/scripts/review-gate/runtime/local-attest-disclosure.test.ts:14
+    evidence: >-
+      The unit file calls `checkLocalAttestDisclosure` directly for the missing writer, absent same-pass assignment,
+      duplicate IDs, child summaries, and incidentally found sibling report. Its positive cases assert only that the
+      helper returns null. The built-CLI case in
+      `packages/arc-framework/__tests__/e2e/review-evaluator-disclosure.e2e.test.ts:272` covers the caller-written seam
+      summary and its acceptance. The integration successor case in `integration/local-attest-disclosure.test.ts:220`
+      uses a single assigned same-pass report.
+    rationale: >-
+      The 11 focused unit tests passed. They would still pass if attest supplied the wrong prepared scope, or if the
+      command dropped a found sibling from the recorded disclosure or rendered line. Criterion 9 requires those
+      scenarios at the integration or end-to-end boundary.
+    fails: 9
+
+  - title: Reduce omits the disclosure line for imported failed or unavailable receipts
+    severity: minor
+    locus: packages/arc-framework/src/scripts/review-gate/runtime/reduce-command.ts:237
+    evidence: >-
+      `reduceLocalReceipt` computes `disclosureLine` and omits it from the `retryable / retry` payload for failed or
+      unavailable receipts. The strict retryable variant in `core/review-command-envelope.ts:766` has no field for
+      the line. `packages/arc-framework/__tests__/unit/scripts/review-gate/runtime/reduce-command.test.ts:412`
+      explicitly exercises both imported receipt kinds.
+    rationale: >-
+      These are supported stored receipts. On a clean checkout, reducing either kind without a disclosure should
+      preserve its retry action and render `disclosure not recorded`.
+    fails: 14
+
+  - title: The registry tests do not check the new receipt member
+    severity: minor
+    locus: packages/arc-framework/__tests__/unit/scripts/review-gate/review-schema-registration.test.ts:142
+    evidence: >-
+      The registry test checks the receipt and ledger IDs, versions, and migration posture. The digest tests in
+      `packages/arc-framework/__tests__/unit/lib/store/kinds/review/outcome/result.test.ts:40` exercise the outcome
+      schema directly. The receipt ledger round trip in `integration/local-review-receipt-store.test.ts:166` uses
+      the storage adapter.
+    rationale: >-
+      The named unit checks would still pass if the registry exposed a receipt or ledger schema that rejected the
+      new member. Criterion 15 calls for a registry-level check of the stored shape.
+    fails: 15
+
+  - title: The chunking methods give conflicting instructions for seam inputs
+    severity: minor
+    locus: packages/arc-framework/arc/system/methods/code-review-standard.md:48
+    evidence: >-
+      The package and project copies limit every closure chunk and seam to its scope, external or pre-existing
+      annotations, and the rubric. In both copies of `review-chunking.md:74`, the dedicated seam has no explicit
+      child-summary input. The instruction to consume child-written summaries at line 78 applies to higher seams.
+    rationale: >-
+      D4 assigns child-written summaries to the seam, including the seam in a single-level pass. A caller following
+      the standard method's input limit can omit those summaries. The method needs to admit them explicitly.
+    fails: 16
+
+  - title: The shared report schema makes local disclosure sound mandatory for every code review
+    severity: minor
+    locus: packages/arc-framework/arc/system/methods/adversarial-review.md:155
+    evidence: >-
+      Both copies say a code review's canonical report schema adds the disclosure from the printed instructions.
+      `packages/arc-framework/arc/system/methods/code-review-frontline.md:22` also uses that shared schema through
+      adversarial review, without local prepare's disclosure instructions.
+    rationale: >-
+      D4 and D11 make disclosure and summary optional parts of the shared report shape, with disclosure required by
+      the local carrier's procedure. The shared wording needs that qualification so callers know when each field applies.
+    fails: 16
+
+withstood:
+  - The label tables exercise authorship precedence, multiple origins, and missing answers in either the evaluator or a contributor.
+  - Both storage routes have built-CLI cases for pending-state preservation, acceptance binding, and moved-target refusal. Accepted findings reach respond through the recorded receipt.
+  - The package-project sync check passed, the six named method and workflow copies matched byte for byte, and the pinned ADR covers D12's decision.
+
+verdict: "No, Andrew. The change at fd3fd9b does not meet every success criterion, so verification cannot attest it."
+not-checked: >-
+  The fresh execution was limited to one routed unit file, a scratch Git recognition probe, and the package-project
+  sync check. The CLI integration and end-to-end cases, cross-platform hook execution, and the existing lane-read
+  and pre-publication suites were inspected in source without a fresh run.--- end of pass-1 report ---
+
+Authored partition:
+None. No authored partition applies to this call.
+
+Aggregate evidence:
+None. This is not an authored-partition aggregate call.
+
+Partition map:
+None. No partition map applies to this call.
+
+Scope of what you may do: write only under `review-probes/`; change no code under review and no Git configuration.
+Focused checks only: from the clone's root, `arc-offload npm run -s test:file -- <repository-relative test file>` for a
+test file the repairs touch or that exercises the repaired code. Leave whole test tiers to the primary's gates and CI.
+Do the work yourself; don't delegate. Advisor: consult the advisor skill at most once, and only if stuck.
+
+Attack the artifact against the rubric. Try to break it. Do not manufacture findings:
+if the artifact holds up, say that plainly and specifically.
+
+`withstood` records decision-relevant attention without a finding. It does not mean the
+artifact is correct, complete, or cleared. Include it only where the absence of a finding
+is informative; do not enumerate every touched region.
+
+Do not edit the target, assign dispositions, close conversations, or attest the result.
+Do not decide loop state, continuation, or authorization.
+
+Return exactly this report shape, as YAML, as your final message:
+
+```yaml
+findings:
+  - title:      # one line
+    severity:   # critical | major | minor
+    locus:      # the specific passage, file, symbol, or diff region at issue
+    evidence:   # paths + source-grounded observations
+    rationale:  # why it breaks, or what two competent engineers would build differently
+    fails:      # the spec's success criterion or rule it fails; none with its reason
+    repair:     # which repair (P1, P2, P3, P6 or P7) it concerns
+
+withstood:
+  - # decision-relevant claim or region examined with no finding to report
+
+verdict:        # one line: did each repair close its finding without new failure?
+not-checked:    # what you could not check, and why
+```
+
+For each finding, include source-grounded evidence. The primary will verify every
+finding against source before acting on it.
