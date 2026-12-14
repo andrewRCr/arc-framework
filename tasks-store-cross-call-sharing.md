@@ -220,28 +220,21 @@ follow the store's size.
         - Tests: `store-ref-read-session.test.ts` (integration, both layouts).
 
     - `[ ]` **2.1.b Hand out a store handle**
-        - The handle is composed with the store in `lib/store/create.ts`, where the ref ports are known, so the `Store`
-          contract gains nothing. It is an explicit object that lives for one command: never module state, never keyed
-          by an executor, never reached through an ambient context.
-        - It opens its session at the first read and passes everything but a push to the live store, ending the session
-          first at a write or a pull (2.4). Like the view, it offers no push: a push through it throws a programming
-          error, and a command that pushes uses the store it composes. The tracked-state check
-          (`findTrackedStateRefusal`) still runs once for each composed store.
-        - Build `test-first` (one behavior at a time):
-            - a command that never reads starts no Git process for a session
-            - reads that arrive together open one session
-            - over a `HEAD` that tracks ARC state, each read returns today's refusal
-            - with `ARC_IN_REPO_STORE` set, the handle opens no session and reads as today
-            - a push through the handle throws a programming error
+        - `createStoreHandle` (`lib/store/create.ts`) returns a store and its `close`. Its first read opens the session
+          through `openRefBackendReadSession`, the explicit open beside the callback form, and reads that arrive together
+          share that opening. Writes, batches, pulls and maintenance go to the live store under the fan-out; a push
+          throws.
+        - One tracked-state check serves both the live store and the session, and every read over such a `HEAD`
+          returns today's refusal. With `ARC_IN_REPO_STORE` set, reads go to the in-repository store and no session
+          opens.
+        - Tests: `store-ref-read-handle.test.ts` (integration).
 
     - `[ ]` **2.1.c Give `arc inbox` the handle**
-        - `openInboxRuntime` composes the store with the identity it resolves, and its dormant arm still returns before
-          any identity is read. `arc route` and the Errand queue share it and act on what they read, so only the listing
-          (`handleInbox`) reads through a handle.
-        - Build `test-first` (one behavior at a time):
-            - each selector's output equals the live store's on one fixture
-            - the store reads no identity configuration of its own during the listing
-            - `arc route` still reads the live store
+        - `openInboxRuntime` composes the store with the identity it resolves, after the dormant check, and gives only
+          the `inbox` listing a handle, which `handleInbox` closes before printing, on failure as well. `arc route` and
+          the Errand queue read the live store.
+        - Tests: `store-ref-inbox-cli.test.ts` (integration) compares each selector's output with the live store's and
+          counts one tip listing, one reader and one identity read for each listing.
 
 ### `[ ]` **2.2 Answer every other read from the session — § 2.5**
 
