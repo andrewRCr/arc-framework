@@ -6,9 +6,12 @@ import { resolveCompactionSeedPath } from "../../src/lib/compaction-seed/emitter
 import type { GitExec } from "../../src/lib/git/exec.js";
 import type { StoreHandle } from "../../src/lib/store/create.js";
 import { moveReadStore } from "../helpers/store/move-read-store.js";
+import { failOnSessionWrites } from "../helpers/store/read-only-session-handle.js";
 import { readSessionCli, readSessionFixture } from "../helpers/store/read-session-cli.js";
 import { prepareIntegration, removeLocalHistory } from "../helpers/store/session-review-fixture.js";
 import { seed, success } from "../helpers/store/suite-tools.js";
+
+const readOnlyHandle = failOnSessionWrites();
 
 const binding = vi.hoisted(() => ({
   exec: undefined as ((exec: GitExec) => GitExec) | undefined,
@@ -18,7 +21,7 @@ vi.mock("../../src/lib/store/create.js", async importOriginal => {
   const original = await importOriginal<typeof import("../../src/lib/store/create.js")>();
   return { ...original, createStoreHandle: (ports: Parameters<typeof original.createStoreHandle>[0]) => {
     const handle = original.createStoreHandle({ ...ports, exec: binding.exec?.(ports.exec) ?? ports.exec });
-    return binding.wrap?.(handle) ?? handle;
+    return readOnlyHandle(binding.wrap?.(handle) ?? handle);
   } };
 });
 

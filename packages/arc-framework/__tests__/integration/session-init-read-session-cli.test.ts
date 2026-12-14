@@ -10,7 +10,10 @@ import { decodeChannel, type DecodeEvent } from "../../src/lib/store/diagnostics
 import type { StoreHandle } from "../../src/lib/store/create.js";
 import { moveReadStore } from "../helpers/store/move-read-store.js";
 import { seed, success, update } from "../helpers/store/suite-tools.js";
+import { failOnSessionWrites } from "../helpers/store/read-only-session-handle.js";
 import { readGitTrace, readSessionCli, readSessionFixture, tipListings } from "../helpers/store/read-session-cli.js";
+
+const readOnlyHandle = failOnSessionWrites();
 
 const binding = vi.hoisted(() => ({
   live: false,
@@ -23,7 +26,7 @@ vi.mock("../../src/lib/store/create.js", async importOriginal => {
   return { ...original, createStoreHandle: (...args: Parameters<typeof original.createStoreHandle>) => {
     const handle = original.createStoreHandle(...args);
     if (binding.live) return { ...handle, store: original.createStore(...args) };
-    return binding.wrap?.(handle) ?? handle;
+    return readOnlyHandle(binding.wrap?.(handle) ?? handle);
   } };
 });
 vi.mock("../../src/lib/store/operational-sync.js", async importOriginal => {

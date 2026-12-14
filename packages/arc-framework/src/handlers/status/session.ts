@@ -135,30 +135,29 @@ export function createHandoffProbes(
  * @returns Completion after writing the selected status output.
  */
 export async function handleSessionHandoffStatus(context: SessionStatusContext, opts: StatusCliOptions): Promise<void> {
-  const { cwd, exec, identity, role, userSurfacesFor } = context;
-  const json = Boolean(opts.json);
-  if (!json) {
+  if (!opts.json) {
     process.stderr.write(
       "Error: --session-handoff currently requires --json (interactive rendering not yet implemented).\n",
     );
     process.exitCode = 1;
     return;
   }
-  // Cache the resolution promise instead of awaiting eagerly: a thrown
-  // settings-resolution error now surfaces through the orchestrator's typed
-  // per-probe Result channel rather than aborting the whole
-  // command and breaking the composite-result contract. The mode-validation
-  // early-return above runs first to avoid leaving an unawaited rejection on
-  // the non-JSON exit path.
+  const completed = await finishStatusRead(context, opts, () => readHandoffStatus(context));
+  if (completed !== null) process.stdout.write(`${JSON.stringify(completed.result)}\n`);
+}
+
+async function readHandoffStatus(context: SessionStatusContext): ReturnType<typeof runSessionHandoffStatus> {
+  const { cwd, exec, identity, role, userSurfacesFor } = context;
+  // Resolve settings inside the probes so failures stay in their result slots.
   const resolvedSettingsP = resolveAllSettings({ cwd, exec });
   const probes = createHandoffProbes(context, resolvedSettingsP);
   // Do not await userSurfacesFor here: a rejection would abort the composite
   // before safeProbe handling. Resolution runs inside runSessionHandoffStatus
   // under safeProbe("pathSet", …) so failures stay slot-wise in the envelope.
   // Discriminated options: resolver required iff identity is non-null.
-  const result = identity === null
-    ? await runSessionHandoffStatus({ identity: null, role, probes })
-    : await runSessionHandoffStatus({
+  return identity === null
+    ? runSessionHandoffStatus({ identity: null, role, probes })
+    : runSessionHandoffStatus({
       identity,
       role,
       probes,
@@ -183,8 +182,6 @@ export async function handleSessionHandoffStatus(context: SessionStatusContext, 
         };
       },
     });
-  process.stdout.write(`${JSON.stringify(result)}\n`);
-  return;
 }
 
 /**

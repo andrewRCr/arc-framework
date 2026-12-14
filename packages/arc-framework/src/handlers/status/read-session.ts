@@ -19,7 +19,7 @@ export type StatusStoreSelection = StatusStoreBinding | { readSession: true };
 
 /** Select snapshot-based status modes after mode validation. */
 export function usesStatusReadSession(slug: string | undefined, options: StatusCliOptions): boolean {
-  return slug === undefined && !options.sessionHandoff && !options.recover
+  return slug === undefined && !options.recover
     && !options.user && !options.conflicts;
 }
 
