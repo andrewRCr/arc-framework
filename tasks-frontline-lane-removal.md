@@ -197,13 +197,13 @@ other's last callers, so they go in one commit. See `notes-frontline-lane-remova
   reviewed change stays unmoved from the first response to the end state. The tests pass on today's build and stay
   green through Phase 5.
 
-    - `[ ]` **3.1.a The capture hook**
+    - `[x]` **3.1.a The capture hook**
         - `__tests__/helpers/review-record-capture.ts` walks one work-item ref's first-parent history and writes each
           changed review record's exact bytes and the manifest the cross-build tool reads, seeded rows apart; unset,
           it does nothing. Advance mode now pairs a seeded evidence version with its first written successor, so the
           writer's transition from an older record is checked.
 
-    - `[ ]` **3.1.b A design unit's local review reaches `candidate-publish-ready`**
+    - `[x]` **3.1.b A design unit's local review reaches `candidate-publish-ready`**
         - `store-local-review-publication.test.ts`: the approval submits the standard request
           `composePrePublicationReviewRequest` composes, projected to the command shape, since the pre-publication
           result carries no request; it says `true` and replays against the stored `true`. The merge base's build
