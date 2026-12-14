@@ -304,7 +304,7 @@ what the branch writes.
   `respond-command.ts` canonicalize the requests without the flag (`respond-command-policy-replay.test.ts`). The
   whole-review tests now assert the composed `false` and still replay against their stored `true`.
 
-### `[ ]` **4.2 Routing produces no frontline activity, action or reason — D1, D5**
+### `[x]` **4.2 Routing produces no frontline activity, action or reason — D1, D5**
 
 - _Goal:_ Fresh routing carries no frontline activity, action or reason, while every frontline routing reason a stored
   record or a repeated live request holds still parses, and a review bound to one meets today's mismatch refusals.
