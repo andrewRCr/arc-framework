@@ -2497,15 +2497,15 @@ that command's arguments, and the count check ran those commands' cases on the m
 real work. The three removals keep the command's output intact by withholding one count at its source, which is what
 the check sees when work is really removed. The seed diffs and both logs are kept in the unit's runs folder.
 
-| Seed                 | Command                               | How                                                   | 200 units      | 2,000 units        |
-| -------------------- | ------------------------------------- | ----------------------------------------------------- | -------------- | ------------------ |
-| Extra Git start      | `arc inbox personal`                  | `git --version` started as the CLI loads              | 14 against 13  | 14 against 13      |
-| Removed Git start    | `arc status --json`                   | one Git process run without Git's trace variable      | 13 against 14  | 13 against 14      |
-| Extra decode         | `arc inbox project`                   | the first decode run again outside the session        | 2 against 1    | 2 against 1        |
-| Repeated decode      | `arc inbox timing-active-0000`        | the first decode run again in its session             | 3 against 2    | 3,003 against 3,002 |
-| Extra metadata parse | `arc locus`                           | the first metadata blob parsed again outside a session | 153 against 152 | 1,653 against 1,652 |
-| Removed decode       | `arc status --project --json`         | the first decode's event withheld                     | 199 against 200 | 4,999 against 5,000 |
-| Removed content parse | `arc status --session-handoff --json` | the first content parse's event withheld              | 157 against 158 | 1,657 against 1,658 |
+| Seed                  | Command                               | How                                                    | 200 units       | 2,000 units         |
+| --------------------- | ------------------------------------- | ------------------------------------------------------ | --------------- | ------------------- |
+| Extra Git start       | `arc inbox personal`                  | `git --version` started as the CLI loads               | 14 against 13   | 14 against 13       |
+| Removed Git start     | `arc status --json`                   | one Git process run without Git's trace variable       | 13 against 14   | 13 against 14       |
+| Extra decode          | `arc inbox project`                   | the first decode run again outside the session         | 2 against 1     | 2 against 1         |
+| Repeated decode       | `arc inbox timing-active-0000`        | the first decode run again in its session              | 3 against 2     | 3,003 against 3,002 |
+| Extra metadata parse  | `arc locus`                           | the first metadata blob parsed again outside a session | 153 against 152 | 1,653 against 1,652 |
+| Removed decode        | `arc status --project --json`         | the first decode's event withheld                      | 199 against 200 | 4,999 against 5,000 |
+| Removed content parse | `arc status --session-handoff --json` | the first content parse's event withheld               | 157 against 158 | 1,657 against 1,658 |
 
 - Every case failed at both sizes as `count-mismatch`, naming the command, case, size, metric, count and the whole row.
   The repeated decode also failed as `repeated-in-session`, naming the key, its session and two occurrences; the extra
