@@ -1589,6 +1589,38 @@ Routing across units is planning work and stays out of the task list.
   `0ff994714f1d9c73e34c8be494b7ac0c1714c32558b7b9f62f0b6a082e712d2b` and the notes
   `546c960f2c39839fc61f35ca1e44255eb013411a7fbfba8c3a180aff9ba0c440`; prompt
   `f05a82b605659911b63fe91db4bd6b4abce10a8163fadce4db4fca10b121e46c.md` under `look-files/`.
+- **Fix check, round 7, returned 8:01 am CT:** 377 s; runner independent; 2 major and 1 minor (X1 to X3), all supported
+  at source by the author. Report `65531865ffe1e744e034e78dbb697b1c5b0329b2937963d97d1f1aa102b34bf8.md` under
+  `look-files/`. X1: `run-errand` § Ship Step 6, the terminal recheck under a stop, also returns on a new finding. X2:
+  whether a stopped request's later completion counts on a new pass at the same head was left to the builder. X3: two
+  bullets over two lines. The eighth consecutive look at D1.11's place.
+- **Round 7's dispositions,** the Owner, 8:05 am CT ("overall agree") and 8:11 am CT ("yes - agreed as recommended"):
+    - The Owner asked whether Step 6's recheck is warranted, given that ARC had lately been found stricter than host
+      rules. The author's answer: not as workflow prose. `mergeErrand` binds the approved head (`target-moved`), plans
+      again and reads base movement, review applicability, admission and checks, and D1.7 has the merge command compute
+      the comparison and read closure, so Steps 5 and 6's rechecks duplicate the verb. X1 is fixed by a rule in place of
+      a patch: D2.12 gains "a workflow restates no check its command makes", and Tasks 7.1.a, 7.1.b, 7.2 and 7.3.a
+      start by listing the prose rechecks and stops in the texts they replace, each classed as CLI-enforced (dropped),
+      host-enforced (kept as the host's) or the Owner's authority (kept). New design, small.
+    - X2 fixed by citing an existing rule: D1.11 says a stopped request's completion reported after a later pass's
+      request, at the same head, is that pass's, since D1.9's fourth limit accepts a completion by when it was reported;
+      Task 3.3 tests it. "Fresh read" in D1.6 and Task 5.4.a stays, departing from the approved rewording, because it is
+      the spec's defined term for a new read and its inputs (D1.8) and says nothing about a result's origin; told to the
+      Owner at 8:08 am CT. Local correction.
+    - X3 fixed: the new bullets are at most two lines.
+    - The return to shaping declined again. The Owner judged the number of rounds on one place concerning and asked
+      for the project manager's read; the author asked project-manager.ARC at 8:08 am CT for its view on stopping the
+      rounds against an eighth, and on other places this design keeps ARC stricter than the host or its own CLI. A
+      broader sweep for such places waits on that read, possibly run independently (the Owner, 8:11 am CT). The eighth
+      round waits too.
+- **Applied:** D1.11 and D2.12; Tasks 3.3 (one bullet), 7.1 (heading, and a bullet each in 7.1.a and 7.1.b), 7.2
+  (heading, and two bullets in place of one), and 7.3 (heading, and 7.3.a's stop bullet split out).
+- **Spec reviews** (the author): D1.11's sentence agrees with D1.9's fourth limit (`observeSince`); D2.12's line agrees
+  with D1.7, where both merge commands plan again (`mergeIntegration`, `mergeErrand`), and keeps exact-head merge
+  authorization with the Owner. Clean.
+- **Inbound, 7:55 am CT:** the drain added `896c87cd` (a fix-check round that only adds a member to a list a rule
+  governs) and `2018e794` (a pending local review visible to another clone), routed after this stage's entry check;
+  both wait for activation's inbound pass.
 
 ## From the draft
 
