@@ -1,0 +1,130 @@
+You are performing one fresh adversarial-review pass.
+
+Goal: attack the task list `review-input/tasks-ci-cross-platform-hardening.md` for the design unit
+`ci-cross-platform-hardening` against the specification it is generated from, `review-input/spec-ci-cross-platform-hardening.md`,
+and answer one gate question: is this task list ready to execute — does it cover every enumerable unit of the spec
+(its numbered design elements, every § the plan must build, and its Success Criteria), is every claim it makes about
+today's code, tests and workflows true at source, and could a later session holding only the task list, the spec and
+the notes execute each task as written without guessing at a decision, an interface or the definition of done?
+
+Use only the context supplied in this prompt plus source files you inspect directly.
+Do not rely on the primary agent's intent, unstated assumptions, or prior session context.
+Personal files under `.arc/user/` and a meta's session context carry that context; read them only where this prompt
+names them.
+
+Rubric (read each method file before forming findings; paths relative to this clone):
+- `.arc/system/methods/task-audit.md` at `full` depth, over the whole task list: its grounding floor and all eight
+  categories (unexposed assumptions, masked design decisions, codebase drift, ordering and dependency risks, scope
+  ambiguity, interface contracts, test strategy gaps, missing acceptance criteria), with its severity interpretation.
+- `.arc/system/methods/source-grounding.md` at `artifact` scope over the task list and its upstream chain (the spec and
+  the notes): behavior-grade, propagation and reach for every claim about shipped code, tests, workflows and the
+  measurement.
+- Executability: each task can be carried out as written by a later session; each segment's exit criterion and closing
+  verifier can actually be observed; each phase's work depends only on earlier phases' outputs; the plan's Success
+  Criteria operationalize the spec's.
+- Coverage: every binding element of the spec is built by some task and none is narrowed, dropped or contradicted by
+  the task list; no task builds what the spec does not ask for.
+- Structure is checked by the tool at save; read `.arc/reference/strategies/arc/strategy-task-list-formatting.md`
+  § Segments and Verification Boundaries only where a finding about segments, modes or exit criteria needs it.
+- Grading bar for this repository's planning reviews (binding):
+  (a) a wrong or incomplete claim about today's code is a material finding only where a decision in the plan would
+      change if it were corrected (what a task builds, keeps or deletes, its order, behavior a user or another unit
+      sees, or whether a required check runs); otherwise report it as `minor` and say it is a correction for the plan
+      and build;
+  (b) name each finding's cause, so distinct causes can be counted; do not split one cause into several findings;
+  (c) where a rule must hold across in-flight races or Git histories the tool cannot witness, the design should stop
+      and re-read (fail closed) rather than write an exact carry rule, stating each stop's frequency and cost; where no
+      observation can witness a window and a re-read would share it, the design states a limit with its loss, frequency
+      and route to closing, and you grade it as a stated limit, checking those three are true.
+
+Artifacts (paths — read them directly before forming any finding). This clone is at `2e79aaaa37`, `main` after #1523.
+The spec was written and reviewed against `a66eed069b`; the task list was written against this clone's commit.
+- `review-input/tasks-ci-cross-platform-hardening.md` — the artifact under audit. It is a stored record copied here; it
+  is not tracked in this clone.
+- Upstream chain (copied here; not tracked): `review-input/spec-ci-cross-platform-hardening.md`, the `detailed`
+  RFC-form specification (decisions D1–D9), and `review-input/notes-ci-cross-platform-hardening.md`, the unit's notes
+  without their review-history sections (the task list cites its § Task list sections).
+- Measurement evidence the spec and task list rely on (neutral data, copied here; not tracked):
+  - `review-input/48028489830.cases.json`, `review-input/48270535003.cases.json` and
+    `review-input/48514273673.cases.json`: every failing case of three nightly `full-portability.yml` runs (`cases`:
+    platform, shard, file, full name, duration, first failure message; `files`: per-file status and counts). These
+    hold only each test's first error.
+  - `review-input/reports/reports-<run>/`: the same three runs' full Vitest JSON reports, one per shard, with every
+    error each test recorded.
+  - `review-input/prototype/`: the Windows prototype the spec's Introduction describes. `prototype.diff` is the
+    throwaway patch at the commit in `prototype-base.txt`; `windows-logs/` holds its runs on a local Windows desktop;
+    `scripts/` holds the parsers and a Linux Vitest probe; `cleanup-probe.log` is a process-cleanup probe; `README.md`
+    lists them.
+- Records other units hold are not in this clone. Where a finding turns on one, say what you could not check.
+- Key files, not necessarily complete (paths under `packages/arc-framework/` unless rooted):
+  `src/lib/vitest-execution.ts`, `src/lib/vitest-closing.ts`, `src/lib/vitest-completion.ts`,
+  `src/lib/local-vitest-runner.ts`, `src/lib/build-ownership.ts`, `src/scripts/run-local-test-tier.ts`,
+  `src/scripts/portability-verdict.ts`, `src/lib/portability-verdict/`, `src/lib/fs.ts`,
+  `src/lib/config/status-reader.ts`, `src/lib/test-cost/ref.ts`; `__tests__/helpers/` (`run-cli.ts`, `run-script.ts`,
+  `vitest-controller-fixture.ts`, `store/ref-process.ts`, `store/projection-process.ts`, `fixture-path.ts`,
+  `restricted-git-path.ts`, `base-advance.ts`, `prepared-repository.ts`, `temp-repo.ts`, `session-init-wrappers.ts`,
+  `store-locus-inbox-fixture.ts`, `delivery-position-suite.ts`, `candidate-lineage-suite.ts`,
+  `delivery-native-suffix-e2e.ts`, `store/in-repo-fixture.ts`, `store/in-repo-substrates.ts`,
+  `store/native-delivery-repository.ts`, `store/projection-retirement.ts`); `__tests__/e2e/helpers.ts`,
+  `__tests__/e2e/anchored-sequence.e2e.test.ts`, `__tests__/e2e/errand.e2e.test.ts`;
+  `__tests__/integration/duration-layout-workflow.test.ts`, `__tests__/integration/review-gate-workflows.test.ts`;
+  `eslint-suppressions.json`; `/.github/workflows/ci.yml`, `/.github/workflows/full-portability.yml`,
+  `/.github/actions/full-portability-shard/action.yml`; `/.arc/system/rules/DEV-RULES.PROJECT.md` § Test execution,
+  § Platform feedback at phase close and § Hosted CI before verification attests;
+  `/.arc/system/workflows/arc/design-unit-lifecycle/verify-design-unit.md`.
+
+Orientation (paths — read them directly before forming any finding):
+- `.arc/reference/agent-briefs/AGENT-BRIEF.ARC.md`
+- `.arc/reference/agent-briefs/AGENT-BRIEF.PROJECT.md`
+
+Read the complete current artifact and its governing rubric before using prior
+findings. On later passes, re-attack repairs after that read while checking the
+entire artifact for new failures.
+
+Prior findings and fixes:
+None. This is pass one.
+
+Authored partition:
+None. No authored partition applies to this call.
+
+Aggregate evidence:
+None. This is not an authored-partition aggregate call.
+
+Partition map:
+None. No partition map applies to this call.
+
+Attack the artifact against the rubric. Try to break it. Do not manufacture findings:
+if the artifact holds up, say that plainly and specifically.
+
+`withstood` records decision-relevant attention without a finding. It does not mean the
+artifact is correct, complete, or cleared. Include it only where the absence of a finding
+is informative; do not enumerate every touched region.
+
+Do not edit the target, assign dispositions, close conversations, or attest the result.
+Do not decide loop state, continuation, or authorization.
+
+Scope: write only under `review-probes/` and the report file; change no tracked file. Checks: focused probes only
+(reading source, `git` history, small scripts over the evidence JSON and logs). Do not run test tiers or the full suite;
+a single test file through `arc-offload npm run -s test:file -- <file>` is allowed where a claim turns on it. Write the
+report early and keep it current, so a stopped run still leaves findings. Do the work yourself; do not delegate.
+Advisor: consult the advisor skill at most once, before writing the verdict.
+
+Return exactly this report shape, as YAML: the complete report, not a pointer to it, is your final message:
+
+```yaml
+findings:
+  - title:      # one line
+    severity:   # critical | major | minor
+    locus:      # the specific passage, file, symbol, or diff region at issue
+    evidence:   # paths + source-grounded observations
+    rationale:  # why it breaks, or what two competent engineers would build differently; name the cause
+    fails:      # supplied rubric item it fails, in the review's terms; none with its reason
+
+withstood:
+  - # decision-relevant claim or region examined with no finding to report
+
+verdict:        # one line keyed to the gate question; name the runner as independent and any session files you loaded
+```
+
+For each finding, include source-grounded evidence. The primary will verify every
+finding against source before acting on it.
