@@ -117,12 +117,24 @@ only each test's first error.
 
 ## Task list
 
+### Reading a hosted run
+
+- **The rule.** A step that acts on a hosted run reads the run by its ID at its latest attempt, from that attempt's
+  reports and archives. The actions are committing a list change (the first list, or an entry's removal or move) and
+  authorizing or calling the merge. Just before acting, read the run's latest attempt again; a new or unfinished
+  attempt repeats the read.
+- **Its limit.** A rerun started after that last read goes unseen. The loss is an action on an attempt nobody read; it
+  takes someone starting a rerun by hand between that read and the action, and none of the three measured nightlies
+  was rerun. Closing it needs the action bound to the run, outside this unit. The rule costs one metadata read before
+  each action.
+
 ### Building the first list
 
-- **Inputs.** The three complete nightlies before the list's commit, read from their archives when the list is built.
-  The kept `reports-*.tar.gz` of `48028489830`, `48270535003` and `48514273673` (the agents directory's
-  `arc-framework/runs/ci-cross-platform-hardening/`) show the archive shape and serve as input only while they are still
-  the latest three. The `*.cases.json` extracts beside them hold only each test's first error, so read the archives.
+- **Inputs.** The three complete nightlies before the list's commit, read from their archives as § Reading a hosted run
+  says. The kept `reports-*.tar.gz` of `48028489830`, `48270535003` and `48514273673` (the agents directory's
+  `arc-framework/runs/ci-cross-platform-hardening/`) hold each run's first attempt, show the archive shape, and serve as
+  input only while they are still the latest three and that attempt is still each one's latest. The `*.cases.json`
+  extracts beside them hold only each test's first error, so read the archives.
 - **Captures to list under their IDs, with `text`:** `29085403` ("Executable `/bin/bash` not found", eight cases, not
   `hook-manager-push.e2e`'s two repaired-push cases); `8840001d` (`Filename too long` where `arc review local prepare`
   creates a worktree: `review-candidate-supersession.e2e`, `candidate-lineage`); `27bebf53` (an aside copy's long
@@ -150,19 +162,18 @@ Each shared fix proves itself and settles its entries in the change that carries
    and delete the branch afterward. The work-branch commit carries the proved fix, its diff against the proved tree
    checked, with its entry removals, and waits for the task's approval, which presents the proving run. The desktop
    Windows runner gives quicker feedback while a fix is built; the hosted run is the evidence.
-3. Remove an entry only when the report (`portability-files-report.json`) of the last attempt of the case's shard on
-   the entry's platform shows the case `passed`, every `text` entry on it included; a `suite` or `file` entry leaves
-   when its file passed with its tests run, read the same way. `npm run -s portability:verdict -- <run-id>` prints
-   failing cases only, so a case with no row there is no evidence: it may have been skipped. The landing run's check
-   reads every entry against the whole suite, so a removal a proving run got wrong shows there as a red error and is
-   settled under Task 5.7.b.
-4. A listed case that times out in that run takes spec § 2's one more run. Read the time limit as spec § 7 reads one
-   in a JSON report, where a test's Vitest limit prints as `Error: STACK_TRACE_ERROR`, and a `TestTimeLimitError` by
-   its name, never by `portability:verdict`'s timeout marker. Read an ambiguous first error against its source; a case
-   whose first error cannot be classified keeps its entry. The one more run is a named-file run read on that platform,
-   from a throwaway branch raising every limit on the case tenfold, except a limit the test checks. A pass removes the
-   entry; reaching a raised limit is a hang, and the entry stays for the queue; any other result leaves the entry as it
-   is. The raised limits never reach `main`.
+3. Remove an entry only when the proving run, read as § Reading a hosted run says, shows the case `passed` in its
+   shard's report (`portability-files-report.json`) on the entry's platform, every `text` entry on it included; a
+   `suite` or `file` entry leaves when its file passed with its tests run, read the same way.
+   `npm run -s portability:verdict -- <run-id>` prints failing cases only, so a case with no row there is no evidence:
+   it may have been skipped.
+4. A listed case that times out in that run takes spec § 2's one more run. Read the time limit as spec § 7 reads one in
+   a JSON report, where a test's Vitest limit prints as `Error: STACK_TRACE_ERROR`, and a `TestTimeLimitError` by its
+   name, never by `portability:verdict`'s timeout marker. Read an ambiguous first error against its source; a case whose
+   first error cannot be classified keeps its entry. The one more run is a named-file run read on that platform, from a
+   throwaway branch raising every limit on the case tenfold, except a limit the test checks. A pass, read the same way,
+   removes the entry; reaching a raised limit is a hang, and the entry stays for the queue; any other result leaves the
+   entry as it is. The raised limits never reach `main`.
 5. A case still failing whose failure matches the fix's trace stays the fix's, and the fix is extended. One that no
    longer matches moves to `per-file`, or, when the product is at fault, to a capture, never fixed inside the fixture
    change.
@@ -171,14 +182,12 @@ Each shared fix proves itself and settles its entries in the change that carries
 
 - **Which head.** Success Criterion 1 holds at the head the pull request merges at. Task 5.7's run settles the list and
   closes Phase 5. Every later commit moves the head, the spec's review copy (`.arc/specs/`) that verification adds and
-  integration removes included, so once integration has pushed its last commit (that removal, or a base merge), one
-  more run at that head confirms the criterion, started while no other `ci.yml` dispatch runs on the branch. Before the
-  merge is authorized, read it as Tasks 5.7.b and 5.8 read the landing run: its head against the pull request's, its
-  attempt, its check result, both timing jobs, and every prepared-copy hook. A later commit takes another run. A rerun
-  started after that read goes unseen; reruns start only by hand, so whoever reruns a run already read reads it again
-  before the merge. The loss is a merge on an attempt nobody read, which takes a rerun of a green run's jobs inside
-  that window; closing it needs merge admission bound to the run, outside this unit. Each landing pays one more
-  whole-suite pair, about an hour of wall time on the free hosted runners.
+  integration removes included, so once integration has pushed its last commit (that removal, or a base merge), one more
+  run at that head confirms the criterion, started while no other `ci.yml` dispatch runs on the branch. Read it as
+  § Reading a hosted run says, for the merge's authorization and each merge call, and as Tasks 5.7.b and 5.8 read the
+  landing run: its head against the pull request's, its check result, both timing jobs, and every prepared-copy hook. A
+  later commit takes another run. Each landing pays one more whole-suite pair, about an hour of wall time on the free
+  hosted runners.
 - **Ordering.** The landing run is Phase 5's phase-close platform feedback: its check reads the whole suite, every
   Phase 5 file included, against the list at its head, so it stands in for `DEV-RULES.PROJECT` § Platform feedback at
   phase close's named-file dispatch, and the phase report says so. Start it after Phase 4's phase-close dispatch and
