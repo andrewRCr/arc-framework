@@ -516,6 +516,8 @@ are still in place.
               read as its continuation
             - base's move alone does not undo a merge approval, which binds the head, the target, the merge method
               and its policy fingerprint, and is asked again where one of those changes
+            - nor does a base move while a host refusal or currentness requirement is classified, in both merge commands
+              (`mergeIntegration` and `mergeErrand` return `base-moved` there today); they observe again
             - base removing reviewed content after the merge was planned, at an unmoved head, is read at the merge
 
     - `[ ]` **3.1.c One order for both terminal paths**
@@ -616,7 +618,8 @@ are still in place.
         - a repeated decision for the same change, a retry and a reopen keep one hold
         - a stop given in an ask that names it ends the hold
         - it can be recorded after the lane has closed, by a stop too, and the merge then waits on its pass
-        - at the same head, a stopped look's completion reported after the pass's request concludes that pass
+        - at the same head, a stopped look's Codex completion reported after the pass's request concludes that pass;
+          with CodeRabbit that request ends as `provider-request-generation-overlap`
         - under `incremental` routing a proved chain cannot close the lane past it; this replaces `reaches`
           (`native-extra-pass-reach.ts`) and `invalidAdditionalPassReason` (`review-additional-pass.ts`) on those paths
 
@@ -1396,7 +1399,8 @@ under 39,000 bytes.
 ### `[ ]` **7.2 The Errand's review before publication — D2.1, D2.12**
 
 - _Goal:_ A full Errand's push moves behind its review, with the code pass reading its local head and the push and
-  pull request coming at publication after the look's ask, while § Ship — partial protection is unchanged.
+  pull request coming at publication, which the change gate releases after a clean look and a look's ask carries
+  after findings, while § Ship — partial protection is unchanged.
 
     - `run-errand` § Ship — full protection, and `code-review` § Errand stop; `run-errand` lands no larger than its
       recorded size.
@@ -1411,6 +1415,9 @@ under 39,000 bytes.
     - First list the prose rechecks and stops in § Ship — full protection, classed as in Task 7.1.a.
 
     - Steps 5 and 6's rechecks under an accepted stop are the merge verb's (`mergeErrand`, D1.7); host blockers stay.
+
+    - A clean full Errand publishes on its change gate's approval with no ask of its own; a look with findings carries
+      publication in its one ask. Its gates run through `arc check` with no forced run, as in Task 7.1.a.
 
 ### `[ ]` **7.3 The review methods — D1.2, D1.8, D2.2, D2.3, D2.5, D2.6, D2.7, D2.12, D2.13**
 
@@ -1519,6 +1526,11 @@ under 39,000 bytes.
       publication approval and the push, and a partial Errand through `run-errand`; record the asks raised, the two
       clean review decisions, release stops counted apart, the landing measures and each workflow's size.
 
+    - Run a clean full Errand through `run-errand` to its merge and record its two asks, the change gate and the merge.
+
+    - Run a full Errand under an accepted stop with a non-blocking post on its pull request before the merge approval
+      and another after it; neither returns it for a new offer.
+
     - Resume a singleton between the publication approval and the push after base removed content its reads covered:
       the resumed push routes the difference to its read before it pushes.
 
@@ -1607,6 +1619,14 @@ under 39,000 bytes.
 
 - `[ ]` Each shipped text the design lists as changing says what the design says, in both copies where the package
   ships it.
+
+- `[ ]` A clean full Errand landing asks twice, at its change gate and its merge, beyond any release stop under a
+  `manual` interlock, and a look with findings carries its publication in one ask.
+
+- `[ ]` No step of the two workflows, `run-errand` § Ship — full protection, or `code-review` § Stop line and § Errand
+  stop rechecks what a command checks before it acts; each listed recheck is dropped, or kept as the host's or Owner's.
+
+- `[ ]` No landing forces a run of a check whose inputs already passed.
 
 - `[ ]` All quality gates pass (tests, linting, type checking)
 
