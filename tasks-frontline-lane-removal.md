@@ -185,18 +185,6 @@ other's last callers, so they go in one commit. See `notes-frontline-lane-remova
   reviewed change unmoved, a design unit's approval replaying against a stored `frontlineActive: true`, and each test
   can hand what it wrote to the cross-build comparison.
 
-- _Context:_ Each case names its starting records, owner, target, request identity and the approval it consumes. It
-  seeds Phase 1's outcome, evidence and decision fixtures that can sit beside a standard review without frontline
-  work pending on its subject, and standard-lane records as an older build wrote them, with routing as it is when the
-  frontline method is on, so no `frontline-inactive` reason is bound. In the design-unit cases the stored request
-  says `true`, with routing facts whose frontline action is not `skip`. The approval submits the request this build
-  composes, taken from the policy result the pre-publication step returns (`pre-publication-procedure.ts`), not one a
-  test fixture builds; it says `true` on today's build and `false` after 4.1, and the test asserts that value both
-  times against the same resolved stored `true`. Every build composes an Errand's request with `false`
-  (`status-errand.ts`, `hosted-terminal-policy.ts`), so the Errand cases seed `false`, as older builds wrote it. The
-  reviewed change stays unmoved from the first response to the end state. The tests pass on today's build and stay
-  green through Phase 5.
-
     - `[x]` **3.1.a The capture hook**
         - `__tests__/helpers/review-record-capture.ts` walks one work-item ref's first-parent history and writes each
           changed review record's exact bytes and the manifest the cross-build tool reads, seeded rows apart; unset,
@@ -222,6 +210,9 @@ other's last callers, so they go in one commit. See `notes-frontline-lane-remova
         - Hosted case of the same file: the real request, await, stored approval and settle of a deferred thread,
           routed without `frontline-inactive`; the Errand's own status reads `settled`. Both cases capture their
           attestation and await outcomes as written, which the design-unit cases record as setup.
+
+- _Outcome:_ All five cases pass at the final head, `984953f440`, and the advance check reads what they write
+  there (7.1).
 
 ### `[x]` **3.2 Pre-publication composes the standard lane alone — D2, D7, D8**
 
