@@ -204,6 +204,28 @@ merge base and build commits. The verification run and the landing's run are mar
   key.
 - **Second update:** does not list the file, which keeps its bytes and stays outside the manifest and pristine store.
 
+### At the final head: the verification run (2026-12-15)
+
+- **Builds:** the branch at `984953f440`, with Phases 1 to 6 in place, against the merge base `fc21567024`'s export;
+  each reader ran from its own sources and asserted its module root.
+- **Invocation**, from the branch checkout's root, with `tool=packages/arc-framework/.scratch/cross-build-final/tool.ts`
+  (a copy of the tool, byte-identical to the export's) and `base=<runs>/base`:
+  `node --import tsx $tool capture <runs>/captures/final-2026-12-15 $base`; then `read` in each checkout into
+  `branch.json` and `base.json`, and `compare`. Then, with
+  `ARC_TEST_REVIEW_CAPTURE_DIR=<runs>/captures/final-whole-review-2026-12-15`, `npm run -s test:file --` the
+  whole-review cases (`store-local-review-publication`, `store-hosted-review-checkpoint`, `store-errand-review`) and
+  `pre-publication-owner-accepted`, on this machine, 6 tests passing; then, from the export,
+  `node --import tsx packages/arc-framework/.scratch/cross-build/tool.ts advance <capture dir> <branch checkout>`.
+- **Read comparison: no difference.** 1,534 records from 510 store refs: 1,522 equal, 12 refused by both, none changed,
+  refused by one build alone or unreported. By kind: outcome 582, evidence 363, decision 63, Candidate 115, integration
+  boundary 115, evidence-root selection 0, in-flight 283, saved checkpoint 13; 131 adversarial passes apart.
+- **Older refusals:** the ten Candidate records of the baseline, and the two local outcomes in `cf71d44e` whose
+  receipts carry the newer build's `disclosure` member.
+- **Advance: passes.** Six test runs. Written and decoded by the older build, none refused: outcome 2, evidence 8,
+  decision 2, integration boundary 3; no whole-review case writes an evidence-root selection, a Candidate or an
+  adversarial pass. Six evidence advances, all accepted: two in each Errand case, one in the design unit's local and
+  one in its hosted case. No missing kind and no layout issue.
+
 ## Mentions of the lane left in source and tests
 
 At `984953f440` (2026-12-14), every file under `packages/arc-framework/src` and `__tests__` that mentions
