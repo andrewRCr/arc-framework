@@ -124,32 +124,10 @@ records before any workflow runs it.
 - _Goal:_ The check is green only when every required record is present and readable and every error in every record
   belongs to an entry or to a time-limit case, and it reports, without turning red, what spec § 4 says it reports.
 
-    - Time-limit case: a task whose first recorded error is one of Vitest's three limit messages, or carries
-      `TestTimeLimitError` at the top or along its `cause` chain.
-    - An error belongs to the entry for its platform, file, kind and name whose `text` it contains, in its message or
-      along its `cause` chain; an entry without `text` covers every error its test records. A failed task with no
-      recorded error and no failed child counts as one error with an empty message.
-    - Build `test-first` (one behavior at a time), each beside a listed failure and each asserting the verdict, every
-      error's own outcome (red, covered by the named entry, or part of a time-limit case) and every entry's status
-      where it has one (matched, its case passed, unmatched, or gone):
-        - a test's errors as a table: a first error that is a limit or ordinary; a later error that is absent,
-          ordinary or a limit; and no entry, an entry without `text`, or one whose `text` covers neither error, either
-          one alone, or both
-        - red: a failed test with no recorded error; an `afterAll` failing with no recorded error after its tests pass
-        - a suite failing only through its failing child, the child listed, is green; one with a passing child whose
-          own hook fails with no recorded error is red, told apart by the record's parents, with Task 1.1's colliding
-          names
-        - a listed test skipped behind a covered setup failure has no status and is not reported, also when an earlier
-          attempt passed it: an entry's status comes from its shard's last attempt
-        - red: a suite error, and a file error, with no entry
-        - red: a listed name two collected tests in one file share, named in the summary
-        - red: an unhandled error, and a runner error, a passing run's failed lease release included
-        - red: a missing last-attempt record, an unreadable one, a missing shard, and records disagreeing on `n`
-        - red: an unlisted failure in an earlier attempt
-        - green: a first error that is a limit nested in a `cause`, and one wrapped by `.resolves`
-        - green: two `text` entries on one test, covering its two errors, and two whose `text` both match one error
-        - green and reported: each time-limit case, a hook's and one with no later error included; a listed case that
-          passed; an unmatched entry; a gone entry
+- _Outcome:_ `decidePortability` (`src/lib/portability-check/rule.ts`) judges every attempt's errors and takes entry
+  statuses, gone entries and duplicate names from each shard's last attempt. Every error of a time-limit case belongs
+  to the case whatever the entries say, while entry matching runs the same way there, so its entry still reads matched
+  or unmatched. An error several entries match is covered by the first in list order, and each of them reads matched.
 
 ### `[ ]` **2.4 Write the check's summary — D9**
 
