@@ -656,9 +656,12 @@ counts and any input it could not read.
 
 - _Goal:_ The segment's exit criterion holds on this head, and the result is ready for verification and the landing.
 
-    - Run 7.2's script. Record in `notes-frontline-lane-removal.md` § Cross-build evidence, as the verification run:
-      the invocation as it can be re-run, the head, the control and where it was found, what it found, the refs named
-      only at `origin` and the remote listing's status, the leftover counts, and any input it could not read.
+- _Outcome:_ At `984953f440` the check read every live unit's stored records, the 13 saved checkpoints and the 283
+  in-flight records, found its control `sensitive-change-set` in six places, and reports `incomplete`, because two
+  outcomes in `cf71d44e` carry a newer build's receipt member that no build here decodes; their bytes name no lane. It
+  found two saved frontline steps, in checkpoints of the unit #1433 merged on 2026-12-03, named the one ref held only at
+  `origin` and counted the leftovers (`notes-frontline-lane-removal.md` § Cross-build evidence, the merge check's
+  verification run).
 
 ## **Phase 8:** Verification
 
