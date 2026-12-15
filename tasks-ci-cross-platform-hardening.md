@@ -119,7 +119,7 @@ records before any workflow runs it.
   attempt is the latest whose start time differs from the attempt before. Exits: 0 green, 1 red, 2 no verdict. Against
   nightly `49507402249` the real port read the jobs and archives and gave no verdict, since that head has no list.
 
-### `[ ]` **2.3 Decide the run's verdict under the rule — D9**
+### `[x]` **2.3 Decide the run's verdict under the rule — D9**
 
 - _Goal:_ The check is green only when every required record is present and readable and every error in every record
   belongs to an entry or to a time-limit case, and it reports, without turning red, what spec § 4 says it reports.
