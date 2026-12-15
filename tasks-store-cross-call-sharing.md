@@ -612,7 +612,7 @@ on both platforms, and the two counted store files' Git starts each fall by at l
 - _Goal:_ A store operation's ref transactions in one repository cost one Git process between them, and each still
   commits, fails and reports on its own.
 
-    - `[ ]` **5.1.a Retain the `update-ref` process**
+    - `[x]` **5.1.a Retain the `update-ref` process**
         - `GitRefUpdateSession` (`lib/git/ref-update-session.ts`) opens one `update-ref --no-deref --stdin` process on
           first use and runs one transaction at a time, writing its whole text, commit included, and returning once Git
           has acknowledged `start`, `prepare` and `commit`. A different directory, argument list or environment closes
