@@ -19,7 +19,7 @@
 
 - **Next Action:** Start Task 1.1 — The comparison and the local-read histories, once `frontline-lane-removal` lands
 
-- **State at Handoff:** `59475ea89890d75894b15ce065f74925cb6bca26`
+- **State at Handoff:** `7c85287ec94bb9f3d53a5d43208d2281d3dfd985`
 - **Commit at Handoff:** `611b8d61faa0bf431527d1d37a0340de598e00f5`
 
 - **PR URL:** [none]
@@ -48,6 +48,5 @@
   directory (`spec-src`, with `build.py`), matching the spec as saved at activation. A rebuild must keep the spec's live
   first `arc-base` line. A hand edit to the spec leaves those sources stale: edit the sources and rebuild, or stop
   using them.
-
 
 ---
