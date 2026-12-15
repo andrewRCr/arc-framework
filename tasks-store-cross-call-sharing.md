@@ -621,6 +621,8 @@ on both platforms, and the two counted store files' Git starts each fall by at l
           `createExecaGitExecInput` runs a native `update-ref --no-deref --stdin` call through it. A failed transaction
           ends the process and carries Git's exit and diagnostics, so the caller reads a lost race or a refusal as
           before; a native refusal matches the one-shot path's error field for field.
+        - Its process is declared beside the batch reader's in the command-input inventory
+          (`command-input-infrastructure-policies.ts`), as an operation-scoped process fed on standard input.
         - Tests: `git-ref-update-session.test.ts` (integration), on both ref formats, on Linux and Windows.
 
     - `[ ]` **5.1.b Give the store's transactions the scope's session**
