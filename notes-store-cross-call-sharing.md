@@ -2407,6 +2407,26 @@ fixture:
   against 6,000 on Windows. It failed the same way on hosted Linux and Windows in run `49449805878` (936 and
   6,531 ms), before this change. 6.R gives the fan-out measured bounds (A1). The 18 command cases passed on both.
 
+### Session start's pull share (2026-12-15)
+
+**For 6.3.c's attribution (§ 1.7), local and before the hosted medians:** the two session-start commands at
+`17c7da370f` on the m4 mini's Linux runner, each on a fresh copy, with the state pull on as timed and with
+`session.remote_sync: disabled` appended to the checkout's config. Medians of 11 samples in ms, then the last sample's
+decodes, metadata parses and content parses:
+
+| Command                            | Units | Pull on | Pull off | Pull's part | Counts on              | Counts off            |
+| ---------------------------------- | ----: | ------: | -------: | ----------: | ---------------------- | --------------------- |
+| `arc agenda session-init --json`   |   200 |   1,081 |      611 |         470 | 616 / 224 / 258        | 466 / 169 / 208       |
+| `arc status --session-init --json` |   200 |   1,013 |      545 |         468 | 549 / 207 / 255        | 399 / 152 / 205       |
+| `arc agenda session-init --json`   | 2,000 |   5,948 |    2,558 |       3,390 | 16,216 / 8,024 / 2,358 | 10,066 / 1,669 / 2,008 |
+| `arc status --session-init --json` | 2,000 |   5,720 |    2,316 |       3,404 | 15,849 / 8,007 / 2,355 | 9,699 / 1,652 / 2,005  |
+
+- At 2,000 units the pull is about 57 to 60% of the time, and without it the command still takes 2.3 to 2.6 s against
+  its 2 s bar. Both parts miss.
+- Turning the pull off removes about 6,150 decodes and 6,350 metadata parses at 2,000 units against 150 and 55 at 200:
+  the pull's comparison of every current folder with every incoming one, which grows with the store. The split assumes
+  the pull changes nothing the command reads after it; per-phase events or a profile would show that directly.
+
 ## A1 — The fan-out's bound (2026-12-11)
 
 **Finding.** Tasks 1.5.a and 1.6 fail the timing file on a ten-file fan-out median over `tenFileFanOut` and run it on
