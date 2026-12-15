@@ -942,14 +942,14 @@ The draft holds each decision, by subject. Settled so far:
   for a reason the boundary gave; A1's hosted half with N47, since writing it out showed that a second hosted pass could
   almost never count once base had moved, which the ask had not said; N28 and N37, which rest on state kept on the
   branch; and the six inbound entries. The pass record waits for that answer, since it is create-only.
-- **Probe for the hosted half:** nine Git histories in the run folder (`spec-review-loop-2-pass-1/probes/a1-narrow`). The
-  test "re-applied onto the tip, the last-read head lands what merging it lands" refuses the four where base's move lost
-  or conflicted with reviewed content and passes the five where it did not.
+- **Probe for the hosted half:** nine Git histories in the run folder (`spec-review-loop-2-pass-1/probes/a1-narrow`).
+  The test "re-applied onto the tip, the last-read head lands what merging it lands" refuses the four where base's move
+  lost or conflicted with reviewed content and passes the five where it did not.
 - **Leftover in-flight records, counted 2026-12-10:** 243 in this clone from 96 owners, 94 of them closed.
 - **The held items, approved by the Owner 2026-12-10, 1:36 pm CT ("ageed, yes"),** with the four decisions as
   recommended:
-    - **A1, narrowed:** a hosted pass counts after a base move unless that move changed something already covered (D1.6's
-      fourth condition). N47 follows: closing on the fixes' reads is offered only where they are local.
+    - **A1, narrowed:** a hosted pass counts after a base move unless that move changed something already covered
+      (D1.6's fourth condition). N47 follows: closing on the fixes' reads is offered only where they are local.
     - **B, replaced:** older stored records stay readable and no format is raised (Prerequisites, D1.17). N7 and N30 are
       fixed by it, and N14 changes from reject to fix: nothing is added to the in-flight record other checkouts parse.
       The launch is the one new kind, and its registration goes to `main` first as a change of its own.
@@ -970,12 +970,13 @@ The draft holds each decision, by subject. Settled so far:
       an older build in another checkout of the same clone stops its own local review while such a review is pinned.
 - **Probe:** today's parser reads a singleton's in-flight record bound to its head, with the request rebuilt by
   `createReviewRequest`, and refuses the same record with one new field (`probes/stored-shapes.mts` in the run folder).
-- **Next step, same approval:** the pass record, closing this loop as owner-accepted, then a fix check over every section
-  changed since the review. A critical or major problem in the new design is to come back with pass 2 recommended over
-  carrying it.
-- **Pass record:** `review/adversarial-pass`, activity `spec-finalization`, stored number 2 (loop 2's pass 1 of 2), version
-  `sha256:2e6bcc6af2a39392bec32afb40431e89e1e73d050a010c7eb4d9989318554fb4`, stop reason owner-accepted. Over the 75
-  entries: 60 fix, 15 reject, none deferred. Neither ask listed fold tags, so the record marks its tags as the author's.
+- **Next step, same approval:** the pass record, closing this loop as owner-accepted, then a fix check over every
+  section changed since the review. A critical or major problem in the new design is to come back with pass 2
+  recommended over carrying it.
+- **Pass record:** `review/adversarial-pass`, activity `spec-finalization`, stored number 2 (loop 2's pass 1 of 2),
+  version `sha256:2e6bcc6af2a39392bec32afb40431e89e1e73d050a010c7eb4d9989318554fb4`, stop reason owner-accepted. Over
+  the 75 entries: 60 fix, 15 reject, none deferred. Neither ask listed fold tags, so the record marks its tags as the
+  author's.
 - **Fix check, round 1, launched 2026-12-10** on the 1:36 pm CT approval: one fresh reader over every section changed
   since the pass, Codex on a disposable clone at `5e2698accd`, with `frontline-lane-removal`'s and
   `delivery-rebuild-continuity`'s specs and drafts and the stored-records register in the clone. Kept version: sha256
@@ -1193,8 +1194,9 @@ The draft holds each decision, by subject. Settled so far:
       blocks (`resolveLocalPolicyTarget`, `resolveChangeRequest`).
     - Wording: D1.16's scope claim (`projectFixConsequence` reads a `full` scope today), D2.2's closure wording as D1.7
       words it, and the Throughline's step 3 and D1.13 reworded from "the fix's range".
-- **Task list.** The Errand's carry moved to Task 3.1.b, which already replaces the proof it calls; Task 4.1.e keeps the
-  Candidate proof's removal, and Task 4.1.f is the scripted landing Phase 4's exit names. A singleton's own verification
+- **Task list.** The Errand's carry moved to Task 3.1.b, which already replaces the proof it calls; Task 4.1.f (4.1.e
+  until the task-list review's fixes) keeps the Candidate proof's removal, and Task 4.1.g (then 4.1.f) is the scripted
+  landing Phase 4's exit names. A singleton's own verification
   runs through the new first workflow (Task 7.1.c), since it has no `arc attest` after Phase 4.
 - **#1521 (merged 9:13 am CT).** project-manager.ARC asked whether D2.5 needs a machine count of accepted findings. It
   does not: an accepted or left-to-the-build finding is a `reject` whose action says which, and D2.13's origin counts
@@ -1316,19 +1318,18 @@ of Phases 2 to 7 against the merged code.
 | A stop whose head can no longer be recovered            | D1.3, D1.11        | 1.3.b          |
 | The fourth condition's exempt paths                     | D1.6               | 1.4.a          |
 | A launch interrupted before its local attempt exists    | D1.2               | 2.3.c          |
-| The Errand in D1.15's inventory                         | D1.15              | 4.1.e          |
+| The Errand in D1.15's inventory                         | D1.15              | 4.1.f          |
 | A private delivery plan and D2.4's changed default      | Delivery boundary  | 6.2.a          |
 | A criteria fix with no reader after its approval        | D1.2, D1.7         | 5.1.b          |
 | Which reader reads a fix on a hosted-first project      | D1.13, D2.2        | 5.1.b          |
 | Reuse of the merge gate's pass                          | Performance        | 5.3.b          |
 | The throughline's fix read                              | Throughline        | 7.4.b, 7.5.a   |
 | ADR-029's item 5                                        | ADRs               | 7.5.b          |
-| A promoted full Errand's pull request                   | D2.6, D2.12        | 5.3.c          |
+| A promoted full Errand's pull request                   | D2.6, D2.12        | 5.3.c, 6.2.a   |
 | A fix after publication beyond an erratum               | D2.11              | 6.3.c          |
 | The minutes of a duplicate new-head check               | D2.14              | 6.5            |
 | SC5's fixture                                           | Testing            | 6.6.b          |
 | A hosted finding that repeats a local one               | D2.6               | 5.3.a          |
-| Ambiguous hosted delivery during a fix's read           | D2.5               | 5.2.c          |
 | § Disposition-Approval Release, scoped to the vehicle   | Shipped text       | 7.1.c          |
 | What the verification task holds                        | D2.1, D2.2         | 7.1.a          |
 | How often an approved reader is lost (not measured)     | D2.5               | 5.2.c          |
@@ -1347,6 +1348,191 @@ Routing across units is planning work and stays out of the task list.
   it at activation.
 - **At landing:** propose retiring the seven interim working-memory rules the design replaces (`438cc21a`, `6f4872a6`,
   `a5444d78`, `c61e28de`, `d7a97cf9`, `fc589155`, `51581735`).
+
+#### Task-list review, pass 1 of 2 (2026-12-14)
+
+- **`main` first.** At the Owner's word (9:33 am CT, "but let's bring in main first"), the checkout moved from
+  `a66eed069b` to `ed04be855a`, eight merged pull requests later, before the reviewer's clone was made. Two touch this
+  plan, and Task 2.1.b's re-audit takes both: #1521's text in `review-triage`, `planning-review` and
+  `adversarial-review`, and the Errand close and abandon code Task 4.4 cites. The unsaved spec, task list and notes are
+  ignored by Git and were not touched.
+- **Offer.** The independent pass was recommended at `Heavy` after a clean final suite-coherence pass; the Owner,
+  9:33 am CT: "yes, let's run it".
+- **Look:** one fresh whole-target reviewer, Codex gpt-6.3-astra (xhigh), headless on a push-disabled disposable clone
+  detached at `ed04be855a`, with the spec, task list and notes copied in beside `frontline-lane-removal`'s spec; 929 s.
+  It loaded no session files and could not read the store.
+- **Rubric:** `task-audit` at full depth over the spec and the finished list, the spec's coverage, the segments'
+  sequence, and `strategy-task-list-formatting` with `generate-tasks`' pre-save checklist. Fold verification on.
+- **Kept versions,** in the run folder under `tasks-review-pass-1/kept/`: the task list sha256
+  `b3601fae2ab83a191962eef952600c5de2f40972626a0f7a902877913a758bcc`, the spec
+  `f21a5509a9fedcccb30a0cc2d001cc0814005b4af22d16cf6625c6ded138cce7` and the notes
+  `b818d23bd1d5872f76441a5a369b9e463384fcaafbbc4bd7d83bf59af12b2637`. Look files under `look-files/`: the prompt
+  `64db7d057e3131d701c28c32dd415c8e5ce59c8f124281a64390477614b23df7.md` and the report
+  `49d52e06167e34ed0665cf76178f0587e410187267acf6a0457f3337760e48c9.md`. The reviewer's Git probe for F12 is kept
+  under `tasks-review-pass-1/review-probes/`.
+- **Result:** 14 major and 5 minor, all 19 supported at source by the author. F1 to F6, F10, F15 and F16 sit in text
+  written at the grounding audit's folds.
+- **Dispositions:** all 19 fixes, the Owner, 10:16 am CT: "agreed as recommended, and yes, the fix check". F14, a spec
+  decision, adds ambiguous hosted delivery during a fix's read to SC3 and D2.5. The ask listed no fold tags, so the
+  tags are the author's: F14 new design, proportionate since it aligns the criterion with `DEV-RULES.ARC`
+  § Review-Increment Invariant, which already returns a round on ambiguous host state, and adds no mechanism; the rest
+  local corrections.
+- **Next pass:** the Owner, same answer: "once the fix checks settle I still say let's do another full pass". Pass 2,
+  at the cap of 2, is the conditional next-pass decision, pending until the fix check resolves.
+- **Pass record:** `review/adversarial-pass`, activity `task-generation`, number 1, version
+  `sha256:1a99e47f2be121d2b7b92b0eed903143d87d551ad3a86847638dc441825a2c14`, written at the approval and before any
+  fix. It binds the stored versions, which predate the grounding audit's folds, and its report names the kept copies by
+  hash. Rubric `task-generation/task-audit+task-list-formatting+generate-tasks-finalize`, digest the SHA-256 of those
+  three files at `ed04be855a`, concatenated in that order.
+- **Applied:**
+    - F1: new Task 4.1.c, a singleton's publication boundary without a Candidate (its version, the claim, the replay,
+      the write guard and a Shipped unit's refresh), ahead of the removals; Tasks 4.1.c to 4.1.f became 4.1.d to 4.1.g,
+      and Tasks 4.2.c and 6.4 lost what moved.
+    - F2: Phase 3's exit and Task 3.6 gate an Errand at `arc review resolve` and `arc errand merge` (Task 3.1.c), and
+      Task 6.2.a's verb runs closure and the comparison before it opens the change request.
+    - F3: Task 4.2.c tolerates a set without `proposedVerification`; Task 5.3.b switches the writer and every reader
+      together.
+    - F4: Task 5.3.c keeps the transfer and the retirement; Task 6.2.a opens the promoted unit's change request.
+    - F5 to F7: Task 2.3.c. A request never admitted also has no ended outcome; a fresh look or redo takes a new pass
+      number while a replacement or retry keeps its pass, and the readers that took the pass for the count read them
+      apart; the launch names the criteria fixes it witnesses, and Tasks 1.3.b and 3.2.a take a criteria fix's head
+      from it.
+    - F8: Task 3.2.b. F9: Task 5.4.a. F10: Tasks 4.1.c, 6.4, 7.1.b and 7.6. F11: Task 3.5's note and Task 7.1.a. F12:
+      Task 3.1.d. F13: Tasks 6.3.b and 7.1.b. F14: SC3 in both files, D2.5, and the proposed answer removed from the
+      spec and the table above. F15: Task 4.4. F16: Task 4.2.c. F17: Task 3.1.a. F18: Task 3.4.a. F19: Tasks 2.2, 2.4,
+      3.3, 3.6, 4.4, 5.5, 6.4, 6.5, 7.2 and 7.6, seven of their bullets rewrapped to 120 columns.
+- **Spec review of F14's change** (the author): D2.5, SC3 in both files and Task 5.2.c give the same reasons; the cited
+  rule holds the return on ambiguous host state; the stop table and the list of stops at every level name no re-ask
+  reasons, so nothing else changes. Clean.
+- **Fix check, round 1, launched 10:28 am CT** on the 10:16 am CT approval: one fresh reader, Codex gpt-6.2-sol (xhigh),
+  headless on a push-disabled disposable clone at `ed04be855a` holding both versions of the task list, spec and notes,
+  pass 1's report and `frontline-lane-removal`'s spec. Settled versions kept under `tasks-fix-check-1/kept/`: the task
+  list sha256 `966fcbe7636670f4f5728ad872729a80bc0fb93bb1f052b881c14b277a1c0361`, the spec
+  `0103f947f8e12137fdba5e145996da384d0166dc67a7dcb7eec502cf86f9f0e5` and the notes
+  `491c8dd4a89c165bb75fb81697ae1c6849919847e3c114e79155499f675c122e`; prompt
+  `0f1359e93be6be9ce5d9a310fa5c1a8e7046a300bca668b2218ec7a40a3185f9.md` under `look-files/`.
+- **Fix check, round 1, returned 10:36 am CT:** 503 s; 10 major and 3 minor (R1 to R13), all supported at source by the
+  author; the report names its runner independent and holds F4, F10, F14 to F16, F18 and F19. Report
+  `94a91f26460cb34301ef0f396a87455a333dc3bb8e37b081cce47156221f99fb.md` under `look-files/`. Every finding is a pass-1
+  fix left incomplete or overreaching; none raised new design, so the round's answer is another round and not re-entry.
+- **Round 1's dispositions,** the Owner, 10:41 am CT, "yes, agreed": 13 fixes as proposed, R7 as recommended, and a
+  second round. Tags are the author's: R7 new design, the rest local corrections. R7: the launch at a criteria fix's
+  head is the record that ties the fix to it, and the one assertion in D1.5 and § Authority and trust covers that launch
+  beside a code fix's response record; the alternative, a performed-response record for criteria fixes, adds a record
+  the criteria read has no other use for.
+- **Applied:** R1 Task 4.1.c (pre-publication writes the new version's readiness; built before Tasks 4.1.d to 4.1.g); R2
+  the Task list entry in § Grounding audit; R3 Tasks 4.1.g and 6.2.a; R4 Tasks 4.2.c and 5.3.b; R5 the spec's proposed
+  answer on an interrupted launch; R6 Task 2.3.c; R7 D1.2, D1.5, D1.16's launch row and § Authority and trust; R8 Task
+  3.2.b; R9 Task 5.4.a; R10 Tasks 6.4 and 7.1.b; R11 Task 3.1.d; R12 Task 7.1.a; R13 Task 3.1.a.
+- **Spec review of R5's and R7's change** (the author): the head's authority reads the same in D1.2, D1.5, § Authority
+  and trust and Tasks 1.3.b, 2.3.c and 3.2.a; "it never types a head" holds, since the launch takes its head from the
+  sizing and the session names only the fixes; the launch still holds a binding and no result. Clean.
+- **Fix check, round 2, launched 10:43 am CT** on the 10:41 am CT approval: Codex gpt-6.2-sol (xhigh) on a fresh
+  disposable clone at `ed04be855a` holding round 1's reviewed versions and the settled ones, round 1's report and pass
+  1's report as context. Settled versions under `tasks-fix-check-2/kept/`: the task list sha256
+  `df8aeadcc1e10514352da879774731c19eae47712840678aeb2fa0fde75d41b7`, the spec
+  `8fd1d865b1789e78f36d533910b6729031639ca8340400b4b948db3c55b68a6a` and the notes
+  `859869ae6946ed547dab7dffc8c61db403fdfeb59e7e4fa3a83f2c71e5ffce5b`; prompt
+  `ad841b8315a7261075bec2be7382426bad617e65e13b12b942b9ab951343bdf3.md` under `look-files/`.
+- **Fix check, round 2, returned 10:52 am CT:** 527 s; 4 major and 1 minor (S1 to S5), all supported at source by the
+  author. Report `f255491f84e57218e62c214cce5a8421d27805d327ca895d9ed8ded94503d6b2.md` under `look-files/`. Its runner
+  is `separation-failure`: the settled notes it was given held the author's spec review of R5 and R7 and the reasons for
+  R7.
+- **Runner labels, the Owner, 10:57 am CT** ("yes to all - no repeat needed. agreed as recommended"): rounds 1 and 2
+  count, accepted with this note. What reached each reviewer: round 2's notes held the author's clean spec review of R5
+  and R7 and round 1's disposition reasons; round 1's held the author's clean spec review of F14 and its
+  proportionality reasons; pass 1's held the grounding audit's decisions and reasons and the earlier stages' review
+  history. Pass 1 and round 1 labeled themselves independent and round 2 separation-failure; by the facts all three had
+  author reasoning in view, and the labels stay as given with this note. From round 3 on, every look gets only the
+  notes' § Held for the re-audit, § Proposed answers and § Coordination outside the task list, both versions cut the
+  same way.
+- **Recurring places.** All four majors are the third look at one place each: the scope fields (F3, R4, S2), pass
+  numbering (F6, R6, S3), a criteria fix's head (F7, R7, S4) and a stop with a pending look (F8, R8, S5). They went to
+  the Owner as a design question before another round. Tag correction: F7 and F8 each added a rule beyond its finding
+  and are new design, not the local corrections pass 1's create-only record names; round 1's line that none raised new
+  design held only for the others.
+- **Round 2's dispositions,** same approval: S1 to S5 as proposed. S4 takes option A: the launch keeps vouching for a
+  criteria fix's head, and a later launch takes its head from a sizing at that head, over a performed-response record
+  for criteria fixes. The return to shaping for S4's place was offered with a recommendation to decline, and declined.
+  A round 3 fix check follows, and pass 2 once a counted round is clean on these four places. Tags are the author's: S4
+  new design; S2 and S3 local corrections, an inventory in place of hand-made lists; S5 removes R8's added state and
+  returns to the spec's rule; S1 local.
+- **Applied:** S1 Task 4.1.c's citation; S2 Tasks 4.2.c (an inventory of eighteen files and the tolerance over every
+  singleton and Errand site) and 5.3.b; S3 Task 2.3.c (an inventory of about twenty sites, tested from the command entry
+  points); S4 D1.2's later-launch sentence and Task 2.3.b, whose first refusal now names the walk's launch; S5 Task
+  3.2.b.
+- **Spec review of S4's change** (the author): D1.2's sentence agrees with D1.13's re-marking table, D1.11's acceptance
+  of unconfirmed criteria and Task 6.1.b's sizing after a fix. Clean.
+- **Fix check, round 3, launched 11:00 am CT** on the 10:57 am CT approval: Codex gpt-6.2-sol (xhigh) on a fresh
+  disposable clone at `ed04be855a` holding round 2's reviewed and the settled task list and spec, both versions of the
+  notes cut to the three sections, and the three earlier reports as context. Settled versions under
+  `tasks-fix-check-3/kept/`: the task list sha256 `c165e39bd102f38cbf1e10c8a51e4582605868ae64c840b6b8f6054c080c4075`,
+  the spec `05b94cc8dcaeb4ce920f0dca21e298c9bdfd0f22fc2575880e507e8f5b5d39e2` and the notes
+  `5943613b5fa0b1a7e6c44088fcdaed0c9305e34493786dd8ce736bf3ababcf12`, with the cut copies under
+  `tasks-fix-check-3/cut/`; prompt `bf216da081f2227ba88d48e5a73d3ae0e28e1f11328c2978701f1fc5fdea59a2.md` under
+  `look-files/`.
+- **Fix check, round 3, returned 11:07 am CT:** 451 s; runner independent; 5 major (T1 to T5), all supported at source
+  by the author. Report `0a5859772226743e524028b2d05fb7b0e44110b74ad3eade032c3cbe8b8c2916.md` under `look-files/`. S1
+  held. All five were on the four recurring places again: the scope fields (T1, a remedy in prose the field-name
+  inventory misses; T2, a switch too broad for the legacy digest check), pass numbering (T3, a hosted test placed before
+  the index change it needs), a criteria fix's head (T4, sizing again could witness a head past the fixes) and a late
+  hosted finding after a stop (T5, no route into an ask once the look has ended).
+- **Round 3's dispositions,** the Owner, 11:48 am CT, "yes, agreed": T1 to T5 as proposed. T4: the witnessing launch
+  binds the fixes' transition as `consumeFixAuthorization` binds a code fix's, once per approval; what remains is the
+  code path's own exposure, the one assertion the stop's ask names. T5: D1.11 narrowed, the next ask shows a later
+  hosted finding and the Owner takes it into a new look or leaves it accepted under the stop, over an observation look
+  that would record it after the fact. The return to shaping for T4's and T5's places was offered with a recommendation
+  to decline, and declined again. A fourth round follows, then pass 2 once a counted round is clean on these places.
+  Tags are the author's: T5 new design, narrowing the spec; T1 to T4 local corrections.
+- **Inbound `eb55ffd7`** (project-manager.ARC, 11:46 am CT; the Owner's direction of 11:44 am CT to follow the
+  project's configuration where ARC is stricter by its own choice). Answered to the PM at 11:47 am CT, sorted here:
+    - forced local checks: settled for a singleton and an Errand by D2.6 and D1.2; `verify-design-unit`'s
+      `arc check gate merge --force` goes with that workflow, and the Owner approved at 11:48 am CT saying so in Task
+      7.1.a;
+    - complete re-review after fixes: settled by D2.6's fix reads and D2.7's `full-final` rule;
+    - where review's obligation and retrigger come from, and whether a `recommended` review no reader can run is owed:
+      routing's, outside this charter, routed by the PM (`local-review-default` owns code review's default). Closure
+      here reads whatever routing says is owed, so this unit needs no change.
+- **Applied:** T1 Tasks 4.2.c (the prose remedies in the inventory, the moved-head remedy in the tolerance and its
+  recovery test) and 5.3.b; T2 Task 5.3.b (live policy only; the integrity checks keep reading); T3 Tasks 2.3.c (a local
+  redo through `arc review local prepare` and `attest`) and 2.5.c (the hosted redo); T4 D1.2 and Task 2.3.c; T5 D1.11
+  and Task 3.2.b; the no-force line in Task 7.1.a.
+- **Spec review of T4's and T5's change** (the author): D1.2's binding agrees with D1.5, § Authority and trust and
+  `consumeFixAuthorization`'s checks; D1.11 agrees with D2.2's ended look and the stops table, and no success criterion
+  or test case states the old route. Clean.
+- **Fix check, round 4, launched 11:50 am CT** on the 11:48 am CT approval, as round 3 was set up: round 3's reviewed
+  and the settled task list and spec, the notes cut to the three sections, and the four earlier reports as context.
+  Settled versions under `tasks-fix-check-4/kept/`: the task list sha256
+  `1d2b3f7a1d4bb132f3c99d8ee9168bd0635f30a54ebf03440adc002f8679bbed`, the spec
+  `eacaef51dfef1d710ca5f40e69e7fe6f59b7bed21118feb45635ec6367bc6ad6` and the notes
+  `4e350cd00fcc8e78ea34b8378ba1930b3ca11c96764f067a64ddc17580234486`; prompt
+  `5da8cca8102bb88e4b7d01908636864b89fd86aafe3de9749fc6c534892c33ca.md` under `look-files/`.
+- **Fix check, round 4, returned 11:57 am CT:** 399 s; runner independent; 2 major and 1 minor (U1 to U3), all supported
+  at source by the author. Report `7f49a719c3da3ee8545d7eabaf0ccbfde08da94156477367da0136d1b724a2bc.md` under
+  `look-files/`. T1 to T3 and the no-force line held; the scope fields and pass numbering are closed. U1 and U2 are the
+  fifth look at a criteria fix's head and a late hosted finding after a stop.
+- **Round 4's dispositions,** the Owner, 12:15 pm CT, "yes, agreed":
+    - U1 rejected as the named risk. The case: the session commits unrelated work after an approved fix and before
+      its first witnessing launch, most likely after an interruption; the loss: an unread commit lands under the
+      Owner's stop. A code fix has the same exposure (`resolveVerifiedFixTarget` takes the checkout's current head),
+      and D1.5 and § Authority and trust name it as the one assertion the stop accepts; binding the exact fix commit
+      needs a record neither path has.
+    - U2 fixed through an existing route: a finding posted on the pull request after a stop reaches no look's
+      dispositions; the next ask reads the pull request's reviews and threads since the stop (`observeHandle`) and
+      shows each verified, and the Owner approves a fix, made and read as any fix after publication (D2.6, D2.11),
+      or leaves it accepted. Over carrying the finding into a new look as its input. New design, narrowing D1.11.
+    - U3 fixed: the two redo bullets shortened to two lines each.
+    - The return to shaping, offered for the fifth look at U2's place with a recommendation to decline, declined. A
+      fifth round follows, then pass 2.
+- **Applied:** D1.11; Task 3.2.b's late-finding bullet, now two; Tasks 2.3.c's and 2.5.c's redo bullets, now two each.
+- **Spec review of U2's change** (the author): D1.11 agrees with D2.2's ended look, D2.6's fix read and D2.11's fix
+  after publication drawn by a hosted reviewer; both adapters offer `observeHandle`. Clean.
+- **Fix check, round 5, launched 12:17 pm CT** on the 12:15 pm CT approval, set up as round 4 was. Settled versions
+  under `tasks-fix-check-5/kept/`: the task list sha256
+  `8a66d2eaea7ccdc78724252188e12d468ce4b4bff437a1e7409cf8d1fda13526`, the spec
+  `684eb2459ecd29f22ed1ba64de661e2b75fa8aa7862eac3c924a782e2055df4f` and the notes
+  `0a2912f75228869b62e8f841a0e3b5a4621b1144033cf020d228913e35623d1e`; prompt
+  `9331011d08543598720a90e1a0ecd4e6bc862740f16819c269ddc31de0f63d9a.md` under `look-files/`.
 
 ## From the draft
 
