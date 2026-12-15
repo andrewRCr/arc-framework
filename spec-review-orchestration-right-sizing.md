@@ -924,10 +924,12 @@ at the accepted head, with the accepted base an ancestor of the new one.
 - A finding posted later on the pull request, by a hosted reviewer the project opted into, does not end the stop, and
   ARC does not take it in as a finding: the look it would answer has ended (D2.2). The stop's ask and the merge ask say
   so. The Owner, who sees the finding on the pull request, may take another complete pass at the merge ask (D1.12), a
-  complete pass at the head then current whose findings are disposed as any look's. A review that reviewer leaves
-  blocking the merge on the host is the host's own verdict: it is shown before the merge (D2.12) and the stop does not
-  clear it, so dismissing it, which `arc review hosted dismiss` refuses while that reviewer has an unresolved thread
-  (`dismissHostedReview`), or asking for re-review is the Owner's direction.
+  complete pass at the head then current whose findings are disposed as any look's. A completion of the stopped look's
+  request that is reported after that pass's request, at the same head, is that pass's: a completion is accepted by when
+  it was reported and not by when its read began (D1.9). A review that reviewer leaves blocking the merge on the host is
+  the host's own verdict: it is shown before the merge (D2.12) and the stop does not clear it, so dismissing it, which
+  `arc review hosted dismiss` refuses while that reviewer has an unresolved thread (`dismissHostedReview`), or asking
+  for re-review is the Owner's direction.
 - It ends what review owes and not what was approved: fixes approved before or with the stop are still performed, unless
   the Owner withdraws them in the stop's ask.
 
