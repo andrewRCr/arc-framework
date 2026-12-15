@@ -701,7 +701,11 @@ pass their bounds on Linux, macOS and Windows.
 - _Goal:_ A bound command that gets slower without moving a count fails the next night's timing run on each platform.
 
     - `[ ]` **6.3.a Time the large store's cases**
-        - The nine cases run on the large fixture beside the small one's, in the same file and within its job's limit.
+        - The nine command cases run on the 2,000-unit fixture after the 200-unit ones, from one fixture build in the
+          same file. Case names and errors carry the size, and the report adds `largeCommands` and the build times.
+        - The file took 1,117 s on a Linux runner and 145 minutes on the desktop's Windows runner. Hosted Windows is
+          estimated at 100 to 110 of its job's 150 minutes, which 6.3.b's dispatch measures.
+          `notes-store-cross-call-sharing.md` § Phase 6's command timings (2026-12-15).
 
     - `[ ]` **6.3.b Set each platform's bounds**
         - Dispatch the timing job at the pushed head and set each command's bound at each size on Linux, macOS and
