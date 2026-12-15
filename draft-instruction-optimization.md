@@ -3,7 +3,7 @@
 **Purpose:** The agent-context-optimization cohort's execution tail: ship the residual probe-envelope
 extension batch (Pillar 3) and apply `composable-workflows`' workflow contract shape across the workflow
 and method corpus no sibling restructures (Pillar 1, re-anchored). Identity re-stated 2026-07-02 against
-the cohort layers model — see `cohort-agent-context-optimization.md`.
+the cohort layers model — see `cohort-instruction-discipline.md`.
 
 - **State:** Draft — pre-PRD exploration captured 2026-05-09; re-anchored 2026-07-02 (grooming session).
   The 2026-05-09 audit's findings remain a valid inventory, but its token estimates predate two months of
@@ -220,7 +220,7 @@ redundancy.
 > mechanism options (A: load-set inclusion / B: cache hint / C: reference card, with the recorded leans),
 > the per-skill audit finding arc-commit the sole outlier, and the generalization-risk note all live there
 > now. One addition since: whatever mechanism lands should consume the cohort's explicit-trigger pattern
-> (`cohort-agent-context-optimization.md` L4), not a bespoke shape.
+> (`cohort-instruction-discipline.md` L4), not a bespoke shape.
 
 ---
 
