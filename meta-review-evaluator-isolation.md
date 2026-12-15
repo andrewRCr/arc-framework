@@ -17,7 +17,7 @@
 - **Next Task:** [none]
 - **Blockers:** [none]
 
-- **Next Action:** prepare-design-unit Step 1 — resolve the Candidate locus, then Step 2's pre-publication review
+- **Next Action:** Candidate review pending — run pre-publication review
 
 - **State at Handoff:** `15cff87533c2ba06d8b4dc3f9f9932c209b33cde`
 - **Commit at Handoff:** `c0d78097a4efba2b8ce5d04de863e628239bb196`
