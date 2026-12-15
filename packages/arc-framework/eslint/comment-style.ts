@@ -122,9 +122,8 @@ export function docBlockParts(value: string): DocBlockParts {
 /** doc prose with its case and sentence-final periods set aside, keeping code spans, inline tags and links exact */
 export function normalizeDocProse(prose: string): string {
   return prose.split(exactPiece)
-    .map((piece, index) => index % 2 === 1 ? piece : piece.toLowerCase().replace(/\.(?=\s|$)/gu, ""))
+    .map((piece, index) => index % 2 === 1 ? piece : piece.toLowerCase().replace(/\.(?=\s|$)/gu, "").replace(/\s+/gu, " "))
     .join("")
-    .replace(/\s+/gu, " ")
     .trim();
 }
 

@@ -73,6 +73,8 @@ describe("doc block parts", () => {
     expect(normalizeDocProse("Reads the `Value`. Then\n stops.")).toBe(normalizeDocProse("reads the `Value` then stops"));
     expect(normalizeDocProse("reads the `Value`")).not.toBe(normalizeDocProse("reads the `value`"));
     expect(normalizeDocProse("reads the value")).not.toBe(normalizeDocProse("reads a value"));
+    expect(normalizeDocProse("uses `\"a  b\"`")).not.toBe(normalizeDocProse("uses `\"a b\"`"));
+    expect(normalizeDocProse("for example:\n```\nconst  a = 1;\n```")).not.toBe(normalizeDocProse("for example:\n```\nconst a = 1;\n```"));
   });
 });
 

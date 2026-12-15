@@ -33,6 +33,11 @@ describe("comment restyle comparison", () => {
     expect(messages(before, after)).toEqual([expect.stringMatching(/^Code changed/u)]);
   });
 
+  it("reports a line break added between code tokens, which can change how the code parses", () => {
+    expect(messages("function f() {\n  return /* The value. */ 1;\n}\n", "function f() {\n  return // the value\n  1;\n}\n"))
+      .toEqual(["A line break between code tokens was added or removed; it can change how the code parses."]);
+  });
+
   it("requires directives to keep their exact text", () => {
     const before = "// @ts-expect-error The fixture is untyped.\nconst a: number = \"x\";\n";
     const after = "// @ts-expect-error the fixture is untyped\nconst a: number = \"x\";\n";

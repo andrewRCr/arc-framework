@@ -62,6 +62,7 @@ interface Word {
 interface SourceReading {
   tokens: Token[];
   gaps: GapComment[][];
+  breaks: boolean[];
   lastLine: number;
 }
 
@@ -109,14 +110,16 @@ export function readSource(path: string, text: string): SourceReading {
   const source = ts.createSourceFile(path, text, ts.ScriptTarget.Latest, true, scriptKind(path));
   const tokens: Token[] = [];
   const gaps: GapComment[][] = [];
+  const breaks: boolean[] = [];
   let previousEnd = 0;
   for (const node of leafTokens(source)) {
     const start = node.getStart(source);
     gaps.push(gapComments(source, previousEnd, start));
+    breaks.push(/[\n\r\u2028\u2029]/u.test(source.text.slice(previousEnd, start)));
     tokens.push({ kind: node.kind, text: node.getText(source), line: source.getLineAndCharacterOfPosition(start).line + 1 });
     previousEnd = node.end;
   }
-  return { tokens, gaps, lastLine: source.getLineAndCharacterOfPosition(text.length).line + 1 };
+  return { tokens, gaps, breaks, lastLine: source.getLineAndCharacterOfPosition(text.length).line + 1 };
 }
 
 /** each word of a comment with the line it sits on */
@@ -186,6 +189,11 @@ export function compareSources(path: string, before: string, after: string, iden
     const [a, b] = [old.tokens[index], now.tokens[index]];
     if (a?.kind !== b?.kind || a?.text !== b?.text) {
       result.problems.push({ path, line: b?.line ?? now.lastLine, message: `Code changed: ${JSON.stringify(a?.text ?? "")} became ${JSON.stringify(b?.text ?? "")}.` });
+      return result;
+    }
+    // a line break between two tokens can change how they parse, as when one after `return` ends the statement
+    if (index > 0 && b?.kind !== ts.SyntaxKind.EndOfFileToken && old.breaks[index] !== now.breaks[index]) {
+      result.problems.push({ path, line: b?.line ?? now.lastLine, message: "A line break between code tokens was added or removed; it can change how the code parses." });
       return result;
     }
   }

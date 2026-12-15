@@ -43,7 +43,8 @@ from this directory: `npx eslint --rule '{"arc/comment-final-period": "error"}' 
 
 `npm run -s comment-style:check -- <base>`, run from the repository root, checks that a sweep restyles comments and
 nothing else. It compares the working tree with the merge base of `<base>` and HEAD. Code tokens must match, read from
-the parsed syntax tree so text inside a template or regular expression stays code. Directive comments must match
+the parsed syntax tree so text inside a template or regular expression stays code, and so must the places a line break
+separates two tokens, since adding one after `return` ends the statement. Directive comments must match
 exactly, and so must a doc block's tag names, types and declared names; its wording may change only in case and final
 periods. A `//` comment may be rewritten. Changed words that name an identifier anywhere in the repository are listed
 for a person to read. The check reads TypeScript and JavaScript only, so shell scripts and Git hooks are checked by hand.
