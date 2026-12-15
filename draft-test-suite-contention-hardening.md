@@ -5,8 +5,8 @@
 - **Purpose:** Make `main`'s whole suite run on hosted Windows and macOS without timeouts, by deriving each case's time
   limit per platform from measured hosted durations. The timeouts come mostly from limits sized for Linux and macOS,
   not from contention between concurrent runs (§ Problem / Motivation).
-- **Readiness:** maturing. Reshaped after each of three draft-review loops' first passes on 2026-12-15; four questions
-  are reopened (§ Hosted time limits § Open).
+- **Readiness:** maturing. Reshaped after each of three draft-review loops' first passes on 2026-12-15; three of four
+  reopened questions remain (§ Hosted time limits § Open).
 
 ---
 
@@ -92,7 +92,8 @@ This unit's own design.
       passing duration on that platform over its slowest passing duration on Linux, across the nights read, taken only
       for a case that passed on both and whose Linux duration is above a floor, since a tiny denominator makes a wild
       ratio (the 2026-12-09 Windows-to-macOS measurement left out cases under 2 s on macOS). Linux's per-case durations
-      come from the nightly's Linux leg (below).
+      come from the nightly's Linux leg (below). A factor rises when its percentile rises and is listed to come down
+      when it falls.
     - A case's class is the smallest whose value, times each platform's factor, covers that platform's slowest sample
       with the margin, checked on every platform, so the tail of ratios the percentile leaves out lands in a higher
       class instead of raising the factor for everyone. A case with no Linux duration is sized on its other platforms
@@ -108,43 +109,51 @@ This unit's own design.
   a hang before the job limit does, and a limit that trips on a healthy night costs a rerun and the Owner's attention,
   so the fit leaves each case's slowest sample well inside its limit. Its settings: the Linux floor for a case to count
   toward a factor, the percentile of the ratios that sets a factor, the ratio between classes, the margin over the
-  slowest sample, how many nights a derivation reads, and how many nights' samples must allow a lower class before one
-  comes down. Each is a named setting in the derivation script with a default, proposed with the first derivation and
-  approved in its reviewed diff; a later change to one is a reviewed diff too. None of the sources surveyed fixes any of
-  them (prior-art research, 2026-12-15: Bazel, Chromium, web-platform-tests, Mozilla, Go, Playwright, Jest, Vitest and
-  pytest-timeout publish classes and multipliers, but no percentile, margin, window or lowering rule).
+  slowest sample, and how many nights a derivation reads. Each is a named setting in the derivation script with a
+  default, proposed with the first derivation and approved in its reviewed diff; a later change to one is a reviewed
+  diff too. None of the sources surveyed fixes any of them (prior-art research, 2026-12-15: Bazel, Chromium,
+  web-platform-tests, Mozilla, Go, Playwright, Jest, Vitest and pytest-timeout publish classes and multipliers, but no
+  percentile, margin, window or lowering rule).
     - Vitest fixes a case's limit when it collects the case (`options.timeout ?? runner.config.testTimeout` in
       `@vitest/runner`), and Vitest 4.1.12 has no global multiplier, so every declared limit reaches the factor
       through a function its call site names, as `nestedRunLimit` does for nested runs today.
+- **The derivation moves limits upward only; lowering is a reviewed change** (Owner, 4:20 pm CT 2026-12-15). The script
+  raises a case's class, a shared declaration's class or a platform's factor when a sample needs it, and never lowers
+  one. It lists the cases, declarations and factors whose samples over the nights read would fit something lower with
+  the margin, and a session lowers from that list in a reviewed change, as an evidenced class move (below). The first
+  derivation is such a reviewed change: it sets each case's class from its samples, below today's value where they
+  allow. Lowering buys only faster hang detection, which no goal asks for; what the project gives up is limits that come
+  down on their own, for example after `store-cross-call-sharing` makes store cases cheaper, which waits for a session
+  to act on the list.
 - **A limit moves by derivation or by an evidenced class move, never to clear a red run** (Owner, 7:51 am CT, refining
   `6bd28353`'s "not case by case"). A case may move to a slower class in an ordinary reviewed change that carries its
-  measured durations: the strong default with an explicit override that the Owner prefers to a hard rule (2026-12-01).
-  Such a move is evidence like any other: it stands until the nights a derivation reads allow the case down under the
-  ordinary rule, so a re-derivation never needs to remember it (3:38 pm CT 2026-12-15). Raising a limit because a run
-  went red stays out; working-memory rule `2789f9f4` (rerun once) covers that moment until this lands. No over-budget
-  run is cleared by re-baselining (`3ccc36b7`, in `test-cost-budgets`).
+  measured durations: the strong default with an explicit override that the Owner prefers to a hard rule (2026-12-01). A
+  move up stands, since the script never lowers a class; a move down is made from the script's list (4:20 pm CT
+  2026-12-15). Raising a limit because a run went red stays out; working-memory rule `2789f9f4` (rerun once) covers that
+  moment until this lands. No over-budget run is cleared by re-baselining (`3ccc36b7`, in `test-cost-budgets`).
 - **The review and candidate suites are derived now** with the rest (Owner, 7:20 am CT), rather than waiting for
   `review-orchestration-right-sizing`'s build; their limits are re-derived when that build rewrites those suites.
 - **Store-suite order with `store-cross-call-sharing`** (agreed by that unit at 8:03 am CT 2026-12-09). This unit
   derives the store suites' limits now, and green comes from those limits. That unit's store-suite tail, one retained
   `update-ref --stdin` process per store call, then makes store cases cheaper, and this unit's next scheduled
-  re-derivation may lower their limits. Neither waits. That unit raises no existing time limit; the cases it adds carry
-  their own named limits, which come into this unit's inventory if that unit lands first and take a class under the
-  lint rule if it lands after.
+  re-derivation lists their limits to come down, for a session to lower. Neither waits. That unit raises no existing
+  time limit; the cases it adds carry their own named limits, which come into this unit's inventory if that unit lands
+  first and take a class under the lint rule if it lands after.
 - **Build order** (7:53 am CT; extended 8:19 am CT; revised 3:11 pm CT 2026-12-15): (1) take the inventory of declared
   limits and route each through one function that applies its class and the platform factor, keeping today's values and
   `nestedRunLimit`'s Windows ×3, so nothing changes yet, have helpers pass the case's abort signal to their children,
   and add the nightly's Linux leg (below); (2) measure the never-passing cases with their limits lifted (below), so the
   cases that always time out report a real duration; (3) derive the classes, the factors and each case's first class
   from the nightlies' passing runs and the lifted run, folding in the ×3, replacing today's values and dropping the
-  helpers' default limits; (4) add the near-limit list and re-derivation; (5) profile the store-suite families (below).
-- **Re-derivation is a script a session runs** (Owner, 7:53 am CT). It reads the last nightly reports and rewrites the
-  class and factor table as an ordinary reviewed diff, when the near-limit list asks for it or on a set cadence. The
-  table records the runs it was derived from and the fit's settings, so the script, given the prior table and those
-  runs, reproduces it. It sizes case classes and factors only: a helper's or hook's named class is a reviewed input it
-  leaves alone (4:02 pm CT). A scheduled workflow opening bot pull requests was set aside: the table changes rarely and
-  is a reviewed record. Deriving limits at run time from recent durations was rejected: a run's verdict would depend on
-  history, not code.
+  helpers' default limits; (4) add the near-limit list and re-derivation with its list of what could come down; (5)
+  profile the store-suite families (below).
+- **Re-derivation is a script a session runs** (Owner, 7:53 am CT). It reads the last nightly reports, raises what the
+  samples need in the class and factor table as an ordinary reviewed diff, and lists what could come down, when the
+  near-limit list asks for it or on a set cadence. The table records the runs it was derived from and the fit's
+  settings, so the script, given the prior table and those runs, reproduces its raises and its list. It sizes case
+  classes and factors only: a helper's or hook's named class is a reviewed input it leaves alone (4:02 pm CT). A
+  scheduled workflow opening bot pull requests was set aside: the table changes rarely and is a reviewed record.
+  Deriving limits at run time from recent durations was rejected: a run's verdict would depend on history, not code.
 - **This unit produces the near-limit list; `test-cost-budgets` carries it to sessions** (Owner, 7:53 am CT). A
   nightly step lists the cases whose passing time used more than a set share of their limit, as a machine-readable
   file and in the run summary. `test-cost-budgets` holds the carry in scope (its inbound `ab78103a`) beside its own
@@ -219,12 +228,11 @@ This unit's own design.
       since it never passes through the class function, the lifted run leaves it alone. `ci-cross-platform-hardening`'s
       raised-limit run carries the same exception.
 - **A declaration that registers many cases takes the highest class any of them needs** (Owner, 2:33 pm CT 2026-12-15),
-  and comes down only when every one of them allows it: enough nights' samples and no timeout among the nights read
-  (3:38 pm CT). A member with short history so blocks lowering and never forces a conflict. One `it.each` or shared case
-  wrapper sets the limit for every case it registers: `caseTest` in the store suites' `suite-tools.ts` gives every
-  conformance case `CASE_TIMEOUT_MS`, and `store-ref-copy-journal-exits` registers sixteen cases through one `it.each`.
-  A re-derivation edits the class named at each such declaration together with the class and factor table, in the same
-  reviewed diff, so a family can move down as well as up.
+  and is listed to come down only when every one of them would fit lower (3:38 pm and 4:20 pm CT). One `it.each` or
+  shared case wrapper sets the limit for every case it registers: `caseTest` in the store suites' `suite-tools.ts` gives
+  every conformance case `CASE_TIMEOUT_MS`, and `store-ref-copy-journal-exits` registers sixteen cases through one
+  `it.each`. A re-derivation edits the class named at each such declaration together with the class and factor table, in
+  the same reviewed diff, raising it, or lowering it when a session takes it from the list.
 - **Each limit names its class at its call site, and a lint rule rejects a bare number** (Owner, 7:57 am CT), so new
   tests cannot drift back to hand-picked values. One wrapper module the tests import was set aside: it would hide the
   mechanism. The rule covers timeout arguments in `src/` and `__tests__/`, which `lint:ts` lints; a unit test holds the
@@ -260,15 +268,14 @@ This unit's own design.
   that case. A run that ended at its time limit is a sample of at least that limit: it shows the case took longer, and
   leaving it out would select away the slow tail the limit must cover, as for a case that passes on some nights and
   times out on others. A failure of any other kind, a skip or a file that did not load contributes nothing, so another
-  case's failure never discards a measurement. A case's class never comes down while it has a timeout among the nights a
-  derivation reads. A case that never passes at its current limit, such as one that times out every night, takes its
-  sample from the lifted run. A class goes up on a single sample that needs it, and comes down only once several nights'
-  samples allow it (how many is one of the fit's named settings), so thin history never lowers a limit. A case renamed
-  between nights starts a new history. Each row carries its case's effective limit, through the `task.timeout` metadata
-  `unit-setup.ts` already records for the unit projects, extended to every project, and its declaration's location,
-  through Vitest's task location, which also tells apart cases one `it.each` registers under one title, as
-  `unit/view/artifact.test.ts` does. Every read takes each night's first attempt, as the success signal does. A
-  declaration with no sample, skipped or failing for another reason on every platform, keeps today's value, rounded up
+  case's failure never discards a measurement. A case with a timeout among the nights a derivation reads is never listed
+  to come down. A case that never passes at its current limit, such as one that times out every night, takes its sample
+  from the lifted run. A class goes up on a single sample that needs it; nothing comes down without a session's review
+  (above). A case renamed between nights starts a new history. Each row carries its case's effective limit, through the
+  `task.timeout` metadata `unit-setup.ts` already records for the unit projects, extended to every project, and its
+  declaration's location, through Vitest's task location, which also tells apart cases one `it.each` registers under one
+  title, as `unit/view/artifact.test.ts` does. Every read takes each night's first attempt, as the success signal does.
+  A declaration with no sample, skipped or failing for another reason on every platform, keeps today's value, rounded up
   to a class (4:02 pm CT). The nightlies need no record of their own beyond the JSON report each shard already writes,
   the timing suites' separate job included (3:11 pm CT); the lifted run needs none either (below).
   `ci-cross-platform-hardening`'s nightly check stays the red or green signal.
@@ -301,23 +308,24 @@ This unit's own design.
   projects' defaults to classes.
 - Each nightly run lists its near-limit cases, as a file and in the run summary.
 - The re-derivation script, given the prior table and the runs and settings the table records, reproduces the checked-in
-  class and factor table and the class named at each declaration.
+  class and factor table and the class named at each declaration, apart from lowerings a session took from its list,
+  which the reviewed diff names.
 
 ### ADR dispositions
 
 - **New ADR, delivered by this unit:** the limit model. A limit is a hang detector; every limit is a named class times a
   derived factor per platform; a case moves to a slower class only with measured evidence in a reviewed change, never to
   clear a red run; a session re-derives the table with a script, never at run time, from each case's passing runs and
-  timeouts in the nightly reports, raising a class on one sample and lowering it only on several nights' agreement, with
-  the fit's settings named and changed only in a reviewed diff; a factor is a percentile of per-case ratios above a
-  Linux floor, a case's class covers its slowest sample on every platform, a project default is the bottom class, and a
-  declaration registering many cases takes the highest class any of them needs; Linux is the reference platform,
-  measured in the nightly's Linux leg; inside a case the case's limit bounds its helpers, which stop their children on
-  its abort signal, suite-level hooks take one hook class, and a limit a test checks keeps its literal value; a case
-  that does not finish under a lifted limit is investigated as a hang; each nightly publishes the cases near their limit
-  as a file and in its summary, which prompts re-derivation; the lint rule enforces named classes. Several alternatives
-  were weighed, it differs from common practice in deriving each first class and in requiring evidence to move one, and
-  it could be reversed.
+  timeouts in the nightly reports, raising a class or factor on one sample that needs it and never lowering one, while a
+  session lowers from the script's list in a reviewed change, with the fit's settings named and changed only in a
+  reviewed diff; a factor is a percentile of per-case ratios above a Linux floor, a case's class covers its slowest
+  sample on every platform, a project default is the bottom class, and a declaration registering many cases takes the
+  highest class any of them needs; Linux is the reference platform, measured in the nightly's Linux leg; inside a case
+  the case's limit bounds its helpers, which stop their children on its abort signal, suite-level hooks take one hook
+  class, and a limit a test checks keeps its literal value; a case that does not finish under a lifted limit is
+  investigated as a hang; each nightly publishes the cases near their limit as a file and in its summary, which prompts
+  re-derivation; the lint rule enforces named classes. Several alternatives were weighed, it differs from common
+  practice in deriving each first class and in requiring evidence to move one, and it could be reversed.
 - **`none`, a temporary planning choice:** the build order, with step 2 after `ci-cross-platform-hardening`'s merge; the
   lifted run's scope and its job plan; the review and candidate suites derived now; the store-suite order with
   `store-cross-call-sharing`; the near-limit list carried by `test-cost-budgets`; no shard-composition change; no
@@ -328,17 +336,15 @@ This unit's own design.
 ### Open
 
 Reopened by loop 3's first pass (Owner, 4:02 pm CT 2026-12-15), for reshaping one question at a time. The § Decided
-text these reach stands as written until reshaped:
+text these reach stands as written until reshaped (the first of four, whether limits move upward only, was settled at
+4:20 pm CT):
 
-1. Whether the derivation moves limits upward only, with lowering a reviewed change a session makes from a list of
-   what could come down. It reaches the lowering rules in § Decided (a class, a factor and a shared declaration
-   coming down) and the re-derivation's inputs.
-2. What a timeout means for sizing: as written, a timeout counts as a sample of at least its limit and a class rises
+1. What a timeout means for sizing: as written, a timeout counts as a sample of at least its limit and a class rises
    on one sample, so a case that hangs now and then rises without end.
-3. Helper cleanup: an aborted child is signalled but not waited for, so teardown can race a live child, Windows'
+2. Helper cleanup: an aborted child is signalled but not waited for, so teardown can race a live child, Windows'
    EBUSY path. Either a helper stops its child a grace period before the case's limit and waits for it to exit, or
    the abort signal stays and teardown is made safe another way.
-4. Where the first Linux durations come from: the nightly's Linux leg records nothing before this unit merges, but
+3. Where the first Linux durations come from: the nightly's Linux leg records nothing before this unit merges, but
    build step 3 needs them.
 
 The question loop 2's first pass reopened, which measurement mechanisms a generous hang detector needs, was reshaped
@@ -748,9 +754,9 @@ Owner's planning pass over later arrivals, approved at 2:39 pm CT 2026-12-15.
 
 ## Continuity
 
-- **Readiness:** maturing. All three review loops ended at their first pass as `re-entered` (Owner, 1:56 pm, 3:04 pm
-  and 4:02 pm CT 2026-12-15); the measurement design was reshaped one question at a time from 3:08 pm to 3:38 pm CT,
-  and four questions are reopened (§ Hosted time limits § Open).
+- **Readiness:** maturing. All three review loops ended at their first pass as `re-entered` (Owner, 1:56 pm, 3:04 pm and
+  4:02 pm CT 2026-12-15); the measurement design was reshaped one question at a time from 3:08 pm to 3:38 pm CT, and
+  four questions were reopened, of which three remain (§ Hosted time limits § Open).
 - **Resolved:** the boundary (§ Boundary decision) and every decision in § Hosted time limits § Decided, with the
   dividing lines agreed with `ci-cross-platform-hardening` (including the nightly's Linux leg, 2:30 pm CT 2026-12-15)
   and `store-cross-call-sharing`.
@@ -758,9 +764,10 @@ Owner's planning pass over later arrivals, approved at 2:39 pm CT 2026-12-15.
   reproducing contention with concurrent suites, whose local half `local-gate-admission` holds; the choice among
   serializing suites, contention-aware scheduling and sized limits, settled as derived limits; the audit of non-timeout
   failures, which `ci-cross-platform-hardening` owns. Its rule against loosened assertions stays in § Decided.
-- **Open:** the four reopened questions, and the numbers the build measures (§ Hosted time limits § Open).
-- **Next:** reshape the four questions with the Owner, one at a time; readiness; then create-spec, or a fresh review
-  loop if the Owner chooses one. The split landed on 2026-12-09: `local-gate-admission`, `test-selection-by-reach` and
-  `test-cost-budgets` are planned in `test-suite-health`.
+- **Open:** three reopened questions, and the numbers the build measures (§ Hosted time limits § Open).
+- **Next:** reshape the three remaining questions with the Owner, one at a time; the Owner's pass over inbound
+  `2b7f645d`; readiness; then create-spec, or a fresh review loop if the Owner chooses one. The split landed on
+  2026-12-09: `local-gate-admission`, `test-selection-by-reach` and `test-cost-budgets` are planned in
+  `test-suite-health`.
 
 ---
