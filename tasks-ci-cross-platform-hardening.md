@@ -53,9 +53,6 @@ _Mode:_ `slice` through Phase 3 — closes on a branch whole-suite run read end 
   helper that kills a process on a timer still returns a plain error or a result for its limit, unless its caller
   asked for a time-limit result.
 
-- _Note:_ `startRefWriter` reports its limit and drops a parse failure it already holds, and the projection writer's
-  limit overwrites its first failure; the first terminal reason wins here.
-
     - `[x]` **1.3.a Move the ref and projection writers onto it**
         - Both writers reject with `TestTimeLimitError` at their own limit and settle on their first terminal reason:
           an exit recorded before the limit settles as it would without one, with its output still open included, and
@@ -67,23 +64,19 @@ _Mode:_ `slice` through Phase 3 — closes on a branch whole-suite run read end 
           included; the fixture passes the class through in place of exit code 1.
 
     - `[ ]` **1.3.c Sweep for the remaining limit sites**
-        - Every other test helper or fixture that kills a process on a timer or passes a `timeout` option and whose
-          limit reaches a test; move each onto the class and name the sites found in the completion note. A site that
-          handles its own limit stays, such as `selectIntegrationTempRoot` (`helpers/integration-temp-root.ts`), which
-          falls back to the system temporary directory while Vitest's configuration loads. An assertion that only
-          mentions "timed out" stays a failure.
-        - An execa call with `reject: false` throws the class at its limit, in place of the exit code or raw result it
-          returns or throws today: `helpers/focused-vitest-fixture.ts`, `helpers/ci-build-fixture.ts`,
-          `helpers/test-cost-native-fixture.ts`, `fixtures/checks/hook-manager.ts`. An exit before the limit hands back
-          that exit, as Task 1.2's Goal states. At `hook-manager.ts` the class carries the error output read before the
-          limit, which `integration/native-hook-commit.test.ts` asserts.
-        - `runGateChild` (`helpers/gate-qualification/run.ts`) keeps returning its sample to the stalled-controller
-          trial in `gate-qualification.test.ts`, which checks `processExit.timedOut`: that trial asks for the
-          time-limit result. For every caller it settles as it does today, after the controller's shutdown, since its
-          callers read or remove what that shutdown writes; a caller that did not ask then receives the class.
-        - Build `test-first` (one behavior at a time):
-            - an execa site's limit throws `TestTimeLimitError`, told apart from an ordinary nonzero exit, from an exit
-              before the limit whose output stays open past it, and from a launch failure
+        - Moved onto the class through `execFileWithTimeLimit` and a new `execaWithTimeLimit`: the `reject: false`
+          fixtures (`focused-vitest-fixture`, `ci-build-fixture`, `test-cost-native-fixture`, `focused-lint-fixture`,
+          `hook-manager-tools`, and `hook-manager`, whose class carries the hook's error output), `runGateChild` (the
+          class after shutdown unless a caller asks for its sample), `native-writer-fixture`,
+          `store-session-personal-terminal`, the `read-only-git-remote` daemon, the `true-race` barrier, the
+          `store-ref-layout-move` worker, `benchmarks/ref-host-access`, and test-local calls in 5 E2E and 21 integration
+          files. Two unit-tier process tests moved to integration (`portability-build-selection`, and the OpenSSH case
+          as `git-ssh-prompt-precedence`), leaving the unit allowlist.
+        - Stay, handling their own limit: `selectIntegrationTempRoot`, the gate child's provider query,
+          `pinnedPreCommit`'s version probe, and six timer signals passed into Git's own cancellation, which turns the
+          limit into its result (`store-ref-fetch`, `ref-host-backend-evidence`, `ref-host-race-evidence` twice,
+          `store-ref-host-lease-races`, `benchmarks/ref-host-transport`); routed as inbound `2b7f645d` to
+          `test-suite-contention-hardening` and Errand capture `9bac052a`.
 
 ## **Phase 2:** The known-failures list and the check
 
@@ -126,18 +119,11 @@ records before any workflow runs it.
 - _Goal:_ A reader of the summary sees the run's totals, every time-limit case, every red error with what to do about
   it, and every error recorded after a time limit, so a green run never reads as a suite with no failures.
 
-- _Note:_ A suite's or file's hook that hangs has no test name, and two hooks in one file can report the same message;
-  the summary names a hook's time-limit case by its task.
-
-    - Writes to standard output and, in a workflow, to the job summary; past GitHub's 1 MiB step-summary limit the job
-      summary is cut and points to the full output.
-    - Build `test-first` (one behavior at a time):
-        - totals of failures, time limits and entries
-        - each time-limit case by platform, file and name
-        - each red error with a ready-to-paste entry line where an entry can cover it, otherwise what must be fixed
-        - listed cases that passed, unmatched entries, and gone entries
-        - errors recorded after a time limit, grouped by message with paths and numbers masked, a temporary
-          directory's name stem such as `arc-prepared-copy-` or `arc-test-` kept, naming each test in a group
+- _Outcome:_ `formatSummary` (`src/lib/portability-check/summary.ts`) renders the headline, totals, red items, time-limit
+  cases, entry statuses and the masked later-error groups as Markdown that also reads in a log. A red error an entry can
+  cover gets its entry line, with `text` from its first message line for a suite or file, or for a test whose task
+  already has an entry. `portability:check` appends the same text to `GITHUB_STEP_SUMMARY`, cut at a line boundary
+  under 1 MiB with a pointer to the job log.
 
 ## **Phase 3:** The workflows and the first list
 
