@@ -699,8 +699,8 @@ Where a read is owed before the act, closure is open on it.
 read as its continuation. Base's move alone does not undo a merge approval, which binds the head, the target, the merge
 method and its policy fingerprint (`merge-method.ts`), and is asked again where one of those changes. Today both merge
 commands also void it when base moves while a host refusal or a currentness requirement is being classified
-(`base-moved` in `mergeIntegration` and `mergeErrand`); that goes, and they observe again, with the comparison deciding
-as at any other base move.
+(`drift-reconcile` in `mergeIntegration`, `base-moved` in `mergeErrand`); that goes, and they observe again, with the
+comparison deciding as at any other base move.
 
 **One order for both terminal paths.** A blocked plan, then the reconcile, then the comparison for a direct merge. The
 design unit's checkpoint and the Errand's merge sequence these separately today (`checkpoint.ts`, `errand-merge.ts`).
