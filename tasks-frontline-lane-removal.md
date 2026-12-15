@@ -473,7 +473,7 @@ plan decisions.
 - _Outcome:_ 5.3.a, 5.3.b and 5.3.d share one commit, since the result type narrowing reaches hunks of the lane-progress
   and lane-read files and both halves of `advisory-records.ts`; 5.3.c has its own.
 
-### `[ ]` **5.4 Live input admits the standard lane only — D3**
+### `[x]` **5.4 Live input admits the standard lane only — D3**
 
 - _Goal:_ Every command refuses the lane value `frontline`, the source `coderabbit-cli` wherever a request names a
   source, and a frontline ceiling override, and stops a `frontline` response source with the shared error; commands
