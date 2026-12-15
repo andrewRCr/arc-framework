@@ -1,0 +1,176 @@
+You are performing one fresh adversarial-review pass.
+
+Use only the context supplied in this prompt plus source files you inspect directly.
+Do not rely on the primary agent's intent, unstated assumptions, or prior session context.
+Personal files under `.arc/user/` and a meta's session context carry that context; read them only where this prompt
+names them.
+
+This checkout is a disposable read-only clone at commit 6cbd97ad8e. Write only under `review-probes/`. Some files were
+copied in because they are not tracked in Git; they are named below. Paths are relative to the clone's root.
+
+Rubric:
+
+Gate question: is the settled design in the draft ready to formalize into a spec?
+
+Apply each of these rubric methods (read each file):
+- `.arc/system/methods/assess-draft-readiness.md` — the divergence test: where would two competent engineers given this
+  draft build materially different things? Also its success-signal and ADR-disposition criteria.
+- `.arc/system/methods/assess-design-proportionality.md` — unsupported machinery, missed composition, disproportionate
+  rigor, speculative capability, adequacy regression.
+- `.arc/system/methods/design-audit.md` — efficacy (goal coverage, mechanism validity, load-bearing assumptions, failure
+  modes) and fit (optimality, system coherence, forward compatibility), at the draft audit point.
+- `.arc/system/methods/source-grounding.md` — every claim the draft makes about what shipped code, CI or tooling does
+  holds at source; rules and complete-list claims hold across everything they govern.
+
+The project's review bar, which binds this review and its grading:
+- (a) A wrong or incomplete claim about today's code is a material finding only where a decision would change if it
+  were corrected. Otherwise report it as a correction at `minor`, saying that no decision changes.
+- (b) Name each finding's underlying cause in its rationale, so findings sharing one cause can be counted once.
+- (c) Where a rule must hold across in-flight races or Git histories ARC cannot witness, the design should stop and
+  re-read (fail closed) rather than write an exact carry rule, and state each such stop's expected frequency and cost.
+  Where no observation ARC can make witnesses a window, and a re-read would have the same window, the design states it
+  as a limit, with its loss, its frequency and its route to closing; grade such a statement as a stated limit, checking
+  that those three are true.
+- Route-outs: each item the draft routes out (a cut, a split, a non-goal naming another unit) names a receiving unit,
+  and that unit's draft or inbound list holds it in scope, not as its own non-goal. Every cut, split, narrowing or
+  deferral states what the project loses and when it gets it back. A deferral reading "reopen when X" names who
+  measures X.
+
+Artifacts (paths — read them directly before forming any finding):
+- Under audit: `.arc/active/current/draft-test-suite-contention-hardening.md` (copied in). Its "Folded inbound entries"
+  subsections are verbatim copies of earlier capture entries, kept as evidence; audit the design against them.
+- Its meta: `.arc/active/current/meta-test-suite-contention-hardening.md` and its inbound list
+  `.arc/active/current/inbound-test-suite-contention-hardening.md` (copied in).
+- Receivers of this draft's route-outs and units it names as agreeing a dividing line, for the route-out check (copied
+  in):
+  - `.arc/backlog/planned/test-suite-health/` — the cohort record and three sibling units' drafts, metas and inbound
+    lists.
+  - `review-probes/neighbors/ci-cross-platform-hardening/` — that unit's current spec and inbound list.
+  - `review-probes/neighbors/store-cross-call-sharing/` — that unit's current spec and inbound list.
+  - arc-homelab, which the draft names for machine placement, is a separate repository outside this clone.
+- Measurement evidence behind the draft's numbers (copied in, under `review-probes/evidence/`):
+  - `timeout-residue-48270535003.md` and `.json` — the handover list of timed-out cases from nightly run 48270535003.
+  - `nights.py`, `stability.py`, `ratio.py` — the scripts that produced the five-night counts and ratios;
+    `results.txt` — their output; `cases.json.gz` — the per-case Windows records for the five nights they read
+    (keyed by run ID, then "file::full test name").
+
+Key files (not necessarily complete):
+- `packages/arc-framework/vitest.config.ts`
+- `packages/arc-framework/__tests__/helpers/call-limit.ts`, `run-script.ts`, `run-cli.ts`, `store-errand-fixture.ts`,
+  `vitest-controller-fixture.ts`, `heavy-first-sequencer.ts`, `store/ref-process.ts`, `store/suite-tools.ts` (all
+  under `packages/arc-framework/__tests__/helpers/`)
+- `packages/arc-framework/__tests__/e2e/anchored-sequence.e2e.test.ts`
+- `packages/arc-framework/__tests__/integration/duration-layout-workflow.test.ts`,
+  `packages/arc-framework/__tests__/integration/review-gate-workflows.test.ts`
+- `packages/arc-framework/src/lib/local-test-admission.ts`
+- `packages/arc-framework/src/lib/test-cost/`, `packages/arc-framework/src/lib/portability-verdict/`
+- `packages/arc-framework/src/lib/store/ref/sync-deadline.ts`
+- `.github/workflows/ci.yml`, `.github/workflows/full-portability.yml`,
+  `.github/actions/full-portability-shard/action.yml`
+- `.arc/system/arc-checks.yml`
+- `node_modules/@vitest/runner/dist/` and `node_modules/vitest/` (the installed Vitest; if the clone lacks
+  `node_modules`, the host installation of the same versions as the clone's `package-lock.json` may be read)
+- `.arc/reference/strategies/arc/strategy-adr-methodology.md`, `.arc/reference/strategies/arc/strategy-quality-gates.md`,
+  `.arc/reference/strategies/project/strategy-testing-methodology.md`
+
+Orientation (paths — read them directly before forming any finding):
+- `.arc/reference/agent-briefs/AGENT-BRIEF.ARC.md`
+- `.arc/reference/agent-briefs/AGENT-BRIEF.PROJECT.md`
+
+Read the complete current artifact and its governing rubric before using prior
+findings. On later passes, re-attack repairs after that read while checking the
+entire artifact for new failures.
+
+Prior findings and fixes:
+This is pass one of a fresh review loop. An earlier loop reviewed an earlier version of this draft and ended after one
+pass, when its design was returned to shaping. Its findings follow as reported, labeled L1-F1 to L1-F15, as context
+only: they are not the search frontier, and a finding here need not relate to them. Judge the current draft as it
+stands; whether an earlier finding still applies is for you to establish from the current text and source.
+
+- L1-F1 (critical): The proposed Linux jobs do not supply the baseline the derivation requires
+  Locus: Hosted time limits, lines 95–100, 119–125 and 160–166
+  Rationale: The design equates adding a reporter with executing the required population. Adding JSON output leaves entire tiers without a Linux denominator on most nightly heads. Settle which Linux run supplies comparable measurements, who obtains it, and how to handle cases that run on only one platform. `store-ref-publication.test.ts` contains a Windows-only case, so even a complete Linux dispatch cannot supply every denominator.
+- L1-F2 (critical): The nightly report does not measure the clocks the design proposes to size
+  Locus: Hosted time limits, lines 98–100, 126–147 and 181–185
+  Rationale: The underlying cause is a mismatch between the interval measured and the interval bounded. A passing case can include several short calls or one nearly expired call with the same total duration. A passing `beforeAll` has no case duration of its own. Specify what evidence records each effective guard and its elapsed interval, or settle a conservative assignment rule for guards without measurements. This also determines what the near-limit list can truthfully flag.
+- L1-F3 (critical): Lifting every helper timeout changes behavior that a test explicitly asserts
+  Locus: Hosted time limits, lines 119–124 and 141–150, and folded entry be0aa18d
+  Rationale: The design defines scope by timeout syntax. The same helper argument can be a hang guard or the stimulus that makes a timeout test exercise its subject. Define which use the multiplier and lint rule govern, preserve deliberately induced timeouts and their assertions, and include genuine helper overrides in the migration. The folded entry's conclusion that only per-test limits remain would miss its original subprocess exposure.
+- L1-F4 (major): The same measurements admit materially different class tables and acceptance windows
+  Locus: Hosted time limits, lines 87–100, 179–185 and 201–205
+  Rationale: Several choices described as numbers to be measured are policy choices. Two engineers can produce different class boundaries, factors and qualifying streaks from identical reports, and both scripts can reproduce their own tables. Settle the eligible population, fitting rule and acceptance criterion, leaving the resulting numbers to measurement.
+- L1-F5 (major): Re-derivation has no settled way to change an individual case's class
+  Locus: Hosted time limits, lines 98–100, 107–129 and 148–150
+  Rationale: The unit of measurement is a case, while the editable declaration can govern a whole family. Changing a shared table cannot selectively lower one improved family's limits while preserving unrelated cases in its class. Settle how defaults and generated families receive classes, what re-derivation changes besides the shared table, and how it treats a reviewed class move. This determines whether implementation needs family assignments, individual exceptions or source edits.
+- L1-F6 (critical): The lifted run can produce outcomes that fit neither side of the slow-or-hung rule
+  Locus: Hosted time limits, lines 135–140, and the hang exception at lines 181–182
+  Rationale: Completion under the lifted limit includes early assertion failures, which provide no successful runtime. Non-completion can also mean a helper or the job ended before the case could finish. The binary rule can therefore size a case from an early failure or exempt it as a hang without evidence the receiver accepts. Distinguish an executed pass, an ordinary failure, an identified expired guard and an inconclusive run. Re-read ambiguous results before routing and carry the receiver's full handoff lifecycle.
+- L1-F7 (major): More shards cannot guarantee that the lifted dispatch finishes
+  Locus: Hosted time limits, lines 164–166
+  Rationale: The proposed fallback changes file placement but cannot divide the longest file. Eightfold is a counterexample to the claimed guarantee, not a prediction of the chosen factor. Specify a bounded way to recover measurements for such a file and what a lost report costs. A capped shard cannot establish which individual cases hung.
+- L1-F8 (critical): A nightly can appear clear while a previously timed-out case never executes
+  Locus: Success signal, lines 179–185, and re-derivation over the last nightly reports
+  Rationale: Absence of a timeout row can result from missing evidence, a failed hook, an intentional skip or a changed test. Define a complete qualifying run and bind carried hang exceptions to the observed failure. For changed or ambiguous cases, re-read the current test and obtain fresh execution where needed. State the expected frequency and cost of those stops. The supplied records already show identity churn between adjacent nights.
+- L1-F9 (major): The shard-composition deferral has no measurement that can reopen it on its stated cause
+  Locus: Problem / Motivation, lines 51–59, and Hosted time limits, lines 151–154
+  Rationale: A correlation with total shard time cannot identify how much store/lifecycle co-location caused the slowdown. A sufficiently generous factor can also empty the near-limit list while the co-location cost persists. Keeping the present layout is a defensible choice. Give the deferral a measurable trigger and an owner for a comparison that distinguishes composition from general runner speed, or state the loss and the limit of the available observation.
+- L1-F10 (major): The product-deadline fallback leaves twenty-publisher coverage unassigned
+  Locus: Hosted time limits, lines 155–159, and folded entry cc741dc1
+  Rationale: Scaling down concurrency changes the workload being verified even if every assertion still runs. The two layouts passing all five nights supports deferring a change today. It does not settle what happens on recurrence. Name where the full workload remains exercised, or record the coverage lost, its restoration condition and who takes the handback if this unit has closed.
+- L1-F11 (major): The store profiling step cannot recover the promised setup split from the lifted report
+  Locus: Hosted time limits, lines 172–175, and folded entry 913378b3, lines 476–487
+  Rationale: Ranking expensive families is possible from elapsed times. Attributing their cost to fixture setup, behavior and Git starts requires observations at those boundaries. Settle whether the lifted run collects them or a focused profile follows the ranking. Preserve the subprocess-count question or explicitly account for its deferral, so the resulting Errands have evidence about what to change.
+- L1-F12 (major): The placement cuts name a project and a review date without a receiving unit or recovery point
+  Locus: Scope boundary and Inbound dispositions, especially c724324a, e089c239, f13db13e and db4fbb2c
+  Rationale: The record treats delivery to a project backlog as acceptance by a receiving unit. A backlog review date establishes when ranking is considered, not when the capability returns. Identify the accepting records and state the interim loss and restoration event. The missing receiver-side evidence leaves acceptance unverified and does not establish that the receiver rejected the work.
+- L1-F13 (minor): The statistical summaries omit their populations and substitute elapsed time for the declared limit
+  Locus: Problem / Motivation, lines 48–53
+  Rationale: The prose drops the scripts' eligibility filters and presents a proxy as the configured limit. Qualify each statistic and account for the nine cases. No decision changes from correcting these baseline descriptions.
+- L1-F14 (minor): The estimate for the two files changed by PR 1487 uses a suite-wide count
+  Locus: Problem / Motivation, lines 38–43
+  Rationale: The passage attributes the aggregate to two files and then uses that aggregate to estimate the change's effect. Report the two-file subtotal under the named classifier and leave causal attribution open. No decision changes, since the draft already calls for a fresh measurement.
+- L1-F15 (minor): Local runners across all operating systems are described as using Linux values
+  Locus: Hosted time limits, lines 95–97 and 167–171
+  Rationale: The closing sentence conflates the Linux reference factor with the separate fact that hosted measurements do not cover local overload. Under the stated per-platform rule, an overloaded local Windows or macOS runner uses its platform value. No decision changes for local admission ownership.
+
+Authored partition:
+None. No authored partition applies to this call.
+
+Aggregate evidence:
+None. This is not an authored-partition aggregate call.
+
+Partition map:
+None. No partition map applies to this call.
+
+Attack the artifact against the rubric. Try to break it. Do not manufacture findings:
+if the artifact holds up, say that plainly and specifically.
+
+`withstood` records decision-relevant attention without a finding. It does not mean the
+artifact is correct, complete, or cleared. Include it only where the absence of a finding
+is informative; do not enumerate every touched region.
+
+Do not edit the target, assign dispositions, close conversations, or attest the result.
+Do not decide loop state, continuation, or authorization.
+
+Return exactly this report shape, as Markdown containing one YAML block:
+
+```yaml
+findings:
+  - title:      # one line
+    severity:   # critical | major | minor
+    locus:      # the specific passage, file, symbol, or diff region at issue
+    evidence:   # paths + source-grounded observations
+    rationale:  # why it breaks, or what two competent engineers would build differently; name the underlying cause
+    fails:      # supplied rubric item it fails, in the review's terms; none with its reason
+
+withstood:
+  - # decision-relevant claim or region examined with no finding to report
+
+verdict:        # one line keyed to the gate question
+```
+
+For each finding, include source-grounded evidence. The primary will verify every
+finding against source before acting on it.
+
+Do the work yourself; do not delegate it and do not consult an advisor. Write the report early to the path you were
+given and keep it current, so a stopped run still leaves findings. Write only under `review-probes/` and the report.
