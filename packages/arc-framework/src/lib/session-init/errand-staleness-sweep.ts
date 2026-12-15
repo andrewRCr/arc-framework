@@ -15,6 +15,7 @@
  */
 
 import { z } from "zod";
+import { localCalendarDate } from "../local-calendar-date.js";
 
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
 const CALENDAR_DAY_PATTERN = /^\d{4}-\d{2}-\d{2}$/u;
@@ -62,7 +63,7 @@ export interface RunErrandStalenessSweepOptions {
   entries: readonly DatedErrandEntry[];
   /** Age threshold in whole days; entries strictly older than this are flagged. */
   thresholdDays: number;
-  /** ISO-8601 reference time for age computation; defaults to now. */
+  /** ISO-8601 reference time, whose local calendar date entries are aged against; defaults to now */
   now?: string;
 }
 
@@ -79,13 +80,14 @@ export function runErrandStalenessSweep(
   options: RunErrandStalenessSweepOptions,
 ): ErrandStalenessSweepResult {
   const { entries, thresholdDays } = options;
-  const nowMs = Date.parse(options.now ?? new Date().toISOString());
+  // ages count local calendar days, the calendar the capture dates are stamped from
+  const todayMs = parseCreatedDayAtUtcMidnight(localCalendarDate(options.now === undefined ? new Date() : new Date(options.now)));
 
   const stale: StaleErrandReport[] = [];
   for (const { key, created } of entries) {
     const createdMs = parseCreatedDayAtUtcMidnight(created);
-    if (createdMs === null) continue;
-    const ageDays = Math.floor((nowMs - createdMs) / MS_PER_DAY);
+    if (createdMs === null || todayMs === null) continue;
+    const ageDays = Math.floor((todayMs - createdMs) / MS_PER_DAY);
     if (ageDays > thresholdDays) {
       stale.push({ slug: key, created, ageDays });
     }
