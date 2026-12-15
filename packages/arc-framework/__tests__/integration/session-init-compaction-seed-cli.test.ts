@@ -3,24 +3,21 @@ import { appendFile, mkdir, readFile, rename, unlink, writeFile } from "node:fs/
 import { dirname, join } from "node:path";
 import { expect, it, vi } from "vitest";
 import { resolveCompactionSeedPath } from "../../src/lib/compaction-seed/emitter.js";
-import type { GitExec } from "../../src/lib/git/exec.js";
 import type { StoreHandle } from "../../src/lib/store/create.js";
 import { moveReadStore } from "../helpers/store/move-read-store.js";
 import { failOnSessionWrites } from "../helpers/store/read-only-session-handle.js";
 import { readSessionCli, readSessionFixture } from "../helpers/store/read-session-cli.js";
-import { prepareIntegration, removeLocalHistory } from "../helpers/store/session-review-fixture.js";
-import { seed, success } from "../helpers/store/suite-tools.js";
+import { success } from "../helpers/store/suite-tools.js";
 
 const readOnlyHandle = failOnSessionWrites();
 
 const binding = vi.hoisted(() => ({
-  exec: undefined as ((exec: GitExec) => GitExec) | undefined,
   wrap: undefined as ((handle: StoreHandle) => StoreHandle) | undefined,
 }));
 vi.mock("../../src/lib/store/create.js", async importOriginal => {
   const original = await importOriginal<typeof import("../../src/lib/store/create.js")>();
   return { ...original, createStoreHandle: (ports: Parameters<typeof original.createStoreHandle>[0]) => {
-    const handle = original.createStoreHandle({ ...ports, exec: binding.exec?.(ports.exec) ?? ports.exec });
+    const handle = original.createStoreHandle(ports);
     return readOnlyHandle(binding.wrap?.(handle) ?? handle);
   } };
 });
@@ -83,50 +80,13 @@ it("refuses a move found during version retention and writes a seed on rerun", a
   } } });
   const output = await readSessionCli(f.root, args).finally(() => { binding.wrap = undefined; });
   expect(detected).toBe("store-moved");
-  await expectRefusalAndRerun(f, output, "location");
-});
-
-async function expectRefusalAndRerun(f: Awaited<ReturnType<typeof fixture>>, output: Awaited<ReturnType<typeof readSessionCli>>,
-  moved: "location" | "state") {
   expect.soft(output.exitCode).toBe(1);
   expect.soft(JSON.parse(output.stdout)).toMatchObject({ status: "refused", refusal: {
-    code: "store-moved", condition: expect.stringContaining(`${moved} moved`), remedy: { text: "Run the command again." },
+    code: "store-moved", condition: expect.stringContaining("location moved"), remedy: { text: "Run the command again." },
   } });
   await expect(readFile(f.seedPath, "utf8")).rejects.toMatchObject({ code: "ENOENT" });
   const rerun = await readSessionCli(f.root, args);
   expect(rerun.exitCode, rerun.stderr).toBe(0);
   expect(JSON.parse(rerun.stdout)).toMatchObject({ compactionSeedWrite: { status: "written" } });
   expect(await readSeed(f.seedPath)).toMatchObject({ stateVersion: expect.any(String) });
-}
-
-async function stageRemoteState(f: Awaited<ReturnType<typeof fixture>>) {
-  const ref = "refs/arc/user/test-user/personal";
-  const pending = "refs/pending/inbox";
-  const inbox = f.reference("personal/inbox");
-  await seed(f, inbox, "# User Inbox\n");
-  await f.exec("git", ["push", "origin", `${ref}:${pending}`]);
-  await f.exec("git", ["update-ref", "-d", ref]);
-  const remote = (await f.exec("git", ["remote", "get-url", "origin"])).stdout.trim();
-  const { stdout } = await f.exec("git", [`--git-dir=${remote}`, "rev-parse", pending]);
-  return async () => { await f.exec("git", [`--git-dir=${remote}`, "update-ref", ref, stdout.trim()]); };
-}
-
-it.each(["state", "location"] as const)("refuses %s movement during a history pull before writing a seed", async moved => {
-  const f = await fixture();
-  await prepareIntegration(f);
-  const history = await removeLocalHistory(f);
-  const move = moved === "state" ? await stageRemoteState(f) : async () => {
-    await moveReadStore(f.root, f.exec, "default");
-  };
-  let intercepted = false;
-  binding.exec = exec => async (command, argv, options) => {
-    if (!intercepted && argv.includes("fetch") && typeof options?.input === "string" && options.input.includes(history)) {
-      intercepted = true;
-      await move();
-    }
-    return exec(command, argv, options);
-  };
-  const output = await readSessionCli(f.root, args).finally(() => { binding.exec = undefined; });
-  expect(intercepted).toBe(true);
-  await expectRefusalAndRerun(f, output, moved);
 });

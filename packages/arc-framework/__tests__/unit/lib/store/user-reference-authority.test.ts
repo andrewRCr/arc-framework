@@ -1,6 +1,7 @@
 /** Store reference reconciliation enumerates aliases while lookup remains their resolver. */
 import { expect, it, vi } from "vitest";
 import { createLifecycleHarness, lifecycleSuccess } from "../../../helpers/store/lifecycle-harness.js";
+import { importRetiredAlias } from "../../../helpers/store/terminal-alias-harness.js";
 import { RecordReferenceSchema, OwnerIdentitySchema, recordReferences } from "../../../../src/lib/store/identity.js";
 import { analyzeUserReferenceAuthority, planUserReferenceReconcile, projectUserReferenceSessionResult } from "../../../../src/lib/user-reference-reconcile.js";
 import { UserReferenceReconcileSessionResultSchema } from "../../../../src/lib/user-reference-reconcile-schema.js";
@@ -88,19 +89,26 @@ it.each(["abandon", "decompose"] as const)("retains managed and prose former-nam
   const reused = projectUserReferenceSessionResult(await analyze(h.store), terminalSurfaces);
   expect(reused).toMatchObject({ status: "clean", plan: { edits: [], advisories: [] } });
 });
-it("refuses unavailable terminal former-name history and resumes its advisories after repair", async () => {
+it("keeps terminal former-name advisories when history is unavailable", async () => {
   const h = await renamed(); await retire(h, "abandon");
   const store = Object.create(h.store) as Store;
-  let repaired = false;
-  store.history = input => repaired ? h.store.history(input) : Promise.resolve({ status: "refused", refusal: {
+  store.history = async () => ({ status: "refused", refusal: {
     code: "namespace-corrupt", class: "terminal", namespace: "history", condition: "Terminal history unavailable.",
     remedy: { text: "Restore terminal history and retry reconciliation." } } });
-  expect(projectUserReferenceSessionResult(await analyze(store), terminalSurfaces)).toMatchObject({ status: "unavailable", plan: null,
-    recommendedPromptText: expect.stringContaining("Restore terminal history") });
-  repaired = true;
   expect(projectUserReferenceSessionResult(await analyze(store), terminalSurfaces)).toMatchObject({ status: "advisory", plan: { advisories: [
     expect.objectContaining({ subject: "former", kind: "terminal" }), expect.objectContaining({ subject: "former", kind: "terminal" }),
   ] } });
+});
+it("treats two retired generations with the same former and final names as one former-name target", async () => {
+  const h = await renamed();
+  await retire(h, "abandon");
+  await importRetiredAlias(h.store, "former", "current");
+
+  const authority = lifecycleSuccess(await acquireStoreUserReferenceAuthority(h.store));
+  expect(authority.records.filter(record => record.reference.kind === "lineage/transition")).toHaveLength(2);
+  expect(authority.transitions.filter(({ subject }) => subject === "former")).toEqual([
+    { subject: "former", outcome: { kind: "rename", targetSlug: "current" } },
+  ]);
 });
 it("refuses ambiguous terminal aliases until lookup establishes an explicit current generation", async () => {
   const h = await renamed(); await retire(h, "abandon");
@@ -110,6 +118,7 @@ it("refuses ambiguous terminal aliases until lookup establishes an explicit curr
   await retire(h, "abandon", "second");
   expect(projectUserReferenceSessionResult(await analyze(h.store), terminalSurfaces)).toMatchObject({ status: "unavailable", plan: null,
     recommendedPromptText: expect.stringMatching(/ambiguous.*terminal|terminal.*ambiguous/iu) });
-  await h.seedMeta("former");
+  const live = await h.seedMeta("former");
+  expect(lifecycleSuccess(await h.store.lookup({ kind: "slug", slug: live.reference.owner.name })).reference).toEqual(live.reference);
   expect(projectUserReferenceSessionResult(await analyze(h.store), terminalSurfaces)).toMatchObject({ status: "clean", plan: { advisories: [] } });
 });

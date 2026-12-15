@@ -136,7 +136,7 @@ describe.skipIf(process.platform !== "linux").sequential("store CLI counts", () 
     it(`${command} (${invocation.case})`, async () => {
       if (!fixture) throw new Error("Projection fixtures did not build");
       const small = await measureCase(fixture, invocation, { ...location, size: "small" });
-      const large = invocation.smallOnly ? undefined
+      const large = invocation.smallOnly && !invocation.sessionStart ? undefined
         : await measureCase(fixture, invocation, { ...location, size: "large" });
 
       if (small) expect.soft(compareStoreLatencyCounts(small, storeLatencyBounds, large?.gitStarts),

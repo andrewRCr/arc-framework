@@ -1,4 +1,4 @@
-/** A session probe that retries a review read when terminal lineage history is missing. */
+/** Claimed checkout and review fixtures for command-session reads. */
 import { join } from "node:path";
 import { expect } from "vitest";
 import { writeWorktreeMarker } from "../../../src/lib/git/worktree-marker.js";

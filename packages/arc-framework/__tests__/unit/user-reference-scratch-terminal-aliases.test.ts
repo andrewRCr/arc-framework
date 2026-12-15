@@ -1,4 +1,4 @@
-/** Terminal scratch aliases follow authenticated history without moving personal files. */
+/** Terminal scratch aliases follow authenticated lineage without moving personal files. */
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
@@ -69,13 +69,18 @@ it("withholds unavailable terminal lookup and retries after authority repair", a
   expect(await applyScratchReconcile(input)).toMatchObject({ moves: [], advisories: [{ path: h.path, reason: "ended" }] });
 });
 
-it("withholds conflicted terminal history and retries after explicit resolution", async () => {
+it("withholds conflicted terminal lineage and retries after explicit resolution", async () => {
   const h = await fixture(), remote = createMemoryRemote(); h.store.context.publication.remote = remote;
   const writer = new ReferenceBackend({ state: remote.state, registry: h.store.context.registry });
-  ok(await writer.write({ action: "put", reference: recordReferences["work-item/meta"](h.terminal.reference.owner), expected: null,
-    content: renderMetaFile("current", { owner: "andrew", state: "Active", currentWorkflow: "process-task-loop" }),
+  const current = recordReferences["work-item/meta"](h.terminal.reference.owner);
+  const former = RecordReferenceSchema.parse({ ...current, owner: { ...current.owner, name: "former" } });
+  const fields = { owner: "andrew", state: "Active", currentWorkflow: "process-task-loop" } as const;
+  ok(await writer.write({ action: "put", reference: former, expected: null, content: renderMetaFile("former", fields),
     placement: { kind: "active" }, links: { branches: [{ repository: "project", ref: "feat/current", linkedAs: "created", excluded: [] }] },
     provenance: { verb: "seed-lifecycle", lifecycleAction: "create" } }));
+  const prior = ok(await writer.read({ reference: former }));
+  ok(await writer.write({ ...recordPut(prior, { content: renderMetaFile("current", fields) }), reference: current,
+    provenance: { verb: "rename", lifecycleAction: "rename" } }));
   const exec = async () => { throw new Error("No checkout artifacts apply"); };
   const executor = buildExecutorContext({ cwd: "/absent", store: writer, io: { ...createUserIOContext(), exec },
     identity: "andrew", teamMode: false, internalTemplateDir: "/templates", projectId: async () => "project",
@@ -91,6 +96,7 @@ it("withholds conflicted terminal history and retries after explicit resolution"
     ok(await h.store.write({ action: "remove", reference, expected: conflict.version, resolves: [reference],
       provenance: { verb: "resolve", lifecycleAction: "resolve" } }));
   }
+  expect(ok(await h.store.read({ reference: h.terminal.reference })).aliases).toContain("former");
   expect(await applyScratchReconcile(h.input)).toMatchObject({ moves: [], advisories: [{ path: h.path, reason: "ended" }] });
   expect(await readFile(join(h.path, "idea"), "utf8")).toBe("Still wanted");
 });

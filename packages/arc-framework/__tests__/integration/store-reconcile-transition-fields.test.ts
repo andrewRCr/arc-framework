@@ -4,9 +4,11 @@ import { createRefStore, withRefReadSession } from "../../src/lib/store/create.j
 import { contentParseChannel, type ContentParseEvent } from "../../src/lib/store/diagnostics.js";
 import { RecordReferenceSchema } from "../../src/lib/store/identity.js";
 import { writeLineageRecord } from "../../src/lib/store/kinds/lineage/index.js";
+import { recordPut } from "../../src/lib/store/lifecycle-write.js";
 import { PRODUCTION_REGISTRATIONS } from "../../src/lib/store/kinds/registrations.js";
 import { createKindRegistry } from "../../src/lib/store/registry.js";
 import { expandStoredPath } from "../../src/lib/store/stored-path.js";
+import { acquireStoreUserReferenceAuthority } from "../../src/lib/store/user-reference-authority.js";
 import {
   createStoreReconcilePrepareContext, queryRetiredOriginDisposition, storeLineageEnumeration,
 } from "../../src/lib/work-unit/store-reconcile-context.js";
@@ -32,8 +34,7 @@ async function seedMeta(store: Store, name: string) {
     provenance: { verb: "test", lifecycleAction: "create" }, placement: { kind: "active" }, content: makeMetaFixture(name) }));
 }
 
-async function retireOrigin(store: Store, name: string) {
-  const retired = await seedMeta(store, name);
+async function retireOrigin(store: Store, retired: Awaited<ReturnType<typeof seedMeta>>) {
   const owner = retired.reference.owner;
   if (owner.type !== "work-item" || !owner.uid) throw new Error("Missing work item fixture UID");
   if (!retired.version) throw new Error("Missing work item fixture version");
@@ -51,7 +52,7 @@ it("reconciles with one parse per listed transition and no second content read",
   const written = await seedMeta(f.store, "current");
   const blobIds: string[] = [];
   for (const name of ["left", "right"]) {
-    const { reference } = await retireOrigin(f.store, name);
+    const { reference } = await retireOrigin(f.store, await seedMeta(f.store, name));
     const { ref, path } = expandStoredPath(reference);
     blobIds.push((await f.exec("git", ["rev-parse", `${ref}:${path}`])).stdout.trim());
   }
@@ -74,7 +75,7 @@ it("reconciles with one parse per listed transition and no second content read",
 
 it("reports corrupt lineage when a listing or exact UID read lacks parsed fields", async () => {
   const f = await createRefReadFixture();
-  const { origin, reference } = await retireOrigin(f.store, "origin");
+  const { origin, reference } = await retireOrigin(f.store, await seedMeta(f.store, "origin"));
   const { reference: dependent } = await seedMeta(f.store, "dependent");
   const registry = createKindRegistry(PRODUCTION_REGISTRATIONS);
   const store = createRefStore({ ...f.ports, registry: {
@@ -85,4 +86,26 @@ it("reports corrupt lineage when a listing or exact UID read lacks parsed fields
   const inventory = { enumeration: { status: "valid" as const, groups: [] }, aliases: new Map<string, readonly string[]>() };
   expect(success(await queryRetiredOriginDisposition(store, dependent.owner, inventory,
     { origin: origin.name, reference: origin, dependentSlug: dependent.owner.name }))).toEqual({ status: "namespace-corrupt" });
+});
+
+it("uses only the other name of a retired unit renamed away and back, even without its history", async () => {
+  const f = await createRefReadFixture();
+  const written = await seedMeta(f.store, "final-name");
+  let primary = success(await f.store.read({ reference: written.reference }));
+  for (const name of ["other-name", "final-name"]) {
+    const reference = RecordReferenceSchema.parse({ ...primary.reference, owner: { ...primary.reference.owner, name } });
+    success(await f.store.write({ ...recordPut(primary, { content: makeMetaFixture(name) }), reference,
+      provenance: { verb: "rename", lifecycleAction: "rename" } }));
+    primary = success(await f.store.read({ reference }));
+  }
+  const { origin, reference } = await retireOrigin(f.store, primary);
+  expect(success(await f.store.read({ reference })).aliases).toEqual(["final-name", "other-name"]);
+  await f.exec("git", ["update-ref", "-d", `refs/arc/history/work/${origin.uid}`]);
+
+  expect.soft(await storeLineageEnumeration(f.store)).toMatchObject({ status: "ok",
+    result: { aliases: new Map([["other-name", ["final-name"]]]) } });
+  expect(await acquireStoreUserReferenceAuthority(f.store)).toMatchObject({ status: "ok", result: { transitions: [
+    { subject: "final-name", outcome: { kind: "removed" } },
+    { subject: "other-name", outcome: { kind: "rename", targetSlug: "final-name" } },
+  ] } });
 });

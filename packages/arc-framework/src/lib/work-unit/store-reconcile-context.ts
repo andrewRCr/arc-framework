@@ -16,7 +16,7 @@ import type { CurrentWuReconcilePrepareContext } from "./side-effects/discharge-
 import { validateTransitionRecordEnumeration, type TransitionRecordEnumerationResult } from "./transition-record-enumeration.js";
 import { queryTransitionDisposition, type TransitionDispositionQuery, type TransitionDispositionQueryResult } from "./transition-disposition-query.js";
 import { readPairedReferenceOwners } from "./paired-reference-owners.js";
-import { readTerminalReferenceAliases } from "./terminal-reference-aliases.js";
+import { buildTerminalAliasMap } from "../store/terminal-alias-map.js";
 import type { ReachableReferenceTransition } from "./reference-reconcile.js";
 /** Every reported artifact path resolves only through its already-acquired record. */
 export interface StoreReconcilePreparation { primary: StoreRecord; context: CurrentWuReconcilePrepareContext; records: readonly StoreRecord[]; byPath: ReadonlyMap<string, StoreRecord> }
@@ -184,8 +184,7 @@ export async function storeLineageEnumeration(store: Store): Promise<StoreResult
     filename: `${record.reference.owner.name}.json`, record,
   })));
   if (enumeration.status !== "valid") return { status: "ok", result: { enumeration, aliases: new Map() } };
-  const aliases = await readTerminalReferenceAliases(store, listing.result.records);
-  return aliases.status === "refused" ? aliases : { status: "ok", result: { enumeration, aliases: aliases.result } };
+  return { status: "ok", result: { enumeration, aliases: buildTerminalAliasMap(listing.result.records) } };
 }
 
 /** Query a missing origin using authenticated identities, retaining any store refusal's repair evidence. */

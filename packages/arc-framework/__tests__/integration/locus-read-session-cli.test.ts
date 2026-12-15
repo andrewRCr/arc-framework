@@ -51,7 +51,7 @@ it("resolves identity once and reads one capture for the locus command", async (
   expect(tipListings(events)).toHaveLength(1);
 });
 
-it("pulls a sibling review's missing history and continues on the same store state", async () => {
+it("resolves a sibling's review without fetching missing history or moving the store version", async () => {
   const f = await readSessionFixture(), sibling = await prepareIntegration(f);
   const args = ["locus", "--json"];
   const history = await removeLocalHistory(f);
@@ -63,16 +63,8 @@ it("pulls a sibling review's missing history and continues on the same store sta
     expect.objectContaining({ subject: expect.objectContaining({ kind: "work-unit", key: sibling.name }), context: expect.objectContaining({ kind: "resolved", sessionType: "integration" }) }),
   ]) });
   const events = await readGitTrace(traceFile);
-  expect.soft(events.some(({ event, argv }) => event === "start" && argv?.includes("fetch")
-    && argv.includes("--stdin"))).toBe(true);
-  // The pull ends the first session, and one more opens over the pulled store.
-  const fetched = events.findIndex(({ event, argv }) => event === "start" && argv?.includes("fetch") && argv.includes("--stdin"));
-  const captures = tipListings(events).filter(({ argv }) => argv?.includes("--format=%(objectname) %(refname)")
-    && !argv.includes("--exclude=refs/arc/history/")).map(capture => events.indexOf(capture));
-  expect(fetched).toBeGreaterThan(-1);
-  expect(captures.filter(at => at < fetched)).not.toHaveLength(0);
-  expect(captures.filter(at => at > fetched)).toHaveLength(1);
-  expect((await f.exec("git", ["show-ref", "--verify", history])).stdout).toContain(history);
+  expect.soft(events.filter(({ event, argv }) => event === "start" && argv?.includes("fetch"))).toEqual([]);
+  await expect.soft(f.exec("git", ["show-ref", "--verify", "--quiet", history])).rejects.toMatchObject({ exitCode: 1 });
   expect(await f.settle()).toBe(version);
 });
 
