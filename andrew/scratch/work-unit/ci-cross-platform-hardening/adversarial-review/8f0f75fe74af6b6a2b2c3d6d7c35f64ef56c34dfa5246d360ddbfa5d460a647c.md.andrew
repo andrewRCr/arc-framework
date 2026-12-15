@@ -1,0 +1,114 @@
+findings:
+  - title: The landing inspection can miss an archived prepared-copy failure
+    severity: major
+    locus: review-input/notes-after.md lines 46–49 and 110–112, and review-input/tasks-after.md Task 5.7.b
+    evidence: >-
+      The notes select each shard's report from its latest job execution. Task 2.2 lines 168–181 and spec § 4
+      lines 189–195 also require earlier archived records. The shard action at
+      .github/actions/full-portability-shard/action.yml lines 64–69 names artifacts by execution attempt.
+      Windows shard 8 of run 48514273673 records a first-error limit followed by a failed prepared-copy removal
+      for candidate-lineage's operational-only re-attestation case. Windows shard 7 of 48028489830 records a
+      pass for the same case. These separate runs supply the outcomes for a modeled retry.
+    rationale: >-
+      The cause is using the latest job execution's report as the entire manual landing proof. With the measured
+      failure in an earlier archived record and a later pass, the check can still be green under D9. Reading
+      only the latest reports can clear the landing criterion despite the forbidden failure in the same run.
+      Use the latest job executions to establish shard coverage and inspect all required records for landing.
+      This costs reading the earlier archives when they exist. The supplied archives give no retry frequency.
+    fails: Closure of round 5 item 1 and propagation and completeness under Success Criterion 1.
+
+  - title: The raised-limit exception still lacks a joint recheck at removal
+    severity: major
+    locus: review-input/spec-after.md § 2 lines 141–149 and review-input/tasks-after.md Task 5.7.b
+    evidence: >-
+      Notes § Fix evidence step 4 now calls for reading both runs the same way. Spec § 2 still says the
+      raised-limit pass removes the entry, and Task 5.7.b calls that rule directly. The shared notes rule
+      budgets one metadata read. The checkout port in packages/arc-framework/src/scripts/portability-verdict.ts
+      lines 216–223 reads attempt metadata separately by run ID. The supplied reports show the same
+      operational-only candidate-lineage test with an ordinary TypeError in 48270535003 and a first-error
+      time limit in 48514273673.
+    rationale: >-
+      The cause is leaving the two-run eligibility decision implicit at the removal boundary. A reader
+      following Task 5.7.b and spec § 2 can refresh the raised-limit pass and rely on a timeout from a
+      superseded normal attempt. Revalidate both observations before committing the removal and reconsider
+      the exception on movement. This costs two run-metadata reads per pair and a fresh evidence read after
+      any rerun finishes. Proving-run rerun frequency is unmeasured.
+    fails: Closure of round 5 item 2 and propagation through the removal exception.
+
+  - title: The per-error proof permits a false unmatched entry
+    severity: major
+    locus: review-input/tasks-after.md Tasks 2.1 and 2.3, and review-input/spec-after.md § 2 lines 126–131
+    evidence: >-
+      The list permits distinct text entries on one task. The changed proof requires coverage by the named
+      entry. Its multiple-entry case uses two entries covering different errors. In Windows shard 6 of run
+      48514273673, a publication-spine.e2e test records an assertion followed by a prepared-copy removal
+      failure. Two valid entry texts, `Failed to remove` and `last error: EBUSY`, both match the removal
+      alone.
+    rationale: >-
+      The cause is a per-error proof that leaves legal overlapping matches untested. A classifier can stop at
+      the first match, pass the new table, and report the other entry as unmatched even though its text occurs
+      in the error. Section 2 uses that status to prompt an investigation before removal. Assert the error's
+      outcome and both entries' matching status in an overlap case.
+    fails: New failure and completeness of the classifier proof under Goal 2.
+
+  - title: The all-sites deadline proof includes a call with no captured output
+    severity: major
+    locus: review-input/tasks-after.md Task 1.2 lines 54–62 and Task 1.3.c lines 114–128
+    evidence: >-
+      Task 1.3.c includes every test helper that passes a timeout option. In
+      packages/arc-framework/__tests__/helpers/integration-temp-root.ts lines 22–42,
+      `selectIntegrationTempRoot` uses `execFileSync` with a timeout and ignored stdio. It falls back to the
+      OS temp root when the probe throws. The call runs during Vitest config loading at
+      packages/arc-framework/vitest.config.ts lines 33–39. The subprocess probe used the same child for both
+      stdio modes. When a descendant kept stderr open after exit 0, the piped call returned ETIMEDOUT with
+      status 0 at the deadline. The ignored-stdio call returned normally.
+    rationale: >-
+      The cause is requiring an open-output test at every timeout site regardless of its I/O contract. The
+      config probe has no captured-output branch to exercise. Adding pipes to satisfy the proof changes what
+      config startup waits for. Letting the timeout escape the selector changes whether Vitest can fall back.
+      State which sites need the open-output proof and preserve the config probe's fallback.
+    fails: Behavioral grounding and new failure in the expanded round 5 item 4 proof requirement.
+
+  - title: D8 ties product-only staffing to a fixture set that can disappear
+    severity: major
+    locus: review-input/spec-after.md § 8 lines 479–487 and 498–504, with Non-Goals lines 70–71
+    evidence: >-
+      Re-measure diagnoses each entry before forming the fixture sets. Section 8 moves a product defect's
+      entries to its capture and limits the Errand to test changes. D8 assigns guidance.ARC a set together
+      with any product capture its fix needs. The fixture supplies its own lock budgets in
+      packages/arc-framework/__tests__/integration/store-ref-push-listing.test.ts lines 43–71. The product
+      retakes a grown lock set in `capturePushListing` at
+      packages/arc-framework/src/lib/store/ref/push-listing.ts lines 19–30. Both layouts reported a 500 ms
+      lock refusal in Windows shard 14 of run 48270535003.
+    rationale: >-
+      The cause is attaching product staffing to fixture work. If re-measure diagnoses a production locking
+      defect and the test needs no change, a capture goes to ranking without a fixture set. One reader can
+      assign guidance.ARC at diagnosis and carry that assignment into ranking. Another can send the capture
+      to ranking unassigned because D8's condition names a set. Specify the product-only route and who owns
+      the runner assignment after ranking.
+    fails: Closure of round 5 item 5 and propagation of D8 through Goal 4's product boundary.
+
+  - title: The first-list window needs a binding on run selection
+    severity: minor
+    locus: review-input/notes-after.md lines 50–53 and review-input/tasks-after.md Task 3.3.d
+    evidence: >-
+      Task 3.3.d rebuilds the list on observable movement. The checkout port queries completed runs
+      separately from attempts at packages/arc-framework/src/scripts/portability-verdict.ts lines 216–225.
+      The query includes on-demand runs on main. The workflow supports both scheduled and manual dispatch
+      at .github/workflows/full-portability.yml lines 3–8. A new completion can displace a selected run
+      while all three selected attempts stay unchanged.
+    rationale: >-
+      The cause is using the same closure and frequency language for reruns and new completions. Binding
+      the action to the selected IDs and attempts addresses reruns of those IDs. A new completion needs a
+      selection cutoff or a condition on the eligible set at commit. Scheduled or on-demand runs can finish
+      in this window, and the overlap frequency is unmeasured. This is a correction for the plan and build
+      because Task 3.3.d already responds to observable newer completions.
+    fails: Closure of round 5 item 6 and behavioral grounding of the stated limit.
+
+withstood:
+  - A modeled check-only retry recovered all 23 shard reports by job execution attempt. The revised shared read preserves reports from untouched shards.
+  - The writer probe reproduced the ref writer's false timeout and the projection writer's late settlement after a clean exit with inherited stderr still open. Task 1.3.a now requires proof of the ordinary exit outcome for both writers in that condition.
+  - The per-error assertion catches round 5's later-only matcher defect by requiring the earlier error to be identified as red when only the later error matches.
+  - The landing read remains tied to the merge head across integration pushes and checkpoint retries. Hosted verification still has its own dispatch under DEV-RULES.PROJECT.
+
+verdict: Andrew, round 6 closes the writer early-exit and later-only classification findings. Material gaps remain in hosted evidence, helper proof, entry matching, and D8 routing. Independent runner at fold scope on 2e79aaaa37. No session files loaded.
