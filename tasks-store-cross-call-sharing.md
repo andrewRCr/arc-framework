@@ -531,12 +531,12 @@ _Exit criterion:_ In a unit's checkout, each session-start command starts the sa
 sizes with its pull included, and its median on hosted Linux at the small size is within 2 s. The primary checkout
 reports the stale personal references that the unit's checkout no longer does.
 
-### `[ ]` **4.1 Report personal references in the primary checkout only — § 5**
+### `[x]` **4.1 Report personal references in the primary checkout only — § 5**
 
 - _Goal:_ Session start in a unit's checkout reports on that unit, and a person still learns of stale names in their
   inbox, working memory and scratch folders whenever they open the primary, whether or not it holds a unit.
 
-    - `[ ]` **4.1.a Run the probe by checkout instead of by unit**
+    - `[x]` **4.1.a Run the probe by checkout instead of by unit**
         - `runSessionInitStatus` runs `userReferenceReconcile` where the user identity is known and the published
           worktree identity is `primary`, beside the other primary-only scans; the probe takes no input. Its store arm
           prepares with no `workUnit`, and its in-repository arm reads the inbox and working memory only.
@@ -544,13 +544,13 @@ reports the stale personal references that the unit's checkout no longer does.
           `session-init-user-reference-boundary.test.ts`, `user-reference-scratch-cli.test.ts` (integration),
           `session-init-remote-boundary.e2e.test.ts`, `wu-reconcile.e2e.test.ts` (e2e).
 
-    - `[ ]` **4.1.b Require the slot by the same rule**
+    - `[x]` **4.1.b Require the slot by the same rule**
         - `commands/status/schema.ts` requires the slot exactly where the identity is known and the checkout is the
           published primary, as it does `errandSweep`, `inboxState` and `pausedWork`. The three session-init wire
           fixtures follow: the slot leaves the active-resume and branch-gone envelopes and joins the orient one.
         - Tests: `user-reference-envelope.test.ts`, `session-envelope-schema.test.ts` (unit).
 
-    - `[ ]` **4.1.c Follow the slot in the agenda**
+    - `[x]` **4.1.c Follow the slot in the agenda**
         - The agenda needed no change: the primary's offers `user-references:apply` for its seeded inbox target, and a
           unit's agenda offers none while its reconcile still reports the renamed unit in the meta.
         - Tests: `store-session-personal-reconcile.e2e.test.ts` (e2e), `resume.test.ts` (unit).
