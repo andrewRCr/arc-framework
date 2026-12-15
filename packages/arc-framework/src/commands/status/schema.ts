@@ -566,6 +566,7 @@ const SessionInitProbeResultRuntimeSchema =
   for (const key of ["errandSweep", "inboxState", "pausedWork"] as const) {
     requireExactPresence(value, context, key, identityKnown && primaryCheckout);
   }
+  requireExactPresence(value, context, "userReferenceReconcile", identityKnown && primaryCheckout);
 
   requireExactPresence(value, context, "errandState", value.worktree.ok && value.active.ok);
   requireExactPresence(value, context, "currentWuReconcile", active?.resolution === "single");
@@ -585,12 +586,6 @@ const SessionInitProbeResultRuntimeSchema =
       message: "must match the owning design-unit subject",
     });
   }
-  requireExactPresence(
-    value,
-    context,
-    "userReferenceReconcile",
-    identityKnown && active?.resolution === "single",
-  );
   requireExactPresence(value, context, "workUnitState", rosterSuccessful);
   requireExactPresence(
     value,

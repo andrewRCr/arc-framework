@@ -560,10 +560,9 @@ export interface SessionInitProbes {
     context: SessionRemoteContext,
     input: { workUnitId: string },
   ) => Promise<DeliveryPositionView | null>;
-  /** Inspect permitted current-user surfaces against protection-aware base evidence. */
+  /** Inspect personal references against the transition authority. */
   userReferenceReconcile: (
     context: SessionRemoteContext,
-    input: { slug: string },
   ) => Promise<UserReferenceReconcileSessionResult>;
   /**
    * Physical-worktree detection (primary vs. linked). Local rev-parse only —

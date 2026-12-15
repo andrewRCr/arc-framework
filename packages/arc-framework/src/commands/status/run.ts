@@ -171,8 +171,8 @@ export async function runSessionInitStatus(
     ? worktreeIdentitySlot.value
     : { kind: "primary" };
 
-  // The scans across other checkouts, branches, and paused work are primary-only: a unit's or Errand's checkout
-  // reports on itself. They follow the published worktree identity, as the envelope's presence rules do, so a failed
+  // The scans across other checkouts, branches, paused work, and personal references are primary-only. They follow
+  // the published worktree identity, as the envelope's presence rules do, so a failed
   // worktreeIdentity probe runs them on its `{ kind: "primary" }` coerce rather than publishing an envelope that
   // omits slots its own identity requires.
   const primaryCheckout = worktree.ok && worktreeIdentity.kind === "primary";
@@ -275,12 +275,8 @@ export async function runSessionInitStatus(
         probes.currentWuReconcile({ slug: activeWuName, metaPath: activePath }))
       : undefined;
   const userReferenceReconcile =
-    active.ok
-    && active.value.resolution === "single"
-    && activeWuName !== null
-    && identity !== null
-      ? await remote.run("userReferenceReconcile", (context) =>
-        probes.userReferenceReconcile(context, { slug: activeWuName }))
+    identity !== null && primaryCheckout
+      ? await remote.run("userReferenceReconcile", probes.userReferenceReconcile)
       : undefined;
   // Two-stage orchestration seam. The eager `Promise.all` above is the first
   // stage. The expensive slots below are the second: the in-flight roster fires

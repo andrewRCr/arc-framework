@@ -44,7 +44,6 @@ import { readWorktreeMarker } from "../lib/git/worktree-marker.js";
 import { resolveWorktreePathsByBranchResult } from "../lib/git/worktree-roster.js";
 import { analyzeWorktreeSnapshot, readConfiguredUpstreamBranch } from "../lib/git/worktree-sync.js";
 import { createGitExec, createRawGitExec, readGitBlobBytes } from "../lib/io-context.js";
-import { SlugSchema } from "../lib/kernel/index.js";
 import { RECOVERY_RECENCY_DAYS, runBranchGoneRecovery } from "../lib/session-init/branch-gone-recovery.js";
 import { resolveCurrentHuskAdvisory } from "../lib/session-init/current-husk-advisory.js";
 import { validateStoreHuskEvidence } from "../lib/work-unit/store-retirement-husk.js";
@@ -555,8 +554,8 @@ export async function composeSessionInitStatus(
         ? withPausedCurrentWuActions(result, store, (await getOptionalDerivedFrame())?.active?.context ?? null) : result;
     },
     deliveryPosition: createSessionDeliveryPositionProbe(cwd, context.storeExec ?? exec, () => resolvedSettingsP),
-    userReferenceReconcile: async (context, { slug }) => {
-      if (operational !== null) return operational.userReferenceReconcile(slug);
+    userReferenceReconcile: async (context) => {
+      if (operational !== null) return operational.userReferenceReconcile();
       if (identity === null) throw new Error("User-reference probe requires an identity.");
       const resolved = await resolvedSettingsP;
       const surfaces = await userSurfacesFor(identity);
@@ -588,7 +587,6 @@ export async function composeSessionInitStatus(
             reason: "remote-not-required" as const,
             remoteEvidence: "not-applicable" as const,
           };
-      const sessionNotesPath = surfaces.sessionNotesPath(SlugSchema.parse(slug));
       return projectUserReferenceSessionResult(authority, {
         userInbox: {
           path: surfaces.identityGlobalDisplayPath("INBOX.USER.md"),
@@ -597,10 +595,6 @@ export async function composeSessionInitStatus(
         workingMemory: {
           path: surfaces.workingMemoryDisplayPath,
           content: await readWorkingMemoryFromStore(store, identity).catch(() => ""),
-        },
-        sessionNotes: {
-          path: sessionNotesPath,
-          content: await io.readFile(sessionNotesPath).catch(() => ""),
         },
       });
     },

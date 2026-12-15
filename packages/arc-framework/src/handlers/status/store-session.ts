@@ -47,9 +47,9 @@ export function createStoreSessionProbes(context: StoreSessionContext) {
   }))();
   return {
     getOracle,
-    userReferenceReconcile: async (workUnit: string) => {
+    userReferenceReconcile: async () => {
       if (context.identity === null) throw new Error("User-reference reconciliation requires an identity.");
-      const prepared = await createStoreUserReferencePrepareContext({ cwd: context.cwd, store: context.store, identity: context.identity, workUnit, revalidate: false });
+      const prepared = await createStoreUserReferencePrepareContext({ cwd: context.cwd, store: context.store, identity: context.identity, revalidate: false });
       if (prepared.status === "refused") return projectUserReferenceSessionResult({ status: "unavailable", ref: "store",
         reason: "state-unavailable", condition: prepared.refusal.condition, remedy: prepared.refusal.remedy, remoteEvidence: "not-applicable" },
         { userInbox: { path: "", content: "" } });

@@ -56,7 +56,7 @@ it("plans without writes, then replaces an empty destination from CLI-parsed --a
   }
 }, 30_000);
 
-it("executes session scratch actions in the linked checkout while preserving primary scratch", async () => {
+it("executes primary session scratch actions while preserving linked scratch", async () => {
   const cwd = await createTempRepo(), linked = join(cwd, "linked");
   onTestFinished(() => cleanupTempDir(cwd));
   const exec = makeGitExec(cwd);
@@ -76,9 +76,9 @@ it("executes session scratch actions in the linked checkout while preserving pri
     await writeFile(join(scratch(root, "former"), "idea"), root);
   }
   const stateVersion = lifecycleSuccess(await h.store.version()), head = (await exec("git", ["rev-parse", "HEAD"])).stdout;
-  const slot = await createStoreSessionProbes({ cwd: linked, store: h.store, exec: makeGitExec(linked), identity: "andrew",
-    readFrame: async () => null, readSettings: async () => ({}), readUserInbox: async () => "" }).userReferenceReconcile("current");
-  expect(slot).toMatchObject({ status: "pending", plan: { scratch: { moves: [{ from: scratch(linked, "former"), to: scratch(linked, "current") }] } } });
+  const slot = await createStoreSessionProbes({ cwd, store: h.store, exec, identity: "andrew",
+    readFrame: async () => null, readSettings: async () => ({}), readUserInbox: async () => "" }).userReferenceReconcile();
+  expect(slot).toMatchObject({ status: "pending", plan: { scratch: { moves: [{ from: scratch(cwd, "former"), to: scratch(cwd, "current") }] } } });
   const originalCwd = process.cwd(), originalExit = process.exitCode;
   let output = "";
   const stdout = vi.spyOn(process.stdout, "write").mockImplementation(chunk => { output += String(chunk); return true; });
@@ -91,10 +91,10 @@ it("executes session scratch actions in the linked checkout while preserving pri
       expect(process.exitCode).toBeUndefined();
     }
     expect(JSON.parse(output)).toMatchObject({ status: "applied" });
-    expect(await readFile(join(scratch(linked, "current"), "idea"), "utf8")).toBe(linked);
-    expect(await readdir(join(linked, ".arc/user/andrew/scratch/work-unit"))).toEqual(["current"]);
-    expect(await readFile(join(scratch(cwd, "former"), "idea"), "utf8")).toBe(cwd);
-    expect(await readdir(join(cwd, ".arc/user/andrew/scratch/work-unit"))).toEqual(["former"]);
+    expect(await readFile(join(scratch(cwd, "current"), "idea"), "utf8")).toBe(cwd);
+    expect(await readdir(join(cwd, ".arc/user/andrew/scratch/work-unit"))).toEqual(["current"]);
+    expect(await readFile(join(scratch(linked, "former"), "idea"), "utf8")).toBe(linked);
+    expect(await readdir(join(linked, ".arc/user/andrew/scratch/work-unit"))).toEqual(["former"]);
     expect(lifecycleSuccess(await h.store.version())).toBe(stateVersion);
     expect((await exec("git", ["rev-parse", "HEAD"])).stdout).toBe(head);
   } finally { binding.store = null; stdout.mockRestore(); process.chdir(originalCwd); process.exitCode = originalExit; }
