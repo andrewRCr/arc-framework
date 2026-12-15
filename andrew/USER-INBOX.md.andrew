@@ -4831,6 +4831,21 @@
 - _Approach:_ Accept the comma form in `arc task close` too (or make both verbs share one id-list parser).
 - _Captured during:_ `frontline-lane-removal`'s deferred batch (2026-12-14), as harness friction.
 
+### `[ ]` **Save unsaved edits and new files across an active-layout switch**
+- _Created:_ `2026-12-15`
+- _Id:_ `897b9a7a`
+
+- _Observation:_ Switching `layout.active` between nested and flat while the claimed work item's files hold an unsaved
+  edit, or a new file, leaves it unsaved. The next command's save step reads the files with the new layout before the
+  re-lay moves them: it refuses the edit with `projection.admission`, whose remedy does not say what to do, and keeps it
+  at its old path; the new file is not taken in. Reproduced with a throwaway test on 2026-12-14; behavior on `main`.
+
+- _Approach:_ read each file under the active layout the projection index records it was laid under, as the in-flight
+  grouping reads a checkout not yet re-laid under its old layout; test an edit and a new file across a nested-to-flat
+  switch, asserting the stored content, the file at its new path, and no old file or pending entry.
+
+- _Captured during:_ the `in-flight-by-kind` Errand's review (pass 1).
+
 ## Work Unit
 
 ### `[ ]` **Re-derive stub launch from ordinary lifecycle status**
