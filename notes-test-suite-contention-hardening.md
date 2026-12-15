@@ -52,8 +52,21 @@ The planning and review history of this design unit.
 - **Pass 1 of 2** (2026-12-15; `Class` `Heavy`): one fresh headless Codex pass through the host's review route on a
   disposable clone at `main` `6cbd97ad8e`, with the draft, meta, inbound list, the cohort's sibling records and the
   route-out neighbors' specs copied in. Same rubric as loop 1, with loop 1's findings as labeled context only.
-    - Kept files: prompt `adcc5ea5be6b0c207e42a83d6e784c433f69fd70325cb66cbdd56fe011d635ca.md`; reviewed versions:
-      draft `dd4b26a85f88efd0b4395428bfded451bb03ddddc57b522b63d3941d99d706c4.md`, meta
+    - 6 critical, 9 major, 3 minor in 718 s; all 18 verified against source, none refuted. F14 regraded from major to
+      minor: arc-homelab's backlog holds all four placement entries, and the finding recurs because arc-homelab is
+      outside the review clone. Recorded with `arc review adversarial record` (`draft-readiness`, record 2).
+    - Origins: F1 to F8, F10 to F12, F13 and F15 in the 2026-12-15 reshaping, which the author wrote from leans the
+      Owner approved in one turn; F6 and F7 in the author's own refinements; F3 in a success-signal rewrite the Owner
+      was not shown. F9, F14, F16 and F17 in the original draft. The measurement design drew most findings in both
+      loops' first looks.
+    - Approved (Owner, 3:04 pm CT, "ok, agreed"): return to shaping on which measurement mechanisms a generous hang
+      detector needs (F1 to F12), worked question by question; F9's `store-cross-call-sharing` sentence, F14 and F15
+      corrected in place; F16 to F18 cut; F13 left to the build; the original success signal restored, made checkable
+      (every night in order at its first attempt, a rerun night passed over). Fix check declined.
+    - Stop reason: `re-entered`.
+    - Kept files: prompt `adcc5ea5be6b0c207e42a83d6e784c433f69fd70325cb66cbdd56fe011d635ca.md` and report
+      `6d5f2f40e194d883dfd77dc697c5f6080d56a8d338b7b44267dc88304affa74a.md`; reviewed versions: draft
+      `dd4b26a85f88efd0b4395428bfded451bb03ddddc57b522b63d3941d99d706c4.md`, meta
       `40d828decc387728d6c108f4a64cf6861183e1cc6dac67bdbeb96c7b3c33cae5.md`, inbound
       `2d1e72fb7d9cb08cc13332a8da4f21b6a50beedc868995949109c03cab514a78.md`.
 
