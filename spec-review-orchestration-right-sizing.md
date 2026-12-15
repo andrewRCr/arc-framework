@@ -954,11 +954,11 @@ at the accepted head, with the accepted base an ancestor of the new one.
   project goes without is a read begun after the ask; where the adapter fails the request, a later hosted pass on that
   pull request can fail too, and the held pass ends by a local read or a stop. It needs a stop while a hosted request is
   pending and a pass requested before that request's review is posted, and is expected near never. Closing it needs a
-  provider that names the request in its review; the adapter's failure of every later request predates this unit, since
-  a push during an unanswered request meets it today. A review that reviewer leaves blocking the merge on the host is
-  the host's own verdict: it is shown before the merge (D2.12) and the stop does not clear it, so dismissing it, which
-  `arc review hosted dismiss` refuses while that reviewer has an unresolved thread (`dismissHostedReview`), or asking
-  for re-review is the Owner's direction.
+  provider that names the request in its review; the adapter's failure of later requests predates this unit, since a
+  push during an unanswered request meets it today. A review that reviewer leaves blocking the merge on the host is the
+  host's own verdict: it is shown before the merge (D2.12) and the stop does not clear it, so dismissing it, which `arc
+  review hosted dismiss` refuses while that reviewer has an unresolved thread (`dismissHostedReview`), or asking for
+  re-review is the Owner's direction.
 - It ends what review owes and not what was approved: fixes approved before or with the stop are still performed, unless
   the Owner withdraws them in the stop's ask.
 
