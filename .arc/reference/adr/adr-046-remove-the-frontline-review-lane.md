@@ -66,7 +66,10 @@ We will remove the frontline review lane, and nothing replaces it.
   writes anything. Each command reports the error under its own error code with one remedy: "This unit has frontline
   review work, and this ARC version has no frontline lane. Finish the unit, through its merge, on an ARC version that
   has the lane.", saying "Errand" for "unit" for an Errand. A checkpoint whose merge the host already completed records
-  its landing link and is not refused.
+  its landing link and is not refused. The stop covers records a build with the lane writes and acts on. A record
+  pairing fields no build pairs on its own, such as a standard request with a frontline ceiling or source, a standard
+  response whose approved set carries a frontline binding, or a version-one standard policy with a frontline action,
+  fails as invalid input where it is parsed.
 - **The merge checks for leftover work.** At the removal's merge, every live unit's stored records, the saved
   checkpoints and the clone's machine-local review state are read, replay tokens and saved boundary actions decoded, for
   frontline findings, approved frontline responses, saved frontline steps, tokens with a frontline part other than a
