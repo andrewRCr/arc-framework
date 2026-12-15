@@ -2453,6 +2453,43 @@ the same refs as the checkout, so the pull merges nothing.
   them when nothing moved would change which standing notices a pull reports, so that is a design of its own.
 - **At 200 units** the pull is 470 ms of the agenda's 1,081 ms, and removing its repeats would save about 50 ms.
 
+### Phase 6's hosted timings (2026-12-15)
+
+**Run `49538292999`**, the timing job alone (`portability_timing_only`) at `17c7da370f`. Each cell is the median of 11
+samples in ms, then the bound set from it: the median plus a third, rounded up, as the projection timing bounds were
+set. The two session-start commands' small-store Linux bounds are held at their 2 s bar, which the rule would pass
+(2,195 and 2,041).
+
+| Case                | Units | Linux bar |         Linux |          macOS |         Windows |
+| ------------------- | ----: | --------: | ------------: | -------------: | --------------: |
+| agenda              |   200 |     2,000 | 1,646 / 2,000 |  3,510 / 4,680 |   5,760 / 7,680 |
+| status session-init |   200 |     2,000 | 1,530 / 2,000 |  2,463 / 3,285 |   5,652 / 7,536 |
+| handoff             |   200 |     2,000 |   836 / 1,115 |    956 / 1,275 |   1,888 / 2,518 |
+| status              |   200 |     1,000 |     545 / 727 |      716 / 956 |   1,098 / 1,464 |
+| project             |   200 |     1,000 |     628 / 838 |      688 / 918 |   1,270 / 1,694 |
+| locus               |   200 |     1,000 |     647 / 863 |    838 / 1,118 |   1,373 / 1,831 |
+| inbox personal      |   200 |     1,000 |     382 / 510 |      453 / 604 |     863 / 1,151 |
+| inbox active        |   200 |     1,000 |     385 / 513 |      465 / 620 |     912 / 1,216 |
+| inbox project       |   200 |     1,000 |     372 / 497 |      456 / 609 |     877 / 1,169 |
+| agenda              | 2,000 |     2,000 | 6,925 / 9,234 | 9,202 / 12,270 | 14,146 / 18,862 |
+| status session-init | 2,000 |     2,000 | 6,487 / 8,650 | 9,285 / 12,380 | 13,770 / 18,360 |
+| handoff             | 2,000 |     2,000 | 2,336 / 3,116 |  2,254 / 3,006 |   3,929 / 5,239 |
+| status              | 2,000 |     1,000 | 1,900 / 2,533 |  2,169 / 2,893 |   2,925 / 3,900 |
+| project             | 2,000 |     1,000 | 2,473 / 3,298 |  2,314 / 3,086 |   3,698 / 4,931 |
+| locus               | 2,000 |     1,000 | 2,172 / 2,896 |  3,152 / 4,203 |   3,451 / 4,602 |
+| inbox personal      | 2,000 |     1,000 |     379 / 506 |      421 / 562 |     920 / 1,227 |
+| inbox active        | 2,000 |     1,000 |     579 / 773 |      662 / 884 |   1,116 / 1,488 |
+| inbox project       | 2,000 |     1,000 |     380 / 507 |      533 / 711 |     957 / 1,276 |
+| ten-file fan-out    |     — |       750 | 1,422 / 1,897 |  2,137 / 2,850 |   6,644 / 8,860 |
+
+- **The jobs:** Linux took 25 minutes, macOS 48 and Windows 116 of its 150. Windows' longest case was the large agenda
+  at 617 s of its 900 s limit.
+- **What failed:** only the ten-file fan-out, on Linux (1,422 against 750) and Windows (6,644 against 6,000), as in every
+  hosted run before it. Its row here is the measured bound that 6.R gives it. All 18 command cases passed with no bound.
+- **At 2,000 units on Linux** six commands miss their bar: the two session-start commands at 3.2 to 3.5 times the
+  bar, handoff at 2,336 ms, and `arc status`, `arc status --project` and `arc locus` at 1.9 to 2.5 s against 1 s.
+  Only the two session-start commands pull. A3 records the attribution.
+
 ## A1 — The fan-out's bound (2026-12-11)
 
 **Finding.** Tasks 1.5.a and 1.6 fail the timing file on a ten-file fan-out median over `tenFileFanOut` and run it on
