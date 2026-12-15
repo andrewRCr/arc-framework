@@ -1763,22 +1763,6 @@
 - _Hold rationale:_ deferred at the 2026-12-02 drain: a homeless atomic waiting for a queue; `project-manager.ARC` ranks
   the held pool (Owner, 2026-12-02).
 
-### `[ ]` **Name the obstructed lock path when a projection start times out on the exclude lock**
-
-- _Observation:_ `excludeRefusedMark` (`lib/store/projection/materialization.ts`) tells the person to make
-  `info/exclude` a regular file when the lock path is what is obstructed.
-
-- _Scope:_ after the window. Related: "Name the cause when acquiring Git's exclude lock times out".
-
-- _Captured during:_ `cutover-flip`'s verification, Task 7.1 (Owner, 10:54 am CT 2026-11-27, "Yes, agreed": capture,
-  no change before the window; finding D10); placed by `project-manager.ARC`.
-
-- _Hold:_ `true`
-- _Created:_ `2026-12-02`
-- _Id:_ `00734b64`
-- _Hold rationale:_ deferred at the 2026-12-02 drain: a homeless atomic waiting for a queue; `project-manager.ARC` ranks
-  the held pool (Owner, 2026-12-02).
-
 ### `[ ]` **Find why two `refresh-path-reuse.test.ts` cases time out at 30 s on hosted Windows**
 
 - _Observation:_ CI run 46029530780, attempt 1, portability shard 7: "keeps a new generation retryable when it arrives
