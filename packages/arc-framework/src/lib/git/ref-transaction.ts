@@ -3,6 +3,7 @@
 import type { GitExec, GitExecInput, GitExecOptions } from "./exec.js";
 import { GitProcessError, isCompletedGitFailure, isGitProcessError } from "./process-error.js";
 import { retryTornRefListing } from "./ref-listing.js";
+import type { GitRefUpdateSession } from "./ref-update-session.js";
 import { checkGitVersionFloor } from "./version-floor.js";
 
 /** One ref change whose old value must match, with null requiring absence. */
@@ -24,6 +25,7 @@ export interface RefTransactionPorts {
 /** Invocation controls shared by the transaction, observations, and version probe. */
 export interface RefTransactionOptions extends Pick<GitExecOptions, "cwd" | "signal"> {
   lockWaitMs?: number;
+  refUpdateSession?: GitRefUpdateSession;
 }
 
 /** Give ref writes and tracking fetches the same bounded lock wait in either ref format. */
@@ -47,7 +49,10 @@ export async function updateRefTransaction(
   try {
     await ports.execInput([
       ...gitRefLockArgs(options.lockWaitMs), "update-ref", "--no-deref", "--stdin",
-    ], ["start", ...commands, "prepare", "commit", ""].join("\n"), { ...execution, uninterruptible: true });
+    ], ["start", ...commands, "prepare", "commit", ""].join("\n"), {
+      ...execution, uninterruptible: true,
+      ...(options.refUpdateSession && { refUpdateSession: options.refUpdateSession }),
+    });
     return { status: "committed" };
   } catch (error) {
     if (!isCompletedGitFailure(error)) throw error;

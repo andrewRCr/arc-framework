@@ -6,6 +6,7 @@
  */
 
 import type { GitBatchReadScope } from "./batch-reader.js";
+import type { GitRefUpdateSession } from "./ref-update-session.js";
 import { isCompletedGitFailure, normalizeGitRejection } from "./process-error.js";
 import type { InteractionContext } from "../command-input/interaction-context.js";
 import { readFile, rename, rm, writeFile } from "node:fs/promises";
@@ -103,7 +104,10 @@ export async function resolveCheckoutGitDir(exec: GitExec, cwd: string): Promise
 export type GitExecInput = (
   args: string[],
   input: string,
-  options?: Pick<GitExecOptions, "cwd" | "objectAccess" | "signal" | "diagnosticLocale" | "uninterruptible">,
+  options?: Pick<GitExecOptions, "cwd" | "objectAccess" | "signal" | "diagnosticLocale" | "uninterruptible"> & {
+    /** Operation-owned process for consecutive ref transactions. */
+    refUpdateSession?: GitRefUpdateSession;
+  },
 ) => Promise<string>;
 
 /** Result from a byte-preserving Git invocation. */

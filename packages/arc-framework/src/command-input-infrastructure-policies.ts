@@ -29,6 +29,11 @@ const batchReadInteractionSite = declareInteractionSite(
   { ...rawGitSubprocessPolicy, subprocess: "explicit-stdin", mutationBoundary: "operation-scoped local object acquisition" },
 );
 
+const refUpdateInteractionSite = declareInteractionSite(
+  { file: "lib/git/ref-update-session.ts", kind: "subprocess", callee: "execa", occurrence: 1 },
+  { ...rawGitSubprocessPolicy, subprocess: "explicit-stdin", mutationBoundary: "operation-scoped ref transactions" },
+);
+
 const hostedGhSubprocessPolicy = {
   acquisition: "subprocess" as const,
   schemaOwnership: "none" as const,
@@ -177,6 +182,7 @@ export const infrastructureCommandInputPolicyDeclarations = [{
 }, ...["store conflict", "store migrate", "store remote", "store repair-review-roots"].map((commandPath) => ({
   commandPath, aliases: [], sites: [
     batchReadInteractionSite,
+    refUpdateInteractionSite,
     ...([1, 3] as const).map((occurrence) => declareInteractionSite(
       { file: "lib/git/process-executor.ts", kind: "subprocess", callee: "execa", occurrence },
       { ...terminalSubprocessPolicy, mutationBoundary: "explicit ref-store transport" },
@@ -191,6 +197,7 @@ export const infrastructureCommandInputPolicyDeclarations = [{
   aliases: [],
   sites: [
     batchReadInteractionSite,
+    refUpdateInteractionSite,
     declareInteractionSite(
       { file: "lib/git/process-executor.ts", kind: "subprocess", callee: "execa", occurrence: 2 },
       rawGitSubprocessPolicy,
