@@ -16,3 +16,22 @@
   route the rest; anything that widens the charter is a scope call for the Owner.
 - _Captured during:_ `project-manager.ARC`, the host-strictness audit, 2026-12-14.
 
+### `[ ]` **Let the fix-check round recommendation stop on findings that only add one more member to a hand-written list**
+- _Shapes:_ `§ D2.13 — Reading a planning review's counts`
+- _Created:_ `2026-12-15`
+- _Id:_ `896c87cd`
+- _Routed from:_ personal (andrew) § Work Unit
+
+- _Observation:_ In `cutover-notes-removal`'s task-list review, fix-check rounds did not converge on hand-written lists
+  and procedures. Pass 1 ran 15 rounds on Task 6.3's cleanup procedure, and pass 2's held-code boundary drew findings in
+  six looks running, each round finding the next missing member or unhandled Git state. `adversarial-review` recommends
+  another round after any verified material fix, and its sustained non-convergence rule reaches the Owner only once one
+  cause recurs across three looks. What converged was stating the boundary by an existing rule (spec § 4) with the
+  census completing its list, or turning procedure branches into run-time stops for the owner.
+
+- _Approach:_ in the exit gate, treat a material finding that adds one member to a list a stated rule and a census
+  already govern as fixed by pointing at the rule, and recommend stopping rather than another round.
+
+
+- _Captured during:_ `cutover-notes-removal` generate-tasks, 2026-12-01 to 2026-12-03.
+
