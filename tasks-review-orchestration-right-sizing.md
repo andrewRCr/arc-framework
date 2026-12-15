@@ -650,9 +650,9 @@ are still in place.
 
 ### `[ ]` **3.4 Criteria marks across a fix, a moved head and an amended design — D1.2, D1.13**
 
-- _Goal:_ The author re-marks every criterion, each a mark and one evidence pointer, exactly where the design calls for
-  it, each re-marking witnessed by a new launch, and an amended design part at a fixed head voids exactly the marks
-  and criteria-read results that read its old text.
+- _Goal:_ The author re-marks every criterion, each a mark, one evidence pointer and any named deviation, exactly where
+  the design calls for it, each re-marking witnessed by a new launch, and an amended design part at a fixed head voids
+  exactly the marks and criteria-read results that read its old text.
 
     - `[ ]` **3.4.a Re-marking at a moved head**
         - Build `test-first` (one behavior at a time):
