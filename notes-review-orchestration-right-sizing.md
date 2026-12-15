@@ -1759,8 +1759,6 @@ Routing across units is planning work and stays out of the task list.
   symbols hold at source (`checkLocalAttestDisclosure`, `aggregateChecks`, `earlierRequestGenerationsSettled`). Four
   corrections folded: D1.11 names the CodeRabbit adapter, D2.8's "only exit" holds only where no local source can run,
   D1.18's clause is reworded, and D1.13's re-marking carries the named deviation D2.11 reads.
-- **Pass record:** written after the fix check, so it carries the round's set and the stop reason; it binds the same
-  stored versions, since nothing is saved before Finalize.
 - **Fix check, launched 12:20 pm CT** on the 12:07 pm CT approval: one fresh reader, Codex gpt-6.2-sol (xhigh),
   headless on the push-disabled clone at `45bf8f9f3a`, given pass 2's kept versions and the settled ones. Settled
   versions kept under `tasks-pass-2-fix-check/kept/`: the task list sha256
@@ -1794,6 +1792,10 @@ Routing across units is planning work and stays out of the task list.
 - **Stop reason:** owner-accepted. Pass 2 reported `cap-exhausted` with new-design folds; the Owner ended the loop with
   this one fix-check round settled and no further round, and declined the return to shaping, so the round's repairs
   go to the post-settle reread unattacked.
+- **Pass record:** `review/adversarial-pass`, activity `task-generation`, number 2, version
+  `sha256:e3598f8706370ab190dc8ac16cda1b90b50d405f21a89acb8a8a6ea9098da9f9`, written after the fix check so it carries
+  the round's set and the stop reason; it binds the same stored versions, since nothing is saved before Finalize.
+  Rubric digest over the same three files at `45bf8f9f3a`.
 
 ## From the draft
 
