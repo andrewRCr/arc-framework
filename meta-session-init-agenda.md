@@ -4,7 +4,7 @@
 | --------- | --------- | ---------- | --------- | ------------ |
 | `Shipped` | `andrew`  | [none]     | `Heavy`   | `P1`         |
 
-- **Cohort:** `agent-context-optimization`
+- **Cohort:** `instruction-discipline`
 - **Depends On:** [none]
 
 - **Origin:** [internal]
