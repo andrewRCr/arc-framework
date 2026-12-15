@@ -560,12 +560,10 @@ reports the stale personal references that the unit's checkout no longer does.
 - _Goal:_ However many units qualify, in-flight work, paused work and materializable work learn which checkout holds
   each from one worktree listing.
 
-    - `createStoreSessionProbes` gives `createLocusPorts` one `CheckoutObservation` for the command. The scans that § 7
-      lists as keeping theirs are unchanged.
-    - Build `test-first` (one behavior at a time):
-        - with several units in flight and several paused, those callers start one `git worktree list` between them
-        - each names the same holder that it names today
-        - a listing that fails is reported by each caller as today
+    - `createStoreSessionProbes` makes one `CheckoutObservation` and gives it to `createLocusPorts`, so in-flight,
+      paused and materializable work share one listing, a failed one included; the other scans keep theirs. With five
+      units held, session start's added `git worktree list` starts fell from ten to one.
+    - Tests: `session-init-checkout-observation.test.ts` (integration).
 
 ### `[ ]` **4.3 Skip incoming refs whose tips are equal — § 6**
 
