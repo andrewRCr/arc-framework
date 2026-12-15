@@ -204,6 +204,180 @@ merge base and build commits. The verification run and the landing's run are mar
   key.
 - **Second update:** does not list the file, which keeps its bytes and stays outside the manifest and pristine store.
 
+## Mentions of the lane left in source and tests
+
+At `984953f440` (2026-12-14), every file under `packages/arc-framework/src` and `__tests__` that mentions
+`frontline` or `coderabbit-cli`, case-insensitive, by the category that keeps it. A file is listed once, under the
+category of most of its mentions; a test belongs to the category it exercises. A tolerant shared schema with a
+standard-only live form beside it (the ceiling override, the hosted request, the reduction projection) is listed as a
+stored reader.
+
+**Source** (66 files under `src`):
+
+- Stored readers and saved continuations (spec § 3, § 7), 29:
+
+  `lib/store/kinds/review/README.md`, `lib/store/kinds/review/decision/README.md`,
+  `lib/store/kinds/review/decision/schema.ts`, `lib/store/kinds/review/evidence/composed-record.ts`,
+  `lib/store/kinds/review/evidence/result-check.ts`, `lib/store/kinds/review/evidence/validation.ts`,
+  `lib/store/kinds/review/outcome/README.md`, `lib/store/kinds/review/outcome/result.ts`,
+  `lib/store/kinds/review/outcome/schema.ts`, `lib/store/kinds/review/outcome/validation.ts`,
+  `lib/store/kinds/review/stored-frontline.ts`, `scripts/review-gate/core/advisory-records.ts`,
+  `scripts/review-gate/core/disposition-records.ts`, `scripts/review-gate/core/in-flight-state-schema.ts`,
+  `scripts/review-gate/core/lane-attempt-validation.ts`,
+  `scripts/review-gate/core/lane-progress-state-validation.ts`,
+  `scripts/review-gate/core/operation-state-schema.ts`, `scripts/review-gate/core/response-plan-schema.ts`,
+  `scripts/review-gate/core/review-source-reference.ts`, `scripts/review-gate/core/schema-inventory.ts`,
+  `scripts/review-gate/lane-progress-conditional.ts`, `scripts/review-gate/policy/earlier-review-applicability.ts`,
+  `scripts/review-gate/policy/hosted-reservation-support.ts`,
+  `scripts/review-gate/policy/integration-boundary-locus-shared.ts`,
+  `scripts/review-gate/policy/integration-boundary-policy-schema.ts`,
+  `scripts/review-gate/policy/local-review-coverage-selection.ts`,
+  `scripts/review-gate/policy/review-ceiling-override.ts`, `scripts/review-gate/policy/review-policy-driver.ts`,
+  `scripts/review-gate/policy/review-source-eligibility.ts`
+
+- Strict live input, 1:
+
+  `scripts/review-gate/policy/review-source-id.ts`
+
+- The flag `frontlineActive`, 7:
+
+  `scripts/review-gate/policy/hosted-reservation-admission.ts`,
+  `scripts/review-gate/policy/pre-publication-request.ts`,
+  `scripts/review-gate/policy/review-execution-admission.ts`,
+  `scripts/review-gate/runtime/hosted-terminal-policy.ts`,
+  `scripts/review-gate/runtime/local-prepare-composition.ts`,
+  `scripts/review-gate/runtime/native-review-approval.ts`, `scripts/review-gate/status-errand.ts`
+
+- Readable routing reasons, 2:
+
+  `scripts/review-gate/policy/routing-reason-facts.ts`, `scripts/review-gate/policy/routing-schema.ts`
+
+- The shared error, 25:
+
+  `handlers/delivery-execution.ts`, `handlers/integration.ts`, `handlers/lifecycle-delivery-review.ts`,
+  `handlers/review-handler-errors.ts`, `handlers/review.ts`, `lib/delivery/review-fix-continuation.ts`,
+  `lib/delivery/review-fix.ts`, `lib/store/attest-publication.ts`, `lib/store/kinds/review/access-shared.ts`,
+  `lib/store/kinds/review/evidence-root-selection/loader.ts`, `lib/store/native-refusal.ts`,
+  `lib/store/review-refusal-vehicle.ts`, `lib/store/review-root-repair.ts`,
+  `scripts/integration/lineage-review-composition.ts`, `scripts/integration/merge-composition.ts`,
+  `scripts/integration/merge.ts`, `scripts/review-gate/hosts/local/review-result-reader.ts`,
+  `scripts/review-gate/hosts/local/stored-result-reader.ts`, `scripts/review-gate/lane-progress-supersession.ts`,
+  `scripts/review-gate/policy/candidate-review-fix-continuation.ts`,
+  `scripts/review-gate/runtime/lane-read-composition.ts`, `scripts/review-gate/runtime/reduce-command.ts`,
+  `scripts/review-gate/runtime/reduce-invocation.ts`, `scripts/review-gate/runtime/respond-command.ts`,
+  `scripts/review-gate/runtime/source-invocation.ts`
+
+- The dropped token part, 2:
+
+  `handlers/review-pre-publication-replay.ts`, `scripts/review-gate/policy/pre-publication-replay.ts`
+
+**Tests** (119 files under `__tests__`):
+
+- Stored readers and saved continuations (spec § 3, § 7), 65:
+
+  `fixtures/review-evidence.ts`, `fixtures/review-outcome.ts`, `fixtures/review-response-policy.ts`,
+  `fixtures/stored-frontline/checkpoints.ts`, `fixtures/stored-frontline/evidence.ts`,
+  `fixtures/stored-frontline/operations.ts`, `fixtures/stored-frontline/outcomes-and-decisions.ts`,
+  `helpers/production-schema-ids.ts`, `helpers/store/competing-review-roots.ts`,
+  `helpers/store/seed-review-outcome.ts`, `integration/command-surface-documentation.test.ts`,
+  `integration/lifecycle-review-project-identity.test.ts`, `integration/review-lane-read.test.ts`,
+  `integration/review-policy-native-context.test.ts`, `integration/review-status-base-movement.test.ts`,
+  `integration/status-boundary-native.test.ts`, `integration/store-errand-review.test.ts`,
+  `integration/store-hosted-review-checkpoint.test.ts`, `integration/store-local-review-publication.test.ts`,
+  `unit/delivery/review-fix-continuation.test.ts`, `unit/lib/store/kinds/review/decision/check.test.ts`,
+  `unit/lib/store/kinds/review/decision/key.test.ts`, `unit/lib/store/kinds/review/decision/schema.test.ts`,
+  `unit/lib/store/kinds/review/decision/stored-frontline.test.ts`,
+  `unit/lib/store/kinds/review/evidence/composed-record.test.ts`,
+  `unit/lib/store/kinds/review/evidence/result-check.test.ts`,
+  `unit/lib/store/kinds/review/evidence/schema.test.ts`,
+  `unit/lib/store/kinds/review/evidence/stored-frontline.test.ts`,
+  `unit/lib/store/kinds/review/family-access.test.ts`,
+  `unit/lib/store/kinds/review/integration-boundary/parser.test.ts`,
+  `unit/lib/store/kinds/review/integration-boundary/readiness.test.ts`,
+  `unit/lib/store/kinds/review/outcome/access.test.ts`, `unit/lib/store/kinds/review/outcome/bindings.test.ts`,
+  `unit/lib/store/kinds/review/outcome/check.test.ts`, `unit/lib/store/kinds/review/outcome/counts.test.ts`,
+  `unit/lib/store/kinds/review/outcome/identity.test.ts`, `unit/lib/store/kinds/review/outcome/result.test.ts`,
+  `unit/lib/store/kinds/review/outcome/schema.test.ts`, `unit/lib/store/kinds/review/outcome/settlement.test.ts`,
+  `unit/lib/store/kinds/review/outcome/stored-frontline.test.ts`,
+  `unit/lib/store/kinds/review/stored-frontline-fixtures.test.ts`,
+  `unit/scripts/integration/checkpoint-store.test.ts`, `unit/scripts/integration/settlement-plan.test.ts`,
+  `unit/scripts/review-gate/core/advisory-records.test.ts`,
+  `unit/scripts/review-gate/core/in-flight-state-schema.test.ts`,
+  `unit/scripts/review-gate/core/lane-progress-state-validation.test.ts`,
+  `unit/scripts/review-gate/core/operation-state-schema.test.ts`,
+  `unit/scripts/review-gate/core/review-source-reference.test.ts`,
+  `unit/scripts/review-gate/hosts/local/in-flight-state-store-composition.test.ts`,
+  `unit/scripts/review-gate/hosts/local/in-flight-state-store.test.ts`,
+  `unit/scripts/review-gate/lane-read.test.ts`, `unit/scripts/review-gate/policy/earlier-review-attempts.test.ts`,
+  `unit/scripts/review-gate/policy/pre-publication-procedure.test.ts`,
+  `unit/scripts/review-gate/policy/pre-publication-request.test.ts`,
+  `unit/scripts/review-gate/policy/published-boundary-actions.test.ts`,
+  `unit/scripts/review-gate/policy/review-policy-evidence.test.ts`,
+  `unit/scripts/review-gate/review-schema-registration.test.ts`,
+  `unit/scripts/review-gate/review-semantic-schemas.test.ts`,
+  `unit/scripts/review-gate/runtime/continuation-reference-errors.test.ts`,
+  `unit/scripts/review-gate/runtime/local-prepare-singleton.test.ts`,
+  `unit/scripts/review-gate/runtime/native-extra-pass.test.ts`,
+  `unit/scripts/review-gate/runtime/native-policy-grants.test.ts`,
+  `unit/scripts/review-gate/runtime/respond-command-policy-replay.test.ts`,
+  `unit/scripts/review-gate/runtime/respond-command.test.ts`, `unit/work-unit/verbs/publish-store-native.test.ts`
+
+- Strict live input, 10:
+
+  `e2e/schema.e2e.test.ts`, `unit/kernel/review-command-schema-surfaces.test.ts`,
+  `unit/scripts/review-gate/live-request-schemas.test.ts`,
+  `unit/scripts/review-gate/policy/approval-policy-binding.test.ts`,
+  `unit/scripts/review-gate/policy/coverage-required-terminus.test.ts`,
+  `unit/scripts/review-gate/policy/review-next-pass-binding.test.ts`,
+  `unit/scripts/review-gate/policy/review-policy-driver.test.ts`,
+  `unit/scripts/review-gate/runtime/native-conditional-admission.test.ts`,
+  `unit/scripts/review-gate/runtime/native-conditional-withdrawal.test.ts`,
+  `unit/scripts/review-gate/runtime/respond-extra-pass-reach.test.ts`
+
+- The flag `frontlineActive`, 22:
+
+  `fixtures/local-review-continuation.ts`, `fixtures/respond-command.ts`,
+  `integration/candidate-response-head-continuation.test.ts`, `integration/review-fan-out-lifecycle.test.ts`,
+  `integration/review-project-identity.test.ts`, `integration/review-status-errand-fallback.test.ts`,
+  `integration/review-status-errand.test.ts`, `unit/handlers/review-producer-reference.test.ts`,
+  `unit/handlers/review-source-selection.test.ts`, `unit/handlers/review-terminal-attempt.test.ts`,
+  `unit/scripts/review-gate/hosted/coderabbit-rate-limit.test.ts`,
+  `unit/scripts/review-gate/hosted/request.test.ts`, `unit/scripts/review-gate/hosts/local/record-stores.test.ts`,
+  `unit/scripts/review-gate/policy/local-review-coverage-selection.test.ts`,
+  `unit/scripts/review-gate/policy/pre-publication-procedure-boundary-v2.test.ts`,
+  `unit/scripts/review-gate/policy/review-policy-driver-fix-check-successor.test.ts`,
+  `unit/scripts/review-gate/review-retained-contracts.test.ts`,
+  `unit/scripts/review-gate/runtime/local-prepare-member.test.ts`,
+  `unit/scripts/review-gate/runtime/local-prepare-target-recovery.test.ts`,
+  `unit/scripts/review-gate/runtime/native-review-approval.test.ts`,
+  `unit/scripts/review-gate/runtime/native-review-successor.test.ts`,
+  `unit/scripts/review-gate/runtime/review-policy-remedy.test.ts`
+
+- Readable routing reasons, 3:
+
+  `unit/scripts/review-gate/core/pre-publication-remedy.test.ts`,
+  `unit/scripts/review-gate/policy/routing-reason-facts.test.ts`,
+  `unit/scripts/review-gate/policy/routing-totality.test.ts`
+
+- The shared error, 14:
+
+  `integration/attest-design-export-native.test.ts`, `integration/integration-landing-link-native.test.ts`,
+  `integration/native-lineage-review.test.ts`, `integration/review-frontline-native-response.test.ts`,
+  `integration/review-terminal-attempt-input.test.ts`, `integration/store-ref-review-root-repair-cli.test.ts`,
+  `integration/store-ref-review-root-selection-snapshot.test.ts`,
+  `integration/store-ref-review-root-selection.test.ts`, `unit/handlers/review-frontline-refusal.test.ts`,
+  `unit/handlers/review-terminal-attempt-frontline.test.ts`,
+  `unit/scripts/integration/merge.test.ts`,
+  `unit/scripts/review-gate/hosts/local/stored-result-reader-frontline.test.ts`,
+  `unit/scripts/review-gate/lane-progress-history.test.ts`,
+  `unit/scripts/review-gate/policy/candidate-review-fix-continuation.test.ts`
+
+- The dropped token part, 5:
+
+  `fixtures/stored-frontline/boundaries-and-replay.ts`, `unit/handlers/review-pre-publication-replay.test.ts`,
+  `unit/handlers/review-pre-publication-store.test.ts`, `unit/handlers/review.test.ts`,
+  `unit/scripts/review-gate/policy/pre-publication-replay.test.ts`
+
 ## Task list review
 
 `Heavy`, cap 2, fold verification on. Each pass's brief, report and the versions it reviewed are kept beside each other,
