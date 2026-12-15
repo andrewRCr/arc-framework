@@ -802,33 +802,6 @@
 
 - _Captured during:_ the Errand `windows-locus-path-spelling` (Owner-approved capture, 2026-11-16).
 
-### `[ ]` **Name the frontline commands' file-argument form in the workflows and their retry remedy**
-
-- _Hold:_ `true`
-- _Created:_ `2026-11-16`
-- _Id:_ `a5e9c39e`
-- _Hold rationale:_ waits for `cutover-flip` to land: its diff rewrites `run-errand.md` and `prepare-work-unit.md`
-  (2026-11-16 drain).
-
-- _Observation:_ ARC's workflows have agents run `arc review frontline resolve -` and `arc review frontline run -`
-  (`run-errand.md`, `prepare-work-unit.md`, `code-review.md`; the `frontline-explicit-retry` remedy repeats it), so an
-  agent pipes the request in with `- < <file>`. Codex never matches a command with redirection against its allow
-  rules, so the run stays sandboxed even where `npx arc` is allowed. There, CodeRabbit's executable probe (`coderabbit
-  --version`) fails writing its log under `~/.coderabbit/logs`, and the run is stored as `unexpected-adapter-failure`.
-  Since the 11-12 host rule to escalate only after a refusal, every Codex frontline run here has failed that way first
-  (five in the errands session, one in `projection-worktrees`).
-
-- _Approach:_ name the file-argument form (`arc review frontline run <file>`) in the workflow prose and the
-  `frontline-explicit-retry` remedy text, since harness allow rules can match it. The durable-failure half, recording a
-  failed provider-executable probe as not started, went to `review-source-authority` (2026-11-16 drain). Host-side
-  mitigations, 2026-11-13: the escalation rule now asks for the file-argument form, and a `~/.coderabbit` write grant
-  went to dotfiles-ai.
-
-- _Evidence:_ `~/dev/agents/arc-framework/runs/inbox/frontline-sandbox-retry-2026-11-13/` — the stored failed run,
-  `codex execpolicy check` for both forms, Codex's rule-matching text, the run timeline and the sandbox tests.
-
-- _Captured during:_ the project manager's look at Codex's CodeRabbit retries (Owner-approved capture, 2026-11-13).
-
 ### `[ ]` **Keep aside-copy paths within Windows' path limit, so teardown can remove a checkout that holds one**
 
 - _Hold:_ `true`
