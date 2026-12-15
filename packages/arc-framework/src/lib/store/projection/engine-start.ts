@@ -3,7 +3,7 @@ import { isDeepStrictEqual } from "node:util";
 import { createHistoryMemo } from "./base-recovery.js";
 import { readProjectionConfiguration } from "./configuration.js";
 import { guardedProjectionRoots } from "./ignore-guard.js";
-import { commitProjectionIndex, type HeldProjectionIndexRead } from "./index-file.js";
+import { commitProjectionIndex } from "./index-file.js";
 import { sweepAsideFolder, writableUnder, type SweepResult } from "./sweep.js";
 import { launchProjectionStart, projectionStartEligible, type ProjectionWalkObservation } from "./start-observations.js";
 import { writeBackProjectionFiles } from "./engine-files.js";
@@ -20,24 +20,12 @@ import { resolveProjectionActor } from "./engine-actor.js";
 import { materializeProjectionRoot } from "./materialization.js";
 import { reconcileProjectionHandoffs } from "./ownership-handoff.js";
 import type { ProjectionRefreshRequest } from "./refresh.js";
-import type { FileStat, ProjectionIndex, RefusedMark } from "./index-schema.js";
+import type { FileStat, ProjectionIndex } from "./index-schema.js";
 import { recordProjectionSweep } from "./end-work.js";
 import { projectionTimingNow, recordProjectionTiming, reportProjectionTripwires } from "./timings.js";
-import { groupNamedWorkItemMark, holdsGroupNamedWorkItem } from "./ungrouped-in-flight.js";
 
 /** The writable command input retains its original rendering source beside any history-retry wrapper. */
 export interface ProjectionStartInput extends ProjectionCommandInput { readonly source: import("./record-source.js").ProjectionSource }
-
-type StartLay = { readonly kind: "in-place"; readonly index: ProjectionIndex }
-  | { readonly kind: "afresh"; readonly recovered: Pick<ProjectionIndex, "withheldCopies"> | undefined }
-  | { readonly kind: "refused"; readonly mark: RefusedMark };
-
-/** Lay afresh over an unusable index, and, when asked, over one whose in-flight folders cannot be re-laid in place. */
-function startLay(disk: HeldProjectionIndexRead, rebuild: boolean): StartLay {
-  if (disk.kind === "unusable") return { kind: "afresh", recovered: disk.header };
-  if (!holdsGroupNamedWorkItem(disk.index)) return { kind: "in-place", index: disk.index };
-  return rebuild ? { kind: "afresh", recovered: disk.index } : { kind: "refused", mark: groupNamedWorkItemMark() };
-}
 
 /** Start independent reads together, drain them all, then sweep and take in files under the lease. */
 export async function startUnderLease(input: ProjectionStartInput, ports: ProjectionEnginePorts,
@@ -63,20 +51,18 @@ export async function startUnderLease(input: ProjectionStartInput, ports: Projec
     reportProjectionLinks([...sharedWalk.links, ...personalWalk.links]);
     await session.step();
     if (saved.status === "refused") return { kind: "refused", mark: { reason: saved.refusal.condition, remedy: saved.refusal.remedy } };
-    const lay = startLay(disk, input.rebuildProjection === true);
-    if (lay.kind === "refused") return lay;
     await bindResolution(input, disk.kind === "index" ? disk.index : null);
     state.history ??= createHistoryMemo(input.store);
     root = await bindProjectionRoot({ ...input, ports, location, configuration: config, session, unsent, register: true,
       history: state.history, actor: await resolveProjectionActor(ports, location, config.identity.identity),
       links: [...sharedWalk.links, ...personalWalk.links] });
-    if (lay.kind === "afresh") {
+    if (disk.kind === "unusable") {
       const rebuilt = await materializeProjectionRoot({ root, source: input.source, configuration: config, version: saved.result,
-        index: null, recovered: lay.recovered, startTiming: startedAt, reportedLinks: [...sharedWalk.links, ...personalWalk.links] });
+        index: null, recovered: disk.header, startTiming: startedAt, reportedLinks: [...sharedWalk.links, ...personalWalk.links] });
       return rebuilt.kind === "refused" ? { kind: "refused", mark: rebuilt.mark }
         : { kind: "ready", version: saved.result, discovered: root.discovered };
     }
-    let index = await reconcileProjectionLinks(root, lay.index);
+    let index = await reconcileProjectionLinks(root, disk.index);
     const beforeSweep = index;
     const swept = await sweepAsideFolder({ location, checkout: input.checkout, index, format: config.objectFormat,
       blockedByLink: root.blockedByLink,
@@ -95,7 +81,7 @@ export async function startUnderLease(input: ProjectionStartInput, ports: Projec
     if (swept.index !== null) {
       index = await reconcileProjectionHandoffs(root, swept.index);
       await recheckProjectionResolution(root, index, state.resolution);
-      const observations = reusableStartStats({ original: lay.index, beforeSweep, index, swept, walks: [sharedWalk, personalWalk] });
+      const observations = reusableStartStats({ original: disk.index, beforeSweep, index, swept, walks: [sharedWalk, personalWalk] });
       index = await writeBackProjectionFiles(root, index, [...new Set([...files, ...recovered])].sort(), observations);
     }
     index = await resolveNewlyProjectedSubject(root, await updateProjection(root, { source: input.source, version: saved.result, index,

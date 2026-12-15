@@ -114,8 +114,8 @@ it("keeps completed cohort and Errand-only ties ambiguous", async () => {
   const h = createLifecycleHarness();
   const meta = await archive(h, await h.seedMeta("shared"));
   const document = await cohort(h, "shared", true);
-  const first = await errand(h, "errands"), second = await errand(h, "errands");
-  for (const [slug, candidates] of [["shared", [meta.reference, document]], ["errands", [first.reference, second.reference]]] as const) {
+  const first = await errand(h, "errand-only"), second = await errand(h, "errand-only");
+  for (const [slug, candidates] of [["shared", [meta.reference, document]], ["errand-only", [first.reference, second.reference]]] as const) {
     expect(await h.store.lookup({ kind: "slug", slug: SlugSchema.parse(slug) })).toMatchObject({ status: "refused",
       refusal: { code: "ambiguous-match", tie: { liveness: "completed", name: "current" }, candidates: expect.arrayContaining([...candidates]) } });
   }
