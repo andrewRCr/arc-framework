@@ -144,7 +144,8 @@ This unit's own design.
   upload, and the dispatch plans its jobs for the worst case, the sum of the capped limits of the cases each job runs,
   splitting a file by case where one file would not fit. Every job so finishes, and the JSON report each job already
   writes is the run's record.
-    - A case that passes is slow, and this unit derives its class from its duration.
+    - A case that passes is slow, and its duration is one sample, provisional like any other: the nightlies at its
+      new limit add more (3:21 pm CT).
     - A case that fails an assertion is an ordinary failure. It is not sized, and goes to `ci-cross-platform-hardening`
       as it would today.
     - A case ended by a timer is a hang, a defect (3:13 pm CT 2026-12-15): its failure carries
@@ -156,7 +157,9 @@ This unit's own design.
       week of 2026-12-15; this unit's spec and step 1 do not wait for it.
     - A case whose result is unclear, or whose job ended without its report, is inconclusive: it runs once more
       before it is sized or routed.
-    - A hang goes to `ci-cross-platform-hardening`'s inbound list while that unit is open, to its per-file Errand queue
+    - A case still running at its capped lifted limit is unresolved at the cap, not proven hung: no source establishes
+      that tenfold, or one run, settles it (3:21 pm CT). It goes with its logs, for investigation, as a hang under
+      `ci-cross-platform-hardening`'s § 9: to that unit's inbound list while it is open, to its per-file Errand queue
       after it lands, and to a personal capture that `project-manager.ARC` ranks after its verification Errand closes.
       `local-vitest-related`'s 13 cases, which end at exactly 90 s on Windows every night where macOS runs them in
       about 8 s, are the likely first; they stay here until that run.
@@ -167,16 +170,23 @@ This unit's own design.
   default, `ERRAND_TIMEOUT_MS` and `CASE_TIMEOUT_MS`). `runScript`'s 10 s ends some of the integrity script's cases
   on Windows every night, where macOS takes about 3 s. `nestedRunLimit`'s Windows ×3 folds into the
   derived factor.
-    - A helper's limit and a per-test hook's limit follow the case they run in, whose duration already covers them
-      (Vitest's case duration runs from `beforeEach` through `afterEach`, `runTest` in `@vitest/runner`). A helper's
-      default ends just inside the running case's limit, which it reads at run time (`getCurrentTest()` in
-      `@vitest/runner` returns the running case, whose `timeout` is its resolved limit). So a hung child is stopped,
-      and its timer named, while the case can still clean up, and the many helper call sites do not change. A call
-      site that passes its own limit names a class, as does a helper called from a suite-level hook, where no case
-      runs. A per-test hook declared once for the cases it wraps takes the class of the slowest of them.
-    - A suite-level hook (`beforeAll`, `afterAll`) runs outside any case's duration, so its class comes from its own
-      measured duration in each shard's record (below). `markdown-file-lint`'s setup hook ends at 10 s on Windows every
-      night with no measured time today.
+    - Inside a case, a helper has no limit of its own by default: the case's limit is the hang detector (Owner,
+      3:21 pm CT 2026-12-15), as Playwright's action and navigation limits default to none within the test's limit.
+      The helper passes the case's abort signal to its child (the test context's `signal`, which `@vitest/runner`
+      4.1.12 aborts when the case times out, through `abortIfTimeout`), so the child stops when the case's limit fires
+      and none outlives its case, and it reports which child it stopped. This also ends today's early stops of healthy
+      calls, such as `runScript`'s 10 s on the integrity script's Windows cases.
+    - A helper names a class at its call site only where it wants an earlier, named stop, or where no case runs: a
+      suite-level hook, or a separate worker process, which the parent passes its class. Two limits that must keep
+      their order, such as `race-worker.ts`'s 30 s barrier wait against `true-race.ts`'s 20 s ready wait, take named
+      classes in that order, which the common factor preserves.
+    - A per-test hook runs inside each case's duration (Vitest's case duration runs from `beforeEach` through
+      `afterEach`, `runTest` in `@vitest/runner`); one declared once for the cases it wraps takes the class of the
+      slowest of them.
+    - Every suite-level hook (`beforeAll`, `afterAll`) takes one generous hook class, set in the first derivation's
+      reviewed diff, since Vitest cannot time individual suite hooks (it reports one batched start and end per hook
+      list, without timestamps). A hook whose setup is legitimately heavy may name a higher class at its declaration.
+      `markdown-file-lint`'s setup hook, which ends at 10 s on Windows every night, so gains headroom.
     - A limit that is the behavior a test checks keeps its literal value and is never lifted, as in
       `anchored-sequence.e2e`, which gives a step 2 s, holds the child for 12 s and requires the timed-out result
       within 9 s. It is marked with the lint rule's disable comment and its reason, the existing ESLint mechanism;
@@ -212,10 +222,14 @@ This unit's own design.
   check reads only Windows and macOS, its report matcher ignores a Linux artifact, its verification keeps its own
   `ci.yml` Linux dispatches, and whichever unit lands second merges, the two diffs meeting in the workflow contract
   tests (`duration-layout-workflow.test.ts`, `review-gate-workflows.test.ts`).
-- **The derivation reads each case's passing runs** (Owner, 3:08 pm CT 2026-12-15, replacing the 2:33 pm CT rule that
-  counted only whole nights, under which no night counted while other failures remained). Every passing run of a case in
-  a nightly's per-case JSON report, on any of the three platforms, is a sample of that case. A failure, a skip or a file
-  that did not load contributes nothing, so another case's failure never discards a measurement. A case that never
+- **The derivation reads each case's passing runs and timeouts** (Owner, 3:08 pm CT 2026-12-15, replacing the 2:33 pm
+  CT rule that counted only whole nights, under which no night counted while other failures remained; timeouts added
+  3:21 pm CT). Every passing run of a case in a nightly's per-case JSON report, on any of the three platforms, is a
+  sample of that case. A run that ended at its time limit is a sample of at least that limit: it shows the case took
+  longer, and leaving it out would select away the slow tail the limit must cover, as for a case that passes on some
+  nights and times out on others. A failure of any other kind, a skip or a file that did not load contributes nothing,
+  so another case's failure never discards a measurement. A case's class never comes down while it has a timeout among
+  the nights a derivation reads. A case that never
   passes at its current limit, such as one that times out every night, takes its sample from the lifted run. A class
   goes up on a single sample that needs it, and comes down only once several nights' samples allow it (how many is one
   of the fit's named settings), so thin history never lowers a limit. A case renamed between nights starts a new
@@ -269,9 +283,10 @@ This unit's own design.
 
 Reopened by loop 2's first pass (Owner, 3:04 pm CT 2026-12-15), for reshaping question by question: which measurement
 mechanisms a generous hang detector needs. The § Decided bullets this reaches stand as written until reshaped: the fit's
-settings, every declared limit taking a class, and a declaration that registers many cases. Settled so far: what the
-derivation reads (§ Decided, 3:08 pm CT), what the lifted run lifts (3:11 pm CT) and how its failures become hangs
-(3:13 pm CT); no record beyond the existing JSON reports remains, so none needs an ADR disposition.
+settings and a declaration that registers many cases. Settled so far: what the derivation reads (§ Decided, 3:08 pm
+and 3:21 pm CT), what the lifted run lifts (3:11 pm CT), how its failures become hangs (3:13 pm and 3:21 pm CT), and
+limits outside a case (3:21 pm CT); no record beyond the existing JSON reports remains, so none needs an ADR
+disposition.
 
 The numbers come from the measurement in the build: the class values and factors, the
 defaults of the fit's five named settings (approved in the first derivation's reviewed diff), the re-derivation
