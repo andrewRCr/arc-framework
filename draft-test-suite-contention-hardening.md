@@ -90,8 +90,8 @@ This unit's own design.
       percentile of its cases' ratios (fitting rules, Owner, 3:38 pm CT 2026-12-15): a case's ratio is its slowest
       passing duration on that platform over its slowest passing duration on Linux, across the nights read, taken only
       for a case that passed on both and whose Linux duration is above a floor, since a tiny denominator makes a wild
-      ratio (the 2026-12-09 measurement used 2 s). Linux's per-case durations come from the nightly's Linux leg
-      (below).
+      ratio (the 2026-12-09 Windows-to-macOS measurement left out cases under 2 s on macOS). Linux's per-case durations
+      come from the nightly's Linux leg (below).
     - A case's class is the smallest whose value, times each platform's factor, covers that platform's slowest sample
       with the margin, checked on every platform, so the tail of ratios the percentile leaves out lands in a higher
       class instead of raising the factor for everyone. A case with no Linux duration is sized on its other platforms
