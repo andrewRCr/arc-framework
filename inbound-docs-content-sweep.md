@@ -229,3 +229,17 @@
 
 - _Captured during:_ `local-review-default` draft-design, design review pass 1, 2026-12-08.
 
+### `[ ]` **Split the sweep by area at its draft, and run the areas in parallel to hold 01-31**
+- _Shapes:_ `the draft's scope and its plan: the areas, their order and what each needs from the others`
+- _Created:_ `2026-12-15`
+- _Id:_ `c58d99c2`
+
+- _Observation:_ the Owner decided (2026-12-15, 9:38 am CT, "docs-content-sweep - split and in parallel, agreed", at
+  `project-manager.HL`'s first portfolio read) that this unit splits by area at its draft and the areas run in
+  parallel. As one unit it is a provisional XL of 25 attended hours or more starting mid-January, and a busy unit
+  moves 13 to 15 hours a week, so it would end around 01-31, the date it sets, or later if it grows.
+- _Approach:_ the draft names the areas (its "Major change areas to sweep" is a start) and what each shares with the
+  others, such as voice, terms and cross-links, and each area becomes a planned member, sized in the portfolio's
+  buckets. The mid-January start is unchanged.
+- _Captured during:_ `project-manager.ARC`, relaying `project-manager.HL`'s portfolio read, 2026-12-15.
+
