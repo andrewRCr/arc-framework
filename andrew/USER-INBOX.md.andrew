@@ -964,23 +964,6 @@
 
 - _Captured during:_ the Errand `e2e-pty-windows-path` (Owner-approved capture, 2026-11-17).
 
-### `[ ]` **Claim io-context's ref-verification launch under the command that reaches it**
-- _Hold:_ `true`
-- _Created:_ `2026-12-02`
-- _Id:_ `a367c399`
-- _Hold rationale:_ deferred at the 2026-12-02 drain: a homeless atomic waiting for a queue; `project-manager.ARC` ranks
-  the held pool (Owner, 2026-12-02).
-
-- _Observation:_ the command-input inventory (`command-input-infrastructure-policies.ts`) claims `lib/io-context.ts`'s
-  only process launch, the `git update-ref --stdin` in `prepareGitRefVerification`, under `sync`, which never reaches
-  it; only `park` does (`handlePark` in `handlers/lifecycle.ts`). The inventory checks only that each site is claimed
-  somewhere, so the misplaced claim passes.
-
-- _Approach:_ move the claim to `park`, with the stdin policy that fits a ref update fed on standard input.
-
-- _Captured during:_ Errand `dev-build-rebuild-on-stale`, while classifying the stale-build guard's own launches
-  (2026-11-17).
-
 ### `[ ]` **Rerun a dev command whose loaded bundle is no longer the published one**
 - _Hold:_ `true`
 - _Created:_ `2026-12-02`
