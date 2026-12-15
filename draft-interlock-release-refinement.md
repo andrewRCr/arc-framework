@@ -301,8 +301,7 @@ their respective domains:
   deduplication principle. Not an interlock concern per se, but surfaced during this plan's
   rule-spread audit. The principle governs how interlock work gets documented (operational
   decision tree at tier-0/1; rationale at tier-2).
-- **`plan-documentation-surface-routing.md`** — new sibling (cohort: `instruction-discipline`
-  post-planning-kickoff rename). Shares edit surfaces with this plan: DEV-RULES.ARC § Commit
+- **`plan-documentation-surface-routing.md`** — new sibling in `instruction-discipline`. Shares edit surfaces with this plan: DEV-RULES.ARC § Commit
   Discipline, `process-task-loop.md`, `arc-commit/SKILL.md`, CLAUDE.md / AGENTS.md. The doc-side
   fixes for the approval-provenance gap recurrence (process-task-loop bright-line, arc-commit
   antipattern naming, CLAUDE.md guardrail) coordinate with that WU's salience-callout lobe.
