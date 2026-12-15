@@ -307,7 +307,7 @@ At `de9cdc5180` (2026-12-15), every file under `packages/arc-framework/src` and 
 category of most of its mentions; a test belongs to the category it exercises. A tolerant shared schema with a
 standard-only live form beside it (the ceiling override, the hosted request) is listed as a stored reader.
 
-**Source** (64 files under `src`):
+**Source** (65 files under `src`):
 
 - Stored readers and saved continuations (spec § 3, § 7), 26:
 
@@ -342,10 +342,10 @@ standard-only live form beside it (the ceiling override, the hosted request) is 
 
   `scripts/review-gate/policy/routing-reason-facts.ts`, `scripts/review-gate/policy/routing-schema.ts`
 
-- The shared error, 26:
+- The shared error, 27:
 
   `handlers/delivery-execution.ts`, `handlers/integration.ts`, `handlers/lifecycle-delivery-review.ts`,
-  `handlers/review-handler-errors.ts`, `handlers/review.ts`, `lib/delivery/review-fix-continuation.ts`,
+  `handlers/review-handler-errors.ts`, `handlers/review-handler.ts`, `handlers/review.ts`, `lib/delivery/review-fix-continuation.ts`,
   `lib/delivery/review-fix.ts`, `lib/store/attest-publication.ts`, `lib/store/kinds/review/access-shared.ts`,
   `lib/store/kinds/review/evidence-root-selection/loader.ts`, `lib/store/native-refusal.ts`,
   `lib/store/review-refusal-vehicle.ts`, `lib/store/review-root-repair.ts`, `scripts/integration/checkpoint.ts`,
