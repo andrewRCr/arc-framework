@@ -1621,6 +1621,32 @@ Routing across units is planning work and stays out of the task list.
 - **Inbound, 7:55 am CT:** the drain added `896c87cd` (a fix-check round that only adds a member to a list a rule
   governs) and `2018e794` (a pending local review visible to another clone), routed after this stage's entry check;
   both wait for activation's inbound pass.
+- **The project manager's read,** asked at 8:08 am CT: at 8:13 am CT, skip round 8; corrected at 8:36 am CT, after two
+  independent headless reads of the plan (one against the charter, one of the loop; its synthesis sits in the shared
+  run folder for this check-in), to run one counted round 8 over round 7's edits, then move to current `main` and run
+  pass 2. Material causes per look, grouped by cause: 11, 9, 4, 4, 2, 1, 2, 2. Its points, each checked at source by the
+  author: X2 needs a stated limit, with ARC promising a new request and not a second evaluation; the late-finding cut
+  needs its loss recorded; a clean full Errand may gain a publication ask; SC21 forces only about a 7% cut; Task 7.6
+  walks no full Errand; both merge verbs void an approval when base moves while a host refusal or currentness
+  requirement is classified (`base-moved` in `merge.ts` and `errand-merge.ts`), against D1.7. The strictness sweep is
+  covered: every other stricter-than-host case the charter read found is homed in `host-policy-evidence`, the Codex
+  queue or `local-review-default`, and `eb55ffd7`'s sorting stands.
+- **The Owner, 9:28 am CT, "yes - agreed as proposed":**
+    - Round 7's edits finished: X2's stated limit in D1.11, and the late-finding cut in the spec's out-of-scope list
+      with its loss and route back.
+    - Round 8, counted, over round 7's edits and these two; its reader derives each changed rule from the diff and
+      follows it through every caller, with the Owner's rulings given as stated limits.
+    - Spec amendments, applied while round 8 runs and read by pass 2: a clean full Errand's change gate releases its
+      publication, so it asks twice; three new success criteria (that count, no step rechecking what a command
+      validated, no forced run of a check whose inputs passed); a full Errand run in Task 7.6; and Task 3.1 covering
+      both merge verbs' classification branches.
+    - Then the checkout moves to current `main` and pass 2 launches.
+- **Applied (round 7's edits):** D1.11 and the out-of-scope list. One correction while applying, found by the author
+  checking the text against source: X2's limit holds for the Codex adapter only; the CodeRabbit adapter bounds each
+  request by the next command and refuses one made before an earlier request settled (`nextRequestBoundary`), so there
+  the new request fails as `provider-request-generation-overlap`. D1.11 and Task 3.3's test say so.
+- **Spec review of those edits** (the author): grounded in `observeSince`, `nextRequestBoundary` and `observeHandle`;
+  agrees with D1.9 and D1.12. Clean.
 
 ## From the draft
 
