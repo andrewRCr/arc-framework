@@ -85,3 +85,19 @@
   mutation outcomes and host-required currency as stops.
 - _Captured during:_ `project-manager.ARC`, the host-strictness audit, 2026-12-14.
 
+### `[ ]` **Leave the base move during refusal classification to `review-orchestration-right-sizing` (narrows `fcf559e4`)**
+- _Shapes:_ `the branch-rules and merge-state reads, and when a merge approval is voided`
+- _Created:_ `2026-12-15`
+- _Id:_ `83afd2f1`
+
+- _Observation:_ `fcf559e4`'s third case, a base move while a host refusal or currency requirement is being classified
+  voiding an unchanged head's merge approval (`drift-reconcile` in `mergeIntegration`, `base-moved` in `mergeErrand`),
+  is now `review-orchestration-right-sizing`'s: its spec's D1.7 and Task 3.1 have both merge commands observe again
+  there instead of voiding (the Owner, 2026-12-15, 9:28 am CT, "yes - agreed as proposed", in that unit's session).
+  Building it here as well would change the same code twice.
+- _Approach:_ at this unit's planning pass, take that case and `fcf559e4`'s "reobserve rather than void after a refusal
+  on an earlier base" out of scope, and read the behavior as right-sizing lands it. `fcf559e4`'s other cases (the
+  merge-method fingerprint, an optional check ending the wait, test-merge metadata and the 256-commit scan, recoverable
+  failures) and `0fdbe3aa` stay here. If right-sizing drops the change before it lands, the case returns here.
+- _Captured during:_ `project-manager.ARC`, routing right-sizing's amendment, 2026-12-15.
+
