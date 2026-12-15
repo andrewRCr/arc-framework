@@ -193,6 +193,17 @@ merge base and build commits. The verification run and the landing's run are mar
   local outcomes in `cf71d44e` whose receipts carry the newer build's `disclosure` member), none changed or refused by
   one build alone; in-flight 275, saved checkpoint 13; 131 adversarial passes apart.
 
+### `arc update` keeps a customized copy of the retired method (2026-12-14)
+
+- **Setup:** a scratch project initialized from the merge base's package, its manifest holding
+  `code-review-frontline.md` as a managed `Configurable` entry with its pristine baseline, and an installed copy
+  customized (`active: true` and a project note; 2,996 bytes). Then `arc update` from the branch's package, twice, with
+  a commit between.
+- **First update:** lists `.arc/system/methods/code-review-frontline.md` under "Removed from framework but kept for
+  review (may contain your changes)" and keeps its bytes (SHA-256 unchanged); the manifest and pristine store drop the
+  key.
+- **Second update:** does not list the file, which keeps its bytes and stays outside the manifest and pristine store.
+
 ## Task list review
 
 `Heavy`, cap 2, fold verification on. Each pass's brief, report and the versions it reviewed are kept beside each other,
