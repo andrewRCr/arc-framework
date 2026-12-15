@@ -1485,8 +1485,8 @@ under 39,000 bytes.
     - `[ ]` **7.3.b The review model and its rounds**
         - `review-model`: fix reads, the lane's end, the recurrence count beside § Trend, and § Successor passes on
           reading a planning review's counts (cut-back, a bar that does not scale, counts read by origin).
-        - `adversarial-review`'s recommendation for fix-check rounds: a finding that only adds a member to a list a
-          stated rule and a census govern is fixed by pointing at the rule, and the recommendation is to stop.
+        - `adversarial-review` § Fold verification: a finding that only adds a member to a list a stated rule
+          governs is fixed by naming the rule or completing the list from it, and the recommendation is to stop.
         - `review-triage` (one ask, fix reads under the review terms), `review-response` (no verification scope per
           fix, a fix that grows) and `disposition-report` (the next look and the ceiling choice).
         - `review-triage` and `planning-review` already carry the findings rule and how an accepted or
