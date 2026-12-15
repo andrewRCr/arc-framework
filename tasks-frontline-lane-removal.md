@@ -588,7 +588,7 @@ error, a dropped token part, or a test of these.
   override text, its example now `review.standard_sources`; `strategy-session-operations` lost its trigger row; and
   `AGENT-BRIEF.ARC` no longer names the method in its merge-safety rule, in both copies.
 
-### `[ ]` **6.4 This repository's technical overview and copies — D9**
+### `[x]` **6.4 This repository's technical overview and copies — D9**
 
 - _Goal:_ This repository's own documents describe one review lane, and its installed copies and manifest match the
   package.
