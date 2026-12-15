@@ -1290,8 +1290,8 @@ Detail from the grounding audit of Phases 2 to 7 at `a66eed069b`, on code `front
   `deriveVerifiedTerminalSignal`, `projectHostedReservationDischarge`, `readLaneProgressAcrossLineage`, its pass counter
   and the supersession module around `inheritedCandidateOwner` lose frontline guards. Re-ground the no-task and
   private-plan routes against the surviving lifecycle names.
-- **Task 5.2.a's disclosure.** The criteria read's disclosure line comes from its own record, and a run refused because
-  its evaluator received the author's reasoning is told from a cancel.
+- **Task 5.2.a's disclosure.** A run refused because its evaluator received the author's reasoning writes nothing and
+  is told from a cancel.
 - **Task 6.1's inventory.** `changeRequestContinuation` has the caller rebuild the request by vehicle and pass count;
   `respond-command` has distinct proposal, approval, fix and replay inputs; remedies already carry argv, sometimes with
   a payload. Pin stdout and JSON, stale and replay behavior, and a resumable wait apart from a terminal result, and
@@ -1724,6 +1724,43 @@ Routing across units is planning work and stays out of the task list.
   all hold, G4 and G7 in part (the launch records the base tip a criteria read's diff base needs, and D1.12 already
   discharges a held pass only at the head current at the act). G8 is the fourth consecutive look on the hosted
   attribution after a stop (W2, X2, Y2 to Y4), and pass 2 is the last the cap allows.
+- **Dispositions,** the Owner, 12:07 pm CT, "yes to all": G1 to G4, G6, G7 and G9 to G12 fixed as proposed, G5 cut to
+  the local code read's disclosure line, and G13 rejected as presentation that changes nothing built. G8, the
+  recurrence, was put as a design question and settled: a hosted terminal failure no longer blocks an accepted stop, and
+  D1.11 is cut back to a general limit. The return to shaping was declined. The loop ends after pass 2: one fix check
+  over these fixes, its findings settled once with no further round, then the post-settle reread and Finalize. Two
+  captures go to the personal inbox: the CodeRabbit adapter's overlap failure across a pull request, and the aside
+  copies other sessions' saves leave.
+- **Why no third pass** (the Owner asked whether the cap set it): the disposition rule, since pass 2 again found many
+  first-rule findings in new places (19, then 13); pass 2's findings being mostly gaps a code review sees; and the
+  chunked build reviews with their split check, which G11's fix schedules. A third pass in place of the fix check was
+  offered.
+- **Tags** (the author's; the ask listed none): G1, G2, G8 and G10 new design; the rest local corrections.
+- **Applied:**
+    - G1, G2: SC3 in both files, D2.5 and Task 5.2.c gain two reasons: a refused hosted fix read whose replacement
+      would pass the ceiling, and a fix's local read refused because its evaluator received the author's reasoning.
+    - G3: Tasks 2.3.b and 2.3.c test the witness on seeded records; the stop across an interrupted criteria fix moves
+      to Task 3.2.a.
+    - G4: D1.2 and Task 2.3.c: a criteria read's launch records its base tip and merge base, and the witness takes its
+      diff base from there.
+    - G5: D2.5 and Tasks 5.2 and 5.2.a show a local code read's line only; the Prerequisites' elapsed fallback and the
+      notes cut's criteria line go.
+    - G6: D1.18 and Task 4.4: a terminal act ends a local operation its owner published and never admitted.
+    - G7: Task 3.3: a stale result already recorded is a completed look and discharges nothing.
+    - G8: D1.11 cut back; D2.8; Tasks 3.3 and 5.5.
+    - G9: D1.2 and Task 2.6: an Errand's merge ask and merge read an empty rollup as the checkpoint does.
+    - G10: D2.11, D1.11's record and D1.13; Tasks 2.3.b, 3.2.a, 6.3.b and 7.3.c.
+    - G11: Tasks 3.6 and 8.1. G12: D1.6 § How often.
+- **Corrections while applying:** G4's fix needed a base tip that D1.2 recorded only for a look with a lane request, so
+  the launch now records one for a criteria read. G10's answer for a fix after publication lives in the re-marking D1.13
+  makes at its head, or in the stop's record where a stop given with the fix leaves none, since a fix a failed CI run
+  drew has no disposition record.
+- **Spec review of those edits** (the author): SC3, D2.5 and Task 5.2.c give the same seven reasons, and the new
+  symbols hold at source (`checkLocalAttestDisclosure`, `aggregateChecks`, `earlierRequestGenerationsSettled`). Four
+  corrections folded: D1.11 names the CodeRabbit adapter, D2.8's "only exit" holds only where no local source can run,
+  D1.18's clause is reworded, and D1.13's re-marking carries the named deviation D2.11 reads.
+- **Pass record:** written after the fix check, so it carries the round's set and the stop reason; it binds the same
+  stored versions, since nothing is saved before Finalize.
 
 ## From the draft
 
