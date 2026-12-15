@@ -480,25 +480,14 @@ plan decisions.
   accept `frontlineActive` and the readable routing reasons, and refuse a standard-lane `skip` with a message that no
   longer speaks of a frontline override, while the stored readers keep accepting what they read.
 
-    - Every schema a command reads input through takes a standard-only form, and the stored forms stay: local
-      prepare's delivery admission keeps its tolerant form in operation state (`delivery-local-review-admission.ts`),
-      and stored settlements keep the tolerant response source (`response-plan-schema.ts`). A source ID's live form
-      refuses `coderabbit-cli`, which its pattern admits. `--schema` prints the strict forms.
-    - A well-formed frontline response source reaches 4.3.b's shared error at each place a respond request is parsed
-      (`review-handler.ts`, `handlers/review.ts`, `respond-command.ts`), rather than `invalid-input`.
-    - Build `test-first` (one behavior at a time):
-        - 5.3.a's schema test covers every registered command request schema too, with the same exceptions.
-        - The lane value `frontline`, the source `coderabbit-cli` and a `frontline` key in `--lanes` are each refused
-          at every command parser that takes that field, found from the importers of the schemas that type it, beside
-          an otherwise identical standard request that is accepted. Among them: a forced `invocation.sourceId` and
-          `attempts[].sourceId` in the policy request, the lane judgments of fresh `--lanes`
-          (`PrePublicationLaneJudgmentsSchema`) and of local prepare, local prepare's delivery admission, the hosted
-          request's ceiling override, and both status options' `--ceiling-override`
-          (`ReviewStatusTargetInputSchema`, `ReviewStatusWorkUnitInputSchema`), which no registry holds.
-        - A live request carrying `frontlineActive`, either value, or repeating a readable routing reason is accepted.
-        - A standard-lane `skip` is refused with the new message.
-        - A well-formed frontline response source gets the shared error, and a malformed one its ordinary error.
-        - The stored readers still decode every Phase 1 fixture to its expected value.
+- _Outcome:_ The registry serves standard-only live requests for resolve and respond, and
+  `review-command-schema-surfaces.test.ts` walks every authored request beside the results. A live source ID
+  (`review-source-id.ts`) refuses `coderabbit-cli` in forced invocations, attempts and an Errand's hosted handle;
+  resolve, respond approval, hosted request, local prepare's delivery admission and both status forms take only a
+  standard ceiling override; a standard `skip` reads "skip invocation cannot be applied to the standard lane"
+  everywhere. Respond validates the request and its reference before the shared error, so malformed input keeps its
+  ordinary error. `live-request-schemas.test.ts` holds the refusal matrix beside accepted standard controls, the flag
+  and the readable reasons; stored forms and the Phase 1 fixtures read as before.
 
 ### `[ ]` **5.5 Boundary results keep saved actions readable — D7**
 
