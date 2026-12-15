@@ -88,7 +88,9 @@ We will remove the frontline review lane, and nothing replaces it.
 - A unit with leftover frontline work stops on the new build with one shared error, not a message for each command, and
   is finished on the older build.
 - A frontline producer with competing approved roots and no selector stops on the new build. A selection the older
-  build made is read as stored, and the new build grants nothing from it.
+  build made is read as stored, and the new build grants nothing from it. Where every competing root carries performed
+  work, the older build stops too, as it does today: `arc store repair-review-roots` answers `policy-blocked`, and the
+  unit needs the separate reconciliation that answer names.
 - A review started where the frontline method was off meets the existing mismatch refusals, whose remedies do not name
   the older version, and is finished there.
 - A status read of a saved frontline step shows it as stored, or fails where the result is validated.
