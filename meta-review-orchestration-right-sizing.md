@@ -17,7 +17,7 @@
 - **Next Task:** [none]
 - **Blockers:** [none]
 
-- **Next Action:** activate-design-unit Step 4 — Publish the work branch
+- **Next Action:** Task 1.1, once `frontline-lane-removal` lands (the Owner chose to wait for it, 2026-12-15)
 
 - **State at Handoff:** `1c985aab43c6625a574d87ec0b2329551318efcb`
 - **Commit at Handoff:** `5e2698accd5e4647dd33fa36e5be0c8ec685b400`
