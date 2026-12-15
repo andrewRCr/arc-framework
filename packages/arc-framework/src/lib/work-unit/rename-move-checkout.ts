@@ -1,7 +1,7 @@
 /** Whether a checkout still holds the line of work a deferred rename move recorded. */
 
 import type { GitExec } from "../git/exec.js";
-import { GitProcessError, isGitProcessError } from "../git/process-error.js";
+import { isGitProcessError } from "../git/process-error.js";
 import type { WorktreeRenameMovePending } from "../git/worktree-marker.js";
 import type { RegisteredWorktree } from "../git/worktree-roster.js";
 import { quoteShellArgument } from "../release/commit-message-retry.js";
@@ -96,7 +96,7 @@ export async function readCheckoutBranch(exec: GitExec, path: string): Promise<s
   try {
     ref = (await exec("git", ["symbolic-ref", "--quiet", "HEAD"], { cwd: path })).stdout.trim();
   } catch (error) {
-    if (error instanceof GitProcessError && error.exitCode === 1) return null;
+    if (isGitProcessError(error) && error.kind === "nonzero-exit" && error.exitCode === 1) return null;
     throw error;
   }
   if (!ref.startsWith(LOCAL_BRANCH_PREFIX)) throw new Error(`HEAD in ${path} names ${ref}, which is not a local branch.`);
