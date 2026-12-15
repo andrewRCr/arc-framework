@@ -2807,21 +2807,6 @@
   after a refused commit) leaves it captured under tasks that do not own it, and only a hand edit of the stored meta
   corrects it; it proposed an `--uncapture <sha>` option.
 
-### `[ ]` **Leave a blank line between a routed entry's heading and the fields `arc route` stamps**
-- _Created:_ `2026-12-07`
-- _Id:_ `7dba4ddf`
-
-- _Observation:_ `arc route` stamps its Created and Id fields directly under the entry's `###` heading, so every
-  routed entry fails markdownlint's MD022 (blanks around headings) until someone fixes it by hand. Several planned units'
-  inbound records show it (`inbound-docs-content-sweep.md`, `inbound-execution-delegation-doctrine.md`,
-  `inbound-release-lifecycle.md`, `inbound-rules-restructure.md`), and the entry routed to `adopter-install-authority`
-  on 2026-12-07 (`0e6799e7`) needed the same hand fix before its checkout's lint passed.
-
-- _Approach:_ have the verb stamp its fields after a blank line, matching the shape `USER-INBOX` entries already use,
-  and repair the existing entries in one pass.
-
-- _Captured during:_ `cutover-tracked-state-removal`'s verification (2026-12-07).
-
 ### `[ ]` **Attribute the 1.6 s Node-side stretch in the Windows join before the store opens**
 - _Hold:_ `true`
 - _Created:_ `2026-12-15`
