@@ -247,3 +247,22 @@
 - _Approach:_ Hold the doctrine's model-routing and profile pieces until the registry's design settles; the Owner
   deferred them on 2026-11-21. Then design ARC's side as a public surface the registry can call, not a reader of it.
 
+### `[ ]` **Let a session build independent tasks in parallel in isolated copies, keeping review, gates and commits in task order**
+- _Shapes:_ `the parallel wall-clock regime and the general-execution delegation capability`
+- _Created:_ `2026-12-15`
+- _Id:_ `e4f905d3`
+
+- _Observation:_ on 2026-12-15 `ci-cross-platform-hardening`'s build ran one delegated Codex build at a time, because
+  two builds writing into one checkout break each other's whole-tree commit-gate typecheck. The Owner asked that
+  parallel builds be supported (3:01 pm CT, "granted sometimes things need to be sequential, but it seems like
+  something we should support"). Host tooling is taking the mechanics (`project-manager.HL`, agreed by the Owner at
+  3:03 pm CT): each builder works in a disposable clone of the session's checkout at its current head and returns a
+  diff; the session applies one diff at a time, runs that task's checks and approval gate, and commits before applying
+  the next. Nothing in ARC blocks that under `DEV-RULES.PROJECT`'s execution relaxation, since only building overlaps.
+- _Approach:_ state in the doctrine which tasks qualify (separate files, no dependence on another task's output);
+  whether a builder may start task N+1 before task N's approval gate, and that a diff built on a base task N's review
+  later changed is rebuilt, never applied stale; and that diffs are applied, gated and committed in task order, the
+  review increment unchanged. Weigh the rework risk of building ahead against the wall-clock saved.
+- _Captured during:_ `project-manager.ARC`, from `ci-cross-platform-hardening`'s build session's note; routed at the
+  Owner's ask (3:03 pm CT 12-15, "yes, agreed").
+
