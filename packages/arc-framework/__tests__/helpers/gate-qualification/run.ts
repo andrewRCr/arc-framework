@@ -3,10 +3,14 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { execa } from "execa";
+import type { ChildProcess } from "node:child_process";
+import { TestTimeLimitError } from "../test-time-limit-error.js";
 import type { GateSample, GateTrial, GateTrialReport } from "./model.js";
 
-/** Launch exactly one complete gate; callers interleave or overlap trials explicitly. */
-export async function runGateChild(trial: GateTrial, controllerPrefix: readonly string[] = []): Promise<GateSample> {
+/** launch one complete gate and collect its artifacts after controller shutdown */
+export async function runGateChild(
+  trial: GateTrial, controllerPrefix: readonly string[] = [], options: { timeLimitResult?: true } = {},
+): Promise<GateSample> {
   const output = resolve(trial.outputDirectory), checkout = resolve(trial.checkout);
   const inside = relative(checkout, output);
   if (inside === "" || (!inside.startsWith(`..${sep}`) && inside !== ".." && !isAbsolute(inside))) {
@@ -23,8 +27,22 @@ export async function runGateChild(trial: GateTrial, controllerPrefix: readonly 
     .filter((entry): entry is [string, string | undefined] => entry[1] !== null));
   const command = [...controllerPrefix, process.execPath, "--import", import.meta.resolve("tsx"),
     fileURLToPath(new URL("./child.ts", import.meta.url)), requestFile, reportFile];
-  const result = await execa(command[0]!, command.slice(1), { cwd: checkout, env: environment, extendEnv: false,
-    reject: false, timeout: trial.timeoutMs, killSignal: "SIGTERM", forceKillAfterDelay: 10_000 });
+  let child: ChildProcess | undefined;
+  let exitedBeforeLimit = false;
+  const timer = setTimeout(() => {
+    if (!child || (child.exitCode === null && child.signalCode === null)) return;
+    exitedBeforeLimit = true;
+    child.stdout?.destroy();
+    child.stderr?.destroy();
+  }, trial.timeoutMs);
+  let result;
+  try {
+    const controller = execa(command[0]!, command.slice(1), { cwd: checkout, env: environment, extendEnv: false,
+      reject: false, timeout: trial.timeoutMs, killSignal: "SIGTERM", forceKillAfterDelay: 10_000 });
+    child = controller.nodeChildProcess;
+    result = await controller;
+  } finally { clearTimeout(timer); }
+  const timedOut = result.timedOut && !exitedBeforeLimit;
   await Promise.all([writeFile(join(output, "controller.stdout"), result.stdout), writeFile(join(output, "controller.stderr"), result.stderr)]);
   let report: GateTrialReport | undefined, failure: string | undefined, rejectedReport: unknown;
   try {
@@ -38,8 +56,12 @@ export async function runGateChild(trial: GateTrial, controllerPrefix: readonly 
   catch (cause) { failure = `Controller report unavailable: ${String(cause)}`; }
   const sample: GateSample = { request: { id: trial.id, pairId: trial.pairId, batchId: trial.batchId, arm: trial.arm, gate: trial.gate },
     startedAt, finishedAt: Date.now(), collectionMs: performance.now() - started,
-    processExit: { exitCode: result.exitCode, signal: result.signal, timedOut: result.timedOut },
+    processExit: { exitCode: result.exitCode, signal: result.signal, timedOut },
     stdout: result.stdout, stderr: result.stderr, report, rejectedReport, failure };
   await writeFile(join(output, "sample.json"), JSON.stringify(sample, null, 2));
+  if (timedOut && !options.timeLimitResult) {
+    throw new TestTimeLimitError(result instanceof Error ? result.message : `Gate controller timed out after ${trial.timeoutMs}ms`,
+      { cause: result });
+  }
   return sample;
 }

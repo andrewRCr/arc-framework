@@ -1,5 +1,6 @@
 /** Retained measurements use native configured controllers and prepared artifact lifetimes. */
 import { execa } from "execa";
+import { execaWithTimeLimit } from "../helpers/execa-with-time-limit.js";
 import { access, cp, readFile, rm, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { expect, it } from "vitest";
@@ -15,7 +16,7 @@ it("retains a heavy measurement only after owned setup, teardown, and controller
     await writeFile(join(fixture.packageRoot, "__tests__/integration/runtime.test.mjs"),
       'import { it } from "vitest"; it("configured case", () => { console.log("measurement progress sentinel"); });');
     const output = join(fixture.packageRoot, "retained.json");
-    const result = await execa(process.execPath, ["--import", "tsx", "src/scripts/measure-test-cost.ts",
+    const result = await execaWithTimeLimit(process.execPath, ["--import", "tsx", "src/scripts/measure-test-cost.ts",
       "--condition", "tier-isolated", "--project-set", "integration", "--workers", "1", "--output", output],
       { cwd: fixture.packageRoot, env: { CI: "1", ARC_E2E_SKIP_BUILD: "", FORCE_COLOR: undefined }, reject: false, timeout: NESTED_CALL_LIMIT });
     expect(result, result.stderr).toMatchObject({ exitCode: 0 });
@@ -43,7 +44,7 @@ it("retains qualified runtime generations across default measurement output", as
     await cp(resolve(import.meta.dirname, "../../test-cost-budgets.json"), join(fixture.packageRoot, "test-cost-budgets.json"));
     let generation: string | undefined;
     for (let attempt = 0; attempt < 2; attempt++) {
-      const result = await execa(process.execPath, ["--import", "tsx", "src/scripts/measure-test-cost.ts",
+      const result = await execaWithTimeLimit(process.execPath, ["--import", "tsx", "src/scripts/measure-test-cost.ts",
         "--condition", "tier-isolated", "--project-set", "integration", "--workers", "1"],
         { cwd: fixture.packageRoot, env: { CI: "1", ARC_E2E_SKIP_BUILD: "", FORCE_COLOR: undefined }, reject: false, timeout: NESTED_CALL_LIMIT });
       expect(result, result.stderr).toMatchObject({ exitCode: 0 });
@@ -78,7 +79,7 @@ it("native metadata case", () => {
 });
 `);
     const output = join(fixture.packageRoot, "retained.json");
-    const result = await execa(process.execPath, ["--import", "tsx", "src/scripts/measure-test-cost.ts",
+    const result = await execaWithTimeLimit(process.execPath, ["--import", "tsx", "src/scripts/measure-test-cost.ts",
       "--condition", "tier-isolated", "--project-set", "unit", "--workers", "1", "--output", output],
       { cwd: fixture.packageRoot, env: { CI: "", ARC_TEST_ALLOW_CONCURRENCY: "", TEST: undefined, VITEST: undefined,
         NODE_ENV: undefined }, reject: false, timeout: NESTED_CALL_LIMIT });
@@ -124,7 +125,7 @@ it("uses refined projects for ownership when full measurement pre-parsing retain
     await writeFile(join(fixture.packageRoot, "__tests__/unit/named.test.mjs"),
       'import { it } from "vitest"; it.only("refined native measurement", () => {});');
     const output = join(fixture.packageRoot, "retained.json");
-    const result = await execa(process.execPath, ["--import", "tsx", "src/scripts/measure-test-cost.ts",
+    const result = await execaWithTimeLimit(process.execPath, ["--import", "tsx", "src/scripts/measure-test-cost.ts",
       "--condition", "tier-isolated", "--project-set", "full", "--workers", "1", "--output", output],
       { cwd: fixture.packageRoot, env: { CI: "", ARC_TEST_ALLOW_CONCURRENCY: "" }, reject: false, timeout: NESTED_CALL_LIMIT });
     expect(result, result.stderr).toMatchObject({ exitCode: 0 });
@@ -145,7 +146,7 @@ it("loads the package measurement configuration when its script starts at reposi
   try {
     await cp(resolve(import.meta.dirname, "../../test-cost-budgets.json"), join(fixture.packageRoot, "test-cost-budgets.json"));
     const output = join(fixture.packageRoot, "retained.json");
-    const result = await execa(process.execPath, ["--import", "tsx", "packages/arc-framework/src/scripts/measure-test-cost.ts",
+    const result = await execaWithTimeLimit(process.execPath, ["--import", "tsx", "packages/arc-framework/src/scripts/measure-test-cost.ts",
       "--condition", "tier-isolated", "--project-set", "integration", "--workers", "1", "--output", output],
       { cwd: fixture.root, env: { CI: "1", ARC_E2E_SKIP_BUILD: "", FORCE_COLOR: undefined }, reject: false, timeout: NESTED_CALL_LIMIT });
     expect(result, result.stderr).toMatchObject({ exitCode: 0 });

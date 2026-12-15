@@ -20,23 +20,30 @@ process.stdout.write("new-native-runtime\\n");
     await writeFile(join(fixture.packageRoot, "tests/integration-runtime.test.mjs"), `
 import { it, expect } from "vitest";
 import { appendFileSync, writeFileSync } from "node:fs";
-import { execFileSync } from "node:child_process";
+import { execFileWithTimeLimit } from ${JSON.stringify(import.meta.resolve("../helpers/exec-file-with-time-limit.ts"))};
+import { TestTimeLimitError } from ${JSON.stringify(import.meta.resolve("../helpers/test-time-limit-error.ts"))};
 import { join } from "node:path";
 const packageRoot = join(import.meta.dirname, "..");
-function invoke(env) {
+async function invoke(env) {
   try {
-    return { code: 0, stdout: execFileSync(process.execPath, [join(packageRoot, "dist/cli.js")],
-      { cwd: packageRoot, env, timeout: 10_000, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }), stderr: "" };
-  } catch (error) { return { code: error.status, stdout: error.stdout, stderr: error.stderr }; }
+    const execution = execFileWithTimeLimit(process.execPath, [join(packageRoot, "dist/cli.js")],
+      { cwd: packageRoot, env, timeout: 10_000 });
+    execution.child.stdin?.end();
+    const { stdout } = await execution;
+    return { code: 0, stdout, stderr: "" };
+  } catch (error) {
+    if (error instanceof TestTimeLimitError) throw error;
+    return { code: error.code, stdout: error.stdout, stderr: error.stderr };
+  }
 }
-it("uses the controller lease after source changes", () => {
+it("uses the controller lease after source changes", async () => {
   appendFileSync(join(packageRoot, "src/cli.ts"), "\\nexport const sourceChanged = true;\\n");
-  const inherited = invoke(process.env);
+  const inherited = await invoke(process.env);
   // A tokenless child inside the run would wait on the run's own lease to rebuild, so it takes the re-run's arm,
   // which still qualifies source and refuses.
   const ordinaryEnv = { ...process.env, ${JSON.stringify(DEV_BUILD_RERUN_ENV)}: "1" };
   Reflect.deleteProperty(ordinaryEnv, ${JSON.stringify(TEST_CONTROLLER_TOKEN_ENV)});
-  const ordinary = invoke(ordinaryEnv);
+  const ordinary = await invoke(ordinaryEnv);
   writeFileSync(join(packageRoot, "child-outcomes.json"), JSON.stringify({ inherited, ordinary }));
   expect(inherited).toEqual({ code: 0, stdout: "new-native-runtime\\n", stderr: "" });
   expect(ordinary.code).toBe(1);

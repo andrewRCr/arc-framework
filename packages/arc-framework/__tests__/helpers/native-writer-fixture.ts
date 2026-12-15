@@ -1,5 +1,5 @@
 /** Native cache/report writers with observable asynchronous controller closing. */
-import { execa } from "execa";
+import { execaWithTimeLimit } from "./execa-with-time-limit.js";
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { NESTED_CALL_LIMIT } from "./call-limit.js";
@@ -87,16 +87,18 @@ export async function exposeNativeWriterLeaseHandoff(packageRoot: string): Promi
 
 /** Launch a tiny real integration controller, leaving only the artifact lease under contention. */
 export function startNativeWriter(packageRoot: string, writer: string, gate?: string, filter?: string, environment: NodeJS.ProcessEnv = {}) {
-  const child = execa(process.execPath, ["--import", "tsx", join(packageRoot, "src/scripts/run-local-test-tier.ts"),
+  const result = execaWithTimeLimit(process.execPath, ["--import", "tsx", join(packageRoot, "src/scripts/run-local-test-tier.ts"),
     "integration", ...(filter === undefined ? [] : [filter])], {
     cwd: packageRoot, reject: false, timeout: NESTED_CALL_LIMIT,
     // The outer integration run owns pool admission; these tiny controllers exercise checkout exclusion.
     env: { CI: "1", FORCE_COLOR: undefined, ARC_E2E_SKIP_BUILD: undefined, VITEST_MAX_WORKERS: undefined,
       ARC_TEST_DURATION_FILE: undefined, ...environment, NATIVE_WRITER_ID: writer, NATIVE_WRITER_GATE: gate },
   });
+  const { child } = result;
+  void result.catch(() => {});
   let diagnostics = "";
   child.stderr?.on("data", (data: Buffer) => { diagnostics += data.toString(); });
-  return { child, diagnostics: () => diagnostics };
+  return { child, result, diagnostics: () => diagnostics };
 }
 
 /** Wait for a semantic process event, preserving a bounded diagnostic on failure. */

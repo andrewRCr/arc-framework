@@ -3,6 +3,7 @@
  */
 
 import { execFile } from "node:child_process";
+import { execFileWithTimeLimit } from "../../helpers/exec-file-with-time-limit.js";
 import { chmod, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -127,7 +128,7 @@ describe("verify-integrity.sh", () => {
       }
       await writeExecutable(join(root, ".arc/system/.internal/githooks/pre-auto-gc"),
         "#!/bin/sh\n: > maintenance-ready\nwhile [ ! -f maintenance-release ]; do sleep 0.05; done\n");
-      const maintenance = execFileAsync("git", ["maintenance", "run", "--auto", "--task=gc"], {
+      const maintenance = execFileWithTimeLimit("git", ["maintenance", "run", "--auto", "--task=gc"], {
         cwd: root, timeout: 15_000, env: { ...process.env, FORCE_COLOR: undefined },
       }).then(() => null, (error: unknown) => error);
       try {

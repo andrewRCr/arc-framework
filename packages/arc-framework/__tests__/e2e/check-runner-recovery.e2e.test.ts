@@ -4,6 +4,7 @@ import { access, readFile, rm, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { execFile } from "node:child_process";
+import { execFileWithTimeLimit } from "../helpers/exec-file-with-time-limit.js";
 import { promisify } from "node:util";
 import { createDeclaredCheckRepository } from "../fixtures/checks/repository.js";
 import { preparedAdapterScript } from "../fixtures/checks/prepared-execution.js";
@@ -122,7 +123,7 @@ setInterval(()=>{if(fs.existsSync(${JSON.stringify(childMarker)})){process.stdou
   const attempt = JSON.parse(await readFile(join(machine.home, "attempt"), "utf8")) as {
     planId: string; contextId: string; source: { root: string; manifest: string };
   };
-  const settle = () => expect.poll(async () => JSON.parse((await execFileAsync(process.execPath,
+  const settle = () => expect.poll(async () => JSON.parse((await execFileWithTimeLimit(process.execPath,
     [example, "--settle", attempt.planId, "--state-root", state], { timeout: 5000 })).stdout), { timeout: 5000 })
     .toMatchObject({ planId: attempt.planId, status: "settled" });
   try {

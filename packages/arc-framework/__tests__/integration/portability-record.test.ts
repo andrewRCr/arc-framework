@@ -1,14 +1,12 @@
-import { execFile } from "node:child_process";
+import { execFileWithTimeLimit } from "../helpers/exec-file-with-time-limit.js";
 import { readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { promisify } from "node:util";
 import { expect, it } from "vitest";
 import { NESTED_CALL_LIMIT } from "../helpers/call-limit.js";
 import { makeVitestControllerFixture, runVitestControllerFixture } from "../helpers/vitest-controller-fixture.js";
 import { parsePortabilityRecord, PORTABILITY_RECORD_FILE, PORTABILITY_RECORD_ENV } from "../../src/lib/portability-record.js";
 
 type Fixture = Awaited<ReturnType<typeof makeVitestControllerFixture>>;
-const execute = promisify(execFile);
 
 async function withFixture(check: (fixture: Fixture) => Promise<void>) {
   const fixture = await makeVitestControllerFixture();
@@ -260,7 +258,7 @@ async function writeIntegrationCase(fixture: Fixture) {
 it.each([false, true])("writes after lease release fails when test execution throws = %s", async (runThrows) => {
   await withFixture(async (fixture) => {
     await writeIntegrationCase(fixture);
-    await execute("git", ["init", fixture.root], { timeout: NESTED_CALL_LIMIT });
+    await execFileWithTimeLimit("git", ["init", fixture.root], { timeout: NESTED_CALL_LIMIT });
     if (runThrows) {
       await writeFile(join(fixture.packageRoot, "tests/integration-setup.mjs"),
         'export function setup() { throw new Error("integration setup failure"); }');
@@ -323,12 +321,15 @@ it("withholds the destination from discovery, workers and their nested runs", as
     await writeFile(join(fixture.packageRoot, "tests/unit-nested.test.mjs"),
       'import { it } from "vitest"; it("passes in the nested runner", () => {});');
     await writeFile(join(fixture.packageRoot, "tests/unit-parent.test.mjs"), `
-      import { execFileSync } from "node:child_process";
+      import { execFileWithTimeLimit } from ${JSON.stringify(import.meta.resolve("../helpers/exec-file-with-time-limit.ts"))};
       import { existsSync } from "node:fs";
       import { expect, it } from "vitest";
-      it("executes a nested runner", () => {
-        execFileSync(process.execPath, ["--import", "tsx", "src/scripts/run-local-test-tier.ts", "full", "unit-nested.test.mjs"],
+      it("executes a nested runner", async () => {
+        const execution = execFileWithTimeLimit(process.execPath,
+          ["--import", "tsx", "src/scripts/run-local-test-tier.ts", "full", "unit-nested.test.mjs"],
           { cwd: ${JSON.stringify(fixture.packageRoot)}, timeout: ${NESTED_CALL_LIMIT} });
+        execution.child.stdin?.end();
+        await execution;
         expect(existsSync(${JSON.stringify(recordPath)})).toBe(false);
         expect(process.env[${JSON.stringify(PORTABILITY_RECORD_ENV)}]).toBeUndefined();
       }, ${NESTED_CALL_LIMIT});

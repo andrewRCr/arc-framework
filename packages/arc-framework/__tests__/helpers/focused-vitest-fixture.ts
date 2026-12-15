@@ -1,7 +1,7 @@
 /** Disposable fixed-package projects for root-operand discovery and execution. */
-import { execa } from "execa";
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import { execaWithTimeLimit } from "./execa-with-time-limit.js";
 import { NESTED_CALL_LIMIT } from "./call-limit.js";
 import { makeVitestRuntimeFixture } from "./vitest-runtime-fixture.js";
 
@@ -61,7 +61,7 @@ try {
 export async function runFocusedDiscoveryFixture(
   packageRoot: string, args: string[],
 ): Promise<{ code: number; stdout: string; stderr: string }> {
-  const result = await execa(process.execPath, ["--import", "tsx", "tests/focused-discovery.mjs", ...args],
+  const result = await execaWithTimeLimit(process.execPath, ["--import", "tsx", "tests/focused-discovery.mjs", ...args],
     { cwd: packageRoot, reject: false, timeout: NESTED_CALL_LIMIT, maxBuffer: 16 * 1024 * 1024 });
   return { code: result.exitCode ?? 1, stdout: result.stdout, stderr: result.stderr };
 }
@@ -76,7 +76,7 @@ export async function runFocusedDiscoveryFixture(
 export async function runFocusedTestFixture(
   root: string, args: string[], environment: NodeJS.ProcessEnv = {},
 ): Promise<{ code: number; stdout: string; stderr: string }> {
-  const result = await execa("npm", ["run", "-s", "test:file", "--", ...args],
+  const result = await execaWithTimeLimit("npm", ["run", "-s", "test:file", "--", ...args],
     { cwd: root, env: { VITEST_MAX_WORKERS: undefined, ...environment }, reject: false, timeout: NESTED_CALL_LIMIT, maxBuffer: 16 * 1024 * 1024 });
   return { code: result.exitCode ?? 1, stdout: result.stdout, stderr: result.stderr };
 }

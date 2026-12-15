@@ -1,5 +1,5 @@
 /** Pinned native hook tools for the E2E lane. */
-import { execa } from "execa";
+import { execaWithTimeLimit } from "./execa-with-time-limit.js";
 import { createRequire } from "node:module";
 import { coerce, gte } from "semver";
 import { join } from "node:path";
@@ -16,7 +16,7 @@ declare module "vitest" {
 export interface HookManagerTools { lefthook: string; preCommit: string }
 /** Process boundary returning captured standard output. */
 export type ToolExec = (file: string, args: string[]) => Promise<string>;
-const nativeExec: ToolExec = async (file, args) => (await execa(file, args, {
+const nativeExec: ToolExec = async (file, args) => (await execaWithTimeLimit(file, args, {
   timeout: 120_000, env: { FORCE_COLOR: "0", PIP_DISABLE_PIP_VERSION_CHECK: "1" },
 })).stdout;
 

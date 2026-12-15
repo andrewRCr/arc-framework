@@ -1,10 +1,11 @@
 /** Interrupting a queued Native builder preserves the live entry and permits a fresh retry. */
-import { execFile } from "node:child_process";
 import { readFile, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, it } from "vitest";
 import { readSettledLockHolder } from "../helpers/read-lock-holder.js";
-import { execa } from "execa";
+import { execaWithTimeLimit } from "../helpers/execa-with-time-limit.js";
+import { execFileWithTimeLimit } from "../helpers/exec-file-with-time-limit.js";
+import { TestTimeLimitError } from "../helpers/test-time-limit-error.js";
 import { withBuildArtifactOwnership } from "../../src/lib/build-ownership.js";
 import { readBuildQualification } from "../../src/lib/build-qualification.js";
 import { makeNativeBuildFixture } from "../helpers/native-build-fixture.js";
@@ -16,14 +17,16 @@ it("cancels an indefinitely queued public builder and qualifies a fresh retry", 
     await withBuildArtifactOwnership({ packageRoot: fixture.packageRoot, operation: "cancellation fixture owner" }, async () => {
       let entered!: () => void;
       const waiting = new Promise<void>((resolve) => { entered = resolve; });
-      let child!: ReturnType<typeof execFile>;
-      const done = new Promise<boolean>((resolve) => {
-        child = execFile(process.execPath, ["--import", "tsx", script, "fast"], { cwd: fixture.packageRoot, timeout: 30_000 },
-          (error) => { resolve(error !== null); });
+      const execution = execFileWithTimeLimit(process.execPath, ["--import", "tsx", script, "fast"],
+        { cwd: fixture.packageRoot, timeout: 30_000 });
+      const { child } = execution;
+      const done = execution.then(() => false, (error: unknown) => {
+        if (error instanceof TestTimeLimitError) throw error;
+        return true;
       });
       let diagnostics = "";
-      child.stderr?.on("data", (bytes: Buffer) => {
-        diagnostics += bytes.toString();
+      child.stderr?.on("data", (chunk: string) => {
+        diagnostics += chunk;
         if (diagnostics.includes("held by cancellation fixture owner")) entered();
       });
       try {
@@ -44,7 +47,7 @@ it("cancels an indefinitely queued public builder and qualifies a fresh retry", 
         await done;
       }
     });
-    const retry = await execa(process.execPath, ["--import", "tsx", script, "fast"],
+    const retry = await execaWithTimeLimit(process.execPath, ["--import", "tsx", script, "fast"],
       { cwd: fixture.packageRoot, reject: false, timeout: 30_000 });
     expect(retry.exitCode, retry.stderr).toBe(0);
     expect(readBuildQualification(fixture.packageRoot, "runtimeMetafile").status).toBe("qualified");

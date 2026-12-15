@@ -1,5 +1,5 @@
 /** The portability npm route executes build, runner, and repository environment coverage. */
-import { execa } from "execa";
+import { execaWithTimeLimit } from "../helpers/execa-with-time-limit.js";
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { expect, it } from "vitest";
@@ -39,7 +39,7 @@ import { appendFileSync } from "node:fs";
 it("executes the selected portability suite", () => appendFileSync(${JSON.stringify(fixture.events)}, ${JSON.stringify("suite:" + file + "\n")}));
 `);
     }
-    const result = await execa("npm", ["run", "-s", "test:portability"], {
+    const result = await execaWithTimeLimit("npm", ["run", "-s", "test:portability"], {
       // An enclosing check's base names a commit the fixture lacks; a run given none takes every store suite.
       cwd: fixture.root, env: { CI: "1", ARC_E2E_SKIP_BUILD: "1", ARC_CHECK_BASE: undefined, ARC_CHECK_TREE: undefined },
       reject: false, timeout: 30_000,

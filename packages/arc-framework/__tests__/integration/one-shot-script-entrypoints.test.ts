@@ -1,4 +1,5 @@
 import { execFile } from "node:child_process";
+import { execFileWithTimeLimit } from "../helpers/exec-file-with-time-limit.js";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -85,7 +86,7 @@ describe("one-shot TypeScript package scripts", () => {
     const { marker, nodeOptions } = await createListenProbe();
     const output = join(temporaryRoot!, "command-input-inventory.md");
 
-    const result = await execute(
+    const result = await execFileWithTimeLimit(
       npmExecutable,
       ["run", "-s", "inventory:command-inputs", "-w", "packages/arc-framework", "--", "--output", output],
       {
@@ -104,7 +105,7 @@ describe("one-shot TypeScript package scripts", () => {
   it("preserves failure output and exit status without opening an auxiliary listener", async () => {
     const { marker, nodeOptions } = await createListenProbe();
 
-    await expect(execute(
+    await expect(execFileWithTimeLimit(
       npmExecutable,
       ["run", "-s", "inventory:command-inputs", "-w", "packages/arc-framework", "--", "--output"],
       {

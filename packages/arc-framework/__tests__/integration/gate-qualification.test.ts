@@ -8,6 +8,7 @@ import { expect, it } from "vitest";
 import { createDeclaredCheckRepository } from "../fixtures/checks/repository.js";
 import { LOCAL_RUNNER_EXAMPLE } from "../fixtures/checks/runner.js";
 import { runGateChild } from "../helpers/gate-qualification/run.js";
+import { TestTimeLimitError } from "../helpers/test-time-limit-error.js";
 import { qualifyGatePair, summarizeGateSamples } from "../helpers/gate-qualification/summary.js";
 import type { GateArm, GateSample, GateTrial } from "../helpers/gate-qualification/model.js";
 
@@ -288,7 +289,7 @@ lines.on('line',line=>{const request=JSON.parse(line);if(request.method==='check
   trial.timeoutMs = 10_000;
   let preparation: StalledPreparation | undefined;
   let sample: GateSample | undefined;
-  const running = runGateChild(trial);
+  const running = runGateChild(trial, [], { timeLimitResult: true });
   const readCheckpoint = async () => {
     try { return JSON.parse(await readFile(join(trial.outputDirectory, "retained.json"), "utf8")); }
     catch { return undefined; }
@@ -322,3 +323,45 @@ lines.on('line',line=>{const request=JSON.parse(line);if(request.method==='check
     await Promise.all([rm(f.original, { recursive: true, force: true }), rm(f.scratch, { recursive: true, force: true })]);
   }
 }, 60_000);
+
+localIt("rejects by default after the gate controller finishes shutting down", async () => {
+  const f = await fixture();
+  try {
+    const request = f.trial("routed-unsharded", "deadline");
+    request.timeoutMs = 2_000;
+    request.environment.FORCE_COLOR = null;
+    const script = join(f.scratch, "controller.cjs");
+    await writeFile(script, `
+      const { writeFileSync } = require("node:fs");
+      const { join, dirname } = require("node:path");
+      process.on("SIGTERM", () => setTimeout(() => {
+        writeFileSync(join(dirname(process.argv.at(-1)), "shutdown"), "closed");
+        process.exit(23);
+      }, 100));
+      setInterval(() => {}, 1000);
+    `);
+    await expect(runGateChild(request, [process.execPath, script])).rejects.toThrow(TestTimeLimitError);
+    expect(await readFile(join(request.outputDirectory, "shutdown"), "utf8")).toBe("closed");
+    expect(JSON.parse(await readFile(join(request.outputDirectory, "sample.json"), "utf8")))
+      .toMatchObject({ processExit: { timedOut: true, exitCode: 23 } });
+  } finally { await Promise.all([rm(f.original, { recursive: true, force: true }), rm(f.scratch, { recursive: true, force: true })]); }
+});
+
+it.each([false, true])("keeps the gate controller exit (output held open: %s)", async (held) => {
+  const f = await fixture();
+  try {
+    const request = f.trial("routed-unsharded", "exit");
+    request.timeoutMs = 2_000;
+    request.environment.FORCE_COLOR = null;
+    const script = join(f.scratch, "controller.cjs");
+    await writeFile(script, `
+      if (${held}) require("node:child_process").spawn(process.execPath, ["-e", "setTimeout(() => {}, 6000)"],
+        { stdio: ["ignore", "inherit", "inherit"] }).unref();
+      process.stderr.write("gate exit");
+      process.exitCode = 7;
+    `);
+    const sample = await runGateChild(request, [process.execPath, script]);
+    expect(sample).toMatchObject({ processExit: { timedOut: false, exitCode: 7 }, stderr: "gate exit" });
+    expect(sample.collectionMs).toBeLessThan(4_000);
+  } finally { await Promise.all([rm(f.original, { recursive: true, force: true }), rm(f.scratch, { recursive: true, force: true })]); }
+}, 10_000);

@@ -1,13 +1,11 @@
-import { execFile } from "node:child_process";
 import { access, mkdir, mkdtemp, readFile, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { promisify } from "node:util";
 import { join, resolve } from "node:path";
 
 import { describe, expect, it } from "vitest";
+import { execFileWithTimeLimit } from "../helpers/exec-file-with-time-limit.js";
 import { RETIRED_HOST_POLICY_ASSETS } from "../helpers/retired-host-policy-assets.js";
 
-const run = promisify(execFile);
 const root = resolve(import.meta.dirname, "../../../..");
 
 describe("review-gate package boundary", () => {
@@ -17,7 +15,7 @@ describe("review-gate package boundary", () => {
     const isolatedCache = join(packageState, "npm-cache");
     await mkdir(isolatedHome);
     try {
-      const { stdout } = await run(
+      const { stdout } = await execFileWithTimeLimit(
         "npm",
         ["pack", "--dry-run", "--json", "--ignore-scripts", "--workspace", "@arc-framework/cli"],
         {

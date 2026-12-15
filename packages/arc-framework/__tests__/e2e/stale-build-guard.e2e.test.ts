@@ -8,12 +8,10 @@
  * a unit test.
  */
 
-import { execFile } from "node:child_process";
 import { cpSync, rmSync } from "node:fs";
 import { readFile, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { promisify } from "node:util";
 
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 
@@ -24,9 +22,10 @@ import { makeNativeBuildFixture } from "../helpers/native-build-fixture.js";
 import { copyLiveDependencies } from "../helpers/copy-live-dependencies.js";
 import { buildOwnedArtifacts } from "../../src/lib/build-entry.js";
 import { withBuildArtifactOwnership } from "../../src/lib/build-ownership.js";
+import { execFileWithTimeLimit } from "../helpers/exec-file-with-time-limit.js";
+import { TestTimeLimitError } from "../helpers/test-time-limit-error.js";
 import { DEV_BUILD_RERUN_ENV } from "../../src/lib/dev-check.js";
 
-const execFileAsync = promisify(execFile);
 const packageRoot = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 
 const fixtures: string[] = [];
@@ -68,7 +67,7 @@ async function contentStaleBundle(change = "\n// changed after qualified compila
 
 async function runStale(bundlePath: string, args: string[], cwd: string, env: NodeJS.ProcessEnv = {}) {
   try {
-    const { stdout, stderr } = await execFileAsync(process.execPath, [bundlePath, ...args], {
+    const { stdout, stderr } = await execFileWithTimeLimit(process.execPath, [bundlePath, ...args], {
       cwd,
       // A stale run may rebuild the bundle before it runs the command.
       timeout: 2 * CALL_LIMIT,
@@ -77,6 +76,7 @@ async function runStale(bundlePath: string, args: string[], cwd: string, env: No
     });
     return { stdout, stderr, exitCode: 0 };
   } catch (err: unknown) {
+    if (err instanceof TestTimeLimitError) throw err;
     const e = err as { stdout?: string; stderr?: string; code?: number | string };
     return {
       stdout: e.stdout ?? "",

@@ -1,5 +1,5 @@
 /** The path-selected E2E check runs only the named specifications, or the whole suite when support changed or went. */
-import { execa } from "execa";
+import { execaWithTimeLimit } from "../helpers/execa-with-time-limit.js";
 import { copyFile, mkdir, readFile, rm, unlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, it } from "vitest";
@@ -28,7 +28,7 @@ async function e2eCheckout(): Promise<Awaited<ReturnType<typeof makeFocusedVites
 }
 
 async function runCheck(root: string, base: string, paths: string[]) {
-  return await execa(process.execPath, ["--import", "tsx", "scripts/run-local-e2e.mjs",
+  return await execaWithTimeLimit(process.execPath, ["--import", "tsx", "scripts/run-local-e2e.mjs",
     ...paths.map((path) => `packages/arc-framework/__tests__/e2e/${path}`)], {
     cwd: root, reject: false, timeout: 30_000,
     env: { FORCE_COLOR: undefined, VITEST_MAX_WORKERS: undefined, ARC_E2E_SKIP_BUILD: undefined, ARC_CHECK_BASE: base },

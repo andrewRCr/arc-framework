@@ -1,10 +1,10 @@
 /** Real native hook-manager installation around the built CLI. */
-import { execa } from "execa";
 import { createRequire } from "node:module";
 import { appendFile, chmod, mkdir, readFile, symlink, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { environmentForGitCwd } from "../../../src/lib/git/process-executor.js";
 import { CLI_PATH } from "../../helpers/cli-spawn.js";
+import { execaWithTimeLimit } from "../../helpers/execa-with-time-limit.js";
 import type { HookManagerTools } from "../../helpers/hook-manager-tools.js";
 import { cleanupTempDir, createTempRepo, git, runArc } from "../../e2e/helpers.js";
 
@@ -59,29 +59,23 @@ export async function createHookManagerRepository(
       env: { ...environmentForGitCwd(root), PRE_COMMIT_HOME: join(root, ".git/test-pre-commit-cache") }, timeout: 30_000 };
     if (manager === "husky") {
       await symlink(huskyDirectory, join(root, "node_modules/husky"), "junction");
-      await execa("npm", ["run", "prepare"], installationOptions);
+      await execaWithTimeLimit("npm", ["run", "prepare"], installationOptions);
     }
-    if (manager === "lefthook") await execa(tools.lefthook, ["install"], installationOptions);
-    if (manager === "pre-commit") await execa(tools.preCommit, ["install"], installationOptions);
+    if (manager === "lefthook") await execaWithTimeLimit(tools.lefthook, ["install"], installationOptions);
+    if (manager === "pre-commit") await execaWithTimeLimit(tools.preCommit, ["install"], installationOptions);
     return root;
   } catch (error) { await cleanupTempDir(root); throw error; }
 }
 
 /**
- * Commit staged fixture inputs through installed hooks, preserving native status.
- * @param root - Prepared fixture repository
- * @param message - Message that Git passes to the installed validation hook
- * @param environment - Process overrides scoped to the fixture commit
- * @param commitArguments - Native commit mode arguments
- * @param options - Fixture process deadline; defaults to 30 seconds
- * @returns Git's completed exit code and captured hook diagnostics
- * @throws The native process error when Git times out, is signaled, or cannot start
+ * commit staged fixture inputs through installed hooks and capture the completed verdict
+ * @throws the process time-limit error at the deadline, or the native process error for a signal or launch failure
  */
 export async function commitThroughManager(root: string, message = VALID_MESSAGE, environment: NodeJS.ProcessEnv = {}, commitArguments: string[] = [], options: { timeoutMs?: number } = {}): Promise<{ exitCode: number; output: string }> {
-  const result = await execa("git", ["commit", "-m", message, ...commitArguments], {
+  const result = await execaWithTimeLimit("git", ["commit", "-m", message, ...commitArguments], {
     cwd: root, reject: false, timeout: options.timeoutMs ?? 30_000, env: { ...environmentForGitCwd(root), FORCE_COLOR: undefined, NO_COLOR: "1", LEFTHOOK: undefined, HUSKY: "1", PRE_COMMIT_HOME: join(root, ".git/test-pre-commit-cache"), ...environment },
   });
-  if (result.timedOut || result.exitCode === undefined) throw result;
+  if (result.exitCode === undefined) throw result;
   return { exitCode: result.exitCode, output: result.stdout + result.stderr };
 }
 
@@ -93,7 +87,7 @@ export async function commitThroughManager(root: string, message = VALID_MESSAGE
  * @returns Git's exit code and captured hook diagnostics
  */
 export async function pushThroughManager(root: string, args: string[] = ["origin", "refs/heads/feat/native-hooks"], environment: NodeJS.ProcessEnv = {}): Promise<{ exitCode: number; output: string }> {
-  const result = await execa("git", ["push", ...args], {
+  const result = await execaWithTimeLimit("git", ["push", ...args], {
     cwd: root, reject: false, timeout: 30_000, env: { ...environmentForGitCwd(root), FORCE_COLOR: undefined,
       NO_COLOR: "1", LEFTHOOK: undefined, HUSKY: "1", PRE_COMMIT_HOME: join(root, ".git/test-pre-commit-cache"), ...environment },
   });

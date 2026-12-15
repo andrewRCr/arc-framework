@@ -1,5 +1,5 @@
 /** Mixed discovery prepares heavy setup before native shards choose executed files. */
-import { execa } from "execa";
+import { execaWithTimeLimit } from "../helpers/execa-with-time-limit.js";
 import { access, readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, it } from "vitest";
@@ -23,7 +23,7 @@ it("executes owned unit shard", () => {
     let generation: string | undefined;
     for (const shard of ["1/2", "2/2"]) {
       await writeFile(fixture.events, "");
-      const result = await execa("npm", ["run", "-s", "test:full", "-w", "packages/arc-framework", "--",
+      const result = await execaWithTimeLimit("npm", ["run", "-s", "test:full", "-w", "packages/arc-framework", "--",
         "__tests__/unit/shard-unit.test.mjs", "__tests__/integration/runtime.test.mjs", "--shard", shard],
         { cwd: fixture.root, env: { CI: "1", ARC_E2E_SKIP_BUILD: "" }, reject: false, timeout: NESTED_CALL_LIMIT });
       expect(result, result.stderr).toMatchObject({ exitCode: 0 });

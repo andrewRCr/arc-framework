@@ -23,6 +23,7 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { TestTimeLimitError } from "../helpers/test-time-limit-error.js";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const WORKER_PATH = resolve(HERE, "race-worker.ts");
@@ -76,6 +77,7 @@ export async function runRound(
 
   const children: ChildProcess[] = [];
   const results: Promise<WorkerResult>[] = [];
+  let outputDeadline: ReturnType<typeof setTimeout> | undefined;
   try {
     const done = new Array<boolean>(workers.length).fill(false);
     workers.forEach((args, index) => {
@@ -85,22 +87,31 @@ export async function runRound(
       const fullArgs = [...args.slice(0, 3), barrierDir, String(index), ...args.slice(3)];
       const { child, result } = spawnWorker(fullArgs);
       children.push(child);
-      // Account on settle either way — a worker that fails during setup (a rejected
-      // spawn) must still count as done, so the readiness wait surfaces its failure
-      // through Promise.all rather than mistaking it for a never-arriving straggler.
-      results.push(result.finally(() => { done[index] = true; }));
+      // a worker that exits or cannot start can no longer arrive at the barrier
+      const markDone = () => { done[index] = true; };
+      child.once("exit", markDone);
+      child.once("error", markDone);
+      void result.catch(() => {});
+      results.push(result);
     });
 
+    outputDeadline = setTimeout(() => {
+      for (const child of children) {
+        if (child.exitCode === null && child.signalCode === null) continue;
+        child.stdout?.destroy();
+        child.stderr?.destroy();
+      }
+    }, readyTimeoutMs);
     await waitForReady(barrierDir, workers.length, done, readyTimeoutMs, pollMs);
     await writeFile(join(barrierDir, "go"), "1", "utf-8");
     return await Promise.all(results);
   } finally {
-    // Reap any worker still running. A barrier timeout (or an early bail) leaves
-    // workers spinning on `awaitGo`, and removing barrierDir below would strand
-    // them — the `go` file can never appear. Kill first, then drain every
-    // settlement so a killed worker on the bail path is not an unhandled rejection.
+    clearTimeout(outputDeadline);
+    // workers still waiting for `go` would be stranded when the barrier directory is removed
     for (const child of children) {
       if (child.exitCode === null && child.signalCode === null) child.kill("SIGKILL");
+      child.stdout?.destroy();
+      child.stderr?.destroy();
     }
     await Promise.allSettled(results);
     await rm(barrierDir, { recursive: true, force: true });
@@ -167,7 +178,7 @@ async function waitForReady(
     }
     if (accounted === count) return;
     if (Date.now() >= deadline) {
-      throw new Error(
+      throw new TestTimeLimitError(
         `true-race barrier timed out after ${String(timeoutMs)}ms: `
         + `worker(s) ${missing.join(", ")} never reached the barrier (no ready marker, not exited)`,
       );

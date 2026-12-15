@@ -2,7 +2,7 @@
 import { mkdir, mkdtemp, readFile, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { execa } from "execa";
+import { execaWithTimeLimit } from "./execa-with-time-limit.js";
 import { copyLiveTree } from "./copy-live-tree.js";
 
 /**
@@ -47,7 +47,7 @@ export default [{ files: ["src/**/*.ts"], rules: { "no-unused-vars": "error" } }
  * @returns Native exit status and diagnostics
  */
 export async function runFocusedLintFixture(root: string, args: string[]): Promise<{ code: number; stdout: string; stderr: string }> {
-  const result = await execa("npm", ["run", "-s", "lint:ts:file", "--", ...args],
+  const result = await execaWithTimeLimit("npm", ["run", "-s", "lint:ts:file", "--", ...args],
     { cwd: root, reject: false, timeout: 30_000, maxBuffer: 16 * 1024 * 1024 });
   return { code: result.exitCode ?? 1, stdout: result.stdout, stderr: result.stderr };
 }

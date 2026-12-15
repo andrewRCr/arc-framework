@@ -1,17 +1,16 @@
 /** Execute CI preparation steps against real transferred Native compiler output. */
-import { execFile } from "node:child_process";
 import { cp, readFile, readdir, rm, symlink, writeFile, mkdir, unlink } from "node:fs/promises";
 import { join, resolve } from "node:path";
-import { promisify } from "node:util";
 import { load } from "js-yaml";
-import { execa } from "execa";
+import { execFileWithTimeLimit } from "./exec-file-with-time-limit.js";
+import { execaWithTimeLimit } from "./execa-with-time-limit.js";
+import { TestTimeLimitError } from "./test-time-limit-error.js";
 import { NESTED_CALL_LIMIT, nestedRunLimit } from "./call-limit.js";
 import { makeVitestRuntimeFixture } from "./vitest-runtime-fixture.js";
 import { CheckDeclarationSchema } from "../../src/lib/checks/declaration.js";
 import { resolveCheckForecast } from "../../src/lib/checks/forecast.js";
 import { CheckPlumbingSchema } from "../../src/lib/ci-check-plumbing.js";
 
-const execute = promisify(execFile);
 const sourceRoot = resolve(import.meta.dirname, "../../../..");
 
 /** CI steps read from the actual workflow rather than duplicated test commands. */
@@ -59,7 +58,7 @@ export async function runCiProducer(root: string): Promise<{ code: number; stdou
   const forecast = resolveCheckForecast(check, root, [], process.platform);
   const [command, ...args] = forecast.batches[0] ?? [];
   if (!command) throw new Error("Missing build invocation");
-  const result = await execa(command, args, { cwd: resolve(root, forecast.cwd), env: { ...step.env, FORCE_COLOR: undefined, ARC_E2E_SKIP_BUILD: "" },
+  const result = await execaWithTimeLimit(command, args, { cwd: resolve(root, forecast.cwd), env: { ...step.env, FORCE_COLOR: undefined, ARC_E2E_SKIP_BUILD: "" },
     reject: false, timeout: nestedRunLimit(60_000), maxBuffer: 16 * 1024 * 1024 });
   return { code: result.exitCode ?? 1, stdout: result.stdout, stderr: result.stderr };
 }
@@ -98,10 +97,11 @@ export async function runCiPreflight(fixture: { root: string }, job: string, nod
   if (command !== "node") throw new Error(`Unsupported fixture command: ${step.run}`);
   const env = { ...process.env, CI: "1", ...step.env };
   try {
-    const { stdout, stderr } = await execute(node, args,
+    const { stdout, stderr } = await execFileWithTimeLimit(node, args,
       { cwd: fixture.root, env, timeout: NESTED_CALL_LIMIT, maxBuffer: 16 * 1024 * 1024 });
     return { code: 0, stdout, stderr };
   } catch (error) {
+    if (error instanceof TestTimeLimitError) throw error;
     const failure = error as { code?: number; stdout?: string; stderr?: string };
     return { code: typeof failure.code === "number" ? failure.code : 1,
       stdout: failure.stdout ?? "", stderr: failure.stderr ?? "" };

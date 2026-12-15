@@ -8,6 +8,7 @@
  */
 
 import { execFile } from "node:child_process";
+import { execFileWithTimeLimit } from "../helpers/exec-file-with-time-limit.js";
 import { readFile, access, writeFile, mkdir, symlink } from "node:fs/promises";
 import { join, resolve, dirname, delimiter } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -182,7 +183,7 @@ describe("init", () => {
     await git(tmpDir, ["add", "README.md", "target.txt"]);
     const env: NodeJS.ProcessEnv = { ...process.env, PATH: [binDir, process.env.PATH].join(delimiter), NO_COLOR: "1" };
     delete env.FORCE_COLOR;
-    const committed = execFileAsync("git", ["commit", "-m", "docs(readme): add project link", "-m",
+    const committed = execFileWithTimeLimit("git", ["commit", "-m", "docs(readme): add project link", "-m",
       "Context: standalone (documentation)"], { cwd: tmpDir, env, timeout: 30_000 });
 
     if (link === "broken") {
@@ -293,7 +294,7 @@ describe("init", () => {
     await writeFile(join(tmpDir, ".markdownlint-cli2.jsonc"), buildLintConfig());
 
     try {
-      await execFileAsync(MARKDOWNLINT_BIN, [], { cwd: tmpDir, timeout: 30_000 });
+      await execFileWithTimeLimit(MARKDOWNLINT_BIN, [], { cwd: tmpDir, timeout: 30_000 });
     } catch (err: unknown) {
       const e = err as { stdout?: string; stderr?: string; code?: number | string };
       const output = (e.stdout ?? "") + (e.stderr ?? "");

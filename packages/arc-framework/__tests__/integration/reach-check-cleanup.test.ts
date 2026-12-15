@@ -1,5 +1,5 @@
 /** Native discovery cleanup survives invalid shard duration input and admits a repaired retry. */
-import { execa } from "execa";
+import { execaWithTimeLimit } from "../helpers/execa-with-time-limit.js";
 import { readFile, rm, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -29,7 +29,7 @@ catch (error) { console.error(error); process.exitCode = 1; }
 finally { process.exit(process.exitCode || 0); }
 `);
     // The fixture builds its own runtime; CI's prebuilt-only switch governs the checkout's artifacts.
-    const run = () => execa(process.execPath, ["--import", "tsx", script], { cwd: fixture.packageRoot,
+    const run = () => execaWithTimeLimit(process.execPath, ["--import", "tsx", script], { cwd: fixture.packageRoot,
       env: { ...process.env, FORCE_COLOR: undefined, CI: "1", ARC_E2E_SKIP_BUILD: "",
         ARC_TEST_DURATION_FILE: duration },
       reject: false, timeout: 30_000 });

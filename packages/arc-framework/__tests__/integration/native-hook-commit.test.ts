@@ -5,6 +5,7 @@ import { afterEach, expect, it } from "vitest";
 import { commitThroughManager } from "../fixtures/checks/hook-manager.js";
 import { createTempRepoCore, removeGitBackedDir } from "../helpers/temp-repo.js";
 import { git } from "../e2e/helpers.js";
+import { TestTimeLimitError } from "../helpers/test-time-limit-error.js";
 
 const roots: string[] = [];
 afterEach(async () => { await Promise.all(roots.splice(0).map(root => removeGitBackedDir(root))); });
@@ -29,7 +30,9 @@ async function hook(root: string, script: string): Promise<void> {
 
 it("preserves a fixture timeout and hook diagnostics, then commits after repair", async () => {
   const root = await repository("setTimeout(() => process.exit(1), 2000)");
-  await expect(commitThroughManager(root, undefined, {}, [], { timeoutMs: 1000 })).rejects.toMatchObject({
+  const commit = commitThroughManager(root, undefined, {}, [], { timeoutMs: 1000 });
+  await expect(commit).rejects.toThrow(TestTimeLimitError);
+  await expect(commit).rejects.toMatchObject({
     timedOut: true, stderr: expect.stringContaining("hook diagnostic before termination"),
     durationMs: expect.any(Number),
   });

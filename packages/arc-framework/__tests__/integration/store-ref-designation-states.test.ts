@@ -1,11 +1,9 @@
 /** Sync-state behavior, terminal independence, and separately published carried code. */
 
-import { execFile } from "node:child_process";
 import { writeSync } from "node:fs";
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { promisify } from "node:util";
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
@@ -15,9 +13,9 @@ import { quoteShellArgument } from "../../src/lib/release/commit-message-retry.j
 import { refSyncFixture } from "../helpers/store/ref-sync.js";
 import { refCarryFixture, carriedBranch, carriedDocument } from "../helpers/store/ref-carry.js";
 import { success } from "../helpers/store/suite-tools.js";
+import { execFileWithTimeLimit } from "../helpers/exec-file-with-time-limit.js";
 import { CALL_LIMIT } from "../helpers/call-limit.js";
 
-const execFileAsync = promisify(execFile);
 const firstPull = fileURLToPath(new URL("../fixtures/store/ref-first-pull.ts", import.meta.url));
 const processResult = z.strictObject({ tty: z.boolean(), result: z.strictObject({ status: z.literal("ok"), result: PullResultSchema }) });
 const projectIdentity = RecordReferenceSchema.parse({ kind: "project-registry/identity", owner: { type: "project", name: "project" } });
@@ -36,8 +34,8 @@ async function runFirstPull(root: string, terminal: boolean) {
   const argv = [process.execPath, "--import", "tsx", firstPull, root];
   const began = performance.now();
   const pending = terminal
-    ? execFileAsync("script", ["-q", "-e", "-c", argv.map(quoteShellArgument).join(" "), "/dev/null"], { timeout: CALL_LIMIT })
-    : execFileAsync(process.execPath, argv.slice(1), { timeout: CALL_LIMIT });
+    ? execFileWithTimeLimit("script", ["-q", "-e", "-c", argv.map(quoteShellArgument).join(" "), "/dev/null"], { timeout: CALL_LIMIT })
+    : execFileWithTimeLimit(process.execPath, argv.slice(1), { timeout: CALL_LIMIT });
   const { stdout, stderr } = await pending.catch((error: unknown) => {
     const details = typeof error === "object" && error !== null
       ? Object.fromEntries(Object.getOwnPropertyNames(error).map((key): [string, unknown] => [key, (error as Record<string, unknown>)[key]]))

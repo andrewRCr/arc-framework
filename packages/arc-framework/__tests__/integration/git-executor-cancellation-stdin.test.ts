@@ -1,5 +1,6 @@
 /** Cancellation owns backpressured stdin through controller settlement for every input adapter. */
 import { execFile } from "node:child_process";
+import { execFileWithTimeLimit } from "../helpers/exec-file-with-time-limit.js";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { basename, join, resolve } from "node:path";
 import { inspect, promisify } from "node:util";
@@ -32,7 +33,7 @@ beforeAll(async () => {
   const setup = { node: process.version, durationMs: 0 };
   observerSetup = setup;
   try {
-    await run("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command",
+    await execFileWithTimeLimit("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command",
       "$ErrorActionPreference = 'Stop'; " + windowsProcessQuery], {
       timeout: WINDOWS_OBSERVER_SETUP_TIMEOUT_MS,
       env: { ...process.env, FORCE_COLOR: undefined },
@@ -168,7 +169,7 @@ try {
   const shellPath = (value: string) => quoteShellArgument(process.platform === "win32" ? value.replaceAll("\\", "/") : value);
   const alias = `!${shellPath(process.execPath)} ${shellPath(blocked)} ${shellPath(ready)}`;
   const parentStart = performance.now();
-  const childRun = run(process.execPath, ["--unhandled-rejections=strict", "--import", "tsx", driver,
+  const childRun = execFileWithTimeLimit(process.execPath, ["--unhandled-rejections=strict", "--import", "tsx", driver,
     new URL("../../src/lib/change-facts.ts", import.meta.url).href,
     new URL("../../src/lib/git/process-executor.ts", import.meta.url).href, root, ready, alias, variant, tracePath], {
     cwd: process.cwd(), timeout: 15_000,
@@ -271,7 +272,7 @@ try {
   await scope.close();
 }
 `);
-  const { stdout } = await run(process.execPath, ["--unhandled-rejections=strict", "--import", "tsx", driver,
+  const { stdout } = await execFileWithTimeLimit(process.execPath, ["--unhandled-rejections=strict", "--import", "tsx", driver,
     new URL("../../src/lib/git/process-executor.ts", import.meta.url).href,
     new URL("../../src/lib/git/batch-reader.ts", import.meta.url).href, root, ready], {
     cwd: process.cwd(), timeout: 15_000,

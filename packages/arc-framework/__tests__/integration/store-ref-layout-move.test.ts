@@ -1,11 +1,12 @@
 /** Ref-preserving local layout moves through the public command entries. */
 
-import { spawn } from "node:child_process";
+import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
 import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
 import { mkdir, rm, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { describe, expect, it, onTestFinished } from "vitest";
+import { TestTimeLimitError } from "../helpers/test-time-limit-error.js";
 import { ArchiveQuarterSchema } from "../../src/lib/kernel/index.js";
 import { createReadSourceStore, createRefStore, createKindRegistry, HistoryRefSchema, PushResultSchema, MigrateReportSchema, RecordReferenceSchema, runStoreMigrate, runStoreRemote,
   type StoreCommandResult, type MigrateReport, type Store, type RecordReference, type WriteCheck } from "../../src/lib/store/index.js";
@@ -526,17 +527,38 @@ it("finishes the recorded direction and leaves a subsequent designation change t
 function startLayoutWorker(root: string, role: "push" | "off", stopBefore: string) {
   const env = { ...process.env }; delete env.FORCE_COLOR;
   const child = spawn(process.execPath, ["--import", "tsx", fileURLToPath(new URL("../fixtures/store/ref-layout-worker.ts", import.meta.url)), root, JSON.stringify({ role, stopBefore })], { stdio: ["pipe", "pipe", "pipe"], env });
+  return waitForLayoutWorker(child, 20_000);
+}
+
+function waitForLayoutWorker(child: ChildProcessWithoutNullStreams, timeoutMs: number) {
   let errors = "", announce: () => void = () => {}, fail: (error: Error) => void = () => {};
   const ready = new Promise<void>((resolve, reject) => { announce = resolve; fail = reject; });
   void ready.catch(() => {});
-  const timeout = setTimeout(() => { child.kill("SIGKILL"); fail(new Error(`Layout worker did not pause: ${errors}`)); }, 20_000);
+  const hasExited = () => child.exitCode !== null || child.signalCode !== null;
+  const exitedEarly = () => new Error(`Layout worker exited: ${errors}`);
+  const finishOutput = () => { child.stdout.destroy(); child.stderr.destroy(); };
+  const timeout = setTimeout(() => {
+    if (hasExited()) fail(exitedEarly());
+    else {
+      fail(new TestTimeLimitError(`Layout worker did not pause: ${errors}`));
+      child.kill("SIGKILL");
+    }
+    finishOutput();
+  }, timeoutMs);
   child.stderr.on("data", (data: Buffer) => { errors += data.toString(); });
   const lines = createInterface({ input: child.stdout });
   lines.on("line", (line) => { if (line === "READY") { clearTimeout(timeout); announce(); } });
-  child.on("error", fail);
-  const closed = new Promise<void>((resolve) => { child.on("close", () => { clearTimeout(timeout); fail(new Error(`Layout worker exited: ${errors}`)); resolve(); }); });
-  onTestFinished(async () => { child.kill("SIGKILL"); await closed; });
-  return { ready, stop: async () => { child.kill("SIGKILL"); await closed; } };
+  child.on("error", error => { clearTimeout(timeout); fail(error); });
+  const closed = new Promise<void>((resolve) => {
+    child.once("close", () => { clearTimeout(timeout); fail(exitedEarly()); resolve(); });
+  });
+  const stop = async () => {
+    if (!hasExited()) child.kill("SIGKILL");
+    finishOutput();
+    await closed;
+  };
+  onTestFinished(stop);
+  return { ready, stop };
 }
 
 it("resumes a killed move process into the separate layout", async () => {
@@ -992,3 +1014,23 @@ it.each(["off", "read"] as const)("refuses an unrelated %s setting while two cod
   expect((await h.a.exec("git", ["config", "remote.third.arc-state"])).stdout.trim()).toBe(role);
   await expect(h.a.ports.fs.lstat(h.storeDirectory)).rejects.toMatchObject({ code: "ENOENT" });
 });
+
+it("reports the layout worker process limit before it pauses", async () => {
+  const child = spawn(process.execPath, ["-e", "setInterval(() => {}, 1000)"],
+    { env: { ...process.env, FORCE_COLOR: undefined }, stdio: ["pipe", "pipe", "pipe"] });
+  const { ready } = waitForLayoutWorker(child, 300);
+  await expect(ready).rejects.toThrow(TestTimeLimitError);
+  await expect(ready).rejects.toThrow("Layout worker did not pause");
+});
+
+it.each([false, true])("keeps an early layout worker exit (output held open: %s)", async (held) => {
+  const child = spawn(process.execPath, ["-e", `
+    if (${held}) require("node:child_process").spawn(process.execPath, ["-e", "setTimeout(() => {}, 6000)"],
+      { stdio: ["ignore", "inherit", "inherit"] }).unref();
+    process.stderr.write("layout diagnostic");
+    process.exitCode = 7;
+  `], { env: { ...process.env, FORCE_COLOR: undefined }, stdio: ["pipe", "pipe", "pipe"] });
+  const started = performance.now();
+  await expect(waitForLayoutWorker(child, 2_000).ready).rejects.toThrow("Layout worker exited: layout diagnostic");
+  expect(performance.now() - started).toBeLessThan(4_000);
+}, 10_000);

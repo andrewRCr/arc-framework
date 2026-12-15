@@ -1,13 +1,12 @@
 /** Drive a real confirmation prompt from the packaged CLI with a POSIX pseudo-terminal. */
-import { execFile } from "node:child_process";
-import { promisify } from "node:util";
 
 import type { RunResult } from "../e2e/helpers.js";
 import { assertCliBuilt, CLI_PATH } from "./cli-spawn.js";
 import { CALL_LIMIT } from "./call-limit.js";
 import { recordCliInvocationForCurrentTest } from "./test-cost-timeout.js";
+import { execFileWithTimeLimit } from "./exec-file-with-time-limit.js";
+import { TestTimeLimitError } from "./test-time-limit-error.js";
 
-const execFileAsync = promisify(execFile);
 const terminal = String.raw`
 import errno, fcntl, os, pty, struct, sys, termios
 
@@ -48,10 +47,11 @@ export async function refuseIdentityAtTerminal(root: string, args: string[], ide
   recordCliInvocationForCurrentTest(CALL_LIMIT);
   const env = { ...process.env, CI: "", NO_COLOR: "1", ARC_DISABLE_UPDATE_CHECKS: "1", TERM: "xterm" };
   try {
-    const result = await execFileAsync("python3", ["-c", terminal, `Is '${identity}' your identity?`, response,
+    const result = await execFileWithTimeLimit("python3", ["-c", terminal, `Is '${identity}' your identity?`, response,
       process.execPath, CLI_PATH, ...args], { cwd: root, env, timeout: CALL_LIMIT });
     return { ...result, exitCode: 0 };
   } catch (error) {
+    if (error instanceof TestTimeLimitError) throw error;
     const result = error as { code?: number | string; stdout?: string; stderr?: string };
     return { exitCode: typeof result.code === "number" ? result.code : -1,
       stdout: result.stdout ?? "", stderr: result.stderr || String(error) };

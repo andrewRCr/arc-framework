@@ -1,5 +1,6 @@
 /** Prebuilt CI refusals preserve output until an authorized local preflight repairs it. */
 import { execFile } from "node:child_process";
+import { execFileWithTimeLimit } from "../helpers/exec-file-with-time-limit.js";
 import { readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { promisify } from "node:util";
@@ -139,7 +140,7 @@ it.skipIf(process.env.ARC_TEST_ALTERNATE_NODE === undefined)("repairs a real pro
     const execute = promisify(execFile);
     const version = await execute(alternate, ["--version"]);
     expect(version.stdout.trim()).not.toBe(process.version);
-    await execute(alternate, ["--import", "tsx", "src/scripts/run-build.ts", "fast"],
+    await execFileWithTimeLimit(alternate, ["--import", "tsx", "src/scripts/run-build.ts", "fast"],
       { cwd: other.packageRoot, env: { ...process.env, ARC_E2E_SKIP_BUILD: "" }, timeout: CALL_LIMIT });
     consumer = await downloadCiBuild(other.packageRoot, "integration");
     const original = await readFile(join(consumer.packageRoot, "dist/dev-build-stamp.json"), "utf8");
