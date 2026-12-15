@@ -1,0 +1,166 @@
+findings:
+  - title: The landing tree contains two ADRs numbered 045
+    severity: major
+    locus: .arc/reference/adr/adr-045-keep-stored-records-readable-across-builds.md:1
+    evidence: >-
+      HEAD adds the storage-reader ADR as 045. The clone's origin/main at 61ec0de355 already has
+      adr-045-keep-local-evaluators-non-authors-by-disclosure.md. Both paths survive the three-way merge.
+      packages/arc-framework/src/scripts/check-adr-records.ts:206 rejects duplicate numbers, and
+      .arc/system/arc-checks.yml:391 sets the number check at the merge gate.
+    rationale: >-
+      The landing inventory fails the merge gate. The rule allocates ADR-047 to the incoming storage-reader
+      ADR against this base. Its filename, heading, and citations need to agree.
+    fails: "Ready for integration"
+  - title: The reviewed head has unresolved landing conflicts with origin/main
+    severity: major
+    locus: packages/arc-framework/src/scripts/review-gate/core/review-command-envelope.ts:3 (imports and reduction payloads)
+    evidence: >-
+      The read-only git merge-tree from fc2156702420, origin/main at 61ec0de355, and HEAD de9cdc5180 produces
+      conflict markers in the command envelope, both run-errand.md copies, and five review test or fixture files.
+    rationale: >-
+      A merge against the available integration base requires manual resolution. The command and both workflow
+      copies must retain the retired-lane removals and the independent changes from main. The resolved tree
+      needs verification because it will differ from the reviewed head.
+    fails: "Ready for integration"
+  - title: Older ref-store outcomes lose nested delivery ID normalization
+    severity: minor
+    locus: packages/arc-framework/src/lib/store/kinds/review/stored-frontline.ts:56 (StoredFrontlineOutcomeAdmissionSchema)
+    evidence: >-
+      The base's PortableFrontlineAdmissionSchema reuses FrontlineAdmissionSchema.shape, where lineage reads
+      through LaneSubjectLineageSchema and the lowercasing DeliveryPlanIdSchema. HEAD reads admission.lineage
+      with z.json() and reads responseBinding through a JSON record at :112. A focused probe of the registered
+      base parser, prepareRefPut, checkReviewOutcome and readRefContent admitted unchanged bytes with uppercase
+      delivery plan IDs in the admission and response binding. The base read both as lowercase. HEAD returned
+      uppercase for both and normalized the top-level lineage. See review-probes/agg/stored-outcome-plan-ids.json.
+    rationale: >-
+      The ordinary producer normalizes the ID, but a validated older record can retain mixed-case bytes. The
+      same stored bytes then yield different values under § 3. Retaining the neutral normalization in the
+      tolerant reader stays within the stored-format scope.
+    fails: "Every stored-shape fixture reads to its older-build value (the underlying § 3 equal-value contract)."
+  - title: Errand continuations can render the unit recovery remedy
+    severity: minor
+    locus: packages/arc-framework/src/scripts/review-gate/hosts/local/in-flight-state-store.ts:110 (readOperation)
+    evidence: >-
+      The selection loader at lib/store/kinds/review/evidence-root-selection/loader.ts:55 throws
+      FrontlineReviewWorkError without a vehicle. The local and hosted invocation binders select the Errand
+      before reading the operation and its responses. handlers/review.ts:2388 and :3286 catch errors only
+      after those reads. Local resume and cancel share the local preflight, and hosted request replay and
+      settle also have response-dependent reads before vehicle completion. The formatter uses the error's
+      fallback wording from stored-frontline.ts:14.
+    rationale: >-
+      Competing roots stop native re-entry, but valid Errand locators receive the wording for a unit. Section 6
+      requires the Errand remedy. Complete the error when the selected owner is already known.
+    fails: "The shared error, with its remedy"
+  - title: Ready pre-publication replay accepts a retired source in its standard judgment
+    severity: minor
+    locus: packages/arc-framework/src/handlers/review.ts:3936 (advanced pre-publication re-entry)
+    evidence: >-
+      handlers/review-pre-publication-replay.ts:38 and :122 decode the token and drop the retired lane's
+      fields without applying the strict standard judgment schema. The v2 stored codec admits a syntactically
+      valid source ID. A token bound to the current Candidate and subject, with unchanged readiness and no
+      scopeJudgmentTarget, can carry lanes.standard.invocation forcing coderabbit-cli.
+      handlers/review-pre-publication-progress.ts:68–76 returns the ready envelope based on the bindings
+      and progress alone. The caller emits it before strict composition at review.ts:3965. The focused ingress
+      probe in review-probes/agg/live-source-boundaries.json accepts the source from --resume and refuses it from
+      fresh --lanes.
+    rationale: >-
+      Live --resume accepts the retired source in the part of the token that survives projection. Validate the
+      retained judgment before returning the ready state. The command can still drop the retired token half.
+    fails: "Live commands refuse the lane value `frontline`, the source `coderabbit-cli`"
+  - title: Live response and root-repair results admit a retired source
+    severity: minor
+    locus: packages/arc-framework/src/scripts/review-gate/policy/review-policy-driver.ts:258 (ReviewPolicyResultRequestSchema)
+    evidence: >-
+      The result schema retains ReviewAttemptSchema and ReviewSourceInvocationSchema, so its source ID
+      regex admits coderabbit-cli. core/review-command-envelope.ts:341 uses it for response results.
+      lib/store/kinds/review/evidence/schema.ts:44 uses it for root-repair results. The production repair
+      path at lib/store/review-root-repair.ts:18 checks a branch's request and ceiling lane only, then returns
+      full evidence records. A standard producer with a saved retired attempt or forced source can therefore
+      expose that source in a current preview. The merge's namesRetiredReviewWork guard refuses both shapes.
+      The focused probe in review-probes/agg/live-source-boundaries.json confirms both inputs pass the result
+      schema and fail the strict live request schema.
+    rationale: >-
+      The tolerant evidence reader is necessary for old records. Section 1's live result contract does not
+      permit that retired source in a current policy payload, which can advertise a request today's parser
+      refuses. Validate or refuse it at the result boundary while preserving stored data.
+    fails: "None directly. The failure is the live result contract in spec § 1."
+  - title: The removal ADR omits blocked recovery when competing roots all carry performed work
+    severity: minor
+    locus: .arc/reference/adr/adr-046-remove-the-frontline-review-lane.md:88
+    evidence: >-
+      The ADR describes the older-version route and competing approved roots but omits the exception in
+      spec § 6. At fc2156702420, runReviewRootRepair returns policy-blocked when the roots cannot be reconciled
+      without excluding performed or settled work, and directs the operator to preserve the evidence and
+      obtain a separately designed reconciliation.
+    rationale: >-
+      The ADR records the accepted recovery limits for this decision. Returning to an older build can still
+      leave such a unit blocked. Recording that limit and the existing reconciliation route requires no new
+      recovery behavior.
+    fails: "Both ADRs, the `DEV-RULES.PROJECT` sentence and the register rows are in place"
+withstood:
+  - >-
+    Command registration, the config field catalog and the CLI help sources support removal of the public lane.
+    The case-insensitive package and help search returned zero hits, and the packaged method and its project mirror
+    use the repaired standard-only scope rule. The configuration update anchor is the standard source key.
+  - >-
+    The pinned fixtures exercise retained outcome, evidence, decision, operation and in-flight records, both
+    boundary and token versions, and checkpoint re-digesting. The verified corpus compared 1,575 records across
+    517 refs and the machine-local sources. It returned 1,561 equal, zero differences and 14 separately listed older
+    refusals. Both builds refused those records. The nested-ID probe covers an additional admitted shape.
+  - >-
+    The base's production decoders read the exact-head writes of two outcomes, ten evidence versions, two decisions
+    and three boundaries. The base's evidence advance predicate accepted all eight captured transitions, including
+    one in each Errand current-head case. The design-unit endpoints require local publication readiness and discharge
+    of the original hosted admission. Both current-head Errand cases assert settlement of the seeded review.
+  - >-
+    Native and repository pending-projection writers restore the saved flag, and the ordinary and successor replay
+    comparisons omit it. Fresh requests compose false. The ten historical reasons still parse, and fresh base or
+    project routing has no producers for them. The current-routing mismatch checks survive.
+  - >-
+    The Candidate and carried-attestation guards use the shared recovery error. The attestation boundary is checked
+    before spec export or staging. An unmerged checkpoint's plan is checked before settlement execution for the
+    retired confirmation, response source, request lane, override lane and attempted or forced source. Checkpoint
+    composition and the scanner share the predicate. Host-confirmed merge records the landing link first.
+  - >-
+    Explicit resume and saved-command re-entry with a valid standard judgment keep that judgment after dropping
+    the retired token fields. The ordered delivery walk selects the last member under the specified no-pass case,
+    and tests exercise both extra-pass grants with a scope judged on an earlier examined member. The standard-only
+    Owner stop has CLI persistence cases with explicit and omitted scope.
+  - >-
+    Outcome write checking retains read and conflict checks across the listing before same-lane set validation.
+    The standard producer's root-selection preview and exact-version apply remain scoped to that producer beside
+    independent frontline history, and retained selections grant no standard authority. The root-repair result
+    finding concerns a retired source inside the selected producer's own request.
+  - >-
+    The fixed-head merge check read the 180 live work refs, 19 decoded review records, 15 checkpoints and 293 in-flight
+    records, found its sensitive-change-set control in ten places and had zero input issues. Its two findings were
+    the review-response steps at settlementPlan.actions[1] in checkpoints 2bf0380f55c7 and 3621497324ab. The one
+    origin-only name was refs/arc/work/fa955c63-9929-4f7e-8302-07341e6a0929. Its remote comparison uses ls-remote
+    and reads local refs at pinned tips.
+verdict: "No. At de9cdc5180 the stored-value and live-interface contracts have gaps, the Errand remedy is incomplete, and the available landing base exposes unresolved merge conflicts and an ADR number collision."
+
+## Criteria in this scope
+
+- **`arc review frontline` is an unknown command.** Holds by static registration, config catalog and zero-hit help and packaged-content searches.
+- **Every remaining mention of the lane.** The source and test sweep found retained readers, refusal and input guards, the flag, readable reasons, replay cleanup and tests. The tolerant source leaking across live interfaces is covered by the findings.
+- **Every stored-shape fixture reads to its older-build value.** Fixture assertions and the verified corpus support the captured shapes. The mixed-case nested ID probe fails the broader § 3 value-preservation rule. The landing rerun and earlier delivery are unverified.
+- **The merge base's build reads and advances.** Holds for the exact-head captured writes. All 17 versions decoded and all eight evidence transitions passed.
+- **Whole-review tests begun on older-build records.** Holds in the inspected cases and exact-head write capture. Checked local Candidate readiness, hosted checkpoint discharge of the same admission, and both Errand current-head settlements.
+- **A stored request with `frontlineActive: true`.** Holds on the inspected approval, successor and pending-projection paths, including replays submitting false.
+- **New routing produces none of the frontline routing reasons.** Holds in core and project routing. The shared reasons still parse on the stored and live paths.
+- **The shared error, with its remedy.** Candidate, checkpoint and attestation stops hold on the traced paths. Competing roots stop Errand continuations with incorrect vehicle wording on the identified preflights.
+- **A checkpoint from before the upgrade.** Holds on exact host-merge confirmation and original-checkpoint landing-link recording.
+- **Live commands refuse the lane value `frontline`.** Fresh policy, response, applicability and --lanes paths refuse retired input, accept the flag where applicable and persist the standard-only Owner stop. Ready --resume accepts a retired source in the retained judgment.
+- **A saved replay token that names both lanes.** Holds for valid standard judgments in both stored formats and the inspected explicit and implicit re-entry paths.
+- **A standard outcome is stored beside frontline ones.** Holds for a standard producer beside independent frontline history in the outcome and root-repair paths. A retired source within the chosen producer's saved policy can leak into repair output.
+- **For a delivery plan, pre-publication selects the same member.** Holds against the base's no-pass path. The inspected tests assert the ordered walk, final member and both extra-pass grants with a saved judgment on an earlier examined member.
+- **Both ADRs, the `DEV-RULES.PROJECT` sentence and the register rows are in place.** Both ADRs and the rule sentence are present. The removal ADR omits one recovery limit, and the register rows are unverified.
+- **At the verified head the merge check has run.** The supplied raw result supports coverage, control, findings and origin-only reporting at de9cdc5180. Earlier delivery and the landing rerun are unverified.
+- **All quality gates pass.** The exact branch's whitespace check passed. Full exact-head test, lint and type-check status is unverified. The prospective landing inventory fails the ADR number rule.
+- **Ready for integration.** The contract findings, eight conflicting paths against the clone's origin/main and the duplicate ADR number prevent a ready result.
+
+## Not checked
+
+- No test suites, full lint or type checks, dependency installation, build, or implementation edits. This review used source, the supplied fixed-head artifacts, read-only Git checks and focused probes. The production CLI removal was checked statically.
+- The register is absent from the permitted source and evidence in the review clone. Prior delivery to Andrew is unverified. The comparison and merge-check reruns require the landing tree. The advance capture's eight accepted transitions are authoritative for this report. The evidence narrative overstates the per-case count for the two current-head Errand cases.
+- Personal identity files and meta session context were excluded. The five chunk reviews supplied local coverage, with independent checks here at the seams and for the confirmed findings.
