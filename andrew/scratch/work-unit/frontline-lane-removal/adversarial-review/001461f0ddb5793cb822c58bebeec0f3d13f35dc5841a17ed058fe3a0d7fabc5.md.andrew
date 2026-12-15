@@ -1,0 +1,57 @@
+findings:
+  - title: The merge check misses saved frontline policy on a standard-source checkpoint action
+    severity: major
+    locus: "planning/cross-build-tool/merge-check-local.ts:110, inspectCheckpointSteps (external to chunk D)"
+    evidence: "The check recognizes a review-response step only when its source kind is frontline. The merge preflight at packages/arc-framework/src/scripts/integration/merge-composition.ts:318 also refuses a response whose policyRequest.lane or policyRequest.ceilingOverride.lane is frontline. The saved-checkpoint test at packages/arc-framework/__tests__/unit/scripts/integration/merge.test.ts:1117 constructs, saves and reloads an attested-local action with a standard policy lane and a frontline ceiling override, then expects the preflight to stop. The matching stored request schema is also present at the merge base. The tool would decode that checkpoint, omit the action and report no input problem."
+    rationale: "A saved checkpoint can pass the upgrade inventory while carrying a step the new build refuses before execution. This undermines the recorded § 11 check and the ADR-046 guarantee at line 70 that saved frontline steps go to the Owner. Use the production preflight's predicate for saved review-response actions in the inventory, then repeat the inventory against the verification and landing data."
+    fails: "At the verified head the merge check has run over every live unit's stored records ..."
+  - title: Updating the template conflicts with a project override of the surviving standard pass ceiling
+    severity: minor
+    locus: packages/arc-framework/arc/system/arc-config.yml:206
+    evidence: "A focused git merge-file -p probe used the exact merge-base and HEAD package templates and a local copy whose sole edit was review.standard_max_passes: 4. The Git merge returned one conflict containing both the local value 4 and the shipped value 2. The head-side edit removes review.frontline_max_passes immediately above the surviving assignment. The shipped config is Configurable per init-recipe.json. The external update implementation at packages/arc-framework/src/lib/manifest/apply.ts:298 writes the conflicted YAML to the live project copy. packages/arc-framework/src/commands/update.ts:457 reports manual resolution. A local override of review.standard_sources alone merged cleanly."
+    rationale: "An adopter that customized only the surviving standard ceiling must repair its configuration before the upgrade has an unambiguous standard ceiling again. The spec retains the existing standard policy and promises continued standard reviews at the normal upgrade cost. The correction can target preservation of the surviving assignment through this template change without migrating removed keys."
+    fails: "none directly. The installed-project compatibility contract in spec § 9 and Compatibility and rollout is affected."
+  - title: The storage decision and register overstate standard-outcome admission beside old records
+    severity: minor
+    locus: .arc/reference/adr/adr-045-keep-stored-records-readable-across-builds.md:117
+    evidence: "The ADR says stored frontline outcomes never block a new standard one. The outcome-binding row of cohort-state-storage.md:383 repeats that unconditional promise. Spec § 3 limits coexistence to readable records without unresolved conflicts. The external writer check at packages/arc-framework/src/lib/store/kinds/review/outcome/check.ts:25 checks conflict and validity for every owned outcome before filtering by lane."
+    rationale: "An operator can still have to resolve a conflict or repair unreadable outcome history before recording a standard pass. The durable decision and register should preserve that write-check boundary instead of promising unconditional coexistence."
+    fails: "Both ADRs, the DEV-RULES.PROJECT sentence and the register rows are in place."
+  - title: The adversarial-review method leaves the exception rule pointing at two rows after deleting one
+    severity: minor
+    locus: packages/arc-framework/arc/system/methods/adversarial-review.md:653
+    evidence: "The change removes the frontline artifact row and limits the preceding scope-boundary instruction at line 650 to standard review, then retains For those two rows only at line 653. The project mirror contains the same unresolved reference."
+    rationale: "The method no longer unambiguously tells a standard reviewer when to disclose and justify a proposed remedy that crosses a spec's Non-Goals. Name the surviving standard review in the exception rule."
+    fails: "none directly. The shipped-content rewrite in spec § 9 leaves the surviving review instruction ambiguous."
+withstood:
+  - "The shipped tree has zero case-insensitive matches for either removed name. The old method is absent from both trees and the manifest. Wildcard recipe installation still classifies the surviving methods, and the update removal path keeps the old Configurable copy unmanaged for review."
+  - "All edited package-to-project Markdown mirrors matched byte for byte, allowing the task-loop template's installed name. The configuration preserves its intentional project values."
+  - "The HEAD read-budget calculation covered 77 indexed files and found no limit violations or obsolete exemptions. Every suppression record still names a tracked source file."
+  - "The exact-head comparison records 1,546 equal records and 14 named older-build refusals, with no differences. The advance output shows all 15 written records decoded and six evidence advances accepted."
+  - "The supplied exact-head merge check reports 180 live refs, 12 decoded store records, 15 saved checkpoints, 289 in-flight records, the control found, no unreadable inputs, and zero origin-only refs. It identified two saved frontline response steps at action index 1 of checkpoints 2bf0380f55c7b2658028c437572c3c429d8c52283871a6b0c15903aba7247b93 and 3621497324abba99950d4990267d5815cbb3608d1e1fe73e6a111ffe6067b877 for work item 00551c03-16e3-4103-9b61-7f71e13eaf1c."
+verdict: The scope does not fully satisfy the spec because the merge check misses a stored checkpoint shape and the shipped configuration and durable guidance have three further defects.
+
+## Criteria in this scope
+
+- `arc review frontline` is an unknown command ... — Package and mirror searches, method removal, CLI registration and help source, and config status registry hold statically. The shipped config preserves the existing sources default and empty-list meaning.
+- Every remaining mention of the lane ... — The in-scope lint suppression record and install inventory hold. The full source-and-test exception sweep is outside D.
+- Every stored-shape fixture reads ... — The exact-head corpus result holds for the supplied run, with 14 separate older-build refusals. Fixture-level runtime coverage is outside D, and the actual landing rerun is pending.
+- The merge base's build reads and advances ... — The exact-head output establishes the recorded reads and evidence advances for the four required kinds.
+- Whole-review tests begun on older-build records ... — The named tests assert the specified local publication, hosted checkpoint and Errand outcomes. The shipped workflows retain their typed continuations. Test execution is outside this pass.
+- A stored request with `frontlineActive: true` ... — The ADR matches the default, copy-forward of the prior flag in projection completion, and both response replay comparisons in the code.
+- New routing produces none ... — The ADR matches the surviving routing-reason enum and the removal from fresh routing composition.
+- The shared error ... — The integration workflow dispatches the returned remedy and ADR-046 records the refusal before settlement. The production preflight, read to test the inventory, covers a standard-source step with a frontline ceiling override.
+- A checkpoint from before the upgrade ... — The integration workflow retains exact-checkpoint landing-link recovery and ADR-046 records the host-merged exception.
+- Live commands refuse ... — The shipped standard-only Owner-accepted JSON matches the strict live schema and the command test's stdin payload.
+- A saved replay token ... — The ADR and standard-only workflow agree with the continuation decoder, which removes the retired judgments and head binding.
+- A standard outcome is stored beside frontline ones ... — The documentation overstates this guarantee. Valid, conflict-free coexistence is the spec and source contract.
+- For a delivery plan ... — The shipped workflow matches last-member selection and plan-order visits in the code. The earlier-member saved-scope test covers both grant types.
+- Both ADRs ... — Both ADRs and the project rule sentence are present. Ten shape rows are present at the local origin's cohort ref pinned to `32c9259d2d29d335215bb7f8e5db7b3054dbd28e`. The outcome row and ADR omit the required conflict and readability qualification.
+- At the verified head the merge check ... — The supplied log shows the exact-head scan, control, two findings, and zero origin-only refs. Its detection predicate does not cover the tested saved override shape. Prior delivery and the actual landing rerun are unverified.
+- All quality gates pass ... — Whitespace, the read-budget calculation and suppression file membership held. Broader gate results were outside this read-only check.
+- Ready for integration — The merge-check coverage defect and the three chunk D defects remain for the aggregate review.
+
+## Not checked
+
+- No test suites, CLI probes, store writes, or landing operations ran in this clone. Runtime and fixtures outside D were read only where needed to verify the shipped content or the records.
+- Prior delivery of the run results to Andrew and the landing reruns cannot be established from the supplied artifacts.
