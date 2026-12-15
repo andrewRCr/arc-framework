@@ -525,8 +525,9 @@ are still in place.
             - the work unit's checkpoint (`src/scripts/integration/checkpoint.ts`) and the Errand's merge
               (`errand-merge.ts`) run a blocked plan, then the reconcile, then the comparison for a direct merge
             - `mergeIntegration` and `mergeErrand` plan and compare again before they merge
-            - an Errand's `arc review resolve` states closure and the comparison's verdict at its head, the gate before
-              its push until Task 6.2.a's verb runs them itself
+            - an Errand's `arc review resolve` states closure and the comparison's verdict at its head: the gate before
+              its push, until Task 6.2.a's verb runs them itself, and at its merge ask, before `mergeErrand` runs them
+              again
             - the landing commands refuse a clone holding a replacement ref or a set `GIT_REPLACE_REF_BASE` at entry,
               before any replay or ready result returns, and run once it is removed or unset
         - What plans a base reconcile (`composeCheckpointMovementPlan`) does not change.
@@ -618,8 +619,9 @@ are still in place.
         - a repeated decision for the same change, a retry and a reopen keep one hold
         - a stop given in an ask that names it ends the hold
         - it can be recorded after the lane has closed, by a stop too, and the merge then waits on its pass
-        - at the same head, a stopped look's Codex completion reported after the pass's request concludes that pass;
-          with CodeRabbit that request ends as `provider-request-generation-overlap`
+        - at the head of a stop that retired a pending hosted request, the pass's request is concluded by that
+          request's review reported at or after it, or ends as a terminal failure that blocks at that head as today;
+          both outcomes are tested, and the held pass then runs at the next head
         - under `incremental` routing a proved chain cannot close the lane past it; this replaces `reaches`
           (`native-extra-pass-reach.ts`) and `invalidAdditionalPassReason` (`review-additional-pass.ts`) on those paths
 
@@ -1414,7 +1416,8 @@ under 39,000 bytes.
 
     - First list the prose rechecks and stops in § Ship — full protection, classed as in Task 7.1.a.
 
-    - Steps 5 and 6's rechecks under an accepted stop are the merge verb's (`mergeErrand`, D1.7); host blockers stay.
+    - Step 5's recheck under an accepted stop is the closure and comparison `arc review resolve` states at the merge
+      ask (Task 3.1.c), and Step 6's is the merge verb's (`mergeErrand`, D1.7); host blockers stay.
 
     - A clean full Errand publishes on its change gate's approval with no ask of its own; a look with findings carries
       publication in its one ask. Its gates run through `arc check` with no forced run, as in Task 7.1.a.
