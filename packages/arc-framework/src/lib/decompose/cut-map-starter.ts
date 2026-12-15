@@ -1,9 +1,9 @@
-/** Author-slot construction and validation for decomposition preflight. */
+/** author-slot construction and validation for decomposition preflight */
 import type { CutMapMachine } from "./cut-map-machine.js";
 import { CutMapStarterSchema, type CutMapStarter } from "./cut-map-schema.js";
 import { cutMachineIssue, cutIdentityArraysMatch } from "./cut-map-machine-validation.js";
 
-/** Parse a starter while preserving all machine identities and their order. */
+/** parse a starter while preserving all machine identities and their order */
 export function parseCutMapStarter(input: unknown): CutMapStarter | null {
   const parsed = CutMapStarterSchema.safeParse(input);
   if (!parsed.success || cutMachineIssue(parsed.data.machine) !== null
@@ -11,7 +11,7 @@ export function parseCutMapStarter(input: unknown): CutMapStarter | null {
   return parsed.data;
 }
 
-/** Build the starter author slots from one canonical machine envelope. */
+/** build the starter author slots from one canonical machine envelope */
 export function createCutMapStarter(machine: CutMapMachine): CutMapStarter | null {
   if (cutMachineIssue(machine) !== null) return null;
   const author = { status: "author" } as const;

@@ -1,4 +1,4 @@
-/** Content and dependency identity binding for a stored cut's current origin. */
+/** content and dependency identity binding for a stored cut's current origin */
 import type { DecomposeContext } from "./context.js";
 import type { DecomposeTerminalRecords } from "./acquire-terminal.js";
 import type { DecomposeResult, DecomposeRefusal } from "./refusal.js";
@@ -10,7 +10,7 @@ import { renderV3DecomposeArgv } from "../work-unit/decompose-command-renderer.j
 import { deriveDecomposeEdges } from "./edge-facts.js";
 import { checkDecomposeInbound } from "./start-guards.js";
 
-/** Rescan the origin and require its allocated source and dependency inventories to remain bound. */
+/** rescan the origin and require its allocated source and dependency inventories to remain bound */
 export function checkDecomposeSourceBinding(ctx: Pick<DecomposeContext, "inboundGrammar">,
   input: Pick<DecomposeTerminalRecords, "map" | "acquired">): DecomposeResult<DecomposeSourceFacts> {
   const source = deriveDecomposeSource(input.acquired);

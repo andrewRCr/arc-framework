@@ -1,4 +1,4 @@
-/** Cut-created cohorts authenticated independently of their current name holders. */
+/** cut-created cohorts authenticated independently of their current name holders */
 import type { Store, HistoryEntry } from "../store/contract.js";
 import type { StoreRecord } from "../store/read.js";
 import type { DecomposeCohortObservation } from "./check-names.js";
@@ -9,7 +9,7 @@ import { acquireDecomposeMapHistory, resolveDecomposeOwnerBirth } from "./owner-
 import { decomposeStoreRefusal } from "./refusal.js";
 import { decomposeSelectedCohortPaths } from "./owner-birth-bindings.js";
 
-/** Acquire live cut-owned documents only by their receipt-proved generation. */
+/** acquire live cut-owned documents only by their receipt-proved generation */
 export async function acquireDecomposeCutCohorts(store: Pick<Store, "history" | "read">, stored: StoredCutMap,
   storedMap: StoreRecord): Promise<DecomposeResult<readonly DecomposeCohortObservation[]>> {
   const history = await acquireDecomposeMapHistory(store, storedMap.reference);

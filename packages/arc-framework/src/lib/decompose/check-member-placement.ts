@@ -1,4 +1,4 @@
-/** Member existence, current names, and placement decisions retained during authoring. */
+/** member existence, current names, and placement decisions retained during authoring */
 import type { DecomposeTerminalRecords } from "./acquire-terminal.js";
 import type { DecomposeRefusal } from "./refusal.js";
 import type { CutMap } from "./cut-map-schema.js";
@@ -11,7 +11,7 @@ import { checkDecomposeRecordConflicts, DECOMPOSE_SOURCE_CONFLICT_REMEDY } from 
 import { planDecomposeTopology } from "./topology.js";
 type PlacementInput = Pick<DecomposeTerminalRecords, "map" | "acquired" | "members" | "cohorts">;
 
-/** Validate authenticated members before checking their seeded dependency providers. */
+/** validate authenticated members before checking their seeded dependency providers */
 export function checkDecomposeMemberPlacement(input: PlacementInput): DecomposeRefusal | undefined {
   const fields: { slug: string; fields: ParsedMetaRecord }[] = [];
   for (const member of input.members) {

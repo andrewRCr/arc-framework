@@ -1,4 +1,4 @@
-/** Pure source-kind, planning-profile, and allocation-unit derivation over acquired records. */
+/** pure source-kind, planning-profile, and allocation-unit derivation over acquired records */
 import type { DecomposeOriginRecords } from "./acquire-origin.js";
 import type { CutMapMachine } from "./cut-map-machine.js";
 import type { DecomposeResult } from "./refusal.js";
@@ -15,10 +15,10 @@ import { decomposeDiscardArgv } from "./command-argv.js";
 import { checkDecomposeSourceConflicts } from "./source-conflicts.js";
 import { checkDecomposeScaffoldSource } from "./source-guards.js";
 
-/** Machine facts established without dependency lookup or start-only guards. */
+/** machine facts established without dependency lookup or start-only guards */
 export type DecomposeSourceFacts = Pick<CutMapMachine, "origin" | "sourceKind" | "planningProfile" | "sourceUnits">;
 
-/** Derive source facts from one acquired record group without further I/O. */
+/** derive source facts from one acquired record group without further I/O */
 export function deriveDecomposeSource(input: DecomposeOriginRecords): DecomposeResult<DecomposeSourceFacts> {
   const conflicts = checkDecomposeSourceConflicts(input);
   if (conflicts !== undefined) return conflicts;

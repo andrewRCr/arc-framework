@@ -1,4 +1,4 @@
-/** Version-bound preparation of the difference between two cut maps. */
+/** version-bound preparation of the difference between two cut maps */
 import type { DecomposeContext, DecomposeMapInput } from "./context.js";
 import type { DecomposeResult } from "./refusal.js";
 import type { StoreRecord } from "../store/read.js";
@@ -15,14 +15,14 @@ import { decomposeRemovalWrites } from "./removal-records.js";
 import { checkDecomposeRemovals } from "./removal-guards.js";
 import { prepareDecomposeStoredMap } from "./owner-birth-bindings.js";
 
-/** Admitted authoring, version guards, and only the mutations to show and apply. */
+/** admitted authoring, version guards, and only the mutations to show and apply */
 export interface DecomposeRevisionPlan extends DecomposeRevisionAdmission {
   records: readonly StoreRecord[];
   writes: readonly Mutation[];
   absenceObservations: readonly RecordObservation[];
 }
 
-/** Prepare a current cut revision without writing to the store. */
+/** prepare a current cut revision without writing to the store */
 export async function prepareDecomposeRevision(ctx: DecomposeContext, origin: string,
   input: DecomposeMapInput): Promise<DecomposeResult<DecomposeRevisionPlan>> {
   const store = decomposeReadCache(ctx.executor.store);

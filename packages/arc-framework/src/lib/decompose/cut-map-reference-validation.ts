@@ -1,8 +1,8 @@
-/** Declared destination references and dependency-recipient boundaries. */
+/** declared destination references and dependency-recipient boundaries */
 import type { CutMap } from "./cut-map-schema.js";
 import type { CutMapIssue } from "./cut-map-issues.js";
 
-/** Reject source targets that do not name a declared destination. */
+/** reject source targets that do not name a declared destination */
 export function cutSourceTargetIssue({ authoring }: CutMap): CutMapIssue | null {
   const declared = new Set(authoring.destinations.map(({ destinationId }) => destinationId));
   const index = authoring.sourceAllocations.findIndex(({ disposition }) =>
@@ -13,7 +13,7 @@ export function cutSourceTargetIssue({ authoring }: CutMap): CutMapIssue | null 
   };
 }
 
-/** Limit dependencies to work-unit destinations, with the extraction origin on incoming edges. */
+/** limit dependencies to work-unit destinations, with the extraction origin on incoming edges */
 export function cutDependencyTargetIssue({ machine, authoring }: CutMap): CutMapIssue | null {
   const recipients = new Set(authoring.destinations.flatMap(destination => {
     if (destination.kind === "new-member") return [destination.slug];

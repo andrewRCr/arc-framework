@@ -1,4 +1,4 @@
-/** Structural roots for starter and completed record-bound cut maps. */
+/** structural roots for starter and completed record-bound cut maps */
 import type { KernelRegistry } from "../kernel/index.js";
 import { z } from "zod";
 import { CutMapMachineSchema } from "./cut-map-machine.js";
@@ -13,7 +13,7 @@ export const CutMapSchema = z.strictObject({
 export type CutMapStarter = z.infer<typeof CutMapStarterSchema>;
 export type CutMap = z.infer<typeof CutMapSchema>;
 
-/** Publish the record-bound completed-map contract for request authoring. */
+/** publish the record-bound completed-map contract for request authoring */
 export function registerCutMapSchemas(registry: KernelRegistry): KernelRegistry {
   registry.register(CutMapSchema, {
     id: "cut-map", version: 4, migrationPosture: "strict-current", authored: "request",

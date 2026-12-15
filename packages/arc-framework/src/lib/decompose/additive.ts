@@ -1,4 +1,4 @@
-/** Atomic creation of a stored cut and its member and cohort scaffolds. */
+/** atomic creation of a stored cut and its member and cohort scaffolds */
 import type { DecomposeContext, DecomposeMapInput } from "./context.js";
 import type { DecomposeAdditiveMode } from "./bind-map.js";
 import type { DecomposeResult } from "./refusal.js";
@@ -16,7 +16,7 @@ import { decomposeProvenance } from "./provenance.js";
 import { reportDecomposeAdditive, type DecomposeAdditiveReport } from "./additive-report.js";
 import { recheckDecomposeAdditiveRefusal } from "./additive-recheck.js";
 
-/** Landed additive writes retained for structured authoring reports. */
+/** landed additive writes retained for structured authoring reports */
 export interface DecomposeAdditiveApplied {
   map: CutMap;
   storedMap: RecordReference;
@@ -26,7 +26,7 @@ export interface DecomposeAdditiveApplied {
   report: DecomposeAdditiveReport;
 }
 
-/** Bind, validate, and atomically create one cut without changing its original content. */
+/** bind, validate, and atomically create one cut without changing its original content */
 export async function runStoreDecomposeAdditive(ctx: DecomposeContext, origin: string, mode: DecomposeAdditiveMode,
   input: DecomposeMapInput): Promise<DecomposeResult<DecomposeAdditiveApplied>> {
   const plan = await prepareDecomposeAdditive(ctx, origin, mode, input);

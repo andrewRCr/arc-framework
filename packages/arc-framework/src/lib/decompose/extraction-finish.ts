@@ -1,4 +1,4 @@
-/** Authority-bound presentation and application of a prepared extraction. */
+/** authority-bound presentation and application of a prepared extraction */
 import type { DecomposeContext } from "./context.js";
 import type { DecomposeExtractionPlan } from "./extraction.js";
 import type { DecomposeResult } from "./refusal.js";
@@ -7,7 +7,7 @@ import { applyDecomposeExtraction } from "./extraction.js";
 import { decomposeFinishArgv } from "./command-argv.js";
 import { renderV3DecomposeArgv } from "../work-unit/decompose-command-renderer.js";
 
-/** Preview a fully checked extraction, or apply its approved authority. */
+/** preview a fully checked extraction, or apply its approved authority */
 export async function finishDecomposeExtraction(ctx: DecomposeContext, plan: DecomposeExtractionPlan,
   authority?: string): Promise<DecomposeResult<DecomposeFinishReport>> {
   const preview = reportDecomposeExtractionPreview(plan);

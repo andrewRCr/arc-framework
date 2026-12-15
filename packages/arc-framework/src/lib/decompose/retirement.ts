@@ -1,4 +1,4 @@
-/** Prepared retirement transitions and independently retryable physical cleanup. */
+/** prepared retirement transitions and independently retryable physical cleanup */
 import { teardownSubjectOperand } from "../work-unit/store-retirement-evidence.js";
 import type { DecomposeContext } from "./context.js";
 import type { DecomposeResult, DecomposeRefusal } from "./refusal.js";
@@ -16,20 +16,20 @@ import { decomposeStoreRefusal } from "./refusal.js";
 import { decomposeFinishArgv } from "./command-argv.js";
 import { renderV3DecomposeArgv } from "../work-unit/decompose-command-renderer.js";
 
-/** A persisted terminal transition with any remaining physical continuation. */
+/** a persisted terminal transition with any remaining physical continuation */
 export interface DecomposeRetirementApplied {
   plan: DecomposeRetirementPlan;
   outcome: Extract<TransitionOutcome, { status: "ok" }>;
   notices: readonly string[];
 }
 
-/** Prepare and execute a retirement through the lifecycle's atomic store transition. */
+/** prepare and execute a retirement through the lifecycle's atomic store transition */
 export async function runStoreDecomposeRetirement(ctx: DecomposeContext, origin: string): Promise<DecomposeResult<DecomposeRetirementApplied>> {
   const plan = await prepareDecomposeRetirement(ctx, origin);
   return plan.status === "refused" ? plan : applyDecomposeRetirement(ctx, plan.result);
 }
 
-/** Apply previously acquired records; revalidation remains the lifecycle executor's responsibility. */
+/** apply previously acquired records; revalidation remains the lifecycle executor's responsibility */
 export async function applyDecomposeRetirement(ctx: DecomposeContext, plan: DecomposeRetirementPlan): Promise<DecomposeResult<DecomposeRetirementApplied>> {
   const primary = plan.input.acquired.primary;
   const name = primary.reference.owner.name;

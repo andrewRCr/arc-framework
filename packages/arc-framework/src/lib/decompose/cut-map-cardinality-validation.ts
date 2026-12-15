@@ -1,8 +1,8 @@
-/** Destination counts and substantive extraction ownership. */
+/** destination counts and substantive extraction ownership */
 import type { CutMap } from "./cut-map-schema.js";
 import type { CutMapIssue } from "./cut-map-issues.js";
 
-/** Require the new/existing destination counts promised by the authored shape. */
+/** require the new/existing destination counts promised by the authored shape */
 export function cutShapeCardinalityIssue({ authoring }: CutMap): CutMapIssue | null {
   const newCount = authoring.destinations.filter(({ kind }) => kind === "new-member").length;
   const existingCount = authoring.destinations.filter(({ kind }) => kind === "existing-home").length;
@@ -16,7 +16,7 @@ export function cutShapeCardinalityIssue({ authoring }: CutMap): CutMapIssue | n
   return invalid ? { code: "shape-cardinality", path: "authoring.shape", message: messages[authoring.shape] } : null;
 }
 
-/** Require the placement's member count, excluding a surviving origin. */
+/** require the placement's member count, excluding a surviving origin */
 export function cutPlacementCardinalityIssue({ authoring }: CutMap): CutMapIssue | null {
   const newCount = authoring.destinations.filter(({ kind }) => kind === "new-member").length;
   if (authoring.placement.kind === "direct-member") return newCount === 1 ? null : {
@@ -30,7 +30,7 @@ export function cutPlacementCardinalityIssue({ authoring }: CutMap): CutMapIssue
   };
 }
 
-/** Require each extracted new member to own at least one source unit. */
+/** require each extracted new member to own at least one source unit */
 export function cutDestinationCoverageIssue({ authoring }: CutMap): CutMapIssue | null {
   if (authoring.shape !== "extraction") return null;
   const covered = new Set(authoring.sourceAllocations.flatMap(({ ownership, disposition }) =>

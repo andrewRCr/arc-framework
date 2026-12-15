@@ -1,4 +1,4 @@
-/** Admission of a revised map against one stored cut and fresh machine facts. */
+/** admission of a revised map against one stored cut and fresh machine facts */
 import type { DecomposeContext, DecomposeMapInput } from "./context.js";
 import type { DecomposeResult } from "./refusal.js";
 import { checkDecomposeRevisionIdentities } from "./revision-guards.js";
@@ -14,7 +14,7 @@ import { checkDecomposeWrittenEdges } from "./check-written-edges.js";
 import { decomposeReadCache } from "./read-cache.js";
 import { decomposeSelectedCohortPaths } from "./owner-birth-bindings.js";
 
-/** Complete authoring admission and observations needed to prepare the revision difference. */
+/** complete authoring admission and observations needed to prepare the revision difference */
 export interface DecomposeRevisionAdmission extends BoundDecomposeRevision {
   names: DecomposeNames;
   homes: readonly DecomposeHome[];
@@ -24,7 +24,7 @@ export interface DecomposeRevisionAdmission extends BoundDecomposeRevision {
   dependencies: DecomposeDependencyProjection;
 }
 
-/** Check a revision before preparing any record mutation. */
+/** check a revision before preparing any record mutation */
 export async function admitDecomposeRevision(ctx: DecomposeContext, origin: string,
   input: DecomposeMapInput): Promise<DecomposeResult<DecomposeRevisionAdmission>> {
   const store = decomposeReadCache(ctx.executor.store);

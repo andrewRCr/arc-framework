@@ -1,4 +1,4 @@
-/** Provider validity and started-recipient boundaries for edges a cut would write. */
+/** provider validity and started-recipient boundaries for edges a cut would write */
 import type { DecomposeContext } from "./context.js";
 import type { CutMap } from "./cut-map-schema.js";
 import type { DecomposeDependencyFacts } from "./dependency-facts.js";
@@ -16,7 +16,7 @@ import { decomposeDependencyContributions } from "./dependency-contributions.js"
 
 interface WrittenEdge { provider: string; recipient: string; locus: string }
 
-/** Check written providers against member identities and the observed store before planning a batch. */
+/** check written providers against member identities and the observed store before planning a batch */
 export async function checkDecomposeWrittenEdges(ctx: DecomposeContext, map: CutMap, facts: DecomposeDependencyFacts,
   projection: DecomposeDependencyProjection): Promise<DecomposeRefusal | undefined> {
   const members = new Set(map.authoring.destinations.flatMap(destination => destination.kind === "new-member" ? [destination.slug] : []));

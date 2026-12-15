@@ -1,4 +1,4 @@
-/** Complete pure machine derivation from one acquired decomposition origin. */
+/** complete pure machine derivation from one acquired decomposition origin */
 import type { DecomposeOriginRecords } from "./acquire-origin.js";
 import type { CutMapMachine } from "./cut-map-machine.js";
 import type { DecomposeResult } from "./refusal.js";
@@ -7,7 +7,7 @@ import { deriveDecomposeEdges } from "./edge-facts.js";
 import { cutPreflightId } from "./cut-map-machine.js";
 import { cutMachineIssue } from "./cut-map-machine-validation.js";
 
-/** Bind source and dependency observations into one self-authenticating machine half. */
+/** bind source and dependency observations into one self-authenticating machine half */
 export function deriveDecomposeMachine(input: DecomposeOriginRecords): DecomposeResult<CutMapMachine> {
   const source = deriveDecomposeSource(input);
   if (source.status === "refused") return source;
