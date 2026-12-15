@@ -61,7 +61,7 @@ _Mode:_ `slice` through Phase 3 — closes on a branch whole-suite run read end 
           an exit recorded before the limit settles as it would without one, with its output still open included, and
           the ref writer's first malformed report and the projection writer's first failure outlast a later limit.
 
-    - `[ ]` **1.3.b Move `runVitestControllerFixture` onto it**
+    - `[x]` **1.3.b Move `runVitestControllerFixture` onto it**
         - The fixture runs through `execFileWithTimeLimit` (`helpers/exec-file-with-time-limit.ts`), whose own deadline
           rejects with the class while the child still runs and otherwise hands back the child's exit, open output
           included; the fixture passes the class through in place of exit code 1.
