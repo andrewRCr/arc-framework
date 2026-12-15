@@ -1,8 +1,8 @@
 # Metadata: review-orchestration-right-sizing
 
-| **State**  | **Owner** | **Branch** | **Class** | **Priority** |
-| ---------- | --------- | ---------- | --------- | ------------ |
-| `Planning` | `andrew`  | [none]     | `Heavy`   | `P2`         |
+| **State** | **Owner** | **Branch**                               | **Class** | **Priority** |
+| --------- | --------- | ---------------------------------------- | --------- | ------------ |
+| `Active`  | `andrew`  | `feat/review-orchestration-right-sizing` | `Heavy`   | `P2`         |
 
 - **Cohort:** `review-right-sizing`
 - **Depends On:** `frontline-lane-removal`
@@ -12,12 +12,12 @@
 - **Task List:** `tasks-review-orchestration-right-sizing.md`
 - **Review Rubric:** [none]
 
-- **Current Workflow:** `generate-tasks`
+- **Current Workflow:** `process-task-loop`
 - **Last Completed:** [none]
 - **Next Task:** [none]
 - **Blockers:** [none]
 
-- **Next Action:** Task list finalized — ready to activate
+- **Next Action:** activate-design-unit Step 4 — Publish the work branch
 
 - **State at Handoff:** `1c985aab43c6625a574d87ec0b2329551318efcb`
 - **Commit at Handoff:** `5e2698accd5e4647dd33fa36e5be0c8ec685b400`
