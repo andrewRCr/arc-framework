@@ -2179,6 +2179,41 @@ its three changed test helpers, 148 files, since the store modules reach nearly 
   nightly `49254464210` failed it at 31.3 s on Windows and 30.2 s on macOS. It is left to `main`'s nightly with the
   others.
 
+### Phase 4's Windows and macOS run (2026-12-14)
+
+Phase 4's selection, at `19560820a9`: its changed test files and the tests of its changed modules and wire fixtures,
+118 files, less those `main`'s nightly already fails. CI run `49454546651` (`portability_files`) reached the 60-minute
+shard stop on both platforms: macOS failed one case, with the nightly's text, and ended while uploading its report;
+Windows was cancelled with no results. The files went again in two halves.
+
+- **Half A,** run `49462922655`, 59 files. macOS passed. Windows failed 31 cases, in files that fail in the nightly
+  `49254464210` too (`store-ref-follow-convergence`, `-follow-copy-end`, `-follow-copy-layout`,
+  `-leave-source-restart`, `-remote-ended`, and two `wu-reconcile.e2e.test.ts` cases): 24 with the nightly's text, six
+  on their time limit and one with other text (below).
+- **Half B,** run `49468948497`, 59 files. macOS passed. Windows failed 39 cases in files the nightly also fails: 20 with
+  its text, eight on their time limit and 11 with other text.
+- **The 12 cases with other text** report a remote URL with its backslashes doubled, or a refusal from
+  `store migrate --leave-source` or `--to`, where the nightly fails the same cases earlier on an `EBUSY` cleanup error.
+  On the desktop's Windows runner `store-ref-follow-copy-handoff.test.ts` and `store-ref-follow-copy-off.test.ts` fail
+  every case at the merge base with `main` (`575a731235`), with these texts among them: the refusal at the
+  `--leave-source` assertion, 15 doubled-backslash URLs, and the refusal of the move off a forwarded source. They also
+  fail before Phase 4 (`db8428b1b1`) as after it (`175dc12e61`), where the handoff case's refusal is
+  `request-invalid`. The answers file's one such case was not rerun at the merge base; it fails on the same URL.
+- **The time-limit failures** are cases that run near their 30-second limit on Windows. One of them,
+  `store-ref-follow-copy-answers.test.ts`'s "accepts a fresh 'off' answer for the same 'original' key after
+  'confirmed' publication", passed in the nightly at 23.8 s; rerun on the desktop's Windows runner at `993ea48ea5` it
+  passed at 21.5 s, while a sibling case timed out at 31.0 s and the file failed five of eight, as in the nightly.
+
+### Phase 5's Windows and macOS run (2026-12-15)
+
+Phase 5's selection, at `175dc12e61`: its changed test files and the tests of its changed modules, found by search,
+since the import graph reached 306 files and most store suites. CI run `49475265634` (`portability_files`), 31 files;
+three files the nightly already fails were left to it (`process-executor-environment.test.ts`,
+`store-ref-copy-journal-exits.test.ts`, `store-ref-copy-retry.test.ts`).
+
+- Windows and macOS passed every file.
+- The run's `e2e` job ran the counts file five times a case, the CI half of § Phase 6's counts.
+
 ### Phase 3's measurements (2026-12-14)
 
 Where each command stands once its reads share one session and decode, parse and resolve each thing once, at
