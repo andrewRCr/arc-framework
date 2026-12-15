@@ -516,8 +516,8 @@ are still in place.
               read as its continuation
             - base's move alone does not undo a merge approval, which binds the head, the target, the merge method
               and its policy fingerprint, and is asked again where one of those changes
-            - nor does a base move while a host refusal or currentness requirement is classified, in both merge commands
-              (`mergeIntegration` and `mergeErrand` return `base-moved` there today); they observe again
+            - nor does a base move while a host refusal or currentness requirement is classified; both merge commands
+              observe again there, where today they void it (`drift-reconcile`, `base-moved`)
             - base removing reviewed content after the merge was planned, at an unmoved head, is read at the merge
 
     - `[ ]` **3.1.c One order for both terminal paths**
