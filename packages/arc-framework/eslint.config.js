@@ -5,6 +5,7 @@ import { join } from "node:path";
 import tseslint from "typescript-eslint";
 import { composeArchitectureBans, TYPESCRIPT_SCOPE } from "./eslint/architecture-config.ts";
 import { ARCHITECTURE_RULES, createArchitectureImportsRule } from "./eslint/architecture-imports.ts";
+import { commentFinalPeriodRule } from "./eslint/comment-style.ts";
 import { moduleDocCommentRule } from "./eslint/module-doc-comment.ts";
 import { refCompletedFailureRule } from "./eslint/ref-completed-failure.ts";
 import { projectionRemovalBindingRule } from "./eslint/projection-removal-binding.ts";
@@ -173,6 +174,7 @@ export default tseslint.config(
         rules: {
           ...Object.fromEntries(Object.entries(ARCHITECTURE_RULES).map(([rule, predicates]) =>
             [rule, createArchitectureImportsRule(join(import.meta.dirname, "src"), predicates)])),
+          "comment-final-period": commentFinalPeriodRule,
           "module-doc-comment": moduleDocCommentRule,
           "ref-completed-failure": refCompletedFailureRule,
           "projection-removal-binding": projectionRemovalBindingRule,
@@ -248,6 +250,16 @@ export default tseslint.config(
   {
     files: ["src/lib/store/ref/**/*.ts"],
     rules: { "arc/ref-completed-failure": "error" },
+  },
+  // files whose comments follow the house comment style; an area joins when its sweep lands
+  {
+    files: [
+      src("scripts/comment-style-check.ts"),
+      "__tests__/unit/comment-style.test.ts",
+      "__tests__/unit/comment-style-check.test.ts",
+      "__tests__/integration/eslint-comment-style.test.ts",
+    ],
+    rules: { "arc/comment-final-period": "error" },
   },
   {
     files: [src("commands/start.ts"), src("commands/rename.ts"), src("commands/rename-store.ts"), src("handlers/lifecycle.ts")],
