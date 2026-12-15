@@ -2427,6 +2427,24 @@ decodes, metadata parses and content parses:
   the pull's comparison of every current folder with every incoming one, which grows with the store. The split assumes
   the pull changes nothing the command reads after it; per-phase events or a profile would show that directly.
 
+### Where the pull's work goes (2026-12-15)
+
+**For 6.3.c's attribution, local:** `arc agenda session-init --json` on the 2,000-unit fixture at `17c7da370f`, on the
+desktop's WSL runner, three CPU-profiled runs with the pull on and three with `session.remote_sync: disabled`. The pull
+took 5.0 s of a 9.1 s median there (4.1 s without it), against 3.4 s on the m4 mini. The fixture's state remote holds
+the same refs as the checkout, so the pull merges nothing.
+
+- **Repeated reads inside one pull, about 0.6 s of the 5.0 s.** Before the session opens, each of the 1,500 archived
+  units' metadata blobs is parsed four times (6,372 parses of 1,503 blobs) and each of 3,000 archive folders is decoded
+  twice (6,009 decodes of 3,009 keys). Metadata parsing adds 0.72 s and folder decoding 0.18 s; one parse and one
+  decode would remove about two thirds of that. The pull's folder evidence is kept by quarter ref and tip, not by
+  folder.
+- **The checks themselves, the rest.** The pull's lifecycle checks (ended twice, pending ends, withdrawals, holds,
+  reopens) visit every ended unit's archive folder and history on each pull. The added self time is 1.6 s waiting on
+  Git, 0.41 s starting Git processes, about 0.17 s reading lifecycle histories and the rest spread thinly. Skipping
+  them when nothing moved would change which standing notices a pull reports, so that is a design of its own.
+- **At 200 units** the pull is 470 ms of the agenda's 1,081 ms, and removing its repeats would save about 50 ms.
+
 ## A1 — The fan-out's bound (2026-12-11)
 
 **Finding.** Tasks 1.5.a and 1.6 fail the timing file on a ten-file fan-out median over `tenFileFanOut` and run it on
