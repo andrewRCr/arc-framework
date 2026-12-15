@@ -646,32 +646,11 @@ counts and any input it could not read.
 - _Goal:_ An untracked script reports every case § 11 names across this clone's records, proves its control, and tells
   an unreadable input or a failed listing apart from finding nothing.
 
-- _Note:_ It lives beside 1.3's tool and changes no tracked file; close the task with
-  `arc task close 7.2 --state-only`.
-
-    - It reads every live unit's stored outcomes, evidence and selectors raw, by producer, not through the response
-      listing or the in-flight snapshot, which select and synthesize; the saved checkpoints in each layout they are
-      kept in; and this clone's machine-local review state. It decodes replay tokens as stored, in each version and
-      wherever a saved command carries one (`nextAction.command`, a `resumeCommand`, a post-attest continuation), with
-      the separate ceiling-head field, and saved boundary actions.
-    - It looks for frontline findings and approved frontline responses; saved frontline steps and tokens with a
-      frontline part; a frontline producer with competing approved roots and no selector; and the routing reason
-      `frontline-inactive`.
-    - Its control is a routing reason the store is known to hold; it reports where it found it, and a run that does not
-      find it fails.
-    - A token whose only frontline part is a skip needs nothing, since resuming drops it; a token with any other
-      frontline part is reported as found.
-    - It reads the local store refs as they are, compares their names with the `refs/arc/*` refs `origin` lists
-      (`git ls-remote`), and names each ref only `origin` holds without reading it.
-    - It counts the machine-local leftovers on disk: frontline run and lane-progress in-flight records, and each of the
-      older `evidence`, `operations` and `retired` namespaces.
-    - An unreadable input, a store listing reported incomplete or with missed entries, and a failed remote listing are
-      each reported as such, never as zero.
-    - A rehearsal over a scratch store seeded with Phase 1's records; two independent approvals of one producer,
-      with and without a selector; a record holding `frontline-inactive`; a skip-only token; and a token with another
-      frontline part. It reports each case, passes the skip-only token and finds its control, kept apart from the
-      seeded cases. Runs with the control removed, an input made unreadable and a failed remote listing each fail or
-      report as such.
+- _Outcome:_ `packages/arc-framework/.scratch/cross-build/merge-check.ts`, untracked, reading through the comparison
+  tool's capture and readers; the directory's README gives the invocation and the exits, 0 clean, 1 found and 2
+  incomplete. The rehearsal (`merge-check.test.ts`, passing with the tool's own tests) reports each seeded case, passes
+  the skip-only token and finds its control apart from them, and fails or reports incomplete with the control removed,
+  an input unreadable or the remote listing failed. Its default control is `sensitive-change-set`.
 
 ### `[ ]` **7.3 Run the merge check over this clone** — validate exit criterion at segment scope
 
