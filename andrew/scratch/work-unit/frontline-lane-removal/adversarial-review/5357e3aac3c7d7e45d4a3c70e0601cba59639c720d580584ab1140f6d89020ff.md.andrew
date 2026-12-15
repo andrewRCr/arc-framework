@@ -1,0 +1,113 @@
+You are performing one fresh adversarial-review pass. Do the work yourself; don't delegate. Advisor: none.
+
+Use only the context supplied in this prompt plus source files you inspect directly. Do not rely on anyone's intent,
+unstated assumptions, or prior session context. Personal files under `.arc/user/` and a meta's session context carry
+that context; do not read them.
+
+Goal: independently re-validate the design unit's success criteria against the change, inside one assigned scope of a
+chunked review. The question: does the implementation satisfy each success criterion and the spec's contract,
+including required failure and recovery behavior?
+
+Read first (this clone, HEAD detached at f0a1b5b3e8, the branch head; fc2156702420 is its merge base with main):
+- The change: `git diff fc2156702420d9616da6bb41cdc4c8b0d446743d...HEAD` (497 files, about +8,600 / -24,000 lines,
+  mostly deletions). The CLI package is packages/arc-framework (src/, __tests__/); shipped methodology content is under
+  packages/arc-framework/arc/, mirrored under .arc/.
+- The design: planning/spec-frontline-lane-removal.md (binding; its Non-Goals are the scope boundary: a finding whose
+  remedy crosses it must say so and ground the crossing in correctness, safety or a stated goal).
+- The task list: planning/tasks-frontline-lane-removal.md (its Success Criteria are the rubric below; completion notes
+  describe what was built and are claims to check, not evidence).
+- Orientation: .arc/reference/agent-briefs/AGENT-BRIEF.ARC.md and .arc/reference/agent-briefs/AGENT-BRIEF.PROJECT.md.
+- For criteria that name runs given to the Owner (the cross-build comparison, the base build reading and advancing the
+  branch's records, the merge check): the tools' source is copied to planning/cross-build-tool/ (not part of the
+  change), the earlier runs' record is planning/cross-build-evidence.md, and the raw outputs at f0a1b5b3e8 are
+  /home/andrew/dev/agents/arc-framework/runs/frontline-lane-removal/captures/final-f0a1b5b3e8-2026-12-15/compare.json,
+  /home/andrew/dev/agents/arc-framework/runs/frontline-lane-removal/captures/final-whole-review-f0a1b5b3e8.advance.json and
+  /home/andrew/dev/agents/arc-framework/runs/frontline-lane-removal/captures/merge-check-f0a1b5b3e8/stdout.log (read-only).
+
+Rubric: the success criteria, each to be validated adversarially against the change (try to break each one):
+
+- `arc review frontline` is an unknown command, `arc config status` lists no frontline setting, and a
+  case-insensitive search for `frontline` and `coderabbit-cli` finds nothing under `packages/arc-framework/arc/` or in
+  the CLI's help text.
+
+- Every remaining mention of the lane in source and tests is a stored or live reader of the spec's § 3, the flag,
+  a readable routing reason, the shared error, a dropped replay-token part, or a test of these.
+
+- Every stored-shape fixture reads to its older-build value, and at the verified head the comparison of this
+  repository's whole store and this clone's in-flight records against the merge base's build shows no difference, a
+  record that build refuses listed rather than counted, with the result given to the Owner; the landing re-runs it at
+  the merge.
+
+- The merge base's build reads and advances the standard-lane outcome, evidence, decision and boundary records the
+  branch writes.
+
+- Whole-review tests begun on older-build records carry a design unit's local review to
+  `candidate-publish-ready`, its hosted review to the checkpoint that discharges the same request, and an Errand's
+  local and hosted reviews to settled.
+
+- A stored request with `frontlineActive: true` keeps it through every update, a pending policy projection
+  included, and replays against a submitted request that says `false`.
+
+- New routing produces none of the frontline routing reasons, and stored records and live requests that carry
+  them still parse.
+
+- The shared error, with its remedy, stops a unit whose Candidate names a frontline response, a saved unmerged
+  checkpoint holding a frontline step before any action of its plan runs, a frontline producer with competing approved
+  roots and no selector, and an attestation that would carry forward a boundary whose saved action is a frontline
+  step, before it writes anything.
+
+- A checkpoint from before the upgrade that holds a frontline step, and whose merge the host completed, records
+  its landing link.
+
+- Live commands refuse the lane value `frontline`, the source `coderabbit-cli`, a frontline response source and
+  the `frontline` half of `--lanes`, and accept the flag; the standard half alone records an Owner-accepted stop.
+
+- A saved replay token that names both lanes resumes with its standard part.
+
+- A standard outcome is stored beside frontline ones, and `arc store repair-review-roots` previews and applies a
+  selection for a standard producer beside frontline records.
+
+- For a delivery plan, pre-publication selects the same member and visits the same members as the older build
+  when no frontline pass is owed, and a saved scope judgment on an earlier member keeps the caller's extra-pass grants.
+
+- Both ADRs, the `DEV-RULES.PROJECT` sentence and the register rows are in place.
+
+- At the verified head the merge check has run over every live unit's stored records, the saved checkpoints and
+  this clone's in-flight records with its control found, and its result, with anything found and each store ref named
+  only at `origin`, has gone to the Owner; the landing re-runs it at the merge.
+
+- All quality gates pass (tests, linting, type checking)
+
+- Ready for integration
+
+Do not use any checkbox state as evidence; the criteria above are unmarked on purpose.
+
+Your assigned scope (chunk D, shipped content, configuration and records): the files listed in planning/chunk-D.txt — shipped methods, workflows, strategies and the configuration template under packages/arc-framework/arc/ with their project mirrors under .arc/, the init recipe and manifest, the two ADRs, DEV-RULES.PROJECT, the storage-coupling register, and the lint suppression record. This is one of five
+contract-cohesive chunks whose union is the complete change; a separate seam-and-aggregate pass reconciles them. Judge
+the criteria as they bear on your files. Read anything outside your list that your files depend on, but treat it as
+external: report a defect there only when your scope's behavior depends on it, and say that it lies outside your scope.
+
+Scope: read-only. Change no file under review. Write only your report and any probe output under review-probes/D/. Checks:
+read and search source and tests, trace code paths and importers; a focused probe is fine where a finding needs one,
+but this clone has no node_modules, so prefer reading. Run no test suites. Write the report early and keep it current,
+so a stopped run still leaves findings.
+
+Attack the artifact against the rubric. Try to break it. Do not manufacture findings: if it holds up, say that plainly
+and specifically. `withstood` records decision-relevant attention without a finding; it does not mean the artifact is
+correct, complete, or cleared, and need not enumerate every touched region. Do not assign dispositions, decide loop
+state, or attest the result.
+
+Report: write it to /home/andrew/dev/agents/arc-framework/runs/frontline-lane-removal/companion-p1/report-D.md in exactly this shape (YAML in a Markdown file is fine):
+
+findings:
+  - title:      # one line
+    severity:   # critical | major | minor
+    locus:      # the specific file:line at HEAD, symbol or diff region
+    evidence:   # paths + source-grounded observations
+    rationale:  # why it breaks the criterion or the spec's contract
+    fails:      # the success criterion it fails (quote its first words), or none with the reason
+withstood:
+  - # decision-relevant claim or region examined with no finding
+verdict:        # one line answering the question for your scope
+Then add a short section "Criteria in this scope": for each criterion your scope bears on, one line saying what you
+checked and whether it holds there. Then "Not checked": what you left out and why.
