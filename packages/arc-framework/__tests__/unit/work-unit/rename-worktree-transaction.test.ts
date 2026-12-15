@@ -41,6 +41,7 @@ interface RenameHarness {
   readonly request: RenameWorktreeTransactionRequest;
   readonly setRegisteredHead: (head: string) => void;
   readonly setRegisteredBranch: (branch: string | null) => void;
+  readonly setRegisteredPath: (path: string) => void;
   readonly setAncestry: (answer: "descends" | "diverged" | "unreadable") => void;
   readonly ancestryReads: () => number;
   readonly setScanHook: (hook: ((count: number) => Promise<void> | void) | null) => void;
@@ -85,7 +86,8 @@ async function harness(options: { marker?: "old" | "new" | "foreign" | "absent" 
           + `${registeredBranch === null ? "detached" : `branch refs/heads/${registeredBranch}`}\0\0`,
       };
     }
-    if (args[0] === "merge-base" && args[1] === "--is-ancestor") {
+    if (args.includes("merge-base")) {
+      expect(args).toEqual(["--no-replace-objects", "merge-base", "--is-ancestor", HEAD, registeredHead]);
       ancestryReads += 1;
       if (ancestry === "descends") return { stdout: "" };
       throw new GitProcessError({ kind: "nonzero-exit", command: "git", args, exitCode: ancestry === "diverged" ? 1 : 128 });
@@ -127,6 +129,7 @@ async function harness(options: { marker?: "old" | "new" | "foreign" | "absent" 
     },
     setRegisteredHead: (head) => { registeredHead = head; },
     setRegisteredBranch: (branch) => { registeredBranch = branch; },
+    setRegisteredPath: (path) => { registeredPath = path; },
     setAncestry: (answer) => { ancestry = answer; },
     ancestryReads: () => ancestryReads,
     setScanHook: (hook) => { scanHook = hook; },
@@ -436,8 +439,8 @@ describe("settling a landed rename move", () => {
 
   it.each([
     ["diverged", `is at ${OTHER_HEAD}, which does not contain the recorded commit ${HEAD}; check that commit out again`],
-    ["unreadable", `could not check the checkout`],
-  ] as const)("keeps a detached move whose ancestry is %s", async (answer, condition) => {
+    ["unreadable", `, at ${OTHER_HEAD}, contains the recorded commit ${HEAD} (`],
+  ] as const)("keeps a detached move whose ancestry is %s, and settles it once HEAD descends", async (answer, condition) => {
     const h = await landed(null);
     const before = await markerBytes(h.target);
     h.setRegisteredHead(OTHER_HEAD);
@@ -446,6 +449,51 @@ describe("settling a landed rename move", () => {
     expect(await h.settle(OTHER_HEAD)).toMatchObject({ kind: "refused", reason: "move-checkout-changed",
       condition: expect.stringContaining(condition) });
     expect(await markerBytes(h.target)).toEqual(before);
+    h.setAncestry("descends");
+    expect(await h.settle(OTHER_HEAD)).toMatchObject({ kind: "renamed", checkoutPath: h.target });
+  });
+
+  it("names the observed commit and a way back when a detached move's ancestry is unreadable", async () => {
+    const h = await landed(null);
+    h.setRegisteredHead(OTHER_HEAD);
+
+    const outcome = await h.settle(OTHER_HEAD);
+    if (outcome.kind !== "refused") throw new Error("expected a refusal");
+    expect(outcome.condition).toContain(`at ${OTHER_HEAD}, contains the recorded commit ${HEAD}`);
+    expect(outcome.condition).toContain(`make that commit readable again, for example by fetching it, or check it out `
+      + `with git switch --detach ${HEAD}, then retry to settle the move`);
+  });
+
+  it("lets a later rename move the checkout away from the recorded destination", async () => {
+    const h = await landed();
+    const later = `${h.target}-later`;
+    h.setRegisteredBranch("feat/later-name");
+
+    const outcome = await createNodeRenameWorktreeTransactionDriver({ exec: h.exec }).rename({
+      sourceCheckoutPath: h.target, targetCheckoutPath: later, sourceSlug: "new-name", targetSlug: "later-name",
+      expectedHead: HEAD, renameMovePending: null,
+      move: {
+        apply: async () => { await rename(h.target, later); h.setRegisteredPath(later); },
+        rollback: async () => { await rename(later, h.target); h.setRegisteredPath(h.target); },
+      },
+    });
+
+    expect(outcome).toMatchObject({ kind: "renamed", checkoutPath: later });
+    expect(await readWorktreeMarker(later)).toMatchObject({ kind: "present", marker: { wuName: "later-name" } });
+    expect(await readWorktreeMarker(later)).not.toHaveProperty("marker.renameMovePending");
+  });
+
+  it("lets a later rename in place under another name proceed", async () => {
+    const h = await landed();
+    h.setRegisteredBranch("feat/later-name");
+
+    const outcome = await createNodeRenameWorktreeTransactionDriver({ exec: h.exec }).rename({
+      sourceCheckoutPath: h.target, targetCheckoutPath: h.target, sourceSlug: "new-name", targetSlug: "later-name",
+      expectedHead: HEAD, renameMovePending: null,
+    });
+
+    expect(outcome).toMatchObject({ kind: "renamed", checkoutPath: h.target });
+    expect(await readWorktreeMarker(h.target)).toMatchObject({ kind: "present", marker: { wuName: "later-name" } });
   });
 
   it("refuses a HEAD that moves during the settlement and keeps the move for session start to offer again", async () => {

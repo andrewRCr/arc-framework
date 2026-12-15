@@ -323,6 +323,31 @@ it("renames a detached Planning holder through its final qualified work link", a
   { operand: "source", targetSlug: "target" })).toMatchObject({ status: "renamed" });
   expect(h.refs).toEqual(new Set(["feat/target"]));
 });
+it("refuses a replay whose moved checkout left its recorded work before catching up a branch or writing the record", async () => {
+  const h = await branchFixture();
+  const holder = { ...h.ctx, locusPorts: { ...locusPorts, findHoldingCheckout: boundHolderLookup(h.primary, () => "/holder/source") },
+    renameCheckout: async () => ({ report: { checkout: { kind: "renamed" as const, checkoutPath: "/holder/target", markerGeneration: "renamed" } },
+      rollback: async () => {} }) };
+  expect(await runStoreRename(holder, { operand: "source", targetSlug: "target" })).toMatchObject({ status: "renamed" });
+  const renamed = lifecycleSuccess(await h.store.read({ reference: h.primary.reference }));
+  // the holder is now on a branch named for the former name, which a retained link still names, so a replay catches up
+  lifecycleSuccess(await h.store.write({ action: "put", reference: renamed.reference, expected: renamed.version,
+    content: renamed.content, placement: { kind: "active" },
+    links: { branches: [...(renamed.links?.branches ?? []), { ...h.link, excluded: [] }] },
+    provenance: { verb: "test", lifecycleAction: "advance-version" } }));
+  h.refs.clear(); h.refs.add("feat/source");
+  const history = lifecycleSuccess(await h.store.history({ reference: h.primary.reference }));
+  const calls = h.git.calls.length;
+  let settled = false;
+  const refusal = { status: "rejected" as const, reason: "Checkout move settlement refused: the checkout holds branch 'feat/source'" };
+
+  expect(await runStoreRename({ ...holder, checkLandedMove: async () => refusal,
+    settleCheckoutMove: async () => { settled = true; return null; } }, { operand: "source", targetSlug: "target" })).toEqual(refusal);
+  expect(h.refs).toEqual(new Set(["feat/source"]));
+  expect(h.git.calls.slice(calls).some((call) => call.args[0] === "branch")).toBe(false);
+  expect(lifecycleSuccess(await h.store.history({ reference: h.primary.reference }))).toEqual(history);
+  expect(settled).toBe(false);
+});
 it("a refused batch never reverses a local branch that this invocation found already renamed", async () => {
   const h = await branchFixture(); h.refs.delete("feat/source"); h.refs.add("feat/target");
   let raced = false;

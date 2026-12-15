@@ -23,7 +23,7 @@ import { scanRegisteredWorktrees } from "../../src/lib/git/worktree-roster.js";
 import {
   createNodeRenameWorktreeTransactionDriver,
 } from "../../src/lib/work-unit/rename-worktree-transaction.js";
-import { readCheckoutBranch } from "../../src/lib/work-unit/rename-move-checkout.js";
+import { readCheckoutBranch, readRenameMoveCheckoutState } from "../../src/lib/work-unit/rename-move-checkout.js";
 
 const IDENTITY = "andrew";
 
@@ -60,8 +60,24 @@ describe("rename composition with marker and topology authority", () => {
     await execFileAsync("git", ["tag", "feat/new-name"], { cwd: oldPath });
 
     expect(await readCheckoutBranch(exec, oldPath)).toBe("feat/new-name");
+    await execFileAsync("git", ["switch", "-c", "adopted/work\u00a0"], { cwd: oldPath });
+    expect(await readCheckoutBranch(exec, oldPath)).toBe("adopted/work\u00a0");
     await execFileAsync("git", ["switch", "--detach"], { cwd: oldPath });
     expect(await readCheckoutBranch(exec, oldPath)).toBeNull();
+  });
+
+  it("reads a detached move's ancestry from the original commit graph, past a replacement graft", async () => {
+    const exec = makeGitExec(repo);
+    const sibling = async (message: string) => (await execFileAsync("git",
+      ["commit-tree", "HEAD^{tree}", "-p", "HEAD", "-m", message], { cwd: repo })).stdout.trim();
+    const recorded = await sibling("recorded"), other = await sibling("other");
+    const pending = { oldSlug: "old-name", newSlug: "new-name", branch: null, head: recorded, from: oldPath, to: newPath };
+    const checkout = { head: other, branch: null, detached: true };
+    expect(await readRenameMoveCheckoutState(exec, pending, checkout)).toEqual({ kind: "head-diverged", observed: other });
+
+    await execFileAsync("git", ["replace", "--graft", other, recorded], { cwd: repo });
+
+    expect(await readRenameMoveCheckoutState(exec, pending, checkout)).toEqual({ kind: "head-diverged", observed: other });
   });
 
   it("renames a marker-only checkout and moves it without retired state", async () => {

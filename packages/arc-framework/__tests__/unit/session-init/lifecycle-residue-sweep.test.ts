@@ -198,7 +198,7 @@ describe("projectRenameMoveRemedy", () => {
     expect(projectRenameMoveRemedy(worktree, marker, [worktree], false, { kind: "holds" })?.actions).toHaveLength(2);
     expect(projectRenameMoveRemedy(worktree, marker, [worktree])).toMatchObject({ actions: [], remedy: {
       text: expect.stringContaining(`is at ${later}, which does not contain the recorded commit ${HEAD}`) } });
-    expect(projectRenameMoveRemedy(worktree, marker, [worktree], false, { kind: "unavailable", message: "bad object" }))
+    expect(projectRenameMoveRemedy(worktree, marker, [worktree], false, { kind: "unavailable", observed: later, message: "bad object" }))
       .toMatchObject({ actions: [], remedy: { text: expect.stringContaining("(bad object)") } });
   });
 

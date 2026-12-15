@@ -86,6 +86,26 @@ async function conflictedPrimary(publish = true) {
   return { ...h, initial, sync, resolve };
 }
 
+it("offers a detached move's settlement for a checkout cleanup cannot select, as for a design unit linking a branch", async () => {
+  const h = createLifecycleHarness();
+  const primary = await h.seedMeta("new-name", { state: "Planning", currentWorkflow: "draft-design" }, { kind: "active" },
+    { branches: [{ repository: "project", ref: "feat/new-name", linkedAs: "created", excluded: [] }] });
+  const pending = { oldSlug: "old-name", newSlug: "new-name", branch: null, head, from: checkout.path, to: "/new-checkout" };
+  const subject = boundWorkUnitSubject(primary);
+  const marker: WorktreeMarker = { spawnedByArc: true, wuName: "new-name", createdFor: subject,
+    spawningIdentity: "test-user", createdAt: "2026-10-14T00:00:00Z", renameMovePending: pending };
+  const bytes = Buffer.from(JSON.stringify(marker));
+  const input = await withDerivedRows({ ...await options(h.store, subject), readMarker: async () => ({ kind: "present", marker, bytes }) });
+
+  const result = await runStaleWorktreeSweep(input);
+
+  expect(result.warnings).toContainEqual(expect.stringContaining(`Cannot select checkout ${checkout.path}`));
+  expect(result.renameMoves).toEqual([expect.objectContaining({ ...pending, actions: [
+    expect.objectContaining({ argv: ["git", "worktree", "move", "-f", "-f", checkout.path, pending.to] }),
+    expect.objectContaining({ argv: ["arc", "rename", subject.uid, "new-name", "--settle-move", digestBytes(bytes)] }),
+  ] })]);
+});
+
 it("reports a detached pending rename through the enclosing sweep, listing a diverged HEAD's repair until repaired", async () => {
   const h = createLifecycleHarness();
   const primary = await h.seedMeta("new-name", { state: "Planning", currentWorkflow: "draft-design" });
@@ -110,7 +130,7 @@ it("reports a detached pending rename through the enclosing sweep, listing a div
   expect(result.worktrees).toEqual([]);
   expect(StaleWorktreeSweepResultSchema.safeParse(result).success).toBe(true);
   const diverged: GitExec = async (command, args, execOptions) => {
-    if (args[0] === "merge-base") throw new GitProcessError({ kind: "nonzero-exit", command, args, exitCode: 1 });
+    if (args.includes("merge-base")) throw new GitProcessError({ kind: "nonzero-exit", command, args, exitCode: 1 });
     return input.exec(command, args, execOptions);
   };
   const stale = await withDerivedRows({ ...input, exec: diverged,

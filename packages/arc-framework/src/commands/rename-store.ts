@@ -8,10 +8,10 @@ import type { ReconcileWorkUnitWorktreeContext } from "../lib/work-unit/mutators
 import { basename, resolve } from "node:path";
 import { createNodeRenameWorktreeTransactionDriver, type RenameWorktreeMove, type RenameWorktreeTransactionOutcome } from "../lib/work-unit/rename-worktree-transaction.js";
 import { readWorktreeMarkerGeneration, restoreWorktreeMarkerGeneration, type WorktreeMarkerGenerationReadResult } from "../lib/git/worktree-marker.js";
-import { resolvePrimaryWorktreePath } from "../lib/git/worktree-roster.js";
+import { resolvePrimaryWorktreePath, scanRegisteredWorktrees } from "../lib/git/worktree-roster.js";
 import { reconcileWorkUnitWorktree, nodeReconcileWorkUnitWorktreeFs, resolveRenameWorktreeMove, type ReconcileWorkUnitWorktreeResult } from "../lib/work-unit/mutators/reconcile-work-unit-worktree.js";
 import type { WorktreeRenameMovePending } from "../lib/git/worktree-marker.js";
-import { readCheckoutBranch } from "../lib/work-unit/rename-move-checkout.js";
+import { describeRenameMoveCheckout, readCheckoutBranch, readRenameMoveCheckoutState } from "../lib/work-unit/rename-move-checkout.js";
 import { digestBytes } from "../lib/kernel/index.js";
 import type { GitExec } from "../lib/git/exec.js";
 import { quoteShellArgument } from "../lib/release/commit-message-retry.js";
@@ -62,7 +62,7 @@ function settlementRefused(condition: string): Extract<RunRenameResult, { status
  * @param command - Resolved repository, identity, and production I/O.
  * @returns Before-batch checkout adapter.
  */
-export function storeRenameAdapters(command: RenameCheckoutCommand): Pick<StoreRenameContext, "renameCheckout" | "settleCheckoutMove"> {
+export function storeRenameAdapters(command: RenameCheckoutCommand): Pick<StoreRenameContext, "renameCheckout" | "settleCheckoutMove" | "checkLandedMove"> {
   const store = command.store ?? createStore(createDefaultStorePorts({ checkoutRoot: command.cwd, exec: command.io.exec }));
   const projectionRemovalSlots = createProjectionRemovalSlots({ store, identity: command.identity });
   return {
@@ -71,7 +71,22 @@ export function storeRenameAdapters(command: RenameCheckoutCommand): Pick<StoreR
       const landed = await landedMove(request);
       return landed === null ? null : renameCheckout({ ...command, store }, projectionRemovalSlots, request, undefined, landed);
     },
+    checkLandedMove: (request) => landedMoveRefusal(command, request),
   };
+}
+/** Before a replay changes anything, its landed move's checkout must still hold the recorded branch or commit. */
+async function landedMoveRefusal(command: RenameCheckoutCommand, request: StoreRenameCheckoutRequest):
+  Promise<Extract<RunRenameResult, { status: "rejected" }> | null> {
+  const landed = await landedMove(request);
+  const pending = landed?.marker.renameMovePending;
+  if (pending === undefined) return null;
+  const exec: GitExec = (commandName, args, options) => command.io.exec(commandName, args, { cwd: command.cwd, ...options });
+  const roster = await scanRegisteredWorktrees(exec);
+  if (!roster.ok) return settlementRefused(`could not read the registered worktrees: ${roster.message}`);
+  const checkout = roster.worktrees.find((entry) => resolve(entry.path) === resolve(request.checkoutPath));
+  if (checkout === undefined) return null;
+  const state = await readRenameMoveCheckoutState(exec, pending, checkout);
+  return state.kind === "holds" ? null : settlementRefused(describeRenameMoveCheckout(pending, state, checkout.path));
 }
 /** A deferred move of this rename has landed once its checkout is registered at the recorded destination. */
 async function landedMove(request: StoreRenameCheckoutRequest): Promise<PresentMarkerGeneration | null> {

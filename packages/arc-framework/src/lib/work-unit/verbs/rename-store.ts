@@ -33,6 +33,8 @@ export interface StoreRenameContext {
   renameCheckout?: (request: StoreRenameCheckoutRequest, onPrepared?: (receipt: StoreRenameCheckoutReceipt) => void) => Promise<StoreRenameCheckoutReceipt>;
   /** Clear the checkout's pending move once that move has landed, or report that none applies. */
   settleCheckoutMove?: (request: StoreRenameCheckoutRequest) => Promise<StoreRenameCheckoutReceipt | null>;
+  /** Refuse a replay whose holding checkout no longer holds its landed move's recorded work, or report that none applies. */
+  checkLandedMove?: (request: StoreRenameCheckoutRequest) => Promise<Extract<RunRenameResult, { status: "rejected" }> | null>;
   onPreparedAdvisories?: (advisories: readonly string[]) => Promise<void>;
   /** Where a history pull's notices are written; standard error by default. */
   writeNotice?: (line: string) => void;
@@ -137,6 +139,8 @@ interface RenameRuntime { cwd: string; checkout?: StoreRenameCheckoutReceipt; re
 async function persistRename(ctx: StoreRenameContext, subject: StoreRenameSubject, target: string, holder: string | null,
   branch: BranchRename | undefined, state: RenameRuntime): Promise<Extract<RunRenameResult, { status: "rejected" }> | undefined> {
   if (subject.resuming) {
+    const landed = await refusedLandedMove(ctx, subject, target, holder);
+    if (landed !== null) return landed;
     const caughtUp = branch?.catchUp ? await persistCatchUp(ctx, subject, branch, state) : undefined;
     if (caughtUp === undefined && holder !== null) await settleCheckoutMove(ctx, subject, target, holder, state);
     return caughtUp;
@@ -155,6 +159,12 @@ async function persistRename(ctx: StoreRenameContext, subject: StoreRenameSubjec
   state.recordBatch = "applied";
   state.report = prepared.result.report;
   return undefined;
+}
+/** A landed move whose checkout left its recorded work refuses before any catch-up renames a branch or writes. */
+async function refusedLandedMove(ctx: StoreRenameContext, subject: StoreRenameSubject, target: string,
+  holder: string | null): Promise<Extract<RunRenameResult, { status: "rejected" }> | null> {
+  if (holder === null || ctx.checkLandedMove === undefined) return null;
+  return ctx.checkLandedMove({ checkoutPath: holder, sourceSlug: subject.originName, targetSlug: target });
 }
 /** A replay finishes a self-rename whose deferred checkout move has since landed; the record is already renamed. */
 async function settleCheckoutMove(ctx: StoreRenameContext, subject: StoreRenameSubject, target: string, holder: string,

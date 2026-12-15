@@ -206,7 +206,8 @@ async function applyUnderMutex(
   };
 }
 
-/** Settling a landed move clears its record only while the checkout still holds the recorded branch or commit. */
+/** Settling a landed move clears its record only while the checkout still holds the recorded branch or commit. A
+ * request that moves the checkout or renames it to another name is a later rename, which replaces the record. */
 async function landedMoveRefusal(
   exec: GitExec,
   request: RenameWorktreeTransactionRequest,
@@ -214,7 +215,13 @@ async function landedMoveRefusal(
   marker: WorktreeMarker,
 ): Promise<RenameWorktreeTransactionOutcome | null> {
   const pending = marker.renameMovePending;
-  if (pending === undefined || request.renameMovePending !== null || resolve(pending.to) !== resolve(checkout.path)) {
+  if (
+    pending === undefined
+    || request.renameMovePending !== null
+    || request.move !== undefined
+    || request.targetSlug !== pending.newSlug
+    || resolve(pending.to) !== resolve(checkout.path)
+  ) {
     return null;
   }
   const state = await readRenameMoveCheckoutState(exec, pending, checkout);

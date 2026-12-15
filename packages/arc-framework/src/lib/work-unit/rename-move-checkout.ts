@@ -11,7 +11,7 @@ export type RenameMoveCheckoutState =
   | { readonly kind: "holds" }
   | { readonly kind: "branch-changed"; readonly observed: string | null }
   | { readonly kind: "head-diverged"; readonly observed: string }
-  | { readonly kind: "unavailable"; readonly message: string };
+  | { readonly kind: "unavailable"; readonly observed: string; readonly message: string };
 
 type CheckoutFacts = Pick<RegisteredWorktree, "head" | "branch" | "detached">;
 
@@ -49,13 +49,15 @@ export async function readRenameMoveCheckoutState(exec: GitExec, pending: Worktr
   checkout: CheckoutFacts): Promise<RenameMoveCheckoutState> {
   if (pending.branch !== null || checkout.head === pending.head) return classifyRenameMoveCheckout(pending, checkout);
   try {
-    await exec("git", ["merge-base", "--is-ancestor", pending.head, checkout.head], { objectAccess: "local-only" });
+    // the original commit graph, so a replacement ref cannot stand in for the recorded work
+    await exec("git", ["--no-replace-objects", "merge-base", "--is-ancestor", pending.head, checkout.head],
+      { objectAccess: "local-only" });
     return classifyRenameMoveCheckout(pending, checkout, true);
   } catch (error) {
     if (isGitProcessError(error) && error.kind === "nonzero-exit" && error.exitCode === 1) {
       return { kind: "head-diverged", observed: checkout.head };
     }
-    return { kind: "unavailable", message: error instanceof Error ? error.message : String(error) };
+    return { kind: "unavailable", observed: checkout.head, message: error instanceof Error ? error.message : String(error) };
   }
 }
 
@@ -80,8 +82,9 @@ export function describeRenameMoveCheckout(pending: WorktreeRenameMovePending,
     return `${checkout} is at ${state.observed}, which does not contain the recorded commit ${pending.head}; check that `
       + `commit out again with git switch --detach ${pending.head} to settle the move`;
   }
-  return `could not check ${checkout} against the recorded commit ${pending.head} (${state.message}); the move stays `
-    + "recorded until that check succeeds";
+  return `could not check whether ${checkout}, at ${state.observed}, contains the recorded commit ${pending.head} `
+    + `(${state.message}); make that commit readable again, for example by fetching it, or check it out with `
+    + `git switch --detach ${pending.head}, then retry to settle the move`;
 }
 
 /**
@@ -94,7 +97,9 @@ export function describeRenameMoveCheckout(pending: WorktreeRenameMovePending,
 export async function readCheckoutBranch(exec: GitExec, path: string): Promise<string | null> {
   let ref: string;
   try {
-    ref = (await exec("git", ["symbolic-ref", "--quiet", "HEAD"], { cwd: path })).stdout.trim();
+    // a branch name may end in characters a trim would drop, so only Git's line ending comes off
+    const read = await exec("git", ["symbolic-ref", "--quiet", "HEAD"], { cwd: path, preserveOutput: true });
+    ref = read.stdout.replace(/\n$/u, "");
   } catch (error) {
     if (isGitProcessError(error) && error.kind === "nonzero-exit" && error.exitCode === 1) return null;
     throw error;
