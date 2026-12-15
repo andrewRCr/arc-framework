@@ -683,7 +683,7 @@ pass their bounds on Linux, macOS and Windows.
     - No run reported a kind as not kept, so the table names none.
     - Recorded in `notes-store-cross-call-sharing.md` § Phase 6's counts (2026-12-15).
 
-### `[ ]` **6.2 Set the count rows — § 1.1, § 1.5**
+### `[x]` **6.2 Set the count rows — § 1.1, § 1.5**
 
 - _Goal:_ From here on, a change that makes a measured command do more or less than it did fails a pull request until
   its row says so.
