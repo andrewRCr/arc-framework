@@ -103,9 +103,23 @@ describe("store retirement ref sets", () => {
     };
     const result = await runTeardown(h.ctx, { subject: { kind: "slug", slug: "demo" }, base: "main" });
     expect(result).toMatchObject({ status: "torn-down", branchDeleted: true, remoteBranchDeleted: false,
-      notices: expect.arrayContaining([expect.stringContaining("Kept origin/feat/demo: origin pushes somewhere other than it fetches")]) });
+      notices: expect.arrayContaining([expect.stringContaining("Kept origin/feat/demo: origin does not push to exactly the one URL it fetches from")]) });
     expect(h.refs.has("remote/feat/demo")).toBe(true);
     expect(h.state().mutations.some((args) => args[0] === "push")).toBe(false);
+  });
+  it("keeps origin's branch when its push URL differs from its fetch URL only by a trailing space", async () => {
+    const h = await fixture({ end: "archive" });
+    const exec = h.ctx.exec;
+    h.ctx.exec = async (command, args, options) => {
+      if (args[0] !== "remote" || args[1] !== "get-url") return exec(command, args, options);
+      const listed = args.includes("--push") ? "/srv/repo.git \n" : "/srv/repo.git\n";
+      // the production executor trims trailing whitespace unless output is preserved
+      return { stdout: options?.preserveOutput === true ? listed : listed.trimEnd() };
+    };
+    const result = await runTeardown(h.ctx, { subject: { kind: "slug", slug: "demo" }, base: "main" });
+    expect(result).toMatchObject({ status: "torn-down", branchDeleted: true, remoteBranchDeleted: false,
+      notices: expect.arrayContaining([expect.stringContaining("Kept origin/feat/demo: origin does not push to exactly the one URL it fetches from")]) });
+    expect(h.refs.has("remote/feat/demo")).toBe(true);
   });
   it("finishes a landed teardown without a remote notice when the repository has no origin", async () => {
     const h = await fixture({ end: "archive" });

@@ -277,16 +277,19 @@ async function advertisedTip(ctx: Bound, branch: string): Promise<string | null>
   const row = advertised.stdout.split(/\r?\n/u).map((line) => line.split("\t")).find(([, name]) => name === ref);
   return row?.[0] || null;
 }
+async function originUrls(ctx: Bound, flags: string[]): Promise<string[]> {
+  // spaces around a URL name another repository, so only the final line ending is dropped
+  const listed = await ctx.exec("git", ["remote", "get-url", ...flags, "origin"], { cwd: ctx.cwd, preserveOutput: true });
+  return listed.stdout.replace(/\r?\n$/u, "").split(/\r?\n/u).filter((url) => url !== "");
+}
 async function pushesWhereItFetches(ctx: Bound): Promise<boolean> {
-  const fetchUrl = (await ctx.exec("git", ["remote", "get-url", "origin"], { cwd: ctx.cwd })).stdout.trim();
-  const pushUrls = (await ctx.exec("git", ["remote", "get-url", "--push", "--all", "origin"], { cwd: ctx.cwd })).stdout
-    .split(/\r?\n/u).filter((url) => url.length > 0);
+  const [fetchUrl] = await originUrls(ctx, []), pushUrls = await originUrls(ctx, ["--push", "--all"]);
   return pushUrls.length === 1 && pushUrls[0] === fetchUrl;
 }
 /** why origin's advertised state does not bind the landing proof to where a deletion goes, or null when it does */
 async function unboundLanding(ctx: Bound): Promise<string | null> {
   // a pushurl or pushInsteadOf sends the deletion to another repository, whose branch can hold the same tip the lease expects
-  if (!await pushesWhereItFetches(ctx)) return "origin pushes somewhere other than it fetches, so its landing where the deletion would go is unproven; delete it there once it has landed";
+  if (!await pushesWhereItFetches(ctx)) return "origin does not push to exactly the one URL it fetches from, so its landing where the deletion would go is unproven; delete it there by hand once it has landed";
   // a fetch can exit cleanly without moving its tracking ref, and a linked checkout can fetch from another origin than this one
   if (await advertisedTip(ctx, ctx.baseBranch) !== ctx.baseOid) return `origin advertises a different ${ctx.baseBranch} from the base its landing was proved against; retry teardown`;
   return null;
