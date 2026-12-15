@@ -1,0 +1,190 @@
+findings:
+  - title: 'The final-head run can go green without proving the teardown condition'
+    severity: major
+    locus: 'Tasks 5.7.b–5.8 and notes-after.md § Landing run, Which head'
+    evidence: >-
+      Spec § 1 and Success Criterion 1 require the teardown condition on the same run as the green check and timing
+      jobs. Task 5.7.b reads every relevant task error in the Phase 5 run. The integration-time read at
+      notes-after.md:94–100 names the head, attempt, check and timing results. Task 2.3 lets a text-free entry cover
+      every error on its test. The copied Vitest runner at dist/chunk-artifact.js:2948–2982,3056–3074 puts body and
+      afterEach errors on the same test. __tests__/e2e/session-init.e2e.test.ts:436–442 creates and removes a prepared
+      copy in those hooks.
+    rationale: >-
+      The cause is an incomplete handoff of the manual teardown proof. One verifier can carry the Phase 5 hook read
+      forward while another repeats it alongside the new results. A later run can hit a teardown limit after a listed
+      ordinary error and still have a green check. Apply the full record and hook read to the accepted integration run
+      and bind it to the same attempt evidence as the check and timing outcomes.
+    fails: 'Propagation and completeness of F1 and F4 against D1 and Success Criterion 1.'
+
+  - title: 'Latest archive selection can use stale nightly evidence or discard observed outcomes'
+    severity: major
+    locus: 'Task 3.2, Each shard’s latest archive decides'
+    evidence: >-
+      src/scripts/portability-verdict.ts:91–107 lists artifacts without reading the nightly jobs. Its attempt-specific
+      jobs lookup is at lines 216–222. .github/actions/full-portability-shard/action.yml:64–71 ties archive names to
+      the attempt and fails an upload when its file is absent. The existing all-attempt behavior is pinned by
+      __tests__/unit/scripts/portability-verdict.test.ts:173–184. The compareReports probe in
+      review-probes/fc2-verdict.mjs returned unattributed with both outcomes, branch's using only the later pass,
+      and pre-existing using only the earlier failure.
+    rationale: >-
+      The cause is treating the latest archive as both the identity of a shard's latest job and the report history
+      to compare. If a rerun shard publishes no archive, the old archive can look current. If the newest archive
+      exists and only it is indexed, an observed fail-then-pass can be attributed to a branch regression. Select
+      latest jobs for completeness, hold attribution on missing current evidence, and preserve observed outcomes
+      for the existing comparison.
+    fails: 'Closure and propagation of F11, with a new failure in nightly attribution.'
+
+  - title: 'The first-list recheck misses reruns of the selected nightlies'
+    severity: major
+    locus: 'Task 3.3.d and notes-after.md § Building the first list, Inputs'
+    evidence: >-
+      Spec § 7 selects the latest non-timeout result in the three complete nightlies. Task 3.3.d rechecks run IDs
+      and rebuilds when a newer complete nightly appears. src/scripts/portability-verdict.ts:17–25,216–225 models
+      attempt separately from ID. .github/actions/full-portability-shard/action.yml:64–71 names the archive with
+      github.run_attempt. The three supplied sets each contain 23 numbered attempt-1 reports.
+    rationale: >-
+      The cause is using IDs as the freshness key for changing report contents. A rerun can complete during cause
+      assignment and change a selected result while all three IDs stay the same. Re-read IDs and attempts at the
+      commit boundary, and stop and reselect on movement or missing current evidence. A new complete night or a
+      rerun of a selected night can trigger the stop. No reruns appear in the supplied sample. The ordinary cost is
+      a metadata read, with report selection and reconciliation on movement. A completion after that read can still
+      change membership. Frequency in that window is unmeasured. Closing it requires binding the criterion to a
+      recorded selection snapshot or coordinating the commit with nightly completion.
+    fails: 'Closure and propagation of F12 and completeness against spec § 7.'
+
+  - title: 'A landing attempt can change while merge authorization stays current'
+    severity: major
+    locus: 'notes-after.md § Landing run, Which head, and Task 5.8'
+    evidence: >-
+      Notes lines 94–100 require an attempt read before authorization and repeat the run on head movement.
+      Tasks 2.2 and 3.2 distinguish attempts at the same head. integrate-design-unit.md:649–671 permits resuming
+      an approved checkpoint later. src/scripts/integration/merge.ts:669–728 rechecks the head, lifecycle and host
+      required checks. Task 3.1.c keeps the measurement job outside ci_ok.
+    rationale: >-
+      The cause is binding continuation to the PR SHA while the manually read dispatch has an independent lifetime.
+      A rerun can start during the evidence read, approval wait or required-check wait at the same SHA. Checking
+      before authorization and each merge attempt costs another metadata lookup, with a stop and evidence reread
+      on attempt movement. The supplied nights have no reruns and frequency on landing dispatches is unmeasured.
+      A rerun after the final read can still make the evidence stale by merge. Closing that window requires merge
+      admission tied to both the head and the measured attempt.
+    fails: 'Closure of F1 and completeness of the evidence carried into integration.'
+
+  - title: 'A proving report is selected by attempt without a stable proof snapshot'
+    severity: major
+    locus: 'notes-after.md § Fix evidence steps 2–4'
+    evidence: >-
+      ci.yml:981–985 checks out the dispatch ref, and lines 1047–1064 attach the report to a platform, shard and
+      github.run_attempt. src/scripts/portability-verdict.ts:17–25,61–77,216–222 exposes the dispatched head, run
+      attempt and per-attempt jobs independently. Notes steps 2–4 compare the work tree with the proving tree and
+      select the last shard report. They leave the run head's match to the approved snapshot and attempt stability
+      during the read unchecked.
+    rationale: >-
+      The cause is treating the selected report as durable proof while the dispatched head and job attempt are
+      separate evidence. A rerun can fail or fail to upload after an earlier pass was read. Bind both the ordinary
+      and raised-limit runs to their approved SHAs, require the latest relevant job's report, and stop and reread
+      on movement before removing entries. Ref movement before dispatch or a relevant shard rerun during proof can
+      trigger the stop. Frequency is unmeasured. The cost is a head, job and report lookup with the entry held on
+      uncertainty. Movement after the final read can still stale the removal. Closing that window requires
+      acceptance bound to the same report attempt.
+    fails: 'Closure and propagation of F10 across both positive-proof routes.'
+
+  - title: 'The process-helper plan still treats a post-exit drain deadline as a killed child'
+    severity: major
+    locus: 'Tasks 1.2 and 1.3.b–c and spec § 4, A time limit'
+    evidence: >-
+      runCli, runScript, runArcWithStdin and runWithIgnoredInput wait for close and reject from their timers. In
+      review-probes/fc2-boundaries.mjs, a child under runWithIgnoredInput exited 7 before the 200 ms deadline,
+      kill returned false, and the helper rejected with ETIMEDOUT. Under execFile, the same child exited 7 before
+      the deadline and its callback reported code 7 with killed true. runArcNoTty and the other execFile-backed
+      E2E paths use killed to report a time limit. Task 1.3.b still tells runVitestControllerFixture to throw when
+      execFile reports a kill. Copied execa wait-subprocess.js:83–125 and exit-async.js:41–54 distinguish the exit
+      event from stream completion.
+    rationale: >-
+      The cause is leaving some migrations keyed to a drain or kill indicator while the new Goal requires the
+      child's first terminal outcome. The Goal also inaccurately calls that current behavior. Translating killed
+      or timedOut directly can turn an ordinary exit into a check exemption. Canceling the timer on exit while
+      still waiting for inherited pipes can hang until Vitest's own exempt limit. Specify the bounded output handoff
+      at the deadline and apply the same event-order rule and regression proof to the execFile controller, E2E and
+      swept sites. Align the spec's blanket rejection language with the result-returning helpers.
+    fails: 'Closure, behavioral grounding and propagation of F7, with a classification gap in Success Criterion 2.'
+
+  - title: 'An uncovered later limit can still pass the proposed rule tests'
+    severity: major
+    locus: 'Task 2.3, red and green proof cases'
+    evidence: >-
+      Task 2.3 adds a test with an unlisted first error and a later limit. The separate matching test covers the
+      first error with text and leaves the kind of its later error unspecified. The Windows shard 8 report for
+      48514273673 gives store-ref-copy-journal-exits.test.ts an assertion, STACK_TRACE_ERROR, then another assertion
+      on one test. The copied Vitest runner appends these through failTask at lines 3056–3074.
+      review-probes/fc2-verdict.mjs shows where a per-error exemption and the specified case-level rule diverge.
+    rationale: >-
+      The cause is letting an independently uncovered ordinary error force the only new red case. A rule that
+      exempts each timeout error individually can pass both proposed red cases while accepting a later timeout on a
+      test whose first error has a matching text entry. Require that sequence to be red and the same test with a
+      text-free entry to stay green by entry coverage, without appearing as a time-limit case.
+    fails: 'Closure of F8 and completeness of the first-error proof in Success Criterion 2.'
+
+  - title: 'Separate cleanup errors can still match one entry'
+    severity: major
+    locus: 'Task 5.6.c and the teardown acceptance proof in Task 2.3'
+    evidence: >-
+      Vitest failTask at dist/chunk-artifact.js:3068–3073 splits a directly thrown AggregateError into separate
+      task errors. removeGitBackedDir at helpers/temp-repo.ts:87–89 emits the same diagnostic template for each
+      exhausted removal. The 48514273673 Windows shard 10 report shows that format with an arc-prepared-copy
+      root and EBUSY. The failTask probe recorded two errors. Matching by EBUSY or by a text-free entry covered
+      both under Task 2.3. Matching a root-specific stem covered only its own error.
+    rationale: >-
+      The cause is assuming error separation implies match separation. The record-only test can pass while a single
+      broad entry still hides an unlisted prepared-copy failure outside a time-limit case. State that the split
+      permits independent matching, and prove the red verdict using text that identifies only the other root.
+      The existing spec limit for text-free entries still applies.
+    fails: 'Closure of F5, behavioral grounding of the matching claim, and completeness against Goal 2.'
+
+  - title: 'The aggregate migration leaves a single-failure contract test behind'
+    severity: major
+    locus: 'Task 5.6.c, removeGitBackedDirs'
+    evidence: >-
+      helpers/temp-repo.ts:103–109 throws the original first rejection. __tests__/unit/helpers/temp-repo.test.ts:98–114
+      injects one failed removal and requires its diagnostic in the top-level Error.message. Task 5.6.c replaces
+      the rejection with an AggregateError and calls for proof with two failures. Vitest flattens errors thrown
+      into a task. This unit test catches the helper's rejection directly.
+    rationale: >-
+      The cause is specifying the shape at Vitest's catch boundary without accounting for a direct caller.
+      An AggregateError constructed with the failures alone satisfies the new two-failure record test and breaks
+      the existing unit test. Preserve the single failure's diagnostic at the helper boundary or explicitly update
+      the existing test to the intended aggregate contract.
+    fails: 'Propagation and new failure at the teardown helper interface.'
+
+  - title: 'The JSON marker claim overgeneralizes Vitest time limits'
+    severity: minor
+    locus: 'notes-after.md § Fix evidence step 4 and spec § 7'
+    evidence: >-
+      The copied Vitest runner's makeTimeoutError at dist/chunk-artifact.js:2404–2410 copies the registration
+      stack, retaining Error: STACK_TRACE_ERROR. makeAroundHookTimeoutError at lines 2652–2659 replaces the
+      marker with the actual phase timeout message. The probe exercised both paths. The ordinary marker occurs
+      first in 211 cases in run 48514273673. The repository search found around-hook registration only in a
+      unit-process-guard fixture string.
+    rationale: >-
+      The cause is generalizing the ordinary test and hook stack format to the around-hook path. The source
+      fallback already holds an entry on ambiguity, and the supplied corpus gives no around-hook case whose
+      disposition would change. This is a correction for the plan and build.
+    fails: 'Behavioral grounding of the otherwise repaired F3 report-reading instruction.'
+
+withstood:
+  - >-
+    The proving snapshot has structured approval before commit and push. A changed fix and a raised-limit retry
+    each go through that approval, and the evidence goes to the separate task-close approval. The sequence follows
+    the Review-Increment Invariant and process-task-loop.md.
+  - >-
+    Task 3.1.c keeps the measurement input predicate from ci.yml:917 and adds !cancelled() to reach the check after
+    a selected matrix fails. The combined timing-only and whole-suite inputs still exclude the measurement path.
+  - >-
+    Phase 5 explicitly uses the landing measurement as its phase-close feedback and names it in the phase report.
+    The ordinary hosted verification dispatch stays separate and follows the measurement, consistent with
+    DEV-RULES.PROJECT.md and ci.yml:76–78.
+  - >-
+    Task 2.1's dry run selects @arc-framework/cli and disables scripts. The installed npm implementation skips
+    prepack with that flag, and the focused dry run returned the CLI inventory. The package.json files allowlist
+    excludes the proposed root-level list.
+
+verdict: 'Andrew, no. Fix-check round 2 at fold scope leaves gaps in attempt-bound proof, final-head teardown evidence, and helper classification. Independent runner at 2e79aaaa37. No session files loaded.'
