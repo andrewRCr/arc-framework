@@ -707,7 +707,7 @@ pass their bounds on Linux, macOS and Windows.
           estimated at 100 to 110 of its job's 150 minutes, which 6.3.b's dispatch measures.
           `notes-store-cross-call-sharing.md` § Phase 6's command timings (2026-12-15).
 
-    - `[ ]` **6.3.b Set each platform's bounds**
+    - `[x]` **6.3.b Set each platform's bounds**
         - `storeLatencyBounds` holds a median bound for every command on Linux, macOS and Windows at both sizes, set
           from run `49538292999` at a third over each median; the two session-start commands' small Linux bounds sit at
           their 2 s bar. A case fails over its bound or with none for its platform. `notes-store-cross-call-sharing.md`
