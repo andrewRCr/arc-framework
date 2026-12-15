@@ -1761,6 +1761,39 @@ Routing across units is planning work and stays out of the task list.
   D1.18's clause is reworded, and D1.13's re-marking carries the named deviation D2.11 reads.
 - **Pass record:** written after the fix check, so it carries the round's set and the stop reason; it binds the same
   stored versions, since nothing is saved before Finalize.
+- **Fix check, launched 12:20 pm CT** on the 12:07 pm CT approval: one fresh reader, Codex gpt-6.2-sol (xhigh),
+  headless on the push-disabled clone at `45bf8f9f3a`, given pass 2's kept versions and the settled ones. Settled
+  versions kept under `tasks-pass-2-fix-check/kept/`: the task list sha256
+  `5f6d3c655d338e33ecb2c83ffca11ebb9d73458cb5ac51d0f45e0f90a8c33661`, the spec
+  `14c3a01f8da459fdd02fdcfeb701de7a63f5c849ee5ac6ee6998fdc6f35583e9`, the notes
+  `1e2a2e4ed49007e0937fa19fbd69766881eb93e045bb5bce1636bfa1d05f9332` and the notes cut
+  `6eafe6a2e799602fcfba0cd1ee4a7460e4ca5309c90ae230ae5c7615efc9fa46`; prompt
+  `3440fff8befe65282e60677002bc84087a1089bdfa5dd5a8bbbce500685393e6.md` under `look-files/`.
+- **Returned 12:30 pm CT** (595 s): 6 major and 2 minor, H1 to H8 in the report's order; report
+  `50177df50753a27806f4fc2481460e7dee5f2ee35d1c9c7bff619d5627708cbf.md` under `look-files/`, the reviewer's probes
+  under `tasks-pass-2-fix-check/review-probes/`. All supported at source by the author, each in a pass-2 fix. H3 is
+  the fifth consecutive look on the hosted attribution after a stop; its fix cuts the text back to what the adapter
+  does.
+- **The round's dispositions,** the Owner, 12:37 pm CT, "yes, agreed": H1 to H7 fixed, and H8 rejected as
+  presentation, as G13 was. Tags (the author's): H1 and H5 new design, the rest local corrections.
+- **Applied:**
+    - H1: D1.12, D1.16 and Task 3.3: a local result discharges a held pass only once confirmed at its head after its
+      receipt is written, a confirmation the CLI records as a new choice in `review/decision`.
+    - H2: D1.7 and Tasks 3.1.a and 3.3: a local result recorded at a head that moved before its last head check is
+      retired, its findings not taken in, as today.
+    - H3: D1.11 and D2.8: later requests on the pull request can fail too.
+    - H4: D1.2 and Task 2.6.b: the Errand's status, waiter and merge, tested in that order.
+    - H5: D2.11, D2.3 and D1.16; Tasks 2.3.b, 5.2.a, 6.3.b and 7.1.a: a fix's answer after publication is the
+      launch's, and readiness reads every such answer since publication.
+    - H6: Task 6.6.b. H7: D1.6 § How often.
+- **Spec review of those edits** (the author): D1.12's confirmation agrees with D1.4, D1.6's sealed completion and
+  SC11; D1.16's table gains the confirmation and the launch's and stop's new fields; the cited symbols hold at source
+  (`publishAttestReceipt`, `confirmTarget`, `reduceLocal`, `commandReplyCompleted`, `aggregateChecks`). Clean.
+- **Captures:** `b0f3ef64` (the CodeRabbit adapter's overlap failure across a pull request) and `b9f57d78` (the aside
+  copies), both Errands in the personal inbox.
+- **Stop reason:** owner-accepted. Pass 2 reported `cap-exhausted` with new-design folds; the Owner ended the loop with
+  this one fix-check round settled and no further round, and declined the return to shaping, so the round's repairs
+  go to the post-settle reread unattacked.
 
 ## From the draft
 
