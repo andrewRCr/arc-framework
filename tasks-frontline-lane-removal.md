@@ -631,7 +631,7 @@ _Exit criterion:_ The merge check reads every live unit's stored records, the sa
 in-flight records, finds its control, and reports what it found, each store ref named only at `origin`, the leftover
 counts and any input it could not read.
 
-### `[ ]` **7.1 Re-run the cross-build comparison at the final head — D3, D4**
+### `[x]` **7.1 Re-run the cross-build comparison at the final head — D3, D4**
 
 - _Goal:_ At the head verification will check, the whole-store read comparison and the advance check against the merge
   base's build pass on their own terms, the advance check on records the final build wrote.
