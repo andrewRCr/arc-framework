@@ -17,10 +17,10 @@
 - **Next Task:** [none]
 - **Blockers:** [none]
 
-- **Next Action:** Start Task 1.1 — Record the rule for stored records
+- **Next Action:** Start Task 8.1 — Complete verification (load and follow `verify-design-unit.md`)
 
-- **State at Handoff:** `7c250ea9bfe619d197022874c5ebaca634127e4f`
-- **Commit at Handoff:** `fc2156702420d9616da6bb41cdc4c8b0d446743d`
+- **State at Handoff:** `43ec079ead2d313cb9962504be08cf8db178f90b`
+- **Commit at Handoff:** `984953f440aff979c4ac82703cecbcc78b6dc15a`
 
 - **PR URL:** [none]
 - **Completed:** [none]
@@ -41,8 +41,12 @@
 
 ### Additional Context
 
+- No phase had its Windows and macOS dispatch: pushes were held through the deferred batch (Phases 1 to 7) and the
+  branch first reaches `origin` with this handoff. Dispatch the branch's changed test files on the hosted pair during
+  verification, under `DEV-RULES.PROJECT` § Platform feedback at phase close.
 - Before disposing of a review's findings, read the project's `IN-FORCE.md`: it says which findings are settled now and
   which are left to the build, and that `project-manager.ARC` checks a proposed cut before it goes to the Owner.
 - When routing an entry to a unit whose session is live, message that session too (`project-manager.ARC`, 2026-12-10).
+
 
 ---
