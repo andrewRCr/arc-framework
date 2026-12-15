@@ -169,3 +169,18 @@
       from a forgotten one, and the two signals the type cannot carry are lost with it.
 
 - _Captured during:_ the `register-review-request-schemas` errand, 2026-09-18.
+
+### `[ ]` **Make hook and commit-message conventions project choices where ARC's records allow (Gate A)**
+- _Shapes:_ `the commit-msg validator and the release wrapper's rule set`
+- _Created:_ `2026-12-15`
+- _Id:_ `1d856932`
+- _Routed from:_ personal (andrew) § Work Unit
+
+- _Observation:_ host-strictness audit of `main` at `2e79aaaa37` (2026-12-14), audit claims: hooks, the release wrapper
+  and commit-message validation add rules no declaration selects (empty commits, filename and marker checks, task
+  terminology in commit grammar).
+- _Approach:_ the Owner (2026-12-14, 11:44 am CT): kept for Gate A. Keep protective defaults and the wrapper's narrow
+  authority; expose the remaining conventions as project settings.
+- _Split:_ at the 2026-12-15 drain; its landing half (asynchronous landing and source-branch retention) went to
+  `merge-queue-landing`.
+
