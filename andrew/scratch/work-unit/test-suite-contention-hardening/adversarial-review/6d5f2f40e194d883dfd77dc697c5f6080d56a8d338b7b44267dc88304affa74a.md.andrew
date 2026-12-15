@@ -1,0 +1,173 @@
+```yaml
+findings:
+  - title: "The first derivation depends on a clean suite it cannot assume"
+    severity: critical
+    locus: "Draft 123–152, 217–221, 238–241"
+    evidence: >-
+      The build gets one tenfold dispatch plus a targeted retry. review-probes/evidence/results.txt shows 1,049–1,275 other Windows failures on every sampled night. The ci-cross-platform-hardening spec (§§1, 7–9) allows known failures through landing and accepted captures even at verification. The draft discards a night for one ordinary failure or failed hook.
+    rationale: >-
+      The cause is conflating usable timing evidence with suite health. One unrelated assertion discards all the passing measurements the lifted run says to use. A first-time failure has no derived class to keep, and a fit requiring multiple nights has only one full dispatch. Settle how to bootstrap the sample, retain valid observations and cover unsized declarations without depending on other units finishing.
+    fails: "Draft readiness on divergence and design audit on mechanism validity."
+
+  - title: "Existing intentional skips disqualify every night"
+    severity: critical
+    locus: "Draft 217–221, 238–241"
+    evidence: >-
+      packages/arc-framework/__tests__/helpers/store/suite-tools.ts:37–38,119–125 uses it.skip for inapplicable assertions. integration/work-unit-pr-source.gh.test.ts:16–19 requires ARC_TEST_REAL_GH, which the shard action leaves unset. review-probes/evidence/cases.json.gz has 587 skipped keys in unit/lib/store/conformance-direct-exclusions.test.ts on 48270535003 alone.
+    rationale: >-
+      The cause is equating intentional skips with platform conditions. These are fixture exclusions and opt-ins, so even a healthy run cannot count. Define the expected skip population and how to distinguish it from lost execution. Give unexecuted declarations a sizing rule.
+    fails: "Design audit on goal coverage and source grounding on complete outcome sets."
+
+  - title: "A timeout can disappear from the acceptance streak by definition"
+    severity: critical
+    locus: "Draft 217–221, 236–245"
+    evidence: >-
+      The draft drops any night containing an unlisted timeout before testing for no unlisted timeouts over consecutive counting nights. .github/actions/full-portability-shard/action.yml names artifacts by run_attempt. The ci-cross-platform-hardening spec (§§4, 8) distinguishes earlier failures, last attempts and single-attempt proof.
+    rationale: >-
+      The cause is selecting on the outcome being proved. Pass, timeout, pass can supply two consecutive counting nights. Define a chronological proof window at normal limits, which events reset it, who checks it after landing, and how reruns are treated. Reread a changing attempt and state expected frequency and cost.
+    fails: "Draft readiness on the success signal and the project’s fail-closed bar."
+
+  - title: "Completion marks cannot establish which cases actually ran"
+    severity: critical
+    locus: "Draft 209–221, 238–247"
+    evidence: >-
+      review-probes/runner-probe.mjs produced suite-failed-early with no tests on import failure. vitest/dist/chunks/cli-api.B0Pz1_R7.js:12713–12718 emits only module events there. In cases.json.gz, 2,052 keys from 48028489830 disappear on 48270535003, including the user.test.ts torn-load case after four timeouts. unit/view/artifact.test.ts:249–254 registers four cases with one title.
+    rationale: >-
+      The cause is checking only rows present. A missing file may contribute neither a failed hook nor a failed case. Reconcile expected files and case occurrences with execution and errors outside cases. For missing, repeated or changed identities, reread the definitions and obtain fresh evidence where needed. State the expected frequency and cost of these stops.
+    fails: "Design audit on efficacy, source grounding on propagation and the project’s fail-closed bar."
+
+  - title: "The proposed Vitest events cannot measure individual suite hooks"
+    severity: critical
+    locus: "Draft 171–173, 209–214"
+    evidence: >-
+      In installed @vitest/runner 4.1.12 dist/chunk-artifact.js:2608–2634,2857–2865, callSuiteHook emits one pair for the entire list and updateTask batches events without timestamps. vitest/dist/chunks/cli-api.B0Pz1_R7.js:12737–12747 supplies only name and entity. review-probes/runner-probe.mjs observed one pair for two beforeAll callbacks and no end on throw. integration/store/projection/save-loss.test.ts:40,259 has two file-level afterAll callbacks.
+    rationale: >-
+      The cause is treating controller notifications as worker measurements. Both events can arrive together without elapsed time or a declaration identity. Measure at execution or settle a conservative grouped bound. Include the failed-hook path, since the markdown-file-lint setup in review-probes/evidence/timeout-residue-48270535003.json left 25 skipped cases and the four lifted outcomes name no hook timer.
+    fails: "Source grounding on behavior and design audit on mechanism validity."
+
+  - title: "The recovery dispatch cannot distinguish a hang in a single long case"
+    severity: critical
+    locus: "Draft 101–103, 140–154, 209–221"
+    evidence: >-
+      packages/arc-framework/__tests__/integration/store-ref-bursts.test.ts:16 sets BURST_TIMEOUT_MS to 900,000 ms for cases and writers. The tenfold guard equals the entire 150-minute job in .github/workflows/full-portability.yml before checkout, build or setup. Thirteen serial 90-second cases in integration/local-vitest-related.test.ts would together take 195 minutes if they all reached their lifted guards.
+    rationale: >-
+      The cause is budgeting by case count without reserving time for the guard and upload. Even one burst can hit the cap twice. A partial record also lacks the required completion mark. Bound the retry within its job, say how completed rows and lost uploads are handled, and define a stop after a second inconclusive result with expected frequency and cost.
+    fails: "Design audit on failure modes and the project’s fail-closed bar."
+
+  - title: "A default child timer can expire after its parent"
+    severity: major
+    locus: "Draft 164–170"
+    evidence: >-
+      @vitest/runner/dist/chunk-artifact.js:1734–1758,2267–2283 stores a duration on task.timeout. __tests__/integration/scripts/verify-integrity.test.ts:226–238 calls runScript twice after setup. helpers/run-script.ts:75–96 starts a timer per invocation. In review-probes/clock-probe.mjs a 110 ms timer started 50 ms into a 120 ms test expired after teardown began.
+    rationale: >-
+      The cause is confusing the full allowance with remaining time. Reading task.timeout cannot ensure child termination while the case can still clean up. Specify how to budget against the active case or hook deadline, including later calls and explicit overrides, and how to cancel and reap a child if the outer timer wins.
+    fails: "Design audit on mechanism validity and failure behavior."
+
+  - title: "The run needs a source for the timer that ended a case"
+    severity: major
+    locus: "Draft 140–156, 209–215, 251–256"
+    evidence: >-
+      __tests__/helpers/vitest-controller-fixture.ts:70–81 reduces execFile errors to a numeric code and streams. helpers/store/ref-process.ts:28–36 can reject ready with a writer-exit error. The ci-cross-platform-hardening spec (§§3–4) supplies TestTimeLimitError and a separate final record. Its §9 postpones hang matching to a later change. This unit’s meta lists no dependency.
+    rationale: >-
+      The cause is assuming timer identity survives to the reporter. Decide what supplies it if this unit lands first or a final record is missing. Specify first-error precedence and how to verify a listed hang against the actual timer before the sibling’s matching rule exists. Stop and reread ambiguous matches with a stated frequency and cost.
+    fails: "Design audit on mechanism validity and system coherence."
+
+  - title: "Dedicated timing jobs fall outside the measurement path"
+    severity: major
+    locus: "Draft 142–144, 157–163, 199–216, 242–247"
+    evidence: >-
+      .github/actions/full-portability-shard/action.yml:52–63 excludes store-ref-timing and store-ref-projection-timing. .github/workflows/full-portability.yml runs them via test:file in full-portability-timing. Both integration files declare 900,000 ms case guards. The store-cross-call-sharing spec (lines 179–181 and §1.6) adds new named limits and a separate Linux timing leg.
+    rationale: >-
+      The cause is equating shards with the suite and assuming the other unit sets no limits. These guards are distinct from the performance assertions. Define how separate jobs and newly added limits enter lifting, measurement, migration and near-limit reporting in either landing order.
+    fails: "Source grounding on propagation and design audit on goal coverage."
+
+  - title: "Fixing all five settings still permits incompatible class tables"
+    severity: major
+    locus: "Draft 88–107, 246–247, 265–270"
+    evidence: >-
+      The draft specifies a percentile, spacing and margin but no aggregation across nights or absolute starting point for the classes. review-probes/evidence/ratio.py computes one run only. integration/store-ref-publication.test.ts:46–64 runs one case only on Windows.
+    rationale: >-
+      The cause is leaving the algorithm to the first script. A percentile over pooled nightly ratios can differ from one over ratios of per-case medians. Equal spacing can start at different values. Settle aggregation, the class scale and overflow rule, and how to assign cases lacking a Linux denominator while excluding undefined ratios from the fit. The numeric defaults can remain subject to review.
+    fails: "Draft readiness on divergence."
+
+  - title: "Shared defaults, reviewed moves and partial histories have conflicting rewrite rules"
+    severity: major
+    locus: "Draft 95–97, 111–115, 131–134, 179–186, 217–221, 246–247"
+    evidence: >-
+      vitest.config.ts supplies the integration default. helpers/store/suite-tools.ts:29–31 registers many cases through one timeout. integration/store-ref-copy-journal-exits.test.ts:27–30 registers 16 with one it.each. A short-history case keeps its class, the family takes its slowest member’s class and a reviewed promotion may exceed the derived minimum.
+    rationale: >-
+      The cause is assigning exceptions to cases while rewriting declarations. If one row is renamed and another now needs a higher class, a single edit cannot both keep and raise the class. Decide when to introduce an explicit limit for an inherited default, how family conflicts resolve, and whether a reviewed move survives replay.
+    fails: "Draft readiness on divergence and design audit on forward compatibility."
+
+  - title: "A single enclosing class does not resolve every helper limit"
+    severity: major
+    locus: "Draft 157–170, 209–214, 246–247 and folded be0aa18d"
+    evidence: >-
+      __tests__/e2e/command-input-no-input.e2e.test.ts:23–26,53–56 prepares two templates in beforeAll with an explicit 10 s initialization limit. helpers/test-cost-timeout.ts records a minimum and count, without per-call elapsed times. e2e/true-race.ts:53,73,94 gives workers 20 s to be ready. The separate process in e2e/race-worker.ts:44–51,71–75 deliberately waits longer (30 s) for release.
+    rationale: >-
+      The cause is assuming every helper can follow a running case. Suite setup and spawned workers lack that context. One engineer could copy the enclosing class to every explicit guard, another could preserve distinct backstops. Specify how to derive and pass these classes, preserve required ordering and reproduce the assignments from the recorded evidence.
+    fails: "Draft readiness on divergence and design audit on efficacy."
+
+  - title: "The exception for checked limits misses a test of the inherited default"
+    severity: major
+    locus: "Draft 123–127, 157–159, 174–178, 233, 242–243"
+    evidence: >-
+      __tests__/helpers/unit-setup.ts:20–23 records task.timeout. __tests__/unit/test-timeout-metadata.test.ts:7–20 asserts 5,000 ms for an inherited default alongside explicit 7,319 and 8,413 ms tests. Vitest 4.1.12 dist/chunks/coverage.DM_a_rWm.js:538 supplies the current default.
+    rationale: >-
+      The cause is locating the exception at a numeric argument. The first test has none. Lifting the project default tenfold makes its unchanged assertion fail, while fixing that test to a literal loses the default-inheritance check. Define how it verifies the resolved project default in ordinary and lifted runs.
+    fails: "Source grounding on propagation and design audit on compatibility."
+
+  - title: "External placement cuts have no named receiving unit"
+    severity: major
+    locus: "Draft 609–616, 640, 648–654"
+    evidence: >-
+      The four placement entries name arc-homelab’s backlog and a review date. The sibling local-gate-admission draft at c724324a and test-cost-budgets draft at e089c239 retain only ARC’s portions. No external receiving unit or in-scope record is identified in the supplied material.
+    rationale: >-
+      The cause is treating a repository backlog as an accepting unit. Identify the receiving record for each ID and when the deferred machine-fit and shard-placement benefits arrive. External acceptance is unverified, with no evidence of rejection.
+    fails: "Project route-out, loss and restoration requirements."
+
+  - title: "The ADR list omits the enduring reporting decisions"
+    severity: major
+    locus: "Draft 135–139, 209–215, 249–263"
+    evidence: >-
+      The new ADR describes the limit model and whole records. The temporary disposition names carriage by test-cost-budgets. Neither assigns the choice to keep an incremental record alongside the JSON report or to publish an advisory file and summary. assess-draft-readiness.md criterion 4 requires a disposition per settled decision.
+    rationale: >-
+      The cause is grouping the handoff with the lasting producer obligations. Explicitly include those choices in the model ADR or give them a qualifying disposition under strategy-adr-methodology.md § When to Write an ADR.
+    fails: "Draft readiness on ADR dispositions, a needs-detail gap."
+
+  - title: "The statistical summaries overstate their populations"
+    severity: minor
+    locus: "Draft 38–56, 161–162, 187–191"
+    evidence: >-
+      review-probes/evidence/cases.json.gz gives 89 timeout keys on all five nights, one on all four present and nine only on two or three, and 336 with mixed outcomes. Only 263 of the mixed group have a pass. stability.py limits spread and correlation to 5,288 cases passing all five with minimum 3 s. ratio.py requires passing both platforms and macOS ≥2 s, with no store breakout in results.txt. Integrity timeouts span 12.56–14.50 s over five nights.
+    rationale: >-
+      The cause is dropping the filters and observation windows. Label the 336 mixed outcomes, restrict 13.7–14.5 s to the last night and qualify the store ratio. Shard totals include the observed case itself, so the correlation alone cannot establish causation. No decision changes.
+    fails: "Source grounding on measurement fidelity."
+
+  - title: "The store measurement and deadline claims need narrower wording"
+    severity: minor
+    locus: "Draft 118–122, 192–198"
+    evidence: >-
+      The store-cross-call-sharing spec (lines 122–130) gives removable shares of 11.0%, 11.5% and 5.7%. __tests__/fixtures/store/ref-process-writer.ts:56 uses publishAcceptedWrite in helpers/store/ref-publication.ts, which retries recoverable timeout outcomes. integration/store-ref-publication.test.ts:14–43 proves the next publication can succeed. integration/store-ref-bursts.test.ts checks the final publication.
+    rationale: >-
+      The cause is claiming guaranteed outcomes from partial measurements. The cited maximum is 11.5%. A speedup need not cross a class boundary, and a recovered publication deadline need never reach triage. Restrict the handback claim to failures that surface, including the original settle pull. No decision changes.
+    fails: "Source grounding on measurement and failure behavior."
+
+  - title: "Several behavior claims leave the actor unnamed or misidentify the reader"
+    severity: minor
+    locus: "Draft 148–150, 205–215, 611–612"
+    evidence: >-
+      The actors are runVitestControllerFixture in helpers/vitest-controller-fixture.ts, JsonReporter.onTestRunEnd in Vitest’s dist/chunks/index.UpGiHP7g.js, assignDurationShards in helpers/heavy-first-sequencer.ts and reportArtifact in src/lib/portability-verdict/reports.ts. The ci-cross-platform-hardening spec (§§3–5) reads its own record for the check and retains JSON for comparison and skip verification. Its inbound list is empty and §6 holds cleanup.
+    rationale: >-
+      The cause is attributing behavior to broad components and earlier handoff records. Name the functions, distinguish the two readers and cite the receiving spec for cleanup. No decision changes.
+    fails: "Source grounding on actor attribution and present behavior."
+
+withstood:
+  - "The Linux shard leg addresses the missing same-head baseline for shared cases. ci.yml excludes integration and E2E on push. reportArtifact ignores Linux, and the two workflow tests named in the draft pin the affected contracts."
+  - "The literal exception preserves anchored-sequence.e2e.test.ts’s deliberate 2 s timeout. The sibling spec §2 agrees. Its §9 also confirms all three successive hang destinations."
+  - "The cohort drafts retain the split work. Inbound entries 39a3b9bb, 65e1a9fe and ab78103a cover local overload and delivery of the warning list. The active unit’s supplied inbound list is empty."
+  - "The separate store profile addresses folded entry 913378b3. suite-tools.ts builds the fixture inside the callback, so whole-case durations can rank families while a focused run separates setup and Git starts."
+  - "Incremental recording has an independent purpose. JsonReporter.onTestRunEnd and the ci-cross-platform-hardening spec §3 publish at the end, and src/lib/test-cost/capture.ts rejects failed modules. None preserves partial progress on its own."
+
+verdict: "Andrew, the draft is not ready to formalize. Independent artifact review at 6cbd97ad8e, no session context loaded."
+```
