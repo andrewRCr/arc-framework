@@ -1,0 +1,81 @@
+findings:
+  - title: The landing tree contains two ADRs numbered 045
+    severity: major
+    locus: .arc/reference/adr/adr-045-keep-stored-records-readable-across-builds.md:1
+    evidence: >-
+      HEAD de9cdc5180 adds this ADR as 045. The clone's main and origin/main at 61ec0de355
+      already contain .arc/reference/adr/adr-045-keep-local-evaluators-non-authors-by-disclosure.md:1.
+      Both paths survive an ordinary merge. The production rule in
+      packages/arc-framework/src/scripts/check-adr-records.ts:206 passed each head separately and exited 1
+      for the combined ADR inventory in review-probes/D/adr-numbers.txt.
+      .arc/system/arc-checks.yml:391 declares lint:adr:numbers as a merge gate.
+    rationale: >-
+      The exact branch passes the number check in isolation, but the prospective landing tree fails it.
+      The rule assigns ADR-047 to the incoming storage-reader ADR. Update its citations in DEV-RULES.PROJECT
+      and the removal ADR with the renumbering.
+    fails: "Ready for integration"
+  - title: The removal ADR omits the older build's blocked recovery for competing roots
+    severity: minor
+    locus: .arc/reference/adr/adr-046-remove-the-frontline-review-lane.md:88
+    evidence: >-
+      ADR-046 says to finish leftover work on the older build and describes competing approved roots,
+      but its Consequences omit the older build's refusal when every competing root carries performed work.
+      planning/spec-frontline-lane-removal.md:237 records the exception. At fc21567024,
+      packages/arc-framework/src/lib/store/review-root-repair.ts:28 returns policy-blocked and directs the
+      operator to preserve all evidence and obtain a separately designed reconciliation.
+    rationale: >-
+      Switching versions alone leaves that unit blocked. ADR-046 records the removal's accepted losses and
+      recovery routes, so it needs to state this pre-existing refusal and the reconciliation it requires.
+      The correction is to the ADR and requires no new recovery behavior.
+    fails: "Both ADRs, the DEV-RULES.PROJECT sentence and the register rows are in place"
+withstood:
+  - >-
+    The packaged and project procedures agree, including the repaired standard-only scope-boundary rule in
+    adversarial-review. The retired method is absent from the package and project tree, manifest, activation
+    registry and formatter inputs. The unchanged glob in the init recipe resolves only present templates.
+    A prior install's Configurable copy follows the ordinary keep-for-review removal path.
+  - >-
+    The shipped standard source default remains empty. A three-way probe using both actual config templates
+    retained a configured standard source and a standard source plus a custom size threshold. A change to the
+    pass limit reproduced the ordinary reported merge conflict at the adjacent removed line. Section 9 leaves
+    old-key migration outside this change.
+  - >-
+    The Owner-stop example matches the registered CLI test. The delivery workflow's ordered traversal and last
+    member selection match the production selector and the earlier-member grant cases. The integration workflow's
+    merged-head recovery replays the retained checkpoint and checks its landing link before closeout.
+  - >-
+    ADR-045 qualifies the outcome coexistence rule by decode success and unresolved conflicts, in agreement
+    with the outcome write check. The ADR records the governing stored-record rule, the rollout order, both merge
+    notices and the two reconsideration conditions.
+  - >-
+    The head-bound captures account for 1,561 equal reads and 14 separately listed older refusals with no
+    difference, 17 standard records decoded by the base and eight accepted evidence advances, and a merge check
+    with its control, two named saved steps and one origin-only ref.
+verdict: Chunk D has an ADR-number collision at landing and an incomplete recovery decision record.
+
+## Criteria in this scope
+
+- **Removed command, config setting and names.** Holds in the shipped tree and installed copies. Checked command registration, help sources, config key inventory, init recipe, manifest, and the case-insensitive search.
+- **Remaining mentions.** The changed help, config and method activation surfaces contain no retained lane reference. Runtime reader and test inventories belong to the other chunks.
+- **Stored-shape comparison.** The exact-head capture lists 14 prior refusals and zero differences against the merge base. This supports the ADR's compatibility account for the captured corpus. Owner delivery and the landing run remain unverified.
+- **Older build reads and advances standard records.** The raw advance output confirms the four named kinds decode and all eight evidence advances pass. It reports two advances in each prior-target Errand case and one in each older-current-head case and each design-unit case.
+- **Whole-review continuations.** The in-scope local, hosted and Errand procedures carry the typed continuation through to publication, checkpoint or settlement. The corresponding test assertions and exact-head capture support those paths.
+- **Stored flag.** ADR-045 matches the observed default, preservation and omission from replay equality. The writer and replay implementations are outside chunk D.
+- **Routing reasons.** The shipped procedures use fresh standard routing. ADR-045 preserves the existing refusal and older-build recovery for stored reasons, consistent with § 5.
+- **Shared error and remedy.** The integration workflow stops on the typed refusal. ADR-046 records the shared remedy, but omits the specified older-build recovery limit for competing roots.
+- **Already-merged checkpoint.** The shipped workflow uses the retained approved checkpoint and requires the resulting landing link before closeout, consistent with the merge recovery path.
+- **Strict live input and Owner stop.** The shipped example provides only the standard half and has a CLI-level persistence case for both omitted and explicit scope. The retired inputs are absent from the workflow guidance.
+- **Both-lanes replay token.** ADR-045 documents the dropped part and the workflow uses the opaque continuation. That matches the execution projection in review-pre-publication-replay.ts.
+- **Outcome coexistence and standard root repair.** ADR-045 states the conflict qualification. The recorded policy agrees with the standard producer path traced in the store code.
+- **Delivery selection and scope.** The rewritten workflow matches ordered examination and last-member selection. The production guard and its tests retain extra-pass grants for a saved scope on an examined earlier member.
+- **ADRs, project rule and register.** Both ADRs and the linked DEV-RULES.PROJECT sentence are present. ADR-046 is incomplete as described above. No register text was supplied in this clone for checking its rows.
+- **Merge check.** The exact-head report covers 180 live work refs, 15 saved checkpoints and 293 in-flight records. The control was found ten times, two saved steps and one origin-only ref were named, and no input issue was reported. Owner delivery and the merge-time rerun remain unverified.
+- **Quality gates.** The static read-budget check passed across 77 measured paths. The suppression inventory has no missing targets and the whitespace check passed. The production ADR number check fails on the prospective merge inventory.
+- **Ready for integration.** Fails against the clone's origin/main due to the ADR collision. Read-only three-way output also conflicts at run-errand.md:357 in both copies, where the branch removes the retired resume route and main edits the same paragraph.
+
+## Not checked
+
+- The register document and Owner delivery are absent from the supplied review artifacts. The task notes give claims about the rows, and the JSON gives the check results.
+- No runtime suites, TypeScript checks, or full lint run were performed. The review used static checks, the isolated ADR rule and config merge probes, and the supplied captures.
+- The fixtures, readers and command paths outside chunk D were consulted for their dependencies. Their complete implementation and test coverage belong to the other chunks.
+- The merge-time reruns require the landing tree. No merge, store write, or inspection of personal files was performed.
