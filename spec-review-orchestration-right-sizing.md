@@ -394,15 +394,16 @@ A singleton's review evidence takes a binding of its own, the design unit and th
   gone (below) an empty rollup just after a push is the ordinary case at a first checkpoint. So where the rollup is
   empty and no run exists for the head, the checkpoint reads once more under its wait policy (D2.12), and then its ask
   says this head's checks have not reported. It never reads that as none required, or as a final absence of a hosted
-  witness. An Errand's merge ask and its merge command read the checks the same way; today their waiter takes an empty
-  set as none required (`aggregateChecks` returns `not-required` and `errand-merge.ts` proceeds on it), so with the hand
-  dispatch gone an Errand could merge just after its push with no run. What the project goes without: a wait, and on a
-  project that runs no CI on pull requests, or starts it only once a draft pull request is marked ready, an ask saying
-  the checks have not reported where none will. It happens at every checkpoint taken before the head's checks exist, and
-  the host's own required checks still hold the merge. `host-policy-evidence`, second in the next batch's admission
-  order, closes it: its shape tells the two apart, and the checkpoint takes the rollup in that shape once it lands. A
-  run dispatched with a diagnostic input is never the one that counts. A base move that Git merges cleanly starts no
-  other run and the earlier run still counts, as the checkpoint already admits a host test merge that lags only the base
+  witness. An Errand's merge ask, its waiter and its merge command read the checks the same way; today the status the
+  ask shows (`arc review status`) and the waiter (`arc review checks await`) take an empty set as none required
+  (`aggregateChecks` returns `not-required`), and `errand-merge.ts` proceeds on it, so with the hand dispatch gone an
+  Errand could merge just after its push with no run. What the project goes without: a wait, and on a project that runs
+  no CI on pull requests, or starts it only once a draft pull request is marked ready, an ask saying the checks have not
+  reported where none will. It happens at every checkpoint taken before the head's checks exist, and the host's own
+  required checks still hold the merge. `host-policy-evidence`, second in the next batch's admission order, closes it:
+  its shape tells the two apart, and the checkpoint takes the rollup in that shape once it lands. A run dispatched with
+  a diagnostic input is never the one that counts. A base move that Git merges cleanly starts no other run and the
+  earlier run still counts, as the checkpoint already admits a host test merge that lags only the base
   (`testMergeLagsOnlyTheBase`). A project that wants a run on the current base uses the host's rule requiring one.
 - **The closed verification task.**
 
@@ -664,11 +665,12 @@ takes a commit the change also holds during the pass, as when a branch cut from 
 that branch lands by merge. A lower-bound count found none in about 700 pull-request landings on this repository's
 `main` over ten weeks, counting landings whose merge base lay off the first-parent line or that had more than one merge
 base; the count misses a branch that later merged base. A second needs no rewrite or retarget: base edits a line an
-earlier read covered that a later head restored, so the earlier read's composition conflicts while the head merges
-cleanly (Open Questions); how often is not measured. Every other cause needs the base branch rewritten, replaced or
-unreachable, or the pull request retargeted, during one pass, and none has been seen here. Two merge bases already
-present when a request is made are history and not movement: admission refuses them with the base-merge remedy, and how
-often a request meets them is not measured; the landing count above does not speak to it.
+earlier read changed where the later head no longer differs from base, as when the head restored the line or base made
+the head's own edit, so the earlier read's composition conflicts while the head merges cleanly (Open Questions); how
+often is not measured. Every other cause needs the base branch rewritten, replaced or unreachable, or the pull request
+retargeted, during one pass, and none has been seen here. Two merge bases already present when a request is made are
+history and not movement: admission refuses them with the base-merge remedy, and how often a request meets them is not
+measured; the landing count above does not speak to it.
 
 On a stack these observations are of whichever base the member's request was admitted against, and what the stops cost
 there is the rebuild's to price (Delivery boundary).
@@ -692,10 +694,12 @@ whatever head it was admitted on (D2.2), and no decision for an additional compl
 takes in a criteria read, which makes no lane progress, and a hosted completion refused as a starting point (D1.6).
 Whether the lane's bar is met is a question of its own, read from the latest complete pass and the reads concluded since
 (D2.7). A pending look whose head the change has moved off cannot conclude, since its target is stale (D1.4): the CLI
-retires it, the next ask names it, and its read is owed again where the comparison calls for one. A retained earlier
-attempt does not settle a lane by itself, as `projectHostedReservationDischarge` allows today. Closure at an act means
-what the unit owes before that act: a code pass that runs on the pull request (D2.2) is owed at the merge and not at
-publication.
+retires it, the next ask names it, and its read is owed again where the comparison calls for one. It retires the same
+way a local result recorded at a head that moved before its last head check (D1.4); that result's findings are not taken
+in, as today (`reduceLocal` returns `prepare-current-target` before reading them), and closure does not wait on them. A
+retained earlier attempt does not settle a lane by itself, as `projectHostedReservationDischarge` allows today. Closure
+at an act means what the unit owes before that act: a code pass that runs on the pull request (D2.2) is owed at the
+merge and not at publication.
 
 **With no starting point the comparison returns none,** which is neither a carry nor a difference. Where nothing is owed
 before the act, because review is off or the code pass is owed later, the act proceeds and its ask says what is owed.
@@ -943,18 +947,18 @@ at the accepted head, with the accepted base an ancestor of the new one.
   complete pass at the head then current whose findings are disposed as any look's. Where the stop retired a pending
   hosted request, ARC cannot witness which review answers a later request on that pull request, since no provider names
   the request in its review: the retired request's review, reported at or after the new request, can conclude the pass
-  (`observeSince`), or the CodeRabbit adapter can end the new request as a terminal failure, and every later one on that
-  pull request at any head, where an earlier request there was not answered before the next was made
-  (`earlierRequestGenerationsSettled`). So ARC promises a new request and not a second evaluation. A hosted terminal
-  failure does not block an accepted stop (D2.8), so the Owner can end the held pass with one. What the project goes
-  without is a read begun after the ask; where the adapter fails the request, that pull request gets no further hosted
-  pass, and each later read there is a local read or ends by a stop. It needs a stop while a hosted request is pending
-  and a pass requested before that request's review is posted, and is expected near never. Closing it needs a provider
-  that names the request in its review; the adapter's failure of every later request predates this unit, since a push
-  during an unanswered request meets it today. A review that reviewer leaves blocking the merge on the host is the
-  host's own verdict: it is shown before the merge (D2.12) and the stop does not clear it, so dismissing it, which `arc
-  review hosted dismiss` refuses while that reviewer has an unresolved thread (`dismissHostedReview`), or asking for
-  re-review is the Owner's direction.
+  (`observeSince`), or the CodeRabbit adapter can end the new request as a terminal failure, and later ones on that pull
+  request at any head, while an earlier request there has no reply, created before the next request, that reports it
+  finished or refused (`earlierRequestGenerationsSettled`). So ARC promises a new request and not a second evaluation. A
+  hosted terminal failure does not block an accepted stop (D2.8), so the Owner can end the held pass with one. What the
+  project goes without is a read begun after the ask; where the adapter fails the request, a later hosted pass on that
+  pull request can fail too, and the held pass ends by a local read or a stop. It needs a stop while a hosted request is
+  pending and a pass requested before that request's review is posted, and is expected near never. Closing it needs a
+  provider that names the request in its review; the adapter's failure of every later request predates this unit, since
+  a push during an unanswered request meets it today. A review that reviewer leaves blocking the merge on the host is
+  the host's own verdict: it is shown before the merge (D2.12) and the stop does not clear it, so dismissing it, which
+  `arc review hosted dismiss` refuses while that reviewer has an unresolved thread (`dismissHostedReview`), or asking
+  for re-review is the Owner's direction.
 - It ends what review owes and not what was approved: fixes approved before or with the stop are still performed, unless
   the Owner withdraws them in the stop's ask.
 
@@ -982,7 +986,11 @@ belongs to the change and not to a head.
 
 - It holds through any head movement, the approved fixes' and any other, until a complete pass concludes at the head
   then current. A head that moves while that pass runs makes its read a stale target, so the pass runs again, at the
-  cost of another complete pass (D1.4).
+  cost of another complete pass (D1.4). A local result concludes it only once confirmed at its head after its receipt is
+  written, since the receipt is written before the last head check (`publishAttestReceipt`, then `confirmTarget`): the
+  CLI records that confirmation, from the check or from a replay at an unmoved head, and a resume that finds none
+  confirms at an unmoved head and otherwise takes the result as stale. A hosted completion is confirmed by the
+  observations sealed with it (D1.6).
 - Closure reads it wherever closure is read (D1.7), so the unit cannot publish or land past it.
 - A hosted completion refused as a starting point does not conclude it (D1.6).
 - A stop the Owner gives in an ask that names the held pass ends the hold. Cancelling a dispatch of the pass (D2.8) does
@@ -1095,14 +1103,17 @@ other change adds a shape to a kind that exists.
 | What changes                                             | How                                             | Decision     |
 | -------------------------------------------------------- | ----------------------------------------------- | ------------ |
 | The launch, with the reads it admits, skips or leaves    | A new kind, on a path no existing kind matches  | D1.2, D1.6   |
-| owed, the criteria fixes it witnesses, and the task      |                                                 |              |
-| list's version it binds                                  |                                                 |              |
+| owed, the criteria fixes it witnesses, the task list's   |                                                 |              |
+| version it binds, each criterion's mark and named        |                                                 |              |
+| deviation, and a fix's answer after publication          |                                                 |              |
 | A binding for a singleton without a Candidate            | A new `kind` in `ReviewEvidenceBindingSchema`   | D1.1         |
 | A singleton's integration boundary without a Candidate   | A new version beside the two it has             | D1.15, D2.10 |
 | A hosted completion's observations                       | An optional member of the sealed result         | D1.6         |
-| The accepted stop's pair, what it covers and the Owner's | A new choice in `review/decision`               | D1.5, D1.11  |
-| reason                                                   |                                                 |              |
+| The accepted stop's pair, what it covers, its fixes'     | A new choice in `review/decision`               | D1.5, D1.11  |
+| answers after publication and the Owner's reason         |                                                 |              |
 | The additional-pass decision, held by the change         | A new choice in `review/decision`               | D1.12        |
+| A local result's confirmation at its head, after its     | A new choice in `review/decision`, written by   | D1.12        |
+| receipt                                                  | the command that confirms it                    |              |
 | A disposition set with no verification scope             | The scope becomes optional                      | below        |
 | The Owner's decision on a recurring cause                | An optional member of the approved disposition  | D2.7         |
 |                                                          | record                                          |              |
@@ -1347,9 +1358,10 @@ complete-set approval, and `verify-design-unit` has its approved fixes land befo
 A finding the session would not fix goes to the ask. An Errand's author check runs after its change gate and its commit
 (`run-errand`), so its findings keep their approval round, as now.
 
-**The criteria walk stays, slimmer.** It is a mark and one evidence pointer per criterion, made before the reads, and an
-unmet criterion still stops there. Its prose report goes: the ask after the reads shows the marks beside what the reads
-found. It rests on those two jobs, the marks and the early stop; what the walk alone catches is not measured.
+**The criteria walk stays, slimmer.** It is a mark, one evidence pointer and any named deviation per criterion, made
+before the reads, and an unmet criterion still stops there. Its prose report goes: the ask after the reads shows the
+marks beside what the reads found. It rests on those two jobs, the marks and the early stop; what the walk alone catches
+is not measured.
 
 #### D2.4 — A design reaches its reviewers through the brief
 
@@ -1494,8 +1506,8 @@ the Owner, and not another repair.
 
 On a singleton and an Errand it blocks neither another source nor an accepted stop. An attested `failed` run still
 blocks, as now. A hosted request ended as a terminal failure no longer blocks an accepted stop there either: the failure
-is the provider's and says nothing about the change, and where the adapter fails every later request on the pull request
-and no local source can run, the stop is the only exit (D1.11). Otherwise it still blocks at that head, as now
+is the provider's and says nothing about the change, and where the adapter keeps failing later requests on the pull
+request and no local source can run, the stop is the only exit (D1.11). Otherwise it still blocks at that head, as now
 (`resolveReviewPolicy`).
 
 - Its record says the dispatch was cancelled before a result was recorded, and claims nothing about whether an evaluator
@@ -1559,12 +1571,13 @@ resets the integration boundary to `candidate-review-pending` (`reopen-store.ts`
 recorded a deviation, a supersession or a deferral, or a fix made after publication changed a shipped outcome or added a
 deferral. A `[x]` mark is given both for a criterion met as planned and for one met through a named deviation
 (`validate-criteria`), so the walk's entry names its deviation, or none, and the launch records it beside the mark
-(D1.2). A fix made after publication says at its ask whether it changes a shipped outcome or adds a deferral; where it
-does, the re-marking at its head names the deviation (D1.13), and where a stop given with the fix leaves no re-marking,
-the stop's record holds the answer (D1.11). Readiness reads the last launch's marks and deviations and any such stop,
-and not whether the section is present. Otherwise the archive is composed from the criteria marks and the pull request's
-description. Release notes are unchanged. Code requires the section today (`readiness-artifact-facts.ts` reports
-`missing-completion-notes`), and that fact changes with the text.
+(D1.2). A fix made after publication says at its ask whether it changes a shipped outcome or adds a deferral, which need
+not touch any criterion, so the answer is the launch's and not a criterion's: the next launch at a head holding the fix
+records it, as each such head gets one for its read or its re-marking (D1.13), and where a stop given with the fix
+leaves no launch there, the stop's record holds it (D1.11). Readiness reads the last launch's marks and deviations and
+every such answer recorded since publication, and not whether the section is present. Otherwise the archive is composed
+from the criteria marks and the pull request's description. Release notes are unchanged. Code requires the section today
+(`readiness-artifact-facts.ts` reports `missing-completion-notes`), and that fact changes with the text.
 
 **A fix made after publication**, whatever drew it (a hosted reviewer, a failed CI run, a local read), refreshes the
 release notes and the pull request's description where it changes a shipped outcome or adds a deferral, and counts as a
