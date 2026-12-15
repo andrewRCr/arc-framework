@@ -700,7 +700,7 @@ pass their bounds on Linux, macOS and Windows.
 
 - _Goal:_ A bound command that gets slower without moving a count fails the next night's timing run on each platform.
 
-    - `[ ]` **6.3.a Time the large store's cases**
+    - `[x]` **6.3.a Time the large store's cases**
         - The nine command cases run on the 2,000-unit fixture after the 200-unit ones, from one fixture build in the
           same file. Case names and errors carry the size, and the report adds `largeCommands` and the build times.
         - The file took 1,117 s on a Linux runner and 145 minutes on the desktop's Windows runner. Hosted Windows is
