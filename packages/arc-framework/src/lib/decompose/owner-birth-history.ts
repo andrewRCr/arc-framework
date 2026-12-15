@@ -1,4 +1,4 @@
-/** Generation-qualified map history and retained backend birth authentication. */
+/** generation-qualified map history and retained backend birth authentication */
 import { createHash } from "node:crypto";
 import { canonicalize } from "../kernel/canonical/canonical-json.js";
 import { HistoryEntrySchema, type HistoryEntry, type Store } from "../store/contract.js";
@@ -8,13 +8,13 @@ import type { StoredCutOwnerBirth } from "../store/kinds/cut-map/schema.js";
 import { decodeCutMapContent } from "../store/kinds/cut-map/parser.js";
 import { decomposeStoreRefusal, type DecomposeResult, type DecomposeRefusal } from "./refusal.js";
 
-/** Report unavailable generation authority without inventing a fetch for never-retained facts. */
+/** report unavailable generation authority without inventing a fetch for never-retained facts */
 export function unavailableDecomposeBirth(locus: string, message: string): DecomposeRefusal {
   return { status: "refused", reason: "unsupported", class: "terminal", locus, message,
     remedy: { text: "Restore authentic generation evidence from a known intact source when available; otherwise explicitly regenerate this development cut state. Then prepare a fresh preview and obtain approval." } };
 }
 
-/** Acquire only this known origin generation's complete map stream, preserving other failures. */
+/** acquire only this known origin generation's complete map stream, preserving other failures */
 export async function acquireDecomposeMapHistory(store: Pick<Store, "history">, reference: RecordReference,
   knownOrigin = false): Promise<DecomposeResult<readonly HistoryEntry[]>> {
   const history = await store.history({ reference });
@@ -36,7 +36,7 @@ export async function acquireDecomposeMapHistory(store: Pick<Store, "history">, 
   return history;
 }
 
-/** Derive a binding from the full prior event population, independent of traversal order or branch. */
+/** derive a binding from the full prior event population, independent of traversal order or branch */
 export function deriveDecomposeBirthKey(reference: RecordReference, birth: Pick<StoredCutOwnerBirth, "kind" | "name">,
   history: readonly HistoryEntry[]): DecomposeResult<string> {
   const batches = new Set<string>();
@@ -55,7 +55,7 @@ export function deriveDecomposeBirthKey(reference: RecordReference, birth: Pick<
   ]), "utf8").digest("hex") };
 }
 
-/** Prove one distinct birth UID from every retained map event carrying this selected binding. */
+/** prove one distinct birth UID from every retained map event carrying this selected binding */
 export function resolveDecomposeOwnerBirth(reference: RecordReference, binding: StoredCutOwnerBirth,
   history: readonly HistoryEntry[]): DecomposeResult<string> {
   const uids = new Set<string>();

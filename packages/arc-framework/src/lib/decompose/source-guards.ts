@@ -1,4 +1,4 @@
-/** Source metadata and copied-design prerequisites shared by every decomposition mode. */
+/** source metadata and copied-design prerequisites shared by every decomposition mode */
 import type { DecomposeOriginRecords } from "./acquire-origin.js";
 import type { DecomposeSourceFacts } from "./source-facts.js";
 import type { ParsedMetaRecord } from "../active/meta-schema.js";
@@ -7,7 +7,7 @@ import { MetaPrioritySchema } from "../active/meta-schema.js";
 import { SlugSchema } from "../kernel/index.js";
 import { renderV3DecomposeArgv } from "../work-unit/decompose-command-renderer.js";
 
-/** Check the fields and title floor every new member's scaffold copies. */
+/** check the fields and title floor every new member's scaffold copies */
 export function checkDecomposeScaffoldSource(input: DecomposeOriginRecords, fields: ParsedMetaRecord,
   profile: DecomposeSourceFacts["planningProfile"]): DecomposeRefusal | undefined {
   const missing = !SlugSchema.safeParse(fields.owner).success ? "Owner"

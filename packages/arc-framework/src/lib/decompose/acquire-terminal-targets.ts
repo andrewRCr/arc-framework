@@ -1,4 +1,4 @@
-/** Existing destination and cohort observations for a stored decomposition. */
+/** existing destination and cohort observations for a stored decomposition */
 import type { DecomposeContext } from "./context.js";
 import type { CutMap } from "./cut-map-schema.js";
 import type { DecomposeResult } from "./refusal.js";
@@ -18,10 +18,10 @@ import type { StoredCutMap } from "../store/kinds/cut-map/schema.js";
 import { acquireDecomposeCutCohorts } from "./cut-cohorts.js";
 import { decomposeSelectedCohortPaths } from "./owner-birth-bindings.js";
 
-/** An existing home and its complete version-bound artifact group. */
+/** an existing home and its complete version-bound artifact group */
 export interface DecomposeTerminalHome extends DecomposeHome { records: readonly StoreRecord[] }
 
-/** Resolve existing homes before acquiring their artifact groups. */
+/** resolve existing homes before acquiring their artifact groups */
 export async function acquireDecomposeTerminalHomes(ctx: DecomposeContext, map: CutMap): Promise<DecomposeResult<readonly DecomposeTerminalHome[]>> {
   const homes = await checkDecomposeHomes(ctx, map);
   if (homes.status === "refused") {
@@ -38,7 +38,7 @@ export async function acquireDecomposeTerminalHomes(ctx: DecomposeContext, map: 
   return { status: "ok", result: acquired };
 }
 
-/** Acquire each named cohort document, retaining its parsed path and exact version. */
+/** acquire each named cohort document, retaining its parsed path and exact version */
 export async function acquireDecomposeTerminalCohorts(store: Pick<Store, "read" | "history">, map: CutMap,
   stored: StoredCutMap, storedMap: StoreRecord): Promise<DecomposeResult<readonly DecomposeCohortObservation[]>> {
   const owned = await acquireDecomposeCutCohorts(store, stored, storedMap);

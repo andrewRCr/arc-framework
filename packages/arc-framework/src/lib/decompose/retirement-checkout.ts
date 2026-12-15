@@ -1,11 +1,11 @@
-/** Read-only physical admission before a retirement's store batch. */
+/** read-only physical admission before a retirement's store batch */
 import type { StoreRecord } from "../store/read.js";
 import type { DecomposeContext } from "./context.js";
 import type { DecomposeResult } from "./refusal.js";
 import { findWorkUnitHoldingCheckout } from "../work-unit/verbs/unshared-work.js";
 import { checkRetiringCheckout, describeRemovalRefusal } from "../git/worktree-removal.js";
 
-/** Find the holding checkout and require its marker-selected removal or release checks. */
+/** find the holding checkout and require its marker-selected removal or release checks */
 export async function checkDecomposeRetirementCheckout(ctx: DecomposeContext, record: StoreRecord): Promise<DecomposeResult<string | null>> {
   try {
     const checkout = await findWorkUnitHoldingCheckout(ctx.executor, record);

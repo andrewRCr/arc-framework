@@ -1,4 +1,4 @@
-/** Landed retirement reports from terminal lineage after the primary has ended. */
+/** landed retirement reports from terminal lineage after the primary has ended */
 import type { Store } from "../store/contract.js";
 import type { DecomposeResult } from "./refusal.js";
 import type { DecomposeLandedCut } from "./finish-report.js";
@@ -8,7 +8,7 @@ import { SlugSchema } from "../kernel/index.js";
 import { checkDecomposeRecordConflicts } from "./source-conflicts.js";
 import { decomposeStoreRefusal } from "./refusal.js";
 
-/** Read a uniquely resolved decomposition without treating abandonment as a landed cut. */
+/** read a uniquely resolved decomposition without treating abandonment as a landed cut */
 export async function readDecomposeLandedRetirement(store: Store, origin: string): Promise<DecomposeResult<DecomposeLandedCut | null>> {
   const found = await store.lookup({ kind: "lineage", origin: SlugSchema.parse(origin) });
   if (found.status === "refused") return found.refusal.code === "not-found" ? { status: "ok", result: null } : decomposeStoreRefusal(found.refusal);

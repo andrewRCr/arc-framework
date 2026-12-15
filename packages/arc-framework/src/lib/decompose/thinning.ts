@@ -1,4 +1,4 @@
-/** Byte-preserving thinning of a surviving origin's acquired design records. */
+/** byte-preserving thinning of a surviving origin's acquired design records */
 import type { CutMap } from "./cut-map-schema.js";
 import type { DecomposeOriginRecords } from "./acquire-origin.js";
 import type { DecomposeResult } from "./refusal.js";
@@ -9,12 +9,12 @@ import { cutSourceId } from "./cut-map-machine.js";
 import { decomposeMapRuleRefusal } from "./map-rule-refusal.js";
 import { recordPut } from "../store/lifecycle-write.js";
 
-/** A design artifact's retained content, or absence when no unit survives. */
+/** a design artifact's retained content, or absence when no unit survives */
 export interface DecomposeThinnedArtifact { basename: string; record: StoreRecord; retainedContent: string | null }
-/** Exact artifact results and only the mutations that change the origin. */
+/** exact artifact results and only the mutations that change the origin */
 export interface DecomposeThinningPlan { artifacts: readonly DecomposeThinnedArtifact[]; writes: readonly Mutation[] }
 
-/** Derive retained bytes from already acquired and source-bound records. */
+/** derive retained bytes from already acquired and source-bound records */
 export function planDecomposeSourceThinning(map: CutMap, acquired: DecomposeOriginRecords["artifacts"]): DecomposeResult<DecomposeThinningPlan> {
   const allocations = new Map(map.authoring.sourceAllocations.map(allocation => [allocation.sourceId, allocation]));
   const artifacts: DecomposeThinnedArtifact[] = [], writes: Mutation[] = [];

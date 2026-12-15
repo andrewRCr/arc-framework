@@ -1,4 +1,4 @@
-/** Closed authored decisions for record-bound decomposition maps. */
+/** closed authored decisions for record-bound decomposition maps */
 import { z } from "zod";
 import { SlugSchema, WorkClassSchema } from "../kernel/index.js";
 import { CanonicalDigestSchema } from "../kernel/schema/vocabulary.js";

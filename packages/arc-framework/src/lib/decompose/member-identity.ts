@@ -1,4 +1,4 @@
-/** Member generations proved by selected bindings and backend allocation receipts. */
+/** member generations proved by selected bindings and backend allocation receipts */
 import type { Store } from "../store/contract.js";
 import type { StoreRecord } from "../store/read.js";
 import type { StoredCutMap } from "../store/kinds/cut-map/schema.js";
@@ -8,7 +8,7 @@ import { OwnerIdentitySchema, recordReferences } from "../store/identity.js";
 import { decomposeStoreRefusal } from "./refusal.js";
 import { acquireDecomposeMapHistory, resolveDecomposeOwnerBirth, unavailableDecomposeBirth } from "./owner-birth-history.js";
 
-/** Retain every selected member's original UID even after its primary ends or its name is reused. */
+/** retain every selected member's original UID even after its primary ends or its name is reused */
 export async function acquireDecomposeMembers(store: Pick<Store, "history" | "read">, stored: StoredCutMap,
   storedMap: StoreRecord): Promise<DecomposeResult<readonly DecomposeTerminalMember[]>> {
   const history = await acquireDecomposeMapHistory(store, storedMap.reference);

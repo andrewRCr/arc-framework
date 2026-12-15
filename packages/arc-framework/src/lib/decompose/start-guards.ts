@@ -1,4 +1,4 @@
-/** Start-only admission for a new cut, independent of reusable source derivation. */
+/** start-only admission for a new cut, independent of reusable source derivation */
 import type { DecomposeOriginRecords } from "./acquire-origin.js";
 import type { DecomposeContext } from "./context.js";
 import type { DecomposeRefusal } from "./refusal.js";
@@ -7,7 +7,7 @@ import { renderV3DecomposeArgv } from "../work-unit/decompose-command-renderer.j
 import { splitEntryList } from "../store/concurrency/entries.js";
 import { entryVersion } from "../store/kinds/entry-fields.js";
 
-/** Refuse a second in-flight cut or held entries before starting another cut. */
+/** refuse a second in-flight cut or held entries before starting another cut */
 export function checkDecomposeStart(ctx: DecomposeContext, input: DecomposeOriginRecords): DecomposeRefusal | undefined {
   const origin = input.primary.reference.owner.name;
   if (input.storedMap !== undefined) return { status: "refused", reason: "cut-in-flight", class: "recoverable",
@@ -15,7 +15,7 @@ export function checkDecomposeStart(ctx: DecomposeContext, input: DecomposeOrigi
   return checkDecomposeInbound(ctx, input);
 }
 
-/** Require held entries to be integrated or routed whenever the caller supplies their grammar. */
+/** require held entries to be integrated or routed whenever the caller supplies their grammar */
 export function checkDecomposeInbound(ctx: Pick<DecomposeContext, "inboundGrammar">,
   input: Pick<DecomposeOriginRecords, "primary" | "records">): DecomposeRefusal | undefined {
   const origin = input.primary.reference.owner.name;

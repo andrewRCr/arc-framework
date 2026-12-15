@@ -1,4 +1,4 @@
-/** Prepared extraction batches keep the origin and avoid physical lifecycle effects. */
+/** prepared extraction batches keep the origin and avoid physical lifecycle effects */
 import type { DecomposeContext } from "./context.js";
 import type { DecomposeResult } from "./refusal.js";
 import type { Mutation, BatchResult } from "../store/write.js";
@@ -17,7 +17,7 @@ import type { StoreRefusal } from "../store/refusal.js";
 import { decomposeFinishArgv } from "./command-argv.js";
 import { renderV3DecomposeArgv } from "../work-unit/decompose-command-renderer.js";
 
-/** All observed versions and the exact surviving-origin mutations. */
+/** all observed versions and the exact surviving-origin mutations */
 export interface DecomposeExtractionPlan {
   input: DecomposeTerminalRecords;
   records: readonly StoreRecord[];
@@ -25,7 +25,7 @@ export interface DecomposeExtractionPlan {
   thinning: DecomposeThinningPlan;
 }
 
-/** Acquire and validate a surviving-origin terminal batch without writing. */
+/** acquire and validate a surviving-origin terminal batch without writing */
 export async function prepareDecomposeExtraction(ctx: DecomposeContext, origin: string,
   selected?: DecomposeTerminalRecords): Promise<DecomposeResult<DecomposeExtractionPlan>> {
   const prepared = await prepareDecomposeTerminal(ctx, origin, "extraction", selected);
@@ -46,7 +46,7 @@ export async function prepareDecomposeExtraction(ctx: DecomposeContext, origin: 
   return { status: "ok", result: { input, records, writes, thinning: thinning.result } };
 }
 
-/** Revalidate acquired records and apply only the prepared mutations. */
+/** revalidate acquired records and apply only the prepared mutations */
 export async function applyDecomposeExtraction(ctx: DecomposeContext, plan: DecomposeExtractionPlan): Promise<DecomposeResult<BatchResult>> {
   const valid = await revalidateLifecycleRecords(ctx.executor.store, plan.records);
   if (valid.status === "refused") return extractionRejection(plan, valid.refusal);

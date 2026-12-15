@@ -1,4 +1,4 @@
-/** Completed revision maps bound to one current cut and fresh source facts. */
+/** completed revision maps bound to one current cut and fresh source facts */
 import type { DecomposeContext, DecomposeMapInput } from "./context.js";
 import type { DecomposeResult } from "./refusal.js";
 import type { CutMap } from "./cut-map-schema.js";
@@ -8,10 +8,10 @@ import { canonicalize } from "../kernel/canonical/canonical-json.js";
 import { decomposeReviseArgv } from "./command-argv.js";
 import { renderV3DecomposeArgv } from "../work-unit/decompose-command-renderer.js";
 
-/** Prior cut identity and the operator's newly bound map. */
+/** prior cut identity and the operator's newly bound map */
 export interface BoundDecomposeRevision { prior: DecomposeRevisionInput; map: CutMap }
 
-/** Decode authoring and require its entire machine half to match current revision facts. */
+/** decode authoring and require its entire machine half to match current revision facts */
 export async function bindDecomposeRevisionMap(ctx: DecomposeContext, origin: string,
   input: DecomposeMapInput): Promise<DecomposeResult<BoundDecomposeRevision>> {
   const decoded = decodeCutMap(input.cutMap);

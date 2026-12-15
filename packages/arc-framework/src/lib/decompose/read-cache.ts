@@ -1,11 +1,11 @@
-/** Invocation-local record observations shared by decomposition preparation. */
+/** invocation-local record observations shared by decomposition preparation */
 import type { Store } from "../store/contract.js";
 import type { StoreRecord } from "../store/read.js";
 import { sameReference } from "../store/identity.js";
 import type { RecordReference } from "../store/identity.js";
 import type { DecomposeReadStore } from "./read-store.js";
 
-/** Reuse listed and individually read records during preparation; revalidation uses the original store. */
+/** reuse listed and individually read records during preparation; revalidation uses the original store */
 export function decomposeReadCache<T extends DecomposeReadStore>(store: T,
   initial: readonly StoreRecord[] = []): Omit<T, "readMany" | "lookupSlugs"> {
   const records: StoreRecord[] = [...initial];

@@ -1,4 +1,4 @@
-/** Complete admission and record preparation for the first batch of a cut. */
+/** complete admission and record preparation for the first batch of a cut */
 import type { DecomposeContext, DecomposeMapInput } from "./context.js";
 import type { DecomposeAdditiveMode } from "./bind-map.js";
 import type { DecomposeResult } from "./refusal.js";
@@ -22,14 +22,14 @@ import { writeCutMapRecord } from "../store/kinds/cut-map/index.js";
 import { decomposeReadCache } from "./read-cache.js";
 import { prepareDecomposeStoredMap } from "./owner-birth-bindings.js";
 
-/** Prepared edits and their immutable provider observations, with report inputs. */
+/** prepared edits and their immutable provider observations, with report inputs */
 export interface DecomposeAdditivePlan extends Omit<DecomposeAdditiveApplied, "batch" | "report"> {
   prepared: PreparedLifecycleWrite;
   observations: readonly StoreRecord[];
   absenceObservations: readonly RecordObservation[];
 }
 
-/** Rebind and check all authored decisions before composing any record mutation. */
+/** rebind and check all authored decisions before composing any record mutation */
 export async function prepareDecomposeAdditive(ctx: DecomposeContext, origin: string, mode: DecomposeAdditiveMode,
   input: DecomposeMapInput): Promise<DecomposeResult<DecomposeAdditivePlan>> {
   ctx = { ...ctx, executor: { ...ctx.executor, store: decomposeReadCache(ctx.executor.store) } };

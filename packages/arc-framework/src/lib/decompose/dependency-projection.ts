@@ -1,4 +1,4 @@
-/** Pure ordered dependency redistribution over record generations. */
+/** pure ordered dependency redistribution over record generations */
 import type { CutMap } from "./cut-map-schema.js";
 import type { DecomposeDependencyFacts } from "./dependency-facts.js";
 import type { DecomposeResult, DecomposeRefusal } from "./refusal.js";
@@ -10,7 +10,7 @@ import { replaceDependencySlot } from "./dependency-slot.js";
 import { decomposeDependencyContributions, type DecomposeDependencyContribution } from "./dependency-contributions.js";
 import { checkDecomposeDependencyRules } from "./dependency-rules.js";
 
-/** Seeded member edges and final existing-recipient edits from all ordered contributions. */
+/** seeded member edges and final existing-recipient edits from all ordered contributions */
 export interface DecomposeDependencyProjection {
   members: readonly { destinationId: string; slug: string; dependsOn: readonly string[] }[];
   edits: readonly { primary: StoreRecord; beforeTargets: readonly string[]; afterTargets: readonly string[]; locus: string }[];
@@ -24,7 +24,7 @@ interface Recipient {
   locus?: string;
 }
 
-/** Project dependencies by recipient UID; terminal planning excludes members whose seeds already landed. */
+/** project dependencies by recipient UID; terminal planning excludes members whose seeds already landed */
 export function projectDecomposeDependencies(map: CutMap, facts: DecomposeDependencyFacts,
   phase: "additive" | "terminal" = "additive"): DecomposeResult<DecomposeDependencyProjection> {
   const rule = checkDecomposeDependencyRules(map, facts, phase);

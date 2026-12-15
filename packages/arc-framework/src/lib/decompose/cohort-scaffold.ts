@@ -1,4 +1,4 @@
-/** Cohort document creation and validated placement for an additive cut. */
+/** cohort document creation and validated placement for an additive cut */
 import type { DecomposeContext } from "./context.js";
 import type { CutMap } from "./cut-map-schema.js";
 import type { DecomposeNames } from "./check-names.js";
@@ -12,14 +12,14 @@ import { planDecomposeTopology } from "./topology.js";
 import { checkDecomposePurposes } from "./check-purposes.js";
 import { decomposeMapRuleRefusal } from "./map-rule-refusal.js";
 
-/** New documents and the common topology their members consume. */
+/** new documents and the common topology their members consume */
 export interface DecomposeCohortScaffolds {
   topology: DecomposeTopology;
   cohorts: readonly { path: string; reference: RecordReference }[];
   writes: readonly Mutation[];
 }
 
-/** Validate placement and prepare only the cohort documents absent from the acquired store. */
+/** validate placement and prepare only the cohort documents absent from the acquired store */
 export function planDecomposeCohorts(ctx: DecomposeContext, map: CutMap,
   names: DecomposeNames, ownedCohorts: ReadonlySet<string> = new Set()): DecomposeResult<DecomposeCohortScaffolds> {
   const topology = planDecomposeTopology(map, names);

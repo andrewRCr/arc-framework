@@ -1,10 +1,10 @@
-/** Planning profiles selected from Design rather than incidental stored artifacts. */
+/** planning profiles selected from Design rather than incidental stored artifacts */
 import type { ParsedMetaRecord } from "../active/meta-schema.js";
 import type { DecomposeOriginRecords } from "./acquire-origin.js";
 import type { CutMapMachine } from "./cut-map-machine.js";
 import type { DecomposeResult, DecomposeRefusal } from "./refusal.js";
 
-/** Infer and validate the declared design profile and optional task-list pointer. */
+/** infer and validate the declared design profile and optional task-list pointer */
 export function decomposePlanningProfile(input: DecomposeOriginRecords, fields: ParsedMetaRecord): DecomposeResult<CutMapMachine["planningProfile"]> {
   const slug = input.primary.reference.owner.name;
   const design = fields.design;

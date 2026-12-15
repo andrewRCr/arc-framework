@@ -1,4 +1,4 @@
-/** Structural diagnostics that distinguish unfilled author slots. */
+/** structural diagnostics that distinguish unfilled author slots */
 import type { z } from "zod";
 import type { CutMapIssue } from "./cut-map-issues.js";
 function valueAtPath(input: unknown, path: PropertyKey[]): unknown {
@@ -14,7 +14,7 @@ function formatPath(path: PropertyKey[]): string {
   return path.map(String).join(".");
 }
 
-/** Classify the first structural failure at its nearest author slot. */
+/** classify the first structural failure at its nearest author slot */
 export function cutStructuralIssue(input: unknown, error: z.ZodError): CutMapIssue {
   const first = error.issues[0];
   const path = first?.path ?? [];

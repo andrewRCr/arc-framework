@@ -1,8 +1,8 @@
-/** Shape and surviving-origin constraints over source allocations. */
+/** shape and surviving-origin constraints over source allocations */
 import type { CutMap } from "./cut-map-schema.js";
 import type { CutMapIssue } from "./cut-map-issues.js";
 
-/** Require a source lifecycle role compatible with the authored shape. */
+/** require a source lifecycle role compatible with the authored shape */
 export function cutSourceKindIssue({ machine, authoring }: CutMap): CutMapIssue | null {
   const extraction = authoring.shape === "extraction";
   if ((machine.sourceKind === "active-origin" && !extraction)
@@ -14,7 +14,7 @@ export function cutSourceKindIssue({ machine, authoring }: CutMap): CutMapIssue 
   return null;
 }
 
-/** Keep companions and retained scope at the surviving extraction origin. */
+/** keep companions and retained scope at the surviving extraction origin */
 export function cutSourceAllocationIssue({ machine, authoring }: CutMap): CutMapIssue | null {
   const extraction = authoring.shape === "extraction";
   if (extraction) {

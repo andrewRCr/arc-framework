@@ -1,4 +1,4 @@
-/** Dependent, home, fan-out, and stored-map mutations for either terminal batch. */
+/** dependent, home, fan-out, and stored-map mutations for either terminal batch */
 import type { DecomposeContext } from "./context.js";
 import type { DecomposeTerminalRecords } from "./acquire-terminal.js";
 import type { DecomposeTerminalEdges } from "./terminal-edges.js";
@@ -13,7 +13,7 @@ import { writeCohortFanout } from "../store/kinds/cohort/index.js";
 import { decomposeFinishArgv } from "./command-argv.js";
 import { renderV3DecomposeArgv } from "../work-unit/decompose-command-renderer.js";
 
-/** Version-bound additional writes; retirement separately owns primary removal. */
+/** version-bound additional writes; retirement separately owns primary removal */
 export interface DecomposeTerminalRecordPlan {
   writes: readonly Mutation[];
   records: readonly StoreRecord[];
@@ -21,7 +21,7 @@ export interface DecomposeTerminalRecordPlan {
   fanout?: { path: string; status: "appended" | "reused"; record: StoreRecord; members: readonly string[] };
 }
 
-/** Prepare existing-recipient edge edits, fan-out, and map removal without writing. */
+/** prepare existing-recipient edge edits, fan-out, and map removal without writing */
 export async function prepareDecomposeTerminalRecords(ctx: DecomposeContext, input: DecomposeTerminalRecords): Promise<DecomposeResult<DecomposeTerminalRecordPlan>> {
   const edges = await prepareDecomposeTerminalEdges(ctx, input);
   if (edges.status === "refused") return edges;

@@ -1,4 +1,4 @@
-/** Version-bound recipient reads and external provider observations for dependency projection. */
+/** version-bound recipient reads and external provider observations for dependency projection */
 import type { DecomposeContext } from "./context.js";
 import type { CutMap } from "./cut-map-schema.js";
 import type { DecomposeOriginRecords } from "./acquire-origin.js";
@@ -8,7 +8,7 @@ import type { StoreRecord } from "../store/read.js";
 import { SlugSchema } from "../kernel/index.js";
 import { decomposeStoreRefusal } from "./refusal.js";
 
-/** Stored recipient generations and provider names observed before any planned writes. */
+/** stored recipient generations and provider names observed before any planned writes */
 export interface DecomposeDependencyFacts {
   origin: StoreRecord;
   dependents: readonly StoreRecord[];
@@ -16,7 +16,7 @@ export interface DecomposeDependencyFacts {
   externalTargets: ReadonlySet<string>;
 }
 
-/** Acquire each incoming primary once, sharing an already acquired home generation when applicable. */
+/** acquire each incoming primary once, sharing an already acquired home generation when applicable */
 export async function acquireDecomposeDependencyFacts(ctx: DecomposeContext, map: CutMap,
   acquired: DecomposeOriginRecords, homes: readonly DecomposeHome[]): Promise<DecomposeResult<DecomposeDependencyFacts>> {
   const store = ctx.executor.store;

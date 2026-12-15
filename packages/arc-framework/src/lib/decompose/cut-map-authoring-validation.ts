@@ -1,9 +1,9 @@
-/** Inventory identity and canonical ordering for authored cut decisions. */
+/** inventory identity and canonical ordering for authored cut decisions */
 import type { CutMap } from "./cut-map-schema.js";
 import type { CutMapIssue } from "./cut-map-issues.js";
 import { cutIdentitiesOrdered } from "./cut-map-machine-validation.js";
 
-/** Preserve each machine identity exactly once and in machine order. */
+/** preserve each machine identity exactly once and in machine order */
 export function cutAuthoringIdentityIssue({ machine, authoring }: CutMap): CutMapIssue | null {
   const identityPairs = [
     ["sourceAllocations", machine.sourceUnits.map(({ sourceId }) => sourceId),
@@ -23,7 +23,7 @@ export function cutAuthoringIdentityIssue({ machine, authoring }: CutMap): CutMa
   return null;
 }
 
-/** Require every authored identity collection to use unique UTF-8 order. */
+/** require every authored identity collection to use unique UTF-8 order */
 export function cutAuthoringOrderIssue({ authoring }: CutMap): CutMapIssue | null {
   const inventories = [
     ["destinations", authoring.destinations.map(({ destinationId }) => destinationId)],

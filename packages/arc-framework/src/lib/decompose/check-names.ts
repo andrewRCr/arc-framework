@@ -1,4 +1,4 @@
-/** Shared work-item and cohort namespace admission for decomposition. */
+/** shared work-item and cohort namespace admission for decomposition */
 import type { Store } from "../store/contract.js";
 import type { OwnerIdentity } from "../store/identity.js";
 import { checkCreationAdmission, renderCreationAdmissionRefusal } from "../store/creation-admission.js";
@@ -10,17 +10,17 @@ import { parseCohortDocument } from "../store/kinds/cohort/index.js";
 import { SlugSchema } from "../kernel/index.js";
 import { checkDecomposeRecordConflicts, DECOMPOSE_SOURCE_CONFLICT_REMEDY } from "./source-conflicts.js";
 
-/** One cohort's authoritative path and mutation basis. */
+/** one cohort's authoritative path and mutation basis */
 export interface DecomposeCohortObservation { path: string; record: StoreRecord }
 
-/** Cohort observations retained for topology and Purpose validation. */
+/** cohort observations retained for topology and Purpose validation */
 export interface DecomposeNames {
   cohorts: readonly DecomposeCohortObservation[];
   newCohorts: readonly { path: string; locus: string }[];
 }
 interface AcquiredName { name: string; locus: string; cohort: boolean }
 
-/** Prove names free for creation, allowing only authenticated retained member generations. */
+/** prove names free for creation, allowing only authenticated retained member generations */
 export async function checkDecomposeNames(store: Store, map: CutMap, retainedMembers: readonly OwnerIdentity[] = []): Promise<DecomposeResult<DecomposeNames>> {
   const cohorts = await acquireDecomposeCohortInventory(store);
   if (cohorts.status === "refused") return cohorts;
@@ -87,7 +87,7 @@ function nameCollision(locus: string, condition: string): DecomposeRefusal {
     message: condition, remedy: { text: "Choose another name at the named map locus, then retry." } };
 }
 
-/** Acquire the complete parsed cohort inventory without applying a consumer's admission policy. */
+/** acquire the complete parsed cohort inventory without applying a consumer's admission policy */
 export async function acquireDecomposeCohortInventory(store: Store): Promise<DecomposeResult<DecomposeCohortObservation[]>> {
   const listed = await store.list({ family: "cohort", kind: "cohort/document" });
   if (listed.status === "refused") return decomposeStoreRefusal(listed.refusal);

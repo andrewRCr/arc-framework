@@ -1,4 +1,4 @@
-/** Canonically ordered incoming, outgoing, internal, and external dependency contributions. */
+/** canonically ordered incoming, outgoing, internal, and external dependency contributions */
 import type { CutMap } from "./cut-map-schema.js";
 import { canonicalDigest } from "../kernel/canonical/canonical-json.js";
 
@@ -8,7 +8,7 @@ export type DecomposeDependencyContribution = {
   kind: "outgoing" | "internal" | "external"; edgeId: string; recipient: string; provider: string; providerUid?: string; locus: string;
 };
 
-/** Translate authored contributions into recipient-generation keys and stable edge order. */
+/** translate authored contributions into recipient-generation keys and stable edge order */
 export function decomposeDependencyContributions(map: CutMap, recipients: ReadonlyMap<string, string>): DecomposeDependencyContribution[] {
   const contributions: DecomposeDependencyContribution[] = [];
   for (const [index, edge] of map.machine.incomingEdges.entries()) {
