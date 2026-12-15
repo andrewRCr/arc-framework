@@ -52,8 +52,9 @@ _Mode:_ `slice` through Phase 3 — closes on a branch whole-suite run read end 
 
 - _Goal:_ When a process helper's own limit ends a process, its caller receives a `TestTimeLimitError` carrying the
   helper's message, unless the caller asked for a time-limit result because the limit is what its test checks. A
-  process that exited before the limit, its output still held open past it, hands back that exit as it does today,
-  here and at every site Task 1.3.c moves.
+  process that exited before the limit hands back that exit, even when its output stays open past the limit: at the
+  limit the helper stops waiting and hands back the exit with the output read so far, so no helper waits past its
+  limit. The rule holds here and at every site Task 1.3.c moves.
 
 - _Note:_ This changes only what the sites hand back; `test-suite-contention-hardening` owns their limit values.
 
@@ -64,23 +65,19 @@ _Mode:_ `slice` through Phase 3 — closes on a branch whole-suite run read end 
           as today and reject with the class at their limit.
         - Build `test-first` (one behavior at a time):
             - each site rejects with `TestTimeLimitError` at its limit, keeping its message, with `name` set
-            - an exit before the limit whose output stays open past it returns that exit
+            - an exit before the limit whose output stays open past it returns that exit at the limit
 
     - `[ ]` **1.2.b Move the E2E helpers onto it**
         - In `e2e/helpers.ts`, `runArc`, `runArcNoTty`, `runArcWithStdoutPipe` and `runArcAnchoredSequence` turn their
-          limit into a `timedOut: true` result today, and `runArcAnchored` into exit code 1. Each rejects with the
-          class instead, unless its caller asks for the time-limit result through an explicit option; only
-          `anchored-sequence.e2e` asks.
-        - `runArcWithStdin` throws a plain `Error` at its limit today.
-        - `runWithIgnoredInput`, which `runArcWithStdoutPipe` and the anchored calls run through on macOS and the
-          anchored calls on Windows, waits for `close`, so a child that exits before the limit while its output stays
-          open past it rejects with `ETIMEDOUT` today; it hands back that exit.
+          limit into a `timedOut: true` result today, `runArcAnchored` into exit code 1, and `runArcWithStdin` into a
+          plain `Error`. Each rejects with the class instead, unless its caller asks for the time-limit result
+          through an explicit option; only `anchored-sequence.e2e` asks.
         - `runShell` in `e2e/release-commit.e2e.test.ts`, which throws a plain `Error` today; its own test asserts
           the message, which the class keeps.
         - Build `test-first` (one behavior at a time):
             - each site rejects with `TestTimeLimitError` at its limit
-            - an exit before the limit whose output stays open past it hands back that exit, through
-              `runWithIgnoredInput` included
+            - an exit before the limit whose output stays open past it hands back that exit at the limit, through an
+              `execFile` launcher and through a `spawn` one
             - a caller that asks receives the time-limit result, and `anchored-sequence.e2e`'s assertions on it
               still run
 
@@ -106,10 +103,11 @@ _Mode:_ `slice` through Phase 3 — closes on a branch whole-suite run read end 
             - the projection writer's later requests reject with its first failure, not a later limit
 
     - `[ ]` **1.3.b Move `runVitestControllerFixture` onto it**
-        - `helpers/vitest-controller-fixture.ts` turns its `execFile` limit into exit code 1 today; it throws instead
-          when `execFile` reports that it killed the child.
+        - `helpers/vitest-controller-fixture.ts` turns its `execFile` limit into exit code 1 today; it throws the class
+          instead when its limit ended the child.
         - Build `test-first` (one behavior at a time):
-            - a killed child rejects with `TestTimeLimitError`, and a child's own exit still returns its code
+            - the limit ending the child rejects with `TestTimeLimitError`, and a child's own exit returns its code,
+              an exit before the limit whose output stays open past it included
 
     - `[ ]` **1.3.c Sweep for the remaining limit sites**
         - Every other test helper or fixture that kills a process on a timer or passes a `timeout` option; move each
@@ -118,8 +116,7 @@ _Mode:_ `slice` through Phase 3 — closes on a branch whole-suite run read end 
         - An execa call with `reject: false` throws the class when its result reports `timedOut`, in place of the exit
           code or raw result it returns or throws today: `helpers/focused-vitest-fixture.ts`,
           `helpers/ci-build-fixture.ts`, `helpers/test-cost-native-fixture.ts`, `fixtures/checks/hook-manager.ts`. An
-          exit before the limit hands back that exit, as Task 1.2's Goal states: execa races its timeout against the
-          exit and every output stream, so `timedOut` alone does not show the limit ended the process.
+          exit before the limit hands back that exit, as Task 1.2's Goal states.
         - `runGateChild` (`helpers/gate-qualification/run.ts`) keeps returning its sample to the stalled-controller
           trial in `gate-qualification.test.ts`, which checks `processExit.timedOut`: that trial asks for the
           time-limit result.
@@ -195,7 +192,7 @@ records before any workflow runs it.
         - red: an unlisted test error; a failed test with no recorded error; an `afterAll` failing with no recorded
           error after its tests pass
         - red: a listed test whose error lacks the entry's `text`
-        - red: a listed test whose `text` covers its first error but not a later one
+        - red: a listed test whose `text` covers its first error but not a later limit
         - red: an unlisted test whose first error is ordinary and whose later error is a limit
         - red: a suite error, and a file error, with no entry
         - red: a listed name two collected tests in one file share, named in the summary
@@ -268,13 +265,11 @@ shard, and its check job reads them against the first list and posts the summary
     - `downloadReports` already reads each archive's report by its file name, and `readNightly` already skips a
       cancelled nightly's archives; both stay. An archive without its report fails the whole read today, in
       `downloadReports`'s `readFileSync`.
-    - Each shard's latest archive decides, so after a partial rerun a shard that did not rerun is read from its
-      earlier attempt.
+    - Every attempt's reports still feed the comparison, as today.
     - Build `test-first` (one behavior at a time):
         - a report read by name beside a record
-        - a shard whose latest archive has no report leaves every case on its platform unattributed with that reason,
-          read beside a healthy shard and the shard's own earlier report
-        - the same holds in a nightly where another shard reran, the shard's latest archive in the earlier attempt
+        - a platform whose latest attempt has a shard archive without its report leaves every case on that platform
+          unattributed with that reason, read beside a healthy shard and an earlier attempt's report
 
 ### `[ ]` **3.3 Build the first list from the three latest nightlies — D9**
 
@@ -306,8 +301,10 @@ shard, and its check job reads them against the first list and posts the summary
     - `[ ]` **3.3.d Write and validate the list**
         - Write it through Task 2.1's validator and run its unit test. No nightly before this unit lands carries a
           record, so the list's first read through the check is the branch run in Task 3.5.
-        - Before the commit, read the run IDs of the three latest complete nightlies again; a newer complete nightly
-          rebuilds the selection from the new three (Task 3.3.a), keeping the renames and causes that still apply.
+        - Before the commit, read the three latest complete nightlies' run IDs and attempts again; a newer complete
+          nightly or a new attempt rebuilds the selection from the current three (Task 3.3.a), keeping the renames and
+          causes that still apply. A change after that read shows at Task 3.5's check, as a red error or a listed case
+          that passed.
 
 ### `[ ]` **3.4 Record what a nightly's result means — D9**
 
@@ -532,15 +529,15 @@ teardown hook at its time limit.
           copy cleanly; the diagnosis is open.
 
     - `[ ]` **5.6.c Report every root's failed removal**
-        - A teardown removing several roots, where one can be a prepared copy, waits for every removal and throws an
-          `AggregateError` of every failure, which Vitest records as separate errors on the task, so one entry's `text`
-          never covers two failures. Sites: `removeGitBackedDirs` (`helpers/temp-repo.ts`), which throws only the
+        - A teardown removing several roots, where one can be a prepared copy, waits for every removal; it throws a
+          single failure as it is and two or more as an `AggregateError`, which Vitest records as separate errors on
+          the task. Sites: `removeGitBackedDirs` (`helpers/temp-repo.ts`), which throws only the
           first failure, and the `Promise.all` teardowns in `delivery-position-suite` (its `afterAll` and
           `afterEach`), `candidate-lineage-suite`, `prepared-repository.test.ts`, `command-input-no-input.e2e` and
           `errand.e2e`, plus any the sweep finds.
         - Build `test-first` (one behavior at a time):
-            - two roots' removals fail, the prepared copy's second, and the record holds both as separate errors on
-              the task
+            - two roots' removals fail, the prepared copy's second, and an entry whose `text` names only the first
+              root leaves the prepared copy's failure red
 
 ### `[ ]` **5.7 Land the whole-suite run at the head — D1**
 
