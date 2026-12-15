@@ -1703,6 +1703,28 @@ Routing across units is planning work and stays out of the task list.
   D1.11's limit is grounded in `observeSince`, `nextRequestBoundary` and `resolveReviewPolicy` and agrees with D1.12 and
   D2.8; the cut's wording in `parseCodexReviewBody`. Clean.
 
+#### Task-list review, pass 2 of 2 (2026-12-15)
+
+- **Before the pass:** the checkout moved from `ed04be855a` to `main` at `45bf8f9f3a`, 12 merges later, among them
+  `review-evaluator-isolation` (#1534), which the spec names under Prerequisites; `frontline-lane-removal` is still in
+  its verification phase. The disposable clone was rebuilt at that commit with the spec and task list as they stand, the
+  notes' three cut sections, every earlier report, and the prior findings through round 8 with the Owner's four
+  amendments and the three stated limits.
+- **Launched 10:41 am CT,** pass 2 of 2, runner independent (headless Codex by the host's review route). Kept versions
+  under `tasks-review-pass-2/kept/`: the task list sha256
+  `ad60fe52b0da2818a12826a699631ab692bda10af630dd558ade8835e645b85c`, the spec
+  `3d7d8e87e49183f6b936dc4fb9008c1809534d919459eef457d45595272e7543`, the notes
+  `59a5bd42cfbdb7d22fb2eac912605ee26f85e1f377aca0ebe83688fd12573b7f`, the notes cut
+  `96411541264fd81c036988d453e32ba57814407fcc6702b5d2f8dad02f096338` and the prior findings
+  `4b72b04c86b86da7a6fcc0c152916c64e6d614142fce635e66c1e51f3848cff5`; prompt
+  `112c34669e3fc730fecfbd0919abb9c780160fa15b8172d64ac517c4f5f452e8.md` under `look-files/`.
+- **Returned 10:55 am CT** (824 s): 11 major and 2 minor, G1 to G13 in the report's order; report
+  `cabe10086705984a56f8b84acdf767af2909c66832f0af4506d51d4d279fbe6d.md` under `look-files/`, the reviewer's Git probes
+  under `tasks-review-pass-2/review-probes/`. Verdict: not ready to save. Each finding checked at source by the author;
+  all hold, G4 and G7 in part (the launch records the base tip a criteria read's diff base needs, and D1.12 already
+  discharges a held pass only at the head current at the act). G8 is the fourth consecutive look on the hosted
+  attribution after a stop (W2, X2, Y2 to Y4), and pass 2 is the last the cap allows.
+
 ## From the draft
 
 Supplemental context migrated from `draft-review-orchestration-right-sizing.md` at `create-spec`'s finalize
