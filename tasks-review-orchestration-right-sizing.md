@@ -284,13 +284,12 @@ publication, the checkpoint and the merge, beside the Candidate checks Phase 4 r
               version
             - each criterion's identity is its locus, heading path and ordinal, and the SHA-256 of its text without
               the bullet and checkbox, computed here
-            - each criterion's mark and evidence pointer are recorded beside its identity, since the digest leaves out
-              the checkbox
+            - each criterion's mark, evidence pointer and named deviation, or none, are recorded beside its identity,
+              since the digest leaves out the checkbox and `[x]` marks a planned result and a deviation alike
             - marks re-made at a new head with unchanged text leave a new launch
             - a later launch takes its head from a sizing at that head and holds the marks as they stand; a moved head
-              refuses it with sizing again as the remedy, and re-marking is owed only where D1.13 calls for it: a
-              criteria-only fix approved with a stop, resumed after its commit, launches at the new head with the
-              earlier marks, which the stop accepts unconfirmed
+              refuses it with sizing again as the remedy, and re-marking is owed only where D1.13 calls for it; a
+              criteria-only fix given with a stop is Task 3.2.a's case
 
     - `[ ]` **2.3.c Admitted, skipped and owed reads**
         - List every site that converts between a look's logical pass and the completed-pass count, about twenty in
@@ -302,6 +301,8 @@ publication, the checkpoint and the merge, beside the Candidate checks Phase 4 r
         - Build `test-first` (one behavior at a time):
             - each admitted look is named by the request ID computed before admission, from content holding its
               logical pass, with the base tip observed for it
+            - a criteria read, which has no lane request, has its base tip and that tip's merge base with the head
+              recorded in its launch, with code review off too
             - a fresh look, a redo included, takes the next logical pass above every stored attempt of the owner,
               local and hosted, at retry generation zero, where `recordHostedRequestAdmission` counts completed passes
               today; a cancel's replacement and a retry keep their pass and take the next retry generation
@@ -325,11 +326,13 @@ publication, the checkpoint and the merge, beside the Candidate checks Phase 4 r
               as they stand; a bounded criteria read's launch names the criteria pass whose fixes it reads
             - the launch at a head holding approved criteria fixes names their criteria pass and the fix IDs it
               witnesses, whether their read runs or is skipped, and closure and an accepted stop take the fixes' head
-              from it; it binds their transition as a code fix's response does (`consumeFixAuthorization`), from the
-              head their criteria pass read and with the same diff base, once per approval, so no later launch witnesses
-              them again at another head, tested with an unrelated commit after the witnessing launch; tested by
-              approving a criteria-only fix with a stop, interrupting after its commit, and reading closure before and
-              after that launch
+              from it
+            - it binds their transition as a code fix's response does (`consumeFixAuthorization`), from the head their
+              criteria pass read and with the diff base that pass's launch recorded, never computed again at the fix,
+              once per approval, so no later launch witnesses them again at another head
+            - tested on seeded criteria-pass and fix records: an unrelated commit after the witnessing launch, base
+              taking the read head before the fix, and a resume; the stop and closure across an interrupted fix are
+              Task 3.2.a's
             - a request the launch names with no owner reservation, no pending attempt and no ended outcome was never
               admitted: the next command admits it under that launch, and closure does not wait on it; an ended local
               read is known by its durable outcome (`pruneEndedReviewExecution`), and each write is tested with an
@@ -410,9 +413,9 @@ publication, the checkpoint and the merge, beside the Candidate checks Phase 4 r
 
 ### `[ ]` **2.6 What witnesses verification at a head — D1.2**
 
-- _Goal:_ The checkpoint and publication read verification from what already exists at the head — the merge gate's
-  evidence for the head's tree, the pull request's own checks for the head, and the closed verification task — and
-  refuse rather than cite an earlier run or treat an empty check rollup as none required.
+- _Goal:_ The checkpoint, publication and an Errand's merge read verification from what already exists at the head — the
+  merge gate's evidence for the head's tree, the pull request's own checks for the head, and the closed verification
+  task — and refuse rather than cite an earlier run or treat an empty check rollup as none required.
 
 - _Note:_ The detail of the gate's pass reuse is in `notes-review-orchestration-right-sizing.md` § Held for the
   re-audit.
@@ -437,6 +440,9 @@ publication, the checkpoint and the merge, beside the Candidate checks Phase 4 r
             - the witness carries the repository, the pull request, the head and the event; a run dispatched with a
               diagnostic input never counts, even at the head where the pull request's own run is missing
             - a clean base move keeps the earlier run, as `testMergeLagsOnlyTheBase` admits today
+            - an Errand's merge ask and `arc errand merge` read the checks the same way, where today
+              `observeRequiredChecks` reports an empty set as `not-required` (`aggregateChecks`) and `errand-merge.ts`
+              proceeds; tested through `arc errand merge` with no run, a diagnostic run alone and the head's own run
         - Settle which run the checkpoint accepts as the host's witness, the event, the pull request and the head it
           observes, and record it in the task's outcome.
         - Where `host-policy-evidence` has landed first, take the rollup and host-policy reads in its shape.
@@ -561,11 +567,15 @@ are still in place.
             - a new choice in `review/decision` holds the pair, the exact offer, the merge base observed for it, the
               approved fix IDs it was given with, any withdrawals, any held pass it names, the head and pass count it
               was given at, what it covers, and the Owner's reason as given
+            - given with fixes after publication, it records whether they change a shipped outcome or add a deferral,
+              as the ask answered
             - it needs no open pull request, and is offered only at a head with one merge base that merges cleanly
               into the observed tip
             - it can be given in the ask that approves fixes, on an Errand too
             - given with criteria fixes, it takes the head holding them from the launch that witnesses them (Task
               2.3.c), never from the session
+            - a criteria-only fix approved with a stop and interrupted after its commit launches at the new head with
+              the earlier marks, which the stop accepts unconfirmed; closure is read before and after that launch
             - it can be given at zero passes at any obligation level, `required` included; an Errand whose first
               source cannot run takes it through the driver's stop check, which `resolveReviewPolicy` reaches before
               source selection when no attempt exists, and no other route skips that review
@@ -613,15 +623,18 @@ are still in place.
         - closure reads it at publication and the merge; where the pass can run only on the pull request, the merge
           refuses and publication does not
         - a head moving while the pass runs makes its read stale and the pass runs again
+        - a stale result already recorded (`stale-target` with `receiptRecorded: true` from `arc review local attest`)
+          is a completed look at the old head whose findings are disposed as any look's, and it does not discharge the
+          hold; tested on both stale branches and with a resume after the write
         - the held decision is named in the launch that runs its pass; only a complete pass concluded at the head then
           current under that launch, or a stop naming it, discharges it, never a fix's read, a refused hosted
           completion, a stale attempt or a cancelled dispatch
         - a repeated decision for the same change, a retry and a reopen keep one hold
         - a stop given in an ask that names it ends the hold
         - it can be recorded after the lane has closed, by a stop too, and the merge then waits on its pass
-        - at the head of a stop that retired a pending hosted request, the pass's request is concluded by that
-          request's review reported at or after it, or ends as a terminal failure that blocks at that head as today;
-          both outcomes are tested, and the held pass then runs at the next head
+        - after a stop that retired a pending hosted request, the pass's request is concluded by that request's review
+          reported at or after it, or ends as a terminal failure, at that head and at a later head on the pull request
+          (`earlierRequestGenerationsSettled`); both outcomes are tested, and a stop past the failure is Task 5.5's
         - under `incremental` routing a proved chain cannot close the lane past it; this replaces `reaches`
           (`native-extra-pass-reach.ts`) and `invalidAdditionalPassReason` (`review-additional-pass.ts`) on those paths
 
@@ -694,8 +707,9 @@ are still in place.
 
     - Request `arc check segment` and record its result.
 
-    - Where the unit is split as its design allows, first run a singleton and a full Errand through the shipped sequence
-      end to end on this build; chunk 1A lands ahead only where both run.
+    - Record this phase's closing commit in the task's outcome as chunk 1A's build. Where chunk 2's review later splits
+      the unit (Task 8.1), a singleton and a full Errand run the shipped sequence end to end on that commit, and chunk
+      1A lands ahead only where both run.
 
 ## **Phase 4:** The Candidate leaves the singleton and Errand paths
 
@@ -880,6 +894,9 @@ Errand's close clears the unit's in-flight review state. The landing through the
 
     - Build `test-first` (one behavior at a time):
         - the terminal act ends its own pending looks first, through Task 3.1.a's retirement, then removes their records
+        - a local preparation interrupted after it published its execution and materialized its source and before it
+          recorded its pending attempt (`core/local-prepare.ts`, `runtime/local-prepare.ts`) was never admitted: the
+          terminal act ends it under its exact owner and removes it, tested with no retry first and with a shared source
         - a physical record is removed only once its project, owner and operation are read and durable outcomes prove it
           ended; one whose ownership or evidence cannot be read stays, and pins are checked before an execution record a
           sweep needs goes
@@ -962,8 +979,8 @@ with the CLI carrying every step between asks.
 ### `[ ]` **5.2 One ask per look — D2.5**
 
 - _Goal:_ Each look that leaves something to decide ends in one ask carrying its dispositions, what follows the fixes,
-  any stop's base and cost, each cancel and each read's disclosure line, and a later ask arises only on the reasons
-  the design names.
+  any stop's base and cost, each cancel and each local code read's disclosure line, and a later ask arises only on the
+  reasons the design names.
 
 - _Note:_ Holds a proposed answer to check against the code before building on it:
   `notes-review-orchestration-right-sizing.md` § Proposed answers.
@@ -975,8 +992,8 @@ with the CLI carrying every step between asks.
               calls for one
             - where it offers an accepted stop, the base that stop takes and what the fixes would otherwise trigger
             - each local review cancelled before a result
-            - each read's disclosure line, and any run refused because its evaluator received the author's reasoning,
-              to accept or rerun; "disclosure not recorded" until `review-evaluator-isolation` ships the line
+            - the disclosure line of each local code read in the look, and any run refused because its evaluator
+              received the author's reasoning, to accept or rerun; a criteria read and a hosted read show none
             - after an amendment at a fixed head, what the code pass was actually given, never that a hosted reviewer
               received design text
 
@@ -998,6 +1015,10 @@ with the CLI carrying every step between asks.
             - a new finding appears, or hosted delivery is ambiguous during a fix's read
             - the reader a fix's read was approved with can no longer run, and its replacement would be a complete
               hosted pass or a stop
+            - a hosted fix read's completion is refused and its replacement would pass the ceiling: the ask carries
+              the ceiling choice (Task 5.4.a), tested across a resume
+            - a fix's local read is refused because its evaluator received the author's reasoning: the ask offers
+              accepting that result or a rerun (`checkLocalAttestDisclosure`), each tested in a fix round
             - nothing else raises one through the fixes' reads
             - a replacement local source within the approved terms raises no ask
 
@@ -1102,7 +1123,8 @@ with the CLI carrying every step between asks.
 
 - _Goal:_ A cancel marks its attempt with a decision written before the ended outcome, so the attempt blocks neither
   another source nor an accepted stop, its approval stays good for one replacement on unchanged terms, and any
-  attestation after the mark is refused, while an attested `failed` run still blocks.
+  attestation after the mark is refused, while an attested `failed` run still blocks and a hosted terminal failure
+  no longer blocks a stop.
 
 - _Note:_ Holds a proposed answer to check against the code before building on it:
   `notes-review-orchestration-right-sizing.md` § Proposed answers.
@@ -1125,6 +1147,9 @@ with the CLI carrying every step between asks.
         - the approval stays good for one replacement that keeps every term `conditional-retry-contract.ts` compares;
           changing any is a new ask
         - an attested `failed` run still blocks another source and a stop at that head
+        - a hosted request ended as a terminal failure blocks no accepted stop on a singleton and an Errand, and a stop
+          naming a held pass ends it there, the adapter failing later requests on the pull request included; otherwise
+          the failure blocks at that head as today (`resolveReviewPolicy`)
 
 ## **Phase 6:** The landing carried by the CLI
 
@@ -1234,9 +1259,11 @@ continuation, session start follows the split, and the asks read what they show 
 
     - `[ ]` **6.3.b Completion content on a deviation only**
         - Build `test-first` (one behavior at a time):
-            - `missing-completion-notes` (`readiness-artifact-facts.ts`) is reported only when the criteria walk
-              recorded a deviation, a supersession or a deferral, or a fix after publication changed a shipped outcome
-              or added a deferral
+            - `missing-completion-notes` (`readiness-artifact-facts.ts`) is reported only when the unit's last launch
+              records a deviation, a supersession or a deferral, a re-marking after a fix made after publication
+              included, or a stop records such a fix as changing a shipped outcome or adding a deferral
+            - tested with the section missing for a walk naming a deviation, one met as planned, and a fix after
+              publication given with a stop, each read again on resume
             - otherwise the archive composes from the criteria marks and the pull request's description
             - the rule applies at both readiness callers (`lifecycleArtifactFacts`), and malformed content still
               refuses
@@ -1452,8 +1479,8 @@ under 39,000 bytes.
           left-to-the-build finding is recorded; their text stands.
 
     - `[ ]` **7.3.c The criteria read**
-        - `verification-review` and `validate-criteria`: the criteria read by default, and the identity digest the
-          launch computes.
+        - `verification-review` and `validate-criteria`: the criteria read by default, the identity digest the
+          launch computes, and each entry's named deviation, or none.
         - `adversarial-review` § Pass record: a criteria record is written at the first ask after its read returns,
           or after publication when it returns, before the archive, with its launch as its identity; it lands no
           larger than its recorded size.
@@ -1543,6 +1570,10 @@ under 39,000 bytes.
 
 ### `[ ]` **8.1 Complete verification** — load and follow `verify-design-unit.md`
 
+- _Note:_ The build's review follows `spec-review-orchestration-right-sizing.md` § Boundary and build shape: chunks 1A,
+  1B and 2 by design decision, a seam read across them, and where chunk 2's review again finds many plan-level problems
+  in new places, the split check on Task 3.6's recorded commit.
+
 ---
 
 ## Success Criteria
@@ -1556,8 +1587,9 @@ under 39,000 bytes.
 
 - `[ ]` A look with findings ends in one disposition ask, and no further review ask is raised through the fixes'
   reads except for a fix outside the findings' scope or grown past approval, a fix's read finding its finding
-  unresolved, a new finding, a lost approved reader whose replacement is a complete hosted pass or a stop, or a hosted
-  fix read whose delivery is ambiguous.
+  unresolved, a new finding, a lost approved reader whose replacement is a complete hosted pass or a stop, a hosted
+  fix read whose delivery is ambiguous, a refused hosted fix read whose replacement would pass the ceiling, or a fix's
+  local read refused because its evaluator received the author's reasoning.
 
 - `[ ]` A lane whose last allowed pass met the bar ends with no ceiling ask, and under `incremental` routing the last
   allowed pass's ask also offers closing on the fixes' local reads.
