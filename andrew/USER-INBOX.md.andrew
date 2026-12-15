@@ -4758,3 +4758,26 @@
   companions; the current producer/graduation tests pass. The decomposition-entry re-plan remains for
   owner adoption, so this broader capture stays held. The separate re-verification capture is dismissed.
 
+### `[ ]` **Make an in-flight local review visible to another clone of the same work unit**
+- _WU_Target:_ `TBD`
+- _Created:_ `2026-12-15`
+- _Id:_ `530bb698`
+
+- _Observation:_ A pending local review pass is recorded in clone-local operation state
+  (`hosts/local/in-flight-state-store.ts` rebuilds it from a clone-local execution record plus portable outcomes and
+  evidence, and a pass awaiting its evaluator has no outcome yet). Another clone of the same work unit, on another
+  machine or a teammate's, sees no pass under way: it can start a duplicate pass or miss that one is pending, and with
+  `review.standard_sources: []` its pre-publication can settle and publish while the first clone's pass is still
+  pending. It does not arise for a solo owner working from one clone. This is deliberate under the state-storage
+  cohort's register: the closed row "Machine-local state under `.git/arc/`", owned by `storage-cutover`, keeps it
+  machine-local except the durable review facts (evidence, outcomes and termini). Closing this reopens that decision.
+  `local-review-default` states the window as a limit in its D3, and `review-orchestration-right-sizing` states it in
+  its Open Questions, under a launch interrupted before its local attempt exists: that rule reads a look pending in
+  another clone as having no pending attempt.
+- _Approach:_ Decide whether a pending pass becomes a durable, synced review fact, or another clone is otherwise made
+  to see it, then hold pre-publication and prepare on it. Ranked with the team-scale items at the next drain (the
+  Owner, 2026-12-08, 9:24 pm CT). Returned from `review-orchestration-right-sizing`'s inbound list at its activation
+  (the Owner, 2026-12-15, 1:14 pm CT): the fix is a storage decision outside that unit's design.
+- _Captured during:_ `local-review-default` create-spec, spec review pass 3 (2026-12-08); returned at
+  `review-orchestration-right-sizing` activation (2026-12-15).
+
