@@ -83,7 +83,7 @@ export type DerivedPrimaryAvailability =
 
 /** Build-order migration frame selected beside the retiring record-backed state. */
 type DerivedLocusFrameResult = z.infer<typeof DerivedLocusFrameSchema>;
-export interface DerivedLocusFrame extends Omit<DerivedLocusFrameResult, "roster" | "entering" | "active"> {
+export interface DerivedLocusFrame extends Omit<z.infer<typeof DerivedLocusFrameSchema>, "roster" | "entering" | "active"> {
   readonly roster: readonly DerivedCheckoutRow[];
   readonly entering: DerivedEnteringCheckout;
   readonly active: (Omit<NonNullable<DerivedLocusFrameResult["active"]>, "context"> & {
