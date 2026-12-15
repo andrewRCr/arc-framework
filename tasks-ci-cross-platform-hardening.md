@@ -57,22 +57,14 @@ _Mode:_ `slice` through Phase 3 — closes on a branch whole-suite run read end 
   limit overwrites its first failure; the first terminal reason wins here.
 
     - `[ ]` **1.3.a Move the ref and projection writers onto it**
-        - The ref writer (`helpers/store/ref-process.ts`), whose `ready` rejects with "Writer exited" after its limit
-          today, including its limit before `READY`; the projection writer (`helpers/store/projection-process.ts`).
-        - Build `test-first` (one behavior at a time):
-            - the ref writer's limit before `READY`, and after it, rejects with `TestTimeLimitError`
-            - the projection writer does the same at its limit
-            - an exit before the limit settles as it would without one, also when its output stays open past the
-              limit: a failed exit rejects with it, and a clean one resolves as it does today
-            - a malformed report followed by the limit rejects `ready` and `result` with the parse failure
-            - the projection writer's later requests reject with its first failure, not a later limit
+        - Both writers reject with `TestTimeLimitError` at their own limit and settle on their first terminal reason:
+          an exit recorded before the limit settles as it would without one, with its output still open included, and
+          the ref writer's first malformed report and the projection writer's first failure outlast a later limit.
 
     - `[ ]` **1.3.b Move `runVitestControllerFixture` onto it**
-        - `helpers/vitest-controller-fixture.ts` turns its `execFile` limit into exit code 1 today; it throws the class
-          instead when its limit ended the child.
-        - Build `test-first` (one behavior at a time):
-            - the limit ending the child rejects with `TestTimeLimitError`, and a child's own exit returns its code,
-              an exit before the limit whose output stays open past it included
+        - The fixture runs through `execFileWithTimeLimit` (`helpers/exec-file-with-time-limit.ts`), whose own deadline
+          rejects with the class while the child still runs and otherwise hands back the child's exit, open output
+          included; the fixture passes the class through in place of exit code 1.
 
     - `[ ]` **1.3.c Sweep for the remaining limit sites**
         - Every other test helper or fixture that kills a process on a timer or passes a `timeout` option and whose
