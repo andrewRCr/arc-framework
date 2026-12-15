@@ -565,23 +565,23 @@ reports the stale personal references that the unit's checkout no longer does.
       units held, session start's added `git worktree list` starts fell from ten to one.
     - Tests: `session-init-checkout-observation.test.ts` (integration).
 
-### `[ ]` **4.3 Skip incoming refs whose tips are equal — § 6**
+### `[x]` **4.3 Skip incoming refs whose tips are equal — § 6**
 
 - _Goal:_ A pull that finds nothing new takes no lock and starts no Git process for each ref, and still restarts when
   another process moves a ref under it.
 
-    - `[ ]` **4.3.a Return before the lock**
+    - `[x]` **4.3.a Return before the lock**
         - `mergeCapturedSyncRef` skips a ref with no route whose captured tip equals the incoming one once both endpoints
           are read, after testing the sync deadline as its lock would. A ref ahead of the incoming one, or with a route,
           takes its lock as before. In a caught-up pull the equal ref's lock and its listing are gone: 17 Git starts
           against 18, and one lock, the fetch keeper's, against two.
 
-    - `[ ]` **4.3.b Check the skipped refs after the merge**
+    - `[x]` **4.3.b Check the skipped refs after the merge**
         - `mergeRefSets` returns the refs it skipped and the last value its own transactions gave each ref, a route's
           deleted source and each rebuilt quarter included. `skippedRefsMatch` holds each skipped ref to that value in
           the capture after each of `mergeCapturedRefState`'s two merges, and a difference restarts the pull.
 
-    - `[ ]` **4.3.c Hold the same rules in a remote re-copy**
+    - `[x]` **4.3.c Hold the same rules in a remote re-copy**
         - `prepareRefCopy` reaches the same check through `mergeCapturedRefState`, in its capture's logical names.
         - Tests: `store-ref-pull-equal-tips.test.ts` (integration), the pull's cases and the remote re-copy's.
 
