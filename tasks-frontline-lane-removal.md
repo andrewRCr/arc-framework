@@ -489,7 +489,7 @@ plan decisions.
   ordinary error. `live-request-schemas.test.ts` holds the refusal matrix beside accepted standard controls, the flag
   and the readable reasons; stored forms and the Phase 1 fixtures read as before.
 
-### `[ ]` **5.5 Boundary results keep saved actions readable — D7**
+### `[x]` **5.5 Boundary results keep saved actions readable — D7**
 
 - _Goal:_ A stored boundary's frontline saved action, or an older version 1 `policy`, reads as stored, while the live
   results that carry boundary content admit the standard lane only.
