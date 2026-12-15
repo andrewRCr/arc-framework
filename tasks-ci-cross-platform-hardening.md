@@ -34,30 +34,18 @@ _Mode:_ `slice` through Phase 3 — closes on a branch whole-suite run read end 
   rule says. A site whose caller asks for the time-limit result settles as it does today, and so does `runGateChild`
   (Task 1.3.c), whose callers read or remove what its controller writes as it shuts down.
 
-- _Note:_ This changes only what the sites hand back; `test-suite-contention-hardening` owns their limit values.
-
     - `[ ]` **1.2.a Add `TestTimeLimitError` and move `runCli` and `runScript` onto it**
-        - New class in `__tests__/helpers/` that sets `name` to `TestTimeLimitError`, the name the record keeps and
-          the check (Task 2.3) matches.
-        - Sites: `runCli` (`helpers/run-cli.ts`), `runScript` (`helpers/run-script.ts`). They return the exit result
-          as today and reject with the class at their limit.
-        - Build `test-first` (one behavior at a time):
-            - each site rejects with `TestTimeLimitError` at its limit, keeping its message, with `name` set
-            - an exit before the limit whose output stays open past it returns that exit at the limit
+        - `TestTimeLimitError` (`__tests__/helpers/test-time-limit-error.ts`) sets `name` as an own property. `runCli`
+          and `runScript` record the process's `exit` apart from its `close`: at the limit they hand back a recorded
+          exit with the output read so far, or kill the process and reject with the class.
 
     - `[ ]` **1.2.b Move the E2E helpers onto it**
-        - In `e2e/helpers.ts`, `runArc`, `runArcNoTty`, `runArcWithStdoutPipe` and `runArcAnchoredSequence` turn their
-          limit into a `timedOut: true` result today, `runArcAnchored` into exit code 1, and `runArcWithStdin` into a
-          plain `Error`. Each rejects with the class instead, unless its caller asks for the time-limit result
-          through an explicit option; only `anchored-sequence.e2e` asks.
-        - `runShell` in `e2e/release-commit.e2e.test.ts`, which throws a plain `Error` today; its own test asserts
-          the message, which the class keeps.
-        - Build `test-first` (one behavior at a time):
-            - each site rejects with `TestTimeLimitError` at its limit
-            - an exit before the limit whose output stays open past it hands back that exit at the limit, through an
-              `execFile` launcher and through a `spawn` one
-            - a caller that asks receives the time-limit result, and `anchored-sequence.e2e`'s assertions on it
-              still run
+        - The E2E launchers settle the same way; `execFileWithinLimit` keeps a deadline apart from `execFile`'s
+          callback. `runArc`, `runArcNoTty`, `runArcWithStdoutPipe` and `runArcAnchoredSequence` take
+          `timeLimitResult: true`, which only `anchored-sequence.e2e` passes. `runShell` keeps its message and its
+          process-group kill.
+        - The early-exit tests give the program 2 s to start and exit before the limit, so a loaded Windows runner
+          does not reach the limit first.
 
 ### `[ ]` **1.3 Hand back `TestTimeLimitError` from the store writers and the controller fixture — D9**
 
