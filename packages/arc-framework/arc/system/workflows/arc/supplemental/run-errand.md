@@ -81,13 +81,16 @@ session at that checkout and stop before execution.
 
 3. **Open or resume the Errand checkout.**
 
-   - **Launch mode:** invoke `arc errand open <slug> --intent <text> --json`. For an inbox entry, add
-     `--from-inbox <personal|project>:<id>`, passing a supplied `fromInbox` unchanged. Render the result's
-     `recommendedPromptText`, then work from its exact `allocation.checkoutPath`. Full protection allocates the free
-     primary or a provisioned transient and mints the exact v3 identity, moving the entry into the Errand's
-     description and off the Errand queue; partial protection occupies only a safe free primary, creates no branch or
-     portable identity, and takes the entry off the queue, leaving it in the inbox until close. A warm entry never
-     moves the session home or repurposes its design-unit checkout.
+   - **Launch mode:** invoke `arc errand open <slug> --intent <text> --json`. Pass a supplied `fromInbox` unchanged as
+     `--from-inbox <personal|project>:<id>`. Render `recommendedPromptText` and use `allocation.checkoutPath`.
+     A warm entry preserves the session home and its design-unit checkout.
+     - **Full protection:** allocate the free primary or a transient and mint the v3 identity. The opening batch
+       takes the inbox version read into the description and drops its queue reference, if any. An edit made
+       after the read stays in the inbox.
+     - **Partial protection:** occupy the safe free primary without a branch or portable identity. The inbox entry
+       stays until close. If the post-open queue write is refused, ARC reports an error and leaves the Errand open
+       and the reference queued.
+     - **Either mode:** queue removal uses the version read at start. A reference re-ranked afterward stays queued.
    - **Isolate posture:** when the session was started with `--isolate`, or the developer asks to keep the primary
      free, add `--isolate` to this and every later `arc errand open` the session makes. Each Errand then gets its
      own provisioned transient and the primary stays free for another session; partial protection refuses it.
