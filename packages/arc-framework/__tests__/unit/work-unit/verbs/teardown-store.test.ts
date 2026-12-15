@@ -48,6 +48,22 @@ describe("store retirement ref sets", () => {
     const h = await fixture({ end }); expect(await runTeardown(h.ctx, { subject: { kind: "slug", slug: "demo" }, base: "main" })).toMatchObject({ status: "torn-down", branchDeleted: true, remoteBranchDeleted: true });
     expect(h.refs.has("refs/heads/feat/demo")).toBe(false);
   });
+  it("keeps origin's branch when the base fetch fails and only the local base holds the merge", async () => {
+    const h = await fixture({ end: "archive" });
+    const localMerge = "1".repeat(40);
+    h.refs.set("refs/heads/main", localMerge);
+    const exec = h.ctx.exec;
+    h.ctx.exec = async (command, args, options) => {
+      if (args[0] === "fetch") throw Object.assign(new Error("fatal: unable to access 'origin'"), { exitCode: 128 });
+      if (args[0] === "cherry") return { stdout: args[1] === localMerge ? "" : "+ unlanded\n" };
+      return exec(command, args, options);
+    };
+    const result = await runTeardown(h.ctx, { subject: { kind: "slug", slug: "demo" }, base: "main" });
+    expect(result).toMatchObject({ status: "torn-down", branchDeleted: true, remoteBranchDeleted: false,
+      notices: expect.arrayContaining([expect.stringContaining("Kept origin/feat/demo: the main base could not be refreshed")]) });
+    expect(h.refs.has("remote/feat/demo")).toBe(true);
+    expect(h.refs.has("refs/remotes/origin/feat/demo")).toBe(true);
+  });
   it("keeps an unlanded remote while its upstream preserves the local archive branch", async () => {
     const h = await fixture({ end: "archive", unlanded: true }); expect(await runTeardown(h.ctx, { subject: { kind: "slug", slug: "demo" }, base: "main" })).toMatchObject({ status: "torn-down", branchDeleted: true, remoteBranchDeleted: false });
     expect(h.refs.has("remote/feat/demo")).toBe(true);

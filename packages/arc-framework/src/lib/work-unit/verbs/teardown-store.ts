@@ -3,7 +3,7 @@ import { ownerHolderRequest, type HoldingCheckoutResult } from "../locus-ports.j
 import { resolve } from "node:path";
 import { assessReapSafety, isLandedInBase, isContainedIn } from "../../git/branch-containment.js";
 import { deleteRemoteBranch } from "../mutators/reconcile-branch.js";
-import { localLifecycleTip, resolveLifecycleBase } from "../../git/lifecycle-ref-refresh.js";
+import { localLifecycleTip, resolveLifecycleBaseWithSource } from "../../git/lifecycle-ref-refresh.js";
 import { decodeWorktreeMarkerOwnership, readWorktreeMarker, removeWorktreeMarker, resolveWorktreeMarkerPath, type WorktreeMarker } from "../../git/worktree-marker.js";
 import { classifyUnboundMarker } from "../../locus/unbound-marker.js";
 import { sameOwner, type OwnerIdentity } from "../../store/identity.js";
@@ -26,7 +26,7 @@ import { quoteShellArgument } from "../../release/commit-message-retry.js";
 
 type RetirementLink = StoreRetirementEvidence["branches"][number];
 type RetiringGeneration = { localHead: string | null; trackingHead: string | null; container: { ref: string; oid: string } | null };
-type Bound = TeardownContext & { store: Store; evidence: StoreRetirementEvidence; baseOid: string; baseBranch: string; worktrees: RegisteredWorktree[]; primaryPath: string; notices: string[]; selectedHusk?: string;
+type Bound = TeardownContext & { store: Store; evidence: StoreRetirementEvidence; baseOid: string; baseRefreshed: boolean; baseBranch: string; worktrees: RegisteredWorktree[]; primaryPath: string; notices: string[]; selectedHusk?: string;
   retiringBranch: string | null; releasedCheckout?: string;
   husk?: NonNullable<Extract<TeardownResult, { status: "torn-down" }>["husk"]> };
 /** Teardown reads the selected end's rule; force flags never grant discard authority. */
@@ -45,9 +45,10 @@ export async function runStoreTeardown(ctx: TeardownContext, params: TeardownPar
     const notices: string[] = [];
     const { links, retiring } = selectRetiringLinks(evidence, await ctx.projectId?.(), notices);
     await preflightRetiringHolder(ctx, params, roster.worktrees, links, retiring);
-    const baseOid = await resolveLifecycleBase(ctx.exec, ctx.cwd, params.base);
-    if (baseOid === null) throw new Error(`No base ref resolves; run git branch ${params.base} <commit> or fetch the configured base, then retry teardown.`);
-    bound = { ...ctx, store: ctx.store, exec, cwd: primaryPath, evidence, baseOid, baseBranch: params.base, worktrees: roster.worktrees, primaryPath,
+    const base = await resolveLifecycleBaseWithSource(ctx.exec, ctx.cwd, params.base);
+    if (base === null) throw new Error(`No base ref resolves; run git branch ${params.base} <commit> or fetch the configured base, then retry teardown.`);
+    const baseOid = base.oid;
+    bound = { ...ctx, store: ctx.store, exec, cwd: primaryPath, evidence, baseOid, baseRefreshed: base.refreshed, baseBranch: params.base, worktrees: roster.worktrees, primaryPath,
       notices, selectedHusk: params.huskPath, retiringBranch: retiring };
     const generation = await readRetiringGeneration(bound, retiring);
     const selected = params.huskPath === undefined ? undefined : await selectStoreRetirementHusk({ ctx: bound, evidence, baseOid, path: params.huskPath }, bound.worktrees);
@@ -293,6 +294,11 @@ async function readRetiringGeneration(ctx: Bound, retiring: string | null): Prom
 async function reapRetiringRemote(ctx: Bound, branch: string, landed: boolean, localHead: string | null): Promise<{ deleted: boolean; keepTracking: boolean }> {
   if (ctx.evidence.rule === "landed" && !landed) {
     ctx.notices.push(`Kept origin/${branch}: its commits have not landed in base.`);
+    return { deleted: false, keepTracking: true };
+  }
+  // a base this run did not fetch can hold a merge origin's base lacks, which would close a change request that never landed
+  if (ctx.evidence.rule === "landed" && !ctx.baseRefreshed) {
+    ctx.notices.push(`Kept origin/${branch}: the ${ctx.baseBranch} base could not be refreshed from origin, so its landing there is unproven; retry teardown once origin answers.`);
     return { deleted: false, keepTracking: true };
   }
   const advertised = await advertisedTip(ctx, branch);
