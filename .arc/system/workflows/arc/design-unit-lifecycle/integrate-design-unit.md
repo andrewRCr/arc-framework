@@ -572,9 +572,9 @@ This reuses ordinary delivery reconciliation and adds no new operation.
 
 `candidate-convergence-pending / run-convergence-verification` uses only the supplied `action.requiredScope`:
 `focused` requests `arc check gate push --range --force`; `full` requests `arc check gate merge --force`. Retain
-`action.verificationKind`, obtain a fresh verification evidence reference, replace only the `{verificationEvidenceRef}`
-operand in `action.attestArgv`, invoke that exact argv, then restart this step. Never
-invoke the placeholder-bearing argv unchanged or substitute the Candidate root verification reference.
+`action.verificationKind`, obtain a fresh verification evidence reference, never a local path, replace only the
+`{verificationEvidenceRef}` operand in `action.attestArgv`, invoke that exact argv, then restart this step. Never
+invoke the argv with its placeholder or substitute the Candidate root verification reference.
 
 `blocked / stop` renders its supplied reason, detail, and structured remedy, then stops. The delivery-native
 `queue-not-atomic` refusal remains a stop and follows its supplied action. `ready / request-approval` continues at the
@@ -625,9 +625,9 @@ review's author, ID, and reviewed commit; the host refuses the merge while one s
 dismiss it or request re-review before merge. To dismiss a review service's review on that direction, pass
 `{ "schemaVersion": 1, "target": <target>, "review": <blocking review> }` to `arc review hosted dismiss -`, with the
 exact `{ repository, pullRequest, headSha }` target and the blocking review unchanged. It refuses a person's review or
-one whose service still has an unresolved thread, and writes the dismissal message itself. `approval-required` names
+one whose service still has an unresolved thread, and writes its own dismissal message. `approval-required` names
 a host approval still missing. On `unavailable` or a status refusal, surface the detail and inspect the PR's native
-review on the host instead.
+review on the host.
 
 > [!IMPORTANT]
 > `integration-interlock`: Stop after the ready evidence and `hostReview` read. Surface each,

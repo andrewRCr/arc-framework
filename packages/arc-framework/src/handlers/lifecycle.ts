@@ -112,6 +112,7 @@ import { checkAdvancingPause } from "../lib/store/lifecycle-pause.js";
 import { resolveCurrentWorkUnit } from "../lib/store/current-work-unit.js";
 import { ParsedMetaRecordSchema } from "../lib/active/meta-schema.js";
 import { runSetClass } from "../lib/work-unit/verbs/set-class.js";
+import { runSetPriority } from "../lib/work-unit/verbs/set-priority.js";
 import { runSetStage } from "../lib/work-unit/verbs/set-stage.js";
 import {
   runFinalizeStage,
@@ -375,6 +376,7 @@ export const TeardownCommandInputSchema = z.object({
   }
 });
 export const SetClassCommandInputSchema = z.strictObject({ workClass: WorkClassSchema, slug: SlugSchema.optional() });
+export const SetPriorityCommandInputSchema = z.strictObject({ priority: PrioritySchema, slug: SlugSchema.optional() });
 export const SetStageCommandInputSchema = z.object({
   stage: z.enum(["draft-design", "create-spec", "generate-tasks"]),
   advance: z.boolean().optional(),
@@ -490,6 +492,11 @@ export const lifecycleCommandInputRegistrations = [
     commandPath: "set-class",
     schema: SetClassCommandInputSchema,
     schemaFields: { "operand.class": "workClass", "operand.slug": "slug" },
+  },
+  {
+    commandPath: "set-priority",
+    schema: SetPriorityCommandInputSchema,
+    schemaFields: { "operand.priority": "priority", "operand.slug": "slug" },
   },
   {
     commandPath: "set-stage",
@@ -1755,6 +1762,22 @@ export async function handleSetClass(workClass: string, slug?: string, context?:
   const result = await runSetClass({ cwd: base.cwd, store: executor.store }, { name: input.slug, workClass: input.workClass });
   if (result.status === "rejected") { refuse(result.reason, result.refusal); return; }
   p.note(`Design unit: ${result.name}\nClass: ${result.workClass}`, "Class set");
+  p.outro("Done.");
+}
+
+/** Set the priority of a named or current design unit. */
+export async function handleSetPriority(priority: string, slug?: string, context?: InteractionContext): Promise<void> {
+  p.intro("arc set-priority");
+  const input = parseLifecycleCommand(SetPriorityCommandInputSchema, { priority, slug: slug?.trim() || undefined },
+    ["set-priority"]);
+  if (input === null) return;
+  const base = await resolveVerbBase(context);
+  if (base === null) return;
+  const { executor } = await buildExecutor(base);
+  if (executor.store === undefined) { refuse("The lifecycle executor has no operational store binding."); return; }
+  const result = await runSetPriority({ cwd: base.cwd, store: executor.store }, { name: input.slug, priority: input.priority });
+  if (result.status === "rejected") { refuse(result.reason, result.refusal); return; }
+  p.note(`Design unit: ${result.name}\nPriority: ${result.priority}`, "Priority set");
   p.outro("Done.");
 }
 
