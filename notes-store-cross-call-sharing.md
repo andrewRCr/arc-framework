@@ -2513,6 +2513,34 @@ the check sees when work is really removed. The seed diffs and both logs are kep
 - The first run placed both Git-start seeds in a spawn path those two commands never use, and their cases passed. The
   rerun put them where the commands start Git (`createExecaGitExec`, `createExecaRawGitExec`).
 
+### Phase 6's segment dispatch (2026-12-15)
+
+**For 6.6:** run `49581026776` at `33bfe34f81`, dispatched with `run_portability_pair=true`, and its failed jobs rerun
+once as the timing bounds' free look.
+
+- **Counts.** The `e2e` job passed at the set rows on the first attempt.
+- **Time, first attempt.** Hosted Linux missed all 18 command bounds, by 6 to 27%: `arc agenda session-init` took
+  2,291 ms at 200 units against 2,000, and `arc status --json` 3,221 at 2,000 units against 2,533. macOS missed one
+  (`arc status --json` at 2,000 units, 3,181 against 2,893) and Windows six, by 1 to 3%.
+- **The runner, not the build.** Linux work the build does not change was as slow: the fixture build took 1,719 ms
+  against 1,182 in the bounds' run `49538292999`, the store layout's read and write medians 42 and 155 ms against 30
+  and 108. The merge of `main` changed no store, Git or projection source; its one per-command addition, the review
+  root's check, starts Git only in a path shaped like a review root.
+- **Time, rerun.** All three timing jobs passed. Linux's medians came back to the bounds' run: `arc agenda
+  session-init` 1,583 ms against 1,646 there, `arc status --json` 548 against 545. macOS ran faster than the bounds'
+  run (`arc agenda session-init` 1,766 against 3,510).
+- **Spread between runs.** Across `49449805878`, `49538292999` and this run's first attempt, hosted Linux's `git
+  for-each-ref` start took 6.9, 15.6 and 17.6 ms, and the ten-file fan-out 936, 1,422 and 1,853 ms. A bound a third over
+  one run's median does not hold a runner that much slower.
+- **Windows' duration.** The timing job took 110 minutes against Linux's 38 and macOS's 48. Each command case copies
+  its fixture, settles twenty checkouts and deletes the copy: about 410 s a case at 2,000 units and 48 s at 200, 69 of
+  the job's minutes, against 17 minutes of samples. 6.R2 shares the copy.
+- **Windows shard 6** failed a different time limit on each attempt, neither in a file this unit changes:
+  `removal-archive-persist.test.ts` ('release' lands an opened 'existing' archive file) at 31 s, which takes 7 to 11 s
+  elsewhere, and `save-relock.test.ts` (ongoing=true) at 30.5 s, which took 22 s on the first attempt and 18 s on
+  `main`'s nightly `49507402249`. Both files passed in that nightly; `portability:verdict` found no per-case report.
+- **Lint.** `lint:adr:status` refuses ADR-046 and ADR-047 while they read Proposed: a new ADR merges Accepted.
+
 ## A1 — The fan-out's bound (2026-12-11)
 
 **Finding.** Tasks 1.5.a and 1.6 fail the timing file on a ten-file fan-out median over `tenFileFanOut` and run it on
