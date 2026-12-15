@@ -166,7 +166,7 @@ records before any workflow runs it.
         - red: a listed test whose error lacks the entry's `text`
         - red: a suite error, and a file error, with no entry
         - red: a listed name two collected tests in one file share, named in the summary
-        - red: an unhandled error, and a runner error
+        - red: an unhandled error, and a runner error, a passing run's failed lease release included
         - red: a missing last-attempt record, an unreadable one, a missing shard, and records disagreeing on `n`
         - red: an unlisted failure in an earlier attempt
         - green: a failure whose first error is a limit, including one nested in a `cause` and one wrapped by
@@ -348,6 +348,10 @@ landing run.
 - _Note:_ `createSpawnRawGitExec` and `NativeBatchReader` start `git` through Node's `spawn`, which never runs a
   `.cmd`; trace each migrated fake to its launcher before counting the cases it clears.
 
+- _Note:_ `store-locus-inbox-fixture.ts` writes its fake with a `mode` on write, not `chmod`, and its fake and
+  `base-advance.ts`'s hand off to the real `git` by exporting a composed `PATH`; both move to an absolute-path
+  hand-off.
+
     - `helpers/store/native-delivery-repository.ts`, `helpers/base-advance.ts`, `helpers/delivery-position-suite.ts`,
       `helpers/session-init-wrappers.ts`, `helpers/candidate-lineage-suite.ts`, `helpers/delivery-native-suffix-e2e.ts`,
       `helpers/store-locus-inbox-fixture.ts`.
@@ -362,9 +366,9 @@ landing run.
 - **Additional Context:** `notes-ci-cross-platform-hardening.md` § Fix evidence
 
     - `[ ]` **4.5.a Sweep and batch**
-        - Every first-list file that writes a fake (an extensionless script made executable with `chmod`) or joins a
-          launched process's `PATH` with `:`; cut into batches by test area, each its own commit with its entry
-          removals.
+        - Every first-list file that writes a fake (an extensionless script made executable, by `chmod` or by a
+          `mode` on write) or joins a launched process's `PATH` with `:`; cut into batches by test area, each its own
+          commit with its entry removals.
 
     - `[ ]` **4.5.b Review-area files**
         - The 18 "could not resolve exact change-request authority" cases start here and are read again once the
@@ -394,7 +398,8 @@ teardown hook at its time limit.
 - **Additional Context:** `notes-ci-cross-platform-hardening.md` § Fix evidence
 
     - Run `validate-links.sh` through `bash`, as `integration/scripts/validate-links.test.ts` does; launch `npm`
-      through execa in place of passing `npm.cmd` to `execFile`.
+      through execa, which resolves and quotes `npm.cmd`, in place of passing `npm.cmd` or a bare `npm` to
+      `execFile`.
 
 ### `[ ]` **5.2 Fix `path-spelling`**
 
@@ -480,8 +485,8 @@ teardown hook at its time limit.
           copy cleanly; the diagnosis is open.
 
     - `[ ]` **5.6.c Report every root's failed removal**
-        - A teardown removing several roots waits for every removal and reports every failure, replacing the single
-          `Promise.all` in `delivery-position-suite` and `errand.e2e`.
+        - A teardown removing several roots waits for every removal and reports every failure, replacing the
+          `Promise.all` teardowns in `delivery-position-suite` (its `afterAll` and `afterEach`) and `errand.e2e`.
         - Build `test-first` (one behavior at a time):
             - a teardown whose second root's removal fails reports that failure
 
@@ -529,8 +534,9 @@ teardown hook at its time limit.
 
 - `[ ]` Each kind of helper site hands back `TestTimeLimitError` at its limit, or the result a caller asked for.
 
-- `[ ]` The rule's tests turn the check red for each kind of error beside a listed failure, a missing shard included,
-  and keep time-limit cases, listed passes, unmatched entries and gone entries green and reported.
+- `[ ]` The rule's tests turn the check red for each kind of error beside a listed failure, a missing shard and a
+  passing run whose lease release fails included, and keep time-limit cases, listed passes, unmatched entries and gone
+  entries green and reported.
 
 - `[ ]` The list's unit test passes on the committed list, and every entry's cause is `per-file` or a capture.
 
