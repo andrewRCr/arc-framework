@@ -114,7 +114,7 @@ records before any workflow runs it.
   to the case whatever the entries say, while entry matching runs the same way there, so its entry still reads matched
   or unmatched. An error several entries match is covered by the first in list order, and each of them reads matched.
 
-### `[ ]` **2.4 Write the check's summary — D9**
+### `[x]` **2.4 Write the check's summary — D9**
 
 - _Goal:_ A reader of the summary sees the run's totals, every time-limit case, every red error with what to do about
   it, and every error recorded after a time limit, so a green run never reads as a suite with no failures.
