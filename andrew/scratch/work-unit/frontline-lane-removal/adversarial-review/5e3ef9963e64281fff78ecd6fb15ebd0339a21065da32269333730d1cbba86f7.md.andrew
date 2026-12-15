@@ -1,0 +1,65 @@
+findings:
+  - title: Local prepare and hosted await cannot emit the shared competing-root refusal
+    severity: major
+    locus: packages/arc-framework/src/scripts/review-gate/core/review-command-envelope.ts:683 (ReviewCommandErrorEnvelopeSchema)
+    evidence: >-
+      NativeReviewInFlightStateStore.readOperation lists response branches before composing a standard operation
+      (hosts/local/in-flight-state-store.ts:87,110). Local prepare (runtime/local-prepare.ts:285) and hosted await
+      (outside B2, lane-progress-hosted-request.ts:484,553) both read through that store. A frontline producer with
+      competing approved roots and no selector throws FrontlineReviewWorkError from this listing (outside B2,
+      lib/store/kinds/review/evidence-root-selection/loader.ts:48). The CLI mapper (outside B2,
+      handlers/review-handler-errors.ts:34,103,121) only assigns a stable code to that error for respond, resolve and
+      reduce. For local prepare and hosted await it constructs unexpected-failure with a remedy. The strict envelope
+      accepts unexpected-failure without a remedy and has remedial variants for invalid-input and corrupt-state.
+      Neither variant accepts that combination, so error emission itself throws a Zod error. The two transports
+      (outside B2, handlers/review.ts:2335,3280) also leave the Errand vehicle unset.
+    rationale: >-
+      Error serialization suppresses the JSON refusal and the instruction to finish on the older build. Map the
+      exception to the appropriate existing remedial code and supply the selected Errand owner before formatting.
+    fails: "The shared error, with its remedy, stops a unit whose Candidate names a frontline response"
+  - title: Contract discovery still advertises the removed reduction retry
+    severity: minor
+    locus: packages/arc-framework/src/scripts/review-gate/core/advisory-records.ts:422 (ReviewReductionProjectionSchema)
+    evidence: >-
+      The branch narrows the reducer and its envelope to StandardReviewReductionProjectionSchema, yet still registers
+      the other projection with retryCommand accepting frontline-run at advisory-records.ts:424,441. The registered
+      projection has no stored-reader call site and is absent from the stored shapes in spec section 3. The CLI
+      publishes it through arc schema get review-reduction-projection (outside B2, handlers/schema.ts:93).
+      The schema surface test (outside B2, __tests__/unit/kernel/review-command-schema-surfaces.test.ts:67)
+      selects IDs ending in envelope or result and misses this projection.
+    rationale: >-
+      Contract discovery still describes a retry that live reduction cannot produce or execute. Register the standard
+      projection under the existing ID and cover the projection in the schema surface check.
+    fails: "Every remaining mention of the lane in source and tests"
+
+withstood:
+  - The old run, phase and lane-attempt fixtures exercise retained operation-state fields. Pending run composition keeps its response binding and lane composition still checks the attempt's owner. The supplied exact-head comparison reports all 289 captured in-flight values equal.
+  - Respond omits only frontlineActive from both completed replay comparisons. The pending projection copies the retained flag into the completed advisory node, and native evidence completion independently uses the prior evidence's flag. The replay tests also exercise a routing-reason mismatch.
+  - A matching old source reference reaches the shared refusal in respond before source loading or the operation lock. Exact reduction refuses both a pending frontline run and an ended stored frontline outcome. The handler tests check rejected response shapes, ordinary malformed-input handling, and unchanged snapshots for these paths.
+  - Native progress and lane read exclude old frontline passes and rejections. The supersession tests distinguish an ancestor whose recorded frontline performance accounts for its named responses from an ancestor whose responses still require its missing standard owner.
+  - Hosted request and await split live source checks from retained admission and handle schemas. Status keeps tolerant boundary actions on the read side and validates the command result against a narrower action schema, as section 7 specifies.
+  - The assigned provider deletions leave no matching production imports for the removed CodeRabbit CLI modules. The standard hosted provider IDs and the hosted request and await paths remain in place.
+
+verdict: B2 falls short of the spec in two places. Shared refusal serialization fails in two commands, and schema discovery advertises the removed retry.
+
+## Criteria in this scope
+
+- Command, settings and help removal — Source inspection found no frontline command registration, settings field, provider import, or shipped-text match. The CLI was not launched.
+- Remaining lane mentions — Fails. The discoverable reduction projection still advertises frontline-run without a stored reader.
+- Older-build fixture values and whole-store comparison — Holds for the inspected operation fixtures and captured comparison. At f0a1b5b3e8 the comparison reports 1,546 equal reads, including all 289 in-flight records, and 14 older refusals listed separately.
+- Base reader and advances — The exact-head advance report shows the base decoded 2 outcomes, 8 evidence records, 2 decisions and 3 boundaries without a refusal. Its tool runs isReviewEvidenceAdvance for the 6 evidence transitions, all accepted.
+- Whole-review continuation — The inspected tests compose and replay older-shaped approvals, assert local publication readiness and checkpoint discharge at the original hosted head, and assert settled status for both Errand variants. This is source and captured-write evidence.
+- Flag preservation and replay — Holds in the B2 writers and the ordinary and successor comparisons. The pending native and advisory paths carry the prior flag.
+- Routing reasons — Holds at the inspected seams. The retained reason enum admits historical reasons and the fresh routing paths do not emit them as routing reasons. Local prepare and respond tests cover mismatch refusals where a saved request no longer matches.
+- Shared refusals — Fails at the competing-root command boundary described above. The direct respond and reduce paths preserve the shared remedy. Checkpoint execution and attestation mutation gates are outside this scope.
+- Already-merged checkpoint — The checkpoint capture and B2 settlement request source preserve the old action shape. Host merge recognition and recording the landing link are outside B2.
+- Live lane, source and Owner stop — The B2 live schemas refuse the removed inputs and retain the flag. The external pre-publication test asserts a standard-only Owner-accepted stop.
+- Both-lane replay token — The adjacent replay test asserts that the standard judgment continues and the frontline ceiling binding is discarded. The token reader and handler are outside B2.
+- Standard outcome and root repair beside history — B2 progress composes only standard outcomes after the shared response listing. The adjacent write check decodes and conflict-checks all listed outcomes before applying per-lane set rules. The repair workflow belongs to another chunk.
+- Member order and saved grants — The unchanged member binding feeds the adjacent composition. Its walk appends each member to examinedTargets and the saved-scope comparison retains grants on an earlier match. The walk itself is outside B2.
+- Merge check — The supplied exact-head log reports 289 decoded in-flight records, 15 frontline run records, 15 frontline lane records, a found control, 15 decoded checkpoints, two saved frontline steps, zero input issues and zero origin-only ref names.
+- Quality gates — The B2 diff passes git diff --check. This pass did not run tests, linting or type checking.
+
+## Not checked
+
+I did not inspect personal files or session context, run test suites, rerun the cross-build or merge checks, or verify that their results reached Andrew. The supplied captures describe the branch head, and the checks at the merge remain outside this pass. ADRs, the project rule and register, full store repair, attestation and merge execution are assigned elsewhere. This pass makes no aggregate integration determination.
