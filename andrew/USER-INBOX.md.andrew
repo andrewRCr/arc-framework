@@ -4617,17 +4617,6 @@
 
 - _Captured during:_ the `in-flight-by-kind` Errand's review (pass 1).
 
-### `[ ]` **Let `arc task close` withdraw a commit captured by mistake**
-- _Created:_ `2026-12-15`
-- _Id:_ `03d6580d`
-
-- _Observation:_ Task captures in the stored meta's `taskCaptures` are additive, and no verb removes one. A close run
-  with `--commit <sha>` against the wrong commit (here, HEAD after a refused commit) leaves that commit listed under
-  tasks that do not own it, and the only correction is a hand edit of the stored meta.
-- _Approach:_ A `--uncapture <sha>` option (or a refusal when `--commit` names a commit another task already captured
-  and the closing task's own work is uncommitted).
-- _Captured during:_ `frontline-lane-removal`'s deferred batch (2026-12-14), as harness friction.
-
 ### `[ ]` **Lay a changed record only for a work item the in-flight view selects**
 - _Hold:_ `true`
 - _Created:_ `2026-12-15`
