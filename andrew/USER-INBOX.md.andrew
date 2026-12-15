@@ -4698,6 +4698,23 @@
   transient copy is a reconcile artifact that status should not report, or should persist until acknowledged.
 - _Captured during:_ `review-orchestration-right-sizing` `generate-tasks` (task-list review).
 
+### `[ ]` **Reproduce, then fix: a rename settlement replay after a failed push clears the pending move**
+- _Created:_ `2026-12-15`
+- _Id:_ `b93dfc07`
+
+- _Observation:_ from source reading, not reproduced: a session-start replay of a rename's settlement after a failed
+  push of the renamed branch clears the pending marker without publishing the branch or reporting the outstanding
+  remote leg. The rename's own retry still works. Split from `ebe7d380`, whose other item (a `roster-changed`
+  settlement refusal that points at a session start with nothing to offer) the `rename-move-settlement` Errand takes.
+
+- _Approach:_ reproduce first, on the store; if it holds, keep the move pending, or report the remote leg, until the
+  renamed branch is published.
+
+- _Scope:_ evidence: the fix-check report for `429afc890d`.
+
+- _Captured during:_ the `rename-move-settlement` Errand (2026-12-15), split from `ebe7d380` (`cutover-flip`'s
+  correction round, Owner 8:54 am CT 2026-11-26).
+
 ## Work Unit
 
 ### `[ ]` **Re-derive stub launch from ordinary lifecycle status**
