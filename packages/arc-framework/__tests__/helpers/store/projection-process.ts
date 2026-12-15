@@ -6,10 +6,12 @@ import { onTestFinished } from "vitest";
 import { ProjectionProcessJobSchema, ProjectionProcessMessageSchema, type ProjectionProcessJob,
   type ProjectionProcessCommand, type ProjectionProcessMessage, type ProjectionProcessReply,
   type ProjectionHook } from "../../fixtures/store/projection-process-protocol.js";
+import { TestTimeLimitError } from "../test-time-limit-error.js";
 
 type HookArrival = Extract<ProjectionProcessMessage, { kind: "hook" }>;
 type Command = ProjectionProcessCommand extends infer T ? T extends ProjectionProcessCommand ? Omit<T, "id"> : never : never;
 
+/** start an independent projection writer and expose its command and hook protocol */
 export function startProjectionWriter(input: ProjectionProcessJob, timeoutMs: number) {
   const job = ProjectionProcessJobSchema.parse(input), env = { ...process.env };
   delete env.FORCE_COLOR;
@@ -22,25 +24,45 @@ export function startProjectionWriter(input: ProjectionProcessJob, timeoutMs: nu
   let announce: (pid: number) => void = () => {}, rejectReady: (error: Error) => void = () => {};
   const ready = new Promise<number>((resolve, reject) => { announce = resolve; rejectReady = reject; });
   void ready.catch(() => {});
-  function fail(error: Error): void {
+  function fail(error: Error): Error {
+    if (dead) return dead;
     dead = error; rejectReady(error);
     for (const each of pending.values()) each.reject(error);
     pending.clear();
     for (const each of waiting.splice(0)) each.reject(error);
+    return error;
   }
-  const timer = setTimeout(() => { fail(new Error(`Projection writer exceeded ${timeoutMs}ms: ${errors}`)); child.kill(); }, timeoutMs);
   child.stderr.on("data", (data: Buffer) => { errors += data.toString(); });
   child.on("error", fail);
   child.stdin.on("error", fail);
-  const exit = new Promise<void>((resolve, reject) => child.on("close", code => {
-    clearTimeout(timer);
-    const error = new Error(`Projection writer exited ${code}: ${errors}`);
-    if (!closing || code !== 0 || pending.size > 0 || waiting.length > 0) { fail(error); reject(error); }
-    else resolve();
-  }));
-  void exit.catch(() => {});
   const lines = createInterface({ input: child.stdout });
+  const exit = new Promise<void>((resolve, reject) => {
+    let exitCode: number | null | undefined;
+    function settleExit(code: number | null): void {
+      clearTimeout(timer);
+      const error = new Error(`Projection writer exited ${code}: ${errors}`);
+      if (dead || !closing || code !== 0 || pending.size > 0 || waiting.length > 0) {
+        reject(fail(error));
+      }
+      else resolve();
+    }
+    const timer = setTimeout(() => {
+      child.removeListener("close", settleExit);
+      if (exitCode !== undefined) settleExit(exitCode);
+      else {
+        reject(fail(new TestTimeLimitError(`Projection writer exceeded ${timeoutMs}ms: ${errors}`)));
+        child.kill();
+      }
+      lines.close();
+      child.stdout.destroy();
+      child.stderr.destroy();
+    }, timeoutMs);
+    child.once("exit", (code) => { exitCode = code; });
+    child.once("close", settleExit);
+  });
+  void exit.catch(() => {});
   lines.on("line", line => {
+    if (dead) return;
     try {
       const message = ProjectionProcessMessageSchema.parse(JSON.parse(line));
       if (message.kind === "ready") {
@@ -82,9 +104,9 @@ export function startProjectionWriter(input: ProjectionProcessJob, timeoutMs: nu
       return { report: reply.report, persist: reply.persist, observedSave: reply.observedSave ?? false };
     },
     hook: async (operation: Promise<unknown>): Promise<HookArrival> => {
+      if (dead) throw dead;
       const arrival = arrivals.shift();
       if (arrival) return arrival;
-      if (dead) throw dead;
       return Promise.race([
         new Promise<HookArrival>((resolve, reject) => { waiting.push({ resolve, reject }); }),
         operation.then(() => { throw new Error("The engine completed without reaching its required hook"); }),

@@ -1,0 +1,121 @@
+import type { ChildProcess, SpawnOptions } from "node:child_process";
+import { setTimeout as delay } from "node:timers/promises";
+
+import { beforeEach, expect, it, vi } from "vitest";
+
+import { ProjectionProcessJobSchema } from "../../fixtures/store/projection-process-protocol.js";
+import { startProjectionWriter } from "../../helpers/store/projection-process.js";
+import { startRefWriter } from "../../helpers/store/ref-process.js";
+import { TestTimeLimitError } from "../../helpers/test-time-limit-error.js";
+
+const launch = vi.hoisted(() => vi.fn<(file: string, args: readonly string[], options: SpawnOptions) => ChildProcess>());
+vi.mock("node:child_process", async (importOriginal) => ({
+  ...await importOriginal<typeof import("node:child_process")>(),
+  spawn: launch,
+}));
+const { spawn } = await vi.importActual<typeof import("node:child_process")>("node:child_process");
+const launchProgram = (source: string) => {
+  launch.mockImplementation((_file, _args, options) => spawn(process.execPath, ["-e", source], options));
+};
+const refWriter = (limit: number) => startRefWriter(".", {
+  mode: "burst", identity: "andrew", writer: 0, iterations: 1,
+}, limit);
+const limit = 300;
+
+beforeEach(() => vi.resetAllMocks());
+
+it("rejects both ref writer promises at its limit before readiness", async () => {
+  launchProgram("setInterval(() => {}, 1000)");
+  const { ready, result } = refWriter(limit);
+  for (const error of await Promise.allSettled([ready, result])) {
+    expect(error).toEqual({ status: "rejected", reason: expect.any(TestTimeLimitError) });
+    if (error.status === "rejected") expect(error.reason).toHaveProperty("message", "Writer exceeded 300ms: ");
+  }
+});
+
+it("rejects the ref writer result at its limit after readiness", async () => {
+  launchProgram('console.log("READY"); setInterval(() => {}, 1000)');
+  const { ready, result } = refWriter(2_000);
+  await expect(ready).resolves.toBeUndefined();
+  await expect(result).rejects.toThrow(TestTimeLimitError);
+  await expect(result).rejects.toThrow("Writer exceeded 2000ms: ");
+});
+
+const projectionWriter = (limitMs: number) => startProjectionWriter(ProjectionProcessJobSchema.parse({
+  root: ".", editorRoot: ".", path: "file.md", reference: { kind: "work-item/meta", owner: { type: "work-item", name: "example" } },
+}), limitMs);
+
+it("rejects projection readiness and a pending request at its limit", async () => {
+  launchProgram("setInterval(() => {}, 1000)");
+  const { ready, send } = projectionWriter(limit);
+  const pending = send({ action: "open" });
+  await expect(ready).rejects.toThrow(TestTimeLimitError);
+  await expect(pending).rejects.toThrow(TestTimeLimitError);
+  await expect(pending).rejects.toThrow("Projection writer exceeded 300ms: ");
+});
+
+const exitLimit = 2_000;
+const holdOutput = `
+  require("node:child_process").spawn(process.execPath, ["-e", "setTimeout(() => {}, 6000)"],
+    { stdio: ["ignore", "inherit", "inherit"] }).unref();
+`;
+const refReport = { outcomes: [], retries: [], refusals: [] };
+const closeProjection = `
+  require("node:readline").createInterface({ input: process.stdin }).once("line", line => {
+    console.log(JSON.stringify({ kind: "done", id: JSON.parse(line).id }));
+    process.stdin.pause();
+  });
+`;
+
+it.each([false, true])("hands back a clean ref writer exit (output held open: %s)", async (held) => {
+  launchProgram(`${held ? holdOutput : ""} console.log(${JSON.stringify(JSON.stringify(refReport))});`);
+  const started = performance.now();
+  await expect(refWriter(exitLimit).result).resolves.toEqual(refReport);
+  expect(performance.now() - started).toBeLessThan(4_000);
+});
+
+it.each([false, true])("hands back a failed ref writer exit (output held open: %s)", async (held) => {
+  launchProgram(`${held ? holdOutput : ""} console.error("diagnostic"); process.exitCode = 7;`);
+  const started = performance.now();
+  await expect(refWriter(exitLimit).result).rejects.toThrow("Writer exited 7: diagnostic");
+  expect(performance.now() - started).toBeLessThan(4_000);
+});
+
+it.each([false, true])("hands back a clean projection writer exit (output held open: %s)", async (held) => {
+  launchProgram(`${held ? holdOutput : ""} ${closeProjection}`);
+  const started = performance.now();
+  await expect(projectionWriter(exitLimit).close()).resolves.toBeUndefined();
+  expect(performance.now() - started).toBeLessThan(4_000);
+}, 10_000);
+
+it.each([false, true])("hands back a failed projection writer exit (output held open: %s)", async (held) => {
+  launchProgram(`${held ? holdOutput : ""} console.error("diagnostic"); process.exitCode = 7;`);
+  const started = performance.now();
+  await expect(projectionWriter(exitLimit).ready).rejects.toThrow("Projection writer exited 7: diagnostic");
+  expect(performance.now() - started).toBeLessThan(4_000);
+}, 10_000);
+
+it("keeps the first malformed ref writer report when the process reaches its limit", async () => {
+  launchProgram('console.log("{"); console.log("]"); console.log("READY"); setInterval(() => {}, 1000)');
+  const { ready, result } = refWriter(exitLimit);
+  const reasons = await Promise.allSettled([ready, result]);
+  for (const reason of reasons) {
+    expect(reason).toEqual({ status: "rejected", reason: expect.any(Error) });
+    if (reason.status === "rejected") {
+      expect(reason.reason).not.toBeInstanceOf(TestTimeLimitError);
+      expect(reason.reason).toHaveProperty("cause", expect.any(SyntaxError));
+      expect(reason.reason).toHaveProperty("message", expect.stringContaining("SyntaxError"));
+      expect(reason.reason).not.toHaveProperty("message", expect.stringContaining("Unexpected token"));
+    }
+  }
+});
+
+it("rejects later projection requests with the first protocol failure after the limit", async () => {
+  launchProgram(`${holdOutput} console.log("{"); setInterval(() => {}, 1000);`);
+  const writer = projectionWriter(exitLimit);
+  const first: unknown = await writer.ready.catch((error: unknown) => error);
+  expect(first).toBeInstanceOf(SyntaxError);
+  await delay(exitLimit + 100);
+  await expect(writer.send({ action: "open" })).rejects.toBe(first);
+  await expect(writer.hook(Promise.resolve())).rejects.toBe(first);
+}, 10_000);
