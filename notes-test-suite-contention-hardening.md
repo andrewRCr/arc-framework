@@ -1,0 +1,32 @@
+# Notes: test-suite-contention-hardening
+
+The planning and review history of this design unit.
+
+## Draft review, loop 1
+
+- **Pass 1 of 2** (2026-12-09; `Class` `Heavy`): one fresh headless Codex pass through the host's review route on a
+  disposable clone at `main` `6ba21605e7`, with the draft, meta and inbound list copied in. Rubric:
+  `assess-draft-readiness`, `assess-design-proportionality`, `design-audit` and `source-grounding`, with the project's
+  review bar (a) to (c). 504 s; 2.71 M input tokens (2.57 M cached), 17 k output tokens.
+    - 5 critical, 6 major, 4 minor; all 15 verified against source, none refuted. F12 regraded from major to minor:
+      arc-homelab's backlog holds all four placement entries. Recorded with `arc review adversarial record`
+      (`draft-readiness`, pass 1).
+    - Shared causes: `measurement-record` (F1, F2, F4, F5, F8, F11), what the runs record and what counts as a clear
+      night; `limit-declaration` (F3, F7), which declarations take a class and at what grain; `route-out-accounting`
+      (F9, F10, F12), deferrals and route-outs without a trigger or a named receiver.
+    - Approved (Owner, 1:56 pm CT 2026-12-15, "agreed - return to shaping"): all 15 as fixes. F1 to F8 are new design,
+      settled through reshaping. F9 to F15 are local corrections, F13 and F14 as cuts. Fix check declined, since the
+      return to shaping supersedes these folds.
+    - Author corrections after the pass: the reviewed copy predates the 8:41 am CT 12-09 save, which marked
+      `ci-cross-platform-hardening`'s relayed conditions as relayed rather than Owner-approved and marked
+      twenty-publisher coverage open. An earlier claim to the Owner, that Linux jobs record durations on every push to
+      `main`, was wrong: the integration and E2E jobs run on no push, and no Linux CI job runs the bursts by default.
+    - Stop reason: `re-entered`. The return covers what the runs record, how limits derive from it and what counts as
+      clear (F1 to F8); no `Novel` ratchet and no boundary change.
+    - Kept files: prompt `439aa53b3d99dfeb5539e4aaa591bbcf442032c7a47babad502a50199da690e2.md` and report
+      `ea2060c78d4841bff4394b29decaee98ebc3e43abc7d6bd14a3130b176d3f77a.md`; reviewed versions: draft
+      `9de240adc8ae7cd4e70213bdd41e645457d6436a98c16c6529236ee47faad28b.md`, meta
+      `40d828decc387728d6c108f4a64cf6861183e1cc6dac67bdbeb96c7b3c33cae5.md`, inbound
+      `2d1e72fb7d9cb08cc13332a8da4f21b6a50beedc868995949109c03cab514a78.md`.
+
+---
