@@ -23,7 +23,7 @@ _Mode:_ `slice` through Phase 3 — closes on a branch whole-suite run read end 
   thrown value is recorded once as it crosses boundaries, while each failing release adds its own error. Vitest's
   printer prefixes cause names in place with "Caused by: ", which the writer strips.
 
-### `[ ]` **1.2 Hand back `TestTimeLimitError` from the process helpers — D9**
+### `[x]` **1.2 Hand back `TestTimeLimitError` from the process helpers — D9**
 
 - _Goal:_ When a process helper's own limit ends a process, its caller receives a `TestTimeLimitError` carrying the
   helper's message, unless the caller asked for a time-limit result because the limit is what its test checks. A process
@@ -39,7 +39,7 @@ _Mode:_ `slice` through Phase 3 — closes on a branch whole-suite run read end 
           and `runScript` record the process's `exit` apart from its `close`: at the limit they hand back a recorded
           exit with the output read so far, or kill the process and reject with the class.
 
-    - `[ ]` **1.2.b Move the E2E helpers onto it**
+    - `[x]` **1.2.b Move the E2E helpers onto it**
         - The E2E launchers settle the same way; `execFileWithinLimit` keeps a deadline apart from `execFile`'s
           callback. `runArc`, `runArcNoTty`, `runArcWithStdoutPipe` and `runArcAnchoredSequence` take
           `timeLimitResult: true`, which only `anchored-sequence.e2e` passes. `runShell` keeps its message and its
