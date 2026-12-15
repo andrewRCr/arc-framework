@@ -508,14 +508,17 @@ plan decisions.
   stored readers and the shared error.
 
     - `[ ]` **5.6.a The remaining lane-named modules, tests and fixtures**
-        - Whatever is left of the lane's modules (`frontline-admission`, `frontline-admission-error`,
-          `frontline-semantic`, `frontline-resolution`, `frontline-source`, `frontline-lane-outcome`,
-          `portable-frontline-admission` among them), its tests, and the fixtures `frontline-review.ts`,
-          `native-frontline-review.ts` and `coderabbit-frontline/`.
+        - The admission, admission error, semantic, resolution and portable admission modules went with their tests,
+          and so did the fixtures `frontline-review.ts`, `native-frontline-review.ts` and `coderabbit-frontline/`; the
+          shared error's vehicle lookup moved to `review-refusal-vehicle.ts`, the stored-outcome seeder to the store
+          test helpers, and the required-policy replay cases to `pre-publication-policy-replay.test.ts`.
 
     - `[ ]` **5.6.b The other source and test files**
-        - Each remaining mention in source, tests, fixtures and helpers: a test whose only subject is the lane goes,
-          and one that uses the lane to exercise surviving behavior keeps that coverage on the standard lane.
+        - The other mentions went or moved to standard producers: the uncertain-provider code and its retry remedy,
+          the handler's admission diagnostics, and the operation-store, grant and wrong-kind fixtures; the two review
+          store READMEs describe retained frontline outcomes as read only. What still names the lane is the stored
+          readers and their tests, the shared error and its tests, the flag, the readable reasons, and the method
+          registry and content tests that read shipped Markdown.
 
 ### `[ ]` **5.7 Prove the standard review carries on with the lane gone** — validate exit criterion at segment scope
 
