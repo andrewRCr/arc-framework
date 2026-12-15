@@ -737,14 +737,15 @@ pass their bounds on Linux, macOS and Windows.
 - **Additional Context:** `strategy-adr-methodology.md`
 
     - `[ ]` **6.5.a Write the sharing ADR**
-        - It holds what § 10's second entry lists: the read session, the ref-update session and its hook-path and
-          reflog-time limits, the change to ADR-043's rule 2, and the alternatives declined in § Alternatives &
-          Rationale.
-        - It restates the rules of ADR-043 that still stand, with the read session added to rule 5's holders.
+        - ADR-045 (`adr-045-share-store-reads-and-ref-updates.md`, Proposed) records the read session, reads sized by
+          need, the registry as the record of former names, and the ref-update session with its hook-path and
+          reflog-time limits, beside the alternatives declined.
+        - It restates all six of ADR-043's rules: rule 2 now allows an open reader's removed object and unchecked
+          captures, and rule 5 adds the read session to its holders.
 
     - `[ ]` **6.5.b Supersede ADR-043**
-        - Its status names the new record, and any strategy, rule or code comment that cites it for a rule in force
-          cites the new one. Only completed work's records cite it now, and those stay as they are.
+        - ADR-043's status reads `Superseded by ADR-045`. No strategy, rule or code comment cited it; completed work's
+          records keep their mentions.
 
 ### `[ ]` **6.R Hold the fan-out to measured bounds — § 1.6, § 10**
 
