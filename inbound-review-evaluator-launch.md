@@ -59,3 +59,27 @@
 - _Captured during:_ project-manager.HL's review-depth proposal for the host's delegated reviews, routed by
   project-manager.ARC, 2026-12-09.
 
+### `[ ]` **Decide whether separation is a refusal or advisory when the caller relays only procedure-assigned prior findings**
+- _Shapes:_ `the scope boundary (the disclosure's contract and attest's refusals) and what attest verifies once ARC launches`
+- _Created:_ `2026-12-15`
+- _Id:_ `86e0fa7b`
+
+- _Observation:_ on 2026-12-15 a fix check in Errand `rename-move-settlement` (head `b0047e6d45`) stopped at
+  `arc review local attest` as `separation-failure / accept-or-rerun`, "the caller's reasoning reached the evaluator".
+  The fix check's instructions name the earlier findings only by id and locus, so the authoring session copied the
+  three findings' text, as the earlier evaluator reported them, into the brief, and the evaluator honestly disclosed
+  that earlier review with origins `assigned, caller`. Nothing of the author's own kinds was in `given`. The Owner
+  accepted it at 3:19 pm CT and said at 3:18 pm: "accept - no separation failure here ... I agree, this should be more
+  flexible and more 'advisory' even, probably; it's more about staying principled in how we set up independent
+  reviewers than it is about accepting their results (in intent, I mean)". Since `review-evaluator-isolation` (#1534),
+  every fix check launched by the authoring session whose evaluator needs the earlier findings' text stops for the
+  Owner this way. That unit has shipped, so this list's boundary line placing the disclosure's contract and attest's
+  refusals with it now points at no open work. Inbound `ceddf895` here covers the mechanical half.
+- _Approach:_ take the disclosure's contract and attest's refusals into this unit's scope at its planning pass, or put
+  the boundary to the Owner there. Decide, with the Owner's lean above, whether a separation finding stays a refusal or
+  becomes an advisory record of how the evaluator was set up, and how a caller-relayed but procedure-assigned input
+  counts once ARC composes the evaluator's inputs itself (`ceddf895`). Evidence: the fix check's report and disclosure,
+  kept by `project-manager.ARC` until the Errand merges, then cited by its pull request.
+- _Captured during:_ `primary.ARC`'s Errand `rename-move-settlement`; routed by `project-manager.ARC` at the Owner's ask
+  (3:18 and 3:20 pm CT 12-15, "message the PM about the gap for it to route").
+
