@@ -2541,6 +2541,30 @@ once as the timing bounds' free look.
   `main`'s nightly `49507402249`. Both files passed in that nightly; `portability:verdict` found no per-case report.
 - **Lint.** `lint:adr:status` refuses ADR-046 and ADR-047 while they read Proposed: a new ADR merges Accepted.
 
+### 6.R2's shared copies (2026-12-15)
+
+**What a timed command's copy costs.** A throwaway probe prepared each fixture's copy, ran the nine caught-up commands
+once each on it, and walked the copy after each. Times in seconds:
+
+| Size  | Runner          | Copy | Settle 21 checkouts | Walk | Remove | Entries |
+| ----- | --------------- | ---: | ------------------: | ---: | -----: | ------: |
+| 200   | m4 mini Linux   |  0.5 |                 7.7 |  0.3 |    0.1 |  11,953 |
+| 2,000 | m4 mini Linux   |  1.1 |                  72 |  3.1 |    0.5 |  78,929 |
+| 200   | desktop Windows |  4.2 |                  87 |  2.1 |    3.1 |  11,750 |
+| 2,000 | desktop Windows |  9.1 |                 601 |   18 |     17 |  76,917 |
+
+- **Settling is the cost**, not copying: `settleTimingCheckouts` projects into all twenty linked checkouts.
+- **What each command changes.** Every command rewrites the current unit's projection index and its
+  `.arc/system/.local/projection/reference`. The first session start's pull also rewrites two Git indexes and adds the
+  pulled refs under `refs/arc-remotes/origin/` (215 at 200 units, 524 at 2,000), which a later command on a copy that
+  kept them would read.
+- **Size.** The settled 2,000-unit copy holds about 1.2 GB, 1.1 GB of it the linked checkouts' projected files, in
+  memory-backed `/dev/shm` on Linux. A byte snapshot beside it ran out of room on the m5 Air.
+- **Written in place.** The projection rewrites `.arc/system/.local/projection/reference` where it stands, so a hard link
+  to it does not keep its prepared bytes; the projection index is written beside and renamed into place. The snapshot
+  therefore copies Git's state (outside `.git/objects/`) and each checkout's `.arc/system/.local/`, and links the rest.
+  The projection's change detection compares inode, size and time, which a relinked file keeps.
+
 ## A1 — The fan-out's bound (2026-12-11)
 
 **Finding.** Tasks 1.5.a and 1.6 fail the timing file on a ten-file fan-out median over `tenFileFanOut` and run it on
