@@ -147,9 +147,13 @@ This unit's own design.
     - A case that passes is slow, and this unit derives its class from its duration.
     - A case that fails an assertion is an ordinary failure. It is not sized, and goes to `ci-cross-platform-hardening`
       as it would today.
-    - A case ended by a timer is a hang, a defect, once the run names the timer: the case limit or a helper's process
-      limit. A helper that kills its child can turn the hang into an ordinary-looking failure, as the Vitest controller
-      fixture does with exit code 1, so the run reads which timer fired, never only the failure message.
+    - A case ended by a timer is a hang, a defect (3:13 pm CT 2026-12-15): its failure carries
+      `ci-cross-platform-hardening`'s `TestTimeLimitError`, which each kind of test helper hands back at its limit, or
+      Vitest's own case-timeout error. A helper that kills its child can turn a hang into an ordinary-looking failure,
+      as `runVitestControllerFixture` does with exit code 1, so a failure that ran past its case's original limit
+      without either error is read by the session before it is routed. It is expected rarely, for a helper that unit's
+      change did not reach, and costs one read. Build step 2 therefore follows that unit's merge, expected within a
+      week of 2026-12-15; this unit's spec and step 1 do not wait for it.
     - A case whose result is unclear, or whose job ended without its report, is inconclusive: it runs once more
       before it is sized or routed.
     - A hang goes to `ci-cross-platform-hardening`'s inbound list while that unit is open, to its per-file Errand queue
@@ -265,9 +269,9 @@ This unit's own design.
 
 Reopened by loop 2's first pass (Owner, 3:04 pm CT 2026-12-15), for reshaping question by question: which measurement
 mechanisms a generous hang detector needs. The § Decided bullets this reaches stand as written until reshaped: the fit's
-settings, how a failure in the lifted-limit run becomes a hang, every declared limit taking a class, and a declaration
-that registers many cases. Settled so far: what the derivation reads (§ Decided, 3:08 pm CT) and what the lifted run
-lifts (3:11 pm CT); no record beyond the existing JSON reports remains, so none needs an ADR disposition.
+settings, every declared limit taking a class, and a declaration that registers many cases. Settled so far: what the
+derivation reads (§ Decided, 3:08 pm CT), what the lifted run lifts (3:11 pm CT) and how its failures become hangs
+(3:13 pm CT); no record beyond the existing JSON reports remains, so none needs an ADR disposition.
 
 The numbers come from the measurement in the build: the class values and factors, the
 defaults of the fit's five named settings (approved in the first derivation's reviewed diff), the re-derivation
