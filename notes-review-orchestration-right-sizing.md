@@ -1196,8 +1196,8 @@ The draft holds each decision, by subject. Settled so far:
       words it, and the Throughline's step 3 and D1.13 reworded from "the fix's range".
 - **Task list.** The Errand's carry moved to Task 3.1.b, which already replaces the proof it calls; Task 4.1.f (4.1.e
   until the task-list review's fixes) keeps the Candidate proof's removal, and Task 4.1.g (then 4.1.f) is the scripted
-  landing Phase 4's exit names. A singleton's own verification
-  runs through the new first workflow (Task 7.1.c), since it has no `arc attest` after Phase 4.
+  landing Phase 4's exit names. A singleton's own verification runs through the new first workflow (Task 7.1.c), since
+  it has no `arc attest` after Phase 4.
 - **#1521 (merged 9:13 am CT).** project-manager.ARC asked whether D2.5 needs a machine count of accepted findings. It
   does not: an accepted or left-to-the-build finding is a `reject` whose action says which, and D2.13's origin counts
   are the session's reading. `review-triage` and `planning-review` now carry the findings rule, so Task 7.3.b leaves
