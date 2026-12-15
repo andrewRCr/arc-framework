@@ -677,13 +677,11 @@ pass their bounds on Linux, macOS and Windows.
 - _Goal:_ Each row can be exact, because the same build gives the same counts on every run and on every machine that
   checks them.
 
-    - Five measured runs of each case agree on a development machine and in CI's `e2e` job, dispatched at the pushed
-      head (`gh workflow run ci.yml --ref <branch>`), and the two places agree with each other.
-    - A count that varies is traced to its cause and made steady. One that cannot be goes to `amend-design`, not into a
-      margin. In planning, one of three `arc status --session-init` runs started 815 processes against 572 in the other
-      two, with other sessions running and no cause found.
-    - Any kind that a run reports as not kept is named in the bounds table, with the reason its result is not
-      value-like.
+    - At `175dc12e61` all 20 cases' five runs agreed on a development machine's Linux runner and in CI's `e2e` job
+      (run `49475265634`, dispatched at the pushed head with Phase 5's platform files), and the two agreed case for
+      case. No count varied and no key repeated in a session.
+    - No run reported a kind as not kept, so the table names none.
+    - Recorded in `notes-store-cross-call-sharing.md` § Phase 6's counts (2026-12-15).
 
 ### `[ ]` **6.2 Set the count rows — § 1.1, § 1.5**
 
