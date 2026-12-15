@@ -5,6 +5,7 @@ import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { z } from "zod";
+import { KNOWN_FAILURES_FILE } from "../lib/portability-known-failures.js";
 import { isMainModule } from "../lib/main-module.mjs";
 import { indexReports, reportArtifact, type ReportArtifact, type ReportIndex } from "../lib/portability-verdict/reports.js";
 import { compareReports, failingCases, type Comparison, type Verdict, type VerdictRow } from "../lib/portability-verdict/verdicts.js";
@@ -30,6 +31,8 @@ const apiNightly = apiRun.pick({ head_sha: true }).extend({
 const apiArtifact = z.object({ name: z.string(), expired: z.boolean() });
 const apiJob = z.object({ name: z.string(), conclusion: z.string().nullable() });
 
+const wholeSuiteJob = apiJob.extend({ started_at: z.string().nullable(), status: z.string() });
+
 type Run = z.infer<typeof apiRun>;
 type Job = z.infer<typeof apiJob> & { attempt: number };
 type Artifact = z.infer<typeof apiArtifact>;
@@ -40,13 +43,20 @@ export interface PortabilityPort {
   run(id: string): Run;
   jobs(id: string, attempts: number): readonly Job[];
   artifacts(id: string): readonly Artifact[];
-  download(id: string, artifacts: readonly ReportArtifact[]): ReadonlyMap<string, string>;
+  download(id: string, artifacts: readonly ReportArtifact[], allowMissingFile?: boolean): ReadonlyMap<string, string>;
   nightlies(): readonly Nightly[];
   fetchMain(): void;
   mergeBase(head: string): string;
   isAncestor(ancestor: string, head: string): boolean;
   changedFiles(from: string, to: string): readonly string[];
   addedFiles(from: string, to: string): readonly string[];
+}
+
+/** read whole-suite evidence with the job state and list needed to check a run */
+export interface WholeSuitePort extends PortabilityPort {
+  jobs(id: string, attempts: number): readonly (Job & z.infer<typeof wholeSuiteJob>)[];
+  knownFailuresAt(sha: string): string | undefined;
+  checkoutHead(): string;
 }
 
 export interface PortabilityResult {
@@ -185,14 +195,24 @@ function listPages<T>(endpoint: string, key: string, schema: z.ZodType<T>): T[] 
   return pages.flatMap(page => page[key] ?? []);
 }
 
-function downloadReports(id: string, artifacts: readonly ReportArtifact[]): ReadonlyMap<string, string> {
+function readArchiveFile(path: string, allowMissingFile: boolean): string | undefined {
+  try {
+    return readFileSync(path, "utf8");
+  } catch (error) {
+    if (allowMissingFile && error instanceof Error && "code" in error && error.code === "ENOENT") return undefined;
+    throw error;
+  }
+}
+
+function downloadReports(id: string, artifacts: readonly ReportArtifact[], allowMissingFile = false): ReadonlyMap<string, string> {
   const directory = mkdtempSync(join(tmpdir(), "portability-verdict-"));
   try {
     const names = artifacts.flatMap(({ name }) => ["--name", name]);
     command("gh", ["run", "download", id, "--dir", directory, ...names]);
-    return new Map(artifacts.map(({ name, fileName }) => {
+    return new Map(artifacts.flatMap(({ name, fileName }) => {
       const path = artifacts.length === 1 ? join(directory, fileName) : join(directory, name, fileName);
-      return [name, readFileSync(path, "utf8")];
+      const content = readArchiveFile(path, allowMissingFile);
+      return content === undefined ? [] : [[name, content] as const];
     }));
   } finally {
     rmSync(directory, { recursive: true, force: true });
@@ -213,14 +233,29 @@ function diffNames(from: string, to: string, flags: readonly string[]): string[]
   return command("git", ["diff", "--name-only", "-z", ...flags, from, to, "--"]).split("\0").filter(Boolean);
 }
 
-const checkout: PortabilityPort = {
+function knownFailuresAt(commit: string): string | undefined {
+  try {
+    command("git", ["rev-parse", "--verify", "--quiet", `${commit}^{commit}`]);
+  } catch (error) {
+    if (!(error instanceof Error && "status" in error && error.status === 1)) throw error;
+    command("git", ["fetch", "--no-tags", "origin", commit]);
+  }
+  const path = `packages/arc-framework/${KNOWN_FAILURES_FILE}`;
+  if (command("git", ["ls-tree", commit, "--", path]) === "") return undefined;
+  return command("git", ["show", `${commit}:${path}`]);
+}
+
+/** the shared GitHub and Git implementation used by both portability commands */
+export const checkout: WholeSuitePort = {
   run: id => apiRun.parse(ghApi(`runs/${id}`)),
   jobs: (id, attempts) => Array.from({ length: attempts }, (_, index) => {
     const attempt = index + 1;
-    return listPages(`runs/${id}/attempts/${attempt}/jobs?per_page=100`, "jobs", apiJob).map(job => ({ ...job, attempt }));
+    return listPages(`runs/${id}/attempts/${attempt}/jobs?per_page=100`, "jobs", wholeSuiteJob).map(job => ({ ...job, attempt }));
   }).flat(),
   artifacts: id => listPages(`runs/${id}/artifacts?per_page=100`, "artifacts", apiArtifact),
   download: downloadReports,
+  knownFailuresAt,
+  checkoutHead: () => sha.parse(command("git", ["rev-parse", "HEAD"]).trim()),
   nightlies: () => listPages("workflows/full-portability.yml/runs?branch=main&status=completed&per_page=100", "workflow_runs", apiNightly)
     .map(run => ({ id: String(run.id), head: run.head_sha, conclusion: run.conclusion })),
   fetchMain: () => { command("git", ["fetch", "origin", "+refs/heads/main:refs/remotes/origin/main"]); },

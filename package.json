@@ -38,6 +38,7 @@
     "test:portability": "npm run test:portability -w packages/arc-framework --",
     "test:portability:macos": "npm run test:portability:macos -w packages/arc-framework --",
     "portability:verdict": "node --import tsx packages/arc-framework/src/scripts/portability-verdict.ts",
+    "portability:check": "node --import tsx packages/arc-framework/src/scripts/portability-check.ts",
     "comment-style:check": "node --import tsx packages/arc-framework/src/scripts/comment-style-check.ts",
     "typecheck": "npm run typecheck -w packages/arc-framework",
     "typecheck:test": "npm run typecheck:test -w packages/arc-framework",
