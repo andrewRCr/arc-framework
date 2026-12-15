@@ -103,7 +103,10 @@ describe("review adapter ports", () => {
     const files = (await readdir(coreDir)).filter((name) => name.endsWith(".ts"));
     const source = (await Promise.all(files.map(async (name) => readFile(join(coreDir, name), "utf8")))).join("\n");
 
-    expect(source).not.toMatch(adapterVocabulary);
+    // An evaluator names its harness as one way a file reached it. The stored answer depends on no runner.
+    const disclosedOrigins = 'z.enum(["found", "harness", "assigned", "caller"])';
+    expect(source).toContain(disclosedOrigins);
+    expect(source.replace(disclosedOrigins, "")).not.toMatch(adapterVocabulary);
   });
 
 });

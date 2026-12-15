@@ -1,3 +1,4 @@
+import { evaluatorDisclosure } from "../fixtures/evaluator-disclosure.js";
 import { withReviewReport } from "../fixtures/review-report-input.js";
 /** Real-CLI coverage for publication readiness, ordering recovery, and submission. */
 
@@ -276,6 +277,7 @@ async function completeLocalReview(
     ...preparedOperation(prepared),
     result: {
       status: "complete",
+      disclosure: evaluatorDisclosure(),
       result,
       targetId: prepared.target.targetId,
       headSha: prepared.target.headSha,
@@ -625,6 +627,7 @@ describe.each(ARMS)("attest → pre-publication → publish on $arm", ({ store }
       ...preparedOperation(firstPrepared),
       result: {
         status: "complete",
+        disclosure: evaluatorDisclosure(),
         result: "findings",
         targetId: firstPrepared.target.targetId,
         headSha: firstPrepared.target.headSha,
@@ -719,7 +722,7 @@ describe.each(ARMS)("attest → pre-publication → publish on $arm", ({ store }
       schemaVersion: 1,
       ...preparedOperation(payload),
       result: {
-        status: "complete", result: "clean", targetId: payload.target.targetId,
+        status: "complete", disclosure: evaluatorDisclosure(), result: "clean", targetId: payload.target.targetId,
         headSha: payload.target.headSha, headTree: payload.target.headTree,
         rubricVersion: payload.reviewerPayload.guidance.rubricVersion,
         rubricDigest: payload.reviewerPayload.guidance.rubricDigest,

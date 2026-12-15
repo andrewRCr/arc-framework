@@ -7,6 +7,7 @@ import {
   ReviewCanonicalDigestSchema,
   ReviewIdentifierSchema,
 } from "./gate-contract-v2-schema.js";
+import { EvaluatorDisclosureSchema } from "./evaluator-disclosure.js";
 import {
   NormalizedReviewFindingsSchema,
   ReviewFindingContentSchema,
@@ -19,6 +20,8 @@ const EvaluatorOwnedLocalReviewResultShape = {
   reviewRunId: ReviewIdentifierSchema,
   applicabilityId: ReviewCanonicalDigestSchema.nullable(),
   findings: z.array(ReviewFindingContentSchema),
+  /** Absent from an evaluator that never returned. */
+  disclosure: EvaluatorDisclosureSchema.optional(),
 };
 
 const RuntimeOwnedLocalReviewBindingShape = {

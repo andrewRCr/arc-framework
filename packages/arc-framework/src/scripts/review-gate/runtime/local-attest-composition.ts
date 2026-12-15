@@ -32,6 +32,7 @@ export function createLocalAttestDependencies(options: ReviewInvocationInput): L
     return receiptStore;
   };
   return {
+    ...(input.workItem === undefined ? {} : { workItem: input.workItem }),
     bindSourceReference: reference => bindReviewSourceReferenceForInvocation(input, reference),
     withLocalReviewLock: (action) => withRepositoryLocalReviewLock(input.exec, input.cwd, action),
     operationStore: prepare.operationStore,

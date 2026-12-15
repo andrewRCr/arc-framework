@@ -330,7 +330,7 @@
     },
     "system/methods/adversarial-review.md": {
       "classification": "Configurable",
-      "pristine_hash": "3f5cf1a2fa4588cc0298721b93b982f55d3283c3b09001b3dc02f4601ad70e49"
+      "pristine_hash": "0945fd29ca4a01909a8e8eb3ebddd223ca840792a38dfa112f16e77ee07d687a"
     },
     "system/methods/assess-boundary-fit.md": {
       "classification": "Configurable",
@@ -378,11 +378,11 @@
     },
     "system/methods/code-review-standard.md": {
       "classification": "Configurable",
-      "pristine_hash": "44b9ba2414169104ce91104c9793391151b39c7f28dc97262efdcc1e1bcb750a"
+      "pristine_hash": "30a25c21468138764b63510d6703f2de3c894be0c6d457a212a7780909d816cc"
     },
     "system/methods/code-review.md": {
       "classification": "Configurable",
-      "pristine_hash": "0de1083c3b09c6b832c7f777cad3ee081d211c2295faf9ea91156f3f08ca984f"
+      "pristine_hash": "0ae3c2844b3cd2256579ac49ec78ceee1048c461183442883109259227f2f935"
     },
     "system/methods/commit-footer.md": {
       "classification": "Configurable",
@@ -434,7 +434,7 @@
     },
     "system/methods/review-chunking.md": {
       "classification": "Configurable",
-      "pristine_hash": "96a287846170bc6f6610999362fc590f442f4243aa5081babd57c7dba283eedc"
+      "pristine_hash": "03a4f87a068c85c3183ad3f9d4b497caf1e9dd7f0986d593cad1ceb1f2e6fd12"
     },
     "system/methods/review-model.md": {
       "classification": "Configurable",
@@ -446,7 +446,7 @@
     },
     "system/methods/review-triage.md": {
       "classification": "Configurable",
-      "pristine_hash": "0bbf2b65622771f95f6e0117c92c97101c1c1c560ef1d4a744bfaa894bc3f101"
+      "pristine_hash": "527b3e9f30049affd62b0bca94365ad76804db99786154d563a6e75f97da2801"
     },
     "system/methods/route-discovered-work.md": {
       "classification": "Configurable",
@@ -534,7 +534,7 @@
     },
     "system/workflows/arc/session-lifecycle/session-recover.md": {
       "classification": "Framework",
-      "pristine_hash": "9f32ff0bce49e75c4f96e8cd6613832a1ef4e6b026510b8a90378b4d83025f6d"
+      "pristine_hash": "d75cb187cfa2539974ef0e1ea40815a7205ed3af372f766dde2389c02878bad2"
     },
     "system/workflows/arc/supplemental/add-agent.md": {
       "classification": "Framework",

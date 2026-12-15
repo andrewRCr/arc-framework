@@ -1,5 +1,6 @@
 /** Exact Errand review clearance across real base movement and native status composition. */
 
+import { evaluatorDisclosure } from "../fixtures/evaluator-disclosure.js";
 import { chmod, mkdir, writeFile } from "node:fs/promises";
 import { delimiter, dirname, join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -207,7 +208,8 @@ async function recordLocalReview(root: string, status: "complete" | "failed" = "
     readText: async () => JSON.stringify({
       schemaVersion: 1, operationId: prepared.payload.operationId,
       result: { status, result: status === "complete" ? "clean" : null, evaluatorIdentity: "fresh-subagent/independent-reviewer",
-        reviewRunId: "integration-run", applicabilityId: null, findings: [] },
+        reviewRunId: "integration-run", applicabilityId: null, findings: [],
+        ...(status === "complete" ? { disclosure: evaluatorDisclosure() } : {}) },
     }),
   });
   expect(exits, output.join("")).toEqual([]);

@@ -12,6 +12,7 @@ import {
   type ReviewRequirementV2,
   type ReviewTarget,
 } from "../core/gate-contract-v2-schema.js";
+import type { RecordedEvaluatorDisclosure } from "../core/evaluator-disclosure.js";
 import type { LocalChangeSetCarrierContract } from "../core/local-carrier.js";
 import {
   NormalizedLocalReviewResultSchema,
@@ -34,6 +35,8 @@ export interface LocalReviewReceiptInput {
   attestationMechanism: string;
   sourceDigest: string;
   guidanceDigest: string;
+  /** The disclosure as the receipt keeps it, labelled and, for a separation failure, accepted. */
+  disclosure?: RecordedEvaluatorDisclosure;
 }
 
 /** Dependencies and exact bindings required to attest one local terminal result. */
@@ -111,6 +114,7 @@ export function createLocalReviewReceipt(input: LocalReviewReceiptInput): Review
     providerEventIdentity: null,
     result: result.result,
     findings: result.findings,
+    disclosure: input.disclosure,
   });
   return receipt;
 }
