@@ -384,7 +384,7 @@ export async function runStaleWorktreeSweep(
 }
 
 
-/** In team mode on tracked state, a checkout another identity spawned is theirs to clean up. */
+/** in team mode on tracked state, a checkout another identity spawned is theirs to clean up */
 function foreignTeamMarker(options: RunStaleWorktreeSweepOptions, marker: WorktreeMarkerReadResult): boolean {
   return marker.kind === "present"
     && !options.store?.capabilities.stateOffBranch

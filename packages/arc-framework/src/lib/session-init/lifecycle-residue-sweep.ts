@@ -64,8 +64,8 @@ interface RenameMoveFacts {
   to: string;
 }
 
-/** A pending rename move: the Git move then the settlement, only the settlement once the checkout already moved, or,
- * while the checkout no longer holds the recorded branch or commit, the repair with no action. */
+/** a pending rename move: the Git move then the settlement, only the settlement once the checkout already moved, or,
+ * while the checkout no longer holds the recorded branch or commit, the repair with no action */
 export type RenameMoveResidue = RenameMoveFacts & ({ remedy: RenameMoveRemedy; actions: [RenameMoveRemedy, RenameMoveReplay] }
   | { remedy: RenameMoveReplay; actions: [RenameMoveReplay] } | { remedy: { text: string }; actions: [] });
 
@@ -176,14 +176,14 @@ export function projectRenameMoveRemedy(
   return { ...pending, remedy, actions: [move, replay] };
 }
 
-/** A session that ended after the Git move leaves the marker pending at the destination; only its settlement remains. */
+/** a session that ended after the Git move leaves the marker pending at the destination; only its settlement remains */
 function movePosition(worktree: RegisteredWorktree, pending: RenameMoveFacts,
   topology: readonly RegisteredWorktree[]): "source" | "destination" | null {
   if (worktree.path === pending.to && !topology.some((entry) => entry.path === pending.from)) return "destination";
   return worktree.path === pending.from ? "source" : null;
 }
 
-/** While the checkout no longer holds the recorded branch or commit, the move is listed with its repair and no action. */
+/** while the checkout no longer holds the recorded branch or commit, the move is listed with its repair and no action */
 function checkoutRepair(pending: RenameMoveFacts, worktree: RegisteredWorktree,
   checkout: RenameMoveCheckoutState | undefined): RenameMoveResidue | null {
   const state = checkout ?? classifyRenameMoveCheckout(pending, worktree);

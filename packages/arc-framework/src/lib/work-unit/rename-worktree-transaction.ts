@@ -63,7 +63,7 @@ export type RenameWorktreeTransactionOutcome =
   | {
       readonly kind: "refused";
       readonly reason: RenameWorktreeRefusal;
-      /** What the checkout holds against what its landed move recorded, and how to bring it back. */
+      /** what the checkout holds against what its landed move recorded, and how to bring it back */
       readonly condition?: string;
     };
 
@@ -206,7 +206,7 @@ async function applyUnderMutex(
   };
 }
 
-/** Settling a landed move clears its record only while the checkout still holds the recorded branch or commit. A
+/** settling a landed move clears its record only while the checkout still holds the recorded branch or commit. a
  * request that moves the checkout or renames it to another name is a later rename, which replaces the record. */
 async function landedMoveRefusal(
   exec: GitExec,

@@ -391,7 +391,7 @@ describe("worktree rename transaction", () => {
 });
 
 describe("settling a landed rename move", () => {
-  /** A checkout whose deferred move landed at the destination with its marker still recording the move. */
+  /** a checkout whose deferred move landed at the destination with its marker still recording the move */
   async function landed(branch: string | null = "feat/new-name") {
     const h = await harness({ marker: "new" });
     const marker = await readWorktreeMarker(h.source);

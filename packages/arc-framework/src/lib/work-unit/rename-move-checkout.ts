@@ -1,4 +1,4 @@
-/** Whether a checkout still holds the line of work a deferred rename move recorded. */
+/** whether a checkout still holds the line of work a deferred rename move recorded */
 
 import type { GitExec } from "../git/exec.js";
 import { isGitProcessError } from "../git/process-error.js";
@@ -6,7 +6,7 @@ import type { WorktreeRenameMovePending } from "../git/worktree-marker.js";
 import type { RegisteredWorktree } from "../git/worktree-roster.js";
 import { quoteShellArgument } from "../release/commit-message-retry.js";
 
-/** How a checkout compares with the branch or commit its pending rename move recorded. */
+/** how a checkout compares with the branch or commit its pending rename move recorded */
 export type RenameMoveCheckoutState =
   | { readonly kind: "holds" }
   | { readonly kind: "branch-changed"; readonly observed: string | null }
@@ -18,12 +18,12 @@ type CheckoutFacts = Pick<RegisteredWorktree, "head" | "branch" | "detached">;
 const LOCAL_BRANCH_PREFIX = "refs/heads/";
 
 /**
- * Compare a checkout with its recorded move. A move recorded on a branch holds while the checkout is on that branch,
+ * compare a checkout with its recorded move. a move recorded on a branch holds while the checkout is on that branch,
  * wherever its HEAD has gone since; a detached one holds while HEAD is the recorded commit or a descendant of it.
  *
- * @param pending - The move the checkout's marker records
- * @param checkout - The checkout's registered branch, detachment and HEAD
- * @param descends - Whether a detached checkout's HEAD descends from the recorded commit, when that was read
+ * @param pending - the move the checkout's marker records
+ * @param checkout - the checkout's registered branch, detachment and HEAD
+ * @param descends - whether a detached checkout's HEAD descends from the recorded commit, when that was read
  * @returns `holds` or the mismatch observed
  */
 export function classifyRenameMoveCheckout(pending: WorktreeRenameMovePending, checkout: CheckoutFacts,
@@ -37,12 +37,12 @@ export function classifyRenameMoveCheckout(pending: WorktreeRenameMovePending, c
 }
 
 /**
- * Compare a checkout with its recorded move as {@link classifyRenameMoveCheckout} does, reading a detached checkout's
- * ancestry from Git when its HEAD has moved.
+ * compare a checkout with its recorded move as {@link classifyRenameMoveCheckout} does, reading a detached checkout's
+ * ancestry from Git when its HEAD has moved
  *
  * @param exec - Git executor for the repository
- * @param pending - The move the checkout's marker records
- * @param checkout - The checkout's registered branch, detachment and HEAD
+ * @param pending - the move the checkout's marker records
+ * @param checkout - the checkout's registered branch, detachment and HEAD
  * @returns `holds`, the mismatch observed, or `unavailable` when the ancestry could not be read
  */
 export async function readRenameMoveCheckoutState(exec: GitExec, pending: WorktreeRenameMovePending,
@@ -62,12 +62,12 @@ export async function readRenameMoveCheckoutState(exec: GitExec, pending: Worktr
 }
 
 /**
- * Say why a checkout no longer holds its recorded move and how to bring it back.
+ * say why a checkout no longer holds its recorded move and how to bring it back
  *
- * @param pending - The move the checkout's marker records
- * @param state - A mismatch from {@link readRenameMoveCheckoutState}
- * @param path - The checkout the mismatch was observed in
- * @returns One lowercase clause naming the observed state, the recorded one and the repair
+ * @param pending - the move the checkout's marker records
+ * @param state - a mismatch from {@link readRenameMoveCheckoutState}
+ * @param path - the checkout the mismatch was observed in
+ * @returns one lowercase clause naming the observed state, the recorded one and the repair
  */
 export function describeRenameMoveCheckout(pending: WorktreeRenameMovePending,
   state: Exclude<RenameMoveCheckoutState, { kind: "holds" }>, path: string): string {
@@ -88,11 +88,11 @@ export function describeRenameMoveCheckout(pending: WorktreeRenameMovePending,
 }
 
 /**
- * Read the branch a checkout holds by its full ref, so a tag of the same name cannot qualify it.
+ * read the branch a checkout holds by its full ref, so a tag of the same name cannot qualify it
  *
  * @param exec - Git executor
- * @param path - The checkout to read
- * @returns The local branch name, or `null` when HEAD is detached
+ * @param path - the checkout to read
+ * @returns the local branch name, or `null` when HEAD is detached
  */
 export async function readCheckoutBranch(exec: GitExec, path: string): Promise<string | null> {
   let ref: string;
