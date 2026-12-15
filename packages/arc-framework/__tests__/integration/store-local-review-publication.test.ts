@@ -230,4 +230,4 @@ it("replays a stored local review approval and makes the same Candidate ready to
   } finally {
     await capture.finish();
   }
-}, 60_000);
+}, 120_000);

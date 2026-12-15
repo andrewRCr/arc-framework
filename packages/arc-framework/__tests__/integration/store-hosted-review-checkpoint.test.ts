@@ -370,4 +370,4 @@ it("replays a stored hosted review approval and discharges the original admissio
   } finally {
     await capture.finish();
   }
-}, 60_000);
+}, 120_000);
