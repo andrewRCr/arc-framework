@@ -4710,9 +4710,9 @@
 - _Created:_ `2026-12-15`
 - _Id:_ `6a4bf94d`
 
-- _Observation:_ a field-shaped line inside a fenced code block in an inbox, inbound or memory entry, such as
-  `- _Hold:_` with the value `true` in a Markdown example, is read as the entry's live field, and the field writer
-  removes it from the fence when it rewrites the entry. Reproduced on main at `611b8d61fa` with a scratch
+- _Observation:_ a field-shaped line inside a fenced code block in an inbox, inbound or memory entry, such as a
+  Hold bullet set to true in a Markdown example, is read as the entry's live field, and the field writer removes it
+  from the fence when it rewrites the entry. Reproduced on main at `611b8d61fa` with a scratch
   `parseEntryList` call (it read Hold as true). `maskComments` hides HTML comments only, and the same masking decides
   where the splitter finds sections and entries, so a fenced heading example can also start one.
 
