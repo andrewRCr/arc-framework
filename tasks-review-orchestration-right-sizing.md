@@ -565,8 +565,8 @@ are still in place.
   the fixes it was given with and any movement that leaves what would land unchanged, ends on a difference, and reads
   as accepted risk, never as a clean result.
 
-- _Note:_ How stored native termination reaches and withdraws today is in `notes-review-orchestration-right-sizing.md` §
-  Held for the re-audit.
+- _Note:_ How stored native termination reaches and withdraws today is recorded in
+  `notes-review-orchestration-right-sizing.md` § Held for the re-audit.
 
     - `[ ]` **3.2.a The command and its record**
         - Build `test-first` (one behavior at a time):
