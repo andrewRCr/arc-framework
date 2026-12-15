@@ -1,4 +1,4 @@
-/** Byte-preserving, table-range-only GFM Markdown transformation. */
+/** byte-preserving, table-range-only GFM Markdown transformation */
 
 import { isDeepStrictEqual } from "node:util";
 
@@ -28,20 +28,20 @@ interface TableReplacement {
   readonly line: number;
 }
 
-/** Input bytes and repository-relative identity for one table transformation. */
+/** input bytes and repository-relative identity for one table transformation */
 export interface TransformGfmTablesInput {
   readonly path: string;
   readonly bytes: Uint8Array;
 }
 
-/** Candidate bytes and original byte ranges changed by table serialization. */
+/** candidate bytes and original byte ranges changed by table serialization */
 export interface TransformGfmTablesResult {
   readonly path: ManagedPath;
   readonly bytes: Uint8Array;
   readonly changedRanges: readonly MarkdownChangedRange[];
 }
 
-/** Evidence to verify for one completed table-only migration. */
+/** evidence to verify for one completed table-only migration */
 export interface VerifyGfmTableRewriteInput {
   readonly path: string;
   readonly baseline: Uint8Array;
@@ -166,7 +166,7 @@ function equalByteSlice(
   return leftSlice.length === rightSlice.length && leftSlice.every((value, index) => value === rightSlice[index]);
 }
 
-/** Verify syntax, evidence completeness, and exact outside-table bytes for a completed rewrite. */
+/** verify syntax, evidence completeness, and exact outside-table bytes for a completed rewrite */
 export function verifyGfmTableRewrite(input: VerifyGfmTableRewriteInput): void {
   const path = validateMarkdownPath(input.path);
   const baselineContent = decodeGfmBytes(path, input.baseline);
@@ -255,7 +255,7 @@ function assertOutsideRangesUnchanged(
   }
 }
 
-/** Parse, serialize, validate, and re-encode only the GFM table ranges in one Markdown file. */
+/** parse, serialize, validate, and re-encode only the GFM table ranges in one Markdown file */
 export function transformGfmTables(input: TransformGfmTablesInput): TransformGfmTablesResult {
   const path = validateMarkdownPath(input.path);
   const content = decodeGfmBytes(path, input.bytes);

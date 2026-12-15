@@ -1,4 +1,4 @@
-/** Markdownlint configuration discovery and structural selection validation. */
+/** markdownlint configuration discovery and structural selection validation */
 
 import { join } from "node:path";
 
@@ -8,15 +8,15 @@ import type { GitExec } from "../git/index.js";
 import { ArcError, type ManagedPath } from "../kernel/index.js";
 import { validateMarkdownSelectionConfig } from "./selection.js";
 
-/** The repository's supported markdownlint configuration form. */
+/** the repository's supported markdownlint configuration form */
 export const ROOT_MARKDOWN_CONFIG_PATH = ".markdownlint-cli2.jsonc";
 
-/** Dependencies for loading worktree Markdown configurations. */
+/** dependencies for loading worktree Markdown configurations */
 export interface LoadWorktreeMarkdownConfigurationsOptions {
   readonly root: string;
   readonly exec: GitExec;
   readonly readText: (path: string) => Promise<string>;
-  /** Validated explicit paths whose ancestor configurations must be checked. */
+  /** validated explicit paths whose ancestor configurations must be checked */
   readonly markdownPaths?: readonly ManagedPath[];
 }
 
@@ -27,12 +27,12 @@ const MARKDOWN_CONFIG_NAMES: readonly string[] = [
   ".markdownlint.cjs", ".markdownlint.mjs",
 ];
 
-/** Whether a repository-relative path is a configuration name recognized by markdownlint-cli2. */
+/** whether a repository-relative path is a configuration name recognized by markdownlint-cli2 */
 export function isMarkdownConfigurationPath(path: string): boolean {
   return MARKDOWN_CONFIG_NAMES.includes(path.slice(path.lastIndexOf("/") + 1));
 }
 
-/** Enumerate every tracked filename recognized by markdownlint-cli2. */
+/** enumerate every tracked filename recognized by markdownlint-cli2 */
 export async function enumerateMarkdownConfigurationPaths(
   root: string,
   exec: GitExec,
@@ -44,7 +44,7 @@ export async function enumerateMarkdownConfigurationPaths(
     .filter((path) => path !== "" && isMarkdownConfigurationPath(path));
 }
 
-/** Load supported worktree configs and require selector parity before linting. */
+/** load supported worktree configs and require selector parity before linting */
 export async function loadWorktreeMarkdownConfigurations(
   options: LoadWorktreeMarkdownConfigurationsOptions,
 ): Promise<readonly string[]> {

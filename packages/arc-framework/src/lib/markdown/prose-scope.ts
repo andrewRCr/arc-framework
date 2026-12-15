@@ -1,8 +1,8 @@
-/** Shared paragraph eligibility and physical width limits for Markdown prose tooling. */
+/** shared paragraph eligibility and physical width limits for Markdown prose tooling */
 
 import { z } from "zod";
 
-/** Parser fields shared by markdown-it and markdownlint's annotated tokens. */
+/** parser fields shared by markdown-it and markdownlint's annotated tokens */
 export interface ProseToken {
   readonly type: string;
   readonly nesting: number;
@@ -12,20 +12,20 @@ export interface ProseToken {
   readonly lineNumber?: number;
 }
 
-/** An eligible paragraph's zero-based, end-exclusive physical lines and inline source. */
+/** an eligible paragraph's zero-based, end-exclusive physical lines and inline source */
 export interface ProseParagraph {
   readonly start: number;
   readonly end: number;
   readonly content: string;
 }
 
-/** Validated physical source widths, shared with ARC001. */
+/** validated physical source widths, shared with ARC001 */
 export const ProseWidthsSchema = z.object({
   min: z.number().int().positive().default(75),
   max: z.number().int().positive().default(120),
 }).refine(widths => widths.min <= widths.max, "min must not exceed max");
 
-/** Paragraphs containing structural fields or rows are outside prose wrapping. */
+/** paragraphs containing structural fields or rows are outside prose wrapping */
 export function isStructuralProseLine(line: string): boolean {
   const prose = line.replace(/^\s*(?:[-+*]\s+|\d+[.)]\s+)?/u, "");
   return /^\[[^\]]+\]:/u.test(prose)
@@ -35,12 +35,12 @@ export function isStructuralProseLine(line: string): boolean {
     || /^\*\*[^*]+\*\*\s*$/u.test(prose);
 }
 
-/** Source spelling of an explicit Markdown line break. */
+/** source spelling of an explicit Markdown line break */
 export function isProseHardBreak(line: string): boolean {
   return line.endsWith("  ") || (line.match(/\\+$/u)?.[0].length ?? 0) % 2 === 1;
 }
 
-/** Physical HTML-break lines from markdownlint's annotated inline tokens. */
+/** physical HTML-break lines from markdownlint's annotated inline tokens */
 export function htmlProseBreakLines(tokens: readonly ProseToken[]): ReadonlySet<number> {
   const lines = new Set<number>();
   for (const token of tokens) {
@@ -58,7 +58,7 @@ export function htmlProseBreakLines(tokens: readonly ProseToken[]): ReadonlySet<
   return lines;
 }
 
-/** Select the same paragraph/list-item spans as ARC001, excluding every blockquote. */
+/** select the same paragraph/list-item spans as ARC001, excluding every blockquote */
 export function proseParagraphs(tokens: readonly ProseToken[]): readonly ProseParagraph[] {
   const paragraphs: ProseParagraph[] = [];
   let quoteDepth = 0;

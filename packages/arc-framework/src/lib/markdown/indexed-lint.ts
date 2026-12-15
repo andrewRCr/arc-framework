@@ -1,4 +1,4 @@
-/** In-process certification of one exact indexed Markdown candidate. */
+/** in-process certification of one exact indexed Markdown candidate */
 
 import { Buffer } from "node:buffer";
 
@@ -15,10 +15,10 @@ import { loadIndexedMarkdownConfigurationGroups } from "./indexed-configuration.
 import { loadIndexedMarkdownDependencies } from "./indexed-dependencies.js";
 import { loadIndexedMarkdownSnapshot, type ReadIndexedBlob } from "./indexed-snapshot.js";
 
-/** Promise markdownlint boundary used once for each effective configuration group. */
+/** Promise markdownlint boundary used once for each effective configuration group */
 export type LintMarkdownStrings = (options: MarkdownlintOptions) => Promise<LintResults>;
 
-/** One stable repository-relative staged-certification finding. */
+/** one stable repository-relative staged-certification finding */
 export interface IndexedMarkdownDiagnostic {
   readonly path: ManagedPath;
   readonly line: number;
@@ -26,13 +26,13 @@ export interface IndexedMarkdownDiagnostic {
   readonly remedy?: string;
 }
 
-/** Result of checking the complete exact-index Markdown candidate. */
+/** result of checking the complete exact-index Markdown candidate */
 export interface IndexedMarkdownCertificationResult {
   readonly paths: readonly ManagedPath[];
   readonly diagnostics: readonly IndexedMarkdownDiagnostic[];
 }
 
-/** Boundaries and loaded-module evidence for exact-index Markdown certification. */
+/** boundaries and loaded-module evidence for exact-index Markdown certification */
 export interface RunIndexedMarkdownCertificationOptions {
   readonly root: string;
   readonly exec: GitExec;
@@ -74,7 +74,7 @@ function markdownlintDiagnostics(results: LintResults): IndexedMarkdownDiagnosti
   return diagnostics;
 }
 
-/** Certify indexed dependency evidence, Markdownlint rules, and task descriptors without worktree reads. */
+/** certify indexed dependency evidence, Markdownlint rules, and task descriptors without worktree reads */
 export async function runIndexedMarkdownCertification(
   options: RunIndexedMarkdownCertificationOptions,
 ): Promise<IndexedMarkdownCertificationResult> {

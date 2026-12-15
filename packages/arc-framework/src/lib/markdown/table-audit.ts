@@ -1,4 +1,4 @@
-/** Reproducible evidence checks for completed GFM table migrations. */
+/** reproducible evidence checks for completed GFM table migrations */
 
 import type { ManagedPath } from "../kernel/index.js";
 import type { MarkdownChangedRange } from "./contracts.js";
@@ -9,7 +9,7 @@ import {
 } from "./migration-audit.js";
 import { transformGfmTables, verifyGfmTableRewrite } from "./table-transform.js";
 
-/** Inputs captured for one migrated Markdown file. */
+/** inputs captured for one migrated Markdown file */
 export interface AuditTableMigrationFileInput {
   readonly path: string;
   readonly baseline: Uint8Array;
@@ -17,29 +17,29 @@ export interface AuditTableMigrationFileInput {
   readonly changedRanges: readonly MarkdownChangedRange[];
 }
 
-/** Reproducible per-file migration evidence. */
+/** reproducible per-file migration evidence */
 export interface TableMigrationFileAudit {
   readonly path: ManagedPath;
   readonly changedRanges: readonly MarkdownChangedRange[];
 }
 
-/** Complete audit evidence pinned to one immutable baseline commit. */
+/** complete audit evidence pinned to one immutable baseline commit */
 export interface TableMigrationAudit {
   readonly head: string;
   readonly files: readonly TableMigrationFileAudit[];
 }
 
-/** Filesystem and Git boundaries for preparing a migration audit. */
+/** filesystem and Git boundaries for preparing a migration audit */
 export type PrepareTableMigrationAuditOptions = PrepareMarkdownMigrationAuditOptions;
 
-/** Verify and retain the complete range evidence for one table-only migration. */
+/** verify and retain the complete range evidence for one table-only migration */
 export function auditTableMigrationFile(input: AuditTableMigrationFileInput): TableMigrationFileAudit {
   const path = validateMarkdownPath(input.path);
   verifyGfmTableRewrite({ ...input, path });
   return { path, changedRanges: input.changedRanges };
 }
 
-/** Pin HEAD, load exact Git baselines, and audit current bytes for the complete selected scope. */
+/** pin HEAD, load exact Git baselines, and audit current bytes for the complete selected scope */
 export async function prepareTableMigrationAudit(
   options: PrepareTableMigrationAuditOptions,
 ): Promise<TableMigrationAudit> {

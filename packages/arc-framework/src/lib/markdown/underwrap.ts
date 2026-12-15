@@ -1,4 +1,4 @@
-/** Custom Markdownlint rule for avoidable short soft-wrapped prose lines. */
+/** custom Markdownlint rule for avoidable short soft-wrapped prose lines */
 import type { Rule, RuleOnError, RuleParams } from "markdownlint";
 import type { z } from "zod";
 import { ProseWidthsSchema, htmlProseBreakLines, isProseHardBreak, isStructuralProseLine, proseParagraphs } from "./prose-scope.js";
@@ -26,7 +26,7 @@ function checkParagraph(
   }
 }
 
-/** Lint short non-final paragraph lines without changing source text. */
+/** lint short non-final paragraph lines without changing source text */
 export const underwrapRule: Rule = {
   names: ["ARC001", "under-wrap"],
   description: "Short prose line can include the next word",
