@@ -16,10 +16,10 @@
 - **Next Task:** [none]
 - **Blockers:** [none]
 
-- **Next Action:** activate-design-unit Step 4 — Publish the work branch
+- **Next Action:** Start Task 1.1 — Write the shard record from the test runner
 
-- **State at Handoff:** `0a55b3768b4a14657f661ef4f5095d6a78aa8ab3`
-- **Commit at Handoff:** `5e2698accd5e4647dd33fa36e5be0c8ec685b400`
+- **State at Handoff:** `a9ece0c52fa7c58c0fb7f380bc7e5566502d0ff9`
+- **Commit at Handoff:** `a0b00e0cd52fcc6d8db31fc16a96d522c9eb2b0c`
 
 - **PR URL:** [none]
 - **Completed:** [none]
@@ -32,11 +32,7 @@
 
 ### Remaining Work Before Returning to Task List
 
-1. Update this checkout to `main` before generating tasks. It is detached at `5e2698accd`, and `main` has since taken
-   `naming-conventions` (#1511, `a66eed069b`: the briefs under `.arc/reference/agent-briefs/`, "work unit" renamed
-   "design unit") and later merges, so the task list cites paths and symbols at current `main`. `project-manager.ARC`
-   asked for the update at this boundary.
-2. Run generate-tasks over `spec-ci-cross-platform-hardening.md`.
+[none]
 
 ### Blockers
 
@@ -44,15 +40,12 @@
 
 ### Additional Context
 
-- The Owner's rules for planning reviews in this repository (cuts, splits, how findings are answered, the grading bar)
-  are in the agents directory's `arc-framework/IN-FORCE.md`. They bind the task-list review's asks and reviewer briefs,
-  and no file the workflow loads carries them.
-- The spec review ended as an Owner-accepted stop after pass 3, over the cap (2026-12-14). Its last six fixes had no fix
-  check, so the task-list review is their first independent look: § 1's teardown-hook landing condition, § 5's record
-  without a report, § 6's split of the review "unexpected-failure" cases, § 8's rerun attempt, § 9's lifted-limit
-  exception, and the empty-hook stated limit's route.
-- The measurement evidence (the three nights' full reports, the Windows prototype and its logs) is in the agents
-  directory's `arc-framework/runs/ci-cross-platform-hardening/`. § 7's first list reads the `reports-*.tar.gz` archives,
-  not the `*.cases.json` extracts, which hold only each test's first error.
+- The task-list review stopped at its cap (Owner, 2026-12-15, 1:37 pm CT) on the author's answer that the build can
+  meet what remains, with one safeguard: run `arc-task-audit` at `full` depth at the start of Phase 3 and of Phase 5,
+  against the code and ARC's verify and integrate workflows as they are then (`notes-ci-cross-platform-hardening.md`
+  § Task-list review). A sequencing defect in the Phase 3 wiring or the Phase 5–6 landing chain would cost most.
+- The Owner's rules for planning reviews in this repository (cuts, how findings are answered, the grading bar, and the
+  per-file Errand routing D8 names) are in the agents directory's `arc-framework/IN-FORCE.md`; Task 3.4.a also names
+  its rule-file owner there. No file the workflows load carries them.
 
 ---
