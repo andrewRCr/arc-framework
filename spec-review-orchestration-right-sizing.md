@@ -1648,8 +1648,8 @@ record needs the Owner's yes.
 
 #### D2.13 — Reading a planning review's counts
 
-Three changes to text, in `review-model` § Successor passes and beside it. `planning-review`'s rounds and approvals do
-not change.
+Four changes to text, in `review-model` § Successor passes and beside it, and in `adversarial-review`'s recommendation
+for fix-check rounds. `planning-review`'s rounds and approvals do not change.
 
 - **A cut-back cuts specification text, never capability.** Where the recurrence stop or the disposition rule recommends
   cutting back in place of another pass, it means removing over-specified text. Reworking a design is not narrowing it.
@@ -1663,6 +1663,13 @@ not change.
   stage pins. The first kind staying high says the design is unsettled. The second is read under `adversarial-review`'s
   rule for sustained non-convergence. Where a look's findings are mostly the third or fourth kind, the recommendation is
   to consolidate the text, never to shrink scope.
+
+- **A finding that only adds one more member to a list a stated rule already governs is fixed by pointing at the rule.**
+  Where a fix check finds the next missing member of a hand-written list or procedure whose members a stated rule and a
+  census already decide, the fix states that rule, or the census completes the list, and the recommendation is to stop
+  the rounds. Today `adversarial-review` recommends another round whenever the last round's approved fixes include a
+  verified material finding, and the recurrence stop reaches the Owner only once one cause has drawn findings in three
+  looks.
 
 A draft is held to its decisions: evidence and history go in the unit's notes, and detail in the spec.
 
@@ -2174,7 +2181,12 @@ through its amendment route.
   regenerated roadmap included, and never a conflict's paths. Chunk 1A.
 - **A launch interrupted before its local attempt exists** (D1.2): a request the launch names with no owner reservation,
   no pending attempt and no ended outcome was never admitted, so the next command admits it under that launch, and
-  closure does not wait on it; an ended local read is known by its durable outcome. Chunk 1A.
+  closure does not wait on it; an ended local read is known by its durable outcome. Pending state stays in the clone
+  that admitted it (`hosts/local/in-flight-state-store.ts`), so in another clone of the same unit a look pending in the
+  first reads the same way, and that clone may run it again or publish past it. What the project goes without is a
+  pending read seen across clones; it needs two clones of one unit working at once, which one owner working from one
+  clone never meets, and closing it needs pending state the store syncs, a storage decision outside this design. Chunk
+  1A.
 - **The Errand in D1.15's inventory:** no Errand selection writer exists, so the build describes the Errand's carry
   proof apart from the stored selections. Chunk 1B.
 - **A private delivery plan and the changed default of D2.4** (Delivery boundary): delivery is paused until the rebuild,
