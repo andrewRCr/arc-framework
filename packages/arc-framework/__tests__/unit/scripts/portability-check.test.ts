@@ -291,4 +291,85 @@ describe("portability check", () => {
     expect(result.exitCode).toBe(0);
     expect(result.output.split("\n")).toContain(`Replay of run head ${head} from checkout HEAD ${checkoutHead}`);
   });
+
+  it("puts the verdict summary in the log output", () => {
+    const { output } = runPortabilityCheck([id], fakePort({}, { checkoutHead: () => checkoutHead }));
+    expect(output.split("\n").slice(0, 5)).toEqual([
+      `# Run ${id} at ${head} — green`, "",
+      `Replay of run head ${head} from checkout HEAD ${checkoutHead}`, "", "## Totals",
+    ]);
+    expect(output).toContain("- Recorded errors: 0 (0 covered by an entry, 0 in time-limit cases, 0 red)");
+  });
+
+  function summaryFile() {
+    const path = "/tmp/step-summary.md";
+    const previous = "Previous step output\n\n";
+    const files = new Map([[path, previous]]);
+    return {
+      previous,
+      read: () => files.get(path) ?? "",
+      port: {
+        env: { GITHUB_STEP_SUMMARY: path },
+        append: (file: string, content: string) => files.set(file, (files.get(file) ?? "") + content),
+      },
+    };
+  }
+
+  function portWithDiagnostic(message: string): CheckPort {
+    return fakePort({}, archives({
+      ...completeArchives,
+      [win]: record("Windows", 1, 1, [{ source: "unhandled", error: { name: "Error", message, causes: [] } }]),
+    }));
+  }
+
+  it.each([0, 1])("appends the same summary that goes to the log for exit %s", exitCode => {
+    const file = summaryFile();
+    const port = exitCode === 0 ? fakePort() : portWithDiagnostic("Worker connection closed");
+    const result = runPortabilityCheck([id], port, file.port);
+    expect(result.exitCode).toBe(exitCode);
+    expect(file.read()).toBe(`${file.previous}${result.output}\n`);
+  });
+
+  it("cuts a UTF-8 job summary at a line boundary and keeps the full log output", () => {
+    const file = summaryFile();
+    const first = `Worker output ${"é".repeat(500_000)}`;
+    const second = `More worker output ${"中".repeat(32_000)}`;
+    const port = portWithDiagnostic(`Worker reported a diagnostic\n${first}\n${second}\nWorker stopped`);
+    const result = runPortabilityCheck([id], port, file.port);
+    const written = file.read().slice(file.previous.length);
+
+    expect(result.exitCode).toBe(1);
+    expect(Buffer.byteLength(written, "utf8")).toBeGreaterThan(1_000_000);
+    expect(Buffer.byteLength(written, "utf8")).toBeLessThanOrEqual(1_048_576);
+    const note = "Summary cut to fit the 1 MiB job summary limit. The full text is in the job log.\n";
+    expect(written.endsWith(note)).toBe(true);
+    const prefix = written.slice(0, -note.length);
+    expect(prefix.endsWith(`  ${first}\n`)).toBe(true);
+    expect(result.output.startsWith(prefix)).toBe(true);
+    expect(result.output.indexOf("Worker stopped")).toBeGreaterThan(prefix.length);
+    expect(result.output.length).toBeLessThan(1_048_576);
+    expect(Buffer.byteLength(result.output, "utf8")).toBeGreaterThan(1_048_576);
+  });
+
+  it("keeps every line of a job summary exactly 1 MiB including its final newline", () => {
+    const file = summaryFile();
+    const diagnostic = "Worker reported a diagnostic";
+    const baseline = runPortabilityCheck([id], portWithDiagnostic(diagnostic));
+    const padding = 1_048_576 - Buffer.byteLength(baseline.output + "\n", "utf8");
+    const result = runPortabilityCheck([id], portWithDiagnostic(diagnostic + "a".repeat(padding)), file.port);
+    const written = file.read().slice(file.previous.length);
+
+    expect(Buffer.byteLength(written, "utf8")).toBe(1_048_576);
+    expect(written === result.output + "\n").toBe(true);
+  });
+
+  it("keeps the verdict and log output when the job summary cannot be written", () => {
+    const file = summaryFile();
+    const port = { ...file.port, append: () => { throw new Error("Permission denied"); } };
+    const result = runPortabilityCheck([id], fakePort(), port);
+    expect(result).toMatchObject({
+      exitCode: 0, output: expect.stringContaining(`Run ${id} at ${head} — green`),
+      summaryWarning: expect.stringContaining("Could not append the job summary: Permission denied"),
+    });
+  });
 });
