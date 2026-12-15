@@ -50,3 +50,22 @@
   before its first write; the open Errand `projection-rebuild` adds a rebuild that may serve. Landing the registration
   ahead of the first write prevents it for checkouts that have merged that `main`.
 - _Captured during:_ `frontline-lane-removal`'s fourth design review and its fix check
+
+### `[ ]` **Give planning pass records a defined rubric identity**
+- _Shapes:_ `§ Pass records`
+- _Created:_ `2026-12-15`
+- _Id:_ `b081d10b`
+- _Routed from:_ personal (andrew) § Work Unit
+
+- _Observation:_ `arc review adversarial record` requires a rubric `{version, digest}`, but nothing defines or derives
+  one, so sessions copy an older record's or invent their own. Stored `spec-finalization` records already carry at least
+  four versions (`spec-finalization/spec-review+source-grounding+proportionality+design-audit+carry-forward`,
+  `spec-finalization/spec-review-detailed+source-grounding+proportionality+design-audit`, `planning-review/spec`,
+  `spec-review/detailed+proportionality+design-audit+source-grounding`) with different digests, so records of the same
+  rubric can't be compared or checked against the methods that were in force.
+- _Approach:_ Derive the identity in the verb from the activity and, for a spec, its form: a fixed version string per
+  rubric and a digest over the method files that make it up. The second string above is sha256 of `spec-review`,
+  `source-grounding`, `assess-design-proportionality` and `design-audit` in that order. Or print the identity to use
+  through `--schema` or the help.
+- _Captured during:_ `frontline-lane-removal` create-spec, recording spec-finalization passes 1 and 2 (2026-12-11)
+
