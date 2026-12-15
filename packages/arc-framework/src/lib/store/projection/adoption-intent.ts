@@ -6,7 +6,6 @@ import type { MintedStubReceipt, ProjectionIndex, RefusedMark } from "./index-sc
 import type { ProjectionSelectionContext } from "./selection-context.js";
 import { resolveBacklogOwnership, type BacklogOwnership, type WorkItemContainer } from "./container-ownership.js";
 import { resolveLocatedAdoption, type AdoptionReference } from "./adoption-target.js";
-import { laidInFlightLayout } from "./settings.js";
 
 /** A retained receipt resumes exactly; a prospective owner needs a mint only in the writable continuation. */
 export type ProjectionAdoptionIntent = AdoptionReference
@@ -20,7 +19,7 @@ export async function resolveProjectionAdoptionIntent(root: ProjectionSelectionC
   if (held?.kind === "ownerless" && held.minted !== undefined) return { kind: "resume", receipt: held.minted };
   const located = identifyArcFileAddress(path);
   if (!path.startsWith(".arc/backlog/") || located?.kind === "cohort-document" || located?.kind === "inbox") {
-    return resolveLocatedAdoption({ ...root, layoutInFlight: laidInFlightLayout(index.projectedUnder) }, index, path);
+    return resolveLocatedAdoption(root, index, path);
   }
   const ownership = await resolveBacklogOwnership({ checkout: root.checkout, identity: root.identity, path, store: root.store, index });
   return ownership.kind === "refused" ? ownership : { kind: "ownership", ownership };

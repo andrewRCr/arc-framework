@@ -16,7 +16,6 @@ import {
   type ArcLayoutAddress,
   ArchiveQuarterSchema,
   ArchiveSequenceSchema,
-  InFlightItemSchema,
   ProjectDocumentKindSchema,
   WorkUnitArtifactKindSchema,
   type WorkUnitArtifactKind,
@@ -34,12 +33,7 @@ export interface IdentifiedWorkUnitArtifact {
 export interface ActiveLayoutContext {
   readonly claim: Slug | null;
   readonly layoutActive: "nested" | "flat";
-  /** How the checkout's in-flight files were laid; omission reads them in their groups. */
-  readonly layoutInFlight?: InFlightLayout;
 }
-
-/** Whether other checkouts' work items lie in groups by kind or, laid before the grouping, directly under `in-flight/`. */
-export type InFlightLayout = "by-kind" | "ungrouped";
 
 const PROJECT_DOCUMENT_PATHS: ReadonlySet<string> = new Set(
   ProjectDocumentKindSchema.options.map((document) => resolveArcPath({ kind: "project-document", document })),
@@ -95,23 +89,16 @@ function candidatePlacements(directory: readonly string[], active?: ActiveLayout
 
 function activePlacements(directory: readonly string[], context?: ActiveLayoutContext): WorkUnitPlacement[] {
   if (directory[0] !== "active") return [];
-  if (directory[1] === "in-flight") return inFlightPlacements(directory, context?.layoutInFlight);
+  if (directory.length === 4 && directory[1] === "in-flight") {
+    const item = inFlightItemOfGroup(directory[2]);
+    return item === null ? [] : [{ kind: "active", scope: { kind: "project", location: { kind: "another", item } } }];
+  }
   if (context === undefined) return directory.length === 1 ? [{ kind: "active", scope: { kind: "project" } }] : [];
   if (context.claim === null) return [];
   const matches = context.layoutActive === "flat" ? directory.length === 1 : directory.length === 2 && directory[1] === "current";
   return matches ? [{ kind: "active", scope: { kind: "project", location: {
     kind: "own", claim: context.claim, layoutActive: context.layoutActive,
   } } }] : [];
-}
-
-/** Each in-flight placement a directory could name under the checkout's in-flight layout. */
-export function inFlightPlacements(directory: readonly string[], layout: InFlightLayout = "by-kind"): WorkUnitPlacement[] {
-  if (layout === "ungrouped") {
-    return directory.length !== 3 ? [] : InFlightItemSchema.options.map(item => ({ kind: "active" as const,
-      scope: { kind: "project" as const, location: { kind: "another" as const, item, ungrouped: true as const } } }));
-  }
-  const item = directory.length === 4 ? inFlightItemOfGroup(directory[2]) : null;
-  return item === null ? [] : [{ kind: "active", scope: { kind: "project", location: { kind: "another", item } } }];
 }
 
 /**

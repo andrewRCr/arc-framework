@@ -1,7 +1,7 @@
 /** Invert file addresses without assigning directory paths a fabricated owner. */
-import { identifyWorkUnitArtifactPath, identifyWorkUnitFileAddress, inFlightPlacements, type ActiveLayoutContext } from "./identification.js";
+import { identifyWorkUnitArtifactPath, identifyWorkUnitFileAddress, type ActiveLayoutContext } from "./identification.js";
 import { ArcLayoutAddressSchema, type ArcLayoutAddress } from "./schema.js";
-import { resolveArcPath } from "./projection.js";
+import { inFlightItemOfGroup, resolveArcPath } from "./projection.js";
 /** Caller-established work-item ownership and the checkout's own active coordinates. */
 export interface FileAddressContext {
   readonly active?: ActiveLayoutContext;
@@ -14,16 +14,8 @@ export interface FileAddressContext {
 export function identifyArcFileAddress(path: string, context: FileAddressContext = {}): ArcLayoutAddress | null {
   if (context.workItem !== undefined) return identifyWorkUnitFileAddress(path, context.workItem);
   const active = context.active;
-  const containers = activeContainers(path, active);
-  if (containers.length > 0) {
-    for (const container of containers) {
-      const address = identifyWorkUnitFileAddress(path, container);
-      if (address !== null) return address;
-    }
-    return null;
-  }
-  const completed = completedContainer(path);
-  if (completed !== null) return identifyWorkUnitFileAddress(path, completed);
+  const container = activeContainer(path, active) ?? completedContainer(path);
+  if (container !== null) return identifyWorkUnitFileAddress(path, container);
   const artifact = identifyWorkUnitArtifactPath(path, active);
   if (artifact !== null) return { kind: "work-unit-artifact", ...artifact };
   const guesses = [...internalFiles(path), ...userFiles(path), ...cohortFiles(path), ...completedErrands(path)];
@@ -45,25 +37,20 @@ function completedContainer(path: string): Extract<ArcLayoutAddress, { kind: "wo
     && path.startsWith(`${resolveArcPath(parsed.data)}/`) ? parsed.data : null;
 }
 
-/** The containers a path could lie in: one in the own folder, or in-flight one per kind its layout leaves open. */
-function activeContainers(path: string, active?: ActiveLayoutContext): Extract<ArcLayoutAddress, { kind: "work-unit-container" }>[] {
-  if (path.startsWith(".arc/active/in-flight/")) {
-    const segments = path.split("/");
-    const ungrouped = active?.layoutInFlight === "ungrouped";
-    const directory = segments.slice(0, ungrouped ? 4 : 5);
-    if (segments.length <= directory.length) return [];
-    return inFlightPlacements(directory.slice(1), active?.layoutInFlight).flatMap(placement => {
-      const parsed = ArcLayoutAddressSchema.safeParse({ kind: "work-unit-container", slug: directory.at(-1), placement });
-      return parsed.success && parsed.data.kind === "work-unit-container" ? [parsed.data] : [];
-    });
+function activeContainer(path: string, active?: ActiveLayoutContext): Extract<ArcLayoutAddress, { kind: "work-unit-container" }> | null {
+  const other = /^\.arc\/active\/in-flight\/([^/]+)\/([^/]+)\//u.exec(path);
+  if (other !== null) {
+    const item = inFlightItemOfGroup(other[1]);
+    const parsed = item === null ? null : ArcLayoutAddressSchema.safeParse({ kind: "work-unit-container", slug: other[2],
+      placement: { kind: "active", scope: { kind: "project", location: { kind: "another", item } } } });
+    return parsed?.success === true && parsed.data.kind === "work-unit-container" ? parsed.data : null;
   }
   const own = active?.claim === undefined || active.claim === null ? null : ArcLayoutAddressSchema.safeParse({
     kind: "work-unit-container", slug: active.claim,
-    placement: { kind: "active", scope: { kind: "project",
-      location: { kind: "own", claim: active.claim, layoutActive: active.layoutActive } } },
+    placement: { kind: "active", scope: { kind: "project", location: { kind: "own", ...active } } },
   });
-  if (own?.success && own.data.kind === "work-unit-container" && path.startsWith(`${resolveArcPath(own.data)}/`)) return [own.data];
-  return [];
+  if (own?.success && own.data.kind === "work-unit-container" && path.startsWith(`${resolveArcPath(own.data)}/`)) return own.data;
+  return null;
 }
 
 function completedErrands(path: string): unknown[] {

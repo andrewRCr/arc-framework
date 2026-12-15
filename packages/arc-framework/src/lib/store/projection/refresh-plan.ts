@@ -12,6 +12,7 @@ import type { ProjectionIndex } from "./index-schema.js";
 import type { ProjectionRootState } from "./process-state.js";
 import type { ProjectionSource } from "./record-source.js";
 import { markStoreRefusal } from "./refusal-mark.js";
+import { pausedOutOfView } from "./view-selection.js";
 import type { StoreResult } from "../refusal.js";
 
 /** Paths selected by deltas and by unsettled entries, with their logical source references. */
@@ -109,8 +110,9 @@ async function planChangedRecord(input: ProjectionRefreshPlanInput, plan: Projec
   const primary = located.result;
   const own = primary?.placement?.kind === "active" && isClaimedProjectionOwner(input.root, primary.reference.owner) ? primary.reference.owner : null;
   if (routedToOwnerRefresh(input, owners, own)) return false;
+  // A paused item stays out of the view even while the index still holds one of its records.
   const visible = primary !== null && Object.values(input.index.entries).some(entry => entry.kind === "record"
-    && sameOwner(entry.reference.owner, primary.reference.owner));
+    && sameOwner(entry.reference.owner, primary.reference.owner)) && !pausedOutOfView(input.root.view, primary);
   const path = projectionRecordPath(input.root, read.result, primary === null ? [] : [primary], own,
     { kind: "selected", references: visible ? [primary.reference] : [], missingPins: [] });
   if (path !== null) plan.paths.set(path, read.result.reference);

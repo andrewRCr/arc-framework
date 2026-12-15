@@ -5,7 +5,10 @@ import { afterEach, expect, it } from "vitest";
 import { createAdoptionFixture } from "../../../helpers/store/projection/adoption-fixture.js";
 import { makeMetaFixture } from "../../../helpers/meta-fixture.js";
 import { removeGitBackedDirs } from "../../../helpers/temp-repo.js";
-import { seed, success } from "../../../helpers/store/suite-tools.js";
+import { seed, success, update } from "../../../helpers/store/suite-tools.js";
+import { SlugSchema } from "../../../../src/lib/kernel/index.js";
+import { writeMetaPause } from "../../../../src/lib/store/kinds/meta/writers.js";
+import { projectionProcessState } from "../../../../src/lib/store/projection/process-state.js";
 import { OwnerIdentitySchema, recordReferences } from "../../../../src/lib/store/identity.js";
 import { startProjection, endProjection } from "../../../../src/lib/store/projection/engine.js";
 import { commitProjectionIndex, readProjectionIndex } from "../../../../src/lib/store/projection/index-file.js";
@@ -90,37 +93,65 @@ it.each([false, true])("moves another person's design unit and Errand into their
   expect(success(await h.f.store.version())).toBe(version);
 });
 
-it("saves the owner's unsaved edits and new files laid before the grouping, then moves them into their groups", async () => {
-  const h = await createAdoptionFixture({ placement: { kind: "active" }, ownLayout: "nested" }); directories.push(h.f.root);
-  const unit = async (name: string) => {
+/** Seed design units the identity owns, a notes record on the first, and an Errand it owns with its description. */
+async function seedOwnedWork(h: Awaited<ReturnType<typeof createAdoptionFixture>>, units: readonly string[]) {
+  const owners = [];
+  for (const name of units) {
     const owner = OwnerIdentitySchema.parse({ type: "work-item", name });
     await seed(h.f, recordReferences["work-item/meta"](owner), makeMetaFixture(name,
       { owner: "andrew", state: "Active", workClass: "Light", priority: "P1", currentWorkflow: "process-task-loop" }), { kind: "active" });
-    return owner;
-  };
-  const beta = await unit("beta"), collided = await unit("design-units");
-  const notes = await seed(h.f, recordReferences["work-item/notes"](beta), "Beta's notes.\n");
+    owners.push(owner);
+  }
+  const [first] = owners;
+  if (first === undefined) throw new Error("No unit to hold notes");
+  const notes = await seed(h.f, recordReferences["work-item/notes"](first), "Beta's notes.\n");
   const repair = OwnerIdentitySchema.parse({ type: "work-item", name: "repair" });
   await seed(h.f, recordReferences["work-item/record"](repair), serializeTransientIdentityRecord(TransientIdentityRecordSchema.parse({
     version: 3, kind: "errand", purpose: "errand", slug: "repair", claimId: "a".repeat(32), createdAt: "2026-01-01T00:00:00Z",
     updatedAt: "2026-01-01T00:00:00Z", owner: "andrew", intent: "Correct a bounded concern", branch: "chore/repair",
     origin: "description", originEntry: null, state: "open", savedHead: null, changeRequest: null })), { kind: "active" });
   const description = await seed(h.f, recordReferences["work-item/description"](repair), "Repair the bounded concern.\n", { kind: "active" });
+  return { owners, notes, description };
+}
+
+/** Append to a laid file as a person would, keeping the stamp it was laid with. */
+async function editLaid(root: string, path: string, added: string): Promise<void> {
+  const rendered = parseStampedFile(await readFile(join(root, path), "utf8"));
+  if (rendered.stamp === null) throw new Error("The view lacks a base stamp");
+  await chmod(join(root, path), 0o644);
+  await writeFile(join(root, path), renderStampedFile({ content: `${rendered.content}${added}`, stamp: rendered.stamp }));
+}
+
+it("refuses files left in the old folders, naming where each now belongs, and saves them once moved there", async () => {
+  const h = await createAdoptionFixture({ placement: { kind: "active" }, ownLayout: "nested" }); directories.push(h.f.root);
+  const { owners: [beta], notes, description } = await seedOwnedWork(h, ["beta"]);
+  if (beta === undefined) throw new Error("Missing beta");
   await h.f.ports.exec("git", ["config", "arc.inflightView", "all"], { cwd: h.f.root });
   const command = { checkout: h.f.root, store: h.f.store };
   const cycle = async () => { expect(await startProjection(command)).toMatchObject({ kind: "ready" }); await endProjection(command); };
   await cycle();
   await layUngrouped(h.f.root, h.projected.location);
-  const edit = async (path: string, added: string) => {
-    const rendered = parseStampedFile(await readFile(join(h.f.root, path), "utf8"));
-    if (rendered.stamp === null) throw new Error("The view lacks a base stamp");
-    await chmod(join(h.f.root, path), 0o644);
-    await writeFile(join(h.f.root, path), renderStampedFile({ content: `${rendered.content}${added}`, stamp: rendered.stamp }));
-  };
-  await edit(".arc/active/in-flight/beta/notes-beta.md", "An unsaved edit.\n");
-  await edit(".arc/active/in-flight/repair/errand-repair.md", "An unsaved description edit.\n");
-  await writeFile(join(h.f.root, ".arc/active/in-flight/beta/extra.txt"), "A new companion.\n");
-  await writeFile(join(h.f.root, ".arc/active/in-flight/design-units/beta/new.txt"), "A nested companion of the unit named design-units.\n");
+  const moves = [
+    [".arc/active/in-flight/beta/notes-beta.md", ".arc/active/in-flight/design-units/beta/notes-beta.md"],
+    [".arc/active/in-flight/repair/errand-repair.md", ".arc/active/in-flight/errands/repair/errand-repair.md"],
+    [".arc/active/in-flight/beta/extra.txt", ".arc/active/in-flight/design-units/beta/extra.txt"],
+  ] as const;
+  await editLaid(h.f.root, moves[0][0], "An unsaved edit.\n");
+  await editLaid(h.f.root, moves[1][0], "An unsaved description edit.\n");
+  await writeFile(join(h.f.root, moves[2][0]), "A new companion.\n");
+  const version = success(await h.f.store.version());
+
+  await cycle();
+
+  expect(success(await h.f.store.version())).toBe(version);
+  const reported = projectionProcessState().diagnostics;
+  for (const [from, to] of moves) {
+    expect(reported.find(diagnostic => diagnostic.path === from)?.mark.remedy.text).toBe(`Move it to \`${to}\`, then run the command again.`);
+  }
+  const disk = await readProjectionIndex(h.projected.location, true, { groups: "all" });
+  if (disk.kind !== "index") throw new Error("Missing re-laid index");
+  expect(disk.index.projectedUnder.layoutInFlight).toBe("by-kind");
+  for (const [from, to] of moves) await rename(join(h.f.root, from), join(h.f.root, to));
 
   await cycle();
 
@@ -131,21 +162,87 @@ it("saves the owner's unsaved edits and new files laid before the grouping, then
   expect(await read(notes.reference)).toBe("Beta's notes.\nAn unsaved edit.\n");
   expect(await read(description.reference)).toBe("Repair the bounded concern.\nAn unsaved description edit.\n");
   expect(await read(recordReferences["work-item/companion"](beta, "extra.txt"))).toBe("A new companion.\n");
-  expect(await read(recordReferences["work-item/companion"](collided, "beta/new.txt"))).toBe("A nested companion of the unit named design-units.\n");
-  expect(await read(recordReferences["work-item/companion"](beta, "new.txt"))).toBe("not-found");
-  for (const [path, content] of [
-    [".arc/active/in-flight/design-units/beta/notes-beta.md", "Beta's notes.\nAn unsaved edit.\n"],
-    [".arc/active/in-flight/errands/repair/errand-repair.md", "Repair the bounded concern.\nAn unsaved description edit.\n"],
-    [".arc/active/in-flight/design-units/beta/extra.txt", "A new companion.\n"],
-    [".arc/active/in-flight/design-units/design-units/beta/new.txt", "A nested companion of the unit named design-units.\n"],
-  ] as const) expect(parseStampedFile(await readFile(join(h.f.root, path), "utf8")).content).toBe(content);
-  for (const path of [".arc/active/in-flight/beta/notes-beta.md", ".arc/active/in-flight/beta/extra.txt",
-    ".arc/active/in-flight/repair/errand-repair.md", ".arc/active/in-flight/design-units/beta/new.txt"]) {
-    await expect(access(join(h.f.root, path))).rejects.toMatchObject({ code: "ENOENT" });
-  }
-  const disk = await readProjectionIndex(h.projected.location, true, { groups: "all" });
-  if (disk.kind !== "index") throw new Error("Missing re-laid index");
-  expect(disk.index.projectedUnder.layoutInFlight).toBe("by-kind");
-  expect(Object.entries(disk.index.entries).filter(([path, entry]) => path.startsWith(".arc/active/in-flight/")
+  for (const [from] of moves) await expect(access(join(h.f.root, from))).rejects.toMatchObject({ code: "ENOENT" });
+  const after = await readProjectionIndex(h.projected.location, true, { groups: "all" });
+  if (after.kind !== "index") throw new Error("Missing index after the moves");
+  expect(Object.entries(after.index.entries).filter(([path, entry]) => path.startsWith(".arc/active/in-flight/")
     && (!grouped.test(path) || entry.kind !== "record" || entry.pending === true))).toEqual([]);
+});
+
+it("saves an edit to a grouped file while the index still records the layout before the grouping", async () => {
+  const h = await createAdoptionFixture({ placement: { kind: "active" }, ownLayout: "nested" }); directories.push(h.f.root);
+  const { notes } = await seedOwnedWork(h, ["beta"]);
+  await h.f.ports.exec("git", ["config", "arc.inflightView", "all"], { cwd: h.f.root });
+  const command = { checkout: h.f.root, store: h.f.store };
+  const cycle = async () => { expect(await startProjection(command)).toMatchObject({ kind: "ready" }); await endProjection(command); };
+  await cycle();
+  // as when an arrival stayed blocked: the files lie in their groups, but the index has not acknowledged the grouping
+  const disk = await readProjectionIndex(h.projected.location, true, { groups: "all" });
+  if (disk.kind !== "index") throw new Error("Missing grouped index");
+  const projectedUnder = { ...disk.index.projectedUnder };
+  delete projectedUnder.layoutInFlight;
+  await commitProjectionIndex({ location: h.projected.location, checkout: h.f.root, index: { ...disk.index, projectedUnder } });
+  await editLaid(h.f.root, ".arc/active/in-flight/design-units/beta/notes-beta.md", "An edit in the group.\n");
+
+  await cycle();
+
+  expect(success(await h.f.store.read({ reference: notes.reference })).content).toBe("Beta's notes.\nAn edit in the group.\n");
+  const after = await readProjectionIndex(h.projected.location, true, { groups: "all" });
+  if (after.kind !== "index") throw new Error("Missing index after the save");
+  expect(after.index.projectedUnder.layoutInFlight).toBe("by-kind");
+});
+
+it("stops a checkout laid before the grouping that holds a unit named design-units until its projection is laid afresh", async () => {
+  const h = await createAdoptionFixture({ placement: { kind: "active" }, ownLayout: "nested" }); directories.push(h.f.root);
+  const { notes } = await seedOwnedWork(h, ["beta", "design-units"]);
+  await h.f.ports.exec("git", ["config", "arc.inflightView", "all"], { cwd: h.f.root });
+  const command = { checkout: h.f.root, store: h.f.store };
+  expect(await startProjection(command)).toMatchObject({ kind: "ready" }); await endProjection(command);
+  await layUngrouped(h.f.root, h.projected.location);
+  const edited = ".arc/active/in-flight/beta/notes-beta.md";
+  await editLaid(h.f.root, edited, "An unsaved edit.\n");
+  await writeFile(join(h.f.root, ".arc/active/in-flight/design-units/beta/new.txt"), "A nested companion of design-units.\n");
+  const version = success(await h.f.store.version());
+
+  expect(await startProjection(command)).toMatchObject({ kind: "refused", mark: { remedy: { text: expect.stringContaining("arc save --rebuild-projection") } } });
+  await endProjection(command);
+  expect(success(await h.f.store.version())).toBe(version);
+  await access(join(h.f.root, ".arc/active/in-flight/design-units/meta-design-units.md"));
+
+  const rebuild = { ...command, rebuildProjection: true };
+  expect(await startProjection(rebuild)).toMatchObject({ kind: "ready" }); await endProjection(rebuild);
+
+  expect(success(await h.f.store.version())).toBe(version);
+  expect(success(await h.f.store.read({ reference: notes.reference })).content).toBe(notes.content);
+  expect(parseStampedFile(await readFile(join(h.f.root, ".arc/active/in-flight/design-units/beta/notes-beta.md"), "utf8")).content)
+    .toBe(notes.content);
+  await access(join(h.f.root, ".arc/active/in-flight/design-units/design-units/meta-design-units.md"));
+  expect(await readFile(join(h.f.root, edited), "utf8")).toContain("An unsaved edit.\n");
+  const disk = await readProjectionIndex(h.projected.location, true, { groups: "all" });
+  if (disk.kind !== "index") throw new Error("Missing rebuilt index");
+  expect(disk.index.projectedUnder.layoutInFlight).toBe("by-kind");
+});
+
+it("keeps a paused, unpinned work item out of mine when a later change reaches one of its records", async () => {
+  const h = await createAdoptionFixture({ placement: { kind: "active" }, ownLayout: "nested" }); directories.push(h.f.root);
+  const { owners: [beta], notes } = await seedOwnedWork(h, ["beta"]);
+  if (beta === undefined) throw new Error("Missing beta");
+  const command = { checkout: h.f.root, store: h.f.store };
+  const cycle = async () => { expect(await startProjection(command)).toMatchObject({ kind: "ready" }); await endProjection(command); };
+  const laid = ".arc/active/in-flight/design-units/beta/notes-beta.md";
+  await cycle();
+  await access(join(h.f.root, laid));
+  const meta = success(await h.f.store.read({ reference: recordReferences["work-item/meta"](beta) }));
+  success(await h.f.store.write(update(h.f, meta, writeMetaPause(meta.content, { pausedBy: SlugSchema.parse("andrew"),
+    since: "2026-12-14T00:00:00Z", reason: "Waiting", waitsOn: null, resumeNotes: null, open: false }))));
+  await cycle();
+  await expect(access(join(h.f.root, laid))).rejects.toMatchObject({ code: "ENOENT" });
+  await writeFile(join(h.f.root, ".arc/active/in-flight/design-units/beta/new.txt"), "Saved while paused.\n");
+  await cycle();
+  const current = success(await h.f.store.read({ reference: notes.reference }));
+  success(await h.f.store.write(update(h.f, current, "Notes changed while paused.\n")));
+
+  await cycle();
+
+  await expect(access(join(h.f.root, laid))).rejects.toMatchObject({ code: "ENOENT" });
 });

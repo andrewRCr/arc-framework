@@ -23,6 +23,7 @@ import type { ProjectionResolution } from "./save-resolution.js";
 import { relockOpenedProjectionFiles } from "./save-relock.js";
 import type { ProjectionFileWriteObservation } from "./file-write-observation.js";
 import { hasUnfinishedArchiveRecording } from "./paths.js";
+import { ungroupedInFlightMark } from "./ungrouped-in-flight.js";
 
 /** Check walked files, using short-lived start observations only until any recovery mutates files or publishes. */
 export async function writeBackProjectionFiles(root: ProjectionRootState, initial: ProjectionIndex, files: readonly string[],
@@ -143,7 +144,7 @@ async function sendFile(root: ProjectionRootState, index: ProjectionIndex, reque
   index: ProjectionIndex; result: TakeInResult; installation: ProjectionFileWriteObservation["installation"]; rebuilt?: boolean;
 }> {
   const { path, entry } = request;
-  const denied = await root.rights?.(request);
+  const denied = ungroupedInFlightMark(index.entries, path) ?? await root.rights?.(request);
   if (denied !== undefined && denied !== null) {
     root.unsent.add(path);
     root.context.report?.({ path, copy: request.copy, mark: denied });

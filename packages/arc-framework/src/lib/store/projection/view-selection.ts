@@ -6,6 +6,7 @@ import type { ProjectionIndex, RefusedMark } from "./index-schema.js";
 import { indexLifecycleRecords, listLifecycleIndex, type LifecycleIndexOutcome } from "../lifecycle-index.js";
 import { markStoreRefusal } from "./refusal-mark.js";
 import { deserializeTransientIdentityRecord } from "../../errand/identity-record.js";
+import { readLifecycleMetaFields } from "../lifecycle-write.js";
 import type { ListingDiagnostic, StoreRecord } from "../read.js";
 
 /** Desired view inputs, kept separately from the index's last-projected settings. */
@@ -51,6 +52,20 @@ export async function selectProjectionView(input: ProjectionViewSelectionInput):
   if (scope !== undefined) return { kind: "selected", references, missingPins: [] };
   const names = new Set(inventory.items.map(item => item.reference.owner.name));
   return { kind: "selected", references, missingPins: input.view.pins.filter(pin => !names.has(pin)) };
+}
+
+/**
+ * Whether the view leaves a work item out for being paused, read from its primary record alone, so a refresh that
+ * places one of its records keeps to the same rule as a full selection.
+ */
+export function pausedOutOfView(view: ProjectionIndex["projectedUnder"]["view"], primary: StoreRecord): boolean {
+  if (view.mode === "all" || view.pins.includes(primary.reference.owner.name)) return false;
+  if (primary.reference.kind === "work-item/record") {
+    const decoded = deserializeTransientIdentityRecord(primary.content, primary.reference.owner.name);
+    return decoded.kind === "valid" && decoded.record.state === "paused";
+  }
+  const fields = readLifecycleMetaFields(primary);
+  return fields.status === "ok" && fields.result.pause !== null;
 }
 
 /** `all` and pins select a paused item too; `mine` and `cohort` leave it out. */

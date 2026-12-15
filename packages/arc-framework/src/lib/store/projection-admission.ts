@@ -46,7 +46,6 @@ export const ProjectionAdmissionSchema = z.strictObject({
   selection: z.discriminatedUnion("kind", [z.strictObject({ kind: z.literal("indexed"), reference: exactReference }),
     z.strictObject({ kind: z.literal("unindexed") })]),
   local: z.strictObject({ path, source: z.enum(["file", "aside"]), layoutActive: z.enum(["nested", "flat"]),
-    layoutInFlight: z.enum(["by-kind", "ungrouped"]).optional(),
     viewInFlight: z.strictObject({ mode: z.enum(["mine", "cohort", "all"]), pins: z.array(SlugSchema) }),
     claim: SlugSchema.nullable(), marker: marker.nullable(),
     indexedMetadata: z.array(z.strictObject({ path, reference: exactReference })),

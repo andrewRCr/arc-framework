@@ -266,18 +266,3 @@ it.each([
 ])("leaves %s, outside its kind's in-flight group, unidentified", path => {
   expect(identifyArcFileAddress(path)).toBeNull();
 });
-
-it("reads in-flight files laid before the grouping only for a checkout laid that way", () => {
-  const ungrouped = { active: { claim: null, layoutActive: "nested", layoutInFlight: "ungrouped" } } as const;
-  const placement = (item: "design-unit" | "errand") => ({ kind: "active", scope: { kind: "project", location: { kind: "another", item, ungrouped: true } } });
-  expect(identifyArcFileAddress(".arc/active/in-flight/beta/notes-beta.md", ungrouped))
-    .toEqual({ kind: "work-unit-artifact", slug: "beta", artifact: "notes", placement: placement("design-unit") });
-  expect(identifyArcFileAddress(".arc/active/in-flight/fix-it/errand-fix-it.md", ungrouped))
-    .toEqual({ kind: "errand-description", slug: "fix-it", placement: placement("errand") });
-  expect(identifyArcFileAddress(".arc/active/in-flight/design-units/beta/new.txt", ungrouped))
-    .toEqual({ kind: "work-unit-companion", slug: "design-units", key: "beta/new.txt", placement: placement("design-unit") });
-  expect(identifyArcFileAddress(".arc/active/in-flight/design-units/beta/notes-beta.md", ungrouped)?.kind).toBe("work-unit-companion");
-  expect(identifyArcFileAddress(".arc/active/in-flight/beta/notes-beta.md")).toBeNull();
-  expect(identifyArcFileAddress(".arc/active/current/extra.txt", { active: { ...ungrouped.active, claim: SlugSchema.parse("alpha") } }))
-    .toMatchObject({ kind: "work-unit-companion", slug: "alpha", key: "extra.txt" });
-});

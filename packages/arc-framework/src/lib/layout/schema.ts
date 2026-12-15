@@ -100,12 +100,8 @@ export type OwnActiveLocation = z.infer<typeof OwnActiveLocationSchema>;
 export const InFlightItemSchema = z.enum(["design-unit", "errand"]);
 /** The kind of work item another checkout holds. */
 export type InFlightItem = z.infer<typeof InFlightItemSchema>;
-/**
- * Another checkout's in-flight work item, in the group for its kind. `ungrouped` places it directly under `in-flight/`,
- * where a checkout laid before the grouping still holds it until its next command re-lays it.
- */
-export const AnotherActiveLocationSchema = z.strictObject({ kind: z.literal("another"), item: InFlightItemSchema,
-  ungrouped: z.literal(true).optional() });
+/** Another checkout's in-flight work item, in the group for its kind. */
+export const AnotherActiveLocationSchema = z.strictObject({ kind: z.literal("another"), item: InFlightItemSchema });
 /** Coordinates of another checkout's in-flight work item. */
 export type AnotherActiveLocation = z.infer<typeof AnotherActiveLocationSchema>;
 const ProjectWorkUnitActiveScopeSchema = ProjectActiveScopeSchema.extend({
