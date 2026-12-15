@@ -226,6 +226,32 @@ merge base and build commits. The verification run and the landing's run are mar
   adversarial pass. Six evidence advances, all accepted: two in each Errand case, one in the design unit's local and
   one in its hosted case. No missing kind and no layout issue.
 
+### The merge check over this clone: the verification run (2026-12-15)
+
+- **Invocation**, from the branch checkout's root at 6:45 am CT, head `984953f440`, merge base `fc21567024`:
+  `node --import tsx packages/arc-framework/.scratch/cross-build/merge-check.ts --output
+  <runs>/captures/7.3-verification/merge-check.json`, with the default control `sensitive-change-set`.
+- **Verdict: incomplete (exit 2)**, for the two records under "Could not read"; every other input was read.
+- **Control:** `sensitive-change-set`, found in six places in the live work refs `9c5e23f4` and `cf71d44e`: four
+  evidence records' `responsePolicyRequest` reasons and two local outcomes' `requirement.reasons`.
+- **Read:** 178 live work refs, with 333 other refs skipped (301 work history, 14 cohort, 9 cohort history, 5 archive,
+  2 project, 1 temporary, 1 personal); 11 review records in the live refs, 9 decoded, which is every review record
+  they hold besides 53 adversarial passes; 13 saved checkpoints and 283 in-flight records, all decoded.
+- **Found: two saved frontline steps**, each `settlementPlan.actions[1]`, a `review-response` with a frontline source,
+  in two saved checkpoints of work item `00551c03` in the identity root's `.internal/integration-checkpoints`, written
+  on 2026-12-03 at 3:56 and 4:15 pm CT. Both fix heads, `218a287354` and `ef3de63aeb`, reached `main` through #1433
+  (`cutover-documentation`), merged that day, and no store ref names the work item. Nothing else was found: no
+  frontline finding or approved response, no token with a frontline part, no competing roots without a selector and no
+  `frontline-inactive`; no skip-only token was there to pass.
+- **Could not read:** two local outcomes in `cf71d44e`, `review/outcome-local-575fbfb2…` and
+  `review/outcome-local-d19844b4…`, refused with `local.receipt: Unrecognized key: "disclosure"`, a member a newer
+  build writes; both builds refuse them in the comparison too. Their raw bytes name neither `frontline` nor
+  `coderabbit-cli`.
+- **Only at `origin`:** `refs/arc/work/4e3fa14a-392c-42b0-86c6-dbf6095df833`, the Errand merged as #1530 on
+  2026-12-15; the listing returned 507 refs.
+- **Leftovers on disk:** 15 frontline run and 15 frontline lane-progress in-flight records; 702 files in `evidence`,
+  1,393 in `operations` and 581 in `retired`.
+
 ## Mentions of the lane left in source and tests
 
 At `984953f440` (2026-12-14), every file under `packages/arc-framework/src` and `__tests__` that mentions
