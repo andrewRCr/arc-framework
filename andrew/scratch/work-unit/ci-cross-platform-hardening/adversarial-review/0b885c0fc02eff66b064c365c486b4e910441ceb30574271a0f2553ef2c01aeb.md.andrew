@@ -1,0 +1,119 @@
+findings:
+  - title: The hosted-run rule drops required evidence on a partial rerun
+    severity: major
+    locus: review-input/notes-after.md § Reading a hosted run and § Landing run, and review-input/tasks-after.md Tasks 2.2 and 5.7.a–b
+    evidence: >-
+      The new rule reads archives from the latest run attempt. Task 2.2 explicitly uses earlier records for
+      shards that were left alone, including when only the check job was retried. The shard action at
+      .github/actions/full-portability-shard/action.yml:64–69 and the named-file job at
+      .github/workflows/ci.yml:1057–1064 name artifacts for the attempt when each job ran.
+      The checkout port in packages/arc-framework/src/scripts/portability-verdict.ts:216–225 exposes job history
+      by attempt. A check-only retry modeled over the supplied archive names found zero shards by latest run
+      attempt and all 23 by job execution attempt.
+    rationale: >-
+      The cause is treating the run attempt as the artifact attempt of every job. A green retry can leave the
+      landing reader without the shard records needed to inspect every prepared-copy hook. Use the latest run
+      attempt to bound the read, locate each required artifact by its job's latest execution, and retain earlier
+      records where spec § 4 requires them. This costs a job-history and artifact lookup. Observed movement
+      requires a fresh read. Missing required evidence holds the action until it is available or a replacement
+      run finishes. Partial-rerun frequency is unmeasured.
+    fails: New failure and propagation of decision C against Success Criterion 1 and the first-list and proving-run rules.
+
+  - title: The raised-limit proof can outlive the timeout that qualified it
+    severity: major
+    locus: review-input/notes-after.md § Fix evidence steps 3–4 and § Reading a hosted run, and review-input/spec-after.md § 2
+    evidence: >-
+      Step 4 requires a timeout in the normal proving run and a pass on a separate raised-limit branch. It
+      directs the reader to refresh the pass and leaves the normal run's role in the final recheck implicit.
+      Both attempts can be read through the job and artifact coordinates in
+      packages/arc-framework/src/scripts/portability-verdict.ts:61–76,216–223 and
+      .github/workflows/ci.yml:1057–1064. The Windows reports for runs 48270535003 and 48514273673 show the same
+      operational-only candidate-lineage case yielding an ordinary error and a first-error time limit in separate
+      executions.
+    rationale: >-
+      The cause is refreshing the positive report while leaving the exception's eligibility evidence implicit.
+      A normal run rerun during approval can now show an ordinary failure while the raised run still shows a
+      pass. Refresh both inputs at the removal boundary and reconsider the exception on observed movement. That
+      costs one extra metadata read per raised-limit proof, plus a wait and fresh proof read when an attempt changes.
+      The supplied evidence does not measure proving-run rerun frequency.
+    fails: Closure of round 4 item 2 and propagation of the attempt rule through spec § 2's removal exception.
+
+  - title: The later-only classifier row can pass while the summary names the wrong error
+    severity: major
+    locus: review-input/tasks-after.md Task 2.3, error-table assertions
+    evidence: >-
+      The new row covers text matching only the later error. Task 2.3 requires the verdict and how the case
+      counts. Spec § 2 matches each error independently, and § 4 requires the summary to name every red error.
+      Windows shard 6 of run 48514273673 records a publication-spine.e2e candidate assertion followed by a
+      prepared-copy removal failure. review-probes/fc5-classifier.mjs shows that a matcher which always marks the
+      first error covered when exactly one of two ordinary errors matches produces the right verdict and counts
+      in all four coverage rows. It reports the covered removal and suppresses the uncovered assertion in the
+      later-only row.
+    rationale: >-
+      The cause is asserting the category and count without identifying the uncovered error. Task 5.6.c checks
+      that identity for first-only coverage, which the faulty matcher also passes. Require the later-only row to
+      identify the red error and the error the entry covers, so the summary points to the failure the reader needs
+      to fix or list.
+    fails: Closure of round 4 item 5 and completeness of the classification proof under Goal 2.
+
+  - title: The writer proof leaves an early exit with open streams uncovered
+    severity: major
+    locus: review-input/tasks-after.md Tasks 1.2 and 1.3.a, and review-input/spec-after.md § 4 first-terminal-reason rule
+    evidence: >-
+      startRefWriter takes the exit outcome on close in
+      packages/arc-framework/__tests__/helpers/store/ref-process.ts:20–35. startProjectionWriter likewise waits
+      on close in projection-process.ts:31–40,93. review-probes/fc5-ref-writer.mjs exercised the source writer's
+      listeners and timer with a fixture child. The writer parsed a report and the child exited zero, then the
+      writer rejected for timeout while an inherited stderr pipe remained open. Task 1.2 names its own sites and
+      Task 1.3.c for the open-output rule. Task 1.3.a asks for an early exit and ordinary settlement.
+    rationale: >-
+      The cause is proving an ordinary close without exercising the race between stream closure and the deadline.
+      Swapping the writer's timer error class passes ordinary early-exit tests while misclassifying an exit whose
+      streams stay open. A misclassified failed exit can be excused as a time-limit case under D9. Apply the
+      bounded settlement rule to both writers and prove it with a completed report or acknowledged close and a
+      pipe that stays open past the deadline.
+    fails: Propagation of the early-exit rule and completeness of the writer proof under Success Criterion 2.
+
+  - title: D8 still selects an Errand runner using work the Errand must hand off
+    severity: major
+    locus: review-input/spec-after.md § 8, Re-measure, Per-file Errands and Who runs them
+    evidence: >-
+      Re-measure diagnoses causes before assigning file sets. Section 8 moves a diagnosed product defect and
+      its entries to a capture and limits the Errand to test changes. The revised D8 still assigns guidance.ARC
+      a set according to a fix that changes concurrent-write handling. The test in
+      packages/arc-framework/__tests__/integration/store-ref-push-listing.test.ts:36–77 supplies its own lock
+      budgets and coordinates two writers. Windows shard 14 of run 48270535003 records both 500 ms lock refusals.
+      Production code retakes a grown lock set in capturePushListing at
+      packages/arc-framework/src/lib/store/ref/push-listing.ts:19–30.
+    rationale: >-
+      The cause is using one routing condition for the fixture set and the product defect. If re-measure
+      diagnoses a production locking defect, one reader can assign guidance.ARC the file set because the
+      failure needs a locking fix. Another can route the defect to its capture first and give Codex any remaining
+      fixture work. Specify the guidance assignment at diagnosis and whether the concurrent-write exception
+      follows the product capture through ranking.
+    fails: Closure of round 4 item 6 and the D8 ownership boundary under Goal 4.
+
+  - title: The first-list limit omits a nightly completing after the final read
+    severity: minor
+    locus: review-input/notes-after.md § Reading a hosted run, Its limit, and review-input/tasks-after.md Task 3.3.d
+    evidence: >-
+      Task 3.3.d rebuilds the selection if a newer complete nightly appears at the recheck. The shared limit
+      mentions only reruns. .github/workflows/full-portability.yml:3–8 runs on a daily schedule and accepts
+      on-demand dispatches. The checkout port in
+      packages/arc-framework/src/scripts/portability-verdict.ts:224–225 obtains completed run IDs separately from
+      the attempt read. The supplied archives all bear attempt 1 and contain no histories for estimating rerun frequency.
+    rationale: >-
+      The cause is describing a moving set of runs solely as a moving attempt within one run. A run that
+      completes between the last query and the commit can displace a selected night and change list membership.
+      The overlap frequency is unmeasured. An explicit selection cutoff or coordination of completions with the
+      commit would close that window. This is a correction for the plan and build because Task 3.3.d already
+      rebuilds on observable newer completions.
+    fails: Behavioral grounding and completeness of decision C's stated limit.
+
+withstood:
+  - The kept archives now require both the latest-three selection and an unchanged first attempt. Each supplied run has 14 Windows and 9 macOS shard reports bearing attempt 1.
+  - The hook-manager deadline change calls for stderr already captured by the deadline. The process probe observed those bytes before stream closure, and execa exposes stderr directly while its final result waits for exit and stream settlement.
+  - Task 1.3.a now preserves ordinary clean writer outcomes, including the ref writer's parsed result and the projection writer's acknowledged close. Spec § 4 removes the stale E2E helper count.
+  - The final-head landing instructions retain a fresh measurement after head movement and a fresh attempt read before merge calls, including checkpoint retries. The separate hosted verification dispatch remains required.
+
+verdict: Andrew, the round 5 changes resolved part of the prior findings and leave gaps in hosted-run evidence, test proof, and runner assignment. Independent runner at fold scope on 2e79aaaa37. No session files loaded.
