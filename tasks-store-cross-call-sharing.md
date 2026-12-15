@@ -760,7 +760,7 @@ pass their bounds on Linux, macOS and Windows.
       `storeFanOutMedianBound` and fails on a platform with none; `tenFileFanOut` still sets the notice.
     - ADR-047 states Linux's 1,897 ms beside the bar's 750 ms.
 
-### `[ ]` **6.R2 Share each size's fixture copy across the timed commands — § 1.2, § 1.6**
+### `[x]` **6.R2 Share each size's fixture copy across the timed commands — § 1.2, § 1.6**
 
 - _Goal:_ The timed command cases stop copying, settling and deleting a whole fixture for each command, which takes most
   of the hosted Windows timing job, and each command still starts on the state a fresh copy gives.
