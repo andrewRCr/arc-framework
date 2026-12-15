@@ -603,13 +603,13 @@ error, a dropped token part, or a test of these.
   holding work in progress or history stay readable.
 
     - `[ ]` **6.5.a The removal ADR**
-        - Next free number, `Proposed`: the lane goes and nothing replaces it, the lane field keeps one written value,
-          and leftover frontline work stops with one shared error and is checked for at the merge (§§ 1, 6, 11), with
-          § Alternatives & Rationale's alternatives and what these choices cost.
+        - `adr-046-remove-the-frontline-review-lane.md`, `Proposed`: what goes and that nothing replaces it, the lane
+          field's one written value, the shared error and its remedy, and the merge check, with the alternatives and
+          the accepted losses as Consequences.
 
     - `[ ]` **6.5.b The rule's sentence**
-        - `DEV-RULES.PROJECT` § Engineering Standards gains the sentence of § 10 beside the rule that development
-          state is cleared rather than migrated.
+        - `DEV-RULES.PROJECT` § Engineering Standards: stored records that hold work in progress or history are not the
+          development state cleared rather than migrated, and stay readable across builds (ADR-045).
 
 ### `[ ]` **6.6 Prove the shipped content and source are free of the lane** — validate exit criterion at segment scope
 
