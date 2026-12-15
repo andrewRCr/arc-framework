@@ -73,3 +73,18 @@
 - _Captured during:_ `project-manager.ARC`, planning `projection-write-back`'s start before `storage-ref-hardening`
   lands, 2026-11-03 (Owner's suggestion).
 
+### `[ ]` **Add a verb that moves a started work unit's dependency edge**
+- _Shapes:_ `§ D1 — An edge holds one of the dependent's gates`
+- _Created:_ `2026-12-15`
+- _Id:_ `0a1c57e2`
+- _Routed from:_ personal (andrew) § Work Unit
+
+- _Observation:_ friction, factual. No `arc` verb changes `Depends On` on a work unit that has already started, so
+  when planning re-orders a started unit behind another, the edge can only be changed by editing the meta by hand,
+  which the meta-file timing rule reserves for ceremony steps.
+
+- _Approach:_ a verb that sets or clears a dependency edge on a started unit, with the same checks the stub verbs run.
+
+- _Captured during:_ `review-orchestration-right-sizing`'s draft-design, 2026-12-08 (its edge to
+  `frontline-lane-removal`).
+
