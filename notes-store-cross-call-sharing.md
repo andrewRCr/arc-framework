@@ -2565,6 +2565,26 @@ once each on it, and walked the copy after each. Times in seconds:
   therefore copies Git's state (outside `.git/objects/`) and each checkout's `.arc/system/.local/`, and links the rest.
   The projection's change detection compares inode, size and time, which a relinked file keeps.
 
+**A reset copy against a fresh one.** One throwaway run on each runner prepared a shared 2,000-unit copy, ran
+`arc agenda session-init` and `arc status --session-init` on it, then reset it before each command below; a fresh copy
+of the same template ran beside it. Each command took a warm-up on both, then 11 pairs in alternating order. Medians in
+ms, then the median of the pairs' differences (shared minus fresh):
+
+| Command                               | m4 mini Linux: shared, fresh | Difference | desktop Windows: shared, fresh | Difference |
+| ------------------------------------- | ---------------------------: | ---------: | -----------------------------: | ---------: |
+| `arc status --session-handoff --json` |                 1,593, 1,600 |         −6 |                   3,509, 3,412 |        107 |
+| `arc status --json`                   |                 1,322, 1,319 |          4 |                   2,555, 2,524 |         34 |
+| `arc status --project --json`         |                 1,713, 1,710 |         12 |                   3,396, 3,396 |         56 |
+| `arc locus`                           |                 1,540, 1,544 |          9 |                   3,019, 2,991 |         34 |
+
+- A reset took 3.2 s on Linux and about 17 s on Windows; preparing the shared copy with its snapshot took 94 s on Linux
+  (75 s for a fresh copy) and 779 s on Windows (597 s).
+- On Windows the shared copy ran 1 to 3% slower in its pairs. The fresh copy was prepared last and may sit warmer in the
+  file cache; the difference is a tenth of the bounds' third and of the spread between hosted runs.
+- An earlier run of the whole command group on the desktop's Windows, without pairs, put four 2,000-unit commands 35 to
+  83% over the desktop's fresh-copy medians in § Phase 6's command timings, and the later ones within 3 to 16%. The
+  paired run's medians match that table's, so that run met load on the desktop, not the shared copy.
+
 ## A1 — The fan-out's bound (2026-12-11)
 
 **Finding.** Tasks 1.5.a and 1.6 fail the timing file on a ten-file fan-out median over `tenFileFanOut` and run it on
