@@ -51,7 +51,9 @@ _Mode:_ `slice` through Phase 3 — closes on a branch whole-suite run read end 
 ### `[ ]` **1.2 Hand back `TestTimeLimitError` from the process helpers — D9**
 
 - _Goal:_ When a process helper's own limit ends a process, its caller receives a `TestTimeLimitError` carrying the
-  helper's message, unless the caller asked for a time-limit result because the limit is what its test checks.
+  helper's message, unless the caller asked for a time-limit result because the limit is what its test checks. A
+  process that exited before the limit, its output still held open past it, hands back that exit as it does today,
+  here and at every site Task 1.3.c moves.
 
 - _Note:_ This changes only what the sites hand back; `test-suite-contention-hardening` owns their limit values.
 
@@ -59,8 +61,7 @@ _Mode:_ `slice` through Phase 3 — closes on a branch whole-suite run read end 
         - New class in `__tests__/helpers/` that sets `name` to `TestTimeLimitError`, the name the record keeps and
           the check (Task 2.3) matches.
         - Sites: `runCli` (`helpers/run-cli.ts`), `runScript` (`helpers/run-script.ts`). They return the exit result
-          as today; at their limit they reject with the class, unless the process exited first: an exit before the
-          limit, with output still held open past it, returns that exit.
+          as today and reject with the class at their limit.
         - Build `test-first` (one behavior at a time):
             - each site rejects with `TestTimeLimitError` at its limit, keeping its message, with `name` set
             - an exit before the limit whose output stays open past it returns that exit
@@ -70,10 +71,16 @@ _Mode:_ `slice` through Phase 3 — closes on a branch whole-suite run read end 
           limit into a `timedOut: true` result today, and `runArcAnchored` into exit code 1. Each rejects with the
           class instead, unless its caller asks for the time-limit result through an explicit option; only
           `anchored-sequence.e2e` asks.
+        - `runArcWithStdin` throws a plain `Error` at its limit today.
+        - `runWithIgnoredInput`, which `runArcWithStdoutPipe` and the anchored calls run through on macOS and the
+          anchored calls on Windows, waits for `close`, so a child that exits before the limit while its output stays
+          open past it rejects with `ETIMEDOUT` today; it hands back that exit.
         - `runShell` in `e2e/release-commit.e2e.test.ts`, which throws a plain `Error` today; its own test asserts
           the message, which the class keeps.
         - Build `test-first` (one behavior at a time):
             - each site rejects with `TestTimeLimitError` at its limit
+            - an exit before the limit whose output stays open past it hands back that exit, through
+              `runWithIgnoredInput` included
             - a caller that asks receives the time-limit result, and `anchored-sequence.e2e`'s assertions on it
               still run
 
@@ -110,13 +117,15 @@ _Mode:_ `slice` through Phase 3 — closes on a branch whole-suite run read end 
           stays a failure.
         - An execa call with `reject: false` throws the class when its result reports `timedOut`, in place of the exit
           code or raw result it returns or throws today: `helpers/focused-vitest-fixture.ts`,
-          `helpers/ci-build-fixture.ts`, `helpers/test-cost-native-fixture.ts`, `fixtures/checks/hook-manager.ts`.
+          `helpers/ci-build-fixture.ts`, `helpers/test-cost-native-fixture.ts`, `fixtures/checks/hook-manager.ts`. An
+          exit before the limit hands back that exit, as Task 1.2's Goal states: execa races its timeout against the
+          exit and every output stream, so `timedOut` alone does not show the limit ended the process.
         - `runGateChild` (`helpers/gate-qualification/run.ts`) keeps returning its sample to the stalled-controller
           trial in `gate-qualification.test.ts`, which checks `processExit.timedOut`: that trial asks for the
           time-limit result.
         - Build `test-first` (one behavior at a time):
-            - an execa site's limit throws `TestTimeLimitError`, told apart from an ordinary nonzero exit and from a
-              launch failure
+            - an execa site's limit throws `TestTimeLimitError`, told apart from an ordinary nonzero exit, from an exit
+              before the limit whose output stays open past it, and from a launch failure
 
 ## **Phase 2:** The known-failures list and the check
 
@@ -133,8 +142,8 @@ records before any workflow runs it.
       `text`); `text` is required for a capture's entry and every `suite` or `file` entry, and entries sharing a
       task differ in `text`, each then required.
     - Parse and validate in a module under `src/lib/` that the check reuses; the unit test reads the repository's
-      file. Confirm with `npm pack --dry-run --json --workspace @arc-framework/cli` that the file stays out of the
-      package.
+      file. Confirm with `npm pack --dry-run --json --ignore-scripts --workspace @arc-framework/cli` that the file
+      stays out of the package.
     - `cause` accepts `per-file`, an eight-hex capture ID, and, while this unit is open, the nine shared-fix slugs
       of spec § 6.
     - _Retired in:_ Phase 5
@@ -187,6 +196,7 @@ records before any workflow runs it.
           error after its tests pass
         - red: a listed test whose error lacks the entry's `text`
         - red: a listed test whose `text` covers its first error but not a later one
+        - red: an unlisted test whose first error is ordinary and whose later error is a limit
         - red: a suite error, and a file error, with no entry
         - red: a listed name two collected tests in one file share, named in the summary
         - red: an unhandled error, and a runner error, a passing run's failed lease release included
@@ -226,8 +236,8 @@ shard, and its check job reads them against the first list and posts the summary
 
 ### `[ ]` **3.1 Run the check after the shards in both workflows — D9**
 
-- _Goal:_ Every `full-portability.yml` run and every `ci.yml` run with `run_full_portability_pair` ends in a check job
-  that reads its own run, and the workflow contract tests pin it.
+- _Goal:_ Every `full-portability.yml` run, and every `ci.yml` run with `run_full_portability_pair` and without
+  `portability_timing_only`, ends in a check job that reads its own run, and the workflow contract tests pin it.
 
 - _Note:_ `store-cross-call-sharing` also edits these workflows' timing jobs; whichever lands second merges.
 
@@ -246,9 +256,9 @@ shard, and its check job reads them against the first list and posts the summary
           `gh run download` serve an in-progress run's archives; Task 3.5's run exercises it.
 
     - `[ ]` **3.1.c Add the check job to `ci.yml`'s measurement path**
-        - Follows `measure-full-portability` under that job's own condition, so a dispatch that also sets
-          `portability_timing_only` runs no check; outside `ci_ok`. The contract test pins a dispatch setting both
-          inputs.
+        - Needs `measure-full-portability` and runs on `!cancelled()` together with that job's input condition, so a
+          failed shard still gets its check and a dispatch that also sets `portability_timing_only` runs none; outside
+          `ci_ok`. The contract test pins both halves: the status function, and a dispatch setting both inputs.
 
 ### `[ ]` **3.2 Read shard archives by file name in `portability-verdict` — D9**
 
@@ -258,10 +268,13 @@ shard, and its check job reads them against the first list and posts the summary
     - `downloadReports` already reads each archive's report by its file name, and `readNightly` already skips a
       cancelled nightly's archives; both stay. An archive without its report fails the whole read today, in
       `downloadReports`'s `readFileSync`.
+    - Each shard's latest archive decides, so after a partial rerun a shard that did not rerun is read from its
+      earlier attempt.
     - Build `test-first` (one behavior at a time):
         - a report read by name beside a record
-        - a platform whose latest attempt has a shard archive without its report leaves every case on that platform
-          unattributed with that reason, read beside a healthy shard and an earlier attempt's report
+        - a shard whose latest archive has no report leaves every case on its platform unattributed with that reason,
+          read beside a healthy shard and the shard's own earlier report
+        - the same holds in a nightly where another shard reran, the shard's latest archive in the earlier attempt
 
 ### `[ ]` **3.3 Build the first list from the three latest nightlies — D9**
 
@@ -293,6 +306,8 @@ shard, and its check job reads them against the first list and posts the summary
     - `[ ]` **3.3.d Write and validate the list**
         - Write it through Task 2.1's validator and run its unit test. No nightly before this unit lands carries a
           record, so the list's first read through the check is the branch run in Task 3.5.
+        - Before the commit, read the run IDs of the three latest complete nightlies again; a newer complete nightly
+          rebuilds the selection from the new three (Task 3.3.a), keeping the renames and causes that still apply.
 
 ### `[ ]` **3.4 Record what a nightly's result means — D9**
 
@@ -517,13 +532,15 @@ teardown hook at its time limit.
           copy cleanly; the diagnosis is open.
 
     - `[ ]` **5.6.c Report every root's failed removal**
-        - A teardown removing several roots, where one can be a prepared copy, waits for every removal and throws one
-          error whose message or `cause` chain, which the record keeps, carries every failure. Sites:
-          `removeGitBackedDirs` (`helpers/temp-repo.ts`), which throws only the first failure, and the `Promise.all`
-          teardowns in `delivery-position-suite` (its `afterAll` and `afterEach`), `candidate-lineage-suite`,
-          `prepared-repository.test.ts`, `command-input-no-input.e2e` and `errand.e2e`, plus any the sweep finds.
+        - A teardown removing several roots, where one can be a prepared copy, waits for every removal and throws an
+          `AggregateError` of every failure, which Vitest records as separate errors on the task, so one entry's `text`
+          never covers two failures. Sites: `removeGitBackedDirs` (`helpers/temp-repo.ts`), which throws only the
+          first failure, and the `Promise.all` teardowns in `delivery-position-suite` (its `afterAll` and
+          `afterEach`), `candidate-lineage-suite`, `prepared-repository.test.ts`, `command-input-no-input.e2e` and
+          `errand.e2e`, plus any the sweep finds.
         - Build `test-first` (one behavior at a time):
-            - two roots' removals fail, the prepared copy's second, and the thrown error carries both failures
+            - two roots' removals fail, the prepared copy's second, and the record holds both as separate errors on
+              the task
 
 ### `[ ]` **5.7 Land the whole-suite run at the head — D1**
 
@@ -542,10 +559,11 @@ teardown hook at its time limit.
           entry still matches its trace, else move the entry to `per-file`; apply § 2's one-more-run rule to a listed
           case that timed out in its proving run; confirm no failed prepared-copy removal follows a time limit and no
           prepared-copy teardown hook reaches its limit.
-        - A hook time limit on a test, in a file that creates or removes a prepared copy in a hook, is told apart by
-          the hook's line in the stack its shard's JSON report prints; a suite's or file's hook, which that report
-          does not hold, is read against its source, and one that cannot be told apart holds the landing as a
-          teardown limit.
+        - For each file that creates or removes a prepared copy in a hook, read every error its tasks record in the
+          landing records, not only the summary: a hook time limit at any position counts, one after a listed ordinary
+          error included. A test's hook limit is told apart by the hook's line in the stack its shard's JSON report
+          prints; a suite's or file's hook, which that report does not hold, is read against its source; one that
+          cannot be told apart holds the landing as a teardown limit.
         - Remove the shared-fix slugs from the list's accepted causes, retiring Task 2.1's allowance.
 
     - `[ ]` **5.7.c Run again at the new head**
@@ -554,11 +572,14 @@ teardown hook at its time limit.
 
 ### `[ ]` **5.8 Read the landing run** — validate exit criterion at segment scope
 
-- _Goal:_ The landing run's ID, head and check summary show the exit criterion met at the pull request's head.
+- _Goal:_ The landing run's ID, head, check summary and Task 5.7.b's reading of every prepared-copy hook show the exit
+  criterion met at the pull request's head.
 
-- _Note:_ A later change to code, tests, workflows or the list, such as a review fix or a base merge, takes a new run
-  at the head that merges, read before the merge is authorized; see `notes-ci-cross-platform-hardening.md` § Landing
-  run.
+- _Note:_ Every later commit, the review copy that verification adds and integration removes included, takes a new
+  run at the head that merges, read before the merge is authorized; see `notes-ci-cross-platform-hardening.md`
+  § Landing run.
+
+    - The phase report names the run as Phase 5's platform feedback, in place of the named-file dispatch.
 
 ## **Phase 6:** Verification
 
