@@ -107,7 +107,7 @@ export function projectionWorkUnitPlacement(root: Pick<ProjectionRootState, "cla
   }
   const owned = own !== null && sameOwner(primary.reference.owner, own) && root.claim === primary.reference.owner.name;
   return { kind: "active", scope: { kind: "project", location: owned
-    ? { kind: "own", claim: primary.reference.owner.name, layoutActive: root.layoutActive } : { kind: "another" } } };
+    ? { kind: "own", claim: primary.reference.owner.name, layoutActive: root.layoutActive } : { kind: "another", item: "design-unit" } } };
 }
 
 
@@ -162,7 +162,8 @@ function errandPath(root: ProjectionRootState, record: StoreRecord, primary: Sto
   const logical = ErrandReadPlacementSchema.parse(primary.placement);
   const owned = own !== null && sameOwner(primary.reference.owner, own);
   const placement = logical.kind === "completed" ? logical : { kind: "active" as const, scope: { kind: "project" as const,
-    location: owned ? { kind: "own" as const, claim: primary.reference.owner.name, layoutActive: root.layoutActive } : { kind: "another" as const } } };
+    location: owned ? { kind: "own" as const, claim: primary.reference.owner.name, layoutActive: root.layoutActive }
+      : { kind: "another" as const, item: "errand" as const } } };
   if (record.reference.kind === "work-item/description") return resolveArcPath({ kind: "errand-description", slug: primary.reference.owner.name, placement });
   return placement.kind === "active" && record.reference.kind === "work-item/inbound"
     ? resolveArcPath({ kind: "work-unit-inbound", slug: primary.reference.owner.name, placement }) : null;

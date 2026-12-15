@@ -748,7 +748,7 @@ async function projectedFixture() {
     { match: { prefix: ["ls-files"] }, responses: [() => ({ stdout: Buffer.from(paths.join("\0") + (paths.length ? "\0" : "")) })] },
   ]).exec;
   result.io.readProjectedSelection = () => Promise.resolve({ status: "ok", paths: [
-    ".arc/active/current/meta-unit.md", ".arc/active/in-flight/other/notes-other.md",
+    ".arc/active/current/meta-unit.md", ".arc/active/in-flight/design-units/other/notes-other.md",
   ] });
   result.io.execute = (command, _cwd, content) => Promise.resolve({ started: true, exitCode: 0,
     output: JSON.stringify({ command, content: content ?? null }) });
@@ -777,7 +777,7 @@ it("executes projected paths every time without pass or runtime evidence", async
     const result = await runDeclaredRequest(root, io, { form: { kind: "run", ids: ["selected"] } });
     expect(result).toMatchObject({ exitCode: 0, kind: "result", result: { checks: [{ outcome: "passed",
       record: { status: "not-recordable" }, output: JSON.stringify({ executions: run, command: ["selected",
-        "../.arc/active/current/meta-unit.md", "../.arc/active/in-flight/other/notes-other.md"] }) }] } });
+        "../.arc/active/current/meta-unit.md", "../.arc/active/in-flight/design-units/other/notes-other.md"] }) }] } });
   }
 });
 
@@ -825,5 +825,5 @@ it("runs projected files against their live content when staged and worktree tre
   const result = await runDeclaredRequest(root, io, { form: { kind: "run", ids: ["selected"] }, scope: { kind: "staged" } });
   expect(result).toMatchObject({ kind: "result", exitCode: 0, result: { checks: [{ outcome: "passed",
     output: JSON.stringify({ command: ["selected", "../.arc/active/current/meta-unit.md",
-      "../.arc/active/in-flight/other/notes-other.md"], content: null }) }] } });
+      "../.arc/active/in-flight/design-units/other/notes-other.md"], content: null }) }] } });
 });

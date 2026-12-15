@@ -17,7 +17,7 @@ import { useInRepoStore } from "../helpers/in-repo-store-override.js";
 
 const repositories: string[] = [];
 const changedPath = ".arc/active/current/notes-unit.md";
-const otherPath = ".arc/active/in-flight/other/notes-other.md";
+const otherPath = ".arc/active/in-flight/design-units/other/notes-other.md";
 const context = makeInteractionContext({ noInput: true, machineReadable: true });
 afterEach(async () => { vi.unstubAllEnvs(); await removeGitBackedDirs(repositories.splice(0)); });
 

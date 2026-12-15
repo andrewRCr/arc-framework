@@ -12,7 +12,7 @@ export {
 } from "./identification.js";
 export { materializeArcPath } from "./materialization.js";
 export { LAYOUT_SCHEMA_IDS, createLayoutRegistry } from "./registry.js";
-export { resolveArcPath } from "./projection.js";
+export { inFlightItemOfGroup, projectInFlightGroup, resolveArcPath } from "./projection.js";
 export { resolveWorkUnitSpecExportPath } from "./work-unit-export.js";
 export {
   PROJECTED_LIFECYCLE_PATTERNS,
@@ -35,6 +35,7 @@ export {
   ArcPlacementTierSchema,
   ArchiveQuarterSchema,
   ArchiveSequenceSchema,
+  InFlightItemSchema,
   ProcedureFamilySchema,
   ProjectDocumentKindSchema,
   TemplateOutputPathSchema,
@@ -54,4 +55,6 @@ export type {
   WorkUnitArtifactKind,
   WorkUnitPlacement,
   OwnActiveLocation,
+  AnotherActiveLocation,
+  InFlightItem,
 } from "./schema.js";

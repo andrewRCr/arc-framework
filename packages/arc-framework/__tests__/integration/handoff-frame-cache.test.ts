@@ -36,7 +36,7 @@ it("retains the selected handoff subject while paths follow marker changes", asy
   const replaced = await replaceWorktreeMarkerGeneration(cwd, created.bytes, { ...marker, createdFor: boundWorkUnitSubject(advanced) });
   expect(replaced.kind).toBe("replaced");
   expect((await probes.derivedLocusState("andrew")).active?.subject.key).toBe("current");
-  expect(await probes.sessionNotesPath()).toBe(join(cwd, ".arc", "active", "in-flight", "current", "meta-current.md"));
+  expect(await probes.sessionNotesPath()).toBe(join(cwd, ".arc", "active", "in-flight", "design-units", "current", "meta-current.md"));
   expect(await probes.restateCandidates()).toMatchObject({ baselineSignal: "baseline-unknown" });
   const fresh = createHandoffProbes(context, settings);
   expect((await fresh.derivedLocusState("andrew")).active?.subject.key).toBe("advanced");

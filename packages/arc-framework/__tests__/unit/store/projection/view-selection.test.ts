@@ -6,12 +6,21 @@ import { createLifecycleHarness, lifecycleSuccess } from "../../../helpers/store
 import { OwnerIdentitySchema, recordReferences } from "../../../../src/lib/store/identity.js";
 import { TransientIdentityRecordSchema, serializeTransientIdentityRecord } from "../../../../src/lib/errand/identity-record.js";
 import { ListingOutcomeSchema } from "../../../../src/lib/store/read.js";
+import { renderMetaFile } from "../../../../src/lib/store/kinds/meta/writers.js";
+import { writeMetaPause } from "../../../../src/lib/store/kinds/meta/section-writer.js";
 
-async function seedErrand(h: ReturnType<typeof createLifecycleHarness>, name: string, owner: string) {
+async function seedPausedUnit(h: ReturnType<typeof createLifecycleHarness>, name: string, owner: string, cohort?: string) {
+  const content = writeMetaPause(renderMetaFile(name, { state: "Active", owner, workClass: "Light", currentWorkflow: "process-task-loop",
+    ...cohort === undefined ? {} : { cohort } }), { pausedBy: SlugSchema.parse(owner), since: "2026-01-01T00:00:00Z",
+    reason: "Waiting for a decision", waitsOn: null, resumeNotes: null, open: false });
+  return h.seed(recordReferences["work-item/meta"](OwnerIdentitySchema.parse({ type: "work-item", name })), content, { kind: "active" });
+}
+
+async function seedErrand(h: ReturnType<typeof createLifecycleHarness>, name: string, owner: string, paused = false) {
   const record = TransientIdentityRecordSchema.parse({ version: 3, kind: "errand", purpose: "errand", slug: name,
     claimId: "a".repeat(32), createdAt: "2026-01-01T00:00:00Z", updatedAt: "2026-01-01T00:00:00Z",
     owner, intent: "Correct a bounded concern", branch: `chore/${name}`, origin: "description", originEntry: null,
-    state: "open", savedHead: null, changeRequest: null });
+    ...paused ? { state: "paused", savedHead: "b".repeat(40) } : { state: "open", savedHead: null }, changeRequest: null });
   return h.seed(recordReferences["work-item/record"](OwnerIdentitySchema.parse({ type: "work-item", name })),
     serializeTransientIdentityRecord(record), { kind: "active" });
 }
@@ -154,4 +163,20 @@ it("reads the whole inventory under the cohort view even when given a scope", as
       view: { mode: "cohort", pins: [] }, scope: [own] })).toEqual({ kind: "selected", references: [peer.reference], missingPins: [] });
     expect(list).toHaveBeenCalled();
   } finally { list.mockRestore(); }
+});
+
+it.each(["mine", "cohort", "all", "pinned"] as const)("leaves paused design units and Errands out of %s unless that view keeps them", async mode => {
+  const h = createLifecycleHarness();
+  await h.seed(recordReferences["cohort/document"](OwnerIdentitySchema.parse({ type: "cohort", name: "core" })),
+    "# Cohort: core\n\n**Parent:** [none]\n\n**Purpose:** Coordinate work.\n");
+  const own = await h.seedMeta("alpha", { owner: "andrew", cohort: "core" });
+  const running = await h.seedMeta("beta", { owner: "andrew", cohort: "core" });
+  const paused = await seedPausedUnit(h, "gamma", "andrew", "core");
+  const open = await seedErrand(h, "repair-open", "andrew"), held = await seedErrand(h, "repair-held", "andrew", true);
+  const pins = mode === "pinned" ? [SlugSchema.parse("gamma"), SlugSchema.parse("repair-held")] : [];
+  const expected = mode === "all" || mode === "pinned"
+    ? [running.reference, paused.reference, held.reference, open.reference]
+    : mode === "mine" ? [running.reference, open.reference] : [running.reference];
+  expect(await selectProjectionView({ store: h.store, identity: SlugSchema.parse("andrew"), own: own.reference.owner,
+    view: { mode: mode === "pinned" ? "mine" : mode, pins } })).toEqual({ kind: "selected", references: expected, missingPins: [] });
 });

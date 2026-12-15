@@ -658,7 +658,7 @@ it.each(["claimed-missing", "unclaimed-unusable"] as const)("materializes %s at 
   }
   expect(await startProjection({ checkout: target.checkout, store: target.h.store })).toMatchObject({ kind: "ready" });
   const path = scenario === "claimed-missing" ? ".arc/active/current/meta-work-item-one.md"
-    : ".arc/active/in-flight/work-item-one/meta-work-item-one.md";
+    : ".arc/active/in-flight/design-units/work-item-one/meta-work-item-one.md";
   expect(parseStampedFile(await readFile(join(target.checkout, path), "utf8")).content).toBe(target.primary.content);
   expect(await readProjectionIndex(target.location, true)).toMatchObject({ kind: "index" });
 });
@@ -831,8 +831,10 @@ it.each(["mine", "cohort", "all"])("isolates a spawned worktree's current files 
     .toBe(record.content);
   const selected = mode === "all" ? ["owned-peer", "cohort-peer", "pinned-peer", "outside-peer"]
     : [mode === "mine" ? "owned-peer" : "cohort-peer", "pinned-peer"];
-  expect((await readdir(inFlight)).sort()).toEqual(selected.sort());
-  for (const name of selected) expect((await readdir(join(inFlight, name))).sort()).toEqual([`meta-${name}.md`, `notes-${name}.md`]);
+  expect(await readdir(inFlight)).toEqual(["design-units"]);
+  const units = join(inFlight, "design-units");
+  expect((await readdir(units)).sort()).toEqual(selected.sort());
+  for (const name of selected) expect((await readdir(join(units, name))).sort()).toEqual([`meta-${name}.md`, `notes-${name}.md`]);
 });
 
 
@@ -847,7 +849,7 @@ it("reports diagnostic-only records while materializing the healthy records retu
   await materialize(target, { source });
   expect(projectionProcessState().diagnostics.some(each => each.mark.reason === listing.diagnostics[0]?.condition)).toBe(true);
   await expect(readFile(join(target.checkout, ".arc/active/current/notes-work-item-one.md"))).rejects.toMatchObject({ code: "ENOENT" });
-  expect(parseStampedFile(await readFile(join(target.checkout, ".arc/active/in-flight/healthy/meta-healthy.md"), "utf8")).content).toBe(healthy.content);
+  expect(parseStampedFile(await readFile(join(target.checkout, ".arc/active/in-flight/design-units/healthy/meta-healthy.md"), "utf8")).content).toBe(healthy.content);
   expect(parseStampedFile(await readFile(join(target.checkout, ".arc/active/current/meta-work-item-one.md"), "utf8")).content).toBe(target.primary.content);
 });
 
@@ -873,7 +875,7 @@ it("shares one holder roster while rendering several work units entirely from it
     return exec(command, args, options);
   } };
   await materialize(target);
-  for (const name of ["second", "third"]) expect(await readFile(join(target.checkout, `.arc/active/in-flight/${name}/meta-${name}.md`), "utf8")).toContain("DO NOT EDIT");
+  for (const name of ["second", "third"]) expect(await readFile(join(target.checkout, `.arc/active/in-flight/design-units/${name}/meta-${name}.md`), "utf8")).toContain("DO NOT EDIT");
   expect({ metaReads, rosters }).toEqual({ metaReads: 0, rosters: 1 });
 });
 
@@ -1130,7 +1132,7 @@ it("moves a spawned checkout's files for a work unit archived since its index's 
   const first = await materialize(target);
   if (first.status !== "done") throw new Error("Materialization did not run");
   const laid = pathsOf(first.value.index, "second");
-  expect(laid).toEqual([".arc/active/in-flight/second/meta-second.md", ".arc/active/in-flight/second/tasks-second.md"]);
+  expect(laid).toEqual([".arc/active/in-flight/design-units/second/meta-second.md", ".arc/active/in-flight/design-units/second/tasks-second.md"]);
   success(await target.h.store.write({ action: "put", reference: second.reference, expected: second.version, content: second.content,
     placement: { kind: "completed", quarter: ArchiveQuarterSchema.parse("2026-q4") }, provenance: { verb: "archive", lifecycleAction: "archive" } }));
   const version = success(await target.h.store.version());
@@ -1155,8 +1157,8 @@ it("reprojects a spawned checkout's usable index when its claim changed since it
   expect(index.projectedUnder).toMatchObject({ claim: "second" });
   expect(pathsOf(index, "second")).toEqual([".arc/active/current/meta-second.md", ".arc/active/current/tasks-second.md"]);
   const former = pathsOf(index, "work-item-one");
-  expect(former).toContain(".arc/active/in-flight/work-item-one/meta-work-item-one.md");
-  expect(former.every(path => path.startsWith(".arc/active/in-flight/work-item-one/"))).toBe(true);
+  expect(former).toContain(".arc/active/in-flight/design-units/work-item-one/meta-work-item-one.md");
+  expect(former.every(path => path.startsWith(".arc/active/in-flight/design-units/work-item-one/"))).toBe(true);
   await expect(access(join(target.checkout, ".arc/active/current/notes-work-item-one.md"))).rejects.toMatchObject({ code: "ENOENT" });
   await access(join(target.checkout, ".arc/active/current/meta-second.md"));
 });

@@ -6,6 +6,7 @@ import type { ProjectionIndex, RefusedMark } from "./index-schema.js";
 import { indexLifecycleRecords, listLifecycleIndex, type LifecycleIndexOutcome } from "../lifecycle-index.js";
 import { markStoreRefusal } from "./refusal-mark.js";
 import { deserializeTransientIdentityRecord } from "../../errand/identity-record.js";
+import { readLifecycleMetaFields } from "../lifecycle-write.js";
 import type { ListingDiagnostic, StoreRecord } from "../read.js";
 
 /** Desired view inputs, kept separately from the index's last-projected settings. */
@@ -31,6 +32,7 @@ interface ViewCandidate {
   readonly reference: RecordReference;
   readonly owner: string | null;
   readonly cohort: string | null;
+  readonly paused: boolean;
 }
 type ViewInventory = { readonly kind: "complete"; readonly items: readonly ViewCandidate[] }
   | { readonly kind: "unavailable"; readonly diagnostics: readonly RefusedMark[]; readonly items: readonly ViewCandidate[] };
@@ -52,8 +54,24 @@ export async function selectProjectionView(input: ProjectionViewSelectionInput):
   return { kind: "selected", references, missingPins: input.view.pins.filter(pin => !names.has(pin)) };
 }
 
+/**
+ * Whether the view leaves a work item out for being paused, read from its primary record alone, so a refresh that
+ * places one of its records keeps to the same rule as a full selection.
+ */
+export function pausedOutOfView(view: ProjectionIndex["projectedUnder"]["view"], primary: StoreRecord): boolean {
+  if (view.mode === "all" || view.pins.includes(primary.reference.owner.name)) return false;
+  if (primary.reference.kind === "work-item/record") {
+    const decoded = deserializeTransientIdentityRecord(primary.content, primary.reference.owner.name);
+    return decoded.kind === "valid" && decoded.record.state === "paused";
+  }
+  const fields = readLifecycleMetaFields(primary);
+  return fields.status === "ok" && fields.result.pause !== null;
+}
+
+/** `all` and pins select a paused item too; `mine` and `cohort` leave it out. */
 function matchesView(item: ViewCandidate, input: ProjectionViewSelectionInput, cohort: string | null, pins: ReadonlySet<string>): boolean {
   if (input.view.mode === "all" || pins.has(item.reference.owner.name)) return true;
+  if (item.paused) return false;
   return input.view.mode === "cohort" ? cohort !== null && item.cohort === cohort : item.owner === input.identity;
 }
 
@@ -93,7 +111,8 @@ function unitInventory(result: LifecycleIndexOutcome): ViewInventory {
   if (result.status === "absent") return { kind: "complete", items: [] };
   if (result.status === "unreadable") return { kind: "unavailable", diagnostics: [{ reason: result.condition, remedy: result.remedy }], items: [] };
   const diagnostics = listingProblems(result);
-  const items = result.index.entries().map(entry => ({ reference: entry.reference, owner: entry.fields.owner, cohort: entry.fields.cohort }));
+  const items = result.index.entries().map(entry => ({ reference: entry.reference, owner: entry.fields.owner, cohort: entry.fields.cohort,
+    paused: entry.fields.pause !== null }));
   return diagnostics.length > 0 ? { kind: "unavailable", diagnostics, items } : { kind: "complete", items };
 }
 
@@ -117,7 +136,7 @@ function errandInventory(records: readonly StoreRecord[], problems: readonly Ref
       continue;
     }
     if (decoded.record.kind !== "errand" || decoded.record.purpose !== "errand") continue;
-    items.push({ reference: record.reference, owner: decoded.record.owner ?? null, cohort: null });
+    items.push({ reference: record.reference, owner: decoded.record.owner ?? null, cohort: null, paused: decoded.record.state === "paused" });
   }
   return diagnostics.length > 0 ? { kind: "unavailable", diagnostics, items } : { kind: "complete", items };
 }

@@ -220,8 +220,9 @@ out of band during planning and use the stored planning artifacts to ground the 
 
 `arc.inflightView` controls which other in-flight work items a checkout projects. The default, `mine`, shows other
 items owned by the current identity. `cohort` selects the current design unit's exact cohort, and `all` selects every
-other in-flight item. Set `arc.inflightPin` entries for specific slugs. These settings govern projected files.
-Use `arc view --for <slug>` to inspect an available record outside the projected selection.
+other in-flight item; `mine` and `cohort` leave out paused items. Set `arc.inflightPin` entries for specific slugs,
+paused or not. These settings govern projected files. Use `arc view --for <slug>` to inspect an available record
+outside the projected selection.
 
 ---
 

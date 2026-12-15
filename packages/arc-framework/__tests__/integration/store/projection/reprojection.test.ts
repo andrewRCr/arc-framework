@@ -61,7 +61,7 @@ it("retries a partial A to B to A claim cycle even when the retained tuple compa
   await h.claim(h.primary);
   for (let retry = 0; retry < 3; retry += 1) await h.cycle();
   expect(await readFile(join(h.f.root, ".arc/active/current/shared.txt"), "utf8")).toBe("Alpha's unstamped bytes.\n");
-  expect(await readFile(join(h.f.root, ".arc/active/in-flight/beta/shared.txt"), "utf8")).toBe("Beta's unstamped bytes.\n");
+  expect(await readFile(join(h.f.root, ".arc/active/in-flight/design-units/beta/shared.txt"), "utf8")).toBe("Beta's unstamped bytes.\n");
   const final = await h.disk();
   expect(final.projectedUnder.claim).toBe("alpha");
   expect(final.reprojectionPending).toBeUndefined();

@@ -500,9 +500,9 @@ stay.
 
 Movable `.arc/` records — every work-item and cohort record: a design unit's `draft-*`, `spec-*`, `tasks-*`, `meta-*`,
 and companions, an Errand's records, and `cohort-*` — are project-internal. Each one's path varies by lifecycle and by
-checkout (`active/current/`, `active/in-flight/<slug>/`, `completed/`); personal records and the project inbox keep one
-path. Except for the commit-pinned link to the design document in a pull request's diff, shipped or published content
-cannot reference movable records. Apply these rules to local references:
+checkout (`active/current/`, `active/in-flight/design-units/<slug>/` or `errands/<slug>/`, `completed/`); personal
+records and the project inbox keep one path. Except for the commit-pinned link to the design document in a pull
+request's diff, shipped or published content cannot reference movable records. Apply these rules to local references:
 
 - **To a movable record:** backticked filename only — no Markdown links, no paths — from anywhere. For tasks,
   include the task ID + task-list filename: "Task X.Y - `tasks-name.md`".

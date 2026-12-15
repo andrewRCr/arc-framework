@@ -119,7 +119,7 @@ describe("the command's projected-root walk", () => {
     const completed = await seed(h, h.reference("work-item/meta", "completed"), makeMetaFixture("work-item-completed", {
       state: "Shipped", owner: "andrew", workClass: "Light", priority: "P1", currentWorkflow: null }),
     { kind: "completed", quarter: ArchiveQuarterSchema.parse("2026-q4") });
-    const paths = [".arc/active/in-flight/work-item-active/notes-work-item-active.md",
+    const paths = [".arc/active/in-flight/design-units/work-item-active/notes-work-item-active.md",
       ".arc/backlog/planned/work-item-backlog/notes-work-item-backlog.md", ".arc/user/andrew/scratch/three.md",
       ".arc/completed/2026-q4/01_work-item-completed/notes-work-item-completed.md"];
     const personal = { ...h.reference("personal/document"), key: "scratch/three.md" };

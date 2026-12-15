@@ -38,7 +38,7 @@ it("restores the cached claim after a failed spawn removal puts its original mar
     { match: ["rev-parse", "--verify", "HEAD"], responses: [{ stdout: head }] },
     { match: ["symbolic-ref", "--quiet", "HEAD"], responses: [{ stdout: branch }] },
     { match: ["worktree", "remove", root], responses: [async () => {
-      expect(await workItemArtifactPath(root, "demo", "meta", { kind: "active" }, null)).toBe(".arc/active/in-flight/demo/meta-demo.md");
+      expect(await workItemArtifactPath(root, "demo", "meta", { kind: "active" }, null)).toBe(".arc/active/in-flight/design-units/demo/meta-demo.md");
       return { failure: { exitCode: 1, stderr: "Checkout could not be removed" } };
     }] },
   ]);

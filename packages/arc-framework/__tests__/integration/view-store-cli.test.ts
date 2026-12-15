@@ -92,7 +92,7 @@ it("keeps integration's paired-design presence check sensitive to a missing decl
   expect(step).toMatch(/every declared spec file[\s\S]*both[\s\S]*-prd\.md` and `spec-\{name\}-rfc\.md`/u);
   expect(step).toMatch(/missing or unreadable[\s\S]*stop and name[\s\S]*repeat this check/u);
 
-  const metaPath = join(f.cwd, ".arc/active/in-flight/layered/meta-layered.md");
+  const metaPath = join(f.cwd, ".arc/active/in-flight/design-units/layered/meta-layered.md");
   const folder = dirname(metaPath);
   await mkdir(folder, { recursive: true });
   await writeFile(metaPath, writeMetaDesign(meta.content, names));

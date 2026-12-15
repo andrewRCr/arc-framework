@@ -204,9 +204,9 @@ step."
 
 Use lowercase, hyphenated, functional directory names. Backlog projections use a slug directory beneath the
 tier and any cohort path. Completed work projects beneath `completed/<quarter>/<sequence>_<slug>/`. The default
-nested layout puts the checkout's own item under `active/current/` and selected peers under
-`active/in-flight/<slug>/`. The `flat` setting puts the checkout's own item directly in `active/`. See
-[State Storage][state-storage] for projection and layout.
+nested layout puts the checkout's own item under `active/current/` and selected peers under `active/in-flight/`,
+grouped by kind in `design-units/<slug>/` and `errands/<slug>/`. The `flat` setting puts the checkout's own item
+directly in `active/`. See [State Storage][state-storage] for projection and layout.
 
 Spawned planning starts detached at the base tip. Activation establishes the work branch. Branch type prefixes
 such as `feat/`, `fix/`, and `chore/` follow the [branch-format method][branch-format-method]. See
