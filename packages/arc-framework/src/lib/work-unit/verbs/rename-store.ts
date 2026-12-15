@@ -137,10 +137,10 @@ interface RenameRuntime { cwd: string; checkout?: StoreRenameCheckoutReceipt; re
 async function persistRename(ctx: StoreRenameContext, subject: StoreRenameSubject, target: string, holder: string | null,
   branch: BranchRename | undefined, state: RenameRuntime): Promise<Extract<RunRenameResult, { status: "rejected" }> | undefined> {
   if (subject.resuming) {
-    // a landed move settles while its checkout still holds the recorded branch, so a refusal precedes any branch or
-    // record change and a catch-up never renames the branch the settlement checks
+    const settlement = holder === null ? [] : [settlementStep(ctx, subject, target, holder, state)];
+    if (branch?.catchUp) return persistCatchUp(ctx, subject, branch, state, settlement);
     if (holder !== null) await settleCheckoutMove(ctx, subject, target, holder, state);
-    return branch?.catchUp ? persistCatchUp(ctx, subject, branch, state) : undefined;
+    return undefined;
   }
   const prepared = await prepareStoreRename(ctx.store, subject, target,
     branch === undefined ? undefined : { prior: branch.prior, next: branch.next, checkoutHere: branch.checkoutHere });
@@ -157,6 +157,22 @@ async function persistRename(ctx: StoreRenameContext, subject: StoreRenameSubjec
   state.report = prepared.result.report;
   return undefined;
 }
+/** settling a landed move is the first step of a replay's catch-up, taken while the checkout still holds the recorded
+ * branch, so the catch-up never renames the branch the settlement checks and a refused write rolls both back */
+function settlementStep(ctx: StoreRenameContext, subject: StoreRenameSubject, target: string, holder: string,
+  state: RenameRuntime): LifecycleGitStep {
+  let receipt: StoreRenameCheckoutReceipt | null | undefined;
+  return { name: "checkout-move-settlement", retryCommand: ["arc", "rename", subject.operand, target],
+    run: async () => {
+      receipt = await ctx.settleCheckoutMove?.({ checkoutPath: holder, sourceSlug: subject.originName, targetSlug: target });
+      if (receipt !== null && receipt !== undefined) state.checkout = receipt;
+    },
+    rollback: async () => {
+      if (receipt === null || receipt === undefined) return;
+      await receipt.rollback();
+      state.checkout = undefined;
+    } };
+}
 /** A replay finishes a self-rename whose deferred checkout move has since landed; the record is already renamed. */
 async function settleCheckoutMove(ctx: StoreRenameContext, subject: StoreRenameSubject, target: string, holder: string,
   state: RenameRuntime): Promise<void> {
@@ -164,10 +180,10 @@ async function settleCheckoutMove(ctx: StoreRenameContext, subject: StoreRenameS
   if (receipt !== null && receipt !== undefined) state.checkout = receipt;
 }
 async function persistCatchUp(ctx: StoreRenameContext, subject: StoreRenameSubject, branch: BranchRename,
-  state: RenameRuntime): Promise<Extract<RunRenameResult, { status: "rejected" }> | undefined> {
+  state: RenameRuntime, settlement: readonly LifecycleGitStep[]): Promise<Extract<RunRenameResult, { status: "rejected" }> | undefined> {
   const primary = subject.primary, links = mergeLifecycleLinks(primary.links, { branches: [branch.next] }, { branches: [branch.prior] });
   const written = await sequenceLifecycleWrite({ side: "before",
-    steps: [localBranchStep(ctx, branch, ["arc", "rename", subject.operand, primary.reference.owner.name])],
+    steps: [...settlement, localBranchStep(ctx, branch, ["arc", "rename", subject.operand, primary.reference.owner.name])],
     write: () => batchLifecycleWrites(ctx.store, [recordPut(primary, { links, content: followRenamedBranch(primary, primary.content, branch) })],
       { verb: "rename", lifecycleAction: "rename" }, observeRecords([primary])) });
   const failure = persistenceFailure(written);

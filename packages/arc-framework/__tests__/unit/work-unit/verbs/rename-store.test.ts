@@ -343,7 +343,7 @@ it("refuses a replay's landed move before catching up a branch or writing the re
   const condition = "Checkout move settlement refused: the checkout holds branch 'feat/other', not the recorded branch 'feat/source'";
 
   expect(await runStoreRename({ ...holder, settleCheckoutMove: async () => { throw new Error(condition); } },
-    { operand: "source", targetSlug: "target" })).toMatchObject({ status: "rejected", reason: condition });
+    { operand: "source", targetSlug: "target" })).toMatchObject({ status: "rejected", reason: expect.stringContaining(condition) });
   expect(h.refs).toEqual(new Set(["feat/source"]));
   expect(h.git.calls.slice(calls).some((call) => call.args[0] === "branch")).toBe(false);
   expect(lifecycleSuccess(await h.store.history({ reference: h.primary.reference }))).toEqual(history);
@@ -356,6 +356,20 @@ it("settles a replay's landed move while its checkout still holds the recorded b
     { operand: "source", targetSlug: "target" })).toMatchObject({ status: "renamed" });
   expect(heldAtSettlement).toEqual([["feat/source"]]);
   expect(h.refs).toEqual(new Set(["feat/target"]));
+});
+it("rolls a replay's settlement back with its branch catch-up when the record write is refused", async () => {
+  const { h, holder, history } = await landedCatchUp();
+  const undone: string[][] = [];
+  h.store.batch = async () => ({ status: "refused", refusal: { code: "version-conflict", class: "recoverable",
+    records: [h.primary.reference], condition: "The record changed.", remedy: { text: "Retry the rename." } } });
+
+  expect(await runStoreRename({ ...holder, settleCheckoutMove: async () => ({
+    report: { checkout: { kind: "renamed" as const, checkoutPath: "/holder/target", markerGeneration: "settled" } },
+    rollback: async () => { undone.push([...h.refs]); },
+  }) }, { operand: "source", targetSlug: "target" })).toMatchObject({ status: "rejected", refusal: { code: "version-conflict" } });
+  expect(undone).toEqual([["feat/source"]]);
+  expect(h.refs).toEqual(new Set(["feat/source"]));
+  expect(lifecycleSuccess(await h.store.history({ reference: h.primary.reference }))).toEqual(history);
 });
 it("a refused batch never reverses a local branch that this invocation found already renamed", async () => {
   const h = await branchFixture(); h.refs.delete("feat/source"); h.refs.add("feat/target");
