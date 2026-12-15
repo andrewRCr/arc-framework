@@ -1,6 +1,7 @@
 import { expect, it } from "vitest";
 import {
-  compareStoreLatencyCounts, storeLatencyBounds, storeLatencyMedianBound, unmeasuredStoreLatencyCountRows,
+  compareStoreLatencyCounts, storeFanOutMedianBound, storeLatencyBounds, storeLatencyMedianBound,
+  unmeasuredStoreLatencyCountRows,
   type StoreLatencyBounds, type StoreLatencyRun,
 } from "../../../../../src/lib/store/projection/latency-bounds.js";
 import { decodeKey } from "../../../../../src/lib/store/diagnostics.js";
@@ -178,4 +179,14 @@ it("reads no time bound where the table sets none", () => {
   expect(storeLatencyMedianBound(location, "linux", timed)).toBe(5);
   expect(storeLatencyMedianBound(location, "freebsd", timed)).toBeUndefined();
   expect(storeLatencyMedianBound({ ...location, size: "large" }, "linux", timed)).toBeUndefined();
+});
+
+it("sets the ten-file fan-out's time bound on each timed platform", () => {
+  for (const platform of timedPlatforms) expect(storeFanOutMedianBound(platform), platform).toBeGreaterThan(0);
+});
+
+it("reads no fan-out bound where the table sets none", () => {
+  expect(storeFanOutMedianBound("linux", { ...bounds, tenFileFanOutMedianMs: { linux: 7 } })).toBe(7);
+  expect(storeFanOutMedianBound("freebsd", { ...bounds, tenFileFanOutMedianMs: { linux: 7 } })).toBeUndefined();
+  expect(storeFanOutMedianBound("linux", bounds)).toBeUndefined();
 });

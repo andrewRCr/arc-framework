@@ -27,6 +27,8 @@ type RowsByCase = Readonly<Partial<Record<StoreCase, RowsBySize>>>;
 export interface StoreLatencyBounds {
   /** Rows indexed by command label, invocation case, and fixture size. */
   readonly rows: Readonly<Record<string, RowsByCase>>;
+  /** The highest median a write's ten-file projection fan-out may take on each platform the timing run measures. */
+  readonly tenFileFanOutMedianMs?: Readonly<Partial<Record<NodeJS.Platform, number>>>;
   readonly notKeptKinds: readonly KindId[];
 }
 
@@ -38,6 +40,8 @@ export interface StoreLatencyBounds {
  * Each time bound is a hosted run's median on that platform plus a third, rounded up. On Linux a
  * small-store bound never exceeds the command's bar: 2 s for session start and handoff, 1 s for
  * the other reads. Set a changed bound from a new hosted timing run, never from one local run.
+ * The ten-file fan-out's bounds are set the same way. They are separate from the fan-out budget
+ * a checkout's notice uses (`projectionPerformanceBounds`), which hosted Linux's median exceeds.
  */
 export const storeLatencyBounds: StoreLatencyBounds = {
   rows: {
@@ -154,6 +158,7 @@ export const storeLatencyBounds: StoreLatencyBounds = {
       },
     },
   },
+  tenFileFanOutMedianMs: { linux: 1897, darwin: 2850, win32: 8860 },
   notKeptKinds: [],
 };
 
@@ -180,6 +185,11 @@ export function storeLatencyMedianBound(
   location: StoreLatencyLocation, platform: NodeJS.Platform, bounds = storeLatencyBounds,
 ): number | undefined {
   return bounds.rows[location.command]?.[location.case]?.[location.size]?.medianMs?.[platform];
+}
+
+/** The ten-file fan-out's median bound on one platform, if the table sets one. */
+export function storeFanOutMedianBound(platform: NodeJS.Platform, bounds = storeLatencyBounds): number | undefined {
+  return bounds.tenFileFanOutMedianMs?.[platform];
 }
 
 /** Find count rows with no corresponding invocation in the measurement plan. */

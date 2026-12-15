@@ -38,7 +38,7 @@ import { withFanOut } from "../../src/lib/store/projection/with-fan-out.js";
 import { projectionProcessState } from "../../src/lib/store/projection/process-state.js";
 import { parseStampedFile } from "../../src/lib/store/projection/stamp.js";
 import { projectionPerformanceBounds } from "../../src/lib/store/projection/timings.js";
-import { storeLatencyMedianBound } from "../../src/lib/store/projection/latency-bounds.js";
+import { storeFanOutMedianBound, storeLatencyMedianBound } from "../../src/lib/store/projection/latency-bounds.js";
 import { withProjectionLock } from "../../src/lib/store/projection/lock.js";
 import { createProjectionEnginePorts } from "../../src/lib/store/projection/engine-ports.js";
 
@@ -353,7 +353,9 @@ describe.skipIf(process.env.ARC_STORE_BURSTS !== "1").sequential("native project
       report = result;
       await writeTimingReport(result);
       for (const value of Object.values(rawMediansMs)) { expect(Number.isFinite(value)).toBe(true); expect(value).toBeGreaterThanOrEqual(0); }
-      const fanOutFailure = projectionTimingFailure(fanOut.tenFiles.medianMs, bounds.tenFileFanOut, "ten-file fan-out");
+      const fanOutBound = storeFanOutMedianBound(process.platform);
+      if (fanOutBound === undefined) throw new Error(`ten-file fan-out has no time bound on ${process.platform}.`);
+      const fanOutFailure = projectionTimingFailure(fanOut.tenFiles.medianMs, fanOutBound, "ten-file fan-out");
       if (fanOutFailure !== undefined) throw new Error(fanOutFailure);
     } finally { await removeGitBackedDirs(directories.reverse()); await fixture.cleanup(); }
   }, TIMING_TIMEOUT_MS);
