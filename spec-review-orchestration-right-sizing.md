@@ -429,8 +429,15 @@ from the launch, and nothing reads `HEAD` afterwards. The session never types a 
 - **The launch names each look it admits,** by the request ID computed before admission, with the base tip observed for
   it (D1.6). Every later read, a fix's read and a hosted pass included, is launched by the same command and recorded the
   same way. Its launch holds the marks as they stand and asks for none again; D1.13 says when they are made again. A
-  bounded criteria read's launch also names the criteria pass whose approved fixes it reads, so its conclusion is what
-  closure takes as those fixes read (D1.7).
+  later launch takes its head from a sizing run at that head, and where the head has moved since, it refuses with sizing
+  again as the remedy; re-marking is owed only where D1.13 calls for it, so under a stop given with fixes the earlier
+  marks stand, accepted unconfirmed (D1.11). A bounded criteria read's launch also names the criteria pass whose
+  approved fixes it reads, so its conclusion is what closure takes as those fixes read (D1.7). A launch at a head
+  holding approved criteria fixes names their criteria pass and the fixes it witnesses there, whether their read runs or
+  is skipped: a criteria fix has no lane response, so that launch is the record that ties it to its head, and closure
+  and a stop given with it take that head from it (D1.5). It binds the fixes' transition as a code fix's response does
+  (`consumeFixAuthorization`), from the head their criteria pass read and with the same diff base, once per approval, so
+  no later launch witnesses them again at another head.
 - A criteria read's pass record takes its head, its design parts, the task list's version and the criteria identities
   from the launch that bound them, so an edit to the task list after the read is not recorded as read. Its design parts
   are each part the launch handed out, both halves of a layered design included (D1.16). Today
@@ -548,13 +555,15 @@ hosted completion, and before any pass. No read lends its base.
   land. A stop needs a head with one merge base that merges cleanly into the observed tip; otherwise base is reconciled
   first and no stop is offered.
 - **Given with fixes, its head moves and its base stays.** The head becomes the one the approved fixes were made at, as
-  the performed response records it (`newTarget`). Nothing observes base again when the response is confirmed, so a base
-  move made after the Owner's approval is measured like any other and never becomes part of what the stop accepted.
+  the performed response records it for a code fix (`newTarget`) and the launch witnessing it records it for a criteria
+  fix, which has no lane response (D1.2). Nothing observes base again when the response is confirmed, so a base move
+  made after the Owner's approval is measured like any other and never becomes part of what the stop accepted.
 - **What the stop's diff base already holds is base's**, as at a read (the first limit, D1.9). Where base took one of
   the change's commits before the ask, so that the stop's diff base holds it, and removes its path afterwards, the stop
   carries. Where base takes it after the ask and removes it, the stop ends.
-- **It is the one starting point that is not a read.** Only the session's response record says the head holds just the
-  approved fixes, and the ask names that as part of the risk accepted.
+- **It is the one starting point that is not a read.** Only the session's records say the head holds just the approved
+  fixes, a code fix's response record and a criteria fix's witnessing launch, and the ask names that as part of the risk
+  accepted.
 
 The stop's record holds a lane, who accepted and a pass count today (`OwnerAcceptedReviewTerminusSchema`). It gains the
 pair, what the stop covers and the Owner's reason (D1.11).
@@ -912,8 +921,12 @@ at the accepted head, with the accepted base an ancestor of the new one.
   shows what the fixes would otherwise trigger.
 - Given with fixes, it also accepts the criteria unconfirmed for those fixes, in one stop with one record. No criterion
   is re-marked under it, and the gates still run (D1.13).
-- A finding that arrives later, from a hosted reviewer the project opted into, does not end the stop. It is verified and
-  brought as its own dispositions ask.
+- A finding that arrives later on the pull request, from a hosted reviewer the project opted into, does not end the
+  stop. The look it answers has ended (D2.2), so it reaches no look's dispositions: the next ask reads the pull
+  request's reviews and threads posted since the stop, through the adapter's read of the pull request without a request
+  (`observeHandle`), and shows each such finding verified at source. The Owner approves a fix for it, made and read as
+  any fix after publication (D2.6, D2.11), whose commit is a difference and ends the stop, or leaves it accepted under
+  the stop.
 - It ends what review owes and not what was approved: fixes approved before or with the stop are still performed, unless
   the Owner withdraws them in the stop's ask.
 
@@ -1053,7 +1066,8 @@ other change adds a shape to a kind that exists.
 | What changes                                             | How                                             | Decision     |
 | -------------------------------------------------------- | ----------------------------------------------- | ------------ |
 | The launch, with the reads it admits, skips or leaves    | A new kind, on a path no existing kind matches  | D1.2, D1.6   |
-| owed, and the task list's version it binds               |                                                 |              |
+| owed, the criteria fixes it witnesses, and the task      |                                                 |              |
+| list's version it binds                                  |                                                 |              |
 | A binding for a singleton without a Candidate            | A new `kind` in `ReviewEvidenceBindingSchema`   | D1.1         |
 | A singleton's integration boundary without a Candidate   | A new version beside the two it has             | D1.15, D2.10 |
 | A hosted completion's observations                       | An optional member of the sealed result         | D1.6         |
@@ -1329,9 +1343,10 @@ Each look that leaves something to decide ends in one ask. It carries:
   rerun (Prerequisites).
 
 After it, a stop is raised again only when a fix lands outside the findings' scope or grows past what was approved, when
-a fix's read finds its finding unresolved, when a new finding appears, or when the reader a fix's read was approved with
-can no longer run and the read that replaces it would be a complete hosted pass or a stop. An approval covers one fix,
-so an unresolved finding comes back to be disposed again.
+a fix's read finds its finding unresolved, when a new finding appears, when the reader a fix's read was approved with
+can no longer run and the read that replaces it would be a complete hosted pass or a stop, or when a hosted fix read's
+delivery is ambiguous, since a round returns to the approver on ambiguous host state (`DEV-RULES.ARC` § Review-Increment
+Invariant). An approval covers one fix, so an unresolved finding comes back to be disposed again.
 
 **Large sets are shown grouped**, by chunk for a chunked change and otherwise by fix area. The Owner may answer per
 chunk or fix area in one reply, and the set stays bound whole: no fix starts until every group is answered. One
@@ -1770,8 +1785,9 @@ What `delivery-rebuild-continuity` starts from when it moves the stack onto this
 - **The session attests nothing about its own work but one thing, which the Owner accepts.** It never types a head
   (D1.2). It never says which criteria a fix touches (D1.13). A cancel's record claims nothing about whether an
   evaluator ran (D2.8). A stop is the Owner's word recorded by a typed command (D1.11). The disclosure line is read from
-  a receipt (D2.9). The one assertion: under a stop given with fixes, only the session's response record says the head
-  holds just the approved fixes, and the stop's ask names that as part of the risk accepted (D1.5).
+  a receipt (D2.9). The one assertion: under a stop given with fixes, only the session's records say the head holds just
+  the approved fixes, a code fix's response record and a criteria fix's witnessing launch (D1.2), and the stop's ask
+  names that as part of the risk accepted (D1.5).
 - **At the host seam, ARC claims what it observes.** Each observation is made fresh, a mismatch is refused, and what no
   observation can witness is stated: the two residual races (D1.7) and the four limits (D1.9). No host setting is
   claimed to prevent them.
@@ -1993,9 +2009,9 @@ Each is checked at the unit's completion, by the test or the run it names.
    interlock (Non-Goals). Checked on an end-to-end run.
 3. A look with findings ends in one disposition ask. After it, no further review ask is raised through the fixes' reads
    unless a fix lands outside the findings' scope or grows past what was approved, a fix's read finds its finding
-   unresolved, a new finding appears, or the reader a fix's read was approved with can no longer run and its replacement
-   would be a complete hosted pass or a stop; a commit or push stop under a `manual` interlock is a release stop,
-   counted apart.
+   unresolved, a new finding appears, the reader a fix's read was approved with can no longer run and its replacement
+   would be a complete hosted pass or a stop, or a hosted fix read's delivery is ambiguous; a commit or push stop under
+   a `manual` interlock is a release stop, counted apart.
 4. A lane whose last allowed pass met the bar ends with no ceiling ask; at the last allowed pass under `incremental`
    routing, the ask also offers closing on the fixes' reads where those are local.
 5. With hosted sources only, a singleton landing on which neither read finds anything asks twice, publication and merge,
@@ -2084,8 +2100,9 @@ through its amendment route.
   the ask offers a new look or a new stop. Chunk 1A.
 - **The fourth condition's exempt paths** (D1.6): it exempts the never-reviewed paths the comparison exempts (D1.8), the
   regenerated roadmap included, and never a conflict's paths. Chunk 1A.
-- **A launch interrupted before its local attempt exists** (D1.2): a request the launch names with no attempt was never
-  admitted, so the next command admits it under that launch, and closure does not wait on it. Chunk 1A.
+- **A launch interrupted before its local attempt exists** (D1.2): a request the launch names with no owner reservation,
+  no pending attempt and no ended outcome was never admitted, so the next command admits it under that launch, and
+  closure does not wait on it; an ended local read is known by its durable outcome. Chunk 1A.
 - **The Errand in D1.15's inventory:** no Errand selection writer exists, so the build describes the Errand's carry
   proof apart from the stored selections. Chunk 1B.
 - **A private delivery plan and the changed default of D2.4** (Delivery boundary): delivery is paused until the rebuild,
@@ -2110,7 +2127,6 @@ through its amendment route.
 - **SC5's fixture:** it takes SC1's condition that verification changed no tracked file. Chunk 2.
 - **A hosted finding that repeats a local one** (D2.6): the session verifying it adds the citation of the original.
   Chunk 2.
-- **Ambiguous hosted delivery during a fix's read** (D2.5, SC3): it is among the reasons to ask again. Chunk 2.
 - **`strategy-session-operations` § Disposition-Approval Release** (Shipped text): it changes too, scoped to the
   vehicle, and a stack member keeps today's rule. Chunk 2.
 - **What the verification task holds** (D2.1, D2.2): only the reads owed before publication; a hosted code pass and its
