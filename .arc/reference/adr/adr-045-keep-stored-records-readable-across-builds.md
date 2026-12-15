@@ -2,10 +2,9 @@
 
 ## Status
 
-Proposed
+Accepted (2026-12-15)
 
-Delivered with the removal of the frontline review lane, the rule's first application; the change that delivers it
-accepts it before it merges.
+Delivered with the removal of the frontline review lane, the rule's first application.
 
 Landing order: the frontline lane's removal (`frontline-lane-removal`) first, then `review-orchestration-right-sizing`,
 then `delivery-rebuild-continuity`'s D12.

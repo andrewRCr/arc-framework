@@ -2,10 +2,10 @@
 
 ## Status
 
-Proposed
+Accepted (2026-12-15)
 
-Delivered with the change that removes the lane (`frontline-lane-removal`); that change accepts it before it merges.
-ADR-045, delivered in the same change, carries the rule under which the lane's stored records stay readable.
+Delivered with the change that removes the lane (`frontline-lane-removal`). ADR-045, delivered in the same change,
+carries the rule under which the lane's stored records stay readable.
 
 The accepted losses under Consequences that concern leftover work rest on two facts the Owner confirmed on 2026-12-11:
 nobody had installed ARC beyond its own projects, and this repository had no other clone. `project-manager.ARC` watches
