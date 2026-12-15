@@ -2198,7 +2198,7 @@ Windows was cancelled with no results. The files went again in two halves.
   every case at the merge base with `main` (`575a731235`), with these texts among them: the refusal at the
   `--leave-source` assertion, 15 doubled-backslash URLs, and the refusal of the move off a forwarded source. They also
   fail before Phase 4 (`db8428b1b1`) as after it (`175dc12e61`), where the handoff case's refusal is
-  `request-invalid`. The answers file's one such case was not rerun at the merge base; it fails on the same URL.
+  `request-invalid`. The answers file's one such case was not rerun at the merge base; it fails the same remote-list assertion.
 - **The time-limit failures** are cases that run near their 30-second limit on Windows. One of them,
   `store-ref-follow-copy-answers.test.ts`'s "accepts a fresh 'off' answer for the same 'original' key after
   'confirmed' publication", passed in the nightly at 23.8 s; rerun on the desktop's Windows runner at `993ea48ea5` it
