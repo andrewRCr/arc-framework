@@ -114,3 +114,55 @@ only each test's first error.
 - **Folded at the design's inbound pass** (2026-12-09): `c42fc517` into `path-spelling`, `unreadable-acl`,
   `fake-program` and the product questions; `edec6112` into `path-spelling` (eight cases); `3ebac08b`, the cleanup half
   of `edd3e5b5`, into `linked-git-file`'s failed removals after a time limit.
+
+## Task list
+
+### Building the first list
+
+- **Inputs.** The three complete nightlies before the list's commit, read from their archives when the list is built.
+  The kept `reports-*.tar.gz` of `48028489830`, `48270535003` and `48514273673` (the agents directory's
+  `arc-framework/runs/ci-cross-platform-hardening/`) show the archive shape and serve as input only while they are still
+  the latest three. The `*.cases.json` extracts beside them hold only each test's first error, so read the archives.
+- **Captures to list under their IDs, with `text`:** `29085403` ("Executable `/bin/bash` not found", eight cases, not
+  `hook-manager-push.e2e`'s two repaired-push cases); `8840001d` (`Filename too long` where `arc review local prepare`
+  creates a worktree: `review-candidate-supersession.e2e`, `candidate-lineage`); `27bebf53` (an aside copy's long
+  path); `cc741dc1` (a deadline under load, if its cases fail). A product defect the build finds is captured first and
+  then listed under the capture.
+- **`per-file` by decision:** `store-ref-push-listing`'s two lock-refusal cases; `store-ref-adoption-existing`'s
+  mid-test rename failure; the filesystem limits spec § 6 lists, including `check-matching`, `link-skills` and
+  `vitest-controller-logic`, whose fixes § 6 describes for the queue; `provisioning-runtime`'s and
+  `constitution.test.ts`'s product questions, read first by the Errand that takes their file.
+- **Folded:** held Errand capture `ff895b95`. The nightly runs the other anchored E2E files on Windows, so their
+  failures are on the list.
+
+### Fix evidence
+
+Each shared fix proves itself and settles its entries in the change that carries it:
+
+1. Select the fix's cases by their `cause` slug and the trace rule.
+2. After the fix, dispatch a named-file run on the files it touched (`gh workflow run ci.yml --ref <branch> -f
+   portability_files="<files>"`) and read it with `npm run -s portability:verdict -- <run-id>`. `ci.yml` cancels an
+   in-progress dispatch on the same ref, so run one dispatch at a time, combining fixes' files when they overlap. The
+   desktop Windows runner gives quicker feedback while a fix is built; the hosted run is the evidence.
+3. Remove each entry whose case passed, every `text` entry on it included.
+4. A listed case that times out in that run takes spec § 2's one more run: a named-file run on that platform from a
+   throwaway branch raising every limit on the case tenfold, except a limit the test checks. A pass removes the entry;
+   reaching a raised limit is a hang, and the entry stays for the queue; any other result leaves the entry as it is. The
+   raised limits never reach `main`.
+5. A case still failing whose failure matches the fix's trace stays the fix's, and the fix is extended. One that no
+   longer matches moves to `per-file`, or, when the product is at fault, to a capture, never fixed inside the fixture
+   change.
+
+### Landing run
+
+- **Which head.** The landing run counts at the head the pull request merges at. A later change to code, tests,
+  workflows or the list takes a new run.
+- **Ordering.** Start the landing run after the last phase-close and proving dispatches finish. Start verification's
+  own `ci.yml` dispatch, with no diagnostic input, after the landing run completes; the later dispatch on a ref
+  cancels the earlier.
+- **What it shows.** It is a measurement run and attests nothing for verification. Hosted runners run elevated, so it
+  confirms `unreadable-acl`'s denial there (spec § 10). A shard cut off at its 150-minute cap writes no record: the
+  check is red for the missing shard, and the shard is no evidence that a case hung (spec § 9).
+- **Its timing jobs** are `ci.yml`'s `Portability timing` pair, not `full-portability.yml`'s `Full portability timing`
+  jobs.
+- **The verifier records** the run's ID, head and attempts, the check's totals, and both timing jobs' results.
