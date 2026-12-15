@@ -719,7 +719,7 @@ pass their bounds on Linux, macOS and Windows.
           reads' part to a persisted index, the pull's own work to `state-pull-scaling`.
           `notes-store-cross-call-sharing.md` § A3.
 
-### `[ ]` **6.4 Record the latency bar and its check — § 10**
+### `[x]` **6.4 Record the latency bar and its check — § 10**
 
 - _Goal:_ Someone whose change fails the check can learn what the bar is, why a lower count fails too and why there is
   no waiver, without this work's planning files.
