@@ -119,14 +119,15 @@ only each test's first error.
 
 ### Reading a hosted run
 
-- **The rule.** A step that acts on a hosted run reads the run by its ID at its latest attempt, from that attempt's
-  reports and archives. The actions are committing a list change (the first list, or an entry's removal or move) and
-  authorizing or calling the merge. Just before acting, read the run's latest attempt again; a new or unfinished
-  attempt repeats the read.
-- **Its limit.** A rerun started after that last read goes unseen. The loss is an action on an attempt nobody read; it
-  takes someone starting a rerun by hand between that read and the action, and none of the three measured nightlies
-  was rerun. Closing it needs the action bound to the run, outside this unit. The rule costs one metadata read before
-  each action.
+- **The rule.** A step that acts on a hosted run reads the run by its ID at its latest attempt, taking the records
+  Task 2.2 reads: every attempt's, with each shard's last attempt for its coverage. The actions are committing a list
+  change (the first list, or an entry's removal or move) and authorizing or calling the merge. Just before acting, read
+  the run's latest attempt again; a new or unfinished attempt repeats the read.
+- **Its limit.** A rerun started, or a nightly completed, after that last read goes unseen. The loss is an action on
+  evidence nobody read; it takes someone starting a rerun by hand, or the once-a-day nightly finishing, between that
+  read and the action, and none of the three measured nightlies was rerun. Binding the action to the runs it read closes
+  a rerun, and a selection cutoff at the commit closes a new nightly; both are outside this unit. The rule costs one
+  metadata read before each action.
 
 ### Building the first list
 
@@ -171,9 +172,9 @@ Each shared fix proves itself and settles its entries in the change that carries
    a JSON report, where a test's Vitest limit prints as `Error: STACK_TRACE_ERROR`, and a `TestTimeLimitError` by its
    name, never by `portability:verdict`'s timeout marker. Read an ambiguous first error against its source; a case whose
    first error cannot be classified keeps its entry. The one more run is a named-file run read on that platform, from a
-   throwaway branch raising every limit on the case tenfold, except a limit the test checks. A pass, read the same way,
-   removes the entry; reaching a raised limit is a hang, and the entry stays for the queue; any other result leaves the
-   entry as it is. The raised limits never reach `main`.
+   throwaway branch raising every limit on the case tenfold, except a limit the test checks. A pass removes the entry,
+   with both runs read the same way; reaching a raised limit is a hang, and the entry stays for the queue; any other
+   result leaves the entry as it is. The raised limits never reach `main`.
 5. A case still failing whose failure matches the fix's trace stays the fix's, and the fix is extended. One that no
    longer matches moves to `per-file`, or, when the product is at fault, to a capture, never fixed inside the fixture
    change.
