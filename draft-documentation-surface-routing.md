@@ -244,9 +244,8 @@ additions; possibly reference-card generator.
 - **Pillar 1 cross-file de-dup fold-in:** atomicity / commit-grouping rule consolidation
   (3 surfaces) and atomic-vs-task-list decision consolidation (2 surfaces) move from IO Pillar 1
   to this WU's Lobe 1. Same domain; coherent with the consolidation framing here.
-- **Sibling cohort:** both remain in the cohort. Cohort renames to `instruction-discipline` at
-  planning kickoff. Cohort axis after rename: canonical guidance coherence across content +
-  mechanism.
+- **Sibling cohort:** both belong to `instruction-discipline`, which covers coherence across
+  canonical guidance content and mechanisms.
 
 ### With `interlock-release-refinement`
 
@@ -266,11 +265,7 @@ additions; possibly reference-card generator.
 
 - **Sequencing:** post-WOR integration. WOR touches many of the same surfaces (workflows,
   strategies, DEV-RULES, hooks, templates); concurrent work would tangle.
-- **Cohort directory location:** this WU's plan-doc lives under `agent-context-optimization/`
-  during the current cohort name; rename to `instruction-discipline/` lands at planning kickoff
-  (when this WU activates, post-WOR + post-handoff-opt). Cohort rename is a coordinated batch:
-  directory rename + the two existing sibling meta files + notes-WOR worksheet (if WOR notes
-  still live by then) + ROADMAP refs.
+- **Cohort directory location:** this WU's draft lives under `instruction-discipline/`.
 
 ### With scalable-core (ADR-020)
 
@@ -290,8 +285,7 @@ additions; possibly reference-card generator.
   preserves as origin material. The entry's four remediation options (A salience callout / B
   mechanical line-count check / C retro-audit / D worked-example pair) translate to the broader
   surface family.
-- **ROADMAP:** new WU entry + cohort rename references land at planning kickoff, not during
-  plan-doc drafting.
+- **ROADMAP:** add the work-unit entry at its planning kickoff.
 
 ## Research Foundation
 
@@ -383,11 +377,6 @@ Strategy doc's audience-analysis section consumes the research findings directly
   any order relative to this WU; no shared surfaces except the cross-file de-dup items folded
   here.
 
-**Cohort rename + per-WU subdir creation:** atomic edit at planning kickoff (this WU's
-activation). Touches the directory rename, the two existing cohort-member meta files
-(handoff-optimization, instruction-optimization), `notes-work-organization-reform.md` worksheet
-(if WOR notes still live by then; otherwise the archived version), and ROADMAP references.
-
 ## Scope Estimate
 
 **Medium WU.** Surface ripples across multiple files; each ripple small.
@@ -419,8 +408,8 @@ activation). Touches the directory rename, the two existing cohort-member meta f
 
 ## Sibling Work Units
 
-- **`instruction-optimization`** — direct sibling. Cohort rename to `instruction-discipline` at
-  planning kickoff. Pillar 2 + Pillar 1 cross-file de-dup folded here; IO retains Pillars 1
+- **`instruction-optimization`** — direct sibling in `instruction-discipline`. Pillar 2 + Pillar 1
+  cross-file de-dup folded here; IO retains Pillars 1
   (remaining), 3, 4.
 - **`handoff-optimization`** — cohort sibling. Hard prereq for IO inherited as soft prereq here
   per the Pillar 2 fold-in.
