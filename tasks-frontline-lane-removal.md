@@ -579,7 +579,7 @@ error, a dropped token part, or a test of these.
   `review-gate-workflows-code-review.test.ts` parses that example. Committed with 6.1, since `pr-lifecycle.test.ts`
   follows all three.
 
-### `[ ]` **6.3 Strategies and the brief read as one lane — D9**
+### `[x]` **6.3 Strategies and the brief read as one lane — D9**
 
 - _Goal:_ The shipped strategies and `AGENT-BRIEF.ARC` read as one lane, and the dual-scope settings category goes with
   its only member.
