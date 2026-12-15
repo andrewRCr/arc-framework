@@ -524,7 +524,7 @@ plan decisions.
           registry and content tests that read shipped Markdown. The applicability check's lane comparison, constant
           once the earlier-attempt query took the standard lane, went in its own commit.
 
-### `[ ]` **5.7 Prove the standard review carries on with the lane gone** — validate exit criterion at segment scope
+### `[x]` **5.7 Prove the standard review carries on with the lane gone** — validate exit criterion at segment scope
 
 - _Goal:_ The segment's exit criterion holds on this head, shown by the whole-review tests, `arc check segment` and
   the unknown command.
