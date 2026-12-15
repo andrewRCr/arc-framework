@@ -15,6 +15,13 @@ import { commitProjectionIndex, readProjectionIndex } from "../../../../src/lib/
 import type { ProjectionIndex } from "../../../../src/lib/store/projection/index-schema.js";
 import { parseStampedFile, renderStampedFile } from "../../../../src/lib/store/projection/stamp.js";
 import { TransientIdentityRecordSchema, serializeTransientIdentityRecord } from "../../../../src/lib/errand/identity-record.js";
+import { bindProjectionRoot } from "../../../../src/lib/store/projection/engine-binding.js";
+import { createHistoryMemo } from "../../../../src/lib/store/projection/base-recovery.js";
+import { readProjectionConfiguration } from "../../../../src/lib/store/projection/configuration.js";
+import { createProjectionEnginePorts } from "../../../../src/lib/store/projection/engine-ports.js";
+import { withProjectionLock } from "../../../../src/lib/store/projection/lock.js";
+import { pendingFileRequest } from "../../../../src/lib/store/projection/pending-request.js";
+import { checkProjectionRemoval } from "../../../../src/lib/store/projection/removal-check.js";
 
 const directories: string[] = [];
 afterEach(async () => { await removeGitBackedDirs(directories.splice(0)); });
@@ -205,6 +212,39 @@ it("keeps a change saved elsewhere when an edit to a file without a stamp is rea
 
   expect(await readContent(h, shared.reference))
     .toBe(lines.replace("line 1\n", "line 1 edited here\n").replace("line 10\n", "line 10 saved elsewhere\n"));
+});
+
+it("refuses an old-folder edit with the copy-out remedy wherever it is taken in, and the removal check says so first", async () => {
+  const h = await createAdoptionFixture({ placement: { kind: "active" }, ownLayout: "nested" }); directories.push(h.f.root);
+  await seedOwnedWork(h, ["beta"]);
+  await h.f.ports.exec("git", ["config", "arc.inflightView", "all"], { cwd: h.f.root });
+  const command = { checkout: h.f.root, store: h.f.store };
+  expect(await startProjection(command)).toMatchObject({ kind: "ready" }); await endProjection(command);
+  await layUngrouped(h.f.root, h.projected.location);
+  const edited = ".arc/active/in-flight/beta/notes-beta.md", unchanged = ".arc/active/in-flight/beta/meta-beta.md";
+  await editLaid(h.f.root, edited, "An unsaved edit.\n");
+
+  const removal = await checkProjectionRemoval(h.f.root, { store: h.f.store, identity: SlugSchema.parse("andrew") });
+  expect(removal).toMatchObject({ kind: "would-refuse" });
+  expect(removal.kind === "would-refuse" ? removal.remedy.text : "").toContain(COPY_OUT);
+
+  const disk = await readProjectionIndex(h.projected.location, true, { groups: "all" });
+  if (disk.kind !== "index") throw new Error("Missing the index laid before the grouping");
+  const ports = createProjectionEnginePorts(h.f.root);
+  const configuration = await readProjectionConfiguration(ports.exec, h.f.root);
+  const taken = await withProjectionLock(h.projected.location, async session => {
+    const root = await bindProjectionRoot({ checkout: h.f.root, store: h.f.store, location: h.projected.location, configuration,
+      ports, actor: "andrew@machine", history: createHistoryMemo(h.f.store), session, register: false });
+    const take = (path: string) => {
+      const entry = disk.index.entries[path];
+      if (entry?.kind !== "record") throw new Error(`No record laid at ${path}`);
+      // a held entry, as recovery takes in a set-aside copy, so an unedited file is proven unchanged and not refused
+      return root.takeIn(pendingFileRequest(h.f.root, path, { ...entry, pending: true }));
+    };
+    return { edited: await take(edited), unchanged: await take(unchanged) };
+  });
+  expect(taken).toMatchObject({ status: "done", value: {
+    edited: { answer: "refused", mark: { remedy: { text: COPY_OUT } } }, unchanged: { answer: "no-edit" } } });
 });
 
 it("saves an edit to a grouped file while the index still records the layout before the grouping", async () => {
