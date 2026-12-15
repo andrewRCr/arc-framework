@@ -556,50 +556,46 @@ error, a dropped token part, or a test of these.
   every shipped method reads as one lane, its examples changed in lane and not in subject.
 
     - `[ ]` **6.1.a The method**
-        - In one commit, since `lint:arc:triggers` pairs the registry entry with the file: the package's
-          `code-review-frontline.md` and its `.arc/` copy, its `ACTIVATABLE_METHOD_REGISTRY` entry, its manifest
-          key, its `format:tables` input in `.arc/system/arc-checks.yml`, every link, `arc.methods` entry and
-          `related:` entry naming it, and the tests that open the file or check the registry
-          (`framework-sync.test.ts`, `audit-method-triggers.test.ts`).
-        - `audit-method-triggers.test.ts` checks a wrong default and a missing file in one case; it is split onto
-          the surviving registered method, and its unregistered-method check stays.
-        - Committed coverage of the update path stays generic: the residue case in `update.test.ts`, a configurable
-          file that stops shipping. Run the same case once for `code-review-frontline.md`, from an older manifest's
-          managed `Configurable` entry, its pristine baseline and a customized copy on disk: the first `arc update`
-          lists it as "Removed from framework but kept for review" and keeps its bytes, and a second no longer manages
-          it. Record the result in `notes-frontline-lane-removal.md` § Cross-build evidence.
+        - Both copies of `code-review-frontline.md`, its registry entry, manifest key and `format:tables` input went,
+          with every link and declaration naming it. `audit-method-triggers.test.ts` checks the valid default, a missing
+          registered file, a wrong default and an unregistered activation as separate cases on the surviving method;
+          `framework-sync.test.ts` reads the package as the worktree holds it. An older manifest's customized copy is
+          kept for review by the first `arc update` and unmanaged by the second (`notes-frontline-lane-removal.md`
+          § Cross-build evidence).
 
     - `[ ]` **6.1.b Nine methods**
-        - `README`, `adversarial-review`, `code-review`, `disposition-report`, `implementation-audit`,
-          `review-chunking`, `review-model`, `review-response` and `review-triage`, in the package and its `.arc/`
-          copy; `disposition-report` and `review-triage` keep their examples with a standard pass in place of a
-          frontline one.
+        - The nine methods read as one lane in both copies; `disposition-report` and `review-triage` keep their
+          examples with a `delegated-agent` pass, and `review-response` gives the local and hosted ceiling-override
+          fields.
 
 ### `[ ]` **6.2 Workflows read as one lane — D8, D9**
 
 - _Goal:_ Every shipped workflow reads as one lane, and `prepare-design-unit` gives the standard half alone as the
   request for an Owner-accepted stop.
 
-    - `prepare-design-unit` (with § 8's request and its optional `scopeMode`), `integrate-design-unit`, `run-errand`,
-      `01_verify-and-configure` and the `process-task-loop` template, in the package and its `.arc/` copy.
-    - The content tests that read these passages, `review-gate-workflows-code-review.test.ts` and
-      `pr-lifecycle.test.ts` among them, follow.
+- _Outcome:_ The five workflows read as one lane in both copies. `prepare-design-unit` gives
+  `{ "standard": { "terminus": { "mode": "owner-accepted" } } }` on stdin to
+  `arc review pre-publication <unit> --lanes -`, with `scopeMode` beside `terminus` when needed, and
+  `review-gate-workflows-code-review.test.ts` parses that example. Committed with 6.1, since `pr-lifecycle.test.ts`
+  follows all three.
 
 ### `[ ]` **6.3 Strategies and the brief read as one lane — D9**
 
 - _Goal:_ The shipped strategies and `AGENT-BRIEF.ARC` read as one lane, and the dual-scope settings category goes with
   its only member.
 
-    - `strategy-configurability-architecture` loses the dual-scope category; `strategy-session-operations` loses its
-      passage; `AGENT-BRIEF.ARC`'s rule against inferring merge safety stops naming the method.
+- _Outcome:_ `strategy-configurability-architecture` lost the dual-scope category, the Git preference key and its
+  override text, its example now `review.standard_sources`; `strategy-session-operations` lost its trigger row; and
+  `AGENT-BRIEF.ARC` no longer names the method in its merge-safety rule, in both copies.
 
 ### `[ ]` **6.4 This repository's technical overview and copies — D9**
 
 - _Goal:_ This repository's own documents describe one review lane, and its installed copies and manifest match the
   package.
 
-    - `TECHNICAL-OVERVIEW` § Self-Hosting Review Gate describes one lane.
-    - `framework-sync.test.ts`, run by file, passes against the installed copies and the manifest.
+- _Outcome:_ `TECHNICAL-OVERVIEW` § Self-Hosting Review Gate describes one configured review loop with ordered
+  sources, local fix checks and complete hosted passes; `framework-sync.test.ts`, run by file, passes over the installed
+  copies and the manifest, every edited pair byte-identical.
 
 ### `[ ]` **6.5 Record the removal — D1, D10, D12**
 
