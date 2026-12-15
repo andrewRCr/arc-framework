@@ -163,7 +163,8 @@ meaningful assertions over line counting.
 **Pre-public-release compatibility posture:** ARC is currently pre-public-release. Until its first public release,
 unpublished project-owned contracts and development-only persisted state may change in place. Do not add
 backward-compatibility aliases, migration readers, or data migrations for them; clear or regenerate development state
-instead.
+instead. Stored records that hold work in progress or history are not that state: they stay readable across builds
+([ADR-045][adr-045]).
 
 **External-seam enforcement test:** At a host or provider seam, claimed or demanded external authority must match the
 enforcement the platform actually offers. Keep stronger exactness in ARC-controlled validation — derive the authorized
@@ -372,6 +373,7 @@ Strategy][adr-methodology] for decision criteria, the three-tier stability model
 [dev-rules-arc]: DEV-RULES.ARC.md
 [quality-gates]: ../../reference/strategies/arc/strategy-quality-gates.md
 [adr-methodology]: ../../reference/strategies/arc/strategy-adr-methodology.md
+[adr-045]: ../../reference/adr/adr-045-keep-stored-records-readable-across-builds.md
 [commit-format]: ../methods/commit-format.md
 [commit-footer]: ../methods/commit-footer.md
 [package-sync]: ../../reference/strategies/project/strategy-package-project-sync.md
