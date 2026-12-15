@@ -1,5 +1,6 @@
 /** Read-only classification and routing for operator-invoked delivery entry. */
 
+import type { ReviewIntegrationBoundary } from "../store/kinds/review/integration-boundary/schema.js";
 import { z } from "zod";
 
 import { scanTaskListStructure } from "../task-list/scanner.js";
@@ -9,7 +10,6 @@ import type { CanonicalDigest } from "../kernel/index.js";
 import {
   ResolveDeliveryStatusActionSchema,
   ContinuePublicationActionSchema,
-  type PublishedIntegrationBoundaryLocus,
 } from "../../scripts/review-gate/policy/integration-boundary-locus.js";
 import {
   projectDeliveryPublicReviewContinuation,
@@ -425,7 +425,7 @@ type ReadState =
   | { readonly status: "ok"; readonly value: DeliveryStateV1 | null; readonly revision: number | null }
   | { readonly status: "refused" };
 type ReadIntegrationBoundary =
-  | { readonly status: "ok"; readonly value: PublishedIntegrationBoundaryLocus | null }
+  | { readonly status: "ok"; readonly value: ReviewIntegrationBoundary | null }
   | { readonly status: "refused" };
 type ReadCandidate =
   | {
@@ -483,7 +483,7 @@ export type DeliveryCandidateRenewalInspectionResult =
  */
 export async function inspectDeliveryCandidateRenewal(
   workUnitId: string,
-  sourceBoundary: PublishedIntegrationBoundaryLocus | null,
+  sourceBoundary: ReviewIntegrationBoundary | null,
   dependencies: DeliveryEntryInspectionDependencies,
 ): Promise<DeliveryCandidateRenewalInspectionResult> {
   const workUnit = SlugSchema.parse(workUnitId);

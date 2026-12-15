@@ -86,7 +86,7 @@ import {
 import { selectReviewCoverageChoice } from "./policy/review-coverage-selection.js";
 import { composePublishedSingletonReview } from "./status-singleton.js";
 import { readSingletonStatusPassFailure } from "./status-pass-failure.js";
-import { readUnreservedObligation } from "./status-unreserved-obligation.js";
+import { readUnreservedObligation, type UnreservedReviewObligation } from "./status-unreserved-obligation.js";
 import {
   bindDeliveryReviewTerminusOffer,
   composeDeliveryReviewObligation,
@@ -326,7 +326,7 @@ export async function readRoutedObligation(
     ) => void;
     readonly rawExec?: RawGitExec;
   } = {},
-): Promise<RoutedReviewObligation> {
+): Promise<RoutedReviewObligation | UnreservedReviewObligation> {
   let invocation = resolveReviewInvocation({ ...options, cwd, exec });
   const rawExec = options.rawExec ?? createRawGitExec(cwd);
   const errand = await readErrandRoutedObligation({
@@ -758,7 +758,7 @@ export function createReviewStatusPort(
   precomputed?: {
     readonly target: ChangeRequestTargetRef;
     readonly pullRequest: number;
-    readonly routedObligation: RoutedReviewObligation;
+    readonly routedObligation: ReviewStatusObservation["routedObligation"];
     readonly deliveryLookupHeadSha: string;
   },
 ): ReviewStatusPort {

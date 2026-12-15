@@ -318,7 +318,9 @@ function dirtyStateFromUncommittedFiles(files: readonly string[]): DirtyStateRes
   };
 }
 
-function writeReport(report: RecoverAuditReport, opts: RecoverAuditOptions): void {
+function writeReport(report: Omit<RecoverAuditReport, "recover"> & {
+  recover: Awaited<ReturnType<typeof runRecoverStatus>> | null;
+}, opts: RecoverAuditOptions): void {
   assertRecoverAuditReport(report);
   const roster = opts.roster === true;
   process.stdout.write(opts.json === true
@@ -329,7 +331,7 @@ function writeReport(report: RecoverAuditReport, opts: RecoverAuditOptions): voi
 function stopReport(input: {
   seedPath: string | null;
   reason: RecoveryAuditStopReason;
-}): RecoverAuditReport {
+}): RecoverAuditReport & { recover: null } {
   return {
     mode: "recover-audit",
     seedPath: input.seedPath,

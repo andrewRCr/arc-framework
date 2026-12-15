@@ -1,16 +1,16 @@
 /** Commit pre-publication outcomes while preserving their readiness guard and native decision batch. */
+import type { ReviewIntegrationBoundary } from "../lib/store/kinds/review/integration-boundary/schema.js";
 import type { CanonicalDigest } from "../lib/kernel/index.js";
 import { SubmissionBoundaryVersionConflictError } from "../lib/store/kinds/review/integration-boundary/access.js";
 import type { ReviewFactPut } from "../scripts/review-gate/core/ports.js";
-import type { PublishedIntegrationBoundaryLocus } from "../scripts/review-gate/policy/integration-boundary-locus.js";
 import { prePublicationBoundary, type PrePublicationReviewEnvelope } from "../scripts/review-gate/policy/pre-publication-procedure.js";
 import { prePublicationProgressUnchanged, type PrePublicationProgressAccess } from "./review-pre-publication-progress.js";
 
 export interface PrePublicationPersistenceAccess extends PrePublicationProgressAccess {
   withStandardLaneLock<T>(root: string, candidateId: CanonicalDigest, headSha: string, action: () => Promise<T>): Promise<T>;
-  persistBoundary(root: string, boundary: PublishedIntegrationBoundaryLocus, decision?: ReviewFactPut): Promise<void>;
+  persistBoundary(root: string, boundary: ReviewIntegrationBoundary, decision?: ReviewFactPut): Promise<void>;
   persistTerminusDecision?(root: string, decision: ReviewFactPut): Promise<void>;
-  recoverAttestationOrdering(root: string, boundary: PublishedIntegrationBoundaryLocus,
+  recoverAttestationOrdering(root: string, boundary: ReviewIntegrationBoundary,
     expectedVersion: string, decision?: ReviewFactPut): Promise<void>;
 }
 interface PersistenceInput {

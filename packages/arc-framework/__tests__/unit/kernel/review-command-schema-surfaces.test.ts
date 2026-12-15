@@ -11,17 +11,6 @@ const storedRoutingReasons = new Set([
   "invocation-force", "invocation-skip", "source-invocation", "source-developer", "source-project", "source-unbound",
 ]);
 
-// These results embed the stored integration boundary.
-const temporarilyTolerantResults = new Set([
-  "derived-locus-frame",
-  "recovery-audit-report",
-  "review-pre-publication-envelope",
-  "review-status-result",
-  "session-init-envelope",
-  "active-session-init",
-  "session-recover-envelope",
-]);
-
 function namesFrontline(value: string): boolean {
   return /frontline|coderabbit-cli/iu.test(value);
 }
@@ -78,9 +67,11 @@ function commandSchemaFindings(io: "input" | "output", ids: readonly string[]): 
 it("keeps frontline keys and literals out of registered command results", () => {
   const sessionIds = new Set<string>(Object.values(SESSION_ENVELOPE_SCHEMA_IDS));
   const ids = createProductionSchemaRegistry().ids().filter(id =>
-    (/-(envelope|result)$/u.test(id) || sessionIds.has(id)) && !temporarilyTolerantResults.has(id));
+    /-(envelope|result)$/u.test(id) || sessionIds.has(id));
 
-  expect(ids).toContain("review-resolve-envelope");
+  expect(ids).toEqual(expect.arrayContaining([
+    "derived-locus-frame", "review-pre-publication-envelope", "review-status-result", "review-resolve-envelope",
+  ]));
   expect(commandSchemaFindings("output", ids)).toEqual([]);
 });
 

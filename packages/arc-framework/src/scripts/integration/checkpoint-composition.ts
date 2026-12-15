@@ -1,5 +1,6 @@
 /** Production composition for the typed integration checkpoint. */
 
+import type { ReviewIntegrationBoundary } from "../../lib/store/kinds/review/integration-boundary/schema.js";
 import { resolve } from "node:path";
 import { readStoredLifecycleSummary } from "./lifecycle-record.js";
 
@@ -61,7 +62,6 @@ import {
   classifyDeliveryTerminalDrift,
 } from "../../lib/delivery/terminal-integration.js";
 import { canonicalize, type CanonicalDigest } from "../../lib/kernel/index.js";
-import type { PublishedIntegrationBoundaryLocus } from "../review-gate/policy/integration-boundary-locus.js";
 import { resolveSlugQuery } from "../../lib/work-unit/lifecycle-query.js";
 import { readSubmissionBoundary } from "../../lib/store/kinds/review/integration-boundary/access.js";
 import { resolveSubmissionBoundaryPath } from "../../lib/store/kinds/review/paths.js";
@@ -130,7 +130,7 @@ import { composeCanonicalSettlementPlan } from "./settlement-plan.js";
 import { composeDeliveryCheckpointArm } from "./delivery-checkpoint.js";
 import { rethrowNativeRefusal } from "../../lib/store/native-refusal.js";
 
-function nativePublicationReadiness(boundary: PublishedIntegrationBoundaryLocus): { readinessBinding?: CanonicalDigest | null } {
+function nativePublicationReadiness(boundary: ReviewIntegrationBoundary): { readinessBinding?: CanonicalDigest | null } {
   return boundary.schemaVersion === 1 ? {} : {
     readinessBinding: "readinessBinding" in boundary ? boundary.readinessBinding : null,
   };

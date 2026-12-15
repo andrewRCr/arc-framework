@@ -6,6 +6,7 @@
  * runs over the production Candidate reader rather than a hand-built record: the host-dependent reads
  * ahead of it are stubbed, the Candidate reduction it branches on is not.
  */
+import type { ReviewIntegrationBoundary } from "../../src/lib/store/kinds/review/integration-boundary/schema.js";
 import { withReviewReport } from "../fixtures/review-report-input.js";
 import { captureCandidateFixResume, resumeVerifiedCandidate } from "./resume-verified-candidate.js";
 
@@ -135,7 +136,6 @@ import type { CandidateManagedRecordV1 } from "../../src/lib/work-unit/candidate
 import { readCandidateRecordVersioned as readStoredCandidateVersioned } from "../../src/lib/store/kinds/review/candidate/access.js";
 import type {
   IntegrationBoundaryLocus,
-  PublishedIntegrationBoundaryLocus,
 } from "../../src/scripts/review-gate/policy/integration-boundary-locus.js";
 import { createReviewCompositionContext } from "../../src/scripts/review-gate/runtime/composition-context.js";
 import { ARC_CONFIG_SUFFIX } from "../../src/lib/constants.js";
@@ -501,7 +501,7 @@ async function readCandidate(root: string): Promise<CandidateManagedRecordV1 | n
 }
 
 /** Replace `example`'s publication boundary where the running store keeps it, at the version it was read. */
-async function writeBoundary(root: string, boundary: PublishedIntegrationBoundaryLocus): Promise<void> {
+async function writeBoundary(root: string, boundary: ReviewIntegrationBoundary): Promise<void> {
   if (!onStore()) {
     // The in-repo store writes only the version-one boundary it projects.
     await writeSubmissionBoundary(root, boundary as IntegrationBoundaryLocus,

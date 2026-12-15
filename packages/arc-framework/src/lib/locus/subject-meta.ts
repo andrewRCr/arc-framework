@@ -1,5 +1,6 @@
 /** Checkout-directed projection of one exact work-unit metadata subject. */
 
+import type { ReviewIntegrationBoundary } from "../store/kinds/review/integration-boundary/schema.js";
 import { readFile } from "node:fs/promises";
 import type { Store } from "../store/contract.js";
 import { readStat } from "../store/projection/change-detection.js";
@@ -55,7 +56,6 @@ import {
   projectCandidateReviewBoundary,
   recoverPrePublicationBoundary,
   recoverIntegratingBoundary,
-  type PublishedIntegrationBoundaryLocus,
 } from "../../scripts/review-gate/policy/integration-boundary-locus.js";
 import type { PendingCandidateReviewFixAuthority } from
   "../../scripts/review-gate/policy/candidate-review-fix-continuation.js";
@@ -111,7 +111,7 @@ export type SubjectMetaProjection =
       workUnitStage?: LoadSetWorkUnitStage | null;
       cohortDocPath: string | null;
       loadSet: LoadSetManifest;
-      integrationBoundary: PublishedIntegrationBoundaryLocus | null;
+      integrationBoundary: ReviewIntegrationBoundary | null;
       integrationBoundaryWarning?: string;
     };
 
@@ -516,7 +516,7 @@ async function projectTaskCursorLines(checkoutRoot: string, path: string, conten
 }
 
 async function readHeldSubmissionBoundary(options: Pick<Parameters<typeof projectCheckoutSubjectMeta>[0],
-  "cwd" | "subjectKey" | "io" | "store" | "workUnit">): Promise<PublishedIntegrationBoundaryLocus | null> {
+  "cwd" | "subjectKey" | "io" | "store" | "workUnit">): Promise<ReviewIntegrationBoundary | null> {
   const { cwd, subjectKey: workUnit, io, store } = options;
   if (store?.capabilities.stateOffBranch === true) {
     const owner = options.workUnit?.record.reference.owner;
@@ -533,7 +533,7 @@ async function projectSubjectBoundary(options: Parameters<typeof projectCheckout
   candidateSubjectDigest: string | null;
   requireExactDurableBoundary: boolean;
   pendingCandidateFix: boolean;
-}): Promise<{ boundary: PublishedIntegrationBoundaryLocus | null; warning?: string }> {
+}): Promise<{ boundary: ReviewIntegrationBoundary | null; warning?: string }> {
   const { state, branch, candidateId, candidateSubjectDigest, requireExactDurableBoundary, pendingCandidateFix } = input;
   if (candidateId === null || candidateSubjectDigest === null || (state !== "Integrating" && state !== "Active")) {
     return { boundary: null };
@@ -543,7 +543,7 @@ async function projectSubjectBoundary(options: Parameters<typeof projectCheckout
   if (state === "Active" && pendingCandidateFix) {
     return { boundary: projectCandidateFixResumeBoundary(coordinates, schemaVersion) };
   }
-  let stored: PublishedIntegrationBoundaryLocus | null;
+  let stored: ReviewIntegrationBoundary | null;
   try {
     stored = await readHeldSubmissionBoundary(options);
   } catch (error) {

@@ -1,4 +1,5 @@
 /** Shared repository reads and results for pre-publication composition. */
+import type { ReviewIntegrationBoundary } from "../../../lib/store/kinds/review/integration-boundary/schema.js";
 import type { PreparedNativeReviewTerminus } from "../runtime/native-terminus-write.js";
 import type { PerformedResponseProofInput } from "./performed-response-proof.js";
 import type { CanonicalDigest } from "../../../lib/kernel/canonical/canonical-json.js";
@@ -16,7 +17,7 @@ import type { PreBindingDeliveryReviewTargets } from "./pre-publication-delivery
 import type { PrePublicationReviewRequest } from "./pre-publication-procedure.js";
 import type { ReviewLaneJudgment } from "./review-policy-driver.js";
 import type { NativeOwnerAcceptedReviewTerminus } from "./review-terminus.js";
-import type { PublishedIntegrationBoundaryLocus, StandardReviewReservationTarget } from "./integration-boundary-locus.js";
+import type { StandardReviewReservationTarget } from "./integration-boundary-locus.js";
 import type { LaneResponsePerformance } from "../core/operation-state-schema.js";
 import type { ReviewResult } from "../core/review-result.js";
 import type { IncrementalPredecessorApplicability } from "./incremental-coverage-basis.js";
@@ -119,7 +120,7 @@ export interface PrePublicationCompositionDependencies {
   }): Promise<PreparedNativeReviewTerminus>;
   resolveNativeTerminus?(input: {
     decisionKey?: CanonicalDigest;
-    carriedBoundary?: PublishedIntegrationBoundaryLocus;
+    carriedBoundary?: ReviewIntegrationBoundary;
     subject: { lineage: LaneSubjectLineage; headSha: string; subjectDigest: CanonicalDigest | null };
   }): Promise<NativeOwnerAcceptedReviewTerminus | undefined>;
   resolveExtraPassJudgment?(input: PrePublicationGrantContext): Promise<ReviewLaneJudgment | undefined>;

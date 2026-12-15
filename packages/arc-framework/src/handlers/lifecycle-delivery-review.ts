@@ -1,5 +1,6 @@
 /** Candidate attestation, publication review boundaries, and delivery withdrawal checks. */
 
+import type { ReviewIntegrationBoundary } from "../lib/store/kinds/review/integration-boundary/schema.js";
 import * as p from "../lib/terminal.js";
 import { z } from "zod";
 import { declareCliOptionSite, type CommandInputDeclaration } from "../lib/command-input/declaration.js";
@@ -65,7 +66,6 @@ import {
   projectCorrectiveDeliveryStatusBoundary,
   recoverAttestedOwnerTerminusBoundary,
   recoverAttestedSingletonPublicationBoundary,
-  type PublishedIntegrationBoundaryLocus,
 } from "../scripts/review-gate/policy/integration-boundary-locus.js";
 import { attestArgv, attestNewRootArgv, spineRemedy } from "../scripts/integration/spine-refusal.js";
 import { SlugSchema, validateManagedPath } from "../lib/kernel/index.js";
@@ -164,10 +164,10 @@ export interface AttestOptions {
 
 /** Attest the current verified work-unit subject without changing lifecycle State. */
 function convergenceResumeAfterAttest(
-  existingBoundary: PublishedIntegrationBoundaryLocus | null,
+  existingBoundary: ReviewIntegrationBoundary | null,
   publication: Parameters<AttestContext["publish"]>[0],
   boundaryMatches: boolean,
-): PublishedIntegrationBoundaryLocus | null {
+): ReviewIntegrationBoundary | null {
   if (existingBoundary === null || !boundaryMatches
     || existingBoundary.locus !== "candidate-convergence-verification-pending") return null;
   const subject = {

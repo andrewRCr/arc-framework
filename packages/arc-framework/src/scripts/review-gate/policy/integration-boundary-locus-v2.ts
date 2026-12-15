@@ -8,7 +8,7 @@ import { CANDIDATE_VERIFICATION_EVIDENCE_PLACEHOLDER } from "../../../lib/work-u
 import { attestConvergenceArgv } from "../../integration/spine-refusal.js";
 import { GitObjectIdSchema } from "../core/gate-contract-v2-schema.js";
 import { ActionFields, BoundaryIdentityShape, RunSelfReviewActionSchema, ContinuePrePublicationActionSchema,
-  PublishCandidateActionSchema, ContinuePublicationActionSchema, ResolveDeliveryStatusActionSchema,
+  PublishedContinuePrePublicationActionSchema, PublishCandidateActionSchema, ContinuePublicationActionSchema, ResolveDeliveryStatusActionSchema,
   StandardReviewReservationV1Schema, validateUniqueDeliveryTerminusVehicles } from "./integration-boundary-locus-shared.js";
 
 const PostAttestContinuationV2Schema = z.strictObject({
@@ -73,3 +73,28 @@ export const IntegrationBoundaryLocusV2Schema = z.union([CandidateReviewBoundary
   CandidateConvergenceBoundaryV2Schema, CandidatePublishReadyBoundaryV2Schema, PublicationPendingBoundaryV2Schema,
   HostedReviewPendingBoundaryV2Schema, DeliveryStatusRequiredBoundaryV2Schema]);
 export type IntegrationBoundaryLocusV2 = z.infer<typeof IntegrationBoundaryLocusV2Schema>;
+
+const PublishedPostAttestContinuationV2Schema = PostAttestContinuationV2Schema.extend({
+  nextAction: PublishedContinuePrePublicationActionSchema,
+});
+export const PublishedCandidateReviewResumeBoundaryV2Schema = CandidateReviewResumeBoundaryV2Schema.extend({
+  nextAction: PublishedContinuePrePublicationActionSchema,
+  postAttestContinuation: PublishedPostAttestContinuationV2Schema.optional(),
+});
+export const PublishedCandidateFixBoundaryV2Schema = CandidateFixBoundaryV2Schema.extend({
+  nextAction: PublishedContinuePrePublicationActionSchema,
+});
+export const PublishedCandidateConvergenceBoundaryV2Schema = CandidateConvergenceBoundaryV2Schema.safeExtend({
+  nextAction: RunConvergenceVerificationActionV2Schema.safeExtend({
+    postAttestContinuation: PublishedPostAttestContinuationV2Schema,
+  }),
+});
+const PublishedHostedReviewPendingBoundaryV2Schema = HostedReviewPendingBoundaryV2Schema.safeExtend({
+  nextAction: PublishedContinuePrePublicationActionSchema,
+});
+export const PublishedIntegrationBoundaryLocusV2Schema = z.union([
+  CandidateSelfReviewBoundaryV2Schema, PublishedCandidateReviewResumeBoundaryV2Schema,
+  PublishedCandidateFixBoundaryV2Schema, PublishedCandidateConvergenceBoundaryV2Schema,
+  CandidatePublishReadyBoundaryV2Schema, PublicationPendingBoundaryV2Schema,
+  PublishedHostedReviewPendingBoundaryV2Schema, DeliveryStatusRequiredBoundaryV2Schema,
+]);

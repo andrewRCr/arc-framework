@@ -1,5 +1,6 @@
 /** Typed pre-publication review, delta verification, and Candidate convergence procedure. */
 
+import type { ReviewIntegrationBoundary } from "../../../lib/store/kinds/review/integration-boundary/schema.js";
 import { z } from "zod";
 import { CanonicalDigestSchema } from "../../../lib/kernel/schema/vocabulary.js";
 
@@ -26,11 +27,11 @@ import { DeliveryMemberBindingSchema } from "../core/delivery-member-binding.js"
 import { ReviewCommandDiagnosticSchema } from "../core/review-command-diagnostic.js";
 import { ReviewRoutingFactsSchema } from "./routing-schema.js";
 import {
-  CandidateConvergenceBoundarySchema,
-  CandidateFixBoundarySchema,
-  CandidatePolicyReviewBoundarySchema,
+  PublishedCandidateConvergenceBoundarySchema,
+  PublishedCandidateFixBoundarySchema,
+  PublishedCandidatePolicyReviewBoundarySchema,
   CandidatePublishReadyBoundarySchema,
-  CandidateReviewResumeBoundarySchema,
+  PublishedCandidateReviewResumeBoundarySchema,
   CandidateSelfReviewBoundarySchema,
   ContinuePrePublicationActionSchema,
   createRunConvergenceVerificationAction,
@@ -41,13 +42,13 @@ import {
   StandardReviewReservationTargetSchema,
   parseIntegrationBoundaryLocus,
   PostAttestContinuationSchema,
-  type PublishedIntegrationBoundaryLocus,
+
   type PublishedPostAttestContinuation,
   type StandardReviewReservationV1,
 } from "./integration-boundary-locus.js";
 
-import { IntegrationBoundaryLocusV2Schema, CandidateSelfReviewBoundaryV2Schema, CandidateReviewResumeBoundaryV2Schema, CandidateFixBoundaryV2Schema,
-  CandidateConvergenceBoundaryV2Schema, CandidatePublishReadyBoundaryV2Schema } from "./integration-boundary-locus-v2.js";
+import { IntegrationBoundaryLocusV2Schema, CandidateSelfReviewBoundaryV2Schema, PublishedCandidateReviewResumeBoundaryV2Schema, PublishedCandidateFixBoundaryV2Schema,
+  PublishedCandidateConvergenceBoundaryV2Schema, CandidatePublishReadyBoundaryV2Schema, type RunConvergenceVerificationActionV2Schema } from "./integration-boundary-locus-v2.js";
 
 const CandidateIdSchema = CanonicalDigestSchema;
 const CandidateSubjectDigestSchema = CanonicalDigestSchema;
@@ -138,15 +139,15 @@ const PrePublicationEnvelopeFields = {
 };
 export const PrePublicationReviewEnvelopeSchema = z.union([
   CandidateSelfReviewBoundaryV2Schema.extend({ ...PrePublicationEnvelopeFields, policy: z.null() }),
-  CandidateReviewResumeBoundaryV2Schema.extend({ ...PrePublicationEnvelopeFields, policy: ReviewResolveEnvelopeSchema.nullable() }),
-  CandidateFixBoundaryV2Schema.extend({ ...PrePublicationEnvelopeFields, policy: ReviewResolveEnvelopeSchema.nullable() }),
-  CandidateConvergenceBoundaryV2Schema.safeExtend({ ...PrePublicationEnvelopeFields, policy: z.null() }),
+  PublishedCandidateReviewResumeBoundaryV2Schema.extend({ ...PrePublicationEnvelopeFields, policy: ReviewResolveEnvelopeSchema.nullable() }),
+  PublishedCandidateFixBoundaryV2Schema.extend({ ...PrePublicationEnvelopeFields, policy: ReviewResolveEnvelopeSchema.nullable() }),
+  PublishedCandidateConvergenceBoundaryV2Schema.safeExtend({ ...PrePublicationEnvelopeFields, policy: z.null() }),
   CandidatePublishReadyBoundaryV2Schema.extend({ ...PrePublicationEnvelopeFields, policy: z.null() }),
   CandidateSelfReviewBoundarySchema.extend(PrePublicationEnvelopeFields),
-  CandidatePolicyReviewBoundarySchema.extend({ ...PrePublicationEnvelopeFields, policy: ReviewResolveEnvelopeSchema }),
-  CandidateReviewResumeBoundarySchema.extend(PrePublicationEnvelopeFields),
-  CandidateFixBoundarySchema.extend({ ...PrePublicationEnvelopeFields, policy: ReviewResolveEnvelopeSchema.nullable() }),
-  CandidateConvergenceBoundarySchema.safeExtend(PrePublicationEnvelopeFields),
+  PublishedCandidatePolicyReviewBoundarySchema.extend(PrePublicationEnvelopeFields),
+  PublishedCandidateReviewResumeBoundarySchema.extend(PrePublicationEnvelopeFields),
+  PublishedCandidateFixBoundarySchema.extend(PrePublicationEnvelopeFields),
+  PublishedCandidateConvergenceBoundarySchema.safeExtend(PrePublicationEnvelopeFields),
   CandidatePublishReadyBoundarySchema.extend(PrePublicationEnvelopeFields),
 ]);
 export type PrePublicationReviewEnvelope = z.infer<typeof PrePublicationReviewEnvelopeSchema>;
@@ -158,7 +159,7 @@ export type PrePublicationReviewEnvelope = z.infer<typeof PrePublicationReviewEn
  * the head or the call's inputs change, against a boundary deliberately keyed to the reviewable
  * subject instead.
  */
-export function prePublicationBoundary(envelope: PrePublicationReviewEnvelope): PublishedIntegrationBoundaryLocus {
+export function prePublicationBoundary(envelope: PrePublicationReviewEnvelope): ReviewIntegrationBoundary {
   const boundary: Record<string, unknown> = { ...envelope };
   delete boundary.target;
   delete boundary.responseBinding;
@@ -344,7 +345,8 @@ function pendingResponseEnvelope(
 
 function envelope(
   request: PrePublicationReviewRequest,
-  projection: Pick<PrePublicationReviewEnvelope, "locus" | "nextAction">
+  projection: Pick<PrePublicationReviewEnvelope, "locus">
+    & { nextAction: PrePublicationNextAction | z.infer<typeof RunConvergenceVerificationActionV2Schema> }
     & Partial<Pick<PrePublicationReviewEnvelope, "policy" | "reservation" | "terminus">>,
   nativeBoundary?: NativePrePublicationBoundary,
 ): PrePublicationReviewEnvelope {

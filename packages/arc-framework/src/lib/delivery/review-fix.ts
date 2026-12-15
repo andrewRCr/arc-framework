@@ -1,5 +1,6 @@
 /** Provider-neutral routing and selected-member publication for delivery review fixes. */
 
+import type { ReviewIntegrationBoundary } from "../store/kinds/review/integration-boundary/schema.js";
 import { FrontlineReviewWorkError } from "../store/kinds/review/stored-frontline.js";
 import { canonicalDigest, canonicalize, type CanonicalDigest } from "../kernel/index.js";
 import type { DeliveryRevisionedRecord, DeliveryStateStore } from "./ports.js";
@@ -25,8 +26,6 @@ import type {
 } from "./review-fix-verification.js";
 import { validateDeliveryStateAgainstPlan } from "./state.js";
 import { projectDeliveryPublicReviewContinuation } from "./public-review-continuation.js";
-import type { PublishedIntegrationBoundaryLocus } from
-  "../../scripts/review-gate/policy/integration-boundary-locus.js";
 import {
   ApprovedDispositionRecordSchema,
   currentApprovedDispositionNode,
@@ -170,7 +169,7 @@ export function advanceDeliveryReviewFixResponse(input: {
   }
 }
 
-export type DeliveryReviewFixBoundaryCarryResult<TBoundary extends PublishedIntegrationBoundaryLocus = PublishedIntegrationBoundaryLocus> =
+export type DeliveryReviewFixBoundaryCarryResult<TBoundary extends ReviewIntegrationBoundary = ReviewIntegrationBoundary> =
   | {
       readonly status: "carried";
       readonly boundary: TBoundary;
@@ -180,7 +179,7 @@ export type DeliveryReviewFixBoundaryCarryResult<TBoundary extends PublishedInte
   | { readonly status: "refused"; readonly reason: string };
 
 /** Carry one Candidate identity's public review boundary across a proven correction response. */
-export function carryDeliveryReviewFixPublicBoundary<TBoundary extends PublishedIntegrationBoundaryLocus>(input: {
+export function carryDeliveryReviewFixPublicBoundary<TBoundary extends ReviewIntegrationBoundary>(input: {
   readonly plan: DeliveryPlanV1;
   readonly state: DeliveryRevisionedRecord<DeliveryStateV1>;
   readonly boundary: TBoundary;

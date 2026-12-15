@@ -7,7 +7,7 @@ import { SlugSchema } from "../../../lib/kernel/schema/slug.js";
 import { DeliveryPlanIdSchema } from "../../../lib/delivery/schema.js";
 import { StoredFrontlineResolveRequestSchema } from "../../../lib/store/kinds/review/stored-frontline.js";
 import { GitObjectIdSchema, ReviewIdentifierSchema } from "../core/gate-contract-v2-schema.js";
-import { ReviewResponseSettlementSourceSchema } from "../core/response-plan-schema.js";
+import { ReviewResponseSettlementSourceSchema, StandardReviewResponseSettlementSourceSchema } from "../core/response-plan-schema.js";
 import { ReviewTargetCoordinatesSchema } from "../core/review-target-coordinates.js";
 import { ReviewCeilingJudgmentSchema } from "./review-ceiling-override.js";
 import { StandardReviewObligationProjectionSchema } from "./standard-review-projection-schema.js";
@@ -28,15 +28,19 @@ const SavedFrontlineResolveRequestSchema = StoredFrontlineResolveRequestSchema.s
   vehicle: DeliveryReviewMemberVehicleSchema.optional(),
   policyJudgment: z.strictObject({ ceilingOverride: ReviewCeilingJudgmentSchema.optional() }).readonly().optional(),
 });
-export const ContinuePrePublicationActionSchema = z.strictObject({
+const PrePublicationActionShape = {
   kind: z.literal("continue-pre-publication-review"),
-  authorizationRequest: SavedFrontlineResolveRequestSchema.optional(),
-  request: SavedFrontlineResolveRequestSchema.optional(),
   resumeCommand: z.string().trim().min(1).optional(),
   responseOperationId: ReviewIdentifierSchema.optional(),
-  responseSource: ReviewResponseSettlementSourceSchema.optional(),
   ...ActionFields,
-}).superRefine((action, context) => {
+};
+function isSavedFrontlineResolver(action: { command: string }): boolean {
+  const resolvesFrontline = action.command === "arc review frontline resolve -";
+  return resolvesFrontline;
+}
+
+function validateResponseAction(action: { command: string; responseOperationId?: string; responseSource?: unknown },
+  context: z.RefinementCtx): void {
   const responds = action.command === "arc review respond -";
   if (responds !== (action.responseOperationId !== undefined)) {
     context.addIssue({
@@ -52,7 +56,26 @@ export const ContinuePrePublicationActionSchema = z.strictObject({
       message: "the review response action requires its bound producer source",
     });
   }
-  const resolvesFrontline = action.command === "arc review frontline resolve -";
+}
+
+export const PublishedContinuePrePublicationActionSchema = z.strictObject({
+  ...PrePublicationActionShape,
+  responseSource: StandardReviewResponseSettlementSourceSchema.optional(),
+}).superRefine((action, context) => {
+  validateResponseAction(action, context);
+  if (isSavedFrontlineResolver(action)) {
+    context.addIssue({ code: "custom", path: ["command"], message: "the saved resolver action is unavailable" });
+  }
+});
+
+export const ContinuePrePublicationActionSchema = z.strictObject({
+  ...PrePublicationActionShape,
+  authorizationRequest: SavedFrontlineResolveRequestSchema.optional(),
+  request: SavedFrontlineResolveRequestSchema.optional(),
+  responseSource: ReviewResponseSettlementSourceSchema.optional(),
+}).superRefine((action, context) => {
+  validateResponseAction(action, context);
+  const resolvesFrontline = isSavedFrontlineResolver(action);
   if (!resolvesFrontline && (action.request !== undefined || action.authorizationRequest !== undefined)) {
     context.addIssue({
       code: "custom",

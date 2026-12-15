@@ -1,5 +1,6 @@
 /** Candidate proposal orchestration over storage-neutral repository boundaries. */
 
+import type { ReviewIntegrationBoundary } from "../../store/kinds/review/integration-boundary/schema.js";
 import { z } from "zod";
 import { RecordVersionSchema } from "../../store/identity.js";
 import { CanonicalDigestSchema } from "../../kernel/schema/vocabulary.js";
@@ -27,7 +28,6 @@ import type { VersionedCandidateRecord } from "../../store/kinds/review/candidat
 import { SlugSchema } from "../../kernel/schema/slug.js";
 import {
   PublishedIntegrationBoundaryLocusSchema,
-  type PublishedIntegrationBoundaryLocus,
 } from "../../../scripts/review-gate/policy/integration-boundary-locus.js";
 
 const ATTESTED_ORIENTATION = {
@@ -251,7 +251,11 @@ export const AttestResultSchema = z.union([
   }),
   AttestScopedRefusalResultSchema,
 ]);
-export type AttestResult = z.infer<typeof AttestResultSchema>;
+type AttestWireResult = z.infer<typeof AttestResultSchema>;
+type AttestObservedResult<TResult> = TResult extends { locus: unknown }
+  ? Omit<TResult, "locus"> & { locus: ReviewIntegrationBoundary }
+  : TResult;
+export type AttestResult = AttestObservedResult<AttestWireResult>;
 
 export interface AttestContext {
   boundarySchemaVersion: 1 | 2;
@@ -277,7 +281,7 @@ export interface AttestContext {
     nextAction: string;
     expectedRecordVersion: string | null;
     repairCurrent: boolean;
-  }): Promise<{ recordPath?: string; metaPath: string; locus: PublishedIntegrationBoundaryLocus }>;
+  }): Promise<{ recordPath?: string; metaPath: string; locus: ReviewIntegrationBoundary }>;
 }
 
 /**
