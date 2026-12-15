@@ -1114,7 +1114,8 @@ async function nativeLandingMerge(completed = false, readProjectId?: () => Promi
   return { ...h, meta, projectId, links, value, state, production, uid };
 }
 
-it.each(["review-response", "candidate-response-confirmation", "frontline ceiling override"] as const)(
+it.each(["review-response", "candidate-response-confirmation", "frontline ceiling override", "coderabbit-cli attempt",
+  "forced coderabbit-cli source"] as const)(
   "refuses a saved %s before starting the preceding standard settlement", async channel => {
     let reviewOwnerReads = 0;
     const fixture = IntegrationCheckpointCompositionRecordSchema.parse(frontlineSettlementCheckpoint.expected);
@@ -1126,8 +1127,12 @@ it.each(["review-response", "candidate-response-confirmation", "frontline ceilin
     const owner = h.meta.reference.owner;
     if (response === undefined || owner.type !== "work-item") throw new Error("Missing saved settlement or its owner");
     const set = response.request.dispositions.dispositionSet;
-    const standardAction = (producerId: string, override?: { lane: "frontline" }) => {
-      const policyRequest = responsePolicyRequestFixture({ headSha: response.originTarget.headSha, reviewOperationId: producerId });
+    const standardAction = (producerId: string, retired?: typeof channel) => {
+      const fixtureRequest = responsePolicyRequestFixture({ headSha: response.originTarget.headSha, reviewOperationId: producerId });
+      const policyRequest = retired === "coderabbit-cli attempt" ? { ...fixtureRequest,
+        attempts: fixtureRequest.attempts.map(attempt => ({ ...attempt, sourceId: "coderabbit-cli" })) }
+        : retired === "forced coderabbit-cli source" ? { ...fixtureRequest, invocation: { mode: "force" as const, sourceId: "coderabbit-cli" } }
+          : fixtureRequest;
       const dispositions = approveDispositionState({
         proposed: proposeDispositionSet(createDispositionSet({ schemaVersion: set.schemaVersion, semanticsVersion: set.semanticsVersion,
           targetId: set.targetId, resultDigest: set.resultDigest, policyVersion: set.policyVersion, producerId,
@@ -1139,17 +1144,19 @@ it.each(["review-response", "candidate-response-confirmation", "frontline ceilin
         request: { schemaVersion: 1, dispositions,
           source: { kind: "attested-local", receiptRef: bindReviewSourceReference({ kind: "attested-local",
             operationId: producerId, durableRef: `${producerId}-receipt`, repositoryId: h.projectId, workItem: owner }) },
-          policyRequest: override === undefined ? policyRequest : { ...policyRequest, ceilingOverride: {
-            target: policyRequest.target, lane: override.lane, exhaustedPassCount: 1, nextPass: 2 } } },
+          policyRequest: retired !== "frontline ceiling override" ? policyRequest : { ...policyRequest, ceilingOverride: {
+            target: policyRequest.target, lane: "frontline", exhaustedPassCount: 1, nextPass: 2 } } },
       });
     };
     const standard = standardAction("standard-producer");
-    // A standard response whose saved ceiling override names the frontline lane still carries frontline work.
-    const retired = channel === "frontline ceiling override" ? standardAction("override-producer", { lane: "frontline" })
-      : fixture.settlementPlan.actions.find(action => action.channel === channel);
+    // A standard response whose saved request names the frontline lane or its source still carries frontline work.
+    const retired = channel === "review-response" || channel === "candidate-response-confirmation"
+      ? fixture.settlementPlan.actions.find(action => action.channel === channel) : standardAction("retired-producer", channel);
     if (retired === undefined) throw new Error("Missing saved settlement");
     const settlementPlan = composeCanonicalSettlementPlan([retired, standard]);
-    if (channel !== "frontline ceiling override") expect(settlementPlan.actions).toEqual([standard, retired]);
+    if (channel === "review-response" || channel === "candidate-response-confirmation") {
+      expect(settlementPlan.actions).toEqual([standard, retired]);
+    }
     const root = await mkdtemp(join(tmpdir(), "arc-merge-checkpoint-"));
     onTestFinished(() => rm(root, { recursive: true, force: true }));
     const location = { kind: "workspace", root, workUnit: "example" } as const;

@@ -264,4 +264,3 @@ export const frontlineSkipDecision = {
     basis: null
   },
 } as const;
-

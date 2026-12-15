@@ -4,7 +4,7 @@ import { assertSchemaAccepts, assertSchemaRefuses } from "../../../../helpers/sc
 import { canonicalDigest } from "../../../../../src/lib/kernel/index.js";
 import {
   ApprovedDispositionRecordSchema,
-  ReviewReductionProjectionSchema,
+  StandardReviewReductionProjectionSchema,
   currentApprovedDispositionNode,
 } from "../../../../../src/scripts/review-gate/core/advisory-records.js";
 import {
@@ -435,12 +435,12 @@ describe("advisory review records", () => {
       nextAction: "respond",
       sourceRefs: ["outcome:1"],
     };
-    expect(ReviewReductionProjectionSchema.parse(projection)).toEqual(projection);
-    assertSchemaRefuses(ReviewReductionProjectionSchema, {
+    expect(StandardReviewReductionProjectionSchema.parse(projection)).toEqual(projection);
+    assertSchemaRefuses(StandardReviewReductionProjectionSchema, {
       ...projection,
       nextAction: "none",
     });
-    expect(ReviewReductionProjectionSchema.parse({
+    expect(StandardReviewReductionProjectionSchema.parse({
       schemaVersion: 1,
       semanticsVersion: "review-advisory/v1",
       operationId: "operation-1",
@@ -450,5 +450,11 @@ describe("advisory review records", () => {
       nextAction: "retry",
       retryCommand: "local-attest",
     })).toMatchObject({ retryCommand: "local-attest" });
+    assertSchemaRefuses(StandardReviewReductionProjectionSchema, {
+      ...projection,
+      state: "retryable",
+      nextAction: "retry",
+      retryCommand: "frontline-run",
+    });
   });
 });

@@ -304,4 +304,3 @@ export const frontlineLaneProgress = {
     ]
   },
 } as const;
-

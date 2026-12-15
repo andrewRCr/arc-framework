@@ -35,7 +35,7 @@ import type { GitExec } from "../../src/lib/git/exec.js";
 import { FrontlineReviewWorkError } from "../../src/lib/store/kinds/review/stored-frontline.js";
 import { createReviewResponsePort } from "../../src/lib/store/kinds/review/evidence-root-selection/responses.js";
 
-async function fixture(kind: "local" | "private-frontline" | "history" | "hosted") {
+async function fixture(kind: "local" | "private-frontline" | "history" | "hosted", retiredSource = false) {
   const h = await createReviewRepositoryHarness();
   onTestFinished(h.cleanup);
   const { cwd, exec } = h.native;
@@ -88,7 +88,10 @@ async function fixture(kind: "local" | "private-frontline" | "history" | "hosted
   const evidence = createReviewEvidencePort(h.reference.store, primary.reference.owner);
   const responses = createReviewResponsePort(h.reference.store, primary.reference.owner);
   await outcomes.create(outcome);
-  const approved = reviewEvidenceFixture(outcome, "fix");
+  const fixed = reviewEvidenceFixture(outcome, "fix");
+  // An older build stored the approval with its request before refusing a `coderabbit-cli` attempt on the standard lane.
+  const approved = !retiredSource || fixed.responsePolicyRequest === undefined ? fixed : { ...fixed, responsePolicyRequest: {
+    ...fixed.responsePolicyRequest, attempts: fixed.responsePolicyRequest.attempts.map(attempt => ({ ...attempt, sourceId: "coderabbit-cli" })) } };
   const { dispositionSetId: ignored, ...setInput } = approved.dispositionSet;
   void ignored;
   const dispositionSet = kind === "history" ? createDispositionSet({ ...setInput,
@@ -170,6 +173,15 @@ it("stops checkpoint composition for a Candidate's named frontline response afte
   const f = await fixture("private-frontline");
   await expect(createLineageReviewComposer(f.invocation)("example", f.approvedHead, f.approvedBase))
     .rejects.toBeInstanceOf(FrontlineReviewWorkError);
+}, 30_000);
+
+it("stops checkpoint composition before saving a plan whose approved request names a coderabbit-cli attempt", async () => {
+  const f = await fixture("local", true);
+  expect(currentApprovedDispositionNode(f.record).responsePolicyRequest.attempts).toMatchObject([{ sourceId: "coderabbit-cli" }]);
+  const before = await f.reference.store.version();
+  await expect(createLineageReviewComposer(f.invocation)("example", f.approvedHead, f.approvedBase))
+    .rejects.toBeInstanceOf(FrontlineReviewWorkError);
+  expect(await f.reference.store.version()).toEqual(before);
 }, 30_000);
 
 it("composes native local settlement from its outcome and policy snapshot without an operation record", async () => {

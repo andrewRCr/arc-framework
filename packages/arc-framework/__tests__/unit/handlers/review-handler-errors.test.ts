@@ -7,6 +7,7 @@ import { prePublicationRemedy, ReviewCommandErrorEnvelopeSchema, ReviewCommandMo
   from "../../../src/scripts/review-gate/core/review-command-envelope.js";
 import type { StoreRefusal } from "../../../src/lib/store/refusal.js";
 import { ReviewOwnerSelectionError } from "../../../src/lib/store/kinds/review/errors.js";
+import { FrontlineReviewWorkError } from "../../../src/lib/store/kinds/review/stored-frontline.js";
 import { reviewFailureRequestRemedy } from "../../../src/scripts/review-gate/runtime/project-identity-remedy.js";
 
 const lockHeld = (argv?: string[]): StoreRefusal => ({ code: "lock-held", class: "recoverable", lock: "review",
@@ -81,4 +82,11 @@ it.each(ReviewCommandModeSchema.options)("accepts a remedy on %s invalid-input a
       expect.soft(ReviewCommandErrorEnvelopeSchema.safeParse(envelope).success, code).toBe(true);
     }
   }
+});
+
+it.each(ReviewCommandModeSchema.options)("reports the shared frontline refusal with its remedy for %s", mode => {
+  const error = new FrontlineReviewWorkError("Errand");
+  expect(reviewCommandError(mode, error, "execution", ReviewCommandErrorEnvelopeSchema)).toMatchObject({
+    error: { code: mode === "review-reduce" ? "corrupt-state" : "invalid-input", message: error.message },
+    remedy: { text: error.remedy.text } });
 });

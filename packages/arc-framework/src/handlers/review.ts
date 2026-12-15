@@ -17,7 +17,7 @@ import { createReviewInvocationResolver, resolveReviewInvocation, type ReviewInv
 import { resolveHostedAwaitInvocation, resolveHostedRequestInvocation, retainHostedRequestReference, retainHostedAwaitReference,
   hostedRequestIndexWorkItem, hostedVehicleUnresolved } from "../scripts/review-gate/runtime/hosted-invocation.js";
 import { resolveReviewSourceInvocation } from "../scripts/review-gate/runtime/source-invocation.js";
-import { completeFrontlineReviewVehicle } from "../lib/store/review-refusal-vehicle.js";
+import { completeFrontlineReviewVehicle, completingFrontlineReviewVehicle } from "../lib/store/review-refusal-vehicle.js";
 import { FrontlineReviewWorkError } from "../lib/store/kinds/review/stored-frontline.js";
 import { resolveReviewOperationInvocation, retainReviewOperationReference, reviewContinuationRequestError, ReviewContinuationReferenceError } from "../scripts/review-gate/runtime/continuation-invocation.js";
 import { resolveNativeOwnerlessReviewPolicy } from "../scripts/review-gate/runtime/review-policy-context.js";
@@ -238,6 +238,7 @@ import {
   HostedAwaitEnvelopeSchema,
   HostedAwaitCommandResultSchema,
   awaitHostedReview,
+  type HostedAwaitEnvelope,
   type HostedReviewObserver,
 } from "../scripts/review-gate/hosted/await.js";
 import { resolveHostedAwaitTiming } from "../scripts/review-gate/hosted/await-config.js";
@@ -2334,7 +2335,8 @@ function defaultLocalPrepareDependencies(context: InteractionContext, invocation
     ...defaultReviewHandlerBoundary(),
     prepare: async (request, root) => {
       const input = await resolveLocalReviewInvocation({ ...invocationFor(root), exec, cwd: root, rawGit: invocation.rawGit });
-      return retainReviewOperationReference(input, await prepareLocalReview(request, createLocalPrepareDependencies(input)));
+      return retainReviewOperationReference(input, await prepareLocalReview(request, createLocalPrepareDependencies(input))
+        .catch(completingFrontlineReviewVehicle(() => input)));
     },
   };
 }
@@ -2384,7 +2386,8 @@ function defaultLocalAttestDependencies(context: InteractionContext, invocation:
     ...defaultReviewHandlerBoundary(),
     attest: async (request, root) => {
       const input = await resolveLocalReviewAttestInvocation({ ...invocationFor(root), exec, cwd: root }, request);
-      return retainReviewOperationReference(input, await attestLocalReviewCommand(request, createLocalAttestDependencies(input)));
+      return retainReviewOperationReference(input, await attestLocalReviewCommand(request, createLocalAttestDependencies(input))
+        .catch(completingFrontlineReviewVehicle(() => input)));
     },
   };
 }
@@ -2871,6 +2874,7 @@ async function executeDefaultHostedRequest(
   let request = HostedRequestEnvelopeSchema.parse(input);
   const index = new HostedRequestOwnerIndex(publisher);
   const repositoryId = await resolveRepositoryIdentity(publisher, undefined, initial);
+  let vehicleOwner: ReviewInvocationOptions = initial;
   return withRepositoryReviewOperationLock(
     exec,
     root,
@@ -2879,6 +2883,7 @@ async function executeDefaultHostedRequest(
     async () => {
       const { family, replay, ...bound } = await readHostedRequestContext({ ...initial, cwd: root, exec,
         index, repositoryId, request });
+      vehicleOwner = bound;
       if (replay?.state === "admitted") {
         return resumeReservedHostedRequest({ ...bound, root, exec, publisher, index, repositoryId, request, replay, adapters });
       }
@@ -3218,7 +3223,7 @@ async function executeDefaultHostedRequest(
       });
       return retainHostedRequestReference({ ...bound, cwd: root, exec }, result);
     },
-  );
+  ).catch(completingFrontlineReviewVehicle(() => vehicleOwner));
 }
 
 function defaultHostedRequestDependencies(context: InteractionContext, invocation: HostedReviewHandlerInvocationOptions = {}): ReviewHostedRequestHandlerDependencies {
@@ -3279,55 +3284,62 @@ function defaultHostedAwaitDependencies(context: InteractionContext, invocation:
       if (publisher === null || root === null) throw new Error("Hosted review requires an ARC project.");
       const request = HostedAwaitEnvelopeSchema.parse(input);
       const selected = await resolveHostedAwaitInvocation({ ...bound, cwd: root, exec }, request);
-      const store = createReviewCompositionContext(selected).family.ports.inFlight;
-      const repositoryId = await resolveRepositoryIdentity(publisher, undefined, selected);
-      if (request.handle.admission.repositoryId !== repositoryId) {
-        throw new Error("Hosted await does not match the current repository.");
-      }
-      // Limit notices describe this call's own wait, so they reach only its output, never the sealed result.
-      let diagnostics: readonly AwaitTimingDiagnostic[] = [];
-      const resolved = await resolveHostedAwaitResult(store, {
-        repositoryId,
-        handle: request.handle,
-        observe: async () => {
-          const settings = (await readConfigSettings(root)).settings;
-          const timing = resolveHostedAwaitTiming(request, settings);
-          diagnostics = timing.diagnostics ?? [];
-          return await awaitHostedReview(timing.request, {
-            observers,
-            attentionAfterMs: timing.attentionAfterMs,
-            clock: {
-              now: () => Date.now(),
-              sleep: (milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds)),
-            },
-          });
-        },
-        now: () => new Date().toISOString(),
-      });
-      const result = resolved.result;
-      if ((result.state === "clean" || result.state === "findings")
-        && resolved.hostedResultId === null) {
-        throw new Error("Hosted terminal result was not durably sealed.");
-      }
-      const published = result.state === "clean" || result.state === "findings"
-        ? {
-            ...result,
-            responseSourceRef: bindReviewSourceReference({
-              kind: "hosted",
-              operationId: resolved.progress.operationId,
-              durableRef: hostedLaneAttemptId(result.handle),
-            }),
-            hostedResultId: resolved.hostedResultId,
-            attempt: projectReviewPolicyAttempt({
-              attemptId: hostedLaneAttemptId(result.handle),
-              sourceId: result.handle.provider,
-              outcome: result.state,
-            }),
-          }
-        : result;
-      return retainHostedAwaitReference(selected, diagnostics.length === 0 ? published : { ...published, diagnostics });
+      return awaitSelectedHostedReview(selected, request, root, publisher, observers)
+        .catch(completingFrontlineReviewVehicle(() => selected));
     },
   };
+}
+
+async function awaitSelectedHostedReview(selected: ReviewInvocationInput, request: HostedAwaitEnvelope, root: string,
+  publisher: RepositoryGitCommonStatePublisher,
+  observers: ReturnType<typeof createHostedAdapters>["observers"]): Promise<unknown> {
+  const store = createReviewCompositionContext(selected).family.ports.inFlight;
+  const repositoryId = await resolveRepositoryIdentity(publisher, undefined, selected);
+  if (request.handle.admission.repositoryId !== repositoryId) {
+    throw new Error("Hosted await does not match the current repository.");
+  }
+  // Limit notices describe this call's own wait, so they reach only its output, never the sealed result.
+  let diagnostics: readonly AwaitTimingDiagnostic[] = [];
+  const resolved = await resolveHostedAwaitResult(store, {
+    repositoryId,
+    handle: request.handle,
+    observe: async () => {
+      const settings = (await readConfigSettings(root)).settings;
+      const timing = resolveHostedAwaitTiming(request, settings);
+      diagnostics = timing.diagnostics ?? [];
+      return await awaitHostedReview(timing.request, {
+        observers,
+        attentionAfterMs: timing.attentionAfterMs,
+        clock: {
+          now: () => Date.now(),
+          sleep: (milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds)),
+        },
+      });
+    },
+    now: () => new Date().toISOString(),
+  });
+  const result = resolved.result;
+  if ((result.state === "clean" || result.state === "findings")
+    && resolved.hostedResultId === null) {
+    throw new Error("Hosted terminal result was not durably sealed.");
+  }
+  const published = result.state === "clean" || result.state === "findings"
+    ? {
+        ...result,
+        responseSourceRef: bindReviewSourceReference({
+          kind: "hosted",
+          operationId: resolved.progress.operationId,
+          durableRef: hostedLaneAttemptId(result.handle),
+        }),
+        hostedResultId: resolved.hostedResultId,
+        attempt: projectReviewPolicyAttempt({
+          attemptId: hostedLaneAttemptId(result.handle),
+          sourceId: result.handle.provider,
+          outcome: result.state,
+        }),
+      }
+    : result;
+  return retainHostedAwaitReference(selected, diagnostics.length === 0 ? published : { ...published, diagnostics });
 }
 
 export async function handleReviewHostedAwait(

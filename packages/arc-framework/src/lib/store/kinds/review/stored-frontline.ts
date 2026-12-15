@@ -24,6 +24,19 @@ export function namesFrontlineLane(request: { lane: string; ceilingOverride?: { 
   return request?.lane === "frontline" || request?.ceilingOverride?.lane === "frontline";
 }
 
+/**
+ * Whether a saved response request names review work this version cannot carry: the frontline lane, as its own lane or
+ * its ceiling override's, or `coderabbit-cli` as an attempted or forced source. The live response parser refuses each.
+ */
+export function namesRetiredReviewWork(request: {
+  lane: string; ceilingOverride?: { lane: string };
+  attempts?: readonly { sourceId: string }[]; invocation?: { mode: string; sourceId?: string };
+} | undefined): boolean {
+  const { sourceId } = STORED_FRONTLINE_SOURCE_ELIGIBILITY;
+  return namesFrontlineLane(request) || request?.invocation?.sourceId === sourceId
+    || (request?.attempts ?? []).some(attempt => attempt.sourceId === sourceId);
+}
+
 export const StoredFrontlineDispositionBindingSchema = z.strictObject({
   operationId: z.string().regex(/^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$/u),
   sourceBindingId: CanonicalDigestSchema,

@@ -13,6 +13,7 @@ import {
 import {
   ReviewApplicabilitySelectionOfferSchema,
   ReviewApplicabilitySelectionBatchOfferSchema,
+  ReviewApplicabilityResolutionCommandInputSchema,
   resolveReviewApplicability,
   resolveReviewApplicabilityBatch,
   type ReviewApplicabilityResolutionContext,
@@ -251,4 +252,23 @@ it.each([VERSION, "backend:candidate/7"])("keeps review applicability offers and
     projections: [projection, projection] }).expectedRecordVersion).toBe(version);
   await expect(resolveReviewApplicability(h.context, h.input)).resolves.toMatchObject({ state: "resolved", choice: "covered" });
   expect(h.record().transitions).toHaveLength(1);
+});
+
+it.each(["single", "batch"] as const)("refuses a %s applicability selection naming the retired coderabbit-cli source", (shape) => {
+  const h = harness();
+  const projection = { ...h.projection, selector: { ...h.projection.selector, sourceId: "coderabbit-cli" } };
+  const offer = { schemaVersion: 1, workUnitId: "example", expectedRecordVersion: RecordVersionSchema.parse(VERSION),
+    candidateId: h.input.candidateId, choices: ["covered", "review-required"], interactionText: "Select this exact residual." };
+  const selection = { selectedBy: "andrew", selectedAt: "2026-10-20T18:00:00Z", choice: "covered" };
+  const command = shape === "single"
+    ? { kind: "review-applicability-selection", offer: { ...offer, kind: "review-applicability-selection", projection }, selection }
+    : { kind: "review-applicability-selection-batch", selection,
+      offer: { ...offer, kind: "review-applicability-selection-batch", projections: [h.projection, projection] } };
+  const parsed = ReviewApplicabilityResolutionCommandInputSchema.safeParse(command);
+  expect(parsed.success).toBe(false);
+  expect(JSON.stringify(parsed.error?.issues)).toContain("coderabbit-cli is no longer a review source");
+  const live = shape === "single"
+    ? { ...command, offer: { ...command.offer, projection: h.projection } }
+    : { ...command, offer: { ...command.offer, projections: [h.projection, h.projection] } };
+  expect(ReviewApplicabilityResolutionCommandInputSchema.safeParse(live).success).toBe(true);
 });

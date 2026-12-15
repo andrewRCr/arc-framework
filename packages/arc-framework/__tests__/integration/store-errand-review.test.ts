@@ -1,4 +1,5 @@
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, it, onTestFinished } from "vitest";
 
@@ -30,9 +31,12 @@ import { HostedSettleResultSchema } from "../../src/scripts/review-gate/hosted/s
 import { STANDARD_REVIEW_RUBRIC_IDENTITY } from "../../src/scripts/review-gate/policy/standard-review.js";
 import type { StandardReviewObligationProjection } from "../../src/scripts/review-gate/policy/standard-review-projection-schema.js";
 import { readErrandRoutedObligation } from "../../src/scripts/review-gate/status-errand.js";
+import { FrontlineReviewWorkError } from "../../src/lib/store/kinds/review/stored-frontline.js";
+import { createReviewOutcomePort } from "../../src/lib/store/kinds/review/outcome/access.js";
+import { hostedLaneAttemptId } from "../../src/scripts/review-gate/hosted/request.js";
 import { withReviewReport } from "../fixtures/review-report-input.js";
 import { reviewEvidenceFixture } from "../fixtures/review-evidence.js";
-import { hostedOutcome, localOutcome } from "../fixtures/review-outcome.js";
+import { frontlineOutcome, hostedOutcome, localOutcome } from "../fixtures/review-outcome.js";
 import { responsePolicyRequest, type ResponsePolicySource } from "../fixtures/review-response-policy.js";
 import { frontlineCleanOutcome, frontlineSkipDecision } from "../fixtures/stored-frontline/outcomes-and-decisions.js";
 import { localReviewResult } from "../helpers/in-process-review.js";
@@ -40,6 +44,7 @@ import { makeGitExec } from "../helpers/integration.js";
 import { setupWorktreeSiblings } from "../helpers/multi-clone.js";
 import { beginReviewRecordCapture } from "../helpers/review-record-capture.js";
 import { seedStore } from "../helpers/store/seed-store.js";
+import { success } from "../helpers/store/suite-tools.js";
 
 const slug = SlugSchema.parse("reviewed-errand");
 const identity = SlugSchema.parse("andrew");
@@ -61,7 +66,7 @@ const standardReview = {
 
 type ReviewSource = "delegated-agent" | "coderabbit-pr";
 
-async function errandCheckout(source: ReviewSource) {
+async function errandCheckout(source: ReviewSource, captureKey = `errand-${source}`) {
   const { sibling: cwd, origin, cleanup } = await setupWorktreeSiblings({ siblingBranch: branch });
   onTestFinished(cleanup);
   const nativeExec = makeGitExec(cwd);
@@ -103,7 +108,7 @@ async function errandCheckout(source: ReviewSource) {
   ]);
   const owner = primary?.reference.owner;
   if (owner?.type !== "work-item" || owner.uid === undefined) throw new Error("The stored Errand has no work-item UID.");
-  const capture = await beginReviewRecordCapture(cwd, `errand-${source}`, `refs/arc/work/${owner.uid}`);
+  const capture = await beginReviewRecordCapture(cwd, captureKey, `refs/arc/work/${owner.uid}`);
   await seedReviewHistory(cwd, owner, priorTarget, source);
   const store = createRefStore(createDefaultRefStorePorts({ checkoutRoot: cwd, backingRepository: async () => null }));
   const hostedRunner = errandHost(headSha, baseSha, source === "coderabbit-pr");
@@ -115,7 +120,7 @@ async function errandCheckout(source: ReviewSource) {
     ...invocation, rawExec: createRawGitExec(cwd), target, pullRequest, currentBaseOid: baseSha,
     changeRequestCandidate: { baseRefName: "main", url: `https://github.com/${repository}/pull/${pullRequest}` },
   });
-  return { cwd, git, capture, invocation, status, headSha, hostedRunner };
+  return { cwd, origin, git, capture, invocation, status, headSha, hostedRunner };
 }
 
 /** Seed the older approval on the Errand's previous revision, beside advisory history on a different subject. */
@@ -164,7 +169,8 @@ async function invokeReview(errand: ErrandCheckout, handler: ReviewHandler, requ
   return JSON.parse(output.join("")) as unknown;
 }
 
-async function deferFinding(errand: ErrandCheckout, source: ResponsePolicySource, finding: { findingId: string; evidence: string }) {
+async function proposeDeferral(errand: ErrandCheckout, source: ResponsePolicySource,
+  finding: { findingId: string; evidence: string }) {
   const proposed = RespondEnvelopeSchema.parse(await invokeReview(errand, handleReviewRespond, withReviewReport({
     schemaVersion: 1, source, proposal: {
       proposedVerification: "full", severityGatingPolicy: { minorGating: "record-only" },
@@ -181,6 +187,11 @@ async function deferFinding(errand: ErrandCheckout, source: ResponsePolicySource
   const policyRequest = await responsePolicyRequest(errand.cwd, source, repository);
   expect(policyRequest).toMatchObject({ frontlineActive: false, target: { headSha: errand.headSha } });
   expect(policyRequest.standardReview.reasons).not.toContain("frontline-inactive");
+  return { dispositions, policyRequest };
+}
+
+async function deferFinding(errand: ErrandCheckout, source: ResponsePolicySource, finding: { findingId: string; evidence: string }) {
+  const { dispositions, policyRequest } = await proposeDeferral(errand, source, finding);
   const response = RespondEnvelopeSchema.parse(await invokeReview(errand, handleReviewRespond,
     withReviewReport({ schemaVersion: 1, source, dispositions, policyRequest })));
   const evidence = createReviewEvidencePort(errand.invocation.store, errand.invocation.workItem);
@@ -316,3 +327,151 @@ it("settles an Errand's hosted review after replying to its deferred finding on 
     await errand.capture.finish();
   }
 }, 60_000);
+
+/** Store a deferring approval of the current head as an older build wrote it, with the flag `true`. */
+async function storeOlderApproval(errand: ErrandCheckout, source: ResponsePolicySource,
+  finding: { findingId: string; evidence: string; channelAction?: "reply-and-resolve" }, outcomeKey: string) {
+  const { dispositions, policyRequest } = await proposeDeferral(errand, source, finding);
+  const { dispositionSet, approval } = dispositions;
+  const evidence = createReviewEvidencePort(errand.invocation.store, errand.invocation.workItem);
+  const seeded = await evidence.create({
+    schemaVersion: 1, dispositionSet, approval, predecessorDispositionSetId: null, successorDispositionSetId: null,
+    result: { outcomeKey, resultDigest: dispositionSet.resultDigest },
+    binding: { kind: "errand", errand: { key: slug, claimId, branch } },
+    ...(finding.channelAction === undefined ? {} : { settlement: {
+      findingActions: [{ findingId: finding.findingId, disposition: "defer", channelAction: finding.channelAction }],
+      evidence: [],
+    } }),
+    responsePolicyRequest: { ...policyRequest, frontlineActive: true },
+  });
+  expect(seeded.value.responsePolicyRequest).toMatchObject({ lane: "standard", frontlineActive: true });
+  return { dispositions, policyRequest, evidence, dispositionSetId: dispositionSet.dispositionSetId };
+}
+
+it("settles an older build's local review of the Errand's current head on the new build", async () => {
+  const errand = await errandCheckout("delegated-agent", "errand-older-local");
+  const { headSha } = errand;
+  const prepared = LocalPrepareEnvelopeSchema.parse(await invokeReview(errand, handleReviewLocalPrepare,
+    { schemaVersion: 1, evaluatorIdentity: "evaluator-1", routingFacts }));
+  if (prepared.state !== "ready") throw new Error(JSON.stringify(prepared));
+  const attested = LocalAttestEnvelopeSchema.parse(await invokeReview(errand, handleReviewLocalAttest, {
+    ...localReviewResult(prepared.payload, "errand-local-review", [{
+      findingId: "finding-1", severity: "minor", locus: "reviewed.txt:1", evidenceUrlOrId: "review:finding-1",
+    }]), operationRef: prepared.payload.operationRef,
+  }));
+  if (attested.state !== "attested-current") throw new Error(JSON.stringify(attested));
+  const source = { kind: "attested-local", receiptRef: attested.payload.receiptRef } as const;
+  const older = await storeOlderApproval(errand, source, { findingId: "finding-1", evidence: "review:finding-1" },
+    prepared.payload.operationId);
+  await errand.capture.markSeeded();
+  try {
+    const response = RespondEnvelopeSchema.parse(await invokeReview(errand, handleReviewRespond,
+      withReviewReport({ schemaVersion: 1, source, dispositions: older.dispositions, policyRequest: older.policyRequest })));
+    expect(response).toMatchObject({ state: "already-settled", payload: { operationId: prepared.payload.operationId } });
+    expect((await older.evidence.read(older.dispositionSetId))?.value.responsePolicyRequest)
+      .toMatchObject({ frontlineActive: true, target: older.policyRequest.target });
+    await expect(errand.status()).resolves.toMatchObject({ state: "settled" });
+    await expect(errand.git("rev-parse", "HEAD")).resolves.toBe(headSha);
+    await expect(errand.git("status", "--porcelain")).resolves.toBe("");
+  } finally {
+    await errand.capture.finish();
+  }
+}, 60_000);
+
+it("settles an older build's hosted review of the Errand's current head on the new build", async () => {
+  const errand = await errandCheckout("coderabbit-pr", "errand-older-hosted");
+  const { headSha } = errand;
+  const target = { repository, pullRequest, headSha };
+  const requested = HostedRequestResultSchema.parse(await invokeReview(errand, handleReviewHostedRequest, {
+    schemaVersion: 1, provider: "coderabbit-pr", target, coverage: "complete", vehicle: { kind: "errand", standardReview },
+  }));
+  if (requested.nextAction !== "await") throw new Error(JSON.stringify(requested));
+  const awaited = HostedAwaitCommandResultSchema.parse(await invokeReview(errand, handleReviewHostedAwait, requested.action));
+  if (awaited.state !== "findings" || awaited.responseSourceRef === undefined) throw new Error(JSON.stringify(awaited));
+  const [finding] = awaited.findings;
+  if (finding?.origin !== "review-thread") throw new Error("Expected the review thread.");
+  const outcomes = await createReviewOutcomePort(errand.invocation.store, errand.invocation.workItem).list();
+  if (outcomes.status !== "complete") throw new Error(outcomes.reason);
+  const stored = outcomes.records.find(record => record.value.attemptId === hostedLaneAttemptId(requested.handle));
+  if (stored === undefined) throw new Error("Expected the requested pass's stored outcome.");
+  const attemptRef = awaited.responseSourceRef;
+  const older = await storeOlderApproval(errand, { kind: "hosted", attemptRef },
+    { findingId: finding.findingId, evidence: finding.url, channelAction: "reply-and-resolve" }, reviewOutcomeKey(stored.value));
+  await errand.capture.markSeeded();
+  try {
+    const response = RespondEnvelopeSchema.parse(await invokeReview(errand, handleReviewRespond, withReviewReport({
+      schemaVersion: 1, source: { kind: "hosted", attemptRef }, dispositions: older.dispositions, policyRequest: older.policyRequest,
+    })));
+    if (response.state !== "ready-to-settle") throw new Error(JSON.stringify(response));
+    await expect(errand.status()).resolves.toMatchObject({ state: "review-required" });
+    const settled = HostedSettleResultSchema.parse(await invokeReview(errand, handleReviewHostedSettle, {
+      schemaVersion: 1, response: { attemptRef, dispositionSetId: older.dispositionSetId, findingId: finding.findingId },
+      target, fixTarget: null, actorIdentity: response.payload.hostedSettlementPlan.actorIdentity, disposition: "defer",
+      reply: "Tracked for follow-up.", finding: { commentId: finding.commentId, threadId: finding.threadId },
+    }));
+    expect(settled).toMatchObject({ state: "settled", replyId: "456", threadId: finding.threadId });
+    expect((await older.evidence.read(older.dispositionSetId))?.value).toMatchObject({
+      responsePolicyRequest: { frontlineActive: true, target: older.policyRequest.target },
+      settlement: { evidence: [{ findingId: finding.findingId, dispositionSetId: older.dispositionSetId, target, replyId: "456" }] },
+    });
+    await expect(errand.status()).resolves.toMatchObject({ state: "settled" });
+    await expect(errand.git("rev-parse", "HEAD")).resolves.toBe(headSha);
+    await expect(errand.git("status", "--porcelain")).resolves.toBe("");
+  } finally {
+    await errand.capture.finish();
+  }
+}, 60_000);
+
+it("refuses an Errand's local preparation with its remedy beside competing frontline approvals", async () => {
+  const errand = await errandCheckout("delegated-agent", "errand-frontline-roots");
+  const historical = ReviewOutcomeSchema.parse(JSON.parse(frontlineCleanOutcome.bytes));
+  await seedCompetingFrontlineApprovals(errand, ReviewOutcomeSchema.parse(frontlineOutcome({ target: historical.target,
+    logicalPass: 2, maxPasses: 3, findings: [{
+      findingId: "finding-1", severity: "major", locus: "reviewed.txt:1", evidenceUrlOrId: "finding-1", sourceOrdinal: 1,
+    }] })));
+  const output: string[] = [];
+  const exits: number[] = [];
+  await handleReviewLocalPrepare("-", { resolveRoot: () => errand.cwd,
+    readText: async () => JSON.stringify({ schemaVersion: 1, evaluatorIdentity: "evaluator-1", routingFacts }),
+    write: line => output.push(line), setExitCode: code => exits.push(code) }, undefined, errand.invocation);
+  expect(exits, output.join("")).toEqual([1]);
+  expect(JSON.parse(output.join(""))).toMatchObject({
+    error: { code: "invalid-input", message: new FrontlineReviewWorkError().message },
+    remedy: { text: new FrontlineReviewWorkError("Errand").remedy.text },
+  });
+}, 60_000);
+
+/** Two clones each approve one frontline pass without seeing the other; the merge leaves two roots and no selector. */
+async function seedCompetingFrontlineApprovals(errand: ErrandCheckout, outcome: ReturnType<typeof ReviewOutcomeSchema.parse>) {
+  const owner = errand.invocation.workItem;
+  const approval = (disposition: "fix" | "defer") => {
+    const value = reviewEvidenceFixture(outcome, disposition);
+    return { reference: recordReferences["review/evidence"](owner, value.dispositionSet.dispositionSetId),
+      content: JSON.stringify(value) };
+  };
+  const syncingStore = (checkoutRoot: string) => createRefStore({
+    ...createDefaultRefStorePorts({ checkoutRoot, backingRepository: async () => null }), identity: async () => identity });
+  // Each checkout's separate store directory syncs its state through the shared bare repository.
+  const syncThroughOrigin = async (storeDir: string) => {
+    await errand.git(`--git-dir=${storeDir}`, "remote", "add", "backing", errand.origin);
+    await errand.git(`--git-dir=${storeDir}`, "config", "remote.backing.arc-state", "push");
+  };
+  await syncThroughOrigin(join(await errand.git("rev-parse", "--path-format=absolute", "--git-common-dir"), "arc", "store"));
+  const local = syncingStore(errand.cwd);
+  await seedStore(errand.cwd, identity, [{ reference: recordReferences["review/outcome"](owner, reviewOutcomeKey(outcome)),
+    content: JSON.stringify(outcome) }]);
+  success(await local.push());
+  const other = await mkdtemp(join(tmpdir(), "arc-errand-other-"));
+  onTestFinished(() => rm(other, { recursive: true, force: true }));
+  await errand.git("clone", "--quiet", "--config", `arc.identity=${identity}`, "--config", "user.name=Test User",
+    "--config", "user.email=test@example.com", errand.origin, other);
+  const otherStoreDir = join(other, ".git", "arc", "store");
+  await errand.git("init", "--quiet", "--bare", "--ref-format=reftable", "--object-format=sha1", otherStoreDir);
+  await syncThroughOrigin(otherStoreDir);
+  const remote = syncingStore(other);
+  success(await remote.pull());
+  await seedStore(other, identity, [approval("defer")]);
+  success(await remote.push());
+  await seedStore(errand.cwd, identity, [approval("fix")]);
+  success(await local.pull());
+}

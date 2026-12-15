@@ -187,4 +187,3 @@ export const frontlineSettlementCheckpoint = {
     compositionDigest: "sha256:2ef49abee5c49c73c84a0960e372be7b55c80e61da3ac8bfd7a7c1d27e186461"
   },
 } as const;
-

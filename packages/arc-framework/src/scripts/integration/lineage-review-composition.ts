@@ -8,7 +8,7 @@ import { validateApprovedDispositionRecordForResult } from "../review-gate/core/
 import { readConfigSettings } from "../../lib/config/status-reader.js";
 import { RepositoryGitCommonStatePublisher } from "../../lib/git-common-state.js";
 import { createRawGitExec } from "../../lib/io-context.js";
-import { FrontlineReviewWorkError } from "../../lib/store/kinds/review/stored-frontline.js";
+import { FrontlineReviewWorkError, namesRetiredReviewWork } from "../../lib/store/kinds/review/stored-frontline.js";
 import { readCandidateRecord } from "../../lib/store/kinds/review/candidate/access.js";
 import { candidateReviewResponses } from "../../lib/work-unit/candidate-attestation.js";
 import {
@@ -117,6 +117,8 @@ function composeApprovedSettlementAction(input: {
   fixTarget: ReviewTarget;
 }): SettlementAction {
   const current = currentApprovedDispositionNode(input.approved);
+  // The live response parser refuses this request when its turn comes, so no plan carries it.
+  if (namesRetiredReviewWork(current.responsePolicyRequest)) throw new FrontlineReviewWorkError("unit");
   if (current.policyProjectionPending === true) {
     throw new Error(
       `The approved response ${input.approved.currentDispositionSetId} still needs policy projection; replay its approved review response before checkpointing.`,

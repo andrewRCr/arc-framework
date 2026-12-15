@@ -419,12 +419,6 @@ const ReductionVariants = {
   }),
 };
 
-export const ReviewReductionProjectionSchema = z.discriminatedUnion("state", [
-  ReductionVariants.findings, ReductionVariants.settled, ReductionVariants.advisoryComplete,
-  ReductionVariants.retryable.extend({ retryCommand: z.enum(["local-attest", "frontline-run"]) }),
-  ReductionVariants.staleTarget,
-]);
-
 export const StandardReviewReductionProjectionSchema = z.discriminatedUnion("state", [
   ReductionVariants.findings, ReductionVariants.settled, ReductionVariants.advisoryComplete,
   ReductionVariants.retryable, ReductionVariants.staleTarget,
@@ -438,7 +432,7 @@ export function registerAdvisoryRecordSchemas(registry: KernelRegistry): KernelR
     version: 1,
     migrationPosture: "strict-current",
   });
-  registry.register(ReviewReductionProjectionSchema, {
+  registry.register(StandardReviewReductionProjectionSchema, {
     id: "review-reduction-projection",
     version: 1,
     migrationPosture: "strict-current",

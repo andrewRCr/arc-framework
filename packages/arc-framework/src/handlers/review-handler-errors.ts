@@ -32,10 +32,9 @@ function errorCode(error: unknown): string | null {
 }
 
 function reviewErrorCode(mode: ReviewFamilyMode, error: unknown): string | null {
-  if (error instanceof FrontlineReviewWorkError) {
-    if (mode === "review-respond" || mode === "review-resolve") return "invalid-input";
-    if (mode === "review-reduce") return "corrupt-state";
-  }
+  // Reduction reads the operation it names, so the shared error is its saved state; every other command was asked to act
+  // on review work this version cannot carry.
+  if (error instanceof FrontlineReviewWorkError) return mode === "review-reduce" ? "corrupt-state" : "invalid-input";
   return mode === "review-resolve" && error instanceof LocalReviewResultReaderError
     && error.code === "missing-producer"
     ? "invalid-input"

@@ -8,7 +8,7 @@ import { resolveNamedReviewWorkUnitInvocation } from "../review-gate/runtime/rev
 import { resolveReviewInvocation, type ReviewInvocationInput } from "../review-gate/runtime/invocation.js";
 import { createStoreLifecycleStorage } from "../../lib/store/lifecycle-storage.js";
 import { currentNamedWorkItem } from "../../lib/store/kinds/review/access-shared.js";
-import { FrontlineReviewWorkError, namesFrontlineLane } from "../../lib/store/kinds/review/stored-frontline.js";
+import { FrontlineReviewWorkError, namesRetiredReviewWork } from "../../lib/store/kinds/review/stored-frontline.js";
 import { readConfigSettings } from "../../lib/config/status-reader.js";
 import {
   createCurrentBaseDriftAdapters,
@@ -70,6 +70,7 @@ import {
   type IntegrationMergeTarget,
 } from "./merge.js";
 import { executeSettlementPlan } from "./settlement-execution.js";
+import type { SettlementAction } from "./settlement-plan.js";
 import {
   readLifecycleSummary,
   type IntegrationLifecycleStoragePort,
@@ -87,6 +88,13 @@ const GitHubMergeConfirmationSchema = z.object({
   base: z.object({ ref: z.string().min(1) }).loose(),
   head: z.object({ ref: z.string().min(1), sha: z.string().min(1) }).loose(),
 }).loose();
+
+/** Whether a saved settlement step carries review work this version cannot settle, so its whole plan is refused. */
+export function carriesRetiredReviewWork(action: SettlementAction): boolean {
+  return action.channel === "candidate-response-confirmation"
+    || (action.channel === "review-response" && (action.request.source.kind === "frontline"
+      || namesRetiredReviewWork(action.request.policyRequest)));
+}
 
 /**
  * Explain why a final merge plan has no exact base movement, naming the drift read's own cause when it has one.
@@ -316,11 +324,7 @@ export function createIntegrationMergeDependencies(options: ReviewInvocationInpu
       );
     },
     executeSettlement: async ({ settlementPlan }) => {
-      if (settlementPlan.actions.some(action => action.channel === "candidate-response-confirmation"
-        || (action.channel === "review-response" && (action.request.source.kind === "frontline"
-          || namesFrontlineLane(action.request.policyRequest))))) {
-        throw new FrontlineReviewWorkError("unit");
-      }
+      if (settlementPlan.actions.some(carriesRetiredReviewWork)) throw new FrontlineReviewWorkError("unit");
       return executeSettlementPlan(settlementPlan, {
         settleHosted: (request) => settleHostedFinding(request, { port: hostedPort }),
         settleReviewResponse: ({ request, fixTarget }) => respondToReviewCommand(
