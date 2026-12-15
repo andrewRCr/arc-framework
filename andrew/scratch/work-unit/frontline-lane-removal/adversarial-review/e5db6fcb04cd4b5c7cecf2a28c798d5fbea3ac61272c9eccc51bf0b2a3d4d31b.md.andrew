@@ -1,0 +1,51 @@
+findings:
+  - title: Native continuation preflights lose the Errand-specific recovery remedy
+    severity: minor
+    locus: packages/arc-framework/src/scripts/review-gate/hosts/local/in-flight-state-store.ts:110 (readOperation), with caller defects outside B2 in packages/arc-framework/src/handlers/review.ts:2388 and :3286
+    evidence: >-
+      readOperation calls responses.list before returning a standard operation. The response selection loader raises a FrontlineReviewWorkError with its vehicle unset for a frontline producer with competing approved roots and no selector. On a native Errand with a normal portable operationRef, resolveSavedLocalReviewInvocation calls requireLocalReviewOperation and resolveHostedAwaitInvocation calls readOperation before their callers enter completingFrontlineReviewVehicle in handlers/review.ts. The shared error reaches the formatter, whose remedy defaults to “unit”. Local resume and cancel use the same native read and have no vehicle-completion catch.
+    rationale: >-
+      The commands refuse the work, but § 6 requires the remedy to name the Errand. The post-selection catch covers later execution only. Complete the error using the already selected owner when the native preflight throws, and cover actual locator-based re-entry with competing roots.
+    fails: The shared error, with its remedy
+  - title: Live response results still admit the retired source in their policy request
+    severity: minor
+    locus: packages/arc-framework/src/scripts/review-gate/core/review-command-envelope.ts:341 (DispositionPayloadSchema)
+    evidence: >-
+      The registered RespondEnvelopeSchema uses ReviewPolicyResultRequestSchema for payload.policyRequest, including the settle and verified-fix results. In policy/review-policy-driver.ts:258, that schema inherits the tolerant ReviewAttemptSchema and explicitly uses the tolerant ReviewSourceInvocationSchema. The focused probe in review-probes/B2/result-schema.txt accepted and preserved coderabbit-cli in both a rate-limited attempt and a force invocation. The corresponding live input schema refused both, and accepted the standard control. An external caller also exposes the same shape. lib/store/kinds/review/evidence/schema.ts:44 reuses the schema for repair results, and lib/store/review-root-repair.ts:18 checks only the policy or ceiling lane before returning the full branch records, so a standard producer with one of these stored requests can expose it through a repair read. The probe also confirmed that both mutations pass the repair evidence result schema and evade the repair lane guard, while the merge predicate refuses both.
+    rationale: >-
+      The result contract in § 1 and task 5.3 requires standard-only payloads. Preserving retired source coordinates for stored evidence is required, while publishing them as a current policy request advertises a continuation the live parser refuses. Separate the stored and result schemas, and handle the retained source before constructing a live continuation or preview. The registry scan checks enum and constant values, so the tolerant source regex escapes it.
+    fails: None of the enumerated input criteria. This fails the spec's § 1 result contract.
+withstood:
+  - >-
+    Both operation-state readers retain the old run or phase discriminants where applicable, and the in-flight reader retains the pending run and admission bindings. Lane progress still checks the admission's owner and binding. The verified comparison reports 293 equal in-flight records.
+  - >-
+    Standard lane snapshots, pass counts, lane-read rejections and result readers exclude retired outcomes. The pending record remains decodable, while reduce recognizes a named pending run or stored outcome and refuses it. Respond validates the legacy request and locator before refusing it, ahead of its operation lock.
+  - >-
+    Ordinary and successor replay omit only the flag from their exact comparisons. The pending projection replacements carry the stored flag in the runtime and native evidence writer. Successor and native write tests also pin the predecessor evidence.
+  - >-
+    The registered reduction projection and command envelope refuse the retired retry command. The provider subtree had no standard hosted importer, and the hosted request and await inputs use the narrowed request schemas.
+  - >-
+    The fixed checkpoint predicate covers a retired attempt or forced source even in a nominally standard step. Checkpoint composition rejects that request before saving the plan, and the merge check calls the same step predicate. The already-merged host path precedes this guard.
+verdict: B2's stored readers and standard continuations largely meet the contract, with defects in the Errand recovery remedy and live result schemas.
+
+## Criteria in this scope
+
+- Command, config and help removal. B2 mode and schema registration and provider import checks hold. Static CLI, config catalog and shipped-content inspection supports the command removal.
+- Remaining lane references. B2 source and test references are tied to retained shapes, their refusal paths, the flag or readable reasons. The separate live result schema defect is listed above.
+- Stored-shape equality and whole-store comparison. Inspected the B2 fixture assertions and compare path. The verified capture shows no differences across 517 refs, 293 matching in-flight records and 14 separately listed older refusals.
+- Merge base reads and advances branch writes. The verified capture reports 2 outcomes, 10 evidence versions, 2 decisions and 3 boundaries decoded, with all 8 evidence transitions accepted by the base.
+- Whole-review continuation. Read the local, hosted and current-head Errand cases and their capture wiring. Local publication, checkpoint discharge of the original hosted admission, and both Errand settlements have endpoint assertions and capture evidence.
+- Flag preservation and replay. The ordinary and successor comparisons omit only the flag, and the two pending-projection writers preserve it.
+- Routing reasons. The retained reason schema and B2 request readers accept the old values. Fresh routing no longer emits them, and B2 tests check the recorded-versus-fresh mismatch and reservation refusal.
+- Shared error and remedy. B2 reduce, respond and status paths retain typed refusals. Normal native Errand re-entry can lose the vehicle on the competing-roots refusal as described above. Candidate and saved-plan checks were traced at the B2 call seams.
+- Already-merged saved checkpoint. At the B2 seam, the host-first return precedes settlement and its retired-work guard.
+- Live input and Owner-accepted stop. B2 request parsers and schema tests keep the flag and reject the retired lane, source and response-source kind. The standard-only judgments and Owner-accepted stop test were checked at the call seam.
+- Replay token. The saved token reader and caller retain the standard judgments at the pre-publication seam.
+- Standard outcome and root repair beside stored frontline records. B2 uses standard-only outcome composition. The repair seam supports a standard producer beside independent frontline history. The result-schema finding concerns a retired source inside the selected producer's own policy request.
+- Delivery member walk and grants. The B2 member binding retains its work-unit and head checks. The delivery test asserts the ordered walk, final selection and preservation of an earlier member's grants.
+- Merge check. The supplied head capture covered 180 live refs, decoded 293 in-flight records and 15 checkpoints, found its control in ten locations, reported two saved steps and named the one origin-only ref.
+- Quality gates and integration readiness. The branch diff passes git diff --check. Test, lint and type-check status is unverified in this pass, and the two findings leave the B2 contract unmet.
+
+## Not checked
+
+No test suites, full lint or type-check runs, or landing reruns were started. I used a focused result-parser probe with the merge-base export's installed dependencies and this checkout's source. Delivery of earlier captures to the Owner was outside the supplied evidence. ADRs, project rules and register rows are outside B2, as are full integration, delivery and storage reviews. Those files were read where a B2 path depended on them.
