@@ -290,6 +290,14 @@ export default tseslint.config(
     rules: { "capitalized-comments": ["error", "never", { ignorePattern: String.raw`(?:Git|HEAD|PM)\b` }] },
   },
   {
+    files: [subtree("lib/errand")],
+    ignores: [src("lib/errand/terminal-result.ts")],
+    rules: {
+      "arc/comment-final-period": "error",
+      "capitalized-comments": ["error", "never", { ignorePattern: String.raw`(?:Errand|Git|JSON)\b` }],
+    },
+  },
+  {
     files: [src("commands/start.ts"), src("commands/rename.ts"), src("commands/rename-store.ts"), src("handlers/lifecycle.ts")],
     rules: { "arc/projection-removal-binding": "error" },
   },

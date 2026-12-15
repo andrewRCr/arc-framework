@@ -1,4 +1,4 @@
-/** Store role-change composition with caller-owned terminal authority and marker settlement. */
+/** store role-change composition with caller-owned terminal authority and marker settlement */
 import type { PromoteOrdinaryErrandRuntimeOptions } from "./promote-runtime.js";
 import { createStorePromotionSteps, type StorePromotionCheckoutResult } from "./promote-store.js";
 import { promoteOrdinaryErrand, type PromotionFrameReceipt, type PromotionFrameResult } from "./promote.js";
@@ -15,7 +15,7 @@ import { consumePull, writePullNotices } from "../store/pull-consumption.js";
 
 type StoreRuntimeOptions = PromoteOrdinaryErrandRuntimeOptions & { store: Store };
 
-/** Select store promotion steps only after identity and marker exclusivity are available. */
+/** select store promotion steps only after identity and marker exclusivity are available */
 export async function promoteStoreErrandAtRuntime(options: PromoteOrdinaryErrandRuntimeOptions,
   settleOccupancy: (frame: PromotionFrameReceipt) => Promise<PromotionFrameResult>): Promise<ErrandPromotionResult> {
   const store = options.store;
