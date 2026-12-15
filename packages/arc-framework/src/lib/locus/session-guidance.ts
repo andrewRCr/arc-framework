@@ -88,19 +88,26 @@ export function deriveRecoveryLocusSessionGuidance(
   }
   const entering = probe.value.entering.row;
   if (entering.kind !== "transient" || entering.parentCheckoutPath === null) return guidance;
-  const parentMatches = probe.value.roster.filter((row) =>
-    row.checkout.path === entering.parentCheckoutPath
-    && row.kind === "work-unit"
-    && row.subject.kind === "work-unit"
-    && row.context !== null
-    && row.context.workflow !== null
-    && row.diagnostics.length === 0);
-  if (parentMatches.length === 1) return guidance;
+  if (liveLocusParentPath(probe.value, entering.parentCheckoutPath) !== null) return guidance;
   const basePath = probe.value.primaryAvailability.checkoutPath ?? "the configured base checkout";
   return LocusSessionGuidanceSchema.parse({
     ...guidance,
     recovery: `Parent checkout ${entering.parentCheckoutPath} was not found; return to base ${basePath}.`,
   });
+}
+
+/** Locate the one live, resumable design-unit checkout named as the parent. */
+export function liveLocusParentPath(frame: DerivedLocusFrame, parentPath: string | null): string | null {
+  if (parentPath === null) return null;
+  const matches = frame.roster.filter((row) =>
+    row.checkout.path === parentPath
+    && row.checkout.folderPresent
+    && row.kind === "work-unit"
+    && row.subject.kind === "work-unit"
+    && row.context !== null
+    && row.context.workflow !== null
+    && row.diagnostics.length === 0);
+  return matches.length === 1 ? parentPath : null;
 }
 
 function renderEnteringFailure(

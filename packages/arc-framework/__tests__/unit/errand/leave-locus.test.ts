@@ -59,7 +59,6 @@ describe("leaveOrdinaryErrand", () => {
         persist: vi.fn().mockResolvedValue({ kind: "applied", value: paused, tip: "c".repeat(40) }),
         cleanup: vi.fn().mockResolvedValue({
           kind: "applied",
-          parentCheckoutPath: "/repo-wu",
         }),
       },
     });
@@ -68,7 +67,7 @@ describe("leaveOrdinaryErrand", () => {
       outcome: "applied",
       operation: "errand-leave",
       identity: { state: "paused", claimId: record.claimId },
-      recommendedPromptText: expect.stringContaining("restored session home '/repo-wu'"),
+      recommendedPromptText: expect.stringContaining("paused."),
     });
   });
 
@@ -130,7 +129,6 @@ describe("leaveOrdinaryErrand", () => {
     });
     const cleanup = vi.fn().mockResolvedValue({
       kind: "applied",
-      parentCheckoutPath: null,
     });
     const result = await leaveOrdinaryErrand({
       slug: resumed.slug,
@@ -211,7 +209,6 @@ describe("leaveOrdinaryErrand", () => {
         persist: vi.fn(),
         cleanup: vi.fn().mockResolvedValue({
           kind: "idempotent",
-          parentCheckoutPath: null,
         }),
       },
     });
@@ -219,11 +216,11 @@ describe("leaveOrdinaryErrand", () => {
     expect(result).toMatchObject({
       outcome: "idempotent",
       identity: { state: "paused", claimId: record.claimId },
-      recommendedPromptText: expect.stringContaining("no parent session was restored"),
+      recommendedPromptText: expect.stringContaining("paused."),
     });
   });
 
-  it("reports a cold primary restoration without inventing a parent frame", async () => {
+  it("reports applied cleanup of an already-paused Errand", async () => {
     const paused = { ...record, state: "paused" as const, savedHead: "a".repeat(40),
       updatedAt: "2026-07-18T00:01:00.000Z" };
     const result = await leaveOrdinaryErrand({
@@ -237,14 +234,13 @@ describe("leaveOrdinaryErrand", () => {
         persist: vi.fn(),
         cleanup: vi.fn().mockResolvedValue({
           kind: "applied",
-          parentCheckoutPath: null,
         }),
       },
     });
 
     expect(result).toMatchObject({
       outcome: "applied",
-      recommendedPromptText: expect.stringContaining("no parent session was restored"),
+      recommendedPromptText: expect.stringContaining("paused."),
     });
   });
 
@@ -283,7 +279,6 @@ describe("leaveOrdinaryErrand", () => {
         persist: vi.fn().mockResolvedValue({ kind: "applied", value: awaiting, tip: "c".repeat(40) }),
         cleanup: vi.fn().mockResolvedValue({
           kind: "applied",
-          parentCheckoutPath: null,
         }),
       },
     });

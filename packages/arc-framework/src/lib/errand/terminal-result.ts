@@ -56,12 +56,14 @@ const settlement = z.discriminatedUnion("kind", [
   }),
 ]);
 
+const restorationField = { restorationCheckoutPath: LocusAbsolutePathSchema.nullable().optional() };
 const exactSuccess = {
   ...common,
   subject: ErrandTerminalSubjectSchema,
   generation: ErrandTerminalGenerationSchema,
   checkoutPath: LocusAbsolutePathSchema.nullable(),
   parentCheckoutPath: LocusAbsolutePathSchema.nullable(),
+  ...restorationField,
   settlement,
   nextOffer,
 };
@@ -80,6 +82,7 @@ export const ErrandTerminalResultSchema = z.union([
       generation: z.null(),
       checkoutPath: z.null(),
       parentCheckoutPath: z.null(),
+      ...restorationField,
       settlement,
       nextOffer,
     }),
@@ -169,11 +172,18 @@ export function completeErrandTerminalResult(
   options: CompleteErrandTerminalResultOptions,
 ): ErrandTerminalResult {
   const operation = ErrandTerminalOperationSchema.parse(options.result.operation);
-  const commonResult = {
-    operation,
-    recommendedPromptText: options.result.recommendedPromptText,
-  };
+  const commonResult = { operation, recommendedPromptText: options.result.recommendedPromptText };
   if (options.result.outcome === "applied" || options.result.outcome === "idempotent") {
+    const path = options.authority?.kind === "authorized" ? options.authority.restorationCheckoutPath : undefined;
+    const restoration = {
+      ...(path === undefined ? {} : { restorationCheckoutPath: path }),
+      recommendedPromptText: path == null ? commonResult.recommendedPromptText
+        : `${commonResult.recommendedPromptText} Continue from checkout '${path}'.`,
+    };
+    const offer = options.result.nextOffer;
+    const nextOffer = offer !== null && path !== undefined && offer.parentCheckoutPath !== path
+      ? { ...offer, parentCheckoutPath: null }
+      : offer;
     if (options.evidence === null) {
       if (options.result.outcome === "applied") {
         return createErrandTerminalResult({
@@ -196,7 +206,8 @@ export function completeErrandTerminalResult(
         checkoutPath: null,
         parentCheckoutPath: null,
         settlement: { kind: "capture", disposition: "absent", originEntry: null },
-        nextOffer: options.result.nextOffer,
+        ...restoration,
+        nextOffer,
       });
     }
     if (options.result.identity !== null
@@ -217,7 +228,8 @@ export function completeErrandTerminalResult(
       outcome: options.result.outcome,
       ...commonResult,
       ...options.evidence,
-      nextOffer: options.result.nextOffer,
+      ...restoration,
+      nextOffer,
     });
   }
   if (options.result.outcome === "refused") {
