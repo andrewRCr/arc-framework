@@ -336,3 +336,21 @@
   least one annotation. Settle the grammar with the cursor marker contract, and decide whether a wait is a third
   shape beside the sequencing override and the linear-runnability rule or folds into one of them.
 
+### `[ ]` **Give an activation-time fold the task list's phase audit and approval**
+- _Shapes:_ `§ Strengthen 2_generate-tasks.md Pass 3 interlock language`
+- _Created:_ `2026-12-15`
+- _Id:_ `b7b90a91`
+- _Routed from:_ personal (andrew) § Work Unit
+
+- _Observation:_ `activate-work-unit.md`'s Owner's pass lets a `fold` amend the spec and carry what it changes into the
+  task list and its success criteria, then saves after `arc check increment`. Nothing sends the affected phases through
+  task generation's per-phase grounding audit (with its stop for a masked decision) or the suite-coherence pass, and no
+  approval covers the amended task list; activation's own interlock covers only the transition. Task generation settles
+  inbound entries at its start, so this reaches entries routed in while the task list was written or approved.
+
+- _Approach:_ Reuse `generate-tasks.md`'s Grounding audit & coherent revision loop for the affected phases, then stop
+  for approval of the amended task list before activation proceeds; mirror both copies and pin it in
+  `routing-workflow-contract.test.ts`.
+
+- _Captured during:_ the `planning-inbound-checks` Errand's standard-review fix check (deferred finding).
+
