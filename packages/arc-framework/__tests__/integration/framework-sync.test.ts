@@ -119,11 +119,13 @@ async function assertManifestAlignment(
 async function resolveTrackedInstall(conditionals: Record<string, string>): Promise<InstallResolution> {
   const prefix = "packages/arc-framework/arc/";
   const exec = makeGitExec(REPO_ROOT_DIR);
-  const [table, { stdout }] = await Promise.all([
+  const [table, { stdout: tracked }, { stdout: deleted }] = await Promise.all([
     loadRecipe(),
     exec("git", ["ls-files", "-z", "--", prefix], { clearPathspecEnvironment: true }),
+    exec("git", ["ls-files", "--deleted", "-z", "--", prefix], { clearPathspecEnvironment: true }),
   ]);
-  const listing = stdout.split("\0").filter(Boolean).map(path => path.slice(prefix.length));
+  const missing = new Set(deleted.split("\0"));
+  const listing = tracked.split("\0").filter(path => path !== "" && !missing.has(path)).map(path => path.slice(prefix.length));
   return resolveInstallSet(table, listing, conditionals);
 }
 
@@ -320,26 +322,6 @@ describe("framework sync (self-hosting drift check)", () => {
       ]);
       expect(project, `${path} must retain the shipped neutral contract`).toBe(packaged);
     }
-  });
-
-  it("keeps frontline activation project-specific without changing its method contract", async () => {
-    const path = "system/methods/code-review-frontline.md";
-    const [packaged, project] = await Promise.all([
-      readFile(join(PKG_ARC_DIR, path), "utf8"),
-      readFile(join(ARC_DIR, path), "utf8"),
-    ]);
-
-    expect(packaged).toContain("active: false");
-    expect(project).toContain("active: true");
-    expect(project.replace("active: true", "active: false")).toBe(packaged);
-  });
-
-  it("keeps the frontline chunking attachment reference-only and whole-target", async () => {
-    const method = await readFile(join(PKG_ARC_DIR, "system/methods/code-review-frontline.md"), "utf8");
-    expect(method.match(/review-chunking/gu)?.length).toBeGreaterThanOrEqual(2);
-    expect(method).toContain("canonical target, partition, and coverage state");
-    expect(method).toContain("one aggregate whole-target frontline result");
-    expect(method).not.toContain("per-chunk receipt");
   });
 
   it("keeps standard chunking bounded to one exact-target carrier orchestration", async () => {

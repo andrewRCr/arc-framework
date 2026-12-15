@@ -13,7 +13,6 @@ related:
   - source-grounding
   - assess-design-proportionality
   - disposition-report
-  - code-review-frontline
   - implementation-audit
   - review-chunking
   - code-review-standard
@@ -23,8 +22,8 @@ override-active: false
 
 # Method: adversarial-review
 
-> - **Workflow:** [planning-review](planning-review.md), [verification-review](verification-review.md),
->   [code-review-frontline](code-review-frontline.md), and [code-review-standard](code-review-standard.md).
+> - **Workflow:** [planning-review](planning-review.md), [verification-review](verification-review.md), and
+>   [code-review-standard](code-review-standard.md).
 > - **When:** A stage boundary runs its readiness, finalization, task-generation, or design-unit verification gate
 >   and has a supplied rubric to attack.
 >
@@ -534,7 +533,7 @@ design unit's stored artifacts and, for a `verification` or `criteria` pass, the
 `report` carries the rest of the entry below. This creates no lane-progress record, stored review-gate operation,
 Candidate, policy binding, or receipt.
 
-Frontline and local standard code review use the producer results, disposition sets, and lane progress described by
+Local standard code review uses the producer results, disposition sets, and lane progress described by
 [review-model](review-model.md#cadence-and-records), including for Errands and changes outside design units.
 
 Each record's `report` names each kept look file's filename, content hash, and role (`prompt` or `report`),
@@ -630,7 +629,6 @@ defines correctness for that stage:
 | create-spec finalization    | draft + spec                                      |
 | generate-tasks finalization | spec + task list                                  |
 | verify-design-unit          | spec + task list + the diff under verification    |
-| frontline review            | exact change target + `implementation-audit` lens |
 | standard review             | exact change target + `implementation-audit` lens |
 
 On upstream-stage re-entry, downstream artifacts derived from the earlier version are stale. When `generate-tasks`
@@ -649,9 +647,8 @@ At `verify-design-unit`, the pass independently re-validates the spec's success 
 feed it the implementer's self-verification result, or use `[x]` / `[~]` / `[ ]` task markings as evidence
 for whether the implementation satisfies the spec.
 
-At `frontline review` and `standard review`, when the change under review is governed by a spec, also supply that
-spec's scope boundary — the section recording what the work deliberately does not do. Both lanes run routinely on
-errands and changes outside design units that have no such boundary; there is nothing extra to supply.
+For standard review of a change governed by a spec, also supply the spec's scope boundary, which records what the work
+deliberately excludes. Errands and changes outside design units often have no spec scope boundary to supply.
 
 For those two rows only, a finding whose remedy would cross that boundary must say so plainly and ground the
 crossing in behavior required for correctness, safety, or a stated goal. That the change could be more complete,

@@ -62,7 +62,7 @@ Approve: <what approval releases>?
 
 **Header.** Bold the review position: the review kind in full, then the pass or fix-check round, then, for a code
 review, the source that ran it. The kinds are design, spec, task-list, and amendment review, criteria verification,
-frontline code review, and standard code review: `Spec review — pass 1`, or
+and standard code review. Examples include `Spec review — pass 1` and
 `Standard code review — fix check, round 1 since pass 2, delegated agent (local)`. A hosted source names its provider,
 as `Codex (hosted)`. Leave the configured pass limit unsaid until it binds: a position at the limit adds
 `(limit reached)` and one past it `(over limit)`, since another pass then needs an override. Another stop reason joins
@@ -136,7 +136,7 @@ extend a status or evidence line with fields its source supplies.
 **Examples.** A first look with one finding has no table and no Trend:
 
 ```text
-**Frontline code review — pass 1, coderabbit-cli (local)** · 🟠 1 major
+**Standard code review — pass 1, delegated agent (local)** · 🟠 1 major
 
 ### F1 — Keep left and right delimiter alignment distinct
 
@@ -151,7 +151,8 @@ extend a status or evidence line with fields its source supplies.
 ---
 
 **Decisions**
-- After the fix: frontline pass 2. Recommended: the fix changes merge semantics, so check it before standard review.
+- After the fix: fix check, round 1 since pass 1. Recommended: check the fixed head because the fix changes merge
+  semantics.
 
 Approve: 1 fix → focused verification → commit → push?
 ```

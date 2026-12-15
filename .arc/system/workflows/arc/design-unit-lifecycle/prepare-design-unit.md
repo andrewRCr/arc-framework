@@ -42,55 +42,54 @@ pre-publication entry contract violation.
 
 Re-enter every review operation only through the public typed protocol in Step 2. Retain any returned operation ID
 and follow its last `state` / `nextAction`: resume local work with `arc review local resume -`, and re-invoke the
-owning idempotent verb for frontline, response, reduction, or pre-publication composition. When no public action can
-advance, leave the Candidate in `Active` and state the exact source change or direction required for re-entry.
+owning idempotent verb for response, reduction, or pre-publication composition. When no public action can advance,
+leave the Candidate in `Active` and state the exact source change or direction required for re-entry.
 
 ## 2) Settle pre-publication review
 
 From the local Candidate branch, compose the change-set routing facts — content kind, risk, determinacy,
 ownership, and surface authority — as the author judgment the repository cannot read. The lane routing target, the
-routed `standardReview` projection, the design unit's `Class`, and each lane's effective method activity are composed
-from repository state by the command below; never assemble or restate them here.
+routed `standardReview` projection, the design unit's `Class`, and the effective author self-review activity are
+composed from repository state by the command below. Use those values as returned.
 
 **Method fire-point** · [`classify-review-risk`][classify-review-risk]: Load and apply it to set the risk fact.
 
 **Size every call before it runs.** Before the initial invocation and before invoking each carrier,
-run [code-review's chunk gate][code-chunk-gate] and carry its selected frontline/standard scope through `--lanes`. The
-initial invocation saves each lane's scope mode in the Candidate boundary as author judgment, so size it over the
-exact target the command composes: `kind: change-set`, `baseRef` the configured `branch.base`, `diffBaseSha` the sole
+run [code-review's chunk gate][code-chunk-gate] and carry its selected scope as `standard.scopeMode` in `--lanes`. The
+initial invocation saves that scope mode in the Candidate boundary as author judgment, so size it over the exact
+target the command composes: `kind: change-set`, `baseRef` the configured `branch.base`, `diffBaseSha` the sole
 merge base of `refs/heads/<branch.base>` and `HEAD`, and `headSha` `HEAD`. Size each carrier over the envelope's exact
 `target` (below), chosen coverage, and any correction scope.
 
-Invoke `arc review pre-publication <design-unit>`, carrying the routing facts as `--change-set`, each lane's scope
-mode and one-run invocation override, and any approved ceiling override as `--lanes`, and a
-completed author self-review as `--self-review settled` only when the effective method is active and ran; omit the
-option when the method is inactive. A user-directed skip of an enabled frontline lane is
-`lanes.frontline.invocation: { mode: "skip" }`; it cannot suppress the standard lane. An explicit Owner selection
-of a configured standard source is `lanes.standard.invocation: { mode: "force", sourceId: "<source-id>" }`; configured
-order remains the default when it is absent. After the Owner of the active design unit explicitly accepts the current
-review terminus, carry `lanes.standard.terminus: { mode: "owner-accepted" }`. The command authenticates that Owner and
-reports a distinct `owner-accepted / none` conclusion; it never means clean, converged, no-op, or evaluator-satisfied.
-The Owner's decision is the authorization, so do not ask for a second confirmation while the exact Candidate remains
-current.
+Invoke `arc review pre-publication <design-unit>` with the routing facts in `--change-set` and the scope mode, any
+one-run invocation override, and any approved ceiling override under `standard` in `--lanes`. Carry a completed author
+self-review as `--self-review settled` only when the effective method is active and ran; omit the option when the
+method is inactive. An explicit Owner selection of a configured standard source is
+`lanes.standard.invocation: { mode: "force", sourceId: "<source-id>" }`; configured order remains the default when it is
+absent.
 
-For a singleton Candidate lineage, frontline is an opening phase. Its configured allowance applies while that phase is
-open. An accepted initial skip or durable standard admission closes it; changed heads and validated Candidate
-supersession do not reopen it. Follow the typed pre-publication continuation across a re-root: inherited complete
-standard-review passes still count toward the ceiling, while older producer evidence remains bound to its original
-target.
+After the Owner of the active design unit explicitly accepts the current review terminus, give
+`arc review pre-publication <design-unit> --lanes -` this JSON request on stdin:
+
+```json
+{ "standard": { "terminus": { "mode": "owner-accepted" } } }
+```
+
+When the scope must be named, include `scopeMode` beside `terminus` inside `standard`. The command authenticates that
+Owner and reports a distinct `owner-accepted / none` conclusion; it never means clean, converged, no-op, or
+evaluator-satisfied. The Owner's decision is the authorization, so do not ask for a second confirmation while the exact
+Candidate remains current.
+
+Follow the typed pre-publication continuation across a re-root. Inherited complete standard-review passes still count
+toward the ceiling, while older producer evidence remains bound to its original target.
 
 Apply [code-review's convergence procedure][code-convergence] to each concluded look or eligible plain commit.
 For an explicitly authorized additional complete pass, carry the exact authorization as
 `lanes.standard.additionalPassAuthorization` in `--lanes`.
 
 Supply `--change-set`, `--lanes`, and `--self-review` on the initial invocation and whenever the procedure explicitly
-requests new author judgment. After every lane operation, re-enter through the envelope's typed pre-publication
-continuation. For `ready / run-frontline`, `nextAction.command` advances into the frontline resolver; retain
-`nextAction.request` and `nextAction.authorizationRequest`, submit the initial request as JSON stdin to that command,
-and retain `nextAction.resumeCommand`. Submit the authorization request only after explicit approval of an
-`offered / obtain-authorization` result. Invoke the resume after the frontline operation's typed protocol completes.
-For every other policy action, `nextAction.command` is the continuation. The opaque resume carries judgment the
-repository cannot recover and confines a one-pass frontline ceiling approval to its selected exact head. It drops
+requests new author judgment. After each review operation, re-enter through the envelope's typed pre-publication
+continuation in `nextAction.command`. The opaque resume carries judgment the repository cannot recover. It drops
 `standard.terminus` after `candidate-fix-pending`, because the response changes the reviewable Candidate subject and
 requires fresh Owner direction. Once `owner-accepted` lands, the durable boundary carries it through convergence; do
 not restate it. For a canonical delivery, each re-invocation recomposes the first outstanding exact member in plan
@@ -113,7 +112,7 @@ unchanged once the condition it names is met.
 
 The envelope's `target` is the exact target every exact-target operation below binds against. A null `target`
 means the checkout could not compose one; resolve the returned advisory before invoking any operation. The lane
-`target` inside `policy` routes lanes and does not identify a review.
+`target` inside `policy` routes the standard lane and does not identify a review.
 
 At `candidate-fix-pending` with `nextAction.command: arc review respond -`, the pass may already be `pass-complete`,
 `owner-accepted`, or `coverage-required`, but its current findings response is still unfinished. Use
@@ -149,13 +148,6 @@ commits that copy before its first push.
 
 - `skipped | no-op | pass-complete / none` — lane complete.
 - `owner-accepted / none` — standard lane complete by the design unit's Owner explicitly accepting the risk.
-- `ready / run-frontline` — submit the envelope's `nextAction.request` as JSON stdin to `nextAction.command` and
-  retain both `nextAction.authorizationRequest` and `nextAction.resumeCommand`. On
-  `offered / obtain-authorization`, surface the exact one-pass consequence and ask `Approve (or redirect)?`; only
-  approval submits `nextAction.authorizationRequest` to the same command. Continue only from
-  `ready / run-frontline`, then run `arc review frontline run -` with that resolution, the target's
-  `{ kind, baseRef, diffBaseSha, headSha }` projection, and `responseBinding` when the pre-publication envelope
-  supplies it. Invoke the retained resume only after the frontline operation's typed protocol completes.
 - `ready / local-prepare` — invoke `arc review local prepare -`, carrying the chunk gate's selected scope as
   `policyJudgment.scopeMode`, as well as in the procedure's `--lanes` on re-entry.
 - `coverage-required / select-coverage` — apply [code-review's coverage selection][code-coverage-selection] with
@@ -170,8 +162,8 @@ commits that copy before its first push.
 When local prepare returns `coverage-required / select-coverage`, apply [code-review's coverage
 selection][code-coverage-selection], including its range measure and selected lane scope.
 
-Apply [code-review's local operation][code-local-operation] to launch/attest, resume/reduce, command remedies, and
-frontline operator-repair, retaining the pre-publication command's opaque resume and exact operation bindings.
+Apply [code-review's local operation][code-local-operation] to launch and attest, resume and reduce, and follow
+command remedies. Retain the pre-publication command's opaque resume and exact operation bindings.
 
 For every durable producer findings action, run [code-review's findings round][code-findings-round] with its exact
 source and the following Candidate-owned verification/authoring continuation.

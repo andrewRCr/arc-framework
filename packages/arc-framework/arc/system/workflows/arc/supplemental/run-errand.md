@@ -206,7 +206,7 @@ remote base all name the same exact head. Any tracked change continues through t
    > `push-interlock` release — `workflowPush`: `-u origin <branch>`.
 
    Compose the immutable policy target `{ repository, pullRequest: null, headSha }`, the routed `standardReview`
-   projection, and explicit review-routing facts. Errand atomicity fixes each role's `scopeSelection` to
+   projection, and explicit review-routing facts. Errand atomicity fixes `scopeSelection` to
    `{ mode: "whole-target", target: <immutable-policy-target> }`; chunk selection is not an Errand review action. Pass
    that exact whole-target selection to `arc review resolve -`; the merge lane is not a routing input. Configured
    standard-source order is the default. For an explicit Owner selection of a configured source, pass
@@ -227,25 +227,15 @@ remote base all name the same exact head. Any tracked change continues through t
    Findings rounds use `arc check increment` for this Errand and `standalone (code review)` as their commit context.
 
    **Author check.** The composed facts make the author self-review required for an `unknown`, `sensitive`, or
-   `code-bearing` change set. Then, before resolving either lane, apply [code-review's author check][code-author-check]
+   `code-bearing` change set. Before resolving standard review, apply [code-review's author check][code-author-check]
    over the aggregate diff against the base branch with this Errand's verification and `standalone (code review)`
-   context, and push its approved fixes. After any fix, compose the facts again over the pushed head, so both lanes
-   resolve on the final change set.
+   context, and push its approved fixes. After any fix, compose the facts again over the pushed head so review
+   resolves on the final change set.
 
-   Resolve frontline, then the pre-PR standard lane. Follow only the driver's typed `state` / `nextAction`:
+   Resolve pre-PR standard review and follow only the driver's typed `state` / `nextAction`:
 
    - `skipped | no-op | pass-complete / none` — complete the lane at this boundary.
    - `awaiting-change-request / open-change-request` — retain progress and continue to PR creation.
-   - `ready / run-frontline` — invoke `arc review frontline resolve -`. Its `skipped / none` completes the lane.
-     On `offered / bind-source`, surface `payload.frontlineReview.promptText` and diagnostics; ask the Owner to
-     select an available source or skip. On selection, re-invoke the same request with
-     `invocation.sourceId` set to the selected source, preserving `invocation.mode`.
-     On `offered / obtain-authorization`, surface `payload.frontlineReview.promptText` and the exact one-pass
-     consequence, then ask `Approve (or redirect)?`. On acceptance, re-invoke the same request with
-     `invocation.mode` set to `force`, preserving any `invocation.sourceId`. For either offer, on decline, replace
-     `invocation` with `{ "mode": "skip" }` and re-invoke the same request. Dispatch the returned state again; only from
-     `ready / run-frontline`, invoke `arc review frontline run -` with the ready resolution and the target's
-     `{ kind, baseRef, diffBaseSha, headSha }` projection.
    - `ready / hosted-request` — follow the selected provider through Step 4's hosted dispatch, including the complete
      pass selected by configured rank after a converged look.
    - `coverage-required / select-coverage` — apply [code-review's coverage selection][code-coverage-selection].
@@ -258,12 +248,12 @@ remote base all name the same exact head. Any tracked change continues through t
      this Errand's verification/context. Complete its committed verified-fix replay before any push.
    - `approval-required / obtain-ceiling-override` — apply [code-review's ceiling override][code-ceiling-override]
      with this exact target/lane call and the available Errand stop continuation. The Errand carries an approved
-     consequence into its named hosted, local, or frontline admission.
+     consequence into its named hosted or local admission.
    - `stale-target / select-scope` — recompose the exact target, bind its whole-target scope, and rerun the driver.
    - `blocked | unavailable | invalid-override / stop` — surface the typed diagnostics and stop.
 
-   Use [code-review's local operation][code-local-operation] for resume, reduction, command remedies, and a
-   frontline operator-repair; retain the returned operation and exact whole-target bindings.
+   Use [code-review's local operation][code-local-operation] for resume, reduction, and command remedies. Retain the
+   returned operation and exact whole-target bindings.
 
 3. **Resolve the Errand PR** before creation. Invoke the exact-head resolver:
 
@@ -364,8 +354,8 @@ remote base all name the same exact head. Any tracked change continues through t
    to the reviewed merge lane below; recheck its exact authority at Step 5 and immediately before release.
 
    On interruption, retain the returned operation ID and follow the last typed `state` / `nextAction`. Resume a
-   suspended local operation with `arc review local resume -`; re-invoke the owning idempotent verb for frontline,
-   hosted await, response, settlement, or reduction. Never reconstruct review state from workflow prose or invent
+   suspended local operation with `arc review local resume -`; re-invoke the owning idempotent verb for hosted await,
+   response, settlement, or reduction. Never reconstruct review state from workflow prose or invent
    design-unit state: the Errand branch, PR, and public operation references are sufficient continuity.
 
    After every target movement, return through the routed review action and dispatch its typed continuation. Do not

@@ -5,7 +5,6 @@ arc:
   methods:
     - review-model
     - code-review-author
-    - code-review-frontline
     - code-review-standard
     - implementation-audit
     - review-triage
@@ -47,9 +46,8 @@ verb's result unchanged, producer and disposition references when present, and a
 adds no stored operation or synthetic lane state. Each section below is an independent entrypoint. Apply
 [review-model][review-model] when using any entrypoint.
 
-The CLI carries [code-review-frontline][code-review-frontline] and [code-review-standard][code-review-standard] to their
-selected lanes; [implementation-audit][implementation-audit] is the intent-and-implementation rubric, not an alternative
-lane. Follow the selected action rather than manually invoking both lanes.
+Follow the CLI's selected action for [standard code review][code-review-standard] and apply
+[implementation-audit][implementation-audit] as its intent-and-implementation rubric.
 
 ### Author check
 
@@ -88,10 +86,7 @@ source/scope. A chunked action first follows the [chunk gate][chunk-gate]; only 
 A command error carries no dispatchable state unless it supplies a remedy: render `remedy.text` and continue only
 through `remedy.argv` with any `remedy.stdin` unchanged.
 
-For frontline `operator-repair`, inspect the failure and operation ID. Another provider invocation requires explicit
-Owner direction; on approval, rerun `arc review frontline resolve -` for a fresh ready resolution and then
-`arc review frontline run -` with that resolution and `retryOfOperationId` from the prior operation. Retain the
-caller's opaque resume command and invoke it only after the selected operation's typed protocol completes.
+Retain the caller's opaque resume command and invoke it only after the selected operation's typed protocol completes.
 
 ### Convergence
 
@@ -100,8 +95,8 @@ next admission or the caller's completed-lane result.
 
 Apply [review-model's convergence and permission rules][convergence]. Under `full-final`, only a converged complete
 pass closes the standard lane; a converged fix check continues to a complete pass by configured rank. Incremental
-closure requires the policy's proved chain. A pending or failed invocation spends no completed pass. Standard
-ceilings count complete coverage only; frontline keeps its recorded completed-pass accounting.
+closure requires the policy's proved chain. A pending or failed invocation spends no completed pass. The standard
+ceiling counts only completed passes with complete coverage.
 
 After a material fix, follow the driver's `delegated-agent` action even when hosted sources rank first. Fix and delta
 checks run locally; never force a hosted incremental request. After a converged look, configured rank selects a complete
@@ -426,7 +421,6 @@ coordinates cannot be recovered.
 [re-inspection]: review-model.md#tags-and-the-re-inspection-test
 [successor-passes]: review-model.md#successor-passes
 [code-review-author]: code-review-author.md
-[code-review-frontline]: code-review-frontline.md
 [code-review-standard]: code-review-standard.md
 [implementation-audit]: implementation-audit.md
 [review-triage]: review-triage.md

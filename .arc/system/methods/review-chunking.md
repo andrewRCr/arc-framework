@@ -2,7 +2,6 @@
 name: review-chunking
 description: Contract-cohesive bounded scopes for reviewing one exact change set
 related:
-  - code-review-frontline
   - code-review-standard
 override-active: false
 ---
@@ -79,6 +78,6 @@ Recursive chunking forms a hierarchy: local seams reconcile sibling chunks, and 
 domain roots. Higher seams consume the cross-boundary contracts and bounded child summaries they need, not every
 descendant body or raw diff wholesale.
 
-`code-review-frontline` and `code-review-standard` may consume this method only through a carrier capable of curated
-scopes and complete aggregation. Partial chunk reports have no standalone review authority. The role-specific methods
-own carrier eligibility, evaluator isolation, pass accounting, and their existing authority boundaries.
+`code-review-standard` may consume this method only through a carrier capable of curated scopes and complete
+aggregation. Partial chunk reports have no standalone review authority. The standard review method owns carrier
+eligibility, evaluator isolation, pass accounting, and authority boundaries.

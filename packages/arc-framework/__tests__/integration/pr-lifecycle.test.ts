@@ -162,40 +162,39 @@ describe("PR lifecycle and review contracts", () => {
     }
   });
 
-  it("settles routed pre-publication lanes before submit and the final WU push", async () => {
+  it("settles pre-publication review before publication and the final WU push", async () => {
     const [prepare, integrate] = await Promise.all([
       readFile(resolve(packageArc, "system/workflows/arc/design-unit-lifecycle/prepare-design-unit.md"), "utf8"),
       readFile(resolve(packageArc, "system/workflows/arc/design-unit-lifecycle/integrate-design-unit.md"), "utf8"),
     ]);
     const prePublication = prepare.indexOf("## 2) Settle pre-publication review");
-    const resolveFrontline = prepare.indexOf("`nextAction.command`", prePublication);
-    const resumeFrontline = prepare.indexOf("`nextAction.resumeCommand`", resolveFrontline);
-    const submit = prepare.indexOf("arc publish {name}", resolveFrontline);
+    const continuation = prepare.indexOf("`nextAction.command`", prePublication);
+    const readyToPublish = prepare.indexOf("Proceed only from `candidate-publish-ready`", continuation);
+    const submit = prepare.indexOf("arc publish {name}", readyToPublish);
     const push = integrate.indexOf("Push the design-unit branch upstream");
     const preOpen = integrate.indexOf("Immediately before creation");
     const create = integrate.indexOf("gh pr create", preOpen);
 
-    expect([prePublication, resolveFrontline, resumeFrontline, submit, push, preOpen, create]
+    expect([prePublication, continuation, readyToPublish, submit, push, preOpen, create]
       .every((index) => index >= 0)).toBe(true);
-    expect(prePublication).toBeLessThan(resolveFrontline);
-    expect(resolveFrontline).toBeLessThan(resumeFrontline);
-    expect(resolveFrontline).toBeLessThan(submit);
+    expect(prePublication).toBeLessThan(continuation);
+    expect(continuation).toBeLessThan(readyToPublish);
+    expect(readyToPublish).toBeLessThan(submit);
     expect(preOpen).toBeLessThan(create);
 
-    const frontlineCycle = prepare.slice(resolveFrontline, submit);
+    const reviewCycle = prepare.slice(continuation, submit);
     const method = await readFile(resolve(packageArc, "system/methods/code-review.md"), "utf8");
     const response = codeReviewSection(prepare, "findings-round", method);
     const operation = codeReviewSection(prepare, "local-operation", method);
-    expect(frontlineCycle).toContain("[code-findings-round]");
+    expect(reviewCycle).toContain("[code-findings-round]");
     expect(response).toContain("[review-response]");
-    expect(frontlineCycle).toContain("candidate-advanced / continue-review");
-    expect(frontlineCycle).toContain("arc review frontline run -");
-    expect(frontlineCycle).toContain("arc review local prepare -");
+    expect(reviewCycle).toContain("candidate-advanced / continue-review");
+    expect(reviewCycle).toContain("arc review local prepare -");
     expect(operation).toContain("arc review local attest -");
     expect(operation).toContain("arc review local resume -");
     expect(operation).toContain("public typed result");
-    expect(frontlineCycle).not.toMatch(/ReviewOperationStateStore|invalid-request/u);
-    expect(frontlineCycle.replace(/\s+/gu, " ")).toContain("arc check gate commit");
+    expect(reviewCycle).not.toMatch(/ReviewOperationStateStore|invalid-request/u);
+    expect(reviewCycle.replace(/\s+/gu, " ")).toContain("arc check gate commit");
   });
 
   it("resumes post-PR hosted review directly through public status", async () => {
@@ -226,7 +225,7 @@ describe("PR lifecycle and review contracts", () => {
     expect(publicDeliveryResume).not.toContain("policy.payload");
   });
 
-  it("runs the same frontline cycle only for full-protection Errand publication", async () => {
+  it("runs pre-publication review only for full-protection Errand publication", async () => {
     const workflow = await readFile(
       resolve(packageArc, "system/workflows/arc/supplemental/run-errand.md"),
       "utf8",
@@ -234,30 +233,29 @@ describe("PR lifecycle and review contracts", () => {
     const fullProtection = workflow.indexOf("### Ship — full protection");
     const push = workflow.indexOf("**Push** the errand branch upstream", fullProtection);
     const cycleStart = workflow.indexOf("Compose the immutable policy target", push);
-    const resolveFrontline = workflow.indexOf("arc review frontline resolve -", push);
-    const resolvePr = workflow.indexOf("**Resolve the Errand PR**", resolveFrontline);
+    const resolveReview = workflow.indexOf("arc review resolve -", push);
+    const resolvePr = workflow.indexOf("**Resolve the Errand PR**", resolveReview);
     const partialProtection = workflow.indexOf("### Ship — partial protection", resolvePr);
 
-    expect([fullProtection, push, cycleStart, resolveFrontline, resolvePr, partialProtection]
+    expect([fullProtection, push, cycleStart, resolveReview, resolvePr, partialProtection]
       .every((index) => index >= 0)).toBe(true);
-    expect(push).toBeLessThan(resolveFrontline);
-    expect(resolveFrontline).toBeLessThan(resolvePr);
+    expect(push).toBeLessThan(resolveReview);
+    expect(resolveReview).toBeLessThan(resolvePr);
 
-    const frontlineCycle = workflow.slice(cycleStart, resolvePr);
+    const reviewCycle = workflow.slice(cycleStart, resolvePr);
     const method = await readFile(resolve(packageArc, "system/methods/code-review.md"), "utf8");
     const response = codeReviewSection(workflow, "findings-round", method);
     const operation = codeReviewSection(workflow, "local-operation", method);
-    expect(frontlineCycle).toContain("[code-findings-round]");
+    expect(reviewCycle).toContain("[code-findings-round]");
     expect(response).toContain("[review-response]");
-    expect(frontlineCycle.replace(/\s+/gu, " ")).toContain("not a routing input");
-    expect(frontlineCycle).toMatch(/(?:recompose|create)\s+(?:the\s+exact|a new)\s+target/u);
-    expect(frontlineCycle).toContain("arc review frontline run -");
-    expect(frontlineCycle).toContain("arc review local prepare -");
+    expect(reviewCycle.replace(/\s+/gu, " ")).toContain("not a routing input");
+    expect(reviewCycle).toMatch(/(?:recompose|create)\s+(?:the\s+exact|a new)\s+target/u);
+    expect(reviewCycle).toContain("arc review local prepare -");
     expect(operation).toContain("arc review local attest -");
     expect(operation).toContain("arc review local resume -");
-    expect(frontlineCycle).toContain("typed `state` / `nextAction`");
-    expect(frontlineCycle).not.toMatch(/ReviewOperationStateStore|invalid-request/u);
-    expect(workflow.slice(partialProtection)).not.toContain("arc review frontline resolve -");
+    expect(reviewCycle).toContain("typed `state` / `nextAction`");
+    expect(reviewCycle).not.toMatch(/ReviewOperationStateStore|invalid-request/u);
+    expect(workflow.slice(partialProtection)).not.toContain("arc review resolve -");
   });
 
   it("dispatches every Errand PR state through the exact-head resolver", async () => {
@@ -340,38 +338,16 @@ describe("PR lifecycle and review contracts", () => {
     }
   });
 
-  it("separates frontline advice from satisfying standard review", async () => {
+  it("defines the provider-neutral rubric for satisfying review", async () => {
     for (const base of [packageArc, projectArc]) {
-      const frontline = await readFile(resolve(base, "system/methods/code-review-frontline.md"), "utf8");
       const independent = await readFile(resolve(base, "system/methods/code-review-standard.md"), "utf8");
-      expect(frontline).toContain("active: false");
-      expect(frontline).toContain("advisory pre-publication");
-      expect(frontline).toContain("cannot satisfy");
-      expect(frontline).toContain("adversarial-review");
-      expect(frontline).toContain("implementation-audit");
       expect(independent).toContain("standard-review/v1");
       expect(independent).toContain("complete exact requested change set");
       expect(independent).toContain("non-author evaluator");
       expect(independent).toContain("all five rubric dimensions");
       expect(independent).toContain("stable locus");
       expect(independent.replace(/\s+/gu, " ")).toContain("typed contract and derived digest");
-      expect(`${frontline}\n${independent}`).not.toMatch(/gh pr|GitHub|CodeRabbit|Codex|review\.frontline_source/iu);
-    }
-  });
-
-  it("composes frontline chunking as one bounded advisory pass", async () => {
-    for (const base of [packageArc, projectArc]) {
-      const method = await readFile(resolve(base, "system/methods/code-review-frontline.md"), "utf8");
-      const normalized = method.replace(/\s+/gu, " ");
-      expect(method).toContain("review-chunking");
-      expect(normalized).toContain("one curated-scope-capable local carrier orchestration");
-      expect(normalized).toContain("fresh bounded evaluator context for each closure chunk and the seam");
-      expect(normalized).toContain("complete effective rubric");
-      expect(normalized).toContain("fresh non-author aggregate context");
-      expect(normalized).toContain("does not load every chunk body wholesale");
-      expect(normalized).toContain("counts as one frontline pass");
-      expect(normalized).toContain("no partial chunk or seam report completes the pass");
-      expect(normalized).toContain("make the advisory result satisfying evidence");
+      expect(independent).not.toMatch(/gh pr|GitHub|CodeRabbit|Codex/iu);
     }
   });
 
@@ -407,9 +383,8 @@ describe("PR lifecycle and review contracts", () => {
         "utf8",
       );
       const selfReview = await readFile(resolve(base, "system/methods/code-review-author.md"), "utf8");
-      const frontline = await readFile(resolve(base, "system/methods/code-review-frontline.md"), "utf8");
       const independent = await readFile(resolve(base, "system/methods/code-review-standard.md"), "utf8");
-      const guidance = `${brief}\n${strategy}\n${selfReview}\n${frontline}\n${independent}`
+      const guidance = `${brief}\n${strategy}\n${selfReview}\n${independent}`
         .replace(/\s+/gu, " ");
 
       expect(guidance).toContain("Agent-side review methods are best-effort ergonomics");
@@ -418,8 +393,6 @@ describe("PR lifecycle and review contracts", () => {
       expect(guidance).toContain("draft-state lock");
       expect(guidance).toMatch(/[Nn]ever infer merge safety from/);
       expect(selfReview.replace(/^> ?/gmu, "").replace(/\s+/gu, " "))
-        .toContain("does not structurally enforce merge safety");
-      expect(frontline.replace(/^> ?/gmu, "").replace(/\s+/gu, " "))
         .toContain("does not structurally enforce merge safety");
       expect(independent.replace(/^> ?/gmu, "").replace(/\s+/gu, " "))
         .toContain("defines evidence eligibility, not merge enforcement");
@@ -460,7 +433,6 @@ describe("PR lifecycle and review contracts", () => {
       expect(normalized).toContain("reviewer never edits the target");
       expect(normalized).toContain("only an authorized adapter may attest a completed exact target");
       expect(method).toContain("implementation-audit");
-      expect(method).toContain("code-review-frontline");
       expect(method).toContain("code-review-standard");
     }
   });
@@ -477,7 +449,7 @@ describe("PR lifecycle and review contracts", () => {
       expect(scratch?.replace(/\s+/gu, " ")).toMatch(/(?:for|on) (?:the|these) design-unit activities[^.]*scratch folder/iu);
       expect(recordingRule).toMatch(/stub groomed before (?:it starts|its start)/iu);
       expect(passRecord).toMatch(
-        /frontline and local standard code review[^.]*producer results[^.]*lane progress[^.]*\[review-model\]/iu,
+        /local standard code review[^.]*producer results[^.]*lane progress[^.]*\[review-model\]/iu,
       );
     }
   });
