@@ -67,7 +67,7 @@ async function localReviewCheckout() {
   const system = join(cwd, ".arc", "system");
   await mkdir(system, { recursive: true });
   await writeFile(join(system, "arc-config.yml"), "branch.base: main\nreview.standard_sources: [delegated-agent]\n");
-  await writeFile(join(cwd, ".gitignore"), [join(".arc", "system", ".internal"), join(".arc", "user"), ""].join("\n"));
+  await writeFile(join(cwd, ".gitignore"), ".arc/system/.internal/\n.arc/user/\n");
   await git("add", ".");
   await git("commit", "-m", "Configure review");
   await git("switch", "-c", branch);

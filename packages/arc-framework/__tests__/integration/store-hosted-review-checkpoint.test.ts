@@ -152,7 +152,7 @@ async function installHostedReview(cwd: string, headSha: string, baseSha: string
     } } } },
   };
   await mkdir(bin, { recursive: true });
-  await writeFile(script, [
+  const host = [
     "#!/usr/bin/env node",
     "const { existsSync, readFileSync, writeFileSync } = require('node:fs');",
     `const posted = ${JSON.stringify(join(bin, "request-posted"))};`,
@@ -192,8 +192,14 @@ async function installHostedReview(cwd: string, headSha: string, baseSha: string
     "if (!Object.hasOwn(responses, route)) throw new Error('Unexpected gh invocation: ' + args.join(' '));",
     "process.stdout.write(JSON.stringify(responses[route]) + '\\n');",
     "",
-  ].join("\n"));
+  ].join("\n");
+  await writeFile(script, host);
   await chmod(script, 0o755);
+  // Windows runs no shebang script; the command shim it resolves from PATH runs the same script.
+  if (process.platform === "win32") {
+    await writeFile(join(bin, "gh.cjs"), host);
+    await writeFile(join(bin, "gh.cmd"), `@"${process.execPath}" "%~dp0gh.cjs" %*\r\n`);
+  }
   vi.stubEnv("PATH", `${bin}${delimiter}${process.env.PATH ?? ""}`);
   onTestFinished(() => { vi.unstubAllEnvs(); });
 }
