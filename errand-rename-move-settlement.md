@@ -38,3 +38,23 @@
 
 - _Captured during:_ the session-start-corrections Errand's advisory complete pass (2026-12-01, F2).
 
+### `[ ]` **Reproduce, then fix, two rename-settlement paths**
+- _Hold:_ `true`
+- _Created:_ `2026-12-02`
+- _Id:_ `ebe7d380`
+
+- _Observation:_ from source reading, not reproduced: (1) a `roster-changed` settlement refusal directs the operator to
+  an agenda that cannot offer the settlement for a move already landed; (2) an agenda replay after a failed push of
+  the renamed branch clears the pending marker without publishing it or reporting the outstanding remote leg. The
+  rename's own retry still works.
+
+- _Approach:_ reproduce each first.
+
+- _Scope:_ after `cutover-flip` lands. Evidence: the fix-check report for `429afc890d`.
+
+- _Captured during:_ `cutover-flip`'s Thursday correction round (Owner, 8:54 am CT 2026-11-26, capture rather than
+  fix); placed by `project-manager.ARC`.
+
+- _Hold rationale:_ deferred at the 2026-12-02 drain: a homeless atomic waiting for a queue; `project-manager.ARC` ranks
+  the held pool (Owner, 2026-12-02).
+
