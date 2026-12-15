@@ -153,7 +153,6 @@ export function candidateExpectsEarlierReviewAttempt(
     && selection.selector.repository === query.repository.toLowerCase()
     && selection.selector.pullRequest === query.pullRequest
     && selection.selector.currentHead === query.currentHead
-    && selection.selector.lane === query.lane
     && selection.selector.sourceId === query.sourceId
     && sameDeliveryReviewMemberVehicle(selection.selector.currentVehicle, query.currentVehicle)
   ));
