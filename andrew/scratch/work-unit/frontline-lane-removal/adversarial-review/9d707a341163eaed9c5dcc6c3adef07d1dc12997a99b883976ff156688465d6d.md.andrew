@@ -1,0 +1,53 @@
+findings:
+  - title: "A saved response with a retired source ID can fail after another settlement has run"
+    severity: major
+    locus: "packages/arc-framework/src/scripts/integration/merge-composition.ts:319 (executeSettlement)"
+    evidence: "The whole-plan scan checks the channel, response source kind, and the two policy lane values. A saved review-response with source.kind=attested-local, policyRequest.lane=standard, a preceding nonterminal attempt with sourceId=coderabbit-cli, and a final delegated-agent findings attempt passes that scan. Both the merge-base request and the current stored request accept those attempt fields. settlement-execution.ts:84–94 validates the tolerant request and executes in canonical order. An ordinary response can sort first, for example when its proposer identity sorts first with the same approver. When the second action is reached, the live parser rejects the retired ID in its attempt history (external dependencies respond-command.ts:262 and :1667, review-policy-attempt.ts:38 and review-source-id.ts:7)."
+    rationale: "The plan can fail with an ordinary validation error after its earlier response has performed settlement. Screen the complete plan for retired source IDs before execution, or preserve ineligible history during stored replay while keeping the live check strict. Both remedies preserve the stored and live input boundaries."
+    fails: "The shared error, with its remedy, stops a unit whose Candidate names a frontline response"
+  - title: "Both Errand tests settle a new attempt on a different head from the older approval"
+    severity: major
+    locus: "packages/arc-framework/__tests__/integration/store-errand-review.test.ts:107 (errandCheckout and both whole-review cases)"
+    evidence: "Lines 80–107 and 121–150 seed the older-format approval and outcome against priorTarget. That target predates the fixture's second commit. After markSeeded, the local test prepares logical pass 2 on headSha and responds to the newly attested producer at lines 194–220. The hosted test posts a new request on headSha, awaits its findings, and creates and settles its own approval at lines 282–312. The fake host exposes those findings only after the new request."
+    rationale: "Both cases cover fresh attempts with retained history and pass counting. The upgrade contract also requires continuing each older Errand review with its change unmoved through to settled. Seed older-format records for the local and hosted producers on the head that will be settled, then finish those same producers on the new build."
+    fails: "Whole-review tests begun on older-build records"
+  - title: "JSON attestation in the in-repository backend can write before rejecting an already-skipped policy"
+    severity: minor
+    locus: "packages/arc-framework/src/handlers/lifecycle-delivery-review.ts:440 (carried-locus validation before publish)"
+    evidence: "Same-Candidate repair carries existingBoundary at lines 431–439. The external assertAttestableBoundary in src/lib/store/attest-publication.ts:24–35 allows the pinned version-one skipped-policy fixture, and attest-design-export-native.test.ts:146–149 exercises only that helper for this case. The in-repository arm exports and stages the design and writes the Candidate, boundary and metadata at lines 441–483. Its boundary writer uses the tolerant parser (external in-repo/write-codec.ts:60–65). The JSON result parse at line 549 uses AttestResultSchema, whose published version-one policy arm requires a standard ReviewResolveEnvelope (external integration-boundary-locus.ts:305–308). The fixture's policy payload lane is frontline."
+    rationale: "A readable carried boundary with a completed skip can produce side effects and then fail the JSON command. Validate a reportable live projection before writing, while retaining the saved boundary and the completed skip. The legacy backend uses the shared result schema, so this correction needs no expansion of legacy store behavior."
+    fails: "none directly. This breaks the standard continuation and live result contracts in §§ 1, 3 and 7. The fixture carries a settled policy and a plain resume action."
+withstood:
+  - "Command registration and shipped help definitions omit the removed command. Config status lists the surviving keys, config validation still warns on unknown keys, and update looks for the standard sources setting."
+  - "Checkpoint readers retain both old action variants and the saved digest. An exact merged observation goes through landing-link recording before any settlement replay."
+  - "A named Candidate response resolves to the approved lineage before the checkpoint raises the shared error. Direct, post-attest and convergence-nested retired actions are refused before design export and writes when attestation carries them forward."
+  - "For the ordinary retired response source, confirmation action and wrong-lane ceiling override, the merge preflight short-circuits the executor."
+  - "The live resolve and respond inputs retain the flag and routing reasons. The text and schema used for a standard skip refusal use the surviving lane's vocabulary."
+  - "Both token formats retain the standard judgments when dropping the removed lane. The delivery walk retains plan order and the last member, and the composed earlier scope can carry the standard extra-pass grant."
+  - "The local and hosted design-unit cases replay a seeded approval for the same producer on the unmoved head and retain the original flag. The older-build advance capture independently checks both seeded-to-written evidence transitions."
+verdict: "Chunk C fails the saved-plan refusal and Errand upgrade-test criteria at f0a1b5b3e8, and has a retained-boundary attestation regression."
+
+## Criteria in this scope
+
+1. **Command, config and help removal.** Holds on source inspection. Commander no longer registers the command, config status iterates the reduced field set, and a case-insensitive search of shipped content and CLI help definitions returned no match.
+2. **Remaining mentions.** Withstood the chunk C scan. The remaining matches serve readers, flags, reasons, refusal and replay handling, or coverage of those paths.
+3. **Stored fixtures and whole-store parity.** Checkpoint fixture and digest assertions cover this chunk. The supplied final comparison covers 516 store refs, with 1,546 equal records and 14 older refusals listed separately. All 289 in-flight records and 15 saved checkpoints compared equal. No differences or capture issues appear in the output. See the verification limits below for delivery and landing.
+4. **Older build reads and advances new records.** The final advance capture identifies the assigned head and merge base. The merge-base reader decoded 2 outcomes, 8 evidence records, 2 decisions and 3 boundaries with zero refusals, and accepted all six evidence transitions. The tool uses the older kind decoders and evidence advance predicate.
+5. **Whole-review continuation.** The design-unit tests assert the two required end states from older-format seeded approvals on the same target. The Errand cases fail the required upgrade coverage, as described above.
+6. **Flag retention and false replay.** Holds on the traced command and evidence paths. Both design-unit cases replay true through false and assert an unchanged stored request. The pending-projection writers preserve the existing bit, and both request comparisons omit it.
+7. **Routing reasons.** Holds at the command and policy seam inspected. New routing omits the retired reasons, and the stored and live policy request paths share the routing reason schema that accepts them.
+8. **Shared refusal and no partial execution.** The named Candidate, competing roots, direct checkpoint actions and carried attestation actions have the shared refusal and recovery text. A retired source ID nested in a saved policy request evades merge preflight, as described above.
+9. **Landing link for a host-merged checkpoint.** Holds on the production call trace and test assertions. Exact host confirmation comes before settlement, and the mixed legacy plan test asserts the durable landing SHA.
+10. **Strict live inputs and Owner stop.** Holds on the checked entry points. Resolve and respond have narrowed request leaves, fresh lane judgments are strict, and the standard-only stop test invokes the registered command and checks the durable decision and ready boundary.
+11. **Both-lane replay token.** Holds on the handler trace and fixture assertions. Both decoders discard the retired part before comparing or composing the standard judgments.
+12. **Coexistence and root repair.** Holds at the command seam inspected. The external outcome check conflict-checks the listing and applies per-lane rules, and the external CLI test previews and applies a standard selection with a retained frontline outcome under the same owner.
+13. **Delivery member choice and grants.** Holds on the selection and replay trace. The walk records all members in order and selects the last when the older walk would have had no early stop. The earlier-member tests cover valid grants and refusal after the named target moves.
+15. **Merge-check evidence.** The supplied run identifies the assigned head, reports 180 live work refs, 12 decoded stored records, 15 saved checkpoints, 289 in-flight records, the control present, two saved response steps and zero origin-only ref names or input issues. The tool distinguishes a failed listing and unreadable inputs. See the verification limits below for delivery and landing.
+16. **Quality gates.** The scoped diff passes git diff --check. Runtime gates remain unverified by this pass.
+17. **Ready for integration.** The findings above prevent an affirmative answer within chunk C.
+
+## Not checked
+
+- Criterion 14 belongs to the documentation chunk. Stored and live parser internals outside chunk C were traced where the reviewed commands depend on them.
+- No test suite, lint, type check, CLI build or live host call ran in this read-only pass. Test statements above refer to inspected assertions and the supplied cross-build artifacts.
+- The evidence verifies what the captured runs report. Prior delivery to the Owner, the at-merge reruns, and the live state after the captured inventories are outside what the supplied artifacts can establish.
