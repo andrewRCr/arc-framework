@@ -654,12 +654,12 @@ on both platforms, and the two counted store files' Git starts each fall by at l
 - _Goal:_ The store suites are shown to start at least a tenth fewer Git processes where the design said they would, and
   what that is worth in Windows seconds is on record.
 
-    - Count the top-level Git processes of `store-ref-follow-copy-handoff.test.ts` and
-      `store-ref-copy-journal-exits.test.ts` from `GIT_TRACE2_EVENT` on Linux, at the parent of the commit that adds the
-      session and at the phase's head. Each falls by at least 10% of the parent's count.
-    - Time one of the two files on Windows at the same two commits. The result gates nothing.
-    - Run this phase's tests on Windows as well as Linux.
-    - Record the counts, the Windows times and any CI run ID in `notes-store-cross-call-sharing.md`.
+    - On Linux, from `19560820a9` to `175dc12e61`: `store-ref-follow-copy-handoff.test.ts` starts 10.8% fewer top-level
+      Git processes (11,996 to 10,702) and `store-ref-copy-journal-exits.test.ts` 11.3% fewer (10,790 to 9,566), each
+      count repeating.
+    - On the desktop's Windows runner the second file took 561.5 s before and 529.6 s after. The phase's new tests
+      passed there and on Linux.
+    - Recorded in `notes-store-cross-call-sharing.md` § Phase 5's saving (2026-12-14).
 
 ## **Phase 6:** Bounds and decision records
 
