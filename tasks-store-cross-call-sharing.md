@@ -672,7 +672,7 @@ _Exit criterion:_ The check passes in CI's `e2e` job at its set rows. A seeded e
 it, as does a removed one, with a message naming the command, the store size, the count and its row. The timing files
 pass their bounds on Linux, macOS and Windows.
 
-### `[ ]` **6.1 Show that every count repeats — § 1.1**
+### `[x]` **6.1 Show that every count repeats — § 1.1**
 
 - _Goal:_ Each row can be exact, because the same build gives the same counts on every run and on every machine that
   checks them.
