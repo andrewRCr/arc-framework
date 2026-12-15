@@ -2,12 +2,14 @@
 
 **Contents**
 
-- Planning reviews: [Design review of the draft](#design-review-of-the-draft) · [Spec review](#spec-review) ·
-  [Task list review](#task-list-review)
-- Decisions: [Task plan decisions](#task-plan-decisions)
-- Evidence: [Cross-build evidence](#cross-build-evidence) ·
-  [Mentions of the lane left in source and tests](#mentions-of-the-lane-left-in-source-and-tests)
-- Hand-offs: [For the landing](#for-the-landing) · [For task generation](#for-task-generation)
+- [Design review of the draft](#design-review-of-the-draft)
+- [Spec review](#spec-review)
+- [Task plan decisions](#task-plan-decisions)
+- [Cross-build evidence](#cross-build-evidence)
+- [Mentions of the lane left in source and tests](#mentions-of-the-lane-left-in-source-and-tests)
+- [Task list review](#task-list-review)
+- [For the landing](#for-the-landing)
+- [For task generation](#for-task-generation)
 
 ## Design review of the draft
 
