@@ -729,21 +729,21 @@ pass their bounds on Linux, macOS and Windows.
 
     - A new ADR at the next free number holds what § 10's first entry lists.
 
-### `[ ]` **6.5 Record sharing within a command and a store call, superseding ADR-043 — § 10**
+### `[x]` **6.5 Record sharing within a command and a store call, superseding ADR-043 — § 10**
 
 - _Goal:_ One current record says what a command may reuse, for how long and what always stays fresh, and nothing in
   ADR-043 still reads as the rule.
 
 - **Additional Context:** `strategy-adr-methodology.md`
 
-    - `[ ]` **6.5.a Write the sharing ADR**
+    - `[x]` **6.5.a Write the sharing ADR**
         - ADR-045 (`adr-045-share-store-reads-and-ref-updates.md`, Proposed) records the read session, reads sized by
           need, the registry as the record of former names, and the ref-update session with its hook-path and
           reflog-time limits, beside the alternatives declined.
         - It restates all six of ADR-043's rules: rule 2 now allows an open reader's removed object and unchecked
           captures, and rule 5 adds the read session to its holders.
 
-    - `[ ]` **6.5.b Supersede ADR-043**
+    - `[x]` **6.5.b Supersede ADR-043**
         - ADR-043's status reads `Superseded by ADR-045`. No strategy, rule or code comment cited it; completed work's
           records keep their mentions.
 
