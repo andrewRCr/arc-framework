@@ -38,6 +38,7 @@ import { withFanOut } from "../../src/lib/store/projection/with-fan-out.js";
 import { projectionProcessState } from "../../src/lib/store/projection/process-state.js";
 import { parseStampedFile } from "../../src/lib/store/projection/stamp.js";
 import { projectionPerformanceBounds } from "../../src/lib/store/projection/timings.js";
+import { storeLatencyMedianBound } from "../../src/lib/store/projection/latency-bounds.js";
 import { withProjectionLock } from "../../src/lib/store/projection/lock.js";
 import { createProjectionEnginePorts } from "../../src/lib/store/projection/engine-ports.js";
 
@@ -424,7 +425,9 @@ describe.skipIf(process.env.ARC_STORE_BURSTS !== "1").sequential("native project
           const timing = await commandTiming(commandFixture, invocation, size);
           timings[name] = timing;
           expect(Number.isFinite(timing.medianMs), caseName).toBe(true);
-          const failure = projectionTimingFailure(timing.medianMs, undefined, caseName);
+          const bound = storeLatencyMedianBound({ command: name, case: invocation.case, size }, process.platform);
+          if (bound === undefined) throw new Error(`${caseName} has no time bound on ${process.platform}.`);
+          const failure = projectionTimingFailure(timing.medianMs, bound, caseName);
           if (failure !== undefined) throw new Error(failure);
         }, TIMING_TIMEOUT_MS);
       }

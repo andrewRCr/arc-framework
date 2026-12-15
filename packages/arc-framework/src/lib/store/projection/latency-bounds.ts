@@ -17,6 +17,7 @@ interface StoreLatencyCounts {
 interface StoreLatencyRow {
   /** Counts are exact. A timing-only row has no counts to compare. */
   readonly counts?: StoreLatencyCounts;
+  /** The highest median wall time the timing run accepts on each platform it runs. */
   readonly medianMs?: Readonly<Partial<Record<NodeJS.Platform, number>>>;
 }
 
@@ -33,6 +34,10 @@ export interface StoreLatencyBounds {
  * Each count row records exact Git starts, record decodes, metadata parses, and content parses
  * for one command, invocation case, and store size. If a command does less counted work, lower
  * its row in the same change. Every count must match and there is no waiver.
+ *
+ * Each time bound is a hosted run's median on that platform plus a third, rounded up. On Linux a
+ * small-store bound never exceeds the command's bar: 2 s for session start and handoff, 1 s for
+ * the other reads. Set a changed bound from a new hosted timing run, never from one local run.
  */
 export const storeLatencyBounds: StoreLatencyBounds = {
   rows: {
@@ -42,56 +47,110 @@ export const storeLatencyBounds: StoreLatencyBounds = {
         large: { counts: { gitStarts: 98, decodes: 12500, metadataParses: 8189, contentParses: 1684 } },
       },
       "caught-up": {
-        small: { counts: { gitStarts: 14, decodes: 151, metadataParses: 152, contentParses: 150 } },
-        large: { counts: { gitStarts: 14, decodes: 6151, metadataParses: 1652, contentParses: 1650 } },
+        small: {
+          counts: { gitStarts: 14, decodes: 151, metadataParses: 152, contentParses: 150 },
+          medianMs: { linux: 727, darwin: 956, win32: 1464 },
+        },
+        large: {
+          counts: { gitStarts: 14, decodes: 6151, metadataParses: 1652, contentParses: 1650 },
+          medianMs: { linux: 2533, darwin: 2893, win32: 3900 },
+        },
       },
     },
     "arc agenda session-init --json": {
       "caught-up": {
-        small: { counts: { gitStarts: 108, decodes: 616, metadataParses: 224, contentParses: 258 } },
-        large: { counts: { gitStarts: 108, decodes: 16216, metadataParses: 8024, contentParses: 2358 } },
+        small: {
+          counts: { gitStarts: 108, decodes: 616, metadataParses: 224, contentParses: 258 },
+          medianMs: { linux: 2000, darwin: 4680, win32: 7680 },
+        },
+        large: {
+          counts: { gitStarts: 108, decodes: 16216, metadataParses: 8024, contentParses: 2358 },
+          medianMs: { linux: 9234, darwin: 12270, win32: 18862 },
+        },
       },
     },
     "arc status --session-init --json": {
       "caught-up": {
-        small: { counts: { gitStarts: 106, decodes: 549, metadataParses: 207, contentParses: 255 } },
-        large: { counts: { gitStarts: 106, decodes: 15849, metadataParses: 8007, contentParses: 2355 } },
+        small: {
+          counts: { gitStarts: 106, decodes: 549, metadataParses: 207, contentParses: 255 },
+          medianMs: { linux: 2000, darwin: 3285, win32: 7536 },
+        },
+        large: {
+          counts: { gitStarts: 106, decodes: 15849, metadataParses: 8007, contentParses: 2355 },
+          medianMs: { linux: 8650, darwin: 12380, win32: 18360 },
+        },
       },
     },
     "arc status --session-handoff --json": {
       "caught-up": {
-        small: { counts: { gitStarts: 42, decodes: 185, metadataParses: 162, contentParses: 158 } },
-        large: { counts: { gitStarts: 42, decodes: 6185, metadataParses: 1662, contentParses: 1658 } },
+        small: {
+          counts: { gitStarts: 42, decodes: 185, metadataParses: 162, contentParses: 158 },
+          medianMs: { linux: 1115, darwin: 1275, win32: 2518 },
+        },
+        large: {
+          counts: { gitStarts: 42, decodes: 6185, metadataParses: 1662, contentParses: 1658 },
+          medianMs: { linux: 3116, darwin: 3006, win32: 5239 },
+        },
       },
     },
     "arc status --project --json": {
       "caught-up": {
-        small: { counts: { gitStarts: 18, decodes: 200, metadataParses: 152, contentParses: 200 } },
-        large: { counts: { gitStarts: 18, decodes: 5000, metadataParses: 1652, contentParses: 2000 } },
+        small: {
+          counts: { gitStarts: 18, decodes: 200, metadataParses: 152, contentParses: 200 },
+          medianMs: { linux: 838, darwin: 918, win32: 1694 },
+        },
+        large: {
+          counts: { gitStarts: 18, decodes: 5000, metadataParses: 1652, contentParses: 2000 },
+          medianMs: { linux: 3298, darwin: 3086, win32: 4931 },
+        },
       },
     },
     "arc locus": {
       "caught-up": {
-        small: { counts: { gitStarts: 16, decodes: 173, metadataParses: 152, contentParses: 154 } },
-        large: { counts: { gitStarts: 16, decodes: 6173, metadataParses: 1652, contentParses: 1654 } },
+        small: {
+          counts: { gitStarts: 16, decodes: 173, metadataParses: 152, contentParses: 154 },
+          medianMs: { linux: 863, darwin: 1118, win32: 1831 },
+        },
+        large: {
+          counts: { gitStarts: 16, decodes: 6173, metadataParses: 1652, contentParses: 1654 },
+          medianMs: { linux: 2896, darwin: 4203, win32: 4602 },
+        },
       },
     },
     "arc inbox personal": {
       "caught-up": {
-        small: { counts: { gitStarts: 13, decodes: 1, metadataParses: 2, contentParses: 2 } },
-        large: { counts: { gitStarts: 13, decodes: 1, metadataParses: 2, contentParses: 2 } },
+        small: {
+          counts: { gitStarts: 13, decodes: 1, metadataParses: 2, contentParses: 2 },
+          medianMs: { linux: 510, darwin: 604, win32: 1151 },
+        },
+        large: {
+          counts: { gitStarts: 13, decodes: 1, metadataParses: 2, contentParses: 2 },
+          medianMs: { linux: 506, darwin: 562, win32: 1227 },
+        },
       },
     },
     "arc inbox timing-active-0000": {
       "caught-up": {
-        small: { counts: { gitStarts: 13, decodes: 2, metadataParses: 152, contentParses: 2 } },
-        large: { counts: { gitStarts: 13, decodes: 3002, metadataParses: 1652, contentParses: 2 } },
+        small: {
+          counts: { gitStarts: 13, decodes: 2, metadataParses: 152, contentParses: 2 },
+          medianMs: { linux: 513, darwin: 620, win32: 1216 },
+        },
+        large: {
+          counts: { gitStarts: 13, decodes: 3002, metadataParses: 1652, contentParses: 2 },
+          medianMs: { linux: 773, darwin: 884, win32: 1488 },
+        },
       },
     },
     "arc inbox project": {
       "caught-up": {
-        small: { counts: { gitStarts: 13, decodes: 1, metadataParses: 2, contentParses: 2 } },
-        large: { counts: { gitStarts: 13, decodes: 1, metadataParses: 2, contentParses: 2 } },
+        small: {
+          counts: { gitStarts: 13, decodes: 1, metadataParses: 2, contentParses: 2 },
+          medianMs: { linux: 497, darwin: 609, win32: 1169 },
+        },
+        large: {
+          counts: { gitStarts: 13, decodes: 1, metadataParses: 2, contentParses: 2 },
+          medianMs: { linux: 507, darwin: 711, win32: 1276 },
+        },
       },
     },
   },
@@ -114,6 +173,13 @@ interface StoreLatencyLocation {
 export interface StoreLatencyRun extends StoreLatencyLocation {
   readonly gitStarts: number;
   readonly events: readonly StoreLatencyEvent[];
+}
+
+/** The median bound for one measured location on one platform, if the table sets one. */
+export function storeLatencyMedianBound(
+  location: StoreLatencyLocation, platform: NodeJS.Platform, bounds = storeLatencyBounds,
+): number | undefined {
+  return bounds.rows[location.command]?.[location.case]?.[location.size]?.medianMs?.[platform];
 }
 
 /** Find count rows with no corresponding invocation in the measurement plan. */

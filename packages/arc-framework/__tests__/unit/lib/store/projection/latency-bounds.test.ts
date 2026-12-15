@@ -1,6 +1,7 @@
 import { expect, it } from "vitest";
 import {
-  compareStoreLatencyCounts, unmeasuredStoreLatencyCountRows, type StoreLatencyBounds, type StoreLatencyRun,
+  compareStoreLatencyCounts, storeLatencyBounds, storeLatencyMedianBound, unmeasuredStoreLatencyCountRows,
+  type StoreLatencyBounds, type StoreLatencyRun,
 } from "../../../../../src/lib/store/projection/latency-bounds.js";
 import { decodeKey } from "../../../../../src/lib/store/diagnostics.js";
 import { RecordReferenceSchema } from "../../../../../src/lib/store/identity.js";
@@ -148,4 +149,33 @@ it("reports count rows for commands, cases and sizes that are never measured", (
     { ...location, case: "long-idle" },
     { ...location, command: "arc locus" },
   ]);
+});
+
+const timedPlatforms = ["linux", "darwin", "win32"] as const;
+const twoSecondCommands = ["arc agenda session-init --json", "arc status --session-init --json", "arc status --session-handoff --json"];
+
+it("sets a time bound on each timed platform for every caught-up command at both sizes", () => {
+  for (const command of Object.keys(storeLatencyBounds.rows)) {
+    for (const size of ["small", "large"] as const) {
+      for (const platform of timedPlatforms) {
+        expect(storeLatencyMedianBound({ command, case: "caught-up", size }, platform), `${command} ${size} ${platform}`)
+          .toBeGreaterThan(0);
+      }
+    }
+  }
+});
+
+it("keeps each small-store Linux time bound within its command's bar", () => {
+  for (const command of Object.keys(storeLatencyBounds.rows)) {
+    const barMs = twoSecondCommands.includes(command) ? 2000 : 1000;
+    expect(storeLatencyMedianBound({ command, case: "caught-up", size: "small" }, "linux"), command)
+      .toBeLessThanOrEqual(barMs);
+  }
+});
+
+it("reads no time bound where the table sets none", () => {
+  const timed: StoreLatencyBounds = { ...bounds, rows: { [location.command]: { "caught-up": { small: { medianMs: { linux: 5 } } } } } };
+  expect(storeLatencyMedianBound(location, "linux", timed)).toBe(5);
+  expect(storeLatencyMedianBound(location, "freebsd", timed)).toBeUndefined();
+  expect(storeLatencyMedianBound({ ...location, size: "large" }, "linux", timed)).toBeUndefined();
 });
