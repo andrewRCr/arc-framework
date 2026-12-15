@@ -635,11 +635,11 @@ files and 32,777 lines at the second), and both passes ran in the same five chun
   comparison runs against the new one. Run the comparison from `.scratch/cross-build-final/`, the copy that matches the
   reader in the merge base's export: the merge check shares, and reshaped, the capture and reader files in
   `.scratch/cross-build/`.
-- The merge check's run at Phase 7's close (§ Cross-build evidence) went to the Owner, who agreed on 2026-12-15 at 7:06 am
-  CT: its `incomplete` verdict, from the two `cf71d44e` outcomes a newer build wrote, still meets 7.3's exit criterion;
-  the two saved checkpoints of #1433's unit stay in place, since that unit merged and nothing runs them; and the 5.6
-  commit stays listed under 5.3.d, 5.4 and 5.5 beside each task's own fix commit. The landing's run will report the
-  first two again; they need no new decision unless they change.
+- The merge check's run at Phase 7's close (§ Cross-build evidence) went to the Owner, who agreed on 2026-12-15 at 7:06
+  am CT: its `incomplete` verdict, from the two `cf71d44e` outcomes a newer build wrote, still meets 7.3's exit
+  criterion; the two saved checkpoints of #1433's unit stay in place, since that unit merged and nothing runs them; and
+  the 5.6 commit stays listed under 5.3.d, 5.4 and 5.5 beside each task's own fix commit. The landing's run will report
+  the first two again; they need no new decision unless they change.
 - When the change lands, close the register's format-versions row in `cohort-state-storage.md`, which this unit owns.
 - Tell `project-manager.ARC` when the merge is close. They ask live sessions to finish or cancel a running review before
   merging `main`, have the four older checkouts merge it, and propose new text to the Owner for working memory
