@@ -510,17 +510,15 @@ included, and its median on hosted Linux at the small size is within its bar.
 
 - _Goal:_ The session is shown to have changed what the commands cost and nothing that they print.
 
-    - Build the last commit before Phase 2 in a checkout of its own. Run each measured command from both builds on
-      copies of one small fixture, and compare the outputs with checkout paths and times normalized.
-    - Run the e2e file at both sizes: its report shows no key decoded or parsed twice in a session, a kind named as not
-      kept aside, and each command that does not pull, the long-idle case included, has equal starts at both.
-    - A kind that the run reports as not kept is named in the bounds table now, with the reason its result is not
-      value-like.
-    - Dispatch the timing job at the pushed head, and compare hosted Linux's medians for the commands that do not pull
-      with their bars.
-    - Record the counts, the medians and the CI run ID in `notes-store-cross-call-sharing.md` beside the first run's,
-      with session start's first counts at the large size.
-    - Request `arc check segment`.
+    - Each measured command ran twice from `db8428b1b1` and twice from `5e15d81d8d` on copies of one small fixture.
+      Nine cases print the same bytes once checkout paths, dates and ages are normalized; long-idle `arc status` differs
+      only in its aside copies' random names, which differ as much between two runs of one build.
+    - The counts file at both sizes: five agreeing runs a case and no key decoded or parsed twice in a session, so the
+      bounds table names no kind as not kept. Each command that does not pull, the long-idle case included, starts as
+      many Git processes at both sizes; session start starts 263 and 261 at the small size and eight more at the large.
+    - Timing run `49429626244`: on hosted Linux each command that does not pull is within its bar, at 0.35 to 0.73 s,
+      and session start is at 2.37 and 2.22 s. The leg failed on the ten-file fan-out alone (A1).
+    - Recorded in `notes-store-cross-call-sharing.md` § Phase 3's measurements (2026-12-14).
 
 ## **Phase 4:** Session start's report and its pull
 
