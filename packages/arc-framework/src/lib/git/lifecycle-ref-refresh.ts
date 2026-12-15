@@ -13,7 +13,12 @@ export async function localLifecycleTip(exec: GitExec, cwd: string, ref: string)
 }
 /** Prefer a successfully refreshed base, otherwise reuse the clone's held base refs. */
 export async function resolveLifecycleBase(exec: GitExec, cwd: string, branch: string): Promise<string | null> {
-  const refreshed = await refreshLifecycleRef(exec, cwd, branch);
-  return (refreshed ? await localLifecycleTip(exec, cwd, `refs/remotes/origin/${branch}`) : null)
-    ?? await localLifecycleTip(exec, cwd, `refs/heads/${branch}`) ?? await localLifecycleTip(exec, cwd, `refs/remotes/origin/${branch}`);
+  return (await resolveLifecycleBaseWithSource(exec, cwd, branch))?.oid ?? null;
+}
+/** resolve the base as `resolveLifecycleBase` does, saying whether this call fetched it from origin */
+export async function resolveLifecycleBaseWithSource(exec: GitExec, cwd: string, branch: string): Promise<{ oid: string; refreshed: boolean } | null> {
+  const fetched = await refreshLifecycleRef(exec, cwd, branch) ? await localLifecycleTip(exec, cwd, `refs/remotes/origin/${branch}`) : null;
+  if (fetched !== null) return { oid: fetched, refreshed: true };
+  const held = await localLifecycleTip(exec, cwd, `refs/heads/${branch}`) ?? await localLifecycleTip(exec, cwd, `refs/remotes/origin/${branch}`);
+  return held === null ? null : { oid: held, refreshed: false };
 }

@@ -3,7 +3,7 @@ import { ownerHolderRequest, type HoldingCheckoutResult } from "../locus-ports.j
 import { resolve } from "node:path";
 import { assessReapSafety, isLandedInBase, isContainedIn } from "../../git/branch-containment.js";
 import { deleteRemoteBranch } from "../mutators/reconcile-branch.js";
-import { localLifecycleTip, resolveLifecycleBase } from "../../git/lifecycle-ref-refresh.js";
+import { localLifecycleTip, resolveLifecycleBaseWithSource } from "../../git/lifecycle-ref-refresh.js";
 import { decodeWorktreeMarkerOwnership, readWorktreeMarker, removeWorktreeMarker, resolveWorktreeMarkerPath, type WorktreeMarker } from "../../git/worktree-marker.js";
 import { classifyUnboundMarker } from "../../locus/unbound-marker.js";
 import { sameOwner, type OwnerIdentity } from "../../store/identity.js";
@@ -26,7 +26,7 @@ import { quoteShellArgument } from "../../release/commit-message-retry.js";
 
 type RetirementLink = StoreRetirementEvidence["branches"][number];
 type RetiringGeneration = { localHead: string | null; trackingHead: string | null; container: { ref: string; oid: string } | null };
-type Bound = TeardownContext & { store: Store; evidence: StoreRetirementEvidence; baseOid: string; baseBranch: string; worktrees: RegisteredWorktree[]; primaryPath: string; notices: string[]; selectedHusk?: string;
+type Bound = TeardownContext & { store: Store; evidence: StoreRetirementEvidence; baseOid: string; baseRefreshed: boolean; baseBranch: string; worktrees: RegisteredWorktree[]; primaryPath: string; notices: string[]; selectedHusk?: string;
   retiringBranch: string | null; releasedCheckout?: string;
   husk?: NonNullable<Extract<TeardownResult, { status: "torn-down" }>["husk"]> };
 /** Teardown reads the selected end's rule; force flags never grant discard authority. */
@@ -45,9 +45,10 @@ export async function runStoreTeardown(ctx: TeardownContext, params: TeardownPar
     const notices: string[] = [];
     const { links, retiring } = selectRetiringLinks(evidence, await ctx.projectId?.(), notices);
     await preflightRetiringHolder(ctx, params, roster.worktrees, links, retiring);
-    const baseOid = await resolveLifecycleBase(ctx.exec, ctx.cwd, params.base);
-    if (baseOid === null) throw new Error(`No base ref resolves; run git branch ${params.base} <commit> or fetch the configured base, then retry teardown.`);
-    bound = { ...ctx, store: ctx.store, exec, cwd: primaryPath, evidence, baseOid, baseBranch: params.base, worktrees: roster.worktrees, primaryPath,
+    const base = await resolveLifecycleBaseWithSource(ctx.exec, ctx.cwd, params.base);
+    if (base === null) throw new Error(`No base ref resolves; run git branch ${params.base} <commit> or fetch the configured base, then retry teardown.`);
+    const baseOid = base.oid;
+    bound = { ...ctx, store: ctx.store, exec, cwd: primaryPath, evidence, baseOid, baseRefreshed: base.refreshed, baseBranch: params.base, worktrees: roster.worktrees, primaryPath,
       notices, selectedHusk: params.huskPath, retiringBranch: retiring };
     const generation = await readRetiringGeneration(bound, retiring);
     const selected = params.huskPath === undefined ? undefined : await selectStoreRetirementHusk({ ctx: bound, evidence, baseOid, path: params.huskPath }, bound.worktrees);
@@ -265,11 +266,33 @@ async function reapAdditionalBranch(ctx: Bound, link: RetirementLink, retiringCo
   if (result.releaseError !== undefined) throw new Error(result.releaseError);
   return result.kind === "preserved" && result.independentWork !== true;
 }
-async function advertisedTip(ctx: Bound, branch: string): Promise<string | null> {
+async function hasOrigin(ctx: Bound): Promise<boolean> {
   const remotes = await ctx.exec("git", ["remote"], { cwd: ctx.cwd });
-  if (!remotes.stdout.split(/\s+/u).includes("origin")) return null;
-  const advertised = await ctx.exec("git", ["ls-remote", "origin", `refs/heads/${branch}`], { cwd: ctx.cwd });
-  return advertised.stdout.trim().split(/\s+/u)[0] || null;
+  return remotes.stdout.split(/\s+/u).includes("origin");
+}
+async function advertisedTip(ctx: Bound, branch: string): Promise<string | null> {
+  const ref = `refs/heads/${branch}`;
+  const advertised = await ctx.exec("git", ["ls-remote", "origin", ref], { cwd: ctx.cwd });
+  // ls-remote matches the tail of each ref name, so a branch named archive/refs/heads/main also answers for main
+  const row = advertised.stdout.split(/\r?\n/u).map((line) => line.split("\t")).find(([, name]) => name === ref);
+  return row?.[0] || null;
+}
+async function originUrls(ctx: Bound, flags: string[]): Promise<string[]> {
+  // spaces around a URL name another repository, so only the final line ending is dropped
+  const listed = await ctx.exec("git", ["remote", "get-url", ...flags, "origin"], { cwd: ctx.cwd, preserveOutput: true });
+  return listed.stdout.replace(/\r?\n$/u, "").split(/\r?\n/u).filter((url) => url !== "");
+}
+async function pushesWhereItFetches(ctx: Bound): Promise<boolean> {
+  const [fetchUrl] = await originUrls(ctx, []), pushUrls = await originUrls(ctx, ["--push", "--all"]);
+  return pushUrls.length === 1 && pushUrls[0] === fetchUrl;
+}
+/** why origin's advertised state does not bind the landing proof to where a deletion goes, or null when it does */
+async function unboundLanding(ctx: Bound): Promise<string | null> {
+  // a pushurl or pushInsteadOf sends the deletion to another repository, whose branch can hold the same tip the lease expects
+  if (!await pushesWhereItFetches(ctx)) return "origin does not push to exactly the one URL it fetches from, so its landing where the deletion would go is unproven; delete it there by hand once it has landed";
+  // a fetch can exit cleanly without moving its tracking ref, and a linked checkout can fetch from another origin than this one
+  if (await advertisedTip(ctx, ctx.baseBranch) !== ctx.baseOid) return `origin advertises a different ${ctx.baseBranch} from the base its landing was proved against; retry teardown`;
+  return null;
 }
 
 function selectRetiringLinks(evidence: StoreRetirementEvidence, repository: string | undefined, notices: string[]) {
@@ -295,8 +318,19 @@ async function reapRetiringRemote(ctx: Bound, branch: string, landed: boolean, l
     ctx.notices.push(`Kept origin/${branch}: its commits have not landed in base.`);
     return { deleted: false, keepTracking: true };
   }
+  if (!await hasOrigin(ctx)) return { deleted: false, keepTracking: false };
+  // a base this run did not fetch can hold a merge origin's base lacks, which would close a change request that never landed
+  if (ctx.evidence.rule === "landed" && !ctx.baseRefreshed) {
+    ctx.notices.push(`Kept origin/${branch}: the ${ctx.baseBranch} base could not be refreshed from origin, so its landing there is unproven; retry teardown once origin answers.`);
+    return { deleted: false, keepTracking: true };
+  }
   const advertised = await advertisedTip(ctx, branch);
   if (advertised === null) return { deleted: false, keepTracking: false };
+  const unbound = ctx.evidence.rule === "landed" ? await unboundLanding(ctx) : null;
+  if (unbound !== null) {
+    ctx.notices.push(`Kept origin/${branch}: ${unbound}.`);
+    return { deleted: false, keepTracking: true };
+  }
   const safe = ctx.evidence.rule === "discard" ? localHead !== null && await isContainedIn(ctx.exec, advertised, localHead)
     : await isLandedInBase(ctx.exec, advertised, ctx.baseOid);
   if (!safe) {
