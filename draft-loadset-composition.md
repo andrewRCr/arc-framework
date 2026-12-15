@@ -3,7 +3,7 @@
 **Purpose:** Re-evaluate ARC's always-loaded (T1) session-init document set against the
 recognition-reliability evidence, demoting content to explicit-trigger loading where a reliable
 trigger exists — and codify the decision rule so T1 membership stays principled going forward. Fourth
-sibling in the agent-context-optimization cohort (renaming to `instruction-discipline`), alongside
+sibling in the `instruction-discipline` cohort, alongside
 `plan-instruction-optimization.md`, `plan-documentation-surface-routing.md`, and
 `plan-handoff-optimization.md`.
 
@@ -187,8 +187,8 @@ authoring a loop template.)
 
 ### Cohort
 
-- Cohort renames `agent-context-optimization` → `instruction-discipline` at planning kickoff (shared
-  with the existing siblings). This WU's directory + meta join that batch rename.
+- This work unit belongs to `instruction-discipline`. See `cohort-instruction-discipline.md`
+  for the rename decision.
 
 ## Sequencing
 
