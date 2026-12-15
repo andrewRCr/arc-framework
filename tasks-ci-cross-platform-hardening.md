@@ -586,8 +586,8 @@ hook at its time limit.
 - _Goal:_ The landing run's ID, head, check summary and Task 5.7.b's reading of every prepared-copy hook show the exit
   criterion met at the branch's head, where verification reads Success Criterion 1.
 
-- _Note:_ Every later commit, the review copy that verification adds and integration removes included, takes a new
-  run at the head that merges, read as `notes-ci-cross-platform-hardening.md` § Landing run says.
+- _Note:_ Every later commit moves the head, the review copy that verification adds and integration removes included,
+  so the head that merges takes one more run, read as `notes-ci-cross-platform-hardening.md` § Landing run says.
 
     - The phase report names the run as Phase 5's platform feedback, in place of the named-file dispatch.
 
