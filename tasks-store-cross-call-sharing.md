@@ -538,31 +538,22 @@ reports the stale personal references that the unit's checkout no longer does.
 
     - `[ ]` **4.1.a Run the probe by checkout instead of by unit**
         - `runSessionInitStatus` runs `userReferenceReconcile` where the user identity is known and the published
-          worktree identity is `primary`, after that identity resolves.
-        - The probe takes no unit. Its store arm calls `createStoreUserReferencePrepareContext` with no `workUnit`, and
-          its in-repository arm leaves the session notes out.
-        - Build `test-first` (one behavior at a time):
-            - a linked checkout holding a unit has no slot
-            - the primary has one with a unit and without
-            - an unknown user identity gives none anywhere
-            - a failed checkout-identity probe, which publishes `primary`, gives the slot; a failed worktree probe,
-              which publishes no identity, gives none
+          worktree identity is `primary`, beside the other primary-only scans; the probe takes no input. Its store arm
+          prepares with no `workUnit`, and its in-repository arm reads the inbox and working memory only.
+        - Tests: `run-user-reference-reconcile.test.ts`, `run.test.ts` (unit),
+          `session-init-user-reference-boundary.test.ts`, `user-reference-scratch-cli.test.ts` (integration),
+          `session-init-remote-boundary.e2e.test.ts`, `wu-reconcile.e2e.test.ts` (e2e).
 
     - `[ ]` **4.1.b Require the slot by the same rule**
-        - `commands/status/schema.ts` requires the slot exactly where 4.1.a runs it, and refuses it elsewhere.
-        - Build `test-first` (one behavior at a time):
-            - an envelope that lacks the slot in the primary is refused, and so is one that carries it in a linked
-              checkout
-            - the rule holds for a published `primary` that came from a failed checkout-identity probe
-            - with that probe failed and the user identity known, `arc status --session-init --json` prints no envelope,
-              as today (`assertSessionInitProbeResult`)
+        - `commands/status/schema.ts` requires the slot exactly where the identity is known and the checkout is the
+          published primary, as it does `errandSweep`, `inboxState` and `pausedWork`. The three session-init wire
+          fixtures follow: the slot leaves the active-resume and branch-gone envelopes and joins the orient one.
+        - Tests: `user-reference-envelope.test.ts`, `session-envelope-schema.test.ts` (unit).
 
     - `[ ]` **4.1.c Follow the slot in the agenda**
-        - Build `test-first` (one behavior at a time):
-            - the primary's agenda with no unit offers `user-references:apply` for a stale `WU_Target` in the inbox,
-              seeded in this case's own copy
-            - the unit's agenda offers none, and a renamed unit named in the unit's own records is still reported by its
-              reconcile
+        - The agenda needed no change: the primary's offers `user-references:apply` for its seeded inbox target, and a
+          unit's agenda offers none while its reconcile still reports the renamed unit in the meta.
+        - Tests: `store-session-personal-reconcile.e2e.test.ts` (e2e), `resume.test.ts` (unit).
 
 ### `[ ]` **4.2 Supply one checkout observation to `holders`' callers — § 7**
 
