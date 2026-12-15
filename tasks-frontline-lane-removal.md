@@ -494,21 +494,13 @@ plan decisions.
 - _Goal:_ A stored boundary's frontline saved action, or an older version 1 `policy`, reads as stored, while the live
   results that carry boundary content admit the standard lane only.
 
-    - `PublishedIntegrationBoundaryLocusSchema`, `RoutedReviewObligationSchema` and the pre-publication result
-      (`PrePublicationReviewEnvelopeSchema`, which extends each boundary version's schema) take strict result forms of
-      their own. The per-version schemas the store reads and writes with (`integration-boundary/schema.ts`) keep the
-      tolerant shapes, and the slug status query and the reads before validation (`handlers/status/lifecycle.ts`,
-      `status-unreserved-obligation.ts`) take the stored types.
-    - Build `test-first` (one behavior at a time):
-        - 5.3.a's schema test covers the results that carry boundary content, with the stored types of the slug
-          status query as its only exception there.
-        - `arc status <slug> --json` shows as stored a boundary whose saved action is a frontline step, directly or
-          as a post-attest continuation beside a standard action, and a version 1 boundary whose `policy` is frontline.
-        - `arc review status` reads a version 1 boundary whose only frontline part is its `policy` as the standard
-          action it projects.
-        - The stored resolver-action fixture (1.2.d) is refused by the live boundary result
-          (`PublishedIntegrationBoundaryLocusSchema`), by the pre-publication result and, projected from a current
-          unreserved boundary, by `RoutedReviewObligationSchema`, beside a standard action that passes.
+- _Outcome:_ Both boundary versions derive published variants that validate direct, post-attest and convergence actions
+  and a version 1 `policy` through the live standard resolve result, sharing the response-command checks with the stored
+  schemas; the pre-publication result extends them, and the store's per-version parsers keep the tolerant shapes. The
+  slug status query, the locus and recovery readers and the attestation, publication, delivery and checkpoint consumers
+  carry the stored type. `arc status <slug> --json` shows a direct or post-attest frontline action and a version 1
+  frontline `policy` as stored, `arc review status` projects the standard action from such a policy, and the registry
+  walk has no boundary exception left.
 
 ### `[ ]` **5.6 Sweep what is left in source and tests**
 
