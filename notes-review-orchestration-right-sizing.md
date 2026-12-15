@@ -1802,6 +1802,36 @@ Routing across units is planning work and stays out of the task list.
   from earlier rounds were reflowed, after which `arc check increment` passed (3 checks, 22 not selected) and the
   pre-save checklist held.
 
+### Activation
+
+#### Inbound pass (confirmed by the Owner, 2026-12-15, 1:14 pm CT)
+
+Three entries waited in this unit's inbound list (`review-orchestration-right-sizing`, list version
+`sha256:55f9546379b1da62ee53d971e8252e8a4962597b2e814df78e290dd3eb81caa9`); no personal capture named the unit.
+
+| Entry      | Version               | Outcome                           | Where its substance sits           |
+| ---------- | --------------------- | --------------------------------- | ---------------------------------- |
+| `eb55ffd7` | `v1:7759e42b79bdc821` | fold, own-work coverage           | D2.6 and D2.7 settle both claims   |
+| `896c87cd` | `v1:18fe7337aebd746e` | fold                              | D2.13's fourth bullet; Task 7.3.b  |
+| `2018e794` | `v1:d8ed4f5381b5b62c` | split: limit folded, fix captured | Open Questions; capture `530bb698` |
+
+- **`eb55ffd7`** (two claims from the host-strictness audit of `main` at `2e79aaaa37`). Forced local checks: D2.6
+  approves no verification scope per fix, `arc check` selects what a fix's content needs, and the merge gate runs only
+  where a head is published and at the checkpoint, never forced, so a pass for identical inputs is reused. Review and
+  complete re-review from ARC's routing: `resolveReviewRouting` raises standard review to required and the retrigger to
+  `full-final` for constitutional and unverifiable surfaces, and a project policy can only raise them
+  (`applyProjectPromotion`). Under this design that level adds no metered full re-review: fix reads and the bar replace
+  it (D2.6, D2.7), and a review that cannot run ends at one ask, with the Owner's accepted stop at zero passes. The
+  project's off value (`review.standard_sources: []`) still owes no review at any level. Nothing widens the charter.
+- **`896c87cd`**: our own task-list review ran into it, with eight fix-check rounds in pass 1.
+- **`2018e794`**: the limit is this unit's, since its rule for an interrupted launch reads a look pending in another
+  clone as having no pending attempt; the fix makes pending state a synced fact, which reverses the state-storage
+  register's machine-local decision and is outside this design. It went back to the personal inbox as `530bb698`
+  (`WU_Target: TBD`), ranked with the team-scale items as on 2026-12-08.
+- **Spec review** (the author, over the changed footprint): two corrections. The new D2.13 bullet defines the list's
+  rule without the entry's "census", and the section's lead says each change is to a recommendation, since the rounds
+  and approvals stay as they are. Nothing else changed.
+
 ## From the draft
 
 Supplemental context migrated from `draft-review-orchestration-right-sizing.md` at `create-spec`'s finalize
