@@ -153,7 +153,9 @@ Each shared fix proves itself and settles its entries in the change that carries
 3. Remove an entry only when the report (`portability-files-report.json`) of the last attempt of the case's shard on
    the entry's platform shows the case `passed`, every `text` entry on it included; a `suite` or `file` entry leaves
    when its file passed with its tests run, read the same way. `npm run -s portability:verdict -- <run-id>` prints
-   failing cases only, so a case with no row there is no evidence: it may have been skipped.
+   failing cases only, so a case with no row there is no evidence: it may have been skipped. The landing run's check
+   reads every entry against the whole suite, so a removal a proving run got wrong shows there as a red error and is
+   settled under Task 5.7.b.
 4. A listed case that times out in that run takes spec § 2's one more run. Read the time limit as spec § 7 reads one
    in a JSON report, where a test's Vitest limit prints as `Error: STACK_TRACE_ERROR`, and a `TestTimeLimitError` by
    its name, never by `portability:verdict`'s timeout marker. Read an ambiguous first error against its source; a case
@@ -171,9 +173,12 @@ Each shared fix proves itself and settles its entries in the change that carries
   closes Phase 5. Every later commit moves the head, the spec's review copy (`.arc/specs/`) that verification adds and
   integration removes included, so once integration has pushed its last commit (that removal, or a base merge), one
   more run at that head confirms the criterion, started while no other `ci.yml` dispatch runs on the branch. Before the
-  merge is authorized, read its head against the pull request's, its attempt, its check result and both timing jobs; a
-  later commit takes another run. Each landing pays one more whole-suite pair, about an hour of wall time on the free
-  hosted runners.
+  merge is authorized, read it as Tasks 5.7.b and 5.8 read the landing run: its head against the pull request's, its
+  attempt, its check result, both timing jobs, and every prepared-copy hook. A later commit takes another run. A rerun
+  started after that read goes unseen; reruns start only by hand, so whoever reruns a run already read reads it again
+  before the merge. The loss is a merge on an attempt nobody read, which takes a rerun of a green run's jobs inside
+  that window; closing it needs merge admission bound to the run, outside this unit. Each landing pays one more
+  whole-suite pair, about an hour of wall time on the free hosted runners.
 - **Ordering.** The landing run is Phase 5's phase-close platform feedback: its check reads the whole suite, every
   Phase 5 file included, against the list at its head, so it stands in for `DEV-RULES.PROJECT` § Platform feedback at
   phase close's named-file dispatch, and the phase report says so. Start it after Phase 4's phase-close dispatch and
