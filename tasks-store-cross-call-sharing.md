@@ -506,7 +506,7 @@ included, and its median on hosted Linux at the small size is within its bar.
           unchanged (SC14); the compaction seed's two pull-movement cases retired with the fixture's fetch hook.
         - Tests: `locus-read-session-cli.test.ts`, `session-init-compaction-seed-cli.test.ts` (integration).
 
-### `[ ]` **3.6 Compare each command with the build before Phase 2** — validate exit criterion at segment scope
+### `[x]` **3.6 Compare each command with the build before Phase 2** — validate exit criterion at segment scope
 
 - _Goal:_ The session is shown to have changed what the commands cost and nothing that they print.
 
