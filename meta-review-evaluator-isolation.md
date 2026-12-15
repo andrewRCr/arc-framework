@@ -1,8 +1,8 @@
 # Metadata: review-evaluator-isolation
 
-| **State** | **Owner** | **Branch**                        | **Class** | **Priority** |
-| --------- | --------- | --------------------------------- | --------- | ------------ |
-| `Active`  | `andrew`  | `feat/review-evaluator-isolation` | `Heavy`   | `P1`         |
+| **State**     | **Owner** | **Branch**                        | **Class** | **Priority** |
+| ------------- | --------- | --------------------------------- | --------- | ------------ |
+| `Integrating` | `andrew`  | `feat/review-evaluator-isolation` | `Heavy`   | `P1`         |
 
 - **Cohort:** `review-right-sizing`
 - **Depends On:** [none]
@@ -12,12 +12,12 @@
 - **Task List:** `tasks-review-evaluator-isolation.md`
 - **Review Rubric:** [none]
 
-- **Current Workflow:** `prepare-work-unit`
+- **Current Workflow:** `integrate-work-unit`
 - **Last Completed:** [none]
 - **Next Task:** [none]
 - **Blockers:** [none]
 
-- **Next Action:** Candidate review pending — run pre-publication review
+- **Next Action:** Resume publication at the idempotent push, then resolve or open the change request.
 
 - **State at Handoff:** `15cff87533c2ba06d8b4dc3f9f9932c209b33cde`
 - **Commit at Handoff:** `c0d78097a4efba2b8ce5d04de863e628239bb196`
