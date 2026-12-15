@@ -555,7 +555,7 @@ reports the stale personal references that the unit's checkout no longer does.
           unit's agenda offers none while its reconcile still reports the renamed unit in the meta.
         - Tests: `store-session-personal-reconcile.e2e.test.ts` (e2e), `resume.test.ts` (unit).
 
-### `[ ]` **4.2 Supply one checkout observation to `holders`' callers — § 7**
+### `[x]` **4.2 Supply one checkout observation to `holders`' callers — § 7**
 
 - _Goal:_ However many units qualify, in-flight work, paused work and materializable work learn which checkout holds
   each from one worktree listing.
