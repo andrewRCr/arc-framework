@@ -4726,6 +4726,21 @@
 - _Captured during:_ `review-evaluator-isolation`'s integration, 2026-12-15; routed by `project-manager.ARC` at the
   Owner's ask (9:34 am CT, "yes to both", relayed by `integration.REI`).
 
+### `[ ]` **Fold into `6069191c`: base merges leave manifest hashes stale (27 at `45bf8f9f3a`)**
+- _Created:_ `2026-12-15`
+- _Id:_ `135a2ca4`
+
+- _Observation:_ at `45bf8f9f3a` (and the same at `bf07a2263d`), 27 of 149 entries in
+  `.arc/system/.internal/manifest.json` record a `pristine_hash` that is not the plain SHA-256 of
+  `packages/arc-framework/arc/<path>`: 20 Framework and 7 Configurable; 8 more entries have no package copy. The
+  Configurable seven may be hashed by another rule; only plain SHA-256 was compared. Cause seen: when a base merge
+  merges `manifest.json` automatically, the hashes of files changed on either side go stale, and no check reports it.
+  `review-evaluator-isolation` recomputed its own six by hand in its base merge (`6069b0e109`).
+- _Approach:_ fold into held `6069191c` at the next drain: compute and check the hash on every commit, and refresh the
+  stale entries once. A comparison script and the list are kept with `project-manager.ARC`'s evidence for this capture.
+- _Captured during:_ `review-evaluator-isolation`'s integration, 2026-12-15; routed by `project-manager.ARC` at the
+  Owner's ask (9:34 am CT, "yes to both", relayed by `integration.REI`).
+
 ## Work Unit
 
 ### `[ ]` **Re-derive stub launch from ordinary lifecycle status**
