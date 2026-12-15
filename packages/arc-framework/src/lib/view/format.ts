@@ -1,5 +1,5 @@
 /**
- * Static bands, headers, and task-region formatting for `arc view`.
+ * static bands, headers, and task-region formatting for `arc view`
  *
  * @module
  */
@@ -25,7 +25,7 @@ export interface PreparedViewDocument {
   bypassPager: boolean;
 }
 
-/** Format the tasks-specific phase/task/overall status band. */
+/** format the tasks-specific phase/task/overall status band */
 export function formatTaskBand(tallies: TaskListTallies, now: Date, clock: ViewClock = "24h"): string {
   const subtask = tallies.subtask === null
     ? ""
@@ -36,7 +36,7 @@ export function formatTaskBand(tallies: TaskListTallies, now: Date, clock: ViewC
     + `rendered ${formatTime(now, clock)}`;
 }
 
-/** Format the legacy non-task artifact header without a line count. */
+/** format the legacy non-task artifact header without a line count */
 export function formatArtifactHeader(
   kind: ViewKind,
   workUnit: string | null,
@@ -44,7 +44,7 @@ export function formatArtifactHeader(
   clock?: ViewClock,
 ): string;
 
-/** Format the non-task artifact header with its logical source-line count. */
+/** format the non-task artifact header with its logical source-line count */
 export function formatArtifactHeader(
   kind: ViewKind,
   workUnit: string | null,
@@ -69,7 +69,7 @@ export function formatArtifactHeader(
   return `${kind} · ${workUnit ?? "global"} · ${lineCountOrNow} ${unit} · rendered ${formatTime(now, requestedClock)}`;
 }
 
-/** Prepare one static document for plain output or pager rendering. */
+/** prepare one static document for plain output or pager rendering */
 export function prepareViewDocument(input: {
   kind: ViewKind;
   workUnit: string | null;

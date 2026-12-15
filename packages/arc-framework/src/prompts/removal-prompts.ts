@@ -1,10 +1,10 @@
 /**
- * Removal resolution for `arc init --reconfigure`.
+ * removal resolution for `arc init --reconfigure`.
  *
- * Two-stage UX: bulk summary with classification labels, then optional
+ * two-stage UX: bulk summary with classification labels, then optional
  * per-file prompts with classification-driven defaults.
  *
- * Non-interactive mode (--yes): Framework → remove, Scaffolded/Configurable → keep.
+ * non-interactive mode (--yes): Framework → remove, Scaffolded/Configurable → keep.
  *
  * @module
  */
@@ -17,29 +17,29 @@ import type { InteractionContext } from "../lib/command-input/interaction-contex
 import type { PlannedRemoval } from "../lib/manifest/plan.js";
 import type { Classification } from "../lib/types.js";
 
-// --- Types ---
+// --- types ---
 
-/** User's decision on a single file removal. */
+/** user's decision on a single file removal */
 export interface RemovalDecision {
   outputPath: string;
   classification: Classification;
   action: "remove" | "keep";
 }
 
-/** Callback signature for removal resolution — injected into reconfigure. */
+/** callback signature for removal resolution — injected into reconfigure */
 export type RemovalResolveFn = (
   removals: PlannedRemoval[],
 ) => Promise<RemovalDecision[]>;
 
-/** Result of splitting removal decisions for the apply pipeline. */
+/** result of splitting removal decisions for the apply pipeline */
 export interface AppliedRemovalDecisions {
-  /** Files to delete from disk (passed to applyChangePlan as Framework removals). */
+  /** files to delete from disk (passed to applyChangePlan as Framework removals) */
   toRemove: PlannedRemoval[];
-  /** Files to keep on disk (excluded from applyChangePlan removals). */
+  /** files to keep on disk (excluded from applyChangePlan removals) */
   toKeep: PlannedRemoval[];
 }
 
-// --- Classification labels ---
+// --- classification labels ---
 
 function classificationLabel(c: Classification): string {
   switch (c) {
@@ -49,10 +49,10 @@ function classificationLabel(c: Classification): string {
   }
 }
 
-// --- Non-interactive resolution ---
+// --- non-interactive resolution ---
 
 /**
- * Resolve removals using classification-driven defaults (--yes mode).
+ * resolve removals using classification-driven defaults (--yes mode).
  *
  * Framework → remove, Scaffolded/Configurable → keep.
  */
@@ -66,19 +66,19 @@ export function resolveRemovalsNonInteractive(
   }));
 }
 
-// --- Interactive resolution ---
+// --- interactive resolution ---
 
 /**
- * Two-stage interactive removal resolution.
+ * two-stage interactive removal resolution.
  *
- * Stage 1: Summary of affected files with classification labels,
+ * stage 1: summary of affected files with classification labels,
  * bulk options (remove all / keep all / choose individually).
  *
- * Stage 2 (if choose individually): Per-file prompts with
+ * stage 2 (if choose individually): per-file prompts with
  * classification-driven defaults (Framework → default remove,
  * Scaffolded/Configurable → default keep).
  *
- * @returns Resolved decisions, or null if user cancelled
+ * @returns resolved decisions, or null if user cancelled
  */
 export async function resolveRemovalsInteractive(
   removals: PlannedRemoval[],
@@ -86,7 +86,7 @@ export async function resolveRemovalsInteractive(
 ): Promise<RemovalDecision[] | null> {
   if (removals.length === 0) return [];
 
-  // Stage 1: Summary and bulk choice
+  // stage 1: summary and bulk choice
   const frameworkFiles = removals.filter((r) => r.classification === "Framework");
   const userFiles = removals.filter((r) => r.classification !== "Framework");
 
@@ -118,7 +118,7 @@ export async function resolveRemovalsInteractive(
   if (bulkAnswer.kind !== "answered") return null;
   const bulkChoice = bulkAnswer.value;
 
-  // Bulk actions
+  // bulk actions
   if (bulkChoice === "remove-all") {
     return removals.map((r) => ({ ...r, action: "remove" as const }));
   }
@@ -129,7 +129,7 @@ export async function resolveRemovalsInteractive(
     return resolveRemovalsNonInteractive(removals);
   }
 
-  // Stage 2: Per-file prompts
+  // stage 2: per-file prompts
   const decisions: RemovalDecision[] = [];
   for (const r of removals) {
     const defaultRemove = r.classification === "Framework";
@@ -151,13 +151,13 @@ export async function resolveRemovalsInteractive(
   return decisions;
 }
 
-// --- Decision application ---
+// --- decision application ---
 
 /**
- * Transform removal decisions into two lists for the apply pipeline.
+ * transform removal decisions into two lists for the apply pipeline.
  *
- * Files to remove get Framework classification so `applyChangePlan`
- * calls `safeUnlink`. Files to keep are excluded from the removal list
+ * files to remove get Framework classification so `applyChangePlan`
+ * calls `safeUnlink`. files to keep are excluded from the removal list
  * entirely — they simply won't appear in the new manifest.
  */
 export function applyRemovalDecisions(
@@ -169,7 +169,7 @@ export function applyRemovalDecisions(
 
   for (const d of decisions) {
     if (d.action === "remove") {
-      // Force Framework classification so applyChangePlan calls safeUnlink
+      // force Framework classification so applyChangePlan calls safeUnlink
       toRemove.push({ outputPath: d.outputPath, classification: "Framework" });
     } else {
       toKeep.push({ outputPath: d.outputPath, classification: d.classification });
@@ -179,7 +179,7 @@ export function applyRemovalDecisions(
   return { toRemove, toKeep };
 }
 
-/** Declared acquisition policy for removal bulk selection. */
+/** declared acquisition policy for removal bulk selection */
 export const bulkRemovalPromptSite = declarePromptSite("prompt.removal.bulk", "select",
   { file: "prompts/removal-prompts.ts", symbol: "bulkRemovalPromptSite" }, {
     acquisition: "safe-default",
@@ -195,7 +195,7 @@ export const bulkRemovalPromptSite = declarePromptSite("prompt.removal.bulk", "s
     subprocess: "none"
   });
 
-/** Declared acquisition policy for removal file selection. */
+/** declared acquisition policy for removal file selection */
 export const fileRemovalPromptSite = declarePromptSite("prompt.removal.file", "select",
   { file: "prompts/removal-prompts.ts", symbol: "fileRemovalPromptSite" }, {
     acquisition: "safe-default",
