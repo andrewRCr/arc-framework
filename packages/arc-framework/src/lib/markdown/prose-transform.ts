@@ -1,4 +1,4 @@
-/** Source-preserving Markdown prose reflow with complete semantic verification. */
+/** source-preserving Markdown prose reflow with complete semantic verification */
 
 import MarkdownIt from "markdown-it";
 import { isDeepStrictEqual } from "node:util";
@@ -13,7 +13,7 @@ import { isProseHardBreak, isStructuralProseLine, proseParagraphs, ProseWidthsSc
   type ProseParagraph } from "./prose-scope.js";
 import { nextLineProseAtoms, proseAtoms } from "./prose-tokens.js";
 
-/** Explicit file bytes, with optional one-based paragraph selection and width bounds. */
+/** explicit file bytes, with optional one-based paragraph selection and width bounds */
 export interface TransformMarkdownProseInput {
   readonly path: string;
   readonly bytes: Uint8Array;
@@ -21,7 +21,7 @@ export interface TransformMarkdownProseInput {
   readonly widths?: { readonly min?: number; readonly max?: number };
 }
 
-/** Rewritten bytes and original UTF-8 byte ranges changed by prose reflow. */
+/** rewritten bytes and original UTF-8 byte ranges changed by prose reflow */
 export interface TransformMarkdownProseResult {
   readonly path: ManagedPath;
   readonly bytes: Uint8Array;
@@ -209,7 +209,7 @@ function selectParagraphs(
   return paragraphs;
 }
 
-/** Rewrap eligible prose while retaining all other source bytes. */
+/** rewrap eligible prose while retaining all other source bytes */
 export function transformMarkdownProse(input: TransformMarkdownProseInput): TransformMarkdownProseResult {
   const path = validateMarkdownPath(input.path);
   const widths = ProseWidthsSchema.parse(input.widths ?? {});

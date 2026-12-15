@@ -259,12 +259,17 @@ export default tseslint.config(
       "__tests__/unit/comment-style-check.test.ts",
       "__tests__/integration/eslint-comment-style.test.ts",
       subtree("lib/decompose"),
+      subtree("lib/markdown"),
     ],
     rules: { "arc/comment-final-period": "error" },
   },
   {
     files: [subtree("lib/decompose")],
     rules: { "capitalized-comments": ["error", "never", { ignorePattern: String.raw`JSON\b` }] },
+  },
+  {
+    files: [subtree("lib/markdown")],
+    rules: { "capitalized-comments": ["error", "never", { ignorePattern: String.raw`(?:Git|I/O|Promise|Windows)\b` }] },
   },
   {
     files: [src("commands/start.ts"), src("commands/rename.ts"), src("commands/rename-store.ts"), src("handlers/lifecycle.ts")],

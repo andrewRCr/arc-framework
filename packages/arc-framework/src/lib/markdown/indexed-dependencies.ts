@@ -1,4 +1,4 @@
-/** Exact-index dependency evidence for Markdown lint semantics. */
+/** exact-index dependency evidence for Markdown lint semantics */
 
 import { ArcError } from "../kernel/index.js";
 import {
@@ -8,14 +8,14 @@ import {
 } from "./dependency-alignment.js";
 import type { ReadIndexedBlob } from "./indexed-snapshot.js";
 
-/** Candidate dependency inputs whose index changes can alter Markdown certification. */
+/** candidate dependency inputs whose index changes can alter Markdown certification */
 export const MARKDOWN_DEPENDENCY_PATHS = [
   "package.json",
   "packages/arc-framework/package.json",
   "package-lock.json",
 ] as const;
 
-/** Inputs for validating indexed dependency metadata against loaded modules. */
+/** inputs for validating indexed dependency metadata against loaded modules */
 export interface LoadIndexedMarkdownDependenciesOptions {
   readonly root: string;
   readonly readBlob: ReadIndexedBlob;
@@ -40,7 +40,7 @@ function parseJson(path: string, bytes: Uint8Array): unknown {
   }
 }
 
-/** Load the three indexed dependency inputs once and assert candidate/runtime alignment. */
+/** load the three indexed dependency inputs once and assert candidate/runtime alignment */
 export async function loadIndexedMarkdownDependencies(
   options: LoadIndexedMarkdownDependenciesOptions,
 ): Promise<MarkdownDependencyVersions> {
