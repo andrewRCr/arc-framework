@@ -94,7 +94,7 @@ export async function executeReviewHandler(input: {
       : await input.parseRequest(submittedRequest, root);
   } catch (error) {
     const remedy = reviewFailureRequestRemedy(input.mode, error, submittedRequest);
-    emitReviewCommandError(input.mode, error, "request", input.dependencies, errorSchema, remedy);
+    emitReviewCommandError(input.mode, error, "request", input.dependencies, errorSchema, remedy, submittedRequest);
     return;
   }
 
@@ -105,7 +105,7 @@ export async function executeReviewHandler(input: {
     if (error instanceof FrontlineReviewWorkError) await error.completeVehicle();
     const remedy = reviewFailureRequestRemedy(input.mode, error, submittedRequest)
       ?? input.remedyFor?.(error, submittedRequest);
-    emitReviewCommandError(input.mode, error, "execution", input.dependencies, errorSchema, remedy);
+    emitReviewCommandError(input.mode, error, "execution", input.dependencies, errorSchema, remedy, submittedRequest);
     return;
   }
 
@@ -124,9 +124,10 @@ function emitReviewCommandError(
   dependencies: Pick<ReviewHandlerBoundary, "write" | "setExitCode">,
   errorSchema: ZodType,
   remedy?: SpineRemedy,
+  submittedRequest?: unknown,
 ): void {
   const remedyFor = remedy === undefined ? undefined : () => remedy;
   const requestError = reviewContinuationRequestError(mode, error, phase === "request");
-  dependencies.write(`${JSON.stringify(reviewCommandError(mode, requestError, phase, errorSchema, remedyFor))}\n`);
+  dependencies.write(`${JSON.stringify(reviewCommandError(mode, requestError, phase, errorSchema, remedyFor, submittedRequest))}\n`);
   dependencies.setExitCode(1);
 }

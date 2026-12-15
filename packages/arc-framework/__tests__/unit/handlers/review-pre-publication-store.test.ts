@@ -5,7 +5,9 @@ import { join } from "node:path";
 import { handleReviewPrePublication } from "../../../src/handlers/review.js";
 import { CandidateManagedRecordV1Schema, createCandidateAttestation, createCandidateSubjectSnapshot, createCandidateReviewResponseEvidence } from "../../../src/lib/work-unit/candidate-attestation.js";
 import { replayTokenFromAction, decodePrePublicationReplay, decodePrePublicationReplayV2, encodePrePublicationReplayV2 } from "../../../src/scripts/review-gate/policy/pre-publication-replay.js";
-import { bothLanesReplayV1, bothLanesReplayV2 } from "../../fixtures/stored-frontline/boundaries-and-replay.js";
+import { FrontlineReviewWorkError } from "../../../src/lib/store/kinds/review/stored-frontline.js";
+import { recordReferences } from "../../../src/lib/store/identity.js";
+import { bothLanesReplayV1, bothLanesReplayV2, frontlineResolverBoundaryV2, frontlineRespondBoundaryV2 } from "../../fixtures/stored-frontline/boundaries-and-replay.js";
 import { canonicalDigest, SlugSchema, type CanonicalDigest } from "../../../src/lib/kernel/index.js";
 import type { OwnerIdentity } from "../../../src/lib/store/identity.js";
 import { IntegrationBoundaryLocusV2Schema } from "../../../src/scripts/review-gate/policy/integration-boundary-locus-v2.js";
@@ -501,6 +503,65 @@ it("retains native advanced authority by Candidate and subject without a checkou
       inFlight: context.family.ports.inFlight, repositoryId: projectId, candidateId, headSha }),
   })).toMatchObject({ status: "continued", envelope: { locus: "candidate-publish-ready" } });
   expect(await h.store.version()).toEqual(before);
+});
+
+const savedFrontlineActions = [
+  ["resolver", frontlineResolverBoundaryV2.expected.nextAction],
+  ["response", frontlineRespondBoundaryV2.expected.nextAction],
+] as const;
+
+it.each(savedFrontlineActions.flatMap(([action, nextAction]) =>
+  (["reviewed head", "changed head"] as const).map(entry => ({ action, nextAction, entry }))))(
+  "preserves a saved frontline $action when pre-publication re-enters at the $entry", async ({ nextAction, entry }) => {
+    const h = await fixture(), owner = await h.seedCandidate();
+    const access = { store: h.store, owner };
+    const initial = await readSubmissionBoundaryVersioned(h.cwd, "example", access);
+    const { boundary } = initial;
+    if (boundary?.schemaVersion !== 2 || boundary.candidateSubjectDigest === null) throw new Error("Expected native Candidate");
+    const reviewedHead = entry === "reviewed head" ? h.head : "b".repeat(40);
+    const pending = IntegrationBoundaryLocusV2Schema.parse({
+      ...boundary,
+      locus: "candidate-review-pending",
+      nextAction: { kind: "continue-pre-publication-review", command: "arc review pre-publication example",
+        interactionText: "Resume review." },
+      postAttestContinuation: { reviewedHead, nextAction },
+    });
+    await writeSubmissionBoundary(h.cwd, pending, initial.version, access);
+    const reference = recordReferences["review/integration-boundary"](owner);
+    const stored = lifecycleSuccess(await h.store.read({ reference }));
+    const result = await h.run();
+    const error = new FrontlineReviewWorkError("unit");
+    expect.soft(result).toMatchObject({ error: { code: "invalid-input", message: error.message },
+      remedy: { text: error.remedy.text } });
+    expect(lifecycleSuccess(await h.store.read({ reference })).content).toBe(stored.content);
+  });
+
+it.each(savedFrontlineActions)("preserves a saved frontline %s when attestation-ordering recovery resumes", async (_action, nextAction) => {
+  const h = await fixture(), owner = await h.seedCandidate();
+  const access = { store: h.store, owner };
+  const initial = await readSubmissionBoundaryVersioned(h.cwd, "example", access);
+  const { boundary } = initial;
+  if (boundary?.schemaVersion !== 2 || boundary.candidateSubjectDigest === null) throw new Error("Expected native Candidate");
+  const { candidateId, candidateSubjectDigest } = boundary;
+  const reviewedHead = "b".repeat(40);
+  await writeSubmissionBoundary(h.cwd, IntegrationBoundaryLocusV2Schema.parse({
+    ...boundary,
+    locus: "candidate-review-pending",
+    nextAction: { kind: "continue-pre-publication-review", command: "arc review pre-publication example",
+      interactionText: "Resume review." },
+    postAttestContinuation: { reviewedHead, nextAction },
+  }), initial.version, access);
+  const pending = await readSubmissionBoundaryVersioned(h.cwd, "example", access);
+  if (pending.version === null) throw new Error("Expected a stored boundary version");
+  const reference = recordReferences["review/integration-boundary"](owner);
+  const stored = lifecycleSuccess(await h.store.read({ reference }));
+  const resume = encodePrePublicationReplayV2({ candidateId, candidateSubjectDigest, selfReview: "settled",
+    attestationOrderingRecovery: { candidateId, candidateSubjectDigest, reviewedHead, currentHead: h.head,
+      expectedBoundaryVersion: pending.version } });
+  const error = new FrontlineReviewWorkError("unit");
+  expect(await h.run(false, undefined, resume)).toMatchObject({ error: { code: "invalid-input", message: error.message },
+    remedy: { text: error.remedy.text } });
+  expect(lifecycleSuccess(await h.store.read({ reference })).content).toBe(stored.content);
 });
 
 it("recovers native attestation ordering against its stored version and records the live readiness binding", async () => {

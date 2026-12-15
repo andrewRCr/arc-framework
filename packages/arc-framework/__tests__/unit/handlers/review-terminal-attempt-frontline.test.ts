@@ -1,15 +1,17 @@
 import { expect, it } from "vitest";
 
-import { handleReviewResolve } from "../../../src/handlers/review.js";
+import { handleReviewHostedRequest, handleReviewResolve } from "../../../src/handlers/review.js";
 import { FrontlineRunStateSchema } from "../../../src/scripts/review-gate/core/operation-state-schema.js";
 import { LocalReviewResultReader } from "../../../src/scripts/review-gate/hosts/local/review-result-reader.js";
 import { resolveEvidenceBoundReviewPolicy } from "../../../src/scripts/review-gate/policy/review-policy-evidence.js";
 import { responsePolicyRequestFixture } from "../../fixtures/review-response-policy.js";
+import { createHostedHandleFixture } from "../../fixtures/hosted-review.js";
+import { FrontlineReviewWorkError } from "../../../src/lib/store/kinds/review/stored-frontline.js";
 import { pendingFrontlineRun } from "../../fixtures/stored-frontline/operations.js";
 import { frontlineCleanOutcome } from "../../fixtures/stored-frontline/outcomes-and-decisions.js";
 import { ReviewTargetSchema } from "../../../src/scripts/review-gate/core/gate-contract-v2-schema.js";
 
-it("refuses a stored frontline producer without a replay payload or authority", async () => {
+it("refuses a stored frontline producer and preserves the submitted policy request for retry", async () => {
   const target = ReviewTargetSchema.parse(frontlineCleanOutcome.expected.target);
   const state = FrontlineRunStateSchema.parse(pendingFrontlineRun.expected.state);
   const reader = new LocalReviewResultReader({
@@ -35,5 +37,22 @@ it("refuses a stored frontline producer without a replay payload or authority", 
   expect(exitCodes).toEqual([1]);
   expect(result).toMatchObject({ error: { code: "invalid-input", message: "This ARC version has no frontline review lane." },
     remedy: { text: expect.stringContaining("Finish the unit, through its merge") } });
-  expect(result).not.toHaveProperty("remedy.stdin");
+  expect(result).toHaveProperty("remedy.stdin", submitted);
+});
+
+it("preserves the hosted request for retry when execution meets stored frontline work", async () => {
+  const { admission } = createHostedHandleFixture();
+  const submitted = { schemaVersion: 1, target: admission.target, provider: "coderabbit-pr", coverage: "complete" };
+  const error = new FrontlineReviewWorkError("unit");
+  let output = "";
+  const exitCodes: number[] = [];
+  await handleReviewHostedRequest("-", {
+    readText: async () => JSON.stringify(submitted),
+    request: async () => { throw error; },
+    write: text => { output += text; }, setExitCode: code => exitCodes.push(code),
+  });
+  expect(exitCodes).toEqual([1]);
+  expect(JSON.parse(output)).toMatchObject({ error: { code: "invalid-input", message: error.message },
+    remedy: { invariant: error.message, text: error.remedy.text, argv: ["arc", "review", "hosted", "request", "-"],
+      stdin: submitted } });
 });

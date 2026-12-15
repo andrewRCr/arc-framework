@@ -11,7 +11,7 @@ import { HostedReviewAdmissionError } from "../scripts/review-gate/runtime/revie
 import { ReviewDriverAdmissionError } from "../scripts/review-gate/policy/review-execution-admission.js";
 import { ReviewCommandModeSchema, type ReviewCommandMode, type ReviewCommandErrorCode } from "../scripts/review-gate/core/review-command-envelope.js";
 import type { MergeLockCommandMode } from "../scripts/review-gate/merge-lock-command-envelope.js";
-import type { SpineRemedy } from "../scripts/integration/spine-refusal.js";
+import { SpineRemedySchema, type SpineRemedy } from "../scripts/integration/spine-refusal.js";
 export type ReviewHandlerErrorPhase = "request" | "execution" | "output";
 export type ReviewFamilyMode = ReviewCommandMode | MergeLockCommandMode;
 const DURABLE_CORRUPTION_CODES = new Set([
@@ -81,6 +81,12 @@ function reviewNativeRefusalError(mode: ReviewFamilyMode, error: unknown, errorS
       fallback?.stdin) });
 }
 
+/** The shared frontline remedy as stated, with the request a retry reading stdin needs. */
+export function frontlineRetryRemedy(invariant: string, text: string, argv: readonly string[], request: unknown): SpineRemedy {
+  return SpineRemedySchema.parse({ invariant, text, argv: [...argv],
+    ...(argv.at(-1) === "-" && request !== undefined ? { stdin: request } : {}) });
+}
+
 /** Project one failure through the error schema owned by its command family. */
 export function reviewCommandError(
   mode: ReviewFamilyMode,
@@ -88,6 +94,7 @@ export function reviewCommandError(
   phase: ReviewHandlerErrorPhase,
   errorSchema: ZodType,
   remedyFor?: (code: ReviewCommandErrorCode) => SpineRemedy,
+  submittedRequest?: unknown,
 ) {
   const detail = error instanceof Error ? error.message : String(error);
   const message = mode === "review-adversarial-record" && phase === "request"
@@ -111,8 +118,9 @@ export function reviewCommandError(
     diagnostics,
     error: { code, message },
     ...(frontlineRemedy === undefined ? (remedy === undefined ? {} : { remedy }) : {
-      remedy: { invariant: message, text: frontlineRemedy.text,
-        argv: (commandMode.success ? reviewRequestRetryArgv(commandMode.data) : undefined) ?? remedy?.argv ?? ["arc", "review", "--help"] },
+      remedy: frontlineRetryRemedy(message, frontlineRemedy.text,
+        (commandMode.success ? reviewRequestRetryArgv(commandMode.data) : undefined) ?? remedy?.argv ?? ["arc", "review", "--help"],
+        submittedRequest ?? remedy?.stdin),
     }),
   });
 }

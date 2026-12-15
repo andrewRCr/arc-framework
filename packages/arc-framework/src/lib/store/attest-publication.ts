@@ -14,7 +14,8 @@ import { FrontlineReviewWorkError } from "./kinds/review/stored-frontline.js";
 type Publication = Parameters<AttestContext["publish"]>[0];
 type PublishedAttestation = Awaited<ReturnType<AttestContext["publish"]>>;
 
-function isFrontlineAction(action: ReviewIntegrationBoundary["nextAction"]): boolean {
+/** Whether a saved boundary action continues frontline review, which this version cannot run. */
+export function isFrontlineAction(action: ReviewIntegrationBoundary["nextAction"]): boolean {
   if (action.kind === "run-convergence-verification") return isFrontlineAction(action.postAttestContinuation.nextAction);
   // The stored reader admits typed resolver requests only for the frontline resolver.
   return action.kind === "continue-pre-publication-review"

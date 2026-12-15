@@ -229,21 +229,24 @@ export async function handleAttest(
 /** Execute attestation using the command's resolved checkout, identity, and operational Store. */
 export async function attestCandidateWithReviewBoundary(base: VerbBase,
   input: z.infer<typeof AttestCommandInputSchema>): Promise<void> {
-  const json = input.json === true;
-  await refusingStoreFailures(json, async () => {
-    try { await attestCandidate(base, input); }
-    catch (error) {
-      if (!(error instanceof FrontlineReviewWorkError)) throw error;
-      const argv = input.newRoot === true ? attestNewRootArgv(input.name) : attestArgv(input.name);
-      refuseWithRemedy(error.message, { invariant: error.message, text: error.remedy.text, argv: [...argv] }, json);
-    }
-  });
+  const retry = input.newRoot === true ? attestNewRootArgv(input.name) : attestArgv(input.name);
+  await refusingStoreFailures(input.json === true, () => attestCandidate(base, input), retry);
 }
 
-/** Render a native store, project-identity, or owner refusal raised by any of a verb's reads or writes. */
-async function refusingStoreFailures(json: boolean, run: () => Promise<void>): Promise<void> {
+/**
+ * Render a native store, project-identity, or owner refusal raised by any of a verb's reads or writes, and leftover
+ * frontline work with its shared remedy and the verb's own retry.
+ */
+async function refusingStoreFailures(json: boolean, run: () => Promise<void>, retry: readonly string[]): Promise<void> {
   try { await run(); }
-  catch (error) { if (!isNativeTypedRefusal(error) || !refuseAttestationStateFailure(error, json)) throw error; }
+  catch (error) {
+    if (error instanceof FrontlineReviewWorkError) {
+      await error.completeVehicle();
+      refuseWithRemedy(error.message, { invariant: error.message, text: error.remedy.text, argv: [...retry] }, json);
+      return;
+    }
+    if (!isNativeTypedRefusal(error) || !refuseAttestationStateFailure(error, json)) throw error;
+  }
 }
 
 async function attestCandidate(base: VerbBase, input: z.infer<typeof AttestCommandInputSchema>): Promise<void> {
@@ -629,7 +632,8 @@ export async function publishCandidateWithReviewBoundary(
   primary?: StoreRecord,
   reference?: RecordReference,
 ): Promise<void> {
-  await refusingStoreFailures(input.json === true, () => publishCandidate(base, target, input, primary, reference));
+  await refusingStoreFailures(input.json === true, () => publishCandidate(base, target, input, primary, reference),
+    ["arc", "publish", target]);
 }
 
 async function publishCandidate(base: VerbBase, target: string, input: PublishOptions, primary?: StoreRecord,

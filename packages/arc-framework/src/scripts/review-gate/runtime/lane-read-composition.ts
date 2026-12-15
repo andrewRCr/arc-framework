@@ -8,7 +8,7 @@ import { RepositoryGitCommonStatePublisher } from "../../../lib/git-common-state
 import { createRawGitExec } from "../../../lib/io-context.js";
 import { createLocalReviewCandidateReader } from "./local-prepare-composition.js";
 import { readSubmissionBoundaryVersioned } from "../../../lib/store/kinds/review/integration-boundary/access.js";
-import { spineRemedy, type SpineRemedy } from "../../integration/spine-refusal.js";
+import { spineRemedy, SpineRemedySchema, type SpineRemedy } from "../../integration/spine-refusal.js";
 import { createReviewTarget } from "../core/gate-contract-v2.js";
 import type { LaneProgressState } from "../core/operation-state-schema.js";
 import type { LaneSubjectLineage } from "../core/lane-admission.js";
@@ -125,9 +125,9 @@ export async function readReviewLane(request: ReviewLaneReadRequest, input: Lane
   catch (error) {
     if (error instanceof FrontlineReviewWorkError) {
       await completeFrontlineReviewVehicle(error, selected.store, selected.workItem);
-      return refusedLaneRead("lane-read-unavailable", error.message, {
-        invariant: error.message, text: error.remedy.text, argv: [...LANE_READ_RETRY],
-      });
+      return refusedLaneRead("lane-read-unavailable", error.message, SpineRemedySchema.parse({
+        invariant: error.message, text: error.remedy.text, argv: [...LANE_READ_RETRY], stdin: request,
+      }));
     }
     const typed = nativeLaneReadRefusal(error, request);
     if (typed !== null) return typed;

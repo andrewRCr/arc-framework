@@ -4,6 +4,7 @@ import { ProjectIdentityError } from "./project-identity.js";
 import { ReviewOwnerSelectionError } from "./kinds/review/errors.js";
 import { FrontlineReviewWorkError } from "./kinds/review/stored-frontline.js";
 import { renderRemedyArgument } from "../../scripts/integration/spine-refusal.js";
+import { formatUnexpectedError } from "../errors.js";
 import type { Store } from "./contract.js";
 import type { Remedy, StoreRefusal } from "./refusal.js";
 
@@ -43,6 +44,14 @@ export function isNativeTypedRefusal(error: unknown): error is NativeTypedRefusa
 /** Rethrow a native typed refusal so it reaches the command whole; any other failure stays the caller's to handle. */
 export function rethrowNativeRefusal(error: unknown): void {
   if (isNativeTypedRefusal(error)) throw error;
+}
+
+/** Render a failure no command reported; leftover frontline work keeps its shared remedy, so its route still shows. */
+export async function formatUnreportedFailure(error: unknown): Promise<string> {
+  const formatted = formatUnexpectedError(error);
+  if (!(error instanceof FrontlineReviewWorkError)) return formatted;
+  await error.completeVehicle().catch(() => undefined);
+  return `${formatted}\n  ${error.remedy.text}`;
 }
 
 /** A native typed refusal's condition, remedy text and supplied corrective command, or null for any other failure. */

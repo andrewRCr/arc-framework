@@ -39,6 +39,7 @@ import {
 import { resolveCandidateRecordRelativePath } from "../store/kinds/review/paths.js";
 import { readSubmissionBoundary } from "../store/kinds/review/integration-boundary/access.js";
 import { isOffBranchStoreRefusal } from "../store/refusal-error.js";
+import { FrontlineReviewWorkError } from "../store/kinds/review/stored-frontline.js";
 import {
   resolveLoadSetManifest,
   type LoadSetWorkUnitStage,
@@ -88,6 +89,12 @@ export type DeliveryCorrectionProjection =
   | { readonly status: "verification-required" }
   | { readonly status: "candidate-renewal-required" }
   | { readonly status: "refused"; readonly message: string };
+
+/** A failed read's diagnostic; leftover frontline work keeps its shared remedy, which names the way on. */
+function subjectFailureMessage(error: unknown): string {
+  if (error instanceof FrontlineReviewWorkError) return error.remedy.text;
+  return error instanceof Error ? error.message : String(error);
+}
 
 export type SubjectMetaProjection =
   | {
@@ -170,7 +177,7 @@ export async function projectCheckoutSubjectMeta(options: {
     return {
       kind: "unresolved",
       code: "subject-unresolved",
-      message: error instanceof Error ? error.message : String(error),
+      message: subjectFailureMessage(error),
       metaPath: expectedPath,
     };
   }
@@ -202,7 +209,7 @@ export async function projectCheckoutSubjectMeta(options: {
       return {
         kind: "unresolved",
         code: "subject-unresolved",
-        message: error instanceof Error ? error.message : String(error),
+        message: subjectFailureMessage(error),
         metaPath: expectedPath,
       };
     }
@@ -275,7 +282,7 @@ export async function projectCheckoutSubjectMeta(options: {
       return {
         kind: "unresolved",
         code: "subject-unresolved",
-        message: error instanceof Error ? error.message : String(error),
+        message: subjectFailureMessage(error),
         metaPath: expectedPath,
       };
     }
@@ -315,7 +322,7 @@ export async function projectCheckoutSubjectMeta(options: {
       return {
         kind: "unresolved",
         code: "subject-unresolved",
-        message: error instanceof Error ? error.message : String(error),
+        message: subjectFailureMessage(error),
         metaPath: expectedPath,
       };
     }

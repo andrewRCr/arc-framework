@@ -8,7 +8,7 @@ import { prePublicationRemedy, ReviewCommandErrorEnvelopeSchema, ReviewCommandMo
 import type { StoreRefusal } from "../../../src/lib/store/refusal.js";
 import { ReviewOwnerSelectionError } from "../../../src/lib/store/kinds/review/errors.js";
 import { FrontlineReviewWorkError } from "../../../src/lib/store/kinds/review/stored-frontline.js";
-import { reviewFailureRequestRemedy } from "../../../src/scripts/review-gate/runtime/project-identity-remedy.js";
+import { reviewFailureRequestRemedy, reviewRequestRetryArgv } from "../../../src/scripts/review-gate/runtime/project-identity-remedy.js";
 
 const lockHeld = (argv?: string[]): StoreRefusal => ({ code: "lock-held", class: "recoverable", lock: "review",
   condition: "The review lock is held.", remedy: { text: "Wait for the holder to finish, then retry.", ...(argv === undefined ? {} : { argv }) } });
@@ -89,4 +89,23 @@ it.each(ReviewCommandModeSchema.options)("reports the shared frontline refusal w
   expect(reviewCommandError(mode, error, "execution", ReviewCommandErrorEnvelopeSchema)).toMatchObject({
     error: { code: mode === "review-reduce" ? "corrupt-state" : "invalid-input", message: error.message },
     remedy: { text: error.remedy.text } });
+});
+
+it.each(ReviewCommandModeSchema.options.filter(mode => mode !== "review-pre-publication"))(
+  "includes the submitted request in the frontline retry for %s", mode => {
+    const error = new FrontlineReviewWorkError("Errand");
+    const submitted = { schemaVersion: 1, target: { headSha: "a".repeat(40) } };
+    const result = reviewCommandError(mode, error, "execution", ReviewCommandErrorEnvelopeSchema, undefined, submitted);
+    expect(reviewRequestRetryArgv(mode)?.at(-1)).toBe("-");
+    expect(result).toMatchObject({ remedy: { invariant: error.message, text: error.remedy.text,
+      argv: reviewRequestRetryArgv(mode), stdin: submitted } });
+  });
+
+it("omits stdin when the frontline retry takes a work-unit operand", () => {
+  const error = new FrontlineReviewWorkError("unit");
+  const submitted = { schemaVersion: 1 };
+  const result = reviewCommandError("review-pre-publication", error, "execution", ReviewCommandErrorEnvelopeSchema,
+    code => prePublicationRemedy(code, "example"), submitted);
+  expect(result).toMatchObject({ remedy: { text: error.remedy.text, argv: ["arc", "review", "pre-publication", "example"] } });
+  expect(result).not.toHaveProperty("remedy.stdin");
 });

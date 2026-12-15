@@ -1,4 +1,16 @@
 /** Review authority retains one manifest while live selectors change between dependent reads. */
+import { writeFile } from "node:fs/promises";
+import { join } from "node:path";
+import { createUserIOContext } from "../../src/lib/io-context.js";
+import { publishCandidateWithReviewBoundary } from "../../src/handlers/lifecycle-delivery-review.js";
+import { collectCandidateSubjectTarget } from "../helpers/candidate-subject.js";
+import { createCandidateAttestation } from "../../src/lib/work-unit/candidate-attestation.js";
+import { writeCandidateRecord } from "../../src/lib/store/kinds/review/candidate/access.js";
+import { writeSubmissionBoundary } from "../../src/lib/store/kinds/review/integration-boundary/access.js";
+import { recordReferences } from "../../src/lib/store/identity.js";
+import { readLifecycleMetaFields, recordPut } from "../../src/lib/store/lifecycle-write.js";
+import { boundaryV2Fixture } from "../fixtures/review-boundary.js";
+import { IntegrationBoundaryLocusV2Schema } from "../../src/scripts/review-gate/policy/integration-boundary-locus-v2.js";
 import { StoredReviewResultReader } from "../../src/scripts/review-gate/hosts/local/stored-result-reader.js";
 import { bindNativeReviewOperationReference } from "../../src/scripts/review-gate/core/review-operation-reference.js";
 import { reviewEvidenceFixture } from "../fixtures/review-evidence.js";
@@ -9,7 +21,7 @@ import { bindReviewSourceReference } from "../../src/scripts/review-gate/core/re
 import { handleReviewReduce, handleReviewRespond } from "../../src/handlers/review.js";
 import { writeWorktreeMarker } from "../../src/lib/git/worktree-marker.js";
 import { makeGitExec } from "../helpers/integration.js";
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 import { competingReviewRoots } from "../helpers/store/competing-review-roots.js";
 import { success } from "../helpers/store/suite-tools.js";
 import { runReviewRootRepair } from "../../src/lib/store/review-root-repair.js";
@@ -117,6 +129,63 @@ it("refuses response and disposition reads while publication readiness binds the
   })));
 }, 120_000);
 
+it("refuses publication when its readiness read meets competing frontline roots", async () => {
+  const { b, owner, nativeB, outcome } = await competingReviewRoots("default", "frontline");
+  const cwd = b.root, workUnit = owner.name, branch = "feat/example";
+  const repository = outcome.target.repositoryId;
+  await b.git(["switch", "-c", branch]);
+  await writeFile(join(cwd, "example.ts"), "export const example = true;\n");
+  await b.git(["add", "example.ts"]);
+  await b.git(["commit", "-m", "Implement example"]);
+  const reference = recordReferences["work-item/meta"](owner);
+  const meta = success(await b.store.read({ reference }));
+  success(await b.store.write({ ...recordPut(meta, { links: { branches: [
+    { repository, ref: branch, linkedAs: "adopted", excluded: [] },
+  ] } }), provenance: { verb: "fixture", lifecycleAction: "link" } }));
+  const primary = success(await b.store.read({ reference }));
+  expect(success(readLifecycleMetaFields(primary)).state).toBe("Active");
+
+  const target = await collectCandidateSubjectTarget({ cwd, name: workUnit, baseBranch: "main", exec: b.exec });
+  const attestation = createCandidateAttestation({ workUnit, subject: target.subject, baseRevision: target.revision,
+    attestedBy: "test-user", attestedAt: "2026-11-03T10:00:00Z", verificationEvidenceRef: "verified" });
+  await writeCandidateRecord(cwd, workUnit, { schemaVersion: 1, semanticsVersion: "candidate-attestation/v1",
+    attestation, subject: target.subject, transitions: [], lineageAttestations: [] }, null, { store: b.store, owner });
+  const boundary = IntegrationBoundaryLocusV2Schema.parse({ ...boundaryV2Fixture("candidate-publish-ready"),
+    workUnit, candidateId: attestation.candidateId, candidateSubjectDigest: target.subject.subjectDigest, reservation: null });
+  await writeSubmissionBoundary(cwd, boundary, null, { store: b.store, owner });
+  const boundaryRef = recordReferences["review/integration-boundary"](owner);
+  const stored = success(await b.store.read({ reference: boundaryRef }));
+  const before = success(await b.store.version());
+
+  // Standard readiness filters frontline facts. Read response authority at the listing port to surface its refusal.
+  const readAuthority = vi.fn(() => nativeB.responses.read(outcome.attemptId, "authority"));
+  const store = Object.create(b.store) as Store;
+  store.list = async input => {
+    if (input.kind === "review/evidence") await readAuthority();
+    return b.store.list(input);
+  };
+  const io = createUserIOContext();
+  io.exec = b.exec;
+  const output: string[] = [];
+  const exitCode = process.exitCode;
+  const write = vi.spyOn(process.stdout, "write").mockImplementation(chunk => { output.push(String(chunk)); return true; });
+  try {
+    await publishCandidateWithReviewBoundary({ cwd, identity: "test-user", io, store }, workUnit, { json: true },
+      primary, reference);
+    const error = new FrontlineReviewWorkError("unit");
+    expect(readAuthority).toHaveBeenCalledOnce();
+    expect(JSON.parse(output.join(""))).toMatchObject({ status: "rejected", reason: error.message,
+      remedy: { invariant: error.message, text: error.remedy.text, argv: ["arc", "publish", workUnit] } });
+    expect(process.exitCode).toBe(1);
+  } finally {
+    write.mockRestore();
+    process.exitCode = exitCode;
+  }
+  expect(success(await b.store.version())).toBe(before);
+  expect(success(await b.store.read({ reference })).content).toBe(primary.content);
+  expect(success(await b.store.read({ reference: boundaryRef })).content).toBe(stored.content);
+}, 120_000);
+
 it("reports competing roots while reducing a standard operation through its portable reference", async () => {
   const f = await competingReviewRoots("default", "frontline");
   const { owner, outcome } = f;
@@ -128,26 +197,36 @@ it("reports competing roots while reducing a standard operation through its port
       workItem: owner, operationId: standard.attemptId }) };
   const result = await runReviewCommand(f, handleReviewReduce, request);
   expect(result.exitCode).toBe(1);
-  expect(result.json).toMatchObject({ error: { code: "corrupt-state",
-    message: new FrontlineReviewWorkError().message }, remedy: new FrontlineReviewWorkError("unit").remedy });
+  const error = new FrontlineReviewWorkError("unit");
+  expect(result.json).toMatchObject({ error: { code: "corrupt-state", message: error.message },
+    remedy: { invariant: error.message, text: error.remedy.text, argv: ["arc", "review", "reduce", "-"], stdin: request } });
 }, 120_000);
 
 it("reports a competing-root refusal from the stored result authority reader in the response JSON", async () => {
   const f = await competingReviewRoots("default", "frontline");
-  const reader = new StoredReviewResultReader(f.nativeB);
-  const request = { schemaVersion: 1, source: { kind: "frontline", outcomeRef: bindReviewSourceReference({
-    repositoryId: f.outcome.target.repositoryId, workItem: f.owner, operationId: f.outcome.attemptId,
-    durableRef: reviewOutcomeKey(f.outcome), kind: "frontline",
+  const standard = ReviewOutcomeSchema.parse(localOutcome({ target: f.outcome.target,
+    vehicle: { kind: "work-unit", identity: f.owner.name } }));
+  await f.nativeB.outcomes.create(standard);
+  const request = { schemaVersion: 1, source: { kind: "attested-local", receiptRef: bindReviewSourceReference({
+    repositoryId: standard.target.repositoryId, workItem: f.owner, operationId: standard.attemptId,
+    durableRef: reviewOutcomeKey(standard), kind: "attested-local",
   }) }, conditionalNextPassWithdrawal: {
     conditionalPassAuthorizationId: f.fix.value.dispositionSet.dispositionSetId,
     dispositionSetId: f.fix.value.dispositionSet.dispositionSetId, withdrawnBy: f.fix.value.approval.approvedBy,
   } };
-  // Enter at the execution seam to exercise the authority reader past the command's source guard.
-  const result = await runReviewCommand(f, handleReviewRespond, request, {
-    respond: () => reader.readAuthority(f.outcome.attemptId),
-  });
-  expect(result.json).toMatchObject({ error: { code: "invalid-input",
-    message: new FrontlineReviewWorkError().message }, remedy: new FrontlineReviewWorkError("unit").remedy });
+  const read = vi.spyOn(f.nativeB.responses, "read");
+  const reader = new StoredReviewResultReader(f.nativeB);
+  const respond = vi.fn(() => reader.readAuthority(f.outcome.attemptId));
+  const result = await runReviewCommand(f, handleReviewRespond, request, { respond });
+
+  expect(respond).toHaveBeenCalledOnce();
+  expect(read).toHaveBeenCalledExactlyOnceWith(f.outcome.attemptId, "authority");
+  const selectionFailure = await read.mock.results[0]?.value?.catch((error: unknown) => error);
+  expect(selectionFailure).toBeInstanceOf(FrontlineReviewWorkError);
+  await expect(respond.mock.results[0]?.value).rejects.toBe(selectionFailure);
+  const error = new FrontlineReviewWorkError("unit");
+  expect(result.json).toMatchObject({ error: { code: "invalid-input", message: error.message },
+    remedy: { text: error.remedy.text } });
   expect(result.exitCode).toBe(1);
 }, 120_000);
 

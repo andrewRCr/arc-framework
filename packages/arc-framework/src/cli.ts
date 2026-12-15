@@ -2320,12 +2320,13 @@ registerProjectionHooks(program, { mint: async input => (await import("./handler
 // --- Entry ---
 
 applyArcHelp(program);
-program.parseAsync().catch((err: unknown) => {
+program.parseAsync().catch(async (err: unknown) => {
   if (err instanceof CommanderError) {
     process.exitCode = err.exitCode;
     return;
   }
-  console.error(formatUnexpectedError(err));
+  console.error(await import("./lib/store/native-refusal.js")
+    .then(({ formatUnreportedFailure }) => formatUnreportedFailure(err), () => formatUnexpectedError(err)));
   writeDebugErrorStack(err);
   process.exitCode = 1;
 });

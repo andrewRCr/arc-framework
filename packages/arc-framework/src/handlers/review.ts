@@ -19,6 +19,7 @@ import { resolveHostedAwaitInvocation, resolveHostedRequestInvocation, retainHos
 import { resolveReviewSourceInvocation } from "../scripts/review-gate/runtime/source-invocation.js";
 import { completeFrontlineReviewVehicle, completingFrontlineReviewVehicle } from "../lib/store/review-refusal-vehicle.js";
 import { FrontlineReviewWorkError } from "../lib/store/kinds/review/stored-frontline.js";
+import { isFrontlineAction } from "../lib/store/attest-publication.js";
 import { resolveReviewOperationInvocation, retainReviewOperationReference, reviewContinuationRequestError, ReviewContinuationReferenceError } from "../scripts/review-gate/runtime/continuation-invocation.js";
 import { resolveNativeOwnerlessReviewPolicy } from "../scripts/review-gate/runtime/review-policy-context.js";
 import { resolveLocalReviewInvocation, resolveLocalReviewResumeInvocation, resolveLocalReviewAttestInvocation, resolveLocalReviewCancelInvocation, resolveReviewPolicyInvocation } from "../scripts/review-gate/runtime/local-review-invocation.js";
@@ -1849,7 +1850,7 @@ async function executeHostedReviewHandler(input: {
     submittedRequest = JSON.parse(await input.dependencies.readText(operand.data.input));
     request = input.requestSchema.parse(submittedRequest);
   } catch (error) {
-    emitHostedReviewError(input.mode, error, "request", input.dependencies, input.remedyFor?.(error));
+    emitHostedReviewError(input.mode, error, "request", input.dependencies, input.remedyFor?.(error), submittedRequest);
     return;
   }
 
@@ -1859,7 +1860,7 @@ async function executeHostedReviewHandler(input: {
   } catch (error) {
     if (error instanceof FrontlineReviewWorkError) await error.completeVehicle();
     emitHostedReviewError(input.mode, error, "execution", input.dependencies,
-      reviewFailureRequestRemedy(input.mode, error, submittedRequest) ?? input.remedyFor?.(error));
+      reviewFailureRequestRemedy(input.mode, error, submittedRequest) ?? input.remedyFor?.(error), submittedRequest);
     return;
   }
 
@@ -1877,11 +1878,12 @@ function emitHostedReviewError(
   phase: ReviewHandlerErrorPhase,
   dependencies: Pick<HostedReviewHandlerBoundary, "write" | "setExitCode">,
   remedy?: SpineRemedy,
+  submittedRequest?: unknown,
 ): void {
   const remedyFor = remedy === undefined ? undefined : () => remedy;
   const requestError = reviewContinuationRequestError(mode, error, phase === "request");
   dependencies.write(
-    `${JSON.stringify(reviewCommandError(mode, requestError, phase, ReviewCommandErrorEnvelopeSchema, remedyFor))}\n`,
+    `${JSON.stringify(reviewCommandError(mode, requestError, phase, ReviewCommandErrorEnvelopeSchema, remedyFor, submittedRequest))}\n`,
   );
   dependencies.setExitCode(1);
 }
@@ -3841,6 +3843,7 @@ export async function handleReviewPrePublication(
     if (pending === undefined || version === null) {
       throw new Error("The pending post-attest continuation has no durable boundary version.");
     }
+    if (isFrontlineAction(pending.nextAction)) throw new FrontlineReviewWorkError("unit");
     const replay = decodePrePublicationContinuation(replayTokenFromAction(pending.nextAction.command, input.data.name), replaySchemaVersion);
     const recoveryResume = encodePrePublicationReplay({
       ...replay,
@@ -3936,9 +3939,10 @@ export async function handleReviewPrePublication(
       if (reentry.status === "replay-refused") { emitAdvancedReplayRefusal(reentry.message, "plain-reentry"); return; }
       if (reentry.status === "continued") { dependencies.write(`${JSON.stringify(reentry.envelope)}\n`); return; }
     }
-    const savedReplay = pending !== undefined
-      && currentRootHead === pending.reviewedHead
-      ? decodePrePublicationContinuation(replayTokenFromAction(pending.nextAction.command, input.data.name), replaySchemaVersion)
+    const savedPending = pending !== undefined && currentRootHead === pending.reviewedHead ? pending : undefined;
+    if (savedPending !== undefined && isFrontlineAction(savedPending.nextAction)) throw new FrontlineReviewWorkError("unit");
+    const savedReplay = savedPending !== undefined
+      ? decodePrePublicationContinuation(replayTokenFromAction(savedPending.nextAction.command, input.data.name), replaySchemaVersion)
       : null;
     if (savedReplay !== null) judgment = prePublicationReplayJudgment(savedReplay);
     if (replaySchemaVersion === 2 && missingAdvancedPrePublicationJudgment(beforeCompose, replayInput, savedReplay, input.data)) {
@@ -4105,6 +4109,7 @@ export async function handleReviewPrePublication(
           "execution", "attestation-ordering-conflict");
         return;
       }
+      if (isFrontlineAction(pending.nextAction)) throw new FrontlineReviewWorkError("unit");
     }
     for (const advisory of composition.advisories) dependencies.warn(`${advisory}\n`);
     routingDiagnostics = composition.routingDiagnostics ?? [];

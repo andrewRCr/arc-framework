@@ -22,6 +22,8 @@ import { beginProjectionCommand, projectionProcessState, recordEngineStoreCapabi
   from "../../../src/lib/store/projection/process-state.js";
 import { SlugSchema } from "../../../src/lib/kernel/schema/slug.js";
 
+import { FrontlineReviewWorkError } from "../../../src/lib/store/kinds/review/stored-frontline.js";
+
 it.each([
   ["full", "unprojected"], ["session-init", "unprojected"], ["full", "nested"], ["session-init", "nested"],
 ] as const)("projects the stored Integrating Candidate and linked branch in %s status (%s layout)", async (mode, layout) => {
@@ -272,4 +274,34 @@ it("refuses the Integrating boundary in full and session-init status when it nam
   expect(await status.full()).toMatchObject({ candidates: [{ integrationBoundary: null }], warnings: [mismatch] });
   expect(await status.session()).toMatchObject({ resolution: "single", sessionType: null,
     currentWorkflow: "integrate-work-unit", integrationBoundary: null, warnings: [mismatch] });
+});
+
+it("warns with the frontline remedy and still reads another Candidate", async () => {
+  const h = createReviewHarness();
+  await preparingWorkUnit(h);
+  const other = await h.seedMeta("other", { state: "Integrating", currentWorkflow: "integrate-work-unit" }, { kind: "active" },
+    { branches: [{ repository: "project", ref: "feat/other", linkedAs: "created", excluded: [] }] });
+  const otherRecord = candidateFixture("other");
+  await h.seedCandidate(other.reference.owner, otherRecord);
+  const boundary = projectCandidateReviewBoundary({ workUnit: "other", candidateId: otherRecord.attestation.candidateId,
+    candidateSubjectDigest: otherRecord.subject.subjectDigest }, 2);
+  await h.seedBoundary(other.reference.owner, boundary);
+  const cwd = await mkdtemp(join(tmpdir(), "arc-active-candidate-store-"));
+  onTestFinished(async () => rm(cwd, { recursive: true, force: true }));
+  const error = new FrontlineReviewWorkError("unit");
+  const store = Object.create(h.store) as Store;
+  store.list = input => input.kind === "work-item/meta" && input.filter?.heldHere === true
+    ? h.store.list({ ...input, filter: { ...input.filter, heldHere: false } })
+    : h.store.list(input);
+  const result = await runActiveStatus({ cwd, store, projectId: async () => "project",
+    projectCandidateTarget: input => input.name === "example"
+      ? projectCandidateApplicabilityDecision(input) : projectDurableCandidateTarget(input),
+    readPendingCandidateReviewFixAuthority: async () => { throw error; } });
+  expect(result).toMatchObject({
+    warnings: [`Candidate target for meta-example.md is unavailable: ${error.remedy.text}`],
+    candidates: expect.arrayContaining([
+      expect.objectContaining({ filename: "meta-example.md", integrationBoundary: null }),
+      expect.objectContaining({ filename: "meta-other.md", integrationBoundary: boundary }),
+    ]),
+  });
 });
