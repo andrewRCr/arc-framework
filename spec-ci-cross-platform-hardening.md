@@ -203,15 +203,15 @@ is red; one with no archive at all is not required (§ Stated limits).
 throws or rejects with it, keeping its message. It returns a time-limit result only to a caller that asks for one,
 because the limit is what that test checks, as `anchored-sequence.e2e` does with `runArcAnchoredSequence`'s `timedOut`.
 Otherwise it never returns a result for a limit, since a returned result cannot carry the error into the record. Every
-promise a helper returns rejects with the same first terminal reason: a failure
-the process showed before the limit, such as an exit or a malformed report, or else the limit. The sites include:
+promise a helper returns settles on its first terminal reason: an exit or a failure the process showed before the
+limit, such as a malformed report, handed back as it would be without a limit, or else the limit. The sites include:
 
 - `runCli` (`helpers/run-cli.ts`) and `runScript` (`helpers/run-script.ts`);
 - the ref writer (`helpers/store/ref-process.ts`), whose `ready` today rejects with "Writer exited" after its limit,
   and the projection writer (`helpers/store/projection-process.ts`);
-- the two in `e2e/helpers.ts`, and `runShell` in `e2e/release-commit.e2e.test.ts`, which throws a plain `Error`;
+- the helpers in `e2e/helpers.ts`, and `runShell` in `e2e/release-commit.e2e.test.ts`, which throws a plain `Error`;
 - `runVitestControllerFixture` (`helpers/vitest-controller-fixture.ts`), which today turns its `execFile` limit into
-  exit code 1; it throws instead when `execFile` reports that it killed the child.
+  exit code 1; it throws instead when its limit ends the child.
 
 The build sweeps for every other helper that kills a process on a timer or passes a `timeout` option. An assertion that
 only mentions "timed out" stays a failure. `test-suite-contention-hardening` changes these sites' limit values; this
@@ -495,8 +495,10 @@ and their failures are on the first list.
       (1), though its spec names neither and its coverage rule keeps some tests. They are fixed in the queue like the
       rest: holding them would tie Goal 1 to that unit's landing, since a `per-file` entry holds the criterion.
 - **Who runs them** (D8):
-    - the Codex runner takes the fixture-only sets once each names its cause and the fix pattern § 6 sets;
-    - `guidance.ARC` takes the store suites (about 38 files, ~198 cases), after its own queue drains;
+    - the Codex runner takes the fixture-only sets once each names its cause and the fix pattern § 6 sets, and the
+      store suites (about 38 files, ~198 cases) once each names its cause;
+    - `guidance.ARC` takes instead a set whose fix changes how concurrent store writes are handled, such as locking;
+      a product defect it finds is captured, as above;
     - `primary.ARC` takes none;
     - unclassified sets qualify for the Codex runner only after the re-measure classifies them.
 - **The verification Errand,** last in the queue, confirms Goal 1:
