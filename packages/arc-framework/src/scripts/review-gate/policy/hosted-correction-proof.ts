@@ -43,9 +43,8 @@ export async function confirmHostedCurrentCorrection(input: {
   if (currentTarget === null) return "unavailable";
   const confirmGrounds = async () => {
     if (await confirmExactCurrentCorrectionPredecessor(input)) return "applicable";
-    const sourceId = input.predecessor.kind === "hosted" ? input.predecessor.sourceIdentity
-      : input.predecessor.kind === "attested-local" ? "delegated-agent" : undefined;
-    if (sourceId === undefined || input.readEarlierAttemptApplicability === undefined) return "unavailable";
+    const sourceId = input.predecessor.kind === "hosted" ? input.predecessor.sourceIdentity : "delegated-agent";
+    if (input.readEarlierAttemptApplicability === undefined) return "unavailable";
     return incrementalApplicabilityFromEarlierRead({ producerId: input.predecessor.producerId,
       producerTarget: input.predecessor.target, currentTarget, earlier: await input.readEarlierAttemptApplicability(sourceId) });
   };
