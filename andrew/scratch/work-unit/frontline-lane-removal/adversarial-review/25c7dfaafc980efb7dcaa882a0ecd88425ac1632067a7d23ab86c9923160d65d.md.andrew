@@ -1,0 +1,209 @@
+findings:
+  - title: "The merge inventory misses a saved step that runtime merge refuses"
+    severity: major
+    locus: "planning/cross-build-tool/merge-check-local.ts:110, inspectCheckpointSteps"
+    evidence: >-
+      The inventory tests the response source kind alone. Merge preflight also tests the policy lane and
+      ceiling-override lane (packages/arc-framework/src/scripts/integration/merge-composition.ts:319).
+      The saved checkpoint test at packages/arc-framework/__tests__/unit/scripts/integration/merge.test.ts:1117
+      exercises a standard attested-local step with a frontline override.
+    rationale: >-
+      The upgrade report can omit a decoded step that stops its unit on the new build. Share the retired-step
+      predicate between plan preflight and the verification inventory, then repeat the inventory.
+    fails: "At the verified head the merge check has run"
+  - title: "Local prepare and hosted await lose the shared competing-root remedy"
+    severity: major
+    locus: "packages/arc-framework/src/handlers/review-handler-errors.ts:35"
+    evidence: >-
+      NativeReviewInFlightStateStore.readOperation composes from the response selection listing
+      (packages/arc-framework/src/scripts/review-gate/hosts/local/in-flight-state-store.ts:87,110).
+      Local prepare and hosted await both call it. The root-selection loader throws FrontlineReviewWorkError
+      for competing approved frontline roots without a selector. The command mapper gives these modes
+      unexpected-failure and adds a remedy. The strict ReviewCommandErrorEnvelopeSchema allows a remedy
+      for invalid-input and corrupt-state, so serialization throws before emitting the intended refusal.
+      These paths also leave the Errand vehicle unset.
+    rationale: >-
+      The command loses the instruction that tells the user how to recover. Use an existing remedial code
+      and attribute the refusal to the selected owner before formatting.
+    fails: "The shared error, with its remedy"
+  - title: "A retired source ID in a saved response can leave a settlement plan partly executed"
+    severity: major
+    locus: "packages/arc-framework/src/scripts/integration/merge-composition.ts:319"
+    evidence: >-
+      The saved review-response schema and the base policy request parser accept a standard attested-local
+      response with a prior transient-unavailable attempt from coderabbit-cli and a final delegated-agent
+      findings attempt. Merge preflight only checks the channel, response kind and lane fields. The
+      canonical executor dispatches steps sequentially (settlement-execution.ts:84–99). A hosted action
+      can sort first. The later response then reaches parseRespondRequest and is rejected by
+      StandardReviewAttemptSchema (respond-command.ts:262,292,1667; review-policy-attempt.ts:38).
+      The checkpoint composer also copies an approved node's policy request unchanged into a new
+      action (lineage-review-composition.ts:127–137), and checkpoint.ts:1616–1627 persists the plan
+      after the same tolerant parse. A standard-source approval carrying a retired override can
+      therefore produce a new checkpoint that the merge preflight will refuse.
+    rationale: >-
+      This is a stored-to-live validation failure detectable before any settlement. Check every saved
+      response for the retired inputs the executor will refuse, or use a stored replay boundary that
+      preserves inert history while enforcing strict live ingress. Apply the same distinction before saving a new plan.
+    fails: "The shared error, with its remedy"
+  - title: "Both Errand tests settle a new attempt on a different head from the seeded approval"
+    severity: major
+    locus: "packages/arc-framework/__tests__/integration/store-errand-review.test.ts:107"
+    evidence: >-
+      errandCheckout constructs priorTarget at the first commit, creates a second commit, then seeds the
+      older approval and outcome for priorTarget. Local prepare attests a new pass on headSha at lines
+      194–220. Hosted request, await and settle use a new request on headSha at lines 282–312. The fake
+      host exposes that review only after the new request.
+    rationale: >-
+      These tests establish historical pass counting and new-attempt settlement. Spec Testing requires
+      finishing the older in-progress review with the change unmoved. Seed and finish the same local and
+      hosted producers on their original heads.
+    fails: "Whole-review tests begun on older-build records"
+  - title: "Standard root repair refuses a producer because an excluded approval names a retired override"
+    severity: major
+    locus: "packages/arc-framework/src/lib/store/review-root-repair.ts:18, standardRepairBranches"
+    evidence: >-
+      In the standard producer's two-root inventory, an unperformed defer root can carry a shape-valid
+      responsePolicyRequest.ceilingOverride with lane frontline. The stored request validator admits it.
+      The approval and lineage checks bind the producer, outcome, disposition and performance, and
+      eligibleReviewEvidenceRoots checks performance or settlement on excluded branches. None use the
+      override. HEAD inspects it before returning the preview or applying the untouched fix root. The
+      result schema also narrows the override lane.
+    rationale: >-
+      Root selection for the standard producer never executes that policy request. Surface the historical
+      field as inspection data and keep the standard selection available.
+    fails: "A standard outcome is stored beside frontline ones"
+  - title: "Live schema discovery still advertises the removed reduction retry"
+    severity: minor
+    locus: "packages/arc-framework/src/scripts/review-gate/core/advisory-records.ts:441"
+    evidence: >-
+      The registered ReviewReductionProjectionSchema includes the retryCommand frontline-run. The reducer
+      uses StandardReviewReductionProjectionSchema, and no stored reader needs the registered wider form.
+    rationale: >-
+      A published contract still advertises a retry the new build cannot perform. Register the standard
+      projection under the existing ID.
+    fails: "Every remaining mention of the lane in source and tests"
+  - title: "Stored delivery-member outcomes lose the base reader's plan-ID normalization"
+    severity: minor
+    locus: "packages/arc-framework/src/lib/store/kinds/review/stored-frontline.ts:43"
+    evidence: >-
+      At the base, PortableFrontlineAdmissionSchema and BoundFrontlineResponseBindingSchema use
+      DeliveryReviewMemberVehicleSchema for the nested delivery-member coordinates. Its plan ID parser
+      lowercases the UUID. HEAD uses opaque JSON in the admission lineage and response binding but still
+      parses the outer lineage with the typed schema. Uppercasing just the nested plan UUID of the base
+      identity test's delivery-member outcome changes HEAD's returned value. The pinned outcome fixtures
+      are head-bound and lack a response binding.
+    rationale: >-
+      Section 3 requires the retained binding to read to the older value. Preserve the normalization of
+      those nested fields and exercise a delivery-member fixture. The captured corpus equality still holds.
+    fails: "none directly. The existing fixtures and captured corpus miss this case. It fails the broader § 3 reader-equivalence contract."
+  - title: "JSON attestation can stage a repair before failing on a completed skip"
+    severity: minor
+    locus: "packages/arc-framework/src/handlers/lifecycle-delivery-review.ts:440"
+    evidence: >-
+      On the retained in-repository backend, a matching current Candidate can carry the stored v1
+      skipped policy from frontlinePolicyBoundaryV1. assertAttestableBoundary admits it and the next
+      action is an ordinary pre-publication resume. The handler exports and stages files and writes the
+      carried boundary through the stored schema before AttestResultSchema validates the result at
+      line 549. The published v1 policy arm requires ReviewResolveEnvelopeSchema, which excludes skipped.
+    rationale: >-
+      The command reports failure after performing an otherwise supported repair for a boundary that owes
+      no retired work. Validate a reportable live projection before mutations and preserve the stored record.
+      This uses the existing shared result boundary of the retained backend.
+    fails: "none directly. This breaks standard continuation and the live-result contract in §§ 1, 3 and 7."
+  - title: "Candidate applicability accepts the retired source ID in live input"
+    severity: minor
+    locus: "packages/arc-framework/src/lib/work-unit/review-applicability-selector.ts:18"
+    evidence: >-
+      The shared selector allows coderabbit-cli as a syntactically valid standard source ID. The
+      single and batch review applicability offers use that selector at live ingress
+      (packages/arc-framework/src/handlers/candidate.ts:85,223,486). The resolution reprojects the Git
+      coordinates and checks the residual, digests and current Candidate, then writes the selection with
+      the caller's source ID. It never checks source eligibility.
+    rationale: >-
+      Apply the live source exclusion to the offer schemas and keep the stored Candidate reader tolerant.
+    fails: "Live commands refuse the lane value"
+  - title: "A version-one skip-only token can reject a matching explicit resume"
+    severity: minor
+    locus: "packages/arc-framework/src/handlers/review-pre-publication-replay.ts:44"
+    evidence: >-
+      The v1 stored schema admits selfReview settled and lanes containing only the frontline skip.
+      Removing the frontline key leaves lanes as an empty object. The v1 comparator keeps that object,
+      while a matching explicit call with --self-review settled and no lanes omits it. The handler
+      emits post-attest-judgment-mismatch even though every surviving judgment matches. The v2
+      comparator already collapses empty lanes.
+    rationale: >-
+      Sections 7 and 11 require the skip to be dropped before comparing what remains. Omit empty lanes
+      from the execution projection while maintaining the stored token value.
+    fails: "none directly. Tokens with both lanes retain their standard part, but the skip-only continuation in § 7 fails."
+  - title: "Updating the shipped config conflicts with a surviving standard pass ceiling"
+    severity: minor
+    locus: "packages/arc-framework/arc/system/arc-config.yml:206"
+    evidence: >-
+      Using the exact base and HEAD templates and an adopter copy with only
+      review.standard_max_passes changed from 2 to 4, git merge-file -p emitted one conflict showing
+      both values. ARC's Configurable-file updater delegates that case to the same merge and writes
+      its result (packages/arc-framework/src/lib/manifest/apply.ts:302–308).
+    rationale: >-
+      A project that configured only the surviving standard ceiling receives conflicted YAML
+      and has to repair its standard policy before continuing. Preserve the surviving assignment
+      through the template change. This remedy stays within the compatibility surface and requires
+      no migration of removed keys.
+    fails: "none directly. The installed-project upgrade contract in § 9 and Compatibility and rollout is affected."
+  - title: "The storage ADR and register promise unconditional coexistence"
+    severity: minor
+    locus: ".arc/reference/adr/adr-045-keep-stored-records-readable-across-builds.md:117"
+    evidence: >-
+      ADR-045 and cohort-state-storage.md:383 at register commit 32c9259d2d29 say stored frontline
+      outcomes never block a standard write. In packages/arc-framework/src/lib/store/kinds/review/outcome/check.ts:25
+      the writer checks each outcome for unresolved conflicts and unreadable content before selecting by lane.
+    rationale: >-
+      A historical outcome can still block a standard write until that history is readable and
+      conflict-free. Qualify both statements with the boundary specified in § 3.
+    fails: "Both ADRs, the DEV-RULES.PROJECT sentence and the register rows are in place"
+  - title: "The shipped review method points to two rows after removing one"
+    severity: minor
+    locus: "packages/arc-framework/arc/system/methods/adversarial-review.md:653"
+    evidence: >-
+      The diff removes the frontline artifact row. The preceding paragraph now asks for the scope
+      boundary only for standard review. The next paragraph still says “For those two rows only”.
+      The installed project mirror has the same instruction.
+    rationale: >-
+      The instruction for justifying a remedy that crosses a spec's Non-Goals has an ambiguous
+      antecedent in the surviving workflow. Name the remaining standard-review case explicitly.
+    fails: "none directly. The rewrite required by § 9 leaves the surviving review instruction ambiguous."
+withstood:
+  - "The five chunk lists cover the 497 paths exactly once. The shipped tree has no case-insensitive match for either retired name. The command tree has no retired subcommand or help entry, and config status reads the reduced registry."
+  - "The exact-head comparison reports 1,546 equal reads, including 289 in-flight records and 15 checkpoints, with 14 merge-base refusals listed separately and zero differences or issues across 516 captured store refs. The sampled corpus has no evidence-root-selection record."
+  - "The exact-head advance capture shows the base reading two outcomes, eight evidence versions, two decisions and three boundaries, and accepting all six evidence advances. The tool uses the base decoders and the base evidence predicate."
+  - "The standard design-unit tests replay the same local and hosted producers from seeded approvals at unmoved heads. The local case asserts candidate-publish-ready. The hosted case asserts discharge at checkpoint. Ordinary and successor replay ignore only the retained flag, and both pending-projection command writers preserve its stored value."
+  - "All ten historical routing reasons remain readable at stored and live policy ingress. Fresh routing emits none of them. A changed reason still causes the existing mismatch refusal."
+  - "The direct Candidate, unmerged saved-response and confirmation steps, named root repair and carried attestation action have source-grounded refusal paths. Exact host merge confirmation precedes the executor and writes the landing link without replaying the saved plan."
+  - "The standard half of --lanes reaches the CLI test that checks the durable Owner-accepted decision. Historical two-lane replay restores the standard judgments in both versions. Delivery member selection still examines all members in order and retains grants when the earlier saved scope matches an examined target."
+  - "The merge log at this head records 180 live refs, 12 decoded review records, 15 checkpoints, 289 in-flight records, the sensitive-change-set control, two saved response steps, zero origin-only ref names and no input issues. The result records what its scanner recognized."
+verdict: "Integration readiness fails at f0a1b5b3e8 on the stored continuation, refusal, live input, and verification contracts."
+
+## Criteria in this scope
+
+1. **Command, config and help removal** — Holds on source inspection of registration, help and settings, and a case-insensitive search of shipped files. No built CLI was available in this clone.
+2. **Remaining mentions** — Fails. I searched tracked source and tests. Stored-reader, compatibility, refusal and removal tests account for the other reviewed matches. Registered reduction discovery still advertises the retired retry.
+3. **Stored shapes and comparison** — The pinned fixture assertions and captured equality support the tested corpus. The delivery-member normalization counterexample fails the broader § 3 reader requirement. Owner delivery and the at-merge rerun are unverified.
+4. **Merge-base readers and advancement** — Holds for the exact-head sample. The base decodes all 15 written records and accepts all six evidence advances.
+5. **Whole-review continuation** — The design-unit cases cover the specified same-producer milestones. Both Errand cases introduce new producers after the seeded revision and fail the required upgrade coverage.
+6. **Flag retention and replay** — Holds on the two command projection writers and both replay paths. The isolated advance predicate allows the request to be replaced while completing a projection. The command writers supply the retention guarantee there.
+7. **Routing reasons** — Holds in the producer and shared reader trace, including the existing routing mismatch response.
+8. **Shared refusal and sequencing** — Fails for competing-root error emission in local prepare and hosted await, and for merge preflight when the saved response names the retired source inside its policy. The named Candidate and carried saved-action guards hold on the examined direct paths.
+9. **Host-merged checkpoint** — Holds on the production trace and mixed-legacy-plan landing-link test assertions.
+10. **Strict live input and Owner stop** — Standard review ingress and the Owner stop hold on the inspected paths. Candidate applicability accepts the retired source ID in live offers.
+11. **Both-lane replay** — The standard part survives both stored token versions. Explicit matching input for a v1 skip-only continuation still fails under § 7.
+12. **Standard outcome and root repair** — The per-lane outcome writer and ordinary root-repair test permit coexistence. Root-repair preview and apply can refuse a standard producer over an unused historical override.
+13. **Delivery selection and grants** — Holds. I compared the base and HEAD selection loops and traced earlier-member scope through both extra-pass grant variants.
+14. **ADRs, project rule and register** — Both ADRs, the rule and ten retained-shape rows exist. The ADR and register overstate coexistence.
+15. **Merge-check inventory and reporting** — The exact-head run and its control are evidenced. The scanner misses the saved override case. Owner receipt and the at-merge rerun remain unverified.
+16. **Quality gates** — No exact-head full test, lint or type-check result was supplied. The advance capture proves sampled writes. The static diff whitespace check found four files with a new blank line at EOF. That check does not establish the status of the declared gates.
+17. **Ready for integration** — The material findings above prevent a positive verdict.
+
+## Not checked
+
+- I did not run test suites, build or install a CLI, or rerun either inventory. This pass used source, existing test assertions, the supplied captures and a focused Git config merge probe.
+- The supplied materials do not establish prior delivery to Andrew, current live-store state after capture, or the future landing runs. I did not access personal files or meta session context.
+- I followed cross-chunk callers and contested paths. The five reports supply the file-by-file coverage for their assigned chunks.
