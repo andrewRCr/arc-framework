@@ -1,0 +1,46 @@
+findings:
+  - title: "Stored frontline outcome decoding loses delivery plan ID normalization"
+    severity: minor
+    locus: "packages/arc-framework/src/lib/store/kinds/review/stored-frontline.ts:56, StoredFrontlineOutcomeAdmissionSchema"
+    evidence: "At fc2156702420, PortableFrontlineAdmissionSchema used LaneSubjectLineageSchema, whose delivery arm uses DeliveryPlanIdSchema and lowercases the UUID. HEAD reads the nested admission lineage as z.json(). A focused probe using the pinned delivery attempt and clean outcome exercised the base build's prepareRefPut, checkReviewOutcome and readRefContent. The base admitted a payload with uppercase only at frontline.admission.lineage.planId, kept the raw casing on write and decoded the UUID to lowercase. HEAD accepted the same serialized record and returned uppercase for that field. The top-level lineage still decoded to lowercase. See review-probes/A/plan-id.json."
+    rationale: "The normal outcome producer normalizes IDs, but the older ref store also admits the mixed-case bytes through its validated record write path. The stored reader therefore returns a different value for an admissible older record. This affects historical reads and can be corrected by preserving the shared ID normalization inside the tolerant reader, within the design's scope."
+    fails: "Every stored-shape fixture reads to its older-build value, and at the verified head … (the underlying § 3 equal-value contract for a valid older shape. The committed fixtures and captured repository comparison still agree)."
+  - title: "Portable review continuations report the unit remedy for an Errand"
+    severity: minor
+    locus: "packages/arc-framework/src/lib/store/kinds/review/evidence-root-selection/loader.ts:55, shared refusal from stored evidence selection"
+    evidence: "The loader throws FrontlineReviewWorkError without a vehicle. Outside chunk A, review.ts:2388 and :3286 await invocation binding before their vehicle-completing rejection handlers. For requests carrying the commands' emitted operationRef, local-review-invocation.ts:40 and :53 and hosted-invocation.ts:57 read native operations during binding. NativeReviewInFlightStateStore.readOperation at in-flight-state-store.ts:110 lists the selected owner's responses and reaches the loader's competing-roots refusal. The rejection skips vehicle completion even though the locator has already bound the exact Errand. review-handler-errors.ts:105 formats the same error, whose stored-frontline.ts:13 getter defaults to unit. Local resume and cancel share the preflight and also lack vehicle completion. A focused probe of both production invocation binders with two approved roots and a readable Errand primary reproduced the default wording (review-probes/A/errand-refusal.jsonl)."
+    rationale: "The operation refuses before taking review action and carries the older-version recovery instruction, but the text names a unit for a valid Errand continuation. Section 6 requires Errand wording. Correcting this needs vehicle completion where the preflight has the selected owner, or at the read-side refusal boundary that already has the Store and owner."
+    fails: "The shared error, with its remedy … (the competing-root refusal's Errand remedy)."
+withstood:
+  - "Outcome parsing still ties the frontline lane, source kind and binding together and requires one source binding. The write check reads and conflict-checks every listed outcome before applying the set constraints to the matching lane and owner."
+  - "Evidence retains approval validation, candidate-member ownership and the stored source facts needed to reject an uncounted completed frontline pass. Stored selectors remain readable and their selected frontline evidence grants no standard pass."
+  - "Root repair refuses a frontline producer before previewing or applying a selection. A standard producer's preview and compare-and-swap apply stay scoped to that producer. Read-side ambiguity, raw readiness reads, and data-level sync keep the distinct behavior called for in § 6."
+  - "Attestation checks the outgoing boundary's direct action and nested continuations before exporting the spec, staging files or submitting the Store batch. A superseded boundary can be replaced. The unit remedy reaches the command's refusal envelope."
+  - "The saved-request predicate catches a retired lane, ceiling lane or source on a standard response step before the settlement executor runs. Checkpoint composition and the supplied merge-check tool use that predicate or its settlement wrapper. A host-confirmed merge takes the landing-link branch first."
+  - "The exact-head comparison accounts for 1,575 records across 517 store refs and the machine-local inputs. It reports 1,561 equal and lists all 14 older refusals separately. The exact-head advance capture shows two outcomes, ten evidence records, two decisions and three boundaries decoded by the base build and all eight evidence transitions accepted."
+verdict: "No. Chunk A changes one value in a valid stored shape and misidentifies an Errand on portable competing-root refusal paths."
+
+## Criteria in this scope
+
+- **`arc review frontline` is an unknown command.** A source search found neither spelling in the shipped methodology or CLI help sources. Command registration and config definitions showed the removal. This was a static check.
+- **Every remaining mention of the lane.** Chunk A's retained source and test mentions serve stored parsing, refusal behavior or tests of those contracts.
+- **Every stored-shape fixture reads to its older-build value.** The fixture assertions and exact-head corpus results agree on the covered records. The focused probe found an uncovered older value mismatch in a nested delivery plan ID.
+- **The merge base's build reads and advances.** The supplied exact-head advance output used the registered base decoders and accepted all eight captured evidence transitions.
+- **Whole-review tests begun on older-build records.** The captured design-unit and Errand paths exercise the stored evidence seam. The Errand cases now seed at the current head. The whole-review behavior belongs to other chunks.
+- **A stored request with `frontlineActive: true`.** Traced the native and repository pending-projection writers and both replay comparisons. Updates through these production paths preserve the stored flag and the comparisons allow a live request with `false`.
+- **New routing produces none of the frontline routing reasons.** The in-scope evidence and outcome fixtures test all ten retained reasons, including live policy request parsing. The fresh routing implementation is outside chunk A.
+- **The shared error, with its remedy.** The competing-root and attestation guards reach the shared error, and attestation checks before writes. The portable Errand invocation preflight can render the wrong vehicle. Candidate and unmerged-checkpoint callers were traced at the seam.
+- **A checkpoint from before the upgrade.** The pinned checkpoint goes through handle and digest validation. The external merge source checks host completion before invoking settlement.
+- **Live commands refuse the lane value `frontline`.** In-scope saved requests retain their values. Checked the narrower response ingress and retired-step predicate where those stored requests cross into live settlement.
+- **A saved replay token that names both lanes.** The v1 and v2 fixtures exercise stored decoding. Replay execution beyond that seam is outside chunk A.
+- **A standard outcome is stored beside frontline ones.** The outcome write checks and root-repair tests cover the coexistence case, conflict refusal and an exact-version apply. The tested paths hold by source inspection.
+- **Both ADRs, the `DEV-RULES.PROJECT` sentence and the register rows.** The ADRs and sentence are present. ADR-045 qualifies outcome coexistence by readability and the absence of unresolved conflicts. The register rows are outside this review.
+- **At the verified head the merge check has run.** The supplied exact-head output covers 180 live refs, 19 decoded stored records, 15 checkpoints and 293 in-flight records. It reports ten control hits, two saved steps and one ref held only at origin, with no scan issues. The tool calls the production boundary guard.
+- **All quality gates pass.** The diff whitespace check completed cleanly. This source-review pass ran no suites, linter or type checker, so this pass does not establish the gate result.
+- **Ready for integration.** This pass found two defects in the scoped contract.
+
+## Not checked
+
+- Full command, delivery-target, routing, and workflow behavior beyond the seams that call the chunk A readers and guards. Other chunks own those paths.
+- Storage-coupling register rows, prior delivery of the captures to the Owner, and the future landing reruns. The supplied source and captures establish the verified-head results.
+- Full test suites, linting and type checking. I used source inspection, the supplied captures and two focused probes. No personal or session-context files were opened.
