@@ -2160,6 +2160,25 @@ read its changed fixtures, 78 files, since the import graph of the store modules
 - That dispatch's Linux E2E shard 4 failed one case on its time limit, `candidate-lineage-settlement.e2e.test.ts` at
   30,106 ms, a shard that passed at the same head in `49370662423`. Its rerun, attempt 2, passed.
 
+### Phase 3's Windows and macOS run (2026-12-14)
+
+Phase 3's selection, at `db8428b1b1`: its changed test files, the tests of its changed modules and the tests that use
+its three changed test helpers, 148 files, since the store modules reach nearly the whole suite. CI run `49435147260`
+(`portability_files`).
+
+- macOS passed every file. Windows failed 53 cases in one shard that took 32 minutes, each failing on `main` too.
+- 45 `readiness-store.test.ts` cases (a `missing-root` diagnostic) and six `store-tracked-listing-failures.test.ts`
+  cases (a path printed with `/` where the test expects `\`) fail with the nightly `49254464210`'s text. The files
+  `main` changed after that nightly (Errand verbs, error text, the former-slug rule) lie off their paths.
+- `store-ref-processes.test.ts`, "retains four writers' 25 writes across 1 surfaces" in the separate layout, failed on
+  Windows in each of `main`'s eight nightlies from `47789551373` to `49254464210`, with this run's text in `48514273673`
+  and `48753718503` and on its time limit in the rest.
+- `session-init.e2e.test.ts`, "reopens substantial integration work to an exact task and recovers without stale
+  Candidate authority", reached its 30-second limit at 31.1 s. A dispatch of these two files alone, CI run
+  `49441362938`, failed it again at 31.3 s on Windows and at 30.2 s on macOS, where it had passed at 28.2 s; the
+  nightly `49254464210` failed it at 31.3 s on Windows and 30.2 s on macOS. It is left to `main`'s nightly with the
+  others.
+
 ### Phase 3's measurements (2026-12-14)
 
 Where each command stands once its reads share one session and decode, parse and resolve each thing once, at
