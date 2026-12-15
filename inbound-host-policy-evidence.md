@@ -101,3 +101,18 @@
   failures) and `0fdbe3aa` stay here. If right-sizing drops the change before it lands, the case returns here.
 - _Captured during:_ `project-manager.ARC`, routing right-sizing's amendment, 2026-12-15.
 
+### `[ ]` **Plan this unit whole, and build its merge-command changes after `review-orchestration-right-sizing` lands**
+- _Shapes:_ `the draft's scope boundary and its build order`
+- _Created:_ `2026-12-15`
+- _Id:_ `2157bbb6`
+
+- _Observation:_ the Owner admitted this unit kept whole (2026-12-15, 10:41 am CT, "Yes - agreed on all as
+  recommended"). Its inbound list is 5.2 times its stub draft, with three of five entries live. The likely cut, the host
+  facts a merge reads versus keeping approval across base moves and unchanged retries, was set aside because both
+  halves change the same merge-decision code. `review-orchestration-right-sizing`'s D1.7 and Task 3.1 change both merge
+  commands (`mergeIntegration`, `mergeErrand`) before this unit would.
+- _Approach:_ draft one design; build the changes to `merge.ts`, `errand-merge.ts` and `checks-await.ts` after
+  right-sizing has landed in those files. If the draft finds the two halves independent after all, bring the split to
+  the Owner with each half sized.
+- _Captured during:_ `project-manager.ARC`, the unit's admission, 2026-12-15.
+
