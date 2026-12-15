@@ -602,7 +602,7 @@ error, a dropped token part, or a test of these.
 - _Goal:_ The removal and what replaces nothing stand in a proposed ADR, and `DEV-RULES.PROJECT` says that records
   holding work in progress or history stay readable.
 
-    - `[ ]` **6.5.a The removal ADR**
+    - `[x]` **6.5.a The removal ADR**
         - `adr-046-remove-the-frontline-review-lane.md`, `Proposed`: what goes and that nothing replaces it, the lane
           field's one written value, the shared error and its remedy, and the merge check, with the alternatives and
           the accepted losses as Consequences.
