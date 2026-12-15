@@ -1,0 +1,150 @@
+findings:
+  - title: The first-list recheck can validate the run IDs while the selector reads superseded reports
+    severity: major
+    locus: review-input/tasks-after.md Tasks 3.3.a and 3.3.d, review-input/notes-after.md § Building the first list, and review-input/spec-after.md § 7
+    evidence: >-
+      Task 3.3.d removes the branch-check guarantee and still compares run IDs and attempts before commit.
+      The notes allow the kept archives as long as the three runs are still latest. All 69 kept shard reports
+      are attempt 1, per review-probes/fc4-evidence.py. The existing port projects completed nightlies to ID,
+      head and conclusion, and exposes the attempt and attempt-scoped jobs separately in
+      packages/arc-framework/src/scripts/portability-verdict.ts:216–225. The upload names include the attempt
+      at .github/actions/full-portability-shard/action.yml:64–71. The Windows candidate-lineage operational-only
+      commit case passed in 48028489830, failed ordinarily in 48270535003, and timed out in 48514273673.
+    rationale: >-
+      The cause is leaving the archives used for selection unbound to the attempt coordinates being rechecked.
+      If a kept run reruns before selection begins, both metadata reads can see the same new attempt while the
+      selector uses the older kept reports. A different last non-limit result changes list membership. Record the
+      selected run and attempt coordinates, and stop on a mismatch or missing latest shard evidence. Each selection
+      pays metadata and job-history reads. Observable movement costs one reselection or a wait. No reruns appear in
+      the supplied sample. A newer completion or rerun can still land after the last observation and before commit.
+      The loss is stale membership, its frequency is unmeasured, and a selection cutoff bound to the commit or
+      scheduling coordination would close that window.
+    fails: Closure and propagation of F3 and completeness of the first-list input under spec § 7.
+
+  - title: Proving-run removals can still carry a superseded pass across approval
+    severity: major
+    locus: review-input/notes-after.md § Fix evidence steps 2–4 and review-input/tasks-after.md Task 5.7.b
+    evidence: >-
+      Notes step 3 removes the claim that landing catches a wrong removal. It still reads a last-attempt pass
+      before task approval and gives the raised-limit path a pass rule without a later attempt check.
+      .arc/system/rules/DEV-RULES.ARC.md:82–87 requires approval before the commit.
+      .github/workflows/ci.yml:1058–1064 keys named-file artifacts by shard and run attempt.
+      review-probes/fc4-evidence.py finds the Windows store-ref-follow-copy-answers transferred/confirmed case
+      with an ordinary assertion in 48270535003 and only STACK_TRACE_ERROR in 48514273673. Task 2.3 can accept
+      that latter error on a case with no entry.
+    rationale: >-
+      The cause is carrying the last-attempt report across the approval wait without refreshing the observation.
+      A rerun can supersede it before the removal is committed. Apply the same run-head, shard-attempt and positive
+      report check to both proving paths, and repeat it at the removal boundary. An observable change or incomplete
+      attempt costs a wait and a fresh proof read. The routine cost is a metadata read per proving run at the boundary,
+      and proving-run rerun frequency is unmeasured. The final read-to-commit window can still admit a stale removal.
+      Its frequency is unmeasured, and binding removals to an accepted immutable proof coordinate or preventing
+      reruns through commit would close it.
+    fails: Closure of F4 and completeness of the positive removal evidence in spec § 2.
+
+  - title: The deadline rejection is required to retain execa fields that can arrive later
+    severity: major
+    locus: review-input/tasks-after.md Tasks 1.2 and 1.3.c, and review-input/spec-after.md § 4
+    evidence: >-
+      Task 1.3.c now requires a typed rejection at the limit and says the class keeps the execa result's fields.
+      review-input/execa/lib/resolve/wait-subprocess.js:83–125 waits for the exit and streams even after its timeout
+      branch wins. review-input/execa/lib/methods/main-async.js:168–225 and review-input/execa/lib/return/result.js:61–128
+      derive the fields from the settled exit, termination reason and buffered streams. review-probes/fc4-process.mjs
+      ran the copied timeout, exit and force-kill functions. One child exited at 16 ms, got execa's timeout flag at
+      231 ms, and drained at 696 ms. Another reached the deadline at 231 ms and reported its forceful SIGKILL at
+      512 ms. packages/arc-framework/__tests__/integration/native-hook-commit.test.ts:30–45 requires timedOut,
+      stderr and durationMs for its timeout, and separately asserts native signal diagnostics.
+    rationale: >-
+      The cause is prescribing the final transport result as the deadline error interface. Waiting for the result
+      defeats bounded settlement. Taking a snapshot at the deadline cannot preserve the eventual signal, exit
+      code or later output. Specify the deadline diagnostics the caller reads and preserve the ordinary signal
+      rejection. Exercise the diagnostics and bounded settlement together where a real deadline fires before
+      the result can settle.
+    fails: New failure at the F2 and F8 interface, and behavioral grounding against Success Criterion 2.
+
+  - title: The store-writer task still prescribes rejection for an early exit
+    severity: major
+    locus: review-input/tasks-after.md Task 1.3.a, first-terminal-reason rule and early-exit proof
+    evidence: >-
+      Spec § 4 now preserves the ordinary result of an exit before the limit. Task 1.3.a still calls an exit
+      a rejection reason and requires an early exit to reject. In packages/arc-framework/__tests__/helpers/store/ref-process.ts:27–35,
+      startRefWriter resolves result with the parsed report on exit zero. In helpers/store/projection-process.ts:35–40,93,
+      startProjectionWriter resolves close after an acknowledged clean exit. The integration/store-ref-processes.test.ts:66–79
+      assertions consume the successful ref-writer reports, and helpers/store/projection-persist-burst.ts:49 awaits
+      the projection writers' successful closes.
+    rationale: >-
+      The cause is leaving the writer's task and test under the old rejection language when the spec moved to
+      settlement. Distinguish an early failed exit from a clean exit with a valid report or close acknowledgment.
+      An implementation following the unqualified early-exit test could turn working writer calls into failures.
+    fails: Propagation of F2 and compatibility with the writer callers under Success Criterion 2.
+
+  - title: The error table misses coverage that matches only a later error
+    severity: major
+    locus: review-input/tasks-after.md Task 2.3, replacement error table
+    evidence: >-
+      The replacement table lists text covering neither error, only the first, or both. Spec § 2 matches each error
+      independently and § 4 requires each red error in the summary. The 48514273673 Windows shard 6 report for
+      publication-spine.e2e has an ordinary assertion followed by an ordinary prepared-copy removal error.
+      review-probes/fc4-coverage.mjs demonstrates that a matcher which discards later matches whenever the first error
+      is uncovered agrees with the specified table and the two-entry proof, yet reports a covered later error as red.
+    rationale: >-
+      The cause is omitting the asymmetric text-coverage row. A later-only entry should leave the first error
+      red and cover the second. The run is red either way, so check the exact uncovered error and covered count.
+    fails: Completeness of the replacement classification proof under F5 and Goal 2.
+
+  - title: The store routing exception leaves the product capture's runner undefined
+    severity: major
+    locus: review-input/spec-after.md § 8, Per-file Errands and Who runs them
+    evidence: >-
+      Section 8 assigns a set whose fix changes concurrent store writes to guidance.ARC. The same section
+      sends any product defect to a separate capture, moves its list entries there, and limits the file-set
+      Errand to test changes. Task 5.2 and the notes put the lock refusals in the per-file queue. Run 48270535003
+      records both store-ref-push-listing lock-refusal cases. In
+      packages/arc-framework/__tests__/integration/store-ref-push-listing.test.ts:36–77, the test injects its own
+      lock budgets and coordinates a push with a batch writer. Product code in
+      packages/arc-framework/src/lib/store/ref/push.ts:104–138 handles publication and retries independently.
+    rationale: >-
+      The cause is assigning the file set by a fix that then moves to a different work item. If diagnosis
+      identifies a production locking defect, sending the file set to guidance.ARC gives it any fixture work
+      left in the set. The production change now belongs to a separate capture whose runner § 8 never names.
+      Specify the handoff at diagnosis so the routing exception applies to the concurrent-write fix and the
+      product change stays in its own work item under Goal 4.
+    fails: New interface and ownership gap in D8 against Goal 4.
+
+  - title: The merge limit understates the remaining window and omits the recheck cost
+    severity: minor
+    locus: review-input/notes-after.md § Landing run, Which head
+    evidence: >-
+      The note correctly begins the residual window after the final attempt read, then describes it as inside
+      the merge call and gives only the cost of a whole-suite pair. The workflow invokes the command after that
+      read, and packages/arc-framework/src/scripts/integration/merge.ts:780–895 refreshes the target, checks
+      admission and releases the lock before mergePinned. Its provider request at merge-composition.ts:463–473
+      pins the head SHA and merge method. The measurement check stays outside ci_ok under Task 3.1.c and
+      .github/workflows/ci.yml:1466–1470.
+    rationale: >-
+      The cause is describing the final observation window by command invocation instead of host admission.
+      A rerun can start between the observation and command start as well as during the command.
+      Each invocation pays a metadata read, and observed attempt movement pays a wait and a full evidence read.
+      Landing rerun frequency is unmeasured. The stated loss and admission-bound route hold. This is a correction
+      for the plan and build because the rule already calls for a read on each invocation.
+    fails: Behavioral grounding and completeness of F1's stated limit and stop cost.
+
+  - title: The specification still counts two E2E timeout sites
+    severity: minor
+    locus: review-input/spec-after.md § 4, process-helper sites
+    evidence: >-
+      Spec § 4 refers to two in e2e/helpers.ts. Task 1.2.b names six public helpers there.
+      packages/arc-framework/__tests__/e2e/helpers.ts:201–245,251–327,344–399,413–439 shows their timeout paths,
+      through execFileAsync, runInAnchorShell or the helper's own spawn timer.
+    rationale: >-
+      The cause is a stale helper count carried in the revised rule. This is a correction for the plan and build.
+      The task's explicit six-site list already gives the implementation the proper scope.
+    fails: Behavioral grounding and propagation of the helper inventory under F2.
+
+withstood:
+  - The notes now require a fresh attempt read before each merge invocation, including the retry that can retain the same approved checkpoint. Task 5.8 points to that rule.
+  - The spec and controller task now key the earlier-exit decision to the child outcome. The process probe confirmed why the execFile killed flag alone gives the wrong result.
+  - The F5 table covers the round 3 ordinary-first, later-limit, text-free-entry case and requires the covered-failure classification.
+  - Task 5.6.c requires both removal errors in the task record and preserves the check that a first-root entry leaves the prepared-copy failure red. The copied Vitest failTask function expanded the probe's directly thrown aggregate into two ordered errors.
+
+verdict: Andrew, fix-check round 4 found incomplete list and removal evidence, conflicting helper instructions, and gaps in the classifier proof and store handoff. Independent runner at fold scope on 2e79aaaa37. No session files loaded.
