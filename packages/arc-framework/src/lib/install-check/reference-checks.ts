@@ -1,4 +1,4 @@
-/** Compare rendered references with the definitions carried by their package source. */
+/** compare rendered references with the definitions carried by their package source */
 
 import { fromMarkdown } from "mdast-util-from-markdown";
 import { gfmFromMarkdown } from "mdast-util-gfm";
@@ -28,7 +28,7 @@ function definitions(nodes: readonly MarkdownNode[]): Set<string> {
 
 function sourceDefinitions(content: string): Map<string, string> {
   const labels = new Map<string, string>();
-  // Copy the Markdown spelling. A normalized identifier can grow past the parser's label length limit.
+  // copy the Markdown spelling. a normalized identifier can grow past the parser's label length limit.
   fromMarkdown(content, {
     extensions: [gfm()],
     mdastExtensions: [gfmFromMarkdown(), {
@@ -43,13 +43,13 @@ function sourceDefinitions(content: string): Map<string, string> {
   return labels;
 }
 
-/** Parse an installed output and collect its link, image, and definition targets. */
+/** parse an installed output and collect its link, image, and definition targets */
 export function readInstallMarkdown(content: string, parseCache?: MarkdownParseCache): ParsedInstallMarkdown {
   const nodes = [...walk(parseAuditMarkdown(content, parseCache))];
   return { content, nodes, targets: nodes.flatMap((node) => "url" in node ? [node.url] : []) };
 }
 
-/** Report template tokens carried in link destinations and reference labels in the package text. */
+/** report template tokens carried in link destinations and reference labels in the package text */
 export function sourceTokenProblems(content: string): Omit<InstallCheckDiagnostic, "path">[] {
   const pattern = /\{\{\w+\}\}/gu;
   const tokens = [...new Set(content.match(pattern))];
@@ -77,7 +77,7 @@ export function sourceTokenProblems(content: string): Omit<InstallCheckDiagnosti
 }
 
 function tokenMarkerPrefix(content: string): string {
-  // Mark the opening braces without lengthening the label or mistaking decoded entities for substitutions.
+  // mark the opening braces without lengthening the label or mistaking decoded entities for substitutions
   for (let code = 0xf0000; code <= 0xffffd; code++) {
     const prefix = String.fromCodePoint(code);
     if (!content.includes(prefix)) return prefix;
@@ -88,8 +88,8 @@ function tokenMarkerPrefix(content: string): string {
 }
 
 function probeFullReferenceLabels(content: string, prefix: string): string[] {
-  // An undefined full reference can be split across several inline nodes or lines.
-  // Supply potential token-bearing labels and let the parser recognize full references.
+  // an undefined full reference can be split across several inline nodes or lines.
+  // supply potential token-bearing labels and let the parser recognize full references.
   const candidates = new Set<string>();
   for (const match of content.matchAll(/\[((?:\\[\s\S]|[^\][\\]){1,999})\]/gu)) {
     const label = match[1];
@@ -119,7 +119,7 @@ function labelTokenProblem(token: string): Omit<InstallCheckDiagnostic, "path"> 
   };
 }
 
-/** Find the usages that only resolve when a removed definition is put back. */
+/** find the usages that only resolve when a removed definition is put back */
 export function undefinedReferences(
   { content: body, nodes }: ParsedInstallMarkdown,
   sourceContent: string,
@@ -131,7 +131,7 @@ export function undefinedReferences(
 
   const placeholders = missing.map(([, label]) => `${label}: #`).join("\n");
   const augmented = [...walk(parseAuditMarkdown(`${body}\n\n${placeholders}`))];
-  // The parser discards a leading byte-order mark before assigning positions.
+  // the parser discards a leading byte-order mark before assigning positions
   const end = body.length - Number(body.startsWith("\uFEFF"));
   const appended = definitions(augmented.filter((node) => (node.position?.start.offset ?? -1) > end));
   if (missing.some(([identifier]) => !appended.has(identifier))) {
