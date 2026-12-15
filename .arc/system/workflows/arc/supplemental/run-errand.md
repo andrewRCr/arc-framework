@@ -587,10 +587,12 @@ When the current conversation has already agreed one exact next Errand, that nam
 run `arc errand open <slug> --from-inbox <personal|project>:<id> --json`. Add `--isolate` under the session's isolate
 posture. Consume the allocation as the new locus. Stop if the target is missing or ambiguous.
 
-Otherwise, offer only the exact queue head in `nextOffer`. On acceptance, confirm a branch-safe `<slug>` and run
-`arc errand open <slug> --from-inbox <nextOffer.key> --json` from `restorationCheckoutPath`, adding `--isolate` under
-the session's isolate posture. Consume the allocation as the new locus. On decline, return to the restoration checkout.
-If the destination is absent, resolve it through `arc locus` before continuing. Never substitute or reorder the queue.
+Otherwise, offer only the exact head of the Errand queue in `nextOffer`.
+
+On acceptance, derive and confirm a branch-safe `<slug>` and run `arc errand open <slug> --from-inbox <nextOffer.key> --json`
+from `restorationCheckoutPath`. Add `--isolate` under the session's isolate posture. Consume the allocation as the new locus.
+On decline, return to the restoration checkout. If the destination is absent, resolve it through `arc locus` before
+continuing. Never substitute or reorder the queue.
 
 **Post-leave merge.** If the merge lands after the session ends, the [finalize pass][finalize-pass] or next session
 re-enters through the identity's owning open or materialize driver, then invokes `arc errand close`. Exact replay is
