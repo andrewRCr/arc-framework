@@ -170,26 +170,26 @@ This unit's own design.
       merge, expected within a week of 2026-12-15; this unit's spec and step 1 do not wait for it.
     - A case whose result is unclear, or whose job ended without its report, is inconclusive: it runs once more
       before it is sized or routed.
-    - An unresolved case is not proven hung, since no source establishes that tenfold, or one run, settles it, and it
-      is not sized from that run. It goes with its logs, for investigation, as a hang under `ci-cross-platform-hardening`'s § 9: to that unit's inbound list while it is open,
-      to its per-file Errand queue after it lands, and to a personal capture that `project-manager.ARC` ranks after its
-      verification Errand closes. `local-vitest-related`'s 13 cases, which end at exactly 90 s on Windows every night
-      where macOS runs them in about 8 s, are the likely first; they stay here until that run.
-- **Every declared limit takes a class, except a limit a test checks** (Owner, 7:57 am CT 2026-12-09 for helpers;
-  2:33 pm CT 2026-12-15 for the rest). The build takes the inventory: the Vitest projects' `testTimeout` and
-  `hookTimeout` defaults, each case's and hook's own limit, and every helper's limit, constants and defaults alike (among
-  them `CALL_LIMIT`, `nestedRunLimit`, `runScript`'s and `runCli`'s `DEFAULT_TIMEOUT_MS`, `startRefWriter`'s 60 s
-  default, `ERRAND_TIMEOUT_MS` and `CASE_TIMEOUT_MS`). `runScript`'s 10 s ends some of the integrity script's cases
-  on Windows every night, where macOS takes about 3 s. `nestedRunLimit`'s Windows ×3 folds into the
-  derived factor.
-    - Inside a case, a helper has no limit of its own by default: the case's limit is the hang detector (Owner,
-      3:21 pm CT 2026-12-15), as Playwright's action and navigation limits default to none within the test's limit.
-      The helper passes the case's abort signal to its child (the test context's `signal`, which `@vitest/runner`
-      4.1.12 aborts when the case times out, through `abortIfTimeout`), so the child stops when the case's limit fires
-      and none outlives its case, and it reports which child it stopped. It reaches the signal at run time through
+    - An unresolved case is not proven hung, since no source establishes that tenfold, or one run, settles it, and it is
+      not sized from that run. It goes with its logs, for investigation, as a hang under `ci-cross-platform-hardening`'s
+      § 9: to that unit's inbound list while it is open, to its per-file Errand queue after it lands, and to a personal
+      capture that `project-manager.ARC` ranks after its verification Errand closes. `local-vitest-related`'s 13 cases,
+      which end at exactly 90 s on Windows every night where macOS runs them in about 8 s, are the likely first; they
+      stay here until that run.
+- **Every declared limit takes a class, except a limit a test checks** (Owner, 7:57 am CT 2026-12-09 for helpers; 2:33
+  pm CT 2026-12-15 for the rest). The build takes the inventory: the Vitest projects' `testTimeout` and `hookTimeout`
+  defaults, each case's and hook's own limit, and every helper's limit, constants and defaults alike (among them
+  `CALL_LIMIT`, `nestedRunLimit`, `runScript`'s and `runCli`'s `DEFAULT_TIMEOUT_MS`, `startRefWriter`'s 60 s default,
+  `ERRAND_TIMEOUT_MS` and `CASE_TIMEOUT_MS`). `runScript`'s 10 s ends some of the integrity script's cases on Windows
+  every night, where macOS takes about 3 s. `nestedRunLimit`'s Windows ×3 folds into the derived factor.
+    - Inside a case, a helper has no limit of its own by default: the case's limit is the hang detector (Owner, 3:21 pm
+      CT 2026-12-15), as Playwright's action and navigation limits default to none within the test's limit. The helper
+      passes the case's abort signal to its child (the test context's `signal`, which `@vitest/runner` 4.1.12 aborts
+      when the case times out, through `abortIfTimeout`), so the child stops when the case's limit fires and none
+      outlives its case, and it reports which child it stopped. It reaches the signal at run time through
       `getCurrentTest()`, whose task carries its context (`task.context.signal`), so its call sites do not change; the
-      suite declares no concurrent cases, under which the current case would be ambiguous. This also ends today's early stops of healthy
-      calls, such as `runScript`'s 10 s on the integrity script's Windows cases.
+      suite declares no concurrent cases, under which the current case would be ambiguous. This also ends today's early
+      stops of healthy calls, such as `runScript`'s 10 s on the integrity script's Windows cases.
     - A helper names a class at its call site only where it wants an earlier, named stop, or where no case runs: a
       suite-level hook, or a separate worker process, which the parent passes its class. Two limits that must keep
       their order, such as `race-worker.ts`'s 30 s barrier wait against `true-race.ts`'s 20 s ready wait, take named
