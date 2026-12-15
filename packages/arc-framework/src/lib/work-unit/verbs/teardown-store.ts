@@ -271,8 +271,25 @@ async function hasOrigin(ctx: Bound): Promise<boolean> {
   return remotes.stdout.split(/\s+/u).includes("origin");
 }
 async function advertisedTip(ctx: Bound, branch: string): Promise<string | null> {
-  const advertised = await ctx.exec("git", ["ls-remote", "origin", `refs/heads/${branch}`], { cwd: ctx.cwd });
-  return advertised.stdout.trim().split(/\s+/u)[0] || null;
+  const ref = `refs/heads/${branch}`;
+  const advertised = await ctx.exec("git", ["ls-remote", "origin", ref], { cwd: ctx.cwd });
+  // ls-remote matches the tail of each ref name, so a branch named archive/refs/heads/main also answers for main
+  const row = advertised.stdout.split(/\r?\n/u).map((line) => line.split("\t")).find(([, name]) => name === ref);
+  return row?.[0] || null;
+}
+async function pushesWhereItFetches(ctx: Bound): Promise<boolean> {
+  const fetchUrl = (await ctx.exec("git", ["remote", "get-url", "origin"], { cwd: ctx.cwd })).stdout.trim();
+  const pushUrls = (await ctx.exec("git", ["remote", "get-url", "--push", "--all", "origin"], { cwd: ctx.cwd })).stdout
+    .split(/\r?\n/u).filter((url) => url.length > 0);
+  return pushUrls.length === 1 && pushUrls[0] === fetchUrl;
+}
+/** why origin's advertised state does not bind the landing proof to where a deletion goes, or null when it does */
+async function unboundLanding(ctx: Bound): Promise<string | null> {
+  // a pushurl or pushInsteadOf sends the deletion to another repository, whose branch can hold the same tip the lease expects
+  if (!await pushesWhereItFetches(ctx)) return "origin pushes somewhere other than it fetches, so its landing where the deletion would go is unproven; delete it there once it has landed";
+  // a fetch can exit cleanly without moving its tracking ref, and a linked checkout can fetch from another origin than this one
+  if (await advertisedTip(ctx, ctx.baseBranch) !== ctx.baseOid) return `origin advertises a different ${ctx.baseBranch} from the base its landing was proved against; retry teardown`;
+  return null;
 }
 
 function selectRetiringLinks(evidence: StoreRetirementEvidence, repository: string | undefined, notices: string[]) {
@@ -306,9 +323,9 @@ async function reapRetiringRemote(ctx: Bound, branch: string, landed: boolean, l
   }
   const advertised = await advertisedTip(ctx, branch);
   if (advertised === null) return { deleted: false, keepTracking: false };
-  // a fetch can exit cleanly without moving its tracking ref, and a linked checkout can fetch from another origin than this one
-  if (ctx.evidence.rule === "landed" && await advertisedTip(ctx, ctx.baseBranch) !== ctx.baseOid) {
-    ctx.notices.push(`Kept origin/${branch}: origin advertises a different ${ctx.baseBranch} from the base its landing was proved against; retry teardown.`);
+  const unbound = ctx.evidence.rule === "landed" ? await unboundLanding(ctx) : null;
+  if (unbound !== null) {
+    ctx.notices.push(`Kept origin/${branch}: ${unbound}.`);
     return { deleted: false, keepTracking: true };
   }
   const safe = ctx.evidence.rule === "discard" ? localHead !== null && await isContainedIn(ctx.exec, advertised, localHead)
