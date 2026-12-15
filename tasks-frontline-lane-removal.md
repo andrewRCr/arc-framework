@@ -529,8 +529,13 @@ plan decisions.
 - _Goal:_ The segment's exit criterion holds on this head, shown by the whole-review tests, `arc check segment` and
   the unknown command.
 
-    - Request `arc check segment`; run the Phase 3 whole-review tests and `arc review frontline`; list the lane-named
-      files left under `packages/arc-framework/src` and `__tests__`.
+- _Outcome:_ Holds at `18a5e6dd11`. The four whole-review cases pass, `arc review frontline` is an unknown command, and
+  the only lane-named module under `src` is `stored-frontline.ts`; the lane-named tests left are the stored readers'
+  (`stored-frontline` under outcome, evidence and decision, the fixture pin, the stored result reader), the shared
+  error's (`review-frontline-refusal`, `review-terminal-attempt-frontline`, `review-frontline-native-response`), and the
+  `stored-frontline/` fixtures. The first segment request failed on three type-narrowing lint findings, a
+  `type-authority` check and the core vocabulary scan, cleared in four fixes captured under 5.3.d, 5.4, 5.5 and 5.6.b;
+  it then passed.
 
 ## **Phase 6:** Shipped content and this repository's files
 
