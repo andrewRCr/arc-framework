@@ -2242,6 +2242,49 @@ named in the bounds table as not kept.
 - The Linux leg failed on the ten-file fan-out alone, as in every run since 1.5.a (A1, Task 6.R). macOS and Windows
   passed, and every timed command sample passed its checks on all three.
 
+### Phase 4's measurements (2026-12-14)
+
+Session start whole, its pull included, at `19560820a9`, pushed as Phase 4's close.
+
+**Counts:** the counts file on a Linux runner, five runs a case. Every case's five runs agreed and its evidence passed,
+and no key repeated in one session. Session start now starts as many Git processes at both sizes:
+
+| Command                            | Size  | Starts | Decodes | Metadata parses | Content parses |
+| ---------------------------------- | ----- | -----: | ------: | --------------: | -------------: |
+| `arc agenda session-init --json`   | small |    109 |     616 |             224 |            258 |
+| `arc agenda session-init --json`   | large |    109 |  16,216 |           8,024 |          2,358 |
+| `arc status --session-init --json` | small |    107 |     549 |             207 |            255 |
+| `arc status --session-init --json` | large |    107 |  15,849 |           8,007 |          2,355 |
+
+- Against Phase 3, at 263 and 261 starts at the small size and eight more at the large: the user-reference probe gone
+  from the unit's checkout, one worktree listing for `holders`' callers, and no lock or listing for each equal ref in
+  the pull. Every other command's counts are as in Phase 3.
+
+**The primary checkout.** On the small fixture, `arc status --session-init --json` in the primary reports the seeded
+stale personal reference, the working memory's mention of `timing-former-backlog-0000` (`review-rename`), and offers
+`arc user reconcile-references`; in the unit's checkout the envelope carries no user-reference slot. Both exit 0.
+
+**Hosted medians,** CI run `49449805878` at `19560820a9` (`portability_timing_only`): 11 samples on the small store.
+
+| Median (ms)                           |     Linux | Linux, Phase 3 |         macOS |       Windows |
+| ------------------------------------- | --------: | -------------: | ------------: | ------------: |
+| Ten-file fan-out (bound)              | 936 (750) |          1,344 | 2,027 (2,800) | 6,531 (6,000) |
+| One-file fan-out                      |       495 |            827 |           975 |         3,056 |
+| `arc agenda session-init --json`      |     1,464 |          2,365 |         2,608 |         7,499 |
+| `arc status --session-init --json`    |     1,413 |          2,220 |         2,422 |         7,212 |
+| `arc status --session-handoff --json` |       763 |            732 |           954 |         2,494 |
+| `arc status --json`                   |       529 |            498 |           625 |         1,415 |
+| `arc status --project --json`         |       608 |            583 |           698 |         1,620 |
+| `arc locus`                           |       649 |            606 |           805 |         1,822 |
+| `arc inbox personal`                  |       360 |            353 |           594 |         1,119 |
+| `arc inbox timing-active-0000`        |       388 |            371 |           461 |         1,166 |
+| `arc inbox project`                   |       368 |            358 |           553 |         1,122 |
+
+- On hosted Linux both session-start commands are within their 2 s bar, at 1.46 and 1.41 s.
+- The Linux leg failed on the ten-file fan-out alone and the Windows leg on it alone, at 6,531 ms against 6,000, as
+  Windows did in two of the first run's three (A1, Task 6.R). macOS passed, and every timed command sample passed its
+  checks on all three.
+
 ## A1 — The fan-out's bound (2026-12-11)
 
 **Finding.** Tasks 1.5.a and 1.6 fail the timing file on a ten-file fan-out median over `tenFileFanOut` and run it on
