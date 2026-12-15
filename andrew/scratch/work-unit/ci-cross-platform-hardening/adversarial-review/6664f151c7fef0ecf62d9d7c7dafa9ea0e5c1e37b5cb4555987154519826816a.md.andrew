@@ -1,0 +1,72 @@
+findings:
+  - title: "Verification can reuse a superseded landing result at the same head"
+    severity: major
+    locus: "Tasks 5.8 and 6.1, notes § Reading a hosted run and § Landing run, spec § 1"
+    evidence: >-
+      review-input/notes-after.md:46–49 limits the latest-attempt reread to list edits and merge actions. Lines 108–114 let verification reuse the Phase 5 result when the head matches and explicitly apply the reread to integration. packages/arc-framework/src/scripts/portability-verdict.ts:17–25,216–222 exposes the head and attempt independently. Task 2.2 makes a missing record on a rerun shard's last attempt red. .arc/system/workflows/arc/design-unit-lifecycle/verify-design-unit.md:96–105,126–138 requires the criterion decision before attestation.
+    rationale: >-
+      The cause is adding verification as an evidence consumer without carrying over the refresh rule. A rerun can start or finish at the same SHA between Phase 5 and the criteria walk. Verification can then mark the criterion met while the latest attempt is unfinished or red. Refresh the attempt before marking it met and hold while a newer attempt is unfinished. This costs a metadata read at verification and a wait or evidence read when a rerun occurs. Rerun frequency is unknown for landing runs.
+    fails: "Propagation and completeness of the corrected landing rule and the fail-closed grading bar."
+
+  - title: "The spec and task list prescribe different runs after verification"
+    severity: major
+    locus: "Spec § 1, Task 5.8, and notes § Landing run"
+    evidence: >-
+      review-input/spec-after.md:100–102 requires another run at every later commit and specifically names adding and removing the spec copy. review-input/tasks-after.md:586–587 places the new run at the head that merges. review-input/notes-after.md:108–116 describes one extra run after integration's last push. .arc/system/arc-config.yml:309 enables spec tracking. verify-design-unit.md:182–201 commits the export, and integrate-design-unit.md:417–431 commits its removal separately before merge.
+    rationale: >-
+      The cause is a per-commit requirement in the spec and a final-head requirement in the execution instructions. On the normal export-and-removal path, following the notes yields one dispatch while following the spec yields two. Align the trigger and cost across the spec, task and notes.
+    fails: "Closure and propagation of the approved later-head rule."
+
+  - title: "Ordinary gate trials can clean up before controller shutdown"
+    severity: major
+    locus: "Tasks 1.2 and 1.3.c, runGateChild and its ordinary fixture callers"
+    evidence: >-
+      packages/arc-framework/__tests__/helpers/gate-qualification/run.ts:26–44 waits for execa with SIGTERM and a ten-second escalation interval, then persists output and the sample. The controller writes a checkpoint on SIGTERM in child.ts:45–59. packages/arc-framework/__tests__/integration/gate-qualification.test.ts:56–95,97–119 removes fixture directories in finally after awaiting ordinary calls. Task 1.2 requires deadline settlement by default, while Task 1.3.c preserves shutdown-time settlement for the stalled trial. review-probes/deadline.mjs reproduced an ENOENT checkpoint write when cleanup followed the deadline notification.
+    rationale: >-
+      The cause is treating a timeout notification as the end of fixture ownership for callers that do not request a sample. Their cleanup can remove the checkout or output directory while the controller is writing or cancelling work. Preserve the completion boundary for cleanup on ordinary timeouts and prove that the timeout still reaches Vitest as TestTimeLimitError.
+    fails: "New failure and propagation of the shutdown contract across callers."
+
+  - title: "The parentage proof can pass with incorrect writer links"
+    severity: major
+    locus: "Task 1.1 record proof, Task 2.3 empty-error cases, and spec §§ 3–4"
+    evidence: >-
+      review-input/tasks-after.md:31–34 adds parentage to the schema. Lines 40–51 do not assert the writer's emitted links. Lines 204–206 use a failed child in the green case and a passing child in the red case. review-input/vitest-runner/dist/chunk-artifact.js:1055–1059,1747–1757,1845–1858 provides task IDs and actual owners. A probe of failTask and hasFailed produced identical flat names, states and errors for a listed top-level test named 'a b' beside an empty afterAll in suite 'a', and a listed test named 'b' failing inside suite 'a'. Both fixture trees include a passing child in 'a'.
+    rationale: >-
+      The cause is exercising the reader on supplied parentage without proving the writer's links where they determine the verdict. The child-only case must be green and the sibling case red. Use the colliding-name fixtures across the writer and reader, or assert the exact emitted links in the writer test and carry the same counterexample into the rule test.
+    fails: "Closure of the parentage finding across the writer and reader, and verification of spec § 4's child-only exception."
+
+  - title: "A skip on the last attempt leaves the summary's entry status undecided"
+    severity: major
+    locus: "Tasks 2.2–2.4 and spec § 4's entry reporting"
+    evidence: >-
+      Task 2.2 keeps all attempts and uses the shard's last attempt for coverage. Task 2.3 says a listed test skipped behind covered setup has no status and is unreported. Task 2.4 reports listed passes. Vitest's markTasksAsSkipped keeps the collected child in the record (review-input/vitest-runner/dist/chunk-artifact.js:3076–3086,3134–3140). The Windows reports for run 48514273673 contain nine setup-blocked pre-push skips on shard 12 and three install-script-policy skips on shard 7. packages/arc-framework/src/lib/portability-verdict/reports.ts:93–102 retains separate observations across attempts.
+    rationale: >-
+      The cause is leaving a per-entry summary undefined when attempts disagree. A listed test can pass on attempt one and be skipped behind covered setup on its rerun. One implementation reports the pass and another suppresses it, even though both keep every attempt's errors. Specify the status for that pair or label the observations by attempt so the historical pass cannot be read as a current pass.
+    fails: "Propagation of the skip rule through retries and the summary interface."
+
+  - title: "The proving-snapshot rule stops at shared fixes"
+    severity: major
+    locus: "Notes § Fix evidence steps 3–4 and spec §§ 2 and 8"
+    evidence: >-
+      review-input/notes-after.md:77–100 binds shared-fix removal and its raised-limit retry to the proving head and the shard's last attempt. review-input/spec-after.md:145–153,491–494 also requires named-file proof for follow-on Errands and leaves that rule unstated there. .github/workflows/ci.yml:1030–1064 uses the same named-file runner and attempt-stamped reports for those dispatches. packages/arc-framework/src/scripts/portability-verdict.ts:17–25,61–77,216–222 exposes the head and attempts in both cases.
+    rationale: >-
+      The cause is correcting the shared-fix procedure while leaving the queue's entry removals governed by the old proof rule. A per-file Errand can accept a pass from an earlier attempt after the shard skipped or failed the case on its rerun. Apply the same proving-head and final-attempt hold to both removal paths and their raised-limit retries. Rerun frequency is unknown for proving runs. The hold costs a current job and report lookup and a redispatch if the required evidence is missing.
+    fails: "Propagation and completeness of the entry-removal proof."
+
+  - title: "The writer task requires a verdict before the check exists"
+    severity: major
+    locus: "Task 1.1 logged-only close proof and Tasks 2.2–2.3"
+    evidence: >-
+      review-input/tasks-after.md:40–48 puts the logged-only close and red verdict assertion in Task 1.1's test-first writer integration test. Lines 158–216 introduce the check in Phase 2. packages/arc-framework/src/lib/vitest-closing.ts:14–30 sets exit status when close calls logger.error and resolves. packages/arc-framework/__tests__/unit/vitest-closing.test.ts:20–43 asserts output and exit status. .arc/system/workflows/arc/process-task-loop.md:48–56,168–179 requires the task's tests to pass and stops on a blocking dependency on another task.
+    rationale: >-
+      The cause is placing a cross-task assertion in the producer's earlier increment. Task 1.1 can prove that the record contains the diagnostic. Proving a red verdict there requires pulling the check forward or treating process status as the verdict. Keep the record assertion in Task 1.1 and assign the red verdict proof to the check increment using that record.
+    fails: "New ordering gap in the fix for the logged-only close proof."
+
+withstood:
+  - "Phase 5 can close on a branch-head run, and verification can use evidence at the head it verifies before the workflow creates the pull request. The original dependency on a future PR head is removed."
+  - "Task 5.1 preserves both npm migration contracts. The execa option and result builders confirmed that extendEnv false preserves the filtered install-policy environment and that the one-shot failure exposes exitCode with stderr."
+  - "In the single-attempt setup failure, Vitest retains the skipped descendants without recording a pass or test failure. The supplied Windows reports show this behavior."
+  - "The stalled trial's explicit timeout result retains its shutdown dependency. The trial reads its checkpoint and cancellation file after awaiting the sample."
+  - "The hook naming correction follows Vitest's attachment of beforeEach and afterEach failures to tests and beforeAll and afterAll failures to their enclosing task."
+
+verdict: "Andrew, the fix set leaves unresolved closure and propagation gaps at fold scope. Independent runner at 2e79aaaa37. No session files loaded or tracked files changed."
