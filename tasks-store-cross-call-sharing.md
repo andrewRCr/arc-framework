@@ -755,10 +755,10 @@ pass their bounds on Linux, macOS and Windows.
 - _Goal:_ The ten-file fan-out fails the timing run on a median over a bound measured on each platform the job runs,
   and the latency record states where Linux's bound sits against the bar's 750 ms (A1).
 
-    - Set the fan-out's bound on Linux, macOS and Windows from the medians 6.3.b's dispatch measures, in the table that
-      holds the commands' bounds, and have the timing file's fan-out case read it there. `tenFileFanOut` keeps the
-      bar's figures for the fan-out notice.
-    - Check that the ADR from 6.4 states Linux's measured bound beside the bar's 750 ms (§ 10).
+    - `storeLatencyBounds.tenFileFanOutMedianMs` holds the fan-out's bounds from run `49538292999`, a third over each
+      median: 1,897 ms on Linux, 2,850 on macOS and 8,860 on Windows. The fan-out case reads them through
+      `storeFanOutMedianBound` and fails on a platform with none; `tenFileFanOut` still sets the notice.
+    - ADR-047 states Linux's 1,897 ms beside the bar's 750 ms.
 
 ### `[ ]` **6.6 Fail the check with seeded regressions** — validate exit criterion at segment scope
 
