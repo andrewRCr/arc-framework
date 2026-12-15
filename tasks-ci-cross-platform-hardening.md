@@ -56,7 +56,7 @@ _Mode:_ `slice` through Phase 3 — closes on a branch whole-suite run read end 
 - _Note:_ `startRefWriter` reports its limit and drops a parse failure it already holds, and the projection writer's
   limit overwrites its first failure; the first terminal reason wins here.
 
-    - `[ ]` **1.3.a Move the ref and projection writers onto it**
+    - `[x]` **1.3.a Move the ref and projection writers onto it**
         - Both writers reject with `TestTimeLimitError` at their own limit and settle on their first terminal reason:
           an exit recorded before the limit settles as it would without one, with its output still open included, and
           the ref writer's first malformed report and the projection writer's first failure outlast a later limit.
