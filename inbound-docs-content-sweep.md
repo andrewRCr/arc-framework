@@ -214,3 +214,18 @@
 
 - _Captured during:_ `adopter-install-authority`'s verification author check (2026-12-07, finding 13).
 
+### `[ ]` **Rewrite the review settings and methods pages for local review by default**
+- _Shapes:_ `§ Drift Items`
+- _Created:_ `2026-12-15`
+- _Id:_ `8bff136c`
+- _Routed from:_ personal (andrew) § Work Unit
+
+- _Observation:_ `docs/customization/configuration.md` documents `review.frontline_sources` and the developer key
+  `arc.frontlineSources` in its Review table, and `docs/customization/methods.md` lists the frontline review activity
+  in two tables. `local-review-default` removes the frontline lane and its settings and ships
+  `review.standard_sources: [delegated-agent]` as the default, with `[]` as the off value and hosted sources as an
+  opt-in. Both pages need that content when the sweep runs; a reader following them after the removal would set a
+  key that no longer exists.
+
+- _Captured during:_ `local-review-default` draft-design, design review pass 1, 2026-12-08.
+
