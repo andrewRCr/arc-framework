@@ -93,12 +93,11 @@ _Mode:_ `slice` through Phase 3 — closes on a branch whole-suite run read end 
     - `[ ]` **1.3.a Move the ref and projection writers onto it**
         - The ref writer (`helpers/store/ref-process.ts`), whose `ready` rejects with "Writer exited" after its limit
           today, including its limit before `READY`; the projection writer (`helpers/store/projection-process.ts`).
-        - Every promise a writer returns rejects with its first terminal reason: a failure the process showed before
-          the limit (an exit, a malformed report), otherwise the limit.
         - Build `test-first` (one behavior at a time):
             - the ref writer's limit before `READY`, and after it, rejects with `TestTimeLimitError`
             - the projection writer does the same at its limit
-            - an exit before the limit still rejects with the exit
+            - an exit before the limit settles as it would without one: a failed exit rejects with it, and a clean
+              one resolves as it does today
             - a malformed report followed by the limit rejects `ready` and `result` with the parse failure
             - the projection writer's later requests reject with its first failure, not a later limit
 
@@ -113,10 +112,11 @@ _Mode:_ `slice` through Phase 3 — closes on a branch whole-suite run read end 
         - Every other test helper or fixture that kills a process on a timer or passes a `timeout` option; move each
           onto the class and name the sites found in the completion note. An assertion that only mentions "timed out"
           stays a failure.
-        - An execa call with `reject: false` throws the class when its result reports `timedOut`, in place of the exit
-          code or raw result it returns or throws today: `helpers/focused-vitest-fixture.ts`,
-          `helpers/ci-build-fixture.ts`, `helpers/test-cost-native-fixture.ts`, `fixtures/checks/hook-manager.ts`. An
-          exit before the limit hands back that exit, as Task 1.2's Goal states.
+        - An execa call with `reject: false` throws the class at its limit, in place of the exit code or raw result it
+          returns or throws today: `helpers/focused-vitest-fixture.ts`, `helpers/ci-build-fixture.ts`,
+          `helpers/test-cost-native-fixture.ts`, `fixtures/checks/hook-manager.ts`. An exit before the limit hands back
+          that exit, as Task 1.2's Goal states. At `hook-manager.ts` the class carries the error output read before the
+          limit, which `integration/native-hook-commit.test.ts` asserts.
         - `runGateChild` (`helpers/gate-qualification/run.ts`) keeps returning its sample to the stalled-controller
           trial in `gate-qualification.test.ts`, which checks `processExit.timedOut`: that trial asks for the
           time-limit result.
@@ -188,19 +188,18 @@ records before any workflow runs it.
     - An error belongs to the entry for its platform, file, kind and name whose `text` it contains, in its message or
       along its `cause` chain; an entry without `text` covers every error its test records. A failed task with no
       recorded error and no failed child counts as one error with an empty message.
-    - Build `test-first` (one behavior at a time), each beside a listed failure:
-        - red: an unlisted test error; a failed test with no recorded error; an `afterAll` failing with no recorded
-          error after its tests pass
-        - red: a listed test whose error lacks the entry's `text`
-        - red: a listed test whose `text` covers its first error but not a later limit
-        - red: an unlisted test whose first error is ordinary and whose later error is a limit
+    - Build `test-first` (one behavior at a time), each beside a listed failure and each asserting the verdict and how
+      the case counts: a red error, a time-limit case, or a failure its entry covers:
+        - a test's errors as a table: a first error that is a limit or ordinary; a later error that is absent,
+          ordinary or a limit; and no entry, an entry without `text`, or one whose `text` covers neither error, either
+          one alone, or both
+        - red: a failed test with no recorded error; an `afterAll` failing with no recorded error after its tests pass
         - red: a suite error, and a file error, with no entry
         - red: a listed name two collected tests in one file share, named in the summary
         - red: an unhandled error, and a runner error, a passing run's failed lease release included
         - red: a missing last-attempt record, an unreadable one, a missing shard, and records disagreeing on `n`
         - red: an unlisted failure in an earlier attempt
-        - green: a failure whose first error is a limit, including one nested in a `cause` and one wrapped by
-          `.resolves`
+        - green: a first error that is a limit nested in a `cause`, and one wrapped by `.resolves`
         - green: two `text` entries on one test, covering its two errors
         - green and reported: each time-limit case, a hook's and one with no later error included; a listed case that
           passed; an unmatched entry; a gone entry
@@ -301,10 +300,9 @@ shard, and its check job reads them against the first list and posts the summary
     - `[ ]` **3.3.d Write and validate the list**
         - Write it through Task 2.1's validator and run its unit test. No nightly before this unit lands carries a
           record, so the list's first read through the check is the branch run in Task 3.5.
-        - Before the commit, read the three latest complete nightlies' run IDs and attempts again; a newer complete
-          nightly or a new attempt rebuilds the selection from the current three (Task 3.3.a), keeping the renames and
-          causes that still apply. A change after that read shows at Task 3.5's check, as a red error or a listed case
-          that passed.
+        - Before the commit, read the nightlies again as `notes-ci-cross-platform-hardening.md` § Reading a hosted run
+          says; a newer complete nightly or a new attempt rebuilds the selection from the current three (Task 3.3.a),
+          keeping the renames and causes that still apply.
 
 ### `[ ]` **3.4 Record what a nightly's result means — D9**
 
@@ -536,8 +534,8 @@ teardown hook at its time limit.
           `afterEach`), `candidate-lineage-suite`, `prepared-repository.test.ts`, `command-input-no-input.e2e` and
           `errand.e2e`, plus any the sweep finds.
         - Build `test-first` (one behavior at a time):
-            - two roots' removals fail, the prepared copy's second, and an entry whose `text` names only the first
-              root leaves the prepared copy's failure red
+            - two roots' removals fail, the prepared copy's second: the task's record holds two errors, each naming
+              its root, and an entry whose `text` names only the first root leaves the prepared copy's failure red
 
 ### `[ ]` **5.7 Land the whole-suite run at the head — D1**
 
@@ -547,9 +545,9 @@ teardown hook at its time limit.
 - **Additional Context:** `notes-ci-cross-platform-hardening.md` § Landing run
 
     - `[ ]` **5.7.a Dispatch and read the run**
-        - `gh workflow run ci.yml --ref <branch> -f run_full_portability_pair=true`, read through its check job. On
-          this run the two timing jobs are `ci.yml`'s `Portability timing (windows-latest)` and
-          `Portability timing (macos-latest)`.
+        - `gh workflow run ci.yml --ref <branch> -f run_full_portability_pair=true`, read through its check job as
+          `notes-ci-cross-platform-hardening.md` § Reading a hosted run says. On this run the two timing jobs are
+          `ci.yml`'s `Portability timing (windows-latest)` and `Portability timing (macos-latest)`.
 
     - `[ ]` **5.7.b Settle every red error and every shared-fix entry**
         - Join suite errors and a file's later errors from the record under § 6's rules (§ 7); extend a fix whose
@@ -573,8 +571,7 @@ teardown hook at its time limit.
   criterion met at the pull request's head.
 
 - _Note:_ Every later commit, the review copy that verification adds and integration removes included, takes a new
-  run at the head that merges, read before the merge is authorized; see `notes-ci-cross-platform-hardening.md`
-  § Landing run.
+  run at the head that merges, read as `notes-ci-cross-platform-hardening.md` § Landing run says.
 
     - The phase report names the run as Phase 5's platform feedback, in place of the named-file dispatch.
 
