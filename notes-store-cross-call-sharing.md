@@ -2580,3 +2580,58 @@ delta, and task-audit's grounding floor over 3.5.R; no independent pass, which t
 | 3.5.a and 3.5.b                       | Unaffected text: they remove the walk; 3.5.R lands with them          |
 | 3.6                                   | Unaffected text: it re-runs the counts and comparison, and closes A2  |
 | Phase 4                               | Unaffected: its pull is session start's own, before the session opens |
+
+## A3 — Session start at 2,000 units (2026-12-15)
+
+**Finding.** 6.3.b's dispatch (run `49538292999`, § Phase 6's hosted timings) put six commands over their bar at 2,000
+units on hosted Linux: `arc agenda session-init` at 6,925 ms and `arc status --session-init` at 6,487 against 2 s,
+`arc status --session-handoff` at 2,336 against 2 s, and `arc status`, `arc status --project` and `arc locus` at 1,900,
+2,473 and 2,172 against 1 s. The three `arc inbox` selectors stay within 1 s at 2,000 units, and every command holds its
+bar at 200. 6.3.b set each 2,000-unit bound from that run's median, and the counts block at both sizes as before.
+
+**Attribution** (§ 1.7).
+
+- **The four that do not pull.** Only the two session-start commands pull: the counts check requires the state pull's
+  evidence for those alone (`requireStatePull`). The misses of handoff, `arc status`, `arc status --project` and
+  `arc locus` are their reads, the part a persisted index reaches (`query-cache`; § Non-Goals ¶2, Alternative C).
+- **Session start, split.** With `session.remote_sync: disabled`, the two session-start commands still took 2.3 to 2.6 s
+  at 2,000 units on the m4 mini's Linux runner, and the pull added 3.4 s (§ Session start's pull share). Each part
+  misses 2 s by itself.
+- **The pull's own work.** On the desktop's WSL runner the pull took 5.0 s of 9.1. About 0.6 s is reads repeated inside
+  one pull, each archived unit's metadata parsed four times and each archive folder decoded twice. The rest is the
+  lifecycle checks, which visit every ended unit's archive folder and history on each pull (§ Where the pull's work
+  goes). No index of records reaches either, since the pull compares every current folder with every incoming one
+  before a session opens (`observeSyncEndedTwice`).
+
+**Superseded text** (§ Non-Goals ¶1, its last sentence, before A3):
+
+> A later persisted index validated against the store's tips is what holds the bar past the size this design reaches;
+> this design leaves it three seams (§ 2.1) and prepays nothing for it.
+
+**Decision** (approved 2026-12-15). The 2,000-unit bounds stay at what the hosted run measured, and the counts still
+block. The reads' part stays with the persisted index. The pull's own work, its repeated reads included, goes to
+`state-pull-scaling`, a planned unit in the state-storage cohort. Declined: removing the pull's repeated reads here,
+which would save about 0.4 s of the pull's 5.0 s on the desktop's WSL runner and about 50 ms at 200 units, change no
+pass or fail, and move the exact count rows 6.2 set.
+
+**Depth and review.** Depth `low`, a determinate record of a measured miss and where its parts go. `_Work:_ none`: 6.3.b
+set the bounds as planned, and 6.6's timing run closes A3. Spec-review's coherence and grounding slices ran over the
+delta; no independent pass, which the amendment procedure omits at `low`, and no revision tasks for task-audit.
+
+**Sweep.**
+
+| Element                         | Disposition                                                                      |
+| ------------------------------- | -------------------------------------------------------------------------------- |
+| § The bar, G1 and G2            | Unaffected: the bar holds at 200 units, and starts stay equal at both sizes      |
+| § Non-Goals ¶1                  | Amended line appended (A3)                                                       |
+| § Non-Goals ¶2                  | Unaffected: `query-cache` still takes the reads past about 250 to 300 live units |
+| § 1.7                           | Unaffected: it already separates the reads' part from the pull's                 |
+| § 2.1, the seams                | Unaffected: they serve the reads                                                 |
+| § 10, the latency ADR           | Unaffected text: what the larger store grows includes the six misses             |
+| § Alternatives & Rationale, C   | Folded: the index holds the commands' reads, not the pull's own work (A3)        |
+| § Alternatives & Rationale, D   | Unaffected: it speaks of the reads' cost                                         |
+| SC1, SC2 and SC6                | Unaffected                                                                       |
+| SC11                            | Unaffected text: this record is what it asks for                                 |
+| 6.3.b (done)                    | Unaffected: its 2,000-unit bounds are the measured ones A3 keeps                 |
+| 6.4                             | Unaffected text: its ADR records what the larger store grows                     |
+| 6.6                             | Unaffected text: it re-runs the timing job and closes A3                         |
