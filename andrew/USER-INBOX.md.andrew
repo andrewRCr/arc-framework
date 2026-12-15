@@ -4841,3 +4841,25 @@
 
 - _Captured during:_ Errand `entry-field-bullets`, deferred at its second fix check.
 
+### `[ ]` **Let a write to an entry list refuse only the malformed entries it adds or changes**
+- _WU_Target:_ `TBD`
+- _Created:_ `2026-12-15`
+- _Id:_ `6948e252`
+
+- _Observation:_ after Errand `malformed-entry-isolation`, a list holding one entry its grammar refuses stays
+  readable: listing, the projection, capture gates and session start keep every other entry and name that one. Every
+  write to the list is still refused, naming the entry, until it is repaired. The store parses the whole incoming
+  document before the write batch reads the stored version, so it cannot tell an entry the write adds or changes from
+  one already stored. A newer writer can still leave such an entry for older readers, as on 2026-12-15, and then
+  every route, removal and capture into that list waits on the repair.
+
+- _Approach:_ inside the write batch, where the stored version is known, compare the incoming document's refused
+  entries with the stored ones and refuse only those that are new or changed; keep stamping, the duplicate-Id check
+  and entry merge from rewriting a stored refused entry's bytes. The settlement side stays in `shared-inbox-model`'s
+  inbound `08b732bb`.
+
+- _Files:_ `lib/store/ref/prepare-content.ts`, `lib/store/ref/write.ts`, `lib/store/ref/write-merge.ts`,
+  `lib/store/concurrency/stamp.ts`, `lib/store/kinds/entry-list.ts`, and the inbox write paths that call `rowsInList`.
+
+- _Captured during:_ Errand `malformed-entry-isolation`, set aside at its opening (Owner, 3:34 pm CT 12-15).
+
