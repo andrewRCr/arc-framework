@@ -631,3 +631,26 @@
 - _Captured during:_ `naming-conventions`' integration checkpoint at #1511 (head `d48c250f89`), reported by
   `verification.NC`; the Owner, 11:26 am CT 2026-12-11, asked that it be captured if not already owned.
 
+### `[ ]` **Let a settled pre-publication boundary take a revised review scope before any review has run**
+- _Shapes:_ `§ Operator Selection Override`
+- _Created:_ `2026-12-15`
+- _Id:_ `d284f1f2`
+- _Routed from:_ personal (andrew) § Work Unit
+
+- _Observation:_ Once `arc review pre-publication <wu>` settles a Candidate at `candidate-publish-ready` with a
+  hosted-first reservation, re-invoking it with new `--lanes` is refused: "A settled Candidate boundary cannot replace
+  its saved author judgment." (`readAdvancedPrePublicationReentry`, `handlers/review-pre-publication-progress.ts`). The
+  revision was the Owner's override of a whole-target call to `standard.scopeMode: chunked` with `delegated-agent`
+  forced. No lane operation had been prepared or run, so no review evidence rested on the saved judgment, and the chunk
+  gate had just accepted the chunked selection (`scope-selected`). The refusal's remedy re-enters with plain
+  `arc review pre-publication <wu>`, which returns the settled boundary with the old judgment, so it cannot carry the
+  revision. What remained was moving the head to recompose the Candidate, or publishing and selecting source and scope
+  afterwards through `arc review status --source`; the second made the pull request public before the review the Owner
+  had chosen to run first.
+
+- _Approach:_ Decide when a settled boundary's caller-owned judgment (scope mode, source invocation) may be replaced,
+  at least while no lane operation has been admitted at the Candidate, and give the refusal a remedy that carries the
+  revised judgment, as a recovery-complete refusal requires.
+
+- _Captured during:_ `cutover-tracked-state-removal` Candidate preparation, 2026-12-07.
+
