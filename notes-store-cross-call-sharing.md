@@ -2414,10 +2414,10 @@ fixture:
 `session.remote_sync: disabled` appended to the checkout's config. Medians of 11 samples in ms, then the last sample's
 decodes, metadata parses and content parses:
 
-| Command                            | Units | Pull on | Pull off | Pull's part | Counts on              | Counts off            |
-| ---------------------------------- | ----: | ------: | -------: | ----------: | ---------------------- | --------------------- |
-| `arc agenda session-init --json`   |   200 |   1,081 |      611 |         470 | 616 / 224 / 258        | 466 / 169 / 208       |
-| `arc status --session-init --json` |   200 |   1,013 |      545 |         468 | 549 / 207 / 255        | 399 / 152 / 205       |
+| Command                            | Units | Pull on | Pull off | Pull's part | Counts on              | Counts off             |
+| ---------------------------------- | ----: | ------: | -------: | ----------: | ---------------------- | ---------------------- |
+| `arc agenda session-init --json`   |   200 |   1,081 |      611 |         470 | 616 / 224 / 258        | 466 / 169 / 208        |
+| `arc status --session-init --json` |   200 |   1,013 |      545 |         468 | 549 / 207 / 255        | 399 / 152 / 205        |
 | `arc agenda session-init --json`   | 2,000 |   5,948 |    2,558 |       3,390 | 16,216 / 8,024 / 2,358 | 10,066 / 1,669 / 2,008 |
 | `arc status --session-init --json` | 2,000 |   5,720 |    2,316 |       3,404 | 15,849 / 8,007 / 2,355 | 9,699 / 1,652 / 2,005  |
 
