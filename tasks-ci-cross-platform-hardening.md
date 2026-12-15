@@ -16,39 +16,12 @@ _Mode:_ `slice` through Phase 3 — closes on a branch whole-suite run read end 
 - _Goal:_ A `test:full` run given `ARC_PORTABILITY_RECORD` leaves, as its last act on every path, one record holding
   every test's, suite's and file's state and every error any level of the run threw; nothing it starts can write one.
 
-- _Note:_ `closeVitestController` logs a close error and sets the exit code without keeping it,
-  `checkVitestUnitLaunchFloor` runs before the close, and `executeVitestSelection`'s `afterClose` runs inside the
-  artifact lease, which `withTestArtifactOwnership` holds inside the admission. The write therefore wraps the whole of
-  `runLocalVitestTier`, discovery included. A `finally` that throws replaces the error in flight
-  (`withRenewableLease`'s release, `executeVitestSelection`'s close), so the runner records each error where it is
-  thrown, before such a `finally` runs.
-
-    - Read and unset `ARC_PORTABILITY_RECORD` in the runner `test:full` starts (`run-local-test-tier.ts` through
-      `runLocalVitestTier`, `src/lib/local-vitest-runner.ts`) before Vitest starts; keep everything it logs today.
-    - One module under `src/lib/` defines the record's schema and its file name in a shard's archive; the writer, the
-      check (Task 2.2), the shard action (Task 3.1.a) and `portability-verdict` (Task 3.2) all take them from it.
-    - Record shape per spec § 3: platform; shard `i` of `n` from `--shard=i/n`; every collected test (file, name, state)
-      and every suite's and file's state, each with its parent suite or file; each task's errors in recorded order
-      through `TestCase.result().errors`, `TestSuite.errors()` and `TestModule.errors()`; each error's `name` and
-      `message` and those along its `cause` chain.
-    - A test's name joins its ancestor titles and title with one space, as the JSON report's `fullName` does;
-      Vitest's `TestCase.fullName` joins them with `" > "` and would match no entry.
-    - Run errors taken by source, never the logger's whole output: `state.getUnhandledErrors()`, the diagnostics of
-      `checkVitestCompletion` and `checkVitestUnitLaunchFloor`, an error the controller's close throws or logs, and an
-      error any level throws, the lease's release and the admission included.
-    - Build `test-first` (one behavior at a time), in an integration test running fixture test files through
-      `executeVitestSelection`:
-        - a nested test's name joins its ancestor titles and title with one space
-        - each test's and suite's parent link, with a top-level test named "a b" beside a test "b" in suite "a"
-        - a test's error, with each error along its `cause` chain, and a `describe` block's hook error, each on its
-          own task
-        - a file-level `afterAll` error beside a file-level `afterEach` error, the latter held on its test
-        - an import failure, and an unhandled rejection
-        - a runner diagnostic, a close that throws, a passing run whose close only logs an error, held in the record, a
-          thrown run, and a discovery failure before `executeVitestSelection`
-        - a passing run whose lease release fails still writes a record holding that error
-        - a thrown run whose close also throws, and a thrown run whose lease release also fails, each record both errors
-        - a nested run a fixture test starts leaves no record
+- _Outcome:_ `src/lib/portability-record.ts` owns the record's schema, `parsePortabilityRecord`, its archive name
+  `full-portability-record.json`, `ARC_PORTABILITY_RECORD` and the writer. `runLocalVitestTier` takes the variable
+  before discovery and writes in its outermost `finally`. Each error is recorded where it is thrown: the lease and
+  admission take an error observer, and closing and the completion checks report their diagnostics by source. A
+  thrown value is recorded once as it crosses boundaries, while each failing release adds its own error. Vitest's
+  printer prefixes cause names in place with "Caused by: ", which the writer strips.
 
 ### `[ ]` **1.2 Hand back `TestTimeLimitError` from the process helpers — D9**
 
@@ -142,19 +115,10 @@ records before any workflow runs it.
 - _Goal:_ `packages/arc-framework/portability-known-failures.json` exists outside the published package, and its unit
   test fails on any list that does not parse, holds a malformed entry, is out of order, or repeats an entry.
 
-    - One JSON object with one array, `entries`, one entry per line, sorted by platform, file, kind, name and `text`;
-      it starts empty. Fields and constraints per spec § 2 (`platform`, `file`, `kind`, `name`, `cause`, optional
-      `text`); `text` is required for a capture's entry and every `suite` or `file` entry, and entries sharing a
-      task differ in `text`, each then required.
-    - Parse and validate in a module under `src/lib/` that the check reuses; the unit test reads the repository's
-      file. Confirm with `npm pack --dry-run --json --ignore-scripts --workspace @arc-framework/cli` that the file
-      stays out of the package.
-    - `cause` accepts `per-file`, an eight-hex capture ID, and, while this unit is open, the nine shared-fix slugs
-      of spec § 6.
     - _Retired in:_ Phase 5
-    - Build `test-first` (one behavior at a time):
-        - each malformed field, a missing required `text`, a wrong order and a repeated five-field entry each fail
-        - a well-formed list with several `text` entries on one test passes
+- _Outcome:_ `readKnownFailures` (`src/lib/portability-known-failures.ts`) returns the list's entries or every problem
+  by entry number, for the check to reuse; it sorts in code-unit order with an entry lacking `text` first, and a repeat
+  is the same five fields whatever the cause. The list starts empty, outside the packed tarball.
 
 ### `[ ]` **2.2 Read a run's attempts and records in `portability:check` — D9**
 
