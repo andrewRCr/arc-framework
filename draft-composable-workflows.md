@@ -10,7 +10,7 @@
   into the body (§ Buffer dispositions maps every item); the design re-centered on the session-agenda model
   after `compaction-recovery` shipped the `loadSet` probe slice. Relocated from `principle-anchored-core`
   to `agent-context-optimization` the same session (in ADR-020 spirit; mechanically this cohort's
-  deliverable) — see `cohort-agent-context-optimization.md` for the layers model and sequencing.
+  deliverable) — see `cohort-instruction-discipline.md` for the layers model and sequencing.
 
 ---
 
@@ -39,7 +39,7 @@ any always-read core** — new behavior lands as CLI slots and fragments, never 
 
 ## Design center
 
-The governing test (cohort thesis, held in `cohort-agent-context-optimization.md`): every line an agent
+The governing test (cohort thesis, held in `cohort-instruction-discipline.md`): every line an agent
 reads at runtime either changes behavior this session or is the bounded cost of discovering it doesn't.
 The corollary chain: if the CLI can compute it, the CLI computes it; if the CLI computed it, no document
 restates it; if it's conditional, it doesn't load until true.
@@ -401,7 +401,7 @@ this map records that nothing dropped silently:
   archive sweep (`archive.preserve`). Both sit squarely under the binding-time rule — config-static, so
   install-time unless the axes multiply; if session-init is agenda-compiled by then, the compiler carries the
   gate. Its install-time surface (the `01_verify-and-configure` guided walkthrough) is out of this WU's scope.
-- **`cohort-agent-context-optimization.md`** — layers model, keystone sequencing, cohort rename decision.
+- **`cohort-instruction-discipline.md`** — layers model, keystone sequencing, cohort rename decision.
   Siblings: `draft-loadset-composition.md` (loop canon = D1/D2 instance, designed jointly; load-set policy
   stays its domain), `draft-handoff-optimization.md` (lightweight paths consume D3; CLI items independent),
   `draft-instruction-optimization.md` (its Pillar 4 is subsumed by D3; it applies D1 across the remaining

@@ -490,7 +490,7 @@
 
 - _Routed from:_ `USER-INBOX § Work Unit`, housekeep drain (2026-10-31).
 
-  `cohort-agent-context-optimization.md` § Sequencing.
+  `cohort-instruction-discipline.md` § Sequencing.
 
 - _Observation:_ the Owner moved the session-init overhaul into Gate B (`RELEASE-GATES.md`, 2026-10-30) and carved it
   as its own work unit, `session-init-agenda`, started 2026-10-31 with `arc start --new` and now in draft-design. It

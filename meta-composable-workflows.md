@@ -4,7 +4,7 @@
 | ---------- | --------- | ---------- | --------- | ------------ |
 | `Planning` | `andrew`  | [none]     | `Heavy`   | `P2`         |
 
-- **Cohort:** `agent-context-optimization`
+- **Cohort:** `instruction-discipline`
 - **Depends On:** `work-organization-reform`
 
 - **Origin:** [internal]
@@ -18,6 +18,6 @@
 - **Next Action:** Continue grooming against the consolidated draft (2026-07-02 rewrite): settle the
   § Open questions — agenda schema shape, fragment granularity / directory layout, structural-budget
   enforcement — then spec. Cohort keystone: siblings consume D1 (contract shape) and D3 (agenda) once
-  settled; see `cohort-agent-context-optimization.md` § Sequencing.
+  settled; see `cohort-instruction-discipline.md` § Sequencing.
 
 ---
