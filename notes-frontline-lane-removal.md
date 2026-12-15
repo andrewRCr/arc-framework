@@ -325,7 +325,7 @@ stored reader.
 
   `handlers/review-pre-publication-replay.ts`, `scripts/review-gate/policy/pre-publication-replay.ts`
 
-**Tests** (121 files under `__tests__`):
+**Tests** (122 files under `__tests__`):
 
 - Stored readers and saved continuations (spec § 3, § 7), 65:
 
@@ -410,13 +410,14 @@ stored reader.
   `unit/scripts/review-gate/policy/routing-reason-facts.test.ts`,
   `unit/scripts/review-gate/policy/routing-totality.test.ts`
 
-- The shared error, 16:
+- The shared error, 17:
 
   `integration/attest-design-export-native.test.ts`, `integration/integration-landing-link-native.test.ts`,
   `integration/native-lineage-review.test.ts`, `integration/review-frontline-native-response.test.ts`,
   `integration/review-terminal-attempt-input.test.ts`, `integration/store-ref-review-root-repair-cli.test.ts`,
   `integration/store-ref-review-root-selection-snapshot.test.ts`, `integration/store-ref-review-root-selection.test.ts`,
-  `unit/handlers/review-frontline-refusal.test.ts`, `unit/handlers/review-terminal-attempt-frontline.test.ts`,
+  `unit/handlers/delivery-execution.test.ts`, `unit/handlers/review-frontline-refusal.test.ts`,
+  `unit/handlers/review-terminal-attempt-frontline.test.ts`,
   `unit/scripts/integration/checkpoint.test.ts`, `unit/scripts/integration/merge.test.ts`,
   `unit/scripts/review-gate/hosts/local/stored-result-reader-frontline.test.ts`,
   `unit/scripts/review-gate/lane-progress-history.test.ts`,
