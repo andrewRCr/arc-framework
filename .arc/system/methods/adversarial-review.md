@@ -650,7 +650,7 @@ for whether the implementation satisfies the spec.
 For standard review of a change governed by a spec, also supply the spec's scope boundary, which records what the work
 deliberately excludes. Errands and changes outside design units often have no spec scope boundary to supply.
 
-For those two rows only, a finding whose remedy would cross that boundary must say so plainly and ground the
+For standard review only, a finding whose remedy would cross that boundary must say so plainly and ground the
 crossing in behavior required for correctness, safety, or a stated goal. That the change could be more complete,
 more symmetric, or more defensive is not such a ground.
 
