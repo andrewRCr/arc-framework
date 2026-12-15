@@ -2160,6 +2160,69 @@ read its changed fixtures, 78 files, since the import graph of the store modules
 - That dispatch's Linux E2E shard 4 failed one case on its time limit, `candidate-lineage-settlement.e2e.test.ts` at
   30,106 ms, a shard that passed at the same head in `49370662423`. Its rerun, attempt 2, passed.
 
+### Phase 3's measurements (2026-12-14)
+
+Where each command stands once its reads share one session and decode, parse and resolve each thing once, at
+`db8428b1b1`, pushed as Phase 3's close.
+
+**Output.** Each measured command ran twice from that build and twice from `5e15d81d8d`, the last commit before Phase 2,
+on fresh copies of one small fixture, and the outputs were compared with checkout paths, dates and ages normalized.
+Nine of the ten cases print the same bytes from both builds. Long-idle `arc status --json` differs only in the random
+token in the names of its 24 aside copies, which differs as much between two runs of one build.
+
+**Counts,** at `db8428b1b1`: the counts file on a Linux runner, five runs a case. Every case's five runs agreed, and no
+decode key, metadata blob, or record content for one blob and kind or check repeated in one session, so no kind is
+named in the bounds table as not kept.
+
+| Command                               | Case      | Size  | Starts | Decodes | Metadata parses | Content parses |
+| ------------------------------------- | --------- | ----- | -----: | ------: | --------------: | -------------: |
+| `arc status --json`                   | long-idle | small |     98 |     500 |             689 |            184 |
+| `arc status --json`                   | long-idle | large |     98 |  12,500 |           8,189 |          1,684 |
+| `arc agenda session-init --json`      | caught-up | small |    263 |     618 |             225 |            260 |
+| `arc agenda session-init --json`      | caught-up | large |    271 |  16,218 |           8,025 |          2,360 |
+| `arc status --session-init --json`    | caught-up | small |    261 |     601 |             208 |            257 |
+| `arc status --session-init --json`    | caught-up | large |    269 |  16,201 |           8,008 |          2,357 |
+| `arc status --session-handoff --json` | caught-up | small |     42 |     185 |             162 |            158 |
+| `arc status --session-handoff --json` | caught-up | large |     42 |   6,185 |           1,662 |          1,658 |
+| `arc status --json`                   | caught-up | small |     14 |     151 |             152 |            150 |
+| `arc status --json`                   | caught-up | large |     14 |   6,151 |           1,652 |          1,650 |
+| `arc status --project --json`         | caught-up | small |     18 |     200 |             152 |            200 |
+| `arc status --project --json`         | caught-up | large |     18 |   5,000 |           1,652 |          2,000 |
+| `arc locus`                           | caught-up | small |     16 |     173 |             152 |            154 |
+| `arc locus`                           | caught-up | large |     16 |   6,173 |           1,652 |          1,654 |
+| `arc inbox personal`                  | caught-up | both  |     13 |       1 |               2 |              2 |
+| `arc inbox timing-active-0000`        | caught-up | small |     13 |       2 |             152 |              2 |
+| `arc inbox timing-active-0000`        | caught-up | large |     13 |   3,002 |           1,652 |              2 |
+| `arc inbox project`                   | caught-up | both  |     13 |       1 |               2 |              2 |
+
+- Each command that does not pull starts the same number of Git processes at both sizes, the long-idle case included.
+  Session start's eight more at the large size are the pull's lock on each incoming ref, which Phase 4 takes out.
+- These are session start's first counts at the large size: the first run measured it at the small size only.
+- Long-idle `arc status`' decodes at the large size rose from 11,003 to 12,500 while its other counts fell, with no key
+  decoded twice in a session; its row is set from these counts in Phase 6.
+
+**Hosted medians,** CI run `49429626244` at `db8428b1b1` (`portability_timing_only`): 11 samples on the small store.
+
+| Median (ms)                           | Linux (first run) |         macOS |       Windows |
+| ------------------------------------- | ----------------: | ------------: | ------------: |
+| Ten-file fan-out (bound)              |     1,344 (750)   | 1,415 (2,800) | 4,982 (6,000) |
+| One-file fan-out                      |       827         |           736 |         2,333 |
+| `arc agenda session-init --json`      |     2,365 (8,728) |         3,468 |        12,606 |
+| `arc status --session-init --json`    |     2,220 (9,512) |         3,372 |        12,777 |
+| `arc status --session-handoff --json` |       732 (1,864) |           676 |         1,830 |
+| `arc status --json`                   |       498 (729)   |           446 |         1,058 |
+| `arc status --project --json`         |       583 (3,662) |           494 |         1,223 |
+| `arc locus`                           |       606 (1,652) |           564 |         1,356 |
+| `arc inbox personal`                  |       353 (499)   |           313 |           857 |
+| `arc inbox timing-active-0000`        |       371 (506)   |           321 |           895 |
+| `arc inbox project`                   |       358 (488)   |           302 |           845 |
+
+- On hosted Linux every command that does not pull is within its bar: handoff at 0.73 s (bar 2 s), and `arc status`,
+  `arc status --project`, `arc locus` and each `arc inbox` between 0.35 and 0.61 s (bar 1 s).
+- Session start, which pulls, is at 2.37 and 2.22 s against its 2 s bar, the bar Phase 4 closes on.
+- The Linux leg failed on the ten-file fan-out alone, as in every run since 1.5.a (A1, Task 6.R). macOS and Windows
+  passed, and the commands ran on Windows for the first time in this file, every sample passing its checks.
+
 ## A1 — The fan-out's bound (2026-12-11)
 
 **Finding.** Tasks 1.5.a and 1.6 fail the timing file on a ten-file fan-out median over `tenFileFanOut` and run it on
