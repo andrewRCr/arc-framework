@@ -286,6 +286,8 @@ publication, the checkpoint and the merge, beside the Candidate checks Phase 4 r
               the bullet and checkbox, computed here
             - each criterion's mark, evidence pointer and named deviation, or none, are recorded beside its identity,
               since the digest leaves out the checkbox and `[x]` marks a planned result and a deviation alike
+            - a launch at a head holding a fix made after publication records whether that fix changes a shipped
+              outcome or adds a deferral, as its ask answered
             - marks re-made at a new head with unchanged text leave a new launch
             - a later launch takes its head from a sizing at that head and holds the marks as they stand; a moved head
               refuses it with sizing again as the remedy, and re-marking is owed only where D1.13 calls for it; a
@@ -440,9 +442,10 @@ publication, the checkpoint and the merge, beside the Candidate checks Phase 4 r
             - the witness carries the repository, the pull request, the head and the event; a run dispatched with a
               diagnostic input never counts, even at the head where the pull request's own run is missing
             - a clean base move keeps the earlier run, as `testMergeLagsOnlyTheBase` admits today
-            - an Errand's merge ask and `arc errand merge` read the checks the same way, where today
-              `observeRequiredChecks` reports an empty set as `not-required` (`aggregateChecks`) and `errand-merge.ts`
-              proceeds; tested through `arc errand merge` with no run, a diagnostic run alone and the head's own run
+            - an Errand reads the checks the same way at its merge ask (`arc review status`, `status-composition.ts`),
+              in its waiter (`arc review checks await`) and in `arc errand merge`, each of which today takes an empty
+              set as `not-required` (`aggregateChecks`); tested in that order with no run, a diagnostic run alone and
+              the head's own run
         - Settle which run the checkpoint accepts as the host's witness, the event, the pull request and the head it
           observes, and record it in the task's outcome.
         - Where `host-policy-evidence` has landed first, take the rollup and host-policy reads in its shape.
@@ -488,6 +491,9 @@ are still in place.
             - no look is pending at any head, and no additional-pass decision is unconsumed
             - a pending look whose head the change moved off is retired by the CLI and named in the next ask, and its
               read is owed again where the comparison calls for one
+            - so is a local result recorded at a head that moved before its last head check: its findings are not
+              taken in, as today (`reduceLocal` returns `prepare-current-target` before reading them), and closure
+              does not wait on them
             - retiring ends a local dispatch, and a hosted request whether reserved, acknowledged or ambiguous in
               delivery, and refuses its late result; Tasks 4.2.b and 4.4 end looks the same way
             - a retained earlier attempt does not settle a lane by itself (`projectHostedReservationDischarge`)
@@ -623,9 +629,13 @@ are still in place.
         - closure reads it at publication and the merge; where the pass can run only on the pull request, the merge
           refuses and publication does not
         - a head moving while the pass runs makes its read stale and the pass runs again
-        - a stale result already recorded (`stale-target` with `receiptRecorded: true` from `arc review local attest`)
-          is a completed look at the old head whose findings are disposed as any look's, and it does not discharge the
-          hold; tested on both stale branches and with a resume after the write
+        - a local result discharges the hold only once confirmed at its head after its receipt is written: the CLI
+          records the confirmation, a new choice in `review/decision`, from the attest's last head check
+          (`confirmTarget` after `publishAttestReceipt`) or from a replay at an unmoved head; a hosted completion is
+          confirmed by its sealed observations (Task 2.5.b)
+        - a stale result already recorded (`stale-target` with `receiptRecorded: true`) is retired as Task 3.1.a
+          retires a look at an old head and discharges nothing; tested on both stale branches, a restart before the
+          last check at an unmoved head and at a moved one, and a head moved after a confirmed result
         - the held decision is named in the launch that runs its pass; only a complete pass concluded at the head then
           current under that launch, or a stop naming it, discharges it, never a fix's read, a refused hosted
           completion, a stale attempt or a cancelled dispatch
@@ -992,6 +1002,7 @@ with the CLI carrying every step between asks.
               calls for one
             - where it offers an accepted stop, the base that stop takes and what the fixes would otherwise trigger
             - each local review cancelled before a result
+            - after publication, whether each fix changes a shipped outcome or adds a deferral
             - the disclosure line of each local code read in the look, and any run refused because its evaluator
               received the author's reasoning, to accept or rerun; a criteria read and a hosted read show none
             - after an amendment at a fixed head, what the code pass was actually given, never that a hosted reviewer
@@ -1260,10 +1271,10 @@ continuation, session start follows the split, and the asks read what they show 
     - `[ ]` **6.3.b Completion content on a deviation only**
         - Build `test-first` (one behavior at a time):
             - `missing-completion-notes` (`readiness-artifact-facts.ts`) is reported only when the unit's last launch
-              records a deviation, a supersession or a deferral, a re-marking after a fix made after publication
-              included, or a stop records such a fix as changing a shipped outcome or adding a deferral
-            - tested with the section missing for a walk naming a deviation, one met as planned, and a fix after
-              publication given with a stop, each read again on resume
+              records a deviation, a supersession or a deferral, or a launch or stop since publication records a fix
+              that changes a shipped outcome or adds a deferral
+            - tested with the section missing for a walk naming a deviation, one met as planned, a fix after
+              publication with every criterion met as planned, and one given with a stop, each read again on resume
             - otherwise the archive composes from the criteria marks and the pull request's description
             - the rule applies at both readiness callers (`lifecycleArtifactFacts`), and malformed content still
               refuses
@@ -1348,6 +1359,8 @@ continuation, session start follows the split, and the asks read what they show 
               run beside a hosted one, code review off, and no reader able to run
             - each covers a fix's read by the read-source rule, a criteria fix's read with code review off, and an
               outstanding additional pass; the criteria cases on an Errand are asserted absent
+            - a criteria fix approved with code review on, then code review turned off, still gets its criteria read,
+              and a layered design's criteria read records both parts, each through the assembled landing
             - a clean singleton with a tracked spec copy under `manual` interlocks counts release stops apart from
               review asks, its verification having changed no tracked file
             - a hosted-only singleton on which neither read finds anything asks twice, publication and merge
@@ -1380,9 +1393,9 @@ under 39,000 bytes.
     - `[ ]` **7.1.a The workflow to the publication ask**
         - First list the prose rechecks and stops in the texts it replaces, each classed as CLI-enforced (dropped; the
           verb's result governs), host-enforced (kept as the host's) or the Owner's authority (kept) (D2.12).
-        - The gates, the author's check on the in-scope path, the criteria walk as a mark and one evidence pointer per
-          criterion with an unmet criterion stopping there, the launch and both reads, the look's ask, and the fixes
-          with their reads.
+        - The gates, the author's check on the in-scope path, the criteria walk as a mark, one evidence pointer and any
+          named deviation per criterion with an unmet criterion stopping there, the launch and both reads, the look's
+          ask, and the fixes with their reads.
         - The verification task holds the reads owed before publication and their fixes' reads, and closes at the
           publication ask; a hosted code pass and its fixes belong to the workflow after publication. The verification
           report is not a stop; verification that changed tracked files keeps its approval before the reads.
