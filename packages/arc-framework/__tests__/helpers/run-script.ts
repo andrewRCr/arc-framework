@@ -18,6 +18,8 @@ import { spawn } from "node:child_process";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { TestTimeLimitError } from "./test-time-limit-error.js";
+
 /** Absolute path to the repo-root `scripts/` directory. */
 export const SCRIPTS_DIR = resolve(
   dirname(fileURLToPath(import.meta.url)),
@@ -90,23 +92,34 @@ export function runScript(
     child.stdout?.on("data", (chunk: Buffer) => stdoutChunks.push(chunk));
     child.stderr?.on("data", (chunk: Buffer) => stderrChunks.push(chunk));
 
-    const timer = setTimeout(() => {
-      child.kill("SIGKILL");
-      rejectResult(new Error(`runScript timed out after ${timeout}ms`));
-    }, timeout);
-
-    child.on("error", (err) => {
-      clearTimeout(timer);
-      rejectResult(err);
-    });
-
-    child.on("close", (code) => {
+    let exit: { code: number | null } | undefined;
+    const resolveExit = (code: number | null) => {
       clearTimeout(timer);
       resolveResult({
         stdout: Buffer.concat(stdoutChunks).toString("utf-8"),
         stderr: Buffer.concat(stderrChunks).toString("utf-8"),
         exitCode: code ?? 1,
       });
+    };
+    const timer = setTimeout(() => {
+      child.removeListener("close", resolveExit);
+      if (exit) {
+        resolveExit(exit.code);
+      } else {
+        rejectResult(new TestTimeLimitError(`runScript timed out after ${timeout}ms`));
+        child.kill("SIGKILL");
+      }
+      child.stdout.destroy();
+      child.stderr.destroy();
+    }, timeout);
+
+    child.once("exit", (code) => { exit = { code }; });
+    child.once("close", resolveExit);
+    child.on("error", (err) => {
+      if (exit) return;
+      clearTimeout(timer);
+      child.removeListener("close", resolveExit);
+      rejectResult(err);
     });
   });
 }
