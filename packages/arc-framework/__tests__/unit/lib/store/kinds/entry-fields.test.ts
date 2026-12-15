@@ -118,7 +118,27 @@ it("preserves first-field parsing semantics while allowing an explicit identity 
   expect(readEntryField(canonical, "Id")).toBe("11111111");
   expect(readEntryField(canonical, "WU_Target")).toBe("first");
   expect(canonical).not.toContain("22222222");
-  const legacy = '### **A**\nIdentity: _Id:_ `11111111`\n- _Id:_ `22222222`\n\nProse';
-  expect(readEntryField(writeEntryFields(legacy, {}), "Id")).toBe("11111111");
+  const prose = '### **A**\nIdentity: _Id:_ `11111111`\n- _Id:_ `22222222`\n\nProse';
+  expect(readEntryField(writeEntryFields(prose, {}), "Id")).toBe("22222222");
+  expect(writeEntryFields(prose, {})).toContain("Identity: _Id:_ `11111111`");
   expect(readEntryField(writeEntryFields(raw, { Id: "33333333" }), "Id")).toBe("33333333");
+});
+
+describe("managed fields named in prose", () => {
+  const prose = "- _Why:_ an insert quoting the `_Id:_` field mid-sentence, beside `_Created:_` and\n  `_Cites:_` on a wrapped line";
+
+  it("reads a managed field only from a line that starts with it", () => {
+    for (const field of ["Id", "Created", "Cites"]) expect(readEntryField(`### **A**\n\n${prose}\n`, field)).toBeUndefined();
+    expect(readEntryField("### **A**\n- _Created:_ `2026-01-01`\n", "Created")).toBe("2026-01-01");
+    expect(readEntryField("**A:**\n_Remove when: done._\n_Id:_ `12345678`\n\nBody.", "Id")).toBe("12345678");
+  });
+
+  it("parses and rewrites an entry whose prose names a field before its bullet", () => {
+    const raw = `### **A**\n\n${prose}\n- _Id:_ \`12345678\`\n- _Created:_ \`2026-01-01\``;
+    expect(parseEntryList(`## Inbound\n${raw}\n`, "work-item/inbound")).toMatchObject({ success: true,
+      data: { entries: [{ id: "12345678", fields: { Created: "2026-01-01" } }] } });
+    const rewritten = writeEntryFields(raw, { Created: "2026-02-01" });
+    expect(readEntryField(rewritten, "Id")).toBe("12345678");
+    expect(rewritten).toContain(prose);
+  });
 });

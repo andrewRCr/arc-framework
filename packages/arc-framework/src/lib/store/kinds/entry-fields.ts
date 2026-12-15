@@ -26,14 +26,15 @@ export const PERSONAL_FIELDS = ["Created", "Remind", "Hold", "WU_Target", "Shape
 export const TARGET_LINE = /^- (?:`WU_Target:\s*([^`]+)`|_WU_Target:_\s*(?:`([^`]+)`|([^`\s].*))|WU_Target:\s*(.+))/u;
 const TARGET_VALUE = /^([a-z0-9]+(?:-[a-z0-9]+)*)(?:\s+\((?:planned|provisional)\))?\s*$/u;
 
-/** Read the legacy managed spelling anywhere in an entry, preserving probe semantics.
+/** Read the managed spelling from the first descriptor bullet or field-header line that starts with the field.
  * @param raw - Raw entry block.
  * @param field - Literal field label.
  * @returns The backticked value, when present.
  */
 export function managedFieldValue(raw: string, field: string): string | undefined {
   const escaped = field.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&");
-  return new RegExp(`_${escaped}:_\\s*\`([^\`]*)\``).exec(raw)?.[1];
+  // prose that names a field, mid-sentence or on a wrapped line, never sets it
+  return new RegExp(`^(?:- )?_${escaped}:_\\s*\`([^\`]*)\``, "mu").exec(raw)?.[1];
 }
 /** Read a field, admitting the capture grammar's legacy prose spellings.
  * @param raw - Entry body.

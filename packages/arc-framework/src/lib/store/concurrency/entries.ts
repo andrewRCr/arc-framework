@@ -115,12 +115,15 @@ export function maskComments(content: string): string {
   return content.replace(/<!--[\s\S]*?(?:-->|$)/gu, (comment) => comment.replace(/[^\r\n]/g," "));
 }
 
+/** An entry's identity field, read only where a descriptor bullet or field-header line starts with it */
+export const ENTRY_ID_FIELD = /^(?:- )?_Id:_\s*`([0-9a-f]{8})`/mu;
+
 /** Read the stable managed entry field outside comment examples.
  * @param bytes - One entry's text.
  * @returns Its valid lowercase eight-hex identity, if present.
  */
 export function readEntryId(bytes: string): string | undefined {
-  return /_Id:_\s*`([0-9a-f]{8})`/u.exec(maskComments(bytes))?.[1];
+  return ENTRY_ID_FIELD.exec(maskComments(bytes))?.[1];
 }
 
 

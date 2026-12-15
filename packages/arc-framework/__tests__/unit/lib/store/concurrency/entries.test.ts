@@ -7,6 +7,7 @@ import { mergeEntryText } from "../../../../../src/lib/store/concurrency/entry-m
 import { keyedReference, OwnerIdentitySchema } from "../../../../../src/lib/store/identity.js";
 import { splitEntryList, rejoinEntryList, type EntryListConfig } from "../../../../../src/lib/store/concurrency/entries.js";
 import { entrySection } from "../../../../../src/lib/store/concurrency/entry-sections.js";
+import { restoreWriteBackIds } from "../../../../../src/lib/store/projection/write-back-ids.js";
 
 const heading: EntryListConfig = {shape:"heading",sections:["Errand","Work Unit"]};
 const field: EntryListConfig = {shape:"field-header",sections:["Memories"]};
@@ -118,4 +119,25 @@ it("adds an ID without normalizing mixed line endings or descriptor continuation
   const stamped = stampEntryIds(text,heading,()=>0.5);
   expect(stamped).toContain('  continued\r\n- _Id:_ `80000000`\r\n\nbody');
   expect(stamped.replace('- _Id:_ `80000000`\r\n', '')).toBe(text);
+});
+
+describe("an identity cited in prose", () => {
+  const cite = "- _Why:_ follows the entry _Id:_ `aaaaaaaa` named in this sentence";
+
+  it("is not read as the entry's own identity in either list shape", () => {
+    const listed = (content: string, config: EntryListConfig) => splitEntryList(content, config).parts.flatMap((part) => part.kind === "entry" ? [part.id] : []);
+    expect(listed(`## Errand\n\n### **Entry**\n${cite}\n- _Id:_ \`12345678\`\n`, heading)).toEqual(["12345678"]);
+    expect(listed("## Memories\n\n**Memory:**\n_Remove when:_ real\nIt follows _Id:_ `aaaaaaaa` in prose.\n_Id:_ `12345678`\n", field)).toEqual(["12345678"]);
+  });
+
+  it("is left in place when a duplicate's own identity is replaced", () => {
+    const reference = keyedReference(OwnerIdentitySchema.parse({ type: "person", name: "owner" }), "personal/document", "list.md");
+    const content = `## Errand\n\n### **First**\n- _Id:_ \`12345678\`\n\n### **Copy**\n${cite}\n- _Id:_ \`12345678\`\n`;
+    const restored = restoreWriteBackIds({ reference, base: "", content, grammar: heading }).content;
+    const bullets = [...restored.matchAll(/^- _Id:_ `([0-9a-f]{8})`$/gmu)].map((match) => match[1]);
+    expect(bullets).toHaveLength(2);
+    expect(bullets[0]).toBe("12345678");
+    expect(bullets[1]).not.toBe("12345678");
+    expect(restored).toContain(cite);
+  });
 });
