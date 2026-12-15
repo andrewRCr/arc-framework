@@ -2,7 +2,7 @@
 
 import { z } from "zod";
 import { ReviewIdentifierSchema } from "../core/gate-contract-v2-schema.js";
-import { ReviewSourceIdSchema, StandardReviewSourceIdSchema } from "../core/review-source-id.js";
+import { ReviewSourceIdSchema, StandardReviewSourceIdSchema } from "./review-source-id.js";
 
 export const ReviewAttemptOutcomeSchema = z.enum([
   "clean",

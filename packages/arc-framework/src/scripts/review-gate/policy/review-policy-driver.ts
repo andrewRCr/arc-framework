@@ -12,7 +12,7 @@ import { ReviewScopeModeSchema } from "../core/review-primitives.js";
 import {
   ReviewSourceIdSchema, ReviewSourceInvocationSchema, StandardReviewSourceInvocationSchema,
   STANDARD_LANE_SKIP_MESSAGE,
-} from "../core/review-source-id.js";
+} from "./review-source-id.js";
 import {
   VerifiedTerminalReviewSignalSchema,
   InternalVerifiedTerminalReviewSignalSchema,

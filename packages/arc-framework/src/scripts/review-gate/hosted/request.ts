@@ -29,7 +29,7 @@ import { LaneSubjectLineageSchema } from "../core/lane-admission.js";
 import {
   ReviewSourceIdSchema, ReviewSourceInvocationSchema, StandardReviewSourceIdSchema,
   StandardReviewSourceInvocationSchema,
-} from "../core/review-source-id.js";
+} from "../policy/review-source-id.js";
 import {
   IncrementalReviewScopeSchema,
   type IncrementalReviewScope,
