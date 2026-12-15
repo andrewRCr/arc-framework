@@ -29,4 +29,32 @@ The planning and review history of this design unit.
       `40d828decc387728d6c108f4a64cf6861183e1cc6dac67bdbeb96c7b3c33cae5.md`, inbound
       `2d1e72fb7d9cb08cc13332a8da4f21b6a50beedc868995949109c03cab514a78.md`.
 
+## Reshaping, 2026-12-15
+
+- **Before:** `main` taken in at `6cbd97ad8e` (Owner, 1:56 pm CT). The old build's `arc save` and recovery audit each
+  lost their projection lease after about five minutes; the new build saved in a second (capture `843d209c`).
+- **Owner decisions (2:33 pm CT, "I agree with all your leans here, as proposed"):** a generous fit with five named
+  settings approved in the first derivation's reviewed diff; Linux durations from a Linux leg in the nightly, outside
+  its verdict; a night counts only when its record is whole; four lifted-run outcomes, a per-shard record written as it
+  goes, and a follow-up dispatch; a limit a test checks keeps its literal value; a declaration that registers many cases
+  takes its slowest case's class; helpers and per-test hooks follow the case they run in; suite-level hooks are measured.
+- **Agreed with `ci-cross-platform-hardening` (2:30 pm CT):** no collision with its check or verification; whichever
+  unit lands second merges. Its hang-routing conditions are cited from its spec § 9 rather than as a relay.
+- **Author's refinements, shown to the Owner before approval:** the lifted run uses tenfold, the factor that unit's
+  raised-limit run uses; a helper's default ends just inside the running case's limit, read at run time; the follow-up
+  dispatch splits by case where a file will not fit a job; the marker for a limit a test checks is the lint rule's
+  disable comment.
+- **Owner's planning pass (2:39 pm CT, "yes, agreed as proposed"):** `50c6764f` and `2697995b` folded as own-work
+  coverage; `ce3ed151` folded as evidence under `6bd28353`.
+
+## Draft review, loop 2
+
+- **Pass 1 of 2** (2026-12-15; `Class` `Heavy`): one fresh headless Codex pass through the host's review route on a
+  disposable clone at `main` `6cbd97ad8e`, with the draft, meta, inbound list, the cohort's sibling records and the
+  route-out neighbors' specs copied in. Same rubric as loop 1, with loop 1's findings as labeled context only.
+    - Kept files: prompt `adcc5ea5be6b0c207e42a83d6e784c433f69fd70325cb66cbdd56fe011d635ca.md`; reviewed versions:
+      draft `dd4b26a85f88efd0b4395428bfded451bb03ddddc57b522b63d3941d99d706c4.md`, meta
+      `40d828decc387728d6c108f4a64cf6861183e1cc6dac67bdbeb96c7b3c33cae5.md`, inbound
+      `2d1e72fb7d9cb08cc13332a8da4f21b6a50beedc868995949109c03cab514a78.md`.
+
 ---
