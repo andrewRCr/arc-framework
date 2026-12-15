@@ -4817,6 +4817,22 @@
   and the closing task's own work is uncommitted).
 - _Captured during:_ `frontline-lane-removal`'s deferred batch (2026-12-14), as harness friction.
 
+### `[ ]` **Lay a changed record only for a work item the in-flight view selects**
+- _Created:_ `2026-12-15`
+- _Id:_ `ecc17657`
+
+- _Observation:_ The projection's incremental refresh treats a work item as visible when the index holds any of its
+  records, and only the full re-plan applies the view's rules. A file saved by hand in the folder of a work item the
+  view leaves out (a unit outside the cohort, or one in a folder made by hand) makes later changes to its other
+  records lay them again, though the view still leaves it out. Found by the `in-flight-by-kind` review's pass 2, whose
+  fix covers only paused work items.
+
+- _Approach:_ decide visibility in the incremental refresh by the same view rules as the full re-plan (owner, cohort,
+  pins, pause), not by what the index holds; test a hand-saved file in a left-out unit's folder followed by a change to
+  its notes, checking the files on disk.
+
+- _Captured during:_ the `in-flight-by-kind` Errand's review (pass 2).
+
 ## Work Unit
 
 ### `[ ]` **Re-derive stub launch from ordinary lifecycle status**
