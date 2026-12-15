@@ -2285,6 +2285,31 @@ stale personal reference, the working memory's mention of `timing-former-backlog
   Windows did in two of the first run's three (A1, Task 6.R). macOS passed, and every timed command sample passed its
   checks on all three.
 
+### Phase 5's saving (2026-12-14)
+
+The ref-update session's effect on the two store files SC10 counts, between `19560820a9`, the parent of the commit that
+adds the session (`95fb079e1f`), and `175dc12e61`, where the store's transactions use it.
+
+**Linux,** top-level Git starts from `GIT_TRACE2_EVENT` (a `start` whose `sid` has no parent), each file run twice at
+each commit, both runs agreeing:
+
+| File                                     | Before | After | Fewer | `update-ref` before | `update-ref` after |
+| ---------------------------------------- | -----: | ----: | ----: | ------------------: | -----------------: |
+| `store-ref-follow-copy-handoff.test.ts`  | 11,996 | 10,702 | 10.8% |               1,640 |                346 |
+| `store-ref-copy-journal-exits.test.ts`   | 10,790 |  9,566 | 11.3% |               1,528 |                304 |
+
+**Windows,** `store-ref-copy-journal-exits.test.ts` on the desktop's Windows runner, as Vitest reports its duration:
+
+| Selection                                   | Before  | After   | Saved  | Passed / failed, both |
+| ------------------------------------------- | ------: | ------: | -----: | --------------------- |
+| Whole file                                  | 561.5 s | 529.6 s | 31.9 s | 18 / 3                |
+| The 17 cases that passed in both whole runs | 468.0 s | 433.0 s | 35.0 s | 14 / 3 and 16 / 1     |
+
+- Three of the file's cases fail on that runner at both commits; on hosted Windows `main`'s nightly `49254464210` fails
+  17 of its 21. The result gates nothing.
+- The new session and scope cases passed on Linux and on the desktop's Windows runner, in both ref formats and both
+  layouts.
+
 ## A1 — The fan-out's bound (2026-12-11)
 
 **Finding.** Tasks 1.5.a and 1.6 fail the timing file on a ten-file fan-out median over `tenFileFanOut` and run it on
