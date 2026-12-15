@@ -48,9 +48,8 @@ against the layers it serves:
 
 ## Rename decision
 
-The cohort renames `agent-context-optimization` → `instruction-discipline` at the first member's planning
-kickoff — a single batch rename (directory, member `Cohort` fields, this doc, ROADMAP). Recorded here as
-the authoritative decision; member drafts reference it rather than restating it.
+The first member's planning kickoff triggered the decision to rename `agent-context-optimization`
+to `instruction-discipline`. ARC applied the rename after the storage cutover in one batch.
 
 ## Boundary: `documentation-surface-routing`
 
