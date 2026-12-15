@@ -750,7 +750,7 @@ pass their bounds on Linux, macOS and Windows.
         - ADR-043's status reads `Superseded by ADR-046`. No strategy, rule or code comment cited it; completed work's
           records keep their mentions.
 
-### `[ ]` **6.R Hold the fan-out to measured bounds — § 1.6, § 10**
+### `[x]` **6.R Hold the fan-out to measured bounds — § 1.6, § 10**
 
 - _Goal:_ The ten-file fan-out fails the timing run on a median over a bound measured on each platform the job runs,
   and the latency record states where Linux's bound sits against the bar's 750 ms (A1).
