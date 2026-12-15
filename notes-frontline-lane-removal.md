@@ -1,5 +1,14 @@
 # Notes: frontline-lane-removal
 
+**Contents**
+
+- Planning reviews: [Design review of the draft](#design-review-of-the-draft) · [Spec review](#spec-review) ·
+  [Task list review](#task-list-review)
+- Decisions: [Task plan decisions](#task-plan-decisions)
+- Evidence: [Cross-build evidence](#cross-build-evidence) ·
+  [Mentions of the lane left in source and tests](#mentions-of-the-lane-left-in-source-and-tests)
+- Hand-offs: [For the landing](#for-the-landing) · [For task generation](#for-task-generation)
+
 ## Design review of the draft
 
 `Heavy`, cap 2 for each loop, fold verification on. Each recorded pass holds its findings, accounts and actions as a
