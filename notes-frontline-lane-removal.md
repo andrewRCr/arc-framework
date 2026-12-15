@@ -249,9 +249,9 @@ merge base and build commits. The verification run and the landing's run are mar
 - **Older refusals:** the ten Candidate records of the baseline, and four local outcomes whose receipts carry the newer
   build's `disclosure` member, now in `cf71d44e`'s history ref and its archive.
 - **Advance: passes.** Nine tests, eight captured runs. Written and decoded by the older build, none refused: outcome 2,
-  evidence 10, decision 2, integration boundary 3. Eight evidence advances, all accepted: two in each of the four Errand
-  cases (the earlier pass and the older build's review of the current head, each local and hosted), one in the design
-  unit's local case and one in its hosted case. No missing kind and no layout issue.
+  evidence 10, decision 2, integration boundary 3. Eight evidence advances, all accepted: two in each Errand case that
+  continues an earlier pass, one in each case continuing an older build's review of the Errand's current head (local and
+  hosted), one in the design unit's local case and one in its hosted case. No missing kind and no layout issue.
 
 ### The merge check over this clone: the verification run (2026-12-15)
 
