@@ -1,0 +1,71 @@
+findings:
+  - title: Candidate applicability accepts the removed review source in live input
+    severity: minor
+    locus: packages/arc-framework/src/lib/work-unit/review-applicability-selector.ts:18 (outside B1, shared with B1 earlier-review applicability)
+    evidence: >-
+      The shared selector requires lane "standard" and accepts any syntactically valid source ID,
+      including "coderabbit-cli". The live "arc candidate applicability resolve" request at
+      handlers/candidate.ts:85 and :486 uses this selector through
+      policy/review-applicability-resolution.ts:40-94 and policy/review-contribution-applicability.ts:47-51.
+      Its production path at handlers/candidate.ts:223-265 reprojects the caller's selector from Git
+      coordinates. git-review-contribution-applicability.ts:64-86 checks those coordinates and derives
+      the contribution, with no source eligibility check. Given a matching current Candidate, bounded
+      residual and digests, the resolver appends the selector to the Candidate at
+      review-applicability-resolution.ts:278-307. In B1, earlier-review-applicability.ts:147-158
+      compares this persisted selector by source ID, and review-source-id.ts:7 defines the live
+      filter that the applicability input does not use.
+    rationale: >-
+      A live command can write a Candidate selection for the removed source. Apply the live source
+      check to single and batch applicability offers at ingress, retaining the permissive Candidate
+      reader for existing records. This stays within the strict-live and tolerant-stored contract.
+    fails: "Live commands refuse the lane value"
+  - title: A version-one replay can mistake a removed skip for a changed Owner judgment
+    severity: minor
+    locus: packages/arc-framework/src/handlers/review-pre-publication-replay.ts:44 (outside B1, consumer of its replay codec)
+    evidence: >-
+      B1's pre-publication-replay.ts:21 accepts a version-one token with selfReview set to
+      "settled" and lanes containing only frontline.invocation.mode set to "skip".
+      decodePrePublicationContinuation removes the frontline key and leaves lanes as an empty
+      object. At review-pre-publication-replay.ts:173-180, the version-one comparator projects
+      the saved judgment as {selfReview:"settled",lanes:{}} and an explicit call with only
+      "--self-review settled" as {selfReview:"settled"}. On the same Candidate and head,
+      review.ts:3942-3948 turns the difference into post-attest-judgment-mismatch. Version two
+      collapses empty lanes. The matching and mismatching cases in
+      __tests__/unit/handlers/review-pre-publication-store.test.ts:761 use tokens with a standard part.
+    rationale: >-
+      Spec sections 7 and 11 drop the retired part before comparing caller judgments. The caller
+      supplies every remaining judgment and receives a refusal. Plain re-entry and the saved
+      command still work. Normalize empty lanes after dropping the retired key in the execution
+      projection and retain the raw stored value.
+    fails: >-
+      None verbatim. “A saved replay token that names both lanes” holds for two-lane tokens.
+      The skip-only case fails the spec's adjacent requirement to compare the remaining judgments.
+withstood:
+  - The version-one stored policy reader retains the base schema's resolve states and actions. Both boundary versions preserve resolver and response payloads through decoding. Their published schemas reject those actions, including through the post-attest continuation.
+  - The historical source eligibility exception preserves terminal-pass validation for stored frontline requests, including the refusal of an uncounted terminal pass. Fresh source selection uses the standard-only registry.
+  - Fresh routing removed the old reason producers. All ten reasons remain readable, and a terminal producer bound to the inactive reason still receives the standard policy-mismatch refusal against fresh routing.
+  - The standard delivery selection visits every member in order and selects the final member. Both an ordinary ceiling grant and an additional-pass grant bind to that member when an earlier member carries the saved scope.
+  - The exact-head comparison reports 1,546 equal decoded values across 516 store refs and the captured local inputs, with 14 shared refusals listed separately. The base build decoded every captured write and accepted all six evidence advances.
+verdict: B1 satisfies the examined standard review and stored-reader paths, with gaps in live source rejection and version-one skip-only replay comparison.
+
+## Criteria in this scope
+
+- Removed CLI and shipped content. Searched shipped content and inspected B1's method, action and registry removals. No lane mention in the shipped tree. CLI help execution and config status are outside B1.
+- Remaining lane mentions. Inspected surviving B1 source and tests. The remaining references serve stored or live input boundaries, the flag, readable reasons, refusals or replay compatibility.
+- Stored-shape fixtures and cross-build equality. Compared the version-one stored-policy schema with the base and traced the saved-action, replay and policy-request fixtures. The supplied exact-head capture reports no changed values and lists shared refusals apart.
+- Base build reads and advances branch writes. The exact-head advance output shows successful decoding of two outcomes, eight evidence versions, two decisions and three boundaries. All six evidence updates passed the base predicate.
+- Whole reviews. Read the assertions for the same Candidate reaching publication readiness, the same hosted reservation being discharged at checkpoint and both Errand reviews settling. The supplied capture corroborates the four cases' writes.
+- Flag retention and replay. Traced the shared schema's false default, both replay comparisons and the preservation of the stored flag during pending projection and subsequent response updates.
+- Routing reasons. The fresh reducer emits none of the ten retired reasons. The stored and live request schemas still accept them. Policy comparison still refuses an inactive-reason mismatch.
+- Shared refusal. Traced the Candidate pending-fix checks and the saved-action schemas into attestation. The attestation guard acts on the selected boundary before export, staging or write. Checkpoint plan execution and competing-root selection are adjoining scopes.
+- Already-merged checkpoint. Checked the stored policy reader that allows the old plan to decode. Host recovery and landing-link writing are outside B1.
+- Strict live input and Owner stop. The resolve, respond and pre-publication boundaries reject the named removed inputs and retain the flag. The standard-only Owner stop is exercised through the registered CLI test. Candidate applicability remains a live source exception, as reported above.
+- Both-lanes replay. Both versions preserve stored values and resume through the standard part. The skip-only version-one explicit comparison has the separate failure above.
+- Delivery selection and extra passes. Compared the base and branch loops and traced the earlier scope target through grant verification and binding. The selected member, examination order and grants hold in the specified case.
+- Merge check. Traced the scanner's use of B1's boundary and replay readers. The exact-head log shows the control found, complete reads of 180 live work refs, 15 checkpoints and 289 in-flight records, two saved checkpoint steps, zero origin-only refs and no input issues.
+
+## Not checked
+
+- Owner receipt of the results and the future merge-time reruns. The supplied files show the verification runs.
+- Root-repair writes, already-merged checkpoint execution, the complete CLI help and settings surfaces, the ADRs and register, and integration readiness across chunks. These belong to adjoining or aggregate review.
+- Test suites, lint and type checking. This was source inspection and review of supplied captures. The scoped Git diff whitespace check passed.
