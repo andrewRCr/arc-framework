@@ -2,7 +2,7 @@
 
 ## Status
 
-Superseded by ADR-045
+Superseded by ADR-046
 
 ## Context
 

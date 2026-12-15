@@ -1,4 +1,4 @@
-# ADR-045: Share Store Reads and Ref Updates
+# ADR-046: Share Store Reads and Ref Updates
 
 ## Status
 
