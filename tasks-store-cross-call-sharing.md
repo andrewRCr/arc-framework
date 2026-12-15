@@ -585,7 +585,7 @@ reports the stale personal references that the unit's checkout no longer does.
         - `prepareRefCopy` reaches the same check through `mergeCapturedRefState`, in its capture's logical names.
         - Tests: `store-ref-pull-equal-tips.test.ts` (integration), the pull's cases and the remote re-copy's.
 
-### `[ ]` **4.4 Measure session start whole** — validate exit criterion at segment scope
+### `[x]` **4.4 Measure session start whole** — validate exit criterion at segment scope
 
 - _Goal:_ Session start is shown to cost the same in Git processes at both store sizes with its pull included, and to
   meet the bar a person waits on.
