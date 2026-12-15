@@ -73,10 +73,7 @@ export async function leaveOrdinaryErrandAtRuntime(
         if (settled.kind === "error") {
           return { kind: "error", code: "locus.errand-leave.cleanup", message: settled.message };
         }
-        return {
-          kind: settled.kind,
-          parentCheckoutPath: settled.parentCheckoutPath,
-        };
+        return { kind: settled.kind };
       },
     },
   });

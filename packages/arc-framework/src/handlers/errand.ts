@@ -14,6 +14,7 @@
  */
 
 import { buildErrandNextResult, resolveErrandNext, type ErrandNextResult } from "../commands/errand-next.js";
+import { caughtErrorMessage } from "../lib/errors.js";
 import { runStoreErrandOverlap } from "../lib/errand/store-overlap.js";
 import { resolveQueueExecutionOffer, type QueueExecutionOffer } from "../lib/inbox/offer.js";
 import { formatErrandQueueReport } from "./errand-queue-report.js";
@@ -224,7 +225,7 @@ async function runErrandHandlerBoundary(
       generation: null,
       error: {
         code: errandErrorCode(operation, "handler"),
-        message: error instanceof Error ? error.message : String(error),
+        message: caughtErrorMessage(error),
       },
       recommendedPromptText,
     }), json);
@@ -586,7 +587,7 @@ async function runErrandOpenHandler(
     adoption = await prepareHandlerErrandAdoption({ slug, literal: input.fromInbox, intent: opts.intent, partial: protection === "partial" }, inboxContext,
       () => resolveLiveInboxAdoption({ cwd, io, identity, literal: input.fromInbox }));
   } catch (error) { emitErrandOpenFailure("locus.errand-open.inbox", error instanceof Error ? error.message : String(error), opts.json === true); return; }
-  const { origin: inbox, writes: entryWrites } = adoption;
+  const { origin: inbox, writes: entryWrites, resumes: plannedResume } = adoption;
 
   const primaryPath = await resolvePrimaryWorktreePath(io.exec);
   if (primaryPath === null) {
@@ -605,6 +606,7 @@ async function runErrandOpenHandler(
     const execution = await openOrdinaryErrandAtRuntimeWithDisposition({
       store,
       companionWrites: entryWrites,
+      ...(plannedResume === undefined ? {} : { plannedResume }),
       provenanceVerb: "errand-open",
       rollbackCompanionWrites: async () => {
         const returned = await prepareErrandReturn(slug, inboxContext);
@@ -770,6 +772,7 @@ export async function handleErrandLink(
   let entryWrites: import("../lib/store/write.js").Mutation[];
   let inbox: ErrandInboxOrigin;
   let closedHome: string | undefined;
+  let plannedGeneration: string | undefined;
   try {
     const adoption = await prepareHandlerErrandAdoption({ slug, literal: input.fromInbox }, inboxContext,
       () => resolveLiveInboxAdoption({ cwd, io, identity, literal: input.fromInbox }));
@@ -777,6 +780,7 @@ export async function handleErrandLink(
     inbox = adoption.origin;
     entryWrites = adoption.writes;
     closedHome = adoption.closed;
+    plannedGeneration = adoption.resumes;
   } catch (err) {
     emitErrandLinkFailure(
       "locus.errand-link.inbox",
@@ -791,6 +795,7 @@ export async function handleErrandLink(
     result = await linkOrdinaryErrandAtRuntime({
       store,
       companionWrites: entryWrites,
+      ...(plannedGeneration === undefined ? {} : { plannedGeneration }),
       provenanceVerb: "errand-link",
       slug,
       inbox,
@@ -1608,7 +1613,7 @@ async function runErrandAbandonHandler(
     result = createTerminalOperationOutcome({
       outcome: "error",
       operation: "errand-abandon",
-      error: { code: "locus.errand-abandon.handler", message: error instanceof Error ? error.message : String(error) },
+      error: { code: "locus.errand-abandon.handler", message: caughtErrorMessage(error) },
       recommendedPromptText: "Inspect the retained Errand identity, residue, refs, and inbox binding before retrying.",
     });
   }

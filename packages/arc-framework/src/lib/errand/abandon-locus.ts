@@ -1,5 +1,6 @@
 /** Safety-gated ordinary-v3 Errand abandonment after local occupancy is gone. */
 
+import { caughtErrorMessage as message } from "../errors.js";
 import type { ChangeRequestLifecycleEvidence } from "./change-request-lifecycle.js";
 import { projectLocusIdentity, type TransientIdentityRecord } from "./identity-record.js";
 import type { OrdinaryErrandRecord } from "./identity-transitions.js";
@@ -178,8 +179,4 @@ function failure(code: ErrandErrorCode, text: string): TerminalOperationOutcome 
     error: { code, message: text || "Errand abandonment failed" },
     recommendedPromptText: "Inspect the retained identity, residue, refs, and inbox binding before retrying.",
   });
-}
-
-function message(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
 }

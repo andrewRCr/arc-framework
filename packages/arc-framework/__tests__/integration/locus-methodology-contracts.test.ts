@@ -226,12 +226,15 @@ describe("locus methodology contracts", () => {
         resolve(base, "system/workflows/arc/design-unit-lifecycle/planning/init-design-unit.md"), "utf8",
       );
       const freshStart = workflow.match(/^### 2\).*?(?=^### 3\))/msu)?.[0] ?? "";
+      const stubStart = workflow.match(/^### 3\).*?(?=^#### Spawned handoff)/msu)?.[0] ?? "";
       const spawnedHandoff = workflow.match(/^#### Spawned handoff.*?(?=^### 4\))/msu)?.[0] ?? "";
       const freshReconciliation = workflow.split("**Path B — Fresh design unit**")[1]?.split("### 5)")[0] ?? "";
 
       expect.soft(freshStart).toMatch(/spawned start[^.]*spawned handoff/iu);
       expect.soft(spawnedHandoff).toMatch(/worktree path[^.]*`arc start`/u);
-      expect.soft(spawnedHandoff).toMatch(/Path B[^.]*fresh[^.]*Path A[^.]*stub[^.]*before[^.]*planning/iu);
+      expect.soft(stubStart).toMatch(/run Path A's Class and repoint commands from the launching checkout/iu);
+      expect.soft(spawnedHandoff).toMatch(/Path B for a fresh design unit/iu);
+      expect.soft(spawnedHandoff).toMatch(/started stub[^.]*completed Path A commands[^.]*held checkout/iu);
       expect.soft(freshReconciliation).toContain("`arc set-class <Class>`");
     }
   });

@@ -16,7 +16,7 @@ import { Command, CommanderError, Option } from "commander";
 
 import { getFrameworkVersion } from "./lib/version.js";
 import { applyArcHelp, configureArcHelp } from "./lib/cli-help.js";
-import { formatUnexpectedError } from "./lib/errors.js";
+import { formatUnexpectedError, writeDebugErrorStack } from "./lib/errors.js";
 import { refuseLocalReviewRootCommand } from "./lib/local-review-root.js";
 import {
   runDevBuildGuard,
@@ -718,6 +718,16 @@ program
   ));
 
 program
+  .command("set-priority <priority> [slug]")
+  .description("Set the current or named design unit's Priority: P1 | P2 | P3")
+  .action(withInteractionContext(
+    {},
+    async (context, priority: string, slug?: string) => {
+      await (await import("./handlers/lifecycle.js")).handleSetPriority(priority, slug, context);
+    },
+  ));
+
+program
   .command("set-stage <stage>")
   .description(
     "Set the current design unit's planning-stage pointer (meta `Current Workflow`): "
@@ -795,15 +805,17 @@ candidateApplicability
   ));
 
 program
-  .command("repoint-design <event>")
+  .command("repoint-design <event> [slug]")
   .description(
-    "Advance the current design unit's design pointer (meta `Design`) at a planning event: "
+    "Advance a named or current design unit's design pointer (meta `Design`) at a planning event: "
     + "draft-created | spec-finalized",
   )
+  .option("--audit-draft", "Read the stored draft content and version as JSON without repointing")
+  .option("--audited-draft-version <version>", "Finalize only if the draft matches this audited version, or is absent with 'absent'")
   .action(withInteractionContext(
-    {},
-    async (context, event: string) => {
-      await (await import("./handlers/lifecycle.js")).handleRepointDesign(event, context);
+    { machineReadable: (opts) => opts.auditDraft === true },
+    async (context, event: string, slug: string | undefined, opts: { auditDraft?: boolean; auditedDraftVersion?: string }) => {
+      await (await import("./handlers/lifecycle.js")).handleRepointDesign(event, slug, opts, context);
     },
   ));
 
@@ -2361,5 +2373,6 @@ program.parseAsync().catch((err: unknown) => {
     return;
   }
   console.error(formatUnexpectedError(err));
+  writeDebugErrorStack(err);
   process.exitCode = 1;
 });

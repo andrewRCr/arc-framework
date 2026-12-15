@@ -56,7 +56,7 @@ const ERRAND = OwnerIdentitySchema.parse({ type: "work-item", name: slug });
 /** Whether the running case is on the store, which holds the Errand as a record and its review in the Errand's records,
  * rather than on the in-repo store, which keeps both in repository-wide Git state. */
 function onStore(): boolean {
-  return process.env[IN_REPO_STORE_OVERRIDE] === undefined;
+  return (process.env[IN_REPO_STORE_OVERRIDE] ?? "") === "";
 }
 
 /** The Errand's stored work item, which the store's review records belong to; the in-repo store names none. */

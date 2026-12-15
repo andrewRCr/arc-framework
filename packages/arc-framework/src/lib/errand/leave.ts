@@ -1,5 +1,6 @@
 /** Recoverable full-protection ordinary-Errand leave composition. */
 
+import { caughtErrorMessage as errorMessage, writeDebugErrorStack } from "../errors.js";
 import {
   projectLocusIdentity,
   serializeTransientIdentityRecord,
@@ -21,10 +22,7 @@ export type LeaveAuthorization =
   | { kind: "error"; code: ErrandErrorCode; message: string };
 
 export type LeaveCleanupResult =
-  | {
-      kind: "applied" | "idempotent";
-      parentCheckoutPath: string | null;
-    }
+  | { kind: "applied" | "idempotent" }
   | { kind: "refused"; reason: ErrandRefusalReason; message: string }
   | { kind: "error"; code: ErrandErrorCode; message: string };
 
@@ -58,7 +56,10 @@ export async function leaveOrdinaryErrand(
   } catch (error) {
     return leaveError("locus.errand-leave.basis", errorMessage(error));
   }
-  if (basis.kind === "error") return leaveError(`locus.errand-leave.${basis.stage}`, basis.message);
+  if (basis.kind === "error") {
+    writeDebugErrorStack(basis.error);
+    return leaveError(`locus.errand-leave.${basis.stage}`, basis.message);
+  }
   if (basis.kind === "refused") return leaveRefusal("identity-conflict", basis.reason);
   if (basis.value === null || !isOrdinaryErrand(basis.value) || basis.value.slug !== slug) {
     return leaveRefusal("identity-conflict", `Identity '${slug}' is not a current ordinary Errand.`);
@@ -89,7 +90,10 @@ export async function leaveOrdinaryErrand(
     } catch (error) {
       return leaveError("locus.errand-leave.identity", errorMessage(error));
     }
-    if (persisted.kind === "error") return leaveError(`locus.errand-leave.${persisted.stage}`, persisted.message);
+    if (persisted.kind === "error") {
+      writeDebugErrorStack(persisted.error);
+      return leaveError(`locus.errand-leave.${persisted.stage}`, persisted.message);
+    }
     if (persisted.kind === "refused") return leaveRefusal("identity-conflict", persisted.reason);
     if (persisted.value === null) return leaveError("locus.errand-leave.identity", "Identity transition returned no record");
     target = persisted.value;
@@ -110,9 +114,7 @@ export async function leaveOrdinaryErrand(
     operation: "errand-leave",
     identity: projectLocusIdentity(target),
     nextOffer: null,
-    recommendedPromptText: cleanup.parentCheckoutPath === null
-      ? `Left Errand '${slug}' ${options.state}; no parent session was restored.`
-      : `Left Errand '${slug}' ${options.state}; restored session home '${cleanup.parentCheckoutPath}'.`,
+    recommendedPromptText: `Left Errand '${slug}' ${options.state}.`,
   });
 }
 
@@ -147,8 +149,4 @@ function leaveError(code: ErrandErrorCode, message: string): TerminalOperationOu
     error: { code, message: message || "Errand leave failed" },
     recommendedPromptText: "Inspect the preserved identity tail and local marker evidence before retrying.",
   });
-}
-
-function errorMessage(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
 }

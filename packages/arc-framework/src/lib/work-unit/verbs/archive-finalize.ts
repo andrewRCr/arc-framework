@@ -1,5 +1,6 @@
 /** The facts an archive records in the archived meta's `PR URL` and `Completed` fields, whichever arm writes them. */
 import type { Clock } from "../completed-index.js";
+import { localCalendarDate } from "../../local-calendar-date.js";
 
 /** The value an archive without a pull request URL writes. */
 export const PR_URL_PLACEHOLDER = "[none]";
@@ -32,9 +33,7 @@ export function archivePrUrlWarnings(prUrl: string | null, saveEdit: string, edi
   return [`The archived meta has no PR URL. Once the PR exists, ${fillIn}, then ${saveEdit}.`];
 }
 
-/** The clock's day as a `YYYY-MM-DD` stamp, in local components (matching the quarter label). */
+/** the clock's day as a `YYYY-MM-DD` stamp on the local calendar, matching the quarter label */
 function today(clock: Clock): string {
-  const d = clock();
-  const pad = (n: number): string => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  return localCalendarDate(clock());
 }

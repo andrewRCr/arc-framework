@@ -93,7 +93,7 @@ and deferral table in [DEV-RULES.ARC][dev-rules-arc] § Discovered Work Routing.
 
 ## Class Model
 
-A design unit's **`Class`** is its recorded _weight_ — `light`, `heavy`, or `novel` (`[TBD]` until resolved). Weight
+A design unit's **`Class`** is its recorded _weight_ — `Light`, `Heavy`, or `Novel` (`[TBD]` until resolved). Weight
 is the work a unit demands across _planning, execution, and review_ — intrinsic demand, not output volume. `Class`
 is the signal roadmap and parallelism planning read to balance a worklist; the
 [classify-design-unit][classify-design-unit] method is the triage that sets it, and this section is the model and
@@ -101,19 +101,19 @@ reasoning behind that triage.
 
 `Class` is the _weight_ question of a single work-sizing spectrum; the **boundary between Errands and design units**
 ([§ Work Character](#work-character)) is its companion _spec-worthiness_ question, and together they place any work
-from a self-evident Errand (the floor) to a from-scratch `novel` synthesis (the ceiling). The two stay distinct:
+from a self-evident Errand (the floor) to a from-scratch `Novel` synthesis (the ceiling). The two stay distinct:
 the wrapper line asks _is this spec-worthy?_ (below floor on both intrinsic axes → Errand, below the wrapper; clears
 either floor → design unit), `Class` asks _how much weight_ within the unit. Atomic is **not** a `Class` value — `Class`
-begins at the `light` floor; an Errand carries none.
+begins at the `Light` floor; an Errand carries none.
 
 What scales with `Class` is **design-authoring ceremony** — how much spec and planning the work warrants. What
 never scales is **execution discipline**: the review-increment gate and the quality gates hold identically at every
-value. A `heavy` design unit is not held to a higher engineering bar than a `light` one; it simply has more design to
+value. A `Heavy` design unit is not held to a higher engineering bar than a `Light` one; it simply has more design to
 author before a competent engineer can execute it well.
 
 ### The two axes
 
-`heavy` iff _either_ of two intrinsic axes runs high. They **decorrelate** — each loads a different authoring stage
+`Heavy` iff _either_ of two intrinsic axes runs high. They **decorrelate** — each loads a different authoring stage
 — so test them independently rather than collapsing them into one judgment:
 
 - **Derivation** — how much design must be _authored_ versus _read off_ determinate inputs. This is the
@@ -129,15 +129,15 @@ author before a competent engineer can execute it well.
   grounding, so the bar sits at _substantial_ — a large or intricate surface of symbols and call-sites a correct
   plan must verify, beyond the routine floor. Scale loads the task-generation stage.
 
-`light` iff **both** axes are low. The axes are co-equal: a determinate-but-large refactor is `heavy` by grounding
-demand alone, exactly as a small-but-novel design is `heavy` by derivation alone.
+`Light` iff **both** axes are low. The axes are co-equal: a determinate-but-large refactor is `Heavy` by grounding
+demand alone, exactly as a small-but-novel design is `Heavy` by derivation alone.
 
-**The top of the derivation axis is `novel`.** Above the `heavy` promotion, a second threshold on derivation alone
-promotes `heavy → novel`: when settling the design requires _inventing_ concepts or models that do not yet exist in
+**The top of the derivation axis is `Novel`.** Above the `Heavy` promotion, a second threshold on derivation alone
+promotes `Heavy → Novel`: when settling the design requires _inventing_ concepts or models that do not yet exist in
 the problem domain (synthesis, research, discovery) rather than _composing_ a real design from existing patterns.
 The axes are asymmetric here, and the asymmetry falls out of their nature — **scale is endurance** (breadth that is
 decomposable, parallelizable, and self-limiting, since runaway breadth trips decomposition into a cohort, so it caps at
-`heavy`); **derivation is depth** (serial, context-saturating, unbounded, so only it reaches the top). `novel` is a
+`Heavy`); **derivation is depth** (serial, context-saturating, unbounded, so only it reaches the top). `Novel` is a
 distinct _kind_, not just more weight; its recorded purpose is **primarily** parallelism / sequencing (you can hold
 roughly one genuinely-novel stream — the strongest "don't double up" signal) and **secondarily** an advisory
 distinct planning shape (a discovery / research phase + an ADR), suggested, never forced.
@@ -145,19 +145,19 @@ distinct planning shape (a discovery / research phase + an ADR), suggested, neve
 ### The boundary tests
 
 Apply in order. The first sorts work below the wrapper out of the model entirely; the next two each independently
-promote a design unit to `heavy`; the last promotes `heavy → novel` on the derivation axis alone:
+promote a design unit to `Heavy`; the last promotes `Heavy → Novel` on the derivation axis alone:
 
 1. **Errand vs. design unit (the wrapper floor).** Apply [classify-design-unit][classify-design-unit] boundary test 1,
    the canonical record test. An Errand stops outside the `Class` model; a design unit continues here.
-2. **Derivation trigger (→ `heavy`).** _Must a real design be authored — concerns, alternatives, tradeoffs that do
-   not exist until someone works them out — before a competent engineer can start?_ **Yes** → `heavy`. Count only
+2. **Derivation trigger (→ `Heavy`).** _Must a real design be authored — concerns, alternatives, tradeoffs that do
+   not exist until someone works them out — before a competent engineer can start?_ **Yes** → `Heavy`. Count only
    _spec-worthy_ design (the floor above): a choice resolved during implementation is not derivation.
-3. **Scale / complexity trigger (→ `heavy`).** _Does producing a correct implementation plan require a substantial
-   codebase-grounding pass, beyond the routine floor?_ **Yes** → `heavy`. Guard the bar at _substantial_ — a soft
-   bar makes everything `heavy`.
-4. **Invent-vs-compose trigger (`heavy → novel`).** _Does settling the design require inventing concepts / models
+3. **Scale / complexity trigger (→ `Heavy`).** _Does producing a correct implementation plan require a substantial
+   codebase-grounding pass, beyond the routine floor?_ **Yes** → `Heavy`. Guard the bar at _substantial_ — a soft
+   bar makes everything `Heavy`.
+4. **Invent-vs-compose trigger (`Heavy → Novel`).** _Does settling the design require inventing concepts / models
    that do not yet exist in the problem domain — versus composing a real design from existing patterns?_ **Invent**
-   → `novel`; **compose** → stays `heavy`. Derivation only — scale never reaches `novel`. A magnitude cut within
+   → `Novel`; **compose** → stays `Heavy`. Derivation only — scale never reaches `Novel`. A magnitude cut within
    "derivation fired," so it reads fuzzier than the fired-or-not lines; acceptable because the consequence is
    advisory.
 
@@ -168,29 +168,29 @@ The record test determines its work class.
 
 - **Self-evident sweep → Errand.** A mechanical terminology sweep can touch many files or span several commits.
   With no design to author and no substantial grounding pass to plan, the sweep stays below the floor on both axes.
-- **Widely-used-symbol rename → `heavy` design unit.** A rename whose correct plan must verify call-sites across a broad
+- **Widely-used-symbol rename → `Heavy` design unit.** A rename whose correct plan must verify call-sites across a broad
   surface clears record question 1: its correct plan cannot name the call sites until the surface is mapped,
   so it is a design unit even though the design is determinate.
 
 The two axes form a 2×2; each cell is recognizable in retrospect:
 
-- **Low derivation, low scale → `light`.** A moderate feature whose design reads off a clear issue and existing
+- **Low derivation, low scale → `Light`.** A moderate feature whose design reads off a clear issue and existing
   patterns, over a contained surface. The spec _records_ the design; the plan needs only a modest grounding pass.
-- **Low derivation, high scale → `heavy` (scale).** A large mechanical refactor — rename or move a widely-used
+- **Low derivation, high scale → `Heavy` (scale).** A large mechanical refactor — rename or move a widely-used
   symbol. The design is determinate (nothing to invent), but a correct plan must verify many call-sites across a
   broad surface, and that breadth carries into careful execution and heavier review.
-- **High derivation, low scale → `heavy` (derivation).** A tricky algorithm or novel mechanism whose design must be
+- **High derivation, low scale → `Heavy` (derivation).** A tricky algorithm or novel mechanism whose design must be
   _worked out_ — alternatives and tradeoffs that do not exist until authored — even over a small surface.
-- **High derivation, high scale → `heavy` (both).** Novel design over a large, intricate surface; both triggers
+- **High derivation, high scale → `Heavy` (both).** Novel design over a large, intricate surface; both triggers
   fire.
 
 The derivation-high cells split again by invent-vs-compose:
 
-- **Compose (high derivation) → `heavy`.** A real design authored from existing ARC patterns and primitives — a
+- **Compose (high derivation) → `Heavy`.** A real design authored from existing ARC patterns and primitives — a
   routing scheme assembled over known surfaces; the alternatives are real, but the building blocks already exist.
-- **Invent (high derivation) → `novel`.** A design that must synthesize concepts the domain does not yet have — a
+- **Invent (high derivation) → `Novel`.** A design that must synthesize concepts the domain does not yet have — a
   new model, or a discovery / research pass before drafting is even possible. Scale rides along but does not lift
-  work here: a `both`-high design unit and a `derivation`-only-high design unit both read `novel` — depth dominates.
+  work here: a `both`-high design unit and a `derivation`-only-high design unit both read `Novel` — depth dominates.
 
 The records-vs-derives line and the substantial-grounding bar echo long-standing design-doc practice — deciding
 when a piece of work warrants a written design before implementation — adapted here into two crisp tests that place
@@ -200,7 +200,7 @@ work without author guesswork.
 
 Every design unit _has_ a `Class`; `[TBD]` is the pre-classification sentinel (distinct from `[none]`), meaning the
 weight is merely not yet resolved. When resolving without complete information, set a **best estimate** against the
-boundary tests — never a blanket `heavy` stamp, which would fabricate the very signal `Class` exists to carry.
+boundary tests — never a blanket `Heavy` stamp, which would fabricate the very signal `Class` exists to carry.
 
 `Class` is **estimate-then-ratchet**, not strict one-way:
 
@@ -209,7 +209,7 @@ boundary tests — never a blanket `heavy` stamp, which would fabricate the very
 - An **estimate** — a value set before that work exists — is freely revisable in _both_ directions until planning
   substantiates a floor. Correcting a too-high estimate _down_ is not a demotion: no work is discarded.
 
-So estimating costs nothing — guessing `heavy` and later correcting to `light` loses nothing — which removes any
+So estimating costs nothing — guessing `Heavy` and later correcting to `Light` loses nothing — which removes any
 lowball incentive. At each lifecycle touchpoint this is a cheap **confirm-or-ratchet**, not a re-derivation.
 
 **"Execution turned out light" ≠ "the design was determinate."** If a real design _was_ authored, realized authoring
@@ -236,23 +236,23 @@ The spec stage's depth selects one of three **spec forms** on that same ordinal:
 
 | Spec form  | Spec-stage depth | `Class`            | Splits by category                    |
 | ---------- | ---------------- | ------------------ | ------------------------------------- |
-| `brief`    | `low`            | `light`            | no                                    |
-| `outline`  | `medium`         | `light` or `heavy` | no                                    |
-| `detailed` | `high`           | `heavy` or `novel` | yes — PRD (feature) / RFC (technical) |
+| `brief`    | `low`            | `Light`            | no                                    |
+| `outline`  | `medium`         | `Light` or `Heavy` | no                                    |
+| `detailed` | `high`           | `Heavy` or `Novel` | yes — PRD (feature) / RFC (technical) |
 
 The form ↔ `Class` relationships:
 
-- **`brief` ⇒ `light`.** A brief records a determinate design over a contained surface.
-- **`detailed` ⇒ `heavy` or `novel`.** A detailed spec is authored only when the **derivation** axis is high — a
-  real design must be worked out — which forces `heavy`, or `novel` when that design must be _invented_ rather than
-  composed. The two share the `detailed` form; `novel`'s distinct shape is the advisory discovery / research phase +
+- **`brief` ⇒ `Light`.** A brief records a determinate design over a contained surface.
+- **`detailed` ⇒ `Heavy` or `Novel`.** A detailed spec is authored only when the **derivation** axis is high — a
+  real design must be worked out — which forces `Heavy`, or `Novel` when that design must be _invented_ rather than
+  composed. The two share the `detailed` form; `Novel`'s distinct shape is the advisory discovery / research phase +
   ADR, not a fourth form. `detailed` is the one form that splits by work category: a **PRD** for a feature, an
   **RFC** for a technical change. The other two forms do not split.
-- **`outline` straddles.** An outline serves a `light` design unit at moderate scale _and_ a `heavy` design unit whose
+- **`outline` straddles.** An outline serves a `Light` design unit at moderate scale _and_ a `Heavy` design unit whose
   weight comes from the **scale** axis — a determinate design over a large surface, where the spec records the design
   but the implementation plan still needs a substantial grounding pass. The `Class` field and the task-list scale
   disambiguate the two outline cases.
-- The **`heavy` / `brief` cell is empty.** Low scale reaches `heavy` only through derivation, and derivation forces
+- The **`Heavy` / `brief` cell is empty.** Low scale reaches `Heavy` only through derivation, and derivation forces
   `detailed` — so heavy work is never brief.
 
 These forms are **guidance, not a hook-enforced constraint**: nothing validates a design unit's `Class` against its spec
@@ -560,7 +560,7 @@ Variation above the invariants happens along two axes:
 - **Mode** — `pm.mode` ∈ {`arc-in-git`, `external`, `none`}. Mode guides which planning and tracker workflows a
   project uses. Design-unit state and inbox records belong to the store. The spec-flow invariants hold in all modes.
 
-- **`Class`** — `light` / `heavy` / `novel`, the design unit's recorded weight (see § Class Model and the
+- **`Class`** — `Light` / `Heavy` / `Novel`, the design unit's recorded weight (see § Class Model and the
   [classify-design-unit][classify-design-unit] method). `Class` scales the design-authoring ceremony a design unit
   carries — how much spec and planning the work demands — while the structural invariants apply
   uniformly at every resolved value.
@@ -582,7 +582,7 @@ escape-hatching to lighter ceremony than it warrants? Three mechanisms:
   _authored_ design at some depth, `Class` never drops below that floor (see the
   [classify-design-unit][classify-design-unit] method). An estimate is freely revisable until planning
   substantiates a floor, but realized design-authoring is never silently shed — a design unit cannot shrink
-  away from `heavy` once its weight is real.
+  away from `Heavy` once its weight is real.
 
 - **The wrapper floor makes work earn its shape.** Dropping below a design unit into an Errand is the
   boundary test for Errands and design units, not a convenience — only genuinely single-concern work runs below the
@@ -727,7 +727,7 @@ as the only artifact holding the full chain at any state of the design-unit life
 Drafts, specs, and task lists remain **self-describing in isolation**. Their headers carry the upstream reference,
 `Origin` for drafts and specs and `Design` for tasks. Notes serve as a companion to the entire design unit.
 
-### `Spec` field generalizability
+### `Design` field generalizability
 
 `**Design:**` names the design unit's own design records whatever form the spec takes, and the field name does not lock
 to "PRD." The spec may be a `brief`, an `outline`, or a `detailed` PRD or RFC, and a layered design pairs a PRD with an

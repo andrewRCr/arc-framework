@@ -102,6 +102,7 @@ export const NO_INPUT_MATRIX: readonly NoInputMatrixCase[] = Object.freeze([
   { commandPath: "review status", args: ["review", "status", "--target", "{}"], fixture: "arc-project", expected: { exitCode: 64, outputIncludes: "\"reason\":\"invalid-input\"" } },
   { commandPath: "review terminus accept", args: ["review", "terminus", "accept", "-"], stdin: "{}\n", fixture: "arc-project", expected: { exitCode: 1, outputIncludes: "\"code\":\"invalid-input\"" } },
   { commandPath: "set-class", args: ["set-class", "invalid"], expected: { exitCode: 1 } },
+  { commandPath: "set-priority", args: ["set-priority", "P4"], expected: { exitCode: 1 } },
   { commandPath: "set-stage", args: ["set-stage", "invalid"], expected: { exitCode: 1 } },
   { commandPath: "start", promptSite: "prompt.start.create-new", args: ["start", "matrix", "--new"], setup: "reachable-origin", store: "in-repo", expected: { exitCode: 0, outputIncludes: "Ceremony committed and pushed." } },
   { commandPath: "start", upstreamRefusalFor: "safety.indeterminate-lifecycle", args: ["start", "matrix", "--new"], setup: "unreachable-origin", preservesWorktree: true, store: "in-repo", expected: { exitCode: 1, outputIncludes: "could not completely expand remote design-unit candidates; retry `arc start`." } },

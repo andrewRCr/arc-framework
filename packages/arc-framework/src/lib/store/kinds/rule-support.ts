@@ -1,11 +1,12 @@
 /** Completeness-preserving observations and actionable content-rule diagnostics. */
-import type { StoreRefusal } from "../refusal.js";
+import type { Remedy, StoreRefusal } from "../refusal.js";
 import type { RecordReference } from "../identity.js";
 import type { StoreRecord } from "../read.js";
 import type { BrokenRule, StoreView } from "../write-check.js";
 
-/** A proved value or absence, distinct from unavailable evidence. */
-export type RuleObservation<T> = { status: "known"; value: T } | { status: "absent" } | { status: "unavailable"; condition: string };
+/** A proved value or absence, distinct from unavailable evidence, which keeps the store's remedy when a read gave one. */
+export type RuleObservation<T> = { status: "known"; value: T } | { status: "absent" }
+  | { status: "unavailable"; condition: string; remedy?: Remedy };
 
 /** Read exact bytes without turning an environmental refusal into absence.
  * @param view - One side of the proposed batch.
@@ -16,7 +17,7 @@ export async function observeRecord(view: StoreView, reference: RecordReference)
   const result = await view.read({ reference });
   if (result.status === "ok") return { status: "known", value: result.result };
   return result.refusal.code === "not-found" ? { status: "absent" }
-    : { status: "unavailable", condition: result.refusal.condition };
+    : { status: "unavailable", condition: result.refusal.condition, remedy: result.refusal.remedy };
 }
 
 /** A name observation also preserves the holders and recovery of a ranked ambiguity. */

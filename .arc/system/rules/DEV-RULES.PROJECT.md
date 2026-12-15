@@ -193,6 +193,15 @@ model. Planning artifacts (drafts, specs, task lists) and every judgment step st
 prerelease, when the Owner re-reads it, or sooner if the Owner revokes it. [DEV-RULES.ARC][dev-rules-arc] § Sub-agent
 scope says what the primary still does under it.
 
+**House comment style:** comments and doc blocks in code and tests, and in the scripts and Git hooks ARC installs, are
+lowercase except for identifiers, acronyms and proper names, later sentences included. A comment of one sentence or a
+fragment has no final period; one of several sentences ends each with one. A `//` comment says why, not what; a doc
+block says what its export does, since lint requires one. Comments carry no dates or test history. Directives keep their
+exact text, and text a program prints, such as a usage line or an error, keeps conventional capitalization. New and
+edited comments follow the style; other comments change only in an area's sweep, which keeps each doc block's content
+and changes only its case and final periods. The [ESLint rules README][eslint-rules] describes the lint rule and the
+sweep's check.
+
 **TypeScript standards:**
 
 - Strict mode with `noUncheckedIndexedAccess` — no `any` types except at validated system boundaries
@@ -370,6 +379,7 @@ Strategy][adr-methodology] for decision criteria, the three-tier stability model
 ---
 
 [dev-rules-arc]: DEV-RULES.ARC.md
+[eslint-rules]: ../../../packages/arc-framework/eslint/README.md
 [quality-gates]: ../../reference/strategies/arc/strategy-quality-gates.md
 [adr-methodology]: ../../reference/strategies/arc/strategy-adr-methodology.md
 [commit-format]: ../methods/commit-format.md

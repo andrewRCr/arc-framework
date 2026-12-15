@@ -1,4 +1,5 @@
 /** Identity, lifecycle, and derived-occupancy composition for ordinary Errand abandonment. */
+import { caughtErrorMessage as errorMessage, writeDebugErrorStack } from "../errors.js";
 import { describeErrandBranchOccupant, findErrandBranchOccupant } from "./branch-occupancy.js";
 import { readRuntimeErrand, transitionRuntimeErrand, type ErrandRuntimeStorageOptions } from "../store/errand-runtime-transactions.js";
 
@@ -71,6 +72,7 @@ export async function abandonOrdinaryErrandAtRuntime(
         if (result.kind === "applied" || result.kind === "idempotent") {
           return { kind: "ready", record: result.value };
         }
+        if (result.kind === "error") writeDebugErrorStack(result.error);
         return result.kind === "refused"
           ? { kind: "refused", reason: result.reason }
           : { kind: "error", message: result.message };
@@ -105,6 +107,7 @@ export async function abandonOrdinaryErrandAtRuntime(
           ? { kind: "retire", previous: record, reason: "abandon", authorization: "local" }
           : { kind: "retire", previous: record, reason: "abandon", lifecycle }, `arc: abandon errand ${options.slug}`, remote);
         if (result.kind === "applied" || result.kind === "idempotent") return { kind: result.kind };
+        if (result.kind === "error") writeDebugErrorStack(result.error);
         return result.kind === "refused"
           ? { kind: "refused", reason: result.reason }
           : { kind: "error", message: result.message };
@@ -332,10 +335,6 @@ async function configuredIdentityRemote(exec: GitExec): Promise<"origin" | null>
   } catch {
     return null;
   }
-}
-
-function errorMessage(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
 }
 
 async function zeroDeltaBase(exec: GitExec, base: string, workItem: WorkItemZeroDeltaBranch | null): Promise<Awaited<ReturnType<typeof resolveOptionalCommit>>> {

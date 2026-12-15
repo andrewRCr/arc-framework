@@ -790,6 +790,31 @@ describe("update integration — file add/remove", () => {
     }
   });
 
+  it("normalizes CRLF when replacing a packaged hook and adding a shell script", async () => {
+    const hook = "system/.internal/githooks/commit-msg";
+    const script = "system/example.sh";
+    const readme = "system/.internal/githooks/README.md";
+    const crlf = "#!/bin/sh\r\nexit 0\r\n";
+    const lf = "#!/bin/sh\nexit 0\n";
+    const document = "# Hooks\r\n";
+    await setupInitialState(tempDir, {
+      [hook]: { content: crlf, classification: "Framework" },
+      [readme]: { content: document, classification: "Framework" },
+    });
+    templateDir = await createTemplateDir({ [hook]: crlf, [script]: crlf, [readme]: document });
+
+    await updateCommitted({ cwd: tempDir, io: makeIOContext(tempDir), templateDir, recipe: updateClaims([hook, script, readme]) });
+
+    const manifest = await readManifestFile(tempDir);
+    const pristine = await readPristineStore(tempDir);
+    for (const path of [hook, script, readme]) {
+      const expected = path === readme ? document : lf;
+      expect(await readFile(join(tempDir, ".arc", path), "utf8")).toBe(expected);
+      expect(pristine[path]).toBe(expected);
+      expect(manifest.files[path]?.pristine_hash).toBe(sha256(expected));
+    }
+  });
+
   it("new Framework file added → installed, pristine created, tracked in manifest", async () => {
     await setupInitialState(tempDir, {
       [FRAMEWORK_FILE]: {

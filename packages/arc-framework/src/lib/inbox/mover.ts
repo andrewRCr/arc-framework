@@ -1,5 +1,6 @@
 /** One shared write-set composer for routing, Errand adoption, return, and survivor carry. */
 import { sameReference } from "../store/identity.js";
+import { localCalendarDate } from "../local-calendar-date.js";
 import { appendEntry, withoutEntry, entryForDestination } from "./entry-text.js";
 import { listCoordinate, readRoutingReceipts, routingReceiptMutations, sameRoutingList } from "./receipts.js";
 import type { Mutation } from "../store/write.js";
@@ -33,13 +34,13 @@ export async function prepareEntryMove(input: EntryMoveInput, context: InboxCont
   }
   const receipts = await readRoutingReceipts(context);
   if (receipts.status === "refused") return receipts;
-  const now = context.now(), date = now.toISOString();
+  const now = context.now();
   const origin = source === null ? null : listCoordinate(source, entry.section);
   const home = listCoordinate(destination, input.section);
   const time = receipts.result.filter(receipt => receipt.entryId === entry.id && [receipt.source, receipt.destination].some(coordinate =>
     sameRoutingList(coordinate, home) || (origin !== null && sameRoutingList(coordinate, origin))))
     .reduce((latest, receipt) => Math.max(latest, Date.parse(receipt.time) + 1), now.getTime());
-  const raw = entryForDestination(entry.raw, destination.kind, date.slice(0, 10), origin, input.preserveCreated);
+  const raw = entryForDestination(entry.raw, destination.kind, localCalendarDate(now), origin, input.preserveCreated);
   const sourceContent = source === null ? null : withoutEntry(source.saved?.content ?? "", source.kind, entry.id);
   const same = source !== null && sameReference(source.reference, destination.reference);
   const destinationContent = appendEntry(same ? sourceContent ?? "" : destination.saved?.content ?? "", input.section, raw);

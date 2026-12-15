@@ -48,7 +48,7 @@ source-grounding:
 
 ```yaml
 findings:
-  - title:      # one line
+  - title:      # one line, at most 160 characters
     severity:   # critical | major | minor
     locus:      # passage, file, symbol, or diff region
     evidence:   # paths + source-grounded observations

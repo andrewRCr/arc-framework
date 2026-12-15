@@ -1,6 +1,7 @@
 /** Session evidence, compaction snapshots, and personal nudge markers. */
 
 import type { CompactionSeedWriteStatus } from "../../commands/status.js";
+import { localCalendarDate } from "../../lib/local-calendar-date.js";
 import {
   parseUncommittedFiles,
   type CompactionSeedGitSnapshot,
@@ -174,7 +175,7 @@ export async function resolveNudgeState(
   markerRelative: string,
   resolveSurfaces?: (identity: string) => Promise<Pick<SessionPersonalPaths, "identityGlobalPath" | "identityGlobalDisplayPath">>,
 ): Promise<NudgeMarkerState> {
-  const today = new Date().toISOString().slice(0, 10);
+  const today = localCalendarDate(new Date());
   if (identity === null) {
     return { shouldNudge: false, markerPath: null, today };
   }

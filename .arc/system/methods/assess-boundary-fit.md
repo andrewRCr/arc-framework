@@ -25,20 +25,27 @@ override-mode: extend
 
 ## assess-boundary-fit.override
 
-**Size is a trigger in this project.** A work unit here lands as one pull request, and its verification and code
-review read the whole change set, so the per-task review grain does not carry a large unit's quality. After the default
-read, return the boundary decision to the Owner when the latest planning evidence crosses any of these marks:
+**Size prompts the boundary question in this project and favors neither answer.** After the default read, return the
+boundary decision to the Owner when the latest planning evidence crosses any of these marks:
 
 - a spec of about 1,500 lines, or a draft whose design forecasts one;
 - a task list of about 1,000 lines or more than six phases;
 - a forecast change set of about 10,000 changed lines.
 
-Present the cut the design's own seams suggest — its phases, layers, or separately landable parts — beside "stays one
-WU", with the size evidence. Above the marks, "stays one WU" needs the Owner's explicit decision and a recorded reason
-that one review of the whole change set can hold it; coupling alone is not that reason. Record the decision and its
-reason in the draft or spec decision prose, as the default records an outcome. Crossing a mark is material new
-evidence, so a hold-whole record made without that decision does not suppress it. Below the marks the default applies
-unchanged.
+Say what the evidence shows is too big, since each has its own answer:
+
+- **Too big to review** calls for chunked review of the one change set.
+- **Too big to land** calls for a stack of deliverables from the one design unit, once `delivery-rebuild-continuity`
+  restores stacked delivery.
+- **Too big to plan** is the case for splitting the unit.
+
+The changed-lines mark is a review and landing signal, so it never argues for a split by itself; the spec and task-list
+marks are planning signals. Present the cut the design's own seams suggest — its phases, layers, or separately landable
+parts — beside "stays one design unit", with the size evidence. A split ask prices the lifecycles it adds — reviews,
+Owner decisions and delay — against what the split buys. Above the marks the Owner decides either way; record the
+decision and its reason in the draft or spec decision prose, as the default records an outcome. Crossing a mark is
+material new evidence, so a hold-whole record made without that decision does not suppress it. Below the marks the
+default applies unchanged.
 
 ## assess-boundary-fit.default
 
