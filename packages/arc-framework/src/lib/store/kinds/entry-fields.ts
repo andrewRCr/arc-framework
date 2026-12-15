@@ -162,7 +162,7 @@ function withoutVisibleLines(raw: string, omit: (line: string) => boolean): stri
 
 function fieldOnLine(line: string): string | undefined {
   if (TARGET_LINE.test(line)) return "WU_Target";
-  const field = /^[ \t]*-[ \t]+_(.+?):_/u.exec(line)?.[1];
+  const field = /^-[ \t]+_(.+?):_/u.exec(line)?.[1];
   return field !== undefined && (ENTRY_FIELDS as readonly string[]).includes(field) && readEntryField(line, field) !== undefined ? field : undefined;
 }
 

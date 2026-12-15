@@ -115,15 +115,15 @@ export function maskComments(content: string): string {
   return content.replace(/<!--[\s\S]*?(?:-->|$)/gu, (comment) => comment.replace(/[^\r\n]/g," "));
 }
 
-/** Match a line holding one managed field and its backticked value alone, as a bullet or a field-header line.
+/** Match one managed field at column 0, as a bullet or a field-header line, holding only its backticked value.
  * @param field - Literal field label.
  * @param value - Pattern the backticked value must match.
  * @returns A multiline pattern whose first group is the value.
  */
 export function managedFieldLine(field: string, value = "[^`]*"): RegExp {
   const escaped = field.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&");
-  // prose that names a field mid-sentence, or wraps so a line starts with one and goes on, never sets it
-  return new RegExp(`^[ \\t]*(?:-[ \\t]+)?_${escaped}:_[ \\t]*\`(${value})\`[ \\t]*\\r?$`, "mu");
+  // prose that names a field, nested examples and wrapped continuation lines are indented or go on, so never set it
+  return new RegExp(`^(?:-[ \\t]+)?_${escaped}:_[ \\t]*(?:\\r?\\n[ \\t]+)?\`(${value})\`[ \\t]*\\r?$`, "mu");
 }
 /** An entry's identity field line */
 export const ENTRY_ID_FIELD = managedFieldLine("Id", "[0-9a-f]{8}");
