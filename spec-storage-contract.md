@@ -2386,3 +2386,12 @@ operations and outcomes, and which test tier each conformance fixture runs in.
 - **A14** — 2026-10-05 — design: require completed Errand common-ancestor observations before treating ancestry as absent.
   _Supersedes:_ Goal 3 parity; D8 unchanged failures; A10/A12 bounded scope; SC7 common-basis cases. _Trigger:_ aggregate-F1 review. _Work:_ review-fix. _Revalidated:_ review-fix.
 <!-- markdownlint-enable MD013 -->
+
+- **A15** — 2026-12-15 — design: lay other checkouts' in-flight work items by kind. _Supersedes:_ D13
+  `active/in-flight/<slug>/` layout and the in-flight views' membership of paused items. _Trigger:_ Errand
+  `decaa049`. _Work:_ #1536. _Revalidated:_ #1536 review and its integration and store suites. Other checkouts'
+  in-flight work items lay under `active/in-flight/design-units/<slug>/` and `active/in-flight/errands/<slug>/`, and
+  `mine` and `cohort` leave a paused item out unless it is pinned, while `all` keeps it. A checkout laid before the
+  grouping re-lays in place on its next command through a laid-under setting, with no index format change; a file
+  still in an old folder is refused with the withheld-file remedy, and no work item takes `design-units` or `errands`
+  as its slug.
