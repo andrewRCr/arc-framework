@@ -2,11 +2,6 @@
 
 ## Queue
 
-### **Revalidate a rename move's settlement against its stamped branch and HEAD**
-- _Inbox:_ `personal`
-- _Rank:_ `aA`
-- _Id:_ `345ecbea`
-
 ### **Settle a stamped rename move at its destination without deriving the move again**
 - _Inbox:_ `personal`
 - _Rank:_ `aB`
