@@ -19,7 +19,7 @@
 
 - **Next Action:** Start Task 8.1 — Complete verification (load and follow `verify-design-unit.md`)
 
-- **State at Handoff:** `43ec079ead2d313cb9962504be08cf8db178f90b`
+- **State at Handoff:** `19d96fc2257d786415b15683333bdadd9b186054`
 - **Commit at Handoff:** `984953f440aff979c4ac82703cecbcc78b6dc15a`
 
 - **PR URL:** [none]
@@ -47,6 +47,5 @@
 - Before disposing of a review's findings, read the project's `IN-FORCE.md`: it says which findings are settled now and
   which are left to the build, and that `project-manager.ARC` checks a proposed cut before it goes to the Owner.
 - When routing an entry to a unit whose session is live, message that session too (`project-manager.ARC`, 2026-12-10).
-
 
 ---
