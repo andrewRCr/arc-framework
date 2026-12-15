@@ -580,10 +580,8 @@ are still in place.
               `movement: disjoint`
             - where no concluded read stands before it, its end owes a complete pass and not a read of the difference
             - a comparison that could not run is a retry
-            - a finding an opted-in hosted reviewer posts on the pull request after the stop does not end it; the next
-              ask reads the pull request's reviews and threads since the stop (`observeHandle`), each verified
-            - the Owner approves a fix for it, made and read as any fix after publication, whose commit ends the stop as
-              a difference, or leaves it accepted under the stop; the ended request's await is not reopened
+            - a finding an opted-in hosted reviewer posts on the pull request after the stop does not end it and is not
+              taken in as a finding; the ended request's await is not reopened
             - a stop accepted while a look is pending at its head ends that look through Task 3.1.a's retirement, so
               closure no longer waits on it, `projectHostedReservationDischarge` no longer holds the lane on it, and the
               driver reads the stop before it returns `no-op` on an emptied source list; tested with the source list
@@ -594,6 +592,8 @@ are still in place.
             - fixes given with it get no fresh read, and the criteria unconfirmed for them are accepted in the same
               record; no criterion is re-marked and the gates still run
             - fixes approved before or with it are still performed unless the Owner withdraws them in its ask
+            - its ask and the merge ask under it say that a finding posted later on the pull request is not taken in as
+              a finding, and that another complete pass can be taken (Task 3.3)
             - no result or report renders it as a clean review
 
 ### `[ ]` **3.3 An additional complete pass held by the change — D1.12**
@@ -615,7 +615,7 @@ are still in place.
           completion, a stale attempt or a cancelled dispatch
         - a repeated decision for the same change, a retry and a reopen keep one hold
         - a stop given in an ask that names it ends the hold
-        - it can be recorded after the lane has closed
+        - it can be recorded after the lane has closed, by a stop too, and the merge then waits on its pass
         - under `incremental` routing a proved chain cannot close the lane past it; this replaces `reaches`
           (`native-extra-pass-reach.ts`) and `invalidAdditionalPassReason` (`review-additional-pass.ts`) on those paths
 
@@ -1404,6 +1404,10 @@ under 39,000 bytes.
     - A hand-resolved base merge follows Task 3.5.b; the early-exit checkpoint push stays under the push interlock; the
       landing report gives the landing's measures.
 
+    - Under an accepted stop, the recheck before the integration interlock no longer returns on a finding posted later
+      on the pull request; the host's review verdict, its dismissal and the unresolved conversations stay, each on the
+      Owner's direction.
+
 ### `[ ]` **7.3 The review methods — D1.2, D1.8, D2.2, D2.3, D2.5, D2.6, D2.7, D2.13**
 
 - _Goal:_ Each review method says what the design says and leaves to the CLI what it carries, so the text that
@@ -1418,7 +1422,8 @@ under 39,000 bytes.
     - `[ ]` **7.3.a The code-review family**
         - `code-review`: the findings round's one ask and the hand dispatch removed (a private delivery plan keeping
           it); § Author check on the in-scope path; § Chunk gate sized and bound by the comparison's difference and
-          each conflicted path; § Stop line and § Errand stop with the accepted stop.
+          each conflicted path; § Stop line and § Errand stop with the accepted stop, which a finding posted later on
+          the pull request no longer voids.
         - `code-review-author`, `review-chunking` § Completeness and the seam, and `pull-request-format`: local gates,
           not CI, precede publication.
         - `code-review-standard`: the fix read for these vehicles in place of the predecessor range.
