@@ -11,7 +11,6 @@ import { LaneSubjectLineageSchema } from
   "../../../../../src/scripts/review-gate/core/lane-admission.js";
 import {
   ConditionalPassAuthorizationSchema,
-  FrontlineRunStateSchema,
   LaneProgressStateSchema,
   LocalReviewStateSchema,
   ReviewOperationStateSchema,
@@ -29,7 +28,7 @@ import {
   createHostedHandleFixture,
   createHostedTerminalAttemptFixture,
 } from "../../../../fixtures/hosted-review.js";
-import { frontlineLaneProgress, frontlinePhaseSkip } from "../../../../fixtures/stored-frontline/operations.js";
+import { frontlineLaneProgress, frontlinePhaseSkip, pendingFrontlineRun } from "../../../../fixtures/stored-frontline/operations.js";
 
 const digest = (value: string) => canonicalDigest({ value });
 const objectId = (character: string): string => character.repeat(40);
@@ -84,23 +83,6 @@ const localCarrier = createLocalChangeSetCarrier({
   generation: 0,
   requestMechanism: "local-attestation",
 });
-
-const frontline = {
-  schemaVersion: 1 as const,
-  semanticsVersion: "review-operation/v1" as const,
-  operationId: "frontline-1",
-  updatedAt: "2026-07-20T20:00:00Z",
-  kind: "frontline-run" as const,
-  repositoryId: "repo-1",
-  targetId: digest("target"),
-  sourceIdentity: "local-frontline",
-  lineage: localLineage,
-  logicalPass: 1,
-  retryGeneration: 0,
-  outcome: "findings" as const,
-  policyVersion: digest("policy"),
-  sourceBindingId: digest("source-binding"),
-};
 
 const suspension = {
   schemaVersion: 1 as const,
@@ -298,19 +280,11 @@ describe("review operation state schemas", () => {
     })).toThrow(/request/iu);
   });
 
-  it("accepts the new frontline terminal outcomes", () => {
-    expect(FrontlineRunStateSchema.parse({ ...frontline, outcome: "timed-out" }).outcome).toBe("timed-out");
-    expect(FrontlineRunStateSchema.parse({ ...frontline, outcome: "stale-target" }).outcome).toBe("stale-target");
-  });
-
-  it("discriminates all three registered operation variants", () => {
-    const records: ReviewOperationState[] = [
-      FrontlineRunStateSchema.parse(frontline),
-      ReviewSuspensionStateSchema.parse(suspension),
-      LocalReviewStateSchema.parse(localReview),
-    ];
-    expect(records.map((record) => record.kind)).toEqual(["frontline-run", "review-suspension", "local-review"]);
-    expect(() => ReviewOperationStateSchema.parse({ ...frontline, kind: "controller-verdict" })).toThrow();
+  it("discriminates current and stored review operation variants", () => {
+    const records = [pendingFrontlineRun.expected.state, suspension, localReview]
+      .map(state => ReviewOperationStateSchema.parse(state));
+    expect(records.map(record => record.kind)).toEqual(["frontline-run", "review-suspension", "local-review"]);
+    expect(() => ReviewOperationStateSchema.parse({ ...suspension, kind: "controller-verdict" })).toThrow();
   });
 
   it("round-trips a delivery-member vehicle keyed by its deliverable id", () => {
@@ -782,7 +756,7 @@ describe("review operation state schemas", () => {
         return { version };
       },
     };
-    await expect(store.publishOperation(frontline, 0)).resolves.toEqual({ version: 1 });
-    await expect(store.readOperation("frontline-1")).resolves.toEqual({ version: 1, state: frontline });
+    await expect(store.publishOperation(suspension, 0)).resolves.toEqual({ version: 1 });
+    await expect(store.readOperation(suspension.operationId)).resolves.toEqual({ version: 1, state: suspension });
   });
 });

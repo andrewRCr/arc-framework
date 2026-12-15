@@ -31,7 +31,7 @@ function matchingApprovedFix(value: ReviewDecision, input: Parameters<typeof rea
 async function selectedFixPerformance(facts: NativeReviewFactPorts, precondition: ApprovedFixChoice["precondition"]) {
   const response = await facts.responses.read(precondition.producerId, "authority");
   if (response.status === "missing-producer" || response.evidence.length === 0) {
-    throw new Error("Restore the approved fix response before retrying its frontline continuation.");
+    throw new Error("Restore the approved fix response before retrying its review continuation.");
   }
   const approval = response.evidence.find(record => record.value.dispositionSet.dispositionSetId === precondition.dispositionSetId);
   return approval?.value.successorDispositionSetId === null && approval.value.dispositionSet.producerId === precondition.producerId
@@ -40,11 +40,11 @@ async function selectedFixPerformance(facts: NativeReviewFactPorts, precondition
 
 /** Observe a live performed-fix grant that continues the current subject beyond its producer's original cap. */
 export async function readNativeApprovedFixPassJudgment(facts: NativeReviewFactPorts, input: {
-  repositoryId: string; lineage: LaneSubjectLineage; lane: "frontline" | "standard"; producerId?: string; passCount: number; headSha: string;
+  repositoryId: string; lineage: LaneSubjectLineage; lane: "standard"; producerId?: string; passCount: number; headSha: string;
   confirmResponseHeadContinuation?: ConfirmResponseHeadContinuation;
 }): Promise<ReviewLaneJudgment["ceilingOverride"]> {
   if (await facts.readProjectId() !== input.repositoryId) {
-    throw new Error("Restore the review subject's project identity before reading its frontline continuation.");
+    throw new Error("Restore the review subject's project identity before reading its review continuation.");
   }
   const listing = await facts.decisions.list();
   if (listing.status !== "complete") throw reviewFactListingError(listing);

@@ -411,7 +411,6 @@ describe("integration boundary locus", () => {
   });
 
   it.each([
-    "continue-frontline-review",
     "continue-standard-review",
     "respond-to-findings",
   ])("rejects removed next-action kind %s", (kind) => {

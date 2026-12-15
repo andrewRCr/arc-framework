@@ -29,7 +29,7 @@ import { readLocalDeltaAdmissionSurface } from "./local-reserved-obligation.js";
 import { ReviewVehicleUnresolvedError } from "../../../lib/store/kinds/review/errors.js";
 import { nativeRefusalReport } from "../../../lib/store/native-refusal.js";
 import { FrontlineReviewWorkError } from "../../../lib/store/kinds/review/stored-frontline.js";
-import { completeFrontlineReviewVehicle } from "../../../lib/store/frontline-review-vehicle.js";
+import { completeFrontlineReviewVehicle } from "../../../lib/store/review-refusal-vehicle.js";
 import { reviewFailureSpineRemedy } from "./project-identity-remedy.js";
 
 type LaneReadBoundary = ReviewInvocationInput & { rawGit?: RawGitExec };

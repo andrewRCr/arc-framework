@@ -63,9 +63,9 @@ describe("runConfigStatus — full mode", () => {
   });
 
   it.each([
-    ["review.frontline_sources", "[coderabbit-cli]"],
-    ["review.frontline_max_passes", "4"],
-  ])("warns about the removed %s key and ignores its value", async (key, value) => {
+    ["review.unknown_sources", "[project-reviewer]"],
+    ["review.unknown_limit", "4"],
+  ])("warns about the unknown %s key and ignores its value", async (key, value) => {
     await writeFile(fixture.configPath, `${key}: ${value}\n`);
 
     const validation = await validateConfigFile({ readPath: fixture.configPath, displayPath: "arc-config.yml" });
@@ -74,15 +74,23 @@ describe("runConfigStatus — full mode", () => {
     expect((await readConfigSettings(fixture.root)).settings).not.toHaveProperty([key]);
   });
 
-  it("lists the standard review settings in config status without frontline settings", async () => {
+  it("lists the supported review settings in config status", async () => {
     await writeFile(fixture.configPath, "review.standard_sources: [delegated-agent]\n");
 
     const result = await runCli(["config", "status", "--json"], { cwd: fixture.root });
     expect(result.exitCode, result.stderr).toBe(0);
     const status = JSON.parse(result.stdout) as Awaited<ReturnType<typeof runConfigStatus>>;
-    expect(Object.keys(status.settings).filter(key => key.includes("frontline"))).toEqual([]);
+    expect(Object.keys(status.settings).filter(key => key.startsWith("review.")).sort()).toEqual([
+      "review.checks_await_initial_poll_interval_seconds",
+      "review.checks_await_timeout_seconds",
+      "review.hosted_await_attention_after_minutes",
+      "review.hosted_await_initial_poll_interval_seconds",
+      "review.hosted_await_timeout_seconds",
+      "review.standard_max_passes",
+      "review.standard_sources",
+    ]);
     expect(status.settings["review.standard_sources"]).toBe("[delegated-agent]");
-    expect(status.defaultsApplied.filter(key => key.includes("frontline"))).toEqual([]);
+    expect(status.defaultsApplied).toContain("review.standard_max_passes");
   });
 
   it("returns full settings when arc-config.yml contains every key", async () => {

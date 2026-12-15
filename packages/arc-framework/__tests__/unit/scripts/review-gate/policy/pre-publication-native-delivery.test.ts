@@ -35,7 +35,7 @@ async function deliveryFixture() {
   return { h, owner, dependencies, listDecisions };
 }
 
-it("examines every private delivery member in plan order and selects the last when no frontline pass is owed", async () => {
+it("examines every private delivery member in plan order and selects the last for review", async () => {
   const { dependencies } = await deliveryFixture();
   const last = deliveryMember(REPOSITORY, "6", "5", "7");
   const composed = await composePrePublicationReviewRequest({ workUnit: "example", selfReview: "settled" }, {

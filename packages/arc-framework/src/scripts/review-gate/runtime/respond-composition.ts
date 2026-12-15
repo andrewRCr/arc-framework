@@ -408,6 +408,9 @@ async function resolveRespondPolicy(context: RespondPolicyContext,
   request: ReviewPolicyCommandRequest, confirmedProducerTarget: ReviewResult["target"]) {
   const { input, publisher, family, prepare, settings, readConfiguredLanePolicy, rawGit, deliveryMembers,
     privateDeliveryTargets } = context;
+  if (request.lane !== "standard") {
+    throw new RespondCommandError("invalid-input", "Response policy requires the standard lane.");
+  }
   const configured = await readConfiguredLanePolicy(request.lane);
   const currentSettings = await settings();
   const dispositions = family.ports.dispositions;
@@ -513,9 +516,6 @@ function createBoundRespondDependencies(input: ReviewInvocationInput & ReviewInv
     return (await settingsPromise).settings;
   };
   const readConfiguredLanePolicy: RespondCommandDependencies["readConfiguredLanePolicy"] = async (lane) => {
-    if (lane !== "standard") {
-      throw new RespondCommandError("invalid-input", "Response policy requires the standard lane.");
-    }
     return resolveConfiguredLanePolicy({ lane, settings: await settings() });
   };
   const transitionPrefixes = (record: CandidateManagedRecordV1): CandidateManagedRecordV1[] =>

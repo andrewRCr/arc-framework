@@ -21,7 +21,7 @@ describe("routingReasonDifference", () => {
       .toEqual({ facts: ["contentKind", "reviewRisk"], unestablished: side, repositoryReasons: [] });
   });
 
-  it("leaves method activity, frontline selection, and project reasons to the repository", () => {
+  it("leaves method activity and project reasons to the repository", () => {
     expect(routingReasonDifference(["routine-code", "self-review-inactive"], ["routine-code", "project:promoted"]))
       .toEqual({ facts: [], unestablished: null, repositoryReasons: ["project:promoted", "self-review-inactive"] });
   });

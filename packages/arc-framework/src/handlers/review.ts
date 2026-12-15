@@ -17,7 +17,7 @@ import { createReviewInvocationResolver, resolveReviewInvocation, type ReviewInv
 import { resolveHostedAwaitInvocation, resolveHostedRequestInvocation, retainHostedRequestReference, retainHostedAwaitReference,
   hostedRequestIndexWorkItem, hostedVehicleUnresolved } from "../scripts/review-gate/runtime/hosted-invocation.js";
 import { resolveReviewSourceInvocation } from "../scripts/review-gate/runtime/source-invocation.js";
-import { completeFrontlineReviewVehicle } from "../lib/store/frontline-review-vehicle.js";
+import { completeFrontlineReviewVehicle } from "../lib/store/review-refusal-vehicle.js";
 import { FrontlineReviewWorkError } from "../lib/store/kinds/review/stored-frontline.js";
 import { resolveReviewOperationInvocation, retainReviewOperationReference, reviewContinuationRequestError, ReviewContinuationReferenceError } from "../scripts/review-gate/runtime/continuation-invocation.js";
 import { resolveNativeOwnerlessReviewPolicy } from "../scripts/review-gate/runtime/review-policy-context.js";

@@ -190,8 +190,8 @@ describe("validation-surface projection fidelity", () => {
       },
       { label: "invalid known value", value: { "branch.protection": "sometimes" }, accepted: false },
       {
-        label: "retired key treated as an unknown setting",
-        value: { "review.frontline_sources": "another-version's value" },
+        label: "unknown setting",
+        value: { "review.unknown_sources": "another-version's value" },
         accepted: true,
       },
       {

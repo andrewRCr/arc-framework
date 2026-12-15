@@ -3,8 +3,8 @@
 The review family holds portable producer results and the decisions and evidence that apply to them.
 Each kind owns its content schema, codec, storage identity, and any checks that need other records.
 
-- `outcome/` stores one ended local, frontline, or hosted attempt and derives producer identity, pass counts, and
-  settlement from stored responses.
+- `outcome/` stores ended local or hosted attempts and reads retained frontline outcomes. It derives producer
+  identity, pass counts, and settlement from stored responses.
 - `decision/` stores immutable extra-pass grants, termini, lane skips, and withdrawals.
 - `evidence/` stores an approved response with its exact result binding, monotonic performance, and settlement.
 - `adversarial-pass/` records advisory review over exact planning and verification artifacts.
@@ -27,8 +27,9 @@ The shared error constructors preserve version-conflict identity across typed ac
 item. Creates and evidence advances also expose prepared puts for an invocation's atomic batch. Listings distinguish
 complete results from missed entries and unavailable observations, retaining the reported repair guidance.
 `evidence/composed-record.ts` reconstructs native approved-disposition reads from a producer's evidence chain and
-outcome, preserving optional tags, authorizations, and performed responses. Local and frontline command references
-resolve to outcome keys; hosted references keep their acknowledged producer identity and lane-operation binding.
+outcome, preserving optional tags, authorizations, and performed responses. Local references and retained frontline
+references resolve to outcome keys. Hosted references keep their acknowledged producer identity and lane-operation
+binding.
 
 The review gate's `runtime/family-ports.ts` selects these ports from the invocation's backend capability. Repository
 adapters remain selected before off-branch storage; working-state publication retains its separate numeric CAS port.
@@ -42,8 +43,7 @@ and in the repository through its plain path log, retaining Candidate versions i
 rename-following history can omit.
 
 `mapping-outcomes.ts` turns an ended lane attempt into a portable outcome using its original admission and recorded
-facts. The review gate uses it to publish ended local and hosted attempts before clearing their pending state. The
-gate checks completed frontline attempts against outcomes already published by the frontline producer.
+facts. The review gate uses it to publish ended local and hosted attempts before clearing their pending state.
 
 `mapping-hosted.ts` converts hosted admissions and sealed results. `mapping-sources.ts` resolves the original local
 operation by its exact operation ID.

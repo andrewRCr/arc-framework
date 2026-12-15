@@ -12,9 +12,6 @@ import {
 export const ReviewObligationSchema = z.enum(["exempt", "recommended", "required"]);
 export type ReviewObligation = z.infer<typeof ReviewObligationSchema>;
 
-export const FrontlineActionSchema = z.enum(["skip", "offer", "attempt"]);
-export type FrontlineAction = z.infer<typeof FrontlineActionSchema>;
-
 export const ReviewRetriggerSchema = z.enum(["none", "incremental", "full-final"]);
 export type ReviewRetrigger = z.infer<typeof ReviewRetriggerSchema>;
 

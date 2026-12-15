@@ -39,9 +39,7 @@ async function candidate(backend: "in-repo" | "ref") {
   const configPath = join(root, ".arc", "system", "arc-config.yml");
   const config = (await readFile(configPath, "utf8"))
     .replace(/^review.standard_sources:.*$/mu, "review.standard_sources: [delegated-agent]");
-  await writeFile(configPath, `${config.trimEnd()}\nreview.frontline_sources: [coderabbit-cli]\n`);
-  const methodPath = join(root, ".arc", "system", "methods", "code-review-frontline.md");
-  await writeFile(methodPath, (await readFile(methodPath, "utf8")).replace(/^active:.*$/mu, "active: true"));
+  await writeFile(configPath, config);
   await git(root, ["add", "-A"]);
   await git(root, ["commit", "-m", "initialize"]);
   const origin = "https://github.com/owner/repository.git";
@@ -107,7 +105,6 @@ describe.each(["in-repo", "ref"] as const)("pre-publication standard policy rout
           createPrePublicationCompositionDependencies({ cwd: fixture.root, exec: makeGitExec(fixture.root), workItem: fixture.owner }));
         if (composition.status !== "composed" || composition.request.target === null) throw new Error("target missing");
         const { request } = composition;
-        expect(request.routingFacts.activity).not.toHaveProperty("frontlineReview");
         expect(request.standard.standardReview).toMatchObject({
           obligation: "required", reasons: expect.arrayContaining([
             surfaceAuthority === "constitutional" ? "constitutional-surface" : surfaceAuthority,

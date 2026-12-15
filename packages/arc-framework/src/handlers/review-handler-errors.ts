@@ -7,7 +7,6 @@ import { ReduceCommandError } from "../scripts/review-gate/runtime/reduce-comman
 import { reviewFailureRequestRemedy, reviewFailureSpineRemedy, reviewRequestRetryArgv } from "../scripts/review-gate/runtime/project-identity-remedy.js";
 import { LocalTargetDerivationError, type LocalTargetInvalidReason } from "../scripts/review-gate/hosts/local/repository-target.js";
 import { LocalReviewResultReaderError } from "../scripts/review-gate/hosts/local/review-result-reader.js";
-import { FrontlineAdmissionError } from "../scripts/review-gate/core/frontline-admission-error.js";
 import { HostedReviewAdmissionError } from "../scripts/review-gate/runtime/review-policy-remedy.js";
 import { ReviewDriverAdmissionError } from "../scripts/review-gate/policy/review-execution-admission.js";
 import { ReviewCommandModeSchema, type ReviewCommandMode, type ReviewCommandErrorCode } from "../scripts/review-gate/core/review-command-envelope.js";
@@ -17,7 +16,6 @@ export type ReviewHandlerErrorPhase = "request" | "execution" | "output";
 export type ReviewFamilyMode = ReviewCommandMode | MergeLockCommandMode;
 const DURABLE_CORRUPTION_CODES = new Set([
   "invalid-receipt-reference",
-  "malformed-frontline-outcome",
   "malformed-ledger",
   "malformed-operation-state",
   "operation-id-mismatch",
@@ -67,9 +65,7 @@ function reviewCommandDiagnostics(error: unknown, message: string) {
   if (error instanceof LocalTargetDerivationError) {
     return [{ code: "repository-precondition" as const, message, precondition: repositoryPrecondition(error.reason) }];
   }
-  return error instanceof FrontlineAdmissionError
-    ? [{ code: `frontline-admission-${error.reason}`, message }]
-    : [];
+  return [];
 }
 
 // A native typed refusal reports under its own code with its remedy, an off-branch store's refusal also carrying
@@ -129,7 +125,6 @@ function reviewFailureCode(mode: ReviewFamilyMode, error: unknown, phase: Review
     : phase === "request" && (error instanceof ZodError || error instanceof SyntaxError)
       ? "invalid-input"
       : stableCode === "invalid-input" || stableCode === "corrupt-state"
-        || stableCode === "uncertain-provider-execution"
         ? stableCode
         : stableCode !== null && DURABLE_CORRUPTION_CODES.has(stableCode)
           ? "corrupt-state"

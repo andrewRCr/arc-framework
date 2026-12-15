@@ -442,7 +442,6 @@ describe("composePrePublicationReviewRequest", () => {
 
     expect(composition.status).toBe("composed");
     if (composition.status !== "composed") return;
-    expect(composition.request).not.toHaveProperty("frontline");
     expect(composition.request.standard).toMatchObject({
       lane: "standard",
       target: resolvedTarget.status === "resolved" ? resolvedTarget.target : null,
@@ -914,11 +913,7 @@ describe("composePrePublicationReviewRequest", () => {
     ["a half-supplied ceiling override", { standard: { ceilingOverride: { nextPass: 3 } } }],
     ["a caller-restated target", { standard: { scopeMode: "chunked", target: { repository: "x/y" } } }],
     ["an unrecognized lane", { hosted: { scopeMode: "chunked" } }],
-    ["a frontline override on the standard lane", { standard: { invocation: { mode: "skip" } } }],
-    ["a standard source override on frontline", {
-      frontline: { invocation: { mode: "force", sourceId: "coderabbit-cli" } },
-    }],
-    ["an Owner terminus on frontline", { frontline: { terminus: { mode: "owner-accepted" } } }],
+    ["a skip invocation on the standard lane", { standard: { invocation: { mode: "skip" } } }],
   ])("refuses %s rather than dropping it to the unbounded default", async (_label, lanes) => {
     // Deliberately unlike the change-set facts, which normalize: silently dropping a bounded scope
     // reviews the whole target, and dropping an override re-blocks a pass already approved.

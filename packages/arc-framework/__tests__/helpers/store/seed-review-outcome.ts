@@ -1,14 +1,14 @@
 /** Stored frontline producer facts for history and response reads. */
-import { createReviewHarness } from "../helpers/store/review-harness.js";
-import { createReviewCheckout } from "../helpers/store/review-checkout.js";
-import { createReviewTarget } from "../../src/scripts/review-gate/core/gate-contract-v2.js";
-import { DeliveryReviewMemberVehicleSchema } from "../../src/lib/delivery/review-vehicle.js";
-import { RepositoryGitCommonStatePublisher } from "../../src/lib/git-common-state.js";
-import { type CanonicalDigest } from "../../src/lib/kernel/index.js";
-import { bindNativeReviewPorts } from "../helpers/store/native-review-ports.js";
-import { frontlineOutcome } from "./review-outcome.js";
-import { ReviewOutcomeSchema } from "../../src/lib/store/kinds/review/outcome/schema.js";
-import { frontlineCleanOutcome } from "./stored-frontline/outcomes-and-decisions.js";
+import { createReviewHarness } from "./review-harness.js";
+import { createReviewCheckout } from "./review-checkout.js";
+import { createReviewTarget } from "../../../src/scripts/review-gate/core/gate-contract-v2.js";
+import { DeliveryReviewMemberVehicleSchema } from "../../../src/lib/delivery/review-vehicle.js";
+import { RepositoryGitCommonStatePublisher } from "../../../src/lib/git-common-state.js";
+import { type CanonicalDigest } from "../../../src/lib/kernel/index.js";
+import { bindNativeReviewPorts } from "./native-review-ports.js";
+import { frontlineOutcome } from "../../fixtures/review-outcome.js";
+import { ReviewOutcomeSchema } from "../../../src/lib/store/kinds/review/outcome/schema.js";
+import { frontlineCleanOutcome } from "../../fixtures/stored-frontline/outcomes-and-decisions.js";
 
 export async function seedNativeFrontlineOutcome(result: "clean" | "findings" = "findings", boundCandidateId?: CanonicalDigest) {
   const h = createReviewHarness(), projectId = "123e4567-e89b-42d3-a456-426614174099";

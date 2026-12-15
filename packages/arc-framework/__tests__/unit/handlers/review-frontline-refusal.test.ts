@@ -13,7 +13,7 @@ import { createReviewCompositionContext } from "../../../src/scripts/review-gate
 import { createReviewCheckout } from "../../helpers/store/review-checkout.js";
 import { createReviewHarness } from "../../helpers/store/review-harness.js";
 import { reviewEvidenceFixture } from "../../fixtures/review-evidence.js";
-import { seedNativeFrontlineOutcome } from "../../fixtures/native-frontline-review.js";
+import { seedNativeFrontlineOutcome } from "../../helpers/store/seed-review-outcome.js";
 import { pendingFrontlineRun } from "../../fixtures/stored-frontline/operations.js";
 import { frontlineSettlementCheckpoint } from "../../fixtures/stored-frontline/checkpoints.js";
 import { RespondCommandError, respondToReviewCommand } from "../../../src/scripts/review-gate/runtime/respond-command.js";

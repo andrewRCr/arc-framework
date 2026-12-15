@@ -32,7 +32,6 @@ import {
   ChangeDeterminacySchema,
   ChangeSetStateSchema,
   CoreRoutingReasonSchema,
-  FrontlineActionSchema,
   OwnershipRelationSchema,
   ReviewContentKindSchema,
   ReviewObligationSchema,
@@ -47,8 +46,7 @@ import {
 describe("review semantic schemas", () => {
   it.each([
     ReviewObligationSchema,
-    FrontlineActionSchema,
-    ReviewRetriggerSchema,
+      ReviewRetriggerSchema,
     AssuranceModeSchema,
     CoreRoutingReasonSchema,
     ChangeSetStateSchema,
@@ -163,7 +161,6 @@ describe("review semantic schemas", () => {
     };
     expect(ProjectRoutingPromotionSchema.parse(promotion)).toEqual(promotion);
     assertSchemaRefuses(ProjectRoutingPromotionSchema, { ...promotion, facts: { class: "Heavy" } });
-    assertSchemaRefuses(ProjectRoutingPromotionSchema, { ...promotion, frontlineAction: "attempt" });
     assertSchemaRefuses(ProjectRoutingPromotionSchema, {
       ...promotion,
       reasons: ["project:other:heavy-class"],

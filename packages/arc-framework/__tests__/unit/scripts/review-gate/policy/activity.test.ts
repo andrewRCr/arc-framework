@@ -6,21 +6,6 @@ import {
   type ReviewMethodFilePort,
   type ReviewMethodActivityPort,
 } from "../../../../../src/scripts/review-gate/policy/activity.js";
-import { reduceReviewRouting } from "../../../../../src/scripts/review-gate/policy/routing.js";
-import type { ReviewRoutingFacts } from "../../../../../src/scripts/review-gate/policy/routing-schema.js";
-
-const facts: ReviewRoutingFacts = {
-  schemaVersion: 1,
-  changeSetState: "known",
-  contentKind: "code-bearing",
-  reviewRisk: "routine",
-  changeDeterminacy: "ordinary",
-  ownership: "self",
-  surfaceAuthority: "ordinary",
-  assurance: { workContext: "work-unit", workClass: "Light" },
-  activity: { selfReview: true },
-};
-
 const port = (value: unknown): ReviewMethodActivityPort => ({
   readReviewMethodActivity: () => value,
 });
@@ -41,35 +26,6 @@ const files = (values: Record<string, unknown>): ReviewMethodFilePort => ({
 });
 
 describe("review method activity port", () => {
-  it("routes without an inactive frontline reason when the method is off", () => {
-    const bound = bindReviewMethodActivity(files({
-      "code-review-frontline": method("code-review-frontline", false),
-    }));
-    const { activity } = resolveReviewMethodActivity(bound.activityPort);
-
-    expect(reduceReviewRouting({ ...facts, activity }).reasons).not.toContain("frontline-inactive");
-  });
-
-  it.each([true, false])("routes without a frontline action when the method is %s", active => {
-    const bound = bindReviewMethodActivity(files({
-      "code-review-frontline": method("code-review-frontline", active),
-    }));
-    const { activity } = resolveReviewMethodActivity(bound.activityPort);
-
-    expect(reduceReviewRouting({ ...facts, activity })).not.toHaveProperty("frontlineAction");
-  });
-
-  it("binds author activity without consulting the frontline method", () => {
-    const bound = bindReviewMethodActivity(files({
-      "code-review-author": method("code-review-author", true),
-      "code-review-frontline": "invalid method file",
-    }));
-
-    expect(bound).toMatchObject({ diagnostics: [] });
-    expect(bound.activations).not.toHaveProperty("frontlineReview");
-    expect(resolveReviewMethodActivity(bound.activityPort).activity).toEqual({ selfReview: true });
-  });
-
   it.each([true, false])("supplies closed author activity when the method is %s", selfReview => {
     expect(resolveReviewMethodActivity(port({ selfReview }))).toEqual({
       activity: { selfReview },

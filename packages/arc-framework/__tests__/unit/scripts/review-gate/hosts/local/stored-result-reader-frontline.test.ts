@@ -1,6 +1,6 @@
 import { expect, it, onTestFinished } from "vitest";
 
-import { seedNativeFrontlineOutcome } from "../../../../../fixtures/native-frontline-review.js";
+import { seedNativeFrontlineOutcome } from "../../../../../helpers/store/seed-review-outcome.js";
 import { reviewEvidenceFixture } from "../../../../../fixtures/review-evidence.js";
 import { composeReviewDispositionRecord } from "../../../../../../src/lib/store/kinds/review/evidence/composed-record.js";
 import { StoredReviewResultReader } from "../../../../../../src/scripts/review-gate/hosts/local/stored-result-reader.js";

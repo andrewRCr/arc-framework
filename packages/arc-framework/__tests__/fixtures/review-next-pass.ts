@@ -6,10 +6,10 @@ export const firstReviewNextPassContext: ReviewNextPassContext = { completePasse
 export function withReviewNextPassContext<Input extends object>(input: Input): Input & {
   readonly nextPassContext?: ReviewNextPassContext;
 } {
-  const request = input as { completedPasses?: number; lane?: string; nextPassContext?: ReviewNextPassContext;
+  const request = input as { completedPasses?: number; nextPassContext?: ReviewNextPassContext;
     attempts?: readonly { outcome: string }[]; terminalResponseSettled?: boolean;
     verifiedTerminalSignal?: { materialFix: boolean } };
-  if (request.lane === "frontline" || request.nextPassContext !== undefined) return input;
+  if (request.nextPassContext !== undefined) return input;
   const outcome = request.attempts?.at(-1)?.outcome;
   return { ...input, nextPassContext: { completePasses: request.completedPasses ?? 0,
     convergence: request.verifiedTerminalSignal?.materialFix === true ? "unconverged"

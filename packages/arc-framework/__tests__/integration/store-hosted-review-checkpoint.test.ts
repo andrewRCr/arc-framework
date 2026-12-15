@@ -63,11 +63,8 @@ async function hostedReviewCheckout() {
   await git("config", `url.${origin}.insteadOf`, hostUrl);
   await git("remote", "set-url", "origin", hostUrl);
   const system = join(cwd, ".arc", "system");
-  const methods = join(system, "methods");
-  await mkdir(methods, { recursive: true });
+  await mkdir(system, { recursive: true });
   await writeFile(join(system, "arc-config.yml"), `branch.base: main\narchive.cadence: manual\nreview.standard_sources: [${provider}]\n`);
-  await writeFile(join(methods, "code-review-frontline.md"),
-    "---\nname: code-review-frontline\ndescription: Advisory review\nactive: true\noverride-active: false\n---\n");
   await writeFile(join(cwd, ".gitignore"), ".arc/system/.internal/\n.arc/user/\n");
   await git("add", ".");
   await git("commit", "-m", "Configure review");

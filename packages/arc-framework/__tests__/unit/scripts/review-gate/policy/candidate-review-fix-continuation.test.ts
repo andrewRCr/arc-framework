@@ -282,7 +282,7 @@ it("validates pending Candidate authority from stored outcomes and approved evid
 });
 
 async function storedFrontlineCandidateApproval(boundCandidateId?: `sha256:${string}`) {
-  const { seedNativeFrontlineOutcome } = await import("../../../../fixtures/native-frontline-review.js");
+  const { seedNativeFrontlineOutcome } = await import("../../../../helpers/store/seed-review-outcome.js");
   const { reviewEvidenceFixture } = await import("../../../../fixtures/review-evidence.js");
   const candidate = candidateRecord();
   const h = await seedNativeFrontlineOutcome("findings", boundCandidateId ?? candidate.attestation.candidateId);

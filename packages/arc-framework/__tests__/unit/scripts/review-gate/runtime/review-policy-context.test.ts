@@ -19,9 +19,9 @@ it.each(["ceilingOverride", "additionalPassAuthorization"] as const)("requires a
 
 it("requires an owning context before accepting a new native judgment", () => {
   const target = { repository: "owner/repo", pullRequest: null, headSha: "a".repeat(40) };
-  const request = ReviewPolicyCommandRequestSchema.parse({ schemaVersion: 1, target, lane: "frontline", completedPasses: 0,
+  const request = ReviewPolicyCommandRequestSchema.parse({ schemaVersion: 1, target, lane: "standard", completedPasses: 0,
     attempts: [], standardReview: { obligation: "required", reasons: ["sensitive-change-set"], rubricVersion: "standard-review/v1",
       rubricDigest: canonicalDigest({ rubric: true }), retrigger: "full-final", count: 1 },
-    ceilingOverride: { target, lane: "frontline", exhaustedPassCount: 0, nextPass: 1 } });
-  expect(() => resolveNativeOwnerlessReviewPolicy(request, { sources: ["coderabbit-cli"], maxPasses: 1 })).toThrow(ReviewPolicyContextError);
+    ceilingOverride: { target, lane: "standard", exhaustedPassCount: 0, nextPass: 1 } });
+  expect(() => resolveNativeOwnerlessReviewPolicy(request, { sources: ["delegated-agent"], maxPasses: 1 })).toThrow(ReviewPolicyContextError);
 });

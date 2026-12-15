@@ -28,7 +28,7 @@ function responseCase(kind: "local" | "hosted") {
     if (proposal.state !== "awaiting-approval") throw new Error(JSON.stringify(proposal));
     const dispositions = approveDispositionState({ proposed: proposal.payload.proposal,
       approvedBy: records.authority.authorIdentity, approvedAt: "2026-07-23T20:00:00Z" });
-    const policy = policyRequest(records, { lane: "standard",
+    const policy = policyRequest(records, {
       sourceId: kind === "local" ? "delegated-agent" : "codex-pr",
       reviewOperationId: proposal.payload.operationId, ...(kind === "hosted" ? { pullRequest: 42 } : {}) });
     return { request: withReviewReport({ schemaVersion: 1, source, dispositions, policyRequest: policy }),

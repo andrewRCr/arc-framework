@@ -118,10 +118,10 @@ it.each(["default", "separate"] as const)("retains the missing-producer remedy b
   const parent = (await f.b.git(["rev-parse", home.ref])).stdout.trim();
   const damaged = await plantRef(f.b.root, home.ref, saved.filter(entry => !lost.has(entry.path)),
     { parents: [parent], gitDir: f.b.gitDir });
-  const input = { repositoryId: f.outcome.target.repositoryId, lineage: f.outcome.lineage, lane: f.outcome.lane,
+  const input = { repositoryId: f.outcome.target.repositoryId, lineage: f.outcome.lineage, lane: "standard" as const,
     producerId, passCount: f.outcome.logicalPass, headSha: "e".repeat(40) };
   await expect(readNativeApprovedFixPassJudgment(f.nativeB, input))
-    .rejects.toThrow("Restore the approved fix response before retrying its frontline continuation.");
+    .rejects.toThrow("Restore the approved fix response before retrying its review continuation.");
   await plantRef(f.b.root, home.ref, saved, { parents: [damaged.tip], gitDir: f.b.gitDir });
   const record = await f.nativeB.evidence.readDispositionRecord(producerId);
   if (record === null) throw new Error("Expected restored approved fix");

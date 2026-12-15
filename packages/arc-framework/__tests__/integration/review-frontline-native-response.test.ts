@@ -27,7 +27,7 @@ it("refuses to reduce or respond to native frontline work on an Errand", async (
   await writeFile(join(cwd, ".gitignore"), ".arc/system/.internal/\n.arc/user/\n");
   await writeFile(join(cwd, "example.ts"), "export const value = 0;\n");
   await git("add", ".");
-  await git("commit", "-m", "Configure frontline review");
+  await git("commit", "-m", "Configure review checkout");
   await git("switch", "-c", branch);
   await writeFile(join(cwd, "example.ts"), "export const value = 1;\n");
   await git("commit", "-am", "Repair example");

@@ -71,12 +71,8 @@ async function errandCheckout(source: ReviewSource) {
   await git("config", `url.${origin}.insteadOf`, hostUrl);
   await git("remote", "set-url", "origin", hostUrl);
   const system = join(cwd, ".arc", "system");
-  const methods = join(system, "methods");
-  await mkdir(methods, { recursive: true });
+  await mkdir(system, { recursive: true });
   await writeFile(join(system, "arc-config.yml"), `branch.base: main\nreview.standard_sources: [${source}]\n`);
-  const method = "code-review-frontline";
-  await writeFile(join(methods, `${method}.md`),
-    `---\nname: ${method}\ndescription: Advisory review\nactive: true\noverride-active: false\n---\n`);
   await writeFile(join(cwd, ".gitignore"), ".arc/system/.internal/\n.arc/user/\n");
   await writeFile(join(cwd, "reviewed.txt"), "previously reviewed change\n");
   await git("add", ".");

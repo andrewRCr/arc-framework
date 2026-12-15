@@ -259,13 +259,15 @@ const RespondApprovedRequestSchema = ReviewResponseSettlementRequestSchema.exten
   }
 });
 
+const StandardRespondApprovedRequestSchema = RespondApprovedRequestSchema.safeExtend({
+  source: StandardReviewResponseSettlementSourceSchema,
+  policyRequest: StandardReviewPolicyCommandRequestSchema,
+  dispositions: StandardApprovedDispositionSetSchema,
+});
+
 export const RespondRequestSchema = z.union([
   RespondProposalRequestSchema.extend({ source: StandardReviewResponseSettlementSourceSchema }),
-  RespondApprovedRequestSchema.safeExtend({
-    source: StandardReviewResponseSettlementSourceSchema,
-    policyRequest: StandardReviewPolicyCommandRequestSchema,
-    dispositions: StandardApprovedDispositionSetSchema,
-  }),
+  StandardRespondApprovedRequestSchema,
   RespondConditionalNextPassWithdrawalRequestSchema.extend({ source: StandardReviewResponseSettlementSourceSchema }),
 ]);
 
@@ -387,7 +389,7 @@ export interface RespondCommandDependencies {
     toHeadSha: string;
   }): Promise<boolean>;
   settleLaneFindings(input: {
-    lane: "frontline" | "standard";
+    lane: "standard";
     repositoryId: string;
     headSha: string;
     lineage?: LaneSubjectLineage;
@@ -397,7 +399,7 @@ export interface RespondCommandDependencies {
     producedHeadSha: string;
   }): Promise<void>;
   recordResponsePerformance(input: {
-    lane: "frontline" | "standard";
+    lane: "standard";
     repositoryId: string;
     headSha: string;
     lineage: LaneSubjectLineage;
@@ -419,7 +421,7 @@ export interface RespondCommandDependencies {
     confirmedProducerTarget: ReviewTarget,
   ): Promise<ReviewResolveEnvelope>;
   /** Read the lane's effective current config without resolving or spending review policy. */
-  readConfiguredLanePolicy(lane: "frontline" | "standard"): Promise<LanePolicyConfig>;
+  readConfiguredLanePolicy(lane: "standard"): Promise<LanePolicyConfig>;
   /** Read the commit and push interlocks that decide what a disposition approval releases. */
   readReleaseInterlocks(): Promise<{ commit: CommitInterlock; push: PushInterlock }>;
   /** Read the result's own lane and predict incremental eligibility before any proposed fix is performed. */
@@ -428,7 +430,7 @@ export interface RespondCommandDependencies {
     configuredSources: readonly string[]; configuredMaxPasses: number;
   }): Promise<ProvisionalStandardPassFacts>;
   captureConditionalNextPass(input: {
-    lane: "frontline" | "standard";
+    lane: "standard";
     repositoryId: string;
     headSha: string;
     lineage: LaneSubjectLineage;
@@ -440,7 +442,7 @@ export interface RespondCommandDependencies {
   }): Promise<{ authorizationId: CanonicalDigest }>;
   withdrawConditionalNextPass(input: {
     authorizationId: CanonicalDigest;
-    lane: "frontline" | "standard";
+    lane: "standard";
     repositoryId: string;
     headSha: string;
     lineage: LaneSubjectLineage;
@@ -460,7 +462,7 @@ export interface RespondCommandDependencies {
       }
   >;
   invalidateConditionalNextPass(input: {
-    lane: "frontline" | "standard";
+    lane: "standard";
     repositoryId: string;
     headSha: string;
     lineage: LaneSubjectLineage;
@@ -469,7 +471,7 @@ export interface RespondCommandDependencies {
     successorDispositionSetId: CanonicalDigest;
   }): Promise<void>;
   preflightConditionalNextPassInvalidation(input: {
-    lane: "frontline" | "standard";
+    lane: "standard";
     repositoryId: string;
     headSha: string;
     lineage: LaneSubjectLineage;
@@ -2171,7 +2173,7 @@ function canonicalReplayPolicyRequest({ frontlineActive, ...request }: ReviewPol
 }
 
 async function settleNewApprovedResponse(
-  request: z.infer<typeof RespondApprovedRequestSchema>,
+  request: z.infer<typeof StandardRespondApprovedRequestSchema>,
   source: ResolvedResponseSource,
   dispositions: ApprovedDispositionSet,
   dispositionReportText: string,

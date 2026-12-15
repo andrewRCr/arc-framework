@@ -580,7 +580,7 @@ it.each(["missing", "foreign-project", "bound-owner", "pending-owner", "malforme
     const other = await h.seedMeta("other");
     const attemptRef = invalid === "missing" ? undefined : invalid === "malformed" ? "arc-review-source:v2:broken" : invalid === "legacy"
       ? bindReviewSourceReference({ kind: "hosted", operationId: reference.operationId, durableRef: reference.durableRef })
-      : bindReviewSourceReference({ ...reference, kind: invalid === "wrong-kind" ? "frontline" : "hosted",
+      : bindReviewSourceReference({ ...reference, kind: invalid === "wrong-kind" ? "attested-local" : "hosted",
         repositoryId: invalid === "foreign-project" ? "another-project" : reference.repositoryId,
         workItem: invalid === "pending-owner" ? other.reference.owner : reference.workItem });
     const input = { ...(h.request as object), source: { kind: "hosted", attemptRef } };
@@ -688,7 +688,7 @@ it.each(["missing", "malformed", "wrong-kind", "foreign-project", "bound-owner",
     const attemptRef = invalid === "missing" ? undefined : invalid === "malformed" ? "arc-review-source:v2:broken"
       : invalid === "legacy" ? bindReviewSourceReference({ kind: "hosted", operationId: reference.operationId,
         durableRef: reference.durableRef }) : bindReviewSourceReference({ ...reference,
-          kind: invalid === "wrong-kind" ? "frontline" : "hosted",
+          kind: invalid === "wrong-kind" ? "attested-local" : "hosted",
           repositoryId: invalid === "foreign-project" ? "another-project" : reference.repositoryId,
           workItem: invalid === "pending-owner" ? other.reference.owner : reference.workItem });
     const request = { ...h.settlementRequest, response: { ...h.settlementRequest.response, attemptRef } };

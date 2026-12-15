@@ -54,11 +54,6 @@ const PRE_PUBLICATION_REMEDIES: Record<
     "Repair the reported durable record, then re-run",
     prePublicationResumeArgv(workUnit),
   ),
-  "uncertain-provider-execution": (workUnit) => spineRemedy(
-    "A frontline provider may have started without a durable outcome.",
-    "Inspect the provider run and settle an explicit retry decision, then re-run",
-    prePublicationResumeArgv(workUnit),
-  ),
   "unexpected-failure": (workUnit) => spineRemedy(
     "A refused pre-publication leaves the Candidate resumable at the same boundary.",
     "Resolve the reported failure, then re-run",

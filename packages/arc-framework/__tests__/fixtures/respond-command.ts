@@ -450,7 +450,7 @@ export function dependencies(records: ReturnType<typeof fixture>) {
         },
       };
     },
-    readConfiguredLanePolicy: async lane => ({ sources: lane === "frontline" ? ["coderabbit-cli"] : ["delegated-agent"], maxPasses: 2 }),
+    readConfiguredLanePolicy: async () => ({ sources: ["delegated-agent"], maxPasses: 2 }),
     readReleaseInterlocks: async () => ({ commit: "on-workflow", push: "on-workflow" }),
     readProvisionalPassFacts: async ({ result, configuredMaxPasses, configuredSources }) => provisionalPassFactsFixture({ completePasses: result.admission.logicalPass - Number(result.admission.effectiveCoverage !== "complete"),
       ceiling: configuredMaxPasses, chainAdequate: result.admission.effectiveCoverage === "complete", delegatedAgentSelectable: configuredSources.includes("delegated-agent") }),
@@ -702,7 +702,6 @@ export function localRequest(
 export function policyRequest(
   records: ReturnType<typeof fixture>,
   input: {
-    lane?: "frontline" | "standard";
     sourceId?: string;
     reviewOperationId?: string;
     pullRequest?: number | null;
@@ -715,7 +714,7 @@ export function policyRequest(
       pullRequest: input.pullRequest ?? null,
       headSha: records.target.headSha,
     },
-    lane: input.lane ?? "standard" as const,
+    lane: "standard" as const,
     frontlineActive: false,
     standardReview: {
       obligation: records.operation.requirement.obligation,

@@ -65,12 +65,8 @@ async function localReviewCheckout() {
   const git = async (...args: string[]) => (await exec("git", args, { cwd })).stdout.trim();
   await git("config", "arc.identity", identity);
   const system = join(cwd, ".arc", "system");
-  const methods = join(system, "methods");
-  await mkdir(methods, { recursive: true });
+  await mkdir(system, { recursive: true });
   await writeFile(join(system, "arc-config.yml"), "branch.base: main\nreview.standard_sources: [delegated-agent]\n");
-  const activityMethod = "code-review-frontline";
-  await writeFile(join(methods, `${activityMethod}.md`),
-    `---\nname: ${activityMethod}\ndescription: Advisory review\nactive: true\noverride-active: false\n---\n`);
   await writeFile(join(cwd, ".gitignore"), [join(".arc", "system", ".internal"), join(".arc", "user"), ""].join("\n"));
   await git("add", ".");
   await git("commit", "-m", "Configure review");

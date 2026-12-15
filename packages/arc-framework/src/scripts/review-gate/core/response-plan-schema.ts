@@ -1,4 +1,4 @@
-/** Runtime schemas for local and frontline review-response planning. */
+/** Runtime schemas for review-response planning and stored settlement requests. */
 
 import { z } from "zod";
 import { CanonicalDigestSchema } from "../../../lib/kernel/schema/vocabulary.js";

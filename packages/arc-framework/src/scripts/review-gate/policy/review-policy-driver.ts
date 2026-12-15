@@ -676,7 +676,6 @@ export function resolveReviewPolicy(input: unknown): ReviewResolveEnvelope {
   const invalidOverrideReason = resolveInvalidOverrideReason(request)
     ?? invalidAdditionalPassReason({
       target: request.target,
-      lane: request.lane,
       completedPasses: request.completedPasses,
       authorization: request.additionalPassAuthorization,
       terminal: lastAttempt,
