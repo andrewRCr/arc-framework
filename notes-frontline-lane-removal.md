@@ -531,6 +531,96 @@ agreed"). Files: `fc2.brief.txt` (`9c4c4cc811bceac9`), `fc2.md` (`4e74d1235aea9b
 `fc2.settled.tasks.md` (`1fa1538db33b6620`), `fc2.settled.spec.md` (`a74978eaf75f872a`) and `fc2.settled.notes.md`
 (`4ab915aeb25fa907`).
 
+## Verification
+
+The criteria walk at the verified head, `ef5fde14ba`, over the complete change from the merge base `fc21567024`, with
+the independent read's two passes. The scope resolver returned `scope-selected / continue-review` for each pass (500
+files and 32,777 lines at the second), and both passes ran in the same five chunks and a seam pass.
+
+### Criteria
+
+- **1, unknown command and no shipped mention.** `npx arc review frontline` → `error: unknown command 'frontline'`;
+  `arc config status` lists no frontline setting; case-insensitive search of packages/arc-framework/arc/ for `frontline`
+  or `coderabbit-cli` finds 0 files; the help walk covers 205 commands with 0 mentions of `frontline` or
+  `coderabbit-cli` (ef5fde14ba).
+- **2, every remaining mention.** Fresh search finds 189 files (65 src, 124 tests); each is listed once in § Mentions of
+  the lane left in source and tests under a category the criterion names, checked one-for-one at ef5fde14ba (the review
+  handler joined the shared-error category with pass 2's G4). Pass 1's F6: schema discovery registers only the standard
+  reduction projection.
+- **3, fixtures and the whole-store comparison.** stored-frontline-fixtures.test.ts reads every fixture to its
+  older-build value (merge gate at ef5fde14ba); whole-store comparison at ef5fde14ba vs fc21567024: 1,599 records / 520
+  refs, 1,585 equal, 14 refused by both (10 Candidate, 4 outcomes with a newer build's `disclosure` member), none
+  changed, one-sided or unreported.
+- **4, the merge base advances.** Advance at ef5fde14ba: the merge base decodes all 17 records the whole-review tests
+  wrote (outcome 2, evidence 10, decision 2, boundary 3) and accepts all 8 evidence advances.
+- **5, whole-review tests.** store-local-review-publication (candidate-publish-ready), store-hosted-review-checkpoint
+  (checkpoint discharge), store-errand-review (earlier-pass cases, an older build's local and hosted review of the
+  Errand's current head, each settled) begin on older-build records and pass (11 tests with
+  pre-publication-owner-accepted and the Errand refusal cases, ef5fde14ba).
+- **6, `frontlineActive`.** respond-command-policy-replay.test.ts and native-review-approval.test.ts:47 (pending
+  projection keeps the stored flag, replays against `false`); live-request-schemas accepts the flag both ways.
+- **7, routing reasons.** routing-totality.test.ts:107 (no frontline reasons emitted); stored-frontline-fixtures.test.ts
+  and live-request-schemas parse stored reasons.
+- **8, the shared error.** Candidate named response: native-lineage-review.test.ts and checkpoint.test.ts; saved
+  checkpoint step: merge.test.ts (zero owner reads; lane, ceiling override, coderabbit-cli attempt and forced source);
+  checkpoint composition refuses a retired-source approval before saving; competing roots: root-selection, repair-cli
+  and status tests, and an Errand's local prepare, resume and cancel name the Errand (store-errand-review.test.ts; G4 at
+  2c143c7e85 binds the vehicle where the store reader raises the error); every review command mode reports the shared
+  error with its remedy (review-handler-errors.test.ts); attest: attest-design-export-native.test.ts.
+- **9, a host-merged checkpoint.** integration-landing-link-native.test.ts:111 records the landing link for a
+  host-merged checkpoint with saved frontline actions.
+- **10, live commands.** live-request-schemas.test.ts refuses the lane value, `coderabbit-cli`, a frontline ceiling and
+  the `--lanes` frontline half, and accepts the flag; review-applicability-resolution.test.ts refuses `coderabbit-cli`;
+  review-frontline-native-response.test.ts refuses a frontline response source; pre-publication-owner-accepted.test.ts
+  records the standard-only stop.
+- **11, replay tokens.** review-pre-publication-store.test.ts:729 resumes both token versions with the standard part
+  only; pre-publication-replay.test.ts decodes both.
+- **12, standard beside frontline outcomes.** store-ref-review-root-repair-cli.test.ts:14 stores a standard outcome
+  beside a frontline one and previews and applies a selection through the built CLI.
+- **13, delivery-plan selection.** pre-publication-native-delivery.test.ts:38 (every member examined, last selected),
+  :76 and :87 (grants kept when an earlier member holds the scope).
+- **14, ADRs and register.** ADR-045 and ADR-046 Accepted (2026-12-15); ADR-045 and the register's outcome row carry the
+  spec's qualification (pass 1 F8); ADR-046 records the older build's blocked root repair (pass 2 G7, ef5fde14ba);
+  DEV-RULES.PROJECT § Engineering Standards cites ADR-045; the register holds the format-versions row and ten rows owned
+  by this unit.
+- **15, the merge check.** Merge check at ef5fde14ba: store (180 live refs), checkpoints (15) and in-flight (295) read
+  complete; control found in 7 places (f0a18d24's hosted outcome); verdict `found`: the same two saved frontline steps
+  in checkpoints of work item 00551c03 (#1433, merged 2026-12-03), nothing else; no origin-only ref; given to the Owner
+  with this verification; the landing re-runs it.
+- **16, quality gates.** Merge gate (forced) at `ef5fde14ba`: 23 passed, 5 left to CI; CI run `49631299230` at that
+  head, plain dispatch, passed; the increment check passed.
+- **17, ready for integration.** Companion: pass 1 (13 findings: 8 fixed, 5 rejected) and pass 2 (7: 2 fixed, 2 deferred
+  to the integration's base reconcile, 3 rejected), stopped at the cap with Owner approval; residual (G4, G7 fixes) goes
+  to the Candidate's standard review.
+
+### The independent read
+
+- **Pass 1, at `f0a1b5b3e8`:** 13 findings, 4 major. Fixed: F1 the shared error crashed or named the unit for an Errand
+  in four review commands; F2 a saved standard response naming a retired source passed the merge's whole-plan check, and
+  checkpoint composition copied it; F3 the merge check counted fewer saved shapes than the merge refuses; F4 the Errand
+  whole-review tests did not continue an older build's review at the current head; F6 schema discovery published a
+  projection that allowed a frontline retry; F7 applicability selection accepted `coderabbit-cli`; F8 ADR-045 and the
+  register row lacked the spec's qualification; F9 a method still spoke of two rows. Rejected, as unreachable or inert:
+  F5, F10, F11, F12, F13. Fixes in `9c84ad7f38`, `40ea8d8c8c` and `de9cdc5180`.
+- **Pass 2, at `de9cdc5180`:** 7 findings, the two major ones landing work. Deferred to the integration's base
+  reconcile: G1 this unit's ADR-045 collides with `main`'s, and G2 `main` conflicts in 8 paths. Fixed: G4 Errand
+  continuations named the unit, now settled where the store reader raises the error (`2c143c7e85`); G7 ADR-046 lacked
+  the older build's blocked root repair (`ef5fde14ba`). Rejected: G3 (F10's cause again), G5 (a token read as stored and
+  not acted on), G6 (a shape no build produced).
+- **Repeated causes**, each on its third look at pass 2 and settled rather than repaired again: the shared error's
+  Errand naming (author check, F1, G4), and retired values crossing from stored to live (author check, F6 and F7, G5 and
+  G6), settled on the spec's line: strict where a command acts on a value or takes it fresh, as stored where it is read
+  and not acted on.
+- **Stop:** the Owner stopped the loop at the cap after pass 2 (2026-12-15, 1:24 pm CT). The G4 and G7 fixes are the
+  residual no companion pass attacked; the Candidate's standard review covers the whole change.
+
+### Delivery integrity
+
+- The whole-review tests, the store comparison and the advance run fail if a stored review cannot continue on the new
+  build or the older build cannot read what the new one writes; the unknown-command and help checks fail if the lane
+  remains. Behavior shown live: the comparison and the merge check ran over this repository's own store and this clone's
+  in-flight records. Deferred: only the base reconcile, owned by this unit's integration.
+
 ## For the landing
 
 - Run the check at the merge (the spec, § 11): frontline findings, responses, saved steps and the reason
