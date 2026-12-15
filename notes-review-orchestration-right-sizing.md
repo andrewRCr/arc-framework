@@ -1647,6 +1647,28 @@ Routing across units is planning work and stays out of the task list.
   the new request fails as `provider-request-generation-overlap`. D1.11 and Task 3.3's test say so.
 - **Spec review of those edits** (the author): grounded in `observeSince`, `nextRequestBoundary` and `observeHandle`;
   agrees with D1.9 and D1.12. Clean.
+- **Fix check, round 8, launched 9:30 am CT,** counted, over round 7's edits and the two above. Settled versions under
+  `tasks-fix-check-8/kept/`: the task list sha256 `cc634d769e5fca7af3b5c2a95e318af5db92bd17547b005a0f01a2888ea24dae`,
+  the spec `e63e26cb651f8fbc8a23dfdf74d6bc77c251a7c2ea5e51f8b647113686531d1b` and the notes
+  `391449250ad037880dcad509fc0839cd66e86025b5bc2f36aba6b7f064eda6b7`; prompt
+  `908d9b8868402755d0b92153d0022faf26a3df04deccefbd00cd41df18cc7f2e.md` under `look-files/`. Its brief has the reader
+  derive each changed rule from the diff and follow it through every caller, and gives the Owner's three rulings as
+  stated limits.
+- **Spec amendments applied while round 8 ran** (the Owner, 9:28 am CT), for pass 2 to read:
+    - (a) D2.1's Errand paragraph: the change gate releases a clean publication, so a clean full Errand asks twice, at
+      its change gate and its merge, as today; a look with findings carries publication in its one ask. Task 7.2's Goal
+      and a new bullet follow. New design.
+    - (b) Success Criteria 26 to 28 under a new group, The landing's weight: the full Errand's two asks; no workflow
+      step rechecking what a command checks (D2.12); no forced run of a check whose inputs passed (D2.6). The task
+      list's criteria follow. New pre-commitment criteria, the Owner's.
+    - (c) Task 7.6: a clean full Errand run, and one under a stop with a non-blocking post before and after the merge
+      approval.
+    - (d) D1.7: a base move while a host refusal or currentness requirement is classified no longer voids a merge
+      approval; the commands observe again (today `drift-reconcile` in `mergeIntegration`, `base-moved` in
+      `mergeErrand`). Task 3.1 tests it. `host-policy-evidence`'s `fcf559e4` overlaps; the project manager routes it.
+- **Spec review of the amendments** (the author): (a) fits the Errand's order, where the change gate precedes the author
+  check and the local read; (b) each criterion has its tasks; (d) agrees with D1.3, its reason names corrected against
+  `merge.ts` while reviewing. Clean.
 
 ## From the draft
 
