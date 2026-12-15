@@ -1,0 +1,225 @@
+findings:
+  - title: "The spec-copy exception permits landing without a run at the merge head"
+    severity: major
+    locus: "notes-after.md § Landing run, Tasks 5.7–5.8, and Success Criterion 1"
+    evidence: >-
+      Spec §1, Success Criterion 1, and Tasks 5.7–5.8 require a dispatch at the PR head.
+      verify-design-unit.md:176–202 commits the spec export after the criteria walk.
+      integrate-design-unit.md:413–454 removes it and pushes another commit. The merge retry
+      contract at :649–671 revalidates the approved target and lifecycle. Task 2.2 reads run
+      attempts, which can change while the PR SHA stays fixed.
+    rationale: >-
+      The cause is a file-path exception to a commit-bound criterion. One implementer could
+      carry the rehearsal across the spec commits while another requires a dispatch at the
+      checkpointed SHA. Re-read the confirmed PR SHA and run attempt before authorization and
+      stop on movement. The ordinary spec-copy path costs one additional pair, about 18
+      runner-hours according to full-portability.yml:3. An attempt change costs another
+      evidence read. A rerun starting between the last read and merge can still stale the
+      measurement. Closing that window requires merge enforcement that binds the run result.
+    fails: "Closure, propagation, and completeness against D1 and Success Criterion 1."
+
+  - title: "The proving branch needs a commit before the only scheduled approval"
+    severity: major
+    locus: "notes-after.md § Fix evidence step 2 and Tasks 4.1–5.6"
+    evidence: >-
+      ci.yml:981–985,1031–1054 checks out the dispatched ref and runs its files. The remote
+      ref needs a commit containing the fix. DEV-RULES.ARC.md:82–106 requires structured
+      approval before any commit invocation and gives an exception for integration candidate
+      assembly. process-task-loop.md:303–336 requires evidence before task-completion approval.
+    rationale: >-
+      The cause is moving the evidence commit to a disposable ref without identifying an
+      approval step for it. The notes leave the implementer waiting for evidence before the
+      approval that permits creating the proving commit. Specify the approval and push
+      sequence for the snapshot before the task-close approval, including a fresh snapshot
+      when a changed fix or raised-limit retry needs one.
+    fails: "Closure and new ordering failure at the proving-branch boundary."
+
+  - title: "The proving instructions miss the timeout format in the report they require"
+    severity: major
+    locus: "notes-after.md § Fix evidence step 4"
+    evidence: >-
+      ci.yml:1031–1062 uploads the focused Vitest JSON report. In the copied Vitest 4.1.12
+      runner, dist/chunk-artifact.js:2404–2412 produced 'Hook timed out in 100ms.' as the error
+      message and 'Error: STACK_TRACE_ERROR' at the head of its stack. The full reports for
+      48514273673 have 211 first failureMessages with that marker, including errand.e2e in
+      Windows shard 10 and candidate-lineage in shard 8. Spec §7 distinguishes this JSON
+      representation from the record's §4 message.
+    rationale: >-
+      The cause is applying the shard record's classifier to JSON-formatted stacks. A genuine
+      Vitest limit can match neither form named in step 4, so a listed case can miss its
+      tenfold retry. Read the JSON representation against the source or runner diagnostics
+      before deciding the retry, and hold the entry when the first error cannot be classified.
+    fails: "Closure and behavioral grounding of the timeout evidence, with a new failure in the §2 retry."
+
+  - title: "The landing dispatch omits the Phase 5 feedback required by project rules"
+    severity: major
+    locus: "notes-after.md § Landing run Ordering and Task 5.7.a"
+    evidence: >-
+      DEV-RULES.PROJECT.md:83–118 directs a phase-close portability_files dispatch of changed
+      and importing tests, with portability:verdict attribution for red results. Task 5.7.a
+      dispatches only run_full_portability_pair. ci.yml:917,969,1031–1062 routes those inputs
+      to distinct jobs. portability-verdict.ts:61–80 refuses a dispatch without named-file reports.
+    rationale: >-
+      The cause is equating coverage of the same tests with the evidence required by the
+      feedback procedure. The revised order avoids waiting on Phase 5 itself, but the landing
+      dispatch cannot produce the prescribed attribution. Give that feedback a slot in the
+      sequence or record an explicit exception to the project rule.
+    fails: "Closure and propagation of the phase-close order into the governing workflow."
+
+  - title: "Entry removal can use a stale passing attempt"
+    severity: major
+    locus: "notes-after.md § Fix evidence steps 2–4"
+    evidence: >-
+      ci.yml:1055–1064 gives each platform and shard a separate named-file report for each
+      github.run_attempt. portability-verdict.ts:61–77 matches failed jobs to their exact
+      attempt, and :216–222 reads jobs for every attempt. The new instructions require a
+      passed case on the right platform without binding the report to the proving SHA
+      and the case's shard attempt.
+    rationale: >-
+      The cause is treating evidence from a run as a single case outcome. A shard can be
+      rerun because a different test failed. Its first report can show the selected case
+      passing while its second shows failure. Stop and re-read on attempt movement or a
+      missing current report. This can occur on a rerun of the case's shard. Its frequency
+      is unmeasured for named-file runs, and the cost is another job and report lookup
+      with the entry held pending current evidence.
+    fails: "Closure and completeness of the positive proof required to remove an entry."
+
+  - title: "Landing evidence can omit a teardown timeout after an ordinary error"
+    severity: major
+    locus: "Tasks 2.4 and 5.7.b–5.8, notes-after.md § Landing run"
+    evidence: >-
+      session-init.e2e.test.ts:436–442 and integration/user.test.ts:115–121 create and remove
+      a prepared copy in hooks on the same test. Vitest 4.1.12 dist/chunk-artifact.js:2948–2983
+      catches the test and afterEach separately. failTask at :3056–3074 appends both errors
+      to the same task. Task 2.4 summarizes first-error time-limit cases and errors after
+      those limits. Task 5.8 relies on the run ID, head, and check summary. Task 2.3 allows
+      a text-free entry to cover every error on a test.
+    rationale: >-
+      The cause is using the verdict summary as the inventory of hook limits. A listed
+      ordinary test failure followed by a prepared-copy teardown timeout can leave the
+      check green and the timeout absent from the summary. Read every error on applicable
+      tasks in the accepted attempts, then use the report to identify the hook and hold
+      on ambiguity. Prove that identical setup and teardown messages yield the correct
+      landing decision, including a teardown limit after a listed ordinary failure.
+    fails: "Closure, behavioral grounding, and completeness of Success Criterion 1."
+
+  - title: "Combining removal failures lets one entry cover both"
+    severity: major
+    locus: "Task 5.6.c and its two-removal proof"
+    evidence: >-
+      Task 5.6.c permits one combined message or cause chain. Spec §2 and Task 2.3 match an
+      entry's text against the entire message and cause chain. A probe of failTask in the
+      copied Vitest runner at dist/chunk-artifact.js:3056–3074 found no uncovered error for
+      a combined message when the entry matched only the first failure. Supplying both
+      failures in an AggregateError produced two task errors and left the second uncovered.
+    rationale: >-
+      The cause is combining separate failures at a boundary that applies the same text
+      match to the whole recorded error. The proposed proof can pass even when the check
+      excuses an unlisted prepared-copy failure alongside a listed root failure. Preserve
+      both errors separately in the record and assert red when only one is covered.
+    fails: "New failure and weakened proof against Goal 2 and Success Criterion 2."
+
+  - title: "The per-shard attempt rule stops at portability:check"
+    severity: major
+    locus: "Tasks 2.2 and 3.2"
+    evidence: >-
+      Task 2.2 now selects attempts per shard and excludes timing. Task 3.2 still says a
+      platform's latest attempt. portability-verdict.ts:91–107 selects matching artifacts
+      across attempts without reading the nightly's shard jobs. reports.ts:32–43 parses
+      timing and numbered shard archives under the same nightly naming family.
+    rationale: >-
+      The cause is leaving the second reader on a platform-wide attempt rule. If Windows
+      shard 1 alone reruns in attempt 2 and shard 2's attempt-1 archive lacks its report,
+      a platform-wide maximum loses sight of the gap. Selecting each shard's latest
+      attempt still suppresses attribution on Windows. Carry the rule into Task 3.2
+      and prove the mixed-attempt case.
+    fails: "Propagation and completeness of the partial-rerun correction."
+
+  - title: "The measurement check can disappear after a shard fails"
+    severity: major
+    locus: "Task 3.1 Goal and Tasks 3.1.b–c"
+    evidence: >-
+      ci.yml:911–917 gives measure-full-portability an input-only condition. Task 3.1.c
+      tells its dependent check to follow that condition and pins the two-input timing
+      exclusion. With the default success condition, the copied predicate skips the
+      dependent check after a failed shard. ci.yml:1466–1488 uses explicit status functions
+      for a failure-aware dependent. Task 3.1.b calls for a nightly check unless cancelled,
+      and Task 2.2 requires a red verdict for a missing shard.
+    rationale: >-
+      The cause is leaving dispatch eligibility and upstream failure handling in the
+      same instruction. A selected matrix with a build or upload failure can finish
+      without its check or missing-record diagnosis. Specify both conditions, align the
+      Task 3.1 goal with the timing-only exclusion, and pin the selected failed-matrix path.
+    fails: "Closure, propagation, and completeness of the workflow trigger repair."
+
+  - title: "The first-terminal-reason repair leaves the E2E pipe boundary exposed"
+    severity: major
+    locus: "Tasks 1.2.a–b and 1.3.a, spec §4"
+    evidence: >-
+      Task 1.2.a preserves a direct child's exit if inherited output outlives the deadline.
+      e2e/helpers.ts:52–81 routes BSD and Windows anchor calls through runWithIgnoredInput.
+      Its timer at :107–123 emits ETIMEDOUT without checking for exit, and its handler at
+      :130–145 listens to close. runArcAnchoredSequence maps the result at :317–329. A
+      focused Node probe reproduced exit 7 at 10 ms, a timer firing at 200 ms with kill
+      returning false, and pipe close at 521 ms.
+    rationale: >-
+      The cause is carrying first-terminal-reason handling into runCli, runScript, and the
+      store writers while leaving the E2E boundary on its existing classification. Task
+      1.2.b can turn an already-observed failure into the timeout class that the nightly
+      excuses. Carry exit preservation into the shared E2E boundary and reconcile spec
+      §4's promise wording with the result-returning helpers.
+    fails: "Closure, propagation, and new failure in the check's time-limit exemption."
+
+  - title: "The new rule tests still allow a later timeout to excuse the first error"
+    severity: major
+    locus: "Task 2.3 lines 181–200"
+    evidence: >-
+      In run 48514273673, Windows shard 8's store-ref-copy-journal-exits.test.ts records
+      an assertion, a STACK_TRACE_ERROR from a Vitest test timeout, and another assertion
+      on one test. Task 2.3 adds a red case with an unspecified later error and a green
+      case with two text entries. Spec §4 makes only the first error decide the exemption.
+    rationale: >-
+      The cause is testing independent error matching without testing the order-dependent
+      exemption. An implementation that searches every error for a limit can pass the
+      new examples and turn a failing run green. Use an uncovered later limit in the red
+      example and a text-free control that stays green because of the entry.
+    fails: "Closure and verification coverage for the first-error rule."
+
+  - title: "The list commit can retain a selection from a superseded three-night window"
+    severity: major
+    locus: "Tasks 3.3.a–d and notes-after.md § Building the first list"
+    evidence: >-
+      Spec §7 selects the three complete nightlies before the list's commit. Task 3.3 selects
+      before renaming and cause assignment, then validates the list's shape without re-reading
+      the selected run IDs. full-portability.yml:5–8 schedules a nightly and permits dispatch.
+      Comparing 48270535003 with 48514273673 shows six previously failing Windows names passed.
+    rationale: >-
+      The cause is selecting at the start of the build while acceptance depends on the window
+      at commit time. A new result can change membership during the renames or cause assignment
+      and schema validation will still pass. Re-read the run IDs at the commit boundary and
+      stop to rebuild on movement. The stop occurs when a nightly advances the window. The
+      ordinary cost is a run-list read, with reassignment needed only for changed selections.
+    fails: "Closure and completeness of the first-list selection under spec §7."
+
+  - title: "The corrected package probe still invokes the full build"
+    severity: minor
+    locus: "Task 2.1 lines 136–138"
+    evidence: >-
+      The selector now targets @arc-framework/cli. Its package.json:10–12 sets prepack
+      to npm run build. The installed npm libnpmpack runs prepack before the dry-run write
+      guard. integration/review-gate-packaging.test.ts:20–31 uses --ignore-scripts with
+      the same workspace selector.
+    rationale: >-
+      The cause is treating --dry-run as disabling lifecycle scripts. Using the existing
+      packaging probe makes the contents check independent of the build. This is a
+      correction for the plan and build.
+    fails: "Behavioral grounding of the packaging command."
+
+withstood:
+  - "Task 1.1 now calls for proof of discovery failures and errors displaced at close and lease release. The discovery and ownership paths confirm why an outer catch alone would lose them."
+  - "The malformed-report proof now targets the protocol writers. The stalled gate-qualification trial explicitly asserts processExit.timedOut, and the named execa sites expose timedOut separately from exitCode."
+  - "The supplied runs contain the four, two, and four failing duplicate occurrences named in Task 3.3.b. Their source rows retain their order at the reviewed head, and the renumbered task references resolve."
+  - "The fake-program sweep now reaches the fixture that puts productionHostBin on PATH during delivery admission. Task 5.4 names a runnable integration test and requires it to start every linked utility on Windows."
+  - "Windows shards 10 and 8 of run 48514273673 each show eight prepared-copy removal failures after a limit in the two named repro files. The check-runner-execution failure is on its own still-open arc-increment-declared root. The added real-program target has 32 Windows EFTYPE failures in that run."
+
+verdict: "Andrew, no. The fixes leave gaps in proof at the merge head, proving-run evidence, and verdict handling. Independent runner at 2e79aaaa37, round 1 since pass 1, fold scope. No session files loaded."
