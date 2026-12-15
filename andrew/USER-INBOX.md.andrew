@@ -1685,23 +1685,6 @@
 - _Hold rationale:_ deferred at the 2026-12-02 drain: a homeless atomic waiting for a queue; `project-manager.ARC` ranks
   the held pool (Owner, 2026-12-02).
 
-### `[ ]` **Fan out a write made after the writer's checkout was removed**
-
-- _Observation:_ the record lands, the command prints `Fan-out failed: ENOENT` on the removed worktree's Git directory,
-  and the surviving checkout's file stays stale until its next command (`observeSiblings`,
-  `lib/store/projection/fan-out.ts`).
-
-- _Scope:_ after the window. Related: "Find why a fan-out takes 10.8 s…".
-
-- _Captured during:_ `cutover-flip`'s verification, Task 7.1 (Owner, 10:54 am CT 2026-11-27, "Yes, agreed": capture,
-  no change before the window; finding D8); placed by `project-manager.ARC`.
-
-- _Hold:_ `true`
-- _Created:_ `2026-12-02`
-- _Id:_ `d26bd999`
-- _Hold rationale:_ deferred at the 2026-12-02 drain: a homeless atomic waiting for a queue; `project-manager.ARC` ranks
-  the held pool (Owner, 2026-12-02).
-
 ### `[ ]` **Keep the orphan sweep from offering a teardown by UID when the slug lookup refuses terminally**
 
 - _Observation:_ `teardownOperand` (`lib/work-unit/store-retirement-evidence.ts`) turns any refused slug lookup into the
