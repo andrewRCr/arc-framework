@@ -70,4 +70,44 @@ The planning and review history of this design unit.
       `40d828decc387728d6c108f4a64cf6861183e1cc6dac67bdbeb96c7b3c33cae5.md`, inbound
       `2d1e72fb7d9cb08cc13332a8da4f21b6a50beedc868995949109c03cab514a78.md`.
 
+## Reshaping, 2026-12-15, second
+
+Worked with the Owner one question at a time, each wording shown before it counted as settled:
+
+- **What the derivation reads (3:08 pm CT, timeouts added 3:21 pm CT):** each case's passing runs from the JSON reports
+  the nightlies already write, and a timeout as a sample of at least its limit; other failures, skips and unloaded files
+  contribute nothing. A class rises on one sample and falls only after several nights, never while a timeout is among
+  the nights read. The whole-night rule, the custom reporter and the per-shard records are gone.
+- **What the lifted run lifts (3:11 pm CT):** only files holding a case with no passing run, tenfold, each lifted limit
+  capped to fit a job, jobs planned for the worst case; its own JSON reports are its record.
+- **How its failures become hangs (3:13 pm CT, wording 3:21 pm CT):** `ci-cross-platform-hardening`'s
+  `TestTimeLimitError` or Vitest's case-timeout error, with a session read for a long failure carrying neither; a case
+  ended at the cap is unresolved, not proven hung, is not sized from that run, and goes for investigation. Build step 2
+  follows that unit's merge.
+- **Prior-art research (3:17 pm CT, at the Owner's ask):** one headless Codex research pass, 128 s; it confirmed the
+  class-times-factor shape and found no published percentile, margin, window or lowering rule, and it supplied the
+  timeout-as-lower-bound correction. Report kept in the runs folder as `research-timeouts/report.md`.
+- **Limits outside a case (3:21 pm CT):** inside a case a helper has no limit of its own and passes the case's abort
+  signal to its child; a helper names a class only for an earlier stop or where no case runs; suite-level hooks take one
+  hook class, with a higher class allowed for heavy setup.
+- **Fitting rules (3:38 pm CT, "all sounds reasonable to me"):** the factor from a percentile of per-case ratios above a
+  Linux floor; a case's class covers its slowest sample on every platform; classes a fixed ratio apart from today's
+  smallest limit; a project default is the bottom class; a shared declaration takes its highest member's class and
+  falls only when all allow; a reviewed move stands until the ordinary rule lowers it.
+- **Loop exit (3:44 pm CT, "ok, agreed"):** author corrections on the re-read (the lifted-run outcomes merged, the abort
+  signal reached through `getCurrentTest()`, the 2 s floor's provenance); helpers pass the signal in build step 1 and
+  drop their default limits in step 3. Proportionality `proportionate`; readiness `ready`; `arc check increment`
+  selected none of its 25 checks, since no tracked file changed.
+
+## Draft review, loop 3
+
+- **Pass 1 of 2** (2026-12-15; `Class` `Heavy`): one fresh headless Codex pass through the host's review route on a
+  disposable clone at `main` `6cbd97ad8e`, with the draft, meta, inbound list, the cohort's sibling records, the
+  route-out neighbors' specs and inbound lists, the measurement evidence and the prior-art research copied in. Same
+  rubric as loops 1 and 2, with loop 2's findings as labeled context only.
+    - Kept files: prompt `7eec182ce59732cceaa4bf325586d2b1a18f73130bb6dbde66d589798c24d991.md`; reviewed versions:
+      draft `278315d4beeb7226c4f09b253531dbaa9edd7094ded8e8af7d98e0ecb3bd0afb.md`, meta
+      `40d828decc387728d6c108f4a64cf6861183e1cc6dac67bdbeb96c7b3c33cae5.md`, inbound
+      `2d1e72fb7d9cb08cc13332a8da4f21b6a50beedc868995949109c03cab514a78.md`.
+
 ---
