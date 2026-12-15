@@ -921,12 +921,13 @@ at the accepted head, with the accepted base an ancestor of the new one.
   shows what the fixes would otherwise trigger.
 - Given with fixes, it also accepts the criteria unconfirmed for those fixes, in one stop with one record. No criterion
   is re-marked under it, and the gates still run (D1.13).
-- A finding that arrives later on the pull request, from a hosted reviewer the project opted into, does not end the
-  stop. The look it answers has ended (D2.2), so it reaches no look's dispositions: the next ask reads the pull
-  request's reviews and threads posted since the stop, through the adapter's read of the pull request without a request
-  (`observeHandle`), and shows each such finding verified at source. The Owner approves a fix for it, made and read as
-  any fix after publication (D2.6, D2.11), whose commit is a difference and ends the stop, or leaves it accepted under
-  the stop.
+- A finding posted later on the pull request, by a hosted reviewer the project opted into, does not end the stop, and
+  ARC does not take it in as a finding: the look it would answer has ended (D2.2). The stop's ask and the merge ask say
+  so. The Owner, who sees the finding on the pull request, may take another complete pass at the merge ask (D1.12), a
+  complete pass at the head then current whose findings are disposed as any look's. A review that reviewer leaves
+  blocking the merge on the host is the host's own verdict: it is shown before the merge (D2.12) and the stop does not
+  clear it, so dismissing it, which `arc review hosted dismiss` refuses while that reviewer has an unresolved thread
+  (`dismissHostedReview`), or asking for re-review is the Owner's direction.
 - It ends what review owes and not what was approved: fixes approved before or with the stop are still performed, unless
   the Owner withdraws them in the stop's ask.
 
