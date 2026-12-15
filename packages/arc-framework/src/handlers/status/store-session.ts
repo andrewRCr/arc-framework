@@ -5,6 +5,7 @@ import type { StoreSyncPort } from "../../lib/store/operational-sync.js";
 import type { GitExec } from "../../lib/git/exec.js";
 import type { DerivedLocusFrame } from "../../lib/locus/derived-reader.js";
 import { createProjectIdentityReader } from "../../lib/store/project-identity.js";
+import { createCheckoutObservation } from "../../lib/locus/checkout-observation.js";
 import { createLocusPorts } from "../../lib/locus/lifecycle-ports.js";
 import { findMarkerlessWorkUnitCheckouts } from "../../lib/locus/markerless-work-units.js";
 import { deriveStoreInFlight, storeInFlightLocationUnavailable } from "../../lib/git/in-flight-store.js";
@@ -34,7 +35,8 @@ export interface StoreSessionContext {
 /** Bind operational session slots without consulting code-remote reachability. */
 export function createStoreSessionProbes(context: StoreSessionContext) {
   const projectId = context.projectId ?? createProjectIdentityReader(context.store);
-  const ports = createLocusPorts(context);
+  const observation = createCheckoutObservation((command, args) => context.exec(command, args, { cwd: context.cwd }));
+  const ports = createLocusPorts({ ...context, observation });
   const findHoldingCheckout = context.findHoldingCheckout ?? ports.findHoldingCheckout;
   let oracle: ReturnType<typeof deriveStoreInFlight> | undefined;
   let errands: ReturnType<typeof acquireStoreErrands> | undefined;
