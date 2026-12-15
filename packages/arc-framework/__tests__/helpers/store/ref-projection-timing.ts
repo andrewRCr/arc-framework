@@ -2,6 +2,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import { copyFile, mkdir } from "node:fs/promises";
 import { join } from "node:path";
+import { performance } from "node:perf_hooks";
 import { ArchiveQuarterSchema, SlugSchema, type Slug } from "../../../src/lib/kernel/index.js";
 import { canonicalize } from "../../../src/lib/kernel/canonical/canonical-json.js";
 import { createDefaultRefStorePorts, createRefStore, RecordReferenceSchema, CreatedOwnerSchema, BatchCreationReceiptSchema,
@@ -270,6 +271,7 @@ interface ProjectionTimingTemplate {
   baseline: PreparedRepositoryTemplate;
   owners: ProjectionTimingOwner[];
   counts: ProjectionTimingCounts;
+  buildMs: { shared: number; baseline: number; archive?: number };
   cleanup: () => Promise<void>;
 }
 
@@ -284,8 +286,8 @@ export async function createProjectionTimingTemplates(overrides: Partial<Project
 
 /** Build only the smaller template, for a suite that measures that size alone. Owners still describes the larger store. */
 export async function createSmallProjectionTimingTemplate(overrides: Partial<ProjectionTimingCounts> = {}): Promise<ProjectionTimingTemplate> {
-  const { baseline, owners, counts, cleanup } = await buildProjectionTimingTemplates(overrides, false);
-  return { baseline, owners, counts, cleanup };
+  const { baseline, owners, counts, buildMs, cleanup } = await buildProjectionTimingTemplates(overrides, false);
+  return { baseline, owners, counts, buildMs, cleanup };
 }
 
 async function buildProjectionTimingTemplates(overrides: Partial<ProjectionTimingCounts>, withLarge: boolean): Promise<
@@ -296,6 +298,7 @@ async function buildProjectionTimingTemplates(overrides: Partial<ProjectionTimin
   if (counts.windowWrites !== undefined && (counts.workload === undefined || !counts.linkedCheckouts)) {
     throw new Error("The timing windows need the live workload and linked checkouts");
   }
+  const startedAt = performance.now();
   const producer = await createRefTestRepository("files", "sha1");
   const repositories: { cleanup: () => Promise<void> }[] = [];
   const cleanup = async () => { for (const repository of repositories.reverse()) await repository.cleanup(); };
@@ -344,8 +347,14 @@ async function buildProjectionTimingTemplates(overrides: Partial<ProjectionTimin
         return repository.root;
       });
     };
+    const baselineStart = performance.now();
     const baseline = await build(false);
-    return { baseline, ...withLarge ? { archive: await build(true) } : {}, owners, counts, cleanup };
+    const baselineEnd = performance.now();
+    const buildMs: ProjectionTimingTemplate["buildMs"] = { shared: baselineStart - startedAt, baseline: baselineEnd - baselineStart };
+    if (!withLarge) return { baseline, owners, counts, buildMs, cleanup };
+    const archive = await build(true);
+    buildMs.archive = performance.now() - baselineEnd;
+    return { baseline, archive, owners, counts, buildMs, cleanup };
   } catch (error) { await cleanup(); throw error; }
   finally { await producer.cleanup(); }
 }
