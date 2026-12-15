@@ -265,11 +265,10 @@ merge base and build commits. The verification run and the landing's run are mar
 
 ## Mentions of the lane left in source and tests
 
-At `f0a1b5b3e8` (2026-12-15), every file under `packages/arc-framework/src` and `__tests__` that mentions
+At `de9cdc5180` (2026-12-15), every file under `packages/arc-framework/src` and `__tests__` that mentions
 `frontline` or `coderabbit-cli`, case-insensitive, by the category that keeps it. A file is listed once, under the
 category of most of its mentions; a test belongs to the category it exercises. A tolerant shared schema with a
-standard-only live form beside it (the ceiling override, the hosted request, the reduction projection) is listed as a
-stored reader.
+standard-only live form beside it (the ceiling override, the hosted request) is listed as a stored reader.
 
 **Source** (64 files under `src`):
 
@@ -325,7 +324,7 @@ stored reader.
 
   `handlers/review-pre-publication-replay.ts`, `scripts/review-gate/policy/pre-publication-replay.ts`
 
-**Tests** (122 files under `__tests__`):
+**Tests** (124 files under `__tests__`):
 
 - Stored readers and saved continuations (spec § 3, § 7), 65:
 
@@ -373,11 +372,12 @@ stored reader.
   `unit/scripts/review-gate/runtime/respond-command-policy-replay.test.ts`,
   `unit/scripts/review-gate/runtime/respond-command.test.ts`, `unit/work-unit/verbs/publish-store-native.test.ts`
 
-- Strict live input, 10:
+- Strict live input, 11:
 
   `e2e/schema.e2e.test.ts`, `unit/kernel/review-command-schema-surfaces.test.ts`,
   `unit/scripts/review-gate/live-request-schemas.test.ts`,
   `unit/scripts/review-gate/policy/approval-policy-binding.test.ts`,
+  `unit/scripts/review-gate/policy/review-applicability-resolution.test.ts`,
   `unit/scripts/review-gate/policy/coverage-required-terminus.test.ts`,
   `unit/scripts/review-gate/policy/review-next-pass-binding.test.ts`,
   `unit/scripts/review-gate/policy/review-policy-driver.test.ts`,
@@ -410,14 +410,14 @@ stored reader.
   `unit/scripts/review-gate/policy/routing-reason-facts.test.ts`,
   `unit/scripts/review-gate/policy/routing-totality.test.ts`
 
-- The shared error, 17:
+- The shared error, 18:
 
   `integration/attest-design-export-native.test.ts`, `integration/integration-landing-link-native.test.ts`,
   `integration/native-lineage-review.test.ts`, `integration/review-frontline-native-response.test.ts`,
   `integration/review-terminal-attempt-input.test.ts`, `integration/store-ref-review-root-repair-cli.test.ts`,
   `integration/store-ref-review-root-selection-snapshot.test.ts`, `integration/store-ref-review-root-selection.test.ts`,
   `unit/handlers/delivery-execution.test.ts`, `unit/handlers/review-frontline-refusal.test.ts`,
-  `unit/handlers/review-terminal-attempt-frontline.test.ts`,
+  `unit/handlers/review-handler-errors.test.ts`, `unit/handlers/review-terminal-attempt-frontline.test.ts`,
   `unit/scripts/integration/checkpoint.test.ts`, `unit/scripts/integration/merge.test.ts`,
   `unit/scripts/review-gate/hosts/local/stored-result-reader-frontline.test.ts`,
   `unit/scripts/review-gate/lane-progress-history.test.ts`,
