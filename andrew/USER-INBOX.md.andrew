@@ -4806,23 +4806,6 @@
 - _Captured during:_ `naming-conventions`' draft-design, 2026-12-01; placed by `project-manager.ARC`; returned to the
   inbox from `naming-conventions`' generate-tasks, 2026-12-03, when that unit chose regeneration.
 
-### `[ ]` **Let `arc review respond` return the approval record ready to sign**
-- _Shapes:_ `§ Reachable Request Contracts`
-- _WU_Target:_ `TBD`
-- _Created:_ `2026-12-09`
-- _Id:_ `98a87ad3`
-
-- _Observation:_ Approving a disposition set takes a second `arc review respond -` call whose `dispositions` must
-  carry `state: "approved"` and an `approval` record (`schemaVersion`, `semanticsVersion`, `targetId`,
-  `dispositionSetId`, `approvedBy`, `approvedAt`). The first call returns the proposal and `approvalPolicyBinding` but
-  not that record, so every findings round assembles it by hand from fields nested in `proposal.dispositionSet`, and a
-  missing field surfaces only as a union validation error. It cost three extra calls in one standard pass.
-
-- _Approach:_ Return the approval record, less the approver and time, beside the proposal, or take the approver and
-  time as options; either way, name the fields the approved form adds in `--schema` and in the refusal.
-
-- _Captured during:_ `cutover-notes-removal`'s pre-publication review, standard pass 2.
-
 ### `[ ]` **Reuse a chunked review's accepted reports across a moved head**
 - _Shapes:_ `chunk-scope-binding's driver: what a series keeps when its target goes stale`
 - _WU_Target:_ `TBD`
