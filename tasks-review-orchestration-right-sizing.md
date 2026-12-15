@@ -616,6 +616,7 @@ are still in place.
         - a repeated decision for the same change, a retry and a reopen keep one hold
         - a stop given in an ask that names it ends the hold
         - it can be recorded after the lane has closed, by a stop too, and the merge then waits on its pass
+        - at the same head, a stopped look's completion reported after the pass's request concludes that pass
         - under `incremental` routing a proved chain cannot close the lane past it; this replaces `reaches`
           (`native-extra-pass-reach.ts`) and `invalidAdditionalPassReason` (`review-additional-pass.ts`) on those paths
 
@@ -1336,7 +1337,7 @@ _Exit criterion:_ The landing cases and vehicle matrix pass on the unit's build,
 through the two workflows with two review decisions, a partial Errand lands as today, and each of the two workflows is
 under 39,000 bytes.
 
-### `[ ]` **7.1 Two workflows split at publication — D2.1, D2.3, D2.14**
+### `[ ]` **7.1 Two workflows split at publication — D2.1, D2.3, D2.12, D2.14**
 
 - _Goal:_ A singleton runs one workflow to the publication ask and one after it, each under 39,000 bytes with no
   dispatch table, while `prepare-design-unit` keeps only the private-delivery-plan route until the rebuild.
@@ -1345,6 +1346,8 @@ under 39,000 bytes.
   `notes-review-orchestration-right-sizing.md` § Proposed answers.
 
     - `[ ]` **7.1.a The workflow to the publication ask**
+        - First list the prose rechecks and stops in the texts it replaces, each classed as CLI-enforced (dropped; the
+          verb's result governs), host-enforced (kept as the host's) or the Owner's authority (kept) (D2.12).
         - The gates, the author's check on the in-scope path, the criteria walk as a mark and one evidence pointer per
           criterion with an unmet criterion stopping there, the launch and both reads, the look's ask, and the fixes
           with their reads.
@@ -1364,6 +1367,7 @@ under 39,000 bytes.
         - Replaces `verify-design-unit` and the singleton's part of `prepare-design-unit`.
 
     - `[ ]` **7.1.b The workflow after publication**
+        - First list the prose rechecks and stops in `integrate-design-unit`, classed as in Task 7.1.a.
         - The push and the pull request, the checks on the published head, the archive and the merge in the
           cadence's order, a hand-resolved base merge read before its push, and the landing's measures reported from
           the transcript and from command results.
@@ -1389,7 +1393,7 @@ under 39,000 bytes.
         - The read budget is checked from the staged tree: each new workflow is under 39,000 bytes, asserted on its
           own, and the budget record's entries are reconciled for files that move.
 
-### `[ ]` **7.2 The Errand's review before publication — D2.1**
+### `[ ]` **7.2 The Errand's review before publication — D2.1, D2.12**
 
 - _Goal:_ A full Errand's push moves behind its review, with the code pass reading its local head and the push and
   pull request coming at publication after the look's ask, while § Ship — partial protection is unchanged.
@@ -1404,11 +1408,11 @@ under 39,000 bytes.
     - A hand-resolved base merge follows Task 3.5.b; the early-exit checkpoint push stays under the push interlock; the
       landing report gives the landing's measures.
 
-    - Under an accepted stop, the recheck before the integration interlock no longer returns on a finding posted later
-      on the pull request; the host's review verdict, its dismissal and the unresolved conversations stay, each on the
-      Owner's direction.
+    - First list the prose rechecks and stops in § Ship — full protection, classed as in Task 7.1.a.
 
-### `[ ]` **7.3 The review methods — D1.2, D1.8, D2.2, D2.3, D2.5, D2.6, D2.7, D2.13**
+    - Steps 5 and 6's rechecks under an accepted stop are the merge verb's (`mergeErrand`, D1.7); host blockers stay.
+
+### `[ ]` **7.3 The review methods — D1.2, D1.8, D2.2, D2.3, D2.5, D2.6, D2.7, D2.12, D2.13**
 
 - _Goal:_ Each review method says what the design says and leaves to the CLI what it carries, so the text that
   remains is judgment.
@@ -1422,8 +1426,9 @@ under 39,000 bytes.
     - `[ ]` **7.3.a The code-review family**
         - `code-review`: the findings round's one ask and the hand dispatch removed (a private delivery plan keeping
           it); § Author check on the in-scope path; § Chunk gate sized and bound by the comparison's difference and
-          each conflicted path; § Stop line and § Errand stop with the accepted stop, which a finding posted later on
-          the pull request no longer voids.
+          each conflicted path.
+        - `code-review` § Stop line and § Errand stop: their prose rechecks and stops listed and classed as in Task
+          7.1.a; the accepted stop replaces them, and a finding posted later on the pull request no longer voids it.
         - `code-review-author`, `review-chunking` § Completeness and the seam, and `pull-request-format`: local gates,
           not CI, precede publication.
         - `code-review-standard`: the fix read for these vehicles in place of the predecessor range.
