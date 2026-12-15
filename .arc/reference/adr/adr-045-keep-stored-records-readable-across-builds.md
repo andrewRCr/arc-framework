@@ -114,8 +114,8 @@ Removing the frontline lane writes no shape or kind an older build cannot read. 
   check the older reader made stays. Shapes that exist only for the lane are gathered in one module beside the review
   kinds, which imports no other review module. A tolerant shape never counts as standard-lane evidence: an outcome still
   requires exactly one source binding, and the lane `frontline`, the `frontline` binding and the source kind `frontline`
-  occur together or not at all. Stored frontline outcomes never block a new standard one, and nothing on the new build
-  acts on a frontline record.
+  occur together or not at all. Stored frontline outcomes never block a new standard one while they read and hold no
+  unresolved conflict, and nothing on the new build acts on a frontline record.
 - **The request flag `frontlineActive`.** It stays in the stored and the live request schema, optional and `false` by
   default, and no decision reads it. A newly composed request says `false`, a stored request keeps its value through
   every update, and the two replay comparisons of a stored request with a submitted one leave it out. Both builds then
