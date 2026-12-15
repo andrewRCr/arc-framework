@@ -2375,6 +2375,38 @@ a key twice in one session. Small and large store, with starts equal at the two:
   the file alone is over twice the largest locally, and on hosted Linux likely about five times (an estimate from the
   five-run ratio).
 
+### Phase 6's command timings (2026-12-15)
+
+**The nine command cases at both sizes,** before 6.3.b sets bounds, at `993ea48ea5` with the large cases added, on the
+Air's Linux runner and the desktop's Windows runner. Medians of 11 samples in ms, each case on its own copy of the
+fixture:
+
+| Command                               | Bar | Linux, 200 | Linux, 2,000 | Windows, 200 | Windows, 2,000 |
+| ------------------------------------- | --: | ---------: | -----------: | -----------: | -------------: |
+| `arc agenda session-init --json`      | 2 s |      1,008 |        5,241 |        6,512 |         24,608 |
+| `arc status --session-init --json`    | 2 s |        949 |        5,086 |        6,206 |         22,905 |
+| `arc status --session-handoff --json` | 2 s |        458 |        1,449 |        1,579 |          3,393 |
+| `arc status --json`                   | 1 s |        295 |        1,189 |        1,045 |          2,528 |
+| `arc status --project --json`         | 1 s |        351 |        1,513 |        1,176 |          3,403 |
+| `arc locus`                           | 1 s |        390 |        1,370 |        1,320 |          2,955 |
+| `arc inbox personal`                  | 1 s |        213 |          230 |          870 |            893 |
+| `arc inbox timing-active-0000`        | 1 s |        226 |          334 |          908 |          1,084 |
+| `arc inbox project`                   | 1 s |        218 |          230 |          867 |            883 |
+
+- On Linux the two session-start commands took 5.2 and 5.1 s at 2,000 units against their 2 s bar. Hosted Linux's
+  medians from 6.3.b's dispatch decide 6.3.c.
+- **Duration.** The file took 1,117 s on Linux, with large cases of 72 to 132 s, and 8,681 s (145 minutes) on the
+  desktop's Windows runner, with large cases of 599 to 894 s. One fixture build for both sizes took 40 s on Linux and
+  364 s on Windows.
+- **The per-case limit is 900 s,** and the desktop's large agenda case took 894 s. About 590 s of each large Windows
+  case is copying the fixture and removing the copy: a large inbox case whose samples total about 11 s took 599 s.
+- **Hosted Windows, estimated.** Run `49449805878` at `19560820a9` ran the small cases at 0.6 to 0.8 of the desktop's
+  time, and its timing job took 32 minutes. At those ratios the large cases add about an hour, putting the job at
+  about 100 to 110 of its 150 minutes and its longest case near 600 of 900 s. 6.3.b's dispatch measures both.
+- The native case failed on both runners on the ten-file fan-out alone: 754.8 ms against 750 on Linux, and 7,384 ms
+  against 6,000 on Windows. It failed the same way on hosted Linux and Windows in run `49449805878` (936 and
+  6,531 ms), before this change. 6.R gives the fan-out measured bounds (A1). The 18 command cases passed on both.
+
 ## A1 — The fan-out's bound (2026-12-11)
 
 **Finding.** Tasks 1.5.a and 1.6 fail the timing file on a ten-file fan-out median over `tenFileFanOut` and run it on
