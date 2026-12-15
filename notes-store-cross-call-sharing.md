@@ -2312,8 +2312,10 @@ each commit, both runs agreeing:
 
 ### Phase 6's counts (2026-12-15)
 
-**Five runs a case at `175dc12e61`,** on a development machine's Linux runner: each case's five runs gave the same
-counts, and no run decoded or parsed a key twice in one session. Small and large store, with starts equal at the two:
+**Five runs a case at `175dc12e61`,** on a development machine's Linux runner and in CI's `e2e` job (run
+`49475265634`, job `E2E Tests (1)`, dispatched at the pushed head with Phase 5's platform files): in each place every
+case's five runs gave the same counts, the two places gave the same counts for every case, and no run decoded or parsed
+a key twice in one session. Small and large store, with starts equal at the two:
 
 | Command                               | Case      |    Starts |      Decodes | Metadata parses | Content parses |
 | ------------------------------------- | --------- | --------: | -----------: | --------------: | -------------: |
@@ -2330,9 +2332,13 @@ counts, and no run decoded or parsed a key twice in one session. Small and large
 
 - Session start's two commands start one process fewer than at Phase 4's close (108 and 106 against 109 and 107), from
   the ref-update session. Every other row is as Phase 4 left it.
+- No content parse in a session reported its result as not kept, so the table names no kind: the counts file passes
+  with `notKeptKinds` empty, and it fails such a parse of a kind the table does not name.
 - These are the rows `storeLatencyBounds` now holds. With one run a case the counts file took 1,012 s on the m4 mini's
-  Linux runner, where five runs took 1,438 s. `test-cost-budgets.json` gives the four e2e shards 343 to 413 s each, so
-  the file alone is about two and a half times the largest.
+  Linux runner, where five runs took 1,438 s; in CI five runs took 2,765 s and held `E2E Tests (1)` for 47 minutes,
+  against 10 to 13 for the other three shards. `test-cost-budgets.json` gives the four e2e shards 343 to 413 s each, so
+  the file alone is over twice the largest locally, and on hosted Linux likely about five times (an estimate from the
+  five-run ratio).
 
 ## A1 — The fan-out's bound (2026-12-11)
 
