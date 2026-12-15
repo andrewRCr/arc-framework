@@ -27,10 +27,10 @@ _Mode:_ `slice` through Phase 3 — closes on a branch whole-suite run read end 
       `runLocalVitestTier`, `src/lib/local-vitest-runner.ts`) before Vitest starts; keep everything it logs today.
     - One module under `src/lib/` defines the record's schema and its file name in a shard's archive; the writer, the
       check (Task 2.2), the shard action (Task 3.1.a) and `portability-verdict` (Task 3.2) all take them from it.
-    - Record shape per spec § 3: platform; shard `i` of `n` from `--shard=i/n`; every collected test (file, name,
-      state) and every suite's and file's state; each task's errors in recorded order through
-      `TestCase.result().errors`, `TestSuite.errors()` and `TestModule.errors()`; each error's `name` and `message`
-      and those along its `cause` chain.
+    - Record shape per spec § 3: platform; shard `i` of `n` from `--shard=i/n`; every collected test (file, name, state)
+      and every suite's and file's state, each with its parent suite or file; each task's errors in recorded order
+      through `TestCase.result().errors`, `TestSuite.errors()` and `TestModule.errors()`; each error's `name` and
+      `message` and those along its `cause` chain.
     - A test's name joins its ancestor titles and title with one space, as the JSON report's `fullName` does;
       Vitest's `TestCase.fullName` joins them with `" > "` and would match no entry.
     - Run errors taken by source, never the logger's whole output: `state.getUnhandledErrors()`, the diagnostics of
@@ -39,11 +39,13 @@ _Mode:_ `slice` through Phase 3 — closes on a branch whole-suite run read end 
     - Build `test-first` (one behavior at a time), in an integration test running fixture test files through
       `executeVitestSelection`:
         - a nested test's name joins its ancestor titles and title with one space
+        - each test's and suite's parent link, with a top-level test named "a b" beside a test "b" in suite "a"
         - a test's error, with each error along its `cause` chain, and a `describe` block's hook error, each on its
           own task
         - a file-level `afterAll` error beside a file-level `afterEach` error, the latter held on its test
         - an import failure, and an unhandled rejection
-        - a runner diagnostic, a close error, a thrown run, and a discovery failure before `executeVitestSelection`
+        - a runner diagnostic, a close that throws, a passing run whose close only logs an error, held in the record, a
+          thrown run, and a discovery failure before `executeVitestSelection`
         - a passing run whose lease release fails still writes a record holding that error
         - a thrown run whose close also throws, and a thrown run whose lease release also fails, each record both errors
         - a nested run a fixture test starts leaves no record
@@ -51,12 +53,13 @@ _Mode:_ `slice` through Phase 3 — closes on a branch whole-suite run read end 
 ### `[ ]` **1.2 Hand back `TestTimeLimitError` from the process helpers — D9**
 
 - _Goal:_ When a process helper's own limit ends a process, its caller receives a `TestTimeLimitError` carrying the
-  helper's message, unless the caller asked for a time-limit result because the limit is what its test checks. A
-  process that exited before the limit hands back that exit, even when its output stays open past the limit: at the
-  limit the helper stops waiting and hands back the exit with the output read so far, so no helper waits past its
-  limit. The rule holds here and at every site Task 1.3 moves, and each site's tests show it: its limit, an exit before
-  the limit, and, where the site reads the process's output, an exit whose output stays open past the limit each hand
-  back what this rule says.
+  helper's message, unless the caller asked for a time-limit result because the limit is what its test checks. A process
+  that exited before the limit hands back that exit, even when its output stays open past the limit: at the limit the
+  helper stops waiting and hands back the exit with the output read so far, so no helper waits past its limit. The rule
+  holds here and at every site Task 1.3 moves, and each site's tests show it: its limit, an exit before the limit, and,
+  where the site reads the process's output, an exit whose output stays open past the limit each hand back what this
+  rule says. A site whose caller asks for the time-limit result settles as it does today, and so does `runGateChild`
+  (Task 1.3.c), whose callers read or remove what its controller writes as it shuts down.
 
 - _Note:_ This changes only what the sites hand back; `test-suite-contention-hardening` owns their limit values.
 
@@ -123,7 +126,8 @@ _Mode:_ `slice` through Phase 3 — closes on a branch whole-suite run read end 
           limit, which `integration/native-hook-commit.test.ts` asserts.
         - `runGateChild` (`helpers/gate-qualification/run.ts`) keeps returning its sample to the stalled-controller
           trial in `gate-qualification.test.ts`, which checks `processExit.timedOut`: that trial asks for the
-          time-limit result.
+          time-limit result. For every caller it settles as it does today, after the controller's shutdown, since its
+          callers read or remove what that shutdown writes; a caller that did not ask then receives the class.
         - Build `test-first` (one behavior at a time):
             - an execa site's limit throws `TestTimeLimitError`, told apart from an ordinary nonzero exit, from an exit
               before the limit whose output stays open past it, and from a launch failure
@@ -194,11 +198,16 @@ records before any workflow runs it.
       recorded error and no failed child counts as one error with an empty message.
     - Build `test-first` (one behavior at a time), each beside a listed failure and each asserting the verdict, every
       error's own outcome (red, covered by the named entry, or part of a time-limit case) and every entry's status
-      (matched, its case passed, unmatched, or gone):
+      where it has one (matched, its case passed, unmatched, or gone):
         - a test's errors as a table: a first error that is a limit or ordinary; a later error that is absent,
           ordinary or a limit; and no entry, an entry without `text`, or one whose `text` covers neither error, either
           one alone, or both
         - red: a failed test with no recorded error; an `afterAll` failing with no recorded error after its tests pass
+        - a suite failing only through its failing child, the child listed, is green; one with a passing child whose
+          own hook fails with no recorded error is red, told apart by the record's parents, with Task 1.1's colliding
+          names
+        - a listed test skipped behind a covered setup failure has no status and is not reported, also when an earlier
+          attempt passed it: an entry's status comes from its shard's last attempt
         - red: a suite error, and a file error, with no entry
         - red: a listed name two collected tests in one file share, named in the summary
         - red: an unhandled error, and a runner error, a passing run's failed lease release included
@@ -214,8 +223,8 @@ records before any workflow runs it.
 - _Goal:_ A reader of the summary sees the run's totals, every time-limit case, every red error with what to do about
   it, and every error recorded after a time limit, so a green run never reads as a suite with no failures.
 
-- _Note:_ A hook that hangs has no test name, and two hooks in one file can report the same message; the summary
-  names a hook's time-limit case by its task.
+- _Note:_ A suite's or file's hook that hangs has no test name, and two hooks in one file can report the same message;
+  the summary names a hook's time-limit case by its task.
 
     - Writes to standard output and, in a workflow, to the job summary; past GitHub's 1 MiB step-summary limit the job
       summary is cut and points to the full output.
@@ -428,9 +437,9 @@ landing run.
 
 _Purpose:_ Fix the remaining shared causes in § 6's order, then land the whole-suite run that shows none left.
 
-_Exit criterion:_ The landing run at the pull request's head is green under the check, both timing jobs pass on it,
-and it shows no entry naming a shared fix, no failed prepared-copy removal after a time limit, and no prepared-copy
-teardown hook at its time limit.
+_Exit criterion:_ The landing run at the branch's head is green under the check, both timing jobs pass on it, and it
+shows no entry naming a shared fix, no failed prepared-copy removal after a time limit, and no prepared-copy teardown
+hook at its time limit.
 
 ### `[ ]` **5.1 Fix `real-program`**
 
@@ -439,9 +448,10 @@ teardown hook at its time limit.
 
 - **Additional Context:** `notes-ci-cross-platform-hardening.md` § Fix evidence
 
-    - Run `validate-links.sh` through `bash`, as `integration/scripts/validate-links.test.ts` does; launch `npm`
-      through execa, which resolves and quotes `npm.cmd`, in place of passing `npm.cmd` or a bare `npm` to
-      `execFile`.
+    - Run `validate-links.sh` through `bash`, as `integration/scripts/validate-links.test.ts` does; launch `npm` through
+      execa, which resolves and quotes `npm.cmd`, in place of passing `npm.cmd` or a bare `npm` to `execFile`. Where a
+      test passes a filtered environment, as `install-script-policy` does, launch with `extendEnv: false`;
+      `one-shot-script-entrypoints`' failure assertion reads execa's `exitCode` in place of `code`.
 
 ### `[ ]` **5.2 Fix `path-spelling`**
 
@@ -544,8 +554,8 @@ teardown hook at its time limit.
 
 ### `[ ]` **5.7 Land the whole-suite run at the head — D1**
 
-- _Goal:_ The pull request's head has a whole-suite pair run green under the check with both timing jobs passing, on
-  a list whose every cause is `per-file` or a capture.
+- _Goal:_ The branch's head has a whole-suite pair run green under the check with both timing jobs passing, on a list
+  whose every cause is `per-file` or a capture.
 
 - **Additional Context:** `notes-ci-cross-platform-hardening.md` § Landing run
 
@@ -574,7 +584,7 @@ teardown hook at its time limit.
 ### `[ ]` **5.8 Read the landing run** — validate exit criterion at segment scope
 
 - _Goal:_ The landing run's ID, head, check summary and Task 5.7.b's reading of every prepared-copy hook show the exit
-  criterion met at the pull request's head.
+  criterion met at the branch's head, where verification reads Success Criterion 1.
 
 - _Note:_ Every later commit, the review copy that verification adds and integration removes included, takes a new
   run at the head that merges, read as `notes-ci-cross-platform-hardening.md` § Landing run says.
