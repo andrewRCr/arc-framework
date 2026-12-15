@@ -200,3 +200,17 @@
 - _Observation:_ `docs/customization/configuration.md` teaches `review.frontline_sources`, `review.frontline_max_passes` and the frontline lane, which `frontline-lane-removal` removes. The sweep's rewrite should describe one review lane (`standard`) and no frontline settings.
 - _Captured during:_ `frontline-lane-removal`'s design review, pass 1 (finding F12).
 
+### `[ ]` **Bring the install inventory in `docs/` in line with the claims table**
+- _Shapes:_ `§ Drift Items`
+- _Created:_ `2026-12-15`
+- _Id:_ `07647458`
+- _Routed from:_ personal (andrew) § Work Unit
+
+- _Observation:_ after `adopter-install-authority`, `none` and `arc-in-git` install the same files and the claims table
+  (`init-recipe.json`) is the only inventory. `docs/customization/configuration.md` (around line 124) and
+  `docs/reference/updating.md` (around line 120) still say switching to `arc-in-git` adds roadmap, backlog, or status
+  files; `docs/reference/updating.md` lists removed files as Scaffolded (around line 63) and points readers to a
+  complete inventory that branch retired (around line 103).
+
+- _Captured during:_ `adopter-install-authority`'s verification author check (2026-12-07, finding 13).
+
