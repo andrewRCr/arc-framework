@@ -497,8 +497,8 @@ and their failures are on the first list.
 - **Who runs them** (D8):
     - the Codex runner takes the fixture-only sets once each names its cause and the fix pattern § 6 sets, and the
       store suites (about 38 files, ~198 cases) once each names its cause;
-    - `guidance.ARC` takes instead a set whose fix changes how concurrent store writes are handled, such as locking;
-      a product defect it finds is captured, as above;
+    - `guidance.ARC` takes instead what the re-measure's diagnosis finds needs a change to how concurrent store
+      writes are handled, such as locking: a set whose fix needs it, and the product capture, with or without a set;
     - `primary.ARC` takes none;
     - unclassified sets qualify for the Codex runner only after the re-measure classifies them.
 - **The verification Errand,** last in the queue, confirms Goal 1:
