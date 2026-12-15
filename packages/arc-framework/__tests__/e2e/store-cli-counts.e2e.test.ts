@@ -1,13 +1,11 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
-  compareStoreLatencyCounts, storeLatencyBounds, type StoreLatencyRun,
+  compareStoreLatencyCounts, storeLatencyBounds, unmeasuredStoreLatencyCountRows, type StoreLatencyRun,
 } from "../../src/lib/store/projection/latency-bounds.js";
 import type { PreparedRepositoryTemplate } from "../helpers/prepared-repository.js";
 import { invocations, type Invocation, type TimingFixture } from "../helpers/store/cli-invocations.js";
 import { requireProjectionCatchUp, requireProjectionStart, requireStatePull } from "../helpers/store/cli-run-evidence.js";
-import {
-  measureStoreCli, type MeasuredStoreCli, type StoreDiagnosticEvent,
-} from "../helpers/store/measure-cli.js";
+import { measureStoreCli, type MeasuredStoreCli } from "../helpers/store/measure-cli.js";
 import {
   copyProjectionTimingRepository, createProjectionTimingTemplates, projectionLatencyCounts,
 } from "../helpers/store/ref-projection-timing.js";
@@ -17,14 +15,21 @@ import {
 } from "../helpers/store/timing-evidence-fixture.js";
 import { removeGitBackedDir } from "../helpers/temp-repo.js";
 
-const UNBOUNDED_SAMPLES = 5;
 const TEMPLATE_BUILD_TIMEOUT_MS = 360_000;
 const FIXTURE_COPY_BUDGET_MS = 180_000;
 const CLI_RUN_TIMEOUT_MS = 120_000;
-const CAUGHT_UP_TEST_TIMEOUT_MS = 2 * (FIXTURE_COPY_BUDGET_MS + UNBOUNDED_SAMPLES * 2 * CLI_RUN_TIMEOUT_MS);
-const LONG_IDLE_TEST_TIMEOUT_MS = 2 * UNBOUNDED_SAMPLES * (FIXTURE_COPY_BUDGET_MS + CLI_RUN_TIMEOUT_MS);
+const TIMEOUT_SAMPLE_ALLOWANCE = 5;
+const CAUGHT_UP_TEST_TIMEOUT_MS = 2 * (FIXTURE_COPY_BUDGET_MS + TIMEOUT_SAMPLE_ALLOWANCE * 2 * CLI_RUN_TIMEOUT_MS);
+const LONG_IDLE_TEST_TIMEOUT_MS = 2 * TIMEOUT_SAMPLE_ALLOWANCE * (FIXTURE_COPY_BUDGET_MS + CLI_RUN_TIMEOUT_MS);
 
 type Location = Pick<StoreLatencyRun, "command" | "case" | "size">;
+
+const countCases = invocations.map(invocation => {
+  const location = { command: `arc ${invocation.args.join(" ")}`, case: invocation.case };
+  const small = { ...location, size: "small" } as const;
+  const large = { ...location, size: "large" } as const;
+  return { invocation, small, large: invocation.smallOnly && !invocation.sessionStart ? undefined : large };
+});
 
 async function withFixtureCopy<T>(
   template: PreparedRepositoryTemplate, longIdle: boolean, run: (root: string, cwd: string) => Promise<T>,
@@ -44,56 +49,14 @@ function runInvocation(invocation: Invocation, cwd: string): Promise<MeasuredSto
   });
 }
 
-function repeatKey(event: StoreDiagnosticEvent): string | undefined {
-  if (event.payload.session === null) return undefined;
-  switch (event.channel) {
-    case "decode":
-      // A history replay has no session and reports a blob and kind instead of a decode key.
-      return "key" in event.payload ? JSON.stringify([event.channel, event.payload.session, event.payload.key]) : undefined;
-    case "metadata-parse":
-      return JSON.stringify([event.channel, event.payload.session, event.payload.blobId]);
-    case "content-parse": {
-      const { blobId, session } = event.payload;
-      const parse = "kind" in event.payload ? { kind: event.payload.kind } : { check: event.payload.check };
-      return JSON.stringify([event.channel, session, blobId, parse]);
-    }
-  }
-}
-
-function summarize(run: StoreLatencyRun) {
-  const counts = { gitStarts: run.gitStarts, decodes: 0, metadataParses: 0, contentParses: 0 };
-  const occurrences = new Map<string, number>();
-  for (const event of run.events) {
-    if (event.channel === "decode") counts.decodes++;
-    else if (event.channel === "metadata-parse") counts.metadataParses++;
-    else if (event.channel === "content-parse") counts.contentParses++;
-    else continue;
-    const key = repeatKey(event);
-    if (key !== undefined) occurrences.set(key, (occurrences.get(key) ?? 0) + 1);
-  }
-  return { counts, repeats: [...occurrences].filter(([, count]) => count > 1) };
-}
-
-function printSamples(location: Location, samples: ReturnType<typeof summarize>[]): void {
-  const label = `${location.command} (${location.case}, ${location.size})`;
-  const counts = samples.map(sample => JSON.stringify(sample.counts));
-  const lines = counts.map((count, index) => `${label} run ${index + 1} ${count}`);
-  lines.push(`${label} counts agree: ${new Set(counts).size === 1 ? "yes" : "no"}`);
-  const repeats = samples.flatMap((sample, index) => sample.repeats.map(([key, count]) =>
-    `${label} run ${index + 1} repeated key ${key} (${count} occurrences)`));
-  if (repeats.length === 0) repeats.push(`${label} repeated keys: none`);
-  console.log([...lines, ...repeats].join("\n"));
-}
-
-async function measureCase(fixture: TimingFixture, invocation: Invocation, location: Location) {
+async function measureCase(fixture: TimingFixture, invocation: Invocation, location: Location): Promise<StoreLatencyRun> {
   const template = location.size === "small" ? fixture.baseline : fixture.archive;
-  const hasCounts = storeLatencyBounds.rows[location.command]?.[location.case]?.[location.size]?.counts !== undefined;
   const longIdle = invocation.case === "long-idle";
   const current = fixture.owners.find(owner => owner.reference.owner.name === TIMING_CURRENT_UNIT);
   if (!current) throw new Error("Missing fixture current unit");
   const window = longIdle ? await seededProjectionWindow(template, current) : undefined;
   const refs = invocation.sessionStart ? await publishedTimingRefs(template.root) : undefined;
-  const measure = async (root: string, cwd: string, sample = 1): Promise<StoreLatencyRun> => {
+  return await withFixtureCopy(template, longIdle, async (root, cwd) => {
     try {
       const before = window ? await projectionIndexVersion(cwd) : null;
       const run = await runInvocation(invocation, cwd);
@@ -104,24 +67,15 @@ async function measureCase(fixture: TimingFixture, invocation: Invocation, locat
       return { ...location, gitStarts: run.gitStarts.length, events: run.events };
     } catch (error) {
       const detail = error instanceof Error ? error.message : String(error);
-      throw new Error(`${location.command} (${location.case}, ${location.size}) run ${sample}: ${detail}`, { cause: error });
+      throw new Error(`${location.command} (${location.case}, ${location.size}) — ${detail}`, { cause: error });
     }
-  };
-
-  if (hasCounts) return await withFixtureCopy(template, longIdle, measure);
-  const samples: ReturnType<typeof summarize>[] = [];
-  if (longIdle) {
-    for (let i = 0; i < UNBOUNDED_SAMPLES; i++) {
-      samples.push(summarize(await withFixtureCopy(template, true, (root, cwd) => measure(root, cwd, i + 1))));
-    }
-  } else {
-    await withFixtureCopy(template, false, async (root, cwd) => {
-      for (let i = 0; i < UNBOUNDED_SAMPLES; i++) samples.push(summarize(await measure(root, cwd, i + 1)));
-    });
-  }
-  printSamples(location, samples);
-  return undefined;
+  });
 }
+
+it.skipIf(process.platform !== "linux")("measures every store CLI count row", () => {
+  const locations = countCases.flatMap(({ small, large }) => large ? [small, large] : [small]);
+  expect(unmeasuredStoreLatencyCountRows(locations, storeLatencyBounds), "Unmeasured count rows").toEqual([]);
+});
 
 describe.skipIf(process.platform !== "linux").sequential("store CLI counts", () => {
   let fixture: TimingFixture | undefined;
@@ -130,18 +84,16 @@ describe.skipIf(process.platform !== "linux").sequential("store CLI counts", () 
   }, TEMPLATE_BUILD_TIMEOUT_MS);
   afterAll(async () => { await fixture?.cleanup(); });
 
-  for (const invocation of invocations) {
-    const command = `arc ${invocation.args.join(" ")}`;
-    const location = { command, case: invocation.case };
+  for (const { invocation, small: smallLocation, large: largeLocation } of countCases) {
+    const { command } = smallLocation;
     it(`${command} (${invocation.case})`, async () => {
       if (!fixture) throw new Error("Projection fixtures did not build");
-      const small = await measureCase(fixture, invocation, { ...location, size: "small" });
-      const large = invocation.smallOnly && !invocation.sessionStart ? undefined
-        : await measureCase(fixture, invocation, { ...location, size: "large" });
+      const small = await measureCase(fixture, invocation, smallLocation);
+      const large = largeLocation ? await measureCase(fixture, invocation, largeLocation) : undefined;
 
-      if (small) expect.soft(compareStoreLatencyCounts(small, storeLatencyBounds, large?.gitStarts),
+      expect.soft(compareStoreLatencyCounts(small, storeLatencyBounds, large?.gitStarts),
         `${command} (${invocation.case}, small)`).toEqual([]);
-      if (large) expect.soft(compareStoreLatencyCounts(large, storeLatencyBounds, small?.gitStarts),
+      if (large) expect.soft(compareStoreLatencyCounts(large, storeLatencyBounds, small.gitStarts),
         `${command} (${invocation.case}, large)`).toEqual([]);
     }, invocation.case === "long-idle" ? LONG_IDLE_TEST_TIMEOUT_MS : CAUGHT_UP_TEST_TIMEOUT_MS);
   }

@@ -40,6 +40,5 @@ it("checks repeated point reads against an exact decode and parse row", async ()
   const failures = compareStoreLatencyCounts({ ...location, gitStarts, events }, {
     rows: { [location.command]: { "caught-up": { small: { counts } } } }, notKeptKinds: [],
   });
-  expect(failures.filter(failure => failure.metric !== "decodes")).toEqual([]);
   expect(failures).toEqual([]);
 });

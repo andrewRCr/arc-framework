@@ -2,8 +2,10 @@
 import type { KindId } from "../catalog.js";
 import type { ContentParseEvent, DecodeEvent, MetadataParseEvent } from "../diagnostics.js";
 
-type StoreSize = "small" | "large";
-type StoreCase = "caught-up" | "long-idle";
+const storeSizes = ["small", "large"] as const;
+const storeCases = ["caught-up", "long-idle"] as const;
+type StoreSize = typeof storeSizes[number];
+type StoreCase = typeof storeCases[number];
 
 interface StoreLatencyCounts {
   readonly gitStarts: number;
@@ -27,7 +29,74 @@ export interface StoreLatencyBounds {
   readonly notKeptKinds: readonly KindId[];
 }
 
-export const storeLatencyBounds: StoreLatencyBounds = { rows: {}, notKeptKinds: [] };
+/**
+ * Each count row records exact Git starts, record decodes, metadata parses, and content parses
+ * for one command, invocation case, and store size. If a command does less counted work, lower
+ * its row in the same change. Every count must match and there is no waiver.
+ */
+export const storeLatencyBounds: StoreLatencyBounds = {
+  rows: {
+    "arc status --json": {
+      "long-idle": {
+        small: { counts: { gitStarts: 98, decodes: 500, metadataParses: 689, contentParses: 184 } },
+        large: { counts: { gitStarts: 98, decodes: 12500, metadataParses: 8189, contentParses: 1684 } },
+      },
+      "caught-up": {
+        small: { counts: { gitStarts: 14, decodes: 151, metadataParses: 152, contentParses: 150 } },
+        large: { counts: { gitStarts: 14, decodes: 6151, metadataParses: 1652, contentParses: 1650 } },
+      },
+    },
+    "arc agenda session-init --json": {
+      "caught-up": {
+        small: { counts: { gitStarts: 108, decodes: 616, metadataParses: 224, contentParses: 258 } },
+        large: { counts: { gitStarts: 108, decodes: 16216, metadataParses: 8024, contentParses: 2358 } },
+      },
+    },
+    "arc status --session-init --json": {
+      "caught-up": {
+        small: { counts: { gitStarts: 106, decodes: 549, metadataParses: 207, contentParses: 255 } },
+        large: { counts: { gitStarts: 106, decodes: 15849, metadataParses: 8007, contentParses: 2355 } },
+      },
+    },
+    "arc status --session-handoff --json": {
+      "caught-up": {
+        small: { counts: { gitStarts: 42, decodes: 185, metadataParses: 162, contentParses: 158 } },
+        large: { counts: { gitStarts: 42, decodes: 6185, metadataParses: 1662, contentParses: 1658 } },
+      },
+    },
+    "arc status --project --json": {
+      "caught-up": {
+        small: { counts: { gitStarts: 18, decodes: 200, metadataParses: 152, contentParses: 200 } },
+        large: { counts: { gitStarts: 18, decodes: 5000, metadataParses: 1652, contentParses: 2000 } },
+      },
+    },
+    "arc locus": {
+      "caught-up": {
+        small: { counts: { gitStarts: 16, decodes: 173, metadataParses: 152, contentParses: 154 } },
+        large: { counts: { gitStarts: 16, decodes: 6173, metadataParses: 1652, contentParses: 1654 } },
+      },
+    },
+    "arc inbox personal": {
+      "caught-up": {
+        small: { counts: { gitStarts: 13, decodes: 1, metadataParses: 2, contentParses: 2 } },
+        large: { counts: { gitStarts: 13, decodes: 1, metadataParses: 2, contentParses: 2 } },
+      },
+    },
+    "arc inbox timing-active-0000": {
+      "caught-up": {
+        small: { counts: { gitStarts: 13, decodes: 2, metadataParses: 152, contentParses: 2 } },
+        large: { counts: { gitStarts: 13, decodes: 3002, metadataParses: 1652, contentParses: 2 } },
+      },
+    },
+    "arc inbox project": {
+      "caught-up": {
+        small: { counts: { gitStarts: 13, decodes: 1, metadataParses: 2, contentParses: 2 } },
+        large: { counts: { gitStarts: 13, decodes: 1, metadataParses: 2, contentParses: 2 } },
+      },
+    },
+  },
+  notKeptKinds: [],
+};
 
 type CountedEvent =
   | { readonly channel: "decode"; readonly payload: DecodeEvent }
@@ -45,6 +114,24 @@ interface StoreLatencyLocation {
 export interface StoreLatencyRun extends StoreLatencyLocation {
   readonly gitStarts: number;
   readonly events: readonly StoreLatencyEvent[];
+}
+
+/** Find count rows with no corresponding invocation in the measurement plan. */
+export function unmeasuredStoreLatencyCountRows(
+  locations: readonly StoreLatencyLocation[], bounds: StoreLatencyBounds,
+): readonly StoreLatencyLocation[] {
+  const unmeasured: StoreLatencyLocation[] = [];
+  for (const [command, cases] of Object.entries(bounds.rows)) {
+    for (const runCase of storeCases) {
+      for (const size of storeSizes) {
+        if (cases[runCase]?.[size]?.counts && !locations.some(location =>
+          location.command === command && location.case === runCase && location.size === size)) {
+          unmeasured.push({ command, case: runCase, size });
+        }
+      }
+    }
+  }
+  return unmeasured;
 }
 
 interface FailureAtCount extends StoreLatencyLocation {
@@ -77,7 +164,11 @@ interface UnkeptParseFailure extends FailureAtCount {
   readonly event: Extract<CountedEvent, { channel: "content-parse" }>;
 }
 
-export type StoreLatencyFailure = CountFailure | StartsFailure | RepeatFailure | UnkeptParseFailure;
+interface MissingCountRowFailure extends StoreLatencyLocation {
+  readonly reason: "missing-count-row";
+}
+
+export type StoreLatencyFailure = CountFailure | StartsFailure | RepeatFailure | UnkeptParseFailure | MissingCountRowFailure;
 
 const eventMetrics = {
   decode: "decodes", "metadata-parse": "metadataParses", "content-parse": "contentParses",
@@ -148,8 +239,8 @@ export function compareStoreLatencyCounts(
   const { command, case: runCase, size } = run;
   const rows = bounds.rows[command]?.[runCase];
   const row = rows?.[size]?.counts;
-  if (!row) return [];
   const location = { command, case: runCase, size };
+  if (!row) return [{ ...location, reason: "missing-count-row" }];
   const events = run.events.filter(isCountedEvent);
   const counts = measuredCounts(run.gitStarts, events);
   const failures: StoreLatencyFailure[] = metrics.flatMap(metric => counts[metric] === row[metric] ? []

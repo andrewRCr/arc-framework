@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import {
-  compareStoreLatencyCounts, type StoreLatencyBounds, type StoreLatencyRun,
+  compareStoreLatencyCounts, unmeasuredStoreLatencyCountRows, type StoreLatencyBounds, type StoreLatencyRun,
 } from "../../../../../src/lib/store/projection/latency-bounds.js";
 import { decodeKey } from "../../../../../src/lib/store/diagnostics.js";
 import { RecordReferenceSchema } from "../../../../../src/lib/store/identity.js";
@@ -119,11 +119,33 @@ it.each([
 });
 
 it.each([
-  { name: "command", runLocation: { ...location, command: "arc locus" } },
-  { name: "case", runLocation: { ...location, case: "long-idle" } },
-  { name: "size", runLocation: { ...location, size: "large" } },
-] as const)("skips all comparisons when the $name has no count row", ({ runLocation }) => {
+  { name: "command", runLocation: { ...location, command: "arc locus" }, runBounds: bounds },
+  { name: "case", runLocation: { ...location, case: "long-idle" }, runBounds: bounds },
+  { name: "size", runLocation: { ...location, size: "large" }, runBounds: bounds },
+  { name: "timing-only row", runLocation: location, runBounds: {
+    ...bounds, rows: { [location.command]: { "caught-up": { small: { medianMs: { linux: 1 } } } } },
+  } },
+] as const)("names the command, case and size when counts are missing for the $name", ({ runLocation, runBounds }) => {
   const run = { ...runLocation, gitStarts: 9, events: [recordDecode, recordDecode, unkeptKindParse] };
 
-  expect(compareStoreLatencyCounts(run, bounds, row.gitStarts)).toEqual([]);
+  expect(compareStoreLatencyCounts(run, runBounds, row.gitStarts)).toEqual([
+    { ...runLocation, reason: "missing-count-row" },
+  ]);
+});
+
+it("reports count rows for commands, cases and sizes that are never measured", () => {
+  const counted = { counts: row };
+  const rows = {
+    [location.command]: {
+      "caught-up": { small: counted, large: counted },
+      "long-idle": { small: counted, large: { medianMs: { linux: 1 } } },
+    },
+    "arc locus": { "caught-up": { small: counted } },
+  };
+
+  expect(unmeasuredStoreLatencyCountRows([location], { ...bounds, rows })).toEqual([
+    { ...location, size: "large" },
+    { ...location, case: "long-idle" },
+    { ...location, command: "arc locus" },
+  ]);
 });
