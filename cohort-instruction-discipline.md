@@ -1,4 +1,4 @@
-# Cohort: `agent-context-optimization`
+# Cohort: `instruction-discipline`
 
 > _Coordination and identity record for this cohort. Membership is derived from each member's
 > `Cohort` field — held here as shared coordination, never a roster. Internal-dev; not shipped._
