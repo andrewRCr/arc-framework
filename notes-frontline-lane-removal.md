@@ -295,8 +295,8 @@ and an approval that name the retired source.
   reasons and five local outcomes' `requirement.reasons`.
 - **Found: the same two saved frontline steps** in work item `00551c03`'s identity-root checkpoints as the earlier run,
   and nothing else; the wider checks add none.
-- **Only at `origin`:** `refs/arc/work/fa955c63-9929-4f7e-8302-07341e6a0929`, whose work item has ended here (its history
-  ref is local); the listing returned 510 refs.
+- **Only at `origin`:** `refs/arc/work/fa955c63-9929-4f7e-8302-07341e6a0929`, whose work item has ended here (its
+  history ref is local); the listing returned 510 refs.
 - **Leftovers on disk:** unchanged: 15 frontline run and 15 frontline lane-progress in-flight records; 702 files in
   `evidence`, 1,393 in `operations` and 581 in `retired`.
 
@@ -311,8 +311,8 @@ and an approval that name the retired source.
   refused by one build alone or unreported. By kind: outcome 607, evidence 380, decision 70, Candidate 116, integration
   boundary 116, evidence-root selection 0, in-flight 295, saved checkpoint 15; 147 adversarial passes apart. The 14
   refused by both are those at `de9cdc5180`.
-- **Advance: passes.** Eleven tests, eight captured runs. Written and decoded by the older build, none refused: outcome 2,
-  evidence 10, decision 2, integration boundary 3. Eight evidence advances, all accepted, as at `de9cdc5180`; the
+- **Advance: passes.** Eleven tests, eight captured runs. Written and decoded by the older build, none refused: outcome
+  2, evidence 10, decision 2, integration boundary 3. Eight evidence advances, all accepted, as at `de9cdc5180`; the
   Errand refusal cases write nothing the advance reads.
 - **Merge check: found (exit 1).** Every input was read: 180 live work refs, 340 other refs skipped; one review record
   decoded besides adversarial passes, since `9c5e23f4`'s unit landed at 1:01 pm CT and its records moved to history; 15
@@ -365,13 +365,14 @@ standard-only live form beside it (the ceiling override, the hosted request) is 
 - The shared error, 27:
 
   `handlers/delivery-execution.ts`, `handlers/integration.ts`, `handlers/lifecycle-delivery-review.ts`,
-  `handlers/review-handler-errors.ts`, `handlers/review-handler.ts`, `handlers/review.ts`, `lib/delivery/review-fix-continuation.ts`,
-  `lib/delivery/review-fix.ts`, `lib/store/attest-publication.ts`, `lib/store/kinds/review/access-shared.ts`,
-  `lib/store/kinds/review/evidence-root-selection/loader.ts`, `lib/store/native-refusal.ts`,
-  `lib/store/review-refusal-vehicle.ts`, `lib/store/review-root-repair.ts`, `scripts/integration/checkpoint.ts`,
-  `scripts/integration/lineage-review-composition.ts`, `scripts/integration/merge-composition.ts`,
-  `scripts/integration/merge.ts`, `scripts/review-gate/hosts/local/review-result-reader.ts`,
-  `scripts/review-gate/hosts/local/stored-result-reader.ts`, `scripts/review-gate/lane-progress-supersession.ts`,
+  `handlers/review-handler-errors.ts`, `handlers/review-handler.ts`, `handlers/review.ts`,
+  `lib/delivery/review-fix-continuation.ts`, `lib/delivery/review-fix.ts`, `lib/store/attest-publication.ts`,
+  `lib/store/kinds/review/access-shared.ts`, `lib/store/kinds/review/evidence-root-selection/loader.ts`,
+  `lib/store/native-refusal.ts`, `lib/store/review-refusal-vehicle.ts`, `lib/store/review-root-repair.ts`,
+  `scripts/integration/checkpoint.ts`, `scripts/integration/lineage-review-composition.ts`,
+  `scripts/integration/merge-composition.ts`, `scripts/integration/merge.ts`,
+  `scripts/review-gate/hosts/local/review-result-reader.ts`, `scripts/review-gate/hosts/local/stored-result-reader.ts`,
+  `scripts/review-gate/lane-progress-supersession.ts`,
   `scripts/review-gate/policy/candidate-review-fix-continuation.ts`,
   `scripts/review-gate/runtime/lane-read-composition.ts`, `scripts/review-gate/runtime/reduce-command.ts`,
   `scripts/review-gate/runtime/reduce-invocation.ts`, `scripts/review-gate/runtime/respond-command.ts`,
