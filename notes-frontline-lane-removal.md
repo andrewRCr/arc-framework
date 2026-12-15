@@ -265,15 +265,15 @@ merge base and build commits. The verification run and the landing's run are mar
 
 ## Mentions of the lane left in source and tests
 
-At `984953f440` (2026-12-14), every file under `packages/arc-framework/src` and `__tests__` that mentions
+At `f0a1b5b3e8` (2026-12-15), every file under `packages/arc-framework/src` and `__tests__` that mentions
 `frontline` or `coderabbit-cli`, case-insensitive, by the category that keeps it. A file is listed once, under the
 category of most of its mentions; a test belongs to the category it exercises. A tolerant shared schema with a
 standard-only live form beside it (the ceiling override, the hosted request, the reduction projection) is listed as a
 stored reader.
 
-**Source** (66 files under `src`):
+**Source** (64 files under `src`):
 
-- Stored readers and saved continuations (spec § 3, § 7), 29:
+- Stored readers and saved continuations (spec § 3, § 7), 26:
 
   `lib/store/kinds/review/README.md`, `lib/store/kinds/review/decision/README.md`,
   `lib/store/kinds/review/decision/schema.ts`, `lib/store/kinds/review/evidence/composed-record.ts`,
@@ -285,11 +285,9 @@ stored reader.
   `scripts/review-gate/core/lane-attempt-validation.ts`, `scripts/review-gate/core/lane-progress-state-validation.ts`,
   `scripts/review-gate/core/operation-state-schema.ts`, `scripts/review-gate/core/response-plan-schema.ts`,
   `scripts/review-gate/core/review-source-reference.ts`, `scripts/review-gate/core/schema-inventory.ts`,
-  `scripts/review-gate/lane-progress-conditional.ts`, `scripts/review-gate/policy/earlier-review-applicability.ts`,
-  `scripts/review-gate/policy/hosted-reservation-support.ts`,
+  `scripts/review-gate/policy/earlier-review-applicability.ts`,
   `scripts/review-gate/policy/integration-boundary-locus-shared.ts`,
   `scripts/review-gate/policy/integration-boundary-policy-schema.ts`,
-  `scripts/review-gate/policy/local-review-coverage-selection.ts`,
   `scripts/review-gate/policy/review-ceiling-override.ts`, `scripts/review-gate/policy/review-policy-driver.ts`,
   `scripts/review-gate/policy/review-source-eligibility.ts`
 
@@ -308,13 +306,13 @@ stored reader.
 
   `scripts/review-gate/policy/routing-reason-facts.ts`, `scripts/review-gate/policy/routing-schema.ts`
 
-- The shared error, 25:
+- The shared error, 26:
 
   `handlers/delivery-execution.ts`, `handlers/integration.ts`, `handlers/lifecycle-delivery-review.ts`,
   `handlers/review-handler-errors.ts`, `handlers/review.ts`, `lib/delivery/review-fix-continuation.ts`,
   `lib/delivery/review-fix.ts`, `lib/store/attest-publication.ts`, `lib/store/kinds/review/access-shared.ts`,
   `lib/store/kinds/review/evidence-root-selection/loader.ts`, `lib/store/native-refusal.ts`,
-  `lib/store/review-refusal-vehicle.ts`, `lib/store/review-root-repair.ts`,
+  `lib/store/review-refusal-vehicle.ts`, `lib/store/review-root-repair.ts`, `scripts/integration/checkpoint.ts`,
   `scripts/integration/lineage-review-composition.ts`, `scripts/integration/merge-composition.ts`,
   `scripts/integration/merge.ts`, `scripts/review-gate/hosts/local/review-result-reader.ts`,
   `scripts/review-gate/hosts/local/stored-result-reader.ts`, `scripts/review-gate/lane-progress-supersession.ts`,
@@ -327,7 +325,7 @@ stored reader.
 
   `handlers/review-pre-publication-replay.ts`, `scripts/review-gate/policy/pre-publication-replay.ts`
 
-**Tests** (119 files under `__tests__`):
+**Tests** (121 files under `__tests__`):
 
 - Stored readers and saved continuations (spec § 3, § 7), 65:
 
@@ -412,17 +410,18 @@ stored reader.
   `unit/scripts/review-gate/policy/routing-reason-facts.test.ts`,
   `unit/scripts/review-gate/policy/routing-totality.test.ts`
 
-- The shared error, 14:
+- The shared error, 16:
 
   `integration/attest-design-export-native.test.ts`, `integration/integration-landing-link-native.test.ts`,
   `integration/native-lineage-review.test.ts`, `integration/review-frontline-native-response.test.ts`,
   `integration/review-terminal-attempt-input.test.ts`, `integration/store-ref-review-root-repair-cli.test.ts`,
   `integration/store-ref-review-root-selection-snapshot.test.ts`, `integration/store-ref-review-root-selection.test.ts`,
   `unit/handlers/review-frontline-refusal.test.ts`, `unit/handlers/review-terminal-attempt-frontline.test.ts`,
-  `unit/scripts/integration/merge.test.ts`,
+  `unit/scripts/integration/checkpoint.test.ts`, `unit/scripts/integration/merge.test.ts`,
   `unit/scripts/review-gate/hosts/local/stored-result-reader-frontline.test.ts`,
   `unit/scripts/review-gate/lane-progress-history.test.ts`,
-  `unit/scripts/review-gate/policy/candidate-review-fix-continuation.test.ts`
+  `unit/scripts/review-gate/policy/candidate-review-fix-continuation.test.ts`,
+  `unit/scripts/review-gate/status-errand-store.test.ts`
 
 - The dropped token part, 5:
 
