@@ -765,14 +765,16 @@ pass their bounds on Linux, macOS and Windows.
 - _Goal:_ The timed command cases stop copying, settling and deleting a whole fixture for each command, which takes most
   of the hosted Windows timing job, and each command still starts on the state a fresh copy gives.
 
-    - The caught-up command cases prepare one copy of each fixture, as `withCommandCopy` prepares one now. After each
-      command's samples, every file it changed, added or removed goes back to its prepared content, and the copy is
-      checked against its prepared state before the next command starts. The long-idle case and the evidence cases
-      keep their own fresh copies.
-    - Measure a reset of the 2,000-unit copy on the desktop's Windows runner before building on it.
-    - Tests: a reset restores a changed, an added and a removed file, and a copy that differs from its prepared state
-      fails before the next command runs.
-    - Origin: 6.6's dispatch, `notes-store-cross-call-sharing.md` § Phase 6's segment dispatch.
+    - Each size's timed commands share one prepared copy, made in that size's `beforeAll` and removed in its `afterAll`,
+      and `resetPreparedCopy` (`timing-copy-reset.ts`) returns it to its prepared state before each command. The
+      snapshot copies Git's state and each checkout's `.arc/system/.local/`, which their writers rewrite in place, and
+      hard-links the rest. A reset deletes added entries, relinks a linked file with its prepared inode, size and time
+      or refuses one written in place, and copies back and byte-checks a copied one. The evidence cases keep fresh
+      copies.
+    - Paired against fresh copies at 2,000 units, the reset copy's medians differ by under 1% on the m4 mini's Linux
+      and 1 to 3% on the desktop's Windows. A reset there takes about 17 s against 601 s to settle a copy.
+      `notes-store-cross-call-sharing.md` § 6.R2's shared copies.
+    - Tests: `timing-copy-reset.test.ts` (unit).
 
 ### `[ ]` **6.6 Fail the check with seeded regressions** — validate exit criterion at segment scope
 
