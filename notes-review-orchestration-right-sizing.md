@@ -1533,6 +1533,62 @@ Routing across units is planning work and stays out of the task list.
   `684eb2459ecd29f22ed1ba64de661e2b75fa8aa7862eac3c924a782e2055df4f` and the notes
   `0a2912f75228869b62e8f841a0e3b5a4621b1144033cf020d228913e35623d1e`; prompt
   `9331011d08543598720a90e1a0ecd4e6bc862740f16819c269ddc31de0f63d9a.md` under `look-files/`.
+- **Fix check, round 5, returned 12:22 pm CT:** 289 s; runner independent; 3 major (V1 to V3), all supported at source
+  by the author. Report `1fa89a6a0d8d9e4a7c0291a12f508deca0b1c4637c9749272fe5d4d945838264.md` under `look-files/`. U1
+  stood unchanged as approved and U3 held. All three findings are at U2's place, its sixth look: the read of the pull
+  request without a request carries no posting time, and CodeRabbit keeps only its newest review there, so a later clean
+  approval hides an earlier finding (V1); a finding outside every look has no source the response command takes, since
+  `resolveHostedSource` needs a findings attempt (V2); and the fix's commit leaves the stop in force where the
+  comparison carries it (V3).
+- **Round 5's dispositions,** the Owner, 7:39 am CT on 2026-12-15, "yes, agreed as recommended", on the author's ask
+  after the round returned:
+    - V1 to V3 fixed by dropping the late-finding handling: a finding an opted-in hosted reviewer posts on the pull
+      request after a stop does not end it and is not read by ARC; the stop's ask and the merge ask say so, and the
+      Owner, who sees it on the pull request, may take another complete pass at the merge ask (D1.12), whose findings
+      are disposed as any look's. Over an observed look, which would record the post as a look at the head it reviewed
+      and need a read at the review and thread boundary with posting times. New design, narrowing D1.11.
+    - The return to shaping, offered for the sixth look at that place with a recommendation to decline, declined. A
+      sixth round follows, over this change, then pass 2.
+- **Applied:** D1.11; Task 3.2.b's two late-finding bullets, now one; Task 3.2.c gains the asks' statement; Task 3.3's
+  case of a pass recorded after the lane closed names a stop. One correction while applying: the asks say that ARC does
+  not read the later finding, in place of "later posts fall outside the stop", which could read as not accepted.
+- **Spec review of the change** (the author): D1.11 agrees with D1.12, where a held pass can be recorded after a lane
+  has closed and closure waits on it, and with D2.7's stop; no success criterion rested on the dropped handling, and
+  `observeHandle` still has no caller. Clean.
+- **Fix check, round 6, launched 7:44 am CT** on 2026-12-15, on the 7:39 am CT approval, set up as round 5 was.
+  Settled versions under `tasks-fix-check-6/kept/`: the task list sha256
+  `ac363dddcbc9d54ba9fb0bc0403b16dc4c69c576ee0cef14368415001711c95e`, the spec
+  `a2d1030f781935886799e218fac1a6276e41ee139215cf7af45411cfc1d10a3b` and the notes
+  `6a150d8ab71ce53f17361aa1aa448fc8b1ef9db6d177a689b7f48eb3ad1a0e14`; prompt
+  `ee5454593f6d44b20bd1540f4ca8e7c2aa4ba6421e6c9a2d68fd83da22f89f48.md` under `look-files/`.
+- **Fix check, round 6, returned 7:50 am CT:** 347 s; runner independent; 2 major (W1, W2), both supported at source by
+  the author. Report `1b262c41b7003ae0380db3e1ff1728e70ddaee245307f1f6e6f58d2956e7ca3b.md` under `look-files/`. V1 to
+  V3's removals and the corrected wording held. W1: the rule did not reach the landing text, where `code-review` §
+  Errand stop and `run-errand` still return on a new finding under a stop, and a late hosted review can still block the
+  merge on the host, whose dismissal reads the pull request's threads (`dismissHostedReview`). W2: a request the stop
+  retired can post after the additional pass's request at the same head, and the Codex adapter credits it to the new
+  pass (`observeSince` matches by author, head and time), against D1.11's "reads the change afresh". The seventh
+  consecutive look at this place; the findings are the last cut's tail.
+- **Round 6's dispositions,** the Owner, 7:53 am CT, "yes, agreed":
+    - W1 fixed by propagation: D1.11 says ARC does not take a later finding in as a finding, and a review that reviewer
+      leaves blocking the merge on the host is the host's own verdict, shown before the merge and not cleared by the
+      stop, with dismissal or re-review on the Owner's direction; Tasks 7.2 and 7.3.a carry the rule into `run-errand`
+      and `code-review`'s stop sections, and Task 3.2's bullets follow the wording. Local correction with a spec
+      refinement.
+    - W2 fixed by wording: D1.11 promises a complete pass at the head then current, not a fresh read, with no
+      attribution machinery. The credited result is the same provider's complete review of the same head, which the held
+      pass owes, and the hosted redo of Task 2.5.c has the same exposure. Local correction.
+    - The return to shaping declined again. A seventh round over these edits follows, then the checkout moves to
+      current `main` and pass 2 launches.
+- **Applied:** D1.11; Tasks 3.2.b, 3.2.c, 7.2 (a new bullet) and 7.3.a.
+- **Spec review of the change** (the author): D1.11 agrees with D2.12, which shows the host's review before the merge,
+  and with the shipped rule that a stop clears no host blocker; `dismissHostedReview` refuses while that service has an
+  unresolved thread; neither a dismissal nor a re-review is a commit, so neither ends the stop. Clean.
+- **Fix check, round 7, launched 7:55 am CT,** set up as round 6 was. Settled versions under `tasks-fix-check-7/kept/`:
+  the task list sha256 `10b6a4417e7006405a5afa232ab5207b4f2e6db8cc12e529ec8eb49c8fafaed7`, the spec
+  `0ff994714f1d9c73e34c8be494b7ac0c1714c32558b7b9f62f0b6a082e712d2b` and the notes
+  `546c960f2c39839fc61f35ca1e44255eb013411a7fbfba8c3a180aff9ba0c440`; prompt
+  `f05a82b605659911b63fe91db4bd6b4abce10a8163fadce4db4fca10b121e46c.md` under `look-files/`.
 
 ## From the draft
 
