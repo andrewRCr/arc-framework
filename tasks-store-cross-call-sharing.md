@@ -690,16 +690,13 @@ pass their bounds on Linux, macOS and Windows.
 - _Goal:_ From here on, a change that makes a measured command do more or less than it did fails a pull request until
   its row says so.
 
-    - The table gets a row for each command, case and store size, at the count that 6.1 measured and with no margin.
-      Starts are equal at the two sizes.
-    - A case with no row fails, so deleting a row does not turn its check off. The five-run arm goes, and each case is
-      measured once.
-    - The table's comment says what a row is, that a command doing less lowers its row in the same change, and that no
-      waiver exists.
-    - Report the file's time in its e2e shard against that job's budget in `test-cost-budgets.json`.
-    - Build `test-first` (one behavior at a time):
-        - a measured case with no row fails, naming the command, the case and the size
-        - a row for a case that is not measured fails
+    - `storeLatencyBounds` holds an exact row for each of the 20 commands, cases and sizes at 6.1's counts, with starts
+      equal at the two sizes and `notKeptKinds` empty. Its comment says what a row is, that doing less lowers a row in
+      the same change, and that no waiver exists.
+    - A measured case with no row fails as `missing-count-row`, naming the command, case and size, and a row the file
+      does not measure fails (`unmeasuredStoreLatencyCountRows`). The five-run arm is gone; each case runs once.
+    - The file took 1,012 s on a local Linux runner against e2e shard budgets of 343 to 413 s; five runs took 1,438 s.
+      `notes-store-cross-call-sharing.md` § Phase 6's counts (2026-12-15).
 
 ### `[ ]` **6.3 Set the time bounds — § 1.1, § 1.6, § 1.7**
 
