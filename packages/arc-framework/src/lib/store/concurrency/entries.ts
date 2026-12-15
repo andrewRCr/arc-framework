@@ -115,8 +115,18 @@ export function maskComments(content: string): string {
   return content.replace(/<!--[\s\S]*?(?:-->|$)/gu, (comment) => comment.replace(/[^\r\n]/g," "));
 }
 
-/** An entry's identity field, read only where a descriptor bullet or field-header line starts with it */
-export const ENTRY_ID_FIELD = /^(?:- )?_Id:_\s*`([0-9a-f]{8})`/mu;
+/** Match a line holding one managed field and its backticked value alone, as a bullet or a field-header line.
+ * @param field - Literal field label.
+ * @param value - Pattern the backticked value must match.
+ * @returns A multiline pattern whose first group is the value.
+ */
+export function managedFieldLine(field: string, value = "[^`]*"): RegExp {
+  const escaped = field.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&");
+  // prose that names a field mid-sentence, or wraps so a line starts with one and goes on, never sets it
+  return new RegExp(`^[ \\t]*(?:-[ \\t]+)?_${escaped}:_[ \\t]*\`(${value})\`[ \\t]*\\r?$`, "mu");
+}
+/** An entry's identity field line */
+export const ENTRY_ID_FIELD = managedFieldLine("Id", "[0-9a-f]{8}");
 
 /** Read the stable managed entry field outside comment examples.
  * @param bytes - One entry's text.

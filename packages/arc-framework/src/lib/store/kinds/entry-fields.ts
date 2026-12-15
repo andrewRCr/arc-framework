@@ -1,6 +1,6 @@
 /** Shared readers and canonical writers for managed Markdown entry fields. */
 import { createHash } from "node:crypto";
-import { entryContentEnd, maskComments } from "../concurrency/entries.js";
+import { entryContentEnd, managedFieldLine, maskComments } from "../concurrency/entries.js";
 export { drawId as drawEntryId } from "../concurrency/stamp.js";
 
 /** Fields owned by the shared entry grammar, including compatibility-only disposition. */
@@ -26,15 +26,13 @@ export const PERSONAL_FIELDS = ["Created", "Remind", "Hold", "WU_Target", "Shape
 export const TARGET_LINE = /^- (?:`WU_Target:\s*([^`]+)`|_WU_Target:_\s*(?:`([^`]+)`|([^`\s].*))|WU_Target:\s*(.+))/u;
 const TARGET_VALUE = /^([a-z0-9]+(?:-[a-z0-9]+)*)(?:\s+\((?:planned|provisional)\))?\s*$/u;
 
-/** Read the managed spelling from the first descriptor bullet or field-header line that starts with the field.
+/** Read the managed spelling from the first line outside comments that holds the field and its value alone.
  * @param raw - Raw entry block.
  * @param field - Literal field label.
  * @returns The backticked value, when present.
  */
 export function managedFieldValue(raw: string, field: string): string | undefined {
-  const escaped = field.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&");
-  // prose that names a field, mid-sentence or on a wrapped line, never sets it
-  return new RegExp(`^(?:- )?_${escaped}:_\\s*\`([^\`]*)\``, "mu").exec(raw)?.[1];
+  return managedFieldLine(field).exec(maskComments(raw))?.[1];
 }
 /** Read a field, admitting the capture grammar's legacy prose spellings.
  * @param raw - Entry body.
@@ -164,7 +162,7 @@ function withoutVisibleLines(raw: string, omit: (line: string) => boolean): stri
 
 function fieldOnLine(line: string): string | undefined {
   if (TARGET_LINE.test(line)) return "WU_Target";
-  const field = /^- _(.+?):_/u.exec(line)?.[1];
+  const field = /^[ \t]*-[ \t]+_(.+?):_/u.exec(line)?.[1];
   return field !== undefined && (ENTRY_FIELDS as readonly string[]).includes(field) && readEntryField(line, field) !== undefined ? field : undefined;
 }
 

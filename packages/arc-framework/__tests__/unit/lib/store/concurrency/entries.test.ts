@@ -130,14 +130,14 @@ describe("an identity cited in prose", () => {
     expect(listed("## Memories\n\n**Memory:**\n_Remove when:_ real\nIt follows _Id:_ `aaaaaaaa` in prose.\n_Id:_ `12345678`\n", field)).toEqual(["12345678"]);
   });
 
-  it("is left in place when a duplicate's own identity is replaced", () => {
+  it.each([cite, "See the entry whose\n_Id:_ `aaaaaaaa` is cited here."])("is left in place when a duplicate's own identity is replaced: %j", (citation) => {
     const reference = keyedReference(OwnerIdentitySchema.parse({ type: "person", name: "owner" }), "personal/document", "list.md");
-    const content = `## Errand\n\n### **First**\n- _Id:_ \`12345678\`\n\n### **Copy**\n${cite}\n- _Id:_ \`12345678\`\n`;
+    const content = `## Errand\n\n### **First**\n- _Id:_ \`12345678\`\n\n### **Copy**\n${citation}\n- _Id:_ \`12345678\`\n`;
     const restored = restoreWriteBackIds({ reference, base: "", content, grammar: heading }).content;
     const bullets = [...restored.matchAll(/^- _Id:_ `([0-9a-f]{8})`$/gmu)].map((match) => match[1]);
     expect(bullets).toHaveLength(2);
     expect(bullets[0]).toBe("12345678");
     expect(bullets[1]).not.toBe("12345678");
-    expect(restored).toContain(cite);
+    expect(restored).toContain(citation);
   });
 });

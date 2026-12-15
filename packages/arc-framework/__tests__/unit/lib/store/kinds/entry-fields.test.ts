@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import { readEntryField, writeEntryFields, readRemovalTrigger, writeRemovalTrigger, entryVersion, writeRoutedFrom, targetNamedByLine } from "../../../../../src/lib/store/kinds/entry-fields.js";
 import { maskComments } from "../../../../../src/lib/store/concurrency/entries.js";
 import { parseEntryList } from "../../../../../src/lib/store/kinds/entry-list.js";
+import { ENTRY_CONFIGS } from "../../../../../src/lib/store/kinds/entry-configs.js";
+import { stampEntryIds } from "../../../../../src/lib/store/concurrency/stamp.js";
 
 describe("shared entry fields", () => {
   it("reads legacy spellings and writes a leading managed group", () => {
@@ -140,5 +142,23 @@ describe("managed fields named in prose", () => {
     const rewritten = writeEntryFields(raw, { Created: "2026-02-01" });
     expect(readEntryField(rewritten, "Id")).toBe("12345678");
     expect(rewritten).toContain(prose);
+  });
+
+  it("reads a field on its own line whatever the bullet's spacing, and keeps one identity through stamping and rewriting", () => {
+    const content = "## Errand\n\n### **Entry**\n\n-  _Id:_ `12345678`\n-\t_Hold:_ `true`\n  - _Created:_ `2026-01-01`\n";
+    expect(parseEntryList(content, "personal/inbox")).toMatchObject({ success: true,
+      data: { entries: [{ id: "12345678", fields: { Hold: "true", Created: "2026-01-01" } }] } });
+    expect(stampEntryIds(content, ENTRY_CONFIGS["personal/inbox"], () => 0.5)).toBe(content);
+    const rewritten = writeEntryFields(content.slice("## Errand\n\n".length), { Created: "2026-02-01" });
+    expect(rewritten.match(/_Id:_/gu)).toHaveLength(1);
+    expect(readEntryField(rewritten, "Id")).toBe("12345678");
+    expect(readEntryField(rewritten, "Hold")).toBe("true");
+  });
+
+  it("leaves a wrapped prose line that starts with a field as prose, in a heading entry and in a memory", () => {
+    const heading = "## Errand\n\n### **Current**\n\nSee the earlier entry where\n_Id:_ `aaaaaaaa` is the example.\n\n- _Id:_ `12345678`\n";
+    expect(parseEntryList(heading, "personal/inbox")).toMatchObject({ success: true, data: { entries: [{ id: "12345678" }] } });
+    const memory = "## Memories\n\n**A memory whose title wraps where\n_Id:_ `aaaaaaaa` is cited:**\n_Remove when: done._\n_Id:_ `12345678`\n\nBody.\n";
+    expect(parseEntryList(memory, "personal/working-memory")).toMatchObject({ success: true, data: { entries: [{ id: "12345678" }] } });
   });
 });

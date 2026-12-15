@@ -26,6 +26,8 @@ describe("entry field value contracts", () => {
     expect(managedFieldValue("prose _Hold:_ `true`", "Hold")).toBeUndefined();
     expect(managedFieldValue("prose\n- _Hold:_ `true`", "Hold")).toBe("true");
     expect(managedFieldValue("_axb:_ `no`\n_a.b:_ `yes`", "a.b")).toBe("yes");
+    expect(managedFieldValue("- _Hold:_ `true` <!-- why -->", "Hold")).toBe("true");
+    expect(managedFieldValue("<!--\n- _Hold:_ `true`\n-->", "Hold")).toBeUndefined();
   });
   it("writes disposition as the first body line and retains the execute mark", () => {
     const raw = writeEntryFields("### **Title**\n\nProse", { Created: "2026-01-01", Disposition: "execute-bound" });
