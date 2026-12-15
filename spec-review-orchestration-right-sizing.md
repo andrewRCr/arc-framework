@@ -1544,6 +1544,10 @@ not move the head.
 This covers the ordinary next actions, which name only an action today; the checkpoint's and the merge's remedies
 already carry a continuation.
 
+**A workflow restates no check its command makes.** A recheck the verb performs before it acts, such as closure, the
+comparison and the bound head, is the verb's, and the workflow follows its result. The host's own blockers, a required
+check or a blocking host review, stay the host's, and a decision reserved to the Owner stays the Owner's.
+
 **One vocabulary for the head-bound vehicles.** Four site commands answer in four vocabularies today: `arc review
 resolve` for an Errand, `arc review pre-publication` for a singleton, the boundary's next action, and `arc review status
 --target` for a stack member. Their differences sort into facts about the vehicle, which the CLI carries, and real
