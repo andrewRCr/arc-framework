@@ -108,7 +108,7 @@ records before any workflow runs it.
   by entry number, for the check to reuse; it sorts in code-unit order with an entry lacking `text` first, and a repeat
   is the same five fields whatever the cause. The list starts empty, outside the packed tarball.
 
-### `[ ]` **2.2 Read a run's attempts and records in `portability:check` — D9**
+### `[x]` **2.2 Read a run's attempts and records in `portability:check` — D9**
 
 - _Goal:_ `npm run -s portability:check -- <run-id>` gathers, for a finished whole-suite run, every attempt's
   shard records and the list at the run's head commit, or refuses the run, or gives no result while shards still run.
