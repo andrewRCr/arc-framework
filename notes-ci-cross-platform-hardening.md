@@ -79,6 +79,51 @@ reaches its time limit cuts off the removal failure it would report. The review 
 Owner's 12:00 pm rule, an accepted risk, not convergence: the last six fixes had no fix check, and the post-settle
 reread reads them.
 
+### Task-list review
+
+Artifact `tasks-ci-cross-platform-hardening.md`, with this file's § Task list and the spec as its upstream chain.
+Rubric: `task-audit` at `full` depth and `source-grounding` at artifact scope, fold verification on. The passes ran on
+gpt-6.3-astra and the fix checks on gpt-6.2-sol, headless Codex on disposable clones at `2e79aaaa37`; each pass's
+stored record (activity `task-generation`) holds every finding's account and its rounds' complete sets.
+
+| Look        | Critical and major causes | Settled (Owner, CT, 2026-12-15)                                           |
+| ----------- | ------------------------: | ------------------------------------------------------------------------- |
+| Pass 1 of 2 |                         8 | 21 fixed, one rejected, 8:12 am                                           |
+| Fix check 1 |                         6 | 13 fixed, 9:26 am                                                         |
+| Fix check 2 |                         5 | decisions A and B, 9 fixed, one rejected, 10:38 am                        |
+| Fix check 3 |                         5 | 7 fixed (two at the cause), one rejected, the routing change P1, 12:08 pm |
+| Fix check 4 |                         3 | decision C, 5 fixed, 12:32 pm                                             |
+| Fix check 5 |                         4 | 6 fixed (two at the cause), 12:44 pm                                      |
+| Fix check 6 |                         4 | 6 fixed, rounds stopped for pass 2, 1:00 pm                               |
+| Pass 2 of 2 |                         7 | decision D, 8 fixed, 1:23 pm                                              |
+| Fix check 1 |                         6 | 7 fixed; the review stopped at its cap, 1:37 pm                           |
+
+Each round's findings came from the previous round's fixes, and four causes kept recurring: how a process helper hands
+back its limit, how complete the check's tests are, how a hosted run is read, and who runs the per-file Errands. The
+Owner settled them by decision rather than another repair:
+
+- **A:** the landing run's check proves the list.
+- **B:** spec § 4's helper rule is stated once, in Task 1.2.
+- **C:** one rule for reading a hosted run (§ Reading a hosted run), which revises A on attempts.
+- **D:** Success Criterion 1 is shown at the verified head and again at the head that merges.
+
+The tests were also fixed at their cause: each asserts every error's outcome and every entry's status, and every
+moved helper site is proven by the same cases. At 12:08 pm the Owner asked whether to return to shaping; no finding
+had touched a spec decision, so the fixes were applied as cuts instead. Pass 2 found the ordering defect D settles and
+three defect classes in text earlier looks had read.
+
+The spec changed during task generation, each change followed by `spec-review` over its lines: § 1 (how Success
+Criterion 1 is shown), § 2 (a removal's proof), § 3 (each task's parent in the record), § 4 (the helper rule's
+wording, the controller fixture, the E2E helpers) and § 8 (who runs the per-file Errands, the Owner's 10:41 am
+routing decision).
+
+The review stopped at its cap after the fix check on pass 2's fixes (Owner, 1:37 pm). Every fold was a local
+correction, so the design holds; it is not convergence. The last seven fixes had no fix check, and the post-settle
+reread reads them. What stays unreviewed is more edges of the kinds the rounds kept finding: helper settlement, the
+completeness of the check's tests, and races in reading a hosted run, which the build's test-first tasks and per-task
+reviews meet. A sequencing defect like pass 2's would cost most, so run the full task audit (`arc-task-audit`) at the
+start of Phase 3 and of Phase 5, against the code and ARC's verify and integrate workflows as they are then.
+
 ### Left to the spec and build
 
 Real cases the review raised and the Owner left here, each with its likelihood and loss in the pass records:
@@ -89,7 +134,7 @@ Real cases the review raised and the Owner left here, each with its likelihood a
 - **The runner's own errors.** `closeVitestController` logs a close error and sets the exit code without keeping it, and
   `checkVitestUnitLaunchFloor` runs before the close. `afterClose` runs before the artifact lease is released. The draft
   requires a test for each kind of error.
-- **A hook that hangs** has no test name. Two hooks in one file can report the same message.
+- **A suite's or file's hook that hangs** has no test name. Two hooks in one file can report the same message.
 - **A capped shard** names no case, so it is no evidence that a case hung.
 
 Accepted as they are: a shard that crashes without a record and passes on a rerun, a timing job that passes on a rerun,
@@ -121,8 +166,9 @@ only each test's first error.
 
 - **The rule.** A step that acts on a hosted run reads the run by its ID at its latest attempt, taking the records
   Task 2.2 reads: every attempt's, with each shard's last attempt for its coverage. The actions are committing a list
-  change (the first list, or an entry's removal or move) and authorizing or calling the merge. Just before acting, read
-  the run's latest attempt again; a new or unfinished attempt repeats the read.
+  change (the first list, or an entry's removal or move), marking Success Criterion 1 met at verification, and
+  authorizing or calling the merge. Just before acting, read the run's latest attempt again; a new or unfinished attempt
+  repeats the read.
 - **Its limit.** A rerun started, or a nightly completed, after that last read goes unseen. The loss is an action on
   evidence nobody read; it takes someone starting a rerun by hand, or the once-a-day nightly finishing, between that
   read and the action, and none of the three measured nightlies was rerun. Binding the action to the runs it read closes
@@ -163,11 +209,11 @@ Each shared fix proves itself and settles its entries in the change that carries
    and delete the branch afterward. The work-branch commit carries the proved fix, its diff against the proved tree
    checked, with its entry removals, and waits for the task's approval, which presents the proving run. The desktop
    Windows runner gives quicker feedback while a fix is built; the hosted run is the evidence.
-3. Remove an entry only when the proving run, read as § Reading a hosted run says, shows the case `passed` in its
-   shard's report (`portability-files-report.json`) on the entry's platform, every `text` entry on it included; a
-   `suite` or `file` entry leaves when its file passed with its tests run, read the same way.
-   `npm run -s portability:verdict -- <run-id>` prints failing cases only, so a case with no row there is no evidence:
-   it may have been skipped.
+3. Remove an entry only when the proving run, read as § Reading a hosted run says and at the proving snapshot's head,
+   shows the case `passed` in the report (`portability-files-report.json`) of its shard's last attempt on the entry's
+   platform, every `text` entry on it included; a `suite` or `file` entry leaves when its file passed with its tests
+   run, read the same way. `npm run -s portability:verdict -- <run-id>` prints failing cases only, so a case with no row
+   there is no evidence: it may have been skipped.
 4. A listed case that times out in that run takes spec § 2's one more run. Read the time limit as spec § 7 reads one in
    a JSON report, where a test's Vitest limit prints as `Error: STACK_TRACE_ERROR`, and a `TestTimeLimitError` by its
    name, never by `portability:verdict`'s timeout marker. Read an ambiguous first error against its source; a case whose
@@ -181,14 +227,15 @@ Each shared fix proves itself and settles its entries in the change that carries
 
 ### Landing run
 
-- **Which head.** Success Criterion 1 holds at the head the pull request merges at. Task 5.7's run settles the list and
-  closes Phase 5. Every later commit moves the head, the spec's review copy (`.arc/specs/`) that verification adds and
+- **Which head.** Success Criterion 1 is shown twice, as spec § 1 says. Task 5.7's run settles the list and closes
+  Phase 5, and verification marks the criterion met on it when the head it verifies is that run's, or on a new run at the
+  verified head. Every later commit moves the head, the spec's review copy (`.arc/specs/`) that verification adds and
   integration removes included, so once integration has pushed its last commit (that removal, or a base merge), one more
-  run at that head confirms the criterion, started while no other `ci.yml` dispatch runs on the branch. Read it as
-  § Reading a hosted run says, for the merge's authorization and each merge call, and as Tasks 5.7.b and 5.8 read the
-  landing run: its head against the pull request's, its check result, both timing jobs, and every prepared-copy hook. A
-  later commit takes another run. Each landing pays one more whole-suite pair, about an hour of wall time on the free
-  hosted runners.
+  run at that head confirms the criterion before the merge, started while no other `ci.yml` dispatch runs on the branch.
+  Read it as § Reading a hosted run says, for the merge's authorization and each merge call, and as Tasks 5.7.b and 5.8
+  read the landing run: its head against the pull request's, its check result, both timing jobs, and every prepared-copy
+  hook. A later commit takes another run. Each landing pays one more whole-suite pair, about an hour of wall time on the
+  free hosted runners.
 - **Ordering.** The landing run is Phase 5's phase-close platform feedback: its check reads the whole suite, every
   Phase 5 file included, against the list at its head, so it stands in for `DEV-RULES.PROJECT` § Platform feedback at
   phase close's named-file dispatch, and the phase report says so. Start it after Phase 4's phase-close dispatch and
