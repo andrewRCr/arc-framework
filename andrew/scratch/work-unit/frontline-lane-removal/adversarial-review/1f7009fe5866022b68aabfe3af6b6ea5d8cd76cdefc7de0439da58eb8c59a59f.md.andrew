@@ -1,0 +1,136 @@
+You are performing one fresh adversarial-review pass (pass 2 of 2). Do the work yourself; don't delegate. Advisor: none.
+
+Use only the context supplied in this prompt plus source files you inspect directly. Do not rely on anyone's intent,
+unstated assumptions, or prior session context. Personal files under `.arc/user/` and a meta's session context carry
+that context; do not read them.
+
+Goal: independently re-validate the design unit's success criteria against the change, inside one assigned scope of a
+chunked review. The question: does the implementation satisfy each success criterion and the spec's contract,
+including required failure and recovery behavior?
+
+Read first (this clone, HEAD detached at de9cdc5180, the branch head; fc2156702420 is its merge base with main):
+- The change: `git diff fc2156702420d9616da6bb41cdc4c8b0d446743d...HEAD` (500 files, about +9,100 / -23,600 lines,
+  mostly deletions). The CLI package is packages/arc-framework (src/, __tests__/); shipped methodology content is under
+  packages/arc-framework/arc/, mirrored under .arc/.
+- The design: planning/spec-frontline-lane-removal.md (binding; its Non-Goals are the scope boundary: a finding whose
+  remedy crosses it must say so and ground the crossing in correctness, safety or a stated goal).
+- The task list: planning/tasks-frontline-lane-removal.md (its Success Criteria are the rubric below; completion notes
+  describe what was built and are claims to check, not evidence).
+- Orientation: .arc/reference/agent-briefs/AGENT-BRIEF.ARC.md and .arc/reference/agent-briefs/AGENT-BRIEF.PROJECT.md.
+- For criteria that name runs given to the Owner (the cross-build comparison, the base build reading and advancing the
+  branch's records, the merge check): the tools' source is copied to planning/cross-build-tool/ (not part of the
+  change), the earlier runs' record is planning/cross-build-evidence.md, and the raw outputs at de9cdc5180 are
+  /home/andrew/dev/agents/arc-framework/runs/frontline-lane-removal/captures/verify-de9cdc5180-2026-12-15/compare.json,
+  /home/andrew/dev/agents/arc-framework/runs/frontline-lane-removal/captures/verify-whole-review-de9cdc5180.advance.json and
+  /home/andrew/dev/agents/arc-framework/runs/frontline-lane-removal/captures/merge-check-de9cdc5180/merge-check.json (read-only).
+
+Rubric: the success criteria, each to be validated adversarially against the change (try to break each one):
+
+- `arc review frontline` is an unknown command, `arc config status` lists no frontline setting, and a
+  case-insensitive search for `frontline` and `coderabbit-cli` finds nothing under `packages/arc-framework/arc/` or in
+  the CLI's help text.
+
+- Every remaining mention of the lane in source and tests is a stored or live reader of the spec's § 3, the flag,
+  a readable routing reason, the shared error, a dropped replay-token part, or a test of these.
+
+- Every stored-shape fixture reads to its older-build value, and at the verified head the comparison of this
+  repository's whole store and this clone's in-flight records against the merge base's build shows no difference, a
+  record that build refuses listed rather than counted, with the result given to the Owner; the landing re-runs it at
+  the merge.
+
+- The merge base's build reads and advances the standard-lane outcome, evidence, decision and boundary records the
+  branch writes.
+
+- Whole-review tests begun on older-build records carry a design unit's local review to
+  `candidate-publish-ready`, its hosted review to the checkpoint that discharges the same request, and an Errand's
+  local and hosted reviews to settled.
+
+- A stored request with `frontlineActive: true` keeps it through every update, a pending policy projection
+  included, and replays against a submitted request that says `false`.
+
+- New routing produces none of the frontline routing reasons, and stored records and live requests that carry
+  them still parse.
+
+- The shared error, with its remedy, stops a unit whose Candidate names a frontline response, a saved unmerged
+  checkpoint holding a frontline step before any action of its plan runs, a frontline producer with competing approved
+  roots and no selector, and an attestation that would carry forward a boundary whose saved action is a frontline
+  step, before it writes anything.
+
+- A checkpoint from before the upgrade that holds a frontline step, and whose merge the host completed, records
+  its landing link.
+
+- Live commands refuse the lane value `frontline`, the source `coderabbit-cli`, a frontline response source and
+  the `frontline` half of `--lanes`, and accept the flag; the standard half alone records an Owner-accepted stop.
+
+- A saved replay token that names both lanes resumes with its standard part.
+
+- A standard outcome is stored beside frontline ones, and `arc store repair-review-roots` previews and applies a
+  selection for a standard producer beside frontline records.
+
+- For a delivery plan, pre-publication selects the same member and visits the same members as the older build
+  when no frontline pass is owed, and a saved scope judgment on an earlier member keeps the caller's extra-pass grants.
+
+- Both ADRs, the `DEV-RULES.PROJECT` sentence and the register rows are in place.
+
+- At the verified head the merge check has run over every live unit's stored records, the saved checkpoints and
+  this clone's in-flight records with its control found, and its result, with anything found and each store ref named
+  only at `origin`, has gone to the Owner; the landing re-runs it at the merge.
+
+- All quality gates pass (tests, linting, type checking)
+
+- Ready for integration
+
+Do not use any checkbox state as evidence; the criteria above are unmarked on purpose.
+
+Your assigned scope (chunk C, commands and integration): the files listed in planning/chunk-C.txt — CLI registration and command handlers, integration checkpoint, merge and landing, delivery, work-unit verbs and configuration, with their unit, integration and e2e tests. This is one of five
+contract-cohesive chunks whose union is the complete change; a separate seam-and-aggregate pass reconciles them. Judge
+the criteria as they bear on your files. Read anything outside your list that your files depend on, but treat it as
+external: report a defect there only when your scope's behavior depends on it, and say that it lies outside your scope.
+
+Scope: read-only. Change no file under review. Write only your report and any probe output under review-probes/C/. Checks:
+read and search source and tests, trace code paths and importers; a focused probe is fine where a finding needs one,
+but this clone has no node_modules, so prefer reading. Run no test suites. Write the report early and keep it current,
+so a stopped run still leaves findings.
+
+Read the complete current change and its rubric before using the prior findings below. Then re-attack
+the repairs while checking the whole of your scope for new failures.
+
+Prior findings and fixes (pass 1 of 2, at f0a1b5b3e8). Context only, not a search frontier: read the complete
+current change and rubric first, then re-attack these repairs while checking the whole change for new failures.
+The fixes landed in 9c84ad7f38 (code and tests), 40ea8d8c8c (ADR-045 wording) and de9cdc5180 (method wording); the
+merge-check tool is outside the change (planning/cross-build-tool/). Each line gives the finding, the decision and its
+account.
+
+- F1 (fix): Four review commands (local prepare, hosted request, hosted await, local attest) crashed on the shared frontline error instead of refusing with its remedy, and named the unit for an Errand. Account: FrontlineReviewWorkError maps to invalid-input for every review command mode (reduce keeps corrupt-state); local prepare, hosted request/await and local attest name the Errand vehicle; formatter test over every mode plus a command-level local-prepare test with competing frontline roots.
+- F2 (fix): A saved standard response whose request names a coderabbit-cli attempt or forced source passed the merge's whole-plan check and was refused only at its own turn; checkpoint composition copied such a request into a new plan. Account: Cause retired-request. One exported predicate for a saved response request the live parser refuses for the lane (lane, ceiling override lane, attempt or forced coderabbit-cli source), used by the merge's whole-plan preflight, by checkpoint composition (refuses with the shared error before the plan is saved) and by the merge-check tool; root repair keeps its own check. Merge and checkpoint tests.
+- F3 (fix): The merge-check tool flagged fewer saved shapes than the merge refuses (policy lane, ceiling override lane, retired source). Account: Cause retired-request. The merge-check tool imports the production checks (the F2 predicate for steps and approvals, assertAttestableBoundary for boundary actions); the base export's copy and the notes follow; rerun at the fixed head. The earlier two-step count came from the narrower scanner.
+- F4 (fix): The Errand whole-review tests did not continue an older build's review at the current head. Account: Errand local and hosted whole-review cases seed older-build records at the current head and respond and settle that same review; the existing prior-target cases stay for pass counting.
+- F5 (reject): Root repair stops a standard producer whose other branch carries a frontline ceiling override. Account: Verified minor (reviewer graded major). Cause retired-request. Same reach as F2: only a caller-supplied other-lane override the older build stored and then refused as lane-mismatch; the stop is recoverable with the older build, and accepting the shape would widen the live repair result.
+- F6 (fix): Schema discovery published a reduction projection that still allowed a frontline-run retry. Account: Register the standard reduction projection under review-reduction-projection, drop the wider schema, update its test and the notes inventory.
+- F7 (fix): Applicability selection accepted coderabbit-cli as a source. Account: Applicability offer ingress (single and batch) checks the source against the live source schema; the stored Candidate reader stays tolerant; one test.
+- F8 (fix): ADR-045 and the storage register's outcome row said stored frontline outcomes never block a standard one, without the spec's qualification. Account: ADR-045 sentence and the storage register's outcome row gain the spec's qualification (while stored frontline outcomes read and hold no unresolved conflict); ADR not yet merged, edited in place.
+- F9 (fix): A shipped method still said 'For those two rows only' after the frontline row went. Account: 'For those two rows only' becomes 'For standard review only' in the packaged adversarial-review method and its .arc mirror.
+- F10 (reject): The tolerant reader keeps a nested delivery plan ID in stored frontline outcomes as stored rather than lowercased. Account: No build stores an uppercase plan ID (randomUUID through DeliveryPlanIdSchema lowercases before write); the field is inert on the new build; the whole-store comparison found no difference.
+- F11 (reject): JSON attest on the in-repository store backend can stage files before failing on a version-one boundary with a skipped frontline policy. Account: In-repository store backend only, selected by the ARC_IN_REPO_STORE override that only tests set; the ref store writes version-two boundaries. The path follows from the narrower attestation guard approved in the author check.
+- F12 (reject): A version-one skip-only replay token rejects a matching explicit resume. Account: Version-one replay tokens exist only on the in-repository backend behind the same override; resuming with the saved command still works.
+- F13 (reject): arc update conflicts with a locally changed review.standard_max_passes. Account: Inherent to removing the adjacent template line: a three-way merge conflicts on any local edit of the neighbouring line; arc update reports the conflict for resolution as designed.
+
+Attack the artifact against the rubric. Try to break it. Do not manufacture findings: if it holds up, say that plainly
+and specifically. `withstood` records decision-relevant attention without a finding; it does not mean the artifact is
+correct, complete, or cleared, and need not enumerate every touched region. Do not assign dispositions, decide loop
+state, or attest the result.
+
+Report: write it to /home/andrew/dev/agents/arc-framework/runs/frontline-lane-removal/companion-p2/report-C.md in exactly this shape (YAML in a Markdown file is fine):
+
+findings:
+  - title:      # one line
+    severity:   # critical | major | minor
+    locus:      # the specific file:line at HEAD, symbol or diff region
+    evidence:   # paths + source-grounded observations
+    rationale:  # why it breaks the criterion or the spec's contract
+    fails:      # the success criterion it fails (quote its first words), or none with the reason
+withstood:
+  - # decision-relevant claim or region examined with no finding
+verdict:        # one line answering the question for your scope
+Then add a short section "Criteria in this scope": for each criterion your scope bears on, one line saying what you
+checked and whether it holds there. Then "Not checked": what you left out and why.
