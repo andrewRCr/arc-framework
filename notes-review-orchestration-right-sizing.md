@@ -1669,6 +1669,39 @@ Routing across units is planning work and stays out of the task list.
 - **Spec review of the amendments** (the author): (a) fits the Errand's order, where the change gate precedes the author
   check and the local read; (b) each criterion has its tasks; (d) agrees with D1.3, its reason names corrected against
   `merge.ts` while reviewing. Clean.
+- **Round 8 returned** about 9:38 am CT (470 s; runner independent): 4 major and 1 minor, each checked at source by the
+  author, all holding. Report `a49290ec339f99d4c1bc71decdd65b6fbdf7dcef7b92fbae6b7faae3727ac507.md` under `look-files/`.
+  X3 held, and X1 reached the original late-finding retry.
+    - Y1 (major): Task 7.2 gave Step 5's recheck, which comes before the merge approval, to `mergeErrand`, which runs
+      after it; nothing typed gave the merge ask closure and the comparison.
+    - Y2 (major): the CodeRabbit adapter can credit the retired request's completion to a later request, since its
+      settled test reads the reply's current body (`earlierRequestGenerationsSettled`); "fails instead" overclaimed.
+    - Y3 (major): an overlap terminal failure leaves a held pass no way forward at that head, since
+      `resolveReviewPolicy` blocks on it before it reaches a stop.
+    - Y4 (minor): `observeSince` accepts a completion reported at or after the request, not only after.
+    - Y5 (major): the late-finding cut overstated what thread resolution protects; a Codex finding in a review's body
+      has no thread (`parseCodexReviewBody`).
+    - Recurrence: Y2 to Y4 are the third consecutive look on the hosted attribution after a stop (W2, X2, then Y2 to
+      Y4), so the ask recommended cutting back.
+- **The Owner, 10:36 am CT, "Yes, agreed":**
+    - Y1 fixed: Step 5 reads closure and the comparison from `arc review resolve` at the merge ask. D1.7 names an
+      Errand's merge ask as its checkpoint, Task 3.1.c extends the gate to the merge ask, and Task 7.2's bullet follows;
+      Step 6 stays `mergeErrand`'s. Local correction.
+    - Y5 fixed in the cut's loss: a finding in a review thread still blocks where the host requires resolution, and one
+      in a review's body can land unread. Local correction.
+    - Y2 to Y4 cut back: D1.11's adapter-specific sentences become one stated limit naming no adapter's outcome. After a
+      stop retires a pending hosted request, a pass at that head can be concluded by the retired request's review,
+      reported at or after the new request, or end as a terminal failure; ARC promises a new request and not a second
+      evaluation; a terminal failure blocks at that head as today, the held pass runs at the next head, and a stop
+      reachable past a hosted terminal failure, as D2.8 gives a cancelled local review, is the route to closing it. Task
+      3.3's test covers both outcomes and the next head.
+    - The return to shaping declined again; the cut-back removes text.
+    - The fix-check rounds end here, after eight: these fixes go to pass 2 as the named residual, then to the
+      post-settle reread. Then the checkout moves to current `main` and pass 2 launches.
+- **Applied:** D1.7, D1.11 and the out-of-scope list; Tasks 3.1.c, 3.3 and 7.2, one bullet each.
+- **Spec review of those edits** (the author): D1.7's merge ask agrees with D2.12, where a recheck is the command's;
+  D1.11's limit is grounded in `observeSince`, `nextRequestBoundary` and `resolveReviewPolicy` and agrees with D1.12 and
+  D2.8; the cut's wording in `parseCodexReviewBody`. Clean.
 
 ## From the draft
 
