@@ -142,8 +142,9 @@ refuses a clone holding one and passes once it is removed.
         - Build `test-first` (one behavior at a time):
             - the head is the one accepted and the diff base its merge base with the tip observed by the command that
               composes the ask; no read lends its base
-            - given with fixes, only `newTarget.headSha` is taken from the performed response, and the diff base stays
-              the ask's, never the fix authorization's (`consumeFixAuthorization`)
+            - given with fixes, only the fixes' head is taken, `newTarget.headSha` from a code fix's performed response
+              or the head Task 3.2.a supplies for a criteria fix, and the diff base stays the ask's, never the fix
+              authorization's (`consumeFixAuthorization`)
             - a stop is offered only at a head with one merge base that merges cleanly into the observed tip
             - every row of the accepted-stop acceptance table, its outcome as the design states it
             - a stop whose head is confirmed unrecoverable ends as a look whose reviewed commits are lost does: the
@@ -237,19 +238,20 @@ publication, the checkpoint and the merge, beside the Candidate checks Phase 4 r
 - _Note:_ The callers this change reaches are listed in `notes-review-orchestration-right-sizing.md` § Held for the
   re-audit.
 
-- Build `test-first` (one behavior at a time):
-    - admission takes the diff base as the head's merge base with the observed remote tip (`deriveFromCheckout`), and
-      `assertLocalReviewTargetBase` no longer requires the local base branch
-      (`src/scripts/review-gate/hosts/local/repository-target.ts`)
-    - the tip is one fresh read of the configured remote's base ref, passed through the operation; a failed read is
-      unavailable, never the local branch `refreshBase` falls back to
-    - a new admission takes the observed tip; attestation and replay keep the target they were admitted on
-    - `confirmLocalReviewTarget` compares `headSha` and `headTree` alone, and a base move during the read leaves it
-      confirmed
-    - a head that moved during the read is a stale target, as now, and the read runs again
-    - the review commands refuse a clone holding a replacement ref, loose or packed, or a set `GIT_REPLACE_REF_BASE`,
-      at entry before any coordinate derivation or replay returns, and run once it is removed or unset (Task 1.1.b)
-    - the local base branch lagging the remote is decided on the observed tip through admission
+    - Build `test-first` (one behavior at a time):
+        - admission takes the diff base as the head's merge base with the observed remote tip (`deriveFromCheckout`),
+          and `assertLocalReviewTargetBase` no longer requires the local base branch
+          (`src/scripts/review-gate/hosts/local/repository-target.ts`)
+        - the tip is one fresh read of the configured remote's base ref, passed through the operation; a failed read is
+          unavailable, never the local branch `refreshBase` falls back to
+        - a new admission takes the observed tip; attestation and replay keep the target they were admitted on
+        - `confirmLocalReviewTarget` compares `headSha` and `headTree` alone, and a base move during the read leaves it
+          confirmed
+        - a head that moved during the read is a stale target, as now, and the read runs again
+        - the review commands refuse a clone holding a replacement ref, loose or packed, or a set
+          `GIT_REPLACE_REF_BASE`, at entry before any coordinate derivation or replay returns, and run once it is
+          removed or unset (Task 1.1.b)
+        - the local base branch lagging the remote is decided on the observed tip through admission
 
 ### `[ ]` **2.3 The launch record — D1.1, D1.2, D1.16**
 
@@ -276,7 +278,8 @@ publication, the checkpoint and the merge, beside the Candidate checks Phase 4 r
         - Build `test-first` (one behavior at a time):
             - the sizing that precedes the criteria walk names the head, and the launch takes it from the last such
               result, never from the session
-            - the launch refuses where the checkout's head moved since that sizing, with re-marking as the remedy
+            - the walk's launch refuses where the checkout's head moved since that sizing, with re-marking as the
+              remedy
             - it binds the design parts it hands out, both halves of a layered design included, and the task list's
               version
             - each criterion's identity is its locus, heading path and ordinal, and the SHA-256 of its text without
@@ -284,14 +287,31 @@ publication, the checkpoint and the merge, beside the Candidate checks Phase 4 r
             - each criterion's mark and evidence pointer are recorded beside its identity, since the digest leaves out
               the checkbox
             - marks re-made at a new head with unchanged text leave a new launch
+            - a later launch takes its head from a sizing at that head and holds the marks as they stand; a moved head
+              refuses it with sizing again as the remedy, and re-marking is owed only where D1.13 calls for it: a
+              criteria-only fix approved with a stop, resumed after its commit, launches at the new head with the
+              earlier marks, which the stop accepts unconfirmed
 
     - `[ ]` **2.3.c Admitted, skipped and owed reads**
+        - List every site that converts between a look's logical pass and the completed-pass count, about twenty in
+          thirteen files today: `nextLogicalPass` (`src/lib/store/kinds/review/outcome/counts.ts`), the policy driver's
+          admissions and next pass, hosted admission and discharge, the terminal policy, status
+          (`readReviewStatusPassFailure`, `status-errand.ts`), the response request, lane-progress validation, the
+          producer's pass check, the predecessor match and the additional-pass checks; record the list in the task's
+          outcome.
         - Build `test-first` (one behavior at a time):
             - each admitted look is named by the request ID computed before admission, from content holding its
               logical pass, with the base tip observed for it
-            - the logical pass is the next above every stored attempt of the owner, local and hosted, at retry
-              generation zero, where `recordHostedRequestAdmission` counts completed passes today; a replay keeps its
-              identity, and an older failed or pending attempt holding a number leaves the new one a distinct ID
+            - a fresh look, a redo included, takes the next logical pass above every stored attempt of the owner,
+              local and hosted, at retry generation zero, where `recordHostedRequestAdmission` counts completed passes
+              today; a cancel's replacement and a retry keep their pass and take the next retry generation
+              (`conditional-retry-contract.ts`, `set-rules.ts`); a replay keeps its identity, and an older failed or
+              pending attempt holding a number leaves the new one a distinct ID
+            - every site the inventory lists takes the allocator's number and the completed count apart
+            - a local redo after an older failed pass 1 takes pass 2 and counts one completed pass, through
+              `arc review local prepare` and `attest`
+            - status, the response, the next policy action, the ceiling and the additional-pass grant each read it so;
+              the hosted redo is Task 2.5.c's
             - one request holds the lane at a time across different request IDs; a redo and a retry at one head, run
               together, each reach their own outcome
             - each skipped read is recorded with its reason, the reads off or no reader able to run
@@ -303,9 +323,18 @@ publication, the checkpoint and the merge, beside the Candidate checks Phase 4 r
             - an Errand on which no read runs and no code pass is owed on the pull request records no launch
             - every later read, a fix's read and a hosted pass included, is launched the same way and holds the marks
               as they stand; a bounded criteria read's launch names the criteria pass whose fixes it reads
-            - a request the launch names with no owner reservation and no pending attempt was never admitted: the next
-              command admits it under that launch, and closure does not wait on it, tested with an interruption after
-              each write (`HostedRequestOwnerIndex.reserve`, `recordHostedRequestAdmission`)
+            - the launch at a head holding approved criteria fixes names their criteria pass and the fix IDs it
+              witnesses, whether their read runs or is skipped, and closure and an accepted stop take the fixes' head
+              from it; it binds their transition as a code fix's response does (`consumeFixAuthorization`), from the
+              head their criteria pass read and with the same diff base, once per approval, so no later launch witnesses
+              them again at another head, tested with an unrelated commit after the witnessing launch; tested by
+              approving a criteria-only fix with a stop, interrupting after its commit, and reading closure before and
+              after that launch
+            - a request the launch names with no owner reservation, no pending attempt and no ended outcome was never
+              admitted: the next command admits it under that launch, and closure does not wait on it; an ended local
+              read is known by its durable outcome (`pruneEndedReviewExecution`), and each write is tested with an
+              interruption after it, the outcome's included (`HostedRequestOwnerIndex.reserve`,
+              `recordHostedRequestAdmission`)
 
 ### `[ ]` **2.4 Criteria pass records bound to their launch — D1.2, D1.16**
 
@@ -316,22 +345,22 @@ publication, the checkpoint and the merge, beside the Candidate checks Phase 4 r
 - _Note:_ What the recorder looks up today is in `notes-review-orchestration-right-sizing.md` § Held for the
   re-audit.
 
-- Build `test-first` (one behavior at a time):
-    - `recordApprovedAdversarialPass` (`src/scripts/review-gate/runtime/adversarial-record-command.ts`) takes the
-      head from the launch and no longer reads `HEAD`
-    - a new artifacts shape in `review/adversarial-pass` holds each design part, a PRD and RFC pair included, told
-      from today's single-spec `TaskArtifactsSchema` shape by content
-    - the record names its launch, and two criteria launches at one head stay apart
-    - it is written at the look's dispositions ask, a clean criteria read sharing that ask with the code pass's
-      findings, or where nothing is left to decide at the publication ask; the ask that writes it is where the read
-      ends, and the act the ask approves needs the record
-    - a clean criteria read returning after publication is written when it returns, under the approval that called
-      for it and before the archive, and the merge ask shows it
-    - recording the same returned read again after an interrupted ask writes one record, and a retry between writing
-      the pass, closing the verification task and publishing completes all three
-    - a read that returned and is unrecorded is unfinished: a session resuming before the ask runs it again, and a
-      commit before its ask does not retire it
-    - a stack member's criteria read records as today
+    - Build `test-first` (one behavior at a time):
+        - `recordApprovedAdversarialPass` (`src/scripts/review-gate/runtime/adversarial-record-command.ts`) takes the
+          head from the launch and no longer reads `HEAD`
+        - a new artifacts shape in `review/adversarial-pass` holds each design part, a PRD and RFC pair included, told
+          from today's single-spec `TaskArtifactsSchema` shape by content
+        - the record names its launch, and two criteria launches at one head stay apart
+        - it is written at the look's dispositions ask, a clean criteria read sharing that ask with the code pass's
+          findings, or where nothing is left to decide at the publication ask; the ask that writes it is where the read
+          ends, and the act the ask approves needs the record
+        - a clean criteria read returning after publication is written when it returns, under the approval that called
+          for it and before the archive, and the merge ask shows it
+        - recording the same returned read again after an interrupted ask writes one record, and a retry between writing
+          the pass, closing the verification task and publishing completes all three
+        - a read that returned and is unrecorded is unfinished: a session resuming before the ask runs it again, and a
+          commit before its ask does not retire it
+        - a stack member's criteria read records as today
 
 ### `[ ]` **2.5 Hosted request and completion observations — D1.6, D1.16**
 
@@ -374,6 +403,10 @@ publication, the checkpoint and the merge, beside the Candidate checks Phase 4 r
             - a redo at the same head and terms after an ended request is admitted fresh, and a retry of the original
               still replays it (`readDurableHostedRequestReplay`)
             - a request from an older build has no launch and replays as a new request
+            - a hosted redo after an older failed pass 1, at the same head and terms, takes pass 2 and counts one
+              completed pass, through `arc review hosted request` and `await`
+            - status, the response, the next policy action, the ceiling and the additional-pass grant each read it so
+              (Task 2.3.c's inventory)
 
 ### `[ ]` **2.6 What witnesses verification at a head — D1.2**
 
@@ -420,11 +453,12 @@ publication, the checkpoint and the merge, beside the Candidate checks Phase 4 r
 _Purpose:_ Put the comparison and closure in front of every act that publishes or lands, and give the Owner's two
 standing decisions, an accepted stop and another complete pass, records that bind through movement.
 
-_Exit criterion:_ Through the publication, checkpoint and merge commands' entry points, on a singleton and a full
-Errand: closure refuses on an unfinished look and passes once it concludes; the comparison carries a clean base move and
-orders a read of a base deletion at a fixed head, which reaches the reviewer as the two-tree difference; an accepted
-stop given with fixes holds through those fixes and a clean base move and ends on a difference; and an additional
-complete pass survives a fix commit and a new session. The Candidate checks are still in place.
+_Exit criterion:_ Through the entry points of a singleton's publication, checkpoint and merge commands, and of a full
+Errand's `arc review resolve` and `arc errand merge`: closure blocks an unfinished look and passes once it concludes;
+the comparison carries a clean base move and orders a read of a base deletion at a fixed head, which reaches the
+reviewer as the two-tree difference; an accepted stop given with fixes holds through those fixes and a clean base move
+and ends on a difference; and an additional complete pass survives a fix commit and a new session. The Candidate checks
+are still in place.
 
 ### `[ ]` **3.1 Comparison and closure before publication and the merge — D1.3, D1.7**
 
@@ -456,6 +490,9 @@ complete pass survives a fix commit and a new session. The Candidate checks are 
             - a code pass the launch records as owed on the pull request stays owed at the merge, the source list
               emptied after the launch included
             - a routed code review that no reader can run keeps closure open until an accepted stop
+            - a criteria fix approved with code review on, then the source list emptied and the session resumed: the
+              driver does not return `no-op` past it (for a standard request on its own target, `resolveReviewPolicy`
+              returns `no-op` on empty sources first today), and its bounded criteria read still runs
             - one command-level case holds an unfinished look at an old head while the source list is emptied, an
               approved criteria fix with code review off, and a refused hosted completion with findings not disposed,
               across an interruption, a stale attempt's retirement and a late return
@@ -486,6 +523,8 @@ complete pass survives a fix commit and a new session. The Candidate checks are 
             - the work unit's checkpoint (`src/scripts/integration/checkpoint.ts`) and the Errand's merge
               (`errand-merge.ts`) run a blocked plan, then the reconcile, then the comparison for a direct merge
             - `mergeIntegration` and `mergeErrand` plan and compare again before they merge
+            - an Errand's `arc review resolve` states closure and the comparison's verdict at its head, the gate before
+              its push until Task 6.2.a's verb runs them itself
             - the landing commands refuse a clone holding a replacement ref or a set `GIT_REPLACE_REF_BASE` at entry,
               before any replay or ready result returns, and run once it is removed or unset
         - What plans a base reconcile (`composeCheckpointMovementPlan`) does not change.
@@ -500,6 +539,10 @@ complete pass survives a fix commit and a new session. The Candidate checks are 
             - the read's conclusion leaves Task 1.3.a's pair, and the refused act then passes
             - a comparison that could not run gives a retry or the named repair, never a carry
             - a criteria read's conclusion never becomes the code lane's starting point
+            - chunk sizing (`resolveReviewChunkingCommand`, `deriveNextPassFacts`) counts each conflicted path with
+              the two-tree difference and lists it among the paths a chunk plan covers, where today it sizes from the
+              diff base or the predecessor to the head: a threshold crossed by one conflicted path; the seam's
+              coverage check is `review-chunking`'s procedure, changed in Task 7.3.a
 
 ### `[ ]` **3.2 The Owner-accepted stop — D1.5, D1.11**
 
@@ -518,6 +561,8 @@ complete pass survives a fix commit and a new session. The Candidate checks are 
             - it needs no open pull request, and is offered only at a head with one merge base that merges cleanly
               into the observed tip
             - it can be given in the ask that approves fixes, on an Errand too
+            - given with criteria fixes, it takes the head holding them from the launch that witnesses them (Task
+              2.3.c), never from the session
             - it can be given at zero passes at any obligation level, `required` included; an Errand whose first
               source cannot run takes it through the driver's stop check, which `resolveReviewPolicy` reaches before
               source selection when no attempt exists, and no other route skips that review
@@ -535,8 +580,14 @@ complete pass survives a fix commit and a new session. The Candidate checks are 
               `movement: disjoint`
             - where no concluded read stands before it, its end owes a complete pass and not a read of the difference
             - a comparison that could not run is a retry
-            - a finding that arrives later from an opted-in hosted reviewer does not end it and comes as its own
-              dispositions ask
+            - a finding an opted-in hosted reviewer posts on the pull request after the stop does not end it; the next
+              ask reads the pull request's reviews and threads since the stop (`observeHandle`), each verified
+            - the Owner approves a fix for it, made and read as any fix after publication, whose commit ends the stop as
+              a difference, or leaves it accepted under the stop; the ended request's await is not reopened
+            - a stop accepted while a look is pending at its head ends that look through Task 3.1.a's retirement, so
+              closure no longer waits on it, `projectHostedReservationDischarge` no longer holds the lane on it, and the
+              driver reads the stop before it returns `no-op` on an emptied source list; tested with the source list
+              emptied and across a resume
 
     - `[ ]` **3.2.c What it covers**
         - Build `test-first` (one behavior at a time):
@@ -554,19 +605,19 @@ complete pass survives a fix commit and a new session. The Candidate checks are 
 - _Note:_ Today's additional-pass readers are in `notes-review-orchestration-right-sizing.md` § Held for the
   re-audit.
 
-- Build `test-first` (one behavior at a time):
-    - a new choice in `review/decision` held by the change survives a fix commit and a new session
-    - closure reads it at publication and the merge; where the pass can run only on the pull request, the merge
-      refuses and publication does not
-    - a head moving while the pass runs makes its read stale and the pass runs again
-    - the held decision is named in the launch that runs its pass; only a complete pass concluded at the head then
-      current under that launch, or a stop naming it, discharges it, never a fix's read, a refused hosted completion,
-      a stale attempt or a cancelled dispatch
-    - a repeated decision for the same change, a retry and a reopen keep one hold
-    - a stop given in an ask that names it ends the hold
-    - it can be recorded after the lane has closed
-    - under `incremental` routing a proved chain cannot close the lane past it; this replaces `reaches`
-      (`native-extra-pass-reach.ts`) and `invalidAdditionalPassReason` (`review-additional-pass.ts`) on those paths
+    - Build `test-first` (one behavior at a time):
+        - a new choice in `review/decision` held by the change survives a fix commit and a new session
+        - closure reads it at publication and the merge; where the pass can run only on the pull request, the merge
+          refuses and publication does not
+        - a head moving while the pass runs makes its read stale and the pass runs again
+        - the held decision is named in the launch that runs its pass; only a complete pass concluded at the head then
+          current under that launch, or a stop naming it, discharges it, never a fix's read, a refused hosted
+          completion, a stale attempt or a cancelled dispatch
+        - a repeated decision for the same change, a retry and a reopen keep one hold
+        - a stop given in an ask that names it ends the hold
+        - it can be recorded after the lane has closed
+        - under `incremental` routing a proved chain cannot close the lane past it; this replaces `reaches`
+          (`native-extra-pass-reach.ts`) and `invalidAdditionalPassReason` (`review-additional-pass.ts`) on those paths
 
 ### `[ ]` **3.4 Criteria marks across a fix, a moved head and an amended design — D1.2, D1.13**
 
@@ -577,8 +628,8 @@ complete pass survives a fix commit and a new session. The Candidate checks are 
     - `[ ]` **3.4.a Re-marking at a moved head**
         - Build `test-first` (one behavior at a time):
             - the comparison carries and no fix's read runs: the marks carry, and the gates run at the new head
-            - a criteria-only fix whose code-lane comparison carries still has its criteria read, and the marks it
-              voids are made again
+            - a criteria-only fix whose code-lane comparison carries still has its criteria read, and every criterion
+              is re-marked at the new head, one unrelated to the finding included
             - a read of the difference runs, local or hosted: every criterion is re-marked at the new head
             - no read runs, the reads off or none able to run: every criterion is re-marked
             - the head moved between the marks and the first look: every criterion is re-marked
@@ -599,7 +650,8 @@ complete pass survives a fix commit and a new session. The Candidate checks are 
 - _Goal:_ A base conflict resolved by hand is committed, compared and read with its conflicted paths named before it
   is pushed, and its resolution and the alternatives set aside are disclosed at the stop that follows.
 
-- _Note:_ The singleton's route for a hand-resolved merge is written into the workflow after publication (Task 7.1.b).
+- _Note:_ The singleton's route for a hand-resolved merge is written into both workflows, before publication (Task
+  7.1.a) and after it (Task 7.1.b).
   The readers that refuse a head ahead of the remote today are in `notes-review-orchestration-right-sizing.md`
   § Held for the re-audit.
 
@@ -626,18 +678,18 @@ complete pass survives a fix commit and a new session. The Candidate checks are 
 
 ### `[ ]` **3.6 The head-bound model on the shipped sequence** — validate exit criterion at segment scope
 
-- _Goal:_ The exit criterion is shown on this phase's build through the publication, checkpoint and merge commands.
+- _Goal:_ The exit criterion is shown on this phase's build through the commands it names.
 
-- Run scripted scenarios through those commands' entry points on a singleton and a full Errand: closure refusing on
-  an unfinished look and passing once it concludes; the comparison carrying a clean base move and ordering a read of a
-  base deletion at a fixed head, given as Task 3.1.d gives it; an accepted stop given with a fix through a clean base
-  move and then a move that removes accepted content; and an additional complete pass across a fix commit and a new
-  session.
+    - Run scripted scenarios through a singleton's publication, checkpoint and merge commands and a full Errand's
+      `arc review resolve` and `arc errand merge`: closure blocking an unfinished look and passing once it concludes;
+      the comparison carrying a clean base move and ordering a read of a base deletion at a fixed head, given as Task
+      3.1.d gives it; an accepted stop given with a fix through a clean base move and then a move that removes accepted
+      content; and an additional complete pass across a fix commit and a new session.
 
-- Request `arc check segment` and record its result.
+    - Request `arc check segment` and record its result.
 
-- Where the unit is split as its design allows, first run a singleton and a full Errand through the shipped sequence
-  end to end on this build; chunk 1A lands ahead only where both run.
+    - Where the unit is split as its design allows, first run a singleton and a full Errand through the shipped sequence
+      end to end on this build; chunk 1A lands ahead only where both run.
 
 ## **Phase 4:** The Candidate leaves the singleton and Errand paths
 
@@ -651,7 +703,7 @@ _Exit criterion:_ A scripted CLI landing of a singleton and of an Errand creates
 no `arc attest`; a stack member's tests pass unmodified; the counting test passes on every vehicle; and teardown or an
 Errand's close clears the unit's in-flight review state. The landing through the shipped workflows is Phase 7's exit.
 
-### `[ ]` **4.1 Stored selections, Candidate refusals and the Candidate proof leave both paths — D1.15**
+### `[ ]` **4.1 Stored selections, Candidate refusals and the Candidate proof leave both paths — D1.15, D1.16**
 
 - _Goal:_ A singleton's and an Errand's paths record no applicability selection, raise no refusal that exists only for
   the Candidate, run no `arc attest` or Candidate pre-publication composition, and use the comparison where the
@@ -680,7 +732,26 @@ Errand's close clears the unit's in-flight review state. The landing through the
               refused for a singleton or an Errand before any Candidate read, write or staging; an exact stack member's
               request succeeds, and a member-shaped request for the wrong vehicle is refused
 
-    - `[ ]` **4.1.c The checkpoint's refusals**
+    - `[ ]` **4.1.c A singleton's publication boundary without a Candidate**
+        - Build `test-first` (one behavior at a time):
+            - a singleton's integration boundary takes a new version beside its two: one content-discriminated contract,
+              built before the removals of Tasks 4.1.d to 4.1.g, naming the owner, head and readiness facts that replace
+              Candidate authority, read by status, the publication claim and its replay, the checkpoint, reopen and
+              recovery
+            - publication (`inspectPublication` and `readPublicationCandidate` in
+              `src/lib/work-unit/verbs/publish-store.ts`) and its claim (`integration-boundary/publication.ts`) take
+              the new version and read no Candidate; the boundary's write guard and the publication replay writer
+              accept it
+            - `arc review pre-publication` writes the new version's readiness for a singleton where it writes the
+              Candidate's today (`persistPrePublicationOutcome` in
+              `src/handlers/review-pre-publication-persistence.ts`), and publication claims it with nothing seeded
+            - publication's replay runs closure and the comparison again before it returns, never the earlier
+              boundary alone
+            - a head move or a racing evidence write still invalidates the publication claim
+            - a Shipped singleton's refresh of a stale publication (`e107a84629`) runs on the new version, tested
+              apart from a unit with a private delivery plan, which keeps its Candidate path
+
+    - `[ ]` **4.1.d The checkpoint's refusals**
         - Build `test-first` (one behavior at a time):
             - `candidate-missing`, `candidate-record-moved`, `candidate-publication-stale` and
               `candidate-publication-boundary-staged` go with the record for those vehicles
@@ -688,30 +759,31 @@ Errand's close clears the unit's in-flight review state. The landing through the
               read and its checks
             - the Errand merge's `bounded-review-residual` becomes the comparison, with no judgment asked
             - `hosted-reservation-pending` and `lifecycle-incomplete` stay, and the merge-time arms are unchanged
-            - a shipped unit's refresh of a stale publication (`e107a84629`), the private plan's refresh and the
-              staged-boundary commit stay, tested apart from active publication and published resume
+            - the private plan's refresh and the staged-boundary commit stay, tested apart from active publication,
+              published resume and a Shipped singleton's refresh (Task 4.1.c)
 
-    - `[ ]` **4.1.d A singleton's commands**
+    - `[ ]` **4.1.e A singleton's commands**
         - Build `test-first` (one behavior at a time):
             - a singleton's landing creates and reads no Candidate record: no `candidateId`, subject snapshot or
               digest, no `runAttest` (`src/lib/work-unit/verbs/attest.ts`) and no `refreshCandidateAuthorization`
             - `arc review pre-publication`'s Candidate composition and publish-ready mark do not apply to a singleton
             - a unit with a private delivery plan keeps both until the rebuild
         - The shipped workflows' `arc attest` and recovery's route through a Candidate (`src/lib/recover/audit.ts`)
-          change in Tasks 6.4 and 7.1; until then the scripted landing of Task 4.1.f is the singleton's route.
+          change in Tasks 6.4 and 7.1; until then the scripted landing of Task 4.1.g is the singleton's route.
 
-    - `[ ]` **4.1.e The Candidate proof leaves both paths**
+    - `[ ]` **4.1.f The Candidate proof leaves both paths**
         - Build `test-first` (one behavior at a time):
             - singleton and Errand paths no longer call `projectGitCandidateApplicability`
               (`src/lib/work-unit/git-candidate-applicability.ts`); a stack member still does
         - Describe the Errand's carry proof (Task 3.1.b) in the outcome apart from the stored selections, since no
           Errand selection writer exists.
 
-    - `[ ]` **4.1.f The scripted landing with no Candidate**
+    - `[ ]` **4.1.g The scripted landing with no Candidate**
         - Build `test-first` (one behavior at a time):
-            - a singleton and a full Errand with no Candidate present run local review, pre-publication, publish and
-              resume, the checkpoint and the merge, with no access to `review/candidate` and no Candidate-only remedy,
-              the delivery tests serving as controls
+            - with no Candidate present, a singleton runs local review, pre-publication, publish and resume, the
+              checkpoint and the merge, and a full Errand runs local review, `arc review resolve` and
+              `arc errand merge`, with no access to `review/candidate` and no Candidate-only remedy, the delivery
+              tests serving as controls
             - two acceptance cases run through those commands: base adopts and reverts reviewed content at an
               unchanged head, and a hand-resolved conflict with a path absent from the difference's hunks
 
@@ -739,17 +811,25 @@ Errand's close clears the unit's in-flight review state. The landing through the
               first ask names both, with the review terms
 
     - `[ ]` **4.2.c The changed shapes**
+        - List every site that reads or writes `proposedVerification`, `approvedVerification` or a verified fix's
+          applicability, and every remedy that asks for the approved scope in prose
+          (`FIX_NOT_PERFORMED_INTERACTION_TEXT`, `recordedApprovalGuidance` in `respond-errand-context.ts`), eighteen
+          files today across `src/scripts/review-gate`, `src/lib/delivery`, `src/lib/evidence-applicability`,
+          `src/lib/work-unit/candidate-attestation.ts` and `src/handlers/delivery-execution.ts`, and class each as a
+          singleton or Errand path, a stack member's or the Candidate's (Task 4.1); only the first class changes.
         - Build `test-first` (one behavior at a time):
-            - a singleton's integration boundary takes a new version beside its two: one content-discriminated
-              contract, built before the cutover, naming the owner, head and readiness facts that replace Candidate
-              authority, read by status, the publication claim and its replay, the checkpoint, reopen and recovery
-            - a head move or a racing evidence write still invalidates the publication claim
-            - `proposedVerification` becomes optional: a new approval's digest omits it, an older record's digest
-              verifies as written (`createFixAuthorization`, `validateFixAuthority`), both delivery-member bindings
-              still require it, and the proposal parser, settlement and `projectFixConsequence` stop reading it in the
-              same change as Task 5.3.b
+            - every singleton and Errand site the inventory lists tolerates the fields absent while every writer still
+              writes them, the interrupted-fix remedy (`FIX_NOT_PERFORMED_INTERACTION_TEXT`), the moved-head remedy for
+              a resumed Errand (`staleErrandResponseEnvelope`) and a verified fix's applicability
+              (`RespondVerifiedFixSchema`) included, and the report prints no scope
+            - proposal, approval, and an interrupted Errand fix recovered through to settlement
+              (`persistErrandResponse`), once directly and once through the moved-head refusal after its head moved, are
+              tested through their normal command results; an older record's digest verifies as written, and both
+              delivery-member bindings still require the fields
             - nothing is added to a design unit's or a full Errand's in-flight record: today's sweep
               (`createNativeLocalSourceSweepRecords`) reads a singleton's new in-flight record
+            - a checkout holding only the launch kind's registration change (Errand `11c13ddb`) reads a launch this
+              build wrote, and its projection succeeds, before any later boundary or decision shape is written
             - an older checkout holding the launch kind's registration change stops on a newer build's published
               integration or new decision choices, with updating its CLI among the remedies (Errand `11c13ddb`)
 
@@ -792,27 +872,28 @@ Errand's close clears the unit's in-flight review state. The landing through the
 - _Note:_ Each namespace and older shape a terminal act may remove is listed in
   `notes-review-orchestration-right-sizing.md` § Held for the re-audit.
 
-- Build `test-first` (one behavior at a time):
-    - the terminal act ends its own pending looks first, through Task 3.1.a's retirement, then removes their records
-    - a physical record is removed only once its project, owner and operation are read and durable outcomes prove it
-      ended; one whose ownership or evidence cannot be read stays, and pins are checked before an execution record a
-      sweep needs goes
-    - the terminal entry points with exact-owner authority are teardown, its replay after the branch is gone
-      (`86e21c472a`), and an Errand's close and abandon, full and partial, each with what it may remove; a partial
-      Errand's exit sweeps the repository as today
-    - an archived owner's ended in-flight records are removed; its pending look is kept, an archived unit awaiting
-      its merge included
-    - a live owner's and an unreadable owner's records are kept, and a record a pinned source depends on is left to
-      the sweep
-    - a review source another live owner's unfinished review holds stays (`createNativeLocalSourceSweepRecords`)
-    - the hosted-request owner index (`HostedRequestOwnerIndex`) deletes an exact owner's entry under the lock that
-      reserves it, a replacement entry stays, a cleanup that cleared one namespace finishes on retry, and a request
-      replayed after teardown is a new request
-    - stored review records stay and archive with the unit
-    - a crash before removal, or a teardown in another clone, leaves the state where it was
-    - a late local attestation or hosted result during cleanup, a crash after ending an attempt and before removing
-      it, and an exact-owner retry after the branch or worktree is gone; a refused terminal act leaves review state
-      alone, and another owner with the same operation ID keeps its source
+    - Build `test-first` (one behavior at a time):
+        - the terminal act ends its own pending looks first, through Task 3.1.a's retirement, then removes their records
+        - a physical record is removed only once its project, owner and operation are read and durable outcomes prove it
+          ended; one whose ownership or evidence cannot be read stays, and pins are checked before an execution record a
+          sweep needs goes
+        - the terminal entry points with exact-owner authority are teardown, its replay after the branch is gone
+          (`86e21c472a`), and an Errand's close and abandon, full and partial, each with what it may remove
+        - a partial Errand's successful exit sweeps archived owners' ended records across the repository, which its
+          path (`partial-settle-runtime.ts`) does not today, and a live owner of the same name keeps its records
+        - an archived owner's ended in-flight records are removed; its pending look is kept, an archived unit awaiting
+          its merge included
+        - a live owner's and an unreadable owner's records are kept, and a record a pinned source depends on is left to
+          the sweep
+        - a review source another live owner's unfinished review holds stays (`createNativeLocalSourceSweepRecords`)
+        - the hosted-request owner index (`HostedRequestOwnerIndex`) deletes an exact owner's entry under the lock that
+          reserves it, a replacement entry stays, a cleanup that cleared one namespace finishes on retry, and a request
+          replayed after teardown is a new request
+        - stored review records stay and archive with the unit
+        - a crash before removal, or a teardown in another clone, leaves the state where it was
+        - a late local attestation or hosted result during cleanup, a crash after ending an attempt and before removing
+          it, and an exact-owner retry after the branch or worktree is gone; a refused terminal act leaves review state
+          alone, and another owner with the same operation ID keeps its source
 
 ## **Phase 5:** One ask per look and a lane that ends by itself
 
@@ -949,6 +1030,12 @@ with the CLI carrying every step between asks.
               requested only where a head is published and at the checkpoint, never per fix or forced
             - the second request reuses the first's pass only where the checks are cacheable and the key matches
             - the performed response's new target keeps the approved target's diff base (`consumeFixAuthorization`)
+            - in one change on these vehicles, the writer stops proposing `proposedVerification`, a new approval's
+              digest omits `approvedVerification`, the interrupted-fix and moved-head remedies ask for no scope, a
+              verified fix carries the `arc check` result as its evidence and no applicability, and every site Task
+              4.2.c lists stops using them as live policy, while the integrity checks of records written with them keep
+              reading them (`validateFixAuthority` rebuilds the digest through `createFixAuthorization`, and both
+              delivery-member bindings); a stack member's sets keep them
 
     - `[ ]` **5.3.c A fix that grows**
         - Build `test-first` (one behavior at a time):
@@ -957,8 +1044,8 @@ with the CLI carrying every step between asks.
             - promoting a full Errand ends its review: its looks become history, the promotion's ask lists any
               approved fix not yet made, and the unit's review starts over under its own binding
             - a full Errand awaiting its merge can be promoted (`promoteOrdinaryErrand` accepts only an open one
-              today): its pull request is closed, and the promoted unit opens its own through Task 6.2.a's verb
-            - kept work transfers, the old lane retires, and an old pull request at the same SHA is not taken
+              today): its pull request is closed, and the promoted unit's own is opened in Task 6.2.a
+            - kept work transfers and the old lane retires
 
 ### `[ ]` **5.4 What ends a review lane — D2.7**
 
@@ -979,6 +1066,12 @@ with the CLI carrying every step between asks.
             - where a fix's read would be a complete hosted pass past the ceiling, the findings ask carries the ceiling
               choice whatever the findings' grade
             - a refused hosted completion does not meet the bar, and consumes a pass with no coverage
+            - after a refused hosted completion the next read follows D1.6: with an earlier starting point and a local
+              source that can run, a local read of the difference, at the last allowed pass too; a refused held pass
+              runs once more as the one fresh read; otherwise a complete pass, run below the ceiling, and at it the
+              ceiling ask, not `select-coverage`, which `resolveReviewPolicy` returns before its ceiling decision today
+            - after one retarget that stays, the next admission stops with the repair named, and restoring an accepted
+              base lets it admit
             - under `incremental` routing the lane closes once fix reads converge, and the ask shows the pass's
               critical and major count with the session's recommendation
             - under `full-final` routing a met bar lets the earlier complete pass stand for the moved head by rule,
@@ -1008,24 +1101,24 @@ with the CLI carrying every step between asks.
 - _Note:_ Holds a proposed answer to check against the code before building on it:
   `notes-review-orchestration-right-sizing.md` § Proposed answers.
 
-- Build `test-first` (one behavior at a time):
-    - a new choice in `review/decision` marks the attempt before the ended outcome, which keeps its shape
-      (`terminal-failure`, `consumedPass: false`)
-    - the policy driver reads the mark from the unit's decisions on a singleton and an Errand, an Errand's supplied
-      attempts included (`bindReviewPolicyEvidence`); a stack member keeps today's cancel
-    - attestation refuses a marked attempt, and a failed attestation arriving between the cancel's writes is refused
-    - a cancel interrupted between its writes finishes when run again; releasing the source and its retry are named
-      apart from writing the outcome
-    - mark, outcome and release are separately recoverable steps under the local review lock: a failure after the
-      outcome write finishes through the public cancel command without releasing another owner's source
-    - one replacement is enforced at admission, a cancelled dispatch is no complete pass, and a cancel releases no held
-      additional pass
-    - an attestation and a cancel racing in either order, and a replacement cancelled twice that cannot reuse the
-      original approval
-    - an older build's sweep reads a cancelled look's outcome as it reads a failed run's
-    - the approval stays good for one replacement that keeps every term `conditional-retry-contract.ts` compares;
-      changing any is a new ask
-    - an attested `failed` run still blocks another source and a stop at that head
+    - Build `test-first` (one behavior at a time):
+        - a new choice in `review/decision` marks the attempt before the ended outcome, which keeps its shape
+          (`terminal-failure`, `consumedPass: false`)
+        - the policy driver reads the mark from the unit's decisions on a singleton and an Errand, an Errand's supplied
+          attempts included (`bindReviewPolicyEvidence`); a stack member keeps today's cancel
+        - attestation refuses a marked attempt, and a failed attestation arriving between the cancel's writes is refused
+        - a cancel interrupted between its writes finishes when run again; releasing the source and its retry are named
+          apart from writing the outcome
+        - mark, outcome and release are separately recoverable steps under the local review lock: a failure after the
+          outcome write finishes through the public cancel command without releasing another owner's source
+        - one replacement is enforced at admission, a cancelled dispatch is no complete pass, and a cancel releases no
+          held additional pass
+        - an attestation and a cancel racing in either order, and a replacement cancelled twice that cannot reuse the
+          original approval
+        - an older build's sweep reads a cancelled look's outcome as it reads a failed run's
+        - the approval stays good for one replacement that keeps every term `conditional-retry-contract.ts` compares;
+          changing any is a new ask
+        - an attested `failed` run still blocks another source and a stop at that head
 
 ## **Phase 6:** The landing carried by the CLI
 
@@ -1092,6 +1185,11 @@ continuation, session start follows the split, and the asks read what they show 
             - the publication step reads each design part, commits the optional export and checks the exact tree it
               pushes
             - the verb finds a change request by its head branch, not by the head's SHA alone
+            - before it opens the change request, the verb runs closure and the comparison against the tip observed
+              then, and refuses as publication does; an Errand pushes only once they pass, and its change request
+              opens at the pushed exact head
+            - a promoted Errand's unit opens its own change request at the closed one's SHA, which is neither reopened
+              nor taken (Task 5.3.c)
             - under `specs`, publication exports and commits the copy before the push, a layered design included
               (`exportWorkUnitSpec` in `src/lib/work-unit/design-export.ts`), and its removal after review needs no
               read and no new proof
@@ -1136,6 +1234,9 @@ continuation, session start follows the split, and the asks read what they show 
             - otherwise the archive composes from the criteria marks and the pull request's description
             - the rule applies at both readiness callers (`lifecycleArtifactFacts`), and malformed content still
               refuses
+            - a fix after publication that changes a shipped outcome or adds a deferral before the archive runs the
+              alignment check and refreshes the release notes and the pull request's description, tested apart from a
+              Shipped unit's erratum
 
     - `[ ]` **6.3.c The checkpoint and the merge**
         - It consumes Task 2.6's gate evidence, Task 3.1's order and Task 3.5's push barrier, and names which
@@ -1159,19 +1260,21 @@ continuation, session start follows the split, and the asks read what they show 
 - _Note:_ The two workflows' file names and their stored workflow values are the build's to choose; stored values
   already written keep their spelling.
 
-- Build `test-first` (one behavior at a time):
-    - one mapping from the boundary's and the task list's state to the workflow value, the installed file and its
-      first step, which Tasks 7.1.c and 7.3.d use; a unit with a private delivery plan keeps verification,
-      attestation, preparation and terminal integration through `verify-design-unit`
-    - the singleton boundary's states and transitions, approval before the push and withdrawal after approval
-      included, select each workflow; the write guard, the task guard, subject resolution, the status and recovery
-      readers and the publication replay writer change together (`runStoreReopen`, `inspectPublication`)
-    - `sessionTypeAcceptsWorkflow` (`src/commands/status/schema.ts`) admits each new workflow for its session type
-    - recovery reaches the first workflow without proving a Candidate (`candidatePrepublicationProjection` in
-      `src/lib/recover/audit.ts`)
-    - a session interrupted between the publication approval and the push resumes at the push
-    - a reopened unit with no task returns to the first workflow, whether or not it kept its pull request
-    - a unit with a private delivery plan keeps today's route
+    - Build `test-first` (one behavior at a time):
+        - one mapping from the boundary's and the task list's state to the workflow value, the installed file and its
+          first step, which Tasks 7.1.c and 7.3.d use; a unit with a private delivery plan keeps verification,
+          attestation, preparation and terminal integration through `verify-design-unit`
+        - the singleton boundary's states and transitions, approval before the push and withdrawal after approval
+          included, select each workflow on Task 4.1.c's version; the task guard, subject resolution and the status and
+          recovery readers change together (`runStoreReopen`)
+        - `sessionTypeAcceptsWorkflow` (`src/commands/status/schema.ts`) admits each new workflow for its session type
+        - recovery reaches the first workflow without proving a Candidate (`candidatePrepublicationProjection` in
+          `src/lib/recover/audit.ts`)
+        - a session interrupted between the publication approval and the push resumes at the push, which runs closure
+          and the comparison against the tip observed then before it pushes, routes a difference to its read, and
+          routes a conflict to the reconcile before publication (Task 7.1.a), with publication asked again
+        - a reopened unit with no task returns to the first workflow, whether or not it kept its pull request
+        - a unit with a private delivery plan keeps today's route
 
 ### `[ ]` **6.5 Measures from command results — D2.14**
 
@@ -1182,12 +1285,12 @@ continuation, session start follows the split, and the asks read what they show 
 - _Note:_ Holds a proposed answer to check against the code before building on it:
   `notes-review-orchestration-right-sizing.md` § Proposed answers.
 
-- Build `test-first` (one behavior at a time):
-    - each count appears in the result of the command that observes it, with its producer, the event it is taken
-      at, its units and its dedup identity
-    - a local elapsed time is matched to the host run's tree, or the tree's absence is reported
-    - reused checks, a retried merge approval, and one base merge between two fix rounds
-    - `arc check new-head`'s result gains the invocation's elapsed time, matched to the host's run by tree
+    - Build `test-first` (one behavior at a time):
+        - each count appears in the result of the command that observes it, with its producer, the event it is taken
+          at, its units and its dedup identity
+        - a local elapsed time is matched to the host run's tree, or the tree's absence is reported
+        - reused checks, a retried merge approval, and one base merge between two fix rounds
+        - `arc check new-head`'s result gains the invocation's elapsed time, matched to the host's run by tree
 
 ### `[ ]` **6.6 Landings end to end on each vehicle**
 
@@ -1250,13 +1353,26 @@ under 39,000 bytes.
           report is not a stop; verification that changed tracked files keeps its approval before the reads.
         - Sizing, then the marks, then the launch: the unmet-criterion stop comes before admission, and a head moved
           after the marks takes the launch's re-marking remedy.
-        - Release notes and completion content are composed before publication.
+        - Release notes and completion content are composed before publication. Where the criteria walk recorded a
+          deviation, a supersession or a deferral, the alignment check runs first and completion notes are required
+          (D2.11), tested apart from a fix after publication (Task 7.1.b) and a Shipped unit's erratum.
+        - The gates run through `arc check` with no forced run, so a pass for identical content counts (D2.6);
+          `verify-design-unit`'s `arc check gate merge --force` is not carried over.
+        - A base conflict before the first publication ask: the resolution and the alternatives set aside go to the
+          Owner before its commit, then the comparison, the read it calls for, and the publication ask again (Task
+          3.5).
         - Replaces `verify-design-unit` and the singleton's part of `prepare-design-unit`.
 
     - `[ ]` **7.1.b The workflow after publication**
         - The push and the pull request, the checks on the published head, the archive and the merge in the
           cadence's order, a hand-resolved base merge read before its push, and the landing's measures reported from
           the transcript and from command results.
+        - A resumed push starts from the publication command, which runs closure and the comparison again, never
+          from a bare push. A conflict it finds before the first push takes Task 7.1.a's route: the resolution and
+          the alternatives set aside go to the Owner before its commit, then any owed read, and the publication ask
+          again.
+        - A fix after publication that changes a shipped outcome or adds a deferral runs the alignment check and
+          refreshes the release notes and the pull request's description (D2.11).
         - Replaces `integrate-design-unit` for a singleton; `integrate-design-unit` lands no larger than its recorded
           size.
 
@@ -1278,15 +1394,15 @@ under 39,000 bytes.
 - _Goal:_ A full Errand's push moves behind its review, with the code pass reading its local head and the push and
   pull request coming at publication after the look's ask, while § Ship — partial protection is unchanged.
 
-- `run-errand` § Ship — full protection, and `code-review` § Errand stop; `run-errand` lands no larger than its
-  recorded size.
+    - `run-errand` § Ship — full protection, and `code-review` § Errand stop; `run-errand` lands no larger than its
+      recorded size.
 
-- A full Errand's routes: a local read before the push, a hosted pass after the pull request opens, review off, and a
-  zero-pass accepted stop, with a pending review and a held pass owed at the acts that owe them. The review terms
-  come at the change gate.
+    - A full Errand's routes: a local read before the push, a hosted pass after the pull request opens, review off, and
+      a zero-pass accepted stop, with a pending review and a held pass owed at the acts that owe them. The review terms
+      come at the change gate.
 
-- A hand-resolved base merge follows Task 3.5.b; the early-exit checkpoint push stays under the push interlock; the
-  landing report gives the landing's measures.
+    - A hand-resolved base merge follows Task 3.5.b; the early-exit checkpoint push stays under the push interlock; the
+      landing report gives the landing's measures.
 
 ### `[ ]` **7.3 The review methods — D1.2, D1.8, D2.2, D2.3, D2.5, D2.6, D2.7, D2.13**
 
@@ -1387,13 +1503,16 @@ under 39,000 bytes.
 
 - _Goal:_ The exit criterion is shown on the unit's build through the two workflows, not only by scripted CLI runs.
 
-- Cite or rerun Task 6.6's scenarios and vehicle matrix on the exact build, and record that build.
+    - Cite or rerun Task 6.6's scenarios and vehicle matrix on the exact build, and record that build.
 
-- Run a clean singleton through the two workflows to its merge on a scratch project, resuming a session between the
-  publication approval and the push, and a partial Errand through `run-errand`; record the asks raised, the two clean
-  review decisions, release stops counted apart, the landing measures and each workflow's size.
+    - Run a clean singleton through the two workflows to its merge on a scratch project, resuming a session between the
+      publication approval and the push, and a partial Errand through `run-errand`; record the asks raised, the two
+      clean review decisions, release stops counted apart, the landing measures and each workflow's size.
 
-- Request `arc check segment` from the unit's checkout on its intended range, and record its result.
+    - Resume a singleton between the publication approval and the push after base removed content its reads covered:
+      the resumed push routes the difference to its read before it pushes.
+
+    - Request `arc check segment` from the unit's checkout on its intended range, and record its result.
 
 ## **Phase 8:** Verification
 
@@ -1412,7 +1531,8 @@ under 39,000 bytes.
 
 - `[ ]` A look with findings ends in one disposition ask, and no further review ask is raised through the fixes'
   reads except for a fix outside the findings' scope or grown past approval, a fix's read finding its finding
-  unresolved, a new finding, or a lost approved reader whose replacement is a complete hosted pass or a stop.
+  unresolved, a new finding, a lost approved reader whose replacement is a complete hosted pass or a stop, or a hosted
+  fix read whose delivery is ambiguous.
 
 - `[ ]` A lane whose last allowed pass met the bar ends with no ceiling ask, and under `incremental` routing the last
   allowed pass's ask also offers closing on the fixes' local reads.
