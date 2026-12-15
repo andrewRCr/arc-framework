@@ -54,7 +54,9 @@ _Mode:_ `slice` through Phase 3 — closes on a branch whole-suite run read end 
   helper's message, unless the caller asked for a time-limit result because the limit is what its test checks. A
   process that exited before the limit hands back that exit, even when its output stays open past the limit: at the
   limit the helper stops waiting and hands back the exit with the output read so far, so no helper waits past its
-  limit. The rule holds here and at every site Task 1.3.c moves.
+  limit. The rule holds here and at every site Task 1.3 moves, and each site's tests show it: its limit, an exit before
+  the limit, and, where the site reads the process's output, an exit whose output stays open past the limit each hand
+  back what this rule says.
 
 - _Note:_ This changes only what the sites hand back; `test-suite-contention-hardening` owns their limit values.
 
@@ -96,8 +98,8 @@ _Mode:_ `slice` through Phase 3 — closes on a branch whole-suite run read end 
         - Build `test-first` (one behavior at a time):
             - the ref writer's limit before `READY`, and after it, rejects with `TestTimeLimitError`
             - the projection writer does the same at its limit
-            - an exit before the limit settles as it would without one: a failed exit rejects with it, and a clean
-              one resolves as it does today
+            - an exit before the limit settles as it would without one, also when its output stays open past the
+              limit: a failed exit rejects with it, and a clean one resolves as it does today
             - a malformed report followed by the limit rejects `ready` and `result` with the parse failure
             - the projection writer's later requests reject with its first failure, not a later limit
 
@@ -109,9 +111,11 @@ _Mode:_ `slice` through Phase 3 — closes on a branch whole-suite run read end 
               an exit before the limit whose output stays open past it included
 
     - `[ ]` **1.3.c Sweep for the remaining limit sites**
-        - Every other test helper or fixture that kills a process on a timer or passes a `timeout` option; move each
-          onto the class and name the sites found in the completion note. An assertion that only mentions "timed out"
-          stays a failure.
+        - Every other test helper or fixture that kills a process on a timer or passes a `timeout` option and whose
+          limit reaches a test; move each onto the class and name the sites found in the completion note. A site that
+          handles its own limit stays, such as `selectIntegrationTempRoot` (`helpers/integration-temp-root.ts`), which
+          falls back to the system temporary directory while Vitest's configuration loads. An assertion that only
+          mentions "timed out" stays a failure.
         - An execa call with `reject: false` throws the class at its limit, in place of the exit code or raw result it
           returns or throws today: `helpers/focused-vitest-fixture.ts`, `helpers/ci-build-fixture.ts`,
           `helpers/test-cost-native-fixture.ts`, `fixtures/checks/hook-manager.ts`. An exit before the limit hands back
@@ -188,8 +192,9 @@ records before any workflow runs it.
     - An error belongs to the entry for its platform, file, kind and name whose `text` it contains, in its message or
       along its `cause` chain; an entry without `text` covers every error its test records. A failed task with no
       recorded error and no failed child counts as one error with an empty message.
-    - Build `test-first` (one behavior at a time), each beside a listed failure and each asserting the verdict and how
-      the case counts: a red error, a time-limit case, or a failure its entry covers:
+    - Build `test-first` (one behavior at a time), each beside a listed failure and each asserting the verdict, every
+      error's own outcome (red, covered by the named entry, or part of a time-limit case) and every entry's status
+      (matched, its case passed, unmatched, or gone):
         - a test's errors as a table: a first error that is a limit or ordinary; a later error that is absent,
           ordinary or a limit; and no entry, an entry without `text`, or one whose `text` covers neither error, either
           one alone, or both
@@ -200,7 +205,7 @@ records before any workflow runs it.
         - red: a missing last-attempt record, an unreadable one, a missing shard, and records disagreeing on `n`
         - red: an unlisted failure in an earlier attempt
         - green: a first error that is a limit nested in a `cause`, and one wrapped by `.resolves`
-        - green: two `text` entries on one test, covering its two errors
+        - green: two `text` entries on one test, covering its two errors, and two whose `text` both match one error
         - green and reported: each time-limit case, a hook's and one with no later error included; a listed case that
           passed; an unmatched entry; a gone entry
 
@@ -550,10 +555,11 @@ teardown hook at its time limit.
           `ci.yml`'s `Portability timing (windows-latest)` and `Portability timing (macos-latest)`.
 
     - `[ ]` **5.7.b Settle every red error and every shared-fix entry**
-        - Join suite errors and a file's later errors from the record under § 6's rules (§ 7); extend a fix whose
-          entry still matches its trace, else move the entry to `per-file`; apply § 2's one-more-run rule to a listed
-          case that timed out in its proving run; confirm no failed prepared-copy removal follows a time limit and no
-          prepared-copy teardown hook reaches its limit.
+        - Join suite errors and a file's later errors from the record under § 6's rules (§ 7); extend a fix whose entry
+          still matches its trace, else move the entry to `per-file`; apply § 2's one-more-run rule, read as
+          `notes-ci-cross-platform-hardening.md` § Fix evidence step 4 reads it, to a listed case that timed out in its
+          proving run; confirm no failed prepared-copy removal follows a time limit and no prepared-copy teardown hook
+          reaches its limit.
         - For each file that creates or removes a prepared copy in a hook, read every error its tasks record in the
           landing records, not only the summary: a hook time limit at any position counts, one after a listed ordinary
           error included. A test's hook limit is told apart by the hook's line in the stack its shard's JSON report
