@@ -19,7 +19,9 @@ _Mode:_ `slice` through Phase 3 — closes on a branch whole-suite run read end 
 - _Note:_ `closeVitestController` logs a close error and sets the exit code without keeping it,
   `checkVitestUnitLaunchFloor` runs before the close, and `executeVitestSelection`'s `afterClose` runs inside the
   artifact lease, which `withTestArtifactOwnership` holds inside the admission. The write therefore wraps the whole of
-  `runLocalVitestTier`, discovery included.
+  `runLocalVitestTier`, discovery included. A `finally` that throws replaces the error in flight
+  (`withRenewableLease`'s release, `executeVitestSelection`'s close), so the runner records each error where it is
+  thrown, before such a `finally` runs.
 
     - Read and unset `ARC_PORTABILITY_RECORD` in the runner `test:full` starts (`run-local-test-tier.ts` through
       `runLocalVitestTier`, `src/lib/local-vitest-runner.ts`) before Vitest starts; keep everything it logs today.
@@ -41,8 +43,9 @@ _Mode:_ `slice` through Phase 3 — closes on a branch whole-suite run read end 
           own task
         - a file-level `afterAll` error beside a file-level `afterEach` error, the latter held on its test
         - an import failure, and an unhandled rejection
-        - a runner diagnostic, a close error, and a thrown run
+        - a runner diagnostic, a close error, a thrown run, and a discovery failure before `executeVitestSelection`
         - a passing run whose lease release fails still writes a record holding that error
+        - a thrown run whose close also throws, and a thrown run whose lease release also fails, each record both errors
         - a nested run a fixture test starts leaves no record
 
 ### `[ ]` **1.2 Hand back `TestTimeLimitError` from the process helpers — D9**
@@ -54,12 +57,13 @@ _Mode:_ `slice` through Phase 3 — closes on a branch whole-suite run read end 
 
     - `[ ]` **1.2.a Add `TestTimeLimitError` and move `runCli` and `runScript` onto it**
         - New class in `__tests__/helpers/` that sets `name` to `TestTimeLimitError`, the name the record keeps and
-          the check (Task 2.3) matches; every promise a helper returns rejects with the first terminal reason: a
-          failure the process showed before the limit (an exit, a malformed report), otherwise the limit.
-        - Sites: `runCli` (`helpers/run-cli.ts`), `runScript` (`helpers/run-script.ts`).
+          the check (Task 2.3) matches.
+        - Sites: `runCli` (`helpers/run-cli.ts`), `runScript` (`helpers/run-script.ts`). They return the exit result
+          as today; at their limit they reject with the class, unless the process exited first: an exit before the
+          limit, with output still held open past it, returns that exit.
         - Build `test-first` (one behavior at a time):
             - each site rejects with `TestTimeLimitError` at its limit, keeping its message, with `name` set
-            - a malformed report followed by the limit rejects with the malformed report
+            - an exit before the limit whose output stays open past it returns that exit
 
     - `[ ]` **1.2.b Move the E2E helpers onto it**
         - In `e2e/helpers.ts`, `runArc`, `runArcNoTty`, `runArcWithStdoutPipe` and `runArcAnchoredSequence` turn their
@@ -76,18 +80,23 @@ _Mode:_ `slice` through Phase 3 — closes on a branch whole-suite run read end 
 ### `[ ]` **1.3 Hand back `TestTimeLimitError` from the store writers and the controller fixture — D9**
 
 - _Goal:_ The store writers and the controller fixture report their own limit as `TestTimeLimitError`, and no other
-  helper that kills a process on a timer still returns a plain error or a result for its limit.
+  helper that kills a process on a timer still returns a plain error or a result for its limit, unless its caller
+  asked for a time-limit result.
 
-- _Note:_ `startRefWriter` can drop an earlier error when its own limit fires; the first terminal reason wins here
-  too.
+- _Note:_ `startRefWriter` reports its limit and drops a parse failure it already holds, and the projection writer's
+  limit overwrites its first failure; the first terminal reason wins here.
 
     - `[ ]` **1.3.a Move the ref and projection writers onto it**
         - The ref writer (`helpers/store/ref-process.ts`), whose `ready` rejects with "Writer exited" after its limit
           today, including its limit before `READY`; the projection writer (`helpers/store/projection-process.ts`).
+        - Every promise a writer returns rejects with its first terminal reason: a failure the process showed before
+          the limit (an exit, a malformed report), otherwise the limit.
         - Build `test-first` (one behavior at a time):
             - the ref writer's limit before `READY`, and after it, rejects with `TestTimeLimitError`
             - the projection writer does the same at its limit
             - an exit before the limit still rejects with the exit
+            - a malformed report followed by the limit rejects `ready` and `result` with the parse failure
+            - the projection writer's later requests reject with its first failure, not a later limit
 
     - `[ ]` **1.3.b Move `runVitestControllerFixture` onto it**
         - `helpers/vitest-controller-fixture.ts` turns its `execFile` limit into exit code 1 today; it throws instead
@@ -96,9 +105,18 @@ _Mode:_ `slice` through Phase 3 — closes on a branch whole-suite run read end 
             - a killed child rejects with `TestTimeLimitError`, and a child's own exit still returns its code
 
     - `[ ]` **1.3.c Sweep for the remaining limit sites**
-        - Every other test helper that kills a process on a timer or passes a `timeout` option; move each onto the
-          class and name the sites found in the completion note. An assertion that only mentions "timed out" stays a
-          failure.
+        - Every other test helper or fixture that kills a process on a timer or passes a `timeout` option; move each
+          onto the class and name the sites found in the completion note. An assertion that only mentions "timed out"
+          stays a failure.
+        - An execa call with `reject: false` throws the class when its result reports `timedOut`, in place of the exit
+          code or raw result it returns or throws today: `helpers/focused-vitest-fixture.ts`,
+          `helpers/ci-build-fixture.ts`, `helpers/test-cost-native-fixture.ts`, `fixtures/checks/hook-manager.ts`.
+        - `runGateChild` (`helpers/gate-qualification/run.ts`) keeps returning its sample to the stalled-controller
+          trial in `gate-qualification.test.ts`, which checks `processExit.timedOut`: that trial asks for the
+          time-limit result.
+        - Build `test-first` (one behavior at a time):
+            - an execa site's limit throws `TestTimeLimitError`, told apart from an ordinary nonzero exit and from a
+              launch failure
 
 ## **Phase 2:** The known-failures list and the check
 
@@ -115,7 +133,8 @@ records before any workflow runs it.
       `text`); `text` is required for a capture's entry and every `suite` or `file` entry, and entries sharing a
       task differ in `text`, each then required.
     - Parse and validate in a module under `src/lib/` that the check reuses; the unit test reads the repository's
-      file. Confirm with `npm pack --dry-run` that the file stays out of the package.
+      file. Confirm with `npm pack --dry-run --json --workspace @arc-framework/cli` that the file stays out of the
+      package.
     - `cause` accepts `per-file`, an eight-hex capture ID, and, while this unit is open, the nine shared-fix slugs
       of spec § 6.
     - _Retired in:_ Phase 5
@@ -137,15 +156,18 @@ records before any workflow runs it.
       `Measure full portability` shard jobs.
     - Reads the list at the run's head; run from another commit, it applies that commit's rule and its summary names
       both commits and calls the result a replay.
-    - Green, red, and a refusal or no result exit with three distinct statuses, so a workflow job fails only on red
-      or on a refusal.
+    - Each shard's record comes from that shard job's last attempt; the timing jobs' archives are not shards.
+    - Green, red, and a refusal or no result exit with three distinct statuses; the workflow job fails on either
+      nonzero status, since its shards have all finished when it runs.
     - Build `test-first` (one behavior at a time), over a fake port:
         - a run that is not a whole-suite run is refused, a `ci.yml` dispatch without the whole-suite pair included
         - the list is read at the run's head, not the checkout's
         - unfinished shard jobs give no result
         - the attempt read before and after the other reads, and read again when it changed
-        - per platform, the last attempt's records agree on `n` and cover shards 1 to `n`; a platform with no record,
-          a missing shard and disagreeing `n` are each red
+        - per platform, each shard's last-attempt record, timing archives left out, agree on `n` and cover shards 1 to
+          `n`; a platform with no record, a missing shard and disagreeing `n` are each red
+        - after a rerun of failed jobs, the shards not rerun are read from their earlier attempt; a rerun shard whose
+          last attempt has no record is red; a retry of the check job alone reads the same records
         - an earlier attempt's records are read; an earlier attempt whose archive holds no record is red, and one with
           no archive is not required
         - a replay names both commits
@@ -164,6 +186,7 @@ records before any workflow runs it.
         - red: an unlisted test error; a failed test with no recorded error; an `afterAll` failing with no recorded
           error after its tests pass
         - red: a listed test whose error lacks the entry's `text`
+        - red: a listed test whose `text` covers its first error but not a later one
         - red: a suite error, and a file error, with no entry
         - red: a listed name two collected tests in one file share, named in the summary
         - red: an unhandled error, and a runner error, a passing run's failed lease release included
@@ -171,6 +194,7 @@ records before any workflow runs it.
         - red: an unlisted failure in an earlier attempt
         - green: a failure whose first error is a limit, including one nested in a `cause` and one wrapped by
           `.resolves`
+        - green: two `text` entries on one test, covering its two errors
         - green and reported: each time-limit case, a hook's and one with no later error included; a listed case that
           passed; an unmatched entry; a gone entry
 
@@ -219,10 +243,12 @@ shard, and its check job reads them against the first list and posts the summary
           `contents: read`, and runs the check on its own run with the job's token passed to `gh`; the two timing jobs
           keep their result and have no list.
         - _Note:_ The job reads its own run while the run is still in progress, which assumes the artifacts list and
-          `gh run download` serve an in-progress run's archives; Task 3.6's run exercises it.
+          `gh run download` serve an in-progress run's archives; Task 3.5's run exercises it.
 
     - `[ ]` **3.1.c Add the check job to `ci.yml`'s measurement path**
-        - Follows `measure-full-portability` when `run_full_portability_pair` is set, outside `ci_ok`.
+        - Follows `measure-full-portability` under that job's own condition, so a dispatch that also sets
+          `portability_timing_only` runs no check; outside `ci_ok`. The contract test pins a dispatch setting both
+          inputs.
 
 ### `[ ]` **3.2 Read shard archives by file name in `portability-verdict` — D9**
 
@@ -237,55 +263,54 @@ shard, and its check job reads them against the first list and posts the summary
         - a platform whose latest attempt has a shard archive without its report leaves every case on that platform
           unattributed with that reason, read beside a healthy shard and an earlier attempt's report
 
-### `[ ]` **3.3 Give each listed test a name of its own — D9**
-
-- _Goal:_ No two tests in a file the first list names share a full name, so each entry names one test.
-
-    - `rename-reference-sweep`'s "rewrites the registered spec basename-bound identity H1" (four) and "…tasks…" (two),
-      and `view/artifact`'s "bare view selects the furthest present artifact" (four), plus any other shared name the
-      first list's build finds in a listed file. These are `it.each` titles with no placeholder that tells their rows
-      apart; each gains one.
-
-### `[ ]` **3.4 Build the first list from the three latest nightlies — D9**
+### `[ ]` **3.3 Build the first list from the three latest nightlies — D9**
 
 - _Goal:_ The committed list holds every Windows and macOS failure other than a time limit that § 7's rule selects,
-  each under the cause § 6's trace rules select, so the check reads `main`'s known failures from the first night.
+  each under the cause § 6's trace rules select and each test under a name of its own in its file, so the check reads
+  `main`'s known failures from the first night.
 
 - **Additional Context:** `notes-ci-cross-platform-hardening.md` § Building the first list
 
-    - `[ ]` **3.4.a Select the cases**
+    - `[ ]` **3.3.a Select the cases**
         - A one-off build, not kept, reads the JSON reports of the three complete nightlies before the list's commit,
           and applies § 7's selection and its reading of a time limit in those reports; an ambiguous one is read
           against its source.
 
-    - `[ ]` **3.4.b Assign each entry its cause**
+    - `[ ]` **3.3.b Give each listed test a name of its own**
+        - Each group of same-named tests in a file with at least one listed occurrence is renamed; a group whose
+          occurrences all pass keeps its name. In the latest nightlies these are `rename-reference-sweep`'s
+          "rewrites the registered spec basename-bound identity H1" (four) and "…tasks…" (two), and
+          `view/artifact`'s "bare view selects the furthest present artifact" (four): `it.each` titles with no
+          placeholder that tells their rows apart, each of which gains one.
+
+    - `[ ]` **3.3.c Assign each entry its cause**
         - § 6's trace rules, else `per-file`; the listed captures under their IDs with `text`; the failures outside
           any test (`pre-push.e2e`'s hook, `install-script-policy`'s setup, `build-config`'s launch block) as `suite`
           or `file` entries with `text`.
-        - A test Task 3.3 renamed takes its new name; the old reports list its occurrences in file order, which maps
-          each to its row.
+        - A test Task 3.3.b renamed takes its new name; the old reports list its occurrences in file order, which
+          maps each to its row.
 
-    - `[ ]` **3.4.c Write and validate the list**
+    - `[ ]` **3.3.d Write and validate the list**
         - Write it through Task 2.1's validator and run its unit test. No nightly before this unit lands carries a
-          record, so the list's first read through the check is the branch run in Task 3.6.
+          record, so the list's first read through the check is the branch run in Task 3.5.
 
-### `[ ]` **3.5 Record what a nightly's result means — D9**
+### `[ ]` **3.4 Record what a nightly's result means — D9**
 
 - _Goal:_ A reader of the rules or the ADRs learns that a nightly's conclusion says whether its commit has a
   non-timeout failure the list does not hold, or a failing timing suite, or could not reach a verdict.
 
 - **Additional Context:** `strategy-adr-methodology.md`, for the ADR
 
-    - `[ ]` **3.5.a Change `DEV-RULES.PROJECT` § Test execution's sentence**
+    - `[ ]` **3.4.a Change `DEV-RULES.PROJECT` § Test execution's sentence**
         - The sentence saying each completed `Full portability` run's conclusion records whether its commit passes
           (spec § 11).
         - _Note:_ The rule files' owner makes the change, as the agents directory's `arc-framework/IN-FORCE.md`
           names it when the build reaches it.
 
-    - `[ ]` **3.5.b Write the ADR for D9**
+    - `[ ]` **3.4.b Write the ADR for D9**
         - A new ADR: known platform failures are listed, and the nightly's result reads the list.
 
-### `[ ]` **3.6 Read a branch whole-suite run end to end** — validate exit criterion at segment scope
+### `[ ]` **3.5 Read a branch whole-suite run end to end** — validate exit criterion at segment scope
 
 - _Goal:_ A whole-suite pair run at the branch head shows the record, the check job and the first list working
   together on hosted Windows and macOS.
@@ -366,9 +391,11 @@ landing run.
 - **Additional Context:** `notes-ci-cross-platform-hardening.md` § Fix evidence
 
     - `[ ]` **4.5.a Sweep and batch**
-        - Every first-list file that writes a fake (an extensionless script made executable, by `chmod` or by a
-          `mode` on write) or joins a launched process's `PATH` with `:`; cut into batches by test area, each its own
-          commit with its entry removals.
+        - Every first-list file, and every helper or fixture module a first-list file imports, that writes a fake (an
+          extensionless script made executable, by `chmod` or by a `mode` on write) or joins a launched process's
+          `PATH` with `:`. Among them is `fixtures/review-fan-out-harness.ts`, which puts `productionHostBin` on `PATH`
+          with `:` around delivery admission. Cut into batches by test area, each its own commit with its entry
+          removals.
 
     - `[ ]` **4.5.b Review-area files**
         - The 18 "could not resolve exact change-request authority" cases start here and are read again once the
@@ -392,8 +419,8 @@ teardown hook at its time limit.
 
 ### `[ ]` **5.1 Fix `real-program`**
 
-- _Goal:_ `one-shot-script-entrypoints`, `root-test-forwarding`, `install-script-policy` and `review-gate-packaging`
-  start their real programs on Windows, and their entries leave the list.
+- _Goal:_ `one-shot-script-entrypoints`, `root-test-forwarding`, `install-script-policy`, `review-gate-packaging` and
+  `integration/validate-links.test.ts` start their real programs on Windows, and their entries leave the list.
 
 - **Additional Context:** `notes-ci-cross-platform-hardening.md` § Fix evidence
 
@@ -441,7 +468,10 @@ teardown hook at its time limit.
 
     - On Windows, place in that directory what the linked programs need to load (Git's `msys-*.dll` on the desktop's
       layout); it still returns one directory, which `pre-commit-installed-validators.test.ts` links `arc` into.
-    - Confirm each linked program on the hosted image.
+    - Its own test, `integration/restricted-git-path.test.ts`, which skips Windows today, confirms each linked program
+      on the hosted image.
+    - Build `test-first` (one behavior at a time):
+        - on every platform, each program the helper links starts with only the returned directory on `PATH`
 
 ### `[ ]` **5.5 Fix `unreadable-acl` — D4**
 
@@ -478,17 +508,22 @@ teardown hook at its time limit.
           `r+`, truncate it and write.
 
     - `[ ]` **5.6.b Diagnose and fix the failed removals**
-        - From one failing case on Windows (`check-runner-execution` fails this way each night), find why
-          `removeGitBackedDir` (`__tests__/helpers/temp-repo.ts`) exhausts its attempts after a time limit, and fix
-          it at the helper.
+        - From a prepared copy's removal that fails after a time limit on Windows (`errand.e2e` and
+          `integration/candidate-lineage.test.ts` each had eight on 12-10), find why `removeGitBackedDir`
+          (`__tests__/helpers/temp-repo.ts`) exhausts its attempts, and fix it at the helper.
+        - `check-runner-execution` fails differently under the same slug: its first error is the removal of its own
+          `arc-increment-declared-*` root while its execution session is still open. It is traced on its own.
         - _Note:_ A grandchild process left running in the copy was the desktop probe's suspect, and it removed the
           copy cleanly; the diagnosis is open.
 
     - `[ ]` **5.6.c Report every root's failed removal**
-        - A teardown removing several roots waits for every removal and reports every failure, replacing the
-          `Promise.all` teardowns in `delivery-position-suite` (its `afterAll` and `afterEach`) and `errand.e2e`.
+        - A teardown removing several roots, where one can be a prepared copy, waits for every removal and throws one
+          error whose message or `cause` chain, which the record keeps, carries every failure. Sites:
+          `removeGitBackedDirs` (`helpers/temp-repo.ts`), which throws only the first failure, and the `Promise.all`
+          teardowns in `delivery-position-suite` (its `afterAll` and `afterEach`), `candidate-lineage-suite`,
+          `prepared-repository.test.ts`, `command-input-no-input.e2e` and `errand.e2e`, plus any the sweep finds.
         - Build `test-first` (one behavior at a time):
-            - a teardown whose second root's removal fails reports that failure
+            - two roots' removals fail, the prepared copy's second, and the thrown error carries both failures
 
 ### `[ ]` **5.7 Land the whole-suite run at the head — D1**
 
@@ -507,6 +542,10 @@ teardown hook at its time limit.
           entry still matches its trace, else move the entry to `per-file`; apply § 2's one-more-run rule to a listed
           case that timed out in its proving run; confirm no failed prepared-copy removal follows a time limit and no
           prepared-copy teardown hook reaches its limit.
+        - A hook time limit on a test, in a file that creates or removes a prepared copy in a hook, is told apart by
+          the hook's line in the stack its shard's JSON report prints; a suite's or file's hook, which that report
+          does not hold, is read against its source, and one that cannot be told apart holds the landing as a
+          teardown limit.
         - Remove the shared-fix slugs from the list's accepted causes, retiring Task 2.1's allowance.
 
     - `[ ]` **5.7.c Run again at the new head**
@@ -516,6 +555,10 @@ teardown hook at its time limit.
 ### `[ ]` **5.8 Read the landing run** — validate exit criterion at segment scope
 
 - _Goal:_ The landing run's ID, head and check summary show the exit criterion met at the pull request's head.
+
+- _Note:_ A later change to code, tests, workflows or the list, such as a review fix or a base merge, takes a new run
+  at the head that merges, read before the merge is authorized; see `notes-ci-cross-platform-hardening.md` § Landing
+  run.
 
 ## **Phase 6:** Verification
 
