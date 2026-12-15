@@ -150,6 +150,9 @@ _Editable in place until activation, then frozen; changes after that append: `Am
 - **An answer kept across commands.** No persisted cache, no index kept between commands, and nothing in module state.
   A later persisted index validated against the store's tips is what holds the bar past the size this design reaches;
   this design leaves it three seams (§ 2.1) and prepays nothing for it.
+
+  Amended 2026-12-15 — the index reaches only the commands' reads; at 2,000 units the state pull's own work misses 2 s
+  by itself and goes to `state-pull-scaling` (A3) — session start's measured miss at 2,000 units.
 - **Cost that grows with live units.** Both fixtures hold the same live state, so the check does not exercise a command
   whose answer is every live unit (`arc status --project`) as live units grow. Until a persisted index sets its own
   measure, the project's live-unit count is watched at each inbox drain, against a precautionary threshold of about 250
@@ -1021,8 +1024,9 @@ start's report scope with the supplied checkout observation; the pull's skip; th
   loops. No new concept, but about 120 separate operations remain in session start, each with its own listing, reader
   and decode, and nothing stops the next probe adding another.
 - **C. A persisted index kept across commands (later work).** A local index keyed by ref tips and checked on read is
-  what holds the bar past the size A and D reach. It is not designed here; this design leaves it seams and prepays
-  nothing.
+  what holds the commands' reads within the bar past the size A and D reach. It does not reach the state pull's own
+  work, which misses 2 s by itself at 2,000 units (A3). It is not designed here; this design leaves it seams and
+  prepays nothing.
 - **D. Reads sized by need (taken with A).** A makes a command's starts independent of the store's size but still
   decodes every unit once; D keeps repeated work off units the command does not need. It does not make cost independent
   of size, which only C does.
@@ -1189,3 +1193,5 @@ the bounds table's rows are keyed in code, and the fixture builder's internal sh
   its miss of Linux's 750 ms. _Supersedes:_ § 1.6 ¶1. _Trigger:_ door. _Work:_ 6.R. _Revalidated:_ pending → 6.6.
 - **A2** — 2026-12-14 — design: once former names come from the registry, only handoff's history read pulls inside a
   session. _Supersedes:_ § 2.3, its bound paths. _Trigger:_ 3.5 must-stop. _Work:_ 3.5.R. _Revalidated:_ 3.6.
+- **A3** — 2026-12-15 — design: the state pull's own work misses 2 s at 2,000 units and goes to `state-pull-scaling`.
+  _Supersedes:_ § Non-Goals ¶1. _Trigger:_ 6.3.c must-stop. _Work:_ none. _Revalidated:_ pending → 6.6.
