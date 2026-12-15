@@ -241,7 +241,7 @@ Each shared fix proves itself and settles its entries in the change that carries
   phase close's named-file dispatch, and the phase report says so. Start it after Phase 4's phase-close dispatch and
   the proving dispatches finish. Start verification's own `ci.yml` dispatch, with no diagnostic input, after the
   landing run completes; the later dispatch on a ref cancels the earlier.
-- **What it shows.** It is a measurement run and attests nothing for verification. Hosted runners run elevated, so it
+- **What it shows.** It is a measurement run, not the CI run verification attests on. Hosted runners run elevated, so it
   confirms `unreadable-acl`'s denial there (spec § 10). A shard cut off at its 150-minute cap writes no record: the
   check is red for the missing shard, and the shard is no evidence that a case hung (spec § 9).
 - **Its timing jobs** are `ci.yml`'s `Portability timing` pair, not `full-portability.yml`'s `Full portability timing`
