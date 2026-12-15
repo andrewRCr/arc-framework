@@ -1,4 +1,4 @@
-/** Recoverable full-protection ordinary-Errand leave composition. */
+/** recoverable full-protection ordinary-Errand leave composition */
 
 import { caughtErrorMessage as errorMessage, writeDebugErrorStack } from "../errors.js";
 import {
@@ -40,7 +40,7 @@ export interface LeaveOrdinaryErrandOptions {
   dependencies: LeaveOrdinaryErrandDependencies;
 }
 
-/** Persist an exact ordinary-Errand tail, then close only its exact local occupancy. */
+/** persist an exact ordinary-Errand tail, then close only its exact local occupancy */
 export async function leaveOrdinaryErrand(
   options: LeaveOrdinaryErrandOptions,
 ): Promise<TerminalOperationOutcome> {

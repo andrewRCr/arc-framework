@@ -1,4 +1,4 @@
-/** Public result contract shared by Errand open, materialize, and link. */
+/** public result contract shared by Errand open, materialize, and link */
 
 import { z } from "zod";
 
@@ -74,7 +74,7 @@ export const ErrandOperationResultSchema = z.discriminatedUnion("outcome", [
 export type ErrandOperation = z.infer<typeof ErrandOperationSchema>;
 export type ErrandOperationResult = z.infer<typeof ErrandOperationResultSchema>;
 
-/** Validate one final Errand operation result at its producer boundary. */
+/** validate one final Errand operation result at its producer boundary */
 export function createErrandOperationResult(
   value: z.input<typeof ErrandOperationResultSchema>,
 ): ErrandOperationResult {

@@ -1,4 +1,4 @@
-/** Identity, lifecycle, and derived-occupancy composition for ordinary Errand abandonment. */
+/** identity, lifecycle, and derived-occupancy composition for ordinary Errand abandonment */
 import { caughtErrorMessage as errorMessage, writeDebugErrorStack } from "../errors.js";
 import { describeErrandBranchOccupant, findErrandBranchOccupant } from "./branch-occupancy.js";
 import { readRuntimeErrand, transitionRuntimeErrand, type ErrandRuntimeStorageOptions } from "../store/errand-runtime-transactions.js";
@@ -43,7 +43,7 @@ export interface AbandonOrdinaryErrandRuntimeOptions extends ErrandRuntimeStorag
   ) => Promise<AbandonStepResult>;
 }
 
-/** Abandon one exact ordinary identity and its marker-derived local occupancy. */
+/** abandon one exact ordinary identity and its marker-derived local occupancy */
 export async function abandonOrdinaryErrandAtRuntime(
   options: AbandonOrdinaryErrandRuntimeOptions,
 ): ReturnType<typeof abandonOrdinaryErrand> {
@@ -162,7 +162,7 @@ async function cleanupOccupancy(
   return settled.kind === "error" ? settled : { kind: settled.kind };
 }
 
-/** Work-unit ref set using its own mutex, exact heads, and retiring-head preservation container. */
+/** work-unit ref set using its own mutex, exact heads, and retiring-head preservation container */
 export interface WorkItemZeroDeltaBranch {
   branch: string;
   localHead: string | null;
@@ -175,7 +175,7 @@ export interface WorkItemZeroDeltaBranch {
 
 type ZeroDeltaBranchResult = AbandonBranchCleanupResult & { independentWork?: true };
 
-/** Reap admitted zero-delta refs after leaving their clean holders under the owner's lock. */
+/** reap admitted zero-delta refs after leaving their clean holders under the owner's lock */
 export async function reapZeroDeltaBranch(
   exec: GitExec,
   execInput: GitExecInput,
@@ -240,7 +240,7 @@ async function deleteWorkItemZeroDeltaRefs(execInput: GitExecInput, cwd: string,
   await execInput(["update-ref", "--stdin"], commands.join("\n"), { cwd });
 }
 
-/** Retain the branch result even when releasing its checkout locks fails afterward. */
+/** retain the branch result even when releasing its checkout locks fails afterward */
 export async function settleAbandonBranchLease(
   action: () => Promise<AbandonBranchCleanupResult>,
   release: () => Promise<void>,
@@ -259,7 +259,7 @@ export async function settleAbandonBranchLease(
   return result;
 }
 
-/** Atomically verify an unoccupied base ref while deleting the exact local Errand branch. */
+/** atomically verify an unoccupied base ref while deleting the exact local Errand branch */
 export async function deleteAbandonedBranchAtExactBase(
   execInput: GitExecInput,
   cwd: string,
@@ -290,7 +290,7 @@ function primaryPath(frame: DerivedLocusFrame): string | null {
   return frame.roster.find((row) => row.checkout.primary)?.checkout.path ?? null;
 }
 
-/** Prove that the exact local branch generation is retained by base or its freshly fetched remote. */
+/** prove that the exact local branch generation is retained by base or its freshly fetched remote */
 export async function proveOrdinaryErrandAbandonmentPreservation(
   exec: GitExec,
   base: string,

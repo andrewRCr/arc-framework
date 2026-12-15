@@ -1,4 +1,4 @@
-/** Transient identity indexes projected from the orphan state ref. */
+/** transient identity indexes projected from the orphan state ref */
 
 import { errandsRef } from "./ref-tree.js";
 import type { TransientIdentityRecord } from "./identity-record.js";
@@ -14,7 +14,7 @@ import { PASSIVE_REMOTE_INTERACTION } from "../git/remote-ref-reader.js";
 import { gitFailureText, isGitProcessError } from "../git/process-error.js";
 import type { TransientWorktreeSubject } from "../git/worktree-marker.js";
 
-/** Exact branch indexes for transient in-flight classification and marker-generation joins. */
+/** exact branch indexes for transient in-flight classification and marker-generation joins */
 export interface TransientInFlightIndexes {
   slugByBranch: Map<string, string>;
   expectedByBranch: Map<string, TransientWorktreeSubject>;
@@ -23,9 +23,9 @@ export interface TransientInFlightIndexes {
 }
 
 /**
- * Exact outcome of one identity-index read.
+ * exact outcome of one identity-index read.
  *
- * Only `absent` and a diagnostic-free `complete` establish the identity's whole
+ * only `absent` and a diagnostic-free `complete` establish the identity's whole
  * claim set — the state a caller needs before treating a branch the indexes omit
  * as carrying no transient claim. `error` establishes nothing, and a `complete`
  * read that dropped entries reports them rather than presenting a partial index
@@ -41,14 +41,14 @@ export type TransientInFlightRead =
   | { kind: "error"; stage: "cleanup" | "fetch" | "tip" | "tree"; message: string };
 
 /**
- * Project a read into usable indexes plus whether they establish the whole claim set.
+ * project a read into usable indexes plus whether they establish the whole claim set.
  *
- * Every consumer degrades the same way — derive over what was readable — but none may
- * treat a branch the indexes omit as claim-free unless `complete` holds. Callers reach
+ * every consumer degrades the same way — derive over what was readable — but none may
+ * treat a branch the indexes omit as claim-free unless `complete` holds. callers reach
  * the indexes through this projection so the unreadable arm cannot be skipped silently.
  *
- * @param read - Outcome of {@link readTransientInFlightIndexes}
- * @returns Indexes to derive over, whether absence is established, and any degradation notice
+ * @param read - outcome of {@link readTransientInFlightIndexes}
+ * @returns indexes to derive over, whether absence is established, and any degradation notice
  */
 export function projectTransientInFlightRead(read: TransientInFlightRead): {
   indexes: TransientInFlightIndexes;
@@ -74,7 +74,7 @@ export function projectTransientInFlightRead(read: TransientInFlightRead): {
   };
 }
 
-/** Indexes carrying no claims — the basis a caller degrades onto after an unreadable identity. */
+/** indexes carrying no claims — the basis a caller degrades onto after an unreadable identity */
 export function emptyTransientInFlightIndexes(): TransientInFlightIndexes {
   return {
     slugByBranch: new Map(),
@@ -85,31 +85,31 @@ export function emptyTransientInFlightIndexes(): TransientInFlightIndexes {
 }
 
 /**
- * Read the identity's transient records into branch and slug indexes.
+ * read the identity's transient records into branch and slug indexes
  *
- * @param io - Injected read seam (`exec`) and the identity, which may be `null`.
- * @returns Clean absence, an unreadable identity, or the indexes plus any dropped entries.
+ * @param io - injected read seam (`exec`) and the identity, which may be `null`
+ * @returns clean absence, an unreadable identity, or the indexes plus any dropped entries
  */
 export async function readTransientInFlightIndexes(
   io: { exec: GitExec; identity: string | null },
 ): Promise<TransientInFlightRead> {
-  // No identity resolves no claims by definition — an established absence, not an
-  // unreadable one, so it stays distinct from a failed read of a real identity.
+  // no identity resolves no claims by definition — an established absence, not an
+  // unreadable one, so it stays distinct from a failed read of a real identity
   if (io.identity === null) return { kind: "absent", indexes: emptyTransientInFlightIndexes() };
   const snapshot = await readTransientIdentitySnapshot({ exec: io.exec, identity: io.identity });
   return projectTransientSnapshot(snapshot);
 }
 
 /**
- * Read discovery indexes from an isolated fetched identity snapshot.
+ * read discovery indexes from an isolated fetched identity snapshot.
  *
- * The configured local identity ref is never updated. An absent remote ref falls
+ * the configured local identity ref is never updated. an absent remote ref falls
  * back to the local read so unborn identities retain their established behavior.
- * With a timeout, the fetch runs without prompts and a remote that has not answered
+ * with a timeout, the fetch runs without prompts and a remote that has not answered
  * when it expires counts as unreachable, falling back to the local read too.
  *
- * @param io - Injected Git boundary, identity, configured remote, and optional fetch timeout.
- * @returns Remote-backed indexes, local absence, or a typed operational failure.
+ * @param io - injected Git boundary, identity, configured remote, and optional fetch timeout
+ * @returns remote-backed indexes, local absence, or a typed operational failure
  */
 export async function readFetchedTransientInFlightIndexes(
   io: { exec: GitExec; identity: string | null; remote: string; timeoutMs?: number },

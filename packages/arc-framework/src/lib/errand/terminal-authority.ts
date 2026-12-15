@@ -1,4 +1,4 @@
-/** Subject-scoped authority for Errand terminal operations. */
+/** subject-scoped authority for Errand terminal operations */
 
 import type { Store } from "../store/contract.js";
 import { readStoreTerminalBasis } from "./store-terminal-basis.js";
@@ -43,7 +43,7 @@ export interface AuthorizeErrandTerminalOptions {
   readonly retryArguments?: readonly string[];
 }
 
-/** Authorize legacy callers synchronously and selected-store callers with exact record proof. */
+/** authorize legacy callers synchronously and selected-store callers with exact record proof */
 export function authorizeErrandTerminal(options: AuthorizeErrandTerminalOptions & { store: Store }): Promise<ErrandTerminalAuthority>;
 export function authorizeErrandTerminal(options: AuthorizeErrandTerminalOptions & { store?: undefined }): ErrandTerminalAuthority;
 export function authorizeErrandTerminal(options: AuthorizeErrandTerminalOptions & { store?: Store }): ErrandTerminalAuthority | Promise<ErrandTerminalAuthority>;

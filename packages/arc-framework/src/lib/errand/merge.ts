@@ -1,13 +1,13 @@
 /**
- * The per-slug tree-merge for the errand orphan state-ref and the push that
+ * the per-slug tree-merge for the errand orphan state-ref and the push that
  * reconciles around a concurrent remote.
  *
- * The ref holds independent per-slug blobs, so two machines that each create an
- * errand diverge cleanly. The merge compares each blob against the common
- * ancestor, retaining independent updates and deletions. Byte-identical changes
+ * the ref holds independent per-slug blobs, so two machines that each create an
+ * errand diverge cleanly. the merge compares each blob against the common
+ * ancestor, retaining independent updates and deletions. byte-identical changes
  * are idempotent; divergent changes to the same slug are surfaced as collisions.
  *
- * Unlike `git notes merge`, an orphan state-ref inherits no built-in union, so
+ * unlike `git notes merge`, an orphan state-ref inherits no built-in union, so
  * the reconcile is realized explicitly: on a non-fast-forward push, fetch the
  * remote into a temp ref, merge the trees, commit the result onto *both* tips
  * (so the follow-up push fast-forwards), and retry.
@@ -34,23 +34,23 @@ import { isGitObjectId } from "../git/object-id.js";
 import { reconcileIdentityObjects } from "./identity-object-reconcile.js";
 import { storeImportedHere, StoreImportedError } from "../store/store-imported.js";
 
-/** The temp tracking ref a remote errand ref is fetched into before merging. */
+/** the temp tracking ref a remote errand ref is fetched into before merging */
 export function incomingErrandRef(ref: string): string {
   return `${ref}__incoming`;
 }
 
-/** Outcome of {@link mergeErrandTrees}: a unioned tree, or a same-slug collision. */
+/** outcome of {@link mergeErrandTrees}: a unioned tree, or a same-slug collision */
 export type ErrandTreeMerge =
   | { kind: "merged"; entries: Map<string, string> }
   | { kind: "collision"; slugs: string[] };
 
 /**
- * Reconcile per-slug trees against their common-history entries.
+ * reconcile per-slug trees against their common-history entries
  *
- * @param local - Tip-pinned local slug to blob-OID entries.
- * @param remote - Tip-pinned remote slug to blob-OID entries.
- * @param base - Common-history entries, or an empty map for unrelated histories.
- * @returns Independent changes, or sorted slugs changed divergently on both sides.
+ * @param local - tip-pinned local slug to blob-OID entries
+ * @param remote - tip-pinned remote slug to blob-OID entries
+ * @param base - common-history entries, or an empty map for unrelated histories
+ * @returns independent changes, or sorted slugs changed divergently on both sides
  */
 export function mergeErrandTrees(
   local: ReadonlyMap<string, string>,
@@ -63,7 +63,7 @@ export function mergeErrandTrees(
     : { kind: "merged", entries: result.objects };
 }
 
-/** Discriminated outcome of {@link reconcileErrandPush}. */
+/** discriminated outcome of {@link reconcileErrandPush} */
 export type ErrandPushOutcome =
   | { kind: "pushed" }
   | { kind: "noop" }
@@ -77,18 +77,18 @@ class RemoteReconcileError extends Error {
 }
 
 /**
- * Push the errand ref, reconciling a concurrent-remote non-fast-forward.
+ * push the errand ref, reconciling a concurrent-remote non-fast-forward.
  *
- * A clean push (including the first push that creates an absent remote ref)
- * returns `pushed`. On a non-fast-forward rejection — another machine pushed
+ * a clean push (including the first push that creates an absent remote ref)
+ * returns `pushed`. on a non-fast-forward rejection — another machine pushed
  * an errand between this machine's write and push — the remote is fetched,
  * the per-slug trees merged, the result committed onto both tips, and the push
- * retried (`reconciled`). Divergent changes to the same slug on both sides stop
+ * retried (`reconciled`). divergent changes to the same slug on both sides stop
  * the reconcile and surface `conflict`; the local ref is left intact and nothing
  * is pushed.
  *
- * @param io - Injected git seams and identity.
- * @returns The push outcome.
+ * @param io - injected git seams and identity
+ * @returns the push outcome
  */
 export async function reconcileErrandPush(io: ErrandRecordIO): Promise<ErrandPushOutcome> {
   if (await storeImportedHere(io.exec)) return { kind: "failed", error: new StoreImportedError() };
@@ -97,9 +97,9 @@ export async function reconcileErrandPush(io: ErrandRecordIO): Promise<ErrandPus
   catch (error) { return { kind: "failed", error: error instanceof Error ? error : new Error(String(error), { cause: error }) }; }
 
   let reconciledOnce = false;
-  // Up to MAX_RECONCILE_ATTEMPTS reconciles, each followed by a retry push — so the
+  // up to MAX_RECONCILE_ATTEMPTS reconciles, each followed by a retry push — so the
   // bound is one more push than reconcile (the final iteration pushes the last
-  // reconciled tip and is never itself followed by another reconcile).
+  // reconciled tip and is never itself followed by another reconcile)
   for (let attempt = 0; attempt <= MAX_RECONCILE_ATTEMPTS; attempt++) {
     try {
       await io.exec("git", ["push", "origin", ref]);
@@ -108,9 +108,9 @@ export async function reconcileErrandPush(io: ErrandRecordIO): Promise<ErrandPus
       const failure = terminalPushFailure(err, attempt);
       if (failure !== undefined) return failure;
 
-      // Keep the outcome single-channel: a fetch/read/commit failure inside the
+      // keep the outcome single-channel: a fetch/read/commit failure inside the
       // reconcile — including a same-machine CAS rejection in the local-commit leg
-      // — must surface as `failed`, not escape this function as a throw.
+      // — must surface as `failed`, not escape this function as a throw
       let reconcile: ErrandTreeMerge;
       try {
         reconcile = await reconcileTrees(io, ref);
@@ -143,20 +143,20 @@ function terminalPushFailure(error: unknown, attempt: number): ErrandPushOutcome
 }
 
 /**
- * Fetch the remote ref, merge it into the local tree, and (when clean) commit
- * the union onto both tips so the next push fast-forwards. Leaves the local ref
+ * fetch the remote ref, merge it into the local tree, and (when clean) commit
+ * the union onto both tips so the next push fast-forwards. leaves the local ref
  * untouched and returns a collision when both sides changed the same slug differently.
  */
 async function reconcileTrees(io: ErrandRecordIO, ref: string): Promise<ErrandTreeMerge> {
-  // Per-reconcile-unique tracking ref: a shared identity-scoped one lets a concurrent
+  // per-reconcile-unique tracking ref: a shared identity-scoped one lets a concurrent
   // same-machine reconcile's cleanup delete it before this one resolves incomingTip,
-  // which would then read the remote side as empty and CAS-write a narrowed tree.
+  // which would then read the remote side as empty and CAS-write a narrowed tree
   const incoming = `${incomingErrandRef(ref)}__${uniqueRefToken()}`;
   try { await io.exec("git", ["fetch", "origin", `+${ref}:${incoming}`]); }
   catch (error) { throw new RemoteReconcileError(error instanceof Error ? error : new Error(String(error)), classifyPublicationFailure(error)); }
   try {
-    // Resolve both tips first and read each tree at that exact commit, so the merge
-    // input and the compare-and-swap base are bound to one snapshot. Reading the
+    // resolve both tips first and read each tree at that exact commit, so the merge
+    // input and the compare-and-swap base are bound to one snapshot. reading the
     // local tree by ref name before resolving its tip would let a same-machine
     // writer advance `ref` in between — the CAS would then pass against the fresher
     // tip while committing a merge built on the stale tree, silently dropping the
@@ -177,7 +177,7 @@ async function reconcileTrees(io: ErrandRecordIO, ref: string): Promise<ErrandTr
   }
 }
 
-/** Read the sole common-history tree; ambiguous or unavailable evidence never becomes an authoritative basis. */
+/** read the sole common-history tree; ambiguous or unavailable evidence never becomes an authoritative basis */
 async function readCommonErrandTree(
   exec: GitExec,
   localTip: string | null,
@@ -207,7 +207,7 @@ async function readCommonErrandTree(
   return readErrandReconcileTree(exec, commonTip);
 }
 
-/** A missing ancestor proves unrelated histories only when Git's history is complete and readable. */
+/** a missing ancestor proves unrelated histories only when Git's history is complete and readable */
 async function requireCompleteErrandHistory(exec: GitExec): Promise<void> {
   const shallow = (await exec("git", ["rev-parse", "--is-shallow-repository"])).stdout.trim();
   if (shallow === "true") {
@@ -227,16 +227,16 @@ async function readMutatingTip(exec: GitExec, ref: string): Promise<string | nul
   }
 }
 
-/** Enumerate a captured non-null commit; any failed observation aborts reconciliation. */
+/** enumerate a captured non-null commit; any failed observation aborts reconciliation */
 async function readErrandReconcileTree(exec: GitExec, ref: string): Promise<Map<string, string>> {
   return readTreeEntriesStrict(exec, ref);
 }
 
-/** Best-effort delete of the temp tracking ref; a failed cleanup never masks the outcome. */
+/** best-effort delete of the temp tracking ref; a failed cleanup never masks the outcome */
 async function deleteRef(io: ErrandRecordIO, ref: string): Promise<void> {
   try {
     await io.exec("git", ["update-ref", "-d", ref]);
   } catch {
-    // Cleanup is best-effort.
+    // cleanup is best-effort
   }
 }

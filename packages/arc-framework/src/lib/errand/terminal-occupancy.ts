@@ -1,4 +1,4 @@
-/** Marker- and topology-owned settlement for an authorized Errand checkout. */
+/** marker- and topology-owned settlement for an authorized Errand checkout */
 
 import { lstat } from "node:fs/promises";
 import { relative } from "node:path";
@@ -49,7 +49,7 @@ export interface SettleTerminalOccupancyOptions {
   readonly io: TerminalOccupancyIO;
 }
 
-/** Build the production Git and marker boundaries for terminal occupancy settlement. */
+/** build the production Git and marker boundaries for terminal occupancy settlement */
 export function createTerminalOccupancyIO(
   exec: GitExec,
   options: { readonly restorePrimaryTo?: string; readonly onRemovalNotice?: (text: string) => void } = {},
@@ -105,7 +105,7 @@ async function removeSpawnedCheckout(
   } : removal);
   if (!windowsSelf || result.kind !== "failed" || result.step !== "remove" || await isRegistered(removal)) return result;
 
-  // Git for Windows can drop the registration even when another process prevents the folder from being deleted.
+  // Git for Windows can drop the registration even when another process prevents the folder from being deleted
   const folder = await lstat(checkoutPath).catch((error: unknown) => {
     if ((error as NodeJS.ErrnoException | null)?.code === "ENOENT") return null;
     throw error;
@@ -126,17 +126,17 @@ async function isRegistered({ exec, checkoutPath, primaryWorktreePath }: RemoveW
 }
 
 /**
- * Whether the primary's projection release would refuse, checked before a caller's first lifecycle write: the message
- * to refuse with, or null where the release is feasible.
+ * whether the primary's projection release would refuse, checked before a caller's first lifecycle write: the message
+ * to refuse with, or null where the release is feasible
  */
 export async function checkPrimaryProjectionRelease(exec: GitExec, checkoutPath: string,
   slots: ProjectionRemovalSlots | undefined): Promise<string | null> {
-  // A release keeps the folder, so its check answers only removable or refused.
+  // a release keeps the folder, so its check answers only removable or refused
   const check = await checkWorktreeRemoval({ exec, checkoutPath, disposition: "release", check: slots?.check });
   return check.kind === "refused" ? describeRemovalRefusal(check) : null;
 }
 
-/** Revalidate and remove one exact authorized transient occupancy. */
+/** revalidate and remove one exact authorized transient occupancy */
 export async function settleTerminalOccupancy(
   options: SettleTerminalOccupancyOptions,
 ): Promise<TerminalOccupancySettlement> {

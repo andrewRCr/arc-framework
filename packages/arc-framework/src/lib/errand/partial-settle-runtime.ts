@@ -1,4 +1,4 @@
-/** Marker-origin settlement for identity-free partial Errands. */
+/** marker-origin settlement for identity-free partial Errands */
 
 import type { ProjectionRemovalSlots } from "../git/worktree-removal.js";
 import type { GitExec } from "../git/exec.js";
@@ -48,7 +48,7 @@ export interface SettlePartialErrandRuntimeOptions {
   }) => Promise<PartialErrandInboxSettlement>;
 }
 
-/** Settle one exact partial-Errand marker generation and its capture binding. */
+/** settle one exact partial-Errand marker generation and its capture binding */
 export async function settlePartialErrandAtRuntime(
   options: SettlePartialErrandRuntimeOptions,
 ): Promise<TerminalOperationOutcome> {
@@ -111,7 +111,7 @@ export async function settlePartialErrandAtRuntime(
         + "as a separate commit. Retain the Errand and capture until the gated push succeeds.",
     );
   }
-  // The primary's projection release refuses a held edit; check it before the capture settles, the first write.
+  // the primary's projection release refuses a held edit; check it before the capture settles, the first write
   const release = await checkPrimaryProjectionRelease(options.exec, authority.checkoutPath, options.projectionRemovalSlots);
   if (release !== null) return refusal(operation, "preservation-unproven", release);
   const inbox = await options.settleInbox({

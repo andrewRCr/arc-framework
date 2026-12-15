@@ -1,4 +1,4 @@
-/** Exact merged-tail finalization for ordinary v3 Errands. */
+/** exact merged-tail finalization for ordinary v3 Errands */
 
 import { caughtErrorMessage as message } from "../errors.js";
 import type { LocusChangeRequestV1 } from "../locus/schema/index.js";
@@ -17,12 +17,12 @@ type IdentityRead =
   | { kind: "error"; message: string };
 
 /**
- * The exact completion evidence close finalizes against, paired with the record that owns it.
+ * the exact completion evidence close finalizes against, paired with the record that owns it.
  *
- * An Errand that left first carries its change request on the record; one that stayed in its
+ * an Errand that left first carries its change request on the record; one that stayed in its
  * checkout through its own merge carries none, so the coordinates are observed at finalization
- * instead. An unchanged Errand carries the exact head proven equal across its branch and base.
- * Every arm reaches later cleanup and retirement through this target.
+ * instead. an unchanged Errand carries the exact head proven equal across its branch and base.
+ * every arm reaches later cleanup and retirement through this target.
  */
 export type CloseTarget =
   | {
@@ -48,7 +48,7 @@ export type CloseRefCleanupResult =
   | { kind: "refused"; reason: ErrandRefusalReason; message: string }
   | { kind: "error"; message: string };
 
-/** Durable exact-target retention completed before close deletes preservation refs. */
+/** durable exact-target retention completed before close deletes preservation refs */
 export type CloseTargetRetentionResult =
   | { kind: "applied" | "idempotent"; target: CloseTarget }
   | { kind: "refused"; reason: ErrandRefusalReason; message: string }
@@ -67,7 +67,7 @@ type RetirementResult =
   | { kind: "refused"; reason: string }
   | { kind: "error"; message: string };
 
-/** Renewable proof that a base-context close still occupies its authorized checkout state. */
+/** renewable proof that a base-context close still occupies its authorized checkout state */
 export type CloseAuthorityResult =
   | { kind: "valid" }
   | { kind: "refused"; reason: ErrandRefusalReason; message: string }
@@ -78,13 +78,13 @@ export type CloseAuthorityLockResult =
   | Extract<CloseAuthorityResult, { kind: "refused" | "error" }>;
 
 export interface CloseAuthorityGuard {
-  /** Registered checkout whose HEAD lock this guard owns while acquired. */
+  /** registered checkout whose HEAD lock this guard owns while acquired */
   readonly checkoutPath: string;
   revalidate(): Promise<CloseAuthorityResult>;
   acquire(): Promise<CloseAuthorityLockResult>;
 }
 
-/** Checkout and role settlement completed before identity-bearing state may retire. */
+/** checkout and role settlement completed before identity-bearing state may retire */
 export type CloseLocusSettlementResult =
   | {
       kind: "applied" | "idempotent";
@@ -95,9 +95,9 @@ export type CloseLocusSettlementResult =
   | { kind: "error"; message: string };
 
 /**
- * What local occupancy permits for the exact Errand under close.
+ * what local occupancy permits for the exact Errand under close.
  *
- * Required rather than optional: an omitted reading would silently restore the unguarded path, in
+ * required rather than optional: an omitted reading would silently restore the unguarded path, in
  * which host truth alone authorized deleting refs beneath a checkout another session still holds.
  */
 export type CloseOccupancyResult =
@@ -126,7 +126,7 @@ export interface CloseOrdinaryErrandOptions {
   dependencies: CloseOrdinaryErrandDependencies;
 }
 
-/** Finalize one identity-only completion without treating branch shape as merge proof. */
+/** finalize one identity-only completion without treating branch shape as merge proof */
 export async function closeOrdinaryErrand(
   options: CloseOrdinaryErrandOptions,
 ): Promise<TerminalOperationOutcome> {
@@ -186,8 +186,8 @@ export async function closeOrdinaryErrand(
     }
   }
 
-  // Read immediately before the first destructive step: ref deletion, capture removal, and
-  // retirement all proceed on host truth, which says nothing about who holds the checkout.
+  // read immediately before the first destructive step: ref deletion, capture removal, and
+  // retirement all proceed on host truth, which says nothing about who holds the checkout
   let occupancy: CloseOccupancyResult;
   try {
     occupancy = await options.dependencies.readOccupancy(target);
@@ -371,9 +371,9 @@ async function revalidateCloseAuthority(guard: CloseAuthorityGuard | null): Prom
 }
 
 /**
- * States a merged tail can be finalized from: `awaiting-merge` when the identity already
+ * states a merged tail can be finalized from: `awaiting-merge` when the identity already
  * carries exact change-request coordinates, or `open` when the checkout stayed through its
- * own merge. A paused Errand has no change request to finalize and resumes instead.
+ * own merge. a paused Errand has no change request to finalize and resumes instead.
  */
 function isCloseableOrdinary(record: TransientIdentityRecord): record is OrdinaryErrandRecord {
   return record.kind === "errand" && record.purpose === "errand"
