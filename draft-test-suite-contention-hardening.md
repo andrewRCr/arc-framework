@@ -299,6 +299,14 @@ cadence, and the share of a limit that lists a case.
   limit, not a regression. The same day, `candidate-lineage-settlement.e2e.test.ts` › "repeats the settlement pass
   without appending a second response" timed out at 30.1 s in run 48135430759 and passed on its rerun.
 
+- _Further evidence (`ce3ed151`, from `store-cross-call-sharing`, 2026-12-15):_ hosted Windows failed a different 30 s
+  limit on each attempt of run `49581026776` (`Portability targeted (windows-latest, 6)`). New:
+  `removal-archive-persist.test.ts`, "'release' lands an opened 'existing' archive file without a preceding save", at
+  31.0 s on the first attempt, with an EBUSY removing its temporary copy after ten attempts; it took 7.1 s on the rerun
+  and 9.4 to 10.8 s in `main`'s nightly `49507402249`. `save-relock.test.ts`'s case above took 30.5 s on the rerun,
+  22.3 s on the first attempt and 18.3 s in that nightly. That unit changes neither file, and both passed in the
+  nightly.
+
 - _Captured during:_ `cutover-flip`'s integration and cutover window (Owner, 2026-11-29 and 2026-11-30).
 
 #### `13ac8a2e` Hosted Windows whole-suite timeouts: about 390 cases a night, nearly all the night-to-night flakiness
@@ -558,6 +566,45 @@ cadence, and the share of a limit that lists a case.
 
 - _Captured during:_ `machine-check-runner` launch and distributed-shard co-design discussion, 2026-10-26.
 
+#### `50c6764f` Name the per-file queue in the hang hand-off, and expect the nightly to count timeouts after this unit lands
+
+- _Folded 2026-12-15:_ own-work coverage: § Hosted time limits § Decided, the lifted-limit run, and § Success signal.
+- _Shapes:_ `§ Hosted time limits, the lifted-limit run and the hang hand-off`
+- _Created:_ `2026-12-10`
+- _Id:_ `50c6764f`
+
+- _Observation:_ this draft sends a hang to `ci-cross-platform-hardening`'s inbound list while that unit is open, and to
+  a personal capture once its verification Errand has closed. Between the two, after that unit lands and while its
+  per-file Errands run, a hang goes to that Errand queue, and the draft does not say so. The hand-off conditions it
+  marks as not yet confirmed were approved by the Owner in `ci-cross-platform-hardening`'s session (8:11 am CT
+  2026-12-09, as the two rules agreed between the units; the timer list and the late personal capture with its first
+  review pass, 8:36 am CT). Also new: that unit adds a tracked list of known Windows and macOS failures and a check that
+  reads each nightly against it (Owner, 8:03 am CT 2026-12-10). The check reports timeouts without turning red until
+  this unit's derived limits have landed. Its verification Errand then makes them count, so a timeout is red unless its
+  case is listed as a hang; if this unit lands later than that Errand, a personal capture holds the change.
+- _Approach:_ correct the hang paragraph with the middle destination, drop "not yet confirmed", and read the success
+  signal against a nightly that will count timeouts. A listed case that times out in the run meant to prove its fix is
+  rerun with its limit raised tenfold on a throwaway branch, so it reaches this unit only with its platform fix proven.
+- _Captured during:_ `ci-cross-platform-hardening` draft-design, the design review's fresh loop, 2026-12-10
+  (Owner-approved, 8:38 am CT).
+
+#### `2697995b` Leave a limit a test checks unlifted in the lifted-limit run
+
+- _Folded 2026-12-15:_ own-work coverage: § Hosted time limits § Decided, every declared limit takes a class, except a
+  limit a test checks.
+- _Shapes:_ `§ Hosted time limits, the lifted-limit run and the hang hand-off`
+- _Created:_ `2026-12-14`
+- _Id:_ `2697995b`
+
+- _Observation:_ the lifted-limit run multiplies every limit, helper limits included. `anchored-sequence.e2e` asks
+  `runArcAnchoredSequence` for a 2-second timeout, keeps its child alive for 12 seconds and requires the timed-out
+  result within 9 seconds, so lifting that limit fails a healthy test, which the run would not read as a hang.
+- _Approach:_ the lifted-limit run leaves alone a limit a test sets as the behavior it checks, as
+  `anchored-sequence.e2e` does. `ci-cross-platform-hardening`'s spec carries the same exception for its own
+  raised-limit run.
+- _Captured during:_ `ci-cross-platform-hardening` create-spec, spec review pass 3 and its fix check (Owner-approved,
+  9:23 and 9:35 am CT 2026-12-14).
+
 ## Scope boundary (Won't Do)
 
 - Non-timeout failures, including cleanup failures after a timeout: `ci-cross-platform-hardening`, which holds
@@ -604,6 +651,14 @@ Owner's planning pass, approved at 7:27 am CT 2026-12-09.
 The arc-homelab rows reached its backlog through `project-manager.HL` at 7:22 am CT, held for its 12-15 review (Owner,
 7:20 am CT): arc-homelab's backlog holds `f13db13e`, `db4fbb2c`, `c724324a` and `e089c239` by those IDs, held for
 design. ARC loses nothing, since placement is local tooling.
+
+Owner's planning pass over later arrivals, approved at 2:39 pm CT 2026-12-15.
+
+| Entry      | Outcome | Where                                                                  | Reason                              |
+| ---------- | ------- | ---------------------------------------------------------------------- | ----------------------------------- |
+| `50c6764f` | fold    | § Hosted time limits § Decided, the lifted-limit run; § Success signal | own-work coverage                   |
+| `2697995b` | fold    | § Hosted time limits § Decided, a limit a test checks                  | own-work coverage                   |
+| `ce3ed151` | fold    | `6bd28353`'s further evidence                                          | evidence for limits the build sizes |
 
 ## Continuity
 
