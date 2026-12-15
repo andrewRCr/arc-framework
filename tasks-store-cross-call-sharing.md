@@ -613,24 +613,15 @@ on both platforms, and the two counted store files' Git starts each fall by at l
   commits, fails and reports on its own.
 
     - `[ ]` **5.1.a Retain the `update-ref` process**
-        - Beside `updateRefTransaction` in `lib/git/`, a session owns one `update-ref --no-deref --stdin` process and
-          runs one transaction at a time, reading Git's reply to `start`, `prepare` and `commit`. Nothing else runs
-          between `prepare` and `commit`.
-        - The session is an option on `execInput`, as `batchReader` is on `rawExec`. `updateRefTransaction` still sends
-          each transaction's whole command text through the port, and the shipped adapter (`createExecaGitExecInput`)
-          runs it through the session it is given.
-        - A failed transaction ends the process. Its failure is read back as `updateRefTransaction` reads it today, so
-          the caller gets a lost race, a refusal or the error that it gets now.
-        - The cases run on both ref formats.
-        - Build `test-first` (one behavior at a time):
-            - consecutive transactions share one process, and each is committed before its call returns
-            - between transactions no ref lock is held, so another process can write the same ref
-            - a later transaction commits against another process's ref write and its `pack-refs --all`
-            - a stale expected value reports the lost race with its refs, keeps what was already committed, and leaves
-              the next transaction to open a new process
-            - a process that dies between transactions fails the next one with its exit status
-            - an executor that wraps the port sees each transaction's commands, and one that throws before or after a
-              commit interrupts its caller there
+        - `GitRefUpdateSession` (`lib/git/ref-update-session.ts`) opens one `update-ref --no-deref --stdin` process on
+          first use and runs one transaction at a time, writing its whole text, commit included, and returning once Git
+          has acknowledged `start`, `prepare` and `commit`. A different directory, argument list or environment closes
+          the process and opens another; `close()` drains admitted transactions and waits for Git to exit.
+        - It is an option on `execInput`. `updateRefTransaction` passes it with each transaction's text, and
+          `createExecaGitExecInput` runs a native `update-ref --no-deref --stdin` call through it. A failed transaction
+          ends the process and carries Git's exit and diagnostics, so the caller reads a lost race or a refusal as
+          before; a native refusal matches the one-shot path's error field for field.
+        - Tests: `git-ref-update-session.test.ts` (integration), on both ref formats, on Linux and Windows.
 
     - `[ ]` **5.1.b Give the store's transactions the scope's session**
         - `updateStoreRefTransaction` takes the session for its context's repository from the operation scope. Outside
