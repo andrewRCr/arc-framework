@@ -3,7 +3,7 @@ import { SlugSchema } from "../kernel/index.js";
 import { describeMalformedEntry, MALFORMED_ENTRY_REMEDY, parseEntryList, type MalformedListEntry, type ParsedEntryList } from "../store/kinds/entry-list.js";
 import { maskComments } from "../store/concurrency/entries.js";
 import { listInboxEntriesNamingTarget } from "../user-sync/inbox-target.js";
-import { targetNamedByLine } from "../store/kinds/entry-fields.js";
+import { readEntryField, targetNamedByLine, validEntryFieldValue } from "../store/kinds/entry-fields.js";
 import { resolveEntryList, failure, type ResolvedEntryList } from "./lists.js";
 import { markSurvivors } from "./survivors.js";
 import { inboundPendingFigures } from "./pending.js";
@@ -35,7 +35,7 @@ export async function listInbox(input: { list: string; target?: string }, contex
   if (selected.status === "refused") return refused(input.list, selected.refusal);
   return { schemaVersion: 1, mode: "inbox", state: input.target === undefined ? "listed" : selected.result.length ? "named" : "clear", list: input.list,
     ...(input.target === undefined ? {} : { target: input.target }), entries: selected.result,
-    ...inboundFigures(resolved.result, rows.result, context),
+    ...inboundFigures(resolved.result, rows.result, malformed.length, context),
     ...(malformed.length === 0 ? {} : { malformed: malformed.map(namedMalformedEntry) }),
   };
 }
@@ -72,26 +72,33 @@ function filterTarget(rows: InboxRow[], list: ResolvedEntryList, target: string 
   const unsettled = malformed.filter((entry) => mayNameTarget(entry, target));
   if (unsettled.length > 0) return failure("record-malformed",
     unsettled.map((entry) => `${describeMalformedEntry(entry)}: ${entry.reason}`).join("; "), MALFORMED_ENTRY_REMEDY);
-  const listing = listInboxEntriesNamingTarget(list.saved?.content ?? "", target);
+  // the set-aside entries were judged above by their own target lines, so only stray lines are left to find
+  const listing = listInboxEntriesNamingTarget(malformed.reduce((content, entry) => content.replace(entry.bytes, ""), list.saved?.content ?? ""), target);
   if (listing.diagnostics.length > 0) return failure("record-malformed", listing.diagnostics.join(" "), "Repair every unreadable capture or stray target line, then retry arc inbox personal --target <slug>.");
   return { status: "ok", result: rows.filter((row) => maskComments(row.raw).split("\n").some((line) => targetNamedByLine(line) === target)) };
 }
 
-// a refused entry decides a target's gate when it names the target, or when it is a capture whose target is unreadable
+// a refused entry decides a target's gate when it names the target, or when it is a capture with no valid target line
 function mayNameTarget(entry: MalformedListEntry, target: string): boolean {
-  const named = maskComments(entry.bytes).split("\n").map((line) => targetNamedByLine(line)).filter((value) => value !== undefined);
-  return named.includes(target) || (entry.section === "Work Unit" && named.length === 0);
+  const lines = maskComments(entry.bytes).split("\n");
+  if (lines.some((line) => targetNamedByLine(line) === target)) return true;
+  return entry.section === "Work Unit" && !lines.some((line) => {
+    const value = readEntryField(line, "WU_Target");
+    return value !== undefined && validEntryFieldValue("WU_Target", value);
+  });
 }
 
 function namedMalformedEntry(entry: MalformedListEntry): { id?: string; section: string; title: string; reason: string } {
   return { ...(entry.id === undefined ? {} : { id: entry.id }), section: entry.section, title: entry.title, reason: entry.reason };
 }
 
-function inboundFigures(list: ResolvedEntryList, rows: InboxRow[], context: InboxContext) {
+function inboundFigures(list: ResolvedEntryList, rows: InboxRow[], setAside: number, context: InboxContext) {
   if (list.kind !== "work-item/inbound") return {};
-  const pending = inboundPendingFigures(rows, context.now());
+  // an entry set aside is still unsettled, so it keeps the list from reading as empty
+  const figures = inboundPendingFigures(rows, context.now());
+  const pending = { ...figures, count: figures.count + setAside };
   const backlog = list.primary?.placement?.kind === "backlog";
-  return { pending, ...(backlog && rows.length ? { retriage: { text: `Re-triage ${list.selector}: ${pending.count} inbound entries, oldest ${pending.oldestDate ?? "unknown date"}.` } } : {}) };
+  return { pending, ...(backlog && pending.count ? { retriage: { text: `Re-triage ${list.selector}: ${pending.count} inbound entries, oldest ${pending.oldestDate ?? "unknown date"}.` } } : {}) };
 }
 
 function refused(list: string, refusal: InboxRefusal): InboxResult {

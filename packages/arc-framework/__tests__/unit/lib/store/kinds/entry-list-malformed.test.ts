@@ -25,6 +25,15 @@ describe("an entry list with one malformed entry", () => {
     expect(parsed).toMatchObject({ success: false, error: expect.stringMatching(/^Entry "No identity" \(Errand\): Invalid Id entry value: not-hex/u) });
   });
 
+  it.each([
+    { name: "a readable entry", content: `## Errand\n\n${good("11111111", "First")}\n\n${broken("11111111")}\n` },
+    { name: "another set-aside entry", content: `## Errand\n\n${broken("11111111")}\n\n${broken("11111111")}\n` },
+  ])("refuses the whole list when a set-aside entry repeats the identity of $name", ({ content }) => {
+    const parsed = parseEntryList(content, "personal/inbox");
+    expect(parsed).toMatchObject({ success: false, error: expect.stringContaining("Duplicate entry identity 11111111.") });
+    expect(parsed.success ? undefined : parsed.readable).toBeUndefined();
+  });
+
   it("still refuses a defect of the whole document, with nothing readable beside it", () => {
     const parsed = parseEntryList(badHeader, "personal/working-memory");
     expect(parsed).toMatchObject({ success: false });

@@ -37,8 +37,10 @@ export function parseEntryList(content: string, kind: EntryKind): ParseResult {
     else entries.push(parsed);
   }
   if (malformed.length === 0) return { success: true, data: { ...split, entries } };
-  return { success: false, error: malformed.map(entry => `${describeMalformedEntry(entry)}: ${entry.reason}`).join("; "),
-    readable: { ...split, entries, malformed } };
+  const error = malformed.map(entry => `${describeMalformedEntry(entry)}: ${entry.reason}`).join("; ");
+  const repeated = repeatedIdentity(split.parts);
+  if (repeated !== undefined) return { success: false, error: `${error}; Duplicate entry identity ${repeated}.` };
+  return { success: false, error, readable: { ...split, entries, malformed } };
 }
 /** How to repair a list whose only defects are named entries. */
 export const MALFORMED_ENTRY_REMEDY = "Correct each named entry in the projected list and run arc save, then retry.";
@@ -64,6 +66,17 @@ export function describeMalformedEntry(entry: Pick<MalformedListEntry, "id" | "t
  * @returns Original document text.
  */
 export function writeEntryList(document: ParsedEntryList): string { return rejoinEntryList(document); }
+
+// a set-aside entry no longer passes the readers' uniqueness checks, so a repeat it shares must refuse the whole list
+function repeatedIdentity(parts: SplitEntryList["parts"]): string | undefined {
+  const seen = new Set<string>();
+  for (const part of parts) {
+    if (part.kind !== "entry" || part.id === undefined) continue;
+    if (seen.has(part.id)) return part.id;
+    seen.add(part.id);
+  }
+  return undefined;
+}
 
 function malformedEntry(part: ListEntry, kind: EntryKind, reason: string): MalformedListEntry {
   const visible = maskComments(part.bytes);

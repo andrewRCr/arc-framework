@@ -34,6 +34,9 @@ describe("a personal inbox holding one malformed entry", () => {
     { name: "names another unit", malformed: broken("22222222", target("beta")), gate: "alpha", refused: false },
     { name: "is a capture whose target is unreadable", malformed: broken("22222222"), gate: "alpha", refused: true },
     { name: "sits outside the capture section", malformed: `## Errand\n\n${broken("22222222")}`, gate: "alpha", refused: false },
+    { name: "has a target still to be decided", malformed: broken("22222222", "\n- _WU_Target:_ `TBD`"), gate: "alpha", refused: false },
+    { name: "lacks a bold title and names another unit", malformed: `### Plain title\n- _Created:_ \`2026-01-01\`\n- _Id:_ \`22222222\`${target("beta")}\n\nProse`, gate: "alpha", refused: false },
+    { name: "lacks a bold title outside the capture section", malformed: "## Errand\n\n### Plain title\n- _Created:_ `2026-01-01`\n- _Id:_ `22222222`\n\nProse", gate: "alpha", refused: false },
   ])("decides a unit's capture gate only when it $name", async ({ malformed, gate, refused }) => {
     const h = createInboxHarness();
     await h.inbox("personal", `${entry("11111111", "First")}${target("gamma")}\n\n${malformed}`);
@@ -41,6 +44,13 @@ describe("a personal inbox holding one malformed entry", () => {
     if (refused) expect(listed).toMatchObject({ state: "refused", code: "record-malformed", reason: expect.stringContaining("Entry 22222222"),
       remedy: { text: MALFORMED_ENTRY_REMEDY } });
     else expect(listed).toMatchObject({ state: "clear", malformed: [{ id: "22222222" }] });
+  });
+
+  it("counts a set-aside inbound entry as pending, so the list never reads as empty", async () => {
+    const h = createInboxHarness();
+    const unit = await h.workUnit("target", "test-user", "active", "### **Broken**\n- _Created:_ `2026-12-8`\n- _Id:_ `22222222`\n\nProse");
+    expect(await listInbox({ list: unit.reference.owner.name }, h.context)).toMatchObject({ state: "listed", entries: [],
+      pending: { count: 1 }, malformed: [{ id: "22222222", reason: expect.stringMatching(/^Invalid Created entry value/u) }] });
   });
 
   it("refuses a write to the list, naming the malformed entry, and writes nothing", async () => {
