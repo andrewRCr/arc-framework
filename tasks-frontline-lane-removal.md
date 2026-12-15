@@ -615,10 +615,11 @@ error, a dropped token part, or a test of these.
 
 - _Goal:_ The segment's exit criterion holds on this head.
 
-    - Run the case-insensitive search under `packages/arc-framework/arc/` and over the CLI's help text, nested review
-      commands included, and `lint:arc:read-budget`.
-    - List each remaining mention of `frontline` and `coderabbit-cli` in `packages/arc-framework/src` and `__tests__`
-      with its category.
+- _Outcome:_ Holds at `984953f440`. Nothing under `packages/arc-framework/arc/` mentions `frontline` or
+  `coderabbit-cli`, nor does the help of any of the CLI's 205 commands, the 31 under `arc review` included, read by
+  walking the CLI's own command tree; `lint:arc:read-budget` passes. The 66 source files and 119 test files that still
+  mention the lane are each a stored or live reader, the flag, a readable reason, the shared error, the dropped token
+  part or a test of these (`notes-frontline-lane-removal.md` § Mentions of the lane left in source and tests).
 
 ## **Phase 7:** Cross-build evidence and the merge check
 
