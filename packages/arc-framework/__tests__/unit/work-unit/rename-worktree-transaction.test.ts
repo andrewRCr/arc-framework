@@ -76,7 +76,7 @@ async function harness(options: { marker?: "old" | "new" | "foreign" | "absent" 
   let scanCount = 0;
   let scanHook: ((count: number) => Promise<void> | void) | null = null;
   let commonDirHook: (() => Promise<void> | void) | null = null;
-  const exec: GitExec = async (_command, args) => {
+  const exec: GitExec = async (_command, args, options) => {
     if (args[0] === "worktree" && args[1] === "list") {
       scanCount += 1;
       await scanHook?.(scanCount);
@@ -88,6 +88,7 @@ async function harness(options: { marker?: "old" | "new" | "foreign" | "absent" 
     }
     if (args.includes("merge-base")) {
       expect(args).toEqual(["--no-replace-objects", "merge-base", "--is-ancestor", HEAD, registeredHead]);
+      expect(options).toMatchObject({ commitParents: "recorded" });
       ancestryReads += 1;
       if (ancestry === "descends") return { stdout: "" };
       throw new GitProcessError({ kind: "nonzero-exit", command: "git", args, exitCode: ancestry === "diverged" ? 1 : 128 });

@@ -330,8 +330,12 @@ export async function runStaleWorktreeSweep(
     if (foreignTeamMarker(options, marker)) continue;
     if (branched) branchedMarkers.set(entry.path, marker);
   }
-  const renameMoves = await pendingRenameMoves({ topology: scan.worktrees, markersRead, readMarker, exec,
-    storeBacked: usesOffBranchState(options.store), foreign: (marker) => foreignTeamMarker(options, marker) });
+  const selectedPaths = new Set(cleanupTopology.map((entry) => entry.path));
+  const renameMoves = await pendingRenameMoves({
+    topology: scan.worktrees, markersRead, readMarker, exec, storeBacked: usesOffBranchState(options.store),
+    foreign: (marker) => foreignTeamMarker(options, marker),
+    eligible: (entry) => selectedPaths.has(entry.path) || onlyTopologyMismatch(derivedRoster, entry.path),
+  });
   const retirementSweep = await runLandedRetirementSweep({
     store: options.store, projectId: options.projectId,
     topology: cleanupTopology,
@@ -389,8 +393,16 @@ function foreignTeamMarker(options: RunStaleWorktreeSweepOptions, marker: Worktr
     && marker.marker.spawningIdentity !== options.identity;
 }
 
-/** Every registered checkout's pending rename move, whether or not cleanup can select the checkout: a move is listed
- * from its marker and topology, and its settlement checks the marker's exact generation itself. */
+/** a checkout cleanup cannot select keeps its recorded move only when the one thing wrong is the expected one, that it
+ * no longer holds the branch or commit its authority names; any other diagnostic leaves its ownership unresolved */
+function onlyTopologyMismatch(rows: readonly DerivedCheckoutRow[], path: string): boolean {
+  const matches = rows.filter((row) => row.checkout.path === path), row = matches[0];
+  return matches.length === 1 && row?.kind === "unresolved-checkout" && row.diagnostics.length > 0
+    && row.diagnostics.every((diagnostic) => diagnostic.code === "topology-mismatch");
+}
+
+/** every pending rename move on a registered checkout whose ownership is settled, whether or not cleanup selects the
+ * checkout: a move is listed from its marker and topology, and its settlement checks the marker's exact generation */
 async function pendingRenameMoves(context: {
   topology: readonly RegisteredWorktree[];
   markersRead: ReadonlyMap<string, WorktreeMarkerReadResult & { bytes?: Buffer }>;
@@ -398,9 +410,11 @@ async function pendingRenameMoves(context: {
   exec: GitExec;
   storeBacked: boolean;
   foreign: (marker: WorktreeMarkerReadResult) => boolean;
+  eligible: (entry: RegisteredWorktree) => boolean;
 }): Promise<RenameMoveResidue[]> {
   const moves: RenameMoveResidue[] = [];
-  for (const entry of context.topology) {
+  // session start already warns about a checkout whose ownership it cannot establish, and offers nothing there
+  for (const entry of context.topology.filter(context.eligible)) {
     // an unreadable marker is warned about where cleanup reads or selects its checkout
     const marker = context.markersRead.get(entry.path) ?? await context.readMarker(entry.path).catch(() => null);
     const pending = marker?.kind === "present" ? marker.marker.renameMovePending : undefined;

@@ -46,6 +46,8 @@ export interface GitExecOptions {
   diagnosticLocale?: "stable";
   /** Forbid Git from lazily fetching missing objects during passive inspection. */
   objectAccess?: "local-only";
+  /** read commit parents as the commit objects record them, past replacement refs and the legacy grafts file */
+  commitParents?: "recorded";
   /** Invocation-owned stdin, independent of the ambient-stdin interaction policy. */
   input?: string;
   /** Check the final native Windows push argv before launching its process. */

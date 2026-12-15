@@ -49,9 +49,9 @@ export async function readRenameMoveCheckoutState(exec: GitExec, pending: Worktr
   checkout: CheckoutFacts): Promise<RenameMoveCheckoutState> {
   if (pending.branch !== null || checkout.head === pending.head) return classifyRenameMoveCheckout(pending, checkout);
   try {
-    // the original commit graph, so a replacement ref cannot stand in for the recorded work
+    // the original commit graph, so neither a replacement ref nor a grafts file can stand in for the recorded work
     await exec("git", ["--no-replace-objects", "merge-base", "--is-ancestor", pending.head, checkout.head],
-      { objectAccess: "local-only" });
+      { objectAccess: "local-only", commitParents: "recorded" });
     return classifyRenameMoveCheckout(pending, checkout, true);
   } catch (error) {
     if (isGitProcessError(error) && error.kind === "nonzero-exit" && error.exitCode === 1) {

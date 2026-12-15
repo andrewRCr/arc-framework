@@ -106,6 +106,26 @@ it("offers a detached move's settlement for a checkout cleanup cannot select, as
   ] })]);
 });
 
+it("lists no move, and offers no forced move, for a checkout whose ownership is unresolved beyond its topology", async () => {
+  const h = createLifecycleHarness();
+  const primary = await h.seedMeta("new-name", { state: "Planning", currentWorkflow: "draft-design" }, { kind: "active" },
+    { branches: [{ repository: "project", ref: "feat/new-name", linkedAs: "created", excluded: [] }] });
+  const pending = { oldSlug: "old-name", newSlug: "new-name", branch: null, head, from: checkout.path, to: "/new-checkout" };
+  const subject = boundWorkUnitSubject(primary);
+  const marker: WorktreeMarker = { spawnedByArc: true, wuName: "new-name", createdFor: subject,
+    spawningIdentity: "test-user", createdAt: "2026-10-14T00:00:00Z", renameMovePending: pending };
+  const input = await withDerivedRows({ ...await options(h.store, subject),
+    readMarker: async () => ({ kind: "present", marker, bytes: Buffer.from(JSON.stringify(marker)) }) });
+  const conflict = { code: "store-conflict", message: "The design unit's record has unresolved conflicts" };
+  const derivedRoster = (input.derivedRoster ?? []).map((row) => row.checkout.path === checkout.path
+    ? { ...row, diagnostics: [...row.diagnostics, conflict] } : row);
+
+  const result = await runStaleWorktreeSweep({ ...input, derivedRoster });
+
+  expect(result.warnings).toContainEqual(expect.stringContaining("store-conflict: The design unit's record has unresolved conflicts"));
+  expect(result.renameMoves).toEqual([]);
+});
+
 it("reports a detached pending rename through the enclosing sweep, listing a diverged HEAD's repair until repaired", async () => {
   const h = createLifecycleHarness();
   const primary = await h.seedMeta("new-name", { state: "Planning", currentWorkflow: "draft-design" });

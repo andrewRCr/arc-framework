@@ -80,6 +80,22 @@ describe("rename composition with marker and topology authority", () => {
     expect(await readRenameMoveCheckoutState(exec, pending, checkout)).toEqual({ kind: "head-diverged", observed: other });
   });
 
+  it("reads a detached move's ancestry from the original commit graph, past a legacy grafts file", async () => {
+    const exec = makeGitExec(repo);
+    const sibling = async (message: string) => (await execFileAsync("git",
+      ["commit-tree", "HEAD^{tree}", "-p", "HEAD", "-m", message], { cwd: repo })).stdout.trim();
+    const recorded = await sibling("recorded"), other = await sibling("other");
+    const pending = { oldSlug: "old-name", newSlug: "new-name", branch: null, head: recorded, from: oldPath, to: newPath };
+    const checkout = { head: other, branch: null, detached: true };
+    const grafts = join(repo, (await execFileAsync("git", ["rev-parse", "--git-path", "info/grafts"], { cwd: repo })).stdout.trim());
+    await mkdir(join(grafts, ".."), { recursive: true });
+    await writeFile(grafts, `${other} ${recorded}\n`);
+    // the grafts file is in force for an ordinary read, so the check below is the option's doing
+    await execFileAsync("git", ["merge-base", "--is-ancestor", recorded, other], { cwd: repo });
+
+    expect(await readRenameMoveCheckoutState(exec, pending, checkout)).toEqual({ kind: "head-diverged", observed: other });
+  });
+
   it("renames a marker-only checkout and moves it without retired state", async () => {
     const exec = makeGitExec(repo);
 
