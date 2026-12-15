@@ -10,6 +10,7 @@ import { executeVitestSelection } from "./vitest-execution.js";
 import { readFile } from "node:fs/promises";
 import { checkVitestCompletion } from "./vitest-completion.js";
 import { resolve, sep } from "node:path";
+import { PORTABILITY_RECORD_ENV, PortabilityRecordWriter } from "./portability-record.js";
 
 /**
  * Integration suites that read this repository's own tracked content rather than temporary fixtures, so a
@@ -59,6 +60,28 @@ export async function runLocalVitestTier(
   tier: LocalHeavyTestTier,
   forwardedArguments: string[],
 ): Promise<void> {
+  const recordPath = process.env[PORTABILITY_RECORD_ENV];
+  if (recordPath === undefined) {
+    await runTier(tier, forwardedArguments);
+    return;
+  }
+  Reflect.deleteProperty(process.env, PORTABILITY_RECORD_ENV);
+  const record = new PortabilityRecordWriter(resolve(recordPath), forwardedArguments);
+  let threw = false;
+  try {
+    await runTier(tier, forwardedArguments, record);
+  } catch (error) {
+    threw = true;
+    record.captureThrown(error);
+    throw error;
+  } finally {
+    await record.write(threw);
+  }
+}
+
+async function runTier(
+  tier: LocalHeavyTestTier, forwardedArguments: string[], record?: PortabilityRecordWriter,
+): Promise<void> {
   const packageRoot = resolve(import.meta.dirname, "../..");
   const { filter, options } = parseCLI([
     "vitest",
@@ -74,8 +97,11 @@ export async function runLocalVitestTier(
       const guard = await controller.globTestSpecifications([guardPath]);
       return [...specifications, ...guard.filter(({ taskId, moduleId }) =>
         resolve(moduleId) === guardPath && !originalCoverage.has(taskId))];
-    });
-  await executeVitestSelection(selection, { cwd: process.cwd(), env: process.env, tier, packageRoot }, () => {
+    }, undefined, record);
+  await executeVitestSelection(selection, {
+    cwd: process.cwd(), env: process.env, tier, packageRoot,
+    onLeaseError: record && ((error, stage) => { record.captureThrown(error, stage); }),
+  }, () => {
     if (guardPath === undefined) return;
     if (!selection.specifications.some(({ taskId }) => originalCoverage.has(taskId))) {
       throw new EmptyVitestSelectionError();
@@ -83,8 +109,8 @@ export async function runLocalVitestTier(
     checkVitestCompletion({ unhandledErrors: selection.controller.state.getUnhandledErrors(),
       testModules: selection.controller.state.getTestModules()
         .filter((module) => originalCoverage.has(module.toTestSpecification().taskId)),
-    }, selection.controller.logger);
-  });
+    }, selection.controller.logger, record && ((message) => { record.addError("completion", message); }));
+  }, undefined, record);
 }
 
 function unitChangeGuard(tier: LocalHeavyTestTier, related: string | string[] | undefined): string | undefined {

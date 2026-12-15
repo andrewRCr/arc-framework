@@ -1,5 +1,5 @@
 /** Checkout-specific exclusion for runtime consumers and artifact publishers. */
-import type { RenewableLease } from "./renewable-lease.js";
+import type { RenewableLease, RenewableLeaseErrorObserver } from "./renewable-lease.js";
 import { ADVISORY_LEASE_DURATION_MS, withRenewableLease } from "./renewable-lease.js";
 import { acquireAdvisoryLock, DEFAULT_MAX_WAIT_MS, type AdvisoryLockOptions, type AdvisoryLockHandle } from "./advisory-lock.js";
 import { NATIVE_LEASE_PROCESS, type LeaseProcessDependencies } from "./lease-process.js";
@@ -23,6 +23,7 @@ export interface BuildOwnershipDependencies extends LeaseProcessDependencies {
 export interface BuildOwnershipInput {
   readonly packageRoot: string;
   readonly operation: string;
+  readonly onLeaseError?: RenewableLeaseErrorObserver | undefined;
 }
 
 /** Artifact capability valid only inside the owning action. */
@@ -68,7 +69,7 @@ export async function withBuildArtifactOwnership<T>(
     async (lease) => await action({ ...lease, packageRoot, token: handle.token }), deps,
     { lock: "Checkout artifact lock", controller: "the owning build or test controller" },
     // A delayed release or heartbeat from the previous writer can briefly hold the maintenance lock.
-    { maintenanceWaitMs: DEFAULT_MAX_WAIT_MS });
+    { maintenanceWaitMs: DEFAULT_MAX_WAIT_MS, onError: input.onLeaseError });
 }
 
 /** Native boundaries for the two independently scoped owning capabilities. */
@@ -89,7 +90,9 @@ export async function withTestArtifactOwnership<T>(
   action: (lease: BuildArtifactLease) => Promise<T>, overrides: TestOwnershipOverrides = {},
 ): Promise<LocalTestAdmissionResult<T>> {
   return await withLocalHeavyTestAdmission(input,
-    async () => await withBuildArtifactOwnership({ packageRoot: input.packageRoot, operation: `tests (${input.tier})` },
+    async () => await withBuildArtifactOwnership({
+      packageRoot: input.packageRoot, operation: `tests (${input.tier})`, onLeaseError: input.onLeaseError,
+    },
       async (lease) => {
         const prior = process.env[TEST_CONTROLLER_TOKEN_ENV];
         process.env[TEST_CONTROLLER_TOKEN_ENV] = lease.token;

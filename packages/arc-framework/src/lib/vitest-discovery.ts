@@ -1,4 +1,5 @@
 /** Native configured specification discovery before test admission or runtime preparation. */
+import type { PortabilityRecordWriter } from "./portability-record.js";
 import { closeVitestController } from "./vitest-closing.js";
 import { createVitest, type TestSpecification, type Vitest, type CliOptions } from "vitest/node";
 
@@ -23,6 +24,7 @@ export interface VitestSelection {
  * @param options - Parsed native options
  * @param selectInitial - Optional asynchronous refinement using the owning controller before native pre-parsing
  * @param createController - Native controller creation boundary
+ * @param record - optional observer of the controller's collected state
  * @returns Controller and configured selection for the caller's owning execution
  */
 export async function discoverVitestSelection(
@@ -30,12 +32,14 @@ export async function discoverVitestSelection(
   selectInitial?: (specifications: TestSpecification[], controller: Vitest) =>
     TestSpecification[] | Promise<TestSpecification[]>,
   createController: typeof createVitest = createVitest,
+  record?: PortabilityRecordWriter,
 ): Promise<VitestSelection> {
   process.env.TEST = "true";
   process.env.VITEST = "true";
   process.env.NODE_ENV ??= "test";
   const normalized = normalizeVitestOptions(filters, options);
   const controller = await createController("test", normalized);
+  record?.track(controller.state);
   try {
     applyProjectCliExclusions(controller, normalized.cliExclude ?? []);
     await controller.standalone();
@@ -55,7 +59,8 @@ export async function discoverVitestSelection(
     return { controller, specifications, requiresRuntime: specifications.some(({ project }) =>
       project.name !== "unit" && project.name !== "unit-mocks") };
   } catch (error) {
-    await closeVitestController(controller);
+    record?.captureThrown(error);
+    await closeVitestController(controller, record);
     throw error;
   }
 }
