@@ -189,11 +189,22 @@ This unit's own design.
       it is sized or routed. A second inconclusive result stops for the session, which reads the job's logs; since every
       job is planned to finish, this is expected rarely, at the cost of one read.
     - An unresolved case is not proven hung, since no source establishes that tenfold, or one run, settles it, and it is
-      not sized from that run. It goes with its logs, for investigation, as a hang under `ci-cross-platform-hardening`'s
-      § 9: to that unit's inbound list while it is open, to its per-file Errand queue after it lands, and to a personal
-      capture that `project-manager.ARC` ranks after its verification Errand closes. `local-vitest-related`'s 13 cases,
-      which end at exactly 90 s on Windows every night where macOS runs them in about 8 s, are the likely first; they
-      stay here until that run.
+      not sized from that run. It is a suspected hang, routed as one (below). `local-vitest-related`'s 13 cases, which
+      end at exactly 90 s on Windows every night where macOS runs them in about 8 s, are the likely first; they stay
+      here until that run.
+- **A suspected hang becomes a capture, read at each inbox drain** (Owner, 4:31 pm and 4:33 pm CT 2026-12-15, relayed by
+  `project-manager.ARC`, replacing the routing through `ci-cross-platform-hardening`'s inbound list and per-file queue,
+  a unit that closes). Each suspect is an ordinary defect: a personal § Errand capture carrying the case, its runs and
+  logs, and its passing durations against its limit, and an entry in the known-failures list citing the capture, so the
+  nightly check stays green while the suspect stays visible. `project-manager.ARC` ranks the capture at its next drain,
+  and the fix runs as an Errand. The capture flow and the known-failures list with its check are shipped and outlive
+  both units. Two sources feed it: the lifted run's cases unresolved at the cap, and the nightly cases the derivation
+  flags (§ Open, question 1). The reader is the session running the inbox drain (`primary.ARC` by default), which at
+  each drain runs the re-derivation script and reads the nightly check for new suspects, then writes the captures and
+  list entries; naming the drain rather than a session keeps the duty through a rename or retirement.
+  `project-manager.ARC` writes the binding line into the project's `IN-FORCE.md` at `ci-cross-platform-hardening`'s
+  close; it ends when `test-cost-budgets`' `54b6b816` ("make a check stage's time-budget breach reach a session that
+  acts on it") lands, the product mechanism that replaces a standing reader.
 - **Every declared limit takes a class, except a limit a test checks** (Owner, 7:57 am CT 2026-12-09 for helpers; 2:33
   pm CT 2026-12-15 for the rest). The build takes the inventory: the Vitest projects' `testTimeout` and `hookTimeout`
   defaults, each case's and hook's own limit, and every helper's limit, constants and defaults alike (among them
@@ -327,9 +338,10 @@ This unit's own design.
   re-derivation; the lint rule enforces named classes. Several alternatives were weighed, it differs from common
   practice in deriving each first class and in requiring evidence to move one, and it could be reversed.
 - **`none`, a temporary planning choice:** the build order, with step 2 after `ci-cross-platform-hardening`'s merge; the
-  lifted run's scope and its job plan; the review and candidate suites derived now; the store-suite order with
-  `store-cross-call-sharing`; the near-limit list carried by `test-cost-budgets`; no shard-composition change; no
-  mechanism for a case near a product deadline; the boundary decision.
+  lifted run's scope and its job plan; the routing of suspected hangs and its reader, until `test-cost-budgets`'
+  `54b6b816` lands; the review and candidate suites derived now; the store-suite order with `store-cross-call-sharing`;
+  the near-limit list carried by `test-cost-budgets`; no shard-composition change; no mechanism for a case near a
+  product deadline; the boundary decision.
 - **`none`, meeting none of the five criteria:** assertions stay strict and free hosted runners only, both standing
   practice recorded elsewhere.
 
@@ -340,7 +352,8 @@ text these reach stands as written until reshaped (the first of four, whether li
 4:20 pm CT):
 
 1. What a timeout means for sizing: as written, a timeout counts as a sample of at least its limit and a class rises
-   on one sample, so a case that hangs now and then rises without end.
+   on one sample, so a case that hangs now and then rises without end. Where a suspect goes is settled (§ Decided, a
+   suspected hang becomes a capture); whether a timeout raises a class or only flags its case is open.
 2. Helper cleanup: an aborted child is signalled but not waited for, so teardown can race a live child, Windows'
    EBUSY path. Either a helper stops its child a grace period before the case's limit and waits for it to exit, or
    the abort signal stays and teardown is made safe another way.
