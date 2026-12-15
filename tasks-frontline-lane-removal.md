@@ -611,7 +611,7 @@ error, a dropped token part, or a test of these.
         - `DEV-RULES.PROJECT` § Engineering Standards: stored records that hold work in progress or history are not the
           development state cleared rather than migrated, and stay readable across builds (ADR-045).
 
-### `[ ]` **6.6 Prove the shipped content and source are free of the lane** — validate exit criterion at segment scope
+### `[x]` **6.6 Prove the shipped content and source are free of the lane** — validate exit criterion at segment scope
 
 - _Goal:_ The segment's exit criterion holds on this head.
 
