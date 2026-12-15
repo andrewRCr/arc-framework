@@ -327,6 +327,7 @@ import {
 import { createRespondDependencies } from "../scripts/review-gate/runtime/respond-composition.js";
 import {
   RespondRequestSchema,
+  parseRespondRequest,
   respondToReviewCommand,
 } from "../scripts/review-gate/runtime/respond-command.js";
 import { reviewRespondRemedy } from "../scripts/review-gate/runtime/respond-remedy.js";
@@ -2489,18 +2490,23 @@ export interface ReviewRespondHandlerDependencies {
   setExitCode(code: number): void;
 }
 
-function defaultRespondDependencies(context: InteractionContext, invocation: ReviewHandlerInvocationOptions = {}): ReviewRespondHandlerDependencies {
+function defaultRespondDependencies(context: InteractionContext, invocation: ReviewHandlerInvocationOptions = {}) {
   const exec = invocation.exec ?? createGitExec(context.subprocess);
   const invocationFor = createReviewInvocationResolver(exec, invocation);
+  const parseRequest = (request: unknown, root: string) => parseRespondRequest(request, async reference => {
+    const selected = await resolveReviewSourceInvocation({ ...invocationFor(root), exec, cwd: root }, reference, "frontline");
+    const error = new FrontlineReviewWorkError();
+    await completeFrontlineReviewVehicle(error, selected.invocation.store, selected.invocation.workItem);
+    throw error;
+  });
   return {
     ...defaultReviewHandlerBoundary(),
-    respond: async (request, root) => {
-      const source = RespondRequestSchema.parse(request).source;
-      const reference = source.kind === "hosted" ? source.attemptRef
-        : source.kind === "frontline" ? source.outcomeRef : source.receiptRef;
+    parseRequest,
+    respond: async (request: unknown, root: string) => {
+      const { source } = await parseRequest(request, root);
+      const reference = source.kind === "hosted" ? source.attemptRef : source.receiptRef;
       const selected = await resolveReviewSourceInvocation({ ...invocationFor(root), exec, cwd: root }, reference, source.kind);
       try {
-        if (source.kind === "frontline") throw new FrontlineReviewWorkError();
         return await respondToReviewCommand(request, createRespondDependencies({ ...selected.invocation, rawGit: invocation.rawGit }));
       } catch (error) {
         if (error instanceof FrontlineReviewWorkError) {
@@ -2529,6 +2535,7 @@ export async function handleReviewRespond(
     mode: "review-respond",
     source,
     requestSchema: RespondRequestSchema,
+    parseRequest: dependencies.parseRequest,
     resultSchema: RespondEnvelopeSchema,
     dependencies,
     execute: dependencies.respond,

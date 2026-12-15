@@ -16,7 +16,8 @@ import { reviewEvidenceFixture } from "../../fixtures/review-evidence.js";
 import { seedNativeFrontlineOutcome } from "../../fixtures/native-frontline-review.js";
 import { pendingFrontlineRun } from "../../fixtures/stored-frontline/operations.js";
 import { frontlineSettlementCheckpoint } from "../../fixtures/stored-frontline/checkpoints.js";
-import { RespondRequestSchema } from "../../../src/scripts/review-gate/runtime/respond-command.js";
+import { RespondCommandError, respondToReviewCommand } from "../../../src/scripts/review-gate/runtime/respond-command.js";
+import { dependencies as responseDependencies, fixture as responseFixture } from "../../fixtures/respond-command.js";
 import { withReviewReport } from "../../fixtures/review-report-input.js";
 import type { Store } from "../../../src/lib/store/contract.js";
 
@@ -146,13 +147,58 @@ it.each(["proposal", "withdrawal", "approval"] as const)(
     const h = await seedNativeFrontlineOutcome();
     try {
       const before = await snapshot(h);
-      const request = RespondRequestSchema.parse(responseRequests(h)[kind]);
+      const request = responseRequests(h)[kind];
       const result = await invoke(handleReviewRespond, h, request);
       expect(await snapshot(h)).toEqual(before);
-      expect(result).toMatchObject({ result: { error: { code: "invalid-input" },
+      expect(result).toMatchObject({ result: { error: { code: "invalid-input", message: new FrontlineReviewWorkError().message },
         remedy: { text: unitRemedy } }, exitCodes: [1] });
     } finally { await h.cleanup(); }
   });
+
+it("reports the shared Errand refusal at the response transport before dispatch", async () => {
+  const h = await fixture("Errand");
+  try {
+    const source = { kind: "frontline", outcomeRef: bindReviewSourceReference({
+      repositoryId: project, workItem: h.primary.reference.owner,
+      operationId: "saved-producer", durableRef: "saved-outcome", kind: "frontline",
+    }) };
+    const output: string[] = [];
+    const exitCodes: number[] = [];
+    await handleReviewRespond("-", {
+      resolveRoot: () => h.cwd,
+      readText: async () => JSON.stringify(withdrawal(source)),
+      write: text => { output.push(text); },
+      setExitCode: code => { exitCodes.push(code); },
+      respond: async () => { throw new Error("Request reached response execution"); },
+    }, undefined, { store: h.store, exec: h.exec, projectId: h.projectId });
+    expect(JSON.parse(output.join(""))).toMatchObject({
+      error: { message: new FrontlineReviewWorkError().message }, remedy: { text: errandRemedy },
+    });
+    expect(exitCodes).toEqual([1]);
+  } finally { await h.cleanup(); }
+});
+
+it("raises the shared error for a frontline source at the response runtime", async () => {
+  const outcomeRef = bindReviewSourceReference({
+    operationId: "saved-producer", durableRef: "saved-outcome", kind: "frontline",
+  });
+  await expect(respondToReviewCommand(withdrawal({ kind: "frontline", outcomeRef }),
+    responseDependencies(responseFixture()))).rejects.toBeInstanceOf(FrontlineReviewWorkError);
+});
+
+it("keeps the runtime reference error for a malformed frontline source", async () => {
+  await expect(respondToReviewCommand(withdrawal({ kind: "frontline", outcomeRef: "malformed" }),
+    responseDependencies(responseFixture()))).rejects.toBeInstanceOf(RespondCommandError);
+});
+
+it("keeps the reference error for a nonempty malformed frontline source at the response handler", async () => {
+  const h = await fixture("unit");
+  try {
+    const response = await invoke(handleReviewRespond, h, withdrawal({ kind: "frontline", outcomeRef: "malformed" }));
+    expect(response).toMatchObject({ result: { error: { code: "invalid-input", message: expect.stringContaining("review source reference kind mismatch") } },
+      exitCodes: [1] });
+  } finally { await h.cleanup(); }
+});
 
 it("refuses a pending frontline run in the reduction JSON without writing", async () => {
   const h = await fixture("unit");

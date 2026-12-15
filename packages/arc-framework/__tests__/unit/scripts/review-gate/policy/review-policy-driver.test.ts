@@ -1074,7 +1074,7 @@ describe("resolveReviewPolicy", () => {
     });
   });
 
-  it("rejects a frontline invocation override on the standard lane", () => {
+  it("rejects a skip invocation on the standard lane", () => {
     expect(() => resolveReviewPolicy(withReviewNextPassContext({
       schemaVersion: 1,
       target,
@@ -1085,7 +1085,7 @@ describe("resolveReviewPolicy", () => {
       maxPasses: 2,
       attempts: [],
       invocation: { mode: "skip" },
-    }))).toThrow(/frontline invocation override/i);
+    }))).toThrow(/skip invocation cannot be applied to the standard lane/i);
   });
 
   it("rejects a standard source invocation on the frontline lane", () => {

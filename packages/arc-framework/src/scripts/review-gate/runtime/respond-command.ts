@@ -46,6 +46,7 @@ import {
   DispositionCauseSchema,
   DispositionIssueSchema,
   DispositionTitleSchema,
+  StandardApprovedDispositionSetSchema,
   type DispositionSourceContext,
   type ProposedDispositionSet,
   type ApprovedDispositionSet,
@@ -93,6 +94,7 @@ import { projectReviewResponse } from "../core/response-plan.js";
 import {
   ReviewResponseSettlementRequestSchema,
   ReviewResponseSettlementSourceSchema,
+  StandardReviewResponseSettlementSourceSchema,
   type ReviewResponseInput,
 } from "../core/response-plan-schema.js";
 import type {
@@ -109,6 +111,7 @@ import type { DeliveryLocalReviewAdmission } from
   "../policy/delivery-local-review-admission.js";
 import {
   ReviewPolicyCommandRequestSchema,
+  StandardReviewPolicyCommandRequestSchema,
   type ReviewPolicyCommandRequest,
   type ReviewResolveEnvelope,
 } from "../policy/review-policy-driver.js";
@@ -257,10 +260,35 @@ const RespondApprovedRequestSchema = ReviewResponseSettlementRequestSchema.exten
 });
 
 export const RespondRequestSchema = z.union([
+  RespondProposalRequestSchema.extend({ source: StandardReviewResponseSettlementSourceSchema }),
+  RespondApprovedRequestSchema.safeExtend({
+    source: StandardReviewResponseSettlementSourceSchema,
+    policyRequest: StandardReviewPolicyCommandRequestSchema,
+    dispositions: StandardApprovedDispositionSetSchema,
+  }),
+  RespondConditionalNextPassWithdrawalRequestSchema.extend({ source: StandardReviewResponseSettlementSourceSchema }),
+]);
+
+const FrontlineResponseDiscriminatorSchema = z.looseObject({
+  source: z.looseObject({ kind: z.literal("frontline") }),
+});
+const StoredRespondRequestSchema = z.union([
   RespondProposalRequestSchema,
   RespondApprovedRequestSchema,
   RespondConditionalNextPassWithdrawalRequestSchema,
 ]);
+
+/** Validate a withdrawn lane's response before reporting the refusal for its source. */
+export async function parseRespondRequest(
+  input: unknown,
+  refuseFrontline: (reference: string) => Promise<never>,
+): Promise<z.infer<typeof RespondRequestSchema>> {
+  if (FrontlineResponseDiscriminatorSchema.safeParse(input).success) {
+    const { source } = StoredRespondRequestSchema.parse(input);
+    if (source.kind === "frontline") return refuseFrontline(source.outcomeRef);
+  }
+  return RespondRequestSchema.parse(input);
+}
 
 interface ResponseActors {
   approverIdentity: string;
@@ -1634,11 +1662,10 @@ export async function respondToReviewCommand(
   requestInput: unknown,
   dependencies: RespondCommandDependencies,
 ): Promise<z.infer<typeof RespondEnvelopeSchema>> {
-  const request = RespondRequestSchema.parse(requestInput);
-  if (request.source.kind === "frontline") {
-    await parseSourceReference(request.source.outcomeRef, request.source.kind, dependencies);
+  const request = await parseRespondRequest(requestInput, async reference => {
+    await parseSourceReference(reference, "frontline", dependencies);
     throw new FrontlineReviewWorkError();
-  }
+  });
   if ("policyRequest" in request) requireNativeReviewDecisionReferences(dependencies.stateOffBranch === true, request.policyRequest);
   let source: ResolvedResponseSource;
   try {

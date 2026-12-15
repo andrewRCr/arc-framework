@@ -83,3 +83,12 @@ it("keeps frontline keys and literals out of registered command results", () => 
   expect(ids).toContain("review-resolve-envelope");
   expect(commandSchemaFindings("output", ids)).toEqual([]);
 });
+
+it("keeps frontline keys and literals out of registered command requests", () => {
+  const registry = createProductionSchemaRegistry();
+  const ids = registry.ids().filter(id => registry.meta(id)?.authored === "request");
+
+  expect(ids).toContain("review-respond-request");
+  expect(ids).toContain("cut-map");
+  expect(commandSchemaFindings("input", ids)).toEqual([]);
+});

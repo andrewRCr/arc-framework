@@ -238,6 +238,10 @@ export const ApprovedDispositionSetSchema = ApprovedDispositionSetObjectSchema.s
     context.addIssue({ code: "custom", message: "approval actor must be distinct from the proposer" });
   }
 });
+
+export const StandardApprovedDispositionSetSchema = ApprovedDispositionSetSchema.safeExtend({
+  dispositionSet: StandardDispositionSetSchema,
+});
 export type ApprovedDispositionSet = z.infer<typeof ApprovedDispositionSetSchema>;
 
 export const DispositionSetStateSchema = z.union([

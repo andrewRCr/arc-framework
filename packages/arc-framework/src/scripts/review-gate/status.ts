@@ -59,6 +59,7 @@ import {
   type ReviewCeilingOverride,
   type ReviewResolveEnvelope,
 } from "./policy/review-policy-driver.js";
+import { StandardReviewCeilingOverrideSchema } from "./policy/review-ceiling-override.js";
 import {
   DeliveryLocalReviewAdmissionSchema,
   DeliveryLocalReviewScopeSelectionSchema,
@@ -95,7 +96,7 @@ const ReviewApplicabilitySelectionActionSchema = z.union([
 
 export const ReviewStatusTargetInputSchema = z.strictObject({
   target: ChangeRequestTargetRefSchema,
-  ceilingOverride: ReviewCeilingOverrideSchema.optional(),
+  ceilingOverride: StandardReviewCeilingOverrideSchema.optional(),
   additionalPassAuthorization: ReviewAdditionalPassAuthorizationSchema.optional(),
   coverage: HostedReviewCoverageSchema.optional(),
   sourceId: ReviewStatusSourceIdSchema.optional(),
@@ -103,7 +104,7 @@ export const ReviewStatusTargetInputSchema = z.strictObject({
 export type ReviewStatusTargetInput = z.infer<typeof ReviewStatusTargetInputSchema>;
 export const ReviewStatusWorkUnitInputSchema = z.strictObject({
   workUnitId: SlugSchema,
-  ceilingOverride: ReviewCeilingOverrideSchema.optional(),
+  ceilingOverride: StandardReviewCeilingOverrideSchema.optional(),
   additionalPassAuthorization: ReviewAdditionalPassAuthorizationSchema.optional(),
   coverage: HostedReviewCoverageSchema.optional(),
   sourceId: ReviewStatusSourceIdSchema.optional(),
@@ -880,9 +881,7 @@ export function composeDeliveryReviewObligation(input: {
       detail: "The first outstanding delivery member has no standard-review driver admission.",
     };
   }
-  if (discharge.requestAdmission.state !== "ready"
-    || (discharge.requestAdmission.nextAction !== "hosted-request"
-      && discharge.requestAdmission.nextAction !== "local-prepare")) {
+  if (discharge.requestAdmission.state !== "ready") {
     return {
       state: "blocked",
       detail: `The standard-review driver refused a member review request (${discharge.requestAdmission.state}).`,

@@ -27,7 +27,7 @@ import { readIntegrationCheckpointComposition } from "../../../../../../src/scri
 import { ReviewInFlightRecordSchema } from "../../../../../../src/scripts/review-gate/core/in-flight-state-schema.js";
 import { ReviewOperationStateSchema } from "../../../../../../src/scripts/review-gate/core/operation-state-schema.js";
 import { decodePrePublicationReplay } from "../../../../../../src/scripts/review-gate/policy/pre-publication-replay.js";
-import { ReviewPolicyCommandRequestSchema } from
+import { StandardReviewPolicyCommandRequestSchema } from
   "../../../../../../src/scripts/review-gate/policy/review-policy-driver.js";
 
 const savedRoutingReasons = [
@@ -57,7 +57,7 @@ it.each(savedRoutingReasons)("reads an outcome whose requirement carries %s", re
 
 it.each(savedRoutingReasons)("parses a live policy request repeating %s", reason => {
   const { responsePolicyRequest } = responseWithSavedReason(reason);
-  expect(ReviewPolicyCommandRequestSchema.parse(responsePolicyRequest)).toStrictEqual(responsePolicyRequest);
+  expect(StandardReviewPolicyCommandRequestSchema.parse(responsePolicyRequest)).toStrictEqual(responsePolicyRequest);
 });
 
 it("reads stored frontline records with their saved values and refuses an uncounted terminal pass", () => {

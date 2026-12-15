@@ -6,6 +6,7 @@ import { DeliveryReviewMemberVehicleSchema } from "../../../lib/delivery/review-
 import { ChangeRequestTargetRefSchema } from "../change-request.js";
 import { HostedReviewCoverageSchema, HostedTargetSchema } from "../hosted/request.js";
 import { ReviewAdditionalPassAuthorizationSchema, ReviewCeilingOverrideSchema } from "./review-policy-driver.js";
+import { StandardReviewCeilingOverrideSchema } from "./review-ceiling-override.js";
 import { IncrementalReviewScopeSchema } from "../core/incremental-review-scope.js";
 import type { IncrementalReviewScope } from "../core/incremental-review-scope.js";
 
@@ -104,6 +105,10 @@ export const DeliveryLocalReviewAdmissionSchema = z.strictObject({
   }
 });
 export type DeliveryLocalReviewAdmission = z.infer<typeof DeliveryLocalReviewAdmissionSchema>;
+
+export const StandardDeliveryLocalReviewAdmissionSchema = DeliveryLocalReviewAdmissionSchema.safeExtend({
+  ceilingOverride: StandardReviewCeilingOverrideSchema.optional(),
+});
 
 function grantIdentity<Grant extends { readonly decisionKey?: string }>(grant: Grant): Omit<Grant, "decisionKey"> {
   const { decisionKey, ...identity } = grant;

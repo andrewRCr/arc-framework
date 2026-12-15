@@ -525,7 +525,7 @@ export function assertCandidateHostedReservationPolicyAdmission(input: {
   readonly logicalPass: number;
   /** Completed passes on explicitly validated superseded Candidate owners. */
   readonly inheritedCompletedPasses?: number;
-  readonly invocation?: ReviewPolicyCommandRequest["invocation"];
+  readonly invocation?: HostedRequestEnvelope["invocation"];
   readonly ceilingOverride?: ReviewPolicyCommandRequest["ceilingOverride"];
   readonly additionalPassAuthorization?: ReviewPolicyCommandRequest["additionalPassAuthorization"];
 }): void {

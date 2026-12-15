@@ -2,8 +2,7 @@
 
 import { z } from "zod";
 import { ReviewIdentifierSchema } from "../core/gate-contract-v2-schema.js";
-
-const ReviewSourceIdSchema = z.string().regex(/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/u);
+import { ReviewSourceIdSchema, StandardReviewSourceIdSchema } from "../core/review-source-id.js";
 
 export const ReviewAttemptOutcomeSchema = z.enum([
   "clean",
@@ -35,6 +34,11 @@ export const ReviewAttemptSchema = z.discriminatedUnion("outcome", [
   NonTerminalReviewAttemptSchema,
 ]).readonly();
 export type ReviewAttempt = z.infer<typeof ReviewAttemptSchema>;
+
+export const StandardReviewAttemptSchema = z.discriminatedUnion("outcome", [
+  TerminalReviewAttemptSchema.unwrap().extend({ sourceId: StandardReviewSourceIdSchema }).readonly(),
+  NonTerminalReviewAttemptSchema.unwrap().extend({ sourceId: StandardReviewSourceIdSchema }).readonly(),
+]).readonly();
 
 /** Whether a source outcome permits falling through to the next configured source. */
 export function isSafeUnavailable(outcome: ReviewAttempt["outcome"]): boolean {

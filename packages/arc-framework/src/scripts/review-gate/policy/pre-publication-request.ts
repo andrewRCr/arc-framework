@@ -59,14 +59,6 @@ export type {
 /** Per-lane scope, invocation, ceiling, and Owner-terminus judgment, keyed by lane. */
 export const PrePublicationLaneJudgmentsSchema = z.strictObject({
   standard: ReviewLaneJudgmentSchema.optional(),
-}).superRefine((judgments, context) => {
-  if (judgments.standard?.invocation?.mode === "skip") {
-    context.addIssue({
-      code: "custom",
-      message: "skip invocation cannot be applied to the standard lane",
-      path: ["standard", "invocation"],
-    });
-  }
 }).readonly();
 export type PrePublicationLaneJudgments = z.infer<typeof PrePublicationLaneJudgmentsSchema>;
 

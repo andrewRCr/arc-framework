@@ -4,7 +4,7 @@ import { z } from "zod";
 import { VerifiedTerminalReviewSignalSchema } from "../core/review-convergence.js";
 import { CompletedReviewPassCountSchema, ReviewPassSchema } from "../core/review-pass.js";
 import { ReviewScopeModeSchema } from "../core/review-primitives.js";
-import { HostedRequestEnvelopeSchema } from "../hosted/request.js";
+import { StoredHostedRequestEnvelopeSchema } from "../hosted/request.js";
 import { ReviewPolicyTargetSchema } from "./review-additional-pass.js";
 import { ReviewAttemptOutcomeSchema, ReviewAttemptSchema } from "./review-policy-attempt.js";
 import { ResolvedOwnerAcceptedReviewTerminusSchema } from "./review-terminus.js";
@@ -211,7 +211,7 @@ export const StoredReviewResolveEnvelopeSchema = z.discriminatedUnion("state", [
     state: z.literal("ready"),
     nextAction: z.enum(["run-frontline", "local-prepare", "hosted-request"]),
     /** The submit-ready hosted request for an Errand's first pass, whose every input this request holds. */
-    action: HostedRequestEnvelopeSchema.optional(),
+    action: StoredHostedRequestEnvelopeSchema.optional(),
     payload: z.strictObject({
       lane: z.enum(["frontline", "standard"]),
       scope: ReviewScopeModeSchema,

@@ -57,6 +57,8 @@ export async function executeReviewHandler(input: {
   mode: ReviewFamilyMode;
   source: string;
   requestSchema: ZodType;
+  /** A typed request refusal may need the selected project's reference context. */
+  parseRequest?(request: unknown, root: string): Promise<unknown>;
   resultSchema: ZodType;
   /** Error envelope owning `input.mode`; the review family's own by default. */
   errorSchema?: ZodType;
@@ -86,9 +88,12 @@ export async function executeReviewHandler(input: {
   let request: unknown;
   try {
     submittedRequest = JSON.parse(await input.dependencies.readText(operand.data.input));
-    request = input.requestSchema.parse(submittedRequest);
+    request = input.parseRequest === undefined
+      ? input.requestSchema.parse(submittedRequest)
+      : await input.parseRequest(submittedRequest, root);
   } catch (error) {
-    emitReviewCommandError(input.mode, error, "request", input.dependencies, errorSchema);
+    const remedy = reviewFailureRequestRemedy(input.mode, error, submittedRequest);
+    emitReviewCommandError(input.mode, error, "request", input.dependencies, errorSchema, remedy);
     return;
   }
 

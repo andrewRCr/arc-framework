@@ -67,10 +67,14 @@ export const ReviewResponsePlanSchema = z.strictObject({
 });
 export type ReviewResponsePlan = z.infer<typeof ReviewResponsePlanSchema>;
 
-export const ReviewResponseSettlementSourceSchema = z.discriminatedUnion("kind", [
+export const StandardReviewResponseSettlementSourceSchema = z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("attested-local"), receiptRef: z.string().trim().min(1) }),
-  z.strictObject({ kind: z.literal("frontline"), outcomeRef: z.string().trim().min(1) }),
   z.strictObject({ kind: z.literal("hosted"), attemptRef: z.string().trim().min(1) }),
+]);
+
+export const ReviewResponseSettlementSourceSchema = z.discriminatedUnion("kind", [
+  ...StandardReviewResponseSettlementSourceSchema.options,
+  z.strictObject({ kind: z.literal("frontline"), outcomeRef: z.string().trim().min(1) }),
 ]);
 
 /** Exact unsettled hosted attempt and normalized findings ready for response triage. */

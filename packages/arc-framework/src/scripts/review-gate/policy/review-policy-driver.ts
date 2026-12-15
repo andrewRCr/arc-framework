@@ -10,6 +10,10 @@ import {
 import { CompletedReviewPassCountSchema, ReviewPassSchema } from "../core/review-pass.js";
 import { ReviewScopeModeSchema } from "../core/review-primitives.js";
 import {
+  ReviewSourceIdSchema, ReviewSourceInvocationSchema, StandardReviewSourceInvocationSchema,
+  STANDARD_LANE_SKIP_MESSAGE,
+} from "../core/review-source-id.js";
+import {
   VerifiedTerminalReviewSignalSchema,
   InternalVerifiedTerminalReviewSignalSchema,
   type VerifiedTerminalReviewSignal,
@@ -42,23 +46,19 @@ import { errandFirstPassHostedRequest } from "./review-errand-hosted-request.js"
 import {
   ReviewAttemptOutcomeSchema,
   ReviewAttemptSchema,
+  StandardReviewAttemptSchema,
   isBlockingReviewOutcome,
   isSafeUnavailable,
   type ReviewAttempt,
 } from "./review-policy-attempt.js";
 export { isSafeUnavailable, projectReviewPolicyAttempt } from "./review-policy-attempt.js";
 
-const ReviewSourceIdSchema = z.string().regex(/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/u);
 const FrontlinePolicyInvocationSchema = z.strictObject({
   mode: z.literal("skip"),
 }).readonly();
-const StandardPolicyInvocationSchema = z.strictObject({
-  mode: z.literal("force"),
-  sourceId: ReviewSourceIdSchema,
-}).readonly();
 const ReviewPolicyInvocationSchema = z.discriminatedUnion("mode", [
   FrontlinePolicyInvocationSchema,
-  StandardPolicyInvocationSchema,
+  ReviewSourceInvocationSchema,
 ]);
 
 interface ReviewPassProgressInput {
@@ -220,7 +220,7 @@ function validatePolicyCommandInput(
   if (request.lane === "standard" && request.invocation?.mode === "skip") {
     context.addIssue({
       code: "custom",
-      message: "frontline invocation override cannot be applied to the standard lane",
+      message: STANDARD_LANE_SKIP_MESSAGE,
       path: ["invocation"],
     });
   }
@@ -249,13 +249,16 @@ export type ReviewPolicyCommandRequest = z.infer<typeof ReviewPolicyCommandReque
 export const StandardReviewPolicyCommandRequestSchema = z.strictObject({
   ...ReviewPolicyRequestBaseShape,
   lane: z.literal("standard"),
+  invocation: StandardReviewSourceInvocationSchema.optional(),
+  attempts: z.array(StandardReviewAttemptSchema).readonly(),
+  ceilingOverride: StandardReviewCeilingOverrideSchema.optional(),
 }).superRefine((request, context) => { validatePolicyCommandInput(request, context, true); }).readonly();
 
 /** Policy facts returned for the standard review lane. */
 export const ReviewPolicyResultRequestSchema = z.strictObject({
   ...ReviewPolicyRequestBaseShape,
   lane: z.literal("standard"),
-  invocation: StandardPolicyInvocationSchema.optional(),
+  invocation: ReviewSourceInvocationSchema.optional(),
   ceilingOverride: StandardReviewCeilingOverrideSchema.optional(),
 }).superRefine((request, context) => { validatePolicyCommandInput(request, context, true); }).readonly();
 
@@ -276,7 +279,7 @@ export type ReviewPolicyBoundRequest = z.infer<typeof ReviewPolicyBoundRequestSc
  */
 export const ReviewLaneJudgmentSchema = z.strictObject({
   scopeMode: ReviewScopeModeSchema.optional(),
-  invocation: ReviewPolicyInvocationSchema.optional(),
+  invocation: StandardReviewSourceInvocationSchema.optional(),
   ceilingOverride: ReviewCeilingJudgmentSchema.optional(),
   additionalPassAuthorization: z.strictObject({
     headSha: GitObjectIdSchema,

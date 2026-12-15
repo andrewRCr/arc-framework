@@ -5,7 +5,7 @@ import { ReviewLaneReadRequestSchema } from "./lane-read-schema.js";
 import type { KernelRegistry } from "../../lib/kernel/index.js";
 import { HostedAwaitEnvelopeSchema } from "./hosted/await.js";
 import { HostedRequestEnvelopeSchema } from "./hosted/request.js";
-import { ReviewPolicyCommandRequestSchema } from "./policy/review-policy-driver.js";
+import { StandardReviewPolicyCommandRequestSchema } from "./policy/review-policy-driver.js";
 import { ReduceRequestSchema } from "./runtime/reduce-command.js";
 import { RespondRequestSchema } from "./runtime/respond-command.js";
 import { ReviewReadinessRequestSchema } from "./readiness.js";
@@ -46,7 +46,7 @@ export const REVIEW_TERMINUS_ACCEPT_REQUEST_SCHEMA_ID = "review-terminus-accept-
 export function registerReviewRequestCommandSchemas(registry: KernelRegistry): KernelRegistry {
   for (const [id, schema] of [
     [REVIEW_ADVERSARIAL_RECORD_REQUEST_SCHEMA_ID, ReviewAdversarialRecordRequestSchema],
-    [REVIEW_RESOLVE_REQUEST_SCHEMA_ID, ReviewPolicyCommandRequestSchema],
+    [REVIEW_RESOLVE_REQUEST_SCHEMA_ID, StandardReviewPolicyCommandRequestSchema],
     [REVIEW_HOSTED_AWAIT_REQUEST_SCHEMA_ID, HostedAwaitEnvelopeSchema],
     [REVIEW_REDUCE_REQUEST_SCHEMA_ID, ReduceRequestSchema],
     [REVIEW_RESPOND_REQUEST_SCHEMA_ID, RespondRequestSchema],

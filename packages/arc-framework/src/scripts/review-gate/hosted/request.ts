@@ -27,16 +27,15 @@ import {
 } from "../core/gate-contract-v2.js";
 import { LaneSubjectLineageSchema } from "../core/lane-admission.js";
 import {
+  ReviewSourceIdSchema, ReviewSourceInvocationSchema, StandardReviewSourceIdSchema,
+  StandardReviewSourceInvocationSchema,
+} from "../core/review-source-id.js";
+import {
   IncrementalReviewScopeSchema,
   type IncrementalReviewScope,
 } from "../core/incremental-review-scope.js";
 
 const GitHubObjectIdSchema = z.string().regex(/^[0-9a-f]{40}$/u);
-const ReviewSourceIdSchema = z.string().regex(/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/u);
-const HostedSourceInvocationSchema = z.strictObject({
-  mode: z.literal("force"),
-  sourceId: ReviewSourceIdSchema,
-}).readonly();
 
 export const HostedProviderIdSchema = z.enum(["coderabbit-pr", "codex-pr"]);
 export type HostedProviderId = z.infer<typeof HostedProviderIdSchema>;
@@ -226,7 +225,7 @@ export const HostedRequestHandleSchema = z.strictObject({
   artifact: HostedArtifactSchema,
   vehicle: HostedProgressVehicleSchema.optional(),
   admission: HostedAdmissionSchema,
-  invocation: HostedSourceInvocationSchema.optional(),
+  invocation: ReviewSourceInvocationSchema.optional(),
 }).superRefine((handle, context) => {
   if (handle.requestedCoverage === "complete" && handle.effectiveCoverage !== "complete") {
     context.addIssue({
@@ -261,10 +260,20 @@ export function hostedLaneAttemptId(handle: HostedRequestHandle): string {
   return `hosted/${canonicalDigest(HostedRequestHandleSchema.parse(handle)).slice("sha256:".length)}`;
 }
 
+const HostedAwaitVehicleSchema = z.discriminatedUnion("kind", [
+  HostedErrandProgressBindingSchema.extend({ sources: z.array(StandardReviewSourceIdSchema).min(1).readonly() }),
+  DeliveryReviewMemberVehicleSchema,
+]);
+const HostedAwaitHandleSchema = HostedRequestHandleSchema.safeExtend({
+  vehicle: HostedAwaitVehicleSchema.optional(),
+  admission: HostedAdmissionSchema.safeExtend({ vehicle: HostedAwaitVehicleSchema.optional() }),
+  invocation: StandardReviewSourceInvocationSchema.optional(),
+});
+
 /** Submit-ready input for one bounded await of an acknowledged hosted request. */
 export const HostedAwaitActionSchema = z.strictObject({
   schemaVersion: z.literal(1),
-  handle: HostedRequestHandleSchema,
+  handle: HostedAwaitHandleSchema,
   operationRef: NativeReviewOperationRefSchema.optional(),
 }).refine(action => action.operationRef === undefined
   || nativeReviewOperationReferenceMatches(action.operationRef, action.handle.admission.admissionId),
@@ -312,7 +321,7 @@ const HostedRequestEnvelopeObjectSchema = z.strictObject({
   coverage: HostedReviewCoverageSchema,
   correctionScope: IncrementalReviewScopeSchema.optional(),
   vehicle: HostedRequestVehicleSchema.optional(),
-  invocation: HostedSourceInvocationSchema.optional(),
+  invocation: ReviewSourceInvocationSchema.optional(),
   ceilingOverride: ReviewCeilingOverrideSchema.optional(),
   additionalPassAuthorization: ReviewAdditionalPassAuthorizationSchema.optional(),
 });
@@ -356,13 +365,17 @@ function validateHostedRequest(request: HostedRequestEnvelope, context: z.Refine
   }
 }
 
-export const HostedRequestEnvelopeSchema: z.ZodType<HostedRequestEnvelope> =
+/** Hosted request actions embedded in saved boundary policy retain their original shape. */
+export const StoredHostedRequestEnvelopeSchema: z.ZodType<HostedRequestEnvelope> =
   HostedRequestEnvelopeObjectSchema.superRefine(validateHostedRequest);
 
 /** Submit-ready hosted action returned by the standard policy resolver. */
 export const HostedRequestActionSchema = HostedRequestEnvelopeObjectSchema.extend({
+  invocation: StandardReviewSourceInvocationSchema.optional(),
   ceilingOverride: StandardReviewCeilingOverrideSchema.optional(),
 }).superRefine(validateHostedRequest);
+
+export const HostedRequestEnvelopeSchema: z.ZodType<HostedRequestEnvelope> = HostedRequestActionSchema;
 
 export type HostedRequestOutcome =
   | {
