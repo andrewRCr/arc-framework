@@ -1,0 +1,69 @@
+findings:
+  - title: Several review continuations use the unit remedy for an Errand with competing frontline roots
+    severity: minor
+    locus: packages/arc-framework/src/handlers/review.ts:2472 (saved local and hosted continuation ownership)
+    evidence: >-
+      A normal native continuation with an operation locator binds its owner and reads operation state during invocation resolution.
+      See scripts/review-gate/runtime/local-review-invocation.ts:40 and scripts/review-gate/runtime/hosted-invocation.ts:57
+      under packages/arc-framework/src. NativeReviewInFlightStateStore.readOperation reads the shared response selection,
+      whose competing-frontline-root error starts without a vehicle. In handlers/review.ts:2388 and :3286, local attest
+      and hosted await start their vehicle-aware catch after that read. Local cancel and resume at :2434 and :2472
+      have no vehicle-aware catch. Hosted request replay has the same gap when readHostedRequestContext reads an indexed
+      request's state at :2786 before the caller saves that context's owner at :2886. Hosted settle reads the bound
+      operation at :3454 without completing the error's vehicle. Review command error formatting preserves the error,
+      whose remedy falls back to "unit". The invocation and in-flight readers are outside chunk C.
+    rationale: >-
+      A valid Errand operation locator or indexed hosted admission identifies the Errand, but an unresolved competing-root
+      refusal during those reads instructs the operator to finish a unit. Spec § 6 requires the Errand wording. Complete
+      the error's vehicle using the bound owner at the first response-dependent read and retain it through command formatting.
+    fails: "The shared error, with its remedy, stops a unit whose Candidate names a frontline response"
+  - title: Ready pre-publication replay accepts a retired source in the retained standard judgment
+    severity: minor
+    locus: packages/arc-framework/src/handlers/review.ts:3936 (advanced pre-publication replay)
+    evidence: >-
+      handlers/review-pre-publication-replay.ts:38 and :109 decode and strip the retired lane from a supplied resume token
+      but leave its standard judgment unvalidated. The v2 stored decoder at
+      scripts/review-gate/policy/pre-publication-replay.ts:56 deliberately admits any syntactically valid source ID.
+      Take an exact current token for a native candidate-publish-ready boundary with unchanged progress and no
+      scopeJudgmentTarget, and set lanes.standard.invocation to force coderabbit-cli. Candidate and subject checks
+      still pass. handlers/review-pre-publication-progress.ts:68–76 returns the existing ready envelope without
+      examining the judgment. handlers/review.ts:3936 emits it and returns before the strict composition at :3965.
+      Source paths are relative to packages/arc-framework/src. The replay codec and progress helper are outside chunk C.
+    rationale: >-
+      The live CLI reports success for a retired source in the part of the replay it retains. Only the removed lane's
+      token fields need tolerance. Validate the retained standard judgment before the read-only ready fast path as
+      well as before composing new work. The fast path makes no state change.
+    fails: "Live commands refuse the lane value `frontline`, the source `coderabbit-cli`"
+withstood:
+  - The two retired commands have no Commander registration or help entries. The remaining config schema keeps the standard source default and pass ceiling, warns on unknown keys through config validation, and uses the standard source line as the update anchor.
+  - Saved checkpoint decoding keeps the original handle. The production whole-plan guard covers the old response source, the former confirmation step, and a standard response with a retired lane, ceiling override, attempted source or forced source. New checkpoint composition checks the saved response request before persisting a plan.
+  - Exact host-merged detection returns through landing-link recording before settlement. The native test supplies the retained plan and asserts the merge commit on the original work item.
+  - Attestation checks the boundary it will carry before design export, Candidate or metadata writes, and staging. The refusal tests cover direct, post-attestation, and convergence steps. The superseded-boundary cases check that an unused historical action does not block fresh attestation.
+  - The ordinary and successor policy replay comparisons omit the retained flag. Projection writers preserve the stored value while updating the rest of the request.
+  - Both stored token formats continue valid standard judgments through explicit resume and plain re-entry. Delivery composition walks all members in order, and the handler tests retain the selected member's grants through an earlier saved scope judgment.
+verdict: Chunk C does not fully satisfy the contract at de9cdc5180 because some continuations lose the Errand remedy wording and ready replay can accept a retired standard source.
+
+## Criteria in this scope
+
+- **Command removal, config status, and help.** Commander registration, the config field inventory, help text, and the static search of the shipped content agree with the criterion.
+- **Remaining mentions.** The scoped production references examined are retained readers, the flag, the refusal, or replay cleanup. The scoped regression tests exercise those surfaces.
+- **Stored-shape parity and whole-store comparison.** The retained checkpoint fixture checks decoded content and its original handle. The supplied comparison at `de9cdc5180` against `fc21567024` reports 1,561 matches, zero differences, and 14 older refusals listed separately. The landing rerun is pending.
+- **Older build reads and advances new records.** The supplied advance capture shows the pinned base decoded 2 outcomes, 10 evidence records, 2 decisions, and 3 boundaries with zero refusals. It accepted all eight evidence transitions.
+- **Whole-review continuation.** The design-unit tests continue the local Candidate to `candidate-publish-ready` and discharge the original hosted admission at checkpoint. The Errand cases seed older-shaped approvals at the current head and assert settlement for that operation or attempt at the same head.
+- **Flag preservation and replay.** The ordinary and successor replay comparisons and the pending-projection writes preserve the contract in the command paths inspected.
+- **Routing reasons.** Fresh pre-publication composes without a retired reason. The shared input reader keeps the historical reasons, and replay cases exercise the old and new routings refusing to match.
+- **Shared error and no partial effects.** The Candidate checkpoint refusal, whole-plan preflight, and carried-boundary attestation guard hold on the inspected paths. Competing roots stop command execution, but some Errand continuations carry the unit remedy (finding 1).
+- **Already-merged landing.** The exact-host path bypasses the retired-step preflight and records the landing link, as exercised by `integration-landing-link-native.test.ts`.
+- **Strict live input and Owner-accepted stop.** Fresh `--lanes`, response input, and resolve input narrow as required, and the standard-only stdin request records the Owner's stop with or without `scopeMode`. The ready `--resume` route fails strict source refusal (finding 2).
+- **Both-lane replay.** The two-format replay cases retain the standard judgment and discard the retired token fields, including during ordering recovery.
+- **Standard outcome beside historic outcomes and standard root repair.** The local publication test exercises standard outcome writes beside retained history. Root-repair policy and apply behavior are outside chunk C.
+- **Delivery member selection and grants.** The member loop preserves the final selection and ordered examined targets. The scoped tests continue with both forms of standard extra-pass grant when a saved scope judgment names the earlier member.
+- **Merge check at HEAD.** The supplied capture reports 180 live refs, 19 decoded review records besides adversarial passes, 15 checkpoints, and 293 in-flight records. It found the control in ten places with zero input issues. The two findings are `review-response` steps at index 1 in the saved checkpoints `2bf0380f55c7` and `3621497324ab`. The sole origin-only ref was `refs/arc/work/fa955c63-9929-4f7e-8302-07341e6a0929`. The evidence notes and raw capture agree on those results. Prior delivery to Andrew and the landing rerun are unverified here.
+- **Quality gates.** `git diff --check` passed. Test, lint, and type-check gate results were not independently verified in this read-only pass.
+- **Ready for integration.** The scoped contract still has the two exceptions above. Integration readiness is not established by this pass.
+
+## Not checked
+
+- Other chunks' complete storage codec, root-repair, and documentation contracts, including the ADRs, project rule, and register. External files were read where needed to trace chunk C or interpret its evidence.
+- Test suites, builds, lint, and type checking. This was a source review with the supplied captures, and this clone has no `node_modules`.
+- The actual merge, both landing reruns, and any prior handoff to Andrew. No personal identity files or work-unit session context were read.
