@@ -17,6 +17,7 @@ import { Command, CommanderError, Option } from "commander";
 import { getFrameworkVersion } from "./lib/version.js";
 import { applyArcHelp, configureArcHelp } from "./lib/cli-help.js";
 import { formatUnexpectedError, writeDebugErrorStack } from "./lib/errors.js";
+import { refuseLocalReviewRootCommand } from "./lib/local-review-root.js";
 import {
   runDevBuildGuard,
   createDevBuildGuardDeps,
@@ -2327,6 +2328,8 @@ reviewCmd
       await (await import("./handlers/review.js")).handleReviewPrePublication(name, options, {}, context);
     },
   ));
+
+program.hook("preAction", refuseLocalReviewRootCommand);
 
 // --- Dev-mode stale-build guard (self-hosting only) ---
 

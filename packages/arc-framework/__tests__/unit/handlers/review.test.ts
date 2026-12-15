@@ -1,3 +1,4 @@
+import { evaluatorDisclosure } from "../../fixtures/evaluator-disclosure.js";
 import { withReviewReport } from "../../fixtures/review-report-input.js";
 import { createDefaultStorePorts } from "../../../src/lib/store/default-ports.js";
 import { scriptGitExec } from "../../helpers/git-exec-fake.js";
@@ -1957,6 +1958,7 @@ describe("handleReviewLocalAttest", () => {
       const fixture = localReceiptFixture();
       const result = {
         ...fixture.result,
+        disclosure: evaluatorDisclosure(),
         ...(mismatch === "target"
           ? { targetId: canonicalDigest({ target: "different" }) }
           : mismatch === "rubric"

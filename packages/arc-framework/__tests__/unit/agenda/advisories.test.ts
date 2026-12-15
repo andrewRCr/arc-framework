@@ -16,7 +16,7 @@ async function input(probes: SessionInitProbeOverrides = {}) {
     path: ".arc/active/meta-work.md", sessionType: "execution" }), ...probes }));
 }
 const stale = runErrandStalenessSweep({ entries: [{ key: "captured concern", created: "2026-05-01" }],
-  thresholdDays: 1, now: "2026-06-01T00:00:00Z" });
+  thresholdDays: 1, now: "2026-06-01T12:00:00Z" });
 const nudge = { shouldNudge: true, markerPath: ".arc/user/andrew/.internal/reminder", today: "2026-06-01" };
 
 describe("agenda primary reminder", () => {

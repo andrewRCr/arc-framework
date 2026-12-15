@@ -63,6 +63,7 @@ import { runHooksPathSessionAdvisory } from "../lib/session-init/hooks-path-advi
 import { runStaleWorktreeSweep } from "../lib/session-init/stale-worktree-sweep.js";
 import { createGhWorkUnitPrSource } from "../lib/session-init/work-unit-pr-source.js";
 import { runWorkUnitState } from "../lib/session-init/work-unit-state.js";
+import { localCalendarDate } from "../lib/local-calendar-date.js";
 import { analyzeUserReferenceAuthority, projectUserReferenceSessionResult } from "../lib/user-reference-reconcile.js";
 import {
   enumerateGitTransitionRecords,
@@ -698,7 +699,7 @@ export async function composeSessionInitStatus(
         remoteTips: storeRemoteTips,
         baseEvidence: sessionCleanupBaseEvidence(context), baseBranch: resolved.settings["branch.base"], staleThresholdDays: thresholdDays,
         nudge: input.includeNudge ? await resolveNudgeState(cwd, io, identity, ERRAND_NUDGE_MARKER_RELATIVE, userSurfacesFor)
-          : { shouldNudge: false, markerPath: null, today: new Date().toISOString().slice(0, 10) },
+          : { shouldNudge: false, markerPath: null, today: localCalendarDate(new Date()) },
       });
       const transientRead = await (input.includeDiscovery
         ? getDiscoveryTransientIndexes()
@@ -738,7 +739,7 @@ export async function composeSessionInitStatus(
         staleThresholdDays: thresholdDays,
         nudge: input.includeNudge
           ? await resolveNudgeState(cwd, io, identity, ERRAND_NUDGE_MARKER_RELATIVE, userSurfacesFor)
-          : { shouldNudge: false, markerPath: null, today: new Date().toISOString().slice(0, 10) },
+          : { shouldNudge: false, markerPath: null, today: localCalendarDate(new Date()) },
       });
     },
     materializableWorkUnits: async (context) => {

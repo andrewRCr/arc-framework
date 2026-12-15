@@ -43,6 +43,8 @@ it("refuses dirty leave and missing saved code, then restores the same spawned E
   await repo.git(["push", "origin", branch], holder);
   expect(await repo.git(["rev-parse", `refs/heads/${branch}`], repo.remote)).toBe(savedHead);
   expect(resultJson(await repo.arc(leave, holder))).toMatchObject({ outcome: "applied",
+    parentCheckoutPath: null, restorationCheckoutPath: repo.root,
+    recommendedPromptText: expect.stringContaining(`Continue from checkout '${repo.root}'.`),
     settlement: { kind: "identity-tail", state: "paused", savedHead } });
   await expect(access(holder)).rejects.toMatchObject({ code: "ENOENT" });
   expect(await repo.git(["worktree", "list", "--porcelain"])).toBe(initialRoster);

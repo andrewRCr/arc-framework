@@ -5,6 +5,7 @@ import { dirname, join } from "node:path";
 
 import type { GitExec } from "../../../../lib/git/exec.js";
 import { resolveGitCommonDir } from "../../../../lib/git/exec.js";
+import { LOCAL_REVIEW_ROOT_SEGMENTS } from "../../../../lib/local-review-root.js";
 import {
   createLocalReviewSource,
   LocalReviewSourceSchema,
@@ -84,7 +85,7 @@ export async function createLocalReviewSourceDescriptor(input: {
       basisReachabilityRef: `refs/arc/review/local-scope/${operationId}/basis`,
     }),
     reachabilityRef: `refs/arc/review/local/${operationId}`,
-    materializationRef: join(commonDir, "arc", "review-gate", "materializations", operationId),
+    materializationRef: join(commonDir, ...LOCAL_REVIEW_ROOT_SEGMENTS, operationId),
   });
 }
 

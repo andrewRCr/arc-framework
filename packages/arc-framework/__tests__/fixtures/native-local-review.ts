@@ -16,7 +16,7 @@ import type { TransientIdentityRecord } from "../../src/lib/errand/identity-reco
 import type { CandidateManagedRecordV1 } from "../../src/lib/work-unit/candidate-attestation.js";
 
 export async function nativeLocalReview(deliveryAdmission?: DeliveryLocalReviewAdmission, candidate?: CandidateManagedRecordV1,
-  errand?: Extract<TransientIdentityRecord, { kind: "errand" }>) {
+  errand?: Extract<TransientIdentityRecord, { kind: "errand" }>, scopeMode: "whole-target" | "chunked" = "whole-target") {
   const h = createReviewHarness(), projectId = "123e4567-e89b-42d3-a456-426614174099";
   await h.seedProject(projectId);
   const primary = errand === undefined ? await h.seedMeta(deliveryAdmission?.vehicle.workUnitId ?? "example")
@@ -61,7 +61,7 @@ export async function nativeLocalReview(deliveryAdmission?: DeliveryLocalReviewA
     const result = await prepareLocalReview({ schemaVersion: 1, evaluatorIdentity: "evaluator-1",
       routingFacts: { contentKind: "code-bearing", reviewRisk: "routine", changeDeterminacy: "ordinary",
         ownership: "self", surfaceAuthority: "ordinary" }, ...(deliveryAdmission === undefined
-        ? { policyJudgment: { scopeMode: "whole-target" } } : { deliveryAdmission, memberHeadObjectId: deliveryAdmission.vehicle.head }) }, prepared.dependencies);
+        ? { policyJudgment: { scopeMode } } : { deliveryAdmission, memberHeadObjectId: deliveryAdmission.vehicle.head }) }, prepared.dependencies);
     const snapshot = await operations.readOperationSnapshot();
     if (result.state !== "ready" || snapshot.status !== "complete") throw new Error(JSON.stringify(result));
     const state = snapshot.records.find(record => record.state.kind === "local-review")?.state;

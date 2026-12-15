@@ -37,11 +37,8 @@ tail.
 
 ### 1) Push the branch and open the PR
 
-`Integrating` is a suspendable point: a session can enter after `arc publish`, hand off across the review wait,
-and a later session or machine re-enters here. Resolve the current state with
-`arc status {name} --json`. An `active` result has not crossed the publication boundary and returns to
-[`prepare-design-unit.md`](prepare-design-unit.md); `integrating` resumes this workflow; `shipped` can be an
-already-swept candidate whose PR or post-merge tail remains incomplete.
+On entry or after handoff, run `arc status {name} --json`. An `active` unit returns to
+[`prepare-design-unit.md`](prepare-design-unit.md). For `integrating` or `shipped`, resume below.
 
 On interruption, re-enter delivery status only through the public typed protocol. Resume an operation with its
 self-contained handle; never reconstruct status from workflow prose or narrative meta fields.
@@ -82,17 +79,16 @@ invoke `arc review change-request resolve --head-ref {branch} --head-sha {head-s
 | `integrating`; `none`                          | publication transition       | Step 1, from the idempotent **push** action                    |
 | `integrating`; `open`                          | transition, PR open          | Step 2 (review iteration), then candidate tail                 |
 | `integrating`; `closed-unmerged`               | transition, former PR        | Reopen the request, then Step 2                                |
+| `shipped` in `completed`; `none`               | transition, archive          | Step 8 recovery, then push and open the PR                     |
 | `shipped` in `completed`; `open`               | transition, PR open, archive | Step 8 recovery, then Step 10                                  |
 | `merged-at-head`                               | transition, PR open, merge   | Verify Phase 2 products; when complete, resume at Step 10 tail |
 | `merged-stale-head`, `ambiguous`, or `blocked` | unresolved                   | Stop; follow any emitted remedy text                           |
 
-For a `shipped` resume whose resolver returns `ambiguous` with `headAhead: true`, use Step 10's exact PR-head
-lookup, then dispatch on the resolved state above.
+For a `shipped` unit with `ambiguous` and `headAhead: true`, use Step 10's exact PR-head lookup, then dispatch above.
 
-Resolve worktree/branch presence with `git worktree list` and `git branch --list {branch}`. Within the
-suspendable review cycle, resume the first incomplete candidate-tail step. Preserve composition already written
-into the meta's archive-phase sections. For a persisted archive, use the recovery route in Step 8 to finish
-publication and any outstanding cohort Closeout. Steps 10–11 are individually re-runnable.
+Resolve worktree/branch presence with `git worktree list` and `git branch --list {branch}`.
+Preserve saved composition and resume the first incomplete candidate-tail step. For a persisted archive, use
+Step 8 recovery. Steps 10–11 can run again individually.
 
 Before selecting the merged-PR tail, verify the meta contains Completion Notes and any applicable Release Notes. Under
 `with-integration`, the resolver reports `shipped` in `completed`. A merged PR proves only that the merge ran, not that
@@ -116,8 +112,7 @@ no attestation reported `designExport`, and take `{head-sha}` from the resulting
 > [!CAUTION]
 > `push-interlock` release — `workflowPush`: `-u origin {branch}`.
 
-**Push the design-unit branch upstream.** For no-PR resumes, start at the review-copy check above. Pushing an unchanged
-branch is idempotent, so the same action serves unpushed and pushed-but-uncreated resumes.
+**Push the design-unit branch upstream.** No-PR resumes can rerun the push from the review-copy check above.
 
 Invoke `arc review change-request resolve --head-ref {branch} --head-sha {head-sha}`. `none /
 create-change-request` continues below; `open / reuse-change-request` proceeds to Step 2; `closed-unmerged /
@@ -444,10 +439,15 @@ Read `archive.cadence` from [`arc-config.yml`][arc-config]:
 - **`manual`**: Skip inline invocation and proceed to Step 9. The archive then awaits its own invocation after landing;
   Step 11 does not run it.
 
-**Persisted archive recovery:** When the same design unit is already Shipped in completed placement, enter the
-recovery route in [`archive-design-unit.md`][archive-design-unit]. Require a successful archive report and save any
-outstanding Closeout at each reported cohort path before resuming. An open PR returns to Step 10. A merged PR
-returns to the merged-at-head tail below.
+**Persisted archive recovery:** For the same Shipped unit in completed placement, run
+[`archive-design-unit.md`][archive-design-unit]'s recovery. Require its successful report and save outstanding
+Closeout at each reported cohort path.
+
+- **No PR:** Use Step 1's idempotent push and exact-head PR opening for the resolved branch and head. Honor its
+  typed actions and interlocks. Once the PR is open, follow the next bullet.
+- **Open PR:** If the archived meta has `PR URL` set to `[none]`, have the Owner save and verify the PR URL as
+  [archive Step 2][archive-design-unit] describes. Resume at Step 10.
+- **Merged at head:** Resume at the merged-at-head tail.
 
 ### 9) Final push
 

@@ -30,6 +30,7 @@ import type {
 import { validateApprovedDispositionRecordForResult } from
   "../core/review-result-disposition.js";
 import { LocalResumeEnvelopeSchema } from "../core/review-command-envelope.js";
+import { renderRecordedDisclosureLine } from "./evaluator-disclosure-line.js";
 import {
   readAdmittedLocalLaneAttempt,
   recordLocalReceiptConclusion,
@@ -117,7 +118,8 @@ async function resumeEndedLocalReview(operationId: string, stored: StoredReviewF
   await replay.readRetainedSource();
   const approved = await validateCompletedLocalDisposition(outcome, dependencies);
   const receiptRef = await replay.receiptReference();
-  const payload = { ...base, currentTarget: outcome.target, receiptRef };
+  const payload = { ...base, currentTarget: outcome.target, receiptRef,
+    disclosureLine: renderRecordedDisclosureLine(receipt.disclosure) };
   if (receipt.result === "findings" && !approved) return LocalResumeEnvelopeSchema.parse({ schemaVersion: 1,
     mode: "review-local-resume", diagnostics: [], state: "respond-to-findings", nextAction: "respond",
     payload: { ...payload, responsePlan: { schemaVersion: 1, target: outcome.target,
@@ -256,6 +258,7 @@ async function resumeLocalReviewFromWorkingState(
     receipts[0],
   );
   const replay = await publishResumeReceipt(dependencies, state, receipt, ledger.ledgerVersion);
+  const disclosureLine = renderRecordedDisclosureLine(receipt.disclosure);
   const disposition = await dependencies.dispositionStore.readDispositionRecord(state.operationId);
   if (receipt.result !== "findings") {
     if (disposition !== null) {
@@ -280,6 +283,7 @@ async function resumeLocalReviewFromWorkingState(
         persistedVersion: persisted.version,
         currentTarget: state.target,
         receiptRef: await receiptReference(replay.durableEvidenceRef),
+        disclosureLine,
       },
     });
   }
@@ -310,6 +314,7 @@ async function resumeLocalReviewFromWorkingState(
           },
           findings: receipt.findings,
         },
+        disclosureLine,
       },
     });
   }
@@ -329,6 +334,7 @@ async function resumeLocalReviewFromWorkingState(
       persistedVersion: persisted.version,
       currentTarget: state.target,
       receiptRef: await receiptReference(replay.durableEvidenceRef),
+      disclosureLine,
     },
   });
 }

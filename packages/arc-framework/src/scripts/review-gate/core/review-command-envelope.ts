@@ -3,6 +3,7 @@
 import { isDeepStrictEqual } from "node:util";
 
 import { z } from "zod";
+import { LocalAttestStopEnvelopeSchemas } from "./local-attest-stop-envelope.js";
 import { NativeReviewOperationRefSchema, nativeReviewOperationReferenceMatches } from "./review-operation-reference.js";
 import { ReviewCommandModeSchema, ReviewCommandHeaderShape as HeaderShape,
   reviewCommandEnvelopeVariant as envelopeVariant, type ReviewCommandMode } from "./review-command-envelope-base.js";
@@ -390,6 +391,9 @@ export const LocalPrepareEnvelopeSchema = z.union([
   ),
 ]);
 
+/** What reached a local result's evaluator, as its receipt records it; a local reduction always carries it. */
+const DisclosureLineSchema = z.string().min(1);
+
 const NotAttestableResultSchema = NormalizedLocalReviewResultSchema.refine(
   (result) => result.status !== "complete" || result.result === null,
   { message: "complete results with a verdict are attestable" },
@@ -405,6 +409,7 @@ export const LocalAttestEnvelopeSchema = z.union([
       sourceRef: DurableReferenceSchema.optional(),
       receiptRef: DurableReferenceSchema,
       receiptRecorded: z.literal(true),
+      disclosureLine: DisclosureLineSchema,
     }).refine(payload => payload.sourceRef !== undefined || payload.operationRef !== undefined,
       { path: ["sourceRef"], message: "omitting the source record requires a native operation reference" }),
   ),
@@ -449,6 +454,7 @@ export const LocalAttestEnvelopeSchema = z.union([
       result: NotAttestableResultSchema,
     }),
   ),
+  ...LocalAttestStopEnvelopeSchemas,
 ]);
 
 const HostedSettlementPlanSchema = z.strictObject({
@@ -732,13 +738,18 @@ export const ReduceEnvelopeSchema = z.union([
       ...ReductionBasePayload,
       projection: ReviewReductionProjectionSchema,
       responseSource: ReductionResponseSourceSchema,
+      disclosureLine: DisclosureLineSchema.optional(),
     }),
   ),
   envelopeVariant(
     "review-reduce",
     "settled",
     "none",
-    z.strictObject({ ...ReductionBasePayload, projection: ReviewReductionProjectionSchema }),
+    z.strictObject({
+      ...ReductionBasePayload,
+      projection: ReviewReductionProjectionSchema,
+      disclosureLine: DisclosureLineSchema.optional(),
+    }),
   ),
   envelopeVariant(
     "review-reduce",
@@ -747,6 +758,7 @@ export const ReduceEnvelopeSchema = z.union([
     z.strictObject({
       ...ReductionBasePayload,
       projection: ReviewReductionProjectionSchema,
+      disclosureLine: DisclosureLineSchema.optional(),
       frontlineOutcomeRef: DurableReferenceSchema.optional(),
       frontlineFollowUp: FrontlineFollowUpAdviceSchema.optional(),
     }),
@@ -807,7 +819,7 @@ export const LocalResumeEnvelopeSchema = z.union([
     "review-local-resume",
     "review-complete",
     "reduce",
-    z.strictObject({ ...ResumeBasePayload, receiptRef: DurableReferenceSchema }),
+    z.strictObject({ ...ResumeBasePayload, receiptRef: DurableReferenceSchema, disclosureLine: DisclosureLineSchema }),
   ),
   envelopeVariant(
     "review-local-resume",
@@ -817,6 +829,7 @@ export const LocalResumeEnvelopeSchema = z.union([
       ...ResumeBasePayload,
       receiptRef: DurableReferenceSchema,
       responsePlan: LocalResumeResponsePlanSchema,
+      disclosureLine: DisclosureLineSchema,
     }),
   ),
   envelopeVariant(
