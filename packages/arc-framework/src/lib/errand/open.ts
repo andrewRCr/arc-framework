@@ -14,6 +14,7 @@ import type {
 } from "../locus/provisioning.js";
 import type { DerivedLocusFrame } from "../locus/derived-reader.js";
 import { SlugSchema } from "../kernel/index.js";
+import { inFlightItemOfGroup } from "../layout/index.js";
 import { MAX_LOCUS_OPAQUE_CHARS } from "../locus/schema/limits.js";
 import {
   createErrandOperationResult,
@@ -122,6 +123,11 @@ export async function openOrdinaryErrand(
     return openRefusal("identity-conflict", `Errand slug must be valid. ${z.prettifyError(parsedSlug.error)}\n${ERRAND_SLUG_INPUT_REMEDY}`);
   }
   const slug = parsedSlug.data;
+  // a work item with a group's name would lay its folder where every checkout reads that group
+  if (inFlightItemOfGroup(slug) !== null) {
+    return openRefusal("identity-conflict", `Slug \`${slug}\` names the folder that groups in-flight work items of one kind. `
+      + "Choose another slug and retry `arc errand open`.");
+  }
   const originEntry = options.inbox?.title.trim() || null;
   const originEntrySourceDigest = originEntry === null ? null : options.inbox?.sourceDigest ?? null;
 

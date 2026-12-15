@@ -21,6 +21,8 @@ afterEach(async () => { await removeGitBackedDirs(directories.splice(0)); });
 
 const grouped = /^\.arc\/active\/in-flight\/(?:design-units|errands)\//u;
 const ungrouped = (path: string): string => path.replace(grouped, ".arc/active/in-flight/");
+const COPY_OUT = "Copy out anything wanted, then delete the withheld file. "
+  + "If it held an edit to a record, reapply the edit in that record's file once it is projected.";
 
 /** Put the checkout back as a build before the grouping left it: every in-flight file one level up, no grouping acknowledged. */
 async function layUngrouped(root: string, location: Parameters<typeof commitProjectionIndex>[0]["location"]): Promise<void> {
@@ -129,7 +131,7 @@ async function editLaid(root: string, path: string, added: string): Promise<void
   await writeFile(join(root, path), renderStampedFile({ content: `${rendered.content}${added}`, stamp: rendered.stamp }));
 }
 
-it("refuses files left in the old folders, naming how each reaches its group, and saves them once there", async () => {
+it("refuses files left in the old folders with the copy-out remedy, and saves each once reapplied in its group", async () => {
   const h = await createAdoptionFixture({ placement: { kind: "active" }, ownLayout: "nested" }); directories.push(h.f.root);
   const { owners: [beta], notes, description } = await seedOwnedWork(h, ["beta"]);
   if (beta === undefined) throw new Error("Missing beta");
@@ -151,14 +153,13 @@ it("refuses files left in the old folders, naming how each reaches its group, an
 
   expect(success(await h.f.store.version())).toBe(version);
   const remedy = (path: string) => projectionProcessState().diagnostics.find(diagnostic => diagnostic.path === path)?.mark.remedy.text;
-  for (const [from, to] of edits) expect(remedy(from)).toBe(`Carry its edit into \`${to}\`, where the projection lays the current `
-    + "version with any change saved elsewhere, then delete it here and run the command again.");
-  expect(remedy(added[0])).toBe(`Move it to \`${added[1]}\`, then run the command again.`);
+  for (const path of [...edits.map(([from]) => from), added[0]]) expect(remedy(path)).toBe(COPY_OUT);
   const disk = await readProjectionIndex(h.projected.location, true, { groups: "all" });
   if (disk.kind !== "index") throw new Error("Missing re-laid index");
   expect(disk.index.projectedUnder.layoutInFlight).toBe("by-kind");
   for (const [from, to, edit] of edits) { await editLaid(h.f.root, to, edit); await rm(join(h.f.root, from)); }
-  await rename(join(h.f.root, added[0]), join(h.f.root, added[1]));
+  await writeFile(join(h.f.root, added[1]), await readFile(join(h.f.root, added[0]), "utf8"));
+  await rm(join(h.f.root, added[0]));
 
   await cycle();
 
@@ -174,7 +175,7 @@ it("refuses files left in the old folders, naming how each reaches its group, an
     && (!grouped.test(path) || entry.kind !== "record" || entry.pending === true))).toEqual([]);
 });
 
-it("keeps a change saved elsewhere when an edit to a file without a stamp is carried into its grouped copy", async () => {
+it("keeps a change saved elsewhere when an edit to a file without a stamp is reapplied in its grouped copy", async () => {
   const h = await createAdoptionFixture({ placement: { kind: "active" }, ownLayout: "nested" }); directories.push(h.f.root);
   const { owners: [beta] } = await seedOwnedWork(h, ["beta"]);
   if (beta === undefined) throw new Error("Missing beta");
@@ -193,9 +194,7 @@ it("keeps a change saved elsewhere when an edit to a file without a stamp is car
 
   await cycle();
 
-  expect(projectionProcessState().diagnostics.find(diagnostic => diagnostic.path === old)?.mark.remedy.text)
-    .toBe(`Carry its edit into \`${grouped}\`, where the projection lays the current version with any change saved elsewhere, `
-      + "then delete it here and run the command again.");
+  expect(projectionProcessState().diagnostics.find(diagnostic => diagnostic.path === old)?.mark.remedy.text).toBe(COPY_OUT);
   const laid = await readFile(join(h.f.root, grouped), "utf8");
   expect(laid).toContain("line 10 saved elsewhere\n");
   await chmod(join(h.f.root, grouped), 0o644);

@@ -144,7 +144,7 @@ async function sendFile(root: ProjectionRootState, index: ProjectionIndex, reque
   index: ProjectionIndex; result: TakeInResult; installation: ProjectionFileWriteObservation["installation"]; rebuilt?: boolean;
 }> {
   const { path, entry } = request;
-  const denied = ungroupedInFlightMark(index.entries, path) ?? await root.rights?.(request);
+  const denied = ungroupedInFlightMark(path) ?? await root.rights?.(request);
   if (denied !== undefined && denied !== null) {
     root.unsent.add(path);
     root.context.report?.({ path, copy: request.copy, mark: denied });
