@@ -636,11 +636,10 @@ counts and any input it could not read.
 - _Goal:_ At the head verification will check, the whole-store read comparison and the advance check against the merge
   base's build pass on their own terms, the advance check on records the final build wrote.
 
-    - Run 1.3's capture and read comparison, then the 3.1 tests and 3.2.d's with `ARC_TEST_REVIEW_CAPTURE_DIR` set,
-      and the advance mode over their capture.
-    - Record in `notes-frontline-lane-removal.md` § Cross-build evidence, as the verification run: both invocations as
-      they can be re-run, the head and merge base with both build commits, counts by kind, the advances, older
-      refusals and any coverage gap.
+- _Outcome:_ At `984953f440` against the merge base `fc21567024`, the whole-store read comparison finds no difference
+  over 1,534 records, 12 of them refused by both builds as before, and the merge base's build decodes everything the
+  final build's whole-review tests wrote and accepts all six evidence advances (`notes-frontline-lane-removal.md` §
+  Cross-build evidence, the verification run).
 
 ### `[ ]` **7.2 Prepare the merge check — D11**
 
