@@ -4723,6 +4723,24 @@
 - _Captured during:_ `review-evaluator-isolation`'s integration, 2026-12-15; routed by `project-manager.ARC` at the
   Owner's ask (9:34 am CT, "yes to both", relayed by `integration.REI`).
 
+### `[ ]` **Stop the CodeRabbit adapter failing every later request on a pull request after one overlap**
+- _Created:_ `2026-12-15`
+- _Id:_ `b0f3ef64`
+
+- _Observation:_ `earlierRequestGenerationsSettled` (`hosted/coderabbit.ts`) checks every earlier request command on
+  the pull request for a settling reply created before the next command, with no head filter, and the observe path
+  returns `terminal-failure` `provider-request-generation-overlap` before it filters reviews by head. Once one request's
+  first reply lands after the next request was made, that pair never settles, so every later request on the pull
+  request fails at any head, and `resolveReviewPolicy` blocks on it. It is reachable today without any stop: hosted
+  capacity is held only by a pending attempt at the current head (`candidateCapacityAttemptMatchesTarget` in
+  `policy/hosted-reservation-admission.ts`), so a push while a CodeRabbit request is unanswered admits a new request
+  that overlaps it. A CodeRabbit-only project then has no hosted pass left on that pull request.
+- _Approach:_ Bound the overlap check to the requests that could answer the one being observed (since the last settled
+  pair, or at its head), so an old unsettled pair stops poisoning later requests; test a push during an unanswered
+  request, then a request at the next head.
+- _Captured during:_ `review-orchestration-right-sizing` `generate-tasks`, task-list review pass 2 (finding G8), which
+  states the limit in D1.11 and lets an accepted stop reach past a hosted terminal failure.
+
 ## Work Unit
 
 ### `[ ]` **Re-derive stub launch from ordinary lifecycle status**
