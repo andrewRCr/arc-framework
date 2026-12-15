@@ -1,4 +1,4 @@
-/** Acquire design purposes and map selected lifecycle generations into readiness records. */
+/** acquire design purposes and map selected lifecycle generations into readiness records */
 import type { Store } from "../store/contract.js";
 import { MetaPauseSchema } from "../active/meta-schema.js";
 import { identityKey, type LifecycleEntry } from "../store/lifecycle-index.js";
@@ -10,13 +10,13 @@ import { extractPurposeSentence } from "./work-unit-purpose.js";
 import { listingDiagnosticWarnings, storeReadFailureWarning } from "./store-project-diagnostics.js";
 import type { ProjectReadinessRecord, ProjectReadinessWarning } from "./project-view.js";
 
-/** Readiness records plus diagnostics from the design inventories. */
+/** readiness records plus diagnostics from the design inventories */
 export interface StoreProjectRecords {
   records: ProjectReadinessRecord[];
   warnings: ProjectReadinessWarning[];
 }
 
-/** Read each design inventory once and retain generation-specific fields and purposes. */
+/** read each design inventory once and retain generation-specific fields and purposes */
 export async function readStoreProjectRecords(store: Store, entries: readonly LifecycleEntry[]): Promise<StoreProjectRecords> {
   const listings = await Promise.all((["work-item/spec", "work-item/draft", "work-item/companion"] as const)
     .map(kind => store.list({ family: "work-item", kind })));

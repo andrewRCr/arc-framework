@@ -1,4 +1,4 @@
-/** Resolve dependency names outside the live standing graph through store identities and terminal lineage. */
+/** resolve dependency names outside the live standing graph through store identities and terminal lineage */
 import type { Store } from "../store/contract.js";
 import type { RecordReference } from "../store/identity.js";
 import { identityKey, type LifecycleEntry } from "../store/lifecycle-index.js";
@@ -9,7 +9,7 @@ import { missingDependencyWarning, type ProjectDependencyResolution, type Projec
 import { storeReadFailureWarning } from "./store-project-diagnostics.js";
 import { deriveState } from "../work-unit/lifecycle-resolver.js";
 
-/** One render's lifecycle evidence and operational store. */
+/** one render's lifecycle evidence and operational store */
 export interface StoreProjectDependencyOptions {
   store: Store;
   entries: readonly LifecycleEntry[];
@@ -17,7 +17,7 @@ export interface StoreProjectDependencyOptions {
   failClosedNames: ReadonlySet<string>;
 }
 
-/** Resolve unlisted and archived-target edges while preserving their written names. */
+/** resolve unlisted and archived-target edges while preserving their written names */
 export async function resolveStoreProjectDependencies(options: StoreProjectDependencyOptions): Promise<ProjectDependencyResolutions> {
   const resolver = new StoreDependencyResolver(options);
   const resolutions = new Map<string, Map<string, ProjectDependencyResolution>>();

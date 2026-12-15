@@ -1,9 +1,9 @@
 /**
- * Assemble the in-flight-mine render slice from the oracle's output.
+ * assemble the in-flight-mine render slice from the oracle's output.
  *
- * Maps the identity-filtered in-flight work units (errands dropped — they carry
+ * maps the identity-filtered in-flight work units (errands dropped — they carry
  * no State / Cohort / Priority) into the resolved {@link StatusViewRow} model the
- * render core consumes. Two resolutions happen here, the boundary between the
+ * render core consumes. two resolutions happen here, the boundary between the
  * raw oracle facts and the view contract:
  *
  * - **Priority** narrows to the codified level, set only when the meta carried an
@@ -15,7 +15,7 @@
  *   (the column is not dropped).
  * - **Depends On** resolves to *unsatisfied in-flight* dependencies: a dep still
  *   present in the in-flight set is shown; a shipped or not-yet-started dep is
- *   absent from the set and renders as satisfied (em-dash). Resolution is scoped
+ *   absent from the set and renders as satisfied (em-dash). resolution is scoped
  *   to the in-flight set the oracle surfaced — in solo mode that is the whole
  *   pipeline; full backlog-aware satisfaction is the deferred file-writer's job.
  *
@@ -28,16 +28,16 @@ import type { StoreInFlightEntry, StoreInFlightWorkUnit } from "../git/in-flight
 
 import type { StatusViewRow } from "./render.js";
 
-/** Narrow an in-flight entry to a work unit (errands carry no render fields). */
+/** narrow an in-flight entry to a work unit (errands carry no render fields) */
 function isWorkUnit(entry: InFlightEntry | StoreInFlightEntry): entry is InFlightWorkUnit | StoreInFlightWorkUnit {
   return entry.kind === "work-unit";
 }
 
 /**
- * Build the in-flight-mine slice from oracle entries.
+ * build the in-flight-mine slice from oracle entries
  *
- * @param entries - Oracle output (identity-filtered in-flight WUs and errands).
- * @returns Render rows for the in-flight work units, in oracle order.
+ * @param entries - oracle output (identity-filtered in-flight WUs and errands)
+ * @returns render rows for the in-flight work units, in oracle order
  */
 export function buildInFlightMineSlice(entries: readonly (InFlightEntry | StoreInFlightEntry)[]): StatusViewRow[] {
   const workUnits = entries.filter(isWorkUnit);

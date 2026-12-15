@@ -1,4 +1,4 @@
-/** Compose the store-backed project view from one completeness-preserving lifecycle observation. */
+/** compose the store-backed project view from one completeness-preserving lifecycle observation */
 import type { Store } from "../store/contract.js";
 import { readLifecycleView } from "../store/lifecycle-view.js";
 import { PROJECT_READINESS_TITLE, type ComposeProjectReadinessViewOptions } from "./project-view.js";
@@ -9,11 +9,11 @@ import { resolveStoreProjectDependencies } from "./store-project-dependencies.js
 import { readStoreProjectPauseMarks } from "./store-project-pauses.js";
 import { listingDiagnosticWarnings } from "./store-project-diagnostics.js";
 
-/** The composer fields supplied by store acquisition, without repository-file freshness. */
+/** the composer fields supplied by store acquisition, without repository-file freshness */
 export type StoreProjectViewInput = Required<Pick<ComposeProjectReadinessViewOptions,
   "title" | "records" | "dependencyResolutions" | "pausedMarks" | "sourceWarnings">>;
 
-/** Operational store, configured pause-review age, and optional clock observation. */
+/** operational store, configured pause-review age, and optional clock observation */
 export interface ReadStoreProjectViewOptions {
   cwd: string;
   store: Store;
@@ -21,7 +21,7 @@ export interface ReadStoreProjectViewOptions {
   now?: Date;
 }
 
-/** Acquire the complete project input or retain the lifecycle inventory's refusal. */
+/** acquire the complete project input or retain the lifecycle inventory's refusal */
 export async function readStoreProjectViewInput(options: ReadStoreProjectViewOptions): Promise<StatusViewResult<StoreProjectViewInput>> {
   const view = await readLifecycleView(options.cwd, options.store);
   if (view.status === "refused") return { status: "refused", refusal: {
