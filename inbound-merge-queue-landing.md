@@ -38,3 +38,17 @@
 
 - _Captured during:_ the 2026-10-05 discussion of CI reruns after base movement and of contention between
   concurrent landings.
+
+### `[ ]` **Make asynchronous landing and source-branch retention explicit project choices (Gate A)**
+- _Shapes:_ `§ Land through a configured merge queue`
+- _Created:_ `2026-12-15`
+- _Id:_ `c706434d`
+- _Routed from:_ personal (andrew) § Work Unit
+
+- _Observation:_ host-strictness audit of `main` at `2e79aaaa37` (2026-12-14), audit claims: ARC always merges
+  immediately and deletes the source branch whatever the host prefers (auto-merge, branch retention).
+- _Approach:_ the Owner (2026-12-14, 11:44 am CT): kept for Gate A. Make asynchronous landing and source retention
+  explicit choices once an outstanding authorization can be withdrawn after a head or plan change.
+- _Split:_ at the 2026-12-15 drain from `1d856932`, whose hook and commit-message half went to
+  `commit-message-conventions`.
+
