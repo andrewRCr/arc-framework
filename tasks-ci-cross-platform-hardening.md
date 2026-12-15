@@ -47,7 +47,7 @@ _Mode:_ `slice` through Phase 3 — closes on a branch whole-suite run read end 
         - The early-exit tests give the program 2 s to start and exit before the limit, so a loaded Windows runner
           does not reach the limit first.
 
-### `[ ]` **1.3 Hand back `TestTimeLimitError` from the store writers and the controller fixture — D9**
+### `[x]` **1.3 Hand back `TestTimeLimitError` from the store writers and the controller fixture — D9**
 
 - _Goal:_ The store writers and the controller fixture report their own limit as `TestTimeLimitError`, and no other
   helper that kills a process on a timer still returns a plain error or a result for its limit, unless its caller
@@ -63,7 +63,7 @@ _Mode:_ `slice` through Phase 3 — closes on a branch whole-suite run read end 
           rejects with the class while the child still runs and otherwise hands back the child's exit, open output
           included; the fixture passes the class through in place of exit code 1.
 
-    - `[ ]` **1.3.c Sweep for the remaining limit sites**
+    - `[x]` **1.3.c Sweep for the remaining limit sites**
         - Moved onto the class through `execFileWithTimeLimit` and a new `execaWithTimeLimit`: the `reject: false`
           fixtures (`focused-vitest-fixture`, `ci-build-fixture`, `test-cost-native-fixture`, `focused-lint-fixture`,
           `hook-manager-tools`, and `hook-manager`, whose class carries the hook's error output), `runGateChild` (the
