@@ -590,12 +590,12 @@ reports the stale personal references that the unit's checkout no longer does.
 - _Goal:_ Session start is shown to cost the same in Git processes at both store sizes with its pull included, and to
   meet the bar a person waits on.
 
-    - Run the e2e file's two session-start cases at both sizes. Their evidence passes, and their starts are equal.
-    - Run `arc status --session-init --json` in the small fixture's primary checkout and in its unit's checkout. Only
-      the primary reports the seeded stale personal references.
-    - Dispatch the timing job at the pushed head, and compare hosted Linux's medians for the two commands with 2 s.
-    - Record the counts, the medians and the CI run ID in `notes-store-cross-call-sharing.md`.
-    - Request `arc check segment`.
+    - The counts file at both sizes: each session-start case's evidence passed, and each starts as many Git processes
+      at both, 109 for the agenda and 107 for `arc status --session-init`.
+    - On the small fixture only the primary's envelope reports the seeded stale reference in working memory; the
+      unit's carries no user-reference slot.
+    - Timing run `49449805878`: on hosted Linux the two commands' medians are 1.46 and 1.41 s, within 2 s.
+    - Recorded in `notes-store-cross-call-sharing.md` § Phase 4's measurements (2026-12-14).
 
 ## **Phase 5:** The ref-update session
 
