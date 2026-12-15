@@ -502,18 +502,18 @@ plan decisions.
   frontline `policy` as stored, `arc review status` projects the standard action from such a policy, and the registry
   walk has no boundary exception left.
 
-### `[ ]` **5.6 Sweep what is left in source and tests**
+### `[x]` **5.6 Sweep what is left in source and tests**
 
 - _Goal:_ No lane-named module but `stored-frontline.ts` remains, and no lane-named test remains but those of the
   stored readers and the shared error.
 
-    - `[ ]` **5.6.a The remaining lane-named modules, tests and fixtures**
+    - `[x]` **5.6.a The remaining lane-named modules, tests and fixtures**
         - The admission, admission error, semantic, resolution and portable admission modules went with their tests,
           and so did the fixtures `frontline-review.ts`, `native-frontline-review.ts` and `coderabbit-frontline/`; the
           shared error's vehicle lookup moved to `review-refusal-vehicle.ts`, the stored-outcome seeder to the store
           test helpers, and the required-policy replay cases to `pre-publication-policy-replay.test.ts`.
 
-    - `[ ]` **5.6.b The other source and test files**
+    - `[x]` **5.6.b The other source and test files**
         - The other mentions went or moved to standard producers: the uncertain-provider code and its retry remedy,
           the handler's admission diagnostics, and the operation-store, grant and wrong-kind fixtures; the two review
           store READMEs describe retained frontline outcomes as read only. What still names the lane is the stored
