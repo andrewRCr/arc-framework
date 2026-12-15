@@ -20,6 +20,7 @@ import { runStaleWorktreeSweep, type RunStaleWorktreeSweepOptions } from "../../
 import { StaleWorktreeSweepResultSchema } from "../../../src/lib/session-init/stale-worktree-sweep-schema.js";
 import { worktreePorcelainZ } from "../../helpers/worktree-porcelain.js";
 import type { GitExec } from "../../../src/lib/git/exec.js";
+import { GitProcessError } from "../../../src/lib/git/process-error.js";
 import { acquireDerivedLocusEvidence, type DerivedLocusEvidenceIO } from "../../../src/lib/locus/derived-evidence.js";
 import { readDerivedLocusRoster } from "../../../src/lib/locus/derived-reader.js";
 import type { SubjectMetaIO } from "../../../src/lib/locus/subject-meta.js";
@@ -85,7 +86,7 @@ async function conflictedPrimary(publish = true) {
   return { ...h, initial, sync, resolve };
 }
 
-it("reports a detached pending rename through the enclosing sweep, withholding a stale HEAD until repaired", async () => {
+it("reports a detached pending rename through the enclosing sweep, listing a diverged HEAD's repair until repaired", async () => {
   const h = createLifecycleHarness();
   const primary = await h.seedMeta("new-name", { state: "Planning", currentWorkflow: "draft-design" });
   const pending = { oldSlug: "old-name", newSlug: "new-name", branch: null, head, from: checkout.path, to: "/new-checkout" };
@@ -108,8 +109,14 @@ it("reports a detached pending rename through the enclosing sweep, withholding a
   ] }]);
   expect(result.worktrees).toEqual([]);
   expect(StaleWorktreeSweepResultSchema.safeParse(result).success).toBe(true);
-  const stale = await withDerivedRows({ ...input, scanWorktrees: async () => ({ ok: true, worktrees: [{ ...checkout, head: "c".repeat(40) }] }) });
-  expect((await runStaleWorktreeSweep(stale)).renameMoves).toEqual([]);
+  const diverged: GitExec = async (command, args, execOptions) => {
+    if (args[0] === "merge-base") throw new GitProcessError({ kind: "nonzero-exit", command, args, exitCode: 1 });
+    return input.exec(command, args, execOptions);
+  };
+  const stale = await withDerivedRows({ ...input, exec: diverged,
+    scanWorktrees: async () => ({ ok: true, worktrees: [{ ...checkout, head: "c".repeat(40) }] }) });
+  expect((await runStaleWorktreeSweep(stale)).renameMoves).toEqual([{ ...pending, actions: [], remedy: {
+    text: expect.stringContaining(`is at ${"c".repeat(40)}, which does not contain the recorded commit ${head}`) } }]);
   expect((await runStaleWorktreeSweep(input)).renameMoves).toEqual(result.renameMoves);
 });
 

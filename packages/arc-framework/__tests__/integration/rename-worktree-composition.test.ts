@@ -23,6 +23,7 @@ import { scanRegisteredWorktrees } from "../../src/lib/git/worktree-roster.js";
 import {
   createNodeRenameWorktreeTransactionDriver,
 } from "../../src/lib/work-unit/rename-worktree-transaction.js";
+import { readCheckoutBranch } from "../../src/lib/work-unit/rename-move-checkout.js";
 
 const IDENTITY = "andrew";
 
@@ -52,6 +53,15 @@ describe("rename composition with marker and topology authority", () => {
       }
     }
     await cleanupTempDir(repo);
+  });
+
+  it("reads the branch a deferred move records by its full ref, past a tag of the same name", async () => {
+    const exec = makeGitExec(repo);
+    await execFileAsync("git", ["tag", "feat/new-name"], { cwd: oldPath });
+
+    expect(await readCheckoutBranch(exec, oldPath)).toBe("feat/new-name");
+    await execFileAsync("git", ["switch", "--detach"], { cwd: oldPath });
+    expect(await readCheckoutBranch(exec, oldPath)).toBeNull();
   });
 
   it("renames a marker-only checkout and moves it without retired state", async () => {

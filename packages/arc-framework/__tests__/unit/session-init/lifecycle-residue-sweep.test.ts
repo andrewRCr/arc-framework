@@ -165,9 +165,54 @@ describe("projectRenameMoveRemedy", () => {
     expect(parse([{ ...settleOnly, remedy: twoStep.remedy }])).toBe(false);
   });
 
+  it("keeps offering the move and its settlement after the recorded branch gained commits", () => {
+    const later = "1".repeat(40);
+    const worktree = registered({ head: later });
+    expect(projectRenameMoveRemedy(worktree, pendingMarker(), [worktree])).toMatchObject({ head: HEAD,
+      actions: [{ argv: ["git", "worktree", "move", "-f", "-f", "/wt/project.old-name", "/wt/project.new-name"] },
+        { argv: ["arc", "rename", "old-name", "new-name"] }] });
+    const moved = registered({ path: "/wt/project.new-name", head: later });
+    expect(projectRenameMoveRemedy(moved, pendingMarker(), [moved])).toMatchObject({
+      actions: [{ argv: ["arc", "rename", "old-name", "new-name"] }] });
+  });
+
   it.each([
-    ["wrong branch", registered({ branch: "feat/other" }), [registered({ branch: "feat/other" })]],
-    ["moved HEAD", registered({ head: "1".repeat(40) }), [registered({ head: "1".repeat(40) })]],
+    ["another branch", { branch: "feat/other" }, "holds branch 'feat/other'"],
+    ["a detached HEAD", { branch: null, detached: true }, "holds a detached HEAD"],
+  ] as const)("lists a checkout on %s with the switch back and no action", (_label, overrides, observed) => {
+    const moved = registered({ path: "/wt/project.new-name", ...overrides });
+    const listed = projectRenameMoveRemedy(moved, pendingMarker(), [moved]);
+    expect(listed).toEqual({ oldSlug: "old-name", newSlug: "new-name", branch: "feat/new-name", head: HEAD,
+      from: "/wt/project.old-name", to: "/wt/project.new-name", actions: [],
+      remedy: { text: `The checkout at '/wt/project.new-name' ${observed}, not the recorded branch 'feat/new-name'; `
+        + "switch it back with git switch 'feat/new-name' to settle the move." } });
+    expect(StaleWorktreeSweepResultSchema.parse({ remoteEvidence: "not-applicable", worktrees: [],
+      missingFolders: [], renameMoves: [listed], retirements: [], warnings: [] }).renameMoves).toEqual([listed]);
+  });
+
+  it("offers a detached move whose HEAD descends from the recorded commit and lists one that does not", () => {
+    const later = "1".repeat(40);
+    const worktree = registered({ branch: null, detached: true, head: later });
+    const marker = pendingMarker({ renameMovePending: { oldSlug: "old-name", newSlug: "new-name", branch: null, head: HEAD,
+      from: worktree.path, to: "/wt/project.new-name" } });
+    expect(projectRenameMoveRemedy(worktree, marker, [worktree], false, { kind: "holds" })?.actions).toHaveLength(2);
+    expect(projectRenameMoveRemedy(worktree, marker, [worktree])).toMatchObject({ actions: [], remedy: {
+      text: expect.stringContaining(`is at ${later}, which does not contain the recorded commit ${HEAD}`) } });
+    expect(projectRenameMoveRemedy(worktree, marker, [worktree], false, { kind: "unavailable", message: "bad object" }))
+      .toMatchObject({ actions: [], remedy: { text: expect.stringContaining("(bad object)") } });
+  });
+
+  it("rejects a listed repair that carries an action", () => {
+    const moved = registered({ path: "/wt/project.new-name", branch: "feat/other" });
+    const listed = projectRenameMoveRemedy(moved, pendingMarker(), [moved]);
+    const settleOnly = projectRenameMoveRemedy(registered({ path: "/wt/project.new-name" }), pendingMarker(),
+      [registered({ path: "/wt/project.new-name" })]);
+    if (listed === null || settleOnly === null) throw new Error("Expected both rename residues");
+    expect(StaleWorktreeSweepResultSchema.safeParse({ remoteEvidence: "not-applicable", worktrees: [], missingFolders: [],
+      renameMoves: [{ ...listed, actions: settleOnly.actions }], retirements: [], warnings: [] }).success).toBe(false);
+  });
+
+  it.each([
     ["moved source", registered({ path: "/wt/elsewhere" }), [registered({ path: "/wt/elsewhere" })]],
     ["occupied target", registered(), [registered(), registered({ path: "/wt/project.new-name" })]],
     ["ambiguous branch", registered(), [registered(), registered({ path: "/wt/duplicate" })]],

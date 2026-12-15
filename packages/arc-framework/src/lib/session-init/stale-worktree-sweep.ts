@@ -72,6 +72,7 @@ import {
   type RenameMoveResidue,
 } from "./lifecycle-residue-sweep.js";
 import { locusWorkUnitAtPath } from "./locus-classification.js";
+import { readRenameMoveCheckoutState } from "../work-unit/rename-move-checkout.js";
 import {
   projectCleanupRemoteEvidence,
   type CleanupBaseEvidence,
@@ -336,9 +337,12 @@ export async function runStaleWorktreeSweep(
       continue;
     }
     if (branched) branchedMarkers.set(entry.path, marker);
-    const projected = projectRenameMoveRemedy(entry, marker, scan.worktrees, usesOffBranchState(options.store));
+    const pendingMove = marker.kind === "present" ? marker.marker.renameMovePending : undefined;
+    const checkout = pendingMove === undefined ? undefined : await readRenameMoveCheckoutState(exec, pendingMove, entry);
+    const projected = projectRenameMoveRemedy(entry, marker, scan.worktrees, usesOffBranchState(options.store), checkout);
     if (projected !== null) renameMoves.push(projected);
   }
+  renameMoves.push(...await unselectedRenameRepairs(scan.worktrees, cleanupTopology, readMarker, exec, usesOffBranchState(options.store)));
   const retirementSweep = await runLandedRetirementSweep({
     store: options.store, projectId: options.projectId,
     topology: cleanupTopology,
@@ -385,6 +389,25 @@ export async function runStaleWorktreeSweep(
   };
 }
 
+
+/** A checkout cleanup cannot select, such as one that left its recorded branch, still shows its pending rename move's
+ * repair, though never an action. */
+async function unselectedRenameRepairs(topology: readonly RegisteredWorktree[], selected: readonly RegisteredWorktree[],
+  readMarker: (path: string) => Promise<WorktreeMarkerReadResult & { bytes?: Buffer }>, exec: GitExec,
+  storeBacked: boolean): Promise<RenameMoveResidue[]> {
+  const selectedPaths = new Set(selected.map((entry) => entry.path));
+  const repairs: RenameMoveResidue[] = [];
+  for (const entry of topology.filter((candidate) => !selectedPaths.has(candidate.path))) {
+    // the selection already warned about this checkout, so an unreadable marker adds nothing to list
+    const marker = await readMarker(entry.path).catch(() => null);
+    const pending = marker?.kind === "present" ? marker.marker.renameMovePending : undefined;
+    if (marker === null || pending === undefined) continue;
+    const projected = projectRenameMoveRemedy(entry, marker, topology, storeBacked,
+      await readRenameMoveCheckoutState(exec, pending, entry));
+    if (projected?.actions.length === 0) repairs.push(projected);
+  }
+  return repairs;
+}
 
 async function inspectBranchedRemoval(entry: WorktreeRosterEntry & { branch: string }, context: {
   options: RunStaleWorktreeSweepOptions;

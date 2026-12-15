@@ -802,6 +802,46 @@ describe("arc rename on the store", () => {
     expect(settled).not.toHaveProperty("marker.renameMovePending");
   }, 45_000);
 
+  it("keeps a landed move listed while its checkout is on another branch, and settles it once it is back", async () => {
+    const fixture = await storeFixture();
+    const h = await startedWorkUnit(fixture, { spawned: true });
+    const moved = `${fixture.repo}.new-name`;
+    const renamed = await runArcNoTty(["rename", "old-name", "new-name"], h.checkout);
+    expect(renamed.exitCode, renamed.stdout + renamed.stderr).toBe(0);
+    const choice = await renameMoveChoice(fixture.repo);
+    const move = choice.actions.find(action => action.argv[0] === "git");
+    const settle = choice.actions.find(action => action.argv[0] === "arc");
+    if (!move || !settle) throw new Error("Expected a move and settlement command");
+    await git(move.checkout ?? fixture.repo, move.argv.slice(1));
+    await writeFile(join(moved, "later.txt"), "later\n");
+    await git(moved, ["add", "later.txt"]);
+    await git(moved, ["commit", "-m", "feat: later work"]);
+    await git(moved, ["switch", "-c", "feat/other"]);
+    const recorded = await readWorktreeMarker(moved);
+
+    const offered = await runArcNoTty([...settle.argv.slice(1), "--json"], settle.checkout ?? fixture.repo);
+    const replayed = await runArcNoTty(["rename", "old-name", "new-name", "--json"], moved);
+    const agenda = await runArcNoTty(["agenda", "session-init", "--json"], fixture.repo);
+
+    expect({ offered: offered.exitCode, replayed: replayed.exitCode, marker: await readWorktreeMarker(moved) },
+      offered.stdout + offered.stderr + replayed.stdout + replayed.stderr).toEqual({ offered: 1, replayed: 1, marker: recorded });
+    const wrongBranch = "holds branch 'feat/other', not the recorded branch 'feat/new-name'";
+    expect(JSON.parse(offered.stdout)).toMatchObject({ status: "rejected", reason: expect.stringContaining(wrongBranch),
+      remedy: { argv: ["arc", "agenda", "session-init", "--json"] } });
+    expect(replayed.stdout + replayed.stderr).toContain(wrongBranch);
+    const listed: unknown = JSON.parse(agenda.stdout);
+    assertSessionInitAgenda(listed);
+    expect(listed.steps.some(step => step.type === "offer" && step.id.startsWith("rename-moves:"))).toBe(false);
+    expect(listed.steps).toContainEqual(expect.objectContaining({ type: "render", surface: "rename-moves",
+      text: expect.stringContaining("switch it back with git switch 'feat/new-name'") }));
+
+    await git(moved, ["switch", "feat/new-name"]);
+    await runRenameMoveChoice(fixture.repo);
+    const settled = await readWorktreeMarker(moved);
+    expect(settled).toMatchObject({ kind: "present", marker: { wuName: "new-name" } });
+    expect(settled).not.toHaveProperty("marker.renameMovePending");
+  }, 60_000);
+
   it("resumes after a stale remote lease and keeps the old remote branch a peer moved", async () => {
     const fixture = await storeFixture();
     const h = await startedWorkUnit(fixture, { spawned: true });

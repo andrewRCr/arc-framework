@@ -21,6 +21,7 @@ import {
 import { digestBytes } from "../kernel/index.js";
 import type { AdvisoryLockOptions } from "../advisory-lock.js";
 import { withWorktreeOperationLock } from "./worktree-operation-lock.js";
+import { describeRenameMoveCheckout, readRenameMoveCheckoutState } from "./rename-move-checkout.js";
 
 const DIAGNOSTIC = "cannot rename design-unit checkout";
 
@@ -45,7 +46,7 @@ export interface RenameWorktreeTransactionRequest {
 }
 
 /** Why a rename declined to mutate marker or checkout state. */
-export type RenameWorktreeRefusal = "generation-changed" | "role-conflict" | "roster-changed";
+export type RenameWorktreeRefusal = "generation-changed" | "move-checkout-changed" | "role-conflict" | "roster-changed";
 
 /** Marker/topology result of one checkout rename transaction. */
 export type RenameWorktreeTransactionOutcome =
@@ -59,7 +60,12 @@ export type RenameWorktreeTransactionOutcome =
       readonly checkoutPath: string;
       readonly markerGeneration: null;
     }
-  | { readonly kind: "refused"; readonly reason: RenameWorktreeRefusal };
+  | {
+      readonly kind: "refused";
+      readonly reason: RenameWorktreeRefusal;
+      /** What the checkout holds against what its landed move recorded, and how to bring it back. */
+      readonly condition?: string;
+    };
 
 /** Driver for one repository-wide serialized checkout rename. */
 export interface RenameWorktreeTransactionDriver {
@@ -138,6 +144,8 @@ async function applyUnderMutex(
   if (request.expectedMarkerGeneration !== undefined && digestBytes(current.bytes) !== request.expectedMarkerGeneration) {
     return { kind: "refused", reason: "generation-changed" };
   }
+  const landedMove = await landedMoveRefusal(exec, request, checkout, current.marker);
+  if (landedMove !== null) return landedMove;
 
   const renamed = renamedMarker(current.marker, request);
   if (renamed === null) return { kind: "refused", reason: "role-conflict" };
@@ -195,6 +203,26 @@ async function applyUnderMutex(
     kind: "renamed",
     checkoutPath: request.targetCheckoutPath,
     markerGeneration: digestBytes(renamedBytes),
+  };
+}
+
+/** Settling a landed move clears its record only while the checkout still holds the recorded branch or commit. */
+async function landedMoveRefusal(
+  exec: GitExec,
+  request: RenameWorktreeTransactionRequest,
+  checkout: RegisteredWorktree,
+  marker: WorktreeMarker,
+): Promise<RenameWorktreeTransactionOutcome | null> {
+  const pending = marker.renameMovePending;
+  if (pending === undefined || request.renameMovePending !== null || resolve(pending.to) !== resolve(checkout.path)) {
+    return null;
+  }
+  const state = await readRenameMoveCheckoutState(exec, pending, checkout);
+  if (state.kind === "holds") return null;
+  return {
+    kind: "refused",
+    reason: "move-checkout-changed",
+    condition: describeRenameMoveCheckout(pending, state, checkout.path),
   };
 }
 
