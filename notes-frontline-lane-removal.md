@@ -215,7 +215,7 @@ merge base and build commits. The verification run and the landing's run are mar
   key.
 - **Second update:** does not list the file, which keeps its bytes and stays outside the manifest and pristine store.
 
-### At the final head: the verification run (2026-12-15)
+### At Phase 7's close (2026-12-15)
 
 - **Builds:** the branch at `984953f440`, with Phases 1 to 6 in place, against the merge base `fc21567024`'s export;
   each reader ran from its own sources and asserted its module root.
@@ -253,7 +253,7 @@ merge base and build commits. The verification run and the landing's run are mar
   continues an earlier pass, one in each case continuing an older build's review of the Errand's current head (local and
   hosted), one in the design unit's local case and one in its hosted case. No missing kind and no layout issue.
 
-### The merge check over this clone: the verification run (2026-12-15)
+### The merge check over this clone at Phase 7's close (2026-12-15)
 
 - **Invocation**, from the branch checkout's root at 6:45 am CT, head `984953f440`, merge base `fc21567024`:
   `node --import tsx packages/arc-framework/.scratch/cross-build/merge-check.ts --output
@@ -299,6 +299,26 @@ and an approval that name the retired source.
   ref is local); the listing returned 510 refs.
 - **Leftovers on disk:** unchanged: 15 frontline run and 15 frontline lane-progress in-flight records; 702 files in
   `evidence`, 1,393 in `operations` and 581 in `retired`.
+
+### At the verified head: the verification run (2026-12-15)
+
+- **Builds:** the branch at `ef5fde14ba`, with the fixes of both verification review passes, against the merge base
+  `fc21567024`'s export; each reader ran from its own sources and asserted its module root. Same invocations as at
+  Phase 7's close: corpus `captures/verify-ef5fde14ba-2026-12-15`, whole-review capture
+  `captures/verify-whole-review-ef5fde14ba`, and the merge check at 1:34 pm CT with output
+  `captures/merge-check-ef5fde14ba/merge-check.json` and control `sensitive-change-set`.
+- **Read comparison: no difference.** 1,599 records from 520 store refs: 1,585 equal, 14 refused by both, none changed,
+  refused by one build alone or unreported. By kind: outcome 607, evidence 380, decision 70, Candidate 116, integration
+  boundary 116, evidence-root selection 0, in-flight 295, saved checkpoint 15; 147 adversarial passes apart. The 14
+  refused by both are those at `de9cdc5180`.
+- **Advance: passes.** Eleven tests, eight captured runs. Written and decoded by the older build, none refused: outcome 2,
+  evidence 10, decision 2, integration boundary 3. Eight evidence advances, all accepted, as at `de9cdc5180`; the
+  Errand refusal cases write nothing the advance reads.
+- **Merge check: found (exit 1).** Every input was read: 180 live work refs, 340 other refs skipped; one review record
+  decoded besides adversarial passes, since `9c5e23f4`'s unit landed at 1:01 pm CT and its records moved to history; 15
+  saved checkpoints and 295 in-flight records decoded. The control `sensitive-change-set` was found in seven places in
+  `f0a18d24`'s hosted outcome. Found: the same two saved frontline steps in work item `00551c03`'s identity-root
+  checkpoints, and nothing else. No name is held only at `origin` (519 refs listed). Leftovers on disk are unchanged.
 
 ## Mentions of the lane left in source and tests
 
@@ -525,7 +545,7 @@ agreed"). Files: `fc2.brief.txt` (`9c4c4cc811bceac9`), `fc2.md` (`4e74d1235aea9b
   comparison runs against the new one. Run the comparison from `.scratch/cross-build-final/`, the copy that matches the
   reader in the merge base's export: the merge check shares, and reshaped, the capture and reader files in
   `.scratch/cross-build/`.
-- The merge check's verification run (§ Cross-build evidence) went to the Owner, who agreed on 2026-12-15 at 7:06 am
+- The merge check's run at Phase 7's close (§ Cross-build evidence) went to the Owner, who agreed on 2026-12-15 at 7:06 am
   CT: its `incomplete` verdict, from the two `cf71d44e` outcomes a newer build wrote, still meets 7.3's exit criterion;
   the two saved checkpoints of #1433's unit stay in place, since that unit merged and nothing runs them; and the 5.6
   commit stays listed under 5.3.d, 5.4 and 5.5 beside each task's own fix commit. The landing's run will report the
