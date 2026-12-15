@@ -607,7 +607,7 @@ _Mode:_ `layer` — closes on a retained process that keeps every transaction co
 _Exit criterion:_ Consecutive transactions of one operation in one repository share a process under all seven conditions
 on both platforms, and the two counted store files' Git starts each fall by at least 10%.
 
-### `[ ]` **5.1 Run consecutive transactions through one process — § 8**
+### `[x]` **5.1 Run consecutive transactions through one process — § 8**
 
 - _Goal:_ A store operation's ref transactions in one repository cost one Git process between them, and each still
   commits, fails and reports on its own.
@@ -625,7 +625,7 @@ on both platforms, and the two counted store files' Git starts each fall by at l
           (`command-input-infrastructure-policies.ts`), as an operation-scoped process fed on standard input.
         - Tests: `git-ref-update-session.test.ts` (integration), on both ref formats, on Linux and Windows.
 
-    - `[ ]` **5.1.b Give the store's transactions the scope's session**
+    - `[x]` **5.1.b Give the store's transactions the scope's session**
         - `updateStoreRefTransaction` takes the scope's session for its context's repository
           (`RefOperationScope.refUpdateSession`); outside a scope, and for version retention everywhere, it keeps the
           one-shot process. A held native lock is still found by the failed command's arguments, and admission stays
@@ -633,16 +633,16 @@ on both platforms, and the two counted store files' Git starts each fall by at l
         - Tests: `store-ref-update-operation.test.ts`, `store-ref-transaction-deadline.test.ts` (integration), in both
           layouts, on Linux and Windows.
 
-### `[ ]` **5.2 Close the process with its operation scope — § 8**
+### `[x]` **5.2 Close the process with its operation scope — § 8**
 
 - _Goal:_ No retained process outlives its store operation, the directory it opened or the configuration it started
   with, on Windows as on Linux.
 
-    - `[ ]` **5.2.a Await it when the scope ends**
+    - `[x]` **5.2.a Await it when the scope ends**
         - `RefOperationScope.close` ends each session and waits for its process beside the batch reader's, on every exit
           path; `withRefOperation` and the command-lived read session both close through it.
 
-    - `[ ]` **5.2.b Close it at a directory event or a configuration change**
+    - `[x]` **5.2.b Close it at a directory event or a configuration change**
         - `refresh` closes each session and waits for it, so `directoryEvent` and the restarting read, write, pull and
           push close it first; a restarting copy keeps its process. `invoke` closes it after a command that changes
           configuration, and `nested` after a nested store call. Maintenance needs no closure: `repack`, `gc` and a
