@@ -626,22 +626,12 @@ on both platforms, and the two counted store files' Git starts each fall by at l
         - Tests: `git-ref-update-session.test.ts` (integration), on both ref formats, on Linux and Windows.
 
     - `[ ]` **5.1.b Give the store's transactions the scope's session**
-        - `updateStoreRefTransaction` takes the session for its context's repository from the operation scope. Outside
-          any scope it keeps today's process, and so does version retention (`saveCapturedManifest`) everywhere, since a
-          read session's scope lasts a whole command. It recognizes a held native lock by the failed command's
-          arguments, which a session's failure therefore carries.
-        - Admission stays `bindDeadline`'s rule: a transaction is admitted while the deadline's signal is live, and once
-          admitted it finishes.
-        - The cases run in both layouts.
-        - Build `test-first` (one behavior at a time):
-            - one store call with several transactions starts one process, and the layout migration starts one in each
-              of its two repositories
-            - a transaction outside a scope starts its own
-            - a `version()` through a read session that writes the keeper leaves no update process when it returns, and
-              the session reads on
-            - a held native lock is reported with its path and age as today
-            - a transaction is admitted past the clock end while the signal is live, and refused once the signal has
-              aborted
+        - `updateStoreRefTransaction` takes the scope's session for its context's repository
+          (`RefOperationScope.refUpdateSession`); outside a scope, and for version retention everywhere, it keeps the
+          one-shot process. A held native lock is still found by the failed command's arguments, and admission stays
+          `bindDeadline`'s.
+        - Tests: `store-ref-update-operation.test.ts`, `store-ref-transaction-deadline.test.ts` (integration), in both
+          layouts, on Linux and Windows.
 
 ### `[ ]` **5.2 Close the process with its operation scope — § 8**
 
@@ -649,26 +639,15 @@ on both platforms, and the two counted store files' Git starts each fall by at l
   with, on Windows as on Linux.
 
     - `[ ]` **5.2.a Await it when the scope ends**
-        - `withRefOperation` ends each session and waits for its process where it closes the object readers, before
-          anything removes the repository's directories.
-        - Build `test-first` (one behavior at a time):
-            - after a success, a refusal, a thrown error and an interrupt, the process has exited before the call
-              settles
-            - the repository's directory can be removed as soon as the call settles
+        - `RefOperationScope.close` ends each session and waits for its process beside the batch reader's, on every exit
+          path; `withRefOperation` and the command-lived read session both close through it.
 
     - `[ ]` **5.2.b Close it at a directory event or a configuration change**
-        - The scope's `refresh` closes each session and waits for it. `directoryEvent` calls it before the rename or
-          removal, and so do a read, a write, a pull and a push that restart. A copy that restarts (`prepareRefCopy`)
-          does not call it, and keeps its process for the same repository.
-        - `invoke` closes the session when the call's own command changes configuration (`changesConfiguration`).
-          `nested` closes it after a nested store call, whose own scope can change configuration unseen.
-        - Git's maintenance needs no closure. With Git 2.56 on Windows, `repack`, `gc` and a fetch's own maintenance
-          each removed the packs they replaced while a retained process had read from them.
-        - Build `test-first` (one behavior at a time):
-            - the layout switch starts only after the process has exited, and so does a pull's restarted attempt
-            - a transaction after the call's own hook-path change runs the new hook, and so does one after a nested
-              store call that changed it
-            - maintenance beside a retained process removes the packs it replaces, and the next transaction commits
+        - `refresh` closes each session and waits for it, so `directoryEvent` and the restarting read, write, pull and
+          push close it first; a restarting copy keeps its process. `invoke` closes it after a command that changes
+          configuration, and `nested` after a nested store call. Maintenance needs no closure: `repack`, `gc` and a
+          fetch's maintenance remove the packs they replace and the next transaction commits through the same process.
+        - Tests: `store-ref-update-operation.test.ts` (integration), in both layouts, on Linux and Windows.
 
 ### `[ ]` **5.3 Count the saving and report it on Windows — § 8**
 
