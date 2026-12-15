@@ -641,7 +641,7 @@ counts and any input it could not read.
   final build's whole-review tests wrote and accepts all six evidence advances (`notes-frontline-lane-removal.md` §
   Cross-build evidence, the verification run).
 
-### `[ ]` **7.2 Prepare the merge check — D11**
+### `[x]` **7.2 Prepare the merge check — D11**
 
 - _Goal:_ An untracked script reports every case § 11 names across this clone's records, proves its control, and tells
   an unreadable input or a failed listing apart from finding nothing.
