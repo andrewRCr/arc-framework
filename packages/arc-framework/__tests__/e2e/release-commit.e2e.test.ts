@@ -12,6 +12,7 @@ import { assembleCommitMessageParagraphs } from "../../src/lib/release/commit-me
 import { useInRepoStoreForEach } from "../helpers/in-repo-store-override.js";
 import { cleanupTempDir, createTempRepo } from "./helpers.js";
 import { runCli } from "../helpers/run-cli.js";
+import { TestTimeLimitError } from "../helpers/test-time-limit-error.js";
 
 const execFileAsync = promisify(execFile);
 
@@ -85,10 +86,17 @@ async function runShell(
     const stdout: Buffer[] = [];
     const stderr: Buffer[] = [];
     let settled = false;
-    let timeoutError: Error | null = null;
-    const timer = setTimeout(() => {
-      if (settled) return;
-      timeoutError = new Error(`runShell timed out after ${timeoutMs}ms`);
+    let exitCode: number | null | undefined;
+    const resolveExit = (code: number | null) => {
+      settled = true;
+      clearTimeout(timer);
+      resolveResult({
+        exitCode: code ?? 1,
+        stdout: Buffer.concat(stdout).toString("utf8"),
+        stderr: Buffer.concat(stderr).toString("utf8"),
+      });
+    };
+    const killShell = () => {
       if (process.platform !== "win32" && child.pid !== undefined) {
         try {
           process.kill(-child.pid, "SIGKILL");
@@ -98,28 +106,29 @@ async function runShell(
       } else {
         child.kill("SIGKILL");
       }
+    };
+    const timer = setTimeout(() => {
+      if (exitCode !== undefined) {
+        resolveExit(exitCode);
+      } else {
+        settled = true;
+        rejectResult(new TestTimeLimitError(`runShell timed out after ${timeoutMs}ms`));
+        killShell();
+      }
+      child.stdout.destroy();
+      child.stderr.destroy();
     }, timeoutMs);
     child.stdout.on("data", (chunk: Buffer) => stdout.push(chunk));
     child.stderr.on("data", (chunk: Buffer) => stderr.push(chunk));
+    child.once("exit", (code) => { exitCode = code; });
+    child.once("close", (code) => {
+      if (!settled) resolveExit(code);
+    });
     child.on("error", (cause: Error) => {
-      if (settled) return;
+      if (settled || exitCode !== undefined) return;
       settled = true;
       clearTimeout(timer);
       rejectResult(cause);
-    });
-    child.on("close", (code) => {
-      if (settled) return;
-      settled = true;
-      clearTimeout(timer);
-      if (timeoutError !== null) {
-        rejectResult(timeoutError);
-        return;
-      }
-      resolveResult({
-        exitCode: code ?? 1,
-        stdout: Buffer.concat(stdout).toString("utf8"),
-        stderr: Buffer.concat(stderr).toString("utf8"),
-      });
     });
   });
 }
@@ -388,9 +397,9 @@ describe("release commit hook ordering", () => {
 });
 
 it.runIf(process.platform !== "win32")("terminates a blocked shell helper", async () => {
-  await expect(runShell("sh -c 'while :; do :; done' & wait", {}, 20)).rejects.toThrow(
-    "runShell timed out after 20ms",
-  );
+  const result = runShell("sleep 2 & wait", { FORCE_COLOR: undefined }, 20);
+  await expect(result).rejects.toThrow(TestTimeLimitError);
+  await expect(result).rejects.toThrow("runShell timed out after 20ms");
 });
 
 describe("release commit byte preservation", () => {

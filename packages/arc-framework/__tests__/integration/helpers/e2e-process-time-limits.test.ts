@@ -1,0 +1,92 @@
+/** process limits exposed by the built-CLI launchers */
+
+import { rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+
+import { afterAll, beforeAll, expect, it, vi } from "vitest";
+
+import {
+  runArc,
+  runArcAnchored,
+  runArcAnchoredSequence,
+  runArcNoTty,
+  runArcWithStdin,
+  runArcWithStdoutPipe,
+} from "../../e2e/helpers.js";
+import { TestTimeLimitError } from "../../helpers/test-time-limit-error.js";
+
+const fixture = await vi.hoisted(async () => {
+  const { mkdtemp } = await import("node:fs/promises");
+  const { tmpdir } = await import("node:os");
+  const { join } = await import("node:path");
+  const cwd = await mkdtemp(join(tmpdir(), "arc-process-limit-"));
+  return { cwd, cli: join(cwd, "fake-cli.cjs") };
+});
+
+vi.mock(import("../../helpers/cli-spawn.js"), async (importOriginal) => ({
+  ...await importOriginal(),
+  CLI_PATH: fixture.cli,
+}));
+
+const cwd = tmpdir();
+const timeout = 300;
+const options = { timeout, env: { FORCE_COLOR: undefined } };
+// long enough for a loaded Windows runner to start and exit the program before the limit, and short of the holder
+const exitOptions = { ...options, timeout: 2_000 };
+const hanging = ["hang"];
+
+beforeAll(async () => {
+  await writeFile(fixture.cli, `
+    if (process.argv[2] === "hang") {
+      setTimeout(() => {}, 1800);
+    } else {
+      const { spawn } = require("node:child_process");
+      const holder = spawn(process.execPath, ["-e", "setTimeout(() => {}, 8000)"], { stdio: "inherit" });
+      holder.unref();
+      process.stdout.write("partial stdout");
+      process.stderr.write("partial stderr");
+      process.exitCode = 7;
+    }
+  `);
+});
+
+afterAll(async () => {
+  await rm(fixture.cwd, { recursive: true, force: true });
+});
+
+const ptyMessage = process.platform === "darwin" ? /^script timed out after 300ms$/u : /^Command failed: script /u;
+const anchorMessage = process.platform === "win32" ? /^bash timed out after 300ms$/u : ptyMessage;
+
+const launchers = [
+  ["runArc", () => runArc(hanging, cwd, options),
+    process.platform === "linux" ? ptyMessage : /^Command failed: /u],
+  ["runArcNoTty", () => runArcNoTty(hanging, cwd, options), /^Command failed: /u],
+  ["runArcAnchored", () => runArcAnchored(hanging, cwd, options), anchorMessage],
+  ["runArcAnchoredSequence", () => runArcAnchoredSequence([hanging], cwd, options), anchorMessage],
+  ["runArcWithStdin", () => runArcWithStdin(hanging, cwd, "", options), /^CLI invocation timed out after 300ms$/u],
+] as const;
+
+it.each(launchers)("%s rejects with the named error and its original message", async (_name, run, message) => {
+  const result = run();
+  await expect(result).rejects.toThrow(TestTimeLimitError);
+  await expect(result).rejects.toThrow(message);
+});
+
+it.skipIf(process.platform === "win32")("runArcWithStdoutPipe rejects with the named error", async () => {
+  const result = runArcWithStdoutPipe(hanging, cwd, options);
+  await expect(result).rejects.toThrow(TestTimeLimitError);
+  await expect(result).rejects.toThrow(ptyMessage);
+});
+
+const pipeLaunchers = [
+  ["runArcNoTty (execFile)", () => runArcNoTty(["exit"], cwd, exitOptions)],
+  ["runArcWithStdin (spawn)", () => runArcWithStdin(["exit"], cwd, "", exitOptions)],
+] as const;
+
+it.each(pipeLaunchers)("%s returns an early exit while a descendant holds its output open", async (_name, run) => {
+  const started = performance.now();
+  await expect(run()).resolves.toEqual({ exitCode: 7, stdout: "partial stdout", stderr: "partial stderr" });
+  const elapsed = performance.now() - started;
+  expect(elapsed).toBeGreaterThanOrEqual(exitOptions.timeout - 25);
+  expect(elapsed).toBeLessThan(6_000);
+});

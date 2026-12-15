@@ -15,6 +15,7 @@ import { createTempRepoCore, removeGitBackedDir } from "../helpers/temp-repo.js"
 import { emitsMachineReadablePayload, usesPseudoTty } from "../helpers/cli-transport.js";
 import { recordCliInvocationForCurrentTest } from "../helpers/test-cost-timeout.js";
 import { CALL_LIMIT } from "../helpers/call-limit.js";
+import { TestTimeLimitError } from "../helpers/test-time-limit-error.js";
 
 export { commitAll } from "../helpers/temp-repo.js";
 
@@ -39,21 +40,61 @@ interface PseudoTerminalOptions {
   env: NodeJS.ProcessEnv;
 }
 
+/** capture an execFile invocation with a deadline independent of its callback */
+function execFileWithinLimit(
+  file: string,
+  args: readonly string[],
+  { timeout, ...options }: PseudoTerminalOptions,
+): Promise<RunResult> {
+  return new Promise((resolveResult, rejectResult) => {
+    let settled = false;
+    let exitCode: number | null | undefined;
+    const child = execFile(file, args, { ...options, encoding: "utf8" }, (error, stdout, stderr) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      const result = { stdout, stderr };
+      if (error) rejectResult(Object.assign(error, result));
+      else resolveResult({ ...result, exitCode: 0 });
+    });
+    const stdout: string[] = [];
+    const stderr: string[] = [];
+    child.stdout?.on("data", (chunk: string) => stdout.push(chunk));
+    child.stderr?.on("data", (chunk: string) => stderr.push(chunk));
+    child.once("exit", (code) => { exitCode = code; });
+    const timer = timeout > 0 ? setTimeout(() => {
+      settled = true;
+      const result = { stdout: stdout.join(""), stderr: stderr.join("") };
+      if (exitCode !== undefined) {
+        resolveResult({ ...result, exitCode: exitCode ?? 1 });
+      } else {
+        // keep execFile's message and termination signal while settling before its callback
+        rejectResult(Object.assign(new TestTimeLimitError(
+          `Command failed: ${[file, ...args].join(" ")}\n${result.stderr}`,
+        ), result));
+        child.kill();
+      }
+      child.stdout?.destroy();
+      child.stderr?.destroy();
+    }, timeout) : undefined;
+  });
+}
+
 /** Run one argv-safe command under the host's native `script` utility. */
 async function runInPseudoTerminal(
   command: readonly string[],
   options: PseudoTerminalOptions,
-): Promise<{ stdout: string; stderr: string }> {
+): Promise<RunResult> {
   if (process.platform === "darwin") return runBsdPseudoTerminal(command, options);
   const args = ["-qec", command.map(shellEscape).join(" "), "/dev/null"];
-  return execFileAsync("script", args, { ...options, encoding: "utf8" });
+  return execFileWithinLimit("script", args, options);
 }
 
 /** BSD `script` requires non-socket stdin, which `execFile` cannot provide. */
 function runBsdPseudoTerminal(
   command: readonly string[],
   options: PseudoTerminalOptions,
-): Promise<{ stdout: string; stderr: string }> {
+): Promise<RunResult> {
   return runWithIgnoredInput("script", ["-q", "/dev/null", ...command], options, false);
 }
 
@@ -69,7 +110,7 @@ async function runInAnchorShell(
   shell: string,
   script: string,
   options: PseudoTerminalOptions,
-): Promise<{ stdout: string; stderr: string }> {
+): Promise<RunResult> {
   if (process.platform === "win32") {
     const env = { ...options.env, ARC_TEST_ANCHOR_SCRIPT: script };
     return runWithIgnoredInput(shell, ["--noprofile", "--norc", "-c", 'eval "$ARC_TEST_ANCHOR_SCRIPT"'],
@@ -87,7 +128,7 @@ function runWithIgnoredInput(
   args: readonly string[],
   options: PseudoTerminalOptions,
   mergeStderr: boolean,
-): Promise<{ stdout: string; stderr: string }> {
+): Promise<RunResult> {
   return new Promise((resolveResult, rejectResult) => {
     const child = spawn(file, args, {
       cwd: options.cwd,
@@ -96,54 +137,53 @@ function runWithIgnoredInput(
     });
     const stdout: Buffer[] = [];
     const stderr: Buffer[] = [];
-    let timedOut = false;
     let settled = false;
+    let exitCode: number | null | undefined;
     child.stdout.on("data", (chunk: Buffer) => stdout.push(chunk));
     child.stderr.on("data", (chunk: Buffer) => (mergeStderr ? stdout : stderr).push(chunk));
     const captured = () => ({
       stdout: Buffer.concat(stdout).toString("utf8"),
       stderr: Buffer.concat(stderr).toString("utf8"),
     });
-    // A killed process's children can keep its output open, so a timeout settles without waiting for it to close and
-    // releases the output streams, ending further capture.
-    const timer = setTimeout(() => {
-      timedOut = true;
-      child.kill("SIGKILL");
-      if (settled) return;
+    const resolveExit = (code: number | null) => {
       settled = true;
-      const result = captured();
+      clearTimeout(timer);
+      resolveResult({ ...captured(), exitCode: code ?? 1 });
+    };
+    // descendants can hold the output open after the process has exited
+    const timer = setTimeout(() => {
+      if (exitCode !== undefined) {
+        resolveExit(exitCode);
+      } else {
+        settled = true;
+        const error = new TestTimeLimitError(`${file} timed out after ${options.timeout}ms`);
+        rejectResult(Object.assign(error, captured()));
+        child.kill("SIGKILL");
+      }
       child.stdout.destroy();
       child.stderr.destroy();
-      rejectResult(Object.assign(new Error(`${file} timed out after ${options.timeout}ms`), {
-        code: "ETIMEDOUT",
-        killed: true,
-        signal: "SIGKILL",
-        ...result,
-      }));
     }, options.timeout);
+    child.once("exit", (code) => { exitCode = code; });
+    child.once("close", (code) => {
+      if (!settled) resolveExit(code);
+    });
     child.on("error", (error) => {
-      if (settled) return;
+      if (settled || exitCode !== undefined) return;
       settled = true;
       clearTimeout(timer);
       rejectResult(error);
     });
-    child.on("close", (code, signal) => {
-      if (settled) return;
-      settled = true;
-      clearTimeout(timer);
-      const result = captured();
-      if (code === 0) {
-        resolveResult(result);
-        return;
-      }
-      rejectResult(Object.assign(new Error(`${file} exited with ${code ?? signal ?? "unknown status"}`), {
-        code: timedOut ? "ETIMEDOUT" : (code ?? 1),
-        killed: timedOut,
-        signal,
-        ...result,
-      }));
-    });
   });
+}
+
+interface RunArcOptions {
+  timeout?: number;
+  env?: NodeJS.ProcessEnv;
+}
+
+interface RunArcResultOptions extends RunArcOptions {
+  /** return a timeout result when the invocation reaches its limit */
+  timeLimitResult?: true;
 }
 
 /** Result of a CLI invocation. */
@@ -186,6 +226,18 @@ export async function git(cwd: string, args: string[]): Promise<string> {
   return stdout.trim();
 }
 
+function commandFailure(error: unknown, timeLimitResult = false): RunResult {
+  const timedOut = error instanceof TestTimeLimitError;
+  if (timedOut && !timeLimitResult) throw error;
+  const failure = error as { stdout?: string; stderr?: string; code?: number | string };
+  return {
+    stdout: failure.stdout ?? "",
+    stderr: failure.stderr ?? "",
+    exitCode: typeof failure.code === "number" ? failure.code : 1,
+    ...(timedOut ? { timedOut: true as const } : {}),
+  };
+}
+
 /**
  * Invoke the built CLI as a subprocess.
  *
@@ -201,7 +253,7 @@ export async function git(cwd: string, args: string[]): Promise<string> {
 export async function runArc(
   args: string[],
   cwd: string,
-  options?: { timeout?: number; env?: NodeJS.ProcessEnv },
+  options?: RunArcResultOptions,
 ): Promise<RunResult> {
   assertCliBuilt();
   // JSON contracts need a clean stdout channel. On Linux, `script` allocates a
@@ -216,34 +268,19 @@ export async function runArc(
   recordCliInvocationForCurrentTest(timeout);
   const env = builtCliEnvironment(options?.env);
   try {
-    const { stdout, stderr } = usesPseudoTty(args)
-      ? await execFileAsync(
+    return usesPseudoTty(args)
+      ? await execFileWithinLimit(
         "script",
         ["-qec", buildScriptCommand(args), "/dev/null"],
         { cwd, timeout, env },
       )
-      : await execFileAsync(
+      : await execFileWithinLimit(
         process.execPath,
         [CLI_PATH, ...args],
         { cwd, timeout, env },
       );
-    return { stdout, stderr, exitCode: 0 };
-  } catch (err: unknown) {
-    const e = err as {
-      stdout?: string;
-      stderr?: string;
-      code?: number | string;
-      killed?: boolean;
-    };
-    // Non-zero exit: code is the exit code number.
-    // System errors (ENOENT, ETIMEDOUT): code is a string — map to 1.
-    const exitCode = typeof e.code === "number" ? e.code : 1;
-    return {
-      stdout: e.stdout ?? "",
-      stderr: e.stderr ?? "",
-      exitCode,
-      ...(e.code === "ETIMEDOUT" || e.killed === true ? { timedOut: true as const } : {}),
-    };
+  } catch (error) {
+    return commandFailure(error, options?.timeLimitResult);
   }
 }
 
@@ -251,7 +288,7 @@ export async function runArc(
 export async function runArcAnchored(
   args: string[],
   cwd: string,
-  options?: { timeout?: number; env?: NodeJS.ProcessEnv },
+  options?: RunArcOptions,
 ): Promise<RunResult> {
   assertCliBuilt();
   const timeout = options?.timeout ?? CALL_LIMIT;
@@ -259,24 +296,15 @@ export async function runArcAnchored(
   const env = builtCliEnvironment({ PS1: "", ...options?.env });
   const command = [process.execPath, CLI_PATH, ...args].map(shellEscape).join(" ");
   const interactiveCommand = `${command}; command_status=$?; exit $command_status`;
-  try {
-    const { stdout, stderr } = await runInAnchorShell("bash", interactiveCommand, { cwd, timeout, env });
-    return { stdout: normalizeAnchoredOutput(stdout), stderr, exitCode: 0 };
-  } catch (error) {
-    const failure = error as { stdout?: string; stderr?: string; code?: number | string };
-    return {
-      stdout: normalizeAnchoredOutput(failure.stdout ?? ""),
-      stderr: failure.stderr ?? "",
-      exitCode: typeof failure.code === "number" ? failure.code : 1,
-    };
-  }
+  const result = await runInAnchorShell("bash", interactiveCommand, { cwd, timeout, env }).catch(commandFailure);
+  return { ...result, stdout: normalizeAnchoredOutput(result.stdout) };
 }
 
 /** Invoke several ARC commands beneath one persistent interactive-shell anchor. */
 export async function runArcAnchoredSequence(
   argsList: readonly AnchoredSequenceEntry[],
   cwd: string,
-  options?: { timeout?: number; env?: NodeJS.ProcessEnv; anchorShellPath?: string },
+  options?: RunArcResultOptions & { anchorShellPath?: string },
 ): Promise<AnchoredSequenceResult> {
   assertCliBuilt();
   const timeout = options?.timeout ?? CALL_LIMIT;
@@ -313,21 +341,10 @@ export async function runArcAnchoredSequence(
       + `printf '%s\n' "$arc_sequence_result"; (exit $arc_sequence_status)`;
   });
   const command = `${commands.join(" && ")}; command_status=$?; exit $command_status`;
-  try {
-    const { stdout, stderr } = await runInAnchorShell(anchorShell, command, { cwd, timeout, env });
-    const normalized = normalizeAnchoredOutput(stdout);
-    return { stdout: normalized, stderr, exitCode: 0, results: parseJsonLines(normalized) };
-  } catch (error) {
-    const failure = error as { stdout?: string; stderr?: string; code?: number | string; killed?: boolean };
-    const normalized = normalizeAnchoredOutput(failure.stdout ?? "");
-    return {
-      stdout: normalized,
-      stderr: failure.stderr ?? "",
-      exitCode: typeof failure.code === "number" ? failure.code : 1,
-      ...(failure.code === "ETIMEDOUT" || failure.killed === true ? { timedOut: true as const } : {}),
-      results: parseJsonLines(normalized),
-    };
-  }
+  const result = await runInAnchorShell(anchorShell, command, { cwd, timeout, env })
+    .catch((error: unknown) => commandFailure(error, options?.timeLimitResult));
+  const stdout = normalizeAnchoredOutput(result.stdout);
+  return { ...result, stdout, results: parseJsonLines(stdout) };
 }
 
 /**
@@ -344,24 +361,16 @@ export async function runArcAnchoredSequence(
 export async function runArcNoTty(
   args: string[],
   cwd: string,
-  options?: { timeout?: number; env?: NodeJS.ProcessEnv },
+  options?: RunArcResultOptions,
 ): Promise<RunResult> {
   assertCliBuilt();
   const timeout = options?.timeout ?? CALL_LIMIT;
   recordCliInvocationForCurrentTest(timeout);
   const env = builtCliEnvironment(options?.env);
   try {
-    const { stdout, stderr } = await execFileAsync(process.execPath, [CLI_PATH, ...args], { cwd, timeout, env });
-    return { stdout, stderr, exitCode: 0 };
-  } catch (err: unknown) {
-    const e = err as { stdout?: string; stderr?: string; code?: number | string; killed?: boolean };
-    const exitCode = typeof e.code === "number" ? e.code : 1;
-    return {
-      stdout: e.stdout ?? "",
-      stderr: e.stderr ?? "",
-      exitCode,
-      ...(e.code === "ETIMEDOUT" || e.killed === true ? { timedOut: true as const } : {}),
-    };
+    return await execFileWithinLimit(process.execPath, [CLI_PATH, ...args], { cwd, timeout, env });
+  } catch (error) {
+    return commandFailure(error, options?.timeLimitResult);
   }
 }
 
@@ -376,7 +385,7 @@ export async function runArcNoTty(
 export async function runArcWithStdoutPipe(
   args: string[],
   cwd: string,
-  options?: { timeout?: number; env?: NodeJS.ProcessEnv },
+  options?: RunArcResultOptions,
 ): Promise<RunResult> {
   assertCliBuilt();
   const timeout = options?.timeout ?? CALL_LIMIT;
@@ -384,20 +393,12 @@ export async function runArcWithStdoutPipe(
   const env = builtCliEnvironment(options?.env);
   try {
     const pipeline = `${buildScriptCommand(args, false)} | cat`;
-    const { stdout, stderr } = await runInPseudoTerminal(
+    return await runInPseudoTerminal(
       ["bash", "-o", "pipefail", "-c", `stty cols 500 rows 40; ${pipeline}`],
       { cwd, timeout, env },
     );
-    return { stdout, stderr, exitCode: 0 };
-  } catch (err: unknown) {
-    const e = err as { stdout?: string; stderr?: string; code?: number | string; killed?: boolean };
-    const exitCode = typeof e.code === "number" ? e.code : 1;
-    return {
-      stdout: e.stdout ?? "",
-      stderr: e.stderr ?? "",
-      exitCode,
-      ...(e.code === "ETIMEDOUT" || e.killed === true ? { timedOut: true as const } : {}),
-    };
+  } catch (error) {
+    return commandFailure(error, options?.timeLimitResult);
   }
 }
 
@@ -414,7 +415,7 @@ export function runArcWithStdin(
   args: string[],
   cwd: string,
   stdin: string,
-  options?: { timeout?: number; env?: NodeJS.ProcessEnv },
+  options?: RunArcOptions,
 ): Promise<RunResult> {
   assertCliBuilt();
   const timeout = options?.timeout ?? CALL_LIMIT;
@@ -425,30 +426,54 @@ export function runArcWithStdin(
     const child = spawn(process.execPath, [CLI_PATH, ...args], { cwd, env, stdio: "pipe" });
     const stdout: Buffer[] = [];
     const stderr: Buffer[] = [];
+    let exitCode: number | null | undefined;
+    let settled = false;
     child.stdout.on("data", (chunk: Buffer) => stdout.push(chunk));
     child.stderr.on("data", (chunk: Buffer) => stderr.push(chunk));
-    // The command may exit before buffered input drains; consume only the expected EPIPE.
-    child.stdin.on("error", (err: NodeJS.ErrnoException) => {
-      if (err.code !== "EPIPE") rejectResult(err);
-    });
-    child.stdin.end(stdin);
 
-    const timer = setTimeout(() => {
-      child.kill("SIGKILL");
-      rejectResult(new Error(`CLI invocation timed out after ${timeout}ms`));
-    }, timeout);
-    child.on("error", (err) => {
-      clearTimeout(timer);
-      rejectResult(err);
-    });
-    child.on("close", (code) => {
+    const resolveExit = (code: number | null) => {
+      settled = true;
       clearTimeout(timer);
       resolveResult({
         stdout: Buffer.concat(stdout).toString("utf8"),
         stderr: Buffer.concat(stderr).toString("utf8"),
         exitCode: code ?? 1,
       });
+    };
+    const stopCapture = () => {
+      child.stdout.destroy();
+      child.stderr.destroy();
+    };
+    const timer = setTimeout(() => {
+      if (exitCode !== undefined) {
+        resolveExit(exitCode);
+      } else {
+        settled = true;
+        rejectResult(new TestTimeLimitError(`CLI invocation timed out after ${timeout}ms`));
+        child.kill("SIGKILL");
+      }
+      stopCapture();
+    }, timeout);
+    const rejectFailure = (error: Error) => {
+      settled = true;
+      clearTimeout(timer);
+      rejectResult(error);
+      stopCapture();
+    };
+    child.once("exit", (code) => { exitCode = code; });
+    child.once("close", (code) => {
+      if (!settled) resolveExit(code);
     });
+    child.on("error", (error) => {
+      if (!settled && exitCode === undefined) rejectFailure(error);
+    });
+    // the command may exit before buffered input drains
+    child.stdin.on("error", (error: NodeJS.ErrnoException) => {
+      if (settled || exitCode !== undefined || error.code === "EPIPE") return;
+      rejectFailure(error);
+      child.kill("SIGKILL");
+    });
+    child.stdin.end(stdin);
   });
 }
 
