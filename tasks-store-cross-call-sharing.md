@@ -726,7 +726,11 @@ pass their bounds on Linux, macOS and Windows.
 
 - **Additional Context:** `strategy-adr-methodology.md`
 
-    - A new ADR at the next free number holds what § 10's first entry lists.
+    - ADR-047 (`adr-047-check-store-latency-and-work-counts.md`, Proposed) holds § 10's first entry: the bar, exact
+      count rows equal in starts at both sizes, no repeat in a session, the block on pull requests with no waiver,
+      bounds from hosted medians with Linux's fan-out at 1,897 ms beside 750 ms, the 2,000-unit misses, and a unit's
+      session reporting on its own unit.
+    - `main` had taken ADR-045 meanwhile, so the sharing ADR became ADR-046 and ADR-043's status names it.
 
 ### `[x]` **6.5 Record sharing within a command and a store call, superseding ADR-043 — § 10**
 
