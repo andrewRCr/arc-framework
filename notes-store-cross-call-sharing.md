@@ -2293,10 +2293,10 @@ adds the session (`95fb079e1f`), and `175dc12e61`, where the store's transaction
 **Linux,** top-level Git starts from `GIT_TRACE2_EVENT` (a `start` whose `sid` has no parent), each file run twice at
 each commit, both runs agreeing:
 
-| File                                     | Before | After | Fewer | `update-ref` before | `update-ref` after |
-| ---------------------------------------- | -----: | ----: | ----: | ------------------: | -----------------: |
-| `store-ref-follow-copy-handoff.test.ts`  | 11,996 | 10,702 | 10.8% |               1,640 |                346 |
-| `store-ref-copy-journal-exits.test.ts`   | 10,790 |  9,566 | 11.3% |               1,528 |                304 |
+| File                                    | Before |  After | Fewer | `update-ref` before | `update-ref` after |
+| --------------------------------------- | -----: | -----: | ----: | ------------------: | -----------------: |
+| `store-ref-follow-copy-handoff.test.ts` | 11,996 | 10,702 | 10.8% |               1,640 |                346 |
+| `store-ref-copy-journal-exits.test.ts`  | 10,790 |  9,566 | 11.3% |               1,528 |                304 |
 
 **Windows,** `store-ref-copy-journal-exits.test.ts` on the desktop's Windows runner, as Vitest reports its duration:
 
