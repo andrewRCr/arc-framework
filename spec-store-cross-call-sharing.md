@@ -1188,4 +1188,4 @@ the bounds table's rows are keyed in code, and the fixture builder's internal sh
 - **A1** — 2026-12-11 — design: the timing check holds the ten-file fan-out to bounds set from hosted runs, and records
   its miss of Linux's 750 ms. _Supersedes:_ § 1.6 ¶1. _Trigger:_ door. _Work:_ 6.R. _Revalidated:_ pending → 6.6.
 - **A2** — 2026-12-14 — design: once former names come from the registry, only handoff's history read pulls inside a
-  session. _Supersedes:_ § 2.3, its bound paths. _Trigger:_ 3.5 must-stop. _Work:_ 3.5.R. _Revalidated:_ pending → 3.6.
+  session. _Supersedes:_ § 2.3, its bound paths. _Trigger:_ 3.5 must-stop. _Work:_ 3.5.R. _Revalidated:_ 3.6.
