@@ -96,9 +96,13 @@ green under § 4, both timing jobs pass on it, and in that run:
 - no failed removal of a prepared repository copy follows a time limit (§ 6, linked-`.git` file), and no teardown hook
   that removes a prepared copy reaches its time limit, which would cut off the removal's own failure.
 
+Verification marks this met on such a run at the head it verifies. Every later commit moves the head, including one
+that only adds or removes a copy of this specification and a merge of the base, so the head the pull request merges at
+takes another such run, read before the merge.
+
 A timing miss on that run holds the landing like any other red result: it gets the one free look
 `DEV-RULES.ARC` § Quality gate failure gives a timing bound, and the stop reports both results. That run is a
-measurement run and attests nothing for verification. The per-file queue (§ 8) then runs, and its last Errand
+measurement run, not the CI run verification attests on. The per-file queue (§ 8) then runs, and its last Errand
 verifies Goal 1.
 
 ### 2. The known-failures list
@@ -137,10 +141,11 @@ An **entry** is one known failure on one platform:
   The two measured nightlies' job logs show none.
 - **An entry joins, or changes cause,** only in a reviewed change that shows the failure. After this unit lands, a new
   entry needs a capture or a queued Errand behind it.
-- **An entry leaves** only in a reviewed change that shows why: a run where the case passed with its fix, three
-  consecutive nightlies where it passed without one, a platform skip § 10 allows, or a deleted test. An entry with
-  `text` that no error of its still-failing case contains is reported as unmatched, and leaves only once whoever
-  removes it has read why its error is gone. Whoever removes or moves an entry first reads the case's current failure.
+- **An entry leaves** only in a reviewed change that shows why: a run where the case passed with its fix, in its shard's
+  last attempt at the fix's head, three consecutive nightlies where it passed without one, a platform skip § 10 allows,
+  or a deleted test. An entry with `text` that no error of its still-failing case contains is reported as unmatched, and
+  leaves only once whoever removes it has read why its error is gone. Whoever removes or moves an entry first reads the
+  case's current failure.
 - **A listed case that times out in the run meant to prove its fix** gets one more named-file run on that platform, from
   a throwaway branch that raises every limit on the case tenfold (two limits can be equal), except a limit the test sets
   as the behavior it checks, as `anchored-sequence.e2e` does. A pass proves the fix and removes the entry. Reaching a
@@ -163,7 +168,8 @@ every error any level of the run threw:
 The record holds:
 
 - its platform and its shard, `i` of `n`, as the runner receives them in `--shard=i/n`;
-- every collected test, with its file, full name (as § 2 names it) and state, and every suite's and file's state;
+- every collected test, with its file, full name (as § 2 names it) and state, and every suite's and file's state,
+  each with its parent suite or file, so a suite or file whose only failure is a failing child is told apart;
 - every error Vitest holds for each test, suite and file, in recorded order, read through the reported-task API
   (`TestCase.result().errors`, `TestSuite.errors()`, `TestModule.errors()`);
 - the run's own errors: unhandled errors (`state.getUnhandledErrors()`), the diagnostics of `checkVitestCompletion`
