@@ -1,20 +1,20 @@
-/** List the files bundled in the installed package's template directory. */
+/** list the files bundled in the installed package's template directory */
 
 import { readdir, stat } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { UserFacingError } from "../errors.js";
 
-/** Filesystem operations used to read the package tree. */
+/** filesystem operations used to read the package tree */
 export interface PackageListingFs {
   readdir(path: string): Promise<string[]>;
   stat(path: string): Promise<{ isDirectory(): boolean; isFile(): boolean }>;
 }
 
 /**
- * Return sorted, forward-slash file paths relative to the package template root.
- * Skip descendants that disappear during the walk.
+ * return sorted, forward-slash file paths relative to the package template root.
+ * skip descendants that disappear during the walk.
  *
- * @throws {UserFacingError} When a filesystem error prevents a complete listing.
+ * @throws {UserFacingError} when a filesystem error prevents a complete listing
  */
 export async function listPackageFiles(root: string, fs: PackageListingFs = { readdir, stat }): Promise<string[]> {
   const files: string[] = [];

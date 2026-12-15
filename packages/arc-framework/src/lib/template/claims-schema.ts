@@ -1,4 +1,4 @@
-/** Schema for the prompts and ownership claims that govern a template install. */
+/** schema for the prompts and ownership claims that govern a template install */
 
 import { z } from "zod";
 import type { KernelRegistry } from "../kernel/index.js";
@@ -51,22 +51,22 @@ const InstallClaimSchema = z.strictObject({
   condition: ClaimConditionSchema.optional(),
 });
 
-/** Install prompts and template ownership claims. */
+/** install prompts and template ownership claims */
 export const InstallClaimsTableSchema = z.strictObject({
   prompts: InstallPromptsSchema,
   claims: z.array(InstallClaimSchema),
 });
 
-/** Parsed install prompts and claims with decoded conditions. */
+/** parsed install prompts and claims with decoded conditions */
 export type InstallClaimsTable = z.output<typeof InstallClaimsTableSchema>;
 
-/** One template ownership claim and its optional predicate. */
+/** one template ownership claim and its optional predicate */
 export type InstallClaim = InstallClaimsTable["claims"][number];
 
-/** Ownership classes for installed template paths. */
+/** ownership classes for installed template paths */
 export type InstallClaimClass = InstallClaim["class"];
 
-/** Register the install-claims contract for discovery and projection. */
+/** register the install-claims contract for discovery and projection */
 export function registerInstallClaimsSchemas(registry: KernelRegistry): KernelRegistry {
   registry.register(InstallClaimsTableSchema, {
     id: "install-claims", version: 1, migrationPosture: "strict-current",

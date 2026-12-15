@@ -1,11 +1,11 @@
 /**
- * Files already present at the paths an install writes for the first time — refused so nothing ARC never installed is
+ * files already present at the paths an install writes for the first time — refused so nothing ARC never installed is
  * overwritten.
  *
- * `arc init` and an update's additions write paths ARC has not installed before. A file already there belongs to the
+ * `arc init` and an update's additions write paths ARC has not installed before. a file already there belongs to the
  * project or to an earlier tree, committed or ignored, and writing over it would replace it without notice; an ignored
- * one could not be restored. A file that already holds exactly what would be written is not a conflict, so a retry
- * after a partly applied run continues. A symbolic link on the path is refused before this check runs.
+ * one could not be restored. a file that already holds exactly what would be written is not a conflict, so a retry
+ * after a partly applied run continues. a symbolic link on the path is refused before this check runs.
  *
  * @module
  */
@@ -15,23 +15,23 @@ import { join } from "node:path";
 import { UserFacingError } from "../errors.js";
 import type { ReadFileFn } from "../template/index.js";
 
-/** A file an install would write for the first time, and the content it would write. */
+/** a file an install would write for the first time, and the content it would write */
 export interface FirstWrite {
-  /** Repository-relative path, `/`-separated */
+  /** repository-relative path, `/`-separated */
   path: string;
   content: string;
 }
 
-/** Read errors meaning something other than a readable file already sits at or above the path. */
+/** read errors meaning something other than a readable file already sits at or above the path */
 const OCCUPIED_READ_ERRORS = new Set(["EISDIR", "ENOTDIR"]);
 
 /**
- * Find the writes that would replace something already at their path with different content.
+ * find the writes that would replace something already at their path with different content
  *
- * @param root - Repository root the paths are relative to
- * @param writes - The files an install would write for the first time
- * @param readFile - Reads a file's current content
- * @returns The occupied writes' paths, in input order
+ * @param root - repository root the paths are relative to
+ * @param writes - the files an install would write for the first time
+ * @param readFile - reads a file's current content
+ * @returns the occupied writes' paths, in input order
  */
 export async function findOccupiedPaths(
   root: string,
@@ -58,15 +58,15 @@ export async function findOccupiedPaths(
   return occupied;
 }
 
-/** How many occupied paths the refusal names before counting the rest. */
+/** how many occupied paths the refusal names before counting the rest */
 const NAMED_PATH_LIMIT = 10;
 
 /**
- * Build the refusal for an install that would overwrite files already at the paths it writes for the first time.
+ * build the refusal for an install that would overwrite files already at the paths it writes for the first time
  *
- * @param paths - Repository-relative paths that already hold other content
- * @param command - The refusing command
- * @returns The user-facing refusal, naming the files and the remedy
+ * @param paths - repository-relative paths that already hold other content
+ * @param command - the refusing command
+ * @returns the user-facing refusal, naming the files and the remedy
  */
 export function occupiedPathsError(
   paths: readonly string[],

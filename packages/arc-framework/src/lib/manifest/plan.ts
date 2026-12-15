@@ -1,8 +1,8 @@
 /**
- * File change plan — pure computation of what needs to happen during
+ * file change plan — pure computation of what needs to happen during
  * update or reconfigure.
  *
- * Separates the "what" (plan) from the "how" (apply). The plan is built
+ * separates the "what" (plan) from the "how" (apply). the plan is built
  * from already-loaded data with no filesystem or git side effects.
  *
  * @module
@@ -13,37 +13,37 @@ import { hashContent } from "./hash.js";
 import { diffFileLists } from "./update-files.js";
 import type { Classification, FileEntry, Manifest } from "../types.js";
 
-// --- Plan Types ---
+// --- plan types ---
 
-/** A file to render from template and write to disk. */
+/** a file to render from template and write to disk */
 export interface PlannedAddition {
   outputPath: string;
   templateFile: string;
   classification: Classification;
 }
 
-/** A file to remove from the installation. */
+/** a file to remove from the installation */
 export interface PlannedRemoval {
   outputPath: string;
   classification: Classification;
 }
 
-/** A file to three-way merge (keep-set, non-scaffolded). */
+/** a file to three-way merge (keep-set, non-scaffolded) */
 export interface PlannedMerge {
   outputPath: string;
   templateFile: string;
   classification: Classification;
-  /** Merge base from the pristine store or the verified copy of a file raised to Configurable. Undefined triggers baseline recovery. */
+  /** merge base from the pristine store or the verified copy of a file raised to Configurable. undefined triggers baseline recovery. */
   pristineContent: string | undefined;
 }
 
-/** A scaffolded file to skip (adopter-owned, carried forward in manifest). */
+/** a scaffolded file to skip (adopter-owned, carried forward in manifest) */
 export interface PlannedSkip {
   outputPath: string;
   existingEntry: FileEntry | undefined;
 }
 
-/** A file kept under its recorded class when its claim raises ownership. */
+/** a file kept under its recorded class when its claim raises ownership */
 export interface HeldReclassification {
   outputPath: string;
   recordedClass: Classification;
@@ -51,23 +51,23 @@ export interface HeldReclassification {
   condition: "copy-differs" | "copy-missing" | "no-recorded-hash";
 }
 
-/** The complete computed delta — no I/O, no side effects. */
+/** the complete computed delta — no I/O, no side effects */
 export interface FileChangePlan {
   additions: PlannedAddition[];
   removals: PlannedRemoval[];
   merges: PlannedMerge[];
   skipped: PlannedSkip[];
-  /** Classification changes detected: "path: Old → New". */
+  /** classification changes detected: "path: Old → New" */
   reclassified: string[];
-  /** Raised claims that could not be verified as unedited. */
+  /** raised claims that could not be verified as unedited */
   held: HeldReclassification[];
-  /** Mapping from output path to template path, for all files in the new list. */
+  /** mapping from output path to template path, for all files in the new list */
   outputToTemplate: Record<string, string>;
 }
 
-// --- Plan Builder ---
+// --- plan builder ---
 
-/** Tell whether the claimed class gives ARC more ownership than the recorded class. */
+/** tell whether the claimed class gives ARC more ownership than the recorded class */
 export function raisesOwnership(recordedClass: Classification, claimedClass: Classification): boolean {
   return (recordedClass === "Scaffolded" && claimedClass !== "Scaffolded")
     || (recordedClass === "Configurable" && claimedClass === "Framework");
@@ -121,16 +121,16 @@ function planKeptFile(
 }
 
 /**
- * Build a file change plan by diffing old manifest state against a new file list.
+ * build a file change plan by diffing old manifest state against a new file list.
  *
- * Pure function — all inputs are pre-loaded data, no I/O or side effects.
+ * pure function — all inputs are pre-loaded data, no I/O or side effects.
  *
- * A raised claim uses the recorded class if the copy is missing,
+ * a raised claim uses the recorded class if the copy is missing,
  * the recorded hash is absent, or the copy fails to match it after checking line-ending variants.
- * A verified copy raised to Configurable supplies its merge base as read.
+ * a verified copy raised to Configurable supplies its merge base as read.
  *
- * @param pristineStore - Loaded pristine content keyed by output path.
- * @param currentCopies - Text as read for raised files, keyed by output path.
+ * @param pristineStore - loaded pristine content keyed by output path
+ * @param currentCopies - text as read for raised files, keyed by output path
  */
 export function buildChangePlan(
   manifest: Manifest,
@@ -138,14 +138,14 @@ export function buildChangePlan(
   pristineStore: Record<string, string>,
   currentCopies: ReadonlyMap<string, string>,
 ): FileChangePlan {
-  // Build output→template mapping
+  // build output→template mapping
   const outputToTemplate: Record<string, string> = {};
   const byOutput = new Map(installed.map((entry) => [entry.outputPath, entry]));
   for (const { templatePath, outputPath } of installed) {
     outputToTemplate[outputPath] = templatePath;
   }
 
-  // Diff file lists
+  // diff file lists
   const newOutputFiles = [...byOutput.keys()];
   const oldOutputFiles = Object.keys(manifest.files);
   const diff = diffFileLists(oldOutputFiles, newOutputFiles);
@@ -154,21 +154,21 @@ export function buildChangePlan(
     additions: [], removals: [], merges: [], skipped: [], reclassified: [], held: [], outputToTemplate,
   };
 
-  // Process keep files (merge candidates or skips)
+  // process keep files (merge candidates or skips)
   for (const outputPath of diff.keep) {
     const resolved = byOutput.get(outputPath);
     if (!resolved) continue;
     planKeptFile(plan, resolved, manifest.files[outputPath], pristineStore, currentCopies);
   }
 
-  // Process added files
+  // process added files
   for (const outputPath of diff.added) {
     const resolved = byOutput.get(outputPath);
     if (!resolved) continue;
     plan.additions.push({ outputPath, templateFile: resolved.templatePath, classification: resolved.classification });
   }
 
-  // Process removed files
+  // process removed files
   for (const outputPath of diff.removed) {
     const entry = manifest.files[outputPath];
     if (!entry) continue;

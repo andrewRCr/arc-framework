@@ -1,7 +1,7 @@
 /**
- * Skill generation — canonical skills to per-tool copies.
+ * skill generation — canonical skills to per-tool copies.
  *
- * Re-exports from resolution (directory mapping) and generation (file
+ * re-exports from resolution (directory mapping) and generation (file
  * creation) submodules.
  */
 
