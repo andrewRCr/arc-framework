@@ -1,13 +1,13 @@
-/** Strip in-band deletion tombstones from cross-work-unit files. */
+/** strip in-band deletion tombstones from cross-work-unit files */
 
-/** A `## Removed:` tombstone-section heading at line start. */
+/** a `## Removed:` tombstone-section heading at line start */
 const TOMBSTONE_HEADING = /^## Removed:/mu;
 
 /**
- * Strip every `## Removed:` section from `content` — heading through the line
- * before the next top-level boundary (`## ` heading or `---` rule). Tombstone-free
+ * strip every `## Removed:` section from `content` — heading through the line
+ * before the next top-level boundary (`## ` heading or `---` rule). tombstone-free
  * content round-trips byte-for-byte (the early-out skips the whitespace
- * normalization applied after a strip). Reused by `mergeCrossWuFile` to strip the
+ * normalization applied after a strip). reused by `mergeCrossWuFile` to strip the
  * base before reconstruction.
  */
 export function stripTombstoneSections(content: string): string {

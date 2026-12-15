@@ -1,8 +1,8 @@
 /**
- * Repo-shared user-sync paths rooted in Git's common directory.
+ * repo-shared user-sync paths rooted in Git's common directory.
  *
- * These paths are machine-local but shared by every linked worktree for the
- * repository. They are deliberately outside the worktree's `.arc/user` tree so
+ * these paths are machine-local but shared by every linked worktree for the
+ * repository. they are deliberately outside the worktree's `.arc/user` tree so
  * per-machine guards and provenance do not pollute checkout-local user state.
  *
  * @module
@@ -16,7 +16,7 @@ const REPO_SHARED_ARC_DIR = "arc";
 const REPO_SHARED_USER_DIR = "user";
 const REPO_SHARED_INTERNAL_DIR = ".internal";
 
-/** Absolute path to a user's repo-shared `.internal/` directory. */
+/** absolute path to a user's repo-shared `.internal/` directory */
 export async function getRepoSharedUserInternalDir(
   exec: GitExec,
   cwd: string,

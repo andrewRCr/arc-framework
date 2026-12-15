@@ -1,5 +1,5 @@
 /**
- * Canonical path, serialization, and digest helpers for coupling-audit artifacts.
+ * canonical path, serialization, and digest helpers for coupling-audit artifacts
  *
  * @module
  */
@@ -17,61 +17,61 @@ import type {
 
 type CandidateDigestInput = Omit<CandidateEvidence, "id" | "evidenceDigest">;
 
-/** Output seams for deterministic JSON emission. */
+/** output seams for deterministic JSON emission */
 export interface CanonicalJsonOutput {
-  /** Write a complete UTF-8 payload to a requested repository path. */
+  /** write a complete UTF-8 payload to a requested repository path */
   writeFile(path: string, content: string): Promise<void>;
-  /** Write a complete payload to stdout when the destination is `-`. */
+  /** write a complete payload to stdout when the destination is `-` */
   writeStdout(content: string): void;
 }
 
 /**
- * Normalize a repository-relative path without resolving it against the host.
+ * normalize a repository-relative path without resolving it against the host
  *
- * @param inputPath - Repository path using either platform separator.
- * @returns POSIX-form relative path without a leading `./`.
+ * @param inputPath - repository path using either platform separator
+ * @returns POSIX-form relative path without a leading `./`
  */
 export function normalizeRepositoryPath(inputPath: string): string {
   return toForwardSlash(inputPath).replace(/^\.\//, "");
 }
 
 /**
- * Serialize JSON-compatible input with recursively sorted object keys and one
- * trailing newline. Array ordering remains an artifact-level contract.
+ * serialize JSON-compatible input with recursively sorted object keys and one
+ * trailing newline. array ordering remains an artifact-level contract.
  *
- * @param value - JSON-compatible artifact value.
- * @returns Stable pretty-printed UTF-8 text.
+ * @param value - JSON-compatible artifact value
+ * @returns stable pretty-printed UTF-8 text
  */
 export function canonicalJson(value: unknown): string {
   return `${canonicalize(value)}\n`;
 }
 
 /**
- * Hash a canonical JSON value with SHA-256.
+ * hash a canonical JSON value with SHA-256
  *
- * @param value - JSON-compatible artifact value.
- * @returns Lowercase hexadecimal digest.
+ * @param value - JSON-compatible artifact value
+ * @returns lowercase hexadecimal digest
  */
 export function digestCanonicalJson(value: unknown): string {
   return digestBytes(Buffer.from(canonicalize(value), "utf8")).slice("sha256:".length);
 }
 
 /**
- * Derive the canonical evidence digest for one catch-all candidate span.
- * Candidate IDs and stored digests are excluded to avoid a recursive identity.
+ * derive the canonical evidence digest for one catch-all candidate span.
+ * candidate IDs and stored digests are excluded to avoid a recursive identity.
  *
- * @param evidence - Candidate evidence fields.
- * @returns Lowercase SHA-256 digest.
+ * @param evidence - candidate evidence fields
+ * @returns lowercase SHA-256 digest
  */
 export function digestCandidateEvidence(evidence: CandidateDigestInput): string {
   return digestCanonicalJson({ ...evidence, path: normalizeRepositoryPath(evidence.path) });
 }
 
 /**
- * Bind a bulk disposition to the exact sorted set of candidate digests.
+ * bind a bulk disposition to the exact sorted set of candidate digests
  *
- * @param candidateDigests - Candidate evidence digests, in any order.
- * @returns Lowercase SHA-256 digest for the unique member set.
+ * @param candidateDigests - candidate evidence digests, in any order
+ * @returns lowercase SHA-256 digest for the unique member set
  */
 export function digestMemberSet(candidateDigests: readonly string[]): string {
   const unique = [...new Set(candidateDigests)];
@@ -117,10 +117,10 @@ function canonicalizeClasses(classes: CouplingScanResult["classes"]): void {
 }
 
 /**
- * Normalize the disposition-independent class inventory for hashing and comparison.
+ * normalize the disposition-independent class inventory for hashing and comparison
  *
- * @param inventory - Raw class inventory from the deterministic scan.
- * @returns Detached canonical representation.
+ * @param inventory - raw class inventory from the deterministic scan
+ * @returns detached canonical representation
  */
 export function canonicalizeClassInventory(inventory: CouplingClassInventory): CouplingClassInventory {
   const output = structuredClone(inventory);
@@ -129,10 +129,10 @@ export function canonicalizeClassInventory(inventory: CouplingClassInventory): C
 }
 
 /**
- * Normalize all path-bearing fields and ordered collections in a manifest.
+ * normalize all path-bearing fields and ordered collections in a manifest
  *
- * @param manifest - Validated coupling manifest.
- * @returns Detached canonical representation.
+ * @param manifest - validated coupling manifest
+ * @returns detached canonical representation
  */
 export function canonicalizeManifest(manifest: CouplingManifest): CouplingManifest {
   const output = structuredClone(manifest);
@@ -162,10 +162,10 @@ export function canonicalizeManifest(manifest: CouplingManifest): CouplingManife
 }
 
 /**
- * Normalize all path-bearing fields and ordered evidence collections in a scan result.
+ * normalize all path-bearing fields and ordered evidence collections in a scan result
  *
- * @param result - Validated scan result.
- * @returns Detached canonical representation.
+ * @param result - validated scan result
+ * @returns detached canonical representation
  */
 export function canonicalizeScanResult(result: CouplingScanResult): CouplingScanResult {
   const output = structuredClone(result);
@@ -200,10 +200,10 @@ export function canonicalizeScanResult(result: CouplingScanResult): CouplingScan
 }
 
 /**
- * Normalize packet and anchor order before ledger validation and persistence.
+ * normalize packet and anchor order before ledger validation and persistence
  *
- * @param ledger - Routing ledger to canonicalize.
- * @returns Detached canonical representation.
+ * @param ledger - routing ledger to canonicalize
+ * @returns detached canonical representation
  */
 export function canonicalizeRoutingLedger(ledger: RoutingLedger): RoutingLedger {
   const output = structuredClone(ledger);
@@ -219,11 +219,11 @@ export function canonicalizeRoutingLedger(ledger: RoutingLedger): RoutingLedger 
 }
 
 /**
- * Emit one canonical JSON payload to an explicit file or stdout destination.
+ * emit one canonical JSON payload to an explicit file or stdout destination
  *
- * @param value - JSON-compatible artifact value.
- * @param destination - Requested path, or `-` for stdout.
- * @param output - Injected file/stdout seams.
+ * @param value - JSON-compatible artifact value
+ * @param destination - requested path, or `-` for stdout
+ * @param output - injected file/stdout seams
  */
 export async function emitCanonicalJson(
   value: unknown,

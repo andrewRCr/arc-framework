@@ -1,5 +1,5 @@
 /**
- * Deterministic tracked-file discovery and decoding for the coupling audit.
+ * deterministic tracked-file discovery and decoding for the coupling audit
  *
  * @module
  */
@@ -11,7 +11,7 @@ import { normalizeRepositoryPath } from "./canonical.js";
 import { classifySurface } from "./surface-classifier.js";
 import type { CorpusLocus, CouplingManifest, SurfaceKind } from "./types.js";
 
-/** One decoded, mechanically classified member of the authoritative corpus. */
+/** one decoded, mechanically classified member of the authoritative corpus */
 export interface CorpusFile {
   path: string;
   content: string;
@@ -19,7 +19,7 @@ export interface CorpusFile {
   locus: CorpusLocus;
 }
 
-/** Injected boundaries for tracked-file collection. */
+/** injected boundaries for tracked-file collection */
 export interface CorpusContext {
   git: GitExec;
   readFile(path: string): Promise<Uint8Array>;
@@ -38,12 +38,12 @@ function locusOf(
 }
 
 /**
- * Select corpus members from a repository path inventory using manifest membership rules.
+ * select corpus members from a repository path inventory using manifest membership rules
  *
- * @param corpus - Validated manifest corpus declaration.
- * @param candidatePaths - Repository-relative paths to test for membership.
- * @param requireExactDelta - Whether every declared exact-delta path must be present.
- * @returns Canonically sorted, deduplicated corpus paths.
+ * @param corpus - validated manifest corpus declaration
+ * @param candidatePaths - repository-relative paths to test for membership
+ * @param requireExactDelta - whether every declared exact-delta path must be present
+ * @returns canonically sorted, deduplicated corpus paths
  */
 export function selectCorpusPaths(
   corpus: CouplingManifest["corpus"],
@@ -69,12 +69,12 @@ export function selectCorpusPaths(
 }
 
 /**
- * Decode and classify an already-selected corpus path inventory.
+ * decode and classify an already-selected corpus path inventory
  *
- * @param corpus - Validated manifest corpus declaration.
- * @param paths - Selected repository-relative corpus paths.
- * @param readFile - Exact byte reader for the desired filesystem or Git tree.
- * @returns Decoded and classified corpus files in input order.
+ * @param corpus - validated manifest corpus declaration
+ * @param paths - selected repository-relative corpus paths
+ * @param readFile - exact byte reader for the desired filesystem or Git tree
+ * @returns decoded and classified corpus files in input order
  */
 export async function collectCorpusFromPaths(
   corpus: CouplingManifest["corpus"],
@@ -109,11 +109,11 @@ export async function collectCorpusFromPaths(
 }
 
 /**
- * Collect the package root and exact delta files through one NUL-safe Git query.
+ * collect the package root and exact delta files through one NUL-safe Git query
  *
- * @param corpus - Validated manifest corpus declaration.
- * @param context - Injected Git and byte-reading seams.
- * @returns Sorted, deduplicated, UTF-8-decoded corpus files.
+ * @param corpus - validated manifest corpus declaration
+ * @param context - injected Git and byte-reading seams
+ * @returns sorted, deduplicated, UTF-8-decoded corpus files
  */
 export async function collectCorpus(
   corpus: CouplingManifest["corpus"],

@@ -1,5 +1,5 @@
 /**
- * Deterministic Markdown projection for the coupling-blast-radius audit.
+ * deterministic Markdown projection for the coupling-blast-radius audit
  *
  * @module
  */
@@ -81,11 +81,11 @@ function requireSettled(
 }
 
 /**
- * Render the settled scan result and routing ledger as one stable Markdown report.
+ * render the settled scan result and routing ledger as one stable Markdown report
  *
- * @param result - Validated canonical scan result.
- * @param ledger - Validated routing ledger bound to the result bytes.
- * @returns Deterministic Markdown with one trailing newline.
+ * @param result - validated canonical scan result
+ * @param ledger - validated routing ledger bound to the result bytes
+ * @returns deterministic Markdown with one trailing newline
  */
 export function renderCouplingReport(
   result: CouplingScanResult,

@@ -1,5 +1,5 @@
 /**
- * File-backed task-list cursor resolution.
+ * file-backed task-list cursor resolution
  *
  * @module
  */
@@ -35,13 +35,13 @@ const REPOSITORY_RELATIVE_TASK_LIST_PATH_SCHEMA = z.string().refine((value) => {
     && !normalized.split("/").includes("..");
 }, { error: "Task list path must be repository-relative" });
 
-/** File-backed missing-result branch. */
+/** file-backed missing-result branch */
 export const TaskListCursorMissingSchema = z.strictObject({
   status: z.literal("missing"),
   path: REPOSITORY_RELATIVE_TASK_LIST_PATH_SCHEMA,
 });
 
-/** Strict runtime authority for file-backed cursor results. */
+/** strict runtime authority for file-backed cursor results */
 export const TaskListCursorFileResultSchema = z.discriminatedUnion("status", [
   TaskListCursorFoundSchema,
   TaskListCursorNoOpenTaskSchema,
@@ -49,14 +49,14 @@ export const TaskListCursorFileResultSchema = z.discriminatedUnion("status", [
   TaskListCursorMissingSchema,
 ]);
 
-/** File-backed task-list cursor result, including absent file handling. */
+/** file-backed task-list cursor result, including absent file handling */
 export type TaskListCursorFileResult = z.infer<typeof TaskListCursorFileResultSchema>;
 
 /**
- * Resolve the first open task cursor from a task-list file path.
+ * resolve the first open task cursor from a task-list file path
  *
- * @param options - Repository root, repository-relative task-list path, and optional file reader.
- * @returns The structured cursor result; a missing file returns `status: "missing"`.
+ * @param options - repository root, repository-relative task-list path, and optional file reader
+ * @returns the structured cursor result; a missing file returns `status: "missing"`
  */
 export async function resolveTaskListCursorFromFile(
   options: ResolveTaskListCursorFromFileOptions,
