@@ -36,6 +36,8 @@ export const InboxResultSchema = z.discriminatedUnion("state", [
     list: z.string(), target: z.string().optional(), entries: z.array(InboxRowSchema),
     pending: z.strictObject({ count: z.number().int().nonnegative(), oldestDate: z.string().nullable(), oldestAgeDays: z.number().nonnegative().nullable() }).optional(),
     retriage: z.strictObject({ text: z.string() }).optional(),
+    malformed: z.array(z.strictObject({ id: z.string().regex(/^[0-9a-f]{8}$/u).optional(), section: z.string(), title: z.string(),
+      reason: z.string() })).optional(),
   }),
   z.strictObject({ schemaVersion: z.literal(1), mode: z.literal("inbox"), state: z.literal("refused"), list: z.string(),
     code: z.string(), reason: z.string(), remedy: RemedySchema, provenance: z.unknown().optional(),

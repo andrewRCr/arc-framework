@@ -7,6 +7,7 @@ import type { StoreResult, StoreRefusal } from "../refusal.js";
 import { createHash } from "node:crypto";
 import { stampEntryIds, splitEntryList } from "../concurrency/index.js";
 import { maskComments } from "../concurrency/entries.js";
+import { MALFORMED_ENTRY_REMEDY } from "../kinds/entry-list.js";
 
 /** Prepare incoming bytes before owner resolution, retaining their original mutation basis. */
 export function prepareRefPut(reference: RecordReference, expected: RecordVersion | null, content: string,
@@ -16,7 +17,9 @@ export function prepareRefPut(reference: RecordReference, expected: RecordVersio
   const kind = registry[reference.kind];
   const parsed = kind.parser?.(content);
   if (parsed?.success === false) return { status: "refused", refusal: { code: "record-malformed", class: "recoverable",
-    reference, rule: parsed.error, condition: parsed.error, remedy: { text: "Correct the parser's content error, then retry." } } };
+    reference, rule: parsed.error, condition: parsed.error, remedy: { text: parsed.readable === undefined
+      ? "Correct the parser's content error, then retry."
+      : MALFORMED_ENTRY_REMEDY } } };
   if (kind.merge === "entry" && !kind.entry) return { status: "refused", refusal: {
     code: "unsupported", class: "terminal", case: "unhomed-kind", condition: `No entry grammar is declared for ${reference.kind}`,
     remedy: { text: "Declare this kind's entry grammar in the constructed registry, then retry." },

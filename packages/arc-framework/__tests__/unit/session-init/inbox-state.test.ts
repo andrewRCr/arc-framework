@@ -152,6 +152,25 @@ describe("runInboxState", () => {
     expect(extractReminderEntries({ content }).entries).toEqual([]);
   });
 
+  it("counts the readable entries beside a malformed one and names it for repair", () => {
+    const content = [
+      "## Errand", "",
+      "### `[ ]` **Readable**", "- _Created:_ `2026-01-01`", "- _Id:_ `11111111`", "",
+      "### `[ ]` **Broken**", "- _Created:_ `2026-01-01`", "- _Id:_ `22222222`", "- _Hold:_ `maybe`", "",
+    ].join("\n");
+
+    expect(runInboxState({ content, queuedEntryIds: new Set() })).toEqual({
+      routableCount: 1,
+      executeBoundCount: 0,
+      housekeepNeeded: true,
+      actions: [
+        { text: "arc-session --housekeep" },
+        { text: expect.stringMatching(/^Repair the personal inbox: Entry 22222222 \(Errand\): Invalid Hold entry value: maybe/u) },
+        { text: "arc inbox personal" },
+      ],
+    });
+  });
+
   it("offers an independent reminder for a queued capture", () => {
     const content = [
       "## Errand",
