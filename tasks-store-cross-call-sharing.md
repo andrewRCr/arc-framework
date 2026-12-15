@@ -714,9 +714,10 @@ pass their bounds on Linux, macOS and Windows.
           § Phase 6's hosted timings (2026-12-15).
 
     - `[ ]` **6.3.c Report a miss at the larger size**
-        - If a 2 s command misses its bar at 2,000 units, its bound there is what the fixture measures, and
-          `amend-design` records the miss. It attributes the part in the command's reads and the part in the pull's own
-          work, as § 1.7 says. The counts still block.
+        - Six commands miss their bar at 2,000 units on hosted Linux, the two session-start commands at 3.2 to 3.5 times
+          it. Their bounds there are 6.3.b's measured ones, and the counts still block. A3 attributes the misses: the
+          reads' part to a persisted index, the pull's own work to `state-pull-scaling`.
+          `notes-store-cross-call-sharing.md` § A3.
 
 ### `[ ]` **6.4 Record the latency bar and its check — § 10**
 
