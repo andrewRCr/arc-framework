@@ -40,3 +40,16 @@ it("releases the registrations of branched worktrees inside the root and keeps e
     await cleanupTempDir(review.author);
   }
 }, 60_000);
+
+it.skipIf(process.platform === "win32")("releases a worktree inside the root whose name starts with ..\\", async () => {
+  const review = await prepareReviewRoot();
+  try {
+    const nested = join(review.checkout, "..\\nested");
+    await git(review.author, ["worktree", "add", "-b", "backslash-branch", nested, "HEAD"]);
+    await attestAndExpectReleased(review);
+    expect(await git(review.author, ["worktree", "list", "--porcelain"])).not.toContain("..\\nested");
+    await git(review.author, ["branch", "-D", "backslash-branch"]);
+  } finally {
+    await cleanupTempDir(review.author);
+  }
+}, 60_000);

@@ -1,10 +1,11 @@
 /** Git adapter for enumerating and releasing local review materializations. */
 
-import { realpath, stat } from "node:fs/promises";
-import { isAbsolute, join, relative, resolve } from "node:path";
+import { stat } from "node:fs/promises";
+import { join } from "node:path";
 
 import type { GitExec } from "../../../../lib/git/exec.js";
 import { resolveGitCommonDir } from "../../../../lib/git/exec.js";
+import { localPathContains, localPathsEqual } from "../../../../lib/local-path-identity.js";
 import { LOCAL_REVIEW_ROOT_SEGMENTS } from "../../../../lib/local-review-root.js";
 import { ReviewIdentifierSchema } from "../../core/gate-contract-v2-schema.js";
 import { withRepositoryLocalReviewLock } from "./git-common-state.js";
@@ -23,20 +24,6 @@ async function pathExists(path: string): Promise<boolean> {
   } catch {
     return false;
   }
-}
-
-async function realOrResolved(path: string): Promise<string> {
-  try {
-    return await realpath(path);
-  } catch {
-    return resolve(path);
-  }
-}
-
-/** Whether `path` lies strictly below `root`. */
-function isBelow(root: string, path: string): boolean {
-  const offset = relative(root, path);
-  return offset !== "" && !isAbsolute(offset) && offset.split(/[\\/]/u)[0] !== "..";
 }
 
 /** Git-common pin enumeration and exact materialization release. */
@@ -98,12 +85,11 @@ export class RepositoryLocalReviewSourceSweepAdapter {
   /** Worktrees registered below the root, deepest first, so removing one never removes another's directory. */
   private async worktreesBelow(reviewRoot: string): Promise<string[]> {
     const listing = (await this.exec("git", ["worktree", "list", "--porcelain", "-z"], { cwd: this.cwd })).stdout;
-    const root = await realOrResolved(reviewRoot);
     const below: string[] = [];
     for (const field of listing.split("\0")) {
       if (!field.startsWith("worktree ")) continue;
       const path = field.slice("worktree ".length);
-      if (isBelow(root, await realOrResolved(path))) below.push(path);
+      if (await localPathContains(reviewRoot, path) && !await localPathsEqual(reviewRoot, path)) below.push(path);
     }
     return below.sort((left, right) => right.length - left.length);
   }
