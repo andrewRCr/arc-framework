@@ -649,7 +649,7 @@ on both platforms, and the two counted store files' Git starts each fall by at l
           fetch's maintenance remove the packs they replace and the next transaction commits through the same process.
         - Tests: `store-ref-update-operation.test.ts` (integration), in both layouts, on Linux and Windows.
 
-### `[ ]` **5.3 Count the saving and report it on Windows — § 8**
+### `[x]` **5.3 Count the saving and report it on Windows — § 8**
 
 - _Goal:_ The store suites are shown to start at least a tenth fewer Git processes where the design said they would, and
   what that is worth in Windows seconds is on record.
