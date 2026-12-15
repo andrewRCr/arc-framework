@@ -656,7 +656,7 @@ counts and any input it could not read.
 
 ## **Phase 8:** Verification
 
-### `[ ]` **8.1 Complete verification** — load and follow `verify-design-unit.md`
+### `[x]` **8.1 Complete verification** — load and follow `verify-design-unit.md`
 
 - _Quality gates:_ The forced merge gate at `ef5fde14ba` passed 23 checks, leaving 5 to CI. CI run `49631299230` at that
   head, dispatched with no diagnostic inputs, passed. The increment check passed.
