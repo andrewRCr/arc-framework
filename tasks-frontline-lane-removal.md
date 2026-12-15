@@ -597,7 +597,7 @@ error, a dropped token part, or a test of these.
   sources, local fix checks and complete hosted passes; `framework-sync.test.ts`, run by file, passes over the installed
   copies and the manifest, every edited pair byte-identical.
 
-### `[ ]` **6.5 Record the removal — D1, D10, D12**
+### `[x]` **6.5 Record the removal — D1, D10, D12**
 
 - _Goal:_ The removal and what replaces nothing stand in a proposed ADR, and `DEV-RULES.PROJECT` says that records
   holding work in progress or history stay readable.
@@ -607,7 +607,7 @@ error, a dropped token part, or a test of these.
           field's one written value, the shared error and its remedy, and the merge check, with the alternatives and
           the accepted losses as Consequences.
 
-    - `[ ]` **6.5.b The rule's sentence**
+    - `[x]` **6.5.b The rule's sentence**
         - `DEV-RULES.PROJECT` § Engineering Standards: stored records that hold work in progress or history are not the
           development state cleared rather than migrated, and stay readable across builds (ADR-045).
 
