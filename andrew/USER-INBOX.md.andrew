@@ -4711,6 +4711,21 @@
 
 - _Captured during:_ `cutover-notes-removal` integration (#1491), 2026-12-08: the third integration approval.
 
+### `[ ]` **Print a request schema for `arc merge lock resolve -` and `arc candidate applicability resolve -`**
+- _Created:_ `2026-12-15`
+- _Id:_ `3bfcfee5`
+
+- _Observation:_ `--schema` prints no request schema for either verb, though every integration runs both, so
+  `review-evaluator-isolation`'s integration (#1534, 2026-12-15) read source to build their input. The shapes it
+  found: merge lock, `{"schemaVersion":1,"treeRoot":"<absolute checkout root>"}`; applicability, the checkpoint's
+  `payload.resolutionSelector` plus `selectedBy` and `choice`, and `targetedEvidenceRef` for `targeted-check`.
+  Working-memory `27687548` says every review verb prints its schema; these two are outside that set.
+- _Approach:_ give both verbs `--schema` as the review verbs have it. Read `review-orchestration-right-sizing` first:
+  it removes the applicability stop for singletons and Errands (working-memory `a5444d78`) and keeps the verb for a
+  stack member's selection, so the applicability half may shrink to that caller.
+- _Captured during:_ `review-evaluator-isolation`'s integration, 2026-12-15; routed by `project-manager.ARC` at the
+  Owner's ask (9:34 am CT, "yes to both", relayed by `integration.REI`).
+
 ## Work Unit
 
 ### `[ ]` **Re-derive stub launch from ordinary lifecycle status**
