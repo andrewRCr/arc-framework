@@ -75,10 +75,12 @@ After the Owner of the active design unit explicitly accepts the current review 
 { "standard": { "terminus": { "mode": "owner-accepted" } } }
 ```
 
-When the scope must be named, include `scopeMode` beside `terminus` inside `standard`. The command authenticates that
-Owner and reports a distinct `owner-accepted / none` conclusion; it never means clean, converged, no-op, or
-evaluator-satisfied. The Owner's decision is the authorization, so do not ask for a second confirmation while the exact
-Candidate remains current.
+When the scope must be named, include `scopeMode` beside `terminus` inside `standard`. When the procedure asks for new
+author judgment, as after a verified fix advances the Candidate, also supply `--change-set`, and `--self-review settled`
+when the effective method is active and ran. The command authenticates that Owner and records the acceptance, returning
+its `terminus` key; that record never means clean, converged, no-op, or evaluator-satisfied. Follow the returned next
+action, which may first ask for the author check. The Owner's decision is the authorization, so do not ask for a second
+confirmation while the exact Candidate remains current.
 
 Follow the typed pre-publication continuation across a re-root. Inherited complete standard-review passes still count
 toward the ceiling, while older producer evidence remains bound to its original target.
