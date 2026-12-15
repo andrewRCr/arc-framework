@@ -16,6 +16,5 @@
 - **Blockers:** [none]
 
 - **Next Action:** Iterate plan-doc; promote to PRD post-WOR-integration + post-handoff-opt-integration.
-  Cohort rename (`agent-context-optimization` → `instruction-discipline`) lands at planning kickoff.
 
 ---
