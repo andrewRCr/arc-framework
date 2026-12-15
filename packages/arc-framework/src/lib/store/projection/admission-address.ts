@@ -7,10 +7,11 @@ import { projectionCandidateContainers } from "./container-ownership.js";
 
 /** Require a projected kind/key while permitting stale public-name hints on exact indexed UIDs. */
 export function matchesIndexedProjectionAddress(local: ProjectionAdmission["local"], reference: RecordReference): boolean {
-  const direct = identifyArcFileAddress(local.path, { active: { claim: local.claim, layoutActive: local.layoutActive } });
-  const artifact = identifyWorkUnitArtifactPath(local.path, { claim: local.claim, layoutActive: local.layoutActive });
+  const active = { claim: local.claim, layoutActive: local.layoutActive, layoutInFlight: local.layoutInFlight ?? "by-kind" } as const;
+  const direct = identifyArcFileAddress(local.path, { active });
+  const artifact = identifyWorkUnitArtifactPath(local.path, active);
   const hinted = reference.owner.type === "work-item" ? identifyArcFileAddress(local.path,
-    { active: { claim: reference.owner.name, layoutActive: local.layoutActive } }) : null;
+    { active: { ...active, claim: reference.owner.name } }) : null;
   const addresses = [direct, hinted, artifact === null ? null : { kind: "work-unit-artifact" as const, ...artifact }];
   if (addresses.some(address => address !== null && matchesTarget(classifyStoreAddress(address), reference))) return true;
   const candidates = projectionCandidateContainers(local.path);

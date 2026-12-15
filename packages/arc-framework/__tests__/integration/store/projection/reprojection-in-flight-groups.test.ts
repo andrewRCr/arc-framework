@@ -89,3 +89,63 @@ it.each([false, true])("moves another person's design unit and Errand into their
   expect(success(await h.f.store.read({ reference: notes.reference })).content).toBe(notes.content);
   expect(success(await h.f.store.version())).toBe(version);
 });
+
+it("saves the owner's unsaved edits and new files laid before the grouping, then moves them into their groups", async () => {
+  const h = await createAdoptionFixture({ placement: { kind: "active" }, ownLayout: "nested" }); directories.push(h.f.root);
+  const unit = async (name: string) => {
+    const owner = OwnerIdentitySchema.parse({ type: "work-item", name });
+    await seed(h.f, recordReferences["work-item/meta"](owner), makeMetaFixture(name,
+      { owner: "andrew", state: "Active", workClass: "Light", priority: "P1", currentWorkflow: "process-task-loop" }), { kind: "active" });
+    return owner;
+  };
+  const beta = await unit("beta"), collided = await unit("design-units");
+  const notes = await seed(h.f, recordReferences["work-item/notes"](beta), "Beta's notes.\n");
+  const repair = OwnerIdentitySchema.parse({ type: "work-item", name: "repair" });
+  await seed(h.f, recordReferences["work-item/record"](repair), serializeTransientIdentityRecord(TransientIdentityRecordSchema.parse({
+    version: 3, kind: "errand", purpose: "errand", slug: "repair", claimId: "a".repeat(32), createdAt: "2026-01-01T00:00:00Z",
+    updatedAt: "2026-01-01T00:00:00Z", owner: "andrew", intent: "Correct a bounded concern", branch: "chore/repair",
+    origin: "description", originEntry: null, state: "open", savedHead: null, changeRequest: null })), { kind: "active" });
+  const description = await seed(h.f, recordReferences["work-item/description"](repair), "Repair the bounded concern.\n", { kind: "active" });
+  await h.f.ports.exec("git", ["config", "arc.inflightView", "all"], { cwd: h.f.root });
+  const command = { checkout: h.f.root, store: h.f.store };
+  const cycle = async () => { expect(await startProjection(command)).toMatchObject({ kind: "ready" }); await endProjection(command); };
+  await cycle();
+  await layUngrouped(h.f.root, h.projected.location);
+  const edit = async (path: string, added: string) => {
+    const rendered = parseStampedFile(await readFile(join(h.f.root, path), "utf8"));
+    if (rendered.stamp === null) throw new Error("The view lacks a base stamp");
+    await chmod(join(h.f.root, path), 0o644);
+    await writeFile(join(h.f.root, path), renderStampedFile({ content: `${rendered.content}${added}`, stamp: rendered.stamp }));
+  };
+  await edit(".arc/active/in-flight/beta/notes-beta.md", "An unsaved edit.\n");
+  await edit(".arc/active/in-flight/repair/errand-repair.md", "An unsaved description edit.\n");
+  await writeFile(join(h.f.root, ".arc/active/in-flight/beta/extra.txt"), "A new companion.\n");
+  await writeFile(join(h.f.root, ".arc/active/in-flight/design-units/beta/new.txt"), "A nested companion of the unit named design-units.\n");
+
+  await cycle();
+
+  const read = async (reference: Parameters<typeof h.f.store.read>[0]["reference"]) => {
+    const result = await h.f.store.read({ reference });
+    return result.status === "ok" ? result.result.content : result.refusal.code;
+  };
+  expect(await read(notes.reference)).toBe("Beta's notes.\nAn unsaved edit.\n");
+  expect(await read(description.reference)).toBe("Repair the bounded concern.\nAn unsaved description edit.\n");
+  expect(await read(recordReferences["work-item/companion"](beta, "extra.txt"))).toBe("A new companion.\n");
+  expect(await read(recordReferences["work-item/companion"](collided, "beta/new.txt"))).toBe("A nested companion of the unit named design-units.\n");
+  expect(await read(recordReferences["work-item/companion"](beta, "new.txt"))).toBe("not-found");
+  for (const [path, content] of [
+    [".arc/active/in-flight/design-units/beta/notes-beta.md", "Beta's notes.\nAn unsaved edit.\n"],
+    [".arc/active/in-flight/errands/repair/errand-repair.md", "Repair the bounded concern.\nAn unsaved description edit.\n"],
+    [".arc/active/in-flight/design-units/beta/extra.txt", "A new companion.\n"],
+    [".arc/active/in-flight/design-units/design-units/beta/new.txt", "A nested companion of the unit named design-units.\n"],
+  ] as const) expect(parseStampedFile(await readFile(join(h.f.root, path), "utf8")).content).toBe(content);
+  for (const path of [".arc/active/in-flight/beta/notes-beta.md", ".arc/active/in-flight/beta/extra.txt",
+    ".arc/active/in-flight/repair/errand-repair.md", ".arc/active/in-flight/design-units/beta/new.txt"]) {
+    await expect(access(join(h.f.root, path))).rejects.toMatchObject({ code: "ENOENT" });
+  }
+  const disk = await readProjectionIndex(h.projected.location, true, { groups: "all" });
+  if (disk.kind !== "index") throw new Error("Missing re-laid index");
+  expect(disk.index.projectedUnder.layoutInFlight).toBe("by-kind");
+  expect(Object.entries(disk.index.entries).filter(([path, entry]) => path.startsWith(".arc/active/in-flight/")
+    && (!grouped.test(path) || entry.kind !== "record" || entry.pending === true))).toEqual([]);
+});

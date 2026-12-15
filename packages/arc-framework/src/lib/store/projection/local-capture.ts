@@ -13,6 +13,7 @@ import { readProjectionLinkBoundary, projectionLinkRemedy } from "./discovery-li
 import { projectionCandidateContainers } from "./container-ownership.js";
 import { resolveArcPath } from "../../layout/index.js";
 import { gateRead } from "./read-gate.js";
+import { laidInFlightLayout } from "./settings.js";
 import { parseStampedFile } from "./stamp.js";
 import type { RecordReference } from "../identity.js";
 
@@ -76,6 +77,8 @@ export async function captureProjectionLocal(input: ProjectionLocalCaptureInput)
   }).sort((a, b) => Buffer.compare(Buffer.from(a.path), Buffer.from(b.path)));
   return { status: "ok", result: { identity: settings.identity, binding, local: ProjectionAdmissionSchema.shape.local.parse({ path: input.path, source: input.source,
     claim: settings.claim, layoutActive: settings.layoutActive, viewInFlight: settings.view, marker: localMarker,
+    // In-flight files are read as the index laid them, so a checkout not yet re-laid saves them where they are.
+    layoutInFlight: laidInFlightLayout(index.projectedUnder),
     indexedMetadata: indexed, prospectiveMetadata: prospective }) } };
 }
 

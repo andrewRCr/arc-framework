@@ -38,7 +38,7 @@ afterEach(async () => { vi.restoreAllMocks(); await rm(checkout, { recursive: tr
 
 function indexFor(path: string, entry: RecordEntry): ProjectionIndex {
   return { format: PROJECTION_INDEX_FORMAT, state: null, withheldCopies: [], tripwires: {}, ignoreFiles: null, ignoreGuard: null,
-    projectedUnder: { view: { mode: "mine", pins: [] }, identity: SlugSchema.parse("test-user"), claim: null, layoutActive: "nested" },
+    projectedUnder: { view: { mode: "mine", pins: [] }, identity: SlugSchema.parse("test-user"), claim: null, layoutActive: "nested", layoutInFlight: "by-kind" },
     entries: { [path]: entry } };
 }
 

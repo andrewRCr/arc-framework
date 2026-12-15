@@ -17,7 +17,7 @@ export async function selectProjectionAdmissionSubject(store: Store, request: Pr
   if (request.selection.kind === "indexed") return { status: "ok", result: request.selection.reference };
   const local = request.local;
   const root: ProjectionSelectionContext = { store, checkout: ".", identity: request.editingIdentity,
-    claim: local.claim, layoutActive: local.layoutActive, context: { verb: "write-back" }, local };
+    claim: local.claim, layoutActive: local.layoutActive, layoutInFlight: local.layoutInFlight ?? "by-kind", context: { verb: "write-back" }, local };
   const index: BacklogOwnershipInput["index"] = { entries: Object.fromEntries(local.indexedMetadata.map(item =>
     [item.path, { kind: "record" as const, reference: item.reference }])) };
   const located = identifyArcFileAddress(local.path);

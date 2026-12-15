@@ -9,6 +9,7 @@ export {
   isProjectDocumentPath,
   type IdentifiedWorkUnitArtifact,
   type ActiveLayoutContext,
+  type InFlightLayout,
 } from "./identification.js";
 export { materializeArcPath } from "./materialization.js";
 export { LAYOUT_SCHEMA_IDS, createLayoutRegistry } from "./registry.js";

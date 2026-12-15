@@ -20,7 +20,8 @@ export type AdoptionReference = { kind: "reference"; reference: RecordReference 
 
 /** Resolve this checkout's own folder through its marker claim, preserving refusal diagnostics. */
 export async function resolveLocatedAdoption(root: ProjectionSelectionContext, index: BacklogOwnershipInput["index"], path: string): Promise<AdoptionReference> {
-  const address = identifyArcFileAddress(path, { active: { claim: root.claim, layoutActive: root.layoutActive } });
+  const address = identifyArcFileAddress(path, { active: { claim: root.claim, layoutActive: root.layoutActive,
+    layoutInFlight: root.layoutInFlight ?? "by-kind" } });
   if (address?.kind === "cohort-copy" || address?.kind === "cohort-document") return resolveCohortAdoption(root, path, address);
   const target = address === null ? null : classifyStoreAddress(address);
   if (target?.kind === "project-inbox/inbox") return resolveProjectInboxAdoption(root);

@@ -42,7 +42,8 @@ function projectActive(scope: Extract<WorkUnitPlacement, { kind: "active" }>["sc
   if (scope.kind === "contributor") return `.arc/user/${scope.identity}/active`;
   const location = scope.location;
   if (location === undefined) return ".arc/active";
-  return location.kind === "another" ? `${projectInFlightGroup(location.item)}/${slug}` : projectOwnActive(location);
+  if (location.kind === "own") return projectOwnActive(location);
+  return location.ungrouped === true ? `.arc/active/in-flight/${slug}` : `${projectInFlightGroup(location.item)}/${slug}`;
 }
 
 /**
