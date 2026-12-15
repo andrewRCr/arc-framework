@@ -149,6 +149,13 @@ _Editable in place until activation, then frozen; changes after that append: `Am
   refuse while `refs/replace/` holds any ref or `GIT_REPLACE_REF_BASE` is set, with removing it as the remedy (D1.3),
   where carrying one object view through the comparison, the reviewer's checkout and the evaluator's own Git reads would
   have let such a clone be reviewed. It does not return.
+- **Showing a hosted finding posted after an accepted stop** (cut by the Owner, 2026-12-15). A finding an opted-in
+  hosted reviewer posts on the pull request after a stop is not taken in (D1.11). What the project goes without: ARC
+  does not show it, so the Owner sees it only on the pull request; where the host requires conversations resolved before
+  a merge, its thread still blocks the merge, and elsewhere it can land unread. It stands because ARC cannot reliably
+  tell when a post was made: a read of the pull request without a request carries no posting time (`observeHandle`), and
+  without a request the CodeRabbit adapter keeps only its newest review. It returns with a provider read that carries
+  posting times for reviews and threads.
 - **Reviewing a partial-protection Errand** (split out by the Owner, 2026-12-11, to `partial-errand-review`). Under
   `branch.protection: partial`, the shipped default, an Errand keeps today's path: it pushes to base and closes with no
   review step (`run-errand` § Ship — partial protection). That unit reviews the commit before it lands, which needs
@@ -690,7 +697,10 @@ Where a read is owed before the act, closure is open on it.
 
 **Base moving can end a carry at an unmoved head,** after a merge approval included. The command then stops with the
 read as its continuation. Base's move alone does not undo a merge approval, which binds the head, the target, the merge
-method and its policy fingerprint (`merge-method.ts`), as now, and is asked again where one of those changes.
+method and its policy fingerprint (`merge-method.ts`), and is asked again where one of those changes. Today both merge
+commands also void it when base moves while a host refusal or a currentness requirement is being classified
+(`base-moved` in `mergeIntegration` and `mergeErrand`); that goes, and they observe again, with the comparison deciding
+as at any other base move.
 
 **One order for both terminal paths.** A blocked plan, then the reconcile, then the comparison for a direct merge. The
 design unit's checkpoint and the Errand's merge sequence these separately today (`checkpoint.ts`, `errand-merge.ts`).
@@ -924,12 +934,19 @@ at the accepted head, with the accepted base an ancestor of the new one.
 - A finding posted later on the pull request, by a hosted reviewer the project opted into, does not end the stop, and
   ARC does not take it in as a finding: the look it would answer has ended (D2.2). The stop's ask and the merge ask say
   so. The Owner, who sees the finding on the pull request, may take another complete pass at the merge ask (D1.12), a
-  complete pass at the head then current whose findings are disposed as any look's. A completion of the stopped look's
-  request that is reported after that pass's request, at the same head, is that pass's: a completion is accepted by when
-  it was reported and not by when its read began (D1.9). A review that reviewer leaves blocking the merge on the host is
-  the host's own verdict: it is shown before the merge (D2.12) and the stop does not clear it, so dismissing it, which
-  `arc review hosted dismiss` refuses while that reviewer has an unresolved thread (`dismissHostedReview`), or asking
-  for re-review is the Owner's direction.
+  complete pass at the head then current whose findings are disposed as any look's. Where the adapter accepts a
+  completion by its author, its head and when it was reported, as the Codex adapter does (`observeSince`, D1.9), a
+  completion of the stopped look's request reported after that pass's request, at the same head, is that pass's. That is
+  a limit ARC cannot witness: the pass can be concluded by a review its provider began before the Owner asked for it, so
+  ARC promises a new request and not a second evaluation. What the project goes without is a read begun after the ask,
+  of the same head and diff. It needs a stop while a hosted request is pending and the new request before that request's
+  review is posted, and is expected near never. Closing it needs a provider that names the request in its review. The
+  CodeRabbit adapter bounds each request by the next command and refuses one made before an earlier request settled
+  (`nextRequestBoundary`), so there the new request ends in a terminal failure instead
+  (`provider-request-generation-overlap`). A review that reviewer leaves blocking the merge on the host is the host's
+  own verdict: it is shown before the merge (D2.12) and the stop does not clear it, so dismissing it, which `arc review
+  hosted dismiss` refuses while that reviewer has an unresolved thread (`dismissHostedReview`), or asking for re-review
+  is the Owner's direction.
 - It ends what review owes and not what was approved: fixes approved before or with the stop are still performed, unless
   the Owner withdraws them in the stop's ask.
 
@@ -1243,9 +1260,11 @@ A full Errand's push moves behind its review. The code pass reads the Errand's l
 names a head with no pull request. Admission still asks the host whether a pull request exists and accepts none
 (`resolveLocalPolicyTarget`). As today, a host that cannot be reached once the repository is known blocks a local
 review, and a failure while the repository is being found gives a local-only target with no pull request
-(`resolveChangeRequest`); publication needs the host anyway. The push and the pull request come at publication, after
-the look's ask. Today `run-errand` § Ship — full protection pushes the branch before it resolves review. A checkpoint
-pushed when a session leaves an Errand early stays under the push interlock.
+(`resolveChangeRequest`); publication needs the host anyway. The push and the pull request come at publication. The
+change gate releases a clean publication, since a clean look leaves the change it approved as it was, so a clean full
+Errand asks twice, at its change gate and its merge, as today; a look with findings carries publication in its one ask.
+Today `run-errand` § Ship — full protection pushes the branch before it resolves review. A checkpoint pushed when a
+session leaves an Errand early stays under the push interlock.
 
 #### D2.2 — The reads
 
@@ -2071,6 +2090,17 @@ Each is checked at the unit's completion, by the test or the run it names.
     delivered with the change.
 25. Each shipped text in Cross-cutting Considerations says what this design says, in both copies where the package ships
     it.
+
+**The landing's weight**
+
+26. A clean full Errand landing asks twice, at its change gate and its merge, beyond any release stop under a `manual`
+    interlock: its change gate releases its publication, and a look with findings carries publication in its one ask.
+    Checked on an end-to-end run.
+27. No step of the two workflows, of `run-errand` § Ship — full protection, or of `code-review` § Stop line and § Errand
+    stop rechecks what a command checks before it acts; each recheck their inventories list is dropped, kept as the
+    host's, or kept as the Owner's (D2.12).
+28. No landing forces a run of a check whose inputs already passed: the gates run through `arc check`, which counts a
+    pass for identical content (D2.6).
 
 ## Open Questions
 
