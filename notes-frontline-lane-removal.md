@@ -237,6 +237,22 @@ merge base and build commits. The verification run and the landing's run are mar
   adversarial pass. Six evidence advances, all accepted: two in each Errand case, one in the design unit's local and
   one in its hosted case. No missing kind and no layout issue.
 
+### After the verification review's first fixes (2026-12-15)
+
+- **Builds:** the branch at `de9cdc5180`, with the fixes of the first verification review pass, against the merge base
+  `fc21567024`'s export; each reader ran from its own sources and asserted its module root. Same invocation as the final
+  head's run, corpus `captures/verify-de9cdc5180-2026-12-15`; the whole-review capture is
+  `captures/verify-whole-review-de9cdc5180`.
+- **Read comparison: no difference.** 1,575 records from 517 store refs: 1,561 equal, 14 refused by both, none changed,
+  refused by one build alone or unreported. By kind: outcome 596, evidence 372, decision 67, Candidate 116, integration
+  boundary 116, evidence-root selection 0, in-flight 293, saved checkpoint 15; 145 adversarial passes apart.
+- **Older refusals:** the ten Candidate records of the baseline, and four local outcomes whose receipts carry the newer
+  build's `disclosure` member, now in `cf71d44e`'s history ref and its archive.
+- **Advance: passes.** Nine tests, eight captured runs. Written and decoded by the older build, none refused: outcome 2,
+  evidence 10, decision 2, integration boundary 3. Eight evidence advances, all accepted: two in each of the four Errand
+  cases (the earlier pass and the older build's review of the current head, each local and hosted), one in the design
+  unit's local case and one in its hosted case. No missing kind and no layout issue.
+
 ### The merge check over this clone: the verification run (2026-12-15)
 
 - **Invocation**, from the branch checkout's root at 6:45 am CT, head `984953f440`, merge base `fc21567024`:
@@ -262,6 +278,27 @@ merge base and build commits. The verification run and the landing's run are mar
   2026-12-15; the listing returned 507 refs.
 - **Leftovers on disk:** 15 frontline run and 15 frontline lane-progress in-flight records; 702 files in `evidence`,
   1,393 in `operations` and 581 in `retired`.
+
+### The merge check after the verification review's first fixes (2026-12-15)
+
+The first verification review pass found that the merge check counted fewer saved shapes than the merge refuses: a
+checkpoint step only by its frontline source, and an approval without its override or a `coderabbit-cli` source. It now
+imports the production checks, `carriesRetiredReviewWork` for saved steps, `namesRetiredReviewWork` for approvals and
+`assertAttestableBoundary` for boundaries, so it runs from the branch checkout only; its rehearsal adds a standard step
+and an approval that name the retired source.
+
+- **Invocation**, from the branch checkout's root at 12:43 pm CT, head `de9cdc5180`, merge base `fc21567024`, as before,
+  output `captures/merge-check-de9cdc5180/merge-check.json`, control `sensitive-change-set`.
+- **Verdict: found (exit 1).** Every input was read: 180 live work refs, 337 other refs skipped; 19 review records
+  decoded besides adversarial passes; 15 saved checkpoints and 293 in-flight records decoded.
+- **Control:** `sensitive-change-set`, found in ten places in `9c5e23f4`: five evidence records' `responsePolicyRequest`
+  reasons and five local outcomes' `requirement.reasons`.
+- **Found: the same two saved frontline steps** in work item `00551c03`'s identity-root checkpoints as the earlier run,
+  and nothing else; the wider checks add none.
+- **Only at `origin`:** `refs/arc/work/fa955c63-9929-4f7e-8302-07341e6a0929`, whose work item has ended here (its history
+  ref is local); the listing returned 510 refs.
+- **Leftovers on disk:** unchanged: 15 frontline run and 15 frontline lane-progress in-flight records; 702 files in
+  `evidence`, 1,393 in `operations` and 581 in `retired`.
 
 ## Mentions of the lane left in source and tests
 
