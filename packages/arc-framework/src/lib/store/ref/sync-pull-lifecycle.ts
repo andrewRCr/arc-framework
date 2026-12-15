@@ -10,8 +10,8 @@ import { withdrawUnpublishedRefEnds } from "./sync-end-withdrawal.js";
 import { observeSyncEndedTwice } from "./sync-ended-twice.js";
 import { fetchRefHistories } from "./fetch.js";
 import { readSyncRefs } from "./sync-graph.js";
-import { mergeRefSets, type RefMergeOptions, type RefMergeResult, type RefMergeRoute } from "./sync-merge.js";
-import { readPendingRefEnds, readPendingRefReopens, resolvePendingRefEnds, refEndPublished, type RefEndPublished } from "./sync-lifecycle.js";
+import { mergeRefSets, skippedRefsMatch, type RefMergeOptions, type RefMergeResult, type RefMergeRoute } from "./sync-merge.js";
+import { readPendingRefEnds, readPendingRefReopens, resolvePendingRefEnds, refEndPublished, type PendingRefEnd, type RefEndPublished } from "./sync-lifecycle.js";
 import { readCorruptLifecycleBatchRefs } from "./sync-corrupt.js";
 import { withLifecycleEvidence } from "./sync-lifecycle-evidence.js";
 import { holdLifecycleRef, primeLifecycleHolds } from "./sync-lifecycle-holds.js";
@@ -60,6 +60,7 @@ export async function mergeCapturedRefState(context: RefBackendContext, incoming
   const first = await mergeRefSets(context, held, shared, options);
   if (first.status === "restart") return first;
   let state = await captureMergeRefs(context, options);
+  if (!skippedRefsMatch(first, state)) return { status: "restart" };
   unavailable.push(...await primeLifecycleHolds(context, [held, state, incoming, previous], blocked));
   const completed = await readPendingArchiveHistories(context, held, state, incoming, blocked);
   let pending = await readPendingRefEnds(context, held, state, incoming, published, blocked);
@@ -82,15 +83,8 @@ export async function mergeCapturedRefState(context: RefBackendContext, incoming
   const items = new Map([...incoming].filter(([ref]) => isItem(ref) && merging(ref)
     && !pending.some(({ live, history }) => ref === live || ref === history)
     && (!ref.startsWith("refs/arc/history/") || histories.has(ref))));
-  const notices: PullNotice[] = [...unavailable, ...corrupt.notices, ...first.notices, ...withdrawn.notices];
-  for (const { history, owner } of new Map([...pending, ...completed].map((item) => [item.history, item])).values()) {
-    const tip = incoming.get(history);
-    if (!merging(history)) continue;
-    if (tip) items.set(history, tip);
-    else notices.push({ kind: "end-pending", item: owner, ref: history,
-      condition: "The end record is present but the state remote has no retained history for this item.",
-      remedy: { text: `Have a clone holding ${history} push it back to the state remote, then pull again.` } });
-  }
+  const notices = [...unavailable, ...corrupt.notices, ...first.notices, ...withdrawn.notices,
+    ...includePendingHistories(items, incoming, [...pending, ...completed], merging)];
   const unblocked = (refs: ReadonlyMap<string, string>): Map<string, string> => new Map([...refs].filter(([ref]) => !isItem(ref) || merging(ref)));
   const reopens = await readPendingRefReopens(context, unblocked(held), unblocked(state), unblocked(incoming), published, blocked);
   const routes = lifecycleRoutes(held, items, reopens);
@@ -99,11 +93,28 @@ export async function mergeCapturedRefState(context: RefBackendContext, incoming
   }
   const last = await mergeRefSets(context, state, items, { ...options, routes, incomingState: unblocked(incoming), priorState: unblocked(held) });
   if (last.status === "restart") return last;
-  const doubled = await observeSyncEndedTwice(context, unblocked(await captureMergeRefs(context, options)), unblocked(incoming), published, blocked);
+  const final = await captureMergeRefs(context, options);
+  if (!skippedRefsMatch(last, final)) return { status: "restart" };
+  const doubled = await observeSyncEndedTwice(context, unblocked(final), unblocked(incoming), published, blocked);
   const doubledUids = new Set(doubled.flatMap((notice) => notice.kind === "ended-twice" && "uid" in notice.item ? [notice.item.uid] : []));
   const unambiguous = [...notices, ...last.notices].filter((notice) => notice.kind !== "end-pending"
     || !("uid" in notice.item) || !doubledUids.has(notice.item.uid));
   return { status: "complete", changed: first.changed || withdrawn.changed || last.changed, notices: [...unambiguous, ...doubled] };
+}
+
+/** Merge available retained histories and report those still missing from the source. */
+function includePendingHistories(items: Map<string, string>, incoming: ReadonlyMap<string, string>,
+  pending: readonly PendingRefEnd[], merging: (ref: string) => boolean): PullNotice[] {
+  const notices: PullNotice[] = [];
+  for (const { history, owner } of new Map(pending.map((item) => [item.history, item])).values()) {
+    const tip = incoming.get(history);
+    if (!merging(history)) continue;
+    if (tip) items.set(history, tip);
+    else notices.push({ kind: "end-pending", item: owner, ref: history,
+      condition: "The end record is present but the state remote has no retained history for this item.",
+      remedy: { text: `Have a clone holding ${history} push it back to the state remote, then pull again.` } });
+  }
+  return notices;
 }
 
 async function captureLifecycleHolds(context: RefBackendContext, held: ReadonlyMap<string, string>,
