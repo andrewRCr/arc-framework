@@ -1,5 +1,5 @@
 /**
- * Deterministic owner-facing finding packet construction.
+ * deterministic owner-facing finding packet construction
  *
  * @module
  */
@@ -8,7 +8,7 @@ import { canonicalizeRoutingLedger, digestCanonicalJson } from "./canonical.js";
 import { CouplingAuditScanError } from "./contracts.js";
 import type { CouplingScanResult, RoutingLedger } from "./types.js";
 
-/** Judgment input that binds one coherent concern to one live work-unit owner. */
+/** judgment input that binds one coherent concern to one live work-unit owner */
 export interface FindingRoute {
   targetSlug: string;
   concernId: string;
@@ -25,12 +25,12 @@ function uniqueSorted(values: readonly string[]): string[] {
 }
 
 /**
- * Build a canonical prepared routing ledger from reviewed owner mappings.
+ * build a canonical prepared routing ledger from reviewed owner mappings
  *
- * @param result - Settled canonical result carrying ranked class evidence.
- * @param resultDigest - SHA-256 of the exact canonical result artifact.
- * @param routes - Reviewed owner/concern mappings.
- * @returns Prepared packets ready for review before capture.
+ * @param result - settled canonical result carrying ranked class evidence
+ * @param resultDigest - SHA-256 of the exact canonical result artifact
+ * @param routes - reviewed owner/concern mappings
+ * @returns prepared packets ready for review before capture
  */
 export function buildRoutingLedger(
   result: CouplingScanResult,

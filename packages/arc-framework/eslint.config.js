@@ -13,6 +13,7 @@ import { projectionRemovalBindingRule } from "./eslint/projection-removal-bindin
 const src = (path) => `src/${path}`;
 const subtree = (path) => `src/${path}/${TYPESCRIPT_SCOPE}`;
 const installCommentStyle = ["lib/manifest", "lib/template", "lib/skills", "lib/install-check"].map(subtree);
+const smallLibraryCommentStyle = ["lib/coupling-audit", "lib/user-sync", "lib/load-set", "lib/task-list"].map(subtree);
 const dependencyMessage = "Use the owning architecture boundary";
 const referenceSyntax = (regex) => [
   `ImportExpression[source.value=${regex}]`,
@@ -262,6 +263,7 @@ export default tseslint.config(
       subtree("lib/decompose"),
       subtree("lib/markdown"),
       ...installCommentStyle,
+      ...smallLibraryCommentStyle,
     ],
     rules: { "arc/comment-final-period": "error" },
   },
@@ -276,6 +278,10 @@ export default tseslint.config(
   {
     files: installCommentStyle,
     rules: { "capitalized-comments": ["error", "never", { ignorePattern: String.raw`(?:Configurable|Framework|I/O|Scaffolded|Windows)\b` }] },
+  },
+  {
+    files: smallLibraryCommentStyle,
+    rules: { "capitalized-comments": ["error", "never", { ignorePattern: String.raw`(?:ARC|HTML|ISO)\b` }] },
   },
   {
     files: [src("commands/start.ts"), src("commands/rename.ts"), src("commands/rename-store.ts"), src("handlers/lifecycle.ts")],

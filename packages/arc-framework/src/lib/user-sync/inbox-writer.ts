@@ -1,12 +1,12 @@
 /**
- * Pure `USER-INBOX` entry mutation — exact unmarking and completion removal
+ * pure `USER-INBOX` entry mutation — exact unmarking and completion removal
  * over title/source-digest-qualified preimages.
  *
- * Mutations are **title-keyed**, idempotent on exact replay, and targeted: only
- * selected entry blocks change and every unrelated byte stays stable. The
+ * mutations are **title-keyed**, idempotent on exact replay, and targeted: only
+ * selected entry blocks change and every unrelated byte stays stable. the
  * writer mirrors the parser's view of an entry:
  * an H3 managed-entry within `## Errand` / `## Work Unit`, where the section runs
- * to the next `## ` heading or `---` rule. An H3 beyond that boundary is out of
+ * to the next `## ` heading or `---` rule. an H3 beyond that boundary is out of
  * the reader's view, so the writer leaves it untouched too.
  *
  * @module
@@ -18,29 +18,29 @@ import { contentDigest } from "../canonical/content-digest.js";
 import type { CanonicalDigest } from "../kernel/canonical/canonical-json.js";
 import { managedFieldValue } from "../session-init/managed-field.js";
 
-/** Sections whose H3 children are routable inbox entries. */
+/** sections whose H3 children are routable inbox entries */
 const ENTRY_SECTIONS = ["Errand", "Work Unit"];
 
-/** Outcome of a targeted removal. */
+/** outcome of a targeted removal */
 export interface RemoveInboxEntryResult {
-  /** The file content, with the matched entry excised — unchanged when none matched. */
+  /** the file content, with the matched entry excised — unchanged when none matched */
   content: string;
-  /** Whether a matching entry was found and removed. */
+  /** whether a matching entry was found and removed */
   removed: boolean;
 }
 
-/** One exact entry mutation in a lock-serialized inbox batch. */
+/** one exact entry mutation in a lock-serialized inbox batch */
 export type InboxEntryMutation =
   | { kind: "unmark"; title: string; sourceDigest: CanonicalDigest }
   | { kind: "remove"; title: string; sourceDigest: CanonicalDigest };
 
-/** Per-entry disposition from an inbox mutation batch. */
+/** per-entry disposition from an inbox mutation batch */
 export interface InboxEntryMutationOutcome {
   title: string;
   state: "applied" | "already-applied";
 }
 
-/** Exact post-image from an inbox mutation batch. */
+/** exact post-image from an inbox mutation batch */
 export interface MutateInboxEntriesResult {
   content: string;
   digest: CanonicalDigest;
@@ -48,23 +48,23 @@ export interface MutateInboxEntriesResult {
   outcomes: InboxEntryMutationOutcome[];
 }
 
-/** Exact unique entry projection used when adopting a capture into an Errand. */
+/** exact unique entry projection used when adopting a capture into an Errand */
 export interface InspectedInboxEntry {
   title: string;
   sourceDigest: CanonicalDigest;
   executeBound: boolean;
 }
 
-/** One well-formed capture in the global execute-bound queue. */
+/** one well-formed capture in the global execute-bound queue */
 export interface ExecuteBoundInboxEntry {
   title: string;
   sourceDigest: CanonicalDigest;
 }
 
-/** Stable conflict kinds raised when an exact inbox generation cannot be mutated safely. */
+/** stable conflict kinds raised when an exact inbox generation cannot be mutated safely */
 export type InboxMutationConflictCode = "duplicate-entry-title" | "source-digest-changed";
 
-/** A recoverable conflict between the requested mutation and the live inbox generation. */
+/** a recoverable conflict between the requested mutation and the live inbox generation */
 export class InboxMutationConflictError extends Error {
   readonly name = "InboxMutationConflictError";
 
@@ -89,9 +89,9 @@ function withoutTrailingCarriageReturn(line: string): string {
 }
 
 /**
- * Locate entries without letting one malformed heading discard the rest.
+ * locate entries without letting one malformed heading discard the rest.
  *
- * Boundaries come from the complete heading list, so skipping a malformed heading never widens the
+ * boundaries come from the complete heading list, so skipping a malformed heading never widens the
  * preceding entry's body.
  */
 function locateInboxEntriesResilient(
@@ -114,7 +114,7 @@ function locateInboxEntriesResilient(
   return { entries, diagnostics };
 }
 
-/** Locate entries for mutation, where any malformed heading must abort the whole batch. */
+/** locate entries for mutation, where any malformed heading must abort the whole batch */
 function locateInboxEntries(lines: readonly string[]): LocatedInboxEntry[] {
   const located = locateInboxEntriesResilient(lines);
   const first = located.diagnostics[0];
@@ -122,7 +122,7 @@ function locateInboxEntries(lines: readonly string[]): LocatedInboxEntry[] {
   return located.entries;
 }
 
-/** The `_Key:_` an entry-body descriptor line declares, or null when the line declares none. */
+/** the `_Key:_` an entry-body descriptor line declares, or null when the line declares none */
 function descriptorKey(line: string | undefined): string | null {
   return /^- (_[^_]+:_)/u.exec(line ?? "")?.[1] ?? null;
 }
@@ -132,7 +132,7 @@ function managedDescriptorValue(line: string, field: string): string | undefined
   return descriptorKey(value) === `_${field}:_` ? managedFieldValue(value, field) : undefined;
 }
 
-/** Render one body line for a diagnostic, bounding an arbitrarily long descriptor. */
+/** render one body line for a diagnostic, bounding an arbitrarily long descriptor */
 function describeLine(line: string | undefined): string {
   if (line === undefined) return "nothing";
   const trimmed = line.trim();
@@ -141,16 +141,16 @@ function describeLine(line: string | undefined): string {
 }
 
 /**
- * Name the single grammar rule an entry's disposition block violates.
+ * name the single grammar rule an entry's disposition block violates.
  *
- * The caller has already established that the block is non-empty and malformed; this only decides
- * which rule to report. Each branch names the offending descriptor and the correction, because the
+ * the caller has already established that the block is non-empty and malformed; this only decides
+ * which rule to report. each branch names the offending descriptor and the correction, because the
  * bare state is not actionable from the refusal alone.
  *
- * @param body - Entry body lines, excluding the heading.
- * @param dispositionIndices - Body indices of every `- _Disposition:_` line.
- * @param dispatchIndices - Body indices of every `- _Dispatch:_` line.
- * @returns One sentence naming the violated rule and its correction.
+ * @param body - entry body lines, excluding the heading
+ * @param dispositionIndices - body indices of every `- _Disposition:_` line
+ * @param dispatchIndices - body indices of every `- _Dispatch:_` line
+ * @returns one sentence naming the violated rule and its correction
  */
 function dispositionDefect(
   body: readonly string[],
@@ -206,7 +206,7 @@ function executeBoundMark(
   return { insertedLineCount: 2 };
 }
 
-/** Omit the superseded retain envelope when comparing entry generations. */
+/** omit the superseded retain envelope when comparing entry generations */
 function normalizeRetainedEntryForExecution(block: readonly string[]): string[] {
   if (!block.some((line) => managedDescriptorValue(line, "Hold") === "true")) return [...block];
   const preserveCreated = block.some((line) => managedDescriptorValue(line, "Remind") === "true");
@@ -223,7 +223,7 @@ function normalizeRetainedEntryForExecution(block: readonly string[]): string[] 
   return normalized;
 }
 
-/** Whether one parsed inbox entry carries the canonical execute-bound disposition. */
+/** whether one parsed inbox entry carries the canonical execute-bound disposition */
 export function hasExecuteBoundDisposition(raw: string): boolean {
   const lines = raw.split("\n");
   const title = matchInboxEntryTitle(lines[0] ?? "");
@@ -253,7 +253,7 @@ function unboundDigest(lines: readonly string[], entry: LocatedInboxEntry): Cano
   return contentDigest(Buffer.from(normalized, "utf8"));
 }
 
-/** Resolve the canonical source digest for one unique, well-formed inbox entry. */
+/** resolve the canonical source digest for one unique, well-formed inbox entry */
 export function inboxEntrySourceDigest(content: string, title: string): CanonicalDigest {
   const lines = content.split("\n");
   const matches = locateInboxEntries(lines).filter((entry) => entry.title === title.trim());
@@ -265,7 +265,7 @@ export function inboxEntrySourceDigest(content: string, title: string): Canonica
   return unboundDigest(lines, matches[0] as LocatedInboxEntry);
 }
 
-/** Read one unique entry's normalized source digest and execute-bound disposition. */
+/** read one unique entry's normalized source digest and execute-bound disposition */
 export function inspectInboxEntry(content: string, title: string): InspectedInboxEntry {
   const normalizedTitle = title.trim();
   const lines = content.split("\n");
@@ -283,22 +283,22 @@ export function inspectInboxEntry(content: string, title: string): InspectedInbo
   };
 }
 
-/** List every well-formed execute-bound capture in file order. */
+/** list every well-formed execute-bound capture in file order */
 export interface ExecuteBoundInboxListing {
-  /** Well-formed execute-bound entries, in file order. */
+  /** well-formed execute-bound entries, in file order */
   readonly entries: readonly ExecuteBoundInboxEntry[];
-  /** One message per entry that could not be read. */
+  /** one message per entry that could not be read */
   readonly diagnostics: readonly string[];
 }
 
 /**
- * List the visible execute-bound queue, retaining every entry that reads cleanly.
+ * list the visible execute-bound queue, retaining every entry that reads cleanly.
  *
- * A malformed heading or disposition block is reported against that entry alone. Failing the whole
+ * a malformed heading or disposition block is reported against that entry alone. failing the whole
  * read would let one unrelated capture hide every queued sibling from init and recovery guidance.
  *
- * @param content - Complete `USER-INBOX` content.
- * @returns File-ordered entries plus per-entry diagnostics.
+ * @param content - complete `USER-INBOX` content
+ * @returns file-ordered entries plus per-entry diagnostics
  */
 export function listExecuteBoundInboxEntries(content: string): ExecuteBoundInboxListing {
   const lines = content.split("\n");
@@ -317,7 +317,7 @@ export function listExecuteBoundInboxEntries(content: string): ExecuteBoundInbox
   return { entries, diagnostics };
 }
 
-/** Apply one all-or-nothing title/digest-qualified inbox mutation batch. */
+/** apply one all-or-nothing title/digest-qualified inbox mutation batch */
 export function mutateInboxEntries(
   content: string,
   mutations: readonly InboxEntryMutation[],
@@ -382,21 +382,21 @@ export function mutateInboxEntries(
   };
 }
 
-/** Whether a line ends an entry section or an entry block — the next `## ` heading or `---` rule. */
+/** whether a line ends an entry section or an entry block — the next `## ` heading or `---` rule */
 function isSectionBoundary(line: string): boolean {
   const trimmed = line.trimEnd();
   return trimmed.startsWith("## ") || trimmed === "---";
 }
 
-/** Whether a line opens an H3 managed-entry block. */
+/** whether a line opens an H3 managed-entry block */
 function isEntryHeading(line: string): boolean {
   return /^###\s/.test(line);
 }
 
 /**
- * Yield in-section managed-entry heading lines (and their indices).
+ * yield in-section managed-entry heading lines (and their indices).
  *
- * Shared section-tracking for list and remove so `## ` / `---` / `###` rules stay
+ * shared section-tracking for list and remove so `## ` / `---` / `###` rules stay
  * in one place.
  */
 function* entryHeadingLines(
@@ -421,28 +421,28 @@ function* entryHeadingLines(
 }
 
 /**
- * Remove the title-matched H3 entry from a `USER-INBOX` file.
+ * remove the title-matched H3 entry from a `USER-INBOX` file.
  *
- * Scans the `## Errand` and `## Work Unit` sections for the first entry whose bold
+ * scans the `## Errand` and `## Work Unit` sections for the first entry whose bold
  * title equals `title` (whitespace-trimmed on both sides), then excises that
  * block — its heading through the blank lines before the next entry or the
- * section boundary. Siblings and every other line stay byte-identical. When no
+ * section boundary. siblings and every other line stay byte-identical. when no
  * entry matches, the content is returned unchanged.
  *
- * @param content - The `USER-INBOX` file's full text.
- * @param title - The entry's bold title (the interim slug key).
- * @returns The (possibly unchanged) content and whether a removal occurred.
+ * @param content - the `USER-INBOX` file's full text
+ * @param title - the entry's bold title (the interim slug key)
+ * @returns the (possibly unchanged) content and whether a removal occurred
  */
 export function removeInboxEntry(content: string, title: string): RemoveInboxEntryResult {
   return removeInboxEntryGeneration(content, title);
 }
 
 /**
- * Remove only the exact inbox generation captured during adoption.
+ * remove only the exact inbox generation captured during adoption
  *
- * @param content - The `USER-INBOX` file's full text.
- * @param entry - Adopted title and source digest.
- * @returns The targeted removal result; absence is an idempotent no-op.
+ * @param content - the `USER-INBOX` file's full text
+ * @param entry - adopted title and source digest
+ * @returns the targeted removal result; absence is an idempotent no-op
  */
 export function removeInspectedInboxEntry(
   content: string,

@@ -1,5 +1,5 @@
 /**
- * Small deterministic fan-out and quadrant calculations for coupling results.
+ * small deterministic fan-out and quadrant calculations for coupling results
  *
  * @module
  */
@@ -15,7 +15,7 @@ const VERDICT_ORDER: Record<QuadrantVerdict, number> = {
   "retain-local": 3,
 };
 
-/** Minimal canonical inputs needed to rank one assumption class. */
+/** minimal canonical inputs needed to rank one assumption class */
 export interface RankingInput {
   classId: string;
   volatility: Volatility;
@@ -23,7 +23,7 @@ export interface RankingInput {
   surfaceCounts: Record<SurfaceKind, number>;
 }
 
-/** Resolved class ranking and stable comparison evidence. */
+/** resolved class ranking and stable comparison evidence */
 export interface RankedClass {
   classId: string;
   fanOut: number;
@@ -34,11 +34,11 @@ export interface RankedClass {
 }
 
 /**
- * Measure high fan-out and the maximum mixed-surface threshold ratio.
+ * measure high fan-out and the maximum mixed-surface threshold ratio
  *
- * @param counts - Distinct-file counts by surface.
- * @param thresholds - Positive high-fan-out cutoffs by surface.
- * @returns Threshold equality and maximum-ratio measurements.
+ * @param counts - distinct-file counts by surface
+ * @param thresholds - positive high-fan-out cutoffs by surface
+ * @returns threshold equality and maximum-ratio measurements
  */
 export function measureFanOut(
   counts: Record<SurfaceKind, number>,
@@ -62,11 +62,11 @@ export function measureFanOut(
 }
 
 /**
- * Resolve one fully rated class into its fixed quadrant and stable rank key.
+ * resolve one fully rated class into its fixed quadrant and stable rank key
  *
- * @param input - Class counts, fan-out, identifier, and resolved volatility.
- * @param thresholds - Positive high-fan-out cutoffs by surface.
- * @returns Ranked class evidence.
+ * @param input - class counts, fan-out, identifier, and resolved volatility
+ * @param thresholds - positive high-fan-out cutoffs by surface
+ * @returns ranked class evidence
  */
 export function rankResolvedClass(
   input: RankingInput,
@@ -89,11 +89,11 @@ export function rankResolvedClass(
 }
 
 /**
- * Compare resolved classes by verdict, ratio, total fan-out, then stable ID.
+ * compare resolved classes by verdict, ratio, total fan-out, then stable ID
  *
- * @param left - First ranked class.
- * @param right - Second ranked class.
- * @returns Standard ascending comparator result for the required rank order.
+ * @param left - first ranked class
+ * @param right - second ranked class
+ * @returns standard ascending comparator result for the required rank order
  */
 export function compareRankedClasses(left: RankedClass, right: RankedClass): number {
   return (
