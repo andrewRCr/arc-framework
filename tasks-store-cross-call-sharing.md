@@ -708,11 +708,10 @@ pass their bounds on Linux, macOS and Windows.
           `notes-store-cross-call-sharing.md` § Phase 6's command timings (2026-12-15).
 
     - `[ ]` **6.3.b Set each platform's bounds**
-        - Dispatch the timing job at the pushed head and set each command's bound at each size on Linux, macOS and
-          Windows from its measured medians, as the timing suites set theirs. No small-size bound on Linux is above its
-          command's bar.
-        - The cases fail on a median over bound, through the assertion that 1.5 adds. A case with no bound on a platform
-          that the job runs fails.
+        - `storeLatencyBounds` holds a median bound for every command on Linux, macOS and Windows at both sizes, set
+          from run `49538292999` at a third over each median; the two session-start commands' small Linux bounds sit at
+          their 2 s bar. A case fails over its bound or with none for its platform. `notes-store-cross-call-sharing.md`
+          § Phase 6's hosted timings (2026-12-15).
 
     - `[ ]` **6.3.c Report a miss at the larger size**
         - If a 2 s command misses its bar at 2,000 units, its bound there is what the fixture measures, and
