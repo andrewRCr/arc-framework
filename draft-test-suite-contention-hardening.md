@@ -118,14 +118,13 @@ This unit's own design.
   re-derivation may lower their limits. Neither waits. That unit raises no existing time limit; the cases it adds carry
   their own named limits, which come into this unit's inventory if that unit lands first and take a class under the
   lint rule if it lands after.
-- **Build order** (7:53 am CT; extended 8:19 am CT; revised 2:33 pm CT 2026-12-15): (1) take the inventory of
+- **Build order** (7:53 am CT; extended 8:19 am CT; revised 3:11 pm CT 2026-12-15): (1) take the inventory of
   declared limits and route each through one function that applies its class and the platform factor, keeping today's
-  values and `nestedRunLimit`'s Windows ×3, so nothing changes yet; add the nightly's Linux leg and each shard's own
-  record (below); (2) measure with limits lifted, through one dispatch of the nightly workflow with a large factor, so
-  the cases that always time out report a real Windows duration, and dispatch once more for any cases that never ran;
-  (3) derive the classes, the factors and each case's first class from the counting nights, folding in the ×3 and
-  replacing today's values; (4) add the near-limit list and re-derivation; (5) profile the store-suite families
-  (below).
+  values and `nestedRunLimit`'s Windows ×3, so nothing changes yet, and add the nightly's Linux leg (below); (2) measure
+  the never-passing cases with their limits lifted (below), so the cases that always time out report a real duration;
+  (3) derive the classes, the factors and each case's first class from the nightlies' passing runs and the lifted run,
+  folding in the ×3 and replacing today's values; (4) add the near-limit list and re-derivation; (5) profile the
+  store-suite families (below).
 - **Re-derivation is a script a session runs** (Owner, 7:53 am CT). It reads the last nightly reports and rewrites the
   class and factor table as an ordinary reviewed diff, when the near-limit list asks for it or on a set cadence. A
   scheduled workflow opening bot pull requests was set aside: the table changes rarely and is a reviewed record.
@@ -136,18 +135,23 @@ This unit's own design.
   breaches. Until it lands, the list sits in the nightly summary, where only someone looking finds it; it reaches
   sessions when `test-cost-budgets`, ranked right behind this unit, ships.
 - **The lifted-limit run sorts each case into one of four outcomes** (Owner, 7:57 am CT 2026-12-09 and 2:33 pm CT
-  2026-12-15; the hang routing is `ci-cross-platform-hardening`'s spec § 9, settled through its spec review). One
-  dispatch of the nightly workflow runs every case with its limits lifted tenfold, except a limit a test checks
-  (below). Tenfold is the factor `ci-cross-platform-hardening`'s raised-limit run uses, so a case either unit calls hung
-  was hung under the same test.
+  2026-12-15; the hang routing is `ci-cross-platform-hardening`'s spec § 9, settled through its spec review; what is
+  lifted, 3:11 pm CT 2026-12-15). The run lifts only the files that hold a case with no passing run in the nightlies'
+  reports, on the platform where it has none: a case that passes already has its sample, including the burst cases and
+  the timing suites with their 900 s limits. Their limits are lifted tenfold, the factor
+  `ci-cross-platform-hardening`'s raised-limit run uses, so a case either unit calls hung was hung under the same test,
+  except a limit a test checks (below). Each case's lifted limit is capped so it fits one job with room for setup and
+  upload, and the dispatch plans its jobs for the worst case, the sum of the capped limits of the cases each job runs,
+  splitting a file by case where one file would not fit. Every job so finishes, and the JSON report each job already
+  writes is the run's record.
     - A case that passes is slow, and this unit derives its class from its duration.
     - A case that fails an assertion is an ordinary failure. It is not sized, and goes to `ci-cross-platform-hardening`
       as it would today.
     - A case ended by a timer is a hang, a defect, once the run names the timer: the case limit or a helper's process
       limit. A helper that kills its child can turn the hang into an ordinary-looking failure, as the Vitest controller
       fixture does with exit code 1, so the run reads which timer fired, never only the failure message.
-    - A case whose shard reached the 150-minute job limit, or whose result is otherwise unclear, is inconclusive: it
-      runs once more, in the follow-up dispatch, before it is sized or routed.
+    - A case whose result is unclear, or whose job ended without its report, is inconclusive: it runs once more
+      before it is sized or routed.
     - A hang goes to `ci-cross-platform-hardening`'s inbound list while that unit is open, to its per-file Errand queue
       after it lands, and to a personal capture that `project-manager.ARC` ranks after its verification Errand closes.
       `local-vitest-related`'s 13 cases, which end at exactly 90 s on Windows every night where macOS runs them in
@@ -205,14 +209,15 @@ This unit's own design.
   `ci.yml` Linux dispatches, and whichever unit lands second merges, the two diffs meeting in the workflow contract
   tests (`duration-layout-workflow.test.ts`, `review-gate-workflows.test.ts`).
 - **The derivation reads each case's passing runs** (Owner, 3:08 pm CT 2026-12-15, replacing the 2:33 pm CT rule that
-  counted only whole nights, under which no night counted while other failures remained). Every passing run of a case
-  in a nightly's per-case JSON report, on any of the three platforms, is a sample of that case. A failure, a skip or a
-  file that did not load contributes nothing, so another case's failure never discards a measurement. A case that never
+  counted only whole nights, under which no night counted while other failures remained). Every passing run of a case in
+  a nightly's per-case JSON report, on any of the three platforms, is a sample of that case. A failure, a skip or a file
+  that did not load contributes nothing, so another case's failure never discards a measurement. A case that never
   passes at its current limit, such as one that times out every night, takes its sample from the lifted run. A class
   goes up on a single sample that needs it, and comes down only once several nights' samples allow it (how many is one
   of the fit's named settings), so thin history never lowers a limit. A case renamed between nights starts a new
-  history. The nightlies need no record of their own beyond the JSON report each shard already writes; whether the
-  lifted run needs one is open (§ Open). `ci-cross-platform-hardening`'s nightly check stays the red or green signal.
+  history. The nightlies need no record of their own beyond the JSON report each shard already writes, the timing
+  suites' separate job included (3:11 pm CT); the lifted run needs none either (below). `ci-cross-platform-hardening`'s
+  nightly check stays the red or green signal.
 - **A loaded local machine is `local-gate-admission`'s** (Owner, 8:19 am CT). Limits derived from hosted nights do
   not reach a local runner slowed by concurrent plans or runs; a local runner takes its own platform's factor. The
   local halves of `c51313bb` and `be0aa18d` went to that unit as its inbound `39a3b9bb` and `65e1a9fe`; their hosted
@@ -260,9 +265,9 @@ This unit's own design.
 
 Reopened by loop 2's first pass (Owner, 3:04 pm CT 2026-12-15), for reshaping question by question: which measurement
 mechanisms a generous hang detector needs. The § Decided bullets this reaches stand as written until reshaped: the fit's
-settings, the lifted-limit run and whether it needs its own record, every declared limit taking a class, and a
-declaration that registers many cases; with them the timing suites' separate job, and the ADR disposition of whatever
-record the lifted run keeps. Settled so far: what the derivation reads (§ Decided, 3:08 pm CT).
+settings, how a failure in the lifted-limit run becomes a hang, every declared limit taking a class, and a declaration
+that registers many cases. Settled so far: what the derivation reads (§ Decided, 3:08 pm CT) and what the lifted run
+lifts (3:11 pm CT); no record beyond the existing JSON reports remains, so none needs an ADR disposition.
 
 The numbers come from the measurement in the build: the class values and factors, the
 defaults of the fit's five named settings (approved in the first derivation's reviewed diff), the re-derivation
