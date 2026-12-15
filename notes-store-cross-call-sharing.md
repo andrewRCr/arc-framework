@@ -2203,25 +2203,25 @@ named in the bounds table as not kept.
 
 **Hosted medians,** CI run `49429626244` at `db8428b1b1` (`portability_timing_only`): 11 samples on the small store.
 
-| Median (ms)                           | Linux (first run) |         macOS |       Windows |
-| ------------------------------------- | ----------------: | ------------: | ------------: |
-| Ten-file fan-out (bound)              |     1,344 (750)   | 1,415 (2,800) | 4,982 (6,000) |
-| One-file fan-out                      |       827         |           736 |         2,333 |
-| `arc agenda session-init --json`      |     2,365 (8,728) |         3,468 |        12,606 |
-| `arc status --session-init --json`    |     2,220 (9,512) |         3,372 |        12,777 |
-| `arc status --session-handoff --json` |       732 (1,864) |           676 |         1,830 |
-| `arc status --json`                   |       498 (729)   |           446 |         1,058 |
-| `arc status --project --json`         |       583 (3,662) |           494 |         1,223 |
-| `arc locus`                           |       606 (1,652) |           564 |         1,356 |
-| `arc inbox personal`                  |       353 (499)   |           313 |           857 |
-| `arc inbox timing-active-0000`        |       371 (506)   |           321 |           895 |
-| `arc inbox project`                   |       358 (488)   |           302 |           845 |
+| Median (ms)                           |       Linux | Linux, first run |         macOS |       Windows |
+| ------------------------------------- | ----------: | ---------------: | ------------: | ------------: |
+| Ten-file fan-out (bound)              | 1,344 (750) |            1,571 | 1,415 (2,800) | 4,982 (6,000) |
+| One-file fan-out                      |         827 |              858 |           736 |         2,333 |
+| `arc agenda session-init --json`      |       2,365 |            8,728 |         3,468 |        12,606 |
+| `arc status --session-init --json`    |       2,220 |            9,512 |         3,372 |        12,777 |
+| `arc status --session-handoff --json` |         732 |            1,864 |           676 |         1,830 |
+| `arc status --json`                   |         498 |              729 |           446 |         1,058 |
+| `arc status --project --json`         |         583 |            3,662 |           494 |         1,223 |
+| `arc locus`                           |         606 |            1,652 |           564 |         1,356 |
+| `arc inbox personal`                  |         353 |              499 |           313 |           857 |
+| `arc inbox timing-active-0000`        |         371 |              506 |           321 |           895 |
+| `arc inbox project`                   |         358 |              488 |           302 |           845 |
 
 - On hosted Linux every command that does not pull is within its bar: handoff at 0.73 s (bar 2 s), and `arc status`,
   `arc status --project`, `arc locus` and each `arc inbox` between 0.35 and 0.61 s (bar 1 s).
 - Session start, which pulls, is at 2.37 and 2.22 s against its 2 s bar, the bar Phase 4 closes on.
 - The Linux leg failed on the ten-file fan-out alone, as in every run since 1.5.a (A1, Task 6.R). macOS and Windows
-  passed, and the commands ran on Windows for the first time in this file, every sample passing its checks.
+  passed, and every timed command sample passed its checks on all three.
 
 ## A1 — The fan-out's bound (2026-12-11)
 
