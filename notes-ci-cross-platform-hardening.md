@@ -140,29 +140,44 @@ only each test's first error.
 Each shared fix proves itself and settles its entries in the change that carries it:
 
 1. Select the fix's cases by their `cause` slug and the trace rule.
-2. After the fix, dispatch a named-file run on the files it touched (`gh workflow run ci.yml --ref <branch> -f
-   portability_files="<files>"`) and read it with `npm run -s portability:verdict -- <run-id>`. `ci.yml` cancels an
-   in-progress dispatch on the same ref, so run one dispatch at a time, combining fixes' files when they overlap. The
-   desktop Windows runner gives quicker feedback while a fix is built; the hosted run is the evidence.
-3. Remove each entry whose case passed, every `text` entry on it included.
-4. A listed case that times out in that run takes spec § 2's one more run: a named-file run on that platform from a
-   throwaway branch raising every limit on the case tenfold, except a limit the test checks. A pass removes the entry;
-   reaching a raised limit is a hang, and the entry stays for the queue; any other result leaves the entry as it is. The
-   raised limits never reach `main`.
+2. Before the fix's commit, prove it from a throwaway proving branch holding the working tree with the fix: push it and
+   dispatch a named-file run there (`gh workflow run ci.yml --ref <proving-branch> -f portability_files="<files>"`).
+   Name the test files that hold the fix's cases and the tests that import a helper it changes; the focused runner
+   refuses a path outside `__tests__/unit`, `__tests__/integration` and `__tests__/e2e`. A dispatch runs Windows and
+   macOS; read the platform each entry names. `ci.yml` cancels an in-progress dispatch on the same ref, so give each
+   proving run its own branch, and delete the branch afterward. The work-branch commit carries the proved fix, its diff
+   against the proved tree checked, with its entry removals. The desktop Windows runner gives quicker feedback while a
+   fix is built; the hosted run is the evidence.
+3. Remove an entry only when that run's uploaded report (`portability-files-report.json`) shows its case `passed` on
+   the entry's platform, every `text` entry on it included; a `suite` or `file` entry leaves when its file passed with
+   its tests run. `npm run -s portability:verdict -- <run-id>` prints failing cases only, so a case with no row there
+   is no evidence: it may have been skipped.
+4. A listed case that times out in that run, its first error in the report being one of Vitest's limit messages or a
+   `TestTimeLimitError` (spec § 4), not `portability:verdict`'s timeout marker, takes spec § 2's one more run: a
+   named-file run read on that platform, from a throwaway branch raising every limit on the case tenfold, except a
+   limit the test checks. A pass removes the entry; reaching a raised limit is a hang, and the entry stays for the
+   queue; any other result leaves the entry as it is. The raised limits never reach `main`.
 5. A case still failing whose failure matches the fix's trace stays the fix's, and the fix is extended. One that no
    longer matches moves to `per-file`, or, when the product is at fault, to a capture, never fixed inside the fixture
    change.
 
 ### Landing run
 
-- **Which head.** The landing run counts at the head the pull request merges at. A later change to code, tests,
-  workflows or the list takes a new run.
-- **Ordering.** Start the landing run after the last phase-close and proving dispatches finish. Start verification's
-  own `ci.yml` dispatch, with no diagnostic input, after the landing run completes; the later dispatch on a ref
-  cancels the earlier.
+- **Which head.** The landing run counts at the head the pull request merges at. Commits that touch only the spec's
+  review copy (`.arc/specs/`), which verification adds and integration removes, keep it. Any later change to code,
+  tests, workflows or the list, such as a review fix or a base merge at the integration checkpoint, takes one new run
+  at the settled head, read through its check job before the merge is authorized.
+- **Ordering.** The landing run is Phase 5's phase-close platform feedback. Start it after Phase 4's phase-close
+  dispatch and the proving dispatches finish. Start verification's own `ci.yml` dispatch, with no diagnostic input,
+  after the landing run completes; the later dispatch on a ref cancels the earlier.
 - **What it shows.** It is a measurement run and attests nothing for verification. Hosted runners run elevated, so it
   confirms `unreadable-acl`'s denial there (spec § 10). A shard cut off at its 150-minute cap writes no record: the
   check is red for the missing shard, and the shard is no evidence that a case hung (spec § 9).
 - **Its timing jobs** are `ci.yml`'s `Portability timing` pair, not `full-portability.yml`'s `Full portability timing`
   jobs.
-- **The verifier records** the run's ID, head and attempts, the check's totals, and both timing jobs' results.
+- **A hook's time limit.** The record keeps an error's name and message, so a `beforeEach` that creates a prepared
+  copy and an `afterEach` that removes it record the same "Hook timed out" on the same test. Task 5.7.b tells them
+  apart by the hook's line in the stack the shard's JSON report prints, reads a suite's or file's hook against its
+  source, and holds the landing on one it cannot tell apart.
+- **The verifier records** the run's ID, head and attempts, the check's totals, both timing jobs' results, and how
+  each hook time limit in a file with a prepared copy in a hook was read.
