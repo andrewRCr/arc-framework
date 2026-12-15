@@ -1857,6 +1857,7 @@ async function executeHostedReviewHandler(input: {
   try {
     rawResult = await input.execute(request);
   } catch (error) {
+    if (error instanceof FrontlineReviewWorkError) await error.completeVehicle();
     emitHostedReviewError(input.mode, error, "execution", input.dependencies,
       reviewFailureRequestRemedy(input.mode, error, submittedRequest) ?? input.remedyFor?.(error));
     return;

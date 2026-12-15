@@ -3,11 +3,24 @@ import { z } from "zod";
 import { SlugSchema } from "../../../kernel/schema/slug.js";
 import { CanonicalDigestSchema } from "../../../kernel/schema/vocabulary.js";
 
+/** The kind of work item a refusal names, where the work item is known. */
+export type FrontlineReviewVehicle = "unit" | "Errand";
+
 /** Stored frontline work needs a build that can carry it through its merge. */
 export class FrontlineReviewWorkError extends Error {
-  constructor(public vehicle?: "unit" | "Errand") {
+  /**
+   * @param findVehicle Looks up the vehicle of the work item the error was raised for, when the raiser knows the work
+   * item but not its kind; a command's error boundary runs it once, before reporting.
+   */
+  constructor(public vehicle?: FrontlineReviewVehicle,
+    private readonly findVehicle?: () => Promise<FrontlineReviewVehicle | undefined>) {
     super("This ARC version has no frontline review lane.");
     this.name = "FrontlineReviewWorkError";
+  }
+
+  /** Settle the vehicle from the raiser's lookup; a vehicle already set stands. */
+  async completeVehicle(): Promise<void> {
+    if (this.vehicle === undefined && this.findVehicle !== undefined) this.vehicle = await this.findVehicle();
   }
 
   get remedy(): { text: string } {

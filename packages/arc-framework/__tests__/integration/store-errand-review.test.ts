@@ -5,7 +5,7 @@ import { expect, it, onTestFinished } from "vitest";
 
 import {
   handleReviewHostedAwait, handleReviewHostedRequest, handleReviewHostedSettle,
-  handleReviewLocalAttest, handleReviewLocalPrepare, handleReviewReduce, handleReviewRespond,
+  handleReviewLocalAttest, handleReviewLocalCancel, handleReviewLocalPrepare, handleReviewLocalResume, handleReviewReduce, handleReviewRespond,
 } from "../../src/handlers/review.js";
 import { serializeTransientIdentityRecord, TransientIdentityRecordV3Schema } from "../../src/lib/errand/identity-record.js";
 import { writeWorktreeMarker } from "../../src/lib/git/worktree-marker.js";
@@ -440,6 +440,32 @@ it("refuses an Errand's local preparation with its remedy beside competing front
     remedy: { text: new FrontlineReviewWorkError("Errand").remedy.text },
   });
 }, 60_000);
+
+it.each([
+  ["resume", handleReviewLocalResume],
+  ["cancel", handleReviewLocalCancel],
+] as const)("refuses an Errand's prepared local review's %s with its remedy beside competing frontline approvals",
+  async (_command, handler) => {
+    const errand = await errandCheckout("delegated-agent", `errand-frontline-roots-${_command}`);
+    const prepared = LocalPrepareEnvelopeSchema.parse(await invokeReview(errand, handleReviewLocalPrepare,
+      { schemaVersion: 1, evaluatorIdentity: "evaluator-1", routingFacts }));
+    if (prepared.state !== "ready") throw new Error(JSON.stringify(prepared));
+    const historical = ReviewOutcomeSchema.parse(JSON.parse(frontlineCleanOutcome.bytes));
+    await seedCompetingFrontlineApprovals(errand, ReviewOutcomeSchema.parse(frontlineOutcome({ target: historical.target,
+      logicalPass: 2, maxPasses: 3, findings: [{
+        findingId: "finding-1", severity: "major", locus: "reviewed.txt:1", evidenceUrlOrId: "finding-1", sourceOrdinal: 1,
+      }] })));
+    const output: string[] = [];
+    const exits: number[] = [];
+    await handler("-", { resolveRoot: () => errand.cwd, readText: async () => JSON.stringify({ schemaVersion: 1,
+      operationId: prepared.payload.operationId, operationRef: prepared.payload.operationRef }),
+    write: line => output.push(line), setExitCode: code => exits.push(code) }, undefined, errand.invocation);
+    expect(exits, output.join("")).toEqual([1]);
+    expect(JSON.parse(output.join(""))).toMatchObject({
+      error: { code: "invalid-input", message: new FrontlineReviewWorkError().message },
+      remedy: { text: new FrontlineReviewWorkError("Errand").remedy.text },
+    });
+  }, 60_000);
 
 /** Two clones each approve one frontline pass without seeing the other; the merge leaves two roots and no selector. */
 async function seedCompetingFrontlineApprovals(errand: ErrandCheckout, outcome: ReturnType<typeof ReviewOutcomeSchema.parse>) {

@@ -12,6 +12,7 @@ import { ReviewEvidenceRootSelectionSchema, type ReviewEvidenceRootSelection } f
 import { reviewEvidenceRootSelectionKey } from "./key.js";
 import { reviewRootSelectionPreviewRemedy, reviewRootSelectionRefusal, reviewRootSelectionRestoreRemedy } from "./remedy.js";
 import { FrontlineReviewWorkError } from "../stored-frontline.js";
+import { frontlineReviewVehicle } from "../../../review-refusal-vehicle.js";
 import { selectReviewEvidenceBranch } from "./selection.js";
 import { decodeReviewEvidenceRootSelection } from "./parser.js";
 import type { ListingDiagnostic } from "../../../read.js";
@@ -52,7 +53,7 @@ export function createReviewSelectionLoader(store: Store, owner: OwnerIdentity) 
       } catch (error) {
         if (selector === null && outcome?.value.lane === "frontline" && error instanceof StoreRefusalError
           && error.refusal.code === "record-malformed" && error.refusal.rule === "review.evidence.root") {
-          throw new FrontlineReviewWorkError();
+          throw new FrontlineReviewWorkError(undefined, () => frontlineReviewVehicle(store, owner));
         }
         throw error;
       }

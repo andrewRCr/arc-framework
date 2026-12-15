@@ -6,6 +6,7 @@ import { ReviewCommandErrorEnvelopeSchema } from "../scripts/review-gate/core/re
 import { reviewFailureRequestRemedy } from "../scripts/review-gate/runtime/project-identity-remedy.js";
 import { reviewContinuationRequestError } from "../scripts/review-gate/runtime/continuation-invocation.js";
 import type { SpineRemedy } from "../scripts/integration/spine-refusal.js";
+import { FrontlineReviewWorkError } from "../lib/store/kinds/review/stored-frontline.js";
 import { reviewCommandError, type ReviewFamilyMode, type ReviewHandlerErrorPhase } from "./review-handler-errors.js";
 /**
  * Build the request-source operand schema owned by one review command.
@@ -101,6 +102,7 @@ export async function executeReviewHandler(input: {
   try {
     rawResult = await input.execute(request, root);
   } catch (error) {
+    if (error instanceof FrontlineReviewWorkError) await error.completeVehicle();
     const remedy = reviewFailureRequestRemedy(input.mode, error, submittedRequest)
       ?? input.remedyFor?.(error, submittedRequest);
     emitReviewCommandError(input.mode, error, "execution", input.dependencies, errorSchema, remedy);
