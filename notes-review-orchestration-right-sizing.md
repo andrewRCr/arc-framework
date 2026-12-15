@@ -1796,6 +1796,11 @@ Routing across units is planning work and stays out of the task list.
   `sha256:e3598f8706370ab190dc8ac16cda1b90b50d405f21a89acb8a8a6ea9098da9f9`, written after the fix check so it carries
   the round's set and the stop reason; it binds the same stored versions, since nothing is saved before Finalize.
   Rubric digest over the same three files at `45bf8f9f3a`.
+- **Post-settle reread** (the author): the suite-coherence pass over every change since pass 2, with sweeps of the whole
+  suite for unresolved task and decision references and for wording the round replaced. Two corrections: Task 3.4's
+  Goal carries the named deviation, and D1.11's last clause no longer says every later request. Four underwrapped lines
+  from earlier rounds were reflowed, after which `arc check increment` passed (3 checks, 22 not selected) and the
+  pre-save checklist held.
 
 ## From the draft
 
