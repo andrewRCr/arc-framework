@@ -9,14 +9,14 @@
 
 - **Origin:** [internal]
 - **Design:** `spec-ci-cross-platform-hardening.md`
-- **Task List:** [none]
+- **Task List:** `tasks-ci-cross-platform-hardening.md`
 
 - **Current Workflow:** `generate-tasks`
 - **Last Completed:** [none]
 - **Next Task:** [none]
 - **Blockers:** [none]
 
-- **Next Action:** generate-tasks — task list from `spec-ci-cross-platform-hardening.md`, once the checkout is on `main`
+- **Next Action:** Task list finalized — ready to activate
 
 - **State at Handoff:** `0a55b3768b4a14657f661ef4f5095d6a78aa8ab3`
 - **Commit at Handoff:** `5e2698accd5e4647dd33fa36e5be0c8ec685b400`
