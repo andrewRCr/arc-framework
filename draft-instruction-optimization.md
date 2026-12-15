@@ -1,6 +1,6 @@
 # Draft: Instruction Optimization
 
-**Purpose:** The agent-context-optimization cohort's execution tail: ship the residual probe-envelope
+**Purpose:** The `instruction-discipline` cohort's execution tail: ship the residual probe-envelope
 extension batch (Pillar 3) and apply `composable-workflows`' workflow contract shape across the workflow
 and method corpus no sibling restructures (Pillar 1, re-anchored). Identity re-stated 2026-07-02 against
 the cohort layers model — see `cohort-instruction-discipline.md`.
@@ -561,8 +561,7 @@ returning to if the question surfaces concretely; not architecting speculatively
 - **Documentation Surface Routing** (`plan-documentation-surface-routing.md`) — sibling.
   Absorbs this plan's Pillar 2 (skill cache discipline for `arc-commit`) and Pillar 1 cross-file
   de-dup items (atomicity rules across 3 surfaces; atomic-vs-task-list decision across 2
-  surfaces). Cohort renames to `instruction-discipline` at planning kickoff. PRD-time scope
-  trim on this plan removes the absorbed content.
+  surfaces). PRD-time scope trim on this plan removes the absorbed content.
 - **Work Organization Reform** (`prd-work-organization-reform.md`) — soft prerequisite for
   boundary items in `manage-incidental-work.md`. WOR's incidental-work lifecycle changes may absorb
   some of Pillar 1's E2 finding.
