@@ -11,7 +11,7 @@ itself, so the check has complete input it can classify.
 
 _Mode:_ `slice` through Phase 3 — closes on a branch whole-suite run read end to end through the check.
 
-### `[ ]` **1.1 Write the shard record from the test runner — D9**
+### `[x]` **1.1 Write the shard record from the test runner — D9**
 
 - _Goal:_ A `test:full` run given `ARC_PORTABILITY_RECORD` leaves, as its last act on every path, one record holding
   every test's, suite's and file's state and every error any level of the run threw; nothing it starts can write one.
