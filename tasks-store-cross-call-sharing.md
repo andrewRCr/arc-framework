@@ -475,12 +475,12 @@ included, and its median on hosted Linux at the small size is within its bar.
         - `cohort-state-storage.md` § Shared contracts gains the 2026-12-14 entry extending D5: a transition record read
           from the store carries its owner's former names as `aliases`, and no stored format changes.
 
-### `[ ]` **3.5 Build the former-name maps from the registry — § 4**
+### `[x]` **3.5 Build the former-name maps from the registry — § 4**
 
 - _Goal:_ No command walks a unit's history to learn its former names, and every consumer decides an ambiguous name
   where it decides it today.
 
-    - `[ ]` **3.5.a Build the reconciles' maps from listed records**
+    - `[x]` **3.5.a Build the reconciles' maps from listed records**
         - `buildTerminalAliasMap` (`lib/store/terminal-alias-map.ts`) maps each former name in the listed records'
           `aliases` to the distinct final names that held it, leaving out a record's own name; the user-reference
           authority and the unit's reconcile (`storeLineageEnumeration`) build their maps with it, and a current name
@@ -488,18 +488,18 @@ included, and its median on hosted Linux at the small size is within its bar.
         - Tests: `user-reference-authority.test.ts`, `store-reconcile-context-aliases.test.ts` (unit),
           `store-reconcile-transition-fields.test.ts` (integration).
 
-    - `[ ]` **3.5.b Move the two fallbacks to the map**
+    - `[x]` **3.5.b Move the two fallbacks to the map**
         - `terminalAliasRecord` and `terminalPrerequisiteRecord` read their listed records' `fields` and the same map,
           keeping their listing, conflict and per-name ambiguity refusals, which now speak of lineage rather than
           history. `readTerminalReferenceAliases` and its file are gone.
         - Tests: `terminal-alias-fallbacks.test.ts`, `user-reference-scratch-terminal-aliases.test.ts` (unit).
 
-    - `[ ]` **3.5.c Measure session start at the large size**
+    - `[x]` **3.5.c Measure session start at the large size**
         - The counts file takes both session-start commands at the large size: 263 and 271 starts for the agenda and
           261 and 269 for `arc status --session-init` at the small and large sizes, the difference the pull's lock on
           each ref.
 
-    - `[ ]` **3.5.R Move the locus and seed cases off the former-name pull — § 2.3, § Testing**
+    - `[x]` **3.5.R Move the locus and seed cases off the former-name pull — § 2.3, § Testing**
         - _Goal:_ With the history walk gone, `arc locus` is shown resolving a sibling's review without its history, and
           session start's seed is shown stopping on a move without a pull it no longer makes (A2).
         - The locus case now shows the sibling's review resolving with its history missing, no fetch and the version
