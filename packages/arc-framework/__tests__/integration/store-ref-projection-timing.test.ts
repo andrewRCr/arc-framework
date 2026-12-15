@@ -20,6 +20,7 @@ import { configureEngineCheckout } from "../helpers/store/projection/engine-fixt
 import { boundWorkUnitSubject } from "../helpers/store/bound-checkout.js";
 import { makeGitExec } from "../helpers/integration.js";
 import { removeGitBackedDir, removeGitBackedDirs } from "../helpers/temp-repo.js";
+import { recordPreparedCopy, resetPreparedCopy, type PreparedCopyRecord } from "../helpers/store/projection/timing-copy-reset.js";
 import { success } from "../helpers/store/suite-tools.js";
 import { createDefaultRefStorePorts, recordReferences, type Mutation } from "../../src/lib/store/index.js";
 import { setMetaBulletFields } from "../../src/lib/active/meta-reader.js";
@@ -76,6 +77,29 @@ async function withCommandCopy<T>(fixture: Templates, size: CommandSize, run: (c
   }
 }
 
+interface SharedCommandCopy {
+  readonly copy: CommandCopy;
+  readonly record: PreparedCopyRecord;
+}
+
+// git's state and the projection's local state may be rewritten in place, so a reset restores their bytes and links the rest
+function rewrittenInPlace(path: string): boolean {
+  return (path.startsWith(".git/") && !path.startsWith(".git/objects/")) || `/${path}`.includes("/.arc/system/.local/");
+}
+
+async function prepareSharedCopy(fixture: Templates, size: CommandSize): Promise<SharedCommandCopy> {
+  const template = size === "small" ? fixture.baseline : fixture.archive;
+  const root = await copyProjectionTimingRepository(template);
+  try {
+    const pullRefs = await publishedTimingRefs(template.root);
+    const record = await recordPreparedCopy(root, { copied: rewrittenInPlace });
+    return { copy: { fixture, size, root, cwd: timingUnitCheckout(root, TIMING_CURRENT_UNIT), pullRefs }, record };
+  } catch (error) {
+    await removeGitBackedDir(root);
+    throw error;
+  }
+}
+
 async function measureCommandSample(invocation: Invocation, copy: CommandCopy, sample: number): Promise<number> {
   try {
     const run = await measureStoreCli(invocation.args, {
@@ -91,15 +115,13 @@ async function measureCommandSample(invocation: Invocation, copy: CommandCopy, s
   }
 }
 
-async function commandTiming(fixture: Templates, invocation: Invocation, size: CommandSize): Promise<CommandTiming> {
-  return await withCommandCopy(fixture, size, async copy => {
-    const samplesMs: number[] = [];
-    for (let sample = 1; sample <= SAMPLES; sample++) {
-      samplesMs.push(await measureCommandSample(invocation, copy, sample));
-    }
-    const sorted = [...samplesMs].sort((left, right) => left - right);
-    return { size, medianMs: sorted[Math.floor(SAMPLES / 2)]!, samplesMs };
-  });
+async function commandTiming(copy: CommandCopy, invocation: Invocation): Promise<CommandTiming> {
+  const samplesMs: number[] = [];
+  for (let sample = 1; sample <= SAMPLES; sample++) {
+    samplesMs.push(await measureCommandSample(invocation, copy, sample));
+  }
+  const sorted = [...samplesMs].sort((left, right) => left - right);
+  return { size: copy.size, medianMs: sorted[Math.floor(SAMPLES / 2)]!, samplesMs };
 }
 
 function caughtUpInvocation(args: string): Invocation {
@@ -375,7 +397,7 @@ describe.skipIf(process.env.ARC_STORE_BURSTS !== "1").sequential("native project
         await writeTimingReport({ ...report ?? { platform: process.platform, node: process.version, samples: SAMPLES },
           commandFixtureBuildMs: commandFixture.buildMs, commands, largeCommands });
       }
-    });
+    }, TIMING_TIMEOUT_MS);
 
     it("fails a timed sample whose projection start is skipped", async () => {
       await withCommandCopy(commandFixture, "small", async copy => {
@@ -419,20 +441,32 @@ describe.skipIf(process.env.ARC_STORE_BURSTS !== "1").sequential("native project
     }, EVIDENCE_TIMEOUT_MS);
 
     for (const size of ["small", "large"] as const) {
-      const timings = size === "small" ? commands : largeCommands;
-      for (const invocation of caughtUpInvocations) {
-        const name = `arc ${invocation.args.join(" ")}`;
-        const caseName = `times ${name} on the ${size} store`;
-        it(caseName, async () => {
-          const timing = await commandTiming(commandFixture, invocation, size);
-          timings[name] = timing;
-          expect(Number.isFinite(timing.medianMs), caseName).toBe(true);
-          const bound = storeLatencyMedianBound({ command: name, case: invocation.case, size }, process.platform);
-          if (bound === undefined) throw new Error(`${caseName} has no time bound on ${process.platform}.`);
-          const failure = projectionTimingFailure(timing.medianMs, bound, caseName);
-          if (failure !== undefined) throw new Error(failure);
+      // the size's timed commands share one prepared copy, which a reset returns to its prepared state before each
+      describe(`on the ${size} store`, () => {
+        let shared: SharedCommandCopy | undefined;
+        beforeAll(async () => {
+          shared = await prepareSharedCopy(commandFixture, size);
         }, TIMING_TIMEOUT_MS);
-      }
+        afterAll(async () => {
+          if (shared !== undefined) await removeGitBackedDirs([shared.record.root, shared.record.snapshot]);
+        }, TIMING_TIMEOUT_MS);
+        const timings = size === "small" ? commands : largeCommands;
+        for (const invocation of caughtUpInvocations) {
+          const name = `arc ${invocation.args.join(" ")}`;
+          const caseName = `times ${name} on the ${size} store`;
+          it(caseName, async () => {
+            if (shared === undefined) throw new Error(`${caseName} has no prepared copy.`);
+            await resetPreparedCopy(shared.record);
+            const timing = await commandTiming(shared.copy, invocation);
+            timings[name] = timing;
+            expect(Number.isFinite(timing.medianMs), caseName).toBe(true);
+            const bound = storeLatencyMedianBound({ command: name, case: invocation.case, size }, process.platform);
+            if (bound === undefined) throw new Error(`${caseName} has no time bound on ${process.platform}.`);
+            const failure = projectionTimingFailure(timing.medianMs, bound, caseName);
+            if (failure !== undefined) throw new Error(failure);
+          }, TIMING_TIMEOUT_MS);
+        }
+      });
     }
   });
 });
