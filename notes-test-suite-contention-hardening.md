@@ -105,7 +105,19 @@ Worked with the Owner one question at a time, each wording shown before it count
   disposable clone at `main` `6cbd97ad8e`, with the draft, meta, inbound list, the cohort's sibling records, the
   route-out neighbors' specs and inbound lists, the measurement evidence and the prior-art research copied in. Same
   rubric as loops 1 and 2, with loop 2's findings as labeled context only.
-    - Kept files: prompt `7eec182ce59732cceaa4bf325586d2b1a18f73130bb6dbde66d589798c24d991.md`; reviewed versions:
+    - 7 critical, 12 major, 2 minor in 755 s; all 21 verified against source, none refuted; the reviewer's window probe
+      rerun with the same output. F19 regraded from major to minor: arc-homelab's `BACKLOG.md` holds all four placement
+      entries. Recorded with `arc review adversarial record` (`draft-readiness`, record 3).
+    - Trend: the measurement design drew most findings in a third consecutive look (loop 1 F1 to F8, loop 2 F1 to F12,
+      loop 3 F1 to F13, F16, F17); most attack the exactness of an automatic derivation a generous hang detector does
+      not need. F2 traces to the author presenting the abort signal as covering cleanup after the research warned it
+      does not; F6 to the author's 3:21 pm timeout amendment.
+    - Approved (Owner, 4:02 pm CT, "ok, agreed"): return to shaping one question at a time on deriving upward only (F11,
+      most of F12), what a timeout means for sizing (F6), helper cleanup (F2) and the first Linux measurement (F10);
+      F1, F3 to F5, F7 to F9 and F12 to F21 corrected in place. Fix check declined.
+    - Stop reason: `re-entered`.
+    - Kept files: prompt `7eec182ce59732cceaa4bf325586d2b1a18f73130bb6dbde66d589798c24d991.md` and report
+      `3acb95722cf4aefbd1231c47f84b7bd18de69d96a2a3dd75ce91e43563eab476.md`; reviewed versions:
       draft `278315d4beeb7226c4f09b253531dbaa9edd7094ded8e8af7d98e0ecb3bd0afb.md`, meta
       `40d828decc387728d6c108f4a64cf6861183e1cc6dac67bdbeb96c7b3c33cae5.md`, inbound
       `2d1e72fb7d9cb08cc13332a8da4f21b6a50beedc868995949109c03cab514a78.md`.
