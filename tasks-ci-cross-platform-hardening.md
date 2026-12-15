@@ -113,30 +113,11 @@ records before any workflow runs it.
 - _Goal:_ `npm run -s portability:check -- <run-id>` gathers, for a finished whole-suite run, every attempt's
   shard records and the list at the run's head commit, or refuses the run, or gives no result while shards still run.
 
-    - New script beside `portability-verdict` in `src/scripts/`, with a root `portability:check` npm script; it reads
-      runs through the same `PortabilityPort` (`src/scripts/portability-verdict.ts`) and archive naming
-      (`reportArtifact`, `src/lib/portability-verdict/reports.ts`). The port gains a read of the list at a commit,
-      fetching the commit when the checkout lacks it.
-    - Reads only `full-portability.yml` runs and `ci.yml` runs with `run_full_portability_pair`, refusing any other.
-      The port's run read carries no dispatch inputs, so a `ci.yml` whole-suite run is told by its
-      `Measure full portability` shard jobs.
-    - Reads the list at the run's head; run from another commit, it applies that commit's rule and its summary names
-      both commits and calls the result a replay.
-    - Each shard's record comes from that shard job's last attempt; the timing jobs' archives are not shards.
-    - Green, red, and a refusal or no result exit with three distinct statuses; the workflow job fails on either
-      nonzero status, since its shards have all finished when it runs.
-    - Build `test-first` (one behavior at a time), over a fake port:
-        - a run that is not a whole-suite run is refused, a `ci.yml` dispatch without the whole-suite pair included
-        - the list is read at the run's head, not the checkout's
-        - unfinished shard jobs give no result
-        - the attempt read before and after the other reads, and read again when it changed
-        - per platform, each shard's last-attempt record, timing archives left out, agree on `n` and cover shards 1 to
-          `n`; a platform with no record, a missing shard and disagreeing `n` are each red
-        - after a rerun of failed jobs, the shards not rerun are read from their earlier attempt; a rerun shard whose
-          last attempt has no record is red; a retry of the check job alone reads the same records
-        - an earlier attempt's records are read; an earlier attempt whose archive holds no record is red, and one with
-          no archive is not required
-        - a replay names both commits
+- _Outcome:_ `gatherPortability` (`src/lib/portability-check/gather.ts`) returns one `PortabilityInput`: every
+  attempt's parsed records by platform, shard and attempt, each shard's last attempt, coverage, input problems and the
+  list's entries. GitHub lists a job not rerun under the new attempt with its earlier start time, so a shard's last
+  attempt is the latest whose start time differs from the attempt before. Exits: 0 green, 1 red, 2 no verdict. Against
+  nightly `49507402249` the real port read the jobs and archives and gave no verdict, since that head has no list.
 
 ### `[ ]` **2.3 Decide the run's verdict under the rule — D9**
 
