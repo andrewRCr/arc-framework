@@ -158,11 +158,11 @@ This unit's own design.
     - A case whose result is unclear, or whose job ended without its report, is inconclusive: it runs once more
       before it is sized or routed.
     - A case still running at its capped lifted limit is unresolved at the cap, not proven hung: no source establishes
-      that tenfold, or one run, settles it (3:21 pm CT). It goes with its logs, for investigation, as a hang under
-      `ci-cross-platform-hardening`'s § 9: to that unit's inbound list while it is open, to its per-file Errand queue
-      after it lands, and to a personal capture that `project-manager.ARC` ranks after its verification Errand closes.
-      `local-vitest-related`'s 13 cases, which end at exactly 90 s on Windows every night where macOS runs them in
-      about 8 s, are the likely first; they stay here until that run.
+      that tenfold, or one run, settles it (3:21 pm CT). It is not sized from that run. It goes with its logs, for
+      investigation, as a hang under `ci-cross-platform-hardening`'s § 9: to that unit's inbound list while it is open,
+      to its per-file Errand queue after it lands, and to a personal capture that `project-manager.ARC` ranks after its
+      verification Errand closes. `local-vitest-related`'s 13 cases, which end at exactly 90 s on Windows every night
+      where macOS runs them in about 8 s, are the likely first; they stay here until that run.
 - **Every declared limit takes a class, except a limit a test checks** (Owner, 7:57 am CT 2026-12-09 for helpers;
   2:33 pm CT 2026-12-15 for the rest). The build takes the inventory: the Vitest projects' `testTimeout` and
   `hookTimeout` defaults, each case's and hook's own limit, and every helper's limit, constants and defaults alike (among
