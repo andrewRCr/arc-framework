@@ -110,7 +110,7 @@ _Mode:_ `slice` through Phase 3 — closes on a branch whole-suite run read end 
 _Purpose:_ Define the list and a check that reads a whole-suite run's records against it, proven over constructed
 records before any workflow runs it.
 
-### `[ ]` **2.1 Define the known-failures list and its unit test — D9**
+### `[x]` **2.1 Define the known-failures list and its unit test — D9**
 
 - _Goal:_ `packages/arc-framework/portability-known-failures.json` exists outside the published package, and its unit
   test fails on any list that does not parse, holds a malformed entry, is out of order, or repeats an entry.
