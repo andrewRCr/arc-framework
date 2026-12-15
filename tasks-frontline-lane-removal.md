@@ -658,60 +658,73 @@ counts and any input it could not read.
 
 ### `[ ]` **8.1 Complete verification** — load and follow `verify-design-unit.md`
 
+- _Quality gates:_ The forced merge gate at `ef5fde14ba` passed 23 checks, leaving 5 to CI. CI run `49631299230` at that
+  head, dispatched with no diagnostic inputs, passed. The increment check passed.
+- _Success criteria:_ 17 criteria: 17 met, criteria 10 and 17 with a Deviation note; the walk is in
+  `notes-frontline-lane-removal.md` § Verification. The independent read ran two chunked passes, the cap: pass 1 had 13
+  findings (8 fixed, 5 rejected), pass 2 had 7 (2 fixed, 2 deferred to the integration's base reconcile, 3 rejected), and
+  the loop stopped at the cap with its last fixes left to the Candidate's standard review.
+
 ---
 
 ## Success Criteria
 
-- `[ ]` `arc review frontline` is an unknown command, `arc config status` lists no frontline setting, and a
+- `[x]` `arc review frontline` is an unknown command, `arc config status` lists no frontline setting, and a
   case-insensitive search for `frontline` and `coderabbit-cli` finds nothing under `packages/arc-framework/arc/` or in
   the CLI's help text.
 
-- `[ ]` Every remaining mention of the lane in source and tests is a stored or live reader of the spec's § 3, the flag,
+- `[x]` Every remaining mention of the lane in source and tests is a stored or live reader of the spec's § 3, the flag,
   a readable routing reason, the shared error, a dropped replay-token part, or a test of these.
 
-- `[ ]` Every stored-shape fixture reads to its older-build value, and at the verified head the comparison of this
+- `[x]` Every stored-shape fixture reads to its older-build value, and at the verified head the comparison of this
   repository's whole store and this clone's in-flight records against the merge base's build shows no difference, a
   record that build refuses listed rather than counted, with the result given to the Owner; the landing re-runs it at
   the merge.
 
-- `[ ]` The merge base's build reads and advances the standard-lane outcome, evidence, decision and boundary records the
+- `[x]` The merge base's build reads and advances the standard-lane outcome, evidence, decision and boundary records the
   branch writes.
 
-- `[ ]` Whole-review tests begun on older-build records carry a design unit's local review to
+- `[x]` Whole-review tests begun on older-build records carry a design unit's local review to
   `candidate-publish-ready`, its hosted review to the checkpoint that discharges the same request, and an Errand's
   local and hosted reviews to settled.
 
-- `[ ]` A stored request with `frontlineActive: true` keeps it through every update, a pending policy projection
+- `[x]` A stored request with `frontlineActive: true` keeps it through every update, a pending policy projection
   included, and replays against a submitted request that says `false`.
 
-- `[ ]` New routing produces none of the frontline routing reasons, and stored records and live requests that carry
+- `[x]` New routing produces none of the frontline routing reasons, and stored records and live requests that carry
   them still parse.
 
-- `[ ]` The shared error, with its remedy, stops a unit whose Candidate names a frontline response, a saved unmerged
+- `[x]` The shared error, with its remedy, stops a unit whose Candidate names a frontline response, a saved unmerged
   checkpoint holding a frontline step before any action of its plan runs, a frontline producer with competing approved
   roots and no selector, and an attestation that would carry forward a boundary whose saved action is a frontline
   step, before it writes anything.
 
-- `[ ]` A checkpoint from before the upgrade that holds a frontline step, and whose merge the host completed, records
+- `[x]` A checkpoint from before the upgrade that holds a frontline step, and whose merge the host completed, records
   its landing link.
 
-- `[ ]` Live commands refuse the lane value `frontline`, the source `coderabbit-cli`, a frontline response source and
+- `[x]` Live commands refuse the lane value `frontline`, the source `coderabbit-cli`, a frontline response source and
   the `frontline` half of `--lanes`, and accept the flag; the standard half alone records an Owner-accepted stop.
+    - **Deviation:** A `--resume` token is read as stored (spec § 7). At a ready boundary the command returns the saved
+      boundary's result and acts on nothing in the token, so a retired source inside it is not refused there; every path
+      that composes from the token refuses it (`notes-frontline-lane-removal.md` § Verification, pass 2).
 
-- `[ ]` A saved replay token that names both lanes resumes with its standard part.
+- `[x]` A saved replay token that names both lanes resumes with its standard part.
 
-- `[ ]` A standard outcome is stored beside frontline ones, and `arc store repair-review-roots` previews and applies a
+- `[x]` A standard outcome is stored beside frontline ones, and `arc store repair-review-roots` previews and applies a
   selection for a standard producer beside frontline records.
 
-- `[ ]` For a delivery plan, pre-publication selects the same member and visits the same members as the older build
+- `[x]` For a delivery plan, pre-publication selects the same member and visits the same members as the older build
   when no frontline pass is owed, and a saved scope judgment on an earlier member keeps the caller's extra-pass grants.
 
-- `[ ]` Both ADRs, the `DEV-RULES.PROJECT` sentence and the register rows are in place.
+- `[x]` Both ADRs, the `DEV-RULES.PROJECT` sentence and the register rows are in place.
 
-- `[ ]` At the verified head the merge check has run over every live unit's stored records, the saved checkpoints and
+- `[x]` At the verified head the merge check has run over every live unit's stored records, the saved checkpoints and
   this clone's in-flight records with its control found, and its result, with anything found and each store ref named
   only at `origin`, has gone to the Owner; the landing re-runs it at the merge.
 
-- `[ ]` All quality gates pass (tests, linting, type checking)
+- `[x]` All quality gates pass (tests, linting, type checking)
 
-- `[ ]` Ready for integration
+- `[x]` Ready for integration
+    - **Deviation:** `main` moved 82 commits past the merge base, with 8 conflicting paths and its own ADR-045. The
+      integration's base reconcile resolves them, renumbers this unit's ADR-045 and its citations, and reruns the
+      comparison and merge check against the new merge base (`notes-frontline-lane-removal.md` § Verification, pass 2).
