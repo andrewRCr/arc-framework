@@ -2310,6 +2310,30 @@ each commit, both runs agreeing:
 - The new session and scope cases passed on Linux and on the desktop's Windows runner, in both ref formats and both
   layouts.
 
+### Phase 6's counts (2026-12-15)
+
+**Five runs a case at `175dc12e61`,** on a development machine's Linux runner: each case's five runs gave the same
+counts, and no run decoded or parsed a key twice in one session. Small and large store, with starts equal at the two:
+
+| Command                               | Case      |    Starts |      Decodes | Metadata parses | Content parses |
+| ------------------------------------- | --------- | --------: | -----------: | --------------: | -------------: |
+| `arc status --json`                   | long-idle |   98 / 98 | 500 / 12,500 |     689 / 8,189 |    184 / 1,684 |
+| `arc agenda session-init --json`      | caught-up | 108 / 108 | 616 / 16,216 |     224 / 8,024 |    258 / 2,358 |
+| `arc status --session-init --json`    | caught-up | 106 / 106 | 549 / 15,849 |     207 / 8,007 |    255 / 2,355 |
+| `arc status --session-handoff --json` | caught-up |   42 / 42 |  185 / 6,185 |     162 / 1,662 |    158 / 1,658 |
+| `arc status --json`                   | caught-up |   14 / 14 |  151 / 6,151 |     152 / 1,652 |    150 / 1,650 |
+| `arc status --project --json`         | caught-up |   18 / 18 |  200 / 5,000 |     152 / 1,652 |    200 / 2,000 |
+| `arc locus`                           | caught-up |   16 / 16 |  173 / 6,173 |     152 / 1,652 |    154 / 1,654 |
+| `arc inbox personal`                  | caught-up |   13 / 13 |        1 / 1 |           2 / 2 |          2 / 2 |
+| `arc inbox timing-active-0000`        | caught-up |   13 / 13 |    2 / 3,002 |     152 / 1,652 |          2 / 2 |
+| `arc inbox project`                   | caught-up |   13 / 13 |        1 / 1 |           2 / 2 |          2 / 2 |
+
+- Session start's two commands start one process fewer than at Phase 4's close (108 and 106 against 109 and 107), from
+  the ref-update session. Every other row is as Phase 4 left it.
+- These are the rows `storeLatencyBounds` now holds. With one run a case the counts file took 1,012 s on the m4 mini's
+  Linux runner, where five runs took 1,438 s. `test-cost-budgets.json` gives the four e2e shards 343 to 413 s each, so
+  the file alone is about two and a half times the largest.
+
 ## A1 — The fan-out's bound (2026-12-11)
 
 **Finding.** Tasks 1.5.a and 1.6 fail the timing file on a ten-file fan-out median over `tenFileFanOut` and run it on
