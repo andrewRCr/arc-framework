@@ -652,7 +652,7 @@ counts and any input it could not read.
   the skip-only token and finds its control apart from them, and fails or reports incomplete with the control removed,
   an input unreadable or the remote listing failed. Its default control is `sensitive-change-set`.
 
-### `[ ]` **7.3 Run the merge check over this clone** — validate exit criterion at segment scope
+### `[x]` **7.3 Run the merge check over this clone** — validate exit criterion at segment scope
 
 - _Goal:_ The segment's exit criterion holds on this head, and the result is ready for verification and the landing.
 
