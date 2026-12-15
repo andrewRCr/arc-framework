@@ -456,3 +456,16 @@
   members, heads, target, method, order and consequences are unchanged; a change to the approved operation re-asks.
 - _Captured during:_ `project-manager.ARC`, the host-strictness audit, 2026-12-14.
 
+### `[ ]` **Recurrence evidence for 7e76ab20: a private member's local review before publication**
+- _Shapes:_ `the re-scope: how a stack member is reviewed (a fresh read bound to its head, as for any change)`
+- _Created:_ `2026-12-15`
+- _Id:_ `7d9a4147`
+
+- _Observation:_ `frontline-lane-removal`'s standard code review (pass 1, 2026-12-15, head `823705545a`) found the
+  case `7e76ab20` holds again. `prepare-design-unit`'s `ready / local-prepare` step cannot carry the private delivery
+  member pre-publication selects into `arc review local prepare -`: a member selector needs a `deliveryAdmission` with a
+  reservation the procedure does not supply for that action, and a `policyJudgment` beside it is refused. Without the
+  selector, local review binds to the whole Candidate, a different change-set identity. The finding was deferred here
+  (Owner, 2026-12-15, 3:21 pm CT), checked by `project-manager.ARC`. Fold it into `7e76ab20` when the unit takes it up.
+- _Captured during:_ `frontline-lane-removal`'s pre-publication standard review
+
