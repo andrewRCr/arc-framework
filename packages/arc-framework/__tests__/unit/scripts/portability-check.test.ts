@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { shardRecord } from "../../helpers/portability-record-fixture.js";
 import type { KnownFailureEntry } from "../../../src/lib/portability-known-failures.js";
 import { PORTABILITY_RECORD_FILE, type PortabilityRecord } from "../../../src/lib/portability-record.js";
 import type { Platform } from "../../../src/lib/portability-verdict/reports.js";
@@ -23,11 +24,7 @@ function artifactName(platform: Platform, shard = 1, attempt = 1): string {
 }
 
 function record(platform: Platform, index = 1, count = 1, runErrors: PortabilityRecord["runErrors"] = []): string {
-  const value: PortabilityRecord = {
-    schemaVersion: 1, platform: platform === "Windows" ? "win32" : "darwin", shard: { index, count },
-    tasks: [], runErrors,
-  };
-  return JSON.stringify(value);
+  return JSON.stringify(shardRecord(platform, index, count, { runErrors }));
 }
 
 function archives(files: Record<string, string | undefined>): Pick<CheckPort, "artifacts" | "download"> {
@@ -158,6 +155,24 @@ describe("portability check", () => {
     });
     expect(runPortabilityCheck([id], port)).toEqual({
       exitCode: 2, output: expect.stringMatching(/attempt.*kept changing.*retry/iu),
+    });
+  });
+
+  it("uses the verdict rule for the headline and exit code even with complete shard coverage", () => {
+    const file = "__tests__/unit/example.test.ts";
+    const entry: KnownFailureEntry = { platform: "windows", file, kind: "test", name: "reads a record", cause: "per-file" };
+    const failing = shardRecord("Windows", 1, 1, { tasks: [
+      { id: "file", parentId: null, file, kind: "file", name: "", state: "failed", errors: [] },
+      { id: "test", parentId: "file", file, kind: "test", name: entry.name, state: "failed",
+        errors: [{ name: "Error", message: "Permission denied", causes: [] }] },
+    ] });
+    const evidence = archives({ ...completeArchives, [win]: JSON.stringify(failing) });
+    const listed = fakePort({}, { ...evidence, knownFailuresAt: () => JSON.stringify({ entries: [entry] }) });
+    expect(runPortabilityCheck([id], listed)).toMatchObject({
+      exitCode: 0, output: expect.stringContaining(`Run ${id} at ${head} — green`),
+    });
+    expect(runPortabilityCheck([id], fakePort({}, evidence))).toMatchObject({
+      exitCode: 1, output: expect.stringContaining(`Run ${id} at ${head} — red`),
     });
   });
 

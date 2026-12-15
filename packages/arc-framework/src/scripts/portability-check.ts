@@ -1,15 +1,16 @@
 /** check the shard evidence for a whole-suite portability run */
 
 import { isMainModule } from "../lib/main-module.mjs";
-import { gatherPortability, type CheckPort, type PortabilityInput } from "../lib/portability-check/gather.js";
+import { gatherPortability, type CheckPort } from "../lib/portability-check/gather.js";
+import { decidePortability, type PortabilityResult } from "../lib/portability-check/rule.js";
 import { checkout } from "./portability-verdict.js";
 
 const usage = "Usage: npm run -s portability:check -- <run-id>";
 
-function formatResult(input: PortabilityInput): string {
-  const { id, head, checkoutHead, latestAttempt, coverage, problems } = input;
+function formatResult(result: PortabilityResult): string {
+  const { id, head, checkoutHead, latestAttempt, coverage, problems, verdict } = result;
   const attempts = Array.from({ length: latestAttempt }, (_, index) => index + 1);
-  const lines = [`Run ${id} at ${head} — ${problems.length === 0 ? "green" : "red"}`,
+  const lines = [`Run ${id} at ${head} — ${verdict}`,
     `Attempts read: ${attempts.join(", ")}`];
   for (const [os, { recorded, counts }] of Object.entries(coverage)) {
     lines.push(`${os}: ${recorded}/${counts.join(" or ") || "?"} shards`);
@@ -23,8 +24,8 @@ export function runPortabilityCheck(args: readonly string[], port: CheckPort = c
   const [id] = args;
   if (args.length !== 1 || id === undefined || !/^[1-9]\d*$/u.test(id)) return { exitCode: 2, output: usage };
   try {
-    const input = gatherPortability(id, port);
-    return { exitCode: input.problems.length === 0 ? 0 : 1, output: formatResult(input) };
+    const result = decidePortability(gatherPortability(id, port));
+    return { exitCode: result.verdict === "green" ? 0 : 1, output: formatResult(result) };
   } catch (error) {
     return { exitCode: 2, output: error instanceof Error ? error.message : String(error) };
   }
