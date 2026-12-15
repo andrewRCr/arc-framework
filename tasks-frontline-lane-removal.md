@@ -468,7 +468,8 @@ plan decisions.
         - `FrontlineReviewResult` left `ReviewResult` with every consumer that told kinds apart; the six listed
           modules and `frontline-outcome-store.ts` went with their tests, the machine-local outcome record's schemas
           left `advisory-records.ts`, and the durable inventory keeps both stored operation variants. Fixtures that
-          produced frontline results run their local, hosted and lineage cases on standard producers.
+          produced frontline results run their local, hosted and lineage cases on standard producers. The two hosted
+          correction checks that still tested for a frontline predecessor lost that branch in their own commit.
 
 - _Outcome:_ 5.3.a, 5.3.b and 5.3.d share one commit, since the result type narrowing reaches hunks of the lane-progress
   and lane-read files and both halves of `advisory-records.ts`; 5.3.c has its own.
@@ -487,7 +488,8 @@ plan decisions.
   standard ceiling override; a standard `skip` reads "skip invocation cannot be applied to the standard lane"
   everywhere. Respond validates the request and its reference before the shared error, so malformed input keeps its
   ordinary error. `live-request-schemas.test.ts` holds the refusal matrix beside accepted standard controls, the flag
-  and the readable reasons; stored forms and the Phase 1 fixtures read as before.
+  and the readable reasons; stored forms and the Phase 1 fixtures read as before. The source-ID module moved from
+  `core/` to `policy/` in its own commit, since core sources name no adapter.
 
 ### `[x]` **5.5 Boundary results keep saved actions readable — D7**
 
@@ -500,7 +502,8 @@ plan decisions.
   slug status query, the locus and recovery readers and the attestation, publication, delivery and checkpoint consumers
   carry the stored type. `arc status <slug> --json` shows a direct or post-attest frontline action and a version 1
   frontline `policy` as stored, `arc review status` projects the standard action from such a policy, and the registry
-  walk has no boundary exception left.
+  walk has no boundary exception left. `DerivedLocusFrame` names its schema's `z.infer` in its own declaration again,
+  in its own commit.
 
 ### `[x]` **5.6 Sweep what is left in source and tests**
 
@@ -518,7 +521,8 @@ plan decisions.
           the handler's admission diagnostics, and the operation-store, grant and wrong-kind fixtures; the two review
           store READMEs describe retained frontline outcomes as read only. What still names the lane is the stored
           readers and their tests, the shared error and its tests, the flag, the readable reasons, and the method
-          registry and content tests that read shipped Markdown.
+          registry and content tests that read shipped Markdown. The applicability check's lane comparison, constant
+          once the earlier-attempt query took the standard lane, went in its own commit.
 
 ### `[ ]` **5.7 Prove the standard review carries on with the lane gone** — validate exit criterion at segment scope
 
