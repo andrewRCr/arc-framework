@@ -448,7 +448,9 @@ agreed"). Files: `fc2.brief.txt` (`9c4c4cc811bceac9`), `fc2.md` (`4e74d1235aea9b
   tool) at the verified head, and gives both results to the Owner. The landing runs both again at the merge from the
   invocations in § Cross-build evidence, records them there as the landing's run, and gives the results to the Owner
   before the merge (the Owner, 2026-12-11, 12:29 pm CT). A base merge after verification moves the merge base, so the
-  comparison runs against the new one.
+  comparison runs against the new one. Run the comparison from `.scratch/cross-build-final/`, the copy that matches the
+  reader in the merge base's export: the merge check shares, and reshaped, the capture and reader files in
+  `.scratch/cross-build/`.
 - When the change lands, close the register's format-versions row in `cohort-state-storage.md`, which this unit owns.
 - Tell `project-manager.ARC` when the merge is close. They ask live sessions to finish or cancel a running review before
   merging `main`, have the four older checkouts merge it, and propose new text to the Owner for working memory
