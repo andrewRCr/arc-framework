@@ -64,6 +64,31 @@ describe("store retirement ref sets", () => {
     expect(h.refs.has("remote/feat/demo")).toBe(true);
     expect(h.refs.has("refs/remotes/origin/feat/demo")).toBe(true);
   });
+  it("keeps origin's branch when the fetched base holds the merge but origin advertises another base", async () => {
+    const h = await fixture({ end: "archive" });
+    const fetchedMerge = "1".repeat(40);
+    h.refs.set("refs/remotes/origin/main", fetchedMerge);
+    const exec = h.ctx.exec;
+    h.ctx.exec = async (command, args, options) => args[0] === "cherry"
+      ? { stdout: args[1] === fetchedMerge ? "" : "+ unlanded\n" } : exec(command, args, options);
+    const result = await runTeardown(h.ctx, { subject: { kind: "slug", slug: "demo" }, base: "main" });
+    expect(result).toMatchObject({ status: "torn-down", branchDeleted: true, remoteBranchDeleted: false,
+      notices: expect.arrayContaining([expect.stringContaining("Kept origin/feat/demo: origin advertises a different main")]) });
+    expect(h.refs.has("remote/feat/demo")).toBe(true);
+    expect(h.refs.has("refs/remotes/origin/feat/demo")).toBe(true);
+  });
+  it("finishes a landed teardown without a remote notice when the repository has no origin", async () => {
+    const h = await fixture({ end: "archive" });
+    const exec = h.ctx.exec;
+    h.ctx.exec = async (command, args, options) => {
+      if (args[0] === "remote") return { stdout: "" };
+      if (args[0] === "fetch") throw Object.assign(new Error("fatal: 'origin' does not appear to be a git repository"), { exitCode: 128 });
+      return exec(command, args, options);
+    };
+    const result = await runTeardown(h.ctx, { subject: { kind: "slug", slug: "demo" }, base: "main" });
+    expect(result).toMatchObject({ status: "torn-down", branchDeleted: true, remoteBranchDeleted: false });
+    expect(result.status === "torn-down" && result.notices.some((notice) => notice.includes("Kept origin/"))).toBe(false);
+  });
   it("keeps an unlanded remote while its upstream preserves the local archive branch", async () => {
     const h = await fixture({ end: "archive", unlanded: true }); expect(await runTeardown(h.ctx, { subject: { kind: "slug", slug: "demo" }, base: "main" })).toMatchObject({ status: "torn-down", branchDeleted: true, remoteBranchDeleted: false });
     expect(h.refs.has("remote/feat/demo")).toBe(true);

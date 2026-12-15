@@ -266,9 +266,11 @@ async function reapAdditionalBranch(ctx: Bound, link: RetirementLink, retiringCo
   if (result.releaseError !== undefined) throw new Error(result.releaseError);
   return result.kind === "preserved" && result.independentWork !== true;
 }
-async function advertisedTip(ctx: Bound, branch: string): Promise<string | null> {
+async function hasOrigin(ctx: Bound): Promise<boolean> {
   const remotes = await ctx.exec("git", ["remote"], { cwd: ctx.cwd });
-  if (!remotes.stdout.split(/\s+/u).includes("origin")) return null;
+  return remotes.stdout.split(/\s+/u).includes("origin");
+}
+async function advertisedTip(ctx: Bound, branch: string): Promise<string | null> {
   const advertised = await ctx.exec("git", ["ls-remote", "origin", `refs/heads/${branch}`], { cwd: ctx.cwd });
   return advertised.stdout.trim().split(/\s+/u)[0] || null;
 }
@@ -296,6 +298,7 @@ async function reapRetiringRemote(ctx: Bound, branch: string, landed: boolean, l
     ctx.notices.push(`Kept origin/${branch}: its commits have not landed in base.`);
     return { deleted: false, keepTracking: true };
   }
+  if (!await hasOrigin(ctx)) return { deleted: false, keepTracking: false };
   // a base this run did not fetch can hold a merge origin's base lacks, which would close a change request that never landed
   if (ctx.evidence.rule === "landed" && !ctx.baseRefreshed) {
     ctx.notices.push(`Kept origin/${branch}: the ${ctx.baseBranch} base could not be refreshed from origin, so its landing there is unproven; retry teardown once origin answers.`);
@@ -303,6 +306,11 @@ async function reapRetiringRemote(ctx: Bound, branch: string, landed: boolean, l
   }
   const advertised = await advertisedTip(ctx, branch);
   if (advertised === null) return { deleted: false, keepTracking: false };
+  // a fetch can exit cleanly without moving its tracking ref, and a linked checkout can fetch from another origin than this one
+  if (ctx.evidence.rule === "landed" && await advertisedTip(ctx, ctx.baseBranch) !== ctx.baseOid) {
+    ctx.notices.push(`Kept origin/${branch}: origin advertises a different ${ctx.baseBranch} from the base its landing was proved against; retry teardown.`);
+    return { deleted: false, keepTracking: true };
+  }
   const safe = ctx.evidence.rule === "discard" ? localHead !== null && await isContainedIn(ctx.exec, advertised, localHead)
     : await isLandedInBase(ctx.exec, advertised, ctx.baseOid);
   if (!safe) {

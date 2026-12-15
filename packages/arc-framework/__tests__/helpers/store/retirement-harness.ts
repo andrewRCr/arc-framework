@@ -26,7 +26,7 @@ export async function createRetirementHarness(options: { harness?: ReturnType<ty
       { action: "remove", reference: meta.reference, expected: meta.version },
     ] }));
   }
-  const refs = new Map<string, string>([["refs/heads/main", base], ["refs/remotes/origin/main", base]]);
+  const refs = new Map<string, string>([["refs/heads/main", base], ["refs/remotes/origin/main", base], ["remote/main", base]]);
   for (const branch of branches) { const oid = branch.ref.startsWith("chore/") ? errand : work; refs.set(`refs/heads/${branch.ref}`, oid); refs.set(`refs/remotes/origin/${branch.ref}`, oid); refs.set(`remote/${branch.ref}`, oid); }
   let current: string | null = options.held ? options.heldBranch === undefined ? "feat/demo" : options.heldBranch : "main"; const mutations: string[][] = [];
   let linkedBranch: string | null = "feat/demo", linkedPresent = options.linked !== undefined; const hops: string[] = [];
