@@ -34,7 +34,7 @@ _Mode:_ `slice` through Phase 3 — closes on a branch whole-suite run read end 
   rule says. A site whose caller asks for the time-limit result settles as it does today, and so does `runGateChild`
   (Task 1.3.c), whose callers read or remove what its controller writes as it shuts down.
 
-    - `[ ]` **1.2.a Add `TestTimeLimitError` and move `runCli` and `runScript` onto it**
+    - `[x]` **1.2.a Add `TestTimeLimitError` and move `runCli` and `runScript` onto it**
         - `TestTimeLimitError` (`__tests__/helpers/test-time-limit-error.ts`) sets `name` as an own property. `runCli`
           and `runScript` record the process's `exit` apart from its `close`: at the limit they hand back a recorded
           exit with the output read so far, or kill the process and reject with the class.
