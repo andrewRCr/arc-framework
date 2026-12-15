@@ -90,6 +90,9 @@ source, headless Codex `gpt-6.3-astra`, and both of its runs attested independen
 Pass 1 of 2, whole-target at `c0d78097a4`, found 8 minor defects: 5 were fixed in `f152f3c35a`, 1 was deferred as
 above, and 2 were rejected as not defects. Its fix check found 1 minor defect in one of those fixes, a nested worktree
 named with a backslash on POSIX, fixed in `a31a6f5456`. The Owner accepted the stop at that head instead of a second
-complete pass. At `a31a6f5456` the forced merge gate passed 23 checks, and CI run 49545358517 passed.
+complete pass. At `a31a6f5456` the forced merge gate passed 23 checks, and CI run 49545358517 passed. `main` was
+then merged through `bf07a2263d` (`6069b0e109`), resolving one import conflict in `cli.ts`. The Owner selected
+`targeted-check` for that movement, on the new-head check (12 passed, 7 reused) and the review-root tests at the merged
+head (64 passed), and PR CI run 49555075826 passed there.
 
 ---
