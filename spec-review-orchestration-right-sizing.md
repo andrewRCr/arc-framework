@@ -152,10 +152,11 @@ _Editable in place until activation, then frozen; changes after that append: `Am
 - **Showing a hosted finding posted after an accepted stop** (cut by the Owner, 2026-12-15). A finding an opted-in
   hosted reviewer posts on the pull request after a stop is not taken in (D1.11). What the project goes without: ARC
   does not show it, so the Owner sees it only on the pull request; where the host requires conversations resolved before
-  a merge, its thread still blocks the merge, and elsewhere it can land unread. It stands because ARC cannot reliably
-  tell when a post was made: a read of the pull request without a request carries no posting time (`observeHandle`), and
-  without a request the CodeRabbit adapter keeps only its newest review. It returns with a provider read that carries
-  posting times for reviews and threads.
+  a merge, a finding in a review thread still blocks the merge, while one in a review's body has no thread
+  (`parseCodexReviewBody`) and can land unread, as any finding can where the host does not require resolution. It stands
+  because ARC cannot reliably tell when a post was made: a read of the pull request without a request carries no posting
+  time (`observeHandle`), and without a request the CodeRabbit adapter keeps only its newest review. It returns with a
+  provider read that carries posting times for reviews and threads.
 - **Reviewing a partial-protection Errand** (split out by the Owner, 2026-12-11, to `partial-errand-review`). Under
   `branch.protection: partial`, the shipped default, an Errand keeps today's path: it pushes to base and closes with no
   review step (`run-errand` § Ship — partial protection). That unit reviews the commit before it lands, which needs
@@ -673,8 +674,8 @@ The comparison is computed, and closure is read, just before every act that publ
 observed then:
 
 - publication, at its ask and when it runs, a resumed publication included;
-- the merge, at its checkpoint and again in the merge command, since both terminal commands plan again before they merge
-  (`mergeIntegration`, `mergeErrand`).
+- the merge, at its checkpoint (for an Errand, its merge ask) and again in the merge command, since both terminal
+  commands plan again before they merge (`mergeIntegration`, `mergeErrand`).
 
 **Closure is a separate question.** The comparison says whether the last starting point still describes what would land.
 Closure says whether every look is finished, by one rule. Each look that a launch names for the change (D1.16) has its
@@ -934,19 +935,20 @@ at the accepted head, with the accepted base an ancestor of the new one.
 - A finding posted later on the pull request, by a hosted reviewer the project opted into, does not end the stop, and
   ARC does not take it in as a finding: the look it would answer has ended (D2.2). The stop's ask and the merge ask say
   so. The Owner, who sees the finding on the pull request, may take another complete pass at the merge ask (D1.12), a
-  complete pass at the head then current whose findings are disposed as any look's. Where the adapter accepts a
-  completion by its author, its head and when it was reported, as the Codex adapter does (`observeSince`, D1.9), a
-  completion of the stopped look's request reported after that pass's request, at the same head, is that pass's. That is
-  a limit ARC cannot witness: the pass can be concluded by a review its provider began before the Owner asked for it, so
-  ARC promises a new request and not a second evaluation. What the project goes without is a read begun after the ask,
-  of the same head and diff. It needs a stop while a hosted request is pending and the new request before that request's
-  review is posted, and is expected near never. Closing it needs a provider that names the request in its review. The
-  CodeRabbit adapter bounds each request by the next command and refuses one made before an earlier request settled
-  (`nextRequestBoundary`), so there the new request ends in a terminal failure instead
-  (`provider-request-generation-overlap`). A review that reviewer leaves blocking the merge on the host is the host's
-  own verdict: it is shown before the merge (D2.12) and the stop does not clear it, so dismissing it, which `arc review
-  hosted dismiss` refuses while that reviewer has an unresolved thread (`dismissHostedReview`), or asking for re-review
-  is the Owner's direction.
+  complete pass at the head then current whose findings are disposed as any look's. Where the stop retired a pending
+  hosted request at that head, ARC cannot witness which review answers the new request, since no provider names the
+  request in its review: the retired request's review, reported at or after the new request, can conclude the pass, or
+  the adapter can end the new request as a terminal failure where it sees the two overlap (`observeSince`,
+  `nextRequestBoundary`). So ARC promises a new request and not a second evaluation. A terminal failure blocks at that
+  head, as any hosted terminal failure does today (`resolveReviewPolicy`), and the held pass runs at the next head, a
+  fix commit or a base merge. What the project goes without is a read begun after the ask, of the same head and diff;
+  where the request fails, the pass runs only after the head moves. It needs a stop while a hosted request is pending
+  and the pass requested before that request's review is posted, and is expected near never. Closing it needs a provider
+  that names the request in its review, and a stop reachable past a hosted terminal failure, as D2.8 gives a cancelled
+  local review, would let the Owner end the held pass at that head. A review that reviewer leaves blocking the merge on
+  the host is the host's own verdict: it is shown before the merge (D2.12) and the stop does not clear it, so dismissing
+  it, which `arc review hosted dismiss` refuses while that reviewer has an unresolved thread (`dismissHostedReview`), or
+  asking for re-review is the Owner's direction.
 - It ends what review owes and not what was approved: fixes approved before or with the stop are still performed, unless
   the Owner withdraws them in the stop's ask.
 
