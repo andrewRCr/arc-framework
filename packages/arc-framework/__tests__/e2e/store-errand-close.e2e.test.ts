@@ -115,7 +115,10 @@ it("refreshes surviving projections after an isolated close removes the writer's
 
   const closed = await repo.arc(["errand", "close", slug, "--json"], writer);
   expect(closed.stdout + closed.stderr).not.toContain("Fan-out failed");
-  expect(resultJson(closed)).toMatchObject({ outcome: "applied", operation: "errand-close" });
+  expect(resultJson(closed)).toMatchObject({
+    outcome: "applied", operation: "errand-close", parentCheckoutPath: null, restorationCheckoutPath: repo.root,
+    recommendedPromptText: expect.stringContaining(`Continue from checkout '${repo.root}'.`),
+  });
   await expect(access(gitDir)).rejects.toMatchObject({ code: "ENOENT" });
   for (const path of inboxPaths) expect(parseStampedFile(await readFile(path, "utf8")).content).toBe(updated);
 }, ERRAND_TIMEOUT_MS);
