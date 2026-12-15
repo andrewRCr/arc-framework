@@ -1,0 +1,81 @@
+findings:
+  - title: "Verification needs a PR-head result before the workflow creates the PR"
+    severity: critical
+    locus: "Phase 5 exit, Tasks 5.7–5.8, 6.1 and Success Criterion 1, notes § Landing run"
+    evidence: >-
+      Tasks lines 432–434,548–549,577–581,593–595 require a result at the pull request's head. Notes lines 108–115 place the final run after integration's last push. In .arc/system/workflows/arc/design-unit-lifecycle, verify-design-unit.md:96–105,126–146 requires the complete criteria walk, stops on any unmet criterion and forbids rewriting it. Lines 159–202 put attestation and the spec review-copy commit after that walk. .arc/system/arc-config.yml:309 enables that export. prepare-design-unit.md:223–224 and integrate-design-unit.md:119–142 put PR creation later still.
+    rationale: >-
+      The final rerun covers the eventual merge but cannot supply evidence to an earlier mandatory stop. On the normal path Phase 5 observes a branch SHA, and the review-copy commit changes that SHA before the PR opens. The cause is treating a future integration condition as a present verification criterion. Define the branch run that can close Phase 5 and the evidence verification may mark met, with a separate mandatory confirmation at the actual merge head under D1. Keep the repeat on every later head.
+    fails: "Executability and ordering. The prescribed verification cannot truthfully close its criteria and advance to the step that supplies the evidence."
+
+  - title: "The stalled-controller trial needs evidence produced after the helper deadline"
+    severity: major
+    locus: "Tasks 1.2 Goal and 1.3.c, runGateChild"
+    evidence: >-
+      __tests__/helpers/gate-qualification/run.ts:26–44 awaits execa with SIGTERM and a further 10-second force-kill delay before assembling the sample. review-input/execa/lib/terminate/timeout.js:16–22 sends the signal at the deadline and lib/resolve/wait-subprocess.js:110–126 waits for termination and output. __tests__/helpers/gate-qualification/child.ts:50–59 writes the SIGTERM checkpoint in the signal handler. __tests__/integration/gate-qualification.test.ts:270–322 writes the cancellation file only on check/cancel and reads both files immediately after awaiting the sample, then cleans up.
+    rationale: >-
+      The opt-in specifies the result shape but leaves completion and cleanup coupled to that result. If the helper returns at the deadline as 1.2 requires, inspection and cleanup race both writes. Awaiting the current sample can exceed the deadline. Separate the deadline result from a completion signal the trial awaits before inspecting files and cleaning up, or explicitly settle the requested sample after shutdown. Prove the order with a delayed acknowledgement.
+    fails: "Interface contracts and ordering. The existing Linux trial needs a synchronization point beyond the timeout notification."
+
+  - title: "The npm migration omits two observable execFile contracts"
+    severity: major
+    locus: "Task 5.1 real-program, overlapping Task 1.3.c"
+    evidence: >-
+      __tests__/integration/one-shot-script-entrypoints.test.ts:103–121 expects a rejected process with code 1 and stderr for a bad --output. review-input/execa/lib/return/result.js:155–169 puts that status in exitCode and takes code from the underlying cause. __tests__/integration/install-script-policy.test.ts:51–69,96–99,118 strips ambient npm_config_* and FORCE_COLOR before starting npm. review-input/execa/lib/arguments/options.js:50,88–90 defaults extendEnv to true and merges those variables back.
+    rationale: >-
+      Changing only the launcher breaks the ordinary failure assertion on Linux as well as Windows and can let ambient npm settings change what the policy fixture tests. Specify the nonzero status mapping or migrate the assertion, preserve the filtered environment with extendEnv disabled, and exercise both contracts alongside the timeout change.
+    fails: "Source-grounding propagation and interface contracts. Starting npm alone cannot establish that the existing tests still check the same behavior."
+
+  - title: "The shard schema can lose the parent relationship needed for empty failures"
+    severity: major
+    locus: "Tasks 1.1 lines 31–36 and 2.3 lines 193–203, spec §§ 3–4"
+    evidence: >-
+      review-input/vitest-runner/dist/chunk-artifact.js:3056–3074,3176–3198 marks an empty AggregateError as failed with zero errors and also marks a suite failed for a failing child. Task 1.1 requires states, errors and space-joined names. Task 2.3 tests an empty afterAll after passing tests. A top-level test 'a b' and test 'b' inside suite 'a' have the same recorded name. Put a passing child in 'a' in both cases. In the first, let 'a' throw an empty AggregateError in afterAll. In the second, let it fail solely through 'b'. The flat states, names and errors can be identical.
+    rationale: >-
+      The missing information is actual parentage. With the test failure listed, the first run must be red and the second green. This is distinguishable at collection and falls outside the stated limit for two failures on the same task. Preserve nesting, parent IDs or a failed-child flag in the shared record and test both results across the writer and check.
+    fails: "Interface contracts, test strategy and spec § 4's child-only exception. A conforming flat writer can leave the reader unable to decide the verdict."
+
+  - title: "The four entry statuses cannot represent a collected test that did not run"
+    severity: major
+    locus: "Tasks 2.3 lines 196–211 and 2.4 lines 224–229, spec §§ 2 and 4"
+    evidence: >-
+      review-input/vitest-runner/dist/chunk-artifact.js:3076–3086,3134–3140 marks descendants skipped when beforeAll fails. In run 48514273673 the Windows reports for shards 12 and 7 name nine skipped pre-push.e2e tests and three skipped install-script-policy tests. src/lib/portability-verdict/reports.ts:6–10 also accepts skipped, pending and todo. Spec §§ 2 and 4 reserve unmatched for a still-failing case missing its text and gone for a test absent from every platform record for that entry.
+    rationale: >-
+      Task 2.3 demands a status for every entry. If a listed test is collected behind a failing setup it has no matching error, pass, unmatched text or disappearance. Calling it passed, unmatched or gone would give a false signal to whoever maintains the list. Specify how to retain a collected but unexecuted entry without reporting any of those events, and test it beside a covered setup failure.
+    fails: "Missing acceptance criteria and interface contracts for the per-entry proof and summary."
+
+  - title: "Reading every attempt leaves the positive proof for entry removal ambiguous"
+    severity: major
+    locus: "Notes lines 46–54 and 79–104, Tasks 4.1–5.6 and 5.7.b"
+    evidence: >-
+      Notes § Reading a hosted run now takes every attempt, using the last per shard for coverage. Fix evidence step 3 requires a pass in the shard's report. Step 4 uses both the ordinary and raised-limit runs. .github/workflows/ci.yml:981–985,1047–1064 checks out the dispatch ref and archives distinct named-file JSON per platform, shard and attempt. src/scripts/portability-verdict.ts:17–25,61–77,216–222 exposes the actual head and those job attempts separately. In the three supplied Windows runs, candidate-lineage's operational-only re-attestation case passed, failed, then timed out, respectively.
+    rationale: >-
+      The cause is using the rule for gathering negative evidence as the rule for accepting a pass. Even with a stable run ID and attempt number, a shard rerun for another failure can leave an earlier pass and a later failure or skip. Neither another metadata read nor comparing the working tree to the proposed snapshot selects the authoritative result. Bind each proving run to its approved head and require the relevant shard's final execution for positive proof, including eligibility for the raised retry. Retain earlier errors for inspection. On mismatched heads or missing current proof hold the entry and reread or redispatch. Frequency is unknown for proving runs. The run read exposes the head. This costs a job and report lookup per affected shard and another hosted run if evidence cannot be recovered.
+    fails: "Ordering, unexposed assumptions and spec § 2's removal condition. A complete historical read can still justify opposite list edits."
+
+  - title: "The record proof can miss a close failure that only reaches the logger"
+    severity: major
+    locus: "Task 1.1 lines 37–50, Task 3.1.a and Success Criterion 2 of the spec"
+    evidence: >-
+      src/lib/vitest-closing.ts:14–31 handles a rejected close, a call to logger.error during a successful close, and late worker errors independently. __tests__/unit/vitest-closing.test.ts:15–43 exercises a logged-only failure with multiple arguments but asserts output and exit status. Task 1.1 asks for a close error and a thrown run whose close throws. Both can be proved using rejected closes alone.
+    rationale: >-
+      The proof conflates independent failure channels. A writer can capture every caught exception and miss the logged-only diagnostic while the existing tests pass. Once the shard step continues on error, the nonzero exit alone no longer keeps the check red. Exercise a passing selection with a logging-only close and assert the run error in the record and a red verdict. Keep the rejected-close proof separate.
+    fails: "Test strategy gaps and source-grounding reach for a shared failure path."
+
+  - title: "The summary note overgeneralizes which hooks lack a test name"
+    severity: minor
+    locus: "Task 2.4 lines 218–219 and notes line 16"
+    evidence: >-
+      review-input/vitest-runner/dist/chunk-artifact.js:2948–2982 records beforeEach and afterEach failures on test.result. __tests__/integration/user.test.ts:115–121 uses both on the same test, as the notes themselves recognize at lines 126–130. A suite or file hook can lack a test name.
+    rationale: >-
+      The note confuses the hook's identity with the task holding its error. Qualify it for the plan and build. The instruction to name the owning task and Task 5.7.b's inspection already give the right behavior.
+    fails: "Minor source-grounding correction. No change to the summary algorithm is needed."
+
+withstood:
+  - "Across all 75 supplied reports the first errors agree with the length-limited extracts. The three-night selection reproduces 1,080 Windows names in 200 files, 1,087 occurrences before renaming, five macOS names and three ordinary failures outside tests. The desktop comparison reproduces 279 passes, 58 limits and 136 remaining failures among 473 listed cases."
+  - "Task 3.3 selects before renaming. The two rename-reference-sweep groups and the view/artifact group match the it.each rows in source. Unrelated passing duplicate names stay outside the sweep."
+  - "The workflow conditions distinguish the whole-suite matrix from timing-only dispatches. Task 2.2 covers partial retries and check-only retries. The landing instructions retain earlier archived errors and inspect hook limits even after a listed ordinary error."
+  - "The worktree correction reaches the wrong-directory comparison in test-cost-ref. The capture receives the package directory inside the checkout, and Task 5.2.b adds a positive observation of the listed root before asserting removal."
+  - "The plan includes the nine shared fixes, the rule change and D9's ADR. It leaves the three-night Goal 1 proof and the later change to count time limits with their specified follow-on work."
+
+verdict: "Andrew, this task list is not ready to execute. Independent runner, full task audit and artifact-scope grounding at 2e79aaaa37. No session files loaded. Other units' records were unavailable. Package paths are relative to packages/arc-framework. No tracked files changed."
