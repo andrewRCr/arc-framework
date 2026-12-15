@@ -105,7 +105,7 @@ async function persistCapturedManifest(context: RefBackendContext, tips: Readonl
   await writeObjectTrees(context, manifest.trees);
   // A competing checkout may retain a newer token; this captured manifest remains a valid result.
   await updateStoreRefTransaction(context, [{ ref: tokenRef, next: manifest.version, expected: tips.get(tokenRef) ?? null }], {
-    cwd: context.checkoutRoot,
+    cwd: context.checkoutRoot, oneShot: true,
   });
   return manifest.version;
 }

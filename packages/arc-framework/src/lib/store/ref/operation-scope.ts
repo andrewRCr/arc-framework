@@ -1,6 +1,7 @@
-/** Own native object readers for one public ref-store operation. */
+/** Own native Git processes for one public ref-store operation. */
 import { GitBatchReadScope } from "../../git/batch-reader.js";
 import type { GitExec } from "../../git/exec.js";
+import { GitRefUpdateSession } from "../../git/ref-update-session.js";
 import { basename, dirname, join, resolve } from "node:path";
 import { readStoreGitDirectories } from "../checkout-location.js";
 import type { Store } from "../contract.js";
@@ -9,13 +10,26 @@ import type { RefBackendContext } from "./context.js";
 interface RememberedAnswer { began: number; result: Promise<unknown> }
 type CoordinateMaintenance = <T>(operation: () => Promise<T>) => Promise<T>;
 
-/** Readers and configuration evidence never escape their owning operation. */
+/** Git processes and configuration evidence never escape their owning operation. */
 export class RefOperationScope {
   readonly batchReader = new GitBatchReadScope();
+  private readonly refUpdates = new Map<string, GitRefUpdateSession>();
+  private closed = false;
   private generation = 0;
   private sequence = 0;
   private readonly heldLocks = new Set<number>();
   private readonly answers = new Map<object, Map<string, RememberedAnswer>>();
+
+  /** Reuse the session associated with the transaction's physical repository. */
+  refUpdateSession(repository: string): GitRefUpdateSession {
+    if (this.closed) throw new Error("The ref operation scope is closed");
+    let session = this.refUpdates.get(repository);
+    if (!session) {
+      session = new GitRefUpdateSession();
+      this.refUpdates.set(repository, session);
+    }
+    return session;
+  }
 
   /** Share successful parsed answers by lookup identity and physical arguments. */
   remember<T>(lookup: object, key: string, read: () => Promise<T>): Promise<T> {
@@ -65,12 +79,15 @@ export class RefOperationScope {
       };
       return coordinateMaintenance ? coordinateMaintenance(afterReset) : afterReset();
     }
-    try { return await operation(); }
-    finally { if (changesConfiguration(args, index)) this.refreshConfiguration(); }
+    return changesConfiguration(args, index) ? finishOperation(operation, () => this.refreshConfiguration()) : operation();
   }
 
-  /** Drop remembered answers so the next configuration lookup reads fresh evidence. */
-  refreshConfiguration(): void { this.generation++; this.answers.clear(); }
+  /** Drop remembered answers and close processes that retain Git configuration. */
+  private async refreshConfiguration(): Promise<void> {
+    this.generation++;
+    this.answers.clear();
+    await awaitProcessClosures(this.endRefUpdates());
+  }
 
   private async directoryEvent<T>(context: RefBackendContext, paths: readonly string[], operation: () => Promise<T>): Promise<T> {
     const candidates = paths.map((path) => resolve(path)).filter((path) => basename(dirname(path)) === "arc"
@@ -106,12 +123,39 @@ export class RefOperationScope {
 
   private async nested<T>(operation: () => Promise<T>): Promise<T> {
     await this.batchReader.reset();
-    try { return await operation(); }
-    finally { this.refreshConfiguration(); }
+    return finishOperation(operation, () => this.refreshConfiguration());
   }
 
-  /** Release the abandoned attempt's readers before resolving a new one. */
-  async refresh(): Promise<void> { this.refreshConfiguration(); await this.batchReader.reset(); }
+  /** Release the abandoned attempt's processes before resolving a new one. */
+  async refresh(): Promise<void> {
+    await awaitProcessClosures([this.batchReader.reset(), this.refreshConfiguration()]);
+  }
+
+  /** Wait for all native processes before handing back the operation's result. */
+  async close(): Promise<void> {
+    this.closed = true;
+    await awaitProcessClosures([this.batchReader.close(), ...this.endRefUpdates()]);
+  }
+
+  private endRefUpdates(): Promise<void>[] {
+    const closing = Array.from(this.refUpdates.values(), session => session.close());
+    this.refUpdates.clear();
+    return closing;
+  }
+}
+
+async function awaitProcessClosures(closing: Promise<void>[]): Promise<void> {
+  const results = await Promise.allSettled(closing);
+  const failed = results.find((result) => result.status === "rejected");
+  if (failed?.status === "rejected") throw failed.reason;
+}
+
+async function finishOperation<T>(operation: () => Promise<T>, close: () => Promise<void>): Promise<T> {
+  let result: T;
+  try { result = await operation(); }
+  catch (error) { await close().catch(() => undefined); throw error; }
+  await close();
+  return result;
 }
 
 /** Give a command's second backend independent operations without retaining command evidence across them. */
@@ -119,16 +163,12 @@ export function wrapRefCommandStore(context: RefBackendContext, store: Store): S
   return context.operationScope?.wrapStore(store) ?? store;
 }
 
-/** Reuse a supplied scope, or close an operation's own readers before returning. */
+/** Reuse a supplied scope, or close an operation's own processes before returning. */
 export async function withRefOperation<T>(context: RefBackendContext,
   operation: (context: RefBackendContext) => Promise<T>): Promise<T> {
   if (context.operationScope) return operation(context);
   const operationScope = new RefOperationScope();
-  let result: T;
-  try { result = await operation(operationScope.bind(context)); }
-  catch (error) { await operationScope.batchReader.close().catch(() => undefined); throw error; }
-  await operationScope.batchReader.close();
-  return result;
+  return finishOperation(() => operation(operationScope.bind(context)), () => operationScope.close());
 }
 
 function subcommandIndex(args: readonly string[]): number {

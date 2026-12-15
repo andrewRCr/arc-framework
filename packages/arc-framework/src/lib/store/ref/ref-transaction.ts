@@ -2,13 +2,20 @@
 
 import { updateRefTransaction, type RefChange, type RefTransactionOptions, type RefTransactionOutcome } from "../../git/ref-transaction.js";
 import { isCompletedGitFailure, isGitProcessError } from "../../git/process-error.js";
+import { resolve } from "node:path";
 import type { RefBackendContext } from "./context.js";
 import { findRefGitLock, RefGitLockError } from "./git-lock.js";
 
+interface StoreRefTransactionOptions extends Omit<RefTransactionOptions, "refUpdateSession"> {
+  oneShot?: true;
+}
+
 /** Run every state transaction through its bound ports and preserve cancellation and lost races. */
 export async function updateStoreRefTransaction(context: RefBackendContext, changes: readonly RefChange[],
-  options: RefTransactionOptions = {}): Promise<RefTransactionOutcome> {
-  try { return await updateRefTransaction(context, changes, options); }
+  { oneShot, ...options }: StoreRefTransactionOptions = {}): Promise<RefTransactionOutcome> {
+  const repository = context.repository?.gitDir ?? context.repository?.commonDir ?? resolve(options.cwd ?? context.checkoutRoot);
+  const refUpdateSession = oneShot ? undefined : context.operationScope?.refUpdateSession(repository);
+  try { return await updateRefTransaction(context, changes, { ...options, refUpdateSession }); }
   catch (error) {
     // Failed read-back and version probes carry their own command; neither established unchanged expected refs.
     if (!isGitProcessError(error) || !isCompletedGitFailure(error) || !error.args.includes("update-ref")) throw error;

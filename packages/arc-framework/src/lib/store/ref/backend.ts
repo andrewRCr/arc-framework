@@ -87,7 +87,7 @@ export async function withRefBackendReadSession<T>(ports: RefStorePorts, read: (
 /** Capture the ref store and let its caller own the reader's lifetime. */
 export async function openRefBackendReadSession(ports: RefStorePorts, prior?: CommandReadSession): Promise<CommandReadSession> {
   const scope = new RefOperationScope();
-  const close = () => scope.batchReader.close();
+  const close = () => scope.close();
   let bound: RefBackendContext | undefined;
   try {
     const context = scope.bind(createRefBackendContext(ports));
