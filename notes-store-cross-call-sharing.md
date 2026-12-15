@@ -2044,6 +2044,14 @@ rounds' sets and stop reason `cap-exhausted`. Every fold is a local correction o
 
 ## Build
 
+### Standing approvals for the build
+
+- **Phases 1 to 6 run under deferred review, with a commit for each task** (Owner: "yes; you can batch all
+  non-verification phases under deferred review with atomic commits along the way, as per the protocol; use /delegate
+  where applicable"). Phase 7, verification, is outside it.
+- **Every push of this unit's branch is approved** (Owner, 2026-12-15, 7:39 am CT: "all pushes are approved, no need to
+  repeat ask").
+
 ### The first run (2026-12-11)
 
 Where each command stood on code nothing has sped up, after merging `main` through `002ddff2d9`.
