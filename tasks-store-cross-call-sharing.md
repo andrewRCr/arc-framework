@@ -571,34 +571,19 @@ reports the stale personal references that the unit's checkout no longer does.
   another process moves a ref under it.
 
     - `[ ]` **4.3.a Return before the lock**
-        - In `mergeCapturedSyncRef`, after the endpoint check and before the archive quarters are read: a ref with no
-          route whose captured local tip equals the incoming one is returned unchanged. It first makes the deadline test
-          that its lock makes today (`refSyncDeadlineExpired`), and refuses the same way.
-        - Build `test-first` (one behavior at a time):
-            - an equal tip takes no lock and starts no ref listing
-            - a missing endpoint is still held back with its notice
-            - a held lock on a skipped ref neither refuses the pull nor times it out
-            - a deadline that has expired at a skipped ref's turn refuses as it does at a locked one
-            - a local tip ahead of the incoming one, and a ref with a route, still take their locks
+        - `mergeCapturedSyncRef` skips a ref with no route whose captured tip equals the incoming one once both endpoints
+          are read, after testing the sync deadline as its lock would. A ref ahead of the incoming one, or with a route,
+          takes its lock as before. In a caught-up pull the equal ref's lock and its listing are gone: 17 Git starts
+          against 18, and one lock, the fetch keeper's, against two.
 
     - `[ ]` **4.3.b Check the skipped refs after the merge**
-        - `mergeRefSets` reports which refs it skipped and the last value that its own transactions gave each ref.
-          `mergeCapturedRefState` compares them in the `captureMergeRefs` capture that follows each of its two merges,
-          and restarts on a difference.
-        - Build `test-first` (one behavior at a time):
-            - a skipped ref that another process moves during the merge restarts the pull, in the first merge and in the
-              second
-            - a route's deleted source and a routed destination, each skipped as a ref of its own, do not restart it
-            - an archive quarter skipped in the first merge and rebuilt in the second does not restart it
+        - `mergeRefSets` returns the refs it skipped and the last value its own transactions gave each ref, a route's
+          deleted source and each rebuilt quarter included. `skippedRefsMatch` holds each skipped ref to that value in
+          the capture after each of `mergeCapturedRefState`'s two merges, and a difference restarts the pull.
 
     - `[ ]` **4.3.c Hold the same rules in a remote re-copy**
-        - `prepareRefCopy` passes a lock that does nothing and a capture in logical ref names. A remote move, a follow
-          and a leave each reach it through `prepareRemoteReCopy`.
-        - The cases run in a remote re-copy.
-        - Build `test-first` (one behavior at a time):
-            - an equal tip is skipped, and the copy holds every ref it should
-            - a ref moved during the merge restarts the copy
-            - the merge's own changes to a skipped ref do not
+        - `prepareRefCopy` reaches the same check through `mergeCapturedRefState`, in its capture's logical names.
+        - Tests: `store-ref-pull-equal-tips.test.ts` (integration), the pull's cases and the remote re-copy's.
 
 ### `[ ]` **4.4 Measure session start whole** — validate exit criterion at segment scope
 
