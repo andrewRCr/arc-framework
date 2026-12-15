@@ -14,6 +14,7 @@ const src = (path) => `src/${path}`;
 const subtree = (path) => `src/${path}/${TYPESCRIPT_SCOPE}`;
 const installCommentStyle = ["lib/manifest", "lib/template", "lib/skills", "lib/install-check"].map(subtree);
 const smallLibraryCommentStyle = ["lib/coupling-audit", "lib/user-sync", "lib/load-set", "lib/task-list"].map(subtree);
+const promptAndViewCommentStyle = ["lib/compaction-seed", "lib/view", "prompts"].map(subtree);
 const dependencyMessage = "Use the owning architecture boundary";
 const referenceSyntax = (regex) => [
   `ImportExpression[source.value=${regex}]`,
@@ -264,6 +265,7 @@ export default tseslint.config(
       subtree("lib/markdown"),
       ...installCommentStyle,
       ...smallLibraryCommentStyle,
+      ...promptAndViewCommentStyle,
     ],
     rules: { "arc/comment-final-period": "error" },
   },
@@ -282,6 +284,10 @@ export default tseslint.config(
   {
     files: smallLibraryCommentStyle,
     rules: { "capitalized-comments": ["error", "never", { ignorePattern: String.raw`(?:ARC|HTML|ISO)\b` }] },
+  },
+  {
+    files: promptAndViewCommentStyle,
+    rules: { "capitalized-comments": ["error", "never", { ignorePattern: String.raw`(?:Git|HEAD|PM)\b` }] },
   },
   {
     files: [src("commands/start.ts"), src("commands/rename.ts"), src("commands/rename-store.ts"), src("handlers/lifecycle.ts")],
