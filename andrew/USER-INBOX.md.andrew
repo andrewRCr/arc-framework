@@ -4727,6 +4727,24 @@
 - _Captured during:_ `primary.ARC`'s Errand `rename-move-settlement`; routed by `project-manager.ARC` at the Owner's ask
   (3:18 and 3:20 pm CT 12-15).
 
+### `[ ]` **Keep a cancelled fetch's cause in the store pull's result**
+- _Created:_ `2026-12-15`
+- _Id:_ `9bac052a`
+
+- _Observation:_ `parseFetchPorcelain` (`src/lib/git/fetch.ts`) turns every incomplete `GitProcessError` into
+  `{ status: "unreachable", cause: input.timedOut ? "timeout" : "error" }`. A fetch cancelled by its caller's signal
+  has kind `canceled` and `timedOut` false, so the store's pull reports it as an unreachable remote with cause
+  `error`, and the error's kind and cause chain are dropped. That falls short of the recovery-complete refusal
+  standard (`DEV-RULES.PROJECT`: "report the observed condition"). It also hides the test's own limit: in
+  `store-ref-fetch.test.ts`, the exec port's 2 s default signal ends a slow fetch as a plain pull failure, so a
+  `TestTimeLimitError` can't reach the portability check's record. `ci-cross-platform-hardening` recorded that site as
+  handling its own limit, out of its scope as a production change (Owner, 4:19 pm CT 2026-12-15), so until this lands,
+  a hosted limit there is red and listable only by its message.
+- _Approach:_ Give `unreachable` a `canceled` cause and keep the rejection as its cause, so pull reports what stopped
+  the fetch; then let the test's signal carry `TestTimeLimitError` as its reason, if the cause reaches the result.
+- _Captured during:_ `ci-cross-platform-hardening` Task 1.3.c, the sweep for helper time-limit sites;
+  `project-manager.ARC` ranks it.
+
 ## Work Unit
 
 ### `[ ]` **Re-derive stub launch from ordinary lifecycle status**
