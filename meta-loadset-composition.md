@@ -4,7 +4,7 @@
 | ---------- | --------- | ---------- | --------- | ------------ |
 | `Planning` | `andrew`  | [none]     | `Heavy`   | `P2`         |
 
-- **Cohort:** `agent-context-optimization`
+- **Cohort:** `instruction-discipline`
 - **Depends On:** `work-organization-reform`
 
 - **Origin:** [internal]
@@ -19,6 +19,6 @@
   1–2 (decision rule + manifest audit) are CW-independent and run early; the loop split designs jointly
   with `composable-workflows` D1/D2 against the re-derived consumer set (conductor decomposed — the
   planning-stage loops consume the canon). Cohort rename decision lives in
-  `cohort-agent-context-optimization.md`.
+  `cohort-instruction-discipline.md`.
 
 ---

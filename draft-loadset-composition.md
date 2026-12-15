@@ -231,7 +231,7 @@ QUICK-REFERENCE (~0.5), process-task-loop core/detail split + loop-canon (~1–1
 
 ## Sibling Work Units
 
-- `composable-workflows` — cohort keystone (joined 2026-07-02; see `cohort-agent-context-optimization.md`).
+- `composable-workflows` — cohort keystone (joined 2026-07-02; see `cohort-instruction-discipline.md`).
   Owns the fragment mechanism the loop split instantiates and the Step 3 rewire consuming the `loadSet`
   seam; this WU's Layers 1–2 are CW-independent and run early.
 - `instruction-optimization` — direct sibling. process-task-loop structural work moves here; IO Pillar
