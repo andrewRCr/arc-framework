@@ -225,8 +225,8 @@ publication, the checkpoint and the merge, beside the Candidate checks Phase 4 r
         - Record the commit holding Phase 1 and the comparison API it exports, and trace that API's callers on the
           merged head.
         - Run the `task-audit` method at full depth over each of Phases 2 to 7 against the merged code, and fold the
-          corrections into their tasks, with the detail held in
-          `notes-review-orchestration-right-sizing.md` § Held for the re-audit.
+          corrections into their tasks, with the detail held in `notes-review-orchestration-right-sizing.md` § Held for
+          the re-audit.
         - Check each proposed answer that notes' § Proposed answers maps to Phases 2 to 7 against the merged code.
         - Route a correction that changes the design through `amend-design`.
 
@@ -565,8 +565,8 @@ are still in place.
   the fixes it was given with and any movement that leaves what would land unchanged, ends on a difference, and reads
   as accepted risk, never as a clean result.
 
-- _Note:_ How stored native termination reaches and withdraws today is in
-  `notes-review-orchestration-right-sizing.md` § Held for the re-audit.
+- _Note:_ How stored native termination reaches and withdraws today is in `notes-review-orchestration-right-sizing.md` §
+  Held for the re-audit.
 
     - `[ ]` **3.2.a The command and its record**
         - Build `test-first` (one behavior at a time):
@@ -680,9 +680,8 @@ are still in place.
   is pushed, and its resolution and the alternatives set aside are disclosed at the stop that follows.
 
 - _Note:_ The singleton's route for a hand-resolved merge is written into both workflows, before publication (Task
-  7.1.a) and after it (Task 7.1.b).
-  The readers that refuse a head ahead of the remote today are in `notes-review-orchestration-right-sizing.md`
-  § Held for the re-audit.
+  7.1.a) and after it (Task 7.1.b). The readers that refuse a head ahead of the remote today are in
+  `notes-review-orchestration-right-sizing.md` § Held for the re-audit.
 
     - `[ ]` **3.5.a A local read accepts a head ahead of the remote**
         - Build `test-first` (one behavior at a time):
