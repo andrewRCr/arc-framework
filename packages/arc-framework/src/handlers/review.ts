@@ -802,6 +802,24 @@ function emitReviewStatusProjectFailure(
   dependencies.setExitCode(1);
 }
 
+/** The remedy for a status read that could not resolve, keyed on what stopped it. */
+function reviewStatusFailureRemedy(error: unknown, retryArgv: string[]) {
+  if (error instanceof ProjectIdentityError) return projectIdentitySpineRemedy(error, retryArgv);
+  if (error instanceof FrontlineReviewWorkError) return { invariant: error.message, text: error.remedy.text, argv: retryArgv };
+  return error instanceof ReviewStatusWrongRouteError
+    ? spineRemedy(
+      "The --work-unit route requires a current delivery status action.",
+      "For singleton review, use --target with the JSON targetRef from "
+        + "arc review change-request resolve; inspect its syntax with",
+      ["arc", "review", "status", "--help"],
+    )
+    : spineRemedy(
+      "Review status could not read its repository or host evidence.",
+      "Resolve the operational failure, then re-run",
+      retryArgv,
+    );
+}
+
 function emitReviewStatusResolutionFailure(
   dependencies: ReviewStatusHandlerDependencies,
   input: ParsedReviewStatusInput,
@@ -824,20 +842,7 @@ function emitReviewStatusResolutionFailure(
     nextAction: "stop",
     reason: wrongRoute ? "wrong-route" : "status-unavailable",
     detail,
-    remedy: error instanceof ProjectIdentityError ? projectIdentitySpineRemedy(error, retryArgv) : wrongRoute
-      ? spineRemedy(
-        "The --work-unit route requires a current delivery status action.",
-        "For singleton review, use --target with the JSON targetRef from "
-          + "arc review change-request resolve; inspect its syntax with",
-        ["arc", "review", "status", "--help"],
-      )
-      : spineRemedy(
-        "Review status could not read its repository or host evidence.",
-        "Resolve the operational failure, then re-run",
-        "target" in input
-          ? ["arc", "review", "status", "--target", JSON.stringify(input.target)]
-          : ["arc", "review", "status", "--work-unit", input.workUnitId],
-      ),
+    remedy: reviewStatusFailureRemedy(error, retryArgv),
   }))}\n`);
   dependencies.setExitCode(wrongRoute ? 64 : 1);
 }
@@ -1432,12 +1437,26 @@ async function resolveConfiguredReviewPolicy(
   exec: GitExec,
   invocation: ReviewInvocationOptions = {},
 ): Promise<unknown> {
+  const bound = await resolveReviewPolicyInvocation({ ...invocation, cwd: root, exec }, request);
+  try {
+    return await resolveBoundReviewPolicy(request, root, exec, bound);
+  } catch (error) {
+    if (error instanceof FrontlineReviewWorkError) await completeFrontlineReviewVehicle(error, bound.store, bound.workItem);
+    throw error;
+  }
+}
+
+async function resolveBoundReviewPolicy(
+  request: StandardReviewPolicyCommandRequest,
+  root: string,
+  exec: GitExec,
+  bound: Awaited<ReturnType<typeof resolveReviewPolicyInvocation>>,
+): Promise<unknown> {
   const { settings } = await readConfigSettings(root);
   const { sources, maxPasses } = resolveConfiguredLanePolicy({
     lane: request.lane,
     settings,
   });
-  const bound = await resolveReviewPolicyInvocation({ ...invocation, cwd: root, exec }, request);
   if (bound.store.capabilities.stateOffBranch && bound.workItem === undefined) {
     return resolveNativeOwnerlessReviewPolicy(request, { sources, maxPasses });
   }

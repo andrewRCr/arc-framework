@@ -114,7 +114,7 @@ export async function selectRetainedCoverageAttempts(
 
 /** Require the retained producer to cover the same standard-review policy as this reservation. */
 export function predecessorMatchesHostedReservationPolicy(
-  predecessor: Exclude<ReviewResult, { kind: "frontline" }>,
+  predecessor: ReviewResult,
   reservation: StandardReviewReservationV1,
 ): boolean {
   const predecessorPolicy = {

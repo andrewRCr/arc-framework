@@ -17,12 +17,14 @@ import { resolveChangeRequest } from "../../src/scripts/review-gate/change-reque
 import { createGhChangeRequestResolutionPort } from "../../src/scripts/review-gate/hosts/github/change-request.js";
 import { resolveWorkUnitSpecExportPath } from "../../src/lib/layout/index.js";
 import { FrontlineReviewWorkError } from "../../src/lib/store/kinds/review/stored-frontline.js";
+import { assertAttestableBoundary } from "../../src/lib/store/attest-publication.js";
 import { prepareSubmissionBoundaryPut, readSubmissionBoundaryVersioned } from
   "../../src/lib/store/kinds/review/integration-boundary/access.js";
 import { parseIntegrationBoundaryLocus, createRunConvergenceVerificationAction } from
   "../../src/scripts/review-gate/policy/integration-boundary-locus.js";
 import { IntegrationBoundaryLocusV2Schema } from "../../src/scripts/review-gate/policy/integration-boundary-locus-v2.js";
-import { frontlineResolverBoundaryV1, frontlineResolverBoundaryV2, frontlineRespondBoundaryV1, frontlineRespondBoundaryV2 } from
+import { frontlinePolicyBoundaryV1, frontlineResolverBoundaryV1, frontlineResolverBoundaryV2, frontlineRespondBoundaryV1,
+  frontlineRespondBoundaryV2 } from
   "../fixtures/stored-frontline/boundaries-and-replay.js";
 
 afterEach(() => { vi.restoreAllMocks(); process.exitCode = 0; });
@@ -122,6 +124,29 @@ it.each(savedActionLocations.flatMap(location => savedFrontlineBoundaries.map(([
     expect.soft(await readFile(join(h.cwd, h.path), "utf8")).toBe("# Local review copy\n");
     expect((await h.exec("git", ["diff", "--cached", "--name-only"], { cwd: h.cwd })).stdout).toBe("");
   }, 30_000);
+
+// A version-one boundary whose saved policy still owes the frontline lane an approval; its action is the plain resume.
+const owingFrontlinePolicyV1 = { expected: { ...frontlinePolicyBoundaryV1.expected, policy: {
+  schemaVersion: 1, mode: "review-resolve", diagnostics: [], state: "approval-required", nextAction: "obtain-ceiling-override",
+  payload: { lane: "frontline", scope: "whole-target", consumedPass: false, attemptedSources: [], consequence: {
+    target: { repository: "owner/repo", pullRequest: null, headSha: "c".repeat(40) }, lane: "frontline",
+    exhaustedPassCount: 1, nextPass: 2 } } } } } as unknown as SavedFrontlineBoundary;
+
+it("refuses a carried version-one policy that still owes the frontline lane before writing or staging", async () => {
+  const h = await attestWithSavedAction(owingFrontlinePolicyV1, "direct action");
+  const before = await h.store.version();
+  const error = new FrontlineReviewWorkError("unit");
+  expect.soft(await h.attest()).toMatchObject({ status: "rejected", reason: error.message,
+    remedy: { invariant: error.message, text: error.remedy.text } });
+  expect.soft(await h.store.version()).toEqual(before);
+  expect.soft(await readFile(join(h.cwd, h.path), "utf8")).toBe("# Local review copy\n");
+  expect((await h.exec("git", ["diff", "--cached", "--name-only"], { cwd: h.cwd })).stdout).toBe("");
+}, 30_000);
+
+it("passes a carried version-one policy whose frontline lane was skipped", () => {
+  const skipped = parseIntegrationBoundaryLocus(frontlinePolicyBoundaryV1.expected);
+  expect(() => assertAttestableBoundary(skipped)).not.toThrow();
+});
 
 it.each(savedFrontlineBoundaries)("attests when the saved frontline %s belongs to a superseded boundary", async (_name, saved) => {
   const h = await attestWithSavedAction(saved, "direct action", true);

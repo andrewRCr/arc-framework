@@ -36,6 +36,7 @@ import {
 
 import { canonicalDigest, CanonicalDigestSchema } from "../../../src/lib/kernel/index.js";
 import { SlugSchema } from "../../../src/lib/kernel/schema/slug.js";
+import { FrontlineReviewWorkError } from "../../../src/lib/store/kinds/review/stored-frontline.js";
 import {
   IntegrationBoundaryLocusSchema,
   projectCandidateReviewResumeBoundary,
@@ -818,6 +819,24 @@ describe("handleReviewStatus", () => {
     expect(await run({ ...ceiling, decisionKey: canonicalDigest({ grant: 1 }) })).toMatchObject({ exitCode: 64,
       result: { state: "blocked", reason: "invalid-input", detail: expect.stringContaining("omit decisionKey") } });
     expect(await run(ceiling)).toEqual({ result, exitCode: undefined });
+  });
+
+  it("reports stored frontline work with the shared error's remedy and the Errand's wording", async () => {
+    const output: string[] = [];
+    let exitCode: number | undefined;
+    const statusTarget = { repository: "owner/repo", headRef: "errand/example", headSha: "c".repeat(40) };
+    await handleReviewStatus({ target: JSON.stringify(statusTarget) }, undefined, {
+      resolveRoot: () => "/repo",
+      resolve: async () => { throw new FrontlineReviewWorkError("Errand"); },
+      resolveWorkUnit: vi.fn(),
+      write: (text) => output.push(text),
+      setExitCode: (code) => { exitCode = code; },
+    });
+
+    expect(exitCode).toBe(1);
+    expect(JSON.parse(output.join(""))).toMatchObject({ state: "blocked", reason: "status-unavailable",
+      remedy: { text: new FrontlineReviewWorkError("Errand").remedy.text,
+        argv: ["arc", "review", "status", "--target", JSON.stringify(statusTarget)] } });
   });
 
   it("routes a work-unit cursor through joined delivery status without requiring a target", async () => {

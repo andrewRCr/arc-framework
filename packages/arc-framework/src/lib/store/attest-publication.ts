@@ -21,9 +21,15 @@ function isFrontlineAction(action: ReviewIntegrationBoundary["nextAction"]): boo
     && (action.request !== undefined || action.responseSource?.kind === "frontline");
 }
 
+/** A version-one policy still owing the frontline lane a pass or an approval; a skipped or completed lane owes nothing. */
+function owesFrontlinePolicy(boundary: ReviewIntegrationBoundary): boolean {
+  if (boundary.schemaVersion !== 1 || boundary.policy?.payload.lane !== "frontline") return false;
+  return boundary.policy.state !== "skipped" && boundary.policy.state !== "pass-complete";
+}
+
 /** Refuse a selected boundary carrying forward retired review work before attestation publishes it. */
 export function assertAttestableBoundary(boundary: ReviewIntegrationBoundary): void {
-  if (isFrontlineAction(boundary.nextAction)
+  if (owesFrontlinePolicy(boundary) || isFrontlineAction(boundary.nextAction)
     || ("postAttestContinuation" in boundary && boundary.postAttestContinuation !== undefined
       && isFrontlineAction(boundary.postAttestContinuation.nextAction))) {
     throw new FrontlineReviewWorkError("unit");

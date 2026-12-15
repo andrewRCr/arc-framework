@@ -53,7 +53,6 @@ export const ProjectRoutingReasonSchema = z.string().regex(
 );
 export type ProjectRoutingReason = z.infer<typeof ProjectRoutingReasonSchema>;
 export const ReviewRoutingReasonSchema = z.union([CoreRoutingReasonSchema, ProjectRoutingReasonSchema]);
-export type ReviewRoutingReason = z.infer<typeof ReviewRoutingReasonSchema>;
 
 export const ChangeSetStateSchema = z.enum(["known", "unknown"]);
 export type ChangeSetState = z.infer<typeof ChangeSetStateSchema>;

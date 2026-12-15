@@ -8,7 +8,7 @@ import { resolveNamedReviewWorkUnitInvocation } from "../review-gate/runtime/rev
 import { resolveReviewInvocation, type ReviewInvocationInput } from "../review-gate/runtime/invocation.js";
 import { createStoreLifecycleStorage } from "../../lib/store/lifecycle-storage.js";
 import { currentNamedWorkItem } from "../../lib/store/kinds/review/access-shared.js";
-import { FrontlineReviewWorkError } from "../../lib/store/kinds/review/stored-frontline.js";
+import { FrontlineReviewWorkError, namesFrontlineLane } from "../../lib/store/kinds/review/stored-frontline.js";
 import { readConfigSettings } from "../../lib/config/status-reader.js";
 import {
   createCurrentBaseDriftAdapters,
@@ -317,7 +317,8 @@ export function createIntegrationMergeDependencies(options: ReviewInvocationInpu
     },
     executeSettlement: async ({ settlementPlan }) => {
       if (settlementPlan.actions.some(action => action.channel === "candidate-response-confirmation"
-        || (action.channel === "review-response" && action.request.source.kind === "frontline"))) {
+        || (action.channel === "review-response" && (action.request.source.kind === "frontline"
+          || namesFrontlineLane(action.request.policyRequest))))) {
         throw new FrontlineReviewWorkError("unit");
       }
       return executeSettlementPlan(settlementPlan, {

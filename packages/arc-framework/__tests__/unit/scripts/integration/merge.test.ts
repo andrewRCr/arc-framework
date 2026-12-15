@@ -1114,7 +1114,7 @@ async function nativeLandingMerge(completed = false, readProjectId?: () => Promi
   return { ...h, meta, projectId, links, value, state, production, uid };
 }
 
-it.each(["review-response", "candidate-response-confirmation"] as const)(
+it.each(["review-response", "candidate-response-confirmation", "frontline ceiling override"] as const)(
   "refuses a saved %s before starting the preceding standard settlement", async channel => {
     let reviewOwnerReads = 0;
     const fixture = IntegrationCheckpointCompositionRecordSchema.parse(frontlineSettlementCheckpoint.expected);
@@ -1123,27 +1123,33 @@ it.each(["review-response", "candidate-response-confirmation"] as const)(
       return frontlineSettlementCheckpoint.expected.nativeOwnership.projectId;
     });
     const response = fixture.settlementPlan.actions.find(action => action.channel === "review-response");
-    const retired = fixture.settlementPlan.actions.find(action => action.channel === channel);
-    if (response === undefined || retired === undefined || h.meta.reference.owner.type !== "work-item") {
-      throw new Error("Missing saved settlement or its owner");
-    }
+    const owner = h.meta.reference.owner;
+    if (response === undefined || owner.type !== "work-item") throw new Error("Missing saved settlement or its owner");
     const set = response.request.dispositions.dispositionSet;
-    const policyRequest = responsePolicyRequestFixture({ headSha: response.originTarget.headSha, reviewOperationId: "standard-producer" });
-    const dispositions = approveDispositionState({
-      proposed: proposeDispositionSet(createDispositionSet({ schemaVersion: set.schemaVersion, semanticsVersion: set.semanticsVersion,
-        targetId: set.targetId, resultDigest: set.resultDigest, policyVersion: set.policyVersion, producerId: "standard-producer",
-        proposedBy: set.proposedBy, proposedVerification: set.proposedVerification, findings: set.findings,
-        rubricVersion: policyRequest.standardReview.rubricVersion, rubricDigest: policyRequest.standardReview.rubricDigest })),
-      approvedBy: "aaron", approvedAt: response.request.dispositions.approval.approvedAt,
-    });
-    const standard = composeReviewResponseSettlementAction({ originTarget: response.originTarget, fixTarget: response.fixTarget,
-      request: { schemaVersion: 1, dispositions,
-        source: { kind: "attested-local", receiptRef: bindReviewSourceReference({ kind: "attested-local",
-          operationId: "standard-producer", durableRef: "standard-receipt", repositoryId: h.projectId, workItem: h.meta.reference.owner }) },
-        policyRequest },
-    });
+    const standardAction = (producerId: string, override?: { lane: "frontline" }) => {
+      const policyRequest = responsePolicyRequestFixture({ headSha: response.originTarget.headSha, reviewOperationId: producerId });
+      const dispositions = approveDispositionState({
+        proposed: proposeDispositionSet(createDispositionSet({ schemaVersion: set.schemaVersion, semanticsVersion: set.semanticsVersion,
+          targetId: set.targetId, resultDigest: set.resultDigest, policyVersion: set.policyVersion, producerId,
+          proposedBy: set.proposedBy, proposedVerification: set.proposedVerification, findings: set.findings,
+          rubricVersion: policyRequest.standardReview.rubricVersion, rubricDigest: policyRequest.standardReview.rubricDigest })),
+        approvedBy: "aaron", approvedAt: response.request.dispositions.approval.approvedAt,
+      });
+      return composeReviewResponseSettlementAction({ originTarget: response.originTarget, fixTarget: response.fixTarget,
+        request: { schemaVersion: 1, dispositions,
+          source: { kind: "attested-local", receiptRef: bindReviewSourceReference({ kind: "attested-local",
+            operationId: producerId, durableRef: `${producerId}-receipt`, repositoryId: h.projectId, workItem: owner }) },
+          policyRequest: override === undefined ? policyRequest : { ...policyRequest, ceilingOverride: {
+            target: policyRequest.target, lane: override.lane, exhaustedPassCount: 1, nextPass: 2 } } },
+      });
+    };
+    const standard = standardAction("standard-producer");
+    // A standard response whose saved ceiling override names the frontline lane still carries frontline work.
+    const retired = channel === "frontline ceiling override" ? standardAction("override-producer", { lane: "frontline" })
+      : fixture.settlementPlan.actions.find(action => action.channel === channel);
+    if (retired === undefined) throw new Error("Missing saved settlement");
     const settlementPlan = composeCanonicalSettlementPlan([retired, standard]);
-    expect(settlementPlan.actions).toEqual([standard, retired]);
+    if (channel !== "frontline ceiling override") expect(settlementPlan.actions).toEqual([standard, retired]);
     const root = await mkdtemp(join(tmpdir(), "arc-merge-checkpoint-"));
     onTestFinished(() => rm(root, { recursive: true, force: true }));
     const location = { kind: "workspace", root, workUnit: "example" } as const;

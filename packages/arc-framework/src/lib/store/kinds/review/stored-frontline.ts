@@ -19,6 +19,11 @@ export class FrontlineReviewWorkError extends Error {
   }
 }
 
+/** Whether a saved policy request names the frontline lane, as its own lane or its ceiling override's. */
+export function namesFrontlineLane(request: { lane: string; ceilingOverride?: { lane: string } } | undefined): boolean {
+  return request?.lane === "frontline" || request?.ceilingOverride?.lane === "frontline";
+}
+
 export const StoredFrontlineDispositionBindingSchema = z.strictObject({
   operationId: z.string().regex(/^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$/u),
   sourceBindingId: CanonicalDigestSchema,

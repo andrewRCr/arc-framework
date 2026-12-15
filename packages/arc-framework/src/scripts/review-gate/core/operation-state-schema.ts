@@ -91,7 +91,6 @@ export const FrontlineRunStateSchema = z.strictObject({
     deliveryMember: DeliveryReviewMemberVehicleSchema,
   }).optional(),
 });
-export type FrontlineRunState = z.infer<typeof FrontlineRunStateSchema>;
 
 /** Durable singleton Candidate phase closure for an accepted initial frontline skip. */
 export const FrontlinePhaseStateSchema = z.strictObject({
@@ -101,7 +100,6 @@ export const FrontlinePhaseStateSchema = z.strictObject({
   candidateId: CanonicalDigestSchema,
   closedBy: z.literal("initial-skip"),
 });
-export type FrontlinePhaseState = z.infer<typeof FrontlinePhaseStateSchema>;
 
 export const ReviewSuspensionStateSchema = z.strictObject({
   ...OperationEnvelopeShape,

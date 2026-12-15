@@ -12,13 +12,13 @@ import { reviewRootSelectionRefusal, reviewRootSelectionPreviewRemedy } from "./
 import { ReviewEvidenceRootSelectionSchema } from "./kinds/review/evidence-root-selection/schema.js";
 import { reviewEvidenceRootSelectionKey } from "./kinds/review/evidence-root-selection/key.js";
 import { StandardReviewEvidenceSchema } from "./kinds/review/evidence/schema.js";
-import { FrontlineReviewWorkError } from "./kinds/review/stored-frontline.js";
+import { FrontlineReviewWorkError, namesFrontlineLane } from "./kinds/review/stored-frontline.js";
 import { completeFrontlineReviewVehicle } from "./review-refusal-vehicle.js";
 
 function standardRepairBranches(branches: Awaited<ReturnType<typeof readReviewRootRepairView>>["branches"]) {
   return branches.map(branch => ({ ...branch, records: branch.records.map(record => {
     const { responsePolicyRequest } = record.value;
-    if (responsePolicyRequest.lane === "frontline" || responsePolicyRequest.ceilingOverride?.lane === "frontline") {
+    if (namesFrontlineLane(responsePolicyRequest)) {
       throw new FrontlineReviewWorkError();
     }
     return { ...record, value: StandardReviewEvidenceSchema.parse(record.value) };

@@ -12,7 +12,6 @@ import { StoreRefusalSchema } from "../../../lib/store/refusal.js";
 
 import { DeliveryReviewMemberVehicleSchema } from "../../../lib/delivery/review-vehicle.js";
 import { FixNotPerformedPayloadSchema } from "./fix-not-performed-envelope.js";
-import { SlugSchema } from "../../../lib/kernel/schema/slug.js";
 import {
   SpineRemedySchema,
 } from "../../integration/spine-refusal.js";
@@ -35,7 +34,6 @@ import { ApprovalPolicyBindingSchema } from "../policy/approval-policy-binding.j
 import { FixAuthorizationSchema } from "./fix-authorization-records.js";
 import { NormalizedLocalReviewResultSchema } from "./local-review-result.js";
 import {
-  GitObjectIdSchema,
   ReviewRequestV2Schema,
   ReviewTargetSchema,
 } from "./gate-contract-v2-schema.js";
@@ -333,19 +331,6 @@ const DispositionSupersessionRefusalPayloadSchema = z.strictObject({
   currentDispositionSetId: CanonicalDigestSchema.optional(),
 });
 
-/** Exact work-unit locus for authoring a Candidate-bound private-member fix. */
-export const CandidateBoundMemberFixAuthoringSchema = z.strictObject({
-  kind: z.literal("candidate"),
-  workUnit: SlugSchema,
-  head: GitObjectIdSchema,
-  ref: z.string().trim().min(1),
-  checkoutPath: z.string().trim().min(1),
-  deliverySuffixReconstruction: z.literal("after-candidate-advance"),
-});
-export type CandidateBoundMemberFixAuthoring = z.infer<
-  typeof CandidateBoundMemberFixAuthoringSchema
->;
-
 const DispositionPayloadSchema = z.strictObject({
   operationId: IdentifierSchema,
   dispositionRecordRef: DurableReferenceSchema,
@@ -414,7 +399,6 @@ export const RespondEnvelopeSchema = z.union([
       ...DispositionPayloadSchema.shape,
       fixAuthorization: FixAuthorizationSchema,
       reentryCommand: z.literal("respond-verified-fix"),
-      authoring: CandidateBoundMemberFixAuthoringSchema.optional(),
     }),
   ),
   envelopeVariant(

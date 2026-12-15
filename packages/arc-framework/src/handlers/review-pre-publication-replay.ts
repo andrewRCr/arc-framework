@@ -137,21 +137,18 @@ export function scopeJudgmentTargetExamined(examined: readonly (ReviewTarget | n
 
 type ReplayLaneJudgment = NonNullable<ReturnType<typeof PrePublicationLaneJudgmentsSchema.parse>["standard"]>;
 
-/** Keep one lane's call inputs, and its grants only when no subject has recorded them. */
-function nativeReplayLane(judgment: ReplayLaneJudgment, retainGrants: boolean) {
-  const { ceilingOverride, additionalPassAuthorization } = retainGrants ? judgment : {};
+/** Keep one lane's call inputs; the subject records its grants, so a native token never carries them. */
+function nativeReplayLane(judgment: ReplayLaneJudgment) {
   return { ...(judgment.scopeMode === undefined ? {} : { scopeMode: judgment.scopeMode }),
-    ...(judgment.invocation === undefined ? {} : { invocation: judgment.invocation }),
-    ...(ceilingOverride === undefined ? {} : { ceilingOverride }),
-    ...(additionalPassAuthorization === undefined ? {} : { additionalPassAuthorization }) };
+    ...(judgment.invocation === undefined ? {} : { invocation: judgment.invocation }) };
 }
 
-/** Project the native token's call inputs, retaining only grants no subject has recorded when requested. */
-function nativeReplayLanes(input: unknown, retainGrants: boolean): Pick<NonNullable<PrePublicationReplayInputV2["lanes"]>, "standard"> | undefined {
+/** Project the native token's call inputs. */
+function nativeReplayLanes(input: unknown): Pick<NonNullable<PrePublicationReplayInputV2["lanes"]>, "standard"> | undefined {
   if (input === undefined) return undefined;
   const { standard } = PrePublicationLaneJudgmentsSchema.parse(input);
   if (standard === undefined) return undefined;
-  const call = nativeReplayLane(standard, retainGrants);
+  const call = nativeReplayLane(standard);
   return Object.keys(call).length === 0 ? undefined : { standard: call };
 }
 
@@ -174,7 +171,7 @@ async function nativeLaneGrantsMatch(supplied: ReplayLaneJudgment | undefined,
 export async function prePublicationJudgmentMatchesSaved(caller: ReviewPrePublicationJudgment,
   saved: PrePublicationContinuation, schemaVersion: 1 | 2, recordedGrant?: RecordedGrantMatch): Promise<boolean> {
   const projection = (value: ReviewPrePublicationJudgment) => {
-    const lanes = schemaVersion === 2 ? nativeReplayLanes(value.lanes, false) : value.lanes;
+    const lanes = schemaVersion === 2 ? nativeReplayLanes(value.lanes) : value.lanes;
     return { ...(value.selfReview === undefined ? {} : { selfReview: value.selfReview }),
       ...(value.changeSet === undefined ? {} : { changeSet: value.changeSet }),
       ...(lanes === undefined ? {} : { lanes }) };
@@ -212,21 +209,18 @@ export function prePublicationCompositionInput(workUnit: string, judgment: Revie
     ...(judgment.savedGrantChecks === undefined ? {} : { savedGrantChecks: judgment.savedGrantChecks }) };
 }
 
-/**
- * Emit an exact continuation, retaining decisions only in the repository replay contract. A native continuation keeps
- * the call's ceiling-override and additional-pass grants only when `retainGrants` says no subject has recorded them.
- */
+/** Emit an exact continuation, retaining decisions only in the repository replay contract. */
 export function buildPrePublicationResumeCommand(input: {
   workUnit: string; candidateId: CanonicalDigest; candidateSubjectDigest: CanonicalDigest;
   judgment: ReviewPrePublicationJudgment; replaySelfReview: "settled" | undefined; replayLanes: unknown;
   scopeJudgmentTarget?: ReviewTarget;
-  schemaVersion: 1 | 2; retainGrants?: boolean;
+  schemaVersion: 1 | 2;
 }): string {
   const common = { candidateId: input.candidateId, candidateSubjectDigest: input.candidateSubjectDigest,
     ...(input.replaySelfReview === undefined ? {} : { selfReview: input.replaySelfReview }),
     ...(input.judgment.changeSet === undefined ? {} : { changeSet: input.judgment.changeSet }),
     ...(input.scopeJudgmentTarget === undefined ? {} : { scopeJudgmentTarget: input.scopeJudgmentTarget }) };
-  const lanes = input.schemaVersion === 2 ? nativeReplayLanes(input.replayLanes, input.retainGrants === true) : input.replayLanes;
+  const lanes = input.schemaVersion === 2 ? nativeReplayLanes(input.replayLanes) : input.replayLanes;
   const resume = encodePrePublicationReplay({ ...common, ...(lanes === undefined ? {} : { lanes }) }, input.schemaVersion);
   return `arc review pre-publication ${input.workUnit} --resume ${resume}`;
 }

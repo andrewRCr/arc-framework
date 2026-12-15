@@ -259,11 +259,8 @@ before-fix settlement first, then pass `payload.correctionAction` unchanged. Aut
 `authoringAuthorization`; resume only through `resumeAction`. A missing, stale, or different locus stops before
 authoring.
 
-A Candidate-bound private-member fix instead returns `ready-to-fix / apply-fix` with `payload.authoring`. Author
-only at that exact active design-unit checkout, ref, and head; follow the Candidate response path in
-[`prepare-design-unit.md`](prepare-design-unit.md), and reconstruct the delivery suffix only after Candidate advance as
-the returned `deliverySuffixReconstruction` directs. A `ready-to-fix` response without `authoring` remains the
-ordinary singleton route and never substitutes for the delivery-owned controller.
+A `ready-to-fix / apply-fix` response is the ordinary singleton route and never substitutes for the delivery-owned
+controller.
 
 The action already carries the selected source, exact opened target, requested coverage, and any delivery-member
 vehicle. When `resolve-review-applicability` carries `terminusAction`, surface that exact Owner alternative first.

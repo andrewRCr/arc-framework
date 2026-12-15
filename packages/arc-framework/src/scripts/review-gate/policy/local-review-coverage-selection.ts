@@ -139,7 +139,7 @@ export function selectPendingLocalReplayAttempt<Attempt extends {
 }
 
 function standardPredecessorSourceId(
-  predecessor: Exclude<ReviewResult, { kind: "frontline" }>,
+  predecessor: ReviewResult,
 ): string {
   return predecessor.kind === "hosted" ? predecessor.sourceIdentity : "delegated-agent";
 }

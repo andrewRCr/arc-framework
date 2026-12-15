@@ -2,7 +2,8 @@
 import { expect, it } from "vitest";
 import { canonicalDigest } from "../../../src/lib/kernel/index.js";
 import { buildPrePublicationResumeCommand, readPrePublicationCall } from "../../../src/handlers/review-pre-publication-replay.js";
-import { decodePrePublicationReplay, decodePrePublicationReplayV2, replayTokenFromAction } from "../../../src/scripts/review-gate/policy/pre-publication-replay.js";
+import { decodePrePublicationReplay, decodePrePublicationReplayV2, encodePrePublicationReplay, replayTokenFromAction }
+  from "../../../src/scripts/review-gate/policy/pre-publication-replay.js";
 
 const candidateId = canonicalDigest({ candidate: 1 }), candidateSubjectDigest = canonicalDigest({ subject: 1 });
 const standard = { scopeMode: "whole-target", invocation: { mode: "force", sourceId: "delegated-agent" } };
@@ -32,15 +33,15 @@ it.each(choices)("emits only native call inputs while repository replay retains 
     : { status: "ready", replay: { lanes } });
 });
 
-it("keeps a native call's grants, never its terminus, when its scope refusal retains them", () => {
+it("reads the grants an older build wrote into a native token", async () => {
   const grants = { ceilingOverride: { exhaustedPassCount: 2, nextPass: 3 }, additionalPassAuthorization: {
     headSha: "a".repeat(40), precedingProducerId: "producer-1", completedPasses: 2, nextPass: 3 } };
-  const lanes = { standard: { ...standard, ...grants, terminus: { mode: "owner-accepted" } } };
-  const command = buildPrePublicationResumeCommand({ workUnit: "example", candidateId, candidateSubjectDigest,
-    judgment: { selfReview: "settled", changeSet: undefined, lanes },
-    replaySelfReview: "settled", replayLanes: lanes, schemaVersion: 2, retainGrants: true });
-  expect(decodePrePublicationReplayV2(replayTokenFromAction(command, "example"))).toEqual({ candidateId,
-    candidateSubjectDigest, selfReview: "settled", lanes: { standard: { ...standard, ...grants } } });
+  const expected = { candidateId, candidateSubjectDigest, selfReview: "settled", lanes: { standard: { ...standard, ...grants } } };
+  const token = encodePrePublicationReplay(expected, 2);
+  expect(decodePrePublicationReplayV2(token)).toEqual(expected);
+  expect(await readPrePublicationCall({ resume: token }, { resolveRoot: () => "/native",
+    readText: async () => { throw new Error("A replay has no caller source file"); }, boundarySchemaVersion: () => 2 }))
+    .toMatchObject({ status: "ready", schemaVersion: 2, replay: expected });
 });
 
 it("reports backend-selection failure through the execution error boundary", async () => {

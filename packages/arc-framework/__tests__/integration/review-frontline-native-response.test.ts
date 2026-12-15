@@ -12,9 +12,11 @@ import { createLocalPrepareDependencies } from "../../src/scripts/review-gate/ru
 import { createReviewCompositionContext } from "../../src/scripts/review-gate/runtime/composition-context.js";
 import { bindReviewSourceReferenceForInvocation } from "../../src/scripts/review-gate/runtime/source-invocation.js";
 import { bindNativeReviewOperationReference } from "../../src/scripts/review-gate/core/review-operation-reference.js";
-import { handleReviewRespond, handleReviewReduce } from "../../src/handlers/review.js";
+import { handleReviewRespond, handleReviewReduce, handleReviewResolve } from "../../src/handlers/review.js";
+import { responsePolicyRequestFixture } from "../fixtures/review-response-policy.js";
+import { STANDARD_REVIEW_RUBRIC_IDENTITY } from "../../src/scripts/review-gate/policy/standard-review.js";
 
-it("refuses to reduce or respond to native frontline work on an Errand", async () => {
+it("refuses to reduce, respond to or resolve over native frontline work on an Errand", async () => {
   const h = await createReviewRepositoryHarness();
   onTestFinished(h.cleanup);
   const { cwd, exec } = h.native;
@@ -79,6 +81,16 @@ it("refuses to reduce or respond to native frontline work on an Errand", async (
   const text = "This Errand has frontline review work, and this ARC version has no frontline lane. Finish the Errand, through its merge, on an ARC version that has the lane.";
   expect(proposal).toMatchObject({ error: { code: "invalid-input" }, remedy: { text } });
   expect(await reduce()).toMatchObject({ error: { code: "corrupt-state" }, remedy: { text } });
+  await writeFile(join(cwd, ".arc/system/arc-config.yml"), "branch.base: main\nreview.standard_sources: [delegated-agent]\n");
+  let resolved = "";
+  const resolveExits: number[] = [];
+  await handleReviewResolve("-", { resolveRoot: () => cwd, readText: async () => JSON.stringify(responsePolicyRequestFixture({
+    headSha: target.headSha, reviewOperationId: outcome.attemptId, standardReview: { obligation: "recommended",
+      reasons: ["routine-code"], rubricVersion: STANDARD_REVIEW_RUBRIC_IDENTITY.version,
+      rubricDigest: STANDARD_REVIEW_RUBRIC_IDENTITY.digest, retrigger: "full-final", count: 1 } })),
+  write: text => { resolved += text; }, setExitCode: code => resolveExits.push(code) }, undefined, h.native);
+  expect(resolveExits, resolved).toEqual([1]);
+  expect(JSON.parse(resolved)).toMatchObject({ error: { code: "invalid-input" }, remedy: { text } });
   expect(await h.reference.store.version()).toEqual(before);
   expect(await publisher.list({ root: "review-gate", namespace: "in-flight" })).toEqual([]);
   expect(await publisher.list({ root: "review-gate", namespace: "outcomes" })).toEqual([]);

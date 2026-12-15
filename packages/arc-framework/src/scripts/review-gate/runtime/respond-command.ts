@@ -530,7 +530,7 @@ export class UnchangedVerifiedFixTargetError extends RespondCommandError {
 interface ResolvedResponseSource {
   /** Producer claim corroborated after acquiring this response's operation lock. */
   errand?: ErrandReviewBinding;
-  result: Exclude<ReviewResult, { kind: "frontline" }>;
+  result: ReviewResult;
   operationId: string;
   repositoryId: string;
   target: ReviewTarget;

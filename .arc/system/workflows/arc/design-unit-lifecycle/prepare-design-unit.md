@@ -89,12 +89,13 @@ For an explicitly authorized additional complete pass, carry the exact authoriza
 
 Supply `--change-set`, `--lanes`, and `--self-review` on the initial invocation and whenever the procedure explicitly
 requests new author judgment. After each review operation, re-enter through the envelope's typed pre-publication
-continuation in `nextAction.command`. The opaque resume carries judgment the repository cannot recover. It drops
-`standard.terminus` after `candidate-fix-pending`, because the response changes the reviewable Candidate subject and
-requires fresh Owner direction. Once `owner-accepted` lands, the durable boundary carries it through convergence; do
-not restate it. For a canonical delivery, each re-invocation recomposes the first outstanding exact member in plan
-order. Follow the returned exact target and policy action; never enumerate members or preserve a separate review
-cursor in prose.
+continuation: `nextAction.command`, or, where that command is `arc review respond -`, the envelope's
+`nextAction.resumeCommand`, retained and run once the response completes. The opaque resume carries judgment the
+repository cannot recover. It drops `standard.terminus` after `candidate-fix-pending`, because the response changes
+the reviewable Candidate subject and requires fresh Owner direction. Once `owner-accepted` lands, the durable boundary
+carries it through convergence; do not restate it. For a canonical delivery, each re-invocation examines every exact
+member in plan order and recomposes the last. Follow the returned exact target and policy action; never enumerate
+members or preserve a separate review cursor in prose.
 
 A `candidate-unexplained-delta` refusal names the Candidate's continuation. When it carries `applicability`, the
 current subject holds a delta no recorded response explains: render `applicability.selectionOfferText`,
@@ -119,8 +120,8 @@ At `candidate-fix-pending` with `nextAction.command: arc review respond -`, the 
 `nextAction.responseOperationId` and `nextAction.responseSource` to resume that exact producer through the typed `arc
 review respond -` action and [code-review's findings round][code-findings-round]. Reconstruct a lost proposal from this
 bound source and obtain any approval still required; continue an existing approved response from its durable
-disposition. Re-enter pre-publication only after durable response completion. The pass conclusion does not authorize
-publication while this response remains pending.
+disposition. Re-enter pre-publication through the retained `nextAction.resumeCommand` only after durable response
+completion. The pass conclusion does not authorize publication while this response remains pending.
 
 **After a converged fix check.** Before `arc review local prepare` or a hosted request admits the next look, and when a
 non-null `reservation` appears at convergence verification or publication, run [code-review's successor
@@ -146,7 +147,7 @@ check without an intervening commit. Commit nothing between the attestation and 
 copy the attestation stages; for a single-PR integration, [`integrate-design-unit.md`](integrate-design-unit.md) Step 1
 commits that copy before its first push.
 
-- `skipped | no-op | pass-complete / none` — lane complete.
+- `no-op | pass-complete / none` — lane complete.
 - `owner-accepted / none` — standard lane complete by the design unit's Owner explicitly accepting the risk.
 - `ready / local-prepare` — invoke `arc review local prepare -`, carrying the chunk gate's selected scope as
   `policyJudgment.scopeMode`, as well as in the procedure's `--lanes` on re-entry.
@@ -177,17 +178,12 @@ convergence verification repeats it. Disclose applicability from the actual delt
 non-interacting record/lifecycle changes, `focused` for a bounded interaction, and `full` for behavioral, authority,
 contract, materially interacting, or uncertain changes. The approved scope does not select fewer checks.
 
-A `ready-to-fix / apply-fix` response carrying `payload.authoring` binds a Candidate private-member fix. Author only in
-its exact `authoring.checkoutPath`, `authoring.ref`, and `authoring.head`; a missing or different locus stops before
-mutation. Never author it in the disposable member checkout. The shared committed `verifiedFix` replay must return
-`candidate-advanced / continue-review` or idempotent `candidate-current / continue-review`. When it reports
-`design-exported`, commit the re-exported review copy as `taskCommit` under the same approved increment before any
-Candidate-currentness or delivery-preparation read.
+The shared committed `verifiedFix` replay must return `candidate-advanced / continue-review` or idempotent
+`candidate-current / continue-review`. When it reports `design-exported`, commit the re-exported review copy as
+`taskCommit` under the same approved increment before any Candidate-currentness or delivery-preparation read.
 
 After an approved fix changes the Candidate, rerun Step 1 and repeat [Deliver Stack][deliver-stack]
-§ Prepare private delivery candidates when directed before re-invoking pre-publication review. For a response
-carrying `authoring`, its `deliverySuffixReconstruction: after-candidate-advance` value requires that reconstruction
-to wait until the Candidate response has advanced.
+§ Prepare private delivery candidates when directed before re-invoking pre-publication review.
 
 Proceed only from `candidate-publish-ready`; its durable boundary carries any hosted-first reservation or exact
 Owner-accepted terminus into publication without classifying either as settled, no-op, or clean.

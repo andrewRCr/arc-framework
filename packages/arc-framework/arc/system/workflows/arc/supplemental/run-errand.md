@@ -234,7 +234,7 @@ remote base all name the same exact head. Any tracked change continues through t
 
    Resolve pre-PR standard review and follow only the driver's typed `state` / `nextAction`:
 
-   - `skipped | no-op | pass-complete / none` — complete the lane at this boundary.
+   - `no-op | pass-complete / none` — complete the lane at this boundary.
    - `awaiting-change-request / open-change-request` — retain progress and continue to PR creation.
    - `ready / hosted-request` — follow the selected provider through Step 4's hosted dispatch, including the complete
      pass selected by configured rank after a converged look.

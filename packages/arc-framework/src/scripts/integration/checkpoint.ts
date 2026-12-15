@@ -62,6 +62,7 @@ import {
   spineRemedy,
   type SpineRemedy,
 } from "./spine-refusal.js";
+import { FrontlineReviewWorkError } from "../../lib/store/kinds/review/stored-frontline.js";
 
 const DigestSchema = CanonicalDigestSchema;
 const ObjectIdSchema = z.string().regex(/^(?:[0-9a-f]{40}|[0-9a-f]{64})$/u);
@@ -692,6 +693,11 @@ export function checkpointAmbiguousBaseRemedy(workUnit: string): SpineRemedy {
     "Merge the configured base into the branch, then re-run",
     checkpointResumeArgv(workUnit),
   );
+}
+
+/** Stored frontline work stops the checkpoint with the shared error's remedy rather than a plain re-run. */
+export function checkpointFrontlineWorkRemedy(error: FrontlineReviewWorkError, workUnit: string): SpineRemedy {
+  return SpineRemedySchema.parse({ invariant: error.message, text: error.remedy.text, argv: [...checkpointResumeArgv(workUnit)] });
 }
 
 /**
@@ -1729,7 +1735,9 @@ export async function checkpointIntegration(
       coordinates,
       remedy: error instanceof CheckpointAmbiguousBaseError
         ? checkpointAmbiguousBaseRemedy(request.workUnit)
-        : checkpointRemedy("composition-unavailable", request.workUnit),
+        : error instanceof FrontlineReviewWorkError
+          ? checkpointFrontlineWorkRemedy(error, request.workUnit)
+          : checkpointRemedy("composition-unavailable", request.workUnit),
       payload: {
         detail: boundedCheckpointDetail(error instanceof Error ? error.message : String(error),
           "Checkpoint composition failed without diagnostic detail."),
