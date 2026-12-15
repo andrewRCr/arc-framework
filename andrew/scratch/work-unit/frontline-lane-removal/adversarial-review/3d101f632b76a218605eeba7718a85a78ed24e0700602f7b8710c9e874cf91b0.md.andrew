@@ -1,0 +1,32 @@
+findings: []
+withstood:
+  - "The standard router has no producer for any of the ten retired reasons. The shared reason schema still admits them, and the mismatch fixture checks that fresh routing cannot stand in for the routing that admitted an older producer."
+  - "The saved boundary reader retains typed resolver requests, their authorization pair, response-source normalization, and the version-one policy variants. The published schemas reject retired actions at the direct, post-attest, and convergence positions. Compared the stored policy variants against the base's resolve envelope."
+  - "The ordinary and successor replay comparisons omit the compatibility flag. Both pending-projection writers restore its stored value before advancing the record. Newly composed pre-publication requests supply false."
+  - "For a both-lanes replay, the handler drops the two retired fields before saved-judgment comparison, composition, or ordering-recovery re-encoding. The fixtures exercise explicit standard judgment matching and refusal of a changed standard judgment in both formats."
+  - "The delivery walk reaches the last member and preserves the examined targets in plan order. The saved-scope check recognizes an earlier exact target, and the extra-pass tests exercise both ceiling and additional-pass grants on the selected member."
+  - "The applicability selection repair validates every source in both command forms before the Candidate writer sees the selection. The stored applicability selector retains its existing parser."
+  - "At the boundary seam, retained resolver and response steps reach the attestation guard before design export, Candidate writes, or staging. Pending Candidate fixes propagate the shared refusal through the native-refusal path. The checkpoint dependency checks the entire plan for retired sources and policy requests before settlement, and host-confirmed landing uses a separate completion path."
+verdict: "No finding in B1. The policy, replay, delivery selection, and stored-boundary contracts held under source review and the supplied fixed-head evidence."
+
+## Criteria in this scope
+
+- **`arc review frontline` is an unknown command** — The CLI registration and config catalog contain neither the retired command nor its settings. The packaged methodology and CLI help sources have no case-insensitive hits for either retired name. CLI and config status were assessed statically.
+- **Every remaining mention of the lane** — Holds in B1. The tracked source and test hits are compatibility readers, the flag, readable reasons, shared refusals, discarded replay fields, and their tests.
+- **Every stored-shape fixture reads to its older-build value** — Holds for the inspected boundary and replay fixtures by schema comparison and test inspection. The fixed-head comparison records 116 equal boundary reads and zero differences across the captured 1,575 records, with 14 older refusals listed separately.
+- **The merge base's build reads and advances** — Holds for the supplied capture. The base decoded all three written boundaries, both outcomes, ten evidence writes, and both decisions, and accepted all eight distinct evidence advances.
+- **Whole-review tests begun on older-build records** — The inspected design-unit and Errand test paths use older-style records at the reviewed head and require readiness, same-request checkpoint discharge, or settlement as specified. In particular, the new Errand cases assert settlement of the seeded current-head producer.
+- **A stored request with `frontlineActive: true`** — Holds in the inspected composition and replay paths. The terminal-request correction preserves the incoming flag, the two replay comparisons ignore it, and the pending projection writes retain the stored value.
+- **New routing produces none of the frontline routing reasons** — Holds. Base and project-promoted routing have no producer for those core reasons. The reason union remains readable at stored and live policy boundaries, and the test for `frontline-inactive` preserves the fresh-routing mismatch.
+- **The shared error, with its remedy** — Holds at the checked seams. The Candidate fix selector and carried-boundary guard reach the shared error. The dependent checkpoint and competing-root paths preserve the refusal, and the plan-wide check precedes execution.
+- **A checkpoint from before the upgrade** — The dependent merge path decodes the saved checkpoint and records a host-confirmed landing before settlement. Its regression case covers the retired step.
+- **Live commands refuse the lane value `frontline`** — Holds at the checked ingress. Policy, ceiling, applicability, response, and `--lanes` submit paths refuse the relevant retired shapes. The flag parses, and the standard-only judgment produces the Owner-authorized terminus.
+- **A saved replay token that names both lanes** — Holds for the two stored formats and the exercised standard-part re-entry. Scope and recovery coordinates survive removal of the retired fields.
+- **For a delivery plan, pre-publication selects the same member** — Holds. Compared the base's no-early-stop path with the current walk and checked tests for member order, the selected target, an earlier saved scope judgment, and both extra-pass grants.
+- **At the verified head the merge check has run** — The supplied run reports complete input coverage at `de9cdc5180`, with 180 live refs, 15 saved checkpoints, 293 in-flight records, ten control locations, two saved settlement-step findings and one ref present only at origin (`refs/arc/work/fa955c63-9929-4f7e-8302-07341e6a0929`). The external scanner reuses the saved-action guard and decodes both token versions. Delivery to Andrew and the landing rerun were not independently verified.
+
+## Not checked
+
+- No test suites, lint, type checks, build, fresh store comparison, or fresh merge check were run. The checks here are source traces, fixture and test inspection, and review of the specified captures.
+- The full outcome and root-repair contract, the ADR and register inventory, quality gates, and aggregate integration readiness lie outside B1. The store and integration files were traced where B1 depends on their schemas or refusals. No conclusion is made for the other chunks.
+- Personal identity files, meta session context, notification delivery, and the prospective merge run were outside the evidence read for this pass.
