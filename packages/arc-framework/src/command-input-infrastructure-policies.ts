@@ -139,6 +139,7 @@ const rawGitCommandPaths = [
   "review status",
   "review terminus accept",
   "set-class",
+  "set-priority",
   "set-stage",
   "start",
   "status",

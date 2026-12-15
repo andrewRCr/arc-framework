@@ -44,7 +44,7 @@ override-active: false
 Apply [review-model][review-model] before running or assessing this review.
 
 Adversarial review is the mechanism that runs a supplied rubric from outside the primary's working context. It is
-not itself a rubric: each fire-point supplies the artifact-specific questions, artifacts, and interpretation.
+not a rubric: each fire-point supplies the artifact-specific questions, artifacts, and interpretation.
 See [Work Planning Strategy § Review at Planning Boundaries][planning-review] for the reasons and ordering.
 
 The properties below are the method's identity contract. An override that drops one of them is no longer
@@ -129,7 +129,7 @@ The report schema below is canonical. The primary uses it when validating a pass
 
 ```yaml
 findings:
-  - title:      # one line
+  - title:      # one line, at most 160 characters
     severity:   # critical | major | minor
     locus:      # the specific passage, file, symbol, or diff region at issue
     evidence:   # paths + source-grounded observations
@@ -150,6 +150,9 @@ Before relaying a `withstood` statement, the primary applies a claim-type risk g
 about source, behavior, or the diff are worth spot-checking. Internal judgments about what the reviewer considered
 convincing or coherent are not independently verifiable. This gradient does not require independent verification of
 every attention entry. `withstood` remains outside severity, disposition, convergence, and evidence attestation.
+
+A code review's `{report-schema}` may add `disclosure`, the printed instructions' five statements, and, for a seam
+that reads the report, `summary`; each names the run's `reviewRunId`.
 
 **Prompt template:**
 
@@ -384,8 +387,7 @@ recommendation posture and pass cap, not the meaning of material severity.
 
 **Pass two onward.** Start with a full read of the current artifact and rubric. Then use `prior-findings` and the
 primary's applied fixes to re-attack repaired loci; they are context, not the search frontier. Every pass reruns the
-full rubric over the whole artifact. Add `prior-findings` after pass one, except for the ended-loop findings
-on a fresh first pass after an accepted return to shaping.
+full rubric over the whole artifact.
 
 **Final-fold residual.** After the last pass, the last fix-check round's repairs remain unattacked by a successor
 review. If no round ran, the final pass's folds remain that residual. The planning fire-points' post-settle coherence
@@ -671,7 +673,7 @@ The line is ground truth in, author beliefs about the artifact out.
 **`prior-findings` — contextual history.** Omit it on pass one, except when a fresh loop follows an accepted
 return to shaping: supply the ended loop's findings, not its folds, labeled as the ended loop's and given as context
 rather than the search frontier. The primary's focus list and likely breakpoints stay excluded. For pass two onward,
-provide the prior findings and applied fixes so the fresh reviewer can attack the whole current artifact and repairs.
+provide the prior findings as reported and the applied fixes.
 
 ### Novel partitioned fan-out hook
 

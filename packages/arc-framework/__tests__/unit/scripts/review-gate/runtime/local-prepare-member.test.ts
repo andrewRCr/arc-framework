@@ -1,3 +1,4 @@
+import { evaluatorDisclosure } from "../../../../fixtures/evaluator-disclosure.js";
 import { withReviewNextPassContext } from "../../../../fixtures/review-next-pass.js";
 import { describe, expect, it, vi } from "vitest";
 import { createLocalReviewPreparationFixture as fixture, createDeliveryLocalReviewAdmission as deliveryAdmission, LOCAL_REVIEW_DELIVERABLE_ID as DELIVERABLE_ID, LOCAL_REVIEW_PLAN_ID as PLAN_ID } from "../../../../fixtures/local-review-preparation.js";
@@ -704,10 +705,10 @@ describe("local review member preparation", () => {
 
       it("replays a pending admission before current policy and evaluator selection", async () => {
         const context = fixture();
-        context.dependencies.readFixedFindingPointers = async () => [{ locus: "src/original.ts:5", title: "Boundary check" }];
+        context.dependencies.readFixedFindingPointers = async () => [{ locus: "src/original.ts:5" }];
         const first = await prepareLocalReview(request, context.dependencies);
         if (first.state !== "ready") throw new Error("first local preparation was not ready");
-        expect(first.payload.reviewerPayload.reviewerInstructions).toContain("src/original.ts:5 — Boundary check");
+        expect(first.payload.reviewerPayload.reviewerInstructions).toContain("- src/original.ts:5\n");
         context.dependencies.readFixedFindingPointers = async () => { throw new Error("current pointers drifted"); };
         const admittedAuthority = context.resolveAuthority.getMockImplementation();
         context.resolveAuthority.mockImplementation(async (evaluatorIdentity, memberHeadObjectId) => {
@@ -1479,6 +1480,7 @@ describe("local review member preparation", () => {
       expect(state.attestation.runtimeIdentity).toBe(runtimeIdentity);
       const attestationResult = {
         status: "complete" as const,
+        disclosure: evaluatorDisclosure(),
         result,
         targetId: target.targetId,
         headSha: target.headSha,

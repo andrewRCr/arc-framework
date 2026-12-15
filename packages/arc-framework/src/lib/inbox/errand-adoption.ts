@@ -1,5 +1,6 @@
 /** Entry adoption plans join Errand identity transitions in one batch. */
 import { randomUUID } from "node:crypto";
+import { localCalendarDate } from "../local-calendar-date.js";
 import { OwnerIdentitySchema, recordReferences, type RecordReference } from "../store/identity.js";
 import { drawEntryId, writeEntryFields } from "../store/kinds/entry-fields.js";
 import type { StoreRecord } from "../store/read.js";
@@ -123,7 +124,7 @@ async function prepareTextDescription(input: { slug: string; intent?: string; pa
     const rows = rowsInList(destination.result);
     if (rows.status === "refused") return rows;
     const id = drawEntryId(new Set(rows.result.map((row) => row.id)), context.random ?? Math.random);
-    const raw = writeEntryFields(textDescriptionEntry(input.slug, input.intent), { Id: id, Created: context.now().toISOString().slice(0, 10) });
+    const raw = writeEntryFields(textDescriptionEntry(input.slug, input.intent), { Id: id, Created: localCalendarDate(context.now()) });
     const prepared = await prepareEntryMove({ source: null, destination: destination.result, entry: { id, raw, section: "Description" }, section: "Description" }, context);
     return prepared.status === "refused" ? prepared : { status: "ok", result: { origin: null, writes: prepared.result.writes } };
 

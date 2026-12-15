@@ -1,5 +1,6 @@
 /** Validate architectural decision record status and number uniqueness over exact Git trees. */
 
+import { localCalendarDate } from "../lib/local-calendar-date.js";
 import { isMainModule } from "../lib/main-module.mjs";
 import { execFileSync } from "node:child_process";
 
@@ -227,10 +228,7 @@ export interface AdrCheckResult {
   diagnostics: string[];
 }
 
-/** Format a date using its local calendar fields. */
-export function localCalendarDate(date: Date): string {
-  return [date.getFullYear(), String(date.getMonth() + 1).padStart(2, "0"), String(date.getDate()).padStart(2, "0")].join("-");
-}
+export { localCalendarDate };
 
 function gitOutput(args: string[]): string {
   return execFileSync("git", args, { encoding: "utf8", maxBuffer: 16 * 1024 * 1024 });

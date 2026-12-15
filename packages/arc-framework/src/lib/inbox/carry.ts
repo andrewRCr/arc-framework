@@ -1,5 +1,6 @@
 /** Carry raced source prose without overwriting the destination's managed routing context. */
 import { ENTRY_FIELDS, drawEntryId, writeEntryFields, writeRoutedFrom } from "../store/kinds/entry-fields.js";
+import { localCalendarDate } from "../local-calendar-date.js";
 import { ENTRY_CONFIGS } from "../store/kinds/entry-configs.js";
 import { maskComments, rejoinEntryList, splitEntryList } from "../store/concurrency/entries.js";
 import { appendEntry, entryForDestination, entryHeadingForDestination } from "./entry-text.js";
@@ -30,7 +31,7 @@ export async function prepareSurvivorCarry(input: EntryMoveInput, held: InboxRow
   const conflict = await entryConflictRefusal(destination, id, context);
   if (conflict !== null) return conflict;
   const raw = replaces ? replacementProse(entryHeadingForDestination(input.entry.raw, destination.kind), held)
-    : writeEntryFields(entryForDestination(input.entry.raw, destination.kind, now.toISOString().slice(0, 10), input.source === null ? null : listCoordinate(input.source, input.entry.section)), { Id: id, Cites: held.id });
+    : writeEntryFields(entryForDestination(input.entry.raw, destination.kind, localCalendarDate(now), input.source === null ? null : listCoordinate(input.source, input.entry.section)), { Id: id, Cites: held.id });
   const content = replaces ? replaceEntry(destination.saved?.content ?? "", destination.kind, held.id, raw)
     : appendEntry(destination.saved?.content ?? "", input.section, raw);
   return { status: "ok", result: { ...plan, entryId: id, carried, writes: plan.writes.map((write, index) => index === 0 && write.action === "put" ? { ...write, content } : write) } };

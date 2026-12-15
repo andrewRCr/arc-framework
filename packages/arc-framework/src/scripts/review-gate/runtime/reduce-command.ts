@@ -42,6 +42,7 @@ import {
 } from "../core/review-result-disposition.js";
 import { renderForwardGateProjection } from "../core/projection.js";
 import { ReduceEnvelopeSchema } from "../core/review-command-envelope.js";
+import { renderRecordedDisclosureLine } from "./evaluator-disclosure-line.js";
 import { projectReviewResponse } from "../core/response-plan.js";
 import type { LocalTargetConfirmation } from "../hosts/local/repository-target.js";
 import { projectFrontlineFollowUpAdvice } from "../policy/frontline-follow-up.js";
@@ -233,6 +234,7 @@ async function reduceLocalReceipt(input: { operationId: string; operationRef?: s
     persistedVersion: input.persistedVersion,
     currentTarget: input.target,
   };
+  const disclosureLine = renderRecordedDisclosureLine(receipt.disclosure);
   if (receipt.result === "failed" || receipt.result === "unavailable") {
     if (disposition !== null) throw new ReduceCommandError("non-findings receipt has an approved disposition");
     return ReduceEnvelopeSchema.parse({
@@ -268,7 +270,7 @@ async function reduceLocalReceipt(input: { operationId: string; operationRef?: s
       diagnostics: [],
       state: "advisory-complete",
       nextAction: "none",
-      payload: { ...base, ...locator, projection: projected },
+      payload: { ...base, ...locator, projection: projected, disclosureLine },
     });
   }
   const result = await dependencies.resultReader.readResult(operationId);
@@ -299,6 +301,7 @@ async function reduceLocalReceipt(input: { operationId: string; operationRef?: s
         ...locator,
         projection: projected,
         responseSource: { kind: "attested-local", receiptRef },
+        disclosureLine,
       },
     });
   }
@@ -318,7 +321,7 @@ async function reduceLocalReceipt(input: { operationId: string; operationRef?: s
     diagnostics: [],
     state: "settled",
     nextAction: "none",
-    payload: { ...base, ...locator, projection: projected },
+    payload: { ...base, ...locator, projection: projected, disclosureLine },
   });
 }
 

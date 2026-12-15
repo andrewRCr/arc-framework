@@ -5,7 +5,7 @@ import { createLocalDeltaFixture } from "../../../../fixtures/local-review-delta
 import { createFrontlineFixture } from "../../../../fixtures/frontline-review.js";
 import { approvedRecord } from "../../../../fixtures/review-response-proof.js";
 
-it("selects only verified fixes from both lanes and exposes only loci and optional labels", async () => {
+it("selects only verified fixes from both lanes and exposes only their loci", async () => {
   const local = await createLocalDeltaFixture("Light");
   const prepared = await local.moveHead(); await local.conclude(prepared, "findings");
   const standard = await local.resultReader.readResult(prepared.operationId);
@@ -22,7 +22,7 @@ it("selects only verified fixes from both lanes and exposes only loci and option
       { sourceVerification: "not-supported", verifiedSeverity: null, disposition: "reject", title: "Unsupported issue" },
     ])];
   expect(projectFixedFindingPointers(records)).toEqual([
-    { locus: "src/example.ts:1" }, { locus: "src/fixed.ts:3", title: "Missing authorization check" },
+    { locus: "src/example.ts:1" }, { locus: "src/fixed.ts:3" },
     { locus: "src/legacy.ts:3" },
   ]);
 });
