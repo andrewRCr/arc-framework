@@ -55,8 +55,10 @@ export interface InFlightWorkUnitFacts {
   merged: boolean;
   /** Whether the branch has an open PR on the forge. */
   hasOpenPr: boolean;
-  /** Whether an open PR is approved with passing checks — the mergeable signal. */
+  /** whether the host review decision is clear */
   approved: boolean;
+  /** whether the PR probe leaves the remaining host merge requirements unverified */
+  mergeReadinessProvisional?: boolean;
   /** Whether an open PR has changes requested. */
   changesRequested: boolean;
   /** Whether an open PR has failing checks. */
@@ -93,7 +95,7 @@ export type InFlightWorkUnitReport = InFlightWorkUnitReportCommon & (
   }
   | {
     state: "mergeability-unavailable";
-    /** Precomputed evidence guidance for approved work whose base relation is unavailable. */
+    /** guidance when host requirements or base evidence are unverified */
     mergeabilityGuidance: string;
   }
 );
@@ -111,13 +113,14 @@ export interface InFlightWorkUnitSweepResult {
 }
 
 /**
- * Classify caller-enumerated owned work units into completion-tail states.
+ * classify caller-enumerated owned work units into completion-tail states.
  *
- * Archived WUs (meta swept to `completed/`) are excluded as terminal. State
+ * archived WUs (meta swept to `completed/`) are excluded as terminal. state
  * precedence: merged → `merged-needs-archival`; else an open PR with a failing
- * disposition → `blocked`; else an approved-and-green open PR → `mergeable`;
- * else `awaiting-review`, overlaid with `stale` when aged past the threshold.
- * The merged and PR-disposition states are event-driven and bypass the age
+ * disposition → `blocked`; else an open PR with unverified host requirements
+ * or an approved PR with unavailable base evidence → `mergeability-unavailable`;
+ * else an approved open PR → `mergeable`. remaining work awaits review or is stale.
+ * the merged and PR-disposition states are event-driven and bypass the age
  * threshold.
  *
  * @param options - Owned work units with facts, and the staleness threshold.
@@ -132,11 +135,13 @@ export function classifyInFlightWorkUnits(
   for (const wu of workUnits) {
     if (wu.archived) continue;
 
+    const provisional = wu.hasOpenPr && wu.mergeReadinessProvisional === true;
+    const baseUnknown = wu.hasOpenPr && wu.approved && wu.behindBase.status !== "known";
     const state: InFlightWorkUnitState = wu.merged
       ? "merged-needs-archival"
       : wu.hasOpenPr && (wu.changesRequested || wu.checksFailed)
         ? "blocked"
-        : wu.hasOpenPr && wu.approved && wu.behindBase.status !== "known"
+        : provisional || baseUnknown
           ? "mergeability-unavailable"
           : wu.hasOpenPr && wu.approved
           ? "mergeable"
@@ -154,7 +159,9 @@ export function classifyInFlightWorkUnits(
       reports.push({
         ...report,
         state,
-        mergeabilityGuidance: composeMergeabilityGuidance(wu.behindBase),
+        mergeabilityGuidance: provisional
+          ? `Merge readiness for \`${wu.name}\` is provisional. Continue the integration workflow to check host requirements and base drift.`
+          : composeMergeabilityGuidance(wu.behindBase),
       });
     } else {
       reports.push({ ...report, state });
