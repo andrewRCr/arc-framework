@@ -204,18 +204,15 @@ This unit's own design.
   check reads only Windows and macOS, its report matcher ignores a Linux artifact, its verification keeps its own
   `ci.yml` Linux dispatches, and whichever unit lands second merges, the two diffs meeting in the workflow contract
   tests (`duration-layout-workflow.test.ts`, `review-gate-workflows.test.ts`).
-- **Each shard writes its own record as it goes** (Owner, 2:33 pm CT 2026-12-15). Vitest's JSON reporter writes only
-  when a run ends, so a shard stopped at the nightly job's 150-minute limit leaves nothing, and a suite-level hook has
-  no duration in it. A small reporter in every nightly shard, Linux included, and in the lifted run appends each case's
-  result and duration and each suite-level hook's duration as it finishes (Vitest's `onTestCaseResult`, `onHookStart`
-  and `onHookEnd`), and ends with a mark that the run completed; the job uploads the record even when cancelled. The
-  derivation reads this record. Shards take whole files, so in the lifted run one long file can still pass the job
-  limit: the cases that never ran go to one follow-up dispatch, split by case where one file's cases would not fit a job.
-- **A night counts toward a derivation only when its record is whole** (Owner, 2:33 pm CT 2026-12-15). Every shard of
-  every platform has a record that reached its completion mark, every case in it passed, was skipped by its own platform
-  condition, or is a listed hang, and no hook failed, since a hook failure skips the cases after it. A night that falls
-  short is not read. A case with fewer counting nights than a derivation reads keeps its current class, which also
-  covers a case renamed between nights. `ci-cross-platform-hardening`'s nightly check stays the red or green signal.
+- **The derivation reads each case's passing runs** (Owner, 3:08 pm CT 2026-12-15, replacing the 2:33 pm CT rule that
+  counted only whole nights, under which no night counted while other failures remained). Every passing run of a case
+  in a nightly's per-case JSON report, on any of the three platforms, is a sample of that case. A failure, a skip or a
+  file that did not load contributes nothing, so another case's failure never discards a measurement. A case that never
+  passes at its current limit, such as one that times out every night, takes its sample from the lifted run. A class
+  goes up on a single sample that needs it, and comes down only once several nights' samples allow it (how many is one
+  of the fit's named settings), so thin history never lowers a limit. A case renamed between nights starts a new
+  history. The nightlies need no record of their own beyond the JSON report each shard already writes; whether the
+  lifted run needs one is open (§ Open). `ci-cross-platform-hardening`'s nightly check stays the red or green signal.
 - **A loaded local machine is `local-gate-admission`'s** (Owner, 8:19 am CT). Limits derived from hosted nights do
   not reach a local runner slowed by concurrent plans or runs; a local runner takes its own platform's factor. The
   local halves of `c51313bb` and `be0aa18d` went to that unit as its inbound `39a3b9bb` and `65e1a9fe`; their hosted
@@ -263,9 +260,9 @@ This unit's own design.
 
 Reopened by loop 2's first pass (Owner, 3:04 pm CT 2026-12-15), for reshaping question by question: which measurement
 mechanisms a generous hang detector needs. The § Decided bullets this reaches stand as written until reshaped: the fit's
-settings, the lifted-limit run, every declared limit taking a class, a declaration that registers many cases, the
-nightly's Linux leg, each shard's own record and a night counting toward a derivation; with them the timing suites'
-separate job, and the ADR disposition of whatever records the derivation reads.
+settings, the lifted-limit run and whether it needs its own record, every declared limit taking a class, and a
+declaration that registers many cases; with them the timing suites' separate job, and the ADR disposition of whatever
+record the lifted run keeps. Settled so far: what the derivation reads (§ Decided, 3:08 pm CT).
 
 The numbers come from the measurement in the build: the class values and factors, the
 defaults of the fit's five named settings (approved in the first derivation's reviewed diff), the re-derivation
