@@ -7,7 +7,7 @@ Optimization WU.
 - **State:** Draft — captured 2026-05-09 from a mid-session friction audit; re-anchored 2026-07-02
   (grooming session): structured Persistent Context triggers elevated to co-headline scope (item 3 — the
   evidence hardened), CW-consumer items marked, cohort sequencing stated against
-  `cohort-agent-context-optimization.md`. No PRD yet.
+  `cohort-instruction-discipline.md`. No PRD yet.
 - **Created:** 2026-05-09
 - **Origin:** Recurring observation that `/arc-handoff` runs to summary in 3+ minutes
   even on sessions where most of the handoff context is unchanged. Triage during Release
@@ -195,7 +195,7 @@ lowest:
   applies the same playbook to the handoff side.
 
 - **Composable Workflows** (`draft-composable-workflows.md`) — cohort keystone (joined
-  2026-07-02; see `cohort-agent-context-optimization.md`). Gates only the lightweight
+  2026-07-02; see `cohort-instruction-discipline.md`). Gates only the lightweight
   entry-mode paths scope item; the CLI items (1, 2, 5, 6) and the trigger evaluator (3)
   are CW-independent and stay opportunistic. session-handoff is named there as the
   second agenda consumer after session-init.
@@ -247,7 +247,7 @@ lowest:
 - Verification + buffer: ~0.5 session.
 
 **Sequencing.** No hard dependencies for the CLI items (1, 2, 5, 6) or the trigger evaluator (3) —
-slot in opportunistically between major WUs, per `cohort-agent-context-optimization.md`. The
+slot in opportunistically between major WUs, per `cohort-instruction-discipline.md`. The
 lightweight entry-mode paths item alone waits on `composable-workflows`' fragment design settling.
 WOR has shipped, so item 6's upstream convention (Task 6.1.e) is established.
 

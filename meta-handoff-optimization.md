@@ -4,7 +4,7 @@
 | ---------- | --------- | ---------- | --------- | ------------ |
 | `Planning` | `andrew`  | [none]     | `Heavy`   | `P3`         |
 
-- **Cohort:** `agent-context-optimization`
+- **Cohort:** `instruction-discipline`
 - **Depends On:** `work-organization-reform`
 
 - **Origin:** [internal]
