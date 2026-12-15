@@ -1,0 +1,157 @@
+findings:
+  - title: A same-head rerun can outlive the evidence read and still reach merge
+    severity: major
+    locus: review-input/notes-after.md § Landing run, Which head, and review-input/tasks-after.md Task 5.8
+    evidence: >-
+      Notes lines 99–105 repeat the hook read at the merge head and put the attempt read before authorization.
+      Task 2.2 already calls for an attempt read before and after its evidence reads.
+      .arc/system/workflows/arc/design-unit-lifecycle/integrate-design-unit.md:649–671 can retain the authorized
+      checkpoint across a wait and retry. packages/arc-framework/src/scripts/integration/merge.ts:669–728 checks
+      the target SHA, lifecycle and required checks on re-entry. .github/workflows/ci.yml:1466–1470 and Task 3.1.c
+      leave the measurement check outside that rollup.
+    rationale: >-
+      The cause is treating a before-authorization read and a rerunner's promise to reread as evidence the merge
+      caller can carry. A rerun can start during the manual evidence read or during a wait with the approved SHA
+      unchanged. A rerun shard can produce a teardown timeout behind a listed ordinary error and still leave
+      the check green under Task 2.3. Bracket the check, timing and hook evidence with attempt reads, then reread
+      the attempt at each merge invocation and stop on a changed or unfinished attempt. Each invocation costs
+      a metadata read, and movement costs a wait and a new evidence read. The supplied nightlies contain no
+      reruns and landing rerun frequency is unmeasured. A rerun after the last pre-merge read can still
+      supersede the evidence. Binding merge admission to the measured attempt is the stated route for that
+      final window.
+    fails: Closure of F2 and propagation of the attempt-bound D1 proof into integration retry.
+
+  - title: The helper migration still gives conflicting timeout classifiers
+    severity: major
+    locus: review-input/tasks-after.md Tasks 1.2 and 1.3.b–c and review-input/spec-ci-cross-platform-hardening.md § 4
+    evidence: >-
+      Task 1.2 lines 54–58 returns an earlier exit at the drain deadline. Task 1.3.c lines 117–120 still orders
+      a throw when an execa result reports timedOut. Spec lines 207–215 still require rejection for an exit and
+      key the controller fixture to execFile's killed flag. review-probes/fc3-process.mjs observed execFile exit 7
+      at 15 ms and a callback with code 7 and killed true at 201 ms. The copied execa timeout and exit functions
+      set timeout at 202 ms after exit 0 while the pipe stayed open. The copied waitForSubprocessResult waits for
+      the streams at review-input/execa/lib/resolve/wait-subprocess.js:83–125, and getAsyncResult derives timedOut
+      from the termination reason at review-input/execa/lib/methods/main-async.js:208–213.
+    rationale: >-
+      The cause is leaving launcher-specific instructions keyed to transport flags while the shared rule is keyed
+      to the child's terminal outcome. A direct flag translation can turn a completed process into a check
+      exemption. Waiting on execa's settled result can also exceed the new drain deadline. Apply the earlier-exit
+      rule across the named and swept callers, preserve each caller's ordinary exit contract and test a successful
+      early exit with inherited pipes still open.
+    fails: Closure, behavioral grounding and propagation of F4 against Success Criterion 2.
+
+  - title: The hook-commit fixture migration can drop diagnostics its existing test requires
+    severity: major
+    locus: review-input/tasks-after.md Task 1.3.c and commitThroughManager
+    evidence: >-
+      packages/arc-framework/__tests__/fixtures/checks/hook-manager.ts:80–85 throws the execa result on timeout.
+      packages/arc-framework/__tests__/integration/native-hook-commit.test.ts:30–38 asserts top-level timedOut,
+      stderr and durationMs on that rejection. Its separate signal test at lines 41–45 requires timedOut false
+      and the native signal. Tasks 1.2 and 1.3.c require the class and message, and the new execa proof calls
+      for the class without these diagnostics.
+    rationale: >-
+      The cause is specifying the new error at the record boundary without migrating the existing direct caller.
+      A message-only TestTimeLimitError satisfies the proposed execa test and breaks the existing hook-commit
+      test. Preserve the diagnostic fields at that boundary or move the existing assertions to an explicitly
+      retained cause. Keep the native signal path covered.
+    fails: Propagation and new failure at a helper interface covered by Success Criterion 2.
+
+  - title: A partial nightly rerun can bypass the missing-report hold
+    severity: major
+    locus: review-input/tasks-after.md Task 3.2 and review-input/spec-ci-cross-platform-hardening.md § 5
+    evidence: >-
+      Task 3.2 preserves reports from all attempts and exercises an archive without a report only in the platform's
+      latest attempt. packages/arc-framework/src/scripts/portability-verdict.ts:91–107 reads archives without nightly
+      job identities. Lines 216–225 expose attempt jobs separately, and
+      .github/actions/full-portability-shard/action.yml:64–71 allows a job to leave no archive when upload fails.
+      review-probes/fc3-verdict.mjs exercises readNightly and compareReports. An older report with no rerun archive
+      yields pre-existing. Reading both observed outcomes yields unattributed for flakiness, as protected by
+      packages/arc-framework/__tests__/unit/scripts/portability-verdict.test.ts:173–184.
+    rationale: >-
+      The cause is leaving the completeness input undefined independently of report history. If a Windows shard
+      last ran in attempt 2 and left a record without a report, another Windows shard rerunning in attempt 3 can
+      make an implementation that reads only the platform's maximum attempt miss the gap. If the rerun published
+      no archive, archive names alone miss it even without attempt 3. Establish each expected shard's latest job
+      from the job history, hold attribution for its platform on missing evidence, and retain all available
+      outcomes for comparison. This costs job metadata reads and occurs on an incomplete latest shard. None
+      appeared in the three supplied nightlies.
+    fails: Closure of F7 and completeness of nightly attribution.
+
+  - title: The first-list recheck cannot recover a changed nightly selection from a branch verdict
+    severity: major
+    locus: review-input/tasks-after.md Task 3.3.d and review-input/notes-after.md § Building the first list, Inputs
+    evidence: >-
+      Task 3.3.d now rereads IDs and attempts but says any subsequent change shows as red or a listed pass in
+      Task 3.5. Notes lines 46–49 describe eligibility for the kept archives by run ID without identifying their
+      attempts. Spec § 7 selects a historical result across three complete nightlies. Task 2.3 reports a
+      first-error time limit green, and Task 3.5 uses a new branch run. review-probes/fc3-evidence.py finds a
+      Windows candidate-lineage operational-only commit case that passes, fails ordinarily, then times out in
+      runs 48028489830, 48270535003 and 48514273673, respectively. The archive names include github.run_attempt
+      at .github/actions/full-portability-shard/action.yml:64–71.
+    rationale: >-
+      The cause is using the branch run to stand in for the nightly snapshot. A newly eligible ordinary failure
+      can time out or pass on the branch. With no entry, neither branch outcome yields red or a listed pass.
+      Record the three run and attempt coordinates and stop on observable movement or incomplete current shard
+      evidence. The ordinary check costs metadata reads and movement costs reselection. A new nightly completion
+      or a selected-run rerun can trigger it, with no reruns in the supplied sample. A completion after the last
+      read can still change membership. Its frequency in that window is unmeasured. Closing it requires a
+      selection cutoff bound to the commit or scheduling coordination.
+    fails: Closure and propagation of F8 and behavioral grounding of the claimed fallback against spec § 7.
+
+  - title: A green landing run cannot validate every proving-run removal
+    severity: major
+    locus: review-input/notes-after.md § Fix evidence steps 3–4 and review-input/tasks-after.md Task 5.7.b
+    evidence: >-
+      Notes lines 77–89 say an erroneous removal shows as red at landing. Spec § 2 lines 141–149 requires
+      positive evidence for the proving and raised-limit removals. Task 2.3 accepts first-error time-limit
+      cases with no entry, and Task 5.7.b applies the one-more-run rule to a listed case. The full reports for
+      48270535003 Windows shard 9 and 48514273673 Windows shard 8 show the same candidate-lineage
+      substituted-checkpoint case at a time limit. Named-file artifacts carry separate attempt IDs at
+      .github/workflows/ci.yml:1047–1064.
+    rationale: >-
+      The cause is giving the landing check authority to recover a positive result it never reads. An older
+      or wrong-head pass can lead to a removal. If the case times out at landing, the missing entry goes
+      unnoticed and the retry rule has no listed case to hold. Keep the landing run as the whole-suite gate
+      and specify which positive removal evidence must survive when the landing run cannot corroborate it,
+      including the raised-limit route. A head and attempt lookup can detect mismatches and a report reread
+      resolves movement. Frequency is unmeasured.
+    fails: Closure of F3 and completeness of the list's removal proof under spec § 2.
+
+  - title: The first-error proof omits the text-free coverage path
+    severity: major
+    locus: review-input/tasks-after.md Task 2.3, red and green proof cases
+    evidence: >-
+      The task now proves that an entry whose text matches only the ordinary first error cannot excuse a later
+      limit. Its green cases omit the same sequence on a text-free entry, even though lines 187–191 permit
+      that entry to cover every error. The 48514273673 Windows shard 8 report has an ordinary assertion followed
+      by STACK_TRACE_ERROR on store-ref-copy-journal-exits.test.ts. The copied Vitest runner at
+      review-input/vitest-runner/dist/chunk-artifact.js:3068–3073 appends both.
+      review-probes/fc3-verdict.mjs models a classifier that reports this sequence as a time limit for a
+      text-free entry and still passes both specified later-limit red proofs.
+    rationale: >-
+      The cause is testing only uncovered later limits. A classifier can misreport a covered ordinary failure
+      as a time-limit case. Require the same ordinary first error and later limit to stay green by text-free
+      entry coverage and stay out of the time-limit subtotal.
+    fails: Partial closure of F5 and completeness of the classification proof in Success Criterion 2.
+
+  - title: The replacement teardown test can pass after losing the first removal failure
+    severity: major
+    locus: review-input/tasks-after.md Task 5.6.c, test-first proof
+    evidence: >-
+      The diff replaces the assertion that the record holds both errors with a red verdict for the prepared
+      copy. Vitest's failTask expands a directly thrown AggregateError in
+      review-input/vitest-runner/dist/chunk-artifact.js:3068–3073. In review-probes/fc3-verdict.mjs, recording
+      both errors and recording only the prepared-copy error yield the same red error with an entry for the
+      other root. Task 2.3 lines 203–207 reports unmatched entries without turning the check red.
+    rationale: >-
+      The cause is using one uncovered error as the only observable proof of completeness. A teardown can
+      lose the other removal failure and still satisfy the replacement assertion. Keep the independent-match
+      proof and assert that both distinct failures reach the task record, as the two-removal rule requires.
+    fails: New failure in the completeness proof for F6 and the all-errors record used by Goal 2.
+
+withstood:
+  - The merge-head handoff now explicitly repeats the prepared-copy read from Task 5.7.b alongside the check and timing pair.
+  - The new red case in Task 2.3 catches a rule that exempts individual timeout errors after a covered ordinary error. The supplied corpus contains that error order.
+  - Task 5.6.c now preserves the original diagnostic on a single failure, meeting the existing temp-repo test's direct rejection assertion. With two failures, a directly thrown AggregateError gives Vitest separate errors that root-specific text can cover independently.
+
+verdict: Andrew, fix-check round 3 found unresolved gaps in attempt-bound landing evidence, list evidence, and helper and teardown verification. Independent runner at fold scope on 2e79aaaa37. No session files loaded.
