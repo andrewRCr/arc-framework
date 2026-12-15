@@ -550,12 +550,12 @@ _Exit criterion:_ A case-insensitive search for `frontline` and `coderabbit-cli`
 the lane in source and tests is a stored or live reader of the spec's § 3, the flag, a readable reason, the shared
 error, a dropped token part, or a test of these.
 
-### `[ ]` **6.1 The method goes, and the methods read as one lane — D1, D9**
+### `[x]` **6.1 The method goes, and the methods read as one lane — D1, D9**
 
 - _Goal:_ `code-review-frontline` no longer ships or registers, `arc update` keeps an installed copy for review, and
   every shipped method reads as one lane, its examples changed in lane and not in subject.
 
-    - `[ ]` **6.1.a The method**
+    - `[x]` **6.1.a The method**
         - Both copies of `code-review-frontline.md`, its registry entry, manifest key and `format:tables` input went,
           with every link and declaration naming it. `audit-method-triggers.test.ts` checks the valid default, a missing
           registered file, a wrong default and an unregistered activation as separate cases on the surviving method;
@@ -563,12 +563,12 @@ error, a dropped token part, or a test of these.
           kept for review by the first `arc update` and unmanaged by the second (`notes-frontline-lane-removal.md`
           § Cross-build evidence).
 
-    - `[ ]` **6.1.b Nine methods**
+    - `[x]` **6.1.b Nine methods**
         - The nine methods read as one lane in both copies; `disposition-report` and `review-triage` keep their
           examples with a `delegated-agent` pass, and `review-response` gives the local and hosted ceiling-override
           fields.
 
-### `[ ]` **6.2 Workflows read as one lane — D8, D9**
+### `[x]` **6.2 Workflows read as one lane — D8, D9**
 
 - _Goal:_ Every shipped workflow reads as one lane, and `prepare-design-unit` gives the standard half alone as the
   request for an Owner-accepted stop.
