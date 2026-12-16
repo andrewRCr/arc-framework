@@ -1856,6 +1856,21 @@ at 4:03 pm CT). The 2026-12-11 term holds, since the re-check writes no launch. 
 (`main` at `8517356bc8`), made with `arc base merge`. The launch kind's name and path are read from the merged registry
 at the second merge.
 
+#### Task 2.1.b's re-audit (2026-12-16)
+
+- **Look:** six headless Codex reviewers (gpt-6.3-astra, xhigh), one per phase from 2 to 7, each on a push-disabled
+  disposable clone detached at `f45e768a37`, with the spec, task list and notes copied beside it; about 21 minutes
+  each, runner independent, no session files loaded. Rubric: `task-audit` at full depth with `source-grounding` at
+  `artifact` scope, the held items re-grounded, and each phase's proposed answers checked. Reports in the unit's run
+  folder under `audit/phase-<n>.report.md`.
+- **Returned:** about 165 findings, all but a few graded `major` and tagged "fix before starting" despite the brief's
+  weighing rule; one `critical` design finding (Task 5.5: a cancel's mark beside a receiptless failure cannot tell an
+  older build's failed attempt from a finished cancel). Every proposed answer was reported supported or not contradicted.
+  Phase 2's G1 (the deleted `assertLocalReviewTargetBase`, `2c2d5ff917`) and G2's stale-target retirement checked at
+  source by the author; the rest are unverified leads until disposed.
+- **Trend:** the task list's two review passes ended at the cap with findings in new places (pass 2: 11 major); this
+  pass finds many more in new places against the merged code. Working memory `d7a97cf9` and `c61e28de` apply.
+
 ## From the draft
 
 Supplemental context migrated from `draft-review-orchestration-right-sizing.md` at `create-spec`'s finalize
