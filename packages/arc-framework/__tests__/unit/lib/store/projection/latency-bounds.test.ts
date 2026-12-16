@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
 import {
   compareStoreLatencyCounts, storeFanOutMedianBound, storeLatencyBounds, storeLatencyMedianBound,
-  unmeasuredStoreLatencyCountRows,
+  storeLatencyMedianBoundFails, unmeasuredStoreLatencyCountRows,
   type StoreLatencyBounds, type StoreLatencyRun,
 } from "../../../../../src/lib/store/projection/latency-bounds.js";
 import { decodeKey } from "../../../../../src/lib/store/diagnostics.js";
@@ -179,6 +179,18 @@ it("reads no time bound where the table sets none", () => {
   expect(storeLatencyMedianBound(location, "linux", timed)).toBe(5);
   expect(storeLatencyMedianBound(location, "freebsd", timed)).toBeUndefined();
   expect(storeLatencyMedianBound({ ...location, size: "large" }, "linux", timed)).toBeUndefined();
+});
+
+it("fails a command median over its bound on Linux and Windows and only reports it on macOS", () => {
+  expect(storeLatencyMedianBoundFails("linux")).toBe(true);
+  expect(storeLatencyMedianBoundFails("win32")).toBe(true);
+  expect(storeLatencyMedianBoundFails("darwin")).toBe(false);
+});
+
+it("fails a command median over its bound on every platform the table does not name as reported", () => {
+  expect(storeLatencyMedianBoundFails("darwin", bounds)).toBe(true);
+  expect(storeLatencyMedianBoundFails("linux", { ...bounds, reportedMedianPlatforms: ["linux"] })).toBe(false);
+  expect(storeLatencyMedianBoundFails("win32", { ...bounds, reportedMedianPlatforms: ["linux"] })).toBe(true);
 });
 
 it("sets the ten-file fan-out's time bound on each timed platform", () => {

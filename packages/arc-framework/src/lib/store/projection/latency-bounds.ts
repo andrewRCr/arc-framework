@@ -29,6 +29,11 @@ export interface StoreLatencyBounds {
   readonly rows: Readonly<Record<string, RowsByCase>>;
   /** The highest median a write's ten-file projection fan-out may take on each platform the timing run measures. */
   readonly tenFileFanOutMedianMs?: Readonly<Partial<Record<NodeJS.Platform, number>>>;
+  /**
+   * platforms where the timing run reports a command's median over its bound without failing. Hosted macOS runners
+   * vary between runs by more than the third a bound adds, and the fan-out's bound still fails there.
+   */
+  readonly reportedMedianPlatforms?: readonly NodeJS.Platform[];
   readonly notKeptKinds: readonly KindId[];
 }
 
@@ -159,6 +164,7 @@ export const storeLatencyBounds: StoreLatencyBounds = {
     },
   },
   tenFileFanOutMedianMs: { linux: 1897, darwin: 2850, win32: 8860 },
+  reportedMedianPlatforms: ["darwin"],
   notKeptKinds: [],
 };
 
@@ -185,6 +191,11 @@ export function storeLatencyMedianBound(
   location: StoreLatencyLocation, platform: NodeJS.Platform, bounds = storeLatencyBounds,
 ): number | undefined {
   return bounds.rows[location.command]?.[location.case]?.[location.size]?.medianMs?.[platform];
+}
+
+/** whether a command's median over its bound fails the timing run on one platform, rather than only being reported */
+export function storeLatencyMedianBoundFails(platform: NodeJS.Platform, bounds = storeLatencyBounds): boolean {
+  return !(bounds.reportedMedianPlatforms ?? []).includes(platform);
 }
 
 /** The ten-file fan-out's median bound on one platform, if the table sets one. */

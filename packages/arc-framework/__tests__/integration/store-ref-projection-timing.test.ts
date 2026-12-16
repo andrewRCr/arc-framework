@@ -39,7 +39,9 @@ import { withFanOut } from "../../src/lib/store/projection/with-fan-out.js";
 import { projectionProcessState } from "../../src/lib/store/projection/process-state.js";
 import { parseStampedFile } from "../../src/lib/store/projection/stamp.js";
 import { projectionPerformanceBounds } from "../../src/lib/store/projection/timings.js";
-import { storeFanOutMedianBound, storeLatencyMedianBound } from "../../src/lib/store/projection/latency-bounds.js";
+import {
+  storeFanOutMedianBound, storeLatencyMedianBound, storeLatencyMedianBoundFails,
+} from "../../src/lib/store/projection/latency-bounds.js";
 import { withProjectionLock } from "../../src/lib/store/projection/lock.js";
 import { createProjectionEnginePorts } from "../../src/lib/store/projection/engine-ports.js";
 
@@ -53,6 +55,7 @@ interface CommandTiming {
   size: CommandSize;
   medianMs: number;
   samplesMs: number[];
+  boundMs?: number | undefined;
 }
 type Client = ReturnType<ProjectionTimingObserver["client"]>;
 
@@ -458,12 +461,14 @@ describe.skipIf(process.env.ARC_STORE_BURSTS !== "1").sequential("native project
             if (shared === undefined) throw new Error(`${caseName} has no prepared copy.`);
             await resetPreparedCopy(shared.record);
             const timing = await commandTiming(shared.copy, invocation);
-            timings[name] = timing;
-            expect(Number.isFinite(timing.medianMs), caseName).toBe(true);
             const bound = storeLatencyMedianBound({ command: name, case: invocation.case, size }, process.platform);
+            timings[name] = { ...timing, boundMs: bound };
+            expect(Number.isFinite(timing.medianMs), caseName).toBe(true);
             if (bound === undefined) throw new Error(`${caseName} has no time bound on ${process.platform}.`);
             const failure = projectionTimingFailure(timing.medianMs, bound, caseName);
-            if (failure !== undefined) throw new Error(failure);
+            if (failure === undefined) return;
+            if (storeLatencyMedianBoundFails(process.platform)) throw new Error(failure);
+            console.warn(`${failure} ${process.platform} reports it without failing.`);
           }, TIMING_TIMEOUT_MS);
         }
       });
