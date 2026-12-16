@@ -2588,20 +2588,21 @@ run, within or just above the fresh-copy runs' range.
 
 Medians at 2,000 units on hosted macOS, in ms:
 
-| Run                        | Copy   | Handoff | Project | Inbox active | Session init |
-| -------------------------- | ------ | ------: | ------: | -----------: | -----------: |
-| `49538292999`, the bounds' | fresh  |   2,254 |   2,314 |          662 |        9,285 |
-| `49581026776`, attempt 1   | fresh  |   2,889 |   3,046 |          631 |        9,943 |
-| `49581026776`, attempt 2   | fresh  |   2,140 |   2,204 |          465 |        6,949 |
-| `49676086518`, attempt 1   | shared |   3,472 |   3,938 |          811 |       11,456 |
-| `49676086518`, attempt 2   | shared |   3,285 |   3,404 |          854 |       11,658 |
-| `49676086518`, attempt 3   | shared |   3,660 |   3,194 |          938 |       11,532 |
-| Bound                      |        |   3,006 |   3,086 |          884 |       12,270 |
+| Run                        | Copy   | Handoff | Project | Inbox active | Status at session init |
+| -------------------------- | ------ | ------: | ------: | -----------: | ---------------------: |
+| `49538292999`, the bounds' | fresh  |   2,254 |   2,314 |          662 |                  9,285 |
+| `49581026776`, attempt 1   | fresh  |   2,889 |   3,046 |          631 |                  9,943 |
+| `49581026776`, attempt 2   | fresh  |   2,140 |   2,204 |          465 |                  6,949 |
+| `49676086518`, attempt 1   | shared |   3,472 |   3,938 |          811 |                 11,456 |
+| `49676086518`, attempt 2   | shared |   3,285 |   3,404 |          854 |                 11,658 |
+| `49676086518`, attempt 3   | shared |   3,660 |   3,194 |          938 |                 11,532 |
+| Bound                      |        |   3,006 |   3,086 |          884 |                 12,380 |
 
 - At 2,000 units the three shared-copy attempts ran handoff, project, the active inbox and `arc status --session-init`
-  slower than all three fresh-copy attempts, while the third attempt matched them at 200 units. The hosted presence
-  probe covered 200 units only. `49581026776`'s first attempt, on fresh copies, also ran three 2,000-unit commands about
-  1.3 to 1.5 times the bounds' run, so the split leans toward the shared copy at 2,000 units without showing it.
+  slower than all three fresh-copy attempts, while the third attempt matched them at 200 units. Every fresh-copy run
+  came before every shared-copy one, and the hosted presence probe covered 200 units only. `49581026776`'s first
+  attempt, on fresh copies, also ran three 2,000-unit commands about 1.3 to 1.5 times the bounds' run, so the split
+  leans toward the shared copy at 2,000 units without showing it.
 
 ### Hosted macOS: a fresh copy against the shared one (2026-12-16)
 
@@ -2656,8 +2657,8 @@ rounds 1 to 4, in ms:
 - `arc inbox personal` ran 418 to 551 ms without a shared copy, 419 to 484 with one present and 428 to 493 after a
   reset.
 - Every condition came in under the 918 ms bound, which 6.6's attempts missed at 1,107 and 1,032 ms on the same image.
-  Neither the shared copy nor its reset accounts for the misses. Hosted macOS runs `arc` commands up to about twice as
-  slowly on some runners as on others, while the fixture's build and the fresh-copy evidence cases run at like
+  Neither the shared copy nor its reset accounts for the 200-unit misses. Hosted macOS runs `arc` commands up to about
+  twice as slowly on some runners as on others, while the fixture's build and the fresh-copy evidence cases run at like
   speeds on both, so those cases do not show which runner a run drew.
 
 ### 6.R2's shared copies (2026-12-15)
