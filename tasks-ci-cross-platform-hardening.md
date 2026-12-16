@@ -133,20 +133,20 @@ first list, and read a branch whole-suite run end to end.
 _Exit criterion:_ A whole-suite pair run dispatched at the branch head uploads a record from every Windows and macOS
 shard, and its check job reads them against the first list and posts the summary.
 
-### `[ ]` **3.1 Run the check after the shards in both workflows — D9**
+### `[x]` **3.1 Run the check after the shards in both workflows — D9**
 
 - _Goal:_ Every `full-portability.yml` run, and every `ci.yml` run with `run_full_portability_pair` and without
   `portability_timing_only`, ends in a check job that reads its own run, and the workflow contract tests pin it.
 
-    - `[ ]` **3.1.a Carry the record in the shard action**
+    - `[x]` **3.1.a Carry the record in the shard action**
         - The test step writes `full-portability-record.json` through an absolute `ARC_PORTABILITY_RECORD` and
           continues on error; the upload's `path` lists the report and the record, so the archive holds both.
 
-    - `[ ]` **3.1.b Add the check job to `full-portability.yml`**
+    - `[x]` **3.1.b Add the check job to `full-portability.yml`**
         - `check-full-portability` needs the shard matrix, runs unless cancelled, and runs `portability:check` on
           `github.run_id` with read-only Actions and contents permissions; its setup mirrors `merge-test-durations`.
 
-    - `[ ]` **3.1.c Add the check job to `ci.yml`'s measurement path**
+    - `[x]` **3.1.c Add the check job to `ci.yml`'s measurement path**
         - The same job needs `measure-full-portability` under `!cancelled()` and that job's input condition, outside
           `ci_ok`. `review-gate-workflows.test.ts` pins both jobs, and `duration-layout-workflow.test.ts` the action.
 
