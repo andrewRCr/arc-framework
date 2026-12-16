@@ -4357,7 +4357,8 @@
   `leftOut` as "Open Errand <slug> holds this entry; resume it in its checkout", though the close just finished the
   Errand and archived the entry with it. The advice points to a resume that cannot happen, and the finished entry
   stays at the head of the queue until someone repairs it with `arc errand queue set`. Seen at the
-  `slug-reuse-admission` close on 2026-12-14 (`personal:14ea0441`).
+  `slug-reuse-admission` close on 2026-12-14 (`personal:14ea0441`), and again at the `rename-move-settlement` close
+  on 2026-12-16 (`personal:fbf4bdf4`).
 
 - _Approach:_ at close, drop every queue member the closing generation holds, in the close's own batch, and report it
   as finished with that Errand; compute the next offer from the state after the retirement. Starting points:
@@ -4924,7 +4925,8 @@
 
 - _Approach:_ (1) a reading that finds no marker at the selected checkout refuses the catch-up instead of proceeding;
   (2) name the forced move only while the destination is unregistered, and otherwise name the conflicting registration.
-  A real-Git test for each; the fix check's probes are the starting point.
+  A real-Git test for each; the fix check's probes are the starting point, kept with its report in
+  `~/dev/agents/arc-framework/runs/inbox/rename-replay-fail-closed-2026-12-16/`.
 
 - _Files:_ `packages/arc-framework/src/lib/work-unit/verbs/rename-store.ts` (`persistReplay`, `unlandedCatchUp`),
   `packages/arc-framework/src/commands/rename-store.ts` (`readCheckoutMove`).
