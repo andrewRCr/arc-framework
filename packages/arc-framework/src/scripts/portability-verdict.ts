@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { z } from "zod";
 import { KNOWN_FAILURES_FILE } from "../lib/portability-known-failures.js";
 import { isMainModule } from "../lib/main-module.mjs";
-import { indexReports, reportArtifact, type ReportArtifact, type ReportIndex } from "../lib/portability-verdict/reports.js";
+import { indexReports, reportArtifact, type Platform, type ReportArtifact, type ReportIndex } from "../lib/portability-verdict/reports.js";
 import { compareReports, failingCases, type Comparison, type Verdict, type VerdictRow } from "../lib/portability-verdict/verdicts.js";
 
 const usage = "Usage: npm run -s portability:verdict -- <run-id> [--json]";
@@ -37,6 +37,7 @@ type Run = z.infer<typeof apiRun>;
 type Job = z.infer<typeof apiJob> & { attempt: number };
 type Artifact = z.infer<typeof apiArtifact>;
 type Nightly = { id: string; head: string; conclusion: string };
+type NightlyArchive = ReportArtifact & Pick<Artifact, "expired">;
 
 /** Read GitHub run evidence and Git history from the checkout. */
 export interface PortabilityPort {
@@ -98,6 +99,22 @@ function readDispatch(port: PortabilityPort, id: string, artifacts: readonly Rep
   }
 }
 
+function missingLatestShardReports(
+  archives: readonly NightlyArchive[], downloaded: ReadonlyMap<string, string>,
+): ReadonlyMap<Platform, string> {
+  const latestAttempts = new Map<Platform, number>();
+  for (const { os, shard, attempt } of archives) {
+    if (shard !== "timing") latestAttempts.set(os, Math.max(latestAttempts.get(os) ?? 0, attempt));
+  }
+  const missing = new Map<Platform, string>();
+  for (const { os, shard, attempt, expired, name } of archives) {
+    if (shard !== "timing" && attempt === latestAttempts.get(os) && !expired && !downloaded.has(name)) {
+      missing.set(os, name);
+    }
+  }
+  return missing;
+}
+
 function readNightly(
   port: PortabilityPort, run: Nightly, mergeBase: string, branch: ReportIndex,
 ): NonNullable<Comparison["nightly"]> {
@@ -105,15 +122,17 @@ function readNightly(
     ...failingCases(branch).map(test => test.os),
     ...[...branch.fileFailures.values()].map(file => file.os),
   ]);
-  const artifacts = run.conclusion === "cancelled" || platforms.size === 0 ? [] : port.artifacts(run.id).flatMap(({ name, expired }) => {
+  const archives = run.conclusion === "cancelled" || platforms.size === 0 ? [] : port.artifacts(run.id).flatMap(({ name, expired }) => {
     const artifact = reportArtifact(name, "nightly");
-    return !expired && artifact !== undefined && platforms.has(artifact.os) ? [artifact] : [];
+    return artifact !== undefined && platforms.has(artifact.os) ? [{ ...artifact, expired }] : [];
   });
-  const reports = indexReports(artifacts, artifacts.length === 0 ? new Map() : port.download(run.id, artifacts));
+  const available = archives.filter(archive => !archive.expired);
+  const downloaded = available.length === 0 ? new Map<string, string>() : port.download(run.id, available, true);
   return {
     id: run.id,
     conclusion: run.conclusion,
-    reports,
+    reports: indexReports(available.filter(({ name }) => downloaded.has(name)), downloaded),
+    missingShardReports: missingLatestShardReports(archives, downloaded),
     ...(run.head === mergeBase ? {} : { changesSinceNightly: port.changedFiles(run.head, mergeBase) }),
   };
 }
