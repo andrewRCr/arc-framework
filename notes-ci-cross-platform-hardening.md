@@ -261,14 +261,15 @@ The full task audit at Phase 3's start (2026-12-16) read the code at `f5157122bb
 - **The shard action (Task 3.1.a).** Set `ARC_PORTABILITY_RECORD` to an absolute path under
   `${{ github.workspace }}/packages/arc-framework/`, as `ARC_TEST_DURATION_FILE` is, and list both files in the upload's
   `path`; `if-no-files-found: error` then fails only when neither file exists. Confirm that a composite action's step
-  takes `continue-on-error`, or keep the step's status in the shell. The contract test pins the upload's one-file `path`.
+  takes `continue-on-error`, or keep the step's status in the shell. The contract test pins the upload's one-file
+  `path`.
 - **The check job (Tasks 3.1.b and 3.1.c).** It can read its own run while that run is in progress. On 12-16, while
   attempt 2 of run `49667676003` still ran, the artifacts list showed `portability-files-report-macOS-1-2`, which that
   attempt had uploaded, and `gh run download --name` fetched it. `gatherPortability` waits only on the current attempt's
   shard jobs and skips the timing archives. Nothing in the review or integration path holds on a failed check outside
-  `ci-ok`: the hosted review reads only its provider's check run, by name and app. The job needs a checkout at the run's head, Node and `npm ci` for `tsx`, and `GH_TOKEN` from the job's token.
-  In `ci.yml`, a run whose `setup` failed skips the shards, and the check refuses it as not a whole-suite run: red, with
-  that message.
+  `ci-ok`: the hosted review reads only its provider's check run, by name and app. The job needs a checkout at the
+  run's head, Node and `npm ci` for `tsx`, and `GH_TOKEN` from the job's token. In `ci.yml`, a run whose `setup`
+  failed skips the shards, and the check refuses it as not a whole-suite run: red, with that message.
 - **The first list's inputs (Task 3.3).** The kept archives are no longer the latest three. On 12-16 the three latest
   complete nightlies were `49762407521` (`acc3be3ae0`), `49507402249` (`195b4a8c54`) and `49254464210` (`a7f9b839bd`),
   and one completes each morning, so Task 3.3.d's re-read will likely rebuild the selection. The record names a file
