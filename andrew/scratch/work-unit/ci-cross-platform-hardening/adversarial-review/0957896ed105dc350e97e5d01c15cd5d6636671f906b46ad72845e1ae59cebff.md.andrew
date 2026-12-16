@@ -1,0 +1,135 @@
+findings:
+  - title: "A removal row can outlive the evidence that made it eligible"
+    severity: major
+    locus: "Settled spec § 2 An entry leaves, § 4 Earlier nightlies and § 8 Keeping it green. Settled notes § Reading a hosted run. Round 1 findings 1 and 4."
+    evidence: >-
+      Spec lines 579–584 use the latest scheduled nightly's removal rows. Notes lines 169–173 direct the remover
+      to reread that run by ID and repeat on movement of its attempt. A predecessor can be rerun after the hosted
+      summary is posted while the latest run and its attempt stay the same. The fake-port probe of
+      `gatherPortability` returned attempt 1 for the latest run while an explicit predecessor read returned
+      attempt 2 (`packages/arc-framework/src/lib/portability-check/gather.ts:94–107` and
+      `packages/arc-framework/src/scripts/portability-verdict.ts:18–26`). Section 2 also promises red until
+      removal or recurrence, while § 4 withholds cleanup when a run in the window was rerun or history is unreadable.
+    rationale: >-
+      An Errand can follow the hosted summary and its required reread and remove an entry on evidence that is
+      already disqualified. Apply the rolling eligibility rule at removal to the latest nightly and its evidence
+      runs. Stop and reread on observed movement, and state the remaining window after the final observations.
+    fails: "Closure, propagation and failure handling for an observable rerun."
+
+  - title: "The frozen green control still gives listed passes an unconditional green"
+    severity: major
+    locus: "Settled spec § 4 Proof and Success Criteria 2 and 8, and the corresponding task-list criteria. Round 1 finding 2."
+    evidence: >-
+      Criterion 8 and its task-list copy add the otherwise-green prerequisite. Spec lines 753–756 and task-list
+      lines 541–543 still say listed passes stay green without the short-window condition from spec lines 251–256.
+      The changed proof at spec lines 305–308 also places the non-scheduled control under an otherwise green
+      scheduled nightly. The focused `decidePortability` probe shows an entry marked passed on an ordinary red
+      when a shard is missing (`packages/arc-framework/src/lib/portability-check/rule.ts:104–121,183–201`).
+    rationale: >-
+      The acceptance text still permits a green expectation for the same listed pass that Criterion 8 requires to
+      produce a cleanup red. Tie the listed-pass control to an otherwise green run without qualifying cleanup.
+      Let the non-scheduled fixture start from its own ordinary green verdict.
+    fails: "Closure and propagation into acceptance."
+
+  - title: "The rerun analogy gives the ratchet and the verification Errand the same rule"
+    severity: minor
+    locus: "Settled spec § 4 Earlier nightlies and settled notes § A1 Settled within the amendment. Round 1 finding 3."
+    evidence: >-
+      Spec lines 207–209 and notes lines 318–320 say a rerun breaks the streak as it does for verification.
+      Spec lines 563–565 explicitly pass over a rerun and continue the verification sequence on the next night.
+      `gatherPortability` already surfaces `latestAttempt` (`packages/arc-framework/src/lib/portability-check/gather.ts:63–79`).
+    rationale: >-
+      For pass, pass, rerun, pass, the ratchet withholds cleanup while the verification Errand can count its
+      third pass. The individual rules are explicit. Correct the analogy in the spec and build guidance.
+    fails: "Propagation and accuracy of the single-attempt fix."
+
+  - title: "The summary acceptance can still omit which history read failed"
+    severity: major
+    locus: "Settled Task 3.R goal and 3.R.c, and spec Criterion 9 and its task-list copy. Round 1 finding 5."
+    evidence: >-
+      Spec § 4 lines 262–268 requires naming each unreadable predecessor or the failed listing. The goal at
+      task-list lines 231–233 still calls for a previous count, and the amended task and criteria only require a
+      reason. `checkout.nightlies` uses `listPages` before any download, so a listing failure can leave no
+      predecessor IDs. `downloadReports` receives one run ID at a time
+      (`packages/arc-framework/src/scripts/portability-verdict.ts:212–215,226–239,278–279`).
+    rationale: >-
+      A first line can give the nearer night's count and say history timed out without identifying that the
+      older read failed. It meets the task's wording and misses the spec's diagnostic. Carry the conditional
+      comparison and the predecessor or listing diagnostic into the goal and acceptance.
+    fails: "Closure and propagation of the history fallback."
+
+  - title: "The stated history limit gives the wrong delay and frequency for interrupted streaks"
+    severity: major
+    locus: "Settled spec Stated limits, lines 739–744. Round 1 finding 6."
+    evidence: >-
+      The stated loss is one extra night for each unavailable night in the window, and the stated frequency
+      includes the two nights after an unfinished nightly. Under § 4 lines 204–213, a rerun on the third
+      otherwise passing night blocks cleanup on that night and the next two. The earliest eligible night is the
+      third later single-attempt pass. `checkout.run` exposes status on each read, so an unfinished predecessor
+      can become readable on a later read of the same attempt
+      (`packages/arc-framework/src/scripts/portability-verdict.ts:18–26,267–274`).
+    rationale: >-
+      A rerun breaks the full three-night window. An unfinished run blocks evaluations while it remains
+      unfinished. The limit now identifies the potentially indefinite coverage of a recurring known error
+      and the route back. Its delay and frequency still conflate a persistent gap with a transient observation.
+    fails: "Closure of the stated limit's loss and frequency."
+
+  - title: "The landing task leaves the migration of marker-only test errors undefined"
+    severity: major
+    locus: "Settled spec § 7 text on the first list and Tasks 3.R.a, 3.5 and 5.7.b. Round 1 finding 7."
+    evidence: >-
+      The kept reports contain ten later marker occurrences across six per-file cases. In
+      `review-input/nightlies/49762407521/full-portability-report-Windows-9-1/full-portability-report.json`,
+      the case at `packages/arc-framework/portability-known-failures.json:590` has an ordinary assertion, a
+      marker with stack frames only, and later errors. Spec lines 518–520 route the missing payload to the
+      landing record. Task 5.7.b calls for migrating suite and later file errors and settling red errors.
+      The probe confirms that `recordTask` puts a test error behind a first time limit in `laterErrors` with
+      no red item (`packages/arc-framework/src/lib/portability-check/rule.ts:126–146`). The implicated follow
+      fixture registers prepared-copy cleanup through `onTestFinished`
+      (`packages/arc-framework/__tests__/helpers/store/follow.ts:37–41,88–103`), which gives the landing task a
+      teardown-limit inspection without defining which test errors to migrate.
+    rationale: >-
+      One engineer can leave test errors behind a first time limit out of the migration. Another can infer from
+      § 7 that a recovered error must be listed. Specify which marker cases to inspect at landing and which
+      current recorded errors qualify. The historical marker has no message to match, and `recordError` keeps
+      messages and causes without stack frames (`packages/arc-framework/src/lib/portability-record.ts:133–151`).
+    fails: "Propagation and completeness of the landing fallback."
+
+  - title: "The new cause guidance leaves a generic match in the ready-to-paste entry"
+    severity: major
+    locus: "Settled spec § 4 Summary, § 7 first-list text and Task 3.R.a. Round 1 finding 8."
+    evidence: >-
+      Spec lines 271–274 and Task 3.R.a require the first non-blank outer line as `text` even when a cause
+      carries distinguishing text. The existing fixture uses `wrapped error` with distinct cause lines
+      (`packages/arc-framework/__tests__/unit/lib/portability-check/rule.test.ts:293–310`). The
+      `decidePortability` probe gave green to two different causes under a `wrapped error` entry and gave
+      red to the unrelated failure using distinguishing cause text. `matches` searches literal substrings
+      (`packages/arc-framework/src/lib/portability-check/rule.ts:99–102`).
+    rationale: >-
+      The instruction helps a reader who edits the row. A reader who pastes the advertised ready-to-paste
+      row can excuse a different failure of the same case. Specify when the row requires editing and what
+      to do when the message and causes contain no distinguishing text.
+    fails: "Closure and propagation of distinguishing text into the paste path."
+
+withstood:
+  - >-
+    A single attempt removes the need to reconstruct assignments across reruns. The shard action reads a
+    duration snapshot that can change across attempts, and `lastShardAttempts` retains the latest execution
+    per shard. The amended history read selects scheduled `main` predecessors of any status separately
+    from the completed ancestral baseline used by `portabilityVerdict`.
+  - >-
+    The amended history read puts both predecessors' final metadata checks after the evidence downloads.
+    That closes the window in which the older predecessor changed during the nearer download. The optional
+    history read also keeps predecessor errors out of the ordinary verdict and leaves the branch measurement
+    path outside the ratchet.
+  - >-
+    The all-covered count uses `recordTask`'s distinct covered, red and time-limit outcomes. The probe
+    produced one covered and one red outcome for a partially covered case, and two covered outcomes with
+    different causes for a fully covered case. The latter counts once under its first error's cause.
+    Both the proof and acceptance now require removal rows on mixed reds as well as cleanup-only reds.
+  - >-
+    The text-cost script reproduces the 263, 24, 4 and 4 buckets, and the list's 1,124 rows span 204 files.
+    The notes identify the estimate's generic-prefix and time-limit shortcuts. Task 3.R.a carries the
+    mandatory-text change into the validator and paste fixtures.
+
+verdict: "Andrew, fold scope, independent runner at 8a9a4f9808. The single-attempt evidence, all-covered counts and mixed-red rows withstand the check. Closure remains incomplete in the removal handoff, acceptance, history fallback and text handling. No session files loaded."
