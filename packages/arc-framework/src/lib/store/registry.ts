@@ -107,6 +107,7 @@ export const KIND_MECHANISMS = {
   "review/evidence-root-selection": atRef("review/root-selection-<key>-<uid>.json", machine(unhomed)),
   "review/outcome": atRef("review/outcome-<key>-<uid>.json", { ...machine(unhomed), writerRule: "create-only" }),
   "review/decision": atRef("review/decision-<key>-<uid>.json", { ...machine(unhomed), writerRule: "create-only" }),
+  "review/launch": atRef("review/launch-<key>-<uid>.json", { ...machine(unhomed), writerRule: "create-only" }),
   "review/adversarial-pass": atRef("review/adversarial-pass-<key>-<uid>.json", { ...machine(unhomed), writerRule: "create-only" }),
   "project-registry/identity": atRef("identity.json", { ...machine(unhomed), writerRule: "create-only" }),
   "project-registry/counter": atRef("counters/<key>.json", { ...machine(unhomed), writerRule: "cas" }),

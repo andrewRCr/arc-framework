@@ -45,7 +45,7 @@ it.each(["malformed", "wrong-owner"])("rejects %s Candidate content returned by 
   if (fault === "malformed") {
     await expect(read).rejects.toMatchObject({ offBranch: true, refusal: { code: "record-malformed", class: "recoverable",
       reference: stored.reference, condition: expect.stringMatching(/^The stored review\/candidate record does not match its schema: /u),
-      remedy: { text: "Restore a valid version of the record, then retry." } } });
+      remedy: { text: "If a newer ARC build wrote this record, update this checkout's ARC CLI and retry. If the record is damaged, restore a valid version and retry." } } });
     raw.content = valid;
     await expect(readCandidateRecordVersioned("/unavailable", "example", options)).resolves.toEqual({ record: candidateFixture(),
       version: stored.version });
