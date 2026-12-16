@@ -31,3 +31,22 @@
   hosted runs. It is the fixed-budget-on-a-variable-runner problem this unit weighs for tier budgets.
 - _Captured during:_ `store-cross-call-sharing`, Task 6.6's segment dispatch.
 
+### `[ ]` **Carry the suspected hangs the timeout derivation flags to a session, beside stage-budget breaches**
+- _Shapes:_ `` the Purpose's "reach a session that acts on a breach" (`54b6b816`), beside the near-limit list (`ab78103a`) ``
+- _Created:_ `2026-12-16`
+- _Id:_ `4a51788b`
+
+- _Observation:_ `test-suite-contention-hardening`'s derivation flags a case as a suspected intermittent hang when it
+  ended at its case limit while its passing runs sit well inside that limit; its lifted-limit run adds cases unresolved
+  at the cap. Once `ci-cross-platform-hardening`'s verification Errand closes, each suspect becomes a personal § Errand
+  capture with a known-failures list entry, ranked by `project-manager.ARC` (that unit's spec § 9). Until a product
+  mechanism carries them, the session running the inbox drain (`primary.ARC` by default) runs the re-derivation script
+  and reads the nightly check at each drain for new suspects (Owner, 4:33 pm CT 2026-12-15 and 9:12 am CT 2026-12-16).
+  `54b6b816` carries stage-budget breaches and `ab78103a` the near-limit list of passing cases; a hang in a fast shard
+  whose passing samples sit well inside their limit triggers neither, so neither replaces that reader.
+- _Approach:_ carry the derivation's flagged suspects through the same surface as stage-budget breaches and the
+  near-limit list, as a ready item naming the case, its run IDs and its passing durations against its limit. The drain
+  reader's duty ends when this lands.
+- _Captured during:_ `test-suite-contention-hardening` draft-design, draft review loop 4's first pass (its F11),
+  2026-12-16.
+
