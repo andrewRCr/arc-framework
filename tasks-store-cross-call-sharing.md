@@ -783,7 +783,7 @@ pass their bounds on Linux, macOS and Windows.
 - _Goal:_ On macOS each command time case reports its median beside its bound without failing, while Linux and Windows
   still fail on a median over bound and the fan-out still fails on all three, and the latency record says so (A4).
 
-    - `[ ]` **6.R3.a Report instead of failing on macOS**
+    - `[x]` **6.R3.a Report instead of failing on macOS**
         - `storeLatencyBounds.reportedMedianPlatforms` names macOS alone, and `storeLatencyMedianBoundFails` answers
           whether a platform fails on a command's median over its bound. The timing file records each command's
           `boundMs` beside its median and on macOS logs a median over its bound instead of failing. The fan-out's
