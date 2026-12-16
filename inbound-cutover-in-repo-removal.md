@@ -212,3 +212,17 @@
   an accepted answer. No date is set.
 - _Captured during:_ project-manager.ARC's follow-through on that decision
 
+### `[ ]` **Remove the in-repo arm of session start's rename move offers, which never consults the derived roster**
+- _Created:_ `2026-12-16`
+- _Id:_ `155f833d`
+
+- _Observation:_ with the in-repo store, session start offers a pending rename move's actions for any branched
+  checkout with a pending marker, without the derived roster's ownership row, so two checkouts claiming one design unit,
+  or a marker changed after the roster read, still get a forced move offered. Reachable only through a test setting,
+  not in an installed project.
+
+- _Approach:_ delete the in-repo arm with the rest of the in-repo backend; the store arm's offer rule is decided in the
+  personal § Work Unit capture "Decide what evidence lets session start offer a forced worktree move".
+
+- _Captured during:_ the `rename-move-settlement` Errand, fix check 3's dispositions (Owner, 7:40 am CT 2026-12-16).
+
