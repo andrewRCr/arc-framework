@@ -1,0 +1,209 @@
+You are performing one fresh adversarial-review pass.
+
+Use only the context supplied in this prompt plus source files you inspect directly.
+Do not rely on the primary agent's intent, unstated assumptions, or prior session context.
+Personal files under `.arc/user/` and a meta's session context carry that context; read them only where this prompt
+names them.
+
+This checkout is a disposable read-only clone at commit 6cbd97ad8e. Write only under `review-probes/`. Some files were
+copied in because they are not tracked in Git; they are named below. Paths are relative to the clone's root.
+
+Rubric:
+
+Gate question: is the settled design in the draft ready to formalize into a spec?
+
+Apply each of these rubric methods (read each file):
+- `.arc/system/methods/assess-draft-readiness.md` — the divergence test: where would two competent engineers given this
+  draft build materially different things? Also its success-signal and ADR-disposition criteria.
+- `.arc/system/methods/assess-design-proportionality.md` — unsupported machinery, missed composition, disproportionate
+  rigor, speculative capability, adequacy regression.
+- `.arc/system/methods/design-audit.md` — efficacy (goal coverage, mechanism validity, load-bearing assumptions, failure
+  modes) and fit (optimality, system coherence, forward compatibility), at the draft audit point.
+- `.arc/system/methods/source-grounding.md` — every claim the draft makes about what shipped code, CI or tooling does
+  holds at source; rules and complete-list claims hold across everything they govern.
+
+The project's review bar, which binds this review and its grading:
+- (a) A wrong or incomplete claim about today's code is a material finding only where a decision would change if it
+  were corrected. Otherwise report it as a correction at `minor`, saying that no decision changes.
+- (b) Name each finding's underlying cause in its rationale, so findings sharing one cause can be counted once.
+- (c) Where a rule must hold across in-flight races or Git histories ARC cannot witness, the design should stop and
+  re-read (fail closed) rather than write an exact carry rule, and state each such stop's expected frequency and cost.
+  Where no observation ARC can make witnesses a window, and a re-read would have the same window, the design states it
+  as a limit, with its loss, its frequency and its route to closing; grade such a statement as a stated limit, checking
+  that those three are true.
+- Route-outs: each item the draft routes out (a cut, a split, a non-goal naming another unit) names a receiving unit,
+  and that unit's draft or inbound list holds it in scope, not as its own non-goal. Every cut, split, narrowing or
+  deferral states what the project loses and when it gets it back. A deferral reading "reopen when X" names who
+  measures X.
+
+Artifacts (paths — read them directly before forming any finding):
+- Under audit: `.arc/active/current/draft-test-suite-contention-hardening.md` (copied in). Its "Folded inbound entries"
+  subsections are verbatim copies of earlier capture entries, kept as evidence; audit the design against them.
+- Its meta: `.arc/active/current/meta-test-suite-contention-hardening.md` and its inbound list
+  `.arc/active/current/inbound-test-suite-contention-hardening.md` (copied in).
+- Receivers of this draft's route-outs and units it names as agreeing a dividing line, for the route-out check (copied
+  in):
+  - `.arc/backlog/planned/test-suite-health/` — the cohort record and three sibling units' drafts and metas, and the
+    inbound lists of the two that have one.
+  - `review-probes/neighbors/ci-cross-platform-hardening/` — that unit's current spec and inbound list.
+  - `review-probes/neighbors/store-cross-call-sharing/` — that unit's current spec and inbound list.
+  - arc-homelab, which the draft names for machine placement, is a separate repository outside this clone.
+- Measurement evidence behind the draft's numbers (copied in, under `review-probes/evidence/`):
+  - `timeout-residue-48270535003.md` and `.json` — the handover list of timed-out cases from nightly run 48270535003.
+  - `nights.py`, `stability.py`, `ratio.py` — the scripts that produced the five-night counts and ratios;
+    `results.txt` — their output; `cases.json.gz` — the per-case Windows records for the five nights they read
+    (keyed by run ID, then "file::full test name").
+  - `prior-art-research-2026-12-15.md` — the prior-art research on test time limits that the draft cites (a delegated,
+    sourced survey; its claims are its own and may be checked against their cited sources).
+
+Key files (not necessarily complete):
+- `packages/arc-framework/vitest.config.ts`
+- `packages/arc-framework/__tests__/helpers/call-limit.ts`, `run-script.ts`, `run-cli.ts`, `store-errand-fixture.ts`,
+  `vitest-controller-fixture.ts`, `heavy-first-sequencer.ts`, `store/ref-process.ts`, `store/suite-tools.ts` (all
+  under `packages/arc-framework/__tests__/helpers/`)
+- `packages/arc-framework/__tests__/e2e/anchored-sequence.e2e.test.ts`
+- `packages/arc-framework/__tests__/integration/store-ref-timing.test.ts`,
+  `packages/arc-framework/__tests__/integration/store-ref-projection-timing.test.ts`,
+  `packages/arc-framework/__tests__/helpers/store/projection-burst-fixture.ts`
+- `packages/arc-framework/__tests__/integration/duration-layout-workflow.test.ts`,
+  `packages/arc-framework/__tests__/integration/review-gate-workflows.test.ts`
+- `packages/arc-framework/src/lib/local-test-admission.ts`
+- `packages/arc-framework/src/lib/test-cost/`, `packages/arc-framework/src/lib/portability-verdict/`
+- `packages/arc-framework/src/lib/store/ref/sync-deadline.ts`
+- `packages/arc-framework/src/scripts/portability-verdict.ts`
+- `packages/arc-framework/__tests__/helpers/unit-setup.ts`, `packages/arc-framework/__tests__/helpers/temp-repo.ts`,
+  `packages/arc-framework/__tests__/e2e/helpers.ts`, `packages/arc-framework/__tests__/e2e/true-race.ts`,
+  `packages/arc-framework/__tests__/e2e/race-worker.ts`
+- `packages/arc-framework/__tests__/integration/ref-host-backend-evidence.test.ts`,
+  `packages/arc-framework/__tests__/integration/ref-host-race-evidence.test.ts`,
+  `packages/arc-framework/__tests__/integration/store-ref-host-lease-races.test.ts`, and under
+  `packages/arc-framework/__tests__/benchmarks/`: `ref-host-backend.ts`, `ref-host-lease-races.ts`,
+  `ref-host-transport.ts`, `ref-host-races.ts`, `ref-host-properties.ts`
+- `.github/workflows/ci.yml`, `.github/workflows/full-portability.yml`,
+  `.github/actions/full-portability-shard/action.yml`
+- `.arc/system/arc-checks.yml`
+- `node_modules/@vitest/runner/dist/` and `node_modules/vitest/` (the installed Vitest; if the clone lacks
+  `node_modules`, the host installation of the same versions as the clone's `package-lock.json` may be read)
+- `.arc/reference/strategies/arc/strategy-adr-methodology.md`, `.arc/reference/strategies/arc/strategy-quality-gates.md`,
+  `.arc/reference/strategies/project/strategy-testing-methodology.md`
+
+Orientation (paths — read them directly before forming any finding):
+- `.arc/reference/agent-briefs/AGENT-BRIEF.ARC.md`
+- `.arc/reference/agent-briefs/AGENT-BRIEF.PROJECT.md`
+
+Read the complete current artifact and its governing rubric before using prior
+findings. On later passes, re-attack repairs after that read while checking the
+entire artifact for new failures.
+
+Prior findings and fixes:
+This is pass one of a fresh review loop. Earlier loops reviewed earlier versions of this draft; the most recent ended
+after one pass, when four of its design questions were returned to shaping, and the draft has been reshaped since.
+That loop's findings follow as reported, labeled L3-F1 to L3-F21, as context only: they are not the search
+frontier, and a finding here need not relate to them. Its line numbers refer to the earlier version. Judge the current
+draft as it stands; whether an earlier finding still applies is for you to establish from the current text and source.
+
+- L3-F1 (critical): A case class does not set its per-test hook timers
+  Locus: Draft 180–203, 241–252 and 270–275
+  Rationale: The draft equates measured duration with the interval the timer enforces. A 65 s teardown still fails with a 120 s case class and 60 s hook timer. Specify which class reaches shared and explicit per-test hook timers during lifting and normal runs.
+- L3-F2 (critical): An abort notification does not finish child cleanup
+  Locus: Draft 135–141, 186–193 and 289–290
+  Rationale: Cancellation does not establish exit. A child can still hold a repository during teardown, and a late spawn can attach to another case. Define ownership through exit, how teardown waits or stops on cleanup failure, and the deliberate lingering-child exception. e2e/true-race.ts:97–106 already drains workers before removal.
+- L3-F3 (critical): The lifted run's JSON loses the timer identity required for hang routing
+  Locus: Draft 151–179, 241–253 and 304–307
+  Rationale: The design assumes a thrown error survives serialization. A helper can expire before the original case limit, outside the manual fallback. Specify how to use the sibling record or equivalent evidence for lifted and ordinary jobs, including timing jobs. Stop and reread ambiguous outcomes with expected frequency and cost.
+- L3-F4 (critical): Nightly JSON does not bind a measured case to its effective limit and editable declaration
+  Locus: Draft 96–103, 142–148, 209–218, 241–252 and 276–278
+  Rationale: File and title alone cannot identify a historical cutoff, repeated occurrence or moved declaration. This affects the near-limit fraction, timeout floor and rewrite target. Bind observations to effective limits and families at the measured head. Stop and reread changed or ambiguous definitions with expected frequency and cost.
+- L3-F5 (critical): The initial fit has no outcome for intentionally skipped or still unsized declarations
+  Locus: Draft 96–103, 135–141, 151–179, 209–215 and 241–252
+  Rationale: The first fit presupposes a usable sample even where the lift cannot produce one. An assertion failure or unresolved hang is expressly unsized, yet step 3 replaces today's values. Distinguish exclusions, setup failures and missing execution. Specify a first assignment and remeasurement rule for unsized cases and families.
+- L3-F6 (critical): Repeated timeouts can drive a normal class past the job limit
+  Locus: Draft 96–101, 107–109, 165–179 and 241–251
+  Rationale: The fit feeds the detector's own cutoff back as demand. At constant factors, a case that passes once and hangs once per window needs a higher class every time, possibly for its whole family. It never qualifies for the no-pass lift. Settle when to investigate, how listed hangs enter the fit and what happens when a normal limit cannot expire inside the job.
+- L3-F7 (critical): The acceptance streak can count a night that did not exercise the suite
+  Locus: Draft 241–253, 268–278 and folded 50c6764f
+  Rationale: Absence of a reported timeout can reflect missing execution. Define who checks normal-limit runs after landing, expected files and occurrences, legitimate skips, hook errors and evidence for each hang exception before the sibling enables counting. Stop and reread incomplete or ambiguous coverage with frequency and cost.
+- L3-F8 (major): Summing case limits leaves the recovery dispatch exposed to another lost report
+  Locus: Draft 151–160 and 165–175
+  Rationale: Adding body timers omits repeated fixture work and independent hook allowances. Even with reserves, a second cancellation or upload loss remains possible. Specify the budget for those costs, which completed observations survive, and the stop after a second inconclusive result with expected frequency and cost.
+- L3-F9 (major): An attempt change can invalidate both a fit and its proof window
+  Locus: Draft 142–145, 241–252 and 270–273
+  Rationale: The observation point is undefined. A rerun begun mid-read can mix original and replacement shards or change which nights count. Keep the chosen rerun exclusion, define derivation attempt selection and distinct nights, and reread changed attempts before using the window. State frequency, cost and any remaining unobservable window.
+- L3-F10 (major): The first Linux baseline has no specified pre-merge run and misses the timing jobs
+  Locus: Draft 69–71, 90–99, 135–141 and 231–252
+  Rationale: The build assumes the future nightly population already exists. A selective lift cannot supply ordinary Linux denominators for already passing files. Specify the first comparable branch measurement and how to size timing cases until their Linux job exists. Preserve that job's separate verdict when it lands.
+- L3-F11 (major): Changing the common factor can lower a protected limit without lowering its class
+  Locus: Draft 90–113, 120–125, 209–215 and 241–251
+  Rationale: Applying the history safeguard before multiplication can erase an evidenced increase. Decide whether to protect effective limits or accept that loss, which platforms must supply lowering evidence, and how shared declarations respond.
+- L3-F12 (major): Recorded nights alone cannot reproduce the reviewed assignments
+  Locus: Draft 120–125, 135–145, 161–162, 209–215 and 277–278
+  Rationale: The script updates prior state. With identical short histories, two starting classes can both have to stand. Replaying against the result can silently preserve a wrong class. Name the starting revision, settings, ordinary and lifted evidence, treatment of overrides and period for which reproduction is promised.
+- L3-F13 (major): Helper and hook class choices cannot be replayed from case samples
+  Locus: Draft 135–145, 194–203, 209–218 and 277–278
+  Rationale: The numerical fit covers cases only. Engineers can choose different ordered pairs or retain different explicit guards. Specify which choices are reviewed inputs carried forward, which follow an enclosing class, and how replay validates their ordering.
+- L3-F14 (major): The lint rule's reach is narrower than the promised inventory
+  Locus: Draft 180–185, 204–218 and 274–275
+  Rationale: Rejecting numeric arguments still admits arbitrary aliases and expressions, and ordinary lint never parses the config or the generated code as test declarations. Define the governed syntax and fixture boundary, treatment of indirect values and how the gate reaches defaults. State any narrowing's loss and recovery.
+- L3-F15 (major): The inherited-default test cannot keep its checked value under platform scaling
+  Locus: Draft 102–103, 180–185, 204–208 and 274–275
+  Rationale: The exception assumes an explicit literal at the declaration. Scaling the default breaks the first assertion, while pinning that case to a literal removes inheritance coverage. Specify how to check the resolved default in ordinary and lifted execution while preserving the override checks.
+- L3-F16 (major): The no-pass filter spends diagnostic jobs on permanent exclusions
+  Locus: Draft 151–160 and 241–249
+  Rationale: Selecting whole files before inspecting exclusions adds substantial work. At 900 s per lifted conformance case, at most nine fit a 150-minute job with setup. Those 545 cases alone would take at least 61 jobs under the proposed sum. Target actual timeouts, blocked setups and genuinely unknown cases after inspecting exclusions. This illustrates the supplied window, not a forecast.
+- L3-F17 (major): The lift can reclaim cases reserved for the platform fixes
+  Locus: Draft 22–26, 151–179 and 611–630
+  Rationale: The sibling's merge does not establish completion of each repair. The no-pass filter can admit retained cases before the promised handoff. A lifted pass could size a broken path. Specify how current entries and post-fix evidence govern eligibility. Reread changed ownership before routing, with frequency and cost.
+- L3-F18 (major): The store ranking omits slow families that consistently pass
+  Locus: Draft 151–155, 259–264 and folded 913378b3 at 590–601
+  Rationale: A sample selected by failures cannot rank total cost, and splitting jobs changes worker load. Rank comparable full nightly observations, supplement missing durations explicitly and keep the focused profile to separate setup and behavior cost.
+- L3-F19 (major): Two placement cuts identify queue order without a receiving unit
+  Locus: Draft 656 and 681–696
+  Rationale: Relative priority leaves the destination unclear. Name the receiving records for those halves and their in-scope commitment. External acceptance is unverified. There is no evidence of rejection.
+- L3-F20 (minor): The statistical claims exceed their measured populations
+  Locus: Draft 22–26, 38–54 and 219–223
+  Rationale: The summaries drop counting filters and mix inconsistent sources. Qualify the populations, reconcile the transition and describe association without inferring the effect of concurrent runs. The split lift at 153–159 also contradicts the claim that every sample uses the current shard layout. No decision changes.
+- L3-F21 (minor): Several source attributions need narrower wording
+  Locus: Draft 113–119, 200–203, 237–240 and 652–653
+  Rationale: The draft generalizes a survey and a successful event path, and cites an earlier routing state. Limit the claim to surveyed sources, name the reporting actors, qualify hook-end delivery and cite the receiving spec for cleanup. No decision changes.
+
+Authored partition:
+None. No authored partition applies to this call.
+
+Aggregate evidence:
+None. This is not an authored-partition aggregate call.
+
+Partition map:
+None. No partition map applies to this call.
+
+Attack the artifact against the rubric. Try to break it. Do not manufacture findings:
+if the artifact holds up, say that plainly and specifically.
+
+`withstood` records decision-relevant attention without a finding. It does not mean the
+artifact is correct, complete, or cleared. Include it only where the absence of a finding
+is informative; do not enumerate every touched region.
+
+Do not edit the target, assign dispositions, close conversations, or attest the result.
+Do not decide loop state, continuation, or authorization.
+
+Return exactly this report shape, as Markdown containing one YAML block:
+
+```yaml
+findings:
+  - title:      # one line
+    severity:   # critical | major | minor
+    locus:      # the specific passage, file, symbol, or diff region at issue
+    evidence:   # paths + source-grounded observations
+    rationale:  # why it breaks, or what two competent engineers would build differently; name the underlying cause
+    fails:      # supplied rubric item it fails, in the review's terms; none with its reason
+
+withstood:
+  - # decision-relevant claim or region examined with no finding to report
+
+verdict:        # one line keyed to the gate question
+```
+
+For each finding, include source-grounded evidence. The primary will verify every
+finding against source before acting on it.
+
+Do the work yourself; do not delegate it and do not consult an advisor. Write the report early to the path you were
+given and keep it current, so a stopped run still leaves findings. Write only under `review-probes/` and the report.
