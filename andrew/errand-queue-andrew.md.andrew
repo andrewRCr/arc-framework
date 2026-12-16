@@ -42,11 +42,6 @@
 - _Rank:_ `aI`
 - _Id:_ `dce8b4db`
 
-### **Remove a laid work item's folder when the projection retires its last file**
-- _Inbox:_ `personal`
-- _Rank:_ `aJ`
-- _Id:_ `ac713620`
-
 ### **Drop a queued entry the closing Errand finished instead of reporting it held**
 - _Inbox:_ `personal`
 - _Rank:_ `aK`
