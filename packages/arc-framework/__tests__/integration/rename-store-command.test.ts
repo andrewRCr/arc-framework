@@ -158,16 +158,50 @@ it.each([
 
   // A replay before the move lands leaves the move pending for the follow-up to finish.
   expect(await runRenameCommand(command, { sourceSlug: "source", targetSlug: "target" })).toMatchObject({ status: "renamed" });
+  const request = { checkoutPath: f.checkout, sourceSlug: "source", targetSlug: "target" };
+  expect(await storeRenameAdapters(command).pendingCheckoutMove?.(request)).toEqual({ from: f.checkout, to: f.target });
   expect(await readWorktreeMarker(f.checkout)).toMatchObject({ kind: "present", marker: { renameMovePending: pending } });
 
   // A Git shell alias executes the displayed command through Git's shell on every platform.
   await f.exec("git", ["-c", `alias.finish-rename=!${moveCommand}`, "finish-rename"]);
   const moved = { ...f.command, cwd: f.target, io: { ...f.command.io, exec: makeGitExec(f.target) } };
+  expect(await storeRenameAdapters(moved).pendingCheckoutMove?.({ ...request, checkoutPath: f.target })).toBeNull();
   expect(await runRenameCommand(moved, { sourceSlug: "source", targetSlug: "target" })).toMatchObject({ status: "renamed" });
   const settled = await readWorktreeMarker(f.target);
   expect(settled).toMatchObject({ kind: "present", marker: { wuName: "target", createdFor: { name: "target" } } });
   expect(settled.kind === "present" ? settled.marker.renameMovePending : "absent").toBeUndefined();
 });
+
+it("refuses a replay's branch catch-up until the recorded move lands, then settles the move and catches up", async () => {
+  const f = await fixture(true);
+  roots.push(f.checkout, f.target);
+  // the checkout holds a linked branch other than the work branch the rename selects, so a replay has a catch-up due
+  await f.exec("git", ["switch", "-c", "chore/source"], { cwd: f.checkout });
+  lifecycleSuccess(await f.store.write({ action: "put", reference: f.primary.reference, expected: f.primary.version,
+    content: f.primary.content, placement: { kind: "active" }, provenance: { verb: "link", lifecycleAction: "link" },
+    links: { branches: [{ repository: "repo", ref: "chore/source", linkedAs: "created", excluded: [] },
+      { repository: "repo", ref: "feat/source", linkedAs: "created", excluded: [] }] } }));
+  const commandAt = (cwd: string) => ({ ...f.command, cwd, io: { ...f.command.io, exec: makeGitExec(cwd) } });
+  const params = { sourceSlug: "source", targetSlug: "target" };
+  expect(await runRenameCommand(commandAt(f.checkout), params)).toMatchObject({ status: "renamed" });
+  const recorded = await readWorktreeMarker(f.checkout);
+  expect(recorded).toMatchObject({ kind: "present", marker: { renameMovePending: { branch: "chore/source", to: f.target } } });
+  const history = lifecycleSuccess(await f.store.history({ reference: f.primary.reference }));
+  const held = async (checkout: string) => (await f.exec("git", ["symbolic-ref", "--short", "HEAD"], { cwd: checkout })).stdout.trim();
+
+  expect(await runRenameCommand(commandAt(f.checkout), params)).toMatchObject({ status: "rejected",
+    reason: expect.stringContaining("has not landed") });
+  expect(await held(f.checkout)).toBe("chore/source");
+  expect(await readWorktreeMarker(f.checkout)).toEqual(recorded);
+  expect(lifecycleSuccess(await f.store.history({ reference: f.primary.reference }))).toEqual(history);
+
+  await f.exec("git", ["worktree", "move", "-f", "-f", f.checkout, f.target]);
+  expect(await runRenameCommand(commandAt(f.target), params)).toMatchObject({ status: "renamed" });
+  expect(await held(f.target)).toBe("chore/target");
+  const settled = await readWorktreeMarker(f.target);
+  expect(settled).toMatchObject({ kind: "present", marker: { wuName: "target" } });
+  expect(settled).not.toHaveProperty("marker.renameMovePending");
+}, 30_000);
 
 it.each(["inside", "outside"])("settles a landed move from %s when the repo name contains the former slug", async (replayFrom) => {
   const f = await fixture(true);

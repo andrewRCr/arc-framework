@@ -23,6 +23,7 @@ import { observeRenameFormerName } from "../../store/rename-reference-resolution
 import type { RunRenameResult, RenameCheckoutReport, RenameSubjectShape } from "./rename.js";
 import { emptyRenameReport, type RenameReport, type RenameKeptBranch } from "../rename-report.js";
 import { runCohortRename } from "../../store/cohort-rename.js";
+import { quoteShellArgument } from "../../release/commit-message-retry.js";
 /** A checkout rename retains its exact inverse until the record batch lands. */
 export interface StoreRenameCheckoutReceipt { report: RenameCheckoutReport; rollback: () => Promise<void>; repositoryCwd?: string; shape?: "spawned" | "in-place" }
 /** Physical checkout rename coordinates are marker-selected, independent of Branch. */
@@ -33,6 +34,8 @@ export interface StoreRenameContext {
   renameCheckout?: (request: StoreRenameCheckoutRequest, onPrepared?: (receipt: StoreRenameCheckoutReceipt) => void) => Promise<StoreRenameCheckoutReceipt>;
   /** Clear the checkout's pending move once that move has landed, or report that none applies. */
   settleCheckoutMove?: (request: StoreRenameCheckoutRequest) => Promise<StoreRenameCheckoutReceipt | null>;
+  /** this rename's recorded checkout move while it has not landed, or `null` when none is outstanding */
+  pendingCheckoutMove?: (request: StoreRenameCheckoutRequest) => Promise<{ from: string; to: string } | null>;
   onPreparedAdvisories?: (advisories: readonly string[]) => Promise<void>;
   /** Where a history pull's notices are written; standard error by default. */
   writeNotice?: (line: string) => void;
@@ -137,6 +140,8 @@ interface RenameRuntime { cwd: string; checkout?: StoreRenameCheckoutReceipt; re
 async function persistRename(ctx: StoreRenameContext, subject: StoreRenameSubject, target: string, holder: string | null,
   branch: BranchRename | undefined, state: RenameRuntime): Promise<Extract<RunRenameResult, { status: "rejected" }> | undefined> {
   if (subject.resuming) {
+    const unlanded = await refuseUnlandedCatchUp(ctx, subject, target, holder, branch);
+    if (unlanded !== undefined) return unlanded;
     const settlement = holder === null ? [] : [settlementStep(ctx, subject, target, holder, state)];
     if (branch?.catchUp) return persistCatchUp(ctx, subject, branch, state, settlement);
     if (holder !== null) await settleCheckoutMove(ctx, subject, target, holder, state);
@@ -156,6 +161,19 @@ async function persistRename(ctx: StoreRenameContext, subject: StoreRenameSubjec
   state.recordBatch = "applied";
   state.report = prepared.result.report;
   return undefined;
+}
+/** a replay never catches up the branch a recorded move names before that move lands: the move's settlement checks
+ * that branch, so the replay refuses, changing nothing, until the checkout has moved */
+async function refuseUnlandedCatchUp(ctx: StoreRenameContext, subject: StoreRenameSubject, target: string, holder: string | null,
+  branch: BranchRename | undefined): Promise<Extract<RunRenameResult, { status: "rejected" }> | undefined> {
+  if (branch?.catchUp !== true || holder === null) return undefined;
+  const move = await ctx.pendingCheckoutMove?.({ checkoutPath: holder, sourceSlug: subject.originName, targetSlug: target });
+  if (move === null || move === undefined) return undefined;
+  return { status: "rejected",
+    reason: `The checkout's recorded move to ${quoteShellArgument(move.to)} has not landed, and renaming its branch first `
+      + "would leave that move unable to settle.",
+    remedy: { text: `From outside the checkout, run git worktree move -f -f ${quoteShellArgument(move.from)} `
+      + `${quoteShellArgument(move.to)}, then run arc rename ${quoteShellArgument(subject.operand)} ${quoteShellArgument(target)} again.` } };
 }
 /** settling a landed move is the first step of a replay's catch-up, taken while the checkout still holds the recorded
  * branch, so the catch-up never renames the branch the settlement checks and a refused write rolls both back */

@@ -73,7 +73,6 @@ import {
 } from "./lifecycle-residue-sweep.js";
 import { locusWorkUnitAtPath } from "./locus-classification.js";
 import { readRenameMoveCheckoutState } from "../work-unit/rename-move-checkout.js";
-import { digestBytes } from "../kernel/index.js";
 import {
   projectCleanupRemoteEvidence,
   type CleanupBaseEvidence,
@@ -331,11 +330,11 @@ export async function runStaleWorktreeSweep(
     if (foreignTeamMarker(options, marker)) continue;
     if (branched) branchedMarkers.set(entry.path, marker);
   }
-  const storeBacked = usesOffBranchState(options.store);
+  const offered = new Set(cleanupTopology.filter((entry) => options.store?.capabilities.stateOffBranch
+    || (!entry.detached && entry.branch !== null)).map((entry) => entry.path));
   const renameMoves = await pendingRenameMoves({
-    topology: scan.worktrees, markersRead, readMarker, exec, storeBacked,
-    foreign: (marker) => foreignTeamMarker(options, marker),
-    eligible: (entry, marker) => !storeBacked || authorityBindsMarker(derivedRoster, entry.path, marker),
+    topology: scan.worktrees, markersRead, readMarker, exec, storeBacked: usesOffBranchState(options.store),
+    foreign: (marker) => foreignTeamMarker(options, marker), offered: (entry) => offered.has(entry.path),
   });
   const retirementSweep = await runLandedRetirementSweep({
     store: options.store, projectId: options.projectId,
@@ -394,22 +393,8 @@ function foreignTeamMarker(options: RunStaleWorktreeSweepOptions, marker: Worktr
     && marker.marker.spawningIdentity !== options.identity;
 }
 
-/** on the store, a recorded move is offered only where the checkout's one derived row names the marker's own design
- * unit, was derived from the marker generation the listing read, and has no diagnostic but the expected topology
- * mismatch; anywhere else its ownership is unresolved, which session start already warns about */
-function authorityBindsMarker(rows: readonly DerivedCheckoutRow[], path: string,
-  marker: WorktreeMarkerReadResult & { bytes?: Buffer }): boolean {
-  const matches = rows.filter((row) => row.checkout.path === path), row = matches[0];
-  if (matches.length !== 1 || row === undefined || marker.kind !== "present" || marker.bytes === undefined) return false;
-  const owner = marker.marker.createdFor, subject = row.subject;
-  return (row.kind === "work-unit" || row.kind === "unresolved-checkout")
-    && subject?.kind === "work-unit" && owner?.kind === "work-unit" && subject.uid !== undefined && subject.uid === owner.uid
-    && row.markerGeneration === digestBytes(marker.bytes)
-    && row.diagnostics.every((diagnostic) => diagnostic.code === "topology-mismatch");
-}
-
-/** every pending rename move on a registered checkout whose authority binds its marker, whether or not cleanup selects
- * the checkout: a move is listed from its marker and topology, and its settlement checks the marker's exact generation */
+/** every pending rename move on a registered checkout: its actions where cleanup selects the checkout, and elsewhere
+ * only the repair for a checkout that no longer holds its recorded branch or commit */
 async function pendingRenameMoves(context: {
   topology: readonly RegisteredWorktree[];
   markersRead: ReadonlyMap<string, WorktreeMarkerReadResult & { bytes?: Buffer }>;
@@ -417,18 +402,17 @@ async function pendingRenameMoves(context: {
   exec: GitExec;
   storeBacked: boolean;
   foreign: (marker: WorktreeMarkerReadResult) => boolean;
-  eligible: (entry: RegisteredWorktree, marker: WorktreeMarkerReadResult & { bytes?: Buffer }) => boolean;
+  offered: (entry: RegisteredWorktree) => boolean;
 }): Promise<RenameMoveResidue[]> {
   const moves: RenameMoveResidue[] = [];
   for (const entry of context.topology) {
     // an unreadable marker is warned about where cleanup reads or selects its checkout
     const marker = context.markersRead.get(entry.path) ?? await context.readMarker(entry.path).catch(() => null);
     const pending = marker?.kind === "present" ? marker.marker.renameMovePending : undefined;
-    // session start already warns about a checkout whose ownership it cannot establish, and offers nothing there
-    if (marker === null || pending === undefined || context.foreign(marker) || !context.eligible(entry, marker)) continue;
+    if (marker === null || pending === undefined || context.foreign(marker)) continue;
     const projected = projectRenameMoveRemedy(entry, marker, context.topology, context.storeBacked,
       await readRenameMoveCheckoutState(context.exec, pending, entry));
-    if (projected !== null) moves.push(projected);
+    if (projected !== null && (context.offered(entry) || projected.actions.length === 0)) moves.push(projected);
   }
   return moves;
 }

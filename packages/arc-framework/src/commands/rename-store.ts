@@ -62,24 +62,30 @@ function settlementRefused(condition: string): Extract<RunRenameResult, { status
  * @param command - Resolved repository, identity, and production I/O.
  * @returns Before-batch checkout adapter.
  */
-export function storeRenameAdapters(command: RenameCheckoutCommand): Pick<StoreRenameContext, "renameCheckout" | "settleCheckoutMove"> {
+export function storeRenameAdapters(command: RenameCheckoutCommand):
+  Pick<StoreRenameContext, "renameCheckout" | "settleCheckoutMove" | "pendingCheckoutMove"> {
   const store = command.store ?? createStore(createDefaultStorePorts({ checkoutRoot: command.cwd, exec: command.io.exec }));
   const projectionRemovalSlots = createProjectionRemovalSlots({ store, identity: command.identity });
   return {
     renameCheckout: (request, onPrepared) => renameCheckout({ ...command, store }, projectionRemovalSlots, request, onPrepared),
     settleCheckoutMove: async (request) => {
-      const landed = await landedMove(request);
-      return landed === null ? null : renameCheckout({ ...command, store }, projectionRemovalSlots, request, undefined, landed);
+      const move = await recordedMove(request);
+      return move?.landed === true ? renameCheckout({ ...command, store }, projectionRemovalSlots, request, undefined, move.generation) : null;
+    },
+    pendingCheckoutMove: async (request) => {
+      const move = await recordedMove(request);
+      return move === null || move.landed ? null : { from: move.pending.from, to: move.pending.to };
     },
   };
 }
-/** A deferred move of this rename has landed once its checkout is registered at the recorded destination. */
-async function landedMove(request: StoreRenameCheckoutRequest): Promise<PresentMarkerGeneration | null> {
+/** this rename's deferred move, which has landed once its checkout is registered at the recorded destination */
+async function recordedMove(request: StoreRenameCheckoutRequest):
+  Promise<{ generation: PresentMarkerGeneration; pending: WorktreeRenameMovePending; landed: boolean } | null> {
   const generation = await readWorktreeMarkerGeneration(request.checkoutPath);
   if (generation.kind !== "present") return null;
   const pending = generation.marker.renameMovePending;
-  return pending !== undefined && pending.newSlug === request.targetSlug && resolve(pending.to) === resolve(request.checkoutPath)
-    ? generation : null;
+  if (pending === undefined || pending.newSlug !== request.targetSlug) return null;
+  return { generation, pending, landed: resolve(pending.to) === resolve(request.checkoutPath) };
 }
 async function renameCheckout(command: RenameCheckoutCommand, projectionRemovalSlots: ProjectionRemovalSlots, request: StoreRenameCheckoutRequest,
   onPrepared?: (receipt: StoreRenameCheckoutReceipt) => void, landed?: PresentMarkerGeneration): Promise<StoreRenameCheckoutReceipt> {

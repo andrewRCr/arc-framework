@@ -1450,10 +1450,7 @@ describe("session-init E2E — deferred rename move advisory", () => {
   it("emits exact outside-worktree argv at the primary checkout only while stamped registration facts match", async () => {
     const from = join(worktreeParent, "project.old-name");
     const to = join(worktreeParent, "project.new-name");
-    // the design unit's record names the checkout's marker, so session start has the authority to offer the move
-    const { meta } = await seedWorkUnit(repo, "new-name", { identity: "test-user", branch: "plan/new-name",
-      meta: { state: "Planning", owner: "test-user", branch: "plan/new-name", currentWorkflow: "draft-design" } });
-    const subject = seededWorkUnitSubject(meta), uid = subject.uid;
+    const uid = "b3e32460-574e-4c51-8b63-66074f9dc949";
     await git(repo, ["branch", "plan/new-name"]);
     await git(repo, ["worktree", "add", from, "plan/new-name"]);
     const canonicalFrom = await realpath(from);
@@ -1463,7 +1460,7 @@ describe("session-init E2E — deferred rename move advisory", () => {
     const markerBytes = Buffer.from(JSON.stringify({
       spawnedByArc: true,
       wuName: "new-name",
-      createdFor: subject,
+      createdFor: { kind: "work-unit", name: "new-name", uid },
       spawningIdentity: "test-user",
       createdAt: "2026-07-23T00:00:00.000Z",
       renameMovePending: {
