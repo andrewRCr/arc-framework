@@ -2572,6 +2572,34 @@ once under the Owner's rule for timing misses.
   2,000 units rose from 2,582 to 4,970 ms over its eleven samples, and `arc inbox project` at 200 fell from 1,041 to
   516.
 
+### Hosted macOS: a fresh copy against the shared one (2026-12-16)
+
+**For 6.6's stop:** a throwaway branch at `9ca9c57219` added one file to the timing project, run on one hosted macOS
+runner through `portability_files` in run `49811219006`. For each case it timed eleven samples on a fresh copy made just
+before them, as the cases did before 6.R2, and eleven on the size's shared copy after a reset, with the arm timed first
+alternating from case to case. Each size's shared copy was prepared before its first case, and a fresh copy was removed
+just before the next was made, so no deletion ran straight before a timed block. Medians in ms:
+
+| Case                                         | First  |  Fresh | Shared | Shared ÷ fresh |  Bound |
+| -------------------------------------------- | ------ | -----: | -----: | -------------: | -----: |
+| `arc status --project --json`, 200           | fresh  |  1,033 |    897 |           0.87 |    918 |
+| `arc agenda session-init --json`, 2,000      | shared | 12,908 | 10,937 |           0.85 | 12,270 |
+| `arc status --session-handoff --json`, 2,000 | fresh  |  3,235 |  3,508 |           1.08 |  3,006 |
+| `arc status --project --json`, 2,000         | shared |  3,675 |  3,331 |           0.91 |  3,086 |
+| `arc inbox personal`, 2,000                  | fresh  |    440 |    488 |           1.11 |    562 |
+
+- **The shared copy costs hosted macOS nothing measurable.** The ratio changes sign from case to case, and in four of
+  the five the arm timed first was the faster.
+- **Fresh copies miss too.** On this runner the fresh-copy arm exceeded the bound in all four cases that missed on both
+  of 6.6's attempts, by 5 to 19%. Against the bounds' run its four medians ran about 1.4 to 1.6 times, and
+  `arc inbox personal`'s 1.04.
+- **The CLI is the same.** Between `33bfe34f81`, the head of the fresh-copy run `49581026776` that missed one macOS case
+  and then none, and `9ca9c57219`, only the two ADRs' status lines and the timing test's copies differ. The runner is
+  what separates those passes from 6.6's misses.
+- A fresh 2,000-unit copy took 151 to 190 s to prepare here and a reset 5 to 11 s; the shared copy with its snapshot
+  took 227 s. Samples drifted within blocks again: `arc status --project` at 2,000 units on the shared copy ran 2,862 to
+  3,541 ms for eight samples and 4,262 to 4,548 for the last three.
+
 ### 6.R2's shared copies (2026-12-15)
 
 **What a timed command's copy costs.** A throwaway probe prepared each fixture's copy, ran the nine caught-up commands
