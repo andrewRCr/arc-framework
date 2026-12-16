@@ -1,8 +1,8 @@
 # Metadata: frontline-lane-removal
 
-| **State** | **Owner** | **Branch**                     | **Class** | **Priority** |
-| --------- | --------- | ------------------------------ | --------- | ------------ |
-| `Active`  | `andrew`  | `chore/frontline-lane-removal` | `Heavy`   | `P2`         |
+| **State**     | **Owner** | **Branch**                     | **Class** | **Priority** |
+| ------------- | --------- | ------------------------------ | --------- | ------------ |
+| `Integrating` | `andrew`  | `chore/frontline-lane-removal` | `Heavy`   | `P2`         |
 
 - **Cohort:** `review-right-sizing`
 - **Depends On:** [none]
@@ -12,12 +12,12 @@
 - **Task List:** `tasks-frontline-lane-removal.md`
 - **Review Rubric:** [none]
 
-- **Current Workflow:** `prepare-work-unit`
+- **Current Workflow:** `integrate-work-unit`
 - **Last Completed:** [none]
 - **Next Task:** [none]
 - **Blockers:** [none]
 
-- **Next Action:** Candidate review pending — run pre-publication review
+- **Next Action:** Resume publication at the idempotent push, then resolve or open the change request.
 
 - **State at Handoff:** `19d96fc2257d786415b15683333bdadd9b186054`
 - **Commit at Handoff:** `984953f440aff979c4ac82703cecbcc78b6dc15a`
