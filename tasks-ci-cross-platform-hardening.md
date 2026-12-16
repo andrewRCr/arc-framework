@@ -183,14 +183,15 @@ shard, and its check job reads them against the first list and posts the summary
     - `[ ]` **3.3.c Assign each entry its cause**
         - From the failure message where a trace rule reads it, the 12-09 triage's buckets where it does not, and the
           test's composed `PATH` or shared fake writer for `fake-program`. `review-evaluator-disclosure.e2e`'s 20
-          "Filename too long" cases go under `8840001d`, and `27bebf53` and `cc741dc1` have no failing case.
+          "Filename too long" cases go under `8840001d`, a removal that fails as a test's first error under
+          `linked-git-file`, and `27bebf53` and `cc741dc1` have no failing case.
 
     - `[ ]` **3.3.d Write and validate the list**
         - `portability-known-failures.json` holds 1,124 entries across 205 files and passes its validator.
 
-- _Outcome:_ By cause: `per-file` 302, `fake-program` 201, `posix-keyed-fake` 199, `posix-root` 110, `path-spelling` 94,
+- _Outcome:_ By cause: `per-file` 285, `fake-program` 216, `posix-keyed-fake` 199, `posix-root` 110, `path-spelling` 94,
   `repository-file-parent` 57, `restricted-path` 39, `real-program` 39, `unreadable-acl` 34, `8840001d` 23,
-  `linked-git-file` 18, `29085403` 8.
+  `linked-git-file` 20, `29085403` 8. No newer nightly or later attempt had run when the list was committed.
 
 ### `[ ]` **3.4 Record what a nightly's result means — D9**
 
