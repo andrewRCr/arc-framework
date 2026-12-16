@@ -25,7 +25,7 @@ describe("entry field value contracts", () => {
   it("reads a probe field only from a line that starts with it and escapes field labels literally", () => {
     expect(managedFieldValue("prose _Hold:_ `true`", "Hold")).toBeUndefined();
     expect(managedFieldValue("prose\n- _Hold:_ `true`", "Hold")).toBe("true");
-    expect(managedFieldValue("_axb:_ `no`\n_a.b:_ `yes`", "a.b")).toBe("yes");
+    expect(managedFieldValue("- _axb:_ `no`\n- _a.b:_ `yes`", "a.b")).toBe("yes");
     expect(managedFieldValue("- _Hold:_ `true` <!-- why -->", "Hold")).toBe("true");
     expect(managedFieldValue("<!--\n- _Hold:_ `true`\n-->", "Hold")).toBeUndefined();
   });

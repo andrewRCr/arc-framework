@@ -1,7 +1,9 @@
 /** Restore missing entry identities and deterministically replace editor-created duplicates. */
 import { CANONICAL_DIGEST_PREFIX, canonicalize, digestBytes } from "../../kernel/canonical/canonical-json.js";
 import type { RecordReference } from "../identity.js";
-import { ENTRY_ID_FIELD, maskComments, rejoinEntryList, splitEntryList, type EntryListConfig, type ListEntry } from "../concurrency/entries.js";
+import {
+  backtickedFieldValue, entryFieldSpans, maskOpaque, rejoinEntryList, splitEntryList, type EntryListConfig, type ListEntry,
+} from "../concurrency/entries.js";
 import { drawId } from "../concurrency/stamp.js";
 import { restoreEntryIds } from "./taken-in.js";
 
@@ -31,15 +33,15 @@ export function restoreWriteBackIds(input: {
     }
     const id = drawId(used, random);
     used.add(id);
-    return { ...part, id, bytes: replaceId(part, id) };
+    return { ...part, id, bytes: replaceId(part, input.grammar, id) };
   });
   const content = restoreEntryIds(rejoinEntryList({ parts }), input.base, input.grammar);
   return { content, random };
 }
 
-function replaceId(entry: ListEntry, id: string): string {
-  const match = ENTRY_ID_FIELD.exec(maskComments(entry.bytes));
-  if (match === null) throw new Error("The entry's managed ID has no visible field");
-  const offset = match.index + match[0].indexOf("`") + 1;
+function replaceId(entry: ListEntry, grammar: EntryListConfig, id: string): string {
+  const field = entryFieldSpans(entry.bytes, grammar.shape).find((span) => span.field === "Id" && backtickedFieldValue(span) === entry.id);
+  if (field === undefined) throw new Error("The entry's managed ID has no visible field");
+  const offset = maskOpaque(entry.bytes).indexOf(`\`${entry.id ?? ""}\``, field.start) + 1;
   return entry.bytes.slice(0, offset) + id + entry.bytes.slice(offset + 8);
 }

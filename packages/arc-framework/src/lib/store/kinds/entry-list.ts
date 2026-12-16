@@ -1,7 +1,7 @@
 /** Production entry-list parsing, preserving unknown descriptors and surrounding bytes. */
-import { fieldHeaderSpans, maskComments, rejoinEntryList, splitEntryList, type ListEntry, type SplitEntryList } from "../concurrency/entries.js";
+import { entryFieldSpans, fieldHeaderSpans, maskOpaque, rejoinEntryList, splitEntryList, type ListEntry, type SplitEntryList } from "../concurrency/entries.js";
 import { ENTRY_CONFIGS, type EntryKind } from "./entry-configs.js";
-import { entryVersion, invalidEntryFieldValue, matchInboxEntryTitle, readEntryField, readRemovalTrigger, validEntryFieldValue } from "./entry-fields.js";
+import { entryVersion, fieldValue, invalidEntryFieldValue, matchInboxEntryTitle, readRemovalTrigger, validEntryFieldValue } from "./entry-fields.js";
 
 /** A split entry with only its kind's admitted fields decoded. */
 export interface ParsedListEntry extends ListEntry {
@@ -79,7 +79,7 @@ function repeatedIdentity(parts: SplitEntryList["parts"]): string | undefined {
 }
 
 function malformedEntry(part: ListEntry, kind: EntryKind, reason: string): MalformedListEntry {
-  const visible = maskComments(part.bytes);
+  const visible = maskOpaque(part.bytes);
   const heading = visible.split("\n")[0] ?? "";
   const title = entryTitle(visible, kind) ?? heading.replace(/^###\s*/u, "").trim();
   return { section: part.section, ...(part.id === undefined ? {} : { id: part.id }), title, reason, bytes: part.bytes };
@@ -92,14 +92,15 @@ function entryTitle(visible: string, kind: EntryKind): string | null {
 
 function parseEntry(part: ListEntry, kind: EntryKind): ParsedListEntry | string {
   const config = ENTRY_CONFIGS[kind];
-  const visible = maskComments(part.bytes);
+  const visible = maskOpaque(part.bytes);
+  const spans = entryFieldSpans(part.bytes, config.shape);
   const heading = visible.split("\n")[0] ?? "";
   const title = entryTitle(visible, kind);
   // Project captures historically admit any H3 heading; personal captures retain their bold-title contract.
   if (title === null && kind === "personal/inbox") return `${part.section} entry missing bold title: ${heading} — a personal entry's heading is ### \`[ ]\` **<title>**.`;
   const fields: Record<string, string> = {};
   for (const field of ["Id", ...config.managedFields]) {
-    const value = field === "Remove when" ? readRemovalTrigger(visible) : readEntryField(visible, field);
+    const value = field === "Remove when" ? readRemovalTrigger(visible) : fieldValue(spans, field);
     if (value !== undefined) {
       if (!validEntryFieldValue(field, value)) return invalidEntryFieldValue(field, value);
       fields[field] = value;
@@ -122,7 +123,7 @@ function completeFieldHeaderTitle(visible: string): string {
 }
 
 function memoryHeaderError(content: string): string | undefined {
-  const lines = maskComments(content).split(/\r?\n/u);
+  const lines = maskOpaque(content).split(/\r?\n/u);
   const paragraphs = new Map(fieldHeaderSpans(lines).map(span => [span.trigger, span]));
   let inMemories = false;
   for (const [index, line] of lines.entries()) {

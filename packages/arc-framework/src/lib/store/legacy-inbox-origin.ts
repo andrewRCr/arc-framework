@@ -1,6 +1,6 @@
 /** Digest compatibility for title-bound captures carried by older partial Errand markers. */
 import { inboxEntrySourceDigest } from "../user-sync/inbox-writer.js";
-import { maskComments, rejoinEntryList, splitEntryList } from "./concurrency/entries.js";
+import { backtickedFieldValue, entryFieldSpans, maskComments, rejoinEntryList, splitEntryList } from "./concurrency/entries.js";
 import { ENTRY_CONFIGS } from "./kinds/entry-configs.js";
 import { matchInboxEntryTitle } from "./kinds/entry-fields.js";
 /** Qualify the original capture, allowing only the stamped ID to differ.
@@ -14,8 +14,8 @@ export function legacyInboxEntryDigest(content: string, title: string, expectedD
     if (part.kind !== "entry") return part;
     const visible = maskComments(part.bytes);
     if (matchInboxEntryTitle(visible.split("\n")[0] ?? "") !== title.trim()) return part;
-    const id = /^- _Id:_ `[0-9a-f]{8}`(?:\r?\n|$)/mu.exec(visible);
-    return id === null ? part : { ...part, bytes: part.bytes.slice(0, id.index) + part.bytes.slice(id.index + id[0].length) };
+    const id = entryFieldSpans(part.bytes).find((span) => span.field === "Id" && /^[0-9a-f]{8}$/u.test(backtickedFieldValue(span) ?? ""));
+    return id === undefined ? part : { ...part, bytes: part.bytes.slice(0, id.start) + part.bytes.slice(id.end) };
   });
   return inboxEntrySourceDigest(rejoinEntryList({ parts }), title);
 }

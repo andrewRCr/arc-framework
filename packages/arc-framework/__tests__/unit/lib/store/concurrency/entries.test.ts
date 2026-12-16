@@ -1,7 +1,7 @@
 /** Lossless splitting, parser correspondence, and managed identity stamping. */
 import { describe, expect, it } from "vitest";
 import { parseCrossWuEntries } from "../../../../../src/lib/user-sync/parser.js";
-import { managedFieldValue } from "../../../../../src/lib/session-init/managed-field.js";
+import { readEntryField } from "../../../../../src/lib/store/kinds/entry-fields.js";
 import { stampEntryIds } from "../../../../../src/lib/store/concurrency/stamp.js";
 import { mergeEntryText } from "../../../../../src/lib/store/concurrency/entry-merge.js";
 import { keyedReference, OwnerIdentitySchema } from "../../../../../src/lib/store/identity.js";
@@ -80,7 +80,7 @@ describe("managed ID stamping", () => {
     const stamped = stampEntryIds(text,config, (() => {let draw=0.5; return () => {const next=draw;draw+=0.25;return next;};})());
     const entries = splitEntryList(stamped,config).parts.filter((part) => part.kind === "entry");
     expect(entries.every((entry) => /^[0-9a-f]{8}$/.test(entry.id ?? ""))).toBe(true);
-    expect(entries.every((entry) => managedFieldValue(entry.bytes,"Id") === entry.id)).toBe(true);
+    expect(entries.every((entry) => readEntryField(entry.bytes,"Id",config.shape) === entry.id)).toBe(true);
     const added = config.shape === "heading" ? '- _Id:_ `80000000`\r\n' : '_Id:_ `80000000`\n';
     expect(stamped.replaceAll(added, "").replaceAll("_Id:_ `c0000000`\n", "")).toBe(text);
     if (config.shape === "heading") {

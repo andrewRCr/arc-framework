@@ -25,7 +25,7 @@ it("reads working memory from the selected personal record and treats authoritat
   const h = createLifecycleHarness();
   expect(await readWorkingMemoryFromStore(h.store, "alice")).toBe("");
   const reference = recordReferences["personal/working-memory"](OwnerIdentitySchema.parse({ type: "person", name: "alice" }));
-  const content = "## Memories\n\n**Stored reminder:**\n_Remove when: complete._\n- _Id:_ `abcdef12`\n\nRemember the stored value.\n";
+  const content = "## Memories\n\n**Stored reminder:**\n_Remove when: complete._\n_Id:_ `abcdef12`\n\nRemember the stored value.\n";
   await h.seed(reference, content);
   expect(await readWorkingMemoryFromStore(h.store, "alice")).toBe(content);
 });

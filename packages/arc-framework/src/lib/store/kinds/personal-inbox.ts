@@ -2,6 +2,7 @@
 import { basename } from "node:path";
 import { resolveArcPath } from "../../layout/index.js";
 import { SlugSchema } from "../../kernel/schema/slug.js";
+import { maskOpaque } from "../concurrency/entries.js";
 import { matchInboxEntryTitle } from "./entry-fields.js";
 import type { EntryParse } from "../../user-sync/schema.js";
 
@@ -13,13 +14,13 @@ export const PERSONAL_INBOX_LABEL = basename(resolveArcPath({ kind: "inbox", sco
  * @returns Visible Markdown.
  */
 export function stripHtmlComments(content: string): string { return content.replace(/<!--[\s\S]*?-->/gu, ""); }
-/** Read personal captures with the existing title-keyed outcomes until the deletion pass.
- * @param content - Personal inbox document.
- * @returns Per-entry success or a diagnostic in section order.
+/** read personal captures with the existing title-keyed outcomes, hiding comments and fenced examples as the store does
+ * @param content - personal inbox document
+ * @returns per-entry success or a diagnostic in section order
  */
 export function parsePersonalInboxEntries(content: string): EntryParse[] {
   const label = PERSONAL_INBOX_LABEL;
-  const visible = stripHtmlComments(content).split("\n");
+  const visible = maskOpaque(content).split("\n");
   const outcomes: EntryParse[] = [];
   for (const section of ["Errand", "Work Unit"] as const) {
     const start = visible.findIndex((line) => line.trimEnd() === `## ${section}`);

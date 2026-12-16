@@ -40,11 +40,11 @@ it("names every held entry and missing-ID position only when a grammar is suppli
   const h = createDecomposeHarness();
   const primary = await h.seedStub("origin");
   const inbound = await h.seed(recordReferences["work-item/inbound"](primary.reference.owner),
-    "# Inbound\n\n## Inbound\n\n### Captured work\n\n_Id:_ `1234abcd`\n\nFold this work.\n\n### Older work\n\nNo managed identity yet.\n");
+    "# Inbound\n\n## Inbound\n\n### Captured work\n\n- _Id:_ `1234abcd`\n\nFold this work.\n\n### Older work\n\nNo managed identity yet.\n");
   // Normal writes stamp IDs; represent a legacy record that predates that stamping.
   const legacy = [...h.store.state.records.values()].find(record => sameReference(record.reference, inbound.reference));
   if (legacy === undefined) throw new Error("Expected inbound record.");
-  legacy.content = legacy.content.replace(/_Id:_ `([0-9a-f]{8})`\n/gu, (line, id: string) => id === "1234abcd" ? line : "");
+  legacy.content = legacy.content.replace(/(?:- )?_Id:_ `([0-9a-f]{8})`\n/gu, (line, id: string) => id === "1234abcd" ? line : "");
   const ctx = decomposeContext(h.store);
   const acquired = await acquireDecomposeOrigin(ctx, "origin");
   if (acquired.status === "refused") throw new Error(JSON.stringify(acquired));

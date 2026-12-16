@@ -1,18 +1,18 @@
 /** Section boundaries needed to keep selected entries inside their managed grammar. */
-import { maskComments, type ListEntry } from "./entries.js";
+import { maskOpaque, type ListEntry } from "./entries.js";
 import type { EntryFrame } from "./entry-frame.js";
 import { relocateTextOffsets } from "./line-merge.js";
 
 interface Section { start: number; body: number; end: number }
 
-/** Locate a section outside opaque comments, ending at the next section or rule.
- * @param prose - Entry-free document skeleton.
- * @param name - Exact managed section name.
- * @returns Its insertion bounds, when the heading is present.
+/** locate a section outside comments and fenced examples, ending at the next section or rule
+ * @param prose - entry-free document skeleton
+ * @param name - exact managed section name
+ * @returns its insertion bounds, when the heading is present
  */
 export function entrySection(prose: string, name: string): Section | undefined {
   let section: Section | undefined;
-  for (const line of maskComments(prose).matchAll(/[^\n]*(?:\n|$)/gu)) {
+  for (const line of maskOpaque(prose).matchAll(/[^\n]*(?:\n|$)/gu)) {
     const text = line[0].replace(/\r?\n$/u, "").trimEnd();
     if (!text.startsWith("## ") && text !== "---") continue;
     if (section !== undefined) return { ...section, end: line.index };

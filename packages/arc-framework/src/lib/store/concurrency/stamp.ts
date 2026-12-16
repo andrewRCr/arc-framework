@@ -1,5 +1,7 @@
 /** Stable managed entry IDs drawn only from a caller-provided random source. */
-import { maskComments, rejoinEntryList, splitEntryList, type EntryListConfig, type ListEntry } from "./entries.js";
+import {
+  entryFieldSpans, maskOpaque, rejoinEntryList, splitEntryList, triggerEnd, type EntryFieldSpan, type EntryListConfig, type ListEntry,
+} from "./entries.js";
 
 /** Stamp entries missing an identity without rewriting any other bytes.
  * @param content - Document to persist.
@@ -20,42 +22,46 @@ export function stampEntryIds(content: string, config: EntryListConfig, random: 
 }
 
 
-/** Insert one entry's managed ID line in its kind's line form, outside any comment.
- * @param entry - The entry, which carries no ID.
- * @param config - Entry grammar and managed fields.
- * @param id - The ID to insert.
- * @returns The entry's bytes with the ID line inserted.
+/** insert one entry's managed ID line in its kind's line form after its last managed field, outside any comment
+ * @param entry - the entry, which carries no ID
+ * @param config - entry grammar and managed fields
+ * @param id - the ID to insert
+ * @returns the entry's bytes with the ID line inserted
  */
 export function insertEntryId(entry: ListEntry, config: EntryListConfig, id: string): string {
-  const { shape } = config;
-  const lines = [...entry.bytes.matchAll(/[^\n]*(?:\n|$)/gu)].filter((line)=>line[0].length > 0);
-  const visible = [...maskComments(entry.bytes).matchAll(/[^\n]*(?:\n|$)/gu)].filter((line)=>line[0].length > 0);
-  const position = shape === "field-header" ? triggerEnd(visible.map((line) => line[0])) : headingFieldsEnd(visible.map((line) => line[0]), config.managedFields);
-  const line = lines[position];
+  const offset = idOffset(entry.bytes, config);
+  const before = entry.bytes.slice(0, offset);
+  const newline = before.endsWith("\r\n") || (!before.endsWith("\n") && entry.bytes.includes("\r\n")) ? "\r\n" : "\n";
+  const idLine = `${config.shape === "heading" ? "- " : ""}_Id:_ \`${id}\``;
+  return insertOutsideComment(entry.bytes, offset, idLine, newline);
+}
+
+// the ID follows the kind's last managed field, else the heading or the removal trigger
+function idOffset(bytes: string, config: EntryListConfig): number {
+  const last = entryFieldSpans(bytes, config.shape).filter((span) => placesId(span, bytes, config)).at(-1);
+  if (last !== undefined) return last.end;
+  const lines = [...maskOpaque(bytes).matchAll(/[^\n]*(?:\n|$)/gu)].filter((line) => line[0].length > 0);
+  const texts = lines.map((line) => line[0]);
+  const line = lines[config.shape === "field-header" ? removalTriggerEnd(texts) : headingEnd(texts)];
   if (line === undefined) throw new Error("Entry has no header");
-  const newline = line[0].endsWith("\r\n") || (!line[0].endsWith("\n") && entry.bytes.includes("\r\n")) ? "\r\n" : "\n";
-  const idLine = `${shape === "heading" ? "- " : ""}_Id:_ \`${id}\``;
-  return insertOutsideComment(entry.bytes,line.index+line[0].length,idLine,newline);
+  return line.index + line[0].length;
 }
 
-function triggerEnd(lines: readonly string[]): number {
-  let position = lines.findIndex((line) => /^[_*]Remove when:/u.test(line.trim()));
-  const first = lines[position];
-  if (first === undefined) throw new Error("Field-header entry has no removal trigger");
-  if (/^\s*[_*]Remove when:[_*]/u.test(first)) return position;
-  const delimiter = first.trim()[0] ?? "_";
-  while (!(lines[position] ?? "").trimEnd().endsWith(delimiter) && position + 1 < lines.length) position++;
-  return position;
+function placesId(span: EntryFieldSpan, bytes: string, config: EntryListConfig): boolean {
+  if (config.shape !== "heading" || config.managedFields === undefined || config.managedFields.includes(span.field)) return true;
+  // a disposition that opens the body leads the managed group
+  const heading = bytes.indexOf("\n");
+  return span.field === "Disposition" && heading >= 0 && maskOpaque(bytes).slice(heading, span.start).trim() === "";
 }
 
-function headingFieldsEnd(lines: readonly string[], managedFields?: readonly string[]): number {
+function removalTriggerEnd(lines: readonly string[]): number {
+  const trigger = lines.findIndex((line) => /^[_*]Remove when:/u.test(line.trim()));
+  if (trigger < 0) throw new Error("Field-header entry has no removal trigger");
+  return triggerEnd(lines, trigger);
+}
+
+function headingEnd(lines: readonly string[]): number {
   let position = 0;
-  for (const [index, line] of lines.entries()) {
-    const key = /^\s*-\s+_(.+?):_/u.exec(line)?.[1] ?? /^\s*-\s+`?(WU_Target):/u.exec(line)?.[1];
-    const matches = managedFields === undefined ? /^\s*-\s+_[^_]+:_/u.test(line)
-      : key !== undefined && (managedFields.includes(key) || (key === "Disposition" && lines.slice(1, index).every((prior) => prior.trim() === "")));
-    if (matches) position = index;
-  }
   while (/^\s{2,}\S/u.test(lines[position + 1] ?? "")) position++;
   return position;
 }

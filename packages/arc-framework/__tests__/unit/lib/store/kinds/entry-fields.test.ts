@@ -132,7 +132,7 @@ describe("managed fields named in prose", () => {
   it("reads a managed field only from a line that starts with it", () => {
     for (const field of ["Id", "Created", "Cites"]) expect(readEntryField(`### **A**\n\n${prose}\n`, field)).toBeUndefined();
     expect(readEntryField("### **A**\n- _Created:_ `2026-01-01`\n", "Created")).toBe("2026-01-01");
-    expect(readEntryField("**A:**\n_Remove when: done._\n_Id:_ `12345678`\n\nBody.", "Id")).toBe("12345678");
+    expect(readEntryField("**A:**\n_Remove when: done._\n_Id:_ `12345678`\n\nBody.", "Id", "field-header")).toBe("12345678");
   });
 
   it("parses and rewrites an entry whose prose names a field before its bullet", () => {

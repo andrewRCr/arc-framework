@@ -1,6 +1,8 @@
 /** Shared readers and canonical writers for managed Markdown entry fields. */
 import { createHash } from "node:crypto";
-import { entryContentEnd, managedFieldLine, maskComments } from "../concurrency/entries.js";
+import {
+  backtickedFieldValue, entryContentEnd, entryFieldSpans, maskOpaque, type EntryFieldSpan, type EntryListConfig,
+} from "../concurrency/entries.js";
 export { drawId as drawEntryId } from "../concurrency/stamp.js";
 
 /** Fields owned by the shared entry grammar, including compatibility-only disposition. */
@@ -26,28 +28,44 @@ export const PERSONAL_FIELDS = ["Created", "Remind", "Hold", "WU_Target", "Shape
 export const TARGET_LINE = /^- (?:`WU_Target:\s*([^`]+)`|_WU_Target:_\s*(?:`([^`]+)`|([^`\s].*))|WU_Target:\s*(.+))/u;
 const TARGET_VALUE = /^([a-z0-9]+(?:-[a-z0-9]+)*)(?:\s+\((?:planned|provisional)\))?\s*$/u;
 
-/** Read the managed spelling from the first line outside comments that holds the field and its value alone.
- * @param raw - Raw entry block.
- * @param field - Literal field label.
- * @returns The backticked value, when present.
+/** read the managed spelling: a field whose backticked value is all it holds
+ * @param raw - heading entry text
+ * @param field - literal field label
+ * @returns the backticked value, when present
  */
 export function managedFieldValue(raw: string, field: string): string | undefined {
-  return managedFieldLine(field).exec(maskComments(raw))?.[1];
-}
-/** Read a field, admitting the capture grammar's legacy prose spellings.
- * @param raw - Entry body.
- * @param field - Field label.
- * @returns Its value if present.
- */
-export function readEntryField(raw: string, field: string): string | undefined {
-  if (field === "Shapes") return readShapes(raw);
-  if (field === "WU_Target") {
-    for (const line of raw.split("\n")) {
-      const value = targetLineValue(line);
-      if (value !== undefined) return value;
-    }
+  for (const span of entryFieldSpans(raw)) {
+    const value = span.field === field ? backtickedFieldValue(span) : undefined;
+    if (value !== undefined) return value;
   }
-  return managedFieldValue(raw, field);
+  return undefined;
+}
+/** read a field, admitting the capture grammar's legacy spellings
+ * @param raw - entry text
+ * @param field - field label
+ * @param shape - the entry's list shape
+ * @returns its value if present
+ */
+export function readEntryField(raw: string, field: string, shape: EntryListConfig["shape"] = "heading"): string | undefined {
+  return fieldValue(entryFieldSpans(raw, shape), field);
+}
+/** read the first value a field holds among an entry's fields
+ * @param spans - the entry's fields, in order
+ * @param field - field label
+ * @returns its value if present
+ */
+export function fieldValue(spans: readonly EntryFieldSpan[], field: string): string | undefined {
+  for (const span of spans) {
+    const value = span.field === field ? spanValue(span) : undefined;
+    if (value !== undefined) return value;
+  }
+  return undefined;
+}
+
+function spanValue(span: EntryFieldSpan): string | undefined {
+  if (span.field === "Shapes") return shapesValue(span);
+  if (span.field === "WU_Target" && span.continuation.length === 0) return targetLineValue(span.item) ?? backtickedFieldValue(span);
+  return backtickedFieldValue(span);
 }
 
 function targetLineValue(line: string): string | undefined {
@@ -55,8 +73,9 @@ function targetLineValue(line: string): string | undefined {
   return (match?.[1] ?? match?.[2] ?? match?.[3] ?? match?.[4])?.trim();
 }
 
-function readShapes(raw: string): string | undefined {
-  const value = /^- _Shapes:_[ \t]*([^\r\n]*)/mu.exec(raw)?.[1]?.trim();
+// a Shapes value is prose, so it runs through every line of its field
+function shapesValue(span: EntryFieldSpan): string | undefined {
+  const value = [span.rest, ...span.continuation].map((text) => text.trim()).filter((text) => text !== "").join(" ");
   if (!value || /^`+$/u.test(value)) return undefined;
   const fence = /^`+/u.exec(value)?.[0];
   if (fence === undefined || !value.endsWith(fence)) return value;
@@ -93,32 +112,80 @@ export function readRemovalTrigger(raw: string): string | undefined {
  * @returns An italic trigger line.
  */
 export function writeRemovalTrigger(trigger: string): string { return `_Remove when: ${trigger.replace(/\.$/u, "")}._`; }
-/** Write supplied fields in a leading group, retaining all other prose and fields.
- * @param raw - Heading entry bytes, excluding surrounding document comments.
- * @param fields - Fields to replace or remove (undefined).
- * @returns Entry with canonical managed bullets before its prose.
+/** write supplied fields in a leading group, retaining all other prose and fields.
+ * each field leaves the body whole, and a field the changes leave alone moves into the group with its own lines.
+ * @param raw - heading entry bytes, excluding surrounding document comments
+ * @param changes - fields to replace or remove (undefined)
+ * @returns entry with its managed fields before its prose
  */
 export function writeEntryFields(raw: string, changes: Readonly<Record<string, string | undefined>>): string {
   const newline = raw.includes("\r\n") ? "\r\n" : "\n";
   const initial = entryFieldHeader(raw);
-  const visible = maskComments(raw), existing = fieldsOnLines(visible.split("\n").slice(1));
-  const identity = readEntryField(visible, "Id");
-  if (identity !== undefined) existing.Id = identity;
-  const fields = { ...existing, ...changes };
+  const bodyAt = raw.length - initial.body.length;
+  const spans = entryFieldSpans(raw).filter((span) => span.start >= bodyAt && isEntryField(span.field) && spanValue(span) !== undefined);
+  const comments = commentRanges(raw);
+  const existing = firstFields(raw, spans, comments);
+  const fields: Record<string, string | undefined> = { ...Object.fromEntries([...existing].map(([field, held]) => [field, held.value])), ...changes };
   for (const [field, value] of Object.entries(fields)) {
     if (value !== undefined && !validEntryFieldValue(field, value)) throw new Error(invalidEntryFieldValue(field, value));
   }
-  const kept = attachTrailingEntryComments(initial.header, withoutVisibleLines(initial.body, (line) => fieldOnLine(line) !== undefined), newline);
+  const moved = new Map([...existing].filter(([field, held]) => !Object.hasOwn(changes, field) && held.lines !== undefined)
+    .map(([field, held]) => [field, held]));
+  const movedSpans = new Set([...moved.values()].map((held) => held.span));
+  const kept = attachTrailingEntryComments(initial.header, withoutSpans(raw, bodyAt, spans, movedSpans, comments), newline);
   const body = kept.body.split("\n");
   while (body[0]?.trim() === "") body.shift();
   const bodyText = body.join("\n");
   const openComment = bodyText.lastIndexOf("<!--") > bodyText.lastIndexOf("-->");
   while (!openComment && body.at(-1)?.trim() === "") body.pop();
-  const disposition = fields.Disposition === undefined ? [] : ["", `- _Disposition:_ \`${fields.Disposition}\``, ""];
-  const managed = Object.entries(fields).filter(([field, value]) => field !== "Disposition" && value !== undefined)
+  const render = (field: string, value: string): string => moved.get(field)?.lines ?? fieldBullet(field, value);
+  const disposition = fields.Disposition === undefined ? [] : ["", render("Disposition", fields.Disposition), ""];
+  const managed = Object.entries(fields).flatMap(([field, value]) => field === "Disposition" || value === undefined ? [] : [[field, value] as const])
     .sort(([a], [b]) => Number(a === "Id") - Number(b === "Id"))
-    .map(([field, value]) => fieldBullet(field, value));
+    .map(([field, value]) => render(field, value));
   return [kept.header, ...disposition, ...managed].join(newline) + (body.length ? `${newline}${newline}${body.join("\n")}` : "");
+}
+
+function isEntryField(field: string): boolean {
+  return (ENTRY_FIELDS as readonly string[]).includes(field);
+}
+
+interface HeldField { readonly value: string; readonly span: EntryFieldSpan; readonly lines: string | undefined }
+
+// a field moves with its own lines only when no comment crosses its edges
+function firstFields(raw: string, spans: readonly EntryFieldSpan[], comments: readonly (readonly [number, number])[]): Map<string, HeldField> {
+  const held = new Map<string, HeldField>();
+  for (const span of spans) {
+    const value = spanValue(span);
+    if (held.has(span.field) || value === undefined) continue;
+    const crossed = comments.some(([start, end]) => start < span.end && end > span.start && (start < span.start || end > span.end));
+    held.set(span.field, { value, span, lines: crossed ? undefined : raw.slice(span.start, span.end).replace(/\r?\n$/u, "") });
+  }
+  return held;
+}
+
+function commentRanges(raw: string): (readonly [number, number])[] {
+  return [...raw.matchAll(/<!--[\s\S]*?(?:-->|$)/gu)].map((match) => [match.index, match.index + match[0].length] as const);
+}
+
+// a field leaves whole, and the comments inside it stay where it was unless they move with it
+function withoutSpans(raw: string, bodyAt: number, spans: readonly EntryFieldSpan[], moved: ReadonlySet<EntryFieldSpan>,
+  comments: readonly (readonly [number, number])[]): string {
+  let body = "";
+  let at = bodyAt;
+  for (const span of spans) {
+    body += raw.slice(at, span.start) + (moved.has(span) ? "" : spanComments(raw, span, comments));
+    at = span.end;
+  }
+  return body + raw.slice(at);
+}
+
+function spanComments(raw: string, span: EntryFieldSpan, comments: readonly (readonly [number, number])[]): string {
+  const pieces = comments.filter(([start, end]) => start < span.end && end > span.start)
+    .map(([start, end]) => raw.slice(Math.max(start, span.start), Math.min(end, span.end)));
+  if (pieces.length === 0) return "";
+  const kept = pieces.join(" ");
+  return kept.endsWith("\n") ? kept : kept + (/\r?\n$/u.exec(raw.slice(span.start, span.end))?.[0] ?? "");
 }
 
 function fieldBullet(field: string, value: string | undefined): string {
@@ -152,27 +219,12 @@ function entryFieldHeader(raw: string): { header: string; body: string } {
 }
 
 function withoutVisibleLines(raw: string, omit: (line: string) => boolean): string {
-  const visible = maskComments(raw).split("\n");
+  const visible = maskOpaque(raw).split("\n");
   return raw.split("\n").flatMap((line, index) => {
     if (!omit(visible[index] ?? "")) return [line];
     const comment = line.indexOf("<!--");
     return comment < 0 ? [] : [line.slice(comment)];
   }).join("\n");
-}
-
-function fieldOnLine(line: string): string | undefined {
-  if (TARGET_LINE.test(line)) return "WU_Target";
-  const field = /^-[ \t]+_(.+?):_/u.exec(line)?.[1];
-  return field !== undefined && (ENTRY_FIELDS as readonly string[]).includes(field) && readEntryField(line, field) !== undefined ? field : undefined;
-}
-
-function fieldsOnLines(lines: readonly string[]): Record<string, string | undefined> {
-  const fields: Record<string, string | undefined> = {};
-  for (const line of lines) {
-    const field = fieldOnLine(line);
-    if (field !== undefined && fields[field] === undefined) fields[field] = readEntryField(line, field);
-  }
-  return fields;
 }
 /** Replace or remove the routing prose by label; only a move writes an origin.
  * @param raw - Entry with a managed identity.
@@ -182,13 +234,12 @@ function fieldsOnLines(lines: readonly string[]): Record<string, string | undefi
 export function writeRoutedFrom(raw: string, origin?: string): string {
   const rewritten = withoutVisibleLines(raw, (line) => /^- _Routed from:_/u.test(line));
   if (origin === undefined) return rewritten;
-  const identity = /^- _Id:_[^\r\n]*(?:\r?\n|$)/mu.exec(maskComments(rewritten));
-  if (identity === null) throw new Error("A routed entry must have an identity");
+  const identity = entryFieldSpans(rewritten).find((span) => span.field === "Id" && backtickedFieldValue(span) !== undefined);
+  if (identity === undefined) throw new Error("A routed entry must have an identity");
   const newline = raw.includes("\r\n") ? "\r\n" : "\n";
-  const position = identity.index + identity[0].length;
   const originLine = `- _Routed from:_ ${origin}`;
-  return identity[0].endsWith("\n")
-    ? `${rewritten.slice(0, position)}${originLine}${newline}${rewritten.slice(position)}`
+  return rewritten.slice(0, identity.end).endsWith("\n")
+    ? `${rewritten.slice(0, identity.end)}${originLine}${newline}${rewritten.slice(identity.end)}`
     : `${rewritten}${newline}${originLine}`;
 }
 /** Digest exactly the identity-bearing section and bytes compared by entry merge.
