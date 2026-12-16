@@ -5,9 +5,9 @@
 - **Purpose:** Make `main`'s whole suite run on hosted Windows and macOS without timeouts, by deriving each case's time
   limit per platform from measured hosted durations. The timeouts come mostly from limits sized for Linux and macOS,
   not from contention between concurrent runs (§ Problem / Motivation).
-- **Readiness:** formalization-ready (7:58 am CT 2026-12-16). Reshaped after each of three draft-review loops' first
-  passes on 2026-12-15; loop 3's four reopened questions were settled by 7:54 am CT 2026-12-16 (§ Hosted time limits §
-  Open).
+- **Readiness:** maturing: loop 4's first pass settled by a cut-back at 9:12 am CT 2026-12-16; readiness re-run next.
+  Reshaped after each of three draft-review loops' first passes on 2026-12-15; loop 3's four reopened questions were
+  settled by 7:54 am CT 2026-12-16 (§ Hosted time limits § Open).
 
 ---
 
@@ -121,11 +121,12 @@ This unit's own design.
 - **The derivation moves limits upward only; lowering is a reviewed change** (Owner, 4:20 pm CT 2026-12-15). The script
   raises a case's class, a shared declaration's class or a platform's factor when a sample needs it, and never lowers
   one. It lists the cases, declarations and factors whose samples over the nights read would fit something lower with
-  the margin, and a session lowers from that list in a reviewed change, as an evidenced class move (below). The first
-  derivation is such a reviewed change: it sets each case's class from its samples, below today's value where they
-  allow. Lowering buys only faster hang detection, which no goal asks for; what the project gives up is limits that come
-  down on their own, for example after `store-cross-call-sharing` makes store cases cheaper, which waits for a session
-  to act on the list.
+  the margin, and a session lowers from that list in a reviewed change, as an evidenced class move (below), re-checking
+  the effective limits that result, every class and factor it lowers taken together, against the samples of every case
+  they reach (9:12 am CT 2026-12-16). The first derivation is such a reviewed change: it sets each case's class from its
+  samples, below today's value where they allow. Lowering buys only faster hang detection, which no goal asks for; what
+  the project gives up is limits that come down on their own, for example after `store-cross-call-sharing` makes store
+  cases cheaper, which waits for a session to act on the list.
 - **A limit moves by derivation or by an evidenced class move, never to clear a red run** (Owner, 7:51 am CT, refining
   `6bd28353`'s "not case by case"). A case may move to a slower class in an ordinary reviewed change that carries its
   measured durations: the strong default with an explicit override that the Owner prefers to a hard rule (2026-12-01). A
@@ -140,22 +141,22 @@ This unit's own design.
   re-derivation lists their limits to come down, for a session to lower. Neither waits. That unit raises no existing
   time limit; the cases it adds carry their own named limits, which come into this unit's inventory if that unit lands
   first and take a class under the lint rule if it lands after.
-- **Build order** (7:53 am CT; extended 8:19 am CT; revised 3:11 pm CT 2026-12-15): (1) take the inventory of declared
-  limits and route each through one function that applies its class and the platform factor, keeping today's values and
-  `nestedRunLimit`'s Windows ×3, so nothing changes yet, have helpers stop their children a grace period before the
-  case's deadline and wait for them to exit, with the case's abort signal as the backstop, which follows
-  `ci-cross-platform-hardening`'s merge since it throws that unit's `TestTimeLimitError` (7:48 am CT 2026-12-16), and
-  add the nightly's Linux leg, dispatched at the branch head for the first Linux durations (below); (2) measure the
-  never-passing cases with their limits lifted (below), so the cases that always time out report a real duration; (3)
-  derive the classes, the factors and each case's first class from the nightlies' passing runs and the lifted run,
-  folding in the ×3, replacing today's values and dropping the helpers' default limits; (4) add the near-limit list and
-  re-derivation with its list of what could come down; (5) profile the store-suite families (below).
+- **Build order** (7:53 am CT; extended 8:19 am CT; revised 3:11 pm CT 2026-12-15 and 9:12 am CT 2026-12-16): (1) take
+  the inventory of declared limits and route each through one function that applies its class and the platform factor,
+  keeping today's values and `nestedRunLimit`'s Windows ×3, so nothing changes yet, and add the nightly's Linux leg,
+  dispatched at the branch head for the first Linux durations (below); (2) measure the never-passing cases, and the
+  suite hooks that ended at their limit, with their limits lifted (below), so they report a real duration; (3) derive
+  the classes, the factors and each case's first class from the nightlies' passing runs and the lifted run, folding in
+  the ×3 and replacing today's values, and give each helper and hook limit its class in the same reviewed diff; (4) add
+  the near-limit list and re-derivation with its list of what could come down; (5) profile the store-suite families
+  (below).
 - **Re-derivation is a script a session runs** (Owner, 7:53 am CT). It reads the last nightly reports, raises what the
   samples need in the class and factor table as an ordinary reviewed diff, and lists what could come down, when the
-  near-limit list asks for it or on a set cadence. The table records the runs it was derived from and the fit's
-  settings, so the script, given the prior table and those runs, reproduces its raises and its list. It sizes case
-  classes and factors only: a helper's or hook's named class is a reviewed input it leaves alone (4:02 pm CT). A
-  scheduled workflow opening bot pull requests was set aside: the table changes rarely and is a reviewed record.
+  near-limit list asks for it or on a set cadence. The table records the runs it was derived from, the fit's settings
+  and the source revision it was derived at, so the script, given the prior table, that revision and those runs,
+  reproduces its raises and its list while the runs' report artifacts are kept, 90 days (9:12 am CT 2026-12-16). It
+  sizes case classes and factors only: a helper's or hook's named class is a reviewed input it leaves alone (4:02 pm
+  CT). A scheduled workflow opening bot pull requests was set aside: the table changes rarely and is a reviewed record.
   Deriving limits at run time from recent durations was rejected: a run's verdict would depend on history, not code.
 - **This unit produces the near-limit list; `test-cost-budgets` carries it to sessions** (Owner, 7:53 am CT). A
   nightly step lists the cases whose passing time used more than a set share of their limit, as a machine-readable
@@ -165,7 +166,8 @@ This unit's own design.
 - **The lifted-limit run sorts each case into one of four outcomes** (Owner, 7:57 am CT 2026-12-09 and 2:33 pm CT
   2026-12-15; the hang routing is `ci-cross-platform-hardening`'s spec § 9, settled through its spec review; what is
   lifted, 3:11 pm CT 2026-12-15). The run lifts only the cases that ended at a time limit and never passed in the
-  nightlies' reports, on the platform where they did, selected by name, leaving out any case
+  nightlies' reports, on the platform where they did, selected by name, and each suite-level hook that ended at its
+  limit, selected by its file with the cases it blocks (9:12 am CT 2026-12-16), leaving out any case
   `ci-cross-platform-hardening` holds (4:02 pm CT): a skipped case has nothing to measure, an assertion failure is that
   unit's, and a case that passes already has its sample, including the burst cases and the timing suites with their 900
   s limits. Their limits are lifted tenfold, the factor `ci-cross-platform-hardening`'s raised-limit run uses, so a case
@@ -195,19 +197,21 @@ This unit's own design.
       not sized from that run. It is a suspected hang, routed as one (below). `local-vitest-related`'s 13 cases, which
       end at exactly 90 s on Windows every night where macOS runs them in about 8 s, are the likely first; they stay
       here until that run.
-- **A suspected hang becomes a capture, read at each inbox drain** (Owner, 4:31 pm and 4:33 pm CT 2026-12-15, relayed by
-  `project-manager.ARC`, replacing the routing through `ci-cross-platform-hardening`'s inbound list and per-file queue,
-  a unit that closes). Each suspect is an ordinary defect: a personal § Errand capture carrying the case, its runs and
-  logs, and its passing durations against its limit, and an entry in the known-failures list citing the capture, so the
-  nightly check stays green while the suspect stays visible. `project-manager.ARC` ranks the capture at its next drain,
-  and the fix runs as an Errand. The capture flow and the known-failures list with its check are shipped and outlive
-  both units. Two sources feed it: the lifted run's cases unresolved at the cap, and the nightly cases the derivation
-  flags (below). The reader is the session running the inbox drain (`primary.ARC` by default), which at each drain runs
-  the re-derivation script and reads the nightly check for new suspects, then writes the captures and list entries;
-  naming the drain rather than a session keeps the duty through a rename or retirement. `project-manager.ARC` writes the
-  binding line into the project's `IN-FORCE.md` at `ci-cross-platform-hardening`'s close; it ends when
-  `test-cost-budgets`' `54b6b816` ("make a check stage's time-budget breach reach a session that acts on it") lands, the
-  product mechanism that replaces a standing reader.
+- **A suspected hang follows `ci-cross-platform-hardening`'s spec § 9, and a drain reader finds the nightly ones**
+  (Owner, 9:12 am CT 2026-12-16, replacing the 4:31 pm CT 2026-12-15 routing straight to personal captures; the reader,
+  4:33 pm CT 2026-12-15, relayed by `project-manager.ARC`). That unit is activated, so its § 9 stands: a hang goes to
+  its inbound list while it is open, to its per-file queue after it lands, and, once its verification Errand closes, to
+  a personal § Errand capture that `project-manager.ARC` ranks and whose fix runs as an Errand. The capture carries the
+  case, its runs and logs, and its passing durations against its limit, with an entry in the known-failures list citing
+  it, so the nightly check stays green while the suspect stays visible. The known-failures list and its check land with
+  that unit and outlive both units. Two sources feed it: the lifted run's cases unresolved at the cap, and the nightly
+  cases the derivation flags (below). Once that unit's verification Errand has closed, the reader for the nightly ones
+  is the session running the inbox drain (`primary.ARC` by default), which at each drain runs the re-derivation script
+  and reads the nightly check for new suspects, then writes their captures and list entries; naming the drain rather
+  than a session keeps the duty through a rename or retirement. `project-manager.ARC` writes the binding line into the
+  project's `IN-FORCE.md` at `ci-cross-platform-hardening`'s close. The duty stands until a unit carries flagged
+  suspects to a session: `test-cost-budgets` holds that in scope (its inbound `4a51788b`, beside `54b6b816`'s
+  stage-budget breaches and `ab78103a`'s near-limit list), and the duty ends when it lands.
 - **Every declared limit takes a class, except a limit a test checks** (Owner, 7:57 am CT 2026-12-09 for helpers; 2:33
   pm CT 2026-12-15 for the rest). The build takes the inventory: the Vitest projects' `testTimeout` and `hookTimeout`
   defaults, each case's and hook's own limit, and every helper's limit, constants and defaults alike (among them
@@ -216,40 +220,25 @@ This unit's own design.
   every night, where macOS takes about 3 s. `nestedRunLimit`'s Windows ×3 folds into the derived factor.
   `test-timeout-metadata.test.ts`, which checks that the inherited default is recorded, compares with the class
   function's bottom value rather than 5,000 ms (4:02 pm CT).
-    - Inside a case, a helper has no limit of its own by default: the case's limit is the hang detector (Owner, 3:21 pm
-      CT 2026-12-15), as Playwright's action and navigation limits default to none within the test's limit. The helper
-      stops its child a grace period before the case's deadline, waits a bounded time for it to exit, and throws
-      `ci-cross-platform-hardening`'s `TestTimeLimitError` naming the child (Owner, 7:48 am CT 2026-12-16), as Go's
-      `testenv.CommandContext` reserves a grace before its test's deadline and as that unit's spec § 4 requires of a
-      helper whose limit ends a process. It reads the case at run time through `getCurrentTest()`, whose task carries
-      the case's start (`task.result.startTime`, set before `beforeEach`, so the deadline errs early) and its limit
-      (`task.timeout`), so its call sites do not change; the suite declares no concurrent cases, under which the current
-      case would be ambiguous. The case's deadline bounds a helper only while the case runs, through `beforeEach` and
-      its body, where `task.result.state` is `run`. In a teardown hook after it (`afterEach`, `onTestFinished`),
-      `runTest` in `@vitest/runner` has already set the state to `pass` or `fail` and the deadline may have passed, so
-      the hook's own timer is the bound: the helper stops its child the grace before the hook class elapses from its own
-      start, as where no case runs (below). Teardown so starts with the direct child gone, the case's failure names the
-      child that hung, which a suspected hang's capture carries, and the body unwinds inside its own case rather than
-      running on into the next one, where a helper it calls would read the next case. The grace is a named setting, the
-      larger of a floor and a share of the case's remaining time, proposed in build step 1's reviewed diff. The case's
-      own timer stays the backstop for a body stuck outside any helper: the helper also passes the case's abort signal
-      to its child (`task.context.signal`, which `@vitest/runner` 4.1.12 aborts when the case times out, through
-      `abortIfTimeout`, without waiting for the body). A grandchild that outlives its stopped parent and holds the
-      repository is `ci-cross-platform-hardening`'s failed-removal fix (its spec § 6). This also ends today's early
-      stops of healthy calls, such as `runScript`'s 10 s on the integrity script's Windows cases.
-    - A helper names a class at its call site only where it wants an earlier, named stop, or where no case runs: a
-      suite-level hook, or a separate worker process, which the parent passes its class. Two limits that must keep
-      their order, such as `race-worker.ts`'s 30 s barrier wait against `true-race.ts`'s 20 s ready wait, take named
-      classes in that order, which the common factor preserves.
-    - The evidence probes' Git callbacks are such helpers (Owner, 7:56 am CT 2026-12-16, folding inbound `2b7f645d`).
-      The four `git` callbacks in `ref-host-backend-evidence.test.ts`, `ref-host-race-evidence.test.ts` (two) and
-      `store-ref-host-lease-races.test.ts` drop their fixed `AbortSignal.timeout` (5 s and 3 s), stop their Git call a
-      grace period before the case's deadline, and hand back `TestTimeLimitError` with the cancelled `GitProcessError`
-      as its cause. The probes they feed, `probeBackend` (`__tests__/benchmarks/ref-host-backend.ts`) and
-      `probeReceiverLeaseRaces` (`__tests__/benchmarks/ref-host-lease-races.ts`), rethrow that error where they would
-      otherwise record a contender's rejection or an expected refusal, so a time limit stays apart from what they
-      measure. The real-host evidence runs pass their own `git` callback (`ref-host-transport.ts`), which never throws
-      that error, so what they record is unchanged.
+    - Every helper limit is a named class times the platform factor (Owner, 7:57 am CT 2026-12-09, restored at 9:12 am
+      CT 2026-12-16 after loop 4's first pass showed that a stop computed from the case's deadline could neither keep a
+      timed-out body's later work attached to its case nor settle sibling children). A helper's class is a reviewed
+      input: the first derivation's diff sets it from today's value, and evidence moves it. A stop at its own limit
+      hands back `ci-cross-platform-hardening`'s `TestTimeLimitError` under that unit's spec § 4, and the derivation
+      lists that limit for review (below). What the project gives up: a helper class too small for a platform still
+      stops a healthy call early, as `runScript`'s 10 s does on the integrity script's Windows cases, until that review
+      raises it; and a child that outlives its timed-out case runs on as today, its removal failures after the time
+      limit staying with that unit's failed-removal fix (its spec § 6). A helper in a separate worker process takes the
+      class its parent passes. Two limits that must keep their order, such as `race-worker.ts`'s 30 s barrier wait
+      against `true-race.ts`'s 20 s ready wait, take named classes in that order, which the common factor preserves.
+    - The evidence probes' four Git calls take a named class at their call sites (Owner, 9:12 am CT 2026-12-16, folding
+      inbound `2b7f645d`, replacing the 7:56 am CT fold): `ref-host-backend-evidence.test.ts`,
+      `ref-host-race-evidence.test.ts` (two) and `store-ref-host-lease-races.test.ts`, today 5 s and 3 s. The probes
+      record a cancelled call as evidence (`probeBackend` in `__tests__/benchmarks/ref-host-backend.ts`,
+      `probeReceiverLeaseRaces` in `__tests__/benchmarks/ref-host-lease-races.ts`), so the limit never reaches the test
+      as `TestTimeLimitError`. The loss the entry states is accepted: a hosted limit at these sites fails as an ordinary
+      failure, listable only by its message text. Carrying the limit through the probes and the tests that catch their
+      errors was set aside for four rarely failing calls.
     - Every hook, per-test (`beforeEach`, `afterEach`) or suite-level (`beforeAll`, `afterAll`), has a timer of its own,
       which `beforeEach` and its peers in `@vitest/runner` set from the project's `hookTimeout` (the E2E project's is 60
       s) unless the hook declares one (4:02 pm CT). Every hook takes one generous hook class through the projects'
@@ -257,7 +246,9 @@ This unit's own design.
       hooks: it reports one batched start and end per hook list, without timestamps, and no end when a hook throws. A
       per-test hook's time also falls inside its case's duration (`runTest` in `@vitest/runner`), so the case's samples
       cover it. A hook whose setup is legitimately heavy may name a higher class at its declaration.
-      `markdown-file-lint`'s setup hook, which ends at 10 s on Windows every night, so gains headroom.
+      `markdown-file-lint`'s setup hook, which ends at 10 s on Windows every night, so gains headroom; the lifted run
+      measures it (above), and after landing a hook that ends at its class is routed as a suspected hang (9:12 am CT
+      2026-12-16).
     - A limit that is the behavior a test checks keeps its literal value and is never lifted, as in
       `anchored-sequence.e2e`, which gives a step 2 s, holds the child for 12 s and requires the timed-out result
       within 9 s. It is marked with the lint rule's disable comment and its reason, the existing ESLint mechanism;
@@ -271,10 +262,11 @@ This unit's own design.
   the same reviewed diff, raising it, or lowering it when a session takes it from the list.
 - **Each limit names its class at its call site, and a lint rule rejects a bare number** (Owner, 7:57 am CT), so new
   tests cannot drift back to hand-picked values. One wrapper module the tests import was set aside: it would hide the
-  mechanism. The rule covers timeout arguments in `src/` and `__tests__/`, which `lint:ts` lints; a unit test holds the
-  Vitest projects' defaults in `vitest.config.ts`, which lint does not reach, to the class function; a limit inside code
-  a test generates for its child process, as `dev-build-managed-run.test.ts` does, is the subject's own behavior and
-  outside the rule (4:02 pm CT).
+  mechanism. The rule covers test limits in `__tests__/`, which `lint:ts` lints; product timeouts in `src/` are outside
+  it (9:12 am CT 2026-12-16). A unit test holds the Vitest projects' defaults in `vitest.config.ts`, which lint does not
+  reach, to the class function. A limit inside code a test generates for its child process, as
+  `dev-build-managed-run.test.ts`'s 10 s harness limit, takes a class the test passes into the generated code (9:12 am
+  CT 2026-12-16). Which expression forms the rule accepts is the spec's.
 - **No shard-composition change** (Owner, 7:57 am CT; `bde1c40b`). Shard load explains part of the spread (correlation
   0.36), and the derived factor covers it. This is a stated limit, not a deferral: correctness loses nothing, because
   every nightly duration is measured in the current layout, and the lifted run's few are provisional samples like any
@@ -293,18 +285,20 @@ This unit's own design.
   requests, dispatches and the Monday schedule, never on a push to `main`, and no Linux job runs the bursts by default).
   This unit adds Linux to `full-portability.yml`'s shard matrix: the whole suite apart from the timing suites' own job,
   bursts on, at the same head on the same night as Windows and macOS, on free hosted runners. The leg is a duration
-  source only, outside the nightly's verdict: Linux pass and fail stay `ci.yml`'s. Setting the classes on macOS instead
-  was set aside: Linux would run at values never measured there. Agreed with `ci-cross-platform-hardening` (2:30 pm CT
-  2026-12-15): its check reads only Windows and macOS, its report matcher (`reportArtifact` in
-  `src/lib/portability-verdict/reports.ts`) ignores a Linux artifact, its verification keeps its own `ci.yml` Linux
-  dispatches, and whichever unit lands second merges, the two diffs meeting in the workflow contract tests
-  (`duration-layout-workflow.test.ts`, `review-gate-workflows.test.ts`). The first Linux durations come from dispatching
-  the nightly workflow at the branch head (Owner, 7:54 am CT 2026-12-16). Once build step 1 has added the leg, a session
-  dispatches `full-portability.yml` at the branch head on separate days, as many as the derivation's nights-read
-  setting, any time after about 5 pm CT once `gh run list` shows no other run in progress or queued, overnight being
-  simplest. The first derivation reads all three platforms from these runs, at one head on one day, beside main's
-  nightlies for Windows and macOS. Step 1 keeps today's values, so durations at the branch head match main's, and the
-  runs stay out of main's nightly reads, which list only `branch=main` runs (`nightlies` in
+  source only, outside the nightly's verdict: Linux pass and fail stay `ci.yml`'s. Its jobs run with job-level
+  `continue-on-error`, so no Linux failure, setup and upload included, sets the run's conclusion, which a workflow
+  contract test holds; a night whose Linux job fails contributes no Linux samples (9:12 am CT 2026-12-16). Setting the
+  classes on macOS instead was set aside: Linux would run at values never measured there. Agreed with
+  `ci-cross-platform-hardening` (2:30 pm CT 2026-12-15): its check reads only Windows and macOS, its report matcher
+  (`reportArtifact` in `src/lib/portability-verdict/reports.ts`) ignores a Linux artifact, its verification keeps its
+  own `ci.yml` Linux dispatches, and whichever unit lands second merges, the two diffs meeting in the workflow contract
+  tests (`duration-layout-workflow.test.ts`, `review-gate-workflows.test.ts`). The first Linux durations come from
+  dispatching the nightly workflow at the branch head (Owner, 7:54 am CT 2026-12-16). Once build step 1 has added the
+  leg, a session dispatches `full-portability.yml` at the branch head on separate days, as many as the derivation's
+  nights-read setting, any time after about 5 pm CT once `gh run list` shows no other run in progress or queued,
+  overnight being simplest. The first derivation reads all three platforms from these runs, at one head on one day,
+  beside main's nightlies for Windows and macOS. Step 1 keeps today's values, so durations at the branch head match
+  main's, and the runs stay out of main's nightly reads, which list only `branch=main` runs (`nightlies` in
   `src/scripts/portability-verdict.ts`). The wait overlaps step 2's wait for `ci-cross-platform-hardening`'s merge.
   Landing the leg on main ahead of the unit was set aside: it is a second pull request, which the boundary decision
   rules out while delivery is paused, and a third landing in the workflow contract tests. The timing suites' Linux leg
@@ -317,22 +311,26 @@ This unit's own design.
   case that hangs now and then would rise without end). Every passing run of a case in a nightly's per-case JSON report,
   on any of the three platforms, is a sample of that case, and only samples size a class or a factor. A run that ended
   at its time limit never raises a class; the derivation knows one by `ci-cross-platform-hardening`'s rule (its spec §
-  4), from that unit's shard record, since the JSON report flattens a helper's `TestTimeLimitError`. When the case's
-  passing runs sit well inside its limit, fitting its class with the margin, the timeout flags the case as a suspected
-  intermittent hang, routed as one (above); when they do not, they raise the class themselves. A case that is only slow
-  on some nights reaches a session the same way, which can move it up a class with evidence (above). A failure of any
-  other kind, a skip or a file that did not load contributes nothing, so another case's failure never discards a
-  measurement. A case with a timeout among the nights a derivation reads is never listed to come down. A case that never
-  passes at its current limit, such as one that times out every night, takes its sample from the lifted run. A class
-  goes up on a single sample that needs it; nothing comes down without a session's review (above). A case renamed
-  between nights starts a new history. Each row carries its case's effective limit, through the `task.timeout` metadata
-  `unit-setup.ts` already records for the unit projects, extended to every project, and its declaration's location,
-  through Vitest's task location, which also tells apart cases one `it.each` registers under one title, as
-  `unit/view/artifact.test.ts` does. Every read takes each night's first attempt, as the success signal does. A
-  declaration with no sample, skipped or failing for another reason on every platform, keeps today's value, rounded up
-  to a class (4:02 pm CT). The nightlies need no record of their own beyond the JSON report each shard already writes,
-  the timing suites' separate job included (3:11 pm CT); the lifted run needs none either (below).
-  `ci-cross-platform-hardening`'s nightly check stays the red or green signal.
+  4), from that unit's shard record, since the JSON report flattens a helper's `TestTimeLimitError`. A timeout is
+  classified by the timer that ended it, which the first recorded error names (9:12 am CT 2026-12-16): a stop at a
+  helper's or a hook's own limit lists that limit for an evidenced class move; a stop at the case's limit, while the
+  case's passing runs sit well inside it, fitting its class with the margin, flags the case as a suspected intermittent
+  hang, routed as one (above); when they do not, they raise the class themselves. A case `ci-cross-platform-hardening`'s
+  list holds is never flagged, as the lifted run leaves it out (9:12 am CT 2026-12-16). A case that is only slow on some
+  nights reaches a session the same way, which can move it up a class with evidence (above). A failure of any other
+  kind, a skip or a file that did not load contributes nothing, so another case's failure never discards a measurement.
+  A case with a timeout among the nights a derivation reads is never listed to come down. A case that never passes at
+  its current limit, such as one that times out every night, takes its sample from the lifted run. A class goes up on a
+  single sample that needs it; nothing comes down without a session's review (above). A case renamed between nights
+  starts a new history. Each row carries its case's effective limit, through the `task.timeout` metadata `unit-setup.ts`
+  already records for the unit projects, extended to every project, and rows group by file and full name: rows one
+  `it.each` registers under one title, as `unit/view/artifact.test.ts` does, share its declaration, whose class covers
+  the slowest of them; Vitest's task location cannot tell them apart, since each row reports the `it.each` call (9:12 am
+  CT 2026-12-16). Every read takes each night's first attempt, as the success signal does. A declaration with no sample,
+  skipped or failing for another reason on every platform, keeps today's value, rounded up to a class (4:02 pm CT). The
+  nightlies need no record of their own beyond the JSON report each shard already writes, the timing suites' separate
+  job included (3:11 pm CT); the lifted run needs none either (below). `ci-cross-platform-hardening`'s nightly check
+  stays the red or green signal.
 - **A loaded local machine is `local-gate-admission`'s** (Owner, 8:19 am CT). Limits derived from hosted nights do
   not reach a local runner slowed by concurrent plans or runs; a local runner takes its own platform's factor. The
   local halves of `c51313bb` and `be0aa18d` went to that unit as its inbound `39a3b9bb` and `65e1a9fe`; their hosted
@@ -350,13 +348,17 @@ This unit's own design.
 ### Success signal
 
 - Over a run of consecutive nightly whole-suite runs on hosted Windows and macOS, its length set from the measured
-  nightly spread, no case ends at a time limit, other than suspected hangs, each captured and in the known-failures list
-  (§ Decided). Every night counts, in order, at its first attempt; a night whose run has more than one attempt is passed
+  nightly spread, no case ends at a time limit, other than suspected hangs routed under `ci-cross-platform-hardening`'s
+  spec § 9 and in the known-failures list (§ Decided). A timing-suite case has no such exception, since those jobs keep
+  their own result and have no list (that unit's spec § 5): one that ends at a time limit breaks the run and is read by
+  the session. Every night counts, in order, at its first attempt; a night whose run has more than one attempt is passed
   over, and the next night continues the run, as `ci-cross-platform-hardening`'s verification does (Owner, 3:04 pm CT
   2026-12-15). A night where a file failed to load or a hook failed, hiding a case that ended at a time limit on an
   earlier night, is passed over the same way (4:02 pm CT). The read uses that unit's shard record, which holds every
-  collected case's state and each suite's and file's errors; it is passed over as often as such failures fall on a
-  reading night, each costing the run one night.
+  collected case's state and each suite's and file's errors, and compares each file and name's count of occurrences and
+  their states as that unit's verification does (its spec § 8), passing over a night whose cases did not all run (9:12
+  am CT 2026-12-16); it is passed over as often as such failures fall on a reading night, each costing the run one
+  night.
 - Every declared limit names a class, except a limit a test checks, which carries the lint rule's disable comment and
   its reason; the lint rule rejects any other bare number in a timeout argument, and a unit test holds the Vitest
   projects' defaults to classes.
@@ -374,21 +376,21 @@ This unit's own design.
   from the script's list in a reviewed change, with the fit's settings named and changed only in a reviewed diff; a
   factor is a percentile of per-case ratios above a Linux floor, a case's class covers its slowest sample on every
   platform, a project default is the bottom class, and a declaration registering many cases takes the highest class any
-  of them needs; Linux is the reference platform, measured in the nightly's Linux leg; inside a case the case's limit
-  bounds its helpers, which stop their children a named grace period before its deadline, wait for them to exit and hand
-  back the time-limit error, with its abort signal as the backstop, suite-level hooks take one hook class, and a limit a
-  test checks keeps its literal value; a timeout never raises a class, and a case that times out while its passing runs
-  fit its class, or does not finish under a lifted limit, is investigated as a hang; each nightly publishes the cases
-  near their limit as a file and in its summary, which prompts re-derivation; the lint rule enforces named classes.
-  Several alternatives were weighed, it differs from common practice in deriving each first class and in requiring
-  evidence to move one, and it could be reversed.
+  of them needs; Linux is the reference platform, measured in the nightly's Linux leg; every helper limit is a named
+  class times the factor, suite-level hooks take one hook class, and a limit a test checks keeps its literal value; a
+  timeout never raises a class: one at a helper's or hook's limit puts that limit up for review, and a case that ends at
+  its case limit while its passing runs fit its class, or does not finish under a lifted limit, is investigated as a
+  hang; each nightly publishes the cases near their limit as a file and in its summary, which prompts re-derivation; the
+  lint rule enforces named classes. Several alternatives were weighed, it differs from common practice in deriving each
+  first class and in requiring evidence to move one, and it could be reversed.
 - **`none`, a temporary planning choice:** the build order, with step 2 after `ci-cross-platform-hardening`'s merge; the
   lifted run's scope and its job plan; the first Linux durations from dispatches at the branch head; the routing of
-  suspected hangs and its reader, until `test-cost-budgets`' `54b6b816` lands; the review and candidate suites derived
-  now; the store-suite order with `store-cross-call-sharing`; the near-limit list carried by `test-cost-budgets`; no
+  suspected hangs under `ci-cross-platform-hardening`'s spec § 9 and the drain reader, until `test-cost-budgets` carries
+  flagged suspects; the store-suite profile and its Errands; the review and candidate suites derived now; the
+  store-suite order with `store-cross-call-sharing`; the near-limit list carried by `test-cost-budgets`; no
   shard-composition change; no mechanism for a case near a product deadline; the boundary decision.
-- **`none`, a tactical choice:** the evidence probes' Git callbacks as helpers and the probes' rethrow of the time-limit
-  error, an application of the helper rule the new ADR records.
+- **`none`, a tactical choice:** the evidence probes' four Git calls taking a named class, with the loss their inbound
+  entry states accepted.
 - **`none`, meeting none of the five criteria:** assertions stay strict and free hosted runners only, both standing
   practice recorded elsewhere.
 
@@ -396,8 +398,19 @@ This unit's own design.
 
 Loop 3's first pass reopened four questions (Owner, 4:02 pm CT 2026-12-15), reshaped with the Owner one at a time:
 whether limits move upward only (4:20 pm CT), what a timeout means for sizing (7:43 am CT 2026-12-16, § Decided, the
-derivation), helper cleanup (7:48 am CT, § Decided, inside a case) and where the first Linux durations come from (7:54
-am CT, § Decided, the Linux leg). None remains open.
+derivation), helper cleanup (7:48 am CT, returned to the 12-09 rule at 9:12 am CT after loop 4's first pass, § Decided,
+every declared limit takes a class) and where the first Linux durations come from (7:54 am CT, § Decided, the Linux
+leg). None remains open.
+
+Loop 4's first pass (Owner, 9:12 am CT 2026-12-16) handed these particulars to create-spec; the direction holds:
+
+- Which runs carry what the first derivation reads: main's nightlies before this unit lands lack the timeout metadata
+  outside the unit projects and the shard record, so each row's limit and error source per generation of runs (its F2).
+- What counts as a distinct night and which attempt is read, for the derivation and the success signal, given that main
+  also takes dispatches (its F13).
+- The per-test hook timers in the lifted run's job plan (its F14).
+- A top class that keeps a shard's report inside the 150-minute job, and the response when a fit would not (its F15).
+- A platform where a case stayed unresolved keeps at least today's limit there (its F16).
 
 The question loop 2's first pass reopened, which measurement mechanisms a generous hang detector needs, was reshaped
 with the Owner one question at a time on 2026-12-15 (§ Decided, 3:08 pm to 3:38 pm CT), with a prior-art research pass
@@ -405,8 +418,8 @@ between the fourth and fifth questions. No record beyond the JSON reports the ni
 `ci-cross-platform-hardening`'s shard record remains, so none needs an ADR disposition.
 
 The numbers come from the measurement in the build: the class values and factors, the defaults of the fit's named
-settings (approved in the first derivation's reviewed diff), the helpers' grace, the re-derivation cadence, and the
-share of a limit that lists a case.
+settings (approved in the first derivation's reviewed diff), the re-derivation cadence, and the share of a limit that
+lists a case.
 
 ### Folded inbound entries
 
@@ -747,8 +760,8 @@ share of a limit that lists a case.
 
 #### `2b7f645d` Give four evidence-probe Git calls a limit the portability check can name
 
-- _Folded 2026-12-16:_ § Hosted time limits § Decided, every declared limit takes a class: the evidence probes' Git
-  callbacks are helpers inside a case (Owner's pass, 7:56 am CT).
+- _Folded 2026-12-16:_ § Hosted time limits § Decided, every declared limit takes a class: the four probe calls take a
+  named class, and the loss this entry states is accepted (Owner, 9:12 am CT, replacing the 7:56 am CT fold).
 - _Shapes:_ `§ Hosted time limits § Decided: every declared limit takes a class, and the read of a case ended by a
   helper the time-limit error does not reach`
 - _Created:_ `2026-12-15`
@@ -830,18 +843,19 @@ Owner's planning pass over later arrivals, approved at 2:39 pm CT 2026-12-15.
 | `2697995b` | fold    | § Hosted time limits § Decided, a limit a test checks                  | own-work coverage                   |
 | `ce3ed151` | fold    | `6bd28353`'s further evidence                                          | evidence for limits the build sizes |
 
-Owner's planning pass over `2b7f645d`, approved at 7:56 am CT 2026-12-16.
+Owner's planning pass over `2b7f645d`, approved at 7:56 am CT 2026-12-16 and revised at 9:12 am CT.
 
-| Entry      | Outcome | Where                                                  | Reason                                               |
-| ---------- | ------- | ------------------------------------------------------ | ---------------------------------------------------- |
-| `2b7f645d` | fold    | § Hosted time limits § Decided, a helper inside a case | the probes' Git calls become helpers; probes rethrow |
+| Entry      | Outcome | Where                                                              | Reason                                                       |
+| ---------- | ------- | ------------------------------------------------------------------ | ------------------------------------------------------------ |
+| `2b7f645d` | fold    | § Hosted time limits § Decided, every declared limit takes a class | a named class at each call; the entry's stated loss accepted |
 
 ## Continuity
 
-- **Readiness:** formalization-ready: readiness re-run at 7:58 am CT 2026-12-16 after the reshaping and the Owner's pass
-  over `2b7f645d`. All three review loops ended at their first pass as `re-entered` (Owner, 1:56 pm, 3:04 pm and 4:02 pm
-  CT 2026-12-15); the measurement design was reshaped one question at a time from 3:08 pm to 3:38 pm CT, and four
-  questions were reopened and settled one at a time by 7:54 am CT 2026-12-16 (§ Hosted time limits § Open).
+- **Readiness:** maturing: loop 4's first pass (2026-12-16) drew 25 findings, settled at 9:12 am CT by a cut-back to the
+  12-09 helper rule and `ci-cross-platform-hardening`'s § 9 routing, in-place fixes, and particulars handed to
+  create-spec; readiness re-run next. All three review loops ended at their first pass as `re-entered` (Owner, 1:56 pm,
+  3:04 pm and 4:02 pm CT 2026-12-15); the measurement design was reshaped one question at a time from 3:08 pm to 3:38 pm
+  CT, and four questions were reopened and settled one at a time by 7:54 am CT 2026-12-16 (§ Hosted time limits § Open).
 - **Resolved:** the boundary (§ Boundary decision) and every decision in § Hosted time limits § Decided, with the
   dividing lines agreed with `ci-cross-platform-hardening` (including the nightly's Linux leg, 2:30 pm CT 2026-12-15)
   and `store-cross-call-sharing`.
