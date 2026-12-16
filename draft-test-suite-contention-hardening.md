@@ -236,6 +236,15 @@ This unit's own design.
       suite-level hook, or a separate worker process, which the parent passes its class. Two limits that must keep
       their order, such as `race-worker.ts`'s 30 s barrier wait against `true-race.ts`'s 20 s ready wait, take named
       classes in that order, which the common factor preserves.
+    - The evidence probes' Git callbacks are such helpers (Owner, 7:56 am CT 2026-12-16, folding inbound `2b7f645d`).
+      The four `git` callbacks in `ref-host-backend-evidence.test.ts`, `ref-host-race-evidence.test.ts` (two) and
+      `store-ref-host-lease-races.test.ts` drop their fixed `AbortSignal.timeout` (5 s and 3 s), stop their Git call a
+      grace period before the case's deadline, and hand back `TestTimeLimitError` with the cancelled `GitProcessError`
+      as its cause. The probes they feed, `probeBackend` (`__tests__/benchmarks/ref-host-backend.ts`) and
+      `probeReceiverLeaseRaces` (`__tests__/benchmarks/ref-host-lease-races.ts`), rethrow that error where they would
+      otherwise record a contender's rejection or an expected refusal, so a time limit stays apart from what they
+      measure. The real-host evidence runs pass their own `git` callback (`ref-host-transport.ts`), which never throws
+      that error, so what they record is unchanged.
     - Every hook, per-test (`beforeEach`, `afterEach`) or suite-level (`beforeAll`, `afterAll`), has a timer of its own,
       which `beforeEach` and its peers in `@vitest/runner` set from the project's `hookTimeout` (the E2E project's is 60
       s) unless the hook declares one (4:02 pm CT). Every hook takes one generous hook class through the projects'
@@ -729,6 +738,32 @@ share of a limit that lists a case.
 - _Captured during:_ `ci-cross-platform-hardening` create-spec, spec review pass 3 and its fix check (Owner-approved,
   9:23 and 9:35 am CT 2026-12-14).
 
+#### `2b7f645d` Give four evidence-probe Git calls a limit the portability check can name
+
+- _Folded 2026-12-16:_ § Hosted time limits § Decided, every declared limit takes a class: the evidence probes' Git
+  callbacks are helpers inside a case (Owner's pass, 7:56 am CT).
+- _Shapes:_ `§ Hosted time limits § Decided: every declared limit takes a class, and the read of a case ended by a
+  helper the time-limit error does not reach`
+- _Created:_ `2026-12-15`
+- _Id:_ `2b7f645d`
+
+- _Observation:_ Four test call sites pass a fixed `AbortSignal.timeout` to `createExecaGitExec` inside the Git
+  callbacks they hand to evidence probes: `ref-host-backend-evidence.test.ts` (5 s, into `probeBackend`),
+  `ref-host-race-evidence.test.ts` (two, 5 s) and `store-ref-host-lease-races.test.ts` (3 s), into
+  `probeReceiverLeaseRaces`. When the signal fires, the production executor cancels the process and throws a
+  `GitProcessError` of kind `canceled`. The probes record that as evidence: the contender's rejection is the race
+  probe's own subject (`__tests__/benchmarks/ref-host-lease-races.ts:63`, kept as `receipt.processFailure`), and
+  `ref-host-backend.ts:68` treats a refusal the same way. So the limit never reaches the test as
+  `TestTimeLimitError`. `ci-cross-platform-hardening`'s helper sweep recorded these sites as handling their own limit
+  (Owner, 4:18 pm CT 2026-12-15), since rethrowing the class would change what the probes report, including on the
+  real-host evidence runs. The loss: a hosted limit at these sites shows as an ordinary failure, red in the
+  known-failures check and listable only by its message text, not as a time-limit case. Who reads that red reopens
+  this: `ci-cross-platform-hardening`'s nightly check until that unit lands, then the known-failures check's reader.
+- _Approach:_ These are helper limits in this unit's inventory. Passing the case's abort signal, as the helper default
+  decided here does, or a named class at the call site, settles them only if the probes keep a limit apart from a
+  rejection they measure. That is a probe-design choice this unit makes with the inventory.
+- _Captured during:_ `ci-cross-platform-hardening` Task 1.3.c, the sweep for helper time-limit sites.
+
 ## Scope boundary (Won't Do)
 
 - Non-timeout failures, including cleanup failures after a timeout: `ci-cross-platform-hardening`, whose spec takes them
@@ -788,6 +823,12 @@ Owner's planning pass over later arrivals, approved at 2:39 pm CT 2026-12-15.
 | `2697995b` | fold    | § Hosted time limits § Decided, a limit a test checks                  | own-work coverage                   |
 | `ce3ed151` | fold    | `6bd28353`'s further evidence                                          | evidence for limits the build sizes |
 
+Owner's planning pass over `2b7f645d`, approved at 7:56 am CT 2026-12-16.
+
+| Entry      | Outcome | Where                                                  | Reason                                               |
+| ---------- | ------- | ------------------------------------------------------ | ---------------------------------------------------- |
+| `2b7f645d` | fold    | § Hosted time limits § Decided, a helper inside a case | the probes' Git calls become helpers; probes rethrow |
+
 ## Continuity
 
 - **Readiness:** maturing. All three review loops ended at their first pass as `re-entered` (Owner, 1:56 pm, 3:04 pm and
@@ -801,8 +842,8 @@ Owner's planning pass over later arrivals, approved at 2:39 pm CT 2026-12-15.
   serializing suites, contention-aware scheduling and sized limits, settled as derived limits; the audit of non-timeout
   failures, which `ci-cross-platform-hardening` owns. Its rule against loosened assertions stays in § Decided.
 - **Open:** the numbers the build measures (§ Hosted time limits § Open).
-- **Next:** the Owner's pass over inbound `2b7f645d`; readiness; then create-spec, or a fresh review loop if the Owner
-  chooses one. The split landed on 2026-12-09: `local-gate-admission`, `test-selection-by-reach` and `test-cost-budgets`
-  are planned in `test-suite-health`.
+- **Next:** readiness; then create-spec, or a fresh review loop if the Owner chooses one. The split landed on
+  2026-12-09: `local-gate-admission`, `test-selection-by-reach` and `test-cost-budgets` are planned in
+  `test-suite-health`.
 
 ---
