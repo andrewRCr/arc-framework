@@ -778,7 +778,7 @@ pass their bounds on Linux, macOS and Windows.
       `notes-store-cross-call-sharing.md` § 6.R2's shared copies.
     - Tests: `timing-copy-reset.test.ts` (unit).
 
-### `[ ]` **6.R3 Report macOS command medians against their bounds — § 1.6, § 10**
+### `[x]` **6.R3 Report macOS command medians against their bounds — § 1.6, § 10**
 
 - _Goal:_ On macOS each command time case reports its median beside its bound without failing, while Linux and Windows
   still fail on a median over bound and the fan-out still fails on all three, and the latency record says so (A4).
@@ -790,7 +790,7 @@ pass their bounds on Linux, macOS and Windows.
           bound still fails there.
         - Tests: `latency-bounds.test.ts` (unit).
 
-    - `[ ]` **6.R3.b State it in the latency ADR**
+    - `[x]` **6.R3.b State it in the latency ADR**
         - ADR-047's wall-clock check says macOS reports a command's median beside its bound without failing, since
           hosted macOS runs took the commands up to 1.8 times the medians their bounds were set from. Its negative
           consequences say a slower command on macOS shows only in the timing run's log.
