@@ -1342,7 +1342,8 @@ of Phases 2 to 7 against the merged code.
 
 Routing across units is planning work and stays out of the task list.
 
-- **At activation:** add D1.16's stored-shape rows to the `state-storage` cohort's storage-coupling register.
+- **At activation:** add D1.16's stored-shape rows to the `state-storage` cohort's storage-coupling register. Added
+  2026-12-16 at Phase 2's entry (the Owner, 2:33 pm CT): twelve rows, one per row of D1.16's table, all `open`.
 - **The rule files.** Task 7.4.a's edits to `DEV-RULES.ARC` and `DEV-RULES.PROJECT` go through the owner of their
   rewrite. That owner is unsettled: the only candidate found, `rules-restructure`, is planned and not in flight. Settle
   it at activation. Settled 2026-12-16 (the Owner, 2:33 pm CT): this unit makes the edits itself.
