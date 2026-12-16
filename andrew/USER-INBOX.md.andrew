@@ -5135,3 +5135,16 @@
 
 - _Captured during:_ the `rename-move-settlement` Errand, fix check 3's dispositions (Owner, 7:40 am CT 2026-12-16).
 
+### `[ ]` **Say that ARC sets `core.longpaths` in a repository's Git config on Windows**
+- _WU_Target:_ `docs-content-sweep`
+- _Created:_ `2026-12-16`
+- _Id:_ `d244f21f`
+
+- _Observation:_ on Windows, before ARC creates, removes or moves a worktree, it sets `core.longpaths=true` in the
+  repository's own Git config when no config scope sets it. A value already set stays, and with `false` a worktree
+  change past 260 characters fails with a message naming the key. Nothing a Windows user reads says ARC writes it.
+
+- _Approach:_ one sentence where the docs describe Windows support or what ARC writes to a repository's Git config.
+
+- _Captured during:_ Errand `windows-path-limit`, its author check (Owner, 4:06 pm CT 2026-12-16).
+
