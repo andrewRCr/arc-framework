@@ -5088,8 +5088,9 @@
   warning to repair that ownership, where the Errand's earlier round listed only a checkout unresolved for topology
   mismatch alone (kept, Owner, 9:13 am CT 2026-12-16); (6) a moved checkout whose recorded source another worktree
   now occupies gets no repair listing, since session start skips it before checking whether it left its recorded
-  branch or commit (the base listed nothing there either, and the settlement's own refusal still names the mismatch;
-  deferred, Owner, 10:11 am CT 2026-12-16).
+  branch or commit, and offers no settlement once it holds that work again (the base listed nothing there either and
+  withheld the settlement the same way; the settlement's own refusal still names the mismatch; deferred, Owner,
+  10:11 am and 11:03 am CT 2026-12-16).
 
 - _Approach:_ decide which ownership evidence admits an offer (row kind, subject UID, marker generation, diagnostics,
   a fresh store read), keeping retired rows of completed design units, which own their checkouts; key nothing on a fact
