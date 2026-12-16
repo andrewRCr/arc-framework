@@ -17,7 +17,7 @@
 - **Next Task:** [none]
 - **Blockers:** [none]
 
-- **Next Action:** Run or resume the typed pre-publication review procedure.
+- **Next Action:** Candidate review pending — run pre-publication review
 
 - **State at Handoff:** `19d96fc2257d786415b15683333bdadd9b186054`
 - **Commit at Handoff:** `984953f440aff979c4ac82703cecbcc78b6dc15a`
