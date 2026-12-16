@@ -405,8 +405,17 @@ leg). None remains open.
 
 Loop 4's first pass (Owner, 9:12 am CT 2026-12-16) handed these particulars to create-spec; the direction holds:
 
-- Which runs carry what the first derivation reads: main's nightlies before this unit lands lack the timeout metadata
-  outside the unit projects and the shard record, so each row's limit and error source per generation of runs (its F2).
+- Which runs carry what the first derivation reads (its F2). Settled at create-spec's entry (Owner, 11:05 am CT
+  2026-12-16, "Ok, agreed"): passing durations are read from every run in the window, main's nightlies, the
+  branch-head dispatches and the lifted run, since every JSON report holds a case's state and duration and step 1
+  changes no value or helper behavior. A timeout is classified only from a run with `ci-cross-platform-hardening`'s
+  shard record (its spec § 4); in an earlier run it only keeps its case off the come-down list and at today's limit or
+  above in the first derivation, flagging no hang and listing no helper or hook limit. The first derivation needs no
+  row's limit, taking today's values from step 1's inventory, so extending the `task.timeout` metadata to every
+  project lands in step 4 with the near-limit list. The 7:54 am CT dispatches stand. Reading older reports' error text,
+  as that unit's first list does once (its spec § 7), was set aside as a second classifier. The loss: a case that
+  times out only on nights before the record is not flagged by the first derivation, and is by the next one if it
+  recurs.
 - What counts as a distinct night and which attempt is read, for the derivation and the success signal, given that main
   also takes dispatches (its F13).
 - The per-test hook timers in the lifted run's job plan (its F14).
