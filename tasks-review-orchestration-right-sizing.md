@@ -80,16 +80,11 @@ refuses a clone holding one and passes once it is removed.
           unavailable. `resolveReviewMergeBase` (`review-merge-base.ts`) checks history and endpoints first.
 
     - `[ ]` **1.3.b An accepted stop's pair**
-        - Build `test-first` (one behavior at a time):
-            - the head is the one accepted and the diff base its merge base with the tip observed by the command that
-              composes the ask; no read lends its base
-            - given with fixes, only the fixes' head is taken, `newTarget.headSha` from a code fix's performed response
-              or the head Task 3.2.a supplies for a criteria fix, and the diff base stays the ask's, never the fix
-              authorization's (`consumeFixAuthorization`)
-            - a stop is offered only at a head with one merge base that merges cleanly into the observed tip
-            - every row of the accepted-stop acceptance table, its outcome as the design states it
-            - a stop whose head is confirmed unrecoverable ends as a look whose reviewed commits are lost does: the
-              ask offers a new look or a new stop; a retryable failure leaves the stop standing
+        - `deriveAcceptedStopStartingPoint` (`src/lib/git/accepted-stop-starting-point.ts`) offers the accepted head
+          and its merge base with the ask's observed tip, or refuses with the base-merge or confirm-base remedy.
+          `applyAcceptedStopFix` moves only the head. `compareAcceptedStopToHead` holds, ends owing a read or a
+          complete pass, or ends with a new look or stop for a confirmed lost head; a retryable failure blocks
+          without ending it. The proposed answer for a lost head matched the comparison's existing outcome.
 
 ### `[ ]` **1.4 A hosted read's four conditions and its histories — D1.6, D1.9, D1.10**
 
