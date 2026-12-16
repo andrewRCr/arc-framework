@@ -574,21 +574,22 @@ is merged into this branch. This spec and build step 1 do not wait for them; ste
 | Mapping by task location (8.5); nights and attempts (§ 6); the lint rule's forms (§ 4)       | `none`: tactical                            |
 | The evidence probes' four Git calls (1.6)                                                    | `none`: tactical, the stated loss accepted  |
 | Assertions stay strict; free hosted runners only                                             | `none`: meets none of the five criteria     |
- The new ADR records: a limit is a hang detector; every limit is a named class times a derived factor per platform,
-Linux the reference at factor 1, measured in the nightly's Linux leg; a factor is a percentile of per-case ratios above
-a Linux floor, a case's class covers its slowest sample on every platform with the margin, classes stop at a share of
-the job, a project default is the floor for the cases that inherit it, and a declaration registering many cases takes
-the highest class any of them needs; a session re-derives with a script, never at run time, from each case's passing
-runs in the nightly reports, raising a class or factor on one sample that needs it and never lowering one, while a
-session lowers from the script's list in a reviewed change, with the fit's settings named and changed only in a reviewed
-diff, and the table records its runs, settings, source revision and reviewed inputs so the script reproduces it while
-the reports are kept; a case moves to a slower class only with measured evidence in a reviewed change, never to clear a
-red run; every helper limit is a named class times the factor, hooks take one hook class, and a limit a test checks
-keeps its literal value; a timeout never raises a class: one at a helper's or hook's limit puts that limit up for
-review, and a case that ends at its case limit while its passing runs fit its class, or does not finish under a lifted
-limit, is investigated as a hang; each nightly publishes its near-limit cases, which prompts re-derivation; the lint
-rule and the type check enforce named classes. It names the alternatives weighed and how this differs from common
-practice: deriving each first class, and requiring evidence to move one.
+
+The new ADR records: a limit is a hang detector; every limit is a named class times a derived factor per platform, Linux
+the reference at factor 1, measured in the nightly's Linux leg; a factor is a percentile of per-case ratios above a
+Linux floor, a case's class covers its slowest sample on every platform with the margin, classes stop at a share of the
+job, a project default is the floor for the cases that inherit it, and a declaration registering many cases takes the
+highest class any of them needs; a session re-derives with a script, never at run time, from each case's passing runs in
+the nightly reports, raising a class or factor on one sample that needs it and never lowering one, while a session
+lowers from the script's list in a reviewed change, with the fit's settings named and changed only in a reviewed diff,
+and the table records its runs, settings, source revision and reviewed inputs so the script reproduces it while the
+reports are kept; a case moves to a slower class only with measured evidence in a reviewed change, never to clear a red
+run; every helper limit is a named class times the factor, hooks take one hook class, and a limit a test checks keeps
+its literal value; a timeout never raises a class: one at a helper's or hook's limit puts that limit up for review, and
+a case that ends at its case limit while its passing runs fit its class, or does not finish under a lifted limit, is
+investigated as a hang; each nightly publishes its near-limit cases, which prompts re-derivation; the lint rule and the
+type check enforce named classes. It names the alternatives weighed and how this differs from common practice: deriving
+each first class, and requiring evidence to move one.
 
 ## Alternatives & Rationale
 
