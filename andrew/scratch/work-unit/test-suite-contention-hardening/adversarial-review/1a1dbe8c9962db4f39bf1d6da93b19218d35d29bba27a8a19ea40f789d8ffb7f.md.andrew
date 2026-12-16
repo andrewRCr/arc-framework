@@ -1,0 +1,283 @@
+```yaml
+findings:
+  - title: The landing baseline can certify a timeout-free run that omitted tests
+    severity: major
+    locus: Success Criterion 1 and the success-run reading rules
+    evidence: >-
+      The settled spec at lines 669–673 requires Linux reports and passing timing jobs but gives the Windows
+      and macOS landing dispatch no explicit coverage check. Lines 701–708 then use that dispatch as the
+      baseline. The neighboring ci-cross-platform-hardening spec §§3–5 and 8 distinguishes missing shards,
+      recorded collection or hook errors, and intentional skips. Its check can stay green for a recorded hook
+      timeout before hang enforcement starts.
+    rationale: >-
+      The underlying cause is using observed rows as the coverage denominator before validating the baseline.
+      A Windows file blocked by a listed setup timeout at landing can disappear from the expected runnable
+      population. The reading rules also leave it unclear whether a visible unlisted timeout resets the count
+      when another shard is incomplete. Validate landing coverage, define permissible skips, and give observed
+      timeouts an explicit precedence over incomplete evidence.
+    fails: closure, propagation and completeness (F1)
+
+  - title: The interim timeout exception permits entries the receiving check rejects
+    severity: major
+    locus: §§6, 7, 10, 13 and Success Criterion 1
+    evidence: >-
+      The settled spec at lines 530–538 calls text optional, and lines 669–673 accept a matching ordinary entry.
+      review-probes/neighbors/ci-cross-platform-hardening/spec-ci-cross-platform-hardening.md:120–149 requires
+      nonempty text after landing, an empty name for a file task, and a distinct full name for each listed test.
+      Its §4 rejects a listed name shared by several collected tests. The lift starts after that unit lands.
+      packages/arc-framework/__tests__/unit/view/artifact.test.ts:249–254 illustrates four rows sharing one name.
+    rationale: >-
+      The underlying cause is defining the interim waiver as a field match without the receiving list's
+      admission rules. A blank-text per-file entry or an entry for a repeated title can satisfy this spec's
+      matcher and fail the receiving check. Require a valid entry at the evidence run's head, define what happens
+      when the task cannot yet be listed uniquely, and carry the treatment of entries for a different error of
+      the same case through lift selection, flagging, and acceptance.
+    fails: closure, grounding, propagation and completeness (F2)
+
+  - title: Final attempt readings leave a window in which a counted night can be rerun
+    severity: major
+    locus: §6 and Success Criteria, final attempt reread
+    evidence: >-
+      The settled spec lines 696–698 add a final reread of every counted night.
+      packages/arc-framework/src/scripts/portability-verdict.ts:217–225 reads runs, attempt-specific jobs,
+      and artifacts through separate calls. The neighboring ci-cross-platform-hardening spec §4 retries
+      when a run's attempt changes. The shard action at lines 64–71 names reports by attempt.
+    rationale: >-
+      The underlying cause is treating sequential last observations as a snapshot at closure. A previously
+      checked night can start a rerun while another night is being reread. Recompute the proof on observed
+      movement, at the cost of the reread and one replacement night per excluded night. State the remaining
+      window after each final observation, the possible loss of single-attempt qualification, the frequency
+      condition of a rerun starting in that window, and what would close it.
+    fails: closure (F3)
+
+  - title: The timing rules lose track of the Linux timing leg
+    severity: major
+    locus: §§5, 9, 12, 13 and the success-run timing rule
+    evidence: >-
+      .github/workflows/full-portability.yml:85–142 creates Windows and macOS timing jobs independently of
+      the shards, with separate JSON reports. The neighboring store-cross-call-sharing spec §1.6 and SC15 add
+      Linux to that matrix. The settled spec acknowledges the addition in Non-Goals but refers to both timing
+      jobs at lines 297–300, 539, and 699–700. Section 9 places publication after the shards without specifying
+      that it also waits for and uses the independent timing reports.
+    rationale: >-
+      The underlying cause is using today's matrix size for two different purposes. Task-location and near-limit
+      collection follow the timing report producers, while the timeout success proof covers Windows and macOS.
+      After either allowed merge order, an implementer can omit Linux timing measurements or let a Linux timing
+      failure break the Windows/macOS proof. Specify the report producers for collection and the platform legs
+      that gate the proof.
+    fails: closure, propagation and completeness (F4)
+
+  - title: A wrapper's file membership cannot establish which declaration gave a row its limit
+    severity: major
+    locus: §§3 and 8.5, the no-location and older-row joins
+    evidence: >-
+      The settled spec lines 430–439 use file membership for no-location rows and file plus full name for older
+      rows. Vitest 4.1.12 runner dist/chunk-artifact.js:1782–1798 takes locations from test-file stack frames.
+      In review-probes/vitest-observation, deferred rows with different limits had no location, and the inventory
+      row pointed to the wrapper invocation. In the real code, registerStoreConformanceSuite at
+      packages/arc-framework/__tests__/helpers/store/conformance-suite.ts:53–70 registers a default-limit
+      inventory alongside deferred cases that use the explicit caseTest limit in suite-tools.ts:22–38.
+    rationale: >-
+      The underlying cause is equating file membership or an outer wrapper stack frame with per-row
+      registration provenance. A change to the wrapper can also leave its importing test file untouched.
+      Require a unique, source-validated association with the actual timeout declaration before using a row
+      to edit it. Route ambiguous registrations or changes to relevant wrapper source to manual review and
+      state the expected frequency and cost.
+    fails: closure, grounding, propagation and completeness (F5)
+
+  - title: Rounding is specified at runtime and left out of the fit
+    severity: major
+    locus: §§1.1, 1.6–1.8, 2, 8.2–8.4 and 9
+    evidence: >-
+      A Node v26.13.1 probe rejected 3.5 in both AbortSignal.timeout and execFile's timeout option. Current
+      consumers include packages/arc-framework/__tests__/integration/store-ref-host-lease-races.test.ts:41 and
+      packages/arc-framework/__tests__/helpers/vitest-controller-fixture.ts:72–74. The settled spec lines
+      221–224 round upward to whole milliseconds, but line 121 defines effective limit as the product, and
+      the floor comparison at lines 409–411 again calls for multiplication.
+    rationale: >-
+      The underlying cause is two definitions of effective limit. An unrounded result of 99.9 and its runtime
+      result of 100 differ on a floor of 100 and can select different classes. Use the same whole-millisecond
+      result for fitting, ceilings, floors, ordering, replay, and reported headroom.
+    fails: closure, propagation and completeness (F8)
+
+  - title: The lifted-run rule mistakes successful children for completed teardown
+    severity: major
+    locus: §§1.5, 7, 8.3, 10 and Success Criterion 7
+    evidence: >-
+      The settled spec lines 383–387 infer that a selected hook finished when its children ran and that a
+      second timeout leaves those children without samples. Vitest 4.1.12 runner dist/chunk-artifact.js:3131–3186
+      runs afterAll after the children, and aroundAll can fail after its callback. The current
+      packages/arc-framework/__tests__/integration/markdown-file-lint.test.ts registers beforeAll at line 27
+      and afterAll at line 58. The probe in review-probes/vitest-observation produced a passing child and
+      a suite-level 20 ms teardown timeout in the same run.
+    rationale: >-
+      The underlying cause is treating child execution as proof for both setup and teardown. The rules produce
+      contradictory outcomes when children pass and teardown times out. Define the phase evidence the lift
+      needs, retain valid child samples, and give a never-reached hook an inconclusive outcome. Carry unresolved
+      lifted hooks into §10 and the landing criterion, whose enumerations still name lifted cases only.
+    fails: closure, grounding, propagation and completeness, new failure (F11)
+
+  - title: The lift budgets a hook class that does not exist until the following step
+    severity: major
+    locus: §§2, 7 and 12, lift cap and job plan
+    evidence: >-
+      The settled spec lines 367–369 budget one hook class per suite-level hook, but lines 486–493 establish
+      that class after the lift. The interim conversion preserves per-declaration values.
+      packages/arc-framework/__tests__/integration/ci-build-transfer.test.ts:13–26 uses a 120 s beforeAll
+      scaled by nestedRunLimit and a different afterAll override. In helpers/call-limit.ts:24–29 that helper
+      triples the base on Windows.
+    rationale: >-
+      The underlying cause is planning with the final hook model while executing interim per-hook values.
+      Applying the cap after multiplication repairs the individual limit, but using a lifted default in the
+      job sum can still underestimate actual hook time by minutes. Budget the final capped values of the
+      applicable interim hooks. The neighboring spec's §2 prescribes tenfold without this cap, so equivalence
+      between the two lifted runs also depends on whether the timer was clipped.
+    fails: closure, grounding (F12)
+
+  - title: A lifted selection can contain the planned row without running its case
+    severity: major
+    locus: §7, lifted job selection and reconciliation
+    evidence: >-
+      The settled spec lines 361–362 name files and cases, and lines 386–388 retry a named case when no report
+      holds it. Vitest 4.1.12 runner dist/chunk-artifact.js:963–987 retains name-filtered cases as skips and
+      lines 3134–3140 mark collected children skipped after a failed beforeAll. The filtered probe's JSON kept
+      all four deselected rows. packages/arc-framework/__tests__/unit/view/artifact.test.ts:249–254 supplies
+      an example of several rows under one name.
+    rationale: >-
+      The underlying cause is reconciling the selection by row presence without requiring an observed execution
+      or a specific reason it did not happen. A skipped occurrence can appear under its planned name and yield
+      no measurement. Reconcile platform, file, full name, multiplicity, and execution state against the plan.
+      Retry or stop on unexplained differences before using the result.
+    fails: closure, propagation and completeness (F13)
+
+  - title: A rejected factor raise can leave declarations sized against a factor that was never written
+    severity: major
+    locus: §§1.7, 8.2–8.4 and 12
+    evidence: >-
+      The settled spec lines 397–401 recompute factors, fit declarations, and reject raises over the ceiling
+      without specifying a recompute rule. packages/arc-framework/__tests__/integration/store-ref-bursts.test.ts:16,73
+      provides a 900 s writer limit that stays a reviewed input under §§1.6 and 3, so an unchanged helper can
+      make the proposed factor exceed the ceiling.
+    rationale: >-
+      The underlying cause is applying a table-wide invariant without fixing the factor snapshot used for fitting.
+      For example, a 30 s class at a proposed factor of 6 covers a 160 s requirement. If the helper forces the
+      factor to stay at 4, writing that class yields only 120 s. Reject the joint change or refit under the retained
+      factors, then validate the dependent limits against the table that will be written.
+    fails: closure, new failure (F14)
+
+  - title: A declaration floor can be retired using samples from the platform that never needed it
+    severity: major
+    locus: §§1.8 and 8.3–8.5, floor retirement
+    evidence: >-
+      The settled spec lines 409–411 add a floor from an unresolved platform, while lines 208–211 retire it
+      once the case passes with its fix and nightlies give it samples, without naming the platform.
+      packages/arc-framework/__tests__/integration/local-vitest-related.test.ts:45–54 uses nestedRunLimit(30_000),
+      which helpers/call-limit.ts:24–25 converts to 90 s only on Windows. Section 7 identifies these cases as
+      expected Windows suspects with existing macOS passes.
+    rationale: >-
+      The underlying cause is creating platform-specific protection and retiring it on platform-agnostic evidence.
+      After a fix, a macOS pass and macOS samples can clear a floor whose Windows case still has no passing evidence.
+      A shared class or factor can then decrease once the Windows stop ages out. Require the fix and nightly
+      evidence for each protected member on the affected platform, or a reviewed removal of that member.
+    fails: closure, propagation and completeness (F15)
+
+  - title: First-derivation replay has no defined input for the newly reviewed classes and floors
+    severity: major
+    locus: §§8.3, 8.6, 12 and Success Criterion 4
+    evidence: >-
+      The settled spec lines 403–418 and 491–493 replace the interim table and establish the helpers, hook choice,
+      settings, and floors in the first derivation. Lines 443–448 treat those choices as inputs read from the table
+      and declarations, but identify the prior table and source revision for replay. Lines 679–682 exempt the
+      reviewed inputs from comparison. The tracked projection-burst-fixture.ts at lines 20 and 50–51 supplies
+      a literal 900 s helper value. The reviewed replacement class is established during the build.
+    rationale: >-
+      The underlying cause is treating outputs of the first derivation as inputs without identifying their revision
+      and application order. A replay that uses only the prior table lacks the reviewed choices. A replay that
+      copies them from its expected output can pass even when those choices constrained the fit incorrectly.
+      Identify the reviewed inputs supplied to computation, distinguish initial floors from reviewed overrides,
+      and specify how replay works after an evidenced correction.
+    fails: closure, propagation and completeness (F17)
+
+  - title: The Linux timeout restriction stops short of the hook routing rule
+    severity: major
+    locus: §§1.5, 6, 10 and 13
+    evidence: >-
+      The settled spec lines 333–334 restrict flags and listings to Windows and macOS, but lines 164 and 463–469
+      still route any post-landing hook timeout as a suspected hang that gets a known-failures entry. The shared
+      shard action is the proposed Linux report producer. The neighboring ci-cross-platform-hardening spec §2
+      limits entries to Windows and macOS, and reportArtifact in
+      packages/arc-framework/src/lib/portability-verdict/reports.ts:33–43 ignores Linux reports.
+    rationale: >-
+      The underlying cause is filtering the derivation lists while leaving the separate hook source unqualified.
+      One implementation can omit Linux hook timeouts from hang routing while another sends them to a list with
+      no legal entry. Carry the platform boundary through the hook route and specify how a Linux hook timeout
+      affects lowering for children that did not run.
+    fails: closure, propagation and completeness (F18)
+
+  - title: The lifted-run example relies on the helper behavior its prerequisite changes
+    severity: minor
+    locus: §7, ordinary-looking errors, and §13
+    evidence: >-
+      The settled spec lines 380–382 use runVitestControllerFixture's exit-code fallback as the example.
+      packages/arc-framework/__tests__/helpers/vitest-controller-fixture.ts:72–79 returns code 1 today when its
+      execFile deadline rejects without a numeric code. The neighboring ci-cross-platform-hardening spec §4
+      explicitly changes that helper to throw TestTimeLimitError when its own timer ends the child, and the
+      lift waits for that change.
+    rationale: >-
+      The underlying cause is using a pre-prerequisite example for a post-prerequisite rule. Use a timer outside
+      that prerequisite's error contract, such as a deadline in generated child code. No decision changes because
+      the manual read still applies to ordinary-looking failures.
+    fails: grounding, propagation and completeness (F19)
+
+  - title: The probe limit's frequency claim has no support for cancellations that pass
+    severity: major
+    locus: §1.6 and Stated limits, evidence-probe cancellations
+    evidence: >-
+      packages/arc-framework/__tests__/benchmarks/ref-host-lease-races.ts:29–35,50–55 records a thrown initial
+      ref read as a failed probe before a ref is seeded. The negative tests in
+      packages/arc-framework/__tests__/integration/ref-host-race-evidence.test.ts:53–84 accept failed probes
+      and empty final refs. The settled spec lines 653–656 recognizes that the test can pass but claims named
+      classes make cancellation rarer on Windows without fixing a minimum effective limit or measuring masked outcomes.
+    rationale: >-
+      The underlying cause is extrapolating the frequency of an invisible outcome from the proposed timer value.
+      A passing test cannot alert the known-failures reader. The loss is a false passing sample and unverified
+      rejection behavior. State the frequency as unknown while it is unmeasured and bind the stated Errand's scope
+      to detecting cancellation before it can satisfy the negative assertion.
+    fails: closure, grounding (F20)
+
+  - title: The purpose and cohort still state a causal result the fold qualifies
+    severity: minor
+    locus: Purpose, Introduction, Alternatives, and cohort-test-suite-health.md
+    evidence: >-
+      The settled spec lines 50–57 limit the ratio to one run and say no measurement varied concurrency. Its Purpose
+      lines 6–10, the draft's cause section, and the cohort's Shared premise still state that contention between
+      concurrent runs is not the main cause. The cited comparison and correlation measure platform differences
+      and within-shard association.
+    rationale: >-
+      The underlying cause is carrying a causal conclusion from a one-run platform comparison and a within-shard
+      association. Apply the qualification where the premise is reused. No decision changes because the observed
+      spread and platform differences still support a platform factor and margin.
+    fails: closure, grounding, propagation and completeness (F22)
+
+withstood:
+  - >-
+    Suite inheritance now appears in the mapping precedence. The Vitest 4.1.12 probe reported a 90 ms inherited
+    timeout and a 75 ms explicit override under the same suite, consistent with the inherited limit in
+    review-fan-out-lifecycle.test.ts.
+  - >-
+    The split-use conversion applies to both ref and projection burst bindings. The focused TypeScript probe
+    accepted an unscaled branded literal and rejected a raw literal at the helper boundary. The watchdog
+    inventory now includes readiness timers, and the stated limits carry the residual lint gap.
+  - >-
+    Completed runs and attempt-qualified artifact names provide a first-attempt derivation input. The Vitest
+    console probe exposed the case and hook timeout messages needed for the timing-job log read when a log is available.
+  - >-
+    The no-passing-sample path can flag a Windows or macOS case timeout without using the stop as a duration.
+    A persisted floor blocks direct and shared lowering while it remains in force.
+  - >-
+    The product-deadline handback follows the neighboring specification through the open unit and the late
+    personal capture. The ADR covers replay, and the near-limit delivery and selection-by-reach deferrals refer
+    to the receiving sibling scope and the latter's prerequisite.
+
+verdict: Fold-scope fix check of the first specification fold at 6cbd97ad8e, runner independent. No session files loaded.
+```
