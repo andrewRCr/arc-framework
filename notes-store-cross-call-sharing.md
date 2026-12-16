@@ -2921,10 +2921,14 @@ bounds are measured against a runner-speed baseline, which `test-cost-budgets` t
 Declined: re-setting the macOS bounds from the six attempts now, which is that entry's work and would still rest on a
 handful of runs; and rerunning the same head again, which three attempts did not pass.
 
-**Depth and review.** Depth `low`, a determinate correction: the decision was settled at the stop, and the change is a
-platform list in the bounds table and one branch in the timing file. Spec-review's coherence and grounding slices ran
-over the delta and its surrounding text, and task-audit's grounding floor over 6.R3; no independent pass, which the
-amendment procedure omits at `low`.
+**The fan-out on macOS.** Its bound, 2,850 ms, also sits a third over the bounds' run, and A4 leaves it failing. It
+held on all six hosted macOS attempts, at 1,384 to 2,699 ms, so a slower runner than these could still fail it.
+
+**Depth and review.** Depth `low`, read over the finding and the gap: one decision, settled at the stop, over a platform
+list in the bounds table, one branch in the timing file and the latency ADR's text. Spec-review's coherence and
+grounding slices, with both reader checks, ran over the delta and its surrounding text, and task-audit's grounding floor
+over 6.R3 against the built code; neither found anything. No independent pass, which the amendment procedure omits at
+`low`.
 
 **Sweep.**
 
