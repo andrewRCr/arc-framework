@@ -69,7 +69,7 @@ We will remove the frontline review lane, and nothing replaces it.
   its landing link and is not refused. The stop covers records a build with the lane writes and acts on. A record
   pairing fields no build pairs on its own, such as a standard request with a frontline ceiling or source, a standard
   response whose approved set carries a frontline binding, or a version-one standard policy with a frontline action,
-  fails as invalid input where it is parsed.
+  is outside the stop. No build writes one, and where a stored one fails is not promised.
 - **The merge checks for leftover work.** At the removal's merge, every live unit's stored records, the saved
   checkpoints and the clone's machine-local review state are read, replay tokens and saved boundary actions decoded, for
   frontline findings, approved frontline responses, saved frontline steps, tokens with a frontline part other than a
