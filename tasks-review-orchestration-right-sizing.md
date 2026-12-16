@@ -86,7 +86,7 @@ refuses a clone holding one and passes once it is removed.
           complete pass, or ends with a new look or stop for a confirmed lost head; a retryable failure blocks
           without ending it. The proposed answer for a lost head matched the comparison's existing outcome.
 
-### `[ ]` **1.4 A hosted read's four conditions and its histories — D1.6, D1.9, D1.10**
+### `[x]` **1.4 A hosted read's four conditions and its histories — D1.6, D1.9, D1.10**
 
 - _Goal:_ Given a hosted request's observations and its completion's, the CLI decides not admitted, a refused
   completion, or a starting point by the four conditions, and credits the fourth-limit histories as required
@@ -106,7 +106,7 @@ refuses a clone holding one and passes once it is removed.
           local-read-or-stop remedies), a refused completion that counts its pass, or a completion not observed that
           keeps the request open. Built in 1.4.a's module, so the two land as one commit.
 
-    - `[ ]` **1.4.c The hosted-read histories**
+    - `[x]` **1.4.c The hosted-read histories**
         - `hosted-review-starting-point.test.ts` (integration) builds every hosted-read row from real observations
           at request and completion, the rewind row with and without a topic commit; the fourth-limit rows assert a
           credited pair and the stack-member rows take the admitted base as a parameter. The proposed plain forward
