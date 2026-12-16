@@ -2625,8 +2625,8 @@ rounds 1 to 4, in ms:
 - `arc inbox personal` ran 418 to 551 ms without a shared copy, 419 to 484 with one present and 428 to 493 after a
   reset.
 - Every condition came in under the 918 ms bound, which 6.6's attempts missed at 1,107 and 1,032 ms on the same image.
-  Neither the shared copy nor its reset accounts for the misses. Hosted macOS runs `arc` commands up to about 1.6 times
-  slower on some runners than on others, while the fixture's build and the fresh-copy evidence cases run at like
+  Neither the shared copy nor its reset accounts for the misses. Hosted macOS runs `arc` commands up to about twice as
+  slowly on some runners as on others, while the fixture's build and the fresh-copy evidence cases run at like
   speeds on both, so those cases do not show which runner a run drew.
 
 ### 6.R2's shared copies (2026-12-15)
