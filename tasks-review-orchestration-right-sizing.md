@@ -60,18 +60,9 @@ refuses a clone holding one and passes once it is removed.
           exact name-status; the scratch-history builder moved to `__tests__/helpers/review-history.ts`.
 
     - `[ ]` **1.2.b Never-reviewed paths carry**
-        - Read `classifyPathTreatment` (`src/lib/evidence-applicability/path-treatment.ts`) with a
-          `PathTreatmentContext` naming the owning design unit and its projected paths, as
-          `workUnitPathTreatmentContext` (`src/lib/base-drift/current-adapters.ts`) supplies it for status. List both
-          sides of a move (`--no-renames`, as `proveGitDeliveryContribution` lists them).
-        - Build `test-first` (one behavior at a time):
-            - a difference whose every path is exempt carries: the regenerated roadmap, and the committed spec copy
-              where a project tracks one
-            - one reviewable path among exempt ones makes the whole difference a read
-            - a rename from a reviewable path to an exempt one makes the difference a read
-            - a failed or malformed path listing is unavailable evidence, never a carry
-            - a conflict's paths are never filtered
-            - without the context a projected record's path reads `reviewable`; the roadmap is exempt either way
+        - `compareReviewToHead` takes an optional `treatmentContext`. A clean difference whose every path is exempt
+          under `classifyPathTreatment`, listed with `--no-renames`, carries. A conflicted re-application never
+          does, and a failed or malformed listing is a retry.
 
 ### `[ ]` **1.3 The starting points a local read and an accepted stop leave — D1.4, D1.5, D1.10**
 
