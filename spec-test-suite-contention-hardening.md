@@ -5,8 +5,8 @@
 - **Purpose:** Make `main`'s whole suite run on hosted Windows and macOS without timeouts by deriving every test time
   limit from measured hosted durations. Each limit is a named class times one factor per platform. A script a session
   runs re-derives them from the nightly reports, raising on evidence and listing what could come down for a reviewed
-  change, and a lint rule keeps new tests on named classes. The timeouts come mostly from limits sized for Linux and
-  macOS, not from contention between concurrent runs.
+  change, and a lint rule keeps new tests on named classes. The measurements point to limits sized for Linux and macOS,
+  rather than contention between concurrent runs, as the main cause of the timeouts.
 
 ---
 
@@ -117,7 +117,9 @@ _Editable in place until activation, then frozen; changes after that append: `Am
   per-case ratios. A case's ratio is its slowest passing duration on the platform over its slowest passing duration on
   Linux, across the runs read, counted only for a case that passed on both and whose Linux duration is above the Linux
   floor, since a tiny denominator makes a wild ratio. A platform with no factor takes Linux's.
-- A declaration's **effective limit** on a platform is its class's value times that platform's factor.
+- A declaration's **effective limit** on a platform is its class's value times that platform's factor, rounded up to a
+  whole millisecond. That one value is used everywhere: at run time, in the fit, and against the ceiling, floors and
+  helper order.
 - A case's class is the smallest whose effective limit on every platform covers that platform's slowest passing sample
   with the margin. The tail of ratios the percentile leaves out so lands a case in a higher class instead of raising
   the factor for every case. A case with no Linux sample is sized on its other platforms alone.
@@ -160,7 +162,8 @@ project's `hookTimeout` unless the hook declares a limit (`beforeEach` and its p
 - A suite hook's duration is not measurable, so the lifted run shows only whether a lifted suite hook finishes under its
   lifted limit (§ 7). On each platform, the hook class's effective limit is at least the lifted limit under which every
   lifted suite hook finished there.
-- After landing, a hook that ends at its class is routed as a suspected hang (§ 10).
+- After landing, a hook that ends at its class on Windows or macOS is routed as a suspected hang (§ 10). On Linux it
+  only keeps its file's cases off the come-down list.
 
 **1.6 Helper limits.** Every limit a test helper applies, whether a constant, a parameter default, a limit in a worker
 process or a limit in code a test generates for its child, is a named class times the platform factor.
@@ -190,10 +193,9 @@ process or a limit in code a test generates for its child, is a named class time
 **1.7 The ceiling.** No effective limit on any platform exceeds a set share of the nightly job's 150-minute limit
 (`timeout-minutes: 150` in `/.github/workflows/full-portability.yml`), and the classes stop there. A case slower than
 the top class adds a class in the reviewed diff, within the ceiling. A case whose samples need more than the ceiling
-keeps the top class and is listed as too slow to fit, for a session to capture to be split or sped up. A raise of a
-class or a factor that would put any effective limit over the ceiling is not written; the script lists it for the
-session (8.4). A shard that still ends at the job limit writes no shard record (§ 13); the derivation reads no samples
-from it.
+keeps the top class and is listed as too slow to fit, for a session to capture to be split or sped up. The script
+never writes a table that breaks the ceiling (8.2). A shard that still ends at the job limit writes no shard record
+(§ 13); the derivation reads no samples from it.
 
 **1.8 Movement.**
 
@@ -204,10 +206,10 @@ from it.
   they allow (§ 8.3).
 - Outside the script, a declaration moves to a slower class only in an ordinary reviewed change that carries the case's
   measured durations (an evidenced move). A move up stands, since the script never lowers.
-- A declaration the first derivation protects with a floor (8.3) carries it in the table: its effective limit on each
-  platform. No lowering, whether of its class, of a shared declaration over it or of a factor, may take it below its
-  floor. The floor leaves only in a reviewed change, once the case passes with its fix and the nightlies give it
-  samples.
+- A declaration the first derivation protects with a floor (8.3) carries it in the table: its effective limit on the
+  platform where its case was left unresolved. No lowering, whether of its class, of a shared declaration over it or
+  of a factor, may take it below its floor there. The floor leaves only in a reviewed change, once the case passes with
+  its fix on that platform and the nightlies give it samples there.
 - A limit is never raised because a run went red.
 
 **1.9 Limits a test checks.** A limit that is itself the behavior a test checks keeps its literal value. It passes
@@ -225,8 +227,9 @@ the lint rule's disable comment with its reason. `__tests__/e2e/anchored-sequenc
   scaling or lifting it, so a helper typed to take `TimeLimit` still accepts it. The lint rule accepts it only under its
   disable comment (§ 4).
 - **The table.** A checked-in data file beside the module holds each class's Linux value, each platform's factor, the
-  hook class, the named settings (1.2), the wrapper list (§ 3), the floors (1.8), and the derivation record: each run ID
-  and attempt read with its platform, and the source revision the table was derived at.
+  hook class, the named settings (1.2), the wrapper list (§ 3), the floors (1.8), the reviewed inputs with the revision
+  that set each (8.6), and the derivation record: each run ID and attempt read with its platform, and the source
+  revision the table was derived at.
 - **The lift.** The class function is the one place a lift applies: under a lift it returns ten times its value, capped
   by the lift cap. Only the lifted run's throwaway branch switches the lift on (§ 7); `main` carries no lift switch.
   Until the first derivation, `nestedRunLimit` applies the cap again after its Windows ×3, so no lifted limit exceeds
@@ -252,11 +255,10 @@ the lint rule's disable comment with its reason. `__tests__/e2e/anchored-sequenc
   does for its cases and for `startRefWriter`, is split into two names, each with its own class, since one is fitted to
   samples and the other is a reviewed input.
 - **The wrapper list**, recorded in the table, names each wrapper or shared helper that registers cases under one limit,
-  the declaration that holds that limit, and the test files whose cases it registers: `caseTest` → `CASE_TIMEOUT_MS` in
-  `__tests__/helpers/store/suite-tools.ts`, for one. Vitest records a case's location only when its test file is on the
-  registering call's stack, so cases a helper module registers, such as the store conformance cases
-  (`registerStoreConformanceSuite` in `__tests__/helpers/store/conformance-suite.ts`), carry none; their rows map
-  through this list (8.5).
+  and the declaration that holds that limit: `caseTest` → `CASE_TIMEOUT_MS` in `__tests__/helpers/store/suite-tools.ts`,
+  for one. Vitest records a case's location only when its test file is on the registering call's stack, so cases a
+  helper module registers, such as the store conformance cases (`registerStoreConformanceSuite` in
+  `__tests__/helpers/store/conformance-suite.ts`), carry none; such rows map only as 8.5 allows.
 - **Limits a test checks** are marked as 1.9 states.
 - The conversion changes no effective limit on any platform.
 
@@ -293,7 +295,8 @@ rules' tests.
 - **Its reports** are named like the other shards' (`full-portability-report-Linux-<shard>-<attempt>`). The report
   matcher `portability-verdict.ts` uses (`reportArtifact` in `src/lib/portability-verdict/reports.ts`) accepts only
   `Windows` and `macOS` names, so it ignores them.
-- **Task locations.** Every nightly shard and both timing jobs run Vitest with `--includeTaskLocation`, so each JSON
+- **Task locations.** Every nightly shard and every timing job, on each platform that runs one, run Vitest with
+  `--includeTaskLocation`, so each JSON
   report row carries `location`: the line and column of the call in the test file that registered the case, when Vitest
   finds one (§ 3). Each row also carries the case's `meta`, which Vitest's JSON reporter writes whole when no
   `filterMeta` is set.
@@ -316,7 +319,7 @@ rules' tests.
   table records every run ID and attempt read.
 - **The window** is the last nights, as many as the nights-read setting, plus any runs named.
 - **Samples.** Every passing case row in a JSON report (`status` `passed`, with its `duration`), on any of the three
-  platforms and the timing job's report included, is a sample of that case, and only samples size a class or a
+  platforms and every timing job's report included, is a sample of that case, and only samples size a class or a
   factor. A failure of any other kind, a skip, or a file that did not load contributes nothing, so another case's
   failure never discards a measurement.
 - **Timeouts** are classified only from a run that carries the shard record (§ 13), by the timer its first recorded
@@ -327,7 +330,7 @@ rules' tests.
       suspected intermittent hang (§ 10); when they do not fit, the samples raise the class themselves;
     - a stop at the case's limit with no passing sample on that platform among the runs read flags the case as a
       suspected hang, and raises nothing;
-    - a case the known-failures list holds is never flagged;
+    - a case the known-failures list holds with an entry its time-limit error matches (§ 13) is never flagged;
     - a case with a timeout among the runs read is never listed to come down;
     - flags and listings come from Windows and macOS only, since the known-failures list has no Linux entries; a Linux
       timeout only keeps its case off the come-down list.
@@ -351,7 +354,7 @@ Its purpose is a real duration for each case that never passes at its current li
   one nightly on `main` carrying the shard record.
 - **What it lifts.** From the window's nights that carry the shard record: each case that ended at a time limit and
   never passed in any report read, on the platform where it ended, selected by name; and each suite-level hook that ended
-  at its limit, selected by its file with the cases it blocks. It leaves out a case the known-failures list holds, and a
+  at its limit, selected by its file with the cases it blocks. It leaves out a case the known-failures list holds with an entry its time-limit error matches (§ 13), and a
   case that was skipped, failed an assertion or already passes, such as the burst cases and the timing suites at their
   900 s limits.
 - **The vehicle.** A throwaway branch, cut from this branch, carries one commit. The commit switches the lift on in the
@@ -363,10 +366,10 @@ Its purpose is a real duration for each case that never passes at its current li
   from the branch lands: the plan, the run IDs and each case's outcome go into `notes-test-suite-contention-hardening.md`,
   and the first derivation reads the run by its ID. Tenfold is the factor the known-failures process's own raised-limit
   runs use (§ 13), so a case either calls hung was hung under the same test.
-- **The job plan.** Each job's capped case limits, plus the hook class for each suite-level hook its files run, plus its
-  setup, fit the planned share of the 150-minute job. The rest is left for per-test hooks and upload: every per-test
-  hook callback has its own timer, and fixtures register them at run time, so no count from source bounds them. A file
-  that would not fit one job is split by case.
+- **The job plan.** Each job's capped case limits, plus each suite-level hook's capped lifted limit as the interim values
+  set it, for every such hook its files run, plus its setup, fit the planned share of the 150-minute job. The rest is
+  left for per-test hooks and upload: every per-test hook callback has its own timer, and fixtures register them at run
+  time, so no count from source bounds them. A file that would not fit one job is split by case.
 - **Outcomes.**
     - A case that passes is slow. Its duration is one sample, provisional like any other: later nightlies at its new limit
       add more.
@@ -377,14 +380,17 @@ Its purpose is a real duration for each case that never passes at its current li
       routed (§ 10). `local-vitest-related.test.ts`'s 13 cases, which end at exactly 90 s on Windows every night where
       macOS runs them in about 8 s, are the likely first.
     - A failure that ran past its case's original limit without either error is read by the session before it is
-      routed: a helper that kills its child can turn a hang into an ordinary-looking failure, as
-      `runVitestControllerFixture` in `__tests__/helpers/vitest-controller-fixture.ts` does with exit code 1.
-    - A selected suite hook finished when the cases it blocks ran, and ended at its capped lifted limit when the shard
-      record shows its hook timeout. The first lets its cases be sized and bounds the hook class (1.5). The second
-      makes the hook a suspected hang, routed (§ 10), and leaves the cases it hid without samples (8.3).
-    - A case whose result is unclear, whose job ended without its report, or that the plan named but no report holds,
-      is inconclusive. It runs once more, in a job of its own. A second inconclusive result stops for the session,
-      which reads the job's log.
+      routed: a deadline in code a test generates for its child, as in `dev-build-managed-run.test.ts`, can turn a
+      hang into an ordinary-looking failure.
+    - A selected suite hook's outcome is read from the shard record phase by phase. Setup and teardown each finished,
+      or one ended at its capped lifted limit, which makes the hook a suspected hang, routed (§ 10); a phase the record
+      does not show is inconclusive. Samples from children that passed count whatever teardown did, and children a
+      failed setup hid have none (8.3). A hook that finished bounds the hook class (1.5).
+    - The run's rows are reconciled against the plan by platform, file, full name, number of occurrences and whether
+      each ran. A case whose result is unclear, whose job ended without its report, or that the plan named but did not
+      run, whether no report holds it or its row shows it skipped by a filter or a failed hook, is inconclusive. It
+      runs once more, in a job of its own. A second inconclusive result stops for the session, which reads the job's
+      log.
 
 ### 8. The derivation script
 
@@ -396,8 +402,13 @@ ordinary reviewed diff, and prints its lists (8.4).
 **8.2 Raising.** For each declaration, it takes the slowest passing sample per platform across every row mapped to it
 (8.5) and the class those samples need (1.1); it raises the declaration's class when that is above the current one.
 It recomputes each factor and raises it when the percentile rises. It leaves helper classes and the hook class alone.
-A raise that would put any effective limit over the ceiling, or a helper pair out of its order, is not written and is
-listed (1.6, 1.7).
+
+**Fail closed.** The script writes a change only when it can establish it exactly: each row's declaration, uniquely,
+from the registering source as it stands (8.5); and one set of factors under which every class it writes covers its
+samples with the margin and every floor, the ceiling and every ordered helper pair hold, in whole milliseconds (1.1).
+Whatever it cannot make consistent it leaves unwritten and lists for the session. The store conformance rows, which
+carry no location, are expected on that list at every run, at one session read for the shared declarations they reach;
+other listed items are expected rarely, each costing a read.
 
 **8.3 The first derivation** reads `main`'s nightlies in the window, the branch-head dispatches (§ 5), a whole-suite
 dispatch at the head it edits (8.5) and the lifted run, the last three by run ID. It replaces the interim classes and
@@ -407,7 +418,8 @@ class below today's value, as a reviewed lowering (1.8). Its rules:
 - a declaration with samples takes the smallest class that covers them on every platform with the margin;
 - where the lifted run left a case unresolved on a platform, its declaration takes the smallest class that covers every
   passing sample on every platform with the margin and, times that platform's factor, is at least today's effective
-  limit there, `nestedRunLimit`'s ×3 included; the table records that limit as the declaration's floor (1.8);
+  limit there, `nestedRunLimit`'s ×3 included; the table records that limit as the declaration's floor on that
+  platform (1.8);
 - a declaration whose case failed in a report without the shard record is held at today's effective limit or above
   (§ 6);
 - a declaration with no sample on any platform, skipped or failing for another reason everywhere, keeps today's value
@@ -423,28 +435,30 @@ class below today's value, as a reviewed lowering (1.8). Its rules:
   report without the shard record, and any lowering that would take a declaration below its floor (1.8);
 - suspected hangs (§ 6);
 - helper and hook limits a stop reached, for an evidenced move;
-- cases too slow to fit the ceiling, and raises it did not write (1.7, 8.2);
+- cases too slow to fit the ceiling, and changes it could not make consistent (1.7, 8.2);
 - rows it could not map (8.5).
 
-**8.5 Mapping a case to its declaration.** A row maps through its `location` (§ 5) to the class argument at that call;
-for a call inside a wrapper on the wrapper list, to the wrapper's declaration; for a call that declares no limit, to the
-nearest enclosing suite's limit, which applies to every case inside it, as the 120 s `describe` limit in
+**8.5 Mapping a case to its declaration.** A row maps only to a declaration the registering source, as it stands at the
+head the script reads, establishes uniquely (8.2). Through its `location` (§ 5) it maps to the class argument at that
+call; for a call to a wrapper on the wrapper list, to the wrapper's declaration; for a call that declares no limit, to
+the nearest enclosing suite's limit, which applies to every case inside it, as the 120 s `describe` limit in
 `__tests__/integration/review-fan-out-lifecycle.test.ts` does, and only without one to its project's default, adding an
 explicit class at the call when the case needs more. A suite limit is a declaration that registers many cases (1.3). A
-row with no location maps by its file to the wrapper the wrapper list names for that file (§ 3); where none or more than
-one could have registered it, the row is listed. A row from a run without locations matches a located row by file and
-full name. A row whose file changed since the run that located it, or whose call the script does not recognize, is
-listed for the session instead of edited. The first derivation takes its locations from a whole-suite dispatch of
+helper that registers cases under more than one limit, as `registerStoreConformanceSuite` does, is not on the wrapper
+list, and a call to it is not recognized. A row from a run without locations matches a located row by file and full
+name. A row with no location, a row whose file or wrapper source changed since the run that located it, and a row whose
+call the script does not recognize are listed for the session instead of edited. The first derivation takes its locations from a whole-suite dispatch of
 `full-portability.yml` at the head it edits, after the branch's last base merge, so the list stays small; the script
 rewrites the class at each declaration, upward only outside the first derivation, to the highest
 any of its rows needs.
 
-**8.6 Reproducibility.** The table records the runs read, the settings and the source revision. Given the prior table,
-that revision and those runs, the script reproduces its raises and its lists while the runs' report artifacts are kept
-(`retention-days: 90` in `/.github/actions/full-portability-shard/action.yml`). Helper classes, the hook class, the
-floors and evidenced moves are reviewed inputs: the script reads them from the table and the declarations and never
-derives them. Edits a session made for rows the script listed (8.5), its lowerings from the list and its evidenced
-moves are not the script's, and their reviewed diffs name them.
+**8.6 Reproducibility.** Helper classes, the hook class, the floors and evidenced moves are reviewed inputs: the script
+never derives them. The table records each with the revision that set it, beside the runs read, the settings and the
+source revision. A replay takes the reviewed inputs as given, the first derivation's from the table it wrote, and
+recomputes only case classes and factors: given the prior table, the reviewed inputs, that revision and those runs, the
+script reproduces its raises and its lists while the runs' report artifacts are kept (`retention-days: 90` in
+`/.github/actions/full-portability-shard/action.yml`). Edits a session made for rows the script listed (8.5) and its
+lowerings from the list are not the script's, and their reviewed diffs name them.
 
 **8.7 When it runs.** When the near-limit list (§ 9) asks for it, at the re-derivation cadence, and at each inbox drain
 (§ 10). A scheduled workflow opening pull requests is set aside: the table changes rarely and is a reviewed record.
@@ -453,14 +467,14 @@ moves are not the script's, and their reviewed diffs name them.
 
 - The `task.timeout` metadata is recorded for every project's cases, not only the unit projects', so each report row
   carries its effective limit.
-- A nightly step after the shards lists each case whose passing time used more than the near-limit share of its limit,
+- A nightly step after the shards and timing jobs, reading every report they wrote, lists each case whose passing time used more than the near-limit share of its limit,
   per platform, as a machine-readable file uploaded with the run and in the run's summary. The list prompts a
   re-derivation. `test-cost-budgets` carries it to sessions.
 
 ### 10. Suspected hangs
 
 - **Sources:** the lifted run's cases unresolved at the cap (§ 7); the nightly cases the derivation flags (§ 6); and,
-  after landing, a hook that ends at its class (1.5).
+  after landing, a hook that ends at its class on Windows or macOS (1.5).
 - **Routing** follows the known-failures process (§ 13): to that process's open intake while it is open, to its per-file
   Errand queue once it lands, and, once its verification Errand closes, to a personal § Errand capture that
   `project-manager.ARC` ranks and whose fix runs as an Errand. The capture carries the case, its runs and logs, and its
@@ -568,7 +582,7 @@ a project default is the floor for the cases that inherit it, and a declaration 
 class any of them needs; a session re-derives with a script, never at run time, from each case's passing runs in the
 nightly reports, raising a class or factor on one sample that needs it and never lowering one, while a session lowers
 from the script's list in a reviewed change, with the fit's settings named and changed only in a reviewed diff, and the
-table records its runs, settings and source revision so the script reproduces it while the reports are kept; a case
+table records its runs, settings, source revision and reviewed inputs so the script reproduces it while the reports are kept; a case
 moves to a slower class only with measured evidence in a reviewed change, never to clear a red run; every helper limit is
 a named class times the factor, hooks take one hook class, and a limit a test checks keeps its literal value; a timeout
 never raises a class: one at a helper's or hook's limit puts that limit up for review, and a case that ends at its case
@@ -651,34 +665,44 @@ deriving each case's first class and in requiring evidence to move it.
 - A child process that outlives its timed-out case runs on, as today.
 - A hosted stop at an evidence probe's Git call fails as an ordinary failure, listable only by its message text. In
   `ref-host-race-evidence.test.ts` a cancelled call can also stand in for the rejection a negative probe expects, so the
-  test passes on it. That is the probes' behavior today at their 5 s literals; named classes make a cancellation rarer
-  on Windows, and the probes' own fix is a separate Errand.
+  test passes on it. That is the probes' behavior today at their 5 s literals. How often it happens is unknown, since a
+  passing test records nothing that shows it; the loss is a false passing sample and an unverified rejection. Personal
+  Errand `a4a47d03` closes it by making the probes tell a cancellation from the rejection.
 - A stop inside a worker process or generated child code, or at a watchdog that rejects with a plain error, reaches the
   test as an ordinary failure: it is never flagged as a hang, and the known-failures check's reader sees it red.
 - A bare number exported from one test module and used as a limit in another, and a new inline watchdog timer, pass
   lint and the type check.
 - A case that times out only in runs without the shard record is not flagged until it recurs.
 - The planning script for the lifted run is not reviewed code on `main`.
+- The success run proves only the cases that ran. A case hidden behind a listed file or suite failure on every counted
+  night is not proven; it is proven once that failure's fix lands and the nightlies run it, and until then its time
+  limit stays as derived.
+- The success run reads each night once. A rerun of a night it already counted, started after the read, goes unseen. A
+  green night is rarely rerun, so this is expected seldom; the loss is one night counted on an attempt that a later one
+  replaced, and the next derivation still reads attempt 1 alone (§ 6).
 - Until `test-cost-budgets` carries it, the near-limit list reaches only someone reading the nightly.
 
 ## Success Criteria
 
 This change lands when:
 
-1. **The landing dispatch passes.** A `full-portability.yml` dispatch at the verified head, at attempt 1: on Windows and
-   macOS no case ends at a time limit unless the known-failures list at that head holds an entry its error matches
-   (§ 13), as a suspected hang (§ 10) or another known failure of that case; the timing jobs pass; and the Linux leg's
-   reports are present without setting the conclusion. A time limit in it is met by an evidenced move or a
-   suspected-hang listing, and the dispatch runs again.
+1. **The landing dispatch passes.** A `full-portability.yml` dispatch at the verified head, at attempt 1, is green
+   under the known-failures check (§ 13), which turns a missing shard or record red and holds the list to its own entry
+   rules; the Windows and macOS timing jobs pass; and the Linux leg's reports are present without setting the
+   conclusion. On Windows and macOS no case ends at a time limit unless the list at that head holds an entry valid under
+   those rules whose `text` the error's message, or a message along its cause chain, contains, as a suspected hang
+   (§ 10) or another known failure of that case. A case whose full name its file repeats cannot be listed, so its time
+   limit is never excused. A time limit in the dispatch is met by an evidenced move or a suspected-hang listing, and the
+   dispatch runs again.
 2. **Every declared limit names a class** apart from a limit a test checks, which carries the lint rule's disable
    comment and its reason. The lint rule's tests pass, and the lint run is clean; the test type check holds every
    helper's limit parameter to `TimeLimit`; the unit test holds each project's defaults to their classes; the metadata
    test passes.
-3. **The table is derived:** it holds the derived classes, factors, hook class, named settings, wrapper list and
-   derivation record, and no interim class or `nestedRunLimit` remains.
-4. **The script reproduces the table:** given the prior table and the source revision and runs the table records, while
-   the runs' artifacts are kept, it reproduces the checked-in table and the class named at each declaration, apart from
-   the reviewed inputs and session edits 8.6 names, which their reviewed diffs name.
+3. **The table is derived:** it holds the derived classes, factors, hook class, named settings, wrapper list, floors,
+   reviewed inputs with their revisions and derivation record, and no interim class or `nestedRunLimit` remains.
+4. **The script reproduces the table:** given the prior table and the reviewed inputs, source revision and runs the
+   table records, while the runs' artifacts are kept, it reproduces the checked-in table and the class named at each
+   declaration, apart from the session edits 8.6 names, which their reviewed diffs name.
 5. **The landing dispatch lists its near-limit cases**, as a file and in its summary.
 6. **The workflow contract tests** pin the Linux leg, its `continue-on-error`, `--includeTaskLocation` and the
    near-limit step.
@@ -688,24 +712,19 @@ This change lands when:
 9. **The documents are updated** (§ Cross-cutting Considerations) and the new ADR is written.
 
 **After landing, the success run.** A verification Errand, captured when this change lands, reads `main`'s nightlies
-from the first after the merge. It passes when, over a run of consecutive nights as long as the success-run setting, no
-case ends at a time limit on hosted Windows or macOS unless the list holds an entry its error matches, as at landing;
-once the list marks hangs (§ 13), only an entry marked as a hang excuses it. Its reading rules:
+under the known-failures check (§ 13), from the first nightly after that check starts counting time limits. It passes
+when, over a run of consecutive counted nights as long as the success-run setting, every night is green under the
+check. The check already turns a missing shard or record red, holds the list to its own entry rules, and calls a run
+green only when its timing jobs pass. Its reading rules:
 
-- Every night counts, in order, at attempt 1. The Errand reads only completed runs. A night whose run has more than one
-  attempt is passed over, and the next night continues the run. The Errand records each night's attempt, rereads every
-  counted night's attempt when it closes, and passes a night over if its attempt changed.
-- The timing jobs write no record and have no list. A night counts only when both passed at attempt 1; when one
-  failed, the Errand reads its log, and a time limit breaks the run while any other failure passes the night over.
-- Each night's tests are compared, through the shard record, with the landing dispatch's and with the other
-  platform's on the same night, by each file and name's count of occurrences and their states, since names repeat in a
-  file. A test skipped or filtered out in both is expected. Where a count changes, the test definitions are read, and a
-  test newly skipped, or missing because its file failed to load or a hook failed, is read before the night counts. A
-  night whose cases did not all run, hiding a case that ended at a time limit on an earlier night, is passed over; each
-  night passed over costs the run one night.
-- A night whose shard ended at the job limit has no record for it. It is passed over, and the Errand reads the job's log.
-- A night with an unlisted time limit is met by an evidenced move or a suspected-hang listing, and the count restarts
-  from the next night.
+- The Errand reads only completed runs, each at attempt 1.
+- A night green under the check counts.
+- A night red for an unlisted time limit on Windows or macOS, in the check or in a Windows or macOS timing job's log,
+  breaks the run. It is met by an evidenced move or a suspected-hang listing, and the count restarts from the next
+  night.
+- A night red only for other failures, or whose run has more than one attempt, is passed over, and the next night
+  continues the run; each night passed over costs the run one night.
+- A Linux job, timing jobs included, never affects the count.
 
 ## Open Questions
 
