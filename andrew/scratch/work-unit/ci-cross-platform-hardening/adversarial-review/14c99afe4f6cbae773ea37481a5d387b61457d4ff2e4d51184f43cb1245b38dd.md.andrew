@@ -1,0 +1,125 @@
+You are performing one fresh adversarial-review pass.
+
+Goal: attack amendment A1 to the specification of the work unit `ci-cross-platform-hardening`, and the task-list work
+that realizes it, and answer one gate question: is A1 correct, complete and proportionate to build from? Would two
+competent engineers handed the amended spec and Task 3.R build materially the same thing; do the amended statements
+agree with the rest of the spec; do the appended success criteria tell correct behavior from incorrect; do its claims
+about the code, the workflows and the measurement hold at source; and do the 3.R tasks realize everything A1 states?
+
+Use only the context supplied in this prompt plus source files you inspect directly.
+Do not rely on the primary agent's intent, unstated assumptions, or prior session context.
+Personal files under `.arc/user/` and a meta's session context carry that context; read them only where this prompt
+names them.
+
+What A1 is (from the spec's own Amendments row): a listed known failure whose case passes on three scheduled nightlies in
+a row turns the nightly red until its entry is removed, as a cleanup red the summary names; the check's summary opens
+with a first line giving the verdict and its counts; and every `per-file` entry on the known-failures list must carry
+`text`. The footprint is every passage of the spec marked `(A1)`, the Amendments row, Success Criteria 8–10, and in the
+task list: Task 3.R and its subtasks, the `_Amended in:_ 3.R (A1)` lines under Tasks 2.1–2.4, 3.1 and 3.3, the first
+bullet of Task 5.7.b, and the three success criteria before "All quality gates pass". The notes' `## Amendments`
+section (§ A1, with its Build context) records the reasoning and quotes the superseded text. Passages without an A1 mark
+are outside the footprint except where the footprint's change makes them wrong: check the affected surrounding contract,
+not the untouched design.
+
+Rubric (read each method file before forming findings; paths relative to this clone):
+- `.arc/system/methods/spec-review.md` at the `detailed` form, over the footprint and the obligations and definitions it
+  affects: both common reader checks, coherence and grounding.
+- `.arc/system/methods/assess-design-proportionality.md`: every material mechanism A1 adds (the history read, the
+  ratchet, the first line, the `text` requirement).
+- `.arc/system/methods/design-audit.md`: efficacy, fit and material proportionality of A1 against the spec's Goals.
+- `.arc/system/methods/source-grounding.md` at `artifact` scope: every claim A1 makes about shipped code, workflows,
+  the list and the measurement.
+- `.arc/system/methods/task-audit.md` at its grounding floor over Task 3.R, Task 5.7.b's first bullet and the amended
+  completed tasks: do the tasks realize A1, and do their claims about the code hold.
+- The charter: the spec's Purpose, Goals and Success Criteria. Whether A1 serves them, and whether it drops or narrows
+  anything the spec delivered before it.
+- Grading bar for this repository's design and spec reviews (binding):
+  (a) a wrong or incomplete claim about today's code is a material finding only where a decision in the spec would
+      change if it were corrected; otherwise report it as `minor` and say it is a correction for the spec and build;
+  (b) name each finding's cause, so distinct causes can be counted; do not split one cause into several findings;
+  (c) where a rule must hold across in-flight races or Git histories the tool cannot witness, the design should stop
+      and re-read (fail closed) rather than write an exact carry rule, stating each stop's frequency and cost; where no
+      observation can witness a window and a re-read would share it, the design states a limit with its loss, frequency
+      and route to closing, and you grade it as a stated limit, checking those three are true.
+- Route-outs: each item A1 routes elsewhere (who removes the entries a cleanup red names, before and after the per-file
+  queue ends) must name who holds it, what is lost meanwhile and when it returns.
+
+Artifacts (paths — read them directly before forming any finding). This clone is at `8a9a4f9808`, the unit's branch
+head; the amendment is not committed, since the spec, task list and notes are stored records copied here, not tracked.
+- `review-input/spec-ci-cross-platform-hardening.md`: the amended specification (the artifact under audit; A1's
+  footprint as above).
+- `review-input/tasks-ci-cross-platform-hardening.md`: the task list, with Task 3.R and the amended lines.
+- `review-input/notes-ci-cross-platform-hardening.md`: the unit's notes; § A1 under `## Amendments` holds the
+  amendment's reasoning, the superseded text and the build context.
+- Measurement evidence (neutral data, copied here; not tracked): `review-input/nightlies/<run>/<shard>/` holds the Vitest
+  JSON report of every shard of the three nightly `full-portability.yml` runs the committed list was built from
+  (`49762407521`, `49507402249`, `49254464210`). `review-input/text-cost.py` is the script that produced the notes' counts
+  of `per-file` entries with and without a shared message part; run it as
+  `python3 review-input/text-cost.py review-input packages/arc-framework/portability-known-failures.json`.
+- Key files, not necessarily complete (paths under `packages/arc-framework/` unless rooted):
+  `portability-known-failures.json`, `src/lib/portability-known-failures.ts`, `src/lib/portability-check/gather.ts`,
+  `src/lib/portability-check/records.ts`, `src/lib/portability-check/rule.ts`, `src/lib/portability-check/summary.ts`,
+  `src/scripts/portability-check.ts`, `src/scripts/portability-verdict.ts`, `src/lib/portability-verdict/`,
+  `__tests__/unit/lib/portability-known-failures.test.ts`, `__tests__/unit/lib/portability-check/`,
+  `__tests__/unit/scripts/portability-check.test.ts`, `eslint-suppressions.json`;
+  `/.github/workflows/full-portability.yml`, `/.github/workflows/ci.yml`,
+  `/.github/actions/full-portability-shard/action.yml`; `/.arc/system/rules/DEV-RULES.PROJECT.md` § Size and complexity
+  baseline and § Test execution.
+
+Orientation (paths — read them directly before forming any finding):
+- `.arc/reference/agent-briefs/AGENT-BRIEF.ARC.md`
+- `.arc/reference/agent-briefs/AGENT-BRIEF.PROJECT.md`
+
+Read the complete current artifact and its governing rubric before using prior
+findings. On later passes, re-attack repairs after that read while checking the
+entire artifact for new failures.
+
+Prior findings and fixes (context from the reviews before this amendment, not the search frontier): the spec's three
+review passes, `review-input/prior/spec-pass1-report.md`, `spec-pass2-report.md` and `spec-pass3-report.md`, and the
+task list's two, `review-input/prior/tasks-pass1-report.md` and `tasks-pass2-report.md`. Their findings were settled
+before A1; this pass attacks A1's footprint.
+
+Authored partition:
+None. No authored partition applies to this call.
+
+Aggregate evidence:
+None. This is not an authored-partition aggregate call.
+
+Partition map:
+None. No partition map applies to this call.
+
+Attack the artifact against the rubric. Try to break it. Do not manufacture findings:
+if the artifact holds up, say that plainly and specifically.
+
+`withstood` records decision-relevant attention without a finding. It does not mean the
+artifact is correct, complete, or cleared. Include it only where the absence of a finding
+is informative; do not enumerate every touched region.
+
+Do not edit the target, assign dispositions, close conversations, or attest the result.
+Do not decide loop state, continuation, or authorization.
+
+Scope: write only under `review-probes/` and the report file; change no tracked file. Checks: focused probes only
+(reading source, `git` history, small scripts over the evidence). Do not run test tiers or the full suite; a single test
+file through `arc-offload npm run -s test:file -- <file>` is allowed where a claim turns on it. Write the report early
+and keep it current, so a stopped run still leaves findings. Do the work yourself; do not delegate.
+Advisor: none.
+
+Return exactly this report shape, as YAML: the complete report, not a pointer to it, is your final message:
+
+```yaml
+findings:
+  - title:      # one line, at most 160 characters
+    severity:   # critical | major | minor
+    locus:      # the specific passage, file, symbol, or diff region at issue
+    evidence:   # paths + source-grounded observations
+    rationale:  # why it breaks, or what two competent engineers would build differently
+    fails:      # supplied rubric item it fails, in the review's terms; none with its reason
+
+withstood:
+  - # decision-relevant claim or region examined with no finding to report
+
+verdict:        # one line keyed to the fire-point's gate question
+```
+
+For each finding, include source-grounded evidence. The primary will verify every
+finding against source before acting on it.
