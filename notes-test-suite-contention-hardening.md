@@ -152,5 +152,15 @@ settled:
   after checking nothing else is running ("though shouldn't be typically"), overnight being simplest. Set aside: landing
   the leg on main early, a second pull request while delivery is paused. The timing suites stay sized on Windows and
   macOS until `store-cross-call-sharing` adds their Linux leg. All four reopened questions are settled.
+- **Owner's pass over `2b7f645d` (7:56 am CT 2026-12-16, "yes, agreed"):** folded as option (i): the four evidence-probe
+  `git` callbacks become ordinary helpers under the case's deadline, and `probeBackend` and `probeReceiverLeaseRaces`
+  rethrow `TestTimeLimitError` rather than record it; the real-host runs' `hostTransport` callback never throws it. Set
+  aside: an earlier named class per call, which nothing shows a need for, and leaving the sites handling their own
+  limit, which keeps a hosted limit there invisible to the hang route.
+- **Loop exit (7:58 am CT 2026-12-16):** proportionality `proportionate`; readiness `ready` once the inbound list was
+  drained. Author grounding found one defect in the 7:48 am CT helper text and corrected it in place: during `afterEach`
+  `getCurrentTest()` still names the case, so a cleanup helper would have read a passed deadline; the case's deadline
+  now bounds a helper only while `task.result.state` is `run`, and a teardown hook's helper stops by the hook class from
+  its own start. `arc check increment` selected none of its 25 checks.
 
 ---
