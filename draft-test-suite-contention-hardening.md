@@ -442,6 +442,37 @@ entry:
   a fix lets the case pass and the nightlies give it samples. A case that passes nowhere keeps today's value, rounded up
   to a class.
 
+Create-spec's discovery settled three more (Owner, 2:23 pm CT 2026-12-16, "yes, sounds reasonable to me, agreed"):
+
+- How the lifted run is dispatched. A throwaway branch, cut from this unit's branch once `ci-cross-platform-hardening`
+  has merged into it, carries one commit. The commit switches the lift on in the class function, so every limit routed
+  through it becomes ten times its value, capped per case, while a limit a test checks, which never passes through the
+  function, stays; and it replaces `full-portability.yml`'s shard matrix with the planned jobs, each naming its
+  platform, its files and the case names it runs, with the shard record on. A session dispatches it with
+  `gh workflow run full-portability.yml --ref <branch>`, which runs that branch's copy of the workflow. Nothing from the
+  branch lands: the plan, the run IDs and each case's outcome go into the unit's notes, and the first derivation reads
+  the run by its ID, as `ci-cross-platform-hardening`'s tenfold reruns are read. The loss: the planning script is not
+  reviewed code on main; what it produces is reviewed through the first derivation's diff. A permanent dispatch input on
+  the nightly was set aside: it would keep a one-off measurement's machinery in the nightly and its contract tests.
+- How the derivation finds the declaration to edit. From step 1 the nightly turns on Vitest's `includeTaskLocation`, so
+  each JSON report row carries the line and column of the test-file call that registered it; the branch-head dispatches
+  run the whole suite, so they locate every current case, and rows from older runs are matched to those locations by
+  file and full name. Step 1's inventory names each wrapper that sets a shared limit and where that limit is declared,
+  as `caseTest` takes `CASE_TIMEOUT_MS` in `suite-tools.ts`. The script maps a row to the class argument at its call, to
+  the wrapper's declaration for a wrapper the inventory names, or, for a call with no limit, to the project default,
+  adding an explicit class at the call when the case needs more. It rewrites the class at each declaration, upward
+  only, to the highest any of its rows needs, in the reviewed diff. A row whose file changed since the run that located
+  it, or whose call the script does not recognize, is listed for the session instead of edited.
+- What the lint rule accepts. It covers the timeout argument or `timeout` option of a Vitest case, suite or hook, and
+  any `timeout` or `timeoutMs` property or parameter default under `__tests__/`. It accepts a call to the class
+  function or a name, and rejects a number written directly, arithmetic on one, and a name that resolves in the same
+  file to a number. Tests are linted without type information, so helpers are held by the type checker instead: the
+  class function returns a distinct `TimeLimit` type, every helper's limit parameter takes it, and a bare number passed
+  to a helper, a positional one such as `startRefWriter`'s included, fails the test typecheck. A limit a test checks
+  carries the rule's disable comment with its reason. The loss: a bare number exported from one test module and used as
+  a Vitest limit in another is not caught; step 1 converts every such site there is, so only a new one could slip
+  through, for review to catch.
+
 The question loop 2's first pass reopened, which measurement mechanisms a generous hang detector needs, was reshaped
 with the Owner one question at a time on 2026-12-15 (§ Decided, 3:08 pm to 3:38 pm CT), with a prior-art research pass
 between the fourth and fifth questions. No record beyond the JSON reports the nightlies already write and
@@ -894,10 +925,9 @@ Owner's planning pass over `2b7f645d`, approved at 7:56 am CT 2026-12-16 and rev
   reproducing contention with concurrent suites, whose local half `local-gate-admission` holds; the choice among
   serializing suites, contention-aware scheduling and sized limits, settled as derived limits; the audit of non-timeout
   failures, which `ci-cross-platform-hardening` owns. Its rule against loosened assertions stays in § Decided.
-- **Open:** the five particulars loop 4 handed to create-spec and the numbers the build measures (§ Hosted time limits §
-  Open).
-- **Next:** the Class write and the move to create-spec, with no second draft pass (Owner, 9:12 am CT 2026-12-16). The
-  split landed on 2026-12-09: `local-gate-admission`, `test-selection-by-reach` and `test-cost-budgets` are planned in
+- **Open:** only the numbers the build measures; the five particulars loop 4 handed on and three more found in
+  discovery were settled at create-spec (§ Hosted time limits § Open).
+- **Next:** the spec, `detailed` · RFC (create-spec, 2026-12-16). The split landed on 2026-12-09: `local-gate-admission`, `test-selection-by-reach` and `test-cost-budgets` are planned in
   `test-suite-health`.
 
 ---
