@@ -213,4 +213,13 @@ doesn't actually impact anything during said impl - would be a minor local corre
 anything that changes the kind of work (or correctness of it, or prevents it from missing things it would otherwise in
 impl itself), etc, is". Pass 3 then closed in about an hour. The scope sentence: Owner, 2026-12-08, 4:48 pm CT.)
 
+**`arc status` reports `shipped` at archive, not at merge: before acting on a dependency having landed, check its pull
+request merged:**
+_Remove when: `b8250f07` lands (a unit reads shipped, and its dependents unblocked, only once its pull request merges)._
+_Id:_ `bc11aeed`
+
+Under `archive.cadence: with-integration` a unit's record reaches `completed` when integration composes the archive,
+before the merge. Until the merge, `arc status` reports `shipped: true` beside `stage: integration`, and `Depends On`
+counts its dependents unblocked. Treat a dependency as landed only once its pull request shows merged into `main`.
+
 ---
