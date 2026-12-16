@@ -802,30 +802,6 @@
 
 - _Captured during:_ the Errand `windows-locus-path-spelling` (Owner-approved capture, 2026-11-16).
 
-### `[ ]` **Keep aside-copy paths within Windows' path limit, so teardown can remove a checkout that holds one**
-
-- _Hold:_ `true`
-- _Created:_ `2026-12-02`
-- _Id:_ `27bebf53`
-- _Hold rationale:_ deferred at the 2026-12-02 drain: a homeless atomic waiting for a queue; `project-manager.ARC` ranks
-  the held pool (Owner, 2026-12-02).
-
-- _Observation:_ on Windows, removing a checkout that holds an aside copy fails once the copy's full path passes 260
-  characters: `git worktree remove` exits 255 with "Filename too long", and teardown returns `rejected`. The copy's
-  checkout-relative path runs to about 193 characters (`.arc/system/.local/projection/aside/<projected path>/` plus a
-  123-character name: the 40-hex base, the writer's process ID, instance UUID and scope digest, and a 16-hex suffix),
-  so any checkout path past about 66 characters reaches the limit. In an Errand checkout under
-  `C:\Users\<name>\dev\repos\…` the copy's path is about 332 characters. Six `retirement-store.test.ts` cases fail
-  this way on the `desktop-windows` runner, whose temp root makes the path 271 (arc-offload runs `44e3d0d6` and
-  `d38a3da1`, 2026-11-16); hosted Windows' shorter temp root makes it 255, so CI passes by four characters.
-
-- _Approach:_ decide between shorter aside names (pre-release, so no migration reader) and removing through Git's
-  long-path support (`core.longpaths`), and test the removal at a checkout path past the limit. Then add
-  `integration/retirement-store.test.ts` to `PORTABILITY_SUITES` (`lib/local-vitest-runner.ts`) once it passes on
-  `desktop-windows`.
-
-- _Captured during:_ the Errand `windows-removal-suite-selection` (Owner-approved capture, 2026-11-16).
-
 ### `[ ]` **Make the worktree-mutator unit fixtures portable on Windows**
 - _Hold:_ `true`
 - _Created:_ `2026-12-02`
