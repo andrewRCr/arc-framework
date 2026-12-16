@@ -12,6 +12,7 @@
  * @module
  */
 
+import { maskOpaque } from "../store/concurrency/entries.js";
 import { PERSONAL_INBOX_LABEL } from "../store/kinds/personal-inbox.js";
 import { matchInboxEntryTitle } from "../store/kinds/entry-fields.js";
 import { contentDigest } from "../canonical/content-digest.js";
@@ -97,16 +98,19 @@ function withoutTrailingCarriageReturn(line: string): string {
 function locateInboxEntriesResilient(
   lines: readonly string[],
 ): { entries: LocatedInboxEntry[]; diagnostics: string[] } {
-  const headings = [...entryHeadingLines(lines)];
+  // a comment or fenced example holds no heading or boundary, as the store reads the list
+  const visible = maskOpaque(lines.join("\n")).split("\n");
+  const headings = [...entryHeadingLines(visible)];
   const entries: LocatedInboxEntry[] = [];
   const diagnostics: string[] = [];
   for (const [offset, heading] of headings.entries()) {
-    const title = matchInboxEntryTitle(heading.line);
+    const line = lines[heading.index] ?? "";
+    const title = matchInboxEntryTitle(line);
     let end = heading.index + 1;
     const next = headings[offset + 1];
-    while (end < lines.length && end !== next?.index && !isSectionBoundary(lines[end] ?? "")) end++;
+    while (end < lines.length && end !== next?.index && !isSectionBoundary(visible[end] ?? "")) end++;
     if (title === null) {
-      diagnostics.push(`Malformed ${PERSONAL_INBOX_LABEL} entry heading: ${heading.line.trim()}`);
+      diagnostics.push(`Malformed ${PERSONAL_INBOX_LABEL} entry heading: ${line.trim()}`);
       continue;
     }
     entries.push({ start: heading.index, end, title });

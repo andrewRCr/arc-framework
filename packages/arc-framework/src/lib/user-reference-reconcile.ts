@@ -13,7 +13,7 @@ import { UserReferenceReconcileSessionResultSchema } from "./user-reference-reco
 import { applyScratchReconcile, planScratchReconcile, type ScratchReconcileInput, type ScratchReconcilePlan } from "./user-reference-scratch.js";
 import { targetNamedByLine } from "./store/kinds/entry-fields.js";
 import { parseEntryList } from "./store/kinds/entry-list.js";
-import { maskComments } from "./store/concurrency/entries.js";
+import { maskOpaque } from "./store/concurrency/entries.js";
 
 import type { Store } from "./store/contract.js";
 import type { StoreRecord } from "./store/read.js";
@@ -260,7 +260,7 @@ function rewriteParsedInbox(content: string, rewrite: (line: string, visible: st
     const original = part.bytes + (part.kind === "entry" ? part.separator : "");
     lineIndex += original.split("\n").length - 1;
     if (part.kind !== "entry" || part.section !== "Work Unit") return original;
-    const visible = maskComments(part.bytes).split("\n");
+    const visible = maskOpaque(part.bytes).split("\n");
     return part.bytes.split("\n").map((line, index) => rewrite(line, visible[index] ?? "", start + index)).join("\n") + part.separator;
   }).join("");
 }

@@ -1,5 +1,5 @@
 /** Lossless existing-entry edits and canonical newly inserted list fragments. */
-import { maskComments, rejoinEntryList, splitEntryList } from "../store/concurrency/entries.js";
+import { maskOpaque, rejoinEntryList, splitEntryList } from "../store/concurrency/entries.js";
 import { ENTRY_CONFIGS, type EntryKind } from "../store/kinds/entry-configs.js";
 import { ENTRY_FIELDS, matchInboxEntryTitle, writeEntryFields, writeRoutedFrom } from "../store/kinds/entry-fields.js";
 import type { RoutingCoordinate } from "./receipts.js";
@@ -27,7 +27,7 @@ export function entryForDestination(raw: string, kind: EntryKind, date: string, 
  * @returns Personal captures use bold titles; other destinations retain their heading.
  */
 export function entryHeadingForDestination(raw: string, kind: EntryKind): string {
-  const visible = maskComments(raw).split("\n")[0] ?? "";
+  const visible = maskOpaque(raw).split("\n")[0] ?? "";
   if (kind !== "personal/inbox" || matchInboxEntryTitle(visible) !== null) return raw;
   const prefix = /^###[ \t]+(?:`?\[[ xX]\]`?[ \t]+)?/u.exec(visible)?.[0];
   if (prefix === undefined) return raw;
@@ -56,7 +56,7 @@ export function withoutEntry(content: string, kind: EntryKind, id: string): stri
  * @returns List with the new entry at its section's end.
  */
 export function appendEntry(content: string, section: string, raw: string): string {
-  const visible = [...maskComments(content).matchAll(/[^\n]*(?:\n|$)/gu)].filter((line) => line[0].length > 0);
+  const visible = [...maskOpaque(content).matchAll(/[^\n]*(?:\n|$)/gu)].filter((line) => line[0].length > 0);
   const header = visible.findIndex((line) => line[0].trimEnd() === `## ${section}`);
   if (header < 0) return `${separate(content)}## ${section}\n\n${raw}\n`;
   const boundary = visible.slice(header + 1).find((line) => /^## |^---\s*$/u.test(line[0].trimEnd()));

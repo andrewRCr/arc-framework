@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { readEntryField, writeEntryFields, readRemovalTrigger, writeRemovalTrigger, entryVersion, writeRoutedFrom, targetNamedByLine } from "../../../../../src/lib/store/kinds/entry-fields.js";
-import { maskComments } from "../../../../../src/lib/store/concurrency/entries.js";
+import { maskOpaque } from "../../../../../src/lib/store/concurrency/entries.js";
 import { parseEntryList } from "../../../../../src/lib/store/kinds/entry-list.js";
 import { ENTRY_CONFIGS } from "../../../../../src/lib/store/kinds/entry-configs.js";
 import { stampEntryIds } from "../../../../../src/lib/store/concurrency/stamp.js";
@@ -43,8 +43,8 @@ describe("shared entry fields", () => {
     const comment = ["<!--", '- _Id:_ `deadbeef`', '- _Shapes:_ `Example decision`', "-->"].join(newline);
     const raw = ['### **Title**', '- _Id:_ `12345678`', '- _Shapes:_ `Actual decision`', "", comment, "Actual prose"].join(newline);
     const rewritten = writeEntryFields(raw, { Created: "2026-02-01" });
-    expect(readEntryField(maskComments(rewritten), "Id")).toBe("12345678");
-    expect(readEntryField(maskComments(rewritten), "Shapes")).toBe("Actual decision");
+    expect(readEntryField(maskOpaque(rewritten), "Id")).toBe("12345678");
+    expect(readEntryField(maskOpaque(rewritten), "Shapes")).toBe("Actual decision");
     expect(rewritten).toContain(comment);
     expect(rewritten).toContain("Actual prose");
   });
@@ -53,22 +53,22 @@ describe("shared entry fields", () => {
     const raw = ['### **Title**', `- _Id:_ \`12345678\` ${comment}`, "", "Actual prose"].join(newline);
     const rewritten = writeEntryFields(raw, { Created: "2026-02-01" });
     expect(rewritten).toContain(comment);
-    expect(readEntryField(maskComments(rewritten), "Id")).toBe("12345678");
+    expect(readEntryField(maskOpaque(rewritten), "Id")).toBe("12345678");
   });
   it("retains opaque routing examples when replacing an origin", () => {
     const comment = '<!--\n- _Id:_ `deadbeef`\n- _Routed from:_ example\n-->';
     const raw = `### **Title**\n${comment}\n- _Id:_ \`12345678\`\n- _Routed from:_ previous\n\nProse`;
     const rewritten = writeRoutedFrom(raw, "project");
     expect(rewritten).toContain(comment);
-    expect(maskComments(rewritten)).toContain('- _Id:_ `12345678`\n- _Routed from:_ project\n');
-    expect(maskComments(rewritten)).not.toContain("previous");
+    expect(maskOpaque(rewritten)).toContain('- _Id:_ `12345678`\n- _Routed from:_ project\n');
+    expect(maskOpaque(rewritten)).not.toContain("previous");
   });
   it("retains an inline comment when removing the visible origin", () => {
     const comment = "<!-- Keep this routing explanation -->";
     const raw = `### **Title**\n- _Id:_ \`12345678\`\n- _Routed from:_ previous ${comment}\n\nProse`;
     const rewritten = writeRoutedFrom(raw);
     expect(rewritten).toContain(comment);
-    expect(maskComments(rewritten)).not.toContain("Routed from");
+    expect(maskOpaque(rewritten)).not.toContain("Routed from");
   });
   it("retains the complete opaque tail of an unclosed comment", () => {
     const comment = "<!--\nAn unfinished example\n\n";
@@ -79,8 +79,8 @@ describe("shared entry fields", () => {
     const comment = ["<!--", "", '- _Id:_ `deadbeef`', "-->"].join(newline);
     const raw = [`### **Title** ${comment}`, '- _Id:_ `12345678`', "", "Actual prose"].join(newline);
     const rewritten = writeEntryFields(raw, { Created: "2026-02-01" });
-    expect(readEntryField(maskComments(rewritten), "Id")).toBe("12345678");
-    expect(readEntryField(maskComments(rewritten), "Created")).toBe("2026-02-01");
+    expect(readEntryField(maskOpaque(rewritten), "Id")).toBe("12345678");
+    expect(readEntryField(maskOpaque(rewritten), "Created")).toBe("2026-02-01");
     expect(rewritten).toContain(comment);
     expect(rewritten).toContain("Actual prose");
   });

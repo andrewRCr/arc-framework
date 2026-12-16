@@ -2,7 +2,7 @@
 import { ENTRY_FIELDS, drawEntryId, writeEntryFields, writeRoutedFrom } from "../store/kinds/entry-fields.js";
 import { localCalendarDate } from "../local-calendar-date.js";
 import { ENTRY_CONFIGS } from "../store/kinds/entry-configs.js";
-import { maskComments, rejoinEntryList, splitEntryList } from "../store/concurrency/entries.js";
+import { maskOpaque, rejoinEntryList, splitEntryList } from "../store/concurrency/entries.js";
 import { appendEntry, entryForDestination, entryHeadingForDestination } from "./entry-text.js";
 import { mayReplaceEntry } from "./admission.js";
 import { prepareEntryMove, type EntryMoveInput, type PreparedEntryMove } from "./mover.js";
@@ -41,7 +41,7 @@ function replacementProse(raw: string, held: InboxRow): string {
   const changes = Object.fromEntries(ENTRY_FIELDS.map((field) => [field, undefined]));
   const prose = writeRoutedFrom(writeEntryFields(raw, changes));
   const replacement = writeEntryFields(prose, held.fields);
-  const origin = /^- _Routed from:_[ \t]*([^\r\n]*)/mu.exec(maskComments(held.raw))?.[1]?.trimEnd();
+  const origin = /^- _Routed from:_[ \t]*([^\r\n]*)/mu.exec(maskOpaque(held.raw))?.[1]?.trimEnd();
   return writeRoutedFrom(replacement, origin);
 }
 

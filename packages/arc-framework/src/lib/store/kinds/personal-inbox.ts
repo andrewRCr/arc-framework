@@ -9,11 +9,6 @@ import type { EntryParse } from "../../user-sync/schema.js";
 /** Canonical personal inbox label for parser and carried-origin diagnostics. */
 export const PERSONAL_INBOX_LABEL = basename(resolveArcPath({ kind: "inbox", scope: { kind: "identity", identity: SlugSchema.parse("display") } }), ".md");
 
-/** Drop comment examples before compatibility parsing.
- * @param content - Markdown with opaque guidance comments.
- * @returns Visible Markdown.
- */
-export function stripHtmlComments(content: string): string { return content.replace(/<!--[\s\S]*?-->/gu, ""); }
 /** read personal captures with the existing title-keyed outcomes, hiding comments and fenced examples as the store does
  * @param content - personal inbox document
  * @returns per-entry success or a diagnostic in section order

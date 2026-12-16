@@ -3,7 +3,7 @@ import { OwnerIdentitySchema, recordReferences, type RecordReference } from "../
 import { generateRankBetween } from "../store/concurrency/rank.js";
 import { parseEntryList } from "../store/kinds/entry-list.js";
 import { writeEntryFields } from "../store/kinds/entry-fields.js";
-import { maskComments, rejoinEntryList, splitEntryList, type ListEntry, type OutsideEntry } from "../store/concurrency/entries.js";
+import { maskOpaque, rejoinEntryList, splitEntryList, type ListEntry, type OutsideEntry } from "../store/concurrency/entries.js";
 import { ENTRY_CONFIGS } from "../store/kinds/entry-configs.js";
 import type { StoreRecord } from "../store/read.js";
 import { appendEntry } from "./entry-text.js";
@@ -81,7 +81,7 @@ export function renderQueueSet(state: QueueState, desired: readonly QueueReferen
 function queueHeading(raw: string | undefined, title: string): string {
   const heading = `### **${title}**`;
   if (raw === undefined) return heading;
-  const end = (maskComments(raw).split("\n")[0] ?? "").trimEnd().length;
+  const end = (maskOpaque(raw).split("\n")[0] ?? "").trimEnd().length;
   const comments = raw.slice(0, end).match(/<!--[\s\S]*?-->/gu) ?? [];
   return `${heading}${comments.map(comment => ` ${comment}`).join("")}${raw.slice(end)}`;
 }

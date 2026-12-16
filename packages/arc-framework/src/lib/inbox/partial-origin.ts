@@ -4,7 +4,7 @@ import { rowsInList } from "./listing.js";
 import { removeInboxEntry, type EntryRemoval } from "./removal.js";
 import type { InboxContext, InboxOutcome, InboxRow } from "./types.js";
 import { entryConflictRefusal } from "./conflicts.js";
-import { maskComments } from "../store/concurrency/entries.js";
+import { maskOpaque } from "../store/concurrency/entries.js";
 import { matchInboxEntryTitle } from "../store/kinds/entry-fields.js";
 /** Remove a partial origin using its original source basis, retaining unmatched legacy captures.
  * @param binding - Exact authority origin; legacy digest comes from the selected marker.
@@ -33,5 +33,5 @@ export async function removePartialOrigin(binding: { originEntry: string | null;
 
 function legacyOriginCandidates(rows: readonly InboxRow[], title: string): InboxRow[] {
   return rows.filter(entry => entry.title === title
-    || matchInboxEntryTitle(maskComments(entry.raw).split("\n")[0] ?? "") === title.trim());
+    || matchInboxEntryTitle(maskOpaque(entry.raw).split("\n")[0] ?? "") === title.trim());
 }

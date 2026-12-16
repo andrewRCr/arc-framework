@@ -6,7 +6,7 @@ import { listInbox } from "../../../../src/lib/inbox/listing.js";
 import { routeEntry } from "../../../../src/lib/inbox/route.js";
 import { recordReferences } from "../../../../src/lib/store/identity.js";
 import { ArchiveQuarterSchema } from "../../../../src/lib/kernel/index.js";
-import { maskComments } from "../../../../src/lib/store/concurrency/entries.js";
+import { maskOpaque } from "../../../../src/lib/store/concurrency/entries.js";
 
 async function racedSurvivor(owner = "test-user") {
   const h = createInboxHarness(), saved = await h.inbox("personal"), target = await h.workUnit("target", owner);
@@ -44,7 +44,7 @@ describe("survivor carry boundaries", () => {
       expect(await routeEntry({ ...input, expectedVersion: current.entries[0].version }, h.context)).toMatchObject({ state: "routed", carried: "replaced" });
       const home = await listInbox({ list: target.reference.owner.name }, h.context);
       if (home.state === "refused" || home.entries[0] === undefined) throw new Error("Expected survivor home");
-      const visible = maskComments(home.entries[0].raw);
+      const visible = maskOpaque(home.entries[0].raw);
       expect(visible).toContain(`- _Routed from:_ ${origin}`);
       expect(visible).not.toContain("imaginary origin");
       expect(home.entries[0].raw).toContain("New survivor prose");
