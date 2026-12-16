@@ -96,34 +96,15 @@ refuses a clone holding one and passes once it is removed.
   `notes-review-orchestration-right-sizing.md` § Proposed answers.
 
     - `[ ]` **1.4.a The four conditions over two observations**
-        - The caller supplies the earlier standing read explicitly, or none, and the completion is bound to the
-          request's exact head and admitted base. The history-completeness check of Task 1.1 precedes every
-          graph-based verdict.
-        - Build `test-first` (one behavior at a time):
-            - the head's merge base with the base's remote tip is the same commit at request and completion
-            - the completion's tip is the request's or descends from it
-            - the pull request still targets the admitted base at completion
-            - where an earlier pair stands, base's move since it changed nothing it covered, at request and at
-              completion: its change re-applied onto the tip then observed, with that pair's own head on both sides,
-              gives the same tree as merging its head, both cleanly
-            - the fourth condition exempts the never-reviewed paths of Task 1.2.b, listed as that task lists them,
-              the roadmap included, and never a conflict's paths
-            - the pair, where all four hold, is the request's merge base and the head the request named
+        - `admitHostedReview` and `completeHostedReview` (`src/lib/git/hosted-review-starting-point.ts`) check
+          history completeness, bind both observations to the request's exact head, and credit the request's merge
+          base and named head where all four conditions hold. The fourth reuses the comparison with its exempt
+          paths; the proposed answer on exempt paths matched the code.
 
     - `[ ]` **1.4.b The three stops and their remedies**
-        - Build `test-first` (one behavior at a time):
-            - not admitted, with no pass spent and nothing recorded, where an observation cannot be made, the head has
-              no single merge base with the tip, or the fourth condition fails
-            - each not-admitted remedy: a retry; a base merge for two merge bases (`ambiguous-merge-base`); confirming
-              the branch's base for none (`base-unrelated`, `checkpointUnrelatedBaseRemedy`); for the fourth
-              condition, a local read or an accepted stop
-            - a refused completion only for an observed difference: a changed merge base, none or several included,
-              a tip that does not descend from the request's, or another pull-request base; or the fourth condition
-              failing at completion
-            - a completion whose observation failed refuses nothing: the same request stays open, counts no pass,
-              and a retry can settle it
-            - an accepted stop that has since ended is no earlier pair; a read standing before it still is, and where
-              none does the owed complete pass is admitted as a first pass is
+        - The same module returns not admitted (no pass, nothing recorded, with retry, base-merge, confirm-base or
+          local-read-or-stop remedies), a refused completion that counts its pass, or a completion not observed that
+          keeps the request open. Built in 1.4.a's module, so the two land as one commit.
 
     - `[ ]` **1.4.c The hosted-read histories**
         - Build `test-first` (one behavior at a time):
