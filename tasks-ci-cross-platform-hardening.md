@@ -140,6 +140,8 @@ shard, and its check job reads them against the first list and posts the summary
 
 - _Note:_ `store-cross-call-sharing` also edits these workflows' timing jobs; whichever lands second merges.
 
+- **Additional Context:** `notes-ci-cross-platform-hardening.md` § Phase 3 audit
+
     - The workflow contract tests that pin these jobs, `duration-layout-workflow.test.ts` and
       `review-gate-workflows.test.ts`, pin each change below.
 
@@ -179,7 +181,7 @@ shard, and its check job reads them against the first list and posts the summary
   each under the cause § 6's trace rules select and each test under a name of its own in its file, so the check reads
   `main`'s known failures from the first night.
 
-- **Additional Context:** `notes-ci-cross-platform-hardening.md` § Building the first list
+- **Additional Context:** `notes-ci-cross-platform-hardening.md` § Building the first list and § Phase 3 audit
 
     - `[ ]` **3.3.a Select the cases**
         - A one-off build, not kept, reads the JSON reports of the three complete nightlies before the list's commit,
@@ -212,7 +214,8 @@ shard, and its check job reads them against the first list and posts the summary
 - _Goal:_ A reader of the rules or the ADRs learns that a nightly's conclusion says whether its commit has a
   non-timeout failure the list does not hold, or a failing timing suite, or could not reach a verdict.
 
-- **Additional Context:** `strategy-adr-methodology.md`, for the ADR
+- **Additional Context:** `strategy-adr-methodology.md`, for the ADR; `notes-ci-cross-platform-hardening.md`
+  § Phase 3 audit
 
     - `[ ]` **3.4.a Change `DEV-RULES.PROJECT` § Test execution's sentence**
         - The sentence saying each completed `Full portability` run's conclusion records whether its commit passes
@@ -230,6 +233,8 @@ shard, and its check job reads them against the first list and posts the summary
 
 - _Note:_ Its red errors inform the fixes; suite errors and a file's later errors join the list from the landing
   run's record (Task 5.7), not from this run.
+
+- **Additional Context:** `notes-ci-cross-platform-hardening.md` § Phase 3 audit
 
 ## **Phase 4:** Shared fixes for keyed fakes, roots and fake programs
 
