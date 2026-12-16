@@ -214,17 +214,17 @@ shard, and its check job reads them against the first list and posts the summary
   § Phase 3 audit
 
     - `[ ]` **3.4.a Change `DEV-RULES.PROJECT` § Test execution's sentence**
-        - The sentence saying each completed `Full portability` run's conclusion records whether its commit passes
-          (spec § 11).
-        - _Note:_ This unit makes the change on its own branch. The owner line in the agents directory's
-          `arc-framework/IN-FORCE.md` that this note relied on lapsed when `naming-conventions`' sweep landed (#1511),
-          and no session owns the rule files now (project-manager.ARC, 2026-12-16).
+        - The sentence now gives spec § 11's amended clauses, says green does not mean the suite passes, and points to
+          ADR-050; this unit makes the change on its own branch, since no session owns the rule files.
 
     - `[x]` **3.4.b Write the ADR for D9**
         - `adr-050-list-known-platform-failures.md`, `Proposed`, numbered by project-manager.ARC across the open units:
           the list, the record, the check, amendment A1's ratchet, the result's meaning in spec § 11's amended clauses,
           how entries join and leave, where it applies, and that it stays. It turns `Accepted` in this unit's change
           before merge.
+
+- _Outcome:_ The ADR and the rule sentence state the three clauses the Goal names and amendment A1's fourth, a listed
+  failure that has passed three scheduled nightlies in a row.
 
 ### `[ ]` **3.R Ratchet the list and require `text` on per-file entries — D9 (A1)**
 
