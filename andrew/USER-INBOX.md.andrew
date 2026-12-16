@@ -4896,6 +4896,24 @@
 - _Captured during:_ `project-manager.ARC`, the Owner's question about a `review-orchestration-right-sizing` session
   start's report, 2026-12-16.
 
+### `[ ]` **Keep the host-race evidence probes from passing on a cancelled Git call**
+- _Created:_ `2026-12-16`
+- _Id:_ `a4a47d03`
+
+- _Observation:_ In `ref-host-race-evidence.test.ts`, each negative receiver-race probe expects status `failed`.
+  `probeReceiverLeaseRaces` (`__tests__/benchmarks/ref-host-lease-races.ts`) catches any error from `receiverRace` as
+  `failed`, and a Git call cancelled by the test's `AbortSignal.timeout` (a `GitProcessError` of kind `canceled`, as
+  `src/lib/git/process-cancellation.ts` produces) can end the probe before it seeds a ref, at its first `ls-remote` read.
+  The test then passes on a timeout rather than on the rejection it means to observe, so a slow host can hide a real
+  regression in the receiver's lease behavior. Found by the independent review of `test-suite-contention-hardening`'s
+  spec (2026-12-16); that unit gives these calls a named time-limit class and states the weakness as a limit, but does
+  not change what the probes record.
+- _Approach:_ Distinguish a cancellation from a rejection at the test boundary: record the cancelled call as its own
+  probe status, or have the negative probes require the rejection's own evidence, and fail the test when a probe was
+  cancelled. Keep what the real-host evidence runs record.
+- _Captured during:_ `test-suite-contention-hardening` create-spec, spec review pass 1, finding F20 (Owner-approved,
+  3:05 pm CT 2026-12-16).
+
 ## Work Unit
 
 ### `[ ]` **Re-derive stub launch from ordinary lifecycle status**
