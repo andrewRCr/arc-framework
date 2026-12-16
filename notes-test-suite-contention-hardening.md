@@ -194,3 +194,34 @@ settled:
       after this record.
 
 ---
+
+## Spec review, loop 1
+
+- **Pass 1 of 2** (2026-12-16; `Class` `Heavy`): one fresh headless Codex pass through the host's review route on a
+  disposable clone at `main` `6cbd97ad8e`, with the spec, draft, meta, inbound list, the cohort's records and the two
+  neighbors' specs and inbound lists copied in. Rubric: spec-review at the `detailed` form, proportionality, design
+  audit at the spec point and ADR dispositions, under the project's review bar; no prior findings.
+    - 2 critical, 19 major, 3 minor in 861 s; all 24 verified against source, none refuted. Recorded with
+      `arc review adversarial record` (`spec-finalization`, pass 1).
+    - Approved (Owner, 3:05 pm CT, "yes, agreed"): fix all 24, one fix check, no second pass, and the evidence-probe
+      weakness (F20) captured as personal Errand `a4a47d03`. F5, F9, F11 and F15 new design, proportionality checked;
+      the rest local corrections.
+    - Fix check, round 1 (independent, 514 s): 16 findings, 14 major and 2 minor, all on the repairs; all verified, none
+      refuted. Trend: the sixth consecutive look in which the measurement mechanics drew most findings, here the
+      repairs themselves.
+    - Approved (Owner, 3:32 pm CT, "ok, agreed"): cut back rather than another round. The success run counts nights
+      green under the known-failures check once it counts time limits, with hidden cases and unseen reruns stated as
+      limits; the derivation script fails closed, writing only a uniquely established mapping and one consistent factor
+      set in whole milliseconds; short corrections for the rest; the cohort premise's softening rejected. No further
+      round.
+    - Stop reason: `owner-accepted`.
+    - Kept files: prompts `8d0f05fe92ab65aebacdc0fd9d5b09692006743deaea4fec4200b0e3e464f487.md` (pass) and
+      `fdfd8b1d43c3306100e01d3bad16878105372fc0a98665d52ed3b93445072951.md` (fix check); reports
+      `46a058d06febbd283bf81122e2d008e57b6d52b806cc249179fe40c805057647.md` (pass) and
+      `1a1dbe8c9962db4f39bf1d6da93b19218d35d29bba27a8a19ea40f789d8ffb7f.md` (fix check); reviewed versions: spec
+      `54df0b7b549bd9186668ee18f84f2e625db18127adf60d69b14341d5e9b8708c.md` and, at the fix check,
+      `31b6f78970d58de9f4a8d0760182eb25cdbd0f79deb774027bbcbc8f541b53da.md`; draft
+      `6afcdfa8bca35a06aaee9d01909ad424bdac2d845d9cade32de9739cc280718b.md`; notes
+      `713ec8cecc2560ed3a0155cbd32645f84294862239287a1e2ff087acbbd1d32c.md`; the copies were removed after this record.
+
+---
