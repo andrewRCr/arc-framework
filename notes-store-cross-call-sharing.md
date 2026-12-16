@@ -2897,3 +2897,54 @@ delta; no independent pass, which the amendment procedure omits at `low`, and no
 | 6.3.b (done)                    | Unaffected: its 2,000-unit bounds are the measured ones A3 keeps                 |
 | 6.4                             | Unaffected text: its ADR records what the larger store grows                     |
 | 6.6                             | Unaffected text: it re-runs the timing job and closes A3                         |
+
+## A4 — macOS command bounds (2026-12-16)
+
+**Finding.** 6.6's dispatch, run `49676086518` at `9ca9c57219`, missed hosted macOS command bounds on three attempts:
+nine cases, then six, then three. `arc status --session-handoff --json` and `arc status --project --json` at 2,000 units
+missed on all three (§ 6.6's second dispatch, § 6.6's third attempt). Linux passed on its rerun and Windows on its first
+attempt. Two hosted probes found the shared copy no slower than a fresh one at either size, and at 2,000 units fresh
+copies with no shared copy were the slowest (§ Hosted macOS: a fresh copy against the shared one, § Hosted macOS at
+2,000 units). The slow attempts ran commands up to 1.8 times the bounds' run `49538292999` (the large agenda at
+16,619 ms against 9,202), while each bound sits a third over that run's median. No task inside the design makes a slow
+hosted macOS runner pass, and returning to fresh copies would be slower. Left as it was, any slow hosted macOS runner
+fails `main`'s nightly and weekly timing runs and each unit's pair dispatch, and each repeat miss stops for the Owner.
+
+**Superseded text** (§ 1.6 ¶1, its second sentence, before A4):
+
+> They and the existing ten-file fan-out case fail on a median over its bound on every platform that has one.
+
+**Decision** (approved 2026-12-16). On macOS each command time case reports its median beside its bound and does not
+fail on it, and the run's log names each median over its bound. Linux and Windows still fail on a median over bound,
+and the fan-out still fails on all three. The macOS bounds stay in the table at their values. This holds until timing
+bounds are measured against a runner-speed baseline, which `test-cost-budgets` takes (its inbound entry `090d802c`).
+Declined: re-setting the macOS bounds from the six attempts now, which is that entry's work and would still rest on a
+handful of runs; and rerunning the same head again, which three attempts did not pass.
+
+**Depth and review.** Depth `low`, a determinate correction: the decision was settled at the stop, and the change is a
+platform list in the bounds table and one branch in the timing file. Spec-review's coherence and grounding slices ran
+over the delta and its surrounding text, and task-audit's grounding floor over 6.R3; no independent pass, which the
+amendment procedure omits at `low`.
+
+**Sweep.**
+
+| Element                                    | Disposition                                                                     |
+| ------------------------------------------ | ------------------------------------------------------------------------------- |
+| § The bar and G1, Windows and macOS bounds | Unaffected: macOS keeps measured bounds                                         |
+| § 1.1, wall time and the bounds table      | Unaffected: each bound is still a median bound set from a hosted run            |
+| § 1.6 ¶1                                   | Revised in place (A4)                                                           |
+| § 1.6 ¶2                                   | Unaffected: the two jobs and their Linux leg stand                              |
+| § 10, the latency ADR                      | Folded (A4)                                                                     |
+| § Platforms                                | Folded (A4)                                                                     |
+| § Testing, the timing cases' assertions    | Unaffected text: the macOS report is one of them                                |
+| SC6                                        | Superseded by SC15, dispositioned `[~]` at verification                         |
+| SC13                                       | Unaffected: the fan-out still fails on all three                                |
+| SC15                                       | Appended                                                                        |
+| The task list's criteria                   | SC13, SC14 and SC15 appended: A1 and A2 had appended theirs to the spec only    |
+| 1.5 and 6.3 (done)                         | `_Amended in:_ 6.R3 (A4)`: on macOS a slower command shows in the log           |
+| 6.3.c (done)                               | Unaffected: it reports Linux's misses of the bar                                |
+| 6.R (done)                                 | Unaffected: the fan-out's bound still fails on macOS                            |
+| 6.4 (done)                                 | Folded through 6.R3.b, which edits ADR-047's wall-clock check                   |
+| Phase 6 exit criterion                     | Read under A4: on macOS the bound that fails the file is the fan-out's          |
+| 6.6                                        | Unaffected text: it re-runs the timing job and closes A1, A3 and A4             |
+| 7.1                                        | Unaffected text: its walk takes SC15 and dispositions SC6                       |
