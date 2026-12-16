@@ -4876,6 +4876,23 @@
   delegated agent for every fix check; both copies of each method.
 - _Captured during:_ `frontline-lane-removal`'s author check (finding A3), 2026-12-16
 
+### `[ ]` **Read the replay holder's branch by its full ref, so a tag of the same name does not skip the catch-up**
+- _Created:_ `2026-12-16`
+- _Id:_ `6b889078`
+
+- _Observation:_ `arc rename`'s replay reads the holding checkout's branch with `git symbolic-ref --short HEAD`, which
+  Git answers as `heads/<branch>` when a tag has the same name. The branch catch-up then does not match its
+  `<prefix>/<former name>` pattern, so a replay settles a landed move but leaves the branch and its store link under the
+  old name; a fresh rename's test of whether the branch is checked out here reads it the same way. It predates the
+  `rename-move-settlement` Errand, whose second complete review found it.
+
+- _Approach:_ read `git symbolic-ref --quiet HEAD` and strip `refs/heads/`, as the move settlement's branch check
+  already does; test the replay before and after a move, and a fresh rename, with a same-named tag present.
+
+- _Files:_ `packages/arc-framework/src/lib/work-unit/verbs/rename-store.ts` (`holderBranch`).
+
+- _Captured during:_ Errand `rename-move-settlement`, pass 2's dispositions (Owner, 10:11 am CT 2026-12-16).
+
 ## Work Unit
 
 ### `[ ]` **Re-derive stub launch from ordinary lifecycle status**
