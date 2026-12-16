@@ -262,10 +262,11 @@ The full task audit at Phase 3's start (2026-12-16) read the code at `f5157122bb
   `${{ github.workspace }}/packages/arc-framework/`, as `ARC_TEST_DURATION_FILE` is, and list both files in the upload's
   `path`; `if-no-files-found: error` then fails only when neither file exists. Confirm that a composite action's step
   takes `continue-on-error`, or keep the step's status in the shell. The contract test pins the upload's one-file `path`.
-- **The check job (Tasks 3.1.b and 3.1.c).** It can read its own run while that run is in progress. On 12-16 the
-  artifacts list and `gh run download` served an archive that attempt 2 of run `49667676003` uploaded while the run was
-  still in progress, and `gatherPortability` waits only on the current attempt's shard jobs and skips the timing
-  archives. The job needs a checkout at the run's head, Node and `npm ci` for `tsx`, and `GH_TOKEN` from the job's token.
+- **The check job (Tasks 3.1.b and 3.1.c).** It can read its own run while that run is in progress. On 12-16, while
+  attempt 2 of run `49667676003` still ran, the artifacts list showed `portability-files-report-macOS-1-2`, which that
+  attempt had uploaded, and `gh run download --name` fetched it. `gatherPortability` waits only on the current attempt's
+  shard jobs and skips the timing archives. Nothing in the review or integration path holds on a failed check outside
+  `ci-ok`: the hosted review reads only its provider's check run, by name and app. The job needs a checkout at the run's head, Node and `npm ci` for `tsx`, and `GH_TOKEN` from the job's token.
   In `ci.yml`, a run whose `setup` failed skips the shards, and the check refuses it as not a whole-suite run: red, with
   that message.
 - **The first list's inputs (Task 3.3).** The kept archives are no longer the latest three. On 12-16 the three latest
@@ -274,7 +275,11 @@ The full task audit at Phase 3's start (2026-12-16) read the code at `f5157122bb
   by its package-relative POSIX path and a test by its titles joined with spaces, as the reports' `fullName` does, so
   names carry over from the reports unchanged. The two older heads precede the branch's merge base, and `main` was 14
   commits ahead, touching five unit test files, with a clean merge: merge `main` before Task 3.5 if the selection
-  reaches a file `main` changed after the base.
+  reaches a file `main` changed after the base. The list is read against the branch's records, so map each selected
+  case to the branch's path (`git diff --name-status -M` from the merge base): the branch moved
+  `unit/portability-build-selection.test.ts` to `integration/`, and a case from `unit/git/process-executor.test.ts`
+  to `integration/git-ssh-prompt-precedence.test.ts`. An entry under a path the branch no longer has reads as gone
+  while its failure shows red.
 - **The ADR's number (Task 3.4.b).** The highest is `adr-045`; check `main` and the open units when writing it.
 - **The branch run (Task 3.5).** It stands in for Phase 3's phase-close named-file dispatch, as the landing run does
   for Phase 5's, and the phase report says so. Start it once no other `ci.yml` dispatch runs on the branch, since a
