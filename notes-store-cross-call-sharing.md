@@ -2607,6 +2607,12 @@ just before the next was made, so no deletion ran straight before a timed block.
   took 227 s. Samples drifted within blocks again: `arc status --project` at 2,000 units on the shared copy ran 2,862 to
   3,541 ms for eight samples and 4,262 to 4,548 for the last three.
 
+**On the m4 mini's native macOS** a throwaway run timed `arc status --project --json` and `arc inbox personal` on fresh
+200-unit copies with no shared copy on disk and with one and its snapshot present, alternating over four rounds, and on
+the shared copy after a reset. The fresh copies' medians matched within 4 ms in every round, at 333 to 346 ms and 212 to
+219, and the reset copy ran 1 to 3% slower on `arc status --project`, as in the pairs below. A shared copy on disk does
+not slow native macOS; whether it slows hosted macOS's virtual machine is not yet measured.
+
 ### 6.R2's shared copies (2026-12-15)
 
 **What a timed command's copy costs.** A throwaway probe prepared each fixture's copy, ran the nine caught-up commands
