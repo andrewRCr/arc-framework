@@ -17,9 +17,9 @@
 - **Next Task:** [none]
 - **Blockers:** [none]
 
-- **Next Action:** generate-tasks — begin at its inbound entry check, over `spec-test-suite-contention-hardening.md` (Class Heavy)
+- **Next Action:** generate-tasks — begin at its inbound entry check, over the spec (Class Heavy)
 
-- **State at Handoff:** `5f065b2382f3e319112e31eb6fa87455ba5c5574`
+- **State at Handoff:** `76174ecb9ef3dae17521bb527af2aa6714e43883`
 - **Commit at Handoff:** `6cbd97ad8e44381bb6268c4b994011312450cbed`
 
 - **PR URL:** [none]
