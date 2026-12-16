@@ -122,4 +122,24 @@ Worked with the Owner one question at a time, each wording shown before it count
       `40d828decc387728d6c108f4a64cf6861183e1cc6dac67bdbeb96c7b3c33cae5.md`, inbound
       `2d1e72fb7d9cb08cc13332a8da4f21b6a50beedc868995949109c03cab514a78.md`.
 
+## Reshaping, 2026-12-15 to 12-16, third
+
+The four questions loop 3 reopened, worked with the Owner one at a time, each wording shown before it counted as
+settled:
+
+- **Upward only (4:20 pm CT, "ok, agreed - A"):** the derivation raises a class or factor on one sample and never lowers
+  one; it lists what could come down, and a session lowers from the list in a reviewed change. The first derivation is
+  such a change.
+- **Where a suspected hang goes (4:26 pm CT, at the Owner's ask for `project-manager.ARC`'s input, since
+  `ci-cross-platform-hardening` closes soon):** per-suspect personal § Errand captures plus known-failures list entries,
+  ranked by `project-manager.ARC` (Owner, 4:31 pm CT, "ok, agreed"); the reader is the session running the inbox drain,
+  `primary.ARC` by default (4:33 pm CT, "yes, agreed"); both relayed by `project-manager.ARC`. Ends when
+  `test-cost-budgets`' `54b6b816` lands.
+- **What a timeout means for sizing (7:43 am CT 2026-12-16, "yes, agreed as proposed"):** a timeout never raises a
+  class. It flags its case as a suspected intermittent hang when the case's passing runs fit its class with the margin,
+  and keeps the case off the come-down list; it replaces the 3:21 pm CT reading of a timeout as a sample of at least its
+  limit (loop 3's F6). The success signal's hang exception was brought in line with the 4:31 pm CT routing at the same
+  edit.
+- **Still open:** helper cleanup (F2) and where the first Linux durations come from (F10).
+
 ---
