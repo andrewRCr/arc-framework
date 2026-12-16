@@ -1,4 +1,4 @@
-/** Complete-basis first-writer claims for transient grooming and housekeeping identities. */
+/** complete-basis first-writer claims for transient grooming and housekeeping identities */
 
 import {
   TransientIdentityRecordV3Schema,
@@ -21,64 +21,64 @@ import {
   type ChangeRequestLifecycleEvidence,
 } from "./change-request-lifecycle.js";
 
-/** Valid grooming identity generation. */
+/** valid grooming identity generation */
 export type GroomIdentityRecord = Extract<TransientIdentityRecordV3, { kind: "groom" }>;
 
-/** Partial grooming generation carrying the base head its close proved. */
+/** partial grooming generation carrying the base head its close proved */
 export type SettledPartialGroomRecord = Extract<GroomIdentityRecord, { state: "settled" }>;
 
-/** Semantic result of a grooming claim transform. */
+/** semantic result of a grooming claim transform */
 export type GroomClaimVerdict =
   | { kind: "claimed"; record: GroomIdentityRecord }
   | { kind: "resume" | "wait"; record: GroomIdentityRecord };
 
-/** Valid full-protection housekeeping routing identity generation. */
+/** valid full-protection housekeeping routing identity generation */
 export type HousekeepIdentityRecord = Extract<
   TransientIdentityRecordV3,
   { kind: "errand"; purpose: "housekeep-routing" }
 >;
 
-/** Semantic result of a housekeeping routing claim transform. */
+/** semantic result of a housekeeping routing claim transform */
 export type HousekeepClaimVerdict =
   | { kind: "claimed"; record: HousekeepIdentityRecord }
   | { kind: "resume" | "wait"; record: HousekeepIdentityRecord };
 
-/** Exact open-generation request to persist a grooming change-request tail. */
+/** exact open-generation request to persist a grooming change-request tail */
 export interface GroomAwaitMergeRequest {
   readonly previous: GroomIdentityRecord;
   readonly changeRequest: LocusChangeRequestV1;
   readonly updatedAt: string;
 }
 
-/** Exact open-generation request to record the base head partial grooming settled on. */
+/** exact open-generation request to record the base head partial grooming settled on */
 export interface GroomSettleRequest {
   readonly previous: GroomIdentityRecord;
   readonly settledHead: string;
   readonly updatedAt: string;
 }
 
-/** Exact awaiting-generation request to resume grooming without retiring identity. */
+/** exact awaiting-generation request to resume grooming without retiring identity */
 export interface GroomResumeRequest {
   readonly previous: GroomIdentityRecord;
   readonly lifecycle: ChangeRequestLifecycleEvidence;
   readonly updatedAt: string;
 }
 
-/** Exact open-generation request to persist a housekeeping change-request tail. */
+/** exact open-generation request to persist a housekeeping change-request tail */
 export interface HousekeepAwaitMergeRequest {
   readonly previous: HousekeepIdentityRecord;
   readonly changeRequest: LocusChangeRequestV1;
   readonly updatedAt: string;
 }
 
-/** Inputs for retiring a claim after local locus allocation fails. */
+/** inputs for retiring a claim after local locus allocation fails */
 export interface IdentityClaimRollbackParams {
   readonly remote: string | null;
   readonly message: string;
   readonly expected: TransientIdentityRecordV3;
 }
 
-/** Allocation rollback result, including explicit recovery work when retirement cannot be proven. */
+/** allocation rollback result, including explicit recovery work when retirement cannot be proven */
 export type IdentityClaimRollbackOutcome =
   | { kind: "retired"; tip: string | null }
   | {
@@ -88,24 +88,24 @@ export type IdentityClaimRollbackOutcome =
       cause: Extract<IdentityTransactionOutcome<null>, { kind: "refused" | "error" }>;
     };
 
-/** Remote base branch to fetch and pin for an exact-generation proof. */
+/** remote base branch to fetch and pin for an exact-generation proof */
 export interface PinRemoteBaseHeadParams {
   readonly remote: string;
   readonly baseRef: string;
 }
 
-/** Outcome of freshly pinning the configured remote base branch. */
+/** outcome of freshly pinning the configured remote base branch */
 export type PinRemoteBaseHeadOutcome =
   | { kind: "pinned"; head: string }
   | { kind: "refused"; reason: string }
   | { kind: "error"; stage: "base-ref" | "fetch" | "resolve" | "cleanup"; message: string };
 
 /**
- * Fetch and pin the configured remote base for an exact-generation proof.
+ * fetch and pin the configured remote base for an exact-generation proof
  *
- * @param exec - Argument-array Git execution boundary.
- * @param params - Configured remote and base branch.
- * @returns Fresh remote commit identity or an explicit refusal/error.
+ * @param exec - argument-array Git execution boundary
+ * @param params - configured remote and base branch
+ * @returns fresh remote commit identity or an explicit refusal/error
  */
 export async function pinRemoteBaseHead(
   exec: GitExec,
@@ -164,10 +164,10 @@ function claimGitError(
 }
 
 /**
- * Build a first-writer grooming claim over a complete identity basis.
+ * build a first-writer grooming claim over a complete identity basis
  *
- * @param candidate - Fresh open claim carrying the already-pinned base head.
- * @returns A complete-basis transaction transform.
+ * @param candidate - fresh open claim carrying the already-pinned base head
+ * @returns a complete-basis transaction transform
  */
 export function groomClaimTransform(candidate: GroomIdentityRecord) {
   return (
@@ -206,10 +206,10 @@ export function groomClaimTransform(candidate: GroomIdentityRecord) {
 }
 
 /**
- * Build an exact-generation open-to-awaiting-merge grooming transition.
+ * build an exact-generation open-to-awaiting-merge grooming transition
  *
- * @param request - Previous generation, observed change request, and advancing timestamp.
- * @returns A complete-basis transaction transform.
+ * @param request - previous generation, observed change request, and advancing timestamp
+ * @returns a complete-basis transaction transform
  */
 export function groomAwaitMergeTransform(request: GroomAwaitMergeRequest) {
   return (
@@ -245,15 +245,15 @@ export function groomAwaitMergeTransform(request: GroomAwaitMergeRequest) {
 }
 
 /**
- * Build an exact-generation open-to-settled partial grooming transition.
+ * build an exact-generation open-to-settled partial grooming transition.
  *
- * Partial grooming lands on the base branch itself, so the head it settled on
- * survives nowhere outside this record once occupancy is removed. Writing it
+ * partial grooming lands on the base branch itself, so the head it settled on
+ * survives nowhere outside this record once occupancy is removed. writing it
  * before that removal is what lets a later pass prove the work landed rather
  * than inferring it from a base that any sibling push would also have advanced.
  *
- * @param request - Previous open generation, proven settled head, advancing timestamp.
- * @returns A complete-basis transaction transform.
+ * @param request - previous open generation, proven settled head, advancing timestamp
+ * @returns a complete-basis transaction transform
  */
 export function groomSettleTransform(request: GroomSettleRequest) {
   return (
@@ -289,7 +289,7 @@ export function groomSettleTransform(request: GroomSettleRequest) {
   };
 }
 
-/** Build an exact-generation awaiting-merge-to-open grooming transition. */
+/** build an exact-generation awaiting-merge-to-open grooming transition */
 export function groomResumeTransform(request: GroomResumeRequest) {
   return (
     basis: ReadonlyMap<string, TransientIdentityRecord>,
@@ -322,7 +322,7 @@ export function groomResumeTransform(request: GroomResumeRequest) {
   };
 }
 
-/** Restore an exact grooming tail after local resume allocation fails. */
+/** restore an exact grooming tail after local resume allocation fails */
 export function rollbackGroomResumeTransform(
   previous: GroomIdentityRecord,
   resumed: GroomIdentityRecord,
@@ -341,7 +341,7 @@ export function rollbackGroomResumeTransform(
   };
 }
 
-/** Build an exact-generation open-to-awaiting-merge housekeeping transition. */
+/** build an exact-generation open-to-awaiting-merge housekeeping transition */
 export function housekeepAwaitMergeTransform(request: HousekeepAwaitMergeRequest) {
   return (
     basis: ReadonlyMap<string, TransientIdentityRecord>,
@@ -376,10 +376,10 @@ export function housekeepAwaitMergeTransform(request: HousekeepAwaitMergeRequest
 }
 
 /**
- * Build a global first-writer housekeeping routing claim over a complete identity basis.
+ * build a global first-writer housekeeping routing claim over a complete identity basis
  *
- * @param candidate - Fresh open routing claim.
- * @returns A complete-basis transaction transform.
+ * @param candidate - fresh open routing claim
+ * @returns a complete-basis transaction transform
  */
 export function housekeepClaimTransform(candidate: HousekeepIdentityRecord) {
   return (
@@ -416,10 +416,10 @@ export function housekeepClaimTransform(candidate: HousekeepIdentityRecord) {
 }
 
 /**
- * Build a rollback transform that retires only one exact unchanged claim generation.
+ * build a rollback transform that retires only one exact unchanged claim generation
  *
- * @param expected - Exact claim record created before local allocation began.
- * @returns A complete-basis transaction transform.
+ * @param expected - exact claim record created before local allocation began
+ * @returns a complete-basis transaction transform
  */
 export function identityClaimRollbackTransform(expected: TransientIdentityRecordV3) {
   return (
@@ -437,11 +437,11 @@ export function identityClaimRollbackTransform(expected: TransientIdentityRecord
 }
 
 /**
- * Retire an unchanged allocation claim or preserve explicit resume/abandon recovery work.
+ * retire an unchanged allocation claim or preserve explicit resume/abandon recovery work
  *
- * @param io - Complete-basis identity transaction boundaries.
- * @param params - Remote, commit message, and exact claimed generation.
- * @returns Successful retirement or a recovery-required outcome retaining the claim.
+ * @param io - complete-basis identity transaction boundaries
+ * @param params - remote, commit message, and exact claimed generation
+ * @returns successful retirement or a recovery-required outcome retaining the claim
  */
 export async function rollbackIdentityClaim(
   io: ErrandRecordIO,

@@ -6,7 +6,7 @@ import { ReviewTargetSchema } from "./gate-contract-v2-schema.js";
 import { ReviewScopeModeSchema } from "./review-primitives.js";
 
 export const PrePublicationScopeMismatchSchema = z.strictObject({
-  lane: z.enum(["frontline", "standard"]),
+  lane: z.literal("standard"),
   observedScope: ReviewScopeModeSchema,
   selectedScope: ReviewScopeModeSchema,
   target: ReviewTargetSchema,

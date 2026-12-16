@@ -29,23 +29,18 @@ export async function composePrePublicationLaneJudgment(input: {
   judgment?: ReviewLaneJudgment; dependencies: PrePublicationCompositionDependencies;
 }): Promise<{
   completedPasses: number; currentLineage: LaneSubjectLineage; judgment?: ReviewLaneJudgment;
-  invocation: ReviewLaneJudgment["invocation"]; frontlinePhaseClosed?: true; terminus?: NativeOwnerAcceptedReviewTerminus;
+  invocation: ReviewLaneJudgment["invocation"]; terminus?: NativeOwnerAcceptedReviewTerminus;
   extraPassAuthority: Pick<ReviewPolicyCommandRequest, "ceilingOverride" | "additionalPassAuthorization">;
 }> {
-  const { candidate, lane, lineage, policyTarget, dependencies } = input;
+  const { candidate, lane, policyTarget, dependencies } = input;
   const context = prePublicationGrantContext(input);
   const { completedPasses, subject } = context;
   const currentLineage = subject.lineage;
-  const terminus = lane === "standard" ? await resolveLaneTerminus(candidate, subject, dependencies) : undefined;
+  const terminus = await resolveLaneTerminus(candidate, subject, dependencies);
   const judgment = dependencies.resolveExtraPassJudgment === undefined ? input.judgment
     : await dependencies.resolveExtraPassJudgment({ ...context, judgment: input.judgment });
-  const closed = lane === "frontline" && lineage?.kind === "candidate"
-    && dependencies.readSingletonFrontlinePhaseClosed !== undefined
-    && await dependencies.readSingletonFrontlinePhaseClosed(lineage.candidateId, candidate.supersessionAncestors ?? [], policyTarget.headSha);
   return { completedPasses, currentLineage, judgment, terminus,
-    ...(closed && dependencies.stateOffBranch === true
-      ? { invocation: judgment?.invocation, frontlinePhaseClosed: true as const }
-      : { invocation: closed ? { mode: "skip" as const } : judgment?.invocation }),
+    invocation: judgment?.invocation,
     extraPassAuthority: dependencies.resolveExtraPassJudgment === undefined ? {} : bindLaneExtraPassJudgment(judgment, policyTarget, lane) };
 }
 
@@ -75,17 +70,15 @@ export function withoutExtraPassGrants(judgment: ReviewLaneJudgment | undefined)
 
 /** Preserve in-repository token-carried grants while native composition uses its resolved decisions. */
 export function applyPrePublicationExtraPassJudgment<Request extends ReviewPolicyBoundRequest>(request: Request, input: {
-  native: boolean; lane: ReviewLane; policyTarget: ReviewPolicyTarget; judgment?: ReviewLaneJudgment; frontlineCeilingHeadSha?: string;
+  native: boolean; lane: ReviewLane; policyTarget: ReviewPolicyTarget; judgment?: ReviewLaneJudgment;
 }): Request {
   requireNativeReviewDecisionReferences(input.native, input.judgment);
   if (input.native) return request;
   const { judgment, lane, policyTarget } = input;
   const ceiling = judgment?.ceilingOverride;
-  const boundElsewhere = lane === "frontline" && input.frontlineCeilingHeadSha !== undefined
-    && input.frontlineCeilingHeadSha !== policyTarget.headSha;
-  const additional = lane === "standard" ? judgment?.additionalPassAuthorization : undefined;
+  const additional = judgment?.additionalPassAuthorization;
   const applied = { ...request,
-    ...(ceiling === undefined || boundElsewhere ? {} : { ceilingOverride: { ...ceiling, target: policyTarget, lane } }),
+    ...(ceiling === undefined ? {} : { ceilingOverride: { ...ceiling, target: policyTarget, lane } }),
     ...(additional === undefined || request.completedPasses > additional.completedPasses ? {} : {
       additionalPassAuthorization: { precedingProducerId: additional.precedingProducerId, completedPasses: additional.completedPasses,
         nextPass: additional.nextPass, target: { ...policyTarget, headSha: additional.headSha }, lane: "standard" as const },

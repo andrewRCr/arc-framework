@@ -709,6 +709,83 @@ describe("Errand merge operation", () => {
     expect(state).toEqual({ held: true, merged: false, mergeCalls: 0 });
   });
 
+  it.each([
+    {
+      overlap: { status: "ambiguous" },
+      coverage: "complete",
+      expected: {
+        state: "reconcile-base",
+        nextAction: "reconcile-base",
+        reason: "base-reconcile-required",
+        detail: expect.stringContaining("ambiguous merge base"),
+        applicability: { verdict: "fresh", reason: "overlap-ambiguous-base" },
+        continuation: {
+          kind: "remedy",
+          remedy: {
+            argv: [
+              "arc", "base", "merge",
+              "--expected-base", oid("b"),
+              "--expected-head", approvedTarget.headSha,
+            ],
+          },
+        },
+      },
+    },
+    {
+      overlap: { status: "ambiguous" },
+      coverage: "partial",
+      expected: {
+        state: "conflict",
+        nextAction: "stop",
+        reason: "unsafe-reconcile",
+        detail: expect.stringContaining("complete integration evidence"),
+        continuation: { kind: "terminal-explanation" },
+      },
+    },
+    {
+      overlap: { status: "unrelated" },
+      coverage: "complete",
+      expected: {
+        state: "conflict",
+        nextAction: "stop",
+        reason: "unsafe-reconcile",
+        detail: expect.stringContaining("no common ancestor"),
+        continuation: { kind: "terminal-explanation" },
+      },
+    },
+    {
+      overlap: { status: "unavailable", reason: "merge-base-failed" },
+      coverage: "complete",
+      expected: {
+        state: "conflict",
+        nextAction: "stop",
+        reason: "unsafe-reconcile",
+        detail: "Base movement is unknown.",
+        continuation: { kind: "terminal-explanation" },
+      },
+    },
+  ] as const)("handles $overlap.status overlap with $coverage integration evidence", async ({ overlap, coverage, expected }) => {
+    const { value, state } = dependencies();
+    const { feasibility, admission } = directPlan().observation;
+    value.readFinalPlan = async () => composeErrandFinalPlan({
+      target: approvedTarget,
+      drift: {
+        verdict: "reconcile", baseOid: oid("b"), headOid: approvedTarget.headSha,
+        movement: "unknown",
+        integrationEvidence: {
+          coverage, scannedCommitCount: 1, events: [], unclassifiedCommitCount: 0,
+          truncated: false, limitations: [],
+        },
+        overlap,
+      },
+      feasibility,
+      admission,
+    });
+
+    await expect(mergeErrand(request, value)).resolves.toMatchObject({ ...expected, coordinates });
+    expect(state).toEqual({ held: true, merged: false, mergeCalls: 0 });
+  });
+
   it("reconciles a substantive overlap the host would merge, carrying its review to the new head", async () => {
     const { value, state } = dependencies();
     value.readFinalPlan = async () => composeErrandFinalPlan({

@@ -1,4 +1,4 @@
-/** Store-aware state and code overlap composition at the Errand advisory boundary. */
+/** store-aware state and code overlap composition at the Errand advisory boundary */
 import type { Store } from "../store/contract.js";
 import type { GitExec } from "../git/exec.js";
 import type { DerivedLocusFrame } from "../locus/derived-reader.js";
@@ -14,13 +14,13 @@ import { workUnitCheckoutClaim } from "../store/work-unit-claim.js";
 import type { ProjectionIndexRead } from "../store/projection/index-file.js";
 import { readOverlapIndex } from "./overlap-index.js";
 import { resolveOverlapTargets, type OverlapStateTarget } from "./overlap-targets.js";
-/** Invocation-bound overlap evidence, with optional acquisition ports for one captured frame. */
+/** invocation-bound overlap evidence, with optional acquisition ports for one captured frame */
 export interface StoreErrandOverlapOptions {
   store: Store; exec: GitExec; cwd: string; identity: string; teamMode: boolean; baseBranch: string; targetPaths: string[];
   projectId?: () => Promise<string>; readFrame?: () => Promise<DerivedLocusFrame>;
   readIndex?: () => Promise<ProjectionIndexRead>;
 }
-/** Check state ownership directly and code paths through the existing Git probes. */
+/** check state ownership directly and code paths through the existing Git probes */
 export async function runStoreErrandOverlap(options: StoreErrandOverlapOptions): Promise<{ result: ForeignArtifactDetectionResult; warnings: InFlightWarning[]; reachable: boolean }> {
   const frame = options.readFrame === undefined ? await runDerivedLocusStateProbe(options) : await options.readFrame();
   const inFlight = await deriveStoreInFlight({ ...options, roster: frame.roster });

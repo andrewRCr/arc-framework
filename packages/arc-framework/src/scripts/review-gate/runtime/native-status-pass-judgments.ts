@@ -20,7 +20,7 @@ export async function resolveNativeStatusPassJudgment(input: ReviewInvocationInp
   const listing = await facts.decisions.list();
   if (listing.status !== "complete") throw reviewFactListingError(listing);
   if (judgment?.ceilingOverride === undefined && judgment?.additionalPassAuthorization === undefined
-    && !listing.records.some(({ value }) => value.choice.kind === "extra-pass"
+    && !listing.records.some(({ value }) => value.lane === "standard" && value.choice.kind === "extra-pass"
       && value.choice.precondition.kind !== "approved-fix")) return judgment;
   const subject = await readSubject();
   const context = await createHostedPassJudgmentContext({ ...input, ...subject, operationStore });

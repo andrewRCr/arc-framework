@@ -36,7 +36,7 @@ export async function createAdoptionFixture(input: {
     await writeFile(join(f.root, ".arc/system/arc-config.yml"), `layout.active: ${input.ownLayout}\n`);
   }
   const physical: WorkUnitPlacement = placement.kind === "active" ? { kind: "active", scope: { kind: "project",
-    location: input.ownLayout === undefined ? { kind: "another" } : { kind: "own", claim: SlugSchema.parse("alpha"), layoutActive: input.ownLayout } } }
+    location: input.ownLayout === undefined ? { kind: "another", item: "design-unit" } : { kind: "own", claim: SlugSchema.parse("alpha"), layoutActive: input.ownLayout } } }
     : await workItemLayoutPlacement(f.root, "alpha", WorkUnitReadPlacementSchema.parse(primary.placement), null);
   const container = { kind: "work-unit-container", slug: SlugSchema.parse("alpha"), placement: physical } as const;
   const folder = resolveArcPath(container), metaPath = resolveArcPath({ kind: "work-unit-artifact", slug: container.slug, placement: physical, artifact: "meta" });
@@ -63,7 +63,7 @@ export async function createErrandAdoptionFixture(input: { completed?: boolean; 
   const placement = input.completed
     ? { kind: "completed" as const, quarter: ArchiveQuarterSchema.parse("2026-q4") }
     : { kind: "active" as const, scope: { kind: "project" as const, location: input.own === false
-      ? { kind: "another" as const } : { kind: "own" as const, claim: slug, layoutActive: "nested" as const } } };
+      ? { kind: "another" as const, item: "errand" as const } : { kind: "own" as const, claim: slug, layoutActive: "nested" as const } } };
   const path = resolveArcPath({ kind: "errand-description", slug, placement });
   const folder = path.slice(0, path.lastIndexOf("/"));
   const projected = await seedProjection({ store: f.store, checkout: f.root,

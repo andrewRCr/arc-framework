@@ -8,6 +8,7 @@ import {
   type ArcLayoutAddress,
   type WorkUnitPlacement,
   type OwnActiveLocation,
+  type InFlightItem,
 } from "./schema.js";
 
 const EDITOR_DOCUMENT_ROOT = ".arc/system/.internal/schemas";
@@ -41,8 +42,28 @@ function projectActive(scope: Extract<WorkUnitPlacement, { kind: "active" }>["sc
   if (scope.kind === "contributor") return `.arc/user/${scope.identity}/active`;
   const location = scope.location;
   if (location === undefined) return ".arc/active";
-  return location.kind === "another" ? `.arc/active/in-flight/${slug}` : projectOwnActive(location);
+  return location.kind === "another" ? `${projectInFlightGroup(location.item)}/${slug}` : projectOwnActive(location);
 }
+
+/**
+ * The folder holding other checkouts' in-flight work items of one kind.
+ * @param item - The kind of work item the group holds.
+ * @returns The group's repository-relative path.
+ */
+export function projectInFlightGroup(item: InFlightItem): string {
+  return `.arc/active/in-flight/${IN_FLIGHT_GROUPS[item]}`;
+}
+
+/**
+ * The kind of work item an `in-flight/` group folder holds.
+ * @param folder - One folder name directly under `.arc/active/in-flight/`.
+ * @returns The kind, or `null` for a folder that is no group.
+ */
+export function inFlightItemOfGroup(folder: string | undefined): InFlightItem | null {
+  return folder === IN_FLIGHT_GROUPS.errand ? "errand" : folder === IN_FLIGHT_GROUPS["design-unit"] ? "design-unit" : null;
+}
+
+const IN_FLIGHT_GROUPS: Readonly<Record<InFlightItem, string>> = { "design-unit": "design-units", errand: "errands" };
 
 function projectOwnActive(location: OwnActiveLocation): string {
   return location.layoutActive === "nested" ? ".arc/active/current" : ".arc/active";

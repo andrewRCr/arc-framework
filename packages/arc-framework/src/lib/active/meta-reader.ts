@@ -1,12 +1,12 @@
 /**
- * Reader for `arc active status` — resolves checkout-held meta identities
- * and parses exact record bytes into structured candidates. Contributor and
+ * reader for `arc active status` — resolves checkout-held meta identities
+ * and parses exact record bytes into structured candidates. contributor and
  * custom roots use a flat filesystem scan of named meta files.
  *
- * Pure field descriptors and renderers are exported from the meta kind's
- * projection module. Parsing and the filesystem candidate reader live here.
+ * pure field descriptors and renderers are exported from the meta kind's
+ * projection module. parsing and the filesystem candidate reader live here.
  *
- * The directory scan does filesystem work only. Mode-specific shaping (full
+ * the directory scan does filesystem work only. mode-specific shaping (full
  * enumeration vs session-init single-path resolution) lives in the probe
  * runners that call this helper.
  *
@@ -54,11 +54,11 @@ const META_PREFIX = "meta-";
 const FULL_SUFFIX = ".md";
 
 export interface ReadActiveCandidatesOptions {
-  /** Retain the invocation's operational authority for checkout-held records. */
+  /** retain the invocation's operational authority for checkout-held records */
   store?: Store;
   /**
-   * Active dir relative to `cwd` as path segments. Defaults to `[".arc", "active"]`.
-   * Contributor flow uses `[".arc", "user", identity, "active"]`.
+   * active dir relative to `cwd` as path segments. defaults to `[".arc", "active"]`.
+   * contributor flow uses `[".arc", "user", identity, "active"]`.
    */
   rootSegments?: readonly string[];
 }
@@ -67,21 +67,21 @@ export interface ReaderResult {
   layout: ActiveLayout;
   candidates: MetaFileCandidate[];
   warnings: string[];
-  /** Native generation identities, kept outside the serialized candidate fields. */
+  /** native generation identities, kept outside the serialized candidate fields */
   owners?: ReadonlyMap<string, OwnerIdentity>;
 }
 
 /**
- * Scan the active directory and return parsed meta-file candidates.
+ * scan the active directory and return parsed meta-file candidates.
  *
- * The default project root resolves checkout-held work-unit records. Custom
+ * the default project root resolves checkout-held work-unit records. custom
  * and contributor roots enumerate `meta-*.md` files directly at their root.
  *
- * A missing legacy or custom root returns no candidates and a warning.
- * Operational state does not require a materialized active directory.
- * @param cwd - Checkout root.
- * @param options - Optional custom active-root segments.
- * @returns Parsed meta candidates in the full layout, with reader warnings.
+ * a missing legacy or custom root returns no candidates and a warning.
+ * operational state does not require a materialized active directory.
+ * @param cwd - checkout root
+ * @param options - optional custom active-root segments
+ * @returns parsed meta candidates in the full layout, with reader warnings
  */
 export async function readActiveMetaCandidates(
   cwd: string,
@@ -97,7 +97,7 @@ export async function readActiveMetaCandidates(
     const s = await stat(activeDir);
     exists = s.isDirectory();
   } catch {
-    // Swallow — handled below as a warning.
+    // swallow — handled below as a warning
   }
 
   if (activeDir === join(cwd, ...DEFAULT_ROOT_SEGMENTS)) return readHeldCandidates(cwd, options?.store,
@@ -231,23 +231,23 @@ export interface ParsedMetaFields {
 }
 
 /**
- * Parse the session-init-relevant fields from a meta-file body.
+ * parse the session-init-relevant fields from a meta-file body.
  *
- * Thin projection over {@link parseMetaRecord} — the single reader every meta
- * consumer routes through — selecting the subset the probe runners need. Core
+ * thin projection over {@link parseMetaRecord} — the single reader every meta
+ * consumer routes through — selecting the subset the probe runners need. core
  * fields (`State`, `Branch`) come from the required core-block table after the
- * H1; the rest come from their bullets. Token
+ * H1; the rest come from their bullets. token
  * fields (`State`, `Branch`, `Task List`, `Current Workflow`) come back bare
  * (backticks stripped);
  * narrative fields (`Next Task`, `Next Action`) are preserved verbatim, code
- * spans and all. Bracket sentinels are preserved; a field whose marker is
+ * spans and all. bracket sentinels are preserved; a field whose marker is
  * absent comes back `null`.
  *
- * Callers scanning untrusted files (e.g. {@link parseCandidate}) catch parse
+ * callers scanning untrusted files (e.g. {@link parseCandidate}) catch parse
  * failures and downgrade them to a warning.
- * @param content - Metadata Markdown with an H1 and core table.
- * @returns The projected fields used by session initialization.
- * @throws When the H1 or core table is missing, or the table is malformed.
+ * @param content - metadata Markdown with an H1 and core table
+ * @returns the projected fields used by session initialization
+ * @throws when the H1 or core table is missing, or the table is malformed
  */
 export function parseMetaFile(content: string): ParsedMetaFields {
   const record = parseMetaProjectionRecord(content);
@@ -262,7 +262,7 @@ export function parseMetaFile(content: string): ParsedMetaFields {
   };
 }
 
-/** Resolve the optional WU review-rubric overlay to one safe method identity. */
+/** resolve the optional WU review-rubric overlay to one safe method identity */
 export function parseReviewRubric(value: string | null): Slug | null {
   if (value === null || value === "[none]") return null;
   const parsed = SlugSchema.safeParse(value);
@@ -271,34 +271,34 @@ export function parseReviewRubric(value: string | null): Slug | null {
 }
 
 /**
- * Rewrite the core-block `State` cell in place, re-rendering *only* the three
+ * rewrite the core-block `State` cell in place, re-rendering *only* the three
  * core-table rows so column alignment stays correct, and leaving every bullet,
- * narrative field, and section below byte-identical. The other core fields keep
- * their values (only their machine-alignment padding may shift). The caller
+ * narrative field, and section below byte-identical. the other core fields keep
+ * their values (only their machine-alignment padding may shift). the caller
  * validates `state` against {@link WorkUnitState} first — this is a
  * projection-level rewrite, not a phase validator.
  *
- * @param content - The meta file's raw markdown.
- * @param state - The canonical target phase to write into the State cell.
- * @returns The rewritten markdown.
- * @throws When the meta carries no resolvable core-block table (nothing to move).
+ * @param content - the meta file's raw markdown
+ * @param state - the canonical target phase to write into the State cell
+ * @returns the rewritten markdown
+ * @throws when the meta carries no resolvable core-block table (nothing to move)
  */
 export function setMetaState(content: string, state: string): string {
   return writeMetaState(content, WorkUnitStateSchema.parse(stripInlineCode(state)));
 }
 
 /**
- * Rewrite the core-block `Branch` cell in place — the branch-axis sibling of
- * {@link setMetaState}. Used by the lifecycle executor to project the meta
+ * rewrite the core-block `Branch` cell in place — the branch-axis sibling of
+ * {@link setMetaState}. used by the lifecycle executor to project the meta
  * `Branch` field from the branch a transition establishes (`plan/<slug>` on
  * graduate, `<type>/<slug>` on activate, the preserved branch on resume,
- * `[none]` on a teardown). Every other core field and the prose below stay
+ * `[none]` on a teardown). every other core field and the prose below stay
  * byte-stable (modulo core-table alignment padding).
  *
- * @param content - The meta file's raw markdown.
- * @param branch - The branch value to write into the Branch cell (e.g. `plan/foo` or `[none]`).
- * @returns The rewritten markdown.
- * @throws When the meta carries no resolvable core-block table (nothing to move).
+ * @param content - the meta file's raw markdown
+ * @param branch - the branch value to write into the Branch cell (e.g. `plan/foo` or `[none]`)
+ * @returns the rewritten markdown
+ * @throws when the meta carries no resolvable core-block table (nothing to move)
  */
 export function setMetaBranch(content: string, branch: string): string {
   const value = stripInlineCode(branch);
@@ -306,12 +306,12 @@ export function setMetaBranch(content: string, branch: string): string {
 }
 
 /**
- * Rewrite the managed metadata H1 while leaving the field projection byte-stable.
+ * rewrite the managed metadata H1 while leaving the field projection byte-stable
  *
- * @param content - The meta file's raw markdown
- * @param name - Target work-unit slug
+ * @param content - the meta file's raw markdown
+ * @param name - target work-unit slug
  * @returns Markdown with only the metadata title changed
- * @throws When the managed metadata H1 is absent
+ * @throws when the managed metadata H1 is absent
  */
 export function setMetaTitle(content: string, name: string): string {
   const heading = /^# Metadata: .+\r?$/mu.exec(content);
@@ -320,20 +320,20 @@ export function setMetaTitle(content: string, name: string): string {
 }
 
 /**
- * Rewrite the core-block `Class` cell in place — the weight-axis sibling of
- * {@link setMetaState} / {@link setMetaBranch}. The planning ceremonies persist
+ * rewrite the core-block `Class` cell in place — the weight-axis sibling of
+ * {@link setMetaState} / {@link setMetaBranch}. the planning ceremonies persist
  * the resolved `Class` (`Light` / `Heavy` / `Novel`) at their finalize
  * fire-points through this writer; the core-table re-render keeps the three
  * rows pipe-aligned by construction (`max(header, cell)` widths), so the table
- * stays MD060-passing. Every other core field and the prose below stay
- * byte-stable (modulo alignment padding). The caller validates `value` against
+ * stays MD060-passing. every other core field and the prose below stay
+ * byte-stable (modulo alignment padding). the caller validates `value` against
  * the `WorkClass` set first — this is a projection-level rewrite, not a
  * classifier.
  *
- * @param content - The meta file's raw markdown.
- * @param value - The resolved Class token to write into the Class cell (e.g. `Heavy`).
- * @returns The rewritten markdown.
- * @throws When the meta carries no resolvable core-block table (nothing to move).
+ * @param content - the meta file's raw markdown
+ * @param value - the resolved Class token to write into the Class cell (e.g. `Heavy`)
+ * @returns the rewritten markdown
+ * @throws when the meta carries no resolvable core-block table (nothing to move)
  */
 export function setMetaClass(content: string, value: string): string {
   const token = stripInlineCode(value);
@@ -341,73 +341,73 @@ export function setMetaClass(content: string, value: string): string {
 }
 
 /**
- * Rewrite the `Current Workflow` bullet field in place — the workflow pointer's
- * single-field write. The bullet-field sibling of {@link setMetaBranch} (which
+ * rewrite the `Current Workflow` bullet field in place — the workflow pointer's
+ * single-field write. the bullet-field sibling of {@link setMetaBranch} (which
  * rewrites the core-table Branch cell): lifecycle ceremonies project the
  * planning sub-stage, the live publication workflow, or `[none]` when the phase
- * carries no workflow pointer. Every other field and the prose below stay
+ * carries no workflow pointer. every other field and the prose below stay
  * byte-stable.
  *
- * A thin wrapper over {@link setMetaBulletFields} fixing the field to
+ * a thin wrapper over {@link setMetaBulletFields} fixing the field to
  * `Current Workflow` — the named primitive every workflow-pointer write routes
- * through. The `stage` is rendered per the `identifier` value class (backticked,
- * `[none]` left bare) so the written form matches {@link renderMetaFile}. Inherits
+ * through. the `stage` is rendered per the `identifier` value class (backticked,
+ * `[none]` left bare) so the written form matches {@link renderMetaFile}. inherits
  * the field writer's anchor check, inserting an absent bullet in field order.
  *
- * @param content - The meta file's raw markdown.
- * @param stage - The planning-stage basename to write (e.g. `create-spec`), or `[none]` to clear.
- * @returns The rewritten markdown.
- * @throws When metadata field-block anchors are missing.
+ * @param content - the meta file's raw markdown
+ * @param stage - the planning-stage basename to write (e.g. `create-spec`), or `[none]` to clear
+ * @returns the rewritten markdown
+ * @throws when metadata field-block anchors are missing
  */
 export function setMetaCurrentWorkflow(content: string, stage: string): string {
   return setMetaBulletFields(content, { "Current Workflow": formatValue(stage, "identifier") });
 }
 
 /**
- * Rewrite the `Design` bullet field in place — the event-driven design-pointer
- * write. The identifier-list sibling of {@link setMetaCurrentWorkflow}: the
+ * rewrite the `Design` bullet field in place — the event-driven design-pointer
+ * write. the identifier-list sibling of {@link setMetaCurrentWorkflow}: the
  * lifecycle executor projects the meta `Design` from the planning moment a
  * repoint fires (`draft-<name>.md` at draft creation, `spec-<name>.md` at
- * create-spec finalization), or `[none]` before any artifact exists. Every other
+ * create-spec finalization), or `[none]` before any artifact exists. every other
  * field and the prose below stay byte-stable.
  *
- * A thin wrapper over {@link setMetaBulletFields} fixing the field to `Design` —
- * the named primitive the executor's design repoints route through. The caller
+ * a thin wrapper over {@link setMetaBulletFields} fixing the field to `Design` —
+ * the named primitive the executor's design repoints route through. the caller
  * composes the bare field value (a single filename, or a comma-joined layered
  * list); this primitive renders it per the `identifier-list` value class (each
  * element backticked, `[none]` left bare) so the written form matches
- * {@link renderMetaFile}. Inherits
+ * {@link renderMetaFile}. inherits
  * the field writer's anchor check, inserting an absent bullet in field order.
  *
- * @param content - The meta file's raw markdown.
- * @param value - The composed `Design` value (e.g. `spec-demo.md`, `spec-a.md, spec-b.md`), or `[none]`.
- * @returns The rewritten markdown.
- * @throws When metadata field-block anchors are missing.
+ * @param content - the meta file's raw markdown
+ * @param value - the composed `Design` value (e.g. `spec-demo.md`, `spec-a.md, spec-b.md`), or `[none]`
+ * @returns the rewritten markdown
+ * @throws when metadata field-block anchors are missing
  */
 export function setMetaDesign(content: string, value: string): string {
   return setMetaBulletFields(content, { Design: formatValue(value, "identifier-list") });
 }
 
 /**
- * Project a Candidate attestation identity into the managed work-unit record.
+ * project a Candidate attestation identity into the managed work-unit record
  *
- * @param content - The meta file's raw markdown.
- * @param candidateId - Canonical Candidate identity, or `[none]` to clear it.
- * @returns The rewritten markdown.
+ * @param content - the meta file's raw markdown
+ * @param candidateId - canonical Candidate identity, or `[none]` to clear it
+ * @returns the rewritten markdown
  */
 export function setMetaCandidate(content: string, candidateId: string): string {
   return writePreformattedMetaBullet(content, "Candidate", candidateId);
 }
 
 /**
- * Write only the archive finalize facts through their field writers. Missing
+ * write only the archive finalize facts through their field writers. missing
  * PR URL and Completed bullets insert in field order, preserving existing
  * fields and every section; an omitted fact resolves to the null sentinel.
  *
- * @param content - Anchored metadata Markdown.
- * @param facts - The finalize facts; an omitted fact resolves to `[none]`.
- * @returns Markdown with only the finalize facts edited.
- * @throws When metadata field-block anchors are missing.
+ * @param content - anchored metadata Markdown
+ * @param facts - the finalize facts; an omitted fact resolves to `[none]`
+ * @returns Markdown with only the finalize facts edited
+ * @throws when metadata field-block anchors are missing
  */
 export function setMetaFinalizeFields(
   content: string,
@@ -419,23 +419,23 @@ export function setMetaFinalizeFields(
   });
 }
 
-/** The result of a {@link reconcileMetaFields} forward-reconcile pass. */
+/** the result of a {@link reconcileMetaFields} forward-reconcile pass */
 export interface ReconcileMetaResult {
-  /** The reconciled markdown — byte-identical to the input on a no-op. */
+  /** the reconciled markdown — byte-identical to the input on a no-op */
   content: string;
-  /** The bullet fields backfilled (absent marker → inserted), in render order; empty on a no-op. */
+  /** the bullet fields backfilled (absent marker → inserted), in render order; empty on a no-op */
   backfilled: MetaFieldName[];
 }
 
 /**
- * Validate the managed meta field-block anchor shape required by forward
- * reconciliation and targeted field writes. Older metas without the closing
+ * validate the managed meta field-block anchor shape required by forward
+ * reconciliation and targeted field writes. older metas without the closing
  * `---` rule remain readable, but transition code must refuse them before any
  * mutation because the healer cannot place backfilled fields safely.
  *
- * @param content - The meta file's raw markdown.
- * @param path - User-facing path to include in diagnostics.
- * @returns Diagnostics; empty means the field block is anchorable.
+ * @param content - the meta file's raw markdown
+ * @param path - user-facing path to include in diagnostics
+ * @returns diagnostics; empty means the field block is anchorable
  */
 export function validateMetaFieldBlockShape(content: string, path: string): string[] {
   const lines = content.split(/\r?\n/);
@@ -455,19 +455,19 @@ export function validateMetaFieldBlockShape(content: string, path: string): stri
   return [];
 }
 
-/** Build the bullet-marker regex for a field label — the `- **<name>:**` line test. */
+/** build the bullet-marker regex for a field label — the `- **<name>:**` line test */
 
 
 /**
- * Insert absent managed bullet fields in canonical order, using an override
- * or each field's declared default. Present fields remain byte-identical,
- * even when an override names them, and all body sections survive. Optional
+ * insert absent managed bullet fields in canonical order, using an override
+ * or each field's declared default. present fields remain byte-identical,
+ * even when an override names them, and all body sections survive. optional
  * fields remain omitted unless an override supplies a renderable value.
  *
- * @param content - Anchored metadata Markdown.
- * @param overrides - Transition-appropriate backfill values for absent fields.
- * @returns Updated content and the names of bullets actually inserted.
- * @throws When metadata field-block anchors are missing.
+ * @param content - anchored metadata Markdown
+ * @param overrides - transition-appropriate backfill values for absent fields
+ * @returns updated content and the names of bullets actually inserted
+ * @throws when metadata field-block anchors are missing
  */
 export function reconcileMetaFields(
   content: string,
@@ -487,10 +487,10 @@ export function reconcileMetaFields(
   return { content, backfilled };
 }
 
-/** Normalize the managed three-row core table without changing any field value or surrounding byte.
- * @param content - Anchored metadata Markdown.
- * @returns Markdown with only table alignment changed.
- * @throws When metadata anchors or the core table are missing or malformed.
+/** normalize the managed three-row core table without changing any field value or surrounding byte
+ * @param content - anchored metadata Markdown
+ * @returns Markdown with only table alignment changed
+ * @throws when metadata anchors or the core table are missing or malformed
  */
 export function normalizeMetaCoreTable(content: string): string {
   locateMetaFieldBlock(content);
@@ -506,29 +506,29 @@ export function normalizeMetaCoreTable(content: string): string {
 }
 
 /**
- * Rewrite one or more **narrative bullet** fields (`Last Completed` /
+ * rewrite one or more **narrative bullet** fields (`Last Completed` /
  * `Next Task` / `Blockers` / `Next Action` and their peers) in place, replacing
  * each named field's value — and any indented continuation lines wrapping the
  * same bullet — while leaving every other line byte-stable.
  *
- * The complement of {@link setMetaState} (which rewrites the core-block table):
+ * the complement of {@link setMetaState} (which rewrites the core-block table):
  * together they let a caller touch any managed field without the full-file
  * re-render of {@link renderMetaFile}, which would drop narrative, ordering, and
- * hand-edits. Each update value is written verbatim (narrative fields bypass the
+ * hand-edits. each update value is written verbatim (narrative fields bypass the
  * `valueClass` backtick formatting); a multi-line value renders its first line
  * after the label and indents each continuation two spaces, matching
  * {@link renderBullets} so {@link parseMetaRecord} recovers it unchanged.
  *
- * The field-value boundary mirrors {@link extractField}: continuations run until
+ * the field-value boundary mirrors {@link extractField}: continuations run until
  * a blank line, the next field marker, a heading, a `---` rule, or
- * end-of-section. An absent bullet inserts in field order. Preformatted tokens
+ * end-of-section. an absent bullet inserts in field order. preformatted tokens
  * recover their semantic values before writing; identifier lists wrap at the
  * bullet width, and a cleared Next Action renders an em dash.
  *
- * @param content - The meta file's raw markdown.
- * @param updates - Field→new-value map; only the named fields are rewritten.
- * @returns The rewritten markdown.
- * @throws When anchors are missing, a core field is targeted, or Promotion Receipt is targeted.
+ * @param content - the meta file's raw markdown
+ * @param updates - field→new-value map; only the named fields are rewritten
+ * @returns the rewritten markdown
+ * @throws when anchors are missing, a core field is targeted, or Promotion Receipt is targeted
  */
 export function setMetaBulletFields(
   content: string,
@@ -545,22 +545,22 @@ export function setMetaBulletFields(
 }
 
 /**
- * Recover the structured field record from a meta projection — the single
- * reader every meta consumer routes through. Core-block fields come from the
+ * recover the structured field record from a meta projection — the single
+ * reader every meta consumer routes through. core-block fields come from the
  * required table after its H1 (keyed by header label, column-order tolerant);
  * the rest come from their bullets.
- * Sharing {@link META_FIELDS} makes this the inverse of {@link renderMetaFile}.
+ * sharing {@link META_FIELDS} makes this the inverse of {@link renderMetaFile}.
  *
- * Backtick stripping is `valueClass`-aware: token fields (`enum` / `identifier`)
+ * backtick stripping is `valueClass`-aware: token fields (`enum` / `identifier`)
  * strip to bare form so consumers read a clean value; narrative fields are
  * preserved verbatim — their authored code spans and multi-line continuations
  * survive, making the record a faithful inverse for the durable human-read
- * document. Bracket sentinels stay verbatim (`[none]` / `[internal]` / `[TBD]`
- * stay distinct, and distinct from a marker-absent `null`). A structurally
+ * document. bracket sentinels stay verbatim (`[none]` / `[internal]` / `[TBD]`
+ * stay distinct, and distinct from a marker-absent `null`). a structurally
  * malformed core-block table throws (see {@link parseCoreTable}).
- * @param content - Metadata Markdown with an H1 and core table.
- * @returns Every managed field in its parsed projection form.
- * @throws When the H1 or core table is missing, or the table is malformed.
+ * @param content - metadata Markdown with an H1 and core table
+ * @returns every managed field in its parsed projection form
+ * @throws when the H1 or core table is missing, or the table is malformed
  */
 export function parseMetaProjectionRecord(content: string): MetaProjectionRecord {
   const section = extractMetadataSection(content);
@@ -569,8 +569,8 @@ export function parseMetaProjectionRecord(content: string): MetaProjectionRecord
   const record = {} as MetaProjectionRecord;
   for (const field of META_FIELDS) {
     const raw = field.render === "core-table" ? table[field.name] ?? null : extractField(section, field.name);
-    // Token fields strip to a bare value; locators also unwrap autolinks.
-    // Narrative values, including internal Origin explanations, retain code spans.
+    // token fields strip to a bare value; locators also unwrap autolinks.
+    // narrative values, including internal Origin explanations, retain code spans.
     if (raw === null || field.valueClass === "narrative"
       || field.valueClass === "origin" && isNarrativeInternalOrigin(raw)) {
       record[field.name] = raw;
@@ -585,7 +585,7 @@ export function parseMetaProjectionRecord(content: string): MetaProjectionRecord
   return MetaProjectionRecordSchema.parse(record);
 }
 
-/** Read creation inputs while preserving invalid explicit values for the command's validator. */
+/** read creation inputs while preserving invalid explicit values for the command's validator */
 export function parseMetaCreationFields(content: string): {
   owner: string | null; priority: string | null; workClass: string | null; origin: string | null; design: string | null;
 } {
@@ -595,12 +595,12 @@ export function parseMetaCreationFields(content: string): {
 }
 
 /**
- * Recover the tolerant storage-independent adapter record from a meta projection.
- * Display sentinels normalize at this boundary; invalid closed-domain tokens stay
+ * recover the tolerant storage-independent adapter record from a meta projection.
+ * display sentinels normalize at this boundary; invalid closed-domain tokens stay
  * visible so callers can degrade one field without discarding independent evidence.
- * @param content - Metadata Markdown with an H1 and core table.
- * @returns Semantic parsed fields, with display sentinels normalized to absence.
- * @throws When the H1 or core table is missing, or the core table is malformed.
+ * @param content - metadata Markdown with an H1 and core table
+ * @returns semantic parsed fields, with display sentinels normalized to absence
+ * @throws when the H1 or core table is missing, or the core table is malformed
  */
 export function parseMetaRecord(content: string): ParsedMetaRecord {
   const projection = parseMetaProjectionRecord(content);
@@ -635,9 +635,9 @@ export function parseMetaRecord(content: string): ParsedMetaRecord {
   });
 }
 
-/** Read the whole Pause section without admitting its bullets as metadata fields.
- * @param content - Metadata Markdown.
- * @returns The pause, or null when its section is absent.
+/** read the whole Pause section without admitting its bullets as metadata fields
+ * @param content - metadata Markdown
+ * @returns the pause, or null when its section is absent
  */
 function parseMetaPause(content: string): ParsedMetaPause | null {
   const body = readMetaSectionBodies(content, "Pause")[0];
@@ -668,7 +668,7 @@ function parsePauseNote(text: string): string {
   return /^\\+`[^`]*\\`$/u.test(text) ? `${text.slice(1, -2)}\`` : text;
 }
 
-/** Convert a tolerant parsed adapter record to the strict durable contract. */
+/** convert a tolerant parsed adapter record to the strict durable contract */
 export function toMetaRecord(record: ParsedMetaRecord): MetaRecord | null {
   const parsed = MetaRecordSchema.safeParse(record);
   return parsed.success ? parsed.data : null;
@@ -695,17 +695,17 @@ function normalizeIdentifierListValue(value: string): string {
   return items.length === 0 ? trimmed : items.join(", ");
 }
 
-/** Strip a surrounding `<…>` autolink to its bare target, leaving other forms intact. */
+/** strip a surrounding `<…>` autolink to its bare target, leaving other forms intact */
 function stripAutolink(value: string): string {
   const m = /^<(.+)>$/.exec(value.trim());
   return m ? (m[1] ?? value) : value;
 }
 
 /**
- * Extract the H1-bounded preamble body — from immediately after the first
- * `# ...` H1 through the first content `## ...` H2 (or end-of-file). The
+ * extract the H1-bounded preamble body — from immediately after the first
+ * `# ...` H1 through the first content `## ...` H2 (or end-of-file). the
  * `extractField` regex underneath is shape-agnostic, so prose between H1
- * and the field bullets does not interfere. Missing H1 content is refused.
+ * and the field bullets does not interfere. missing H1 content is refused.
  */
 function extractMetadataSection(content: string): string {
   const h1Re = /^# .*$/m;

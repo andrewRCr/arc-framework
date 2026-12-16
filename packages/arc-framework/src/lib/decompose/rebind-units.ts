@@ -1,4 +1,4 @@
-/** Source-identity and repeated-heading boundaries for carrying cut authoring. */
+/** source-identity and repeated-heading boundaries for carrying cut authoring */
 import type { CutMap } from "./cut-map-schema.js";
 import type { CutMapMachine } from "./cut-map-machine.js";
 import type { DecomposeRevisionMismatch } from "./revision-starter-report.js";
@@ -6,7 +6,7 @@ import { canonicalDigest } from "../kernel/canonical/canonical-json.js";
 
 type SourceUnit = CutMapMachine["sourceUnits"][number];
 
-/** Locate the first different canonical value, including an added or removed entry. */
+/** locate the first different canonical value, including an added or removed entry */
 export function firstRebindDifference(prior: readonly unknown[], current: readonly unknown[]): number | null {
   for (let index = 0; index < Math.max(prior.length, current.length); index++) {
     if (index >= prior.length || index >= current.length || canonicalDigest(prior[index]) !== canonicalDigest(current[index])) return index;
@@ -14,7 +14,7 @@ export function firstRebindDifference(prior: readonly unknown[], current: readon
   return null;
 }
 
-/** Require stable unit identities, allowing only unique dropped or retained content to change. */
+/** require stable unit identities, allowing only unique dropped or retained content to change */
 export function decomposeRebindUnitMismatch(map: CutMap, machine: CutMapMachine): DecomposeRevisionMismatch | undefined {
   const prior = map.machine.sourceUnits, current = machine.sourceUnits;
   const identity = unitIdentityMismatch(prior, current);

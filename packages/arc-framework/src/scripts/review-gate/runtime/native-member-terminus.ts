@@ -1,10 +1,10 @@
 /** Resolve exact native member decisions and prepare their existing Owner acceptance. */
+import type { ReviewIntegrationBoundary } from "../../../lib/store/kinds/review/integration-boundary/schema.js";
 import type { CanonicalDigest } from "../../../lib/kernel/index.js";
 import type { DeliveryReviewMemberVehicle } from "../../../lib/delivery/review-vehicle.js";
 import type { NativeReviewFactPorts, ReviewInFlightPort } from "../core/ports.js";
 import type { DeliveryReviewTerminusAcceptanceDependencies } from "../policy/delivery-review-terminus.js";
 import { DeliveryReviewMemberTerminusSchema, ResolvedDeliveryReviewMemberTerminusSchema, type ResolvedDeliveryReviewMemberTerminus } from "../policy/review-terminus.js";
-import type { PublishedIntegrationBoundaryLocus } from "../policy/integration-boundary-locus.js";
 import { createReviewCompositionContext } from "./composition-context.js";
 import type { ReviewInvocationInput } from "./invocation.js";
 import { resolveNativeReviewTerminus } from "./native-terminus.js";
@@ -38,7 +38,7 @@ export function createNativeMemberTerminusBindings(invocation: () => ReviewInvoc
 }
 
 /** Resolve a boundary's member authorities through its selected backend before pure discharge policy. */
-export async function readStoredDeliveryReviewMemberTermini(boundary: PublishedIntegrationBoundaryLocus,
+export async function readStoredDeliveryReviewMemberTermini(boundary: ReviewIntegrationBoundary,
   store: ReviewInFlightPort): Promise<readonly ResolvedDeliveryReviewMemberTerminus[]> {
   if (boundary.schemaVersion === 1) return DeliveryReviewMemberTerminusSchema.array().parse(boundary.deliveryReviewTermini);
   if (boundary.deliveryReviewTermini.length === 0) return [];

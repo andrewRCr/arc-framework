@@ -220,17 +220,13 @@ where each developer configures them independently.
 - **Project-only settings** — `branch.*`, `commit.*`, `merge.*`, `hooks.*`, `platform.*`, `pm.mode`, `team.mode`,
   `archive.cadence`, `session.init_pull.*`, `session.remote_sync`, `layout.active`, and `storage.*`.
   These are inherently project-wide; per-developer variation would create inconsistency.
-- **Per-developer settings** — identity, role, autonomy interlocks, review-source preference, release-wrapper
-  opt-in. These route through **git config** (`git config arc.<key>`). See [Personal
-  Configuration via Git Config](#personal-configuration-via-git-config) below
+- **Per-developer settings** — identity, role, autonomy interlocks, and release-wrapper opt-in. These route through
+  **git config** (`git config arc.<key>`). See [Personal Configuration via Git Config](#personal-configuration-via-git-config)
   for the full key reference.
-- **Dual-scope** — `review.frontline_sources` supplies a project default that developers can override with
-  `arc.frontlineSources` in Git config.
 
 ### Personal Configuration via Git Config
 
-Personal preferences live in git-config local rather than `arc-config.yml`. Each developer configures them
-independently; they have no project-level counterpart except the dual-scope entries described below.
+Each developer configures personal preferences independently in local Git config.
 
 | Git-config key         | Controls                                     | Values                                        | Default      |
 | ---------------------- | -------------------------------------------- | --------------------------------------------- | ------------ |
@@ -240,15 +236,10 @@ independently; they have no project-level counterpart except the dual-scope entr
 | `arc.commitInterlock`  | When the agent fires per-task commits        | `manual` / `on-task-approval` / `on-workflow` | `manual`     |
 | `arc.pushInterlock`    | When the agent fires pushes                  | `manual` / `on-sync` / `on-workflow`          | `manual`     |
 | `arc.syncInterlock`    | When the agent invokes session sync          | `manual` / `on-handoff` / `on-workflow`       | `on-handoff` |
-| `arc.frontlineSources` | Ordered registered frontline review sources  | Repeated lowercase registry IDs               | (project)    |
 | `arc.releaseOptedIn`   | Per-developer release-wrapper opt-in flag    | `true` / `false`                              | `false`      |
 | `arc.inflightView`     | Other active work items selected for view    | `mine` / `cohort` / `all`                     | `mine`       |
 | `arc.inflightPin`      | Active work items added to that selection    | Repeated work-item slugs                      | (none)       |
 | `arc.selfTeardownMode` | Teardown of the invoking linked checkout     | `husk` / `remove`                             | `husk`       |
-
-`arc.frontlineSources` overrides `review.frontline_sources`. Both lists name registered sources in resolution
-order. Add each developer preference with `git config --add arc.frontlineSources <source-id>`. The remaining
-entries in the table are per-developer only.
 
 `git config --local arc.selfTeardownMode remove` asks teardown to move the CLI to primary and remove its own
 checkout after the ordinary retirement checks. The invoking shell or agent session remains in the deleted directory
@@ -267,8 +258,9 @@ Strategy][interlock-release-wrappers] for the trust model and per-harness setup 
 Set the view with `git config --local arc.inflightView <mode>`; the last value wins. Add each pin with
 `git config --local --add arc.inflightPin <slug>`. `mine` selects active work items owned by the current identity,
 `cohort` selects other members of the cohort named by the checkout's design unit, and `all` selects every active work
-item. Pins add to each mode; the checkout's own work item is always excluded. `arc status` names unknown modes, which
-use `mine`, and pins naming no active work item, which add nothing.
+item. `mine` and `cohort` leave out a paused work item. Pins add to each mode, paused items included; the checkout's
+own work item is always excluded. `arc status` names unknown modes, which use `mine`, and pins naming no active work
+item, which add nothing.
 
 ### Settings with behavioral implications
 
@@ -354,7 +346,7 @@ Config settings divide into two categories based on how changes take effect:
 - `merge.strategy` — Integration strategy
 - `merge.lock` — Host-side hold on merging an open pull request
 - `platform.type` — Agent platform awareness
-- `review.frontline_sources` — Ordered registered frontline review source defaults
+- `review.standard_sources` — Ordered registered sources for standard review
 - `review.hosted_await_timeout_seconds`, `review.hosted_await_initial_poll_interval_seconds` — Bounded hosted-review
   call timing
 - `review.hosted_await_attention_after_minutes` — Unattended hosted-review wait duration before ARC asks whether
@@ -364,11 +356,10 @@ Config settings divide into two categories based on how changes take effect:
 - `changeset.advisory_threshold_lines`, `changeset.advisory_threshold_files` — Independent exact-target
   changeset-size advisory thresholds whose derived attention signal may recommend review chunks
 
-**Personal settings** route through `git config` (identity, role, tools, autonomy interlocks, release-wrapper
-opt-in, frontline source) and are managed by `arc init` / `arc join` (identity, role, tools), `arc release setup
-install` / `arc release opt-in` (release-wrapper opt-in), or direct `git config arc.<key>` edits (autonomy
-interlocks and frontline source). See [Personal Configuration via Git Config](#personal-configuration-via-git-config)
-for the full key reference.
+**Personal settings** route through `git config`. Use `arc init` or `arc join` for identity, role, and tools,
+`arc release setup install` or `arc release opt-in` for release-wrapper opt-in, and direct `git config arc.<key>` edits
+for autonomy interlocks. See [Personal Configuration via Git Config](#personal-configuration-via-git-config) for the
+full key reference.
 
 The changeset-size thresholds derive advisory attention, not chunk-size caps or universal review-provider limits.
 Each non-negative dimension is independent: `0` disables that dimension, both `0` preserve whole-target review
@@ -407,9 +398,9 @@ workflow step that references the method — not at session initialization.
 ### Activity activation
 
 Activation and overriding are orthogonal. Only methods in the closed activatable-method registry may declare
-`active`; the package defaults are `code-review-author: true` and `code-review-frontline: false`. A valid project value
-is the effective value. A missing file, missing or malformed `active`, or read failure emits a diagnostic and falls back
-to the registered package default. `override-active` still says whether an override body is populated, and
+`active`. The package default for `code-review-author` is `true`. A valid project value is the effective value. A
+missing file, missing or malformed `active`, or read failure emits a diagnostic and falls back to the registered
+package default. `override-active` still says whether an override body is populated, and
 `override-mode` still says how that body composes; neither enables or disables the activity.
 
 ### Method references in workflows

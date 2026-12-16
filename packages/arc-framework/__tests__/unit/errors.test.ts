@@ -2,6 +2,9 @@
  * Unit tests for shared error handling utilities.
  */
 
+import { formatUnreportedFailure } from "../../src/lib/store/native-refusal.js";
+import { FrontlineReviewWorkError } from "../../src/lib/store/kinds/review/stored-frontline.js";
+
 import { describe, expect, it } from "vitest";
 import { UserFacingError, formatError, formatUnexpectedError } from "../../src/lib/errors.js";
 import { ArcError, type ArcErrorCode } from "../../src/lib/kernel/errors.js";
@@ -152,5 +155,18 @@ describe("formatUnexpectedError", () => {
   it("formats a non-Error value", () => {
     const output = formatUnexpectedError("string error");
     expect(output).toContain("string error");
+  });
+});
+
+describe("formatUnreportedFailure", () => {
+  it("renders the frontline refusal and its remedy", async () => {
+    const error = new FrontlineReviewWorkError(undefined, async () => "Errand");
+    const formatted = await formatUnreportedFailure(error);
+    expect(formatted).toContain(error.message);
+    expect(formatted).toContain(new FrontlineReviewWorkError("Errand").remedy.text);
+  });
+
+  it.each([new Error("Cannot read state"), "Cannot read state"])("keeps unexpected error formatting for %s", async error => {
+    expect(await formatUnreportedFailure(error)).toBe(formatUnexpectedError(error));
   });
 });

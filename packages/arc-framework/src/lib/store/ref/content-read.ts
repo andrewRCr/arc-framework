@@ -23,7 +23,8 @@ export function readRefContent(kind: KindDefinition, bytes: Uint8Array, blob: Ba
   const decoded = readContentParse(kind, bytes, blob);
   if (!("content" in decoded)) return decoded;
   const { content, parsed } = decoded;
-  if (parsed && !parsed.success && !pointRead) return { kind: "malformed", condition: parsed.error };
+  // a refusal that sets aside only some entries keeps the record readable; its writes still refuse
+  if (parsed && !parsed.success && !pointRead && parsed.readable === undefined) return { kind: "malformed", condition: parsed.error };
   return { content, ...(parsed?.success ? { fields: parsed.data } : {}) };
 }
 

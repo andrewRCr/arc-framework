@@ -1,4 +1,4 @@
-/** Current recipient admission and provider checks for a cut's terminal dependency writes. */
+/** current recipient admission and provider checks for a cut's terminal dependency writes */
 import type { DecomposeContext } from "./context.js";
 import type { DecomposeTerminalRecords } from "./acquire-terminal.js";
 import type { DecomposeResult } from "./refusal.js";
@@ -12,10 +12,10 @@ import { decomposeReviseArgv } from "./command-argv.js";
 import { renderV3DecomposeArgv } from "../work-unit/decompose-command-renderer.js";
 import type { DecomposeRefusal } from "./refusal.js";
 
-/** Fresh recipient facts and the dependency edits actually owned by the terminal batch. */
+/** fresh recipient facts and the dependency edits actually owned by the terminal batch */
 export interface DecomposeTerminalEdges { facts: DecomposeDependencyFacts; projection: DecomposeDependencyProjection }
 
-/** Acquire current recipients and prepare the terminal dependency projection before any write. */
+/** acquire current recipients and prepare the terminal dependency projection before any write */
 export async function prepareDecomposeTerminalEdges(ctx: DecomposeContext, input: DecomposeTerminalRecords): Promise<DecomposeResult<DecomposeTerminalEdges>> {
   const store = decomposeReadCache(ctx.executor.store, input.records);
   const reading = { ...ctx, executor: { ...ctx.executor, store } };

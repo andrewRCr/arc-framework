@@ -38,7 +38,7 @@ criteria walk; where it runs determines independence. Evidence-only callers may 
 | Sites                     | Planning stages and amendment capture; Errand, pre-publication, integration, and member review; design-unit and member verification boundaries                                                                                                                                                                                                                                                        |
 | Review types              | [planning-review](planning-review.md), [code-review](code-review.md), [verification-review](verification-review.md)                                                                                                                                                                                                                                                                                   |
 | Author checks and rubrics | [assess-draft-readiness](assess-draft-readiness.md), [assess-design-proportionality](assess-design-proportionality.md), [source-grounding](source-grounding.md), [spec-review](spec-review.md), [task-audit](task-audit.md), [design-audit](design-audit.md), [implementation-audit](implementation-audit.md), [validate-criteria](validate-criteria.md), [code-review-author](code-review-author.md) |
-| Independent vehicles      | [adversarial-review](adversarial-review.md), [code-review-frontline](code-review-frontline.md) (advisory), [code-review-standard](code-review-standard.md) (satisfying)                                                                                                                                                                                                                               |
+| Independent vehicles      | [adversarial-review](adversarial-review.md), [code-review-standard](code-review-standard.md)                                                                                                                                                                                                                                                                                                          |
 | Findings handling         | [review-triage](review-triage.md), [review-response](review-response.md), [disposition-report](disposition-report.md)                                                                                                                                                                                                                                                                                 |
 | Routing and scope         | [classify-review-risk](classify-review-risk.md), [review-chunking](review-chunking.md)                                                                                                                                                                                                                                                                                                                |
 | Moved-target judgment     | [assess-evidence-applicability](assess-evidence-applicability.md) at applicability stops, informed by its optional bounded check                                                                                                                                                                                                                                                                      |
@@ -46,7 +46,7 @@ criteria walk; where it runs determines independence. Evidence-only callers may 
 
 [code-review-author](code-review-author.md) is code review's author check; [code-review](code-review.md#author-check)
 owns its findings and approval procedure. Planning and verification can use the same independent vehicle without sharing
-code review's lanes or stored operation records.
+code review's lane or stored operation records.
 
 ### Passes and fix checks
 
@@ -58,8 +58,7 @@ is a complete pass. A following complete pass never replaces a fix check.
 Number complete passes against their cap or ceiling. Number fix checks as rounds since their complete pass. Code
 review's `logicalPass` numbers every attempt for identity and approval binding; it is not the complete-pass count.
 A pending or failed invocation spends no completed pass. A complete aggregate invocation counts once, regardless of
-its partition count. Standard review counts only completed complete-coverage looks against its ceiling; frontline
-retains its own completed-pass accounting.
+its partition count. Standard review counts only completed looks with complete coverage against its ceiling.
 
 A **fold** is a change made to a reviewed artifact before the next look: an approved repair, a grounding correction,
 or another approved change. Fix checks inspect those changes. Each round checks the previous round's repairs;

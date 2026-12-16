@@ -1,7 +1,13 @@
 /** Persisted replay inputs share their original decoder with the import. */
 import { expect, it } from "vitest";
 import { AttestationOrderingRecoverySchema, decodePrePublicationReplay, encodePrePublicationReplayV2, decodePrePublicationReplayV2 } from "../../../../../src/scripts/review-gate/policy/pre-publication-replay.js";
-import { PrePublicationLaneJudgmentsSchema } from "../../../../../src/scripts/review-gate/policy/pre-publication-request.js";
+import { bothLanesReplayV1, bothLanesReplayV2 } from "../../../../fixtures/stored-frontline/boundaries-and-replay.js";
+
+it.each([bothLanesReplayV1, bothLanesReplayV2])("decodes the saved token version $version with both lanes", ({
+  bytes, expected, version,
+}) => {
+  expect(decodePrePublicationReplay(bytes, version)).toStrictEqual(expected);
+});
 
 it.each([
   { frontline: { invocation: { mode: "skip" } } },
@@ -9,10 +15,10 @@ it.each([
   { standard: { additionalPassAuthorization: { headSha: "a".repeat(40), precedingProducerId: "producer-1", completedPasses: 2, nextPass: 3 } } },
   { standard: { ceilingOverride: { exhaustedPassCount: 2, nextPass: 3 } } },
   { frontline: { ceilingOverride: { exhaustedPassCount: 2, nextPass: 3 } } },
-])("decodes the original replay judgment %j through both authorities", (lanes) => {
+])("decodes the original opaque replay judgment %j", (lanes) => {
   const token = Buffer.from(JSON.stringify({ lanes, frontlineCeilingHeadSha: "b".repeat(40) })).toString("base64url");
   const decoded = decodePrePublicationReplay(token);
-  expect(PrePublicationLaneJudgmentsSchema.parse(decoded.lanes)).toEqual(lanes);
+  expect(decoded.lanes).toEqual(lanes);
   expect(decoded.frontlineCeilingHeadSha).toBe("b".repeat(40));
 });
 

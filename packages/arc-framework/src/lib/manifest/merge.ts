@@ -1,7 +1,7 @@
 /**
- * Content-level three-way merge wrapper.
+ * content-level three-way merge wrapper.
  *
- * Wraps the file-path-based `gitMergeFile()` with a content-string API,
+ * wraps the file-path-based `gitMergeFile()` with a content-string API,
  * temp file lifecycle management, and fast-path optimizations for the
  * common cases where one side is unchanged.
  *
@@ -10,37 +10,37 @@
 
 import type { MergeResult } from "../git/exec.js";
 
-/** A file-path-based merge function matching gitMergeFile's signature. */
+/** a file-path-based merge function matching gitMergeFile's signature */
 export type FileMergeFn = (
   current: string,
   base: string,
   other: string,
 ) => Promise<MergeResult>;
 
-/** Merge outcome status. */
+/** merge outcome status */
 export type MergeStatus = "clean" | "conflict" | "unchanged";
 
-/** Result of a content-level merge operation. */
+/** result of a content-level merge operation */
 export interface ContentMergeResult {
   content: string;
   status: MergeStatus;
 }
 
 /**
- * Three-way merge operating on content strings.
+ * three-way merge operating on content strings.
  *
- * Fast paths avoid calling git when one or both sides are unchanged:
+ * fast paths avoid calling git when one or both sides are unchanged:
  * - `current === updated` (both changed identically, or neither changed): return `current`
  * - `base === current` (no adopter changes): return `updated`
  * - `base === updated` (no framework changes): return `current`
  *
- * For the general case, delegates to the injected merge function.
+ * for the general case, delegates to the injected merge function.
  *
- * @param merge - File-path-based merge function (e.g., bound `gitMergeFile`)
- * @param current - Current file content (adopter's version)
- * @param base - Common ancestor content (pristine from last install/update)
- * @param updated - New framework content
- * @returns Merged content and status
+ * @param merge - file-path-based merge function (e.g., bound `gitMergeFile`)
+ * @param current - current file content (adopter's version)
+ * @param base - common ancestor content (pristine from last install/update)
+ * @param updated - new framework content
+ * @returns merged content and status
  */
 export async function mergeFileContents(
   merge: FileMergeFn,
@@ -48,22 +48,22 @@ export async function mergeFileContents(
   base: string,
   updated: string,
 ): Promise<ContentMergeResult> {
-  // Fast path: both sides identical (same change, or neither changed)
+  // fast path: both sides identical (same change, or neither changed)
   if (current === updated) {
     return { content: current, status: "unchanged" };
   }
 
-  // Fast path: no adopter changes — take the new framework version
+  // fast path: no adopter changes — take the new framework version
   if (base === current) {
     return { content: updated, status: "clean" };
   }
 
-  // Fast path: no framework changes — keep adopter's version
+  // fast path: no framework changes — keep adopter's version
   if (base === updated) {
     return { content: current, status: "unchanged" };
   }
 
-  // General case: both sides changed differently — delegate to git merge-file
+  // general case: both sides changed differently — delegate to git merge-file
   const { content, hasConflicts } = await merge(current, base, updated);
   return {
     content,

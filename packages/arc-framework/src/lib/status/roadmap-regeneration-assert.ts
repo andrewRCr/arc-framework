@@ -1,4 +1,4 @@
-/** Read project files from the Git index and compose the ROADMAP readiness view. */
+/** read project files from the Git index and compose the ROADMAP readiness view */
 
 import { isAbsolute, relative, sep } from "node:path";
 
@@ -18,37 +18,37 @@ import {
 } from "./project-view.js";
 import { resolveProjectErrandOracleContext } from "./project-oracle-context.js";
 
-/** Options for {@link createIndexProjectViewFs}. */
+/** options for {@link createIndexProjectViewFs} */
 export interface IndexProjectViewFsOptions {
-  /** Repository root containing the staged index. */
+  /** repository root containing the staged index */
   cwd: string;
-  /** Git executor that preserves stdout bytes for blob reads. */
+  /** Git executor that preserves stdout bytes for blob reads */
   exec: GitExec;
 }
 
-/** Options for rendering the staged-index ROADMAP view. */
+/** options for rendering the staged-index ROADMAP view */
 export interface RenderRoadmapFromIndexOptions extends IndexProjectViewFsOptions {
-  /** Opt into typed purpose facts while retaining the exact same Markdown render. */
+  /** opt into typed purpose facts while retaining the exact same Markdown render */
   includePurpose?: boolean;
-  /** Optional H1 text without the leading `#`. */
+  /** optional H1 text without the leading `#` */
   title?: string;
-  /** Base branch for the local-ref oracle. */
+  /** base branch for the local-ref oracle */
   baseBranch?: string;
-  /** Optional fixed render stamp for tests. */
+  /** optional fixed render stamp for tests */
   renderedRef?: string | ProjectReadinessRenderStamp;
-  /** Optional fixed checked-out branch for tests; omitted resolves it from Git. */
+  /** optional fixed checked-out branch for tests; omitted resolves it from Git */
   currentBranch?: string | null;
-  /** Optional explicit receipt-blind transition suppressions. */
+  /** optional explicit receipt-blind transition suppressions */
   transitionOverlays?: readonly TransitionOverlayCompositionInput[];
 }
 
-/** ROADMAP structured view plus whether its source snapshot was determinate. */
+/** ROADMAP structured view plus whether its source snapshot was determinate */
 export interface RoadmapIndexViewResult {
   result: ProjectReadinessViewResult;
   indeterminate: boolean;
 }
 
-/** What a staged-index name is: a directory prefix, a regular file, or another staged entry kind. */
+/** what a staged-index name is: a directory prefix, a regular file, or another staged entry kind */
 type IndexEntryKind = "directory" | "file" | "other";
 
 class IndexDirEntry implements ProjectViewDirEntry {
@@ -67,11 +67,11 @@ class IndexDirEntry implements ProjectViewDirEntry {
 }
 
 /**
- * Build a filesystem adapter whose directory and file reads come from the Git
- * index (`git ls-files --stage` and `git show :path`).
+ * build a filesystem adapter whose directory and file reads come from the Git
+ * index (`git ls-files --stage` and `git show :path`)
  *
- * @param options - Repository root and Git executor.
- * @returns A project-view filesystem backed by staged content.
+ * @param options - repository root and Git executor
+ * @returns a project-view filesystem backed by staged content
  */
 export function createIndexProjectViewFs(options: IndexProjectViewFsOptions): ProjectViewFs {
   return {
@@ -86,10 +86,10 @@ export function createIndexProjectViewFs(options: IndexProjectViewFsOptions): Pr
 }
 
 /**
- * Render ROADMAP Markdown and readiness facts from the Git index and local refs.
+ * render ROADMAP Markdown and readiness facts from the Git index and local refs
  *
- * @param options - Repo root, Git executor, and optional render metadata.
- * @returns The structured readiness view plus source determinacy.
+ * @param options - repo root, Git executor, and optional render metadata
+ * @returns the structured readiness view plus source determinacy
  */
 export async function renderRoadmapFromIndexViewResult(
   options: RenderRoadmapFromIndexOptions,
@@ -174,7 +174,7 @@ async function listIndexDirectory(exec: GitExec, cwd: string, dir: string): Prom
     .map(([name, kind]) => new IndexDirEntry(name, kind));
 }
 
-/** Split one `ls-files --stage` row into its path and whether its mode is a regular file's. */
+/** split one `ls-files --stage` row into its path and whether its mode is a regular file's */
 function parseLsFilesStage(line: string): { path: string; regularFile: boolean } | null {
   const tab = line.indexOf("\t");
   if (tab === -1) return null;

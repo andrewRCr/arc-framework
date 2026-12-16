@@ -1,10 +1,8 @@
-/** Immutable producer results normalized across local, frontline, and hosted review sources. */
+/** Immutable producer results normalized across local and hosted review sources. */
 
 import type { OwnerIdentity } from "../../../lib/store/identity.js";
 import type { DeliveryReviewMemberVehicle } from "../../../lib/delivery/review-vehicle.js";
 import type { CanonicalDigest } from "../../../lib/kernel/index.js";
-import type { FrontlineExecutableIdentity } from "./advisory-records.js";
-import type { BoundFrontlineResponseBinding } from "./frontline-response-binding.js";
 import type { NormalizedReviewFinding } from "./finding-records.js";
 import type {
   ReviewRequestV2,
@@ -15,7 +13,6 @@ import type { LaneSubjectLineage } from "./lane-admission.js";
 import type { LocalReviewState } from "./operation-state-schema.js";
 import type { DeliveryLocalReviewAdmission } from
   "../policy/delivery-local-review-admission.js";
-import type { FrontlineReviewOutcome } from "../policy/frontline-outcome.js";
 import type { HostedCoverageEvidence } from "../hosted/await.js";
 import type { HostedReviewCoverage, HostedTarget } from "../hosted/request.js";
 import type { ReviewScopeMode } from "./review-primitives.js";
@@ -57,16 +54,6 @@ export interface LocalReviewResult extends ReviewResultBase {
   deliveryAdmission?: DeliveryLocalReviewAdmission;
 }
 
-/** Immutable frontline outcome with its recorded source identity and portable admission context. */
-export interface FrontlineReviewResult extends ReviewResultBase {
-  kind: "frontline";
-  outcomeRef: string;
-  sourceBindingId: CanonicalDigest;
-  executableIdentity: FrontlineExecutableIdentity | null;
-  outcome: FrontlineReviewOutcome;
-  responseBinding?: BoundFrontlineResponseBinding;
-}
-
 /** Complete immutable hosted result and its admitted request/settlement context. */
 export interface HostedReviewResult extends ReviewResultBase {
   kind: "hosted";
@@ -82,4 +69,4 @@ export interface HostedReviewResult extends ReviewResultBase {
 }
 
 /** One source-neutral immutable terminal producer result. */
-export type ReviewResult = LocalReviewResult | FrontlineReviewResult | HostedReviewResult;
+export type ReviewResult = LocalReviewResult | HostedReviewResult;

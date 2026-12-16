@@ -64,7 +64,7 @@ export async function seedProjection(input: {
       format: PROJECTION_INDEX_FORMAT, state: state.result, withheldCopies: [], tripwires: {}, ignoreFiles: null, ignoreGuard: null, entries,
       projectedUnder: {
         view: { mode: "mine", pins: [] }, identity: input.identity ?? SlugSchema.parse("andrew"), claim: null,
-        layoutActive: "nested",
+        layoutActive: "nested", layoutInFlight: "by-kind",
       },
     },
   });

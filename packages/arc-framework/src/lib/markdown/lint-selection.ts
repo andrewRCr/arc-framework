@@ -1,11 +1,11 @@
-/** Shared Git-pathspec admission for literal markdownlint operands. */
+/** shared Git-pathspec admission for literal markdownlint operands */
 import { matchPathList } from "../checks/path-list.js";
 import type { RawGitExec } from "../git/exec.js";
 import { ArcError, type ManagedPath } from "../kernel/index.js";
 import { validateMarkdownPath } from "./authority.js";
 import { MARKDOWN_SELECTION } from "./selection.js";
 
-/** Filter supplied Markdown paths with the root configuration's canonical selection. */
+/** filter supplied Markdown paths with the root configuration's canonical selection */
 export async function selectMarkdownlintPaths(root: string, paths: readonly string[],
   git: RawGitExec): Promise<readonly ManagedPath[]> {
   const candidates = paths.map(validateMarkdownPath);

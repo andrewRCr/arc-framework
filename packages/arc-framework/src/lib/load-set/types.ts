@@ -1,8 +1,8 @@
 /**
- * Shared load-set manifest vocabulary.
+ * shared load-set manifest vocabulary.
  *
- * A load set is an ordered list of repository-relative context documents plus
- * the read discipline ARC should apply to each member. The vocabulary is shared
+ * a load set is an ordered list of repository-relative context documents plus
+ * the read discipline ARC should apply to each member. the vocabulary is shared
  * by the status probe envelope and compaction seed schema so neither surface
  * redefines the recovery/context-load contract.
  *
@@ -12,10 +12,10 @@ import { posix, win32 } from "node:path";
 
 import { z } from "zod";
 
-/** Current version of the load-set manifest vocabulary. */
+/** current version of the load-set manifest vocabulary */
 export const LOAD_SET_MANIFEST_VERSION = 1;
 
-/** Runtime authority for paths serialized in a load-set entry. */
+/** runtime authority for paths serialized in a load-set entry */
 export const LoadSetPathSchema = z.string().refine(isLoadSetPath, {
   error: "Load-set path must be canonical repository-relative or absolute",
 });
@@ -31,14 +31,14 @@ const PARTIAL_SECTION_READ_MODE_SHAPE = {
 };
 const PARTIAL_STRATEGIC_READ_MODE_SHAPE = { kind: z.literal("partial-strategic") };
 
-/** Strict producer authority for the three context read disciplines. */
+/** strict producer authority for the three context read disciplines */
 export const ReadModeSchema = z.discriminatedUnion("kind", [
   z.strictObject(FULL_READ_MODE_SHAPE),
   z.strictObject(PARTIAL_SECTION_READ_MODE_SHAPE),
   z.strictObject(PARTIAL_STRATEGIC_READ_MODE_SHAPE),
 ]);
 
-/** Unknown-stripping reader variant derived from the producer field shapes. */
+/** unknown-stripping reader variant derived from the producer field shapes */
 export const ReadModeReaderSchema = z.discriminatedUnion("kind", [
   z.object(FULL_READ_MODE_SHAPE),
   z.object(PARTIAL_SECTION_READ_MODE_SHAPE),
@@ -50,10 +50,10 @@ const LOAD_SET_ENTRY_SHAPE = {
   readMode: ReadModeSchema,
 };
 
-/** Strict producer authority for one ordered load-set entry. */
+/** strict producer authority for one ordered load-set entry */
 export const LoadSetEntrySchema = z.strictObject(LOAD_SET_ENTRY_SHAPE);
 
-/** Recursively unknown-stripping reader authority for one entry. */
+/** recursively unknown-stripping reader authority for one entry */
 export const LoadSetEntryReaderSchema = z.object({
   ...LOAD_SET_ENTRY_SHAPE,
   readMode: ReadModeReaderSchema,
@@ -64,25 +64,25 @@ const LOAD_SET_MANIFEST_SHAPE = {
   entries: z.array(LoadSetEntrySchema),
 };
 
-/** Strict producer authority for the ordered load-set manifest. */
+/** strict producer authority for the ordered load-set manifest */
 export const LoadSetManifestSchema = z.strictObject(LOAD_SET_MANIFEST_SHAPE);
 
-/** Recursively unknown-stripping reader authority for persisted manifests. */
+/** recursively unknown-stripping reader authority for persisted manifests */
 export const LoadSetManifestReaderSchema = z.object({
   ...LOAD_SET_MANIFEST_SHAPE,
   entries: z.array(LoadSetEntryReaderSchema),
 });
 
-/** Version of the load-set manifest vocabulary. */
+/** version of the load-set manifest vocabulary */
 export type LoadSetManifestVersion = z.infer<typeof LOAD_SET_MANIFEST_SHAPE.manifestVersion>;
 
-/** Read discipline carried by each context-manifest entry. */
+/** read discipline carried by each context-manifest entry */
 export type ReadMode = z.infer<typeof ReadModeSchema>;
 
-/** One context document in the ordered load set. */
+/** one context document in the ordered load set */
 export type LoadSetEntry = z.infer<typeof LoadSetEntrySchema>;
 
-/** Ordered context set; entry order is read order. */
+/** ordered context set; entry order is read order */
 export type LoadSetManifest = z.infer<typeof LoadSetManifestSchema>;
 
 function isLoadSetPath(value: string): boolean {

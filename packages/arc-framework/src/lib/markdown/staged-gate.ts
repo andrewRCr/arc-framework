@@ -1,4 +1,4 @@
-/** Relevant Markdown inputs and NUL-safe staged-path enumeration. */
+/** relevant Markdown inputs and NUL-safe staged-path enumeration */
 
 import type { GitExec } from "../git/index.js";
 import { validateManagedPath, type ManagedPath } from "../kernel/index.js";
@@ -7,7 +7,7 @@ import { isMarkdownConfigurationPath } from "./configuration.js";
 import { CANONICAL_TASK_DESCRIPTOR_FIXTURE } from "./descriptor-worktree.js";
 import { MARKDOWN_DEPENDENCY_PATHS } from "./indexed-dependencies.js";
 
-/** Runtime implementation files whose worktree bytes execute during staged certification. */
+/** runtime implementation files whose worktree bytes execute during staged certification */
 export const MARKDOWN_RUNTIME_IMPLEMENTATION_PATHS = [
   "packages/arc-framework/src/lib/io-context.ts",
   "packages/arc-framework/src/lib/markdown/authority.ts",
@@ -29,7 +29,7 @@ export const MARKDOWN_RUNTIME_IMPLEMENTATION_PATHS = [
   "packages/arc-framework/src/scripts/verify-markdown-dependencies.ts",
 ] as const;
 
-/** Non-runtime files whose candidate changes must also trigger certification. */
+/** non-runtime files whose candidate changes must also trigger certification */
 export const MARKDOWN_GATE_INPUT_PATHS = [
   ...MARKDOWN_RUNTIME_IMPLEMENTATION_PATHS,
   ...MARKDOWN_DEPENDENCY_PATHS,
@@ -39,7 +39,7 @@ export const MARKDOWN_GATE_INPUT_PATHS = [
 
 const MARKDOWN_GATE_INPUT_SET = new Set<string>(MARKDOWN_GATE_INPUT_PATHS);
 
-/** Whether one changed repository-relative path requires full staged Markdown certification. */
+/** whether one changed repository-relative path requires full staged Markdown certification */
 export function isMarkdownGateTriggerPath(rawPath: string): boolean {
   const path = validateManagedPath(rawPath);
   if (MARKDOWN_GATE_INPUT_SET.has(path) || isMarkdownConfigurationPath(path)) return true;
@@ -47,7 +47,7 @@ export function isMarkdownGateTriggerPath(rawPath: string): boolean {
   return !isMarkdownPathExcluded(validateMarkdownPath(path));
 }
 
-/** Enumerate staged paths without rename compression so both sides of a rename remain visible. */
+/** enumerate staged paths without rename compression so both sides of a rename remain visible */
 export async function enumerateStagedMarkdownGatePaths(root: string, exec: GitExec): Promise<readonly ManagedPath[]> {
   const { stdout } = await exec(
     "git",

@@ -1,4 +1,4 @@
-/** In-memory routing and complete validation for explicit Markdown formatting. */
+/** in-memory routing and complete validation for explicit Markdown formatting */
 
 import { join } from "node:path";
 
@@ -26,7 +26,7 @@ import { validateExplicitMarkdownPaths, validatePendingMarkdownPaths } from "./s
 const PACKAGE_ARC_PREFIX = "packages/arc-framework/arc/";
 const encoder = new TextEncoder();
 
-/** One fully computed candidate file in an explicit formatting plan. */
+/** one fully computed candidate file in an explicit formatting plan */
 export interface PlannedMarkdownFile {
   readonly path: ManagedPath;
   readonly identity: MarkdownPathIdentity;
@@ -36,13 +36,13 @@ export interface PlannedMarkdownFile {
   readonly changedRanges: readonly MarkdownChangedRange[];
 }
 
-/** A complete in-memory plan; no filesystem mutation has occurred. */
+/** a complete in-memory plan; no filesystem mutation has occurred */
 export interface ExplicitMarkdownFormatPlan {
   readonly operation: "format-explicit";
   readonly files: readonly PlannedMarkdownFile[];
 }
 
-/** Inputs for planning already validated repository-relative paths. */
+/** inputs for planning already validated repository-relative paths */
 export interface PlanExplicitMarkdownFormatOptions {
   readonly root: string;
   readonly paths: readonly ManagedPath[];
@@ -52,7 +52,7 @@ export interface PlanExplicitMarkdownFormatOptions {
   readonly prose?: Pick<TransformMarkdownProseInput, "line">;
 }
 
-/** Worktree boundaries for validating and loading one complete explicit operation. */
+/** worktree boundaries for validating and loading one complete explicit operation */
 export interface PrepareMarkdownFormatOptions {
   readonly root: string;
   readonly paths: readonly string[];
@@ -220,7 +220,7 @@ async function planMetaFile(
   };
 }
 
-/** Compute every selected and projected candidate before any write can begin. */
+/** compute every selected and projected candidate before any write can begin */
 export async function planExplicitMarkdownFormat(
   options: PlanExplicitMarkdownFormatOptions,
 ): Promise<ExplicitMarkdownFormatPlan> {
@@ -264,7 +264,7 @@ export async function planExplicitMarkdownFormat(
   return { operation: "format-explicit", files };
 }
 
-/** Validate all paths and authority routes before loading selected Markdown content. */
+/** validate all paths and authority routes before loading selected Markdown content */
 export async function prepareExplicitMarkdownFormat(
   options: PrepareMarkdownFormatOptions,
 ): Promise<ExplicitMarkdownFormatPlan> {
@@ -302,7 +302,7 @@ export async function prepareExplicitMarkdownFormat(
   });
 }
 
-/** Compute installed Framework projections without applying table transformation to their sources. */
+/** compute installed Framework projections without applying table transformation to their sources */
 export async function planFrameworkProjection(
   options: PlanExplicitMarkdownFormatOptions,
 ): Promise<ExplicitMarkdownFormatPlan> {
@@ -331,7 +331,7 @@ export async function planFrameworkProjection(
   return { operation: "format-explicit", files };
 }
 
-/** Validate explicit worktree paths and prepare their installed Framework projections. */
+/** validate explicit worktree paths and prepare their installed Framework projections */
 export async function prepareFrameworkProjection(
   options: PrepareMarkdownFormatOptions,
 ): Promise<ExplicitMarkdownFormatPlan> {

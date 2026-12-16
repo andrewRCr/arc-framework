@@ -22,6 +22,7 @@
  * @module
  */
 
+import type { ReviewIntegrationBoundary } from "../../store/kinds/review/integration-boundary/schema.js";
 import type { Mutation } from "../../store/write.js";
 import type { ReviewReadinessBinding } from "../../store/kinds/review/integration-boundary/readiness.js";
 import { IntegrationBoundaryLocusV2Schema, type IntegrationBoundaryLocusV2 } from "../../../scripts/review-gate/policy/integration-boundary-locus-v2.js";
@@ -52,7 +53,7 @@ import {
   parseIntegrationBoundaryLocus,
   projectPublicationBoundary,
   type IntegrationBoundaryLocus,
-  type PublishedIntegrationBoundaryLocus,
+
   type StandardReviewReservationV1,
 } from "../../../scripts/review-gate/policy/integration-boundary-locus.js";
 
@@ -60,7 +61,7 @@ export type SubmissionAuthorization =
   | {
     status: "authorized";
     reservation: StandardReviewReservationV1 | null;
-    terminus: PublishedIntegrationBoundaryLocus["terminus"];
+    terminus: ReviewIntegrationBoundary["terminus"];
   }
   | { status: "refused"; reason: string };
 
@@ -68,7 +69,7 @@ export type SubmissionAuthorization =
 export function authorizeSubmission(input: {
   expectedCandidateId: string;
   expectedCandidateSubjectDigest: string;
-  boundary: PublishedIntegrationBoundaryLocus;
+  boundary: ReviewIntegrationBoundary;
   currentStandardLaneOwnerVersion?: number;
   currentReadinessBinding?: ReviewReadinessBinding;
 }): SubmissionAuthorization {
@@ -124,12 +125,12 @@ export function authorizeActivePublication(input: {
   return { status: "authorized", reservation: boundary.reservation, terminus: boundary.terminus };
 }
 
-function parsePublicationAuthorizationBoundary(boundary: PublishedIntegrationBoundaryLocus): PublishedIntegrationBoundaryLocus {
+function parsePublicationAuthorizationBoundary(boundary: ReviewIntegrationBoundary): ReviewIntegrationBoundary {
   return boundary.schemaVersion === 2 ? IntegrationBoundaryLocusV2Schema.parse(boundary) : parseIntegrationBoundaryLocus(boundary);
 }
 
 function publicationProgressFailure(
-  boundary: Extract<PublishedIntegrationBoundaryLocus, { locus: "candidate-publish-ready" | "publication-pending" }>,
+  boundary: Extract<ReviewIntegrationBoundary, { locus: "candidate-publish-ready" | "publication-pending" }>,
   version: number | undefined, binding: ReviewReadinessBinding | undefined, recordedAt: string,
 ): string | null {
   if (boundary.schemaVersion === 1) return version !== undefined && boundary.standardLaneOwnerVersion !== version
@@ -160,7 +161,7 @@ export interface PublishParams {
   /** Whether the managed Candidate lineage still matches the current reviewable subject. */
   candidateCurrent: boolean;
   /** Durable pre-publication boundary reduced from review evidence. */
-  boundary: PublishedIntegrationBoundaryLocus;
+  boundary: ReviewIntegrationBoundary;
   /** Re-read Candidate authority after reconcile has applied every current-WU write. */
   refreshCandidateAuthorization(): Promise<{
     candidateId: string;
@@ -175,7 +176,7 @@ export interface PublishParams {
   /** Prepare the native publication claim for the lifecycle transition's atomic batch. */
   preparePublicationClaim?(boundary: IntegrationBoundaryLocusV2): Promise<Mutation>;
   /** Version-check and persist the exact publication claim before lifecycle mutation begins. */
-  claimPublicationBoundary(boundary: PublishedIntegrationBoundaryLocus): Promise<void>;
+  claimPublicationBoundary(boundary: ReviewIntegrationBoundary): Promise<void>;
   /** Explicit authority to retain advisory-only reconcile findings while entering review. */
   allowAdvisories?: boolean;
 }
@@ -219,13 +220,13 @@ const PUBLISH_RESUME_REMEDY = (name: string): SpineRemedy => spineRemedy(
 /** The outcome of a `publish` attempt, including reconcile stops before phase mutation. */
 export type PublishResult =
   | { status: "rejected"; reason: string; remedy: SpineRemedy; refusal?: StoreRefusal }
-  | { status: "unchanged"; boundary: PublishedIntegrationBoundaryLocus }
+  | { status: "unchanged"; boundary: ReviewIntegrationBoundary }
   | {
       status: "published";
       outcome: TransitionOutcome;
       metaPath: string;
       reconcile: Extract<CurrentWuReconcileResult, { status: "clean" | "pending" | "applied" }>;
-      boundary: PublishedIntegrationBoundaryLocus;
+      boundary: ReviewIntegrationBoundary;
     }
   | {
       status: "reconcile-pending";

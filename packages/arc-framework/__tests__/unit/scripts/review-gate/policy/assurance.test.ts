@@ -56,12 +56,12 @@ describe("work-unit review assurance", () => {
   it("composes activity and class with semantic overlay absence", () => {
     const result = resolveWorkUnitReviewAssurance(
       { workClass: "Heavy", reviewRubric: null },
-      activity({ selfReview: false, frontlineReview: true }),
+      activity({ selfReview: false }),
       { resolveReviewRubricBinding: () => { throw new Error("must not resolve absence"); } },
     );
 
     expect(result).toEqual({
-      activity: { selfReview: false, frontlineReview: true },
+      activity: { selfReview: false },
       assurance: { workContext: "work-unit", workClass: "Heavy" },
       reviewRubric: { state: "absent" },
     });
@@ -70,12 +70,12 @@ describe("work-unit review assurance", () => {
   it("distinguishes resolved and unavailable declared overlays", () => {
     const resolved = resolveWorkUnitReviewAssurance(
       { workClass: "Novel", reviewRubric: "security-audit" },
-      activity({ selfReview: true, frontlineReview: true }),
+      activity({ selfReview: true }),
       rubrics(true),
     );
     const unavailable = resolveWorkUnitReviewAssurance(
       { workClass: "Novel", reviewRubric: "security-audit" },
-      activity({ selfReview: true, frontlineReview: true }),
+      activity({ selfReview: true }),
       rubrics(false),
     );
 
@@ -94,7 +94,7 @@ describe("work-unit review assurance", () => {
   it("treats availability failure as an unavailable declared overlay", () => {
     const result = resolveWorkUnitReviewAssurance(
       { workClass: "Light", reviewRubric: "security-audit" },
-      activity({ selfReview: true, frontlineReview: true }),
+      activity({ selfReview: true }),
       { resolveReviewRubricBinding: () => { throw new Error("registry unavailable"); } },
     );
 
@@ -112,7 +112,7 @@ describe("work-unit review assurance", () => {
   ])("refuses malformed WU assurance metadata", (meta) => {
     expect(() => resolveWorkUnitReviewAssurance(
       meta as unknown as Parameters<typeof resolveWorkUnitReviewAssurance>[0],
-      activity({ selfReview: true, frontlineReview: true }),
+      activity({ selfReview: true }),
       rubrics(true),
     )).toThrow();
   });
@@ -122,7 +122,6 @@ describe("work-unit review assurance", () => {
       { workClass: "Heavy", reviewRubric: null },
       methodFiles({
         "code-review-author": method("code-review-author", false),
-        "code-review-frontline": method("code-review-frontline", true),
       }),
       rubrics(true),
     );
@@ -130,7 +129,7 @@ describe("work-unit review assurance", () => {
     expect(result).toMatchObject({
       status: "resolved",
       assurance: {
-        activity: { selfReview: false, frontlineReview: true },
+        activity: { selfReview: false },
         assurance: { workContext: "work-unit", workClass: "Heavy" },
         reviewRubric: { state: "absent" },
       },
@@ -149,7 +148,6 @@ describe("work-unit review assurance", () => {
 
     expect(result.assurance.activity).toEqual({
       selfReview: true,
-      frontlineReview: false,
     });
   });
 
@@ -158,18 +156,15 @@ describe("work-unit review assurance", () => {
       { workClass: "Novel", reviewRubric: null },
       methodFiles({
         "code-review-author": "not frontmatter",
-        "code-review-frontline": method("code-review-frontline", "enabled"),
       }),
       rubrics(true),
     );
 
     expect(result.assurance.activity).toEqual({
       selfReview: true,
-      frontlineReview: false,
     });
     expect(result.diagnostics).toEqual(expect.arrayContaining([
       expect.stringContaining("code-review-author"),
-      expect.stringContaining("code-review-frontline"),
     ]));
   });
 
@@ -236,7 +231,6 @@ describe("work-unit review assurance", () => {
     expect(result.assurance.reviewRubric.state).toBe("unavailable");
     expect(result.diagnostics).toEqual(expect.arrayContaining([
       expect.stringContaining("rubric.security-audit."),
-      expect.stringContaining("method.code-review-frontline.missing"),
       expect.stringContaining("method.code-review-author.missing"),
     ]));
   });

@@ -1,4 +1,4 @@
-/** Closed terminal preview reports without backend placement or checkout implementation details. */
+/** closed terminal preview reports without backend placement or checkout implementation details */
 import { z } from "zod";
 import { CanonicalDigestSchema } from "../kernel/index.js";
 import { RecordReferenceSchema } from "../store/identity.js";
@@ -12,27 +12,27 @@ import type { DecomposeRetirementPlan } from "./retirement-plan.js";
 import type { DecomposeExtractionPlan } from "./extraction.js";
 import type { CutMap } from "./cut-map-schema.js";
 
-/** A source unit the cut drops, located and with the reason its stored map records, shown beside what the cut transfers. */
+/** a source unit the cut drops, located and with the reason its stored map records, shown beside what the cut transfers */
 const DecomposeDropSchema = z.strictObject({ sourceId: CanonicalDigestSchema, sourceLocator: CutLocatorSchema, reason: z.string().min(1) });
 
-/** A complete retirement write preview and the authority required to apply it. */
+/** a complete retirement write preview and the authority required to apply it */
 export const DecomposeRetirementPreviewSchema = z.strictObject({ kind: z.literal("preview"), mode: z.literal("retirement-finish"),
   origin: CutMapMachineSchema.shape.origin, applyAuthority: CanonicalDigestSchema, lineage: LineageRecordSchema,
   removals: z.array(RecordReferenceSchema), drops: z.array(DecomposeDropSchema), writes: z.array(MutationSchema),
 });
-/** Distribution approval packet for a prepared retirement. */
+/** distribution approval packet for a prepared retirement */
 export type DecomposeRetirementPreview = z.infer<typeof DecomposeRetirementPreviewSchema>;
 
-/** Exact surviving-origin bytes and mutations shown for distribution approval. */
+/** exact surviving-origin bytes and mutations shown for distribution approval */
 export const DecomposeExtractionPreviewSchema = z.strictObject({ kind: z.literal("preview"), mode: z.literal("extraction-finish"),
   origin: CutMapMachineSchema.shape.origin, applyAuthority: CanonicalDigestSchema,
   artifacts: z.array(z.strictObject({ basename: CutBasenameSchema, reference: RecordReferenceSchema, retainedContent: z.string().nullable() })),
   drops: z.array(DecomposeDropSchema), writes: z.array(MutationSchema),
 });
-/** Distribution approval packet for a prepared extraction. */
+/** distribution approval packet for a prepared extraction */
 export type DecomposeExtractionPreview = z.infer<typeof DecomposeExtractionPreviewSchema>;
 
-/** Report the exact retained content and only the prepared extraction writes. */
+/** report the exact retained content and only the prepared extraction writes */
 export function reportDecomposeExtractionPreview(plan: DecomposeExtractionPlan): DecomposeExtractionPreview {
   const mode = "extraction-finish", origin = plan.input.map.machine.origin;
   return DecomposeExtractionPreviewSchema.parse({ kind: "preview", mode, origin,
@@ -42,7 +42,7 @@ export function reportDecomposeExtractionPreview(plan: DecomposeExtractionPlan):
   });
 }
 
-/** Describe the exact terminal mutations, including the primary removal supplied by the executor. */
+/** describe the exact terminal mutations, including the primary removal supplied by the executor */
 export function reportDecomposeRetirementPreview(plan: DecomposeRetirementPlan): DecomposeRetirementPreview {
   const mode = "retirement-finish", origin = plan.input.map.machine.origin;
   return DecomposeRetirementPreviewSchema.parse({ kind: "preview", mode, origin,
@@ -53,7 +53,7 @@ export function reportDecomposeRetirementPreview(plan: DecomposeRetirementPlan):
   });
 }
 
-/** Read drops from the stored map the preview's authority observes, so approval shows what that authority applies. */
+/** read drops from the stored map the preview's authority observes, so approval shows what that authority applies */
 function droppedSources(map: CutMap): z.infer<typeof DecomposeDropSchema>[] {
   const locators = new Map(map.machine.sourceUnits.map(unit => [unit.sourceId, unit.sourceLocator]));
   return map.authoring.sourceAllocations.flatMap(({ sourceId, disposition }) => {
@@ -64,20 +64,20 @@ function droppedSources(map: CutMap): z.infer<typeof DecomposeDropSchema>[] {
   });
 }
 
-/** Successful terminal persistence, with independently retryable physical cleanup when needed. */
+/** successful terminal persistence, with independently retryable physical cleanup when needed */
 export const DecomposeFinishAppliedSchema = z.strictObject({ kind: z.literal("applied"),
   origin: CutMapMachineSchema.shape.origin, members: LineageRecordSchema.shape.successors, notices: z.array(z.string()),
   continuation: z.strictObject({ kind: z.literal("git-step"), step: z.string(), reason: z.string(), argv: z.array(z.string()).min(1) }).optional(),
 });
-/** Terminal evidence that a cut has already landed, without applying any writes. */
+/** terminal evidence that a cut has already landed, without applying any writes */
 export const DecomposeLandedCutSchema = z.strictObject({ kind: z.literal("landed"), mode: z.enum(["retirement-finish", "extraction-finish"]),
   origin: CutMapMachineSchema.shape.origin.partial({ uid: true }), members: LineageRecordSchema.shape.successors,
 });
-/** A landed cut's origin and recorded successor identities. */
+/** a landed cut's origin and recorded successor identities */
 export type DecomposeLandedCut = z.infer<typeof DecomposeLandedCutSchema>;
 
-/** Closed finish report for preview, successful application, or an already landed cut. */
+/** closed finish report for preview, successful application, or an already landed cut */
 export const DecomposeFinishReportSchema = z.union([DecomposeRetirementPreviewSchema, DecomposeExtractionPreviewSchema,
   DecomposeFinishAppliedSchema, DecomposeLandedCutSchema]);
-/** Structured finish result without internal preparation or executor objects. */
+/** structured finish result without internal preparation or executor objects */
 export type DecomposeFinishReport = z.infer<typeof DecomposeFinishReportSchema>;

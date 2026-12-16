@@ -1,4 +1,4 @@
-/** Detect staged Markdown gate paths whose worktree bytes no longer match the index. */
+/** detect staged Markdown gate paths whose worktree bytes no longer match the index */
 
 import type { GitExec } from "../git/index.js";
 import { validateManagedPath, type ManagedPath } from "../kernel/index.js";
@@ -7,13 +7,13 @@ import {
   isMarkdownGateTriggerPath,
 } from "./staged-gate.js";
 
-/** Dependencies for staged-vs-worktree Markdown drift detection. */
+/** dependencies for staged-vs-worktree Markdown drift detection */
 export interface FindStagedMarkdownWorktreeDriftOptions {
   readonly root: string;
   readonly exec: GitExec;
 }
 
-/** Paths with unstaged worktree edits relative to the index (NUL-safe). */
+/** paths with unstaged worktree edits relative to the index (NUL-safe) */
 export async function enumerateWorktreeIndexDriftPaths(
   root: string,
   exec: GitExec,
@@ -27,9 +27,9 @@ export async function enumerateWorktreeIndexDriftPaths(
 }
 
 /**
- * Return staged Markdown-gate paths that also differ in the worktree.
+ * return staged Markdown-gate paths that also differ in the worktree.
  *
- * That is the false-green trap: `lint:md` reads worktree bytes while pre-commit
+ * that is the false-green trap: `lint:md` reads worktree bytes while pre-commit
  * certifies the index via `lint:md:staged`.
  */
 export async function findStagedMarkdownWorktreeDrift(
@@ -43,7 +43,7 @@ export async function findStagedMarkdownWorktreeDrift(
   return staged.filter((path) => driftedSet.has(path) && isMarkdownGateTriggerPath(path));
 }
 
-/** Stable operator-facing message for staged Markdown worktree/index drift. */
+/** stable operator-facing message for staged Markdown worktree/index drift */
 export function formatStagedMarkdownWorktreeDriftMessage(paths: readonly string[]): string {
   const listed = paths.map((path) => `  - ${path}`).join("\n");
   return [

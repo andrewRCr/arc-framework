@@ -193,7 +193,7 @@ it.each([false, true])("public post-fix re-entry omits the consumed complete-pas
     return listing.records.filter(({ value }) => value.choice.kind === "extra-pass");
   };
   const before = await grants();
-  const result = await h.prepublish({ frontline: { invocation: { mode: "skip" } }, standard: { ceilingOverride: h.spent } });
+  const result = await h.prepublish({ standard: { ceilingOverride: h.spent } });
   expect(result, JSON.stringify(result)).toMatchObject({ locus: "candidate-review-pending", policy: { state: "ready", nextAction: "local-prepare",
     payload: { pass: 3, ceilingOverrideApplied: false } } });
   expect(await grants()).toEqual(before);
@@ -220,7 +220,7 @@ it.each([false, true].flatMap(native => (["whole-target", "chunked"] as const).m
   let judgment: ReviewLaneJudgment = { scopeMode: toScope,
     additionalPassAuthorization: { precedingProducerId: predecessor.producerId, headSha: predecessor.target.headSha,
       completedPasses: 3, nextPass: 4 } };
-  const lanes = () => ({ frontline: { invocation: { mode: "skip" } }, standard: judgment });
+  const lanes = () => ({ standard: judgment });
   const result = await h.prepublish(lanes());
   expect(result, JSON.stringify(result)).toMatchObject({ locus: "candidate-review-pending", policy: { state: "ready", nextAction: "local-prepare",
     payload: { pass: 4, scope: toScope, sourceId: "delegated-agent", ceilingOverrideApplied: true } } });
@@ -253,7 +253,7 @@ it.each([false, true].flatMap(native => (["whole-target", "chunked"] as const).m
     expect(refused).toMatchObject({ error: { code: "invalid-input" } });
     expect(refused.error.message).toContain("matching live decision reference");
   }
-  const settled = await h.prepublish({ frontline: { invocation: { mode: "skip" } } });
+  const settled = await h.prepublish({});
   expect(["candidate-convergence-verification-pending", "candidate-publish-ready"]).toContain(settled.locus);
 }, 45_000);
 
@@ -278,7 +278,7 @@ it.each([false, true])("public additional pass admits the complete successor of 
     headSha: predecessor.target.headSha, lineage: predecessor.admission.lineage, attemptId: predecessor.producerId,
     dispositionSetId: deferred.currentDispositionSetId, producedHeadSha: predecessor.target.headSha,
     now: "2026-10-27T12:04:00Z" });
-  const lanes = (standard: ReviewLaneJudgment) => ({ frontline: { invocation: { mode: "skip" } }, standard });
+  const lanes = (standard: ReviewLaneJudgment) => ({ standard });
   let judgment: ReviewLaneJudgment = { scopeMode: "whole-target", additionalPassAuthorization: {
     precedingProducerId: predecessor.producerId, headSha: predecessor.target.headSha, completedPasses: 3, nextPass: 4 } };
   const result = await h.prepublish(lanes(judgment));

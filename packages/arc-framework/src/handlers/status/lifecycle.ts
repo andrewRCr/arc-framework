@@ -1,4 +1,5 @@
 /** Subject-keyed lifecycle queries and their operational boundary rendering. */
+import type { ReviewIntegrationBoundary } from "../../lib/store/kinds/review/integration-boundary/schema.js";
 import { ownerHolderRequest } from "../../lib/work-unit/locus-ports.js";
 
 import { pullStoreStatus, readStoreStatusLocus, type StoreLifecycleStatusPorts } from "./store-locus.js";
@@ -31,7 +32,6 @@ import { resolveLifecycleSubject } from "../../lib/store/lifecycle-subject.js";
 import type { SlugStateQuery } from "../../lib/work-unit/lifecycle-query.js";
 import {
   parseIntegrationBoundaryLocus,
-  type PublishedIntegrationBoundaryLocus,
 } from "../../scripts/review-gate/policy/integration-boundary-locus.js";
 import { readIdentityPointers } from "../identity-pointers.js";
 import { StoreRefusalError } from "../../lib/store/refusal-error.js";
@@ -126,7 +126,7 @@ function formatSlugStateQuery(
   query: SlugStateQuery,
   enrichment: {
     purpose?: string | null;
-    integrationBoundary?: PublishedIntegrationBoundaryLocus | null;
+    integrationBoundary?: ReviewIntegrationBoundary | null;
     derivedPosition?: DerivedSlugPosition | null;
     scopeWindow?: ScopeWindowFact;
     worktreePath?: string;
@@ -186,7 +186,7 @@ async function resolveSlugOperationalBoundary(options: {
   worktreePath: string | undefined;
   exec: GitExec;
 }): Promise<{
-  integrationBoundary: PublishedIntegrationBoundaryLocus | null;
+  integrationBoundary: ReviewIntegrationBoundary | null;
   warnings: string[];
 }> {
   if (options.state !== "active" && options.state !== "integrating") {
@@ -273,7 +273,7 @@ async function handleStoreLifecycleStatus(store: Store, slug: string, opts: Stat
 type StatusQueryRefusal = { code: string; condition: string; remedy: Remedy };
 
 async function readStoreStatusBoundary(input: { store: Store; cwd: string; record: Awaited<ReturnType<typeof readWorkUnit>>;
-  fields?: ParsedMetaRecord }): Promise<{ boundary: PublishedIntegrationBoundaryLocus | null } | { refusal: StatusQueryRefusal }> {
+  fields?: ParsedMetaRecord }): Promise<{ boundary: ReviewIntegrationBoundary | null } | { refusal: StatusQueryRefusal }> {
   if (input.record.status !== "ok" || (input.fields?.state !== "Active" && input.fields?.state !== "Integrating")) return { boundary: null };
   const { owner } = input.record.result.reference;
   try { return { boundary: await readSubmissionBoundary(input.cwd, owner.name, { store: input.store, owner }) }; }

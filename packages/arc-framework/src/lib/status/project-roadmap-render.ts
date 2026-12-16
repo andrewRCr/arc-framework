@@ -1,7 +1,7 @@
 /**
- * Shared renderer for the tracked project readiness file.
+ * shared renderer for the tracked project readiness file.
  *
- * This is the local-ref counterpart to the live `arc status --project` path:
+ * this is the local-ref counterpart to the live `arc status --project` path:
  * lifecycle ceremonies regenerate the tracked ROADMAP from the tree plus local
  * refs so the commit captures a reproducible project-status snapshot.
  *
@@ -20,21 +20,21 @@ import {
   type ProjectReadinessViewResult,
 } from "./project-view.js";
 
-/** Inputs for rendering the tracked project readiness view. */
+/** inputs for rendering the tracked project readiness view */
 export interface RenderTrackedProjectReadinessViewOptions {
-  /** Repository root containing `.arc/`. */
+  /** repository root containing `.arc/` */
   cwd: string;
-  /** Git executor used for local-ref derivation and the render stamp. */
+  /** Git executor used for local-ref derivation and the render stamp */
   exec: GitExec;
-  /** Filesystem seam for tree-backed records and lifecycle classification. */
+  /** filesystem seam for tree-backed records and lifecycle classification */
   fs: LifecycleIndexFs;
-  /** Resolved base branch for the in-flight oracle. */
+  /** resolved base branch for the in-flight oracle */
   baseBranch?: string;
-  /** Checked-out branch whose transition-mutated tree record is prospective truth. */
+  /** checked-out branch whose transition-mutated tree record is prospective truth */
   currentBranch?: string | null;
 }
 
-/** Render the tracked ROADMAP view and its separate advisories from tree files plus local refs. */
+/** render the tracked ROADMAP view and its separate advisories from tree files plus local refs */
 export async function renderTrackedProjectReadinessViewResult(
   options: RenderTrackedProjectReadinessViewOptions,
 ): Promise<ProjectReadinessViewResult> {
@@ -67,7 +67,7 @@ export async function renderTrackedProjectReadinessViewResult(
   });
 }
 
-/** Render only the tracked ROADMAP body from tree files plus local refs. */
+/** render only the tracked ROADMAP body from tree files plus local refs */
 export async function renderTrackedProjectReadinessView(
   options: RenderTrackedProjectReadinessViewOptions,
 ): Promise<string> {

@@ -1,16 +1,16 @@
-/** Load and validate the package install claims and inspect init template tokens. */
+/** load and validate the package install claims and inspect init template tokens */
 
 import type { InstallResolution } from "./claims-resolution.js";
 import { InstallClaimsTableSchema, type InstallClaimsTable } from "./claims-schema.js";
 import { UserFacingError } from "../errors.js";
 
 /**
- * Load and parse the init recipe JSON file.
+ * load and parse the init recipe JSON file.
  *
- * Wraps file read and JSON parse in error handling that produces
+ * wraps file read and JSON parse in error handling that produces
  * user-friendly error messages instead of raw ENOENT or SyntaxError.
  *
- * @param recipePath - Absolute path to the recipe JSON file
+ * @param recipePath - absolute path to the recipe JSON file
  * @throws UserFacingError with code 'RECIPE_INVALID' if file is missing or malformed
  */
 export async function loadRecipeFile(
@@ -54,7 +54,7 @@ export async function loadRecipeFile(
   return parsed.data;
 }
 
-/** Refuse an install whose package contains files with no uniquely deciding claim. */
+/** refuse an install whose package contains files with no uniquely deciding claim */
 export function refuseAmbiguousInstallClaims(ambiguous: InstallResolution["ambiguous"]): void {
   if (ambiguous.length === 0) return;
   throw new UserFacingError({
@@ -67,12 +67,12 @@ export function refuseAmbiguousInstallClaims(ambiguous: InstallResolution["ambig
 }
 
 /**
- * Extract the set of init-time token names declared by recipe prompts
- * and computed tokens. Used as an allowlist to distinguish init tokens
+ * extract the set of init-time token names declared by recipe prompts
+ * and computed tokens. used as an allowlist to distinguish init tokens
  * from guide-text placeholders.
  *
- * @param prompts - Recipe prompt definitions
- * @param computedTokens - Token names computed at init time (not from prompts)
+ * @param prompts - recipe prompt definitions
+ * @param computedTokens - token names computed at init time (not from prompts)
  * @returns Set of token names that should be substituted at init time
  */
 export function getInitTokenNames(
@@ -94,10 +94,10 @@ export function getInitTokenNames(
 }
 
 /**
- * Check rendered content for residual init tokens that should have been substituted.
- * Guide-text placeholders (not in the allowlist) are expected and ignored.
+ * check rendered content for residual init tokens that should have been substituted.
+ * guide-text placeholders (not in the allowlist) are expected and ignored.
  *
- * @param content - Rendered content to check
+ * @param content - rendered content to check
  * @param initTokens - Set of token names that should have been substituted
  * @returns Array of unsubstituted init token names found in the content
  */

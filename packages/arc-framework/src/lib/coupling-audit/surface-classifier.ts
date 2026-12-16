@@ -1,5 +1,5 @@
 /**
- * Exhaustive ordered path classifier for the coupling-audit corpus.
+ * exhaustive ordered path classifier for the coupling-audit corpus
  *
  * @module
  */
@@ -39,7 +39,7 @@ const ROOT_CONFIG = new Set([
 const CONFIG_EXTENSIONS = [".json", ".jsonc", ".toml", ".yaml", ".yml"] as const;
 
 /**
- * Ordered rules implement the closed taxonomy. Earlier families own overlaps,
+ * ordered rules implement the closed taxonomy. earlier families own overlaps,
  * such as workflow templates and test fixtures.
  */
 const SURFACE_RULES: readonly SurfaceRule[] = [
@@ -107,11 +107,11 @@ const SURFACE_RULES: readonly SurfaceRule[] = [
 ];
 
 /**
- * Classify one normalized corpus path into exactly one surface family.
+ * classify one normalized corpus path into exactly one surface family
  *
- * @param inputPath - Repository-relative path using either platform separator.
- * @returns The closed surface kind selected by ordered precedence.
- * @throws When no recognized family owns the path.
+ * @param inputPath - repository-relative path using either platform separator
+ * @returns the closed surface kind selected by ordered precedence
+ * @throws when no recognized family owns the path
  */
 export function classifySurface(inputPath: string): SurfaceKind {
   const path = inputPath.replaceAll("\\", "/");

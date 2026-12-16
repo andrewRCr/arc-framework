@@ -11,12 +11,17 @@ export interface ParsedListEntry extends ListEntry {
 }
 /** Full lossless document plus its interpreted entry rows. */
 export interface ParsedEntryList extends SplitEntryList { entries: readonly ParsedListEntry[] }
-type ParseResult = { success: true; data: ParsedEntryList } | { success: false; error: string };
+/** one entry the kind's grammar refuses, kept in place and named for its reader */
+export interface MalformedListEntry { section: string; id?: string; title: string; reason: string; bytes: string }
+/** a document whose refused entries are set aside; every part, refused entries included, stays in place */
+export interface ReadableEntryList extends ParsedEntryList { malformed: readonly MalformedListEntry[] }
+type ParseResult = { success: true; data: ParsedEntryList } | { success: false; error: string; readable?: ReadableEntryList };
 
-/** Parse a kind's document; malformed memory headers are rejected before splitting.
- * @param content - Entire document.
- * @param kind - Owning kind.
- * @returns Lossless parts and decoded rows, or a diagnostic.
+/** parse a kind's document; malformed memory headers are rejected before splitting
+ * @param content - entire document
+ * @param kind - owning kind
+ * @returns lossless parts and decoded rows, or a diagnostic; when only some entries are refused, the diagnostic names
+ * each and carries the rest as `readable`
  */
 export function parseEntryList(content: string, kind: EntryKind): ParseResult {
   const config = ENTRY_CONFIGS[kind];
@@ -24,13 +29,37 @@ export function parseEntryList(content: string, kind: EntryKind): ParseResult {
   if (headerError !== undefined) return { success: false, error: headerError };
   const split = splitEntryList(content, config);
   const entries: ParsedListEntry[] = [];
+  const malformed: MalformedListEntry[] = [];
   for (const part of split.parts) {
     if (part.kind !== "entry") continue;
     const parsed = parseEntry(part, kind);
-    if (typeof parsed === "string") return { success: false, error: parsed };
-    entries.push(parsed);
+    if (typeof parsed === "string") malformed.push(malformedEntry(part, kind, parsed));
+    else entries.push(parsed);
   }
-  return { success: true, data: { ...split, entries } };
+  if (malformed.length === 0) return { success: true, data: { ...split, entries } };
+  const error = malformed.map(entry => `${describeMalformedEntry(entry)}: ${entry.reason}`).join("; ");
+  const repeated = repeatedIdentity(split.parts);
+  if (repeated !== undefined) return { success: false, error: `${error}; Duplicate entry identity ${repeated}.` };
+  return { success: false, error, readable: { ...split, entries, malformed } };
+}
+/** how to repair a list whose only defects are named entries */
+export const MALFORMED_ENTRY_REMEDY = "Correct each named entry in the projected list and run arc save, then retry.";
+/** read a kind's document, setting aside the entries its grammar refuses; whole-document defects still fail
+ * @param content - entire document
+ * @param kind - owning kind
+ * @returns the readable entries with the refused ones named, or the whole-document diagnostic
+ */
+export function readEntryList(content: string, kind: EntryKind): { success: true; data: ReadableEntryList } | { success: false; error: string } {
+  const parsed = parseEntryList(content, kind);
+  if (parsed.success) return { success: true, data: { ...parsed.data, malformed: [] } };
+  return parsed.readable === undefined ? { success: false, error: parsed.error } : { success: true, data: parsed.readable };
+}
+/** name a refused entry by its identity, or by its title when the identity is unreadable
+ * @param entry - refused entry
+ * @returns a short label naming the entry and its section
+ */
+export function describeMalformedEntry(entry: Pick<MalformedListEntry, "id" | "title" | "section">): string {
+  return `Entry ${entry.id ?? `"${entry.title}"`} (${entry.section})`;
 }
 /** Round-trip a parsed document without dropping unrecognized descriptors or outside bytes.
  * @param document - Lossless production parser result.
@@ -38,11 +67,34 @@ export function parseEntryList(content: string, kind: EntryKind): ParseResult {
  */
 export function writeEntryList(document: ParsedEntryList): string { return rejoinEntryList(document); }
 
+// a set-aside entry no longer passes the readers' uniqueness checks, so a repeat it shares must refuse the whole list
+function repeatedIdentity(parts: SplitEntryList["parts"]): string | undefined {
+  const seen = new Set<string>();
+  for (const part of parts) {
+    if (part.kind !== "entry" || part.id === undefined) continue;
+    if (seen.has(part.id)) return part.id;
+    seen.add(part.id);
+  }
+  return undefined;
+}
+
+function malformedEntry(part: ListEntry, kind: EntryKind, reason: string): MalformedListEntry {
+  const visible = maskComments(part.bytes);
+  const heading = visible.split("\n")[0] ?? "";
+  const title = entryTitle(visible, kind) ?? heading.replace(/^###\s*/u, "").trim();
+  return { section: part.section, ...(part.id === undefined ? {} : { id: part.id }), title, reason, bytes: part.bytes };
+}
+
+function entryTitle(visible: string, kind: EntryKind): string | null {
+  const heading = visible.split("\n")[0] ?? "";
+  return ENTRY_CONFIGS[kind].shape === "heading" ? completeHeadingTitle(heading) : completeFieldHeaderTitle(visible);
+}
+
 function parseEntry(part: ListEntry, kind: EntryKind): ParsedListEntry | string {
   const config = ENTRY_CONFIGS[kind];
   const visible = maskComments(part.bytes);
   const heading = visible.split("\n")[0] ?? "";
-  const title = config.shape === "heading" ? completeHeadingTitle(heading) : completeFieldHeaderTitle(visible);
+  const title = entryTitle(visible, kind);
   // Project captures historically admit any H3 heading; personal captures retain their bold-title contract.
   if (title === null && kind === "personal/inbox") return `${part.section} entry missing bold title: ${heading} — a personal entry's heading is ### \`[ ]\` **<title>**.`;
   const fields: Record<string, string> = {};

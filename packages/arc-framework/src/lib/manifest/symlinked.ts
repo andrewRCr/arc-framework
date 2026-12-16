@@ -1,9 +1,9 @@
 /**
- * Symbolic links on the paths an install writes — refused so no install write lands outside the repository.
+ * symbolic links on the paths an install writes — refused so no install write lands outside the repository.
  *
- * `arc init`, `arc update`, and `arc init --reconfigure` write ARC's files under `.arc/`. A write follows a symbolic
+ * `arc init`, `arc update`, and `arc init --reconfigure` write ARC's files under `.arc/`. a write follows a symbolic
  * link at its own path or at any directory above it, so a linked `.arc/`, or a linked directory or file under it, would
- * send the write wherever the link points. ARC does not support either layout. Only components below the repository
+ * send the write wherever the link points. ARC does not support either layout. only components below the repository
  * root are read: the root, and the directories holding it, are the project's own arrangement.
  *
  * @module
@@ -14,10 +14,10 @@ import { isAbsolute, relative, resolve, sep } from "node:path";
 
 import { UserFacingError } from "../errors.js";
 
-/** What a path component holds, read without following a link there. */
+/** what a path component holds, read without following a link there */
 type Component = "link" | "absent" | "present";
 
-/** Read one component without following it; a missing entry, or a file where a directory belongs, is absent. */
+/** read one component without following it; a missing entry, or a file where a directory belongs, is absent */
 async function readComponent(path: string, stat: (path: string) => Promise<{ isSymbolicLink(): boolean }>): Promise<Component> {
   try {
     return (await stat(path)).isSymbolicLink() ? "link" : "present";
@@ -28,7 +28,7 @@ async function readComponent(path: string, stat: (path: string) => Promise<{ isS
   }
 }
 
-/** The path's components below the repository root, outermost first and `/`-separated; none for a path outside it. */
+/** the path's components below the repository root, outermost first and `/`-separated; none for a path outside it */
 function componentsBelow(root: string, path: string): string[] {
   const rel = relative(root, resolve(root, path));
   if (rel === "" || rel === ".." || rel.startsWith(`..${sep}`) || isAbsolute(rel)) return [];
@@ -37,12 +37,12 @@ function componentsBelow(root: string, path: string): string[] {
 }
 
 /**
- * Find the symbolic links an install's writes would follow: at a written path, or at a directory above it, below the
- * repository root.
+ * find the symbolic links an install's writes would follow: at a written path, or at a directory above it, below the
+ * repository root
  *
- * @param root - Repository root
- * @param paths - Paths the install writes, absolute or relative to `root`
- * @returns Each linked component once, repository-relative and `/`-separated, in the order the writes reach it
+ * @param root - repository root
+ * @param paths - paths the install writes, absolute or relative to `root`
+ * @returns each linked component once, repository-relative and `/`-separated, in the order the writes reach it
  */
 export async function findSymlinkedWritePaths(
   root: string, paths: readonly string[], stat: (path: string) => Promise<{ isSymbolicLink(): boolean }> = lstat,
@@ -64,11 +64,11 @@ export async function findSymlinkedWritePaths(
 }
 
 /**
- * Build the refusal for an install that would write through a symbolic link.
+ * build the refusal for an install that would write through a symbolic link
  *
- * @param paths - Repository-relative paths that are symbolic links
- * @param command - The refusing command
- * @returns The user-facing refusal, naming each link and the remedy
+ * @param paths - repository-relative paths that are symbolic links
+ * @param command - the refusing command
+ * @returns the user-facing refusal, naming each link and the remedy
  */
 export function symlinkedWritePathsError(
   paths: readonly string[],

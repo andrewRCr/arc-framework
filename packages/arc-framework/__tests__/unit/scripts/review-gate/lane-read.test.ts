@@ -1,3 +1,10 @@
+import { OwnerIdentitySchema } from "../../../../src/lib/store/identity.js";
+import { LaneProgressStateSchema } from "../../../../src/scripts/review-gate/core/operation-state-schema.js";
+import { ReviewOutcomeSchema } from "../../../../src/lib/store/kinds/review/outcome/schema.js";
+import { composeReviewDispositionRecord } from "../../../../src/lib/store/kinds/review/evidence/composed-record.js";
+import { frontlineLaneProgress } from "../../../fixtures/stored-frontline/operations.js";
+import { frontlineOutcome } from "../../../fixtures/review-outcome.js";
+import { reviewEvidenceFixture } from "../../../fixtures/review-evidence.js";
 /** Lane reads expose source-checked rejections without making review decisions. */
 import { expect, it } from "vitest";
 import { createLocalDeltaFixture } from "../../../fixtures/local-review-delta.js";
@@ -96,21 +103,24 @@ it("admits no look on a lane with no standard sources", async () => {
   expect(result.state === "ready" && result.payload.nextLooks).toEqual({ state: "disabled" });
 });
 
-it("returns frontline rejections beside standard rejections in the Candidate lineage", async () => {
+it("returns only standard rejections in the Candidate lineage", async () => {
   const fixture = await createLocalDeltaFixture("Light");
   const delta = await fixture.moveHead(); await fixture.conclude(delta, "findings");
   const standard = await fixture.resultReader.readResult(delta.operationId);
-  const { createFrontlineFixture } = await import("../../../fixtures/frontline-review.js");
-  const frontline = createFrontlineFixture(delta.target, { lineage: delta.lineage, findings: [{
-    findingId: "frontline-finding", sourceOrdinal: 1, severity: "major", locus: "src/frontline.ts:3", evidenceUrlOrId: "source://frontline" }] });
-  const producer = await frontline.reader.readResult(frontline.run.operationId);
-  const result = await projectReviewLaneRead({ lineage: delta.lineage, progress: [frontline.lane, fixture.laneProgress()!],
-    dispositions: [approvedRecord(producer, [{ sourceVerification: "not-supported", verifiedSeverity: null, disposition: "reject" }]),
+  const saved = frontlineLaneProgress.expected;
+  const frontline = LaneProgressStateSchema.parse(saved);
+  const outcome = ReviewOutcomeSchema.parse(frontlineOutcome({ findings: [{
+    findingId: "frontline-finding", sourceOrdinal: 1, severity: "major", locus: "src/legacy.ts:3", evidenceUrlOrId: "source://legacy",
+  }] }));
+  const approval = composeReviewDispositionRecord(outcome, [reviewEvidenceFixture(outcome, "reject")], OwnerIdentitySchema.parse({ type: "work-item", name: "example", uid: "123e4567-e89b-42d3-a456-426614174099" }));
+  const progress = { ...frontline, lineage: delta.lineage,
+    attempts: frontline.attempts.map(attempt => ({ ...attempt, attemptId: outcome.attemptId })) };
+  const result = await projectReviewLaneRead({ lineage: delta.lineage, progress: [progress, fixture.laneProgress()!],
+    dispositions: [approval,
       approvedRecord(standard, [{ sourceVerification: "verified", verifiedSeverity: "minor", disposition: "reject" }])],
     nextPassContext: { completePasses: 1, convergence: "pending", responseDue: true, incremental: null }, target: delta.target, sources: ["delegated-agent"], ceiling: 4,
     exec: async () => { throw new Error("Git unavailable"); } });
   expect(result).toMatchObject({ state: "ready", payload: { rejections: [
-    { lane: "frontline", findingId: "frontline-finding", locus: "src/frontline.ts:3", sourceVerification: "not-supported" },
     { lane: "standard", findingId: "finding-1", sourceVerification: "verified" },
   ], facts: { completePasses: 1 } } });
 });

@@ -30,7 +30,7 @@ it("counts and reminds valid in-repository captures despite another malformed en
   if (!context.store) throw new Error("No selected Store");
   const offBranch = Object.create(context.store) as Store;
   Object.defineProperty(offBranch, "capabilities", { value: { ...context.store.capabilities, stateOffBranch: true } });
-  await expect(readUserInboxFromStore(offBranch, "alice")).rejects.toThrow("missing bold title");
+  expect(await readUserInboxFromStore(offBranch, "alice")).toBe(content);
   const repaired = content.replace("### Missing bold title", "### **Repaired capture**");
   await writeFile(path, repaired);
   expect(await context.readUserInbox("alice")).toBe(repaired);

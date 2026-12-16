@@ -5,7 +5,7 @@ import { expect, it } from "vitest";
 import { createReviewRepositoryHarness } from "../helpers/store/review-differential.js";
 import { ensureWorktreeMarkerIgnored, nodeWorktreeMarkerIgnoreFs, writeWorktreeMarker } from "../../src/lib/git/worktree-marker.js";
 import { TransientIdentityRecordSchema } from "../../src/lib/errand/identity-record.js";
-import { handleReviewLocalPrepare, handleReviewFrontlineResolve, handleReviewHostedAwait, handleReviewLaneRead, handleReviewStatus, handleReviewReduce, handleReviewResolve } from "../../src/handlers/review.js";
+import { handleReviewLocalPrepare, handleReviewHostedAwait, handleReviewLaneRead, handleReviewStatus, handleReviewReduce, handleReviewResolve } from "../../src/handlers/review.js";
 import { resolveReviewRouting } from "../../src/scripts/review-gate/policy/routing.js";
 import { projectStandardReviewObligation } from "../../src/scripts/review-gate/policy/standard-review-projection.js";
 
@@ -96,27 +96,27 @@ it("refuses local preparation without a project ID, carries its request, then pr
   } finally { process.chdir(originalCwd); await h.cleanup(); }
 }, 30_000);
 
-it("refuses frontline resolution without a project ID and resumes the selected invocation after repair", async () => {
+it("refuses standard resolution without a project ID and resumes the selected invocation after repair", async () => {
   const h = await fixture(), originalCwd = process.cwd();
-  const request = { schemaVersion: 1, target: { kind: "change-set", baseRef: "main", diffBaseSha: h.base, headSha: h.head },
-    changeSet: { schemaVersion: 1, changeSetState: "known", contentKind: "code-bearing", reviewRisk: "routine",
-      changeDeterminacy: "ordinary", ownership: "self", surfaceAuthority: "ordinary",
-      assurance: { workContext: "work-unit", workClass: "Light" }, activity: { selfReview: true, frontlineReview: false } },
-    invocation: { mode: "skip" } };
+  const target = { repository: "owner/repo", pullRequest: null, headSha: h.head };
+  const request = { schemaVersion: 1, target, lane: "standard", frontlineActive: false,
+    standardReview: projectStandardReviewObligation(resolveReviewRouting({}).decision), completedPasses: 0,
+    attempts: [], scopeSelection: { mode: "whole-target", target },
+    invocation: { mode: "force", sourceId: "delegated-agent" } };
   const invoke = async () => {
     const output: string[] = [];
-    await handleReviewFrontlineResolve("-", { resolveRoot: () => h.cwd, readText: async () => JSON.stringify(request),
+    await handleReviewResolve("-", { resolveRoot: () => h.cwd, readText: async () => JSON.stringify(request),
       write: text => { output.push(text); }, setExitCode: () => {} }, undefined, h.invocation);
     return JSON.parse(output.join(""));
   };
   try {
     process.chdir(h.cwd);
     expect(await invoke()).toMatchObject({ error: { code: "project-identity-unavailable" }, remedy: {
-      argv: ["arc", "review", "frontline", "resolve", "-"], stdin: request,
+      argv: ["arc", "review", "resolve", "-"], stdin: request,
     } });
     await h.reference.seedProject(projectId);
     const resolved = await invoke();
-    expect(resolved, JSON.stringify(resolved)).toMatchObject({ mode: "review-frontline-resolve", state: "skipped" });
+    expect(resolved, JSON.stringify(resolved)).toMatchObject({ mode: "review-resolve", state: "ready" });
   } finally { process.chdir(originalCwd); await h.cleanup(); }
 }, 30_000);
 

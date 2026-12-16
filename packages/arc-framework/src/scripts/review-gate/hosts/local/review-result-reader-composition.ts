@@ -5,7 +5,6 @@ import type { ForwardReviewReceiptIndex, ReviewResultReader } from "../../core/p
 import type { ReviewInvocationOptions } from "../../runtime/invocation.js";
 import { bindReviewFamilyPorts } from "../../runtime/family-ports.js";
 import { LocalApprovedDispositionRecordStore } from "./disposition-record-store.js";
-import { LocalFrontlineOutcomeStore } from "./frontline-outcome-store.js";
 import { resolveRepositoryIdentity } from "./git-common-state.js";
 import { LocalReviewOperationStateStore } from "./operation-state-store.js";
 import { LocalForwardReviewReceiptStore } from "./receipt-store.js";
@@ -18,7 +17,7 @@ import { RepositoryLocalReviewSourceStore } from "./source-store.js";
  * Compose the source-neutral result reader from the existing repository-common stores.
  *
  * @param publisher - Repository-common persistence boundary shared by every native store.
- * @returns One storage-neutral reader over local, frontline, and hosted producer evidence.
+ * @returns One storage-neutral reader over local and hosted producer evidence.
  */
 export function createRepositoryReviewResultReader(
   publisher: GitCommonStatePublisher,
@@ -71,7 +70,6 @@ function composeResultReader(publisher: GitCommonStatePublisher,
   return new LocalReviewResultReader({
     operationIndex: family.ports.inFlight,
     receiptIndex,
-    outcomeStore: new LocalFrontlineOutcomeStore(publisher),
     sourceStore: new RepositoryLocalReviewSourceStore(publisher),
   });
 }

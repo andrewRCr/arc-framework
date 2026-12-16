@@ -8,6 +8,12 @@ import { createTempRepoCore, removeGitBackedDir } from "../helpers/temp-repo.js"
 import { serializeTransientIdentityRecord, TransientIdentityRecordV3Schema } from "../../src/lib/errand/identity-record.js";
 import { useInRepoStoreForEach } from "../helpers/in-repo-store-override.js";
 
+import { frontlineLaneProgress } from "../fixtures/stored-frontline/operations.js";
+import { frontlineDispositionEvidence } from "../fixtures/stored-frontline/evidence.js";
+import { LaneProgressStateSchema } from "../../src/scripts/review-gate/core/operation-state-schema.js";
+import { ApprovedDispositionRecordSchema } from "../../src/scripts/review-gate/core/advisory-records.js";
+import { approveDispositionSet, createDispositionSet } from "../../src/scripts/review-gate/core/dispositions.js";
+
 // Every case seeds a committed owner and its review records through the repository's own stores.
 useInRepoStoreForEach();
 const roots: string[] = [];
@@ -202,7 +208,7 @@ it("refuses an unbound member head, then reads only that member after binding", 
   expect(await snapshot(join(fixture.cwd, ".git/arc"))).toEqual(before);
 });
 
-it("includes the validated superseded Candidate owners in rejection and ceiling facts", async () => {
+it("keeps only standard-lane rejection and ceiling facts across Candidate supersession", async () => {
   const fixture = await workUnitCheckout();
   const prior = { kind: "candidate" as const, candidateId: fixture.candidate.attestation.candidateId };
   await seedRejection(fixture, prior);
@@ -219,4 +225,49 @@ it("includes the validated superseded Candidate owners in rejection and ceiling 
   expect(result).toMatchObject({ state: "ready", payload: { lineage: { kind: "candidate", candidateId: successor.attestation.candidateId },
     rejections: [{ findingId: "finding-1", reason: "The source check established this disposition." }],
     facts: { completePasses: 1, ceiling: 4 } } });
+  const current = { kind: "candidate" as const, candidateId: successor.attestation.candidateId };
+  await seedHistoricalFrontlineRejection(fixture, prior, `sha256:${"1".repeat(64)}`);
+  const { dispositionRecordRef } = await seedHistoricalFrontlineRejection(fixture, current, `sha256:${"2".repeat(64)}`);
+  expect(await runHistory(fixture, { schemaVersion: 1 })).toStrictEqual(result);
+
+  // The same result must still read when that unrelated disposition is unreadable.
+  const name = dispositionRecordRef.split("/").at(-1);
+  if (name === undefined) throw new Error("Expected a disposition record name");
+  await fixture.publisher.update({ root: "review-gate", namespace: "evidence" }, name,
+    () => ({ kind: "write", content: "unreadable", result: undefined }));
+  expect(await runHistory(fixture, { schemaVersion: 1 })).toStrictEqual(result);
 });
+
+async function seedHistoricalFrontlineRejection(fixture: Awaited<ReturnType<typeof workUnitCheckout>>,
+  lineage: Extract<LaneSubjectLineage, { kind: "candidate" }>, producerId: `sha256:${string}`) {
+  const { cwd, exec, repositoryId, publisher } = fixture;
+  const target = await deriveLocalReviewTarget({ cwd, exec, repositoryId, baseRef: "main" });
+  const headSha = target.headSha;
+  const saved = frontlineLaneProgress.expected;
+  const attempt = saved.attempts[0];
+  await new LocalReviewOperationStateStore(publisher).publishOperation(LaneProgressStateSchema.parse({
+    ...saved, operationId: laneProgressOperationId({ lane: "frontline", repositoryId, lineage, headSha }),
+    repositoryId, lineage, attempts: [{ ...attempt, attemptId: producerId, headSha, outcome: "settled-findings",
+      frontline: { ...attempt.frontline, admission: { ...attempt.frontline.admission, operationId: producerId, lineage, target } } }],
+  }), 0);
+  const { dispositionSet: stored, approval, responsePolicyRequest } = frontlineDispositionEvidence.expected;
+  const { dispositionSetId: _oldId, ...fields } = stored;
+  void _oldId;
+  const dispositionSet = createDispositionSet({ ...fields, producerId, targetId: target.targetId,
+    frontlineBinding: { ...stored.frontlineBinding, operationId: producerId },
+    findings: [{ ...stored.findings[0], verificationRefs: [...stored.findings[0].verificationRefs],
+      openQuestions: [...stored.findings[0].openQuestions], disposition: "reject" }] });
+  return new LocalApprovedDispositionRecordStore(publisher).appendDispositionRecord(ApprovedDispositionRecordSchema.parse({
+    schemaVersion: 1, semanticsVersion: "review-advisory/v1", repositoryId, operationId: producerId,
+    candidate: { workUnit: "example", candidateId: lineage.candidateId },
+    errand: null, deliveryMember: null, source: { kind: "frontline", outcomeRef: producerId },
+    currentDispositionSetId: dispositionSet.dispositionSetId,
+    approvedDispositionLineage: [{ approvedDisposition: { schemaVersion: 2, semanticsVersion: "review-gate/v2",
+      state: "approved", dispositionSet, approval: approveDispositionSet({ ...approval, dispositionSet }) },
+      responsePolicyRequest: { ...responsePolicyRequest, target: { ...responsePolicyRequest.target, headSha },
+        attempts: [{ ...responsePolicyRequest.attempts[0], reviewOperationId: producerId }] },
+        fixAuthorization: null, errandFixResponse: null, deliveryMemberFixResponse: null,
+      predecessorDispositionSetId: null, successorDispositionSetId: null }],
+
+  }));
+}

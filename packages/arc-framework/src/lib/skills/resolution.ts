@@ -1,24 +1,24 @@
 /**
- * Skill directory resolution — maps selected tools to output directories.
+ * skill directory resolution — maps selected tools to output directories.
  *
- * Detection-aware: for universal-tier tools, checks for existing native
- * directories before defaulting to `.agents/skills/`. This module is pure
+ * detection-aware: for universal-tier tools, checks for existing native
+ * directories before defaulting to `.agents/skills/`. this module is pure
  * logic (no I/O) except for `detectExistingSkillDirs` which takes an
  * injectable access function.
  */
 
 import { join } from "node:path";
 
-// --- Types ---
+// --- types ---
 
 /**
- * Tool identifier as used in init prompts and install config.
+ * tool identifier as used in init prompts and install config.
  *
- * Universal tools default to `.agents/skills/` but honor existing
- * tool-specific directories. Standalone tools always use their own.
+ * universal tools default to `.agents/skills/` but honor existing
+ * tool-specific directories. standalone tools always use their own.
  */
 export type ToolId =
-  // Universal tier — default to .agents/skills/
+  // universal tier — default to .agents/skills/
   | "amp"
   | "cline"
   | "codex"
@@ -29,42 +29,42 @@ export type ToolId =
   | "opencode"
   | "warp"
   | "windsurf"
-  // Standalone tier — always use tool-specific directories
+  // standalone tier — always use tool-specific directories
   | "antigravity"
   | "augment"
   | "claude";
 
 /**
- * Supplemental file types that provide UX enhancements alongside SKILL.md.
+ * supplemental file types that provide UX enhancements alongside SKILL.md.
  *
- * These are optional — tools discover skills via SKILL.md alone. Supplements
+ * these are optional — tools discover skills via SKILL.md alone. supplements
  * add UI metadata or richer integration for specific tools.
  */
 export type SupplementType = "codex-yaml";
 
 /**
- * A resolved skill directory target with any supplements to generate.
+ * a resolved skill directory target with any supplements to generate.
  *
- * Produced by {@link resolveSkillTargets} — each entry represents one
+ * produced by {@link resolveSkillTargets} — each entry represents one
  * unique directory that needs skill files written to it.
  */
 export interface SkillGenerationTarget {
-  /** Output directory relative to repo root (e.g., `.agents/skills`). */
+  /** output directory relative to repo root (e.g., `.agents/skills`) */
   skillDir: string;
-  /** Supplemental files to generate for this directory. */
+  /** supplemental files to generate for this directory */
   supplements: SupplementType[];
 }
 
-// --- Constants ---
+// --- constants ---
 
-/** Default skill directory for universal-tier tools (when no existing dir found). */
+/** default skill directory for universal-tier tools (when no existing dir found) */
 export const UNIVERSAL_SKILL_DIR = ".agents/skills";
 
 /**
- * Tools that default to the universal `.agents/skills/` directory.
+ * tools that default to the universal `.agents/skills/` directory.
  *
- * These tools all scan `.agents/skills/`, but many also have native
- * directories. If a native directory already exists in the repo, we
+ * these tools all scan `.agents/skills/`, but many also have native
+ * directories. if a native directory already exists in the repo, we
  * honor it instead of creating `.agents/skills/`.
  */
 export const UNIVERSAL_TOOLS: ReadonlySet<string> = new Set<ToolId>([
@@ -81,9 +81,9 @@ export const UNIVERSAL_TOOLS: ReadonlySet<string> = new Set<ToolId>([
 ]);
 
 /**
- * Native skill directories for universal-tier tools.
+ * native skill directories for universal-tier tools.
  *
- * Used during detection: if the user already has one of these directories,
+ * used during detection: if the user already has one of these directories,
  * we write skills there instead of `.agents/skills/`.
  */
 export const NATIVE_SKILL_DIRS: Readonly<Record<string, string>> = {
@@ -100,10 +100,10 @@ export const NATIVE_SKILL_DIRS: Readonly<Record<string, string>> = {
 };
 
 /**
- * Tools that require their own skill directories.
+ * tools that require their own skill directories.
  *
- * These do NOT scan `.agents/skills/` — skills must be placed in the
- * tool-specific directory for discovery. No detection needed.
+ * these do NOT scan `.agents/skills/` — skills must be placed in the
+ * tool-specific directory for discovery. no detection needed.
  */
 export const STANDALONE_SKILL_DIRS: Readonly<Record<string, string>> = {
   antigravity: ".agent/skills",
@@ -112,8 +112,8 @@ export const STANDALONE_SKILL_DIRS: Readonly<Record<string, string>> = {
 };
 
 /**
- * All valid tool identifiers — union of universal and standalone tiers.
- * Used for --tools flag validation in non-interactive mode.
+ * all valid tool identifiers — union of universal and standalone tiers.
+ * used for --tools flag validation in non-interactive mode.
  */
 export const VALID_TOOL_IDS: ReadonlySet<string> = new Set([
   ...UNIVERSAL_TOOLS,
@@ -121,9 +121,9 @@ export const VALID_TOOL_IDS: ReadonlySet<string> = new Set([
 ]);
 
 /**
- * Validate that all tool identifiers are recognized.
+ * validate that all tool identifiers are recognized
  *
- * @param tools - Tool identifiers to validate
+ * @param tools - tool identifiers to validate
  * @throws Error listing unrecognized tools and the valid set
  */
 export function validateTools(tools: string[]): void {
@@ -136,28 +136,28 @@ export function validateTools(tools: string[]): void {
   }
 }
 
-// --- Directory Resolution ---
+// --- directory resolution ---
 
 /**
- * Resolve selected tools to unique skill directory targets.
+ * resolve selected tools to unique skill directory targets.
  *
- * Detection-aware: for universal-tier tools, checks `existingDirs` for
+ * detection-aware: for universal-tier tools, checks `existingDirs` for
  * a pre-existing native directory before defaulting to `.agents/skills/`.
- * This honors the user's existing project layout — if they already have
+ * this honors the user's existing project layout — if they already have
  * `.gemini/skills/`, their skills stay consolidated there.
  *
- * Resolution order for each universal-tier tool:
- * 1. Native tool dir exists (e.g., `.cursor/skills`) → use it
+ * resolution order for each universal-tier tool:
+ * 1. native tool dir exists (e.g., `.cursor/skills`) → use it
  * 2. `.agents/skills/` exists → use it
- * 3. Neither exists → use `.agents/skills/` (universal default)
+ * 3. neither exists → use `.agents/skills/` (universal default)
  *
- * The caller detects existing directories on disk and passes them in.
- * This keeps resolution logic pure and testable without filesystem access.
+ * the caller detects existing directories on disk and passes them in.
+ * this keeps resolution logic pure and testable without filesystem access.
  *
- * @param tools - Selected tool identifiers from init prompts
- * @param existingDirs - Skill directories that already exist in the repo
+ * @param tools - selected tool identifiers from init prompts
+ * @param existingDirs - skill directories that already exist in the repo
  *   (relative to repo root, e.g., `[".cursor/skills", ".agents/skills"]`)
- * @returns Deduplicated list of directories to generate skills into
+ * @returns deduplicated list of directories to generate skills into
  */
 export function resolveSkillTargets(
   tools: string[],
@@ -166,7 +166,7 @@ export function resolveSkillTargets(
   const existing = new Set(existingDirs);
   const targetDirs = new Map<string, SupplementType[]>();
 
-  // Resolve universal-tier tools
+  // resolve universal-tier tools
   for (const tool of tools) {
     if (!UNIVERSAL_TOOLS.has(tool)) continue;
 
@@ -174,19 +174,19 @@ export function resolveSkillTargets(
     let resolvedDir: string;
 
     if (nativeDir && existing.has(nativeDir)) {
-      // Honor existing tool-specific directory
+      // honor existing tool-specific directory
       resolvedDir = nativeDir;
     } else {
-      // Fall back to universal directory
+      // fall back to universal directory
       resolvedDir = UNIVERSAL_SKILL_DIR;
     }
 
-    // Merge into target map (deduplicates when multiple tools resolve to same dir)
+    // merge into target map (deduplicates when multiple tools resolve to same dir)
     if (!targetDirs.has(resolvedDir)) {
       targetDirs.set(resolvedDir, []);
     }
 
-    // Add codex-yaml supplement when Codex resolves to a directory
+    // add codex-yaml supplement when Codex resolves to a directory
     if (tool === "codex") {
       const supplements = targetDirs.get(resolvedDir) ?? [];
       if (!supplements.includes("codex-yaml")) {
@@ -195,7 +195,7 @@ export function resolveSkillTargets(
     }
   }
 
-  // Resolve standalone-tier tools (fixed directories, no detection)
+  // resolve standalone-tier tools (fixed directories, no detection)
   for (const tool of tools) {
     const dir = STANDALONE_SKILL_DIRS[tool];
     if (dir && !targetDirs.has(dir)) {
@@ -203,7 +203,7 @@ export function resolveSkillTargets(
     }
   }
 
-  // Convert map to target array
+  // convert map to target array
   const targets: SkillGenerationTarget[] = [];
   for (const [skillDir, supplements] of targetDirs) {
     targets.push({ skillDir, supplements });
@@ -213,15 +213,15 @@ export function resolveSkillTargets(
 }
 
 /**
- * Detect which skill directories already exist in the repo.
+ * detect which skill directories already exist in the repo.
  *
- * Checks all known native and standalone directories plus the universal
- * default. Used by both init and update to pass accurate `existingDirs` to
+ * checks all known native and standalone directories plus the universal
+ * default. used by both init and update to pass accurate `existingDirs` to
  * `resolveSkillTargets`.
  *
- * @param cwd - Repository root
- * @param accessFn - Injectable access check (resolves if path exists)
- * @returns Directories that exist (relative to repo root)
+ * @param cwd - repository root
+ * @param accessFn - injectable access check (resolves if path exists)
+ * @returns directories that exist (relative to repo root)
  */
 export async function detectExistingSkillDirs(
   cwd: string,
@@ -238,7 +238,7 @@ export async function detectExistingSkillDirs(
       await accessFn(join(cwd, dir));
       existing.push(dir);
     } catch {
-      // Doesn't exist
+      // doesn't exist
     }
   }
   return existing;

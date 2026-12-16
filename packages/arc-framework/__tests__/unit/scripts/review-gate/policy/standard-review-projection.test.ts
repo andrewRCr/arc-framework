@@ -16,7 +16,6 @@ const decision = (
 ): ReviewRoutingDecision => ({
   schemaVersion: 1,
   authorSelfReview: "required",
-  frontlineAction: "attempt",
   standardReview,
   retrigger,
   assuranceMode: "terminal-aggregate",
@@ -60,13 +59,12 @@ describe("standard-review obligation projection", () => {
     expect(projection).not.toHaveProperty("requirementId");
   });
 
-  it("returns immutable policy output without self-review or frontline fields", () => {
+  it("returns immutable policy output without self-review fields", () => {
     const projection = projectStandardReviewObligation(decision("recommended", "incremental"), rubric);
 
     expect(Object.isFrozen(projection)).toBe(true);
     expect(Object.isFrozen(projection.reasons)).toBe(true);
     expect(projection).not.toHaveProperty("authorSelfReview");
-    expect(projection).not.toHaveProperty("frontlineAction");
   });
 
   it("preserves one projection per deliverable without accepting topology facts", () => {

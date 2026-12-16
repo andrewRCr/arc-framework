@@ -12,7 +12,7 @@ function fixture(findings = false) {
   const request = responsePolicyRequestFixture({ repository: "arc-framework/example", pullRequest: 42,
     headSha: result.target.headSha, sourceId: "codex-pr", reviewOperationId: result.producerId,
     standardReview: { obligation: "required", reasons: ["sensitive-change-set"], rubricVersion: "standard-review/v1",
-      rubricDigest: result.kind === "frontline" ? "sha256:unused" : result.requirement.rubricDigest, retrigger: "full-final", count: 1 } });
+      rubricDigest: result.requirement.rubricDigest, retrigger: "full-final", count: 1 } });
   const nextPassContext = { completePasses: 1,
     convergence: findings ? "unconverged" as const : "converged" as const, responseDue: false, incremental: null };
   return { result, request: { ...request, attempts: [{ sourceId: "codex-pr", outcome: findings ? "findings" as const : "clean" as const, reviewOperationId: result.producerId }] },
@@ -105,12 +105,11 @@ describe("next-pass evidence binding", () => {
     ] });
   });
 
-  it("refuses internal context on frontline and command requests", () => {
+  it("refuses a frontline policy and disallows internal context in command requests", () => {
     const { request, dependencies } = fixture();
     const opening = { ...request, target: { ...request.target, pullRequest: null }, attempts: [], completedPasses: 0 };
     const internal = { ...opening, sources: ["coderabbit-cli"], maxPasses: 2, lane: "frontline" };
-    assertSchemaAccepts(ReviewPolicyRequestSchema, internal);
-    assertSchemaRefuses(ReviewPolicyRequestSchema, { ...internal, nextPassContext: dependencies.nextPassContext }, ["nextPassContext"]);
+    assertSchemaRefuses(ReviewPolicyRequestSchema, internal, ["lane"]);
     assertSchemaRefuses(ReviewPolicyCommandRequestSchema, { ...opening, nextPassContext: dependencies.nextPassContext });
   });
 });

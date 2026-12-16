@@ -1,13 +1,13 @@
 /**
- * Interactive prompts for `arc init`.
+ * interactive prompts for `arc init`.
  *
- * Four declared questions:
+ * four declared questions:
  * 1. project_name — text input, defaults to basename of cwd
  * 2. tools — autocomplete multiselect of AI development tools
  * 3. pm_mode — note preamble + select for Project Management approach
  * 4. team_mode — confirm for multi-developer coordination
  *
- * Returns an {@link InitPromptResult} that the init command maps to
+ * returns an {@link InitPromptResult} that the init command maps to
  * {@link InstallConfig}, token map, and condition config.
  */
 
@@ -19,11 +19,11 @@ import type { InteractionContext } from "../lib/command-input/interaction-contex
 import { basename } from "node:path";
 
 /**
- * Tool options sorted alphabetically.
+ * tool options sorted alphabetically.
  *
- * Most tools share `.agents/skills/` by default — if a tool-native directory
+ * most tools share `.agents/skills/` by default — if a tool-native directory
  * already exists (e.g., `.codex/skills/`), ARC uses that instead.
- * Standalone tools always use their own fixed directory (noted in hints).
+ * standalone tools always use their own fixed directory (noted in hints).
  */
 const TOOL_OPTIONS: { value: string; label: string; hint?: string }[] = [
   { value: "amp", label: "Amp" },
@@ -41,14 +41,14 @@ const TOOL_OPTIONS: { value: string; label: string; hint?: string }[] = [
   { value: "windsurf", label: "Windsurf" },
 ];
 
-/** PM mode options with short labels — descriptions shown in a note preamble. */
+/** PM mode options with short labels — descriptions shown in a note preamble */
 const PM_MODE_OPTIONS: { value: string; label: string; hint?: string }[] = [
   { value: "none", label: "ARC Core" },
   { value: "arc-in-git", label: "ARC Core + Planning Module" },
   { value: "external", label: "ARC Core + External Tracker" },
 ];
 
-/** Result from the interactive init prompt sequence. */
+/** result from the interactive init prompt sequence */
 export interface InitPromptResult {
   project_name: string;
   tools: string[];
@@ -56,7 +56,7 @@ export interface InitPromptResult {
   team_mode: boolean;
 }
 
-/** Cancel the prompt sequence and display a cancellation message. */
+/** cancel the prompt sequence and display a cancellation message */
 function cancelAndThrow(sentinel: symbol): never {
   p.cancel("Setup cancelled.");
   // eslint-disable-next-line @typescript-eslint/only-throw-error -- sentinel for clack cancellation flow
@@ -64,15 +64,15 @@ function cancelAndThrow(sentinel: symbol): never {
 }
 
 /**
- * Display the tools preamble note and run the tools prompt.
+ * display the tools preamble note and run the tools prompt.
  *
- * Shared between fresh and join modes.
- * @param site - Caller-owned tools declaration
- * @param context - Invocation interaction and authority
- * @param sentinel - Caller-owned cancellation sentinel
- * @param initialValues - Current tools and forbidden-mode default
- * @param explicitAnswer - Explicit tools from command input
- * @returns Selected tools
+ * shared between fresh and join modes.
+ * @param site - caller-owned tools declaration
+ * @param context - invocation interaction and authority
+ * @param sentinel - caller-owned cancellation sentinel
+ * @param initialValues - current tools and forbidden-mode default
+ * @param explicitAnswer - explicit tools from command input
+ * @returns selected tools
  */
 export async function promptTools(site: PromptSite<"multiselect">, context: InteractionContext,
   sentinel: symbol, initialValues: string[] = [], explicitAnswer?: string[]): Promise<string[]> {
@@ -111,14 +111,14 @@ export async function promptTools(site: PromptSite<"multiselect">, context: Inte
 }
 
 /**
- * Run the interactive init prompt sequence.
+ * run the interactive init prompt sequence.
  *
- * Prompts for project name, tools, PM mode, and team mode.
+ * prompts for project name, tools, PM mode, and team mode.
  *
- * @param cwd - Working directory (used to derive default project name)
- * @param context - Invocation interaction and authority
- * @param supplied - Explicit values supplied by the command adapter
- * @returns Prompt results, or `null` if the user cancelled
+ * @param cwd - working directory (used to derive default project name)
+ * @param context - invocation interaction and authority
+ * @param supplied - explicit values supplied by the command adapter
+ * @returns prompt results, or `null` if the user cancelled
  */
 export async function runInitPrompts(
   cwd: string,
@@ -134,7 +134,7 @@ export async function runInitPrompts(
 
   try {
 
-    // 1. Project name
+    // 1. project name
     const dirName = basename(cwd);
     const defaultName = dirName;
 
@@ -154,7 +154,7 @@ export async function runInitPrompts(
     if (nameAnswer.kind !== "answered") cancelAndThrow(sentinel);
     const project_name = nameAnswer.value;
 
-    // 2. Tools
+    // 2. tools
     const tools = await promptTools(initToolsPromptSite, context, sentinel, [],
       supplied.tools === undefined ? undefined : [...supplied.tools]);
 
@@ -185,7 +185,7 @@ export async function runInitPrompts(
     if (pmAnswer.kind !== "answered") cancelAndThrow(sentinel);
     const pm_mode = pmAnswer.value;
 
-    // 4. Team mode
+    // 4. team mode
     const teamAnswer = await prompt(initTeamPromptSite, context, {
         message:
           "Enable multi-developer coordination? (ARC Team Mode: task ownership, team handoffs, team branching)",
@@ -208,7 +208,7 @@ export async function runInitPrompts(
   }
 }
 
-/** Declared acquisition policy for init tools selection. */
+/** declared acquisition policy for init tools selection */
 export const initToolsPromptSite = declarePromptSite("prompt.init.tools", "multiselect",
   { file: "prompts/init-prompts.ts", symbol: "initToolsPromptSite" }, {
     acquisition: "safe-default",
@@ -225,7 +225,7 @@ export const initToolsPromptSite = declarePromptSite("prompt.init.tools", "multi
     subprocess: "none"
   });
 
-/** Declared acquisition policy for init name selection. */
+/** declared acquisition policy for init name selection */
 export const initNamePromptSite = declarePromptSite("prompt.init.name", "text",
   { file: "prompts/init-prompts.ts", symbol: "initNamePromptSite" }, {
     acquisition: "safe-default",
@@ -242,7 +242,7 @@ export const initNamePromptSite = declarePromptSite("prompt.init.name", "text",
     subprocess: "none"
   });
 
-/** Declared acquisition policy for init pm-mode selection. */
+/** declared acquisition policy for init pm-mode selection */
 export const initPmPromptSite = declarePromptSite("prompt.init.pm-mode", "select",
   { file: "prompts/init-prompts.ts", symbol: "initPmPromptSite" }, {
     acquisition: "safe-default",
@@ -259,7 +259,7 @@ export const initPmPromptSite = declarePromptSite("prompt.init.pm-mode", "select
     subprocess: "none"
   });
 
-/** Declared acquisition policy for init team selection. */
+/** declared acquisition policy for init team selection */
 export const initTeamPromptSite = declarePromptSite("prompt.init.team", "confirm",
   { file: "prompts/init-prompts.ts", symbol: "initTeamPromptSite" }, {
     acquisition: "safe-default",

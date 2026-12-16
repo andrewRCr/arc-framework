@@ -4,9 +4,7 @@ import { assertSchemaAccepts, assertSchemaRefuses } from "../../../../helpers/sc
 import { canonicalDigest } from "../../../../../src/lib/kernel/index.js";
 import {
   ApprovedDispositionRecordSchema,
-  FrontlineOutcomeRecordSchema,
-  ReviewReductionProjectionSchema,
-  createFrontlineOutcomeRecord,
+  StandardReviewReductionProjectionSchema,
   currentApprovedDispositionNode,
 } from "../../../../../src/scripts/review-gate/core/advisory-records.js";
 import {
@@ -16,7 +14,6 @@ import {
 } from "../../../../../src/scripts/review-gate/core/dispositions.js";
 import { createFixAuthorization } from
   "../../../../../src/scripts/review-gate/core/fix-authorization.js";
-import { normalizeFrontlineOutcome } from "../../../../../src/scripts/review-gate/policy/frontline-outcome.js";
 import { responsePolicyRequestFixture } from "../../../../fixtures/review-response-policy.js";
 
 const target = {
@@ -61,19 +58,6 @@ const approvedDisposition = approveDispositionState({
   })),
   approvedBy: "maintainer-1",
   approvedAt: "2026-07-23T15:00:00Z",
-});
-
-const outcome = normalizeFrontlineOutcome({
-  providerResult: { kind: "clean" },
-  source: {
-    sourceId: "review-cli",
-    kind: "command",
-    executable: "reviewer",
-    argv: ["--plain"],
-  },
-  target,
-  pass: 1,
-  maxPasses: 2,
 });
 
 describe("advisory review records", () => {
@@ -440,130 +424,6 @@ describe("advisory review records", () => {
     });
   });
 
-  it("binds a frontline outcome to its canonical digest and launched executable", () => {
-    const record = createFrontlineOutcomeRecord({
-      schemaVersion: 1,
-      semanticsVersion: "review-advisory/v1",
-      repositoryId: "repo-1",
-      operationId: "operation-1",
-      sourceIdentity: "review-cli",
-      executableIdentity: {
-        digest: canonicalDigest({ executable: "reviewer" }),
-        qualifiedVersion: "reviewer/v1",
-      },
-      outcome,
-    });
-
-    expect(FrontlineOutcomeRecordSchema.parse(record)).toEqual(record);
-    assertSchemaRefuses(FrontlineOutcomeRecordSchema, {
-      ...record,
-      outcomeDigest: canonicalDigest({ outcome: "tampered" }),
-    });
-    assertSchemaRefuses(FrontlineOutcomeRecordSchema, {
-      ...record,
-      executableIdentity: null,
-    });
-    assertSchemaRefuses(FrontlineOutcomeRecordSchema, {
-      ...record,
-      sourceIdentity: "other-source",
-    });
-  });
-
-  it("includes frontline finding navigation in the immutable outcome digest", () => {
-    const normalized = (sourceLabel: string) => normalizeFrontlineOutcome({
-      providerResult: {
-        kind: "findings" as const,
-        findings: [{
-          findingId: "finding-1",
-          severity: "major" as const,
-          locus: "src/review.ts:42",
-          evidenceUrlOrId: "review:finding-1",
-          sourceOrdinal: 1,
-          sourceLabel,
-        }],
-      },
-      source: outcome.source,
-      target,
-      pass: 1,
-      maxPasses: 2,
-    });
-    const recordFor = (sourceLabel: string) => createFrontlineOutcomeRecord({
-      schemaVersion: 1,
-      semanticsVersion: "review-advisory/v1",
-      repositoryId: "repo-1",
-      operationId: "operation-1",
-      sourceIdentity: "review-cli",
-      executableIdentity: {
-        digest: canonicalDigest({ executable: "reviewer" }),
-        qualifiedVersion: "reviewer/v1",
-      },
-      outcome: normalized(sourceLabel),
-    });
-
-    expect(recordFor("First native label").outcomeDigest)
-      .not.toBe(recordFor("Changed native label").outcomeDigest);
-  });
-
-  it("requires no executable identity for a never-launched terminal", () => {
-    const unbound = normalizeFrontlineOutcome({
-      providerResult: { kind: "unavailable", reason: "unbound" },
-      source: outcome.source,
-      target,
-      pass: 1,
-      maxPasses: 2,
-    });
-    if (unbound.outcome !== "unavailable") throw new Error("expected unavailable outcome");
-    const record = createFrontlineOutcomeRecord({
-      schemaVersion: 1,
-      semanticsVersion: "review-advisory/v1",
-      repositoryId: "repo-1",
-      operationId: "operation-2",
-      sourceIdentity: "review-cli",
-      executableIdentity: null,
-      outcome: {
-        ...unbound,
-        reason: { class: "source-unbound" },
-      },
-    });
-
-    expect(FrontlineOutcomeRecordSchema.parse(record)).toEqual(record);
-    assertSchemaRefuses(FrontlineOutcomeRecordSchema, {
-      ...record,
-      executableIdentity: {
-        digest: canonicalDigest({ executable: "reviewer" }),
-        qualifiedVersion: "reviewer/v1",
-      },
-    });
-  });
-
-  it("retains executable identity when a launched carrier reports an unsupported capability", () => {
-    const unsupported = normalizeFrontlineOutcome({
-      providerResult: { kind: "capability-unsupported" },
-      source: outcome.source,
-      target,
-      pass: 1,
-      maxPasses: 2,
-    });
-    const record = createFrontlineOutcomeRecord({
-      schemaVersion: 1,
-      semanticsVersion: "review-advisory/v1",
-      repositoryId: "repo-1",
-      operationId: "operation-3",
-      sourceIdentity: "review-cli",
-      executableIdentity: {
-        digest: canonicalDigest({ executable: "reviewer" }),
-        qualifiedVersion: "reviewer/v1",
-      },
-      outcome: unsupported,
-    });
-
-    expect(FrontlineOutcomeRecordSchema.parse(record)).toEqual(record);
-    assertSchemaAccepts(FrontlineOutcomeRecordSchema, {
-      ...record,
-      executableIdentity: null,
-    });
-  });
-
   it("registers strict reduction state and action pairings", () => {
     const projection = {
       schemaVersion: 1,
@@ -575,12 +435,12 @@ describe("advisory review records", () => {
       nextAction: "respond",
       sourceRefs: ["outcome:1"],
     };
-    expect(ReviewReductionProjectionSchema.parse(projection)).toEqual(projection);
-    assertSchemaRefuses(ReviewReductionProjectionSchema, {
+    expect(StandardReviewReductionProjectionSchema.parse(projection)).toEqual(projection);
+    assertSchemaRefuses(StandardReviewReductionProjectionSchema, {
       ...projection,
       nextAction: "none",
     });
-    expect(ReviewReductionProjectionSchema.parse({
+    expect(StandardReviewReductionProjectionSchema.parse({
       schemaVersion: 1,
       semanticsVersion: "review-advisory/v1",
       operationId: "operation-1",
@@ -590,5 +450,11 @@ describe("advisory review records", () => {
       nextAction: "retry",
       retryCommand: "local-attest",
     })).toMatchObject({ retryCommand: "local-attest" });
+    assertSchemaRefuses(StandardReviewReductionProjectionSchema, {
+      ...projection,
+      state: "retryable",
+      nextAction: "retry",
+      retryCommand: "frontline-run",
+    });
   });
 });

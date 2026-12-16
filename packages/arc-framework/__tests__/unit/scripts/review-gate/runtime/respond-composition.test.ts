@@ -38,7 +38,7 @@ vi.mock("../../../../../src/lib/config/status-reader.js", () => ({
   readConfigSettings: async () => ({ settings: { "branch.base": "main" } }),
 }));
 vi.mock("../../../../../src/scripts/review-gate/policy/lane-policy-config.js", () => ({
-  resolveConfiguredLanePolicy: async () => ({ sources: ["codex-pr"], maxPasses: 3 }),
+  resolveConfiguredLanePolicy: () => ({ sources: ["codex-pr"], maxPasses: 3 }),
 }));
 vi.mock("../../../../../src/scripts/review-gate/runtime/local-prepare-composition.js", () => ({
   createLocalPrepareDependencies: () => ({ operationStore: {

@@ -1,4 +1,4 @@
-/** Stored provider identity observations for seeded member dependencies. */
+/** stored provider identity observations for seeded member dependencies */
 import type { Store } from "../store/contract.js";
 import type { StoreRecord } from "../store/read.js";
 import type { DecomposeResult } from "./refusal.js";
@@ -7,9 +7,9 @@ import { decomposeStoreRefusal } from "./refusal.js";
 import type { OwnerIdentity } from "../store/identity.js";
 import { resolveDecomposeRetiredEdge } from "./retired-edge.js";
 
-/** Provider identity falls back to its authored name only when no unique generation resolves. */
+/** provider identity falls back to its authored name only when no unique generation resolves */
 export interface DecomposeSeededProvider { slug: string; uid?: string; records: readonly StoreRecord[] }
-/** Resolve a current or retired provider, preserving the record that proves its owner. */
+/** resolve a current or retired provider, preserving the record that proves its owner */
 export async function observeDecomposeSeededProvider(store: Store, name: string, uid?: string): Promise<DecomposeResult<DecomposeSeededProvider>> {
   const slug = SlugSchema.parse(name);
   let lookup = await store.lookup({ kind: "slug", slug });
@@ -27,12 +27,12 @@ export async function observeDecomposeSeededProvider(store: Store, name: string,
   return { status: "ok", result: { slug, records: [record.result],
     ...(owner.type === "work-item" && owner.uid !== undefined ? { uid: owner.uid } : {}) } };
 }
-/** Compare resolved generations, falling back to authored names if either is unresolved. */
+/** compare resolved generations, falling back to authored names if either is unresolved */
 export function sameDecomposeSeededProvider(left: DecomposeSeededProvider, right: DecomposeSeededProvider): boolean {
   return left.uid !== undefined && right.uid !== undefined ? left.uid === right.uid : left.slug === right.slug;
 }
 
-/** Accept a named provider or the complete disposition its retirement assigns to this member. */
+/** accept a named provider or the complete disposition its retirement assigns to this member */
 export async function satisfiesDecomposeSeededProvider(store: Store, name: string, current: readonly DecomposeSeededProvider[],
   dependent: OwnerIdentity, uid?: string): Promise<DecomposeResult<{ held: boolean; records: readonly StoreRecord[] }>> {
   const provider = await observeDecomposeSeededProvider(store, name, uid);

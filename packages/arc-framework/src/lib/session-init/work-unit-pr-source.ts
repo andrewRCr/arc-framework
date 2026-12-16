@@ -2,12 +2,12 @@
  * `gh`-backed PR source for the work-unit completion sweep's mergeable-
  * sharpening tier.
  *
- * Resolves live PR disposition (merged / open / review decision / check
- * rollup) for the enumerated awaiting-review branches via a single
- * `gh pr list --json` call, mapping each PR onto the classifier's fact shape.
- * A `gh` failure — the binary is absent, unauthenticated, or the network is
+ * resolves live PR state and native review disposition for the enumerated
+ * branches via a single `gh pr list --json` call. the list does not establish
+ * required-check policy, which the integration workflow reads separately.
+ * a `gh` failure — the binary is absent, unauthenticated, or the network is
  * unreachable — propagates as a rejection so the composer degrades the sweep to
- * the presence tier. A branch with no matching PR is simply absent from the
+ * the presence tier. a branch with no matching PR is simply absent from the
  * result map.
  *
  * The list is scoped to the operator's own PRs (`--author @me`) — the sweep
@@ -31,16 +31,6 @@ const PR_LIST_LIMIT = "100";
 
 /** Network bound for the `gh` call, matching the repo's remote-read timeout posture. */
 const DEFAULT_GH_TIMEOUT_MS = 5000;
-
-/** `statusCheckRollup` conclusions / states that count as a failing check. */
-const FAILING_CHECK_OUTCOMES = new Set([
-  "FAILURE",
-  "ERROR",
-  "TIMED_OUT",
-  "CANCELLED",
-  "ACTION_REQUIRED",
-  "STARTUP_FAILURE",
-]);
 
 /**
  * Build a {@link WorkUnitPrSource} backed by the GitHub CLI.
@@ -67,7 +57,7 @@ export function createGhWorkUnitPrSource(
       ({ stdout } = await exec(
         "gh",
         ["pr", "list", "--author", "@me", "--state", "all", "--limit", PR_LIST_LIMIT, "--json",
-          "headRefName,state,reviewDecision,statusCheckRollup"],
+          "headRefName,state,reviewDecision"],
         { signal: controller.signal },
       ));
     } finally {
@@ -86,28 +76,21 @@ export function createGhWorkUnitPrSource(
 interface GhPr {
   headRefName: string;
   state: string;
-  reviewDecision: string;
-  statusCheckRollup: readonly unknown[];
+  reviewDecision: string | null | undefined;
 }
 
-/** Map one `gh` PR record onto the classifier's disposition facts. */
+/** map the native review decision and leave unverified merge requirements to integration */
 function toFacts(pr: GhPr): WorkUnitPrFacts {
+  const changesRequested = pr.reviewDecision === "CHANGES_REQUESTED";
+  const hasOpenPr = pr.state === "OPEN";
   return {
     merged: pr.state === "MERGED",
-    hasOpenPr: pr.state === "OPEN",
-    approved: pr.reviewDecision === "APPROVED",
-    changesRequested: pr.reviewDecision === "CHANGES_REQUESTED",
-    checksFailed: pr.statusCheckRollup.some(isFailingCheck),
+    hasOpenPr,
+    approved: pr.reviewDecision === "APPROVED" || pr.reviewDecision === null || pr.reviewDecision === "",
+    changesRequested,
+    checksFailed: false,
+    mergeReadinessProvisional: hasOpenPr && !changesRequested && pr.reviewDecision !== "REVIEW_REQUIRED",
   };
-}
-
-/** Whether a `statusCheckRollup` entry reports a failing outcome (CheckRun or StatusContext). */
-function isFailingCheck(entry: unknown): boolean {
-  if (typeof entry !== "object" || entry === null) return false;
-  const record = entry as Record<string, unknown>;
-  const conclusion = typeof record["conclusion"] === "string" ? record["conclusion"] : "";
-  const state = typeof record["state"] === "string" ? record["state"] : "";
-  return FAILING_CHECK_OUTCOMES.has(conclusion) || FAILING_CHECK_OUTCOMES.has(state);
 }
 
 /** Parse and defensively narrow the `gh pr list --json` array. */
@@ -123,8 +106,9 @@ function parsePrList(stdout: string): GhPr[] {
     prs.push({
       headRefName,
       state: typeof record["state"] === "string" ? record["state"] : "",
-      reviewDecision: typeof record["reviewDecision"] === "string" ? record["reviewDecision"] : "",
-      statusCheckRollup: Array.isArray(record["statusCheckRollup"]) ? record["statusCheckRollup"] : [],
+      reviewDecision: typeof record["reviewDecision"] === "string" || record["reviewDecision"] === null
+        ? record["reviewDecision"]
+        : undefined,
     });
   }
   return prs;

@@ -30,7 +30,6 @@ checks:
       - .arc/system/methods/commit-footer.md
       - .arc/system/methods/commit-format.md
       - .arc/system/methods/design-audit.md
-      - .arc/system/methods/code-review-frontline.md
       - .arc/system/methods/code-review-standard.md
       - .arc/system/methods/implementation-audit.md
       - .arc/system/methods/review-chunking.md

@@ -1,4 +1,4 @@
-/** Version-bound preparation of an in-progress cut's complete removals. */
+/** version-bound preparation of an in-progress cut's complete removals */
 import type { DecomposeContext } from "./context.js";
 import type { DecomposeResult } from "./refusal.js";
 import type { DecomposeStoredCut } from "./stored-cut.js";
@@ -15,7 +15,7 @@ import { decomposeRemovalWrites } from "./removal-records.js";
 import { sameReference } from "../store/identity.js";
 import { checkDecomposeRemovals } from "./removal-guards.js";
 
-/** Stored map, authenticated members, observations, and exact explicit removals. */
+/** stored map, authenticated members, observations, and exact explicit removals */
 export interface DecomposeDiscardPlan extends DecomposeStoredCut {
   members: readonly DecomposeTerminalMember[];
   records: readonly StoreRecord[];
@@ -23,7 +23,7 @@ export interface DecomposeDiscardPlan extends DecomposeStoredCut {
   leftEdited: DecomposeStoredCut["map"]["authoring"]["destinations"];
 }
 
-/** Acquire whole current member generations without applying source or conservation checks. */
+/** acquire whole current member generations without applying source or conservation checks */
 export async function prepareDecomposeDiscard(ctx: DecomposeContext, origin: string): Promise<DecomposeResult<DecomposeDiscardPlan>> {
   const store = decomposeReadCache(ctx.executor.store);
   const selected = await acquireDecomposeStoredCut(store, origin);

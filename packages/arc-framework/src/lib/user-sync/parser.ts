@@ -1,12 +1,12 @@
 /**
- * Per-shape entry parsers for cross-WU flat files.
+ * per-shape entry parsers for cross-WU flat files.
  *
- * The cross-WU files carry entries in different shapes. `WORKING-MEMORY.md`
+ * the cross-WU files carry entries in different shapes. `WORKING-MEMORY.md`
  * entries are a bold-field header (`**…:**`) followed by a `_Remove when:_`
  * trigger and a body, all under `## Memories`. `USER-INBOX.md` entries use the
  * H3 managed-entry shape — an `### \`[ ]\` **title**` heading (an optional
  * checkbox before the bold title) followed by descriptor bullets, keyed on the
- * bold title, under `## Errand` / `## Work Unit`. Each parser splits a file into
+ * bold title, under `## Errand` / `## Work Unit`. each parser splits a file into
  * entry blocks and returns one discriminated outcome per block: a block that
  * doesn't match its shape becomes `{ ok: false, reason }` instead of being
  * dropped.
@@ -21,23 +21,23 @@ import {
 } from "./schema.js";
 import type { CrossWuShape } from "./types.js";
 
-/** Bold-field header line: starts with `**`, ends with `:**`. */
+/** bold-field header line: starts with `**`, ends with `:**` */
 const WM_HEADER = /^\*\*.+:\*\*\s*$/;
-/** The required removal-trigger line within a WORKING-MEMORY entry (italic via `_` or `*`). */
+/** the required removal-trigger line within a WORKING-MEMORY entry (italic via `_` or `*`) */
 const WM_REMOVE_WHEN = /^[_*]Remove when:/;
-/** An H3 managed-entry boundary — any `###` heading. */
+/** an H3 managed-entry boundary — any `###` heading */
 const H3_BOUNDARY = /^###\s/;
-/** The bold title of an H3 managed-entry heading, after an optional (backtick-wrapped) checkbox. */
+/** the bold title of an H3 managed-entry heading, after an optional (backtick-wrapped) checkbox */
 const H3_KEY = /^###\s+(?:`?\[[ xX]\]`?\s+)?\*\*(.+?)\*\*/;
-/** HTML comment block — guidance and shape examples that are not entries. */
+/** HTML comment block — guidance and shape examples that are not entries */
 const HTML_COMMENT = /<!--[\s\S]*?-->/g;
 
-/** Validate one internally assembled parse outcome immediately before exposure. */
+/** validate one internally assembled parse outcome immediately before exposure */
 function validatedEntryParse(value: EntryParse): EntryParse {
   return CrossWuEntryParseSchema.parse(value);
 }
 
-/** Resolve a filename to its registered parser shape, or `null` when unknown. */
+/** resolve a filename to its registered parser shape, or `null` when unknown */
 export function shapeForFile(filename: string): CrossWuShape | null {
   const base = filename.split("/").pop() ?? filename;
   if (base === "WORKING-MEMORY.md") return "working-memory";
@@ -46,22 +46,22 @@ export function shapeForFile(filename: string): CrossWuShape | null {
 }
 
 /**
- * Drop HTML comment blocks: templates carry commented-out shape examples (an
- * entry header without a real trigger) that are not entries.
+ * drop HTML comment blocks: templates carry commented-out shape examples (an
+ * entry header without a real trigger) that are not entries
  *
- * @param content - A cross-WU file's full text.
- * @returns The text with every HTML comment block removed.
+ * @param content - a cross-WU file's full text
+ * @returns the text with every HTML comment block removed
  */
 export function stripHtmlComments(content: string): string {
   return content.replace(HTML_COMMENT, "");
 }
 
 /**
- * Parse a cross-WU file's content into per-entry outcomes.
+ * parse a cross-WU file's content into per-entry outcomes
  *
- * @param content - The file's full text.
- * @param shape - Which entry shape to parse for.
- * @returns One outcome per detected entry block, in document order.
+ * @param content - the file's full text
+ * @param shape - which entry shape to parse for
+ * @returns one outcome per detected entry block, in document order
  */
 export function parseCrossWuEntries(content: string, shape: CrossWuShape): EntryParse[] {
   const body = stripHtmlComments(content);
@@ -70,9 +70,9 @@ export function parseCrossWuEntries(content: string, shape: CrossWuShape): Entry
 }
 
 /**
- * Lines of the `## {heading}` section — between the heading and the next
+ * lines of the `## {heading}` section — between the heading and the next
  * top-level boundary (a following `## ` heading or a `---` rule), exclusive.
- * Empty when the heading is absent.
+ * empty when the heading is absent.
  */
 function sectionLines(content: string, heading: string): string[] {
   const lines = content.split("\n");
@@ -89,7 +89,7 @@ function sectionLines(content: string, heading: string): string[] {
   return body;
 }
 
-/** Trim leading and trailing blank lines from a block, preserving interior shape. */
+/** trim leading and trailing blank lines from a block, preserving interior shape */
 function trimBlock(lines: readonly string[]): string {
   return lines.join("\n").replace(/^\n+/, "").replace(/\n+$/, "");
 }
@@ -138,15 +138,15 @@ function parseUserInbox(content: string): EntryParse[] {
 }
 
 /**
- * Parse one section's lines into H3 managed-entry outcomes. Each entry is an
+ * parse one section's lines into H3 managed-entry outcomes. each entry is an
  * `### \`[ ]\` **title**` heading (the checkbox is optional and may be
  * backtick-wrapped) followed by descriptor bullets, keyed on the bold title.
- * Descriptor fields that ride the body — e.g. a USER-INBOX `WU_Target` line —
- * stay verbatim in `raw`; they are never extracted as fields. An H3 heading
- * with no bold title surfaces as a failure rather than a silent drop. Used by
+ * descriptor fields that ride the body — e.g. a USER-INBOX `WU_Target` line —
+ * stay verbatim in `raw`; they are never extracted as fields. an H3 heading
+ * with no bold title surfaces as a failure rather than a silent drop. used by
  * USER-INBOX for both its `## Errand` and `## Work Unit` sections.
  *
- * @param label - File + section name for the failure reason (e.g. `USER-INBOX Errand`).
+ * @param label - file + section name for the failure reason (e.g. `USER-INBOX Errand`)
  */
 function parseH3Section(
   lines: readonly string[],

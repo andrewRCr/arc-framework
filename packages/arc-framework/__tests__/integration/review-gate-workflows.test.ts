@@ -953,7 +953,6 @@ describe("trusted review-gate workflows", () => {
     const [packaged, project] = await Promise.all(paths.map((path) => readRepositoryFile(path)));
     expect(project).toBe(packaged);
     expect(packaged).toContain("### Optional: Choose Review Sources and Merge Guards");
-    expect(packaged).toMatch(softWrappedProse("Frontline sources"));
     expect(packaged).toMatch(softWrappedProse("Standard-review sources"));
     expect(packaged).toMatch(softWrappedProse("Draft-state merge lock"));
     expect(packaged).toMatch(/merge\.lock:\s*draft/iu);

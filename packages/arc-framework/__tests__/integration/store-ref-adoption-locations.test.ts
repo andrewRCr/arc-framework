@@ -57,7 +57,7 @@ it.each(["nested", "flat"] as const)("uses the %s own folder and repairs a mispl
 
 it("refuses another owner's new in-flight prose and adopts the same bytes after ownership repair", async () => {
   const { f, primary, folder, projected } = await createAdoptionFixture({ placement: { kind: "active" }, owner: "bob" });
-  expect(folder).toBe(".arc/active/in-flight/alpha");
+  expect(folder).toBe(".arc/active/in-flight/design-units/alpha");
   const path = `${folder}/extra.txt`, content = "The same prose waits for its owning identity\n";
   await writeFile(join(f.root, path), content);
   const before = success(await f.store.version());

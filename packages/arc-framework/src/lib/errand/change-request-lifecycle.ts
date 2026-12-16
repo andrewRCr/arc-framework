@@ -1,4 +1,4 @@
-/** Developer-authenticated change-request lifecycle truth for transient identity tails. */
+/** developer-authenticated change-request lifecycle truth for transient identity tails */
 
 import type { GitExec } from "../git/exec.js";
 import type { LocusChangeRequestV1 } from "../locus/schema/index.js";
@@ -13,13 +13,13 @@ const lifecycleEvidenceBrand: unique symbol = Symbol("ChangeRequestLifecycleEvid
 const DEFAULT_TIMEOUT_MS = 10_000;
 const QUERY_LIMIT = 100;
 
-/** Repository authority configured for a lifecycle read. */
+/** repository authority configured for a lifecycle read */
 export type ChangeRequestLifecycleConfiguration = Pick<
   LocusChangeRequestV1,
   "repositoryRef" | "hostRef" | "baseRef"
 >;
 
-/** Closed host-truth vocabulary consumed by identity retirement and operational re-entry. */
+/** closed host-truth vocabulary consumed by identity retirement and operational re-entry */
 export type ChangeRequestLifecycleTruth =
   | "merged"
   | "requested-work"
@@ -30,7 +30,7 @@ export type ChangeRequestLifecycleTruth =
   | "ambiguous"
   | "unreachable";
 
-/** Nominal host evidence bound to the exact stored change-request coordinates. */
+/** nominal host evidence bound to the exact stored change-request coordinates */
 export interface ChangeRequestLifecycleEvidence {
   readonly [lifecycleEvidenceBrand]: true;
   readonly kind: ChangeRequestLifecycleTruth;
@@ -38,7 +38,7 @@ export interface ChangeRequestLifecycleEvidence {
   readonly mergeCommitSha?: string;
 }
 
-/** Narrow lifecycle read port used by ordinary commands. */
+/** narrow lifecycle read port used by ordinary commands */
 export interface ChangeRequestLifecyclePort {
   read(
     configured: ChangeRequestLifecycleConfiguration,
@@ -46,17 +46,17 @@ export interface ChangeRequestLifecyclePort {
   ): Promise<ChangeRequestLifecycleEvidence>;
 }
 
-/** Operational re-entry verdict for a retained change-request generation. */
+/** operational re-entry verdict for a retained change-request generation */
 export type ChangeRequestReentryVerdict =
   | { readonly kind: "authorized"; readonly advisory?: string }
   | { readonly kind: "refused"; readonly reason: string };
 
 /**
- * Authorize a non-retiring re-entry from exact or explicitly advisory host truth.
+ * authorize a non-retiring re-entry from exact or explicitly advisory host truth
  *
- * @param lifecycle - Host observation bound to the stored change-request coordinates.
- * @param expected - Exact retained change-request generation.
- * @returns Authorization with optional operator guidance, or a refusal that preserves the tail.
+ * @param lifecycle - host observation bound to the stored change-request coordinates
+ * @param expected - exact retained change-request generation
+ * @returns authorization with optional operator guidance, or a refusal that preserves the tail
  */
 export function evaluateChangeRequestReentry(
   lifecycle: ChangeRequestLifecycleEvidence,
@@ -84,12 +84,12 @@ export function evaluateChangeRequestReentry(
 }
 
 /**
- * Resolve the configured remote repository and base for an exact host read.
+ * resolve the configured remote repository and base for an exact host read
  *
- * @param exec - Git read boundary.
- * @param baseRef - Change-request integration base.
- * @param remote - Configured Git remote name.
- * @returns Parsed host, repository, and base coordinates, or null when unavailable.
+ * @param exec - Git read boundary
+ * @param baseRef - change-request integration base
+ * @param remote - configured Git remote name
+ * @returns parsed host, repository, and base coordinates, or null when unavailable
  */
 export async function resolveChangeRequestLifecycleConfiguration(
   exec: GitExec,
@@ -112,15 +112,15 @@ export async function resolveChangeRequestLifecycleConfiguration(
 }
 
 /**
- * Observe the branch's single change request in the requested host state.
+ * observe the branch's single change request in the requested host state
  *
- * @param exec - Argument-array process execution boundary.
- * @param branch - Exact transient branch the change request must name as its head.
- * @param base - Configured integration base the change request must target.
- * @param head - Exact local head the change request's head OID must equal.
- * @param state - Host state the change request must be in — `open` for a tail that
- *   continues asynchronously, `merged` for one being finalized after its merge landed.
- * @returns The observed coordinates, or why exactly one matching request could not be proven.
+ * @param exec - argument-array process execution boundary
+ * @param branch - exact transient branch the change request must name as its head
+ * @param base - configured integration base the change request must target
+ * @param head - exact local head the change request's head OID must equal
+ * @param state - host state the change request must be in — `open` for a tail that
+ *   continues asynchronously, `merged` for one being finalized after its merge landed
+ * @returns the observed coordinates, or why exactly one matching request could not be proven
  */
 export async function observeExactChangeRequest(
   exec: GitExec,
@@ -183,13 +183,13 @@ export async function observeExactChangeRequest(
   }
 }
 
-/** Any v3 transient identity whose local locus has become a change-request tail. */
+/** any v3 transient identity whose local locus has become a change-request tail */
 export type TransientIdentityTailRecord = Extract<
   TransientIdentityRecordV3,
   { state: "awaiting-merge" }
 >;
 
-/** Exact host-authorized tail retirement request. */
+/** exact host-authorized tail retirement request */
 export interface TransientTailRetirementRequest {
   readonly previous: TransientIdentityTailRecord;
   readonly action: "finalize" | "abandon";
@@ -207,11 +207,11 @@ interface GhPullRequestLifecycle {
 }
 
 /**
- * Build a `gh pr list`-backed developer-authenticated lifecycle port.
+ * build a `gh pr list`-backed developer-authenticated lifecycle port
  *
- * @param exec - Argument-array process seam used for the GitHub CLI.
- * @param timeoutMs - Bound for the host query.
- * @returns A narrow port returning only closed lifecycle truth.
+ * @param exec - argument-array process seam used for the GitHub CLI
+ * @param timeoutMs - bound for the host query
+ * @returns a narrow port returning only closed lifecycle truth
  */
 export function createGhChangeRequestLifecyclePort(
   exec: GitExec,
@@ -307,10 +307,10 @@ function classifyExactCoordinates(
 }
 
 /**
- * Build an exact-generation tail retirement authorized only by matching host truth.
+ * build an exact-generation tail retirement authorized only by matching host truth
  *
- * @param request - Awaiting generation, requested disposition, and nominal lifecycle evidence.
- * @returns A complete-basis transaction transform.
+ * @param request - awaiting generation, requested disposition, and nominal lifecycle evidence
+ * @returns a complete-basis transaction transform
  */
 export function transientTailRetirementTransform(request: TransientTailRetirementRequest) {
   return (

@@ -43,7 +43,7 @@ async function fixture(markerless = false) {
   await configureEngineCheckout(checkout);
   const exec = createExecaGitExec();
   await exec("git", ["config", "arc.identity", "alice"], { cwd: checkout });
-  const path = ".arc/active/in-flight/subject/meta-subject.md";
+  const path = ".arc/active/in-flight/design-units/subject/meta-subject.md";
   const projected = await seedProjection({ store: h.store, checkout, identity: SlugSchema.parse("alice"), files: [{ path, reference: primary.reference }] });
   await exec("git", ["commit", "--allow-empty", "-m", "initial"], { cwd: checkout });
   const parent = await mkdtemp(join(tmpdir(), "arc-round-holder-")); directories.push(parent);

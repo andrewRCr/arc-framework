@@ -343,7 +343,6 @@ agent-side compliance rule ([DEV-RULES.ARC][dev-rules-arc] § Method loading) an
 | commit-format                 | prepare-commits                                                    | User-triggered commit events                                  |
 | commit-footer                 | prepare-commits                                                    | User-triggered commit events                                  |
 | code-review-author            | code-review                                                        | Aggregate author check before verification or pre-publication |
-| code-review-frontline         | code-review                                                        | Optional advisory pre-publication review                      |
 | code-review-standard          | code-review                                                        | Local or hosted exact-change-set standard                     |
 | implementation-audit          | prepare / integrate                                                | Prepublication and hosted review rubric                       |
 | review-triage                 | prepare / integrate                                                | Prepublication and integration findings                       |

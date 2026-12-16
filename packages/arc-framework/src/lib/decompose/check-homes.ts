@@ -1,4 +1,4 @@
-/** Existing-home resolution and lifecycle-based allocation rights for decomposition. */
+/** existing-home resolution and lifecycle-based allocation rights for decomposition */
 import type { DecomposeContext } from "./context.js";
 import type { CutMap } from "./cut-map-schema.js";
 import type { DecomposeResult, DecomposeRefusal } from "./refusal.js";
@@ -9,7 +9,7 @@ import { readLifecycleMetaFields } from "../store/lifecycle-write.js";
 import { checkDecomposeRecordConflicts, DECOMPOSE_SOURCE_CONFLICT_REMEDY } from "./source-conflicts.js";
 import { companionArtifactName } from "../store/companion-name.js";
 
-/** A canonical existing recipient with its exact metadata mutation basis. */
+/** a canonical existing recipient with its exact metadata mutation basis */
 export interface DecomposeHome {
   destinationId: string;
   primary: StoreRecord;
@@ -17,7 +17,7 @@ export interface DecomposeHome {
   anotherOwner: boolean;
 }
 
-/** Check existing destinations and their allocation edit rights without resolving target locators. */
+/** check existing destinations and their allocation edit rights without resolving target locators */
 export async function checkDecomposeHomes(ctx: DecomposeContext, map: CutMap): Promise<DecomposeResult<readonly DecomposeHome[]>> {
   const homes: DecomposeHome[] = [];
   for (const [index, destination] of map.authoring.destinations.entries()) {

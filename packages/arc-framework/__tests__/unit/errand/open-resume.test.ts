@@ -475,6 +475,22 @@ describe("reserved Errand namespace protection modes", () => {
   });
 });
 
+describe("names that group in-flight work items", () => {
+  it.each(["full", "partial"] as const)("refuses them under %s protection before claiming or provisioning, and opens another name",
+    async protection => {
+      for (const slug of ["design-units", "errands"]) {
+        const fixture = newOpenFixture();
+        const result = await fixture.run({ slug, protection });
+        expect(result).toMatchObject({ outcome: "refused", reason: "identity-conflict" });
+        expect(result.recommendedPromptText).toContain(`Slug \`${slug}\` names the folder that groups in-flight work items of one kind.`);
+        expect(fixture.read()).toEqual({ record: null, provisioned: false });
+      }
+      const fixture = newOpenFixture();
+      expect(await fixture.run({ slug: "errand-only", protection })).toMatchObject({ outcome: "applied" });
+      expect(fixture.read().provisioned).toBe(true);
+    });
+});
+
 // The version arm must reach provisioning rather than becoming an unbound origin.
 it("binds partial store origins to their exact entry version", async () => {
  const fixture = newOpenFixture();

@@ -1,4 +1,5 @@
 /** Native member authority joins the boundary atomically and remains exact on replay. */
+import type { ReviewIntegrationBoundary } from "../../../../../src/lib/store/kinds/review/integration-boundary/schema.js";
 import { expect, it } from "vitest";
 import { createReviewHarness } from "../../../../helpers/store/review-harness.js";
 import { scriptGitExec } from "../../../../helpers/git-exec-fake.js";
@@ -8,7 +9,7 @@ import { DeliveryReviewMemberVehicleSchema } from "../../../../../src/lib/delive
 import { createReviewDecisionPort } from "../../../../../src/lib/store/kinds/review/decision/access.js";
 import { reviewDecisionKey } from "../../../../../src/lib/store/kinds/review/decision/key.js";
 import { readSubmissionBoundaryVersioned, SubmissionBoundaryVersionConflictError } from "../../../../../src/lib/store/kinds/review/integration-boundary/access.js";
-import { createStandardReviewReservation, projectPublicationBoundary, type PublishedIntegrationBoundaryLocus } from "../../../../../src/scripts/review-gate/policy/integration-boundary-locus.js";
+import { createStandardReviewReservation, projectPublicationBoundary } from "../../../../../src/scripts/review-gate/policy/integration-boundary-locus.js";
 import { projectStandardReviewObligation } from "../../../../../src/scripts/review-gate/policy/standard-review-projection.js";
 import { resolveReviewRouting } from "../../../../../src/scripts/review-gate/policy/routing.js";
 import { DeliveryReviewTerminusOfferSchema, resolveDeliveryReviewTerminusAcceptance } from "../../../../../src/scripts/review-gate/policy/delivery-review-terminus.js";
@@ -110,7 +111,7 @@ it("leaves no member decision after a refused boundary batch, then records and r
     readBoundary: () => readSubmissionBoundaryVersioned(h.invocation.cwd, "example", access),
     readOwnerAuthority: async () => ({ status: "authorized" as const, ownerIdentity: "original-owner" }),
     readCurrentOffer: async () => offer,
-    writeBoundary: async (boundary: PublishedIntegrationBoundaryLocus, expectedVersion: string, put?: ReviewFactPut) => {
+    writeBoundary: async (boundary: ReviewIntegrationBoundary, expectedVersion: string, put?: ReviewFactPut) => {
       if (put === undefined) throw new Error("Expected the fresh member decision in the boundary batch");
       try {
         await persistNativeTerminusBoundary(h.invocation, boundary, conflict ? "outdated-boundary-version" : expectedVersion, put);

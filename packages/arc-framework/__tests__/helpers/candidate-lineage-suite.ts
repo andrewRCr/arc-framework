@@ -6,6 +6,7 @@
  * runs over the production Candidate reader rather than a hand-built record: the host-dependent reads
  * ahead of it are stubbed, the Candidate reduction it branches on is not.
  */
+import type { ReviewIntegrationBoundary } from "../../src/lib/store/kinds/review/integration-boundary/schema.js";
 import { evaluatorDisclosure } from "../fixtures/evaluator-disclosure.js";
 import { withReviewReport } from "../fixtures/review-report-input.js";
 import { captureCandidateFixResume, resumeVerifiedCandidate } from "./resume-verified-candidate.js";
@@ -20,14 +21,13 @@ import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
 import { promisify } from "node:util";
 
-import { afterAll, afterEach, describe, expect, it as vitestIt } from "vitest";
+import { afterAll, afterEach, describe, expect, it as vitestIt, onTestFinished, vi } from "vitest";
 
 import { handleDeliveryEntryInspect } from "../../src/handlers/delivery-entry.js";
 import { handleInit } from "../../src/handlers/init.js";
 import { handleAttest } from "../../src/handlers/lifecycle-delivery-review.js";
 import { handleLocus } from "../../src/handlers/locus.js";
 import {
-  handleReviewFrontlineResolve, handleReviewFrontlineRun,
   handleReviewLocalAttest,
   handleReviewLocalPrepare,
   handleReviewPrePublication,
@@ -82,8 +82,7 @@ import {
   recordHostedAwaitAttempt,
   recordHostedRequestAdmission,
 } from "../../src/scripts/review-gate/lane-progress-hosted-request.js";
-import { responsePolicyRequest, responsePolicyRequestFixture } from "../fixtures/review-response-policy.js";
-import { parseReviewSourceReference } from "../../src/scripts/review-gate/core/review-source-reference.js";
+import { responsePolicyRequest } from "../fixtures/review-response-policy.js";
 import { currentApprovedDispositionNode } from "../../src/scripts/review-gate/core/advisory-records.js";
 import { LocalApprovedDispositionRecordStore } from "../../src/scripts/review-gate/hosts/local/disposition-record-store.js";
 import { deriveLocalReviewTarget } from "../../src/scripts/review-gate/hosts/local/repository-target.js";
@@ -116,7 +115,6 @@ import { createIntegrationMergeDependencies } from "../../src/scripts/integratio
 import { composeCanonicalSettlementPlan } from "../../src/scripts/integration/settlement-plan.js";
 import type { MergeMethodResolveResult } from "../../src/scripts/review-gate/merge-method.js";
 import { deliveryThreeMemberStackPlanForWorkUnitFixture } from "../fixtures/delivery-plan.js";
-import { fakeCodeRabbitCompletionLines } from "../helpers/fake-coderabbit.js";
 import { runHandlerAt, type HandlerRunResult } from "../helpers/handler.js";
 import {
   cleanupTempDir,
@@ -139,9 +137,10 @@ import type { CandidateManagedRecordV1 } from "../../src/lib/work-unit/candidate
 import { readCandidateRecordVersioned as readStoredCandidateVersioned } from "../../src/lib/store/kinds/review/candidate/access.js";
 import type {
   IntegrationBoundaryLocus,
-  PublishedIntegrationBoundaryLocus,
 } from "../../src/scripts/review-gate/policy/integration-boundary-locus.js";
 import { createReviewCompositionContext } from "../../src/scripts/review-gate/runtime/composition-context.js";
+import { ARC_CONFIG_SUFFIX } from "../../src/lib/constants.js";
+import { resolveArcPath } from "../../src/lib/layout/index.js";
 import { reviewInFlight } from "../fixtures/review-response-policy.js";
 import { withInRepoStore } from "./in-repo-store-override.js";
 import { readStoreRecord, removeStoreRecord, seedStore } from "./store/seed-store.js";
@@ -233,14 +232,6 @@ async function runArcWithStdin(
     }
     if (path === "review respond") {
       await handleReviewRespond("-", { readText });
-      return;
-    }
-    if (path === "review frontline resolve") {
-      await handleReviewFrontlineResolve("-", { readText });
-      return;
-    }
-    if (path === "review frontline run") {
-      await handleReviewFrontlineRun("-", { readText }, machineContext());
       return;
     }
     throw new Error(`Unsupported handler command: ${path}`);
@@ -427,21 +418,13 @@ function envelope(result: HandlerRunResult): Envelope {
 
 async function invoke(root: string, command: string[], request: unknown): Promise<Envelope> {
   const input = request as Record<string, unknown>;
-  const source = input.source as { kind: "attested-local" | "hosted" | "frontline";
-    receiptRef?: string; attemptRef?: string; outcomeRef?: string } | undefined;
+  const source = input.source as { kind: "attested-local"; receiptRef: string }
+    | { kind: "hosted"; attemptRef: string } | undefined;
   const policyRequest = command[0] === "review" && command[1] === "respond"
     && input.dispositions !== undefined
     && input.policyRequest === undefined
     && source !== undefined
-    ? source.kind === "frontline"
-      ? responsePolicyRequestFixture({
-          headSha: await git(root, ["rev-parse", "HEAD^{commit}"]),
-          lane: "frontline",
-          sourceId: "coderabbit-cli",
-          reviewOperationId: parseReviewSourceReference(source.outcomeRef!, "frontline", onStore()).operationId,
-        })
-      : await responsePolicyRequest(root, source as { kind: "attested-local"; receiptRef: string }
-        | { kind: "hosted"; attemptRef: string })
+    ? await responsePolicyRequest(root, source)
     : undefined;
   return envelope(await runArcWithStdin(command, root, `${JSON.stringify({ ...input,
     ...(policyRequest === undefined ? {} : { policyRequest }),
@@ -451,18 +434,9 @@ async function invoke(root: string, command: string[], request: unknown): Promis
 /** Install ARC on a work-unit branch carrying one reviewable file, verified and ready to propose. */
 async function fixture(options: {
   activeArtifactsOnBase?: boolean;
-  frontlineReviewActive?: boolean;
 } = {}): Promise<string> {
   const root = await copyPreparedRepository(await initializedTemplate(), initializedShape);
   roots.push(root);
-  if (options.frontlineReviewActive === true) {
-    const frontlineMethod = join(root, ".arc", "system", "methods", "code-review-frontline.md");
-    await writeFile(
-      frontlineMethod,
-      (await readFile(frontlineMethod, "utf8")).replace("active: false", "active: true"),
-      "utf8",
-    );
-  }
   const writeActiveArtifacts = async () => {
     await mkdir(join(root, ".arc", "active"), { recursive: true });
     await writeFile(join(root, ".arc", "active", "meta-example.md"), META, "utf8");
@@ -477,7 +451,7 @@ async function fixture(options: {
   if (options.activeArtifactsOnBase === true && !store) {
     await writeActiveArtifacts();
   }
-  if ((options.activeArtifactsOnBase === true && !store) || options.frontlineReviewActive === true) {
+  if (options.activeArtifactsOnBase === true && !store) {
     await git(root, ["add", ".arc"]);
     await git(root, ["commit", "-m", "prepare work unit"]);
   }
@@ -528,7 +502,7 @@ async function readCandidate(root: string): Promise<CandidateManagedRecordV1 | n
 }
 
 /** Replace `example`'s publication boundary where the running store keeps it, at the version it was read. */
-async function writeBoundary(root: string, boundary: PublishedIntegrationBoundaryLocus): Promise<void> {
+async function writeBoundary(root: string, boundary: ReviewIntegrationBoundary): Promise<void> {
   if (!onStore()) {
     // The in-repo store writes only the version-one boundary it projects.
     await writeSubmissionBoundary(root, boundary as IntegrationBoundaryLocus,
@@ -585,16 +559,6 @@ async function reviewOperations(root: string) {
 }
 
 /** The running store's approved dispositions for `example`. */
-async function dispositionIndex(root: string): Promise<{
-  listDispositionRecords: LocalApprovedDispositionRecordStore["listDispositionRecords"] }> {
-  const workItem = await exampleOwner(root);
-  if (workItem === undefined) return new LocalApprovedDispositionRecordStore(new RepositoryGitCommonStatePublisher(gitExec, root));
-  const { family } = createReviewCompositionContext({ cwd: root, exec: gitExec, workItem });
-  if (family.mode !== "stored") throw new Error("expected the store's review ports");
-  return family.ports.dispositions;
-}
-
-/** Ship `example` and move its records to the completed placement, where the running store keeps them. */
 async function shipExample(root: string): Promise<void> {
   if (!onStore()) {
     const metaPath = join(root, ".arc", "active", "meta-example.md");
@@ -767,13 +731,13 @@ async function expectStationaryWorkUnitLocus(
   });
 }
 
-function prepareRequest() {
+function prepareRequest(reviewRisk: "routine" | "sensitive" = "routine") {
   return {
     schemaVersion: 1,
     evaluatorIdentity: "reviewer-1",
     routingFacts: {
       contentKind: "code-bearing",
-      reviewRisk: "routine",
+      reviewRisk,
       changeDeterminacy: "ordinary",
       ownership: "self",
       surfaceAuthority: "ordinary",
@@ -781,15 +745,9 @@ function prepareRequest() {
   };
 }
 
-/** The continuation a frontline run's reduction resubmits: its operation, and on the store its reference. */
-function frontlineContinuation(run: Envelope): { operationId: string; operationRef?: string } {
-  const { operationId, operationRef } = run.payload as { operationId: string; operationRef?: string };
-  return { operationId, ...(operationRef === undefined ? {} : { operationRef }) };
-}
-
 /** Run one local review to a findings receipt and return the response source it reduces to. */
-async function reviewToFindings(root: string): Promise<{ kind: "attested-local"; receiptRef: string }> {
-  let preparation = await invoke(root, ["review", "local", "prepare", "-"], prepareRequest());
+async function reviewToFindings(root: string, reviewRisk?: "routine" | "sensitive"): Promise<{ kind: "attested-local"; receiptRef: string }> {
+  let preparation = await invoke(root, ["review", "local", "prepare", "-"], prepareRequest(reviewRisk));
   if (preparation.state === "coverage-required") {
     const action = preparation.payload.coverageSelectionAction as {
       choices: readonly { requestedCoverage: "incremental" | "complete" }[];
@@ -797,7 +755,7 @@ async function reviewToFindings(root: string): Promise<{ kind: "attested-local";
     const complete = action.choices.find(({ requestedCoverage }) => requestedCoverage === "complete");
     if (complete === undefined) throw new Error("local review coverage offer has no complete choice");
     preparation = await invoke(root, ["review", "local", "prepare", "-"], {
-      ...prepareRequest(),
+      ...prepareRequest(reviewRisk),
       coverageAdmission: complete,
     });
   }
@@ -838,112 +796,11 @@ async function reviewToFindings(root: string): Promise<{ kind: "attested-local";
     .responseSource;
 }
 
-async function installFrontlineFindingProvider(root: string) {
-  const bin = join(root, ".git", "provider-bin");
-  const executable = join(bin, "coderabbit");
-  const findingEvent = {
-    type: "finding",
-    severity: "major",
-    fileName: "reviewed.txt",
-    codegenInstructions: "Apply the supported fix.",
-    suggestions: [],
-  };
-  await mkdir(bin);
-  await writeFile(executable, [
-    "#!/bin/sh",
-    "if [ \"${1:-}\" = \"--version\" ]; then",
-    "  printf 'coderabbit 0.6.5\\n'",
-    "  exit 0",
-    "fi",
-    `printf '%s\\n' '${JSON.stringify(findingEvent)}'`,
-    ...fakeCodeRabbitCompletionLines(1),
-    "",
-  ].join("\n"), "utf8");
-  await chmod(executable, 0o755);
-  return {
-    bin,
-    findingEvent,
-    findingId: canonicalDigest({
-      schemaVersion: 1,
-      provider: "coderabbit-cli",
-      contract: "coderabbit-agent-ndjson/v1",
-      mode: "agent",
-      finding: findingEvent,
-    }),
-  };
-}
-
-/** Run frontline review against the current Candidate change set. */
-async function frontlineCandidateReviewToFindings(
-  root: string,
-  memberHead: string,
-): Promise<{
-  source: { kind: "frontline"; outcomeRef: string };
-  findingId: string;
-}> {
-  await git(root, ["config", "--add", "arc.frontlineSources", "coderabbit-cli"]);
-  const repositoryId = await reviewRepositoryId(root);
-  const target = await deriveLocalReviewTarget({ cwd: root, exec: gitExec, baseRef: "main", repositoryId });
-  expect(target).toMatchObject({ kind: "change-set", headSha: memberHead });
-  const resolution = await invoke(root, ["review", "frontline", "resolve", "-"], {
-    schemaVersion: 1,
-    changeSet: {
-      schemaVersion: 1,
-      changeSetState: "known",
-      contentKind: "code-bearing",
-      reviewRisk: "routine",
-      changeDeterminacy: "ordinary",
-      ownership: "self",
-      surfaceAuthority: "ordinary",
-      assurance: { workContext: "work-unit", workClass: "Light" },
-      activity: { selfReview: true, frontlineReview: true },
-    },
-    invocation: { mode: "force", sourceId: "coderabbit-cli" },
-    target: {
-      kind: target.kind,
-      baseRef: target.baseRef,
-      diffBaseSha: target.diffBaseSha,
-      headSha: target.headSha,
-    },
-  });
-  expect(resolution).toMatchObject({ state: "ready", nextAction: "run-frontline" });
-  const provider = await installFrontlineFindingProvider(root);
-
-  const run = envelope(await runArcWithStdin(
-    ["review", "frontline", "run", "-"],
-    root,
-    `${JSON.stringify({
-      schemaVersion: 1,
-      target: {
-        kind: target.kind,
-        baseRef: target.baseRef,
-        diffBaseSha: target.diffBaseSha,
-        headSha: target.headSha,
-      },
-      resolution,
-      timeoutMs: 5_000,
-    })}\n`,
-    { env: { PATH: `${provider.bin}${delimiter}${process.env.PATH ?? ""}` } },
-  ));
-  expect(run).toMatchObject({ state: "findings", nextAction: "respond" });
-  const reduced = await invoke(root, ["review", "reduce", "-"], {
-    schemaVersion: 1,
-    ...frontlineContinuation(run),
-  });
-  expect(reduced).toMatchObject({ state: "findings", nextAction: "respond" });
-  return {
-    source: (reduced.payload as { responseSource: { kind: "frontline"; outcomeRef: string } })
-      .responseSource,
-    findingId: provider.findingId,
-  };
-}
-
 /** Propose and approve one disposition over the reduced findings. */
 async function approvedSet(
   root: string,
   source:
     | { kind: "attested-local"; receiptRef: string }
-    | { kind: "frontline"; outcomeRef: string }
     | { kind: "hosted"; attemptRef: string },
   disposition: "fix" | "defer" = "fix",
   findingId = "finding-1",
@@ -1093,472 +950,40 @@ async function completedCandidateFix(): Promise<{ root: string; responseStdin: s
 
 function registerReviewFixCandidateLineage(it: typeof vitestIt): void {
   describe("review-fix Candidate lineage", () => {
-  it("advances the root Candidate after a private delivery-member frontline fix", async () => {
-    const root = await fixture({ activeArtifactsOnBase: true, frontlineReviewActive: true });
-    await git(root, ["remote", "add", "origin", "https://github.com/owner/repo.git"]);
-    const delivery = await installThreeMemberDelivery(root, "planned-divergent");
-    const attested = await runArc(["attest", "example", "--json"], root);
-    expect(attested.exitCode, attested.stderr || attested.stdout).toBe(0);
-    await commitState(root, "verification");
-
-    const candidate = await readCandidate(root);
-    if (candidate === null) throw new Error("missing Candidate record");
-    const candidateHead = await git(root, ["rev-parse", "HEAD^{commit}"]);
-    await git(root, ["config", "--add", "arc.frontlineSources", "coderabbit-cli"]);
-    const prePublication = await runArc(
-      ["review", "pre-publication", "example", "--self-review", "settled"],
-      root,
-    );
-    expect(prePublication.exitCode, prePublication.stderr || prePublication.stdout).toBe(0);
-    const routed = JSON.parse(prePublication.stdout) as {
-      target: { kind: string; baseRef: string; diffBaseSha: string; headSha: string };
-      policy: Record<string, unknown>;
-      responseBinding?: Record<string, unknown>;
-      nextAction: {
-        request: Record<string, unknown>;
-        authorizationRequest: Record<string, unknown>;
-      };
-    };
-    expect(routed).toMatchObject({
-      locus: "candidate-review-pending",
-      target: { kind: "delivery-member", headSha: delivery.firstMemberHead },
-      policy: { state: "ready", nextAction: "run-frontline" },
-      responseBinding: {
-        candidate: {
-          workUnit: "example",
-          candidateId: candidate.attestation.candidateId,
-          head: candidateHead,
-        },
-        deliveryMember: {
-          kind: "delivery-member",
-          planId: delivery.plan.planId,
-          deliverableId: delivery.plan.members[0]!.deliverableId,
-          workUnitId: "example",
-          head: delivery.firstMemberHead,
-        },
-      },
-    });
-
-    const provider = await installFrontlineFindingProvider(root);
-
-    const siblingRequest = {
-      ...routed.nextAction.authorizationRequest,
-      vehicle: {
-        ...(routed.nextAction.authorizationRequest.vehicle as Record<string, unknown>),
-        deliverableId: delivery.plan.members[1]!.deliverableId,
-      },
-    };
-    expect(await invoke(root, ["review", "frontline", "resolve", "-"], siblingRequest))
-      .toMatchObject({ state: "stale-target", nextAction: "refresh-pre-publication" });
-    const firstCandidateRef =
-      `refs/arc/delivery-candidates/${delivery.plan.planId}/${delivery.plan.members[0]!.chunkKey}`;
-    const secondMemberHead = await git(root, ["rev-parse", "refs/heads/delivery/member-two"]);
-    await git(root, ["update-ref", firstCandidateRef, secondMemberHead]);
-    expect(await invoke(root, ["review", "frontline", "resolve", "-"],
-      routed.nextAction.authorizationRequest))
-      .toMatchObject({ state: "stale-target", nextAction: "refresh-pre-publication" });
-    await git(root, ["update-ref", firstCandidateRef, delivery.firstMemberHead]);
-    const refreshed = await runArc(
-      ["review", "pre-publication", "example", "--self-review", "settled"], root,
-    );
-    expect(refreshed.exitCode, refreshed.stderr || refreshed.stdout).toBe(0);
-    const refreshedRequest = (JSON.parse(refreshed.stdout) as {
-      nextAction: { request: Record<string, unknown> };
-    }).nextAction.request;
-    const resolution = await invoke(root, ["review", "frontline", "resolve", "-"], refreshedRequest);
-    expect(resolution).toMatchObject({ state: "ready", nextAction: "run-frontline" });
-
-    const frontlineRequest = {
-      schemaVersion: 1 as const,
-      target: {
-        kind: routed.target.kind,
-        baseRef: routed.target.baseRef,
-        diffBaseSha: routed.target.diffBaseSha,
-        headSha: routed.target.headSha,
-      },
-      resolution,
-      responseBinding: routed.responseBinding,
-      timeoutMs: 5_000,
-    };
-    const forged = await runArcWithStdin(
-      ["review", "frontline", "run", "-"],
-      root,
-      `${JSON.stringify({
-        ...frontlineRequest,
-        responseBinding: {
-          ...routed.responseBinding,
-          candidate: {
-            ...(routed.responseBinding?.candidate as Record<string, unknown>),
-            candidateId: `sha256:${"0".repeat(64)}`,
-          },
-        },
-      })}\n`,
-      { env: { PATH: `${provider.bin}${delimiter}${process.env.PATH ?? ""}` } },
-    );
-    expect(forged.exitCode).not.toBe(0);
-    expect(JSON.parse(forged.stdout)).toMatchObject({ error: { code: "invalid-input" } });
-
-    const run = envelope(await runArcWithStdin(
-      ["review", "frontline", "run", "-"],
-      root,
-      `${JSON.stringify(frontlineRequest)}\n`,
-      { env: { PATH: `${provider.bin}${delimiter}${process.env.PATH ?? ""}` } },
-    ));
-    expect(run).toMatchObject({ state: "findings", nextAction: "respond" });
-    const reduced = await invoke(root, ["review", "reduce", "-"], {
-      schemaVersion: 1,
-      ...frontlineContinuation(run),
-    });
-    const source = (reduced.payload as {
-      responseSource: { kind: "frontline"; outcomeRef: string };
-    }).responseSource;
-    const dispositions = await approvedSet(root, source, "fix", provider.findingId);
-    const policyRequest = responsePolicyRequestFixture({
-      headSha: delivery.firstMemberHead,
-      lane: "frontline",
-      sourceId: "coderabbit-cli",
-      reviewOperationId: parseReviewSourceReference(source.outcomeRef, "frontline", onStore()).operationId,
-      completedPasses: (resolution.payload as { pass: number }).pass,
-    });
-    const approvedRequest = { schemaVersion: 1, source, dispositions, policyRequest };
-    await git(root, ["tag", "feat/example"]);
-    await writeFile(join(root, "unreviewed.txt"), "unreviewed Candidate change\n", "utf8");
-    const dirtyAuthoring = await runArcWithStdin(
-      ["review", "respond", "-"],
-      root,
-      `${JSON.stringify(withReviewReport({ schemaVersion: 1, source, dispositions, policyRequest }))}\n`,
-    );
-    expect(dirtyAuthoring.exitCode).not.toBe(0);
-    expect(JSON.parse(dirtyAuthoring.stdout)).toMatchObject({
-      error: {
-        code: "invalid-input",
-        message: expect.stringContaining("unreviewed.txt"),
-      },
-    });
-    await rm(join(root, "unreviewed.txt"));
-    await writeFile(join(root, "unreviewed.txt"), "unreviewed Candidate change\n", "utf8");
-    await git(root, ["add", "unreviewed.txt"]);
-    await git(root, ["commit", "-m", "unreviewed Candidate change"]);
-    const changedCandidateHead = await git(root, ["rev-parse", "HEAD^{commit}"]);
-    await expect(invoke(root, ["review", "respond", "-"], withReviewReport({
-      ...approvedRequest,
-    }))).resolves.toMatchObject({
-      state: "stale-target",
-      nextAction: "prepare-current-target",
-      payload: {
-        attemptedTarget: { headSha: candidateHead },
-        currentTarget: { headSha: changedCandidateHead },
-      },
-    });
-    await git(root, ["reset", "--hard", candidateHead]);
-    await expect(invoke(root, ["review", "respond", "-"], withReviewReport({
-      ...approvedRequest,
-    }))).resolves.toMatchObject({
-      state: "ready-to-fix",
-      nextAction: "apply-fix",
-      payload: {
-        authoring: {
-          kind: "candidate",
-          workUnit: "example",
-          head: candidateHead,
-          ref: "refs/heads/feat/example",
-          checkoutPath: root,
-          deliverySuffixReconstruction: "after-candidate-advance",
-        },
-      },
-    });
-
-    const disposableMemberCheckout = delivery.gatePaths[0];
-    if (disposableMemberCheckout === undefined) throw new Error("missing private-member gate checkout");
-    const mislocated = await runArcWithStdin(
-      ["review", "respond", "-"],
-      disposableMemberCheckout,
-      `${JSON.stringify(withReviewReport({ schemaVersion: 1, source, dispositions, policyRequest }))}\n`,
-    );
-    expect(mislocated.exitCode).not.toBe(0);
-    expect(JSON.parse(mislocated.stdout)).toMatchObject({
-      error: {
-        code: "corrupt-state",
-        message: expect.stringContaining("active design-unit checkout"),
-      },
-    });
-
-    const records = await (await dispositionIndex(root)).listDispositionRecords();
-    expect(records).toContainEqual(expect.objectContaining({
-      candidate: { workUnit: "example", candidateId: candidate.attestation.candidateId },
-      deliveryMember: expect.objectContaining({
-        planId: delivery.plan.planId,
-        deliverableId: delivery.plan.members[0]!.deliverableId,
-        head: delivery.firstMemberHead,
-      }),
-    }));
-
-    const verifiedFix = {
-      ...approvedRequest,
-      verifiedFix: {
-        applicability: "focused",
-        verificationEvidenceRefs: ["verification://focused-private-member-fix"],
-      },
-    } as const;
-    const unchanged = await runArcWithStdin(
-      ["review", "respond", "-"],
-      root,
-      `${JSON.stringify(withReviewReport(verifiedFix))}\n`,
-    );
-    expect(unchanged.exitCode).not.toBe(0);
-    expect(JSON.parse(unchanged.stdout)).toMatchObject({
-      error: { code: "invalid-input", message: expect.stringContaining("changed exact target") },
-    });
-
-    await writeFile(join(root, "reviewed.txt"), "reviewed change, fixed\n", "utf8");
-    await git(root, ["add", "reviewed.txt"]);
-    const uncommitted = await runArcWithStdin(
-      ["review", "respond", "-"],
-      root,
-      `${JSON.stringify(withReviewReport(verifiedFix))}\n`,
-    );
-    expect(uncommitted.exitCode).not.toBe(0);
-    const refusal = JSON.parse(uncommitted.stdout) as {
-      remedy: { argv: string[]; stdin: unknown };
-    };
-    expect(refusal).toMatchObject({
-      error: { code: "invalid-input", message: expect.stringContaining("changed exact target") },
-      remedy: { argv: ["arc", "review", "respond", "-"] },
-    });
-    expect(refusal.remedy.stdin).toEqual(verifiedFix);
-    await git(root, ["commit", "-m", "apply approved fix"]);
-
-    expect(envelope(await runArcWithStdin(
-      refusal.remedy.argv.slice(1),
-      root,
-      `${JSON.stringify(refusal.remedy.stdin)}\n`,
-    ))).toMatchObject({ state: "candidate-advanced", nextAction: "continue-review" });
-    await expect(invoke(root, ["review", "respond", "-"], withReviewReport(verifiedFix)))
-      .resolves.toMatchObject({ state: "candidate-current", nextAction: "continue-review" });
-    const advanced = await readCandidate(root);
-    expect(candidateReviewResponses(advanced ?? { transitions: [] })).toMatchObject([{
-      oldTarget: { revision: candidateHead },
-      applicability: "focused",
-      verificationEvidenceRefs: ["verification://focused-private-member-fix"],
-    }]);
-
-    await commitState(root, "record private member response");
-    const converged = await runArc([
-      "attest", "example", "--scope", "full",
-      "--verification-evidence-ref", "verification://full-private-member-convergence", "--json",
-    ], root);
-    expect(converged.exitCode, converged.stderr || converged.stdout).toBe(0);
-    await commitState(root, "verify private member response");
-    const approvedHead = await git(root, ["rev-parse", "HEAD"]);
-    expect(await git(root, ["merge-base", delivery.firstMemberHead, approvedHead]))
-      .not.toBe(delivery.firstMemberHead);
-
-    const composed = await composeLineageReview(root, approvedHead);
-    expect(composed.dispositionIds).toContain(dispositions.dispositionSet.dispositionSetId);
-    expect(composed.actions).toEqual([expect.objectContaining({
-      channel: "candidate-response-confirmation",
-      dispositionId: dispositions.dispositionSet.dispositionSetId,
-    })]);
-    const production = createIntegrationMergeDependencies({ ...(await invocation(root)), cwd: root, exec: gitExec, workUnit: "example" });
-    const checkpoint = {
-      workUnit: "example",
-      approvedHead,
-      settlementPlan: composeCanonicalSettlementPlan(composed.actions),
-    } as IntegrationCheckpointCompositionRecord;
-    const executeAt = (head: string) => inRepository(root, async () => production.executeSettlement({
-      ...checkpoint,
-      approvedHead: head,
-    }));
-    await expect(executeAt(approvedHead)).resolves.toEqual({
-      state: "settled",
-      completedActions: 1,
-    });
-    await expect(executeAt(approvedHead)).resolves.toEqual({
-      state: "settled",
-      completedActions: 1,
-    });
-
-    const publisher = new RepositoryGitCommonStatePublisher(gitExec, root);
-    const index = new LocalApprovedDispositionRecordStore(publisher);
-    const [approved] = await index.listDispositionRecords();
-    if (approved === undefined) throw new Error("missing private disposition record");
-    const duplicateOperationId = `sha256:${"9".repeat(64)}`;
-    await index.appendDispositionRecord({ ...approved, operationId: duplicateOperationId });
-    await expect(executeAt(approvedHead)).resolves.toMatchObject({
-      state: "invalidated",
-      reason: "ambiguous",
-      dispositionId: dispositions.dispositionSet.dispositionSetId,
-    });
-    const duplicateName = `disposition-${canonicalDigest({ operationId: duplicateOperationId })
-      .slice("sha256:".length)}.json`;
-    await publisher.update({ root: "review-gate", namespace: "evidence" }, duplicateName, () => ({
-      kind: "delete",
-      result: undefined,
-    }));
-    const outcomeName = `frontline-outcome-${canonicalDigest({ operationId: approved.operationId })
-      .slice("sha256:".length)}.json`;
-    const outcomePath = { root: "review-gate" as const, namespace: "outcomes" as const };
-    const originalOutcome = await publisher.read(outcomePath, outcomeName);
-    if (originalOutcome === null) throw new Error("missing private frontline outcome");
-    await publisher.update(outcomePath, outcomeName, () => ({ kind: "delete", result: undefined }));
-    await expect(executeAt(approvedHead)).resolves.toMatchObject({
-      state: "invalidated",
-      dispositionId: dispositions.dispositionSet.dispositionSetId,
-    });
-    const movedOutcome = JSON.parse(originalOutcome) as {
-      record: { responseBinding: { candidate: { candidateId: string } } };
-    };
-    movedOutcome.record.responseBinding.candidate.candidateId = `sha256:${"0".repeat(64)}`;
-    await publisher.update(outcomePath, outcomeName, () => ({
-      kind: "write",
-      content: `${JSON.stringify(movedOutcome)}\n`,
-      result: undefined,
-    }));
-    await expect(executeAt(approvedHead)).resolves.toMatchObject({
-      state: "invalidated",
-      dispositionId: dispositions.dispositionSet.dispositionSetId,
-    });
-    await publisher.update(outcomePath, outcomeName, () => ({
-      kind: "write",
-      content: originalOutcome,
-      result: undefined,
-    }));
-
-    const candidatePath = join(root, ".arc/system/.internal/candidates/example.json");
-    const originalCandidate = await readFile(candidatePath, "utf8");
-    const duplicatedCandidate = JSON.parse(originalCandidate) as { transitions: unknown[] };
-    const response = duplicatedCandidate.transitions.find((transition) => (
-      typeof transition === "object" && transition !== null
-      && "transitionKind" in transition && transition.transitionKind === "review-response"
-    ));
-    if (response === undefined) throw new Error("missing private Candidate response");
-    duplicatedCandidate.transitions.push(response);
-    await writeFile(candidatePath, `${JSON.stringify(duplicatedCandidate)}\n`, "utf8");
-    await expect(executeAt(approvedHead)).resolves.toMatchObject({
-      state: "invalidated",
-      dispositionId: dispositions.dispositionSet.dispositionSetId,
-    });
-    await writeFile(candidatePath, originalCandidate, "utf8");
-
-    await writeFile(join(root, "reviewed.txt"), "unproven post-checkpoint change\n", "utf8");
-    await git(root, ["add", "reviewed.txt"]);
-    await git(root, ["commit", "-m", "move beyond verified Candidate"]);
-    await expect(executeAt(approvedHead)).resolves.toMatchObject({
-      state: "invalidated",
-      dispositionId: dispositions.dispositionSet.dispositionSetId,
-    });
-    await expect(executeAt(await git(root, ["rev-parse", "HEAD"]))).resolves.toMatchObject({
-      state: "invalidated",
-      dispositionId: dispositions.dispositionSet.dispositionSetId,
-    });
-  }, SUBPROCESS_HEAVY_TIMEOUT);
-
-  it("keeps bound delivery-member frontline authority on the bound route", async () => {
-    const root = await fixture({ frontlineReviewActive: true });
-    await git(root, ["remote", "add", "origin", "https://github.com/owner/repo.git"]);
-    const delivery = await installThreeMemberDelivery(root, "bound");
-    await git(root, ["config", "--add", "arc.frontlineSources", "coderabbit-cli"]);
-    const request = {
-      schemaVersion: 1,
-      target: {
-        kind: "delivery-member",
-        baseRef: "main",
-        diffBaseSha: delivery.operationMemberHead,
-        headSha: delivery.firstMemberHead,
-      },
-      vehicle: {
-        kind: "delivery-member",
-        planId: delivery.plan.planId,
-        deliverableId: delivery.plan.members[0]!.deliverableId,
-        workUnitId: "example",
-        head: delivery.firstMemberHead,
-      },
-      changeSet: {
-        schemaVersion: 1,
-        changeSetState: "known",
-        contentKind: "code-bearing",
-        reviewRisk: "routine",
-        changeDeterminacy: "ordinary",
-        ownership: "self",
-        surfaceAuthority: "ordinary",
-        assurance: { workContext: "work-unit", workClass: "Light" },
-        activity: { selfReview: true, frontlineReview: true },
-      },
-      invocation: { mode: "force", sourceId: "coderabbit-cli" },
-    };
-    const admitted = await invoke(root, ["review", "frontline", "resolve", "-"], request);
-    expect(admitted).toMatchObject({ state: "ready", nextAction: "run-frontline" });
-    await git(root, ["commit", "--allow-empty", "-m", "advance after frontline admission"]);
-    expect(await invoke(root, ["review", "frontline", "resolve", "-"], request))
-      .toMatchObject({ state: "ready", nextAction: "run-frontline",
-        payload: { admission: { operationId: (admitted.payload as { admission: { operationId: string } })
-          .admission.operationId } } });
-    const mismatched = await runArcWithStdin(
-      ["review", "frontline", "resolve", "-"], root,
-      `${JSON.stringify({
-        ...request,
-        vehicle: { ...request.vehicle, head: delivery.operationMemberHead },
-      })}\n`,
-    );
-    expect(mismatched.exitCode).not.toBe(0);
-    expect(JSON.parse(mismatched.stdout)).toMatchObject({
-      mode: "review-frontline-resolve",
-      error: { message: expect.stringContaining("lineage authority is unavailable") },
-    });
-  }, SUBPROCESS_HEAVY_TIMEOUT);
-
-  it("refuses a reachable commit outside the current Candidate frontline target", async () => {
-    const root = await fixture();
-    await git(root, ["remote", "add", "origin", "https://github.com/owner/repo.git"]);
-    expect((await runArc(["attest", "example", "--json"], root)).exitCode).toBe(0);
-    await commitState(root, "verification");
-    await git(root, ["config", "--add", "arc.frontlineSources", "coderabbit-cli"]);
-    const repositoryId = await reviewRepositoryId(root);
-    const target = await deriveLocalReviewTarget({ cwd: root, exec: gitExec, baseRef: "main", repositoryId });
-    const request = {
-      schemaVersion: 1,
-      changeSet: {
-        schemaVersion: 1, changeSetState: "known", contentKind: "code-bearing",
-        reviewRisk: "routine", changeDeterminacy: "ordinary", ownership: "self",
-        surfaceAuthority: "ordinary",
-        assurance: { workContext: "work-unit", workClass: "Light" },
-        activity: { selfReview: true, frontlineReview: true },
-      },
-      invocation: { mode: "force", sourceId: "coderabbit-cli" },
-      target: {
-        kind: target.kind, baseRef: target.baseRef,
-        diffBaseSha: target.diffBaseSha, headSha: target.headSha,
-      },
-    };
-    const otherHead = await git(root, ["rev-parse", "main"]);
-    const refused = await runArcWithStdin(["review", "frontline", "resolve", "-"], root,
-      `${JSON.stringify({ ...request, target: { ...request.target, headSha: otherHead } })}\n`);
-    expect(refused.exitCode).not.toBe(0);
-    expect(JSON.parse(refused.stdout)).toMatchObject({
-      mode: "review-frontline-resolve",
-      error: { message: expect.stringContaining("Candidate target") },
-    });
-    expect(await invoke(root, ["review", "frontline", "resolve", "-"], request))
-      .toMatchObject({ state: "ready", nextAction: "run-frontline" });
-  }, SUBPROCESS_HEAVY_TIMEOUT);
+  async function mockPrivateOrigin(root: string): Promise<void> {
+    const origin = "https://github.com/owner/repo.git";
+    const remote = join(root, ".git", "candidate-origin.git");
+    const bin = join(root, ".git", "candidate-host");
+    await git(root, ["init", "--bare", remote]);
+    await git(root, ["config", `url.file://${remote}.insteadOf`, origin]);
+    await git(root, ["remote", "add", "origin", origin]);
+    await mkdir(bin);
+    const host = join(bin, "gh");
+    await writeFile(host, ["#!/bin/sh", 'case "$1:$2" in',
+      `repo:view) printf '%s\\n' '{"nameWithOwner":"owner/repo"}' ;;`,
+      "pr:list) printf '%s\\n' '[]' ;;",
+      '*) echo "unexpected host invocation: $*" >&2; exit 1 ;;', "esac", ""].join("\n"));
+    await chmod(host, 0o755);
+    vi.stubEnv("PATH", `${bin}${delimiter}${process.env.PATH ?? ""}`);
+    onTestFinished(() => { vi.unstubAllEnvs(); });
+  }
 
   async function resumeCandidateFix() {
     const root = await fixture();
-    await git(root, ["remote", "add", "origin", "https://github.com/owner/repo.git"]);
+    await mockPrivateOrigin(root);
+    const config = join(resolveArcPath({ kind: "arc-root" }), ...ARC_CONFIG_SUFFIX);
+    const configPath = join(root, config);
+    await writeFile(configPath, (await readFile(configPath, "utf8"))
+      .replace("review.standard_sources: []", "review.standard_sources: [delegated-agent]"));
+    await git(root, ["add", "--", config]);
+    await git(root, ["commit", "-m", "configure local standard review"]);
     expect((await runArc(["attest", "example", "--json"], root)).exitCode).toBe(0);
     await commitState(root, "verification");
 
     const reviewedCandidate = await readCandidate(root);
-    const reviewedHead = await git(root, ["rev-parse", "HEAD^{commit}"]);
-    const review = await frontlineCandidateReviewToFindings(root, reviewedHead);
-    const { source } = review;
-    const dispositions = await approvedSet(root, source, "fix", review.findingId);
-    const policyRequest = responsePolicyRequestFixture({
-      headSha: reviewedHead,
-      lane: "frontline",
-      sourceId: "coderabbit-cli",
-      reviewOperationId: parseReviewSourceReference(source.outcomeRef, "frontline", onStore()).operationId,
-    });
+    const source = await reviewToFindings(root, "sensitive");
+    const dispositions = await approvedSet(root, source);
+    const policyRequest = await responsePolicyRequest(root, source);
     await expect(invoke(root, ["review", "respond", "-"], withReviewReport({
       schemaVersion: 1,
       source,
@@ -1566,9 +991,18 @@ function registerReviewFixCandidateLineage(it: typeof vitestIt): void {
       policyRequest,
     }))).resolves.toMatchObject({ state: "ready-to-fix", nextAction: "apply-fix" });
 
+    const verified = { schemaVersion: 1, source, dispositions, policyRequest,
+      verifiedFix: { applicability: "focused", verificationEvidenceRefs: ["verification://focused-fix"] } };
+    const verifiedStdin = `${JSON.stringify(withReviewReport(verified))}\n`;
     const resume = onStore() ? undefined : await captureCandidateFixResume(root, reviewedCandidate);
     await writeFile(join(root, "reviewed.txt"), "reviewed change, fixed\n", "utf8");
     await git(root, ["add", "reviewed.txt"]);
+    const uncommitted = await runArcWithStdin(["review", "respond", "-"], root, verifiedStdin);
+    expect(uncommitted.exitCode).toBe(1);
+    expect(JSON.parse(uncommitted.stdout)).toMatchObject({
+      error: { code: "invalid-input" },
+      remedy: { argv: ["arc", "review", "respond", "-"], stdin: verified },
+    });
     await git(root, ["commit", "-m", "apply approved fix"]);
 
     await expect(runActiveStatus({ cwd: root, exec: gitExec })).resolves.toMatchObject({
@@ -1580,16 +1014,8 @@ function registerReviewFixCandidateLineage(it: typeof vitestIt): void {
         },
       }],
     });
-    await expect(invoke(root, ["review", "respond", "-"], withReviewReport({
-      schemaVersion: 1,
-      source,
-      dispositions,
-      policyRequest,
-      verifiedFix: {
-        applicability: "focused",
-        verificationEvidenceRefs: ["verification://focused-fix"],
-      },
-    }))).resolves.toMatchObject({ state: "candidate-advanced", nextAction: "continue-review" });
+    expect(envelope(await runArcWithStdin(["review", "respond", "-"], root, verifiedStdin)))
+      .toMatchObject({ state: "candidate-advanced", nextAction: "continue-review" });
     const resumed = await (resume?.() ?? resumeVerifiedCandidate(root, reviewedCandidate, onStore()));
     expect(resumed.exitCode, resumed.stderr || resumed.stdout).toBe(0);
     expect(JSON.parse(resumed.stdout)).toMatchObject({
@@ -1604,16 +1030,16 @@ function registerReviewFixCandidateLineage(it: typeof vitestIt): void {
 
   it("replays an already-settled no-fix Candidate response at terminal settlement", async () => {
     const root = await fixture();
-    await git(root, ["remote", "add", "origin", "https://github.com/owner/repo.git"]);
+    await mockPrivateOrigin(root);
     expect((await runArc(["attest", "example", "--json"], root)).exitCode).toBe(0);
     await commitState(root, "verification");
 
     const reviewedHead = await git(root, ["rev-parse", "HEAD^{commit}"]);
-    const review = await frontlineCandidateReviewToFindings(root, reviewedHead);
-    const deferred = await approvedSet(root, review.source, "defer", review.findingId);
+    const source = await reviewToFindings(root);
+    const deferred = await approvedSet(root, source, "defer");
     await expect(invoke(root, ["review", "respond", "-"], withReviewReport({
       schemaVersion: 1,
-      source: review.source,
+      source,
       dispositions: deferred,
     }))).resolves.toMatchObject({ state: "settled" });
 
@@ -2817,7 +2243,7 @@ async function settledReviewLineage(): Promise<{ root: string; approvedHead: str
 /**
  * Run one in-process production call from inside the fixture checkout.
  *
- * The identity the review lanes resolve is read from the process working directory rather than a
+ * The identity the standard review lane resolves is read from the process working directory rather than a
  * passed root, which the subprocess verbs satisfy by construction and an in-process call does not.
  */
 async function inRepository<T>(root: string, run: () => Promise<T>): Promise<T> {
@@ -3322,8 +2748,6 @@ const IN_REPO_SUBJECTS: ReadonlySet<string> = new Set([
   "retains author judgment when resuming a verified Candidate fix",
   "preserves unstaged completed Candidate edits when another work unit owns the checkout",
   "keeps a settled-findings verdict outstanding until a complete clean pass",
-  "advances the root Candidate after a private delivery-member frontline fix",
-  "keeps bound delivery-member frontline authority on the bound route",
   "keeps one marker-owned work-unit locus through correction, review, verification, and integration entry",
   "keeps lifecycle-regenerated project state outside Candidate currentness",
   "keeps a Candidate current across the archive relocation a with-integration ship performs",

@@ -22,7 +22,7 @@ export const HostedSettlementActionSchema = z.strictObject({
 });
 export type HostedSettlementAction = z.infer<typeof HostedSettlementActionSchema>;
 
-/** Recheck an already-completed Candidate-owned private-member fix without replaying it. */
+/** Saved confirmation for a previously completed Candidate-owned private-member fix. */
 export const CandidateResponseConfirmationActionSchema = z.strictObject({
   channel: z.literal("candidate-response-confirmation"),
   dispositionId: DigestSchema,
@@ -43,7 +43,6 @@ export const CandidateResponseConfirmationActionSchema = z.strictObject({
     });
   }
 });
-export type CandidateResponseConfirmationAction = z.infer<typeof CandidateResponseConfirmationActionSchema>;
 
 export const SettlementActionSchema = z.discriminatedUnion("channel", [
   HostedSettlementActionSchema,
@@ -76,26 +75,6 @@ export function composeHostedSettlementAction(input: {
     channel: "hosted",
     dispositionId: input.dispositionId,
     request: input.request,
-  });
-}
-
-/**
- * Pin the existing private-response evidence this checkpoint will re-confirm at settlement.
- *
- * @param input - Exact Candidate and private-member response identities.
- * @returns A validated confirmation action for the canonical settlement plan.
- */
-export function composeCandidateResponseConfirmationAction(
-  input: Omit<z.input<typeof CandidateResponseConfirmationActionSchema>,
-    "channel" | "dispositionId" | "memberTargetId" | "candidateOriginTargetId"> & {
-    dispositionId: string;
-    memberTargetId: string;
-    candidateOriginTargetId: string;
-  },
-): CandidateResponseConfirmationAction {
-  return CandidateResponseConfirmationActionSchema.parse({
-    channel: "candidate-response-confirmation",
-    ...input,
   });
 }
 

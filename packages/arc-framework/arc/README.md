@@ -17,7 +17,9 @@ full installation and setup walkthrough.
 ├── active/                    # Active work items' stored records, projected into this checkout
 │   ├── current/               # This checkout's work item: meta-*.md, draft-*.md, spec-*.md, tasks-*.md, companions
 │   │                          # (directly under active/ when layout.active is flat)
-│   └── in-flight/<slug>/      # Other active work items selected by this checkout's in-flight view or pins
+│   └── in-flight/             # Other active work items selected by this checkout's in-flight view or pins
+│       ├── design-units/<slug>/ # Design units, grouped apart from Errands
+│       └── errands/<slug>/    # Errands
 ├── backlog/                   # Future work pipeline (arc-in-git pm.mode only)
 │   ├── provisional/<slug>/    # Captured design-unit stubs, not yet committed-to
 │   └── planned/[<cohort>/]<slug>/ # Committed-to design units, optionally grouped by cohort

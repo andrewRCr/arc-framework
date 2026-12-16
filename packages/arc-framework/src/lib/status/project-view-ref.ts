@@ -1,10 +1,10 @@
 /**
- * Coherent, slug-scoped project-view filesystem snapshots backed by a pinned Git ref.
+ * coherent, slug-scoped project-view filesystem snapshots backed by a pinned Git ref.
  *
- * Mutating lifecycle dispatch must resolve against the same tree it will cut a
- * branch from. This adapter locates and reads one slug's lifecycle metas up
+ * mutating lifecycle dispatch must resolve against the same tree it will cut a
+ * branch from. this adapter locates and reads one slug's lifecycle metas up
  * front, then exposes that immutable snapshot through the normal project-view
- * filesystem seam. Any tree or matching-blob read failure rejects the snapshot
+ * filesystem seam. any tree or matching-blob read failure rejects the snapshot
  * so callers cannot misclassify an unreadable base as an absent work unit.
  *
  * @module
@@ -23,22 +23,22 @@ const LIFECYCLE_ROOTS = [
   ".arc/completed",
 ] as const;
 const META_PATH_RE = /(?:^|\/)meta-[^/]+\.md$/u;
-/** An `ls-tree` row for a regular file; symlinks, gitlinks, and trees do not match. */
+/** an `ls-tree` row for a regular file; symlinks, gitlinks, and trees do not match */
 const REGULAR_FILE_ROW_RE = /^100(?:644|755) blob [0-9a-f]+\t(.+)$/u;
 
-/** Inputs for {@link createProjectViewRefSnapshot}. */
+/** inputs for {@link createProjectViewRefSnapshot} */
 export interface ProjectViewRefSnapshotOptions {
-  /** Repository root used to normalize project-view filesystem paths. */
+  /** repository root used to normalize project-view filesystem paths */
   cwd: string;
-  /** Git executor bound to the repository. */
+  /** Git executor bound to the repository */
   exec: GitExec;
-  /** Commit or ref whose lifecycle tree is authoritative. */
+  /** commit or ref whose lifecycle tree is authoritative */
   ref: string;
-  /** Work-unit slug to select from the lifecycle tree. */
+  /** work-unit slug to select from the lifecycle tree */
   slug: string;
 }
 
-/** A coherent slug snapshot, or a fail-closed diagnostic. */
+/** a coherent slug snapshot, or a fail-closed diagnostic */
 export type ProjectViewRefSnapshot =
   | { ok: true; fs: ProjectViewFs }
   | { ok: false; reason: string };
@@ -59,10 +59,10 @@ class SnapshotDirEntry implements ProjectViewDirEntry {
 }
 
 /**
- * Read one slug's lifecycle metas from a Git ref and expose them as a project-view filesystem.
+ * read one slug's lifecycle metas from a Git ref and expose them as a project-view filesystem
  *
- * @param options - Repository root, Git executor, pinned source ref, and target slug.
- * @returns A coherent filesystem snapshot, or a diagnostic when any source read fails.
+ * @param options - repository root, Git executor, pinned source ref, and target slug
+ * @returns a coherent filesystem snapshot, or a diagnostic when any source read fails
  */
 export async function createProjectViewRefSnapshot(
   options: ProjectViewRefSnapshotOptions,

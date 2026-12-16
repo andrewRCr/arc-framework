@@ -3,22 +3,55 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, it, onTestFinished } from "vitest";
 import { createReviewRepositoryHarness } from "../helpers/store/review-differential.js";
-import { createFrontlineFixture } from "../fixtures/frontline-review.js";
-import { frontlineOutcome } from "../fixtures/review-outcome.js";
+import { localReviewResult } from "../helpers/in-process-review.js";
 import { withReviewReport } from "../fixtures/review-report-input.js";
 import { responsePolicyRequestFixture } from "../fixtures/review-response-policy.js";
-import { ReviewOutcomeSchema } from "../../src/lib/store/kinds/review/outcome/schema.js";
 import { writeWorktreeMarker } from "../../src/lib/git/worktree-marker.js";
 import { TransientIdentityRecordSchema } from "../../src/lib/errand/identity-record.js";
 import { createLocalPrepareDependencies } from "../../src/scripts/review-gate/runtime/local-prepare-composition.js";
 import { respondToReviewCommand } from "../../src/scripts/review-gate/runtime/respond-command.js";
 import { createRespondDependencies } from "../../src/scripts/review-gate/runtime/respond-composition.js";
-import { createReviewCompositionContext } from "../../src/scripts/review-gate/runtime/composition-context.js";
-import { bindReviewSourceReferenceForInvocation } from "../../src/scripts/review-gate/runtime/source-invocation.js";
-import { LocalFrontlineOutcomeStore } from "../../src/scripts/review-gate/hosts/local/frontline-outcome-store.js";
+import type { ReviewInvocationInput } from "../../src/scripts/review-gate/runtime/invocation.js";
 import { approveDispositionState } from "../../src/scripts/review-gate/core/dispositions.js";
-import { laneProgressOperationId } from "../../src/scripts/review-gate/lane-progress.js";
-import { handleReviewRespond } from "../../src/handlers/review.js";
+import { LocalAttestEnvelopeSchema, LocalPrepareEnvelopeSchema, ReduceEnvelopeSchema }
+  from "../../src/scripts/review-gate/core/review-command-envelope.js";
+import { handleReviewLocalAttest, handleReviewLocalPrepare, handleReviewReduce, handleReviewRespond }
+  from "../../src/handlers/review.js";
+
+const finding = { findingId: "finding-1", severity: "major", locus: "example.ts:1", evidenceUrlOrId: "source:example.ts:1" };
+
+async function reviewErrand(invocation: ReviewInvocationInput) {
+  const invoke = async (handler: typeof handleReviewLocalPrepare | typeof handleReviewLocalAttest
+    | typeof handleReviewReduce, body: unknown) => {
+    let output = "";
+    const exits: number[] = [];
+    await handler("-", { resolveRoot: () => invocation.cwd, readText: async () => JSON.stringify(body),
+      write: text => { output += text; }, setExitCode: code => exits.push(code) }, undefined, invocation);
+    expect(exits, output).toEqual([]);
+    return JSON.parse(output) as unknown;
+  };
+  const prepared = LocalPrepareEnvelopeSchema.parse(await invoke(handleReviewLocalPrepare, { schemaVersion: 1,
+    evaluatorIdentity: "evaluator-1", routingFacts: { contentKind: "code-bearing", reviewRisk: "sensitive",
+      changeDeterminacy: "ordinary", ownership: "self", surfaceAuthority: "ordinary" } }));
+  if (prepared.state !== "ready") throw new Error(JSON.stringify(prepared));
+  const { target, operationId, operationRef } = prepared.payload;
+  const attested = LocalAttestEnvelopeSchema.parse(await invoke(handleReviewLocalAttest, {
+    ...localReviewResult(prepared.payload, "errand-local-review", [finding]), operationRef,
+  }));
+  expect(attested.state).toBe("attested-current");
+  const reduced = ReduceEnvelopeSchema.parse(await invoke(handleReviewReduce, { schemaVersion: 1, operationId, operationRef }));
+  if (reduced.state !== "findings" || reduced.payload.responseSource.kind !== "attested-local") {
+    throw new Error(JSON.stringify(reduced));
+  }
+  const result = await createRespondDependencies(invocation).resultReader.readResult(operationId);
+  if (result.kind !== "attested-local") throw new Error("Expected an attested local review result");
+  const { obligation, reasons, rubricVersion, rubricDigest, retrigger, count } = result.requirement;
+  const policyTarget = { repository: `local/${target.repositoryId}`, pullRequest: null, headSha: target.headSha };
+  const policyRequest = responsePolicyRequestFixture({ ...policyTarget, reviewOperationId: operationId,
+    completedPasses: result.admission.logicalPass, scopeSelection: { mode: result.admission.scopeMode, target: policyTarget },
+    standardReview: { obligation, reasons, rubricVersion, rubricDigest, retrigger, count } });
+  return { target, operationId, source: reduced.payload.responseSource, policyRequest };
+}
 
 async function scenario(arm: "inRepo" | "native") {
   const h = await createReviewRepositoryHarness();
@@ -29,7 +62,7 @@ async function scenario(arm: "inRepo" | "native") {
   await h.reference.seedProject(projectId);
   await git("config", "arc.identity", "andrew");
   await mkdir(join(cwd, ".arc/system"), { recursive: true });
-  await writeFile(join(cwd, ".arc/system/arc-config.yml"), "branch.base: main\nreview.frontline_sources: [coderabbit-cli]\n");
+  await writeFile(join(cwd, ".arc/system/arc-config.yml"), "branch.base: main\nreview.standard_sources: [delegated-agent]\n");
   await writeFile(join(cwd, ".gitignore"), ".arc/system/.internal/\n.arc/user/\n");
   await writeFile(join(cwd, "example.ts"), "export const value = 0;\n");
   await git("add", ".");
@@ -47,28 +80,10 @@ async function scenario(arm: "inRepo" | "native") {
   await writeWorktreeMarker(cwd, { spawnedByArc: false, spawningIdentity: "andrew", createdAt, provisioning: "ready",
     createdFor: { kind: "errand", slug: "repair", claimId } });
   const invocation = { ...input, ...(arm === "native" ? { workItem: primary.reference.owner } : {}) };
-  const target = await createLocalPrepareDependencies(invocation).deriveTarget(projectId);
-  const lineage = { kind: "head-bound" as const, vehicleKind: "errand" as const, vehicleIdentity: claimId, headSha: target.headSha };
-  const findings = [{ findingId: "finding-1", severity: "major" as const, locus: "example.ts:1", evidenceUrlOrId: "source:example.ts:1", sourceOrdinal: 1 }];
-  const { publisher, family } = createReviewCompositionContext(invocation);
-  let operationId: string, durableRef: string;
-  if (family.mode === "stored") {
-    const outcome = ReviewOutcomeSchema.parse(frontlineOutcome({ target, lineage, findings }));
-    await family.ports.outcomes.create(outcome);
-    operationId = durableRef = outcome.attemptId;
-  } else {
-    const f = createFrontlineFixture(target, { lineage, findings });
-    await family.ports.inFlight.publishOperation(f.run, 0);
-    await family.ports.inFlight.publishOperation({ ...f.lane, operationId: laneProgressOperationId({
-      lane: "frontline", repositoryId: projectId, headSha: target.headSha, lineage }) }, 0);
-    durableRef = (await new LocalFrontlineOutcomeStore(publisher).appendOutcome(f.outcomeRecord, 0)).outcomeRef;
-    operationId = f.run.operationId;
-  }
-  const outcomeRef = await bindReviewSourceReferenceForInvocation(invocation, { kind: "frontline", operationId, durableRef });
-  const source = { kind: "frontline", outcomeRef };
+  const { target, operationId, source, policyRequest } = await reviewErrand(invocation);
   const request = { schemaVersion: 1, source, proposal: { proposedVerification: "full",
-    severityGatingPolicy: { minorGating: "record-only" }, findings: [{ findingId: "finding-1", sourceVerification: "verified",
-      verificationRefs: ["source:example.ts:1"], verifiedSeverity: "major", disposition: "fix", title: "Repair the value",
+    severityGatingPolicy: { minorGating: "record-only" }, findings: [{ findingId: finding.findingId, sourceVerification: "verified",
+      verificationRefs: [finding.evidenceUrlOrId], verifiedSeverity: "major", disposition: "fix", title: "Repair the value",
       issue: "The value needs repair.", rationale: "The source confirms this.", recommendation: "Correct the value.", openQuestions: [] }] } };
   const invoke = async (body: unknown, beforeLock?: () => Promise<void>) => {
     let output = "";
@@ -90,8 +105,7 @@ async function scenario(arm: "inRepo" | "native") {
     expect(proposal.exits, JSON.stringify(proposal.result)).toEqual([]);
     expect(proposal.result.state).toBe("awaiting-approval");
     const dispositions = approveDispositionState({ proposed: proposal.result.payload.proposal, approvedBy: "andrew", approvedAt: createdAt });
-    return { schemaVersion: 1, source, dispositions, policyRequest: responsePolicyRequestFixture({ headSha: target.headSha,
-      lane: "frontline", sourceId: "coderabbit-cli", reviewOperationId: operationId }) };
+    return { schemaVersion: 1, source, dispositions, policyRequest };
   };
   const approve = async (supplied?: Awaited<ReturnType<typeof approvalRequest>>) => {
     const approval = supplied ?? await approvalRequest();
@@ -102,7 +116,7 @@ async function scenario(arm: "inRepo" | "native") {
     return approval;
   };
   return { git, cwd, target, branch, request, invoke, readRecord, approve, approvalRequest,
-    currentTarget: () => createLocalPrepareDependencies(invocation).deriveTarget(projectId) };
+    currentTarget: () => createLocalPrepareDependencies(invocation).deriveTarget(target.repositoryId) };
 }
 
 it.each(["inRepo", "native"] as const)("refuses detached and foreign branches, then approves on the owning branch (%s)", async arm => {

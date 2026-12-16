@@ -50,11 +50,13 @@ async function fixture(extension = "md", paused = false) {
   const identity = SlugSchema.parse(extension === "txt" ? "bob" : "alice");
   if (extension === "txt") record = await h.seed(recordReferences["work-item/companion"](primary.reference.owner, "protection.txt"), primary.content);
   h.store.environment.identity = identity;
-  const path = `.arc/active/in-flight/subject/${extension === "txt" ? "protection.txt" : "meta-subject.md"}`;
+  const path = `.arc/active/in-flight/design-units/subject/${extension === "txt" ? "protection.txt" : "meta-subject.md"}`;
   const view = await seedProjection({ store: h.store, identity, files: [{ reference: record.reference, path }] });
   directories.push(view.checkout);
   const exec = await configureEngineCheckout(view.checkout);
   await exec("git", ["config", "arc.identity", identity], { cwd: view.checkout });
+  // The default view leaves paused work out, so a paused subject stays in view through a pin.
+  if (paused) await exec("git", ["config", "--add", "arc.inflightPin", "subject"], { cwd: view.checkout });
   await exec("git", ["commit", "--allow-empty", "-m", "Seed protection fixture"], { cwd: view.checkout });
   const holder = join(view.checkout, ".holders", "subject");
   await exec("git", ["worktree", "add", "-b", "feat/subject", holder], { cwd: view.checkout });
@@ -94,7 +96,7 @@ async function refresh(h: Awaited<ReturnType<typeof fixture>>) {
 async function saveInHolder(h: Awaited<ReturnType<typeof fixture>>, bytes: string) {
   h.store.environment.identity = "alice";
   await h.exec("git", ["config", "arc.identity", "alice"], { cwd: h.holder });
-  const path = h.path.replace(".arc/active/in-flight/subject/", ".arc/active/current/");
+  const path = h.path.replace(".arc/active/in-flight/design-units/subject/", ".arc/active/current/");
   await seedProjection({ store: h.store, identity: SlugSchema.parse("alice"), checkout: h.holder,
     files: [{ reference: h.record.reference, path }] });
   await writeFile(join(h.holder, ".gitignore"), ".arc/user/*/\n");
@@ -116,12 +118,15 @@ it("installs a protected meta read-only with its native holding checkout named b
   expect(installed.index.entries[h.path]).toMatchObject({ protected: true });
 });
 
-it("keeps paused work in its active view with ordinary protection and a materialization remedy after release", async () => {
+it("keeps pinned paused work in its view with ordinary protection and a materialization remedy after release", async () => {
   const h = await fixture("md", true);
   expect(await selectProjectionView({ store: h.store, identity: SlugSchema.parse("alice"), own: null,
-    view: { mode: "mine", pins: [] } })).toEqual({ kind: "selected", references: [h.record.reference], missingPins: [] });
+    view: { mode: "mine", pins: [] } })).toEqual({ kind: "selected", references: [], missingPins: [] });
+  expect(await selectProjectionView({ store: h.store, identity: SlugSchema.parse("alice"), own: null,
+    view: { mode: "mine", pins: [SlugSchema.parse("subject")] } }))
+    .toEqual({ kind: "selected", references: [h.record.reference], missingPins: [] });
   expect(resolveArcPath({ kind: "work-unit-artifact", slug: SlugSchema.parse("subject"), artifact: "meta",
-    placement: { kind: "active", scope: { kind: "project", location: { kind: "another" } } } })).toBe(h.path);
+    placement: { kind: "active", scope: { kind: "project", location: { kind: "another", item: "design-unit" } } } })).toBe(h.path);
   await refresh(h);
   expect((await lstat(join(h.checkout, h.path))).mode & 0o222).toBe(0);
   expect(parseStampedFile(await h.file())).toMatchObject({ content: h.record.content,

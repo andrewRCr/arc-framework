@@ -60,12 +60,15 @@ import { RecoveryLocusFrameSchema, resolveRecoveryParentContext } from "../../li
 import { ReleaseRoutingValueSchema } from "../../lib/release/routing.js";
 import { assertSessionEnvelopeContract } from "../../lib/session-envelope/validation.js";
 import { DeliveryPositionViewSchema } from "../../lib/session-init/delivery-position.js";
-import { PublishedIntegrationBoundaryLocusSchema } from "../../scripts/review-gate/policy/integration-boundary-locus.js";
+import type { ReviewIntegrationBoundary } from "../../lib/store/kinds/review/integration-boundary/schema.js";
 
 // Keep composition declarations bounded while retaining each producer-owned inferred payload.
 const DerivedLocusFrameWireSchema: z.ZodType<
   import("../../lib/locus/derived-reader.js").DerivedLocusFrame
 > = DerivedLocusFrameSchema;
+const ActiveSessionInitWireSchema: z.ZodType<
+  import("../active/types.js").ActiveSessionInitResult
+> = ActiveSessionInitResultSchema;
 const SessionInitUserValueWireSchema: z.ZodType<
   import("./types.js").SessionInitUserValue
 > = SessionInitUserValueSchema;
@@ -313,7 +316,7 @@ const SessionInitEnvelopeObjectSchema = z.strictObject({
   baseBranchSync: probe(SessionInitBaseBranchSyncValueViewSchema),
   dirty: probe(DirtyStateResultSchema),
   config: probe(ConfigSessionInitResultSchema),
-  active: probe(ActiveSessionInitResultSchema),
+  active: probe(ActiveSessionInitWireSchema),
   domainRules: probe(DomainRulesSessionInitResultSchema),
   releaseRouting: probe(ReleaseRoutingValueSchema),
   hooksPath: probe(HooksPathSessionAdvisorySchema),
@@ -395,7 +398,7 @@ function worktreeValue(value: SessionInitEnvelopeValue): Record<string, unknown>
 
 function phaseAcceptsBoundary(
   sessionType: "planning" | "execution" | "prepublication" | "integration" | null,
-  boundary: z.infer<typeof PublishedIntegrationBoundaryLocusSchema> | null,
+  boundary: ReviewIntegrationBoundary | null,
   workflow: string | null,
   completedRecovery = false,
 ): boolean {

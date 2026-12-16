@@ -6,12 +6,13 @@
 
 import { execa } from "execa";
 import { open, type FileHandle } from "node:fs/promises";
+import { devNull } from "node:os";
 import type { Readable, Writable } from "node:stream";
 import { finished } from "node:stream/promises";
 
 import type { InteractionContext } from "../command-input/interaction-context.js";
 import type { RawGitExec } from "./exec.js";
-import { PUSH_GATE_ID_VARIABLE, type GitExec, type GitExecInput } from "./exec.js";
+import { PUSH_GATE_ID_VARIABLE, type GitExec, type GitExecInput, type GitExecOptions } from "./exec.js";
 import { gitExecutable } from "./executable.mjs";
 import { runCancelableGitProcess } from "./process-cancellation.js";
 import { assertNativeGitCommandLineCapacity } from "./command-line-capacity.js";
@@ -102,6 +103,14 @@ function applyNonInteractiveSshEnvironment(base: NodeJS.ProcessEnv): NodeJS.Proc
   };
 }
 
+/** point Git at an empty grafts file and away from replacement refs, so commit parents read as recorded */
+function withRecordedParents(environment: NodeJS.ProcessEnv | undefined,
+  commitParents: GitExecOptions["commitParents"]): NodeJS.ProcessEnv | undefined {
+  return commitParents === "recorded"
+    ? { ...(environment ?? process.env), GIT_GRAFT_FILE: devNull, GIT_NO_REPLACE_OBJECTS: "1" }
+    : environment;
+}
+
 /**
  * Construct the captured-output execa adapter without changing the live binding.
  *
@@ -125,9 +134,10 @@ export function createExecaGitExec(maxBuffer = MAX_GIT_OUTPUT_BYTES, environment
     const objectEnvironment = options?.objectAccess === "local-only"
       ? { ...(diagnosticEnvironment ?? process.env), GIT_NO_LAZY_FETCH: "1" }
       : diagnosticEnvironment;
+    const parentEnvironment = withRecordedParents(objectEnvironment, options?.commitParents);
     const gateEnvironment = options?.pushGateId === undefined
-      ? objectEnvironment
-      : { ...(objectEnvironment ?? process.env), [PUSH_GATE_ID_VARIABLE]: options.pushGateId };
+      ? parentEnvironment
+      : { ...(parentEnvironment ?? process.env), [PUSH_GATE_ID_VARIABLE]: options.pushGateId };
     const env = applyInteractionEnvironment(gateEnvironment, options?.interaction);
     const effectiveArgs = options?.objectAccess === "local-only"
       ? ["--no-lazy-fetch", ...args]

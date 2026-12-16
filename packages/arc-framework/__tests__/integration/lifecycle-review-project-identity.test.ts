@@ -23,6 +23,12 @@ import { writeMetaState } from "../../src/lib/store/kinds/meta/writers.js";
 import { lackingEndedHistory } from "../helpers/store/ended-history.js";
 import { testProvenance } from "../helpers/store/suite-tools.js";
 
+import { inFlightFrontlineLane } from "../fixtures/stored-frontline/operations.js";
+import { ReviewInFlightRecordSchema } from "../../src/scripts/review-gate/core/in-flight-state-schema.js";
+import { laneProgressOperationId } from "../../src/scripts/review-gate/lane-progress.js";
+import { nativeReviewInFlightRecordName } from "../../src/scripts/review-gate/hosts/local/in-flight-state-store.js";
+import { RepositoryGitCommonStatePublisher } from "../../src/lib/git-common-state.js";
+
 const projectId = "123e4567-e89b-42d3-a456-426614174099";
 afterEach(() => { vi.restoreAllMocks(); process.exitCode = 0; });
 async function fixture(lifecycle: "Active" | "Integrating" = "Active") {
@@ -149,6 +155,32 @@ async function startLiveReview(h: Awaited<ReturnType<typeof fixture>>) {
   await h.exec("git", ["commit", "-am", "Correct example"], { cwd: h.cwd });
   return { runReview, prepared, before, reviewHead };
 }
+
+it("re-roots beside a persisted live frontline attempt", async () => {
+  const h = await fixture();
+  await h.reference.seedProject(projectId);
+  const { owner } = h.primary.reference;
+  if (owner.type !== "work-item" || owner.uid === undefined) throw new Error("Expected an exact work-item owner.");
+  const headSha = (await h.exec("git", ["rev-parse", "HEAD"], { cwd: h.cwd })).stdout.trim();
+  const lineage = { kind: "candidate" as const, candidateId: h.initial.locus.candidateId };
+  const saved = inFlightFrontlineLane.expected;
+  const attempt = saved.state.attempts[0];
+  const operationId = laneProgressOperationId({ lane: "frontline", repositoryId: projectId, headSha, lineage });
+  const record = ReviewInFlightRecordSchema.parse({ ...saved, operationId, state: {
+    ...saved.state, operationId, lineage, workItem: owner, attempts: [{ ...attempt, headSha, frontline: {
+      ...attempt.frontline, admission: { ...attempt.frontline.admission, lineage,
+        target: { ...attempt.frontline.admission.target, headSha } },
+    } }],
+  } });
+  const publisher = new RepositoryGitCommonStatePublisher(h.exec, h.cwd);
+  await publisher.update({ root: "review-gate", namespace: "in-flight" }, nativeReviewInFlightRecordName(owner.uid, operationId),
+    () => ({ kind: "write", content: JSON.stringify(record), result: undefined }));
+
+  await writeFile(join(h.cwd, "example.ts"), "export const example = false;\n");
+  await h.exec("git", ["commit", "-am", "Correct example"], { cwd: h.cwd });
+  const result = await h.attest(true);
+  expect(result, JSON.stringify(result)).toMatchObject({ status: "attested", operation: "re-root" });
+}, 30_000);
 
 it("names the native Candidate version during live-review recovery and re-roots after that review ends", async () => {
   const h = await fixture(), originalCwd = process.cwd();

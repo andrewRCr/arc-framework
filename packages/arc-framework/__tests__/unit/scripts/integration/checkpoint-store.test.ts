@@ -4,6 +4,7 @@ import { join, sep } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
+import { frontlineSettlementCheckpoint } from "../../../fixtures/stored-frontline/checkpoints.js";
 import {
   persistIntegrationCheckpointComposition,
   readIntegrationCheckpointComposition,
@@ -68,6 +69,16 @@ function memoryFs(): IntegrationCheckpointStoreFs & { files: Map<string, string>
 }
 
 describe("integration checkpoint composition store", () => {
+  it("re-digests its saved frontline settlement plan under the original handle", async () => {
+    const { bytes, expected, handle, workItemUid } = frontlineSettlementCheckpoint;
+    const fs = memoryFs();
+    const folder = join(identity.root, ".internal", "integration-checkpoints", workItemUid);
+    const digest = expected.compositionDigest.slice("sha256:".length);
+    fs.files.set(join(folder, `${digest}.json`), bytes);
+
+    await expect(readIntegrationCheckpointComposition(identity, handle, fs)).resolves.toStrictEqual(expected);
+  });
+
   it("gives two checkpoint runs at the same head distinct handles", async () => {
     const fs = memoryFs();
     const ids = [

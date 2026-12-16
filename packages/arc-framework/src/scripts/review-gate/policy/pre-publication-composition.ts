@@ -3,7 +3,7 @@ import { StoreRefusalError } from "../../../lib/store/refusal-error.js";
 import { rethrowNativeRefusal } from "../../../lib/store/native-refusal.js";
 import { createPrePublicationRecordAccess } from "./pre-publication-record-access.js";
 import { resolveReviewInvocation, type ReviewInvocationInput } from "../runtime/invocation.js";
-import { createCandidateResponseHeadContinuationReader } from "../runtime/candidate-response-head-continuation.js";
+
 import { confirmReviewCorrectionLeg } from "./review-next-pass.js";
 
 import { readdir, readFile } from "node:fs/promises";
@@ -63,7 +63,6 @@ import { bindNativeReviewOperationReference } from "../core/review-operation-ref
 import { resolveAcceptableDeliveryBaseRefs } from "../core/delivery-member-lookup.js";
 import { createGhChangeRequestResolutionPort } from "../hosts/github/change-request.js";
 import { RepositoryDeliveryMemberLookup } from "../hosts/local/delivery-member-lookup.js";
-import { createLocalFrontlineSourcePreferenceReader } from "../hosts/local/frontline-source-preferences.js";
 import { resolveRepositoryIdentity } from "../hosts/local/git-common-state.js";
 import {
   createLocalReviewMethodFilePort,
@@ -80,7 +79,7 @@ import {
   readCandidateInheritedLaneProgress,
   readLaneResponsePerformance,
 } from "../lane-progress.js";
-import { frontlinePhaseClosed, settledFrontlineAdviceReader } from "./frontline-phase.js";
+
 import { composeWorkUnitReviewAssurance } from "./assurance.js";
 import { resolveConfiguredLanePolicy } from "./lane-policy-config.js";
 import {
@@ -910,26 +909,9 @@ export function createPrePublicationCompositionDependencies(options: ReviewInvoc
         completePasses: current.completePasses + inherited.inheritedCompletePasses,
       };
     },
-    readSingletonFrontlinePhaseClosed: async (candidateId, ancestors, headSha) => {
-      const repository = await repositoryId();
-      const lineages = [candidateId, ...ancestors.map(({ candidateId: id }) => id)]
-        .map((id) => ({ kind: "candidate" as const, candidateId: id }));
-      return frontlinePhaseClosed(store, {
-        repositoryId: repository, lineages, headSha,
-        confirmResponseHeadContinuation: createCandidateResponseHeadContinuationReader({
-          ...input, dispositionStore, operationStore: store }),
-        readSettledFindingsAdvice: settledFrontlineAdviceReader(resultReader, dispositionStore),
-      });
-    },
-
     readLanePolicy: async (lane) => resolveConfiguredLanePolicy({
       lane,
       settings: await settings(),
-      preferences: createLocalFrontlineSourcePreferenceReader({
-        cwd: input.cwd,
-        exec: input.exec,
-        readFile: (path) => readFile(path, "utf8"),
-      }),
     }),
   };
 }

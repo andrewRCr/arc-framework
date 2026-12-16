@@ -54,11 +54,6 @@ const PRE_PUBLICATION_REMEDIES: Record<
     "Repair the reported durable record, then re-run",
     prePublicationResumeArgv(workUnit),
   ),
-  "uncertain-provider-execution": (workUnit) => spineRemedy(
-    "A frontline provider may have started without a durable outcome.",
-    "Inspect the provider run and settle an explicit retry decision, then re-run",
-    prePublicationResumeArgv(workUnit),
-  ),
   "unexpected-failure": (workUnit) => spineRemedy(
     "A refused pre-publication leaves the Candidate resumable at the same boundary.",
     "Resolve the reported failure, then re-run",
@@ -243,13 +238,11 @@ export function prePublicationPendingReviewRefusal(
   pending: NonNullable<Extract<PrePublicationComposition, { status: "refused" }>["pendingReview"]>,
   workUnit: string,
 ): ReturnType<typeof ReviewCommandErrorEnvelopeSchema.parse> {
-  const frontlineReplay = pending.kind === "frontline" && pending.request !== null;
   const argv = pending.kind === "local"
     ? ["arc", "review", "local", "resume", "-"]
-    : pending.kind === "hosted" && pending.request !== null
+    : pending.request !== null
       ? ["arc", "review", "hosted", "await", "-"]
-      : frontlineReplay ? ["arc", "review", "frontline", "resolve", "-"]
-        : ["arc", "review", "status", "--work-unit", workUnit];
+      : ["arc", "review", "status", "--work-unit", workUnit];
   const requestDetail = pending.request === null
     ? "The admitted request has no acknowledged handle yet."
     : `Exact stdin request: ${JSON.stringify(pending.request)}.`;
@@ -261,12 +254,8 @@ export function prePublicationPendingReviewRefusal(
     error: { code: "review-in-progress", message },
     remedy: spineRemedy(
       "An admitted review is not completed policy evidence.",
-      frontlineReplay
-        ? `From design unit \`${workUnit}\`'s owning checkout, replay the admitted resolve request to resume; `
-          + "to skip a never-started review, replace invocation with { mode: 'skip' }. Then re-enter pre-publication"
-        : "Continue that exact operation, then re-enter pre-publication",
+      "Continue that exact operation, then re-enter pre-publication",
       argv,
-      frontlineReplay ? pending.request ?? undefined : undefined,
     ),
   });
 }

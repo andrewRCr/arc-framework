@@ -3,6 +3,8 @@
 import { describe, expect, it } from "vitest";
 
 import { responsePolicyRequestFixture } from "../../../fixtures/review-response-policy.js";
+import { frontlineSettlementCheckpoint } from "../../../fixtures/stored-frontline/checkpoints.js";
+import { SlugSchema } from "../../../../src/lib/kernel/schema/slug.js";
 
 import {
   approveDispositionState,
@@ -13,7 +15,7 @@ import { createReviewTarget } from "../../../../src/scripts/review-gate/core/gat
 import { composeReviewResponseSettlementAction } from "../../../../src/scripts/review-gate/core/response-plan.js";
 import {
   composeCanonicalSettlementPlan,
-  composeCandidateResponseConfirmationAction,
+  CandidateResponseConfirmationActionSchema,
   composeHostedSettlementAction,
   describeSettlementPlan,
 } from "../../../../src/scripts/integration/settlement-plan.js";
@@ -85,31 +87,18 @@ function approvedSet(targetId: `sha256:${string}`, disposition: "fix" | "defer")
   };
 }
 
-describe("canonical integration settlement plan", () => {
-  it("represents an already-completed private Candidate response without a second fix target", () => {
-    const action = composeCandidateResponseConfirmationAction({
-      dispositionId: digest("1"),
-      operationId: "frontline-example",
-      workUnit: "example",
-      candidateId: digest("3"),
-      responseId: digest("4"),
-      memberTargetId: digest("5"),
-      candidateOriginTargetId: digest("6"),
-      deliveryMember: {
-        kind: "delivery-member",
-        planId: "573a0507-31a0-478d-b2cb-bd2a849e787b",
-        deliverableId: digest("7"),
-        workUnitId: "example",
-        head: oid("8"),
-      },
-      approvedBase: oid("a"),
-    });
+const savedConfirmation = CandidateResponseConfirmationActionSchema.parse(
+  frontlineSettlementCheckpoint.expected.settlementPlan.actions.find(action => action.channel === "candidate-response-confirmation"),
+);
 
-    expect(composeCanonicalSettlementPlan([action]).actions).toEqual([action]);
-    expect(() => composeCandidateResponseConfirmationAction({
-      ...action,
-      deliveryMember: { ...action.deliveryMember, workUnitId: "other" },
-    })).toThrow(/must match the Candidate design unit/u);
+describe("canonical integration settlement plan", () => {
+  it("reads a saved private Candidate confirmation with its exact member binding", () => {
+    const plan = composeCanonicalSettlementPlan([savedConfirmation]);
+    expect(plan.actions).toEqual([savedConfirmation]);
+    expect(() => composeCanonicalSettlementPlan([{
+      ...savedConfirmation,
+      deliveryMember: { ...savedConfirmation.deliveryMember, workUnitId: SlugSchema.parse("other") },
+    }])).toThrow(/must match the Candidate design unit/u);
   });
 
   it("retains every exact hosted-settlement API input", () => {
@@ -179,33 +168,15 @@ describe("canonical integration settlement plan", () => {
         reply: "Deferred to a follow-up.",
       },
     });
-    const confirmation = composeCandidateResponseConfirmationAction({
-      dispositionId: digest("1"),
-      operationId: "frontline-example",
-      workUnit: "example",
-      candidateId: digest("3"),
-      responseId: digest("4"),
-      memberTargetId: digest("5"),
-      candidateOriginTargetId: digest("6"),
-      deliveryMember: {
-        kind: "delivery-member",
-        planId: "573a0507-31a0-478d-b2cb-bd2a849e787b",
-        deliverableId: digest("7"),
-        workUnitId: "example",
-        head: oid("8"),
-      },
-      approvedBase: oid("a"),
-    });
-
     expect(describeSettlementPlan(composeCanonicalSettlementPlan([]))).toBe(
       "No approved dispositions require settlement.",
     );
     expect(describeSettlementPlan(composeCanonicalSettlementPlan([
       hosted("finding-1"),
-      confirmation,
+      savedConfirmation,
       hosted("finding-2"),
     ]))).toBe(
-      `2 approved disposition set(s) require settlement: ${digest("1")} (1 candidate-response-confirmation action); `
+      `2 approved disposition set(s) require settlement: ${savedConfirmation.dispositionId} (1 candidate-response-confirmation action); `
         + `${digest("c")} (2 hosted actions).`,
     );
   });

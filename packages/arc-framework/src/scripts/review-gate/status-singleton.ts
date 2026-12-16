@@ -47,7 +47,7 @@ export async function composePublishedSingletonReview(options: PublishedSingleto
   if (!discharge.discharged && discharge.terminalPolicyState === "coverage-required") {
     const invocation = input.judgment?.sourceId === undefined ? discharge.invocation
       : { mode: "force" as const, sourceId: input.judgment.sourceId };
-    const selection = selectReviewSources({ lane: "standard", sources: reservation.sources,
+    const selection = selectReviewSources({ sources: reservation.sources,
       nextPassContext: discharge.nextPassContext, ...(invocation === undefined ? {} : { invocation }) });
     const refusal = projectReviewSourceRefusal({ diagnostic: selection.refusal, route: input.statusRoute });
     if (refusal !== null) return refusal;
@@ -100,13 +100,9 @@ async function resolveSingletonRequest(
   if (discharge.nextSource === null) throw new Error("The singleton review source is unavailable.");
   const { publisher, family } = createReviewCompositionContext(input);
   const store = family.ports.inFlight;
-  const policy = await resolveConfiguredLanePolicy({
+  const policy = resolveConfiguredLanePolicy({
     lane: "standard",
     settings: input.settings,
-    preferences: {
-      readDeveloperSourceIds: () => Promise.resolve([]),
-      readProjectSourceIds: () => Promise.resolve([]),
-    },
   });
   const invocation = input.judgment?.sourceId === undefined
     ? discharge.invocation : { mode: "force" as const, sourceId: input.judgment.sourceId };

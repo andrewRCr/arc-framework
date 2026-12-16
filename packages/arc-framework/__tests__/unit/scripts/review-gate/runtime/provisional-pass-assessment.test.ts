@@ -21,11 +21,6 @@ describe("provisional ceiling facts", () => {
     expect(ProvisionalPassAssessmentSchema.safeParse({ ...assessment, capPosition: "above-ceiling" }).success).toBe(false);
   });
 
-  it("keeps frontline position on its admitted ordinal", () => {
-    expect(ProvisionalPassAssessmentSchema.parse({ ...assessment, lane: "frontline", admittedLogicalPass: 2 }))
-      .toMatchObject({ ceilingPassCount: 2, capPosition: "at-ceiling" });
-  });
-
   it("admits incremental follow-up at the ceiling and still refuses complete follow-up", () => {
     const followUp = { ...assessment, proposedSignal: { ...assessment.proposedSignal, materialFix: true } };
     expect(ProvisionalPassAssessmentSchema.parse({ ...followUp,

@@ -115,12 +115,25 @@ export function maskComments(content: string): string {
   return content.replace(/<!--[\s\S]*?(?:-->|$)/gu, (comment) => comment.replace(/[^\r\n]/g," "));
 }
 
+/** Match one managed field at column 0, as a bullet or a field-header line, holding only its backticked value.
+ * @param field - Literal field label.
+ * @param value - Pattern the backticked value must match.
+ * @returns A multiline pattern whose first group is the value.
+ */
+export function managedFieldLine(field: string, value = "[^`]*"): RegExp {
+  const escaped = field.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&");
+  // prose that names a field, nested examples and wrapped continuation lines are indented or go on, so never set it
+  return new RegExp(`^(?:-[ \\t]+)?_${escaped}:_[ \\t]*(?:\\r?\\n[ \\t]+)?\`(${value})\`[ \\t]*\\r?$`, "mu");
+}
+/** An entry's identity field line */
+export const ENTRY_ID_FIELD = managedFieldLine("Id", "[0-9a-f]{8}");
+
 /** Read the stable managed entry field outside comment examples.
  * @param bytes - One entry's text.
  * @returns Its valid lowercase eight-hex identity, if present.
  */
 export function readEntryId(bytes: string): string | undefined {
-  return /_Id:_\s*`([0-9a-f]{8})`/u.exec(maskComments(bytes))?.[1];
+  return ENTRY_ID_FIELD.exec(maskComments(bytes))?.[1];
 }
 
 

@@ -1,7 +1,7 @@
-/** Explicit remote designation after a sync's store pull. */
+/** explicit remote designation after a sync's store pull */
 import { declarePromptSite } from "../lib/command-input/declaration.js";
 
-/** Ask only on an interactive invocation; an unavailable prompt reports the remedy and publishes no state. */
+/** ask only on an interactive invocation; an unavailable prompt reports the remedy and publishes no state */
 export const syncStoreDesignationSite = declarePromptSite("prompt.sync.store-designation", "select",
   { file: "prompts/sync-store-designation.ts", symbol: "syncStoreDesignationSite" }, {
     acquisition: "handler-required", schemaOwnership: "none", cancellation: "stop",

@@ -1,6 +1,7 @@
 /** Cleanup selection follows store placement, preserving exact remote removal admission. */
 import { makeHuskStamp } from "../../helpers/worktree-husk-fixture.js";
 import { boundWorkUnitSubject } from "../../helpers/store/bound-checkout.js";
+import type { DerivedCheckoutRow } from "../../../src/lib/locus/derived-roster.js";
 import { runStoreAbandon } from "../../../src/lib/work-unit/verbs/abandon-store.js";
 import { buildExecutorContext } from "../../../src/lib/work-unit/executor-context.js";
 import { createDefaultLocusPorts } from "../../../src/lib/work-unit/locus-ports.js";
@@ -20,6 +21,7 @@ import { runStaleWorktreeSweep, type RunStaleWorktreeSweepOptions } from "../../
 import { StaleWorktreeSweepResultSchema } from "../../../src/lib/session-init/stale-worktree-sweep-schema.js";
 import { worktreePorcelainZ } from "../../helpers/worktree-porcelain.js";
 import type { GitExec } from "../../../src/lib/git/exec.js";
+import { GitProcessError } from "../../../src/lib/git/process-error.js";
 import { acquireDerivedLocusEvidence, type DerivedLocusEvidenceIO } from "../../../src/lib/locus/derived-evidence.js";
 import { readDerivedLocusRoster } from "../../../src/lib/locus/derived-reader.js";
 import type { SubjectMetaIO } from "../../../src/lib/locus/subject-meta.js";
@@ -85,7 +87,53 @@ async function conflictedPrimary(publish = true) {
   return { ...h, initial, sync, resolve };
 }
 
-it("reports a detached pending rename through the enclosing sweep, withholding a stale HEAD until repaired", async () => {
+it("lists only the repair, never a move, for a detached checkout cleanup cannot select, as for a design unit linking a branch", async () => {
+  const h = createLifecycleHarness();
+  const primary = await h.seedMeta("new-name", { state: "Planning", currentWorkflow: "draft-design" }, { kind: "active" },
+    { branches: [{ repository: "project", ref: "feat/new-name", linkedAs: "created", excluded: [] }] });
+  const pending = { oldSlug: "old-name", newSlug: "new-name", branch: null, head, from: checkout.path, to: "/new-checkout" };
+  const subject = boundWorkUnitSubject(primary);
+  const marker: WorktreeMarker = { spawnedByArc: true, wuName: "new-name", createdFor: subject,
+    spawningIdentity: "test-user", createdAt: "2026-10-14T00:00:00Z", renameMovePending: pending };
+  const bytes = Buffer.from(JSON.stringify(marker));
+  const input = await withDerivedRows({ ...await options(h.store, subject), readMarker: async () => ({ kind: "present", marker, bytes }) });
+  const diverged: GitExec = async (command, args, execOptions) => {
+    if (args.includes("merge-base")) throw new GitProcessError({ kind: "nonzero-exit", command, args, exitCode: 1 });
+    return input.exec(command, args, execOptions);
+  };
+  const left = await withDerivedRows({ ...input, exec: diverged,
+    scanWorktrees: async () => ({ ok: true, worktrees: [{ ...checkout, head: "c".repeat(40) }] }) });
+
+  const result = await runStaleWorktreeSweep(input);
+
+  expect(result.warnings).toContainEqual(expect.stringContaining(`Cannot select checkout ${checkout.path}`));
+  expect(result.renameMoves).toEqual([]);
+  expect((await runStaleWorktreeSweep(left)).renameMoves).toEqual([{ ...pending, actions: [], remedy: {
+    text: expect.stringContaining(`is at ${"c".repeat(40)}, which does not contain the recorded commit ${head}`) } }]);
+});
+
+
+it("lists no move, and offers no forced move, for a checkout whose ownership is unresolved beyond its topology", async () => {
+  const h = createLifecycleHarness();
+  const primary = await h.seedMeta("new-name", { state: "Planning", currentWorkflow: "draft-design" }, { kind: "active" },
+    { branches: [{ repository: "project", ref: "feat/new-name", linkedAs: "created", excluded: [] }] });
+  const pending = { oldSlug: "old-name", newSlug: "new-name", branch: null, head, from: checkout.path, to: "/new-checkout" };
+  const subject = boundWorkUnitSubject(primary);
+  const marker: WorktreeMarker = { spawnedByArc: true, wuName: "new-name", createdFor: subject,
+    spawningIdentity: "test-user", createdAt: "2026-10-14T00:00:00Z", renameMovePending: pending };
+  const input = await withDerivedRows({ ...await options(h.store, subject),
+    readMarker: async () => ({ kind: "present", marker, bytes: Buffer.from(JSON.stringify(marker)) }) });
+  const conflict = { code: "store-conflict", message: "The design unit's record has unresolved conflicts" };
+  const derivedRoster = (input.derivedRoster ?? []).map((row) => row.checkout.path === checkout.path
+    ? { ...row, diagnostics: [...row.diagnostics, conflict] } : row);
+
+  const result = await runStaleWorktreeSweep({ ...input, derivedRoster });
+
+  expect(result.warnings).toContainEqual(expect.stringContaining("store-conflict: The design unit's record has unresolved conflicts"));
+  expect(result.renameMoves).toEqual([]);
+});
+
+it("reports a detached pending rename through the enclosing sweep, listing a diverged HEAD's repair until repaired", async () => {
   const h = createLifecycleHarness();
   const primary = await h.seedMeta("new-name", { state: "Planning", currentWorkflow: "draft-design" });
   const pending = { oldSlug: "old-name", newSlug: "new-name", branch: null, head, from: checkout.path, to: "/new-checkout" };
@@ -108,10 +156,43 @@ it("reports a detached pending rename through the enclosing sweep, withholding a
   ] }]);
   expect(result.worktrees).toEqual([]);
   expect(StaleWorktreeSweepResultSchema.safeParse(result).success).toBe(true);
-  const stale = await withDerivedRows({ ...input, scanWorktrees: async () => ({ ok: true, worktrees: [{ ...checkout, head: "c".repeat(40) }] }) });
-  expect((await runStaleWorktreeSweep(stale)).renameMoves).toEqual([]);
+  const diverged: GitExec = async (command, args, execOptions) => {
+    if (args.includes("merge-base")) throw new GitProcessError({ kind: "nonzero-exit", command, args, exitCode: 1 });
+    return input.exec(command, args, execOptions);
+  };
+  const stale = await withDerivedRows({ ...input, exec: diverged,
+    scanWorktrees: async () => ({ ok: true, worktrees: [{ ...checkout, head: "c".repeat(40) }] }) });
+  expect((await runStaleWorktreeSweep(stale)).renameMoves).toEqual([{ ...pending, actions: [], remedy: {
+    text: expect.stringContaining(`is at ${"c".repeat(40)}, which does not contain the recorded commit ${head}`) } }]);
   expect((await runStaleWorktreeSweep(input)).renameMoves).toEqual(result.renameMoves);
 });
+
+it.each([
+  ["whose design unit's record is missing, which cleanup selects to release it", "active",
+    (row: DerivedCheckoutRow): DerivedCheckoutRow => ({ ...row, diagnostics: [{ source: "lifecycle", code: "work-unit-record-missing",
+      message: "The design unit's record is missing" }] })],
+  ["whose marker changed after its role was derived, since the settlement checks the marker it was offered", "active",
+    (row: DerivedCheckoutRow): DerivedCheckoutRow => ({ ...row, markerGeneration: digestBytes(Buffer.from("an earlier marker")) })],
+  ["whose design unit is complete", "completed", (row: DerivedCheckoutRow): DerivedCheckoutRow => row],
+] as const)("offers the move for a checkout cleanup selects %s", async (_case, placement, change) => {
+  const h = createLifecycleHarness();
+  const primary = placement === "completed"
+    ? await h.seedMeta("new-name", { state: "Shipped", currentWorkflow: null }, { kind: "completed", quarter: ArchiveQuarterSchema.parse("2026-q4") })
+    : await h.seedMeta("new-name", { state: "Planning", currentWorkflow: "draft-design" });
+  const pending = { oldSlug: "old-name", newSlug: "new-name", branch: null, head, from: checkout.path, to: "/new-checkout" };
+  const subject = boundWorkUnitSubject(primary);
+  const marker: WorktreeMarker = { spawnedByArc: true, wuName: "new-name", createdFor: subject,
+    spawningIdentity: "test-user", createdAt: "2026-10-14T00:00:00Z", renameMovePending: pending };
+  const bytes = Buffer.from(JSON.stringify(marker));
+  const input = await withDerivedRows({ ...await options(h.store, subject), readMarker: async () => ({ kind: "present", marker, bytes }) });
+  const derivedRoster = (input.derivedRoster ?? []).map((row) => row.checkout.path === checkout.path ? change(row) : row);
+
+  expect((await runStaleWorktreeSweep({ ...input, derivedRoster })).renameMoves).toEqual([expect.objectContaining({ ...pending, actions: [
+    expect.objectContaining({ argv: ["git", "worktree", "move", "-f", "-f", checkout.path, pending.to] }),
+    expect.objectContaining({ argv: ["arc", "rename", subject.uid, "new-name", "--settle-move", digestBytes(bytes)] }),
+  ] })]);
+});
+
 
 it("withholds conflicted lifecycle and cleanup authority after sync and restores the resolved Planning record", async () => {
   const h = await conflictedPrimary(), disputed = lifecycleSuccess(await h.store.read({ reference: h.initial.reference }));

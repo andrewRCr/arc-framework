@@ -22,7 +22,7 @@ import { createExecaGitExec } from "../../../../src/lib/git/process-executor.js"
 const directories: string[] = [];
 const AVAILABILITY_TIMEOUT_MS = 120_000;
 const copy = ".arc/active/current/cohort-group.md";
-const peerPath = ".arc/active/in-flight/beta/meta-beta.md";
+const peerPath = ".arc/active/in-flight/design-units/beta/meta-beta.md";
 const personalPath = ".arc/user/andrew/scratch/independent.md";
 afterEach(async () => { await removeGitBackedDirs(directories.splice(0)); });
 
@@ -158,7 +158,7 @@ async function laidPeerNotes(h: Awaited<ReturnType<typeof fixture>>, placement: 
   placement === "backlog" ? { kind: "backlog", commitment: "planned" } : { kind: "active" });
   const notes = await seed(h.f, recordReferences["work-item/notes"](peer.reference.owner), "Peer notes.\n");
   await h.cycle();
-  const path = placement === "backlog" ? `.arc/backlog/planned/${name}/notes-${name}.md` : `.arc/active/in-flight/${name}/notes-${name}.md`;
+  const path = placement === "backlog" ? `.arc/backlog/planned/${name}/notes-${name}.md` : `.arc/active/in-flight/design-units/${name}/notes-${name}.md`;
   expect(parseStampedFile(await readFile(join(h.f.root, path), "utf8")).content).toBe("Peer notes.\n");
   return { peer, notes, path };
 }

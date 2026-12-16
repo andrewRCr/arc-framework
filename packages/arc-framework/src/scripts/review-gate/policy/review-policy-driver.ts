@@ -10,6 +10,10 @@ import {
 import { CompletedReviewPassCountSchema, ReviewPassSchema } from "../core/review-pass.js";
 import { ReviewScopeModeSchema } from "../core/review-primitives.js";
 import {
+  ReviewSourceIdSchema, ReviewSourceInvocationSchema, StandardReviewSourceInvocationSchema,
+  STANDARD_LANE_SKIP_MESSAGE,
+} from "./review-source-id.js";
+import {
   VerifiedTerminalReviewSignalSchema,
   InternalVerifiedTerminalReviewSignalSchema,
   type VerifiedTerminalReviewSignal,
@@ -23,7 +27,7 @@ import {
 } from "./review-additional-pass.js";
 export { ReviewAdditionalPassAuthorizationSchema } from "./review-additional-pass.js";
 export type { ReviewAdditionalPassAuthorization } from "./review-additional-pass.js";
-import { ReviewCeilingOverrideSchema, ReviewCeilingJudgmentSchema } from "./review-ceiling-override.js";
+import { ReviewCeilingOverrideSchema, ReviewCeilingJudgmentSchema, StandardReviewCeilingOverrideSchema } from "./review-ceiling-override.js";
 export { ReviewCeilingOverrideSchema } from "./review-ceiling-override.js";
 export type { ReviewCeilingOverride } from "./review-ceiling-override.js";
 import {
@@ -32,7 +36,7 @@ import {
   ResolvedOwnerAcceptedReviewTerminusSchema,
 } from "./review-terminus.js";
 import { StandardReviewObligationProjectionSchema } from "./standard-review-projection-schema.js";
-import { HostedRequestEnvelopeSchema } from "../hosted/request.js";
+import { HostedRequestActionSchema } from "../hosted/request.js";
 import { changeRequestContinuation, REVIEW_SOURCE_CAPABILITIES, selectReviewSources, sourceDiagnostic } from "./review-source-eligibility.js";
 export { sourceDiagnostic } from "./review-source-eligibility.js";
 import { ReviewNextPassContextSchema, incrementalNextPass, nextLookCoverage, validateReviewNextPassContext,
@@ -42,23 +46,19 @@ import { errandFirstPassHostedRequest } from "./review-errand-hosted-request.js"
 import {
   ReviewAttemptOutcomeSchema,
   ReviewAttemptSchema,
+  StandardReviewAttemptSchema,
   isBlockingReviewOutcome,
   isSafeUnavailable,
   type ReviewAttempt,
 } from "./review-policy-attempt.js";
 export { isSafeUnavailable, projectReviewPolicyAttempt } from "./review-policy-attempt.js";
 
-const ReviewSourceIdSchema = z.string().regex(/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/u);
 const FrontlinePolicyInvocationSchema = z.strictObject({
   mode: z.literal("skip"),
 }).readonly();
-const StandardPolicyInvocationSchema = z.strictObject({
-  mode: z.literal("force"),
-  sourceId: ReviewSourceIdSchema,
-}).readonly();
 const ReviewPolicyInvocationSchema = z.discriminatedUnion("mode", [
   FrontlinePolicyInvocationSchema,
-  StandardPolicyInvocationSchema,
+  ReviewSourceInvocationSchema,
 ]);
 
 interface ReviewPassProgressInput {
@@ -78,7 +78,7 @@ function lastEligibleAttempt(request: ReviewPassProgressInput): ReviewAttempt | 
   for (let index = request.attempts.length - 1; index >= 0; index -= 1) {
     const attempt = request.attempts[index];
     if (attempt !== undefined
-      && sourceDiagnostic(attempt.sourceId, request.lane, scope, request.target.pullRequest) === null) {
+      && sourceDiagnostic(attempt.sourceId, request.lane, scope, request.target.pullRequest, "stored-attempt") === null) {
       return attempt;
     }
   }
@@ -178,14 +178,6 @@ function validateTerminalResponseSettlement(
   }
 }
 
-/** Frontline is an opening phase that precedes the change request; once it closes it is never re-entered. */
-function closedFrontlinePhaseMessage(request: ReviewPolicyRequest): string | null {
-  if (request.target.pullRequest !== null) return "An open change request closes the opening frontline phase.";
-  return request.frontlinePhaseClosed === true
-    ? "The opening frontline phase is already closed for this review subject."
-    : null;
-}
-
 const InvalidOverrideReasonSchema = z.enum([
   "target-mismatch",
   "lane-mismatch",
@@ -228,7 +220,7 @@ function validatePolicyCommandInput(
   if (request.lane === "standard" && request.invocation?.mode === "skip") {
     context.addIssue({
       code: "custom",
-      message: "frontline invocation override cannot be applied to the standard lane",
+      message: STANDARD_LANE_SKIP_MESSAGE,
       path: ["invocation"],
     });
   }
@@ -253,6 +245,23 @@ export const ReviewPolicyCommandRequestSchema = z.strictObject({
 }).superRefine((request, context) => { validatePolicyCommandInput(request, context, true); }).readonly();
 export type ReviewPolicyCommandRequest = z.infer<typeof ReviewPolicyCommandRequestSchema>;
 
+/** Live resolve requests carry the standard lane. Stored requests use the shared schema. */
+export const StandardReviewPolicyCommandRequestSchema = z.strictObject({
+  ...ReviewPolicyRequestBaseShape,
+  lane: z.literal("standard"),
+  invocation: StandardReviewSourceInvocationSchema.optional(),
+  attempts: z.array(StandardReviewAttemptSchema).readonly(),
+  ceilingOverride: StandardReviewCeilingOverrideSchema.optional(),
+}).superRefine((request, context) => { validatePolicyCommandInput(request, context, true); }).readonly();
+
+/** Policy facts returned for the standard review lane. */
+export const ReviewPolicyResultRequestSchema = z.strictObject({
+  ...ReviewPolicyRequestBaseShape,
+  lane: z.literal("standard"),
+  invocation: ReviewSourceInvocationSchema.optional(),
+  ceilingOverride: StandardReviewCeilingOverrideSchema.optional(),
+}).superRefine((request, context) => { validatePolicyCommandInput(request, context, true); }).readonly();
+
 /** Authority-bound policy input; native termini are supplied only by the owning composition. */
 export const ReviewPolicyBoundRequestSchema = z.strictObject({
   ...ReviewPolicyRequestBaseShape,
@@ -270,7 +279,7 @@ export type ReviewPolicyBoundRequest = z.infer<typeof ReviewPolicyBoundRequestSc
  */
 export const ReviewLaneJudgmentSchema = z.strictObject({
   scopeMode: ReviewScopeModeSchema.optional(),
-  invocation: ReviewPolicyInvocationSchema.optional(),
+  invocation: StandardReviewSourceInvocationSchema.optional(),
   ceilingOverride: ReviewCeilingJudgmentSchema.optional(),
   additionalPassAuthorization: z.strictObject({
     headSha: GitObjectIdSchema,
@@ -325,6 +334,7 @@ function validateConfiguredAttempts(
 
 export const ReviewPolicyRequestSchema = z.strictObject({
   ...ReviewPolicyRequestBaseShape,
+  lane: z.literal("standard"),
   terminus: ResolvedOwnerAcceptedReviewTerminusSchema.optional(),
   sources: z.array(ReviewSourceIdSchema).readonly(),
   /** Fresh-pass selection order, independently of historical terminal binding. */
@@ -339,8 +349,6 @@ export const ReviewPolicyRequestSchema = z.strictObject({
   terminalResponseSettled: z.literal(true).optional(),
   /** Backend context supplied by the owning composition; never a command input. */
   stateOffBranch: z.literal(true).optional(),
-  /** Repository-proven closure of the subject's opening frontline phase; the standard lane ignores it. */
-  frontlinePhaseClosed: z.literal(true).optional(),
   /** Repository-proven: the invoking checkout is the subject's own Errand; never a command input. */
   errandVehicle: z.literal(true).optional(),
 }).superRefine((request, context) => {
@@ -356,7 +364,7 @@ export const ReviewPolicyRequestSchema = z.strictObject({
     });
   }
   const previousSourceIndex = validateConfiguredAttempts(request, context);
-  if (request.lane === "standard" && request.invocation?.mode === "force") {
+  if (request.invocation?.mode === "force") {
     const selectedSourceId = request.invocation.sourceId;
     const selectedSourceIndex = request.sources.indexOf(selectedSourceId);
     if (selectedSourceIndex < 0) {
@@ -392,7 +400,7 @@ export const ReviewResolveEnvelopeSchema = z.discriminatedUnion("state", [
     state: z.literal("stale-target"),
     nextAction: z.literal("select-scope"),
     payload: z.strictObject({
-      lane: z.enum(["frontline", "standard"]),
+      lane: z.literal("standard"),
       consumedPass: z.literal(false),
       selectedTarget: ReviewPolicyTargetSchema,
       currentTarget: ReviewPolicyTargetSchema,
@@ -413,18 +421,6 @@ export const ReviewResolveEnvelopeSchema = z.discriminatedUnion("state", [
   }),
   z.strictObject({
     ...ReviewResolveHeaderShape,
-    state: z.literal("skipped"),
-    nextAction: z.literal("none"),
-    payload: z.strictObject({
-      lane: z.literal("frontline"),
-      scope: ReviewScopeModeSchema,
-      consumedPass: z.literal(false),
-      attemptedSources: z.array(ReviewAttemptSchema).readonly(),
-      reason: z.enum(["inactive", "no-source", "invocation-skip", "phase-closed", "source-scope-ineligible"]),
-    }),
-  }),
-  z.strictObject({
-    ...ReviewResolveHeaderShape,
     state: z.literal("no-op"),
     nextAction: z.literal("none"),
     payload: z.strictObject({
@@ -439,7 +435,7 @@ export const ReviewResolveEnvelopeSchema = z.discriminatedUnion("state", [
     state: z.literal("invalid-override"),
     nextAction: z.literal("stop"),
     payload: z.strictObject({
-      lane: z.enum(["frontline", "standard"]),
+      lane: z.literal("standard"),
       scope: ReviewScopeModeSchema,
       consumedPass: z.literal(false),
       attemptedSources: z.array(ReviewAttemptSchema).readonly(),
@@ -451,13 +447,13 @@ export const ReviewResolveEnvelopeSchema = z.discriminatedUnion("state", [
     state: z.literal("approval-required"),
     nextAction: z.literal("obtain-ceiling-override"),
     payload: z.strictObject({
-      lane: z.enum(["frontline", "standard"]),
+      lane: z.literal("standard"),
       scope: ReviewScopeModeSchema,
       consumedPass: z.literal(false),
       attemptedSources: z.array(ReviewAttemptSchema).readonly(),
       consequence: z.strictObject({
         target: ReviewPolicyTargetSchema,
-        lane: z.enum(["frontline", "standard"]),
+        lane: z.literal("standard"),
         exhaustedPassCount: CompletedReviewPassCountSchema,
         nextPass: ReviewPassSchema,
       }).readonly(),
@@ -468,7 +464,7 @@ export const ReviewResolveEnvelopeSchema = z.discriminatedUnion("state", [
     state: z.literal("chunk-pending"),
     nextAction: z.literal("continue-chunks"),
     payload: z.strictObject({
-      lane: z.enum(["frontline", "standard"]),
+      lane: z.literal("standard"),
       scope: z.literal("chunked"),
       sourceId: ReviewSourceIdSchema,
       pass: ReviewPassSchema,
@@ -482,7 +478,7 @@ export const ReviewResolveEnvelopeSchema = z.discriminatedUnion("state", [
     state: z.literal("pass-complete"),
     nextAction: z.literal("none"),
     payload: z.strictObject({
-      lane: z.enum(["frontline", "standard"]),
+      lane: z.literal("standard"),
       scope: ReviewScopeModeSchema,
       sourceId: ReviewSourceIdSchema,
       pass: ReviewPassSchema,
@@ -497,7 +493,7 @@ export const ReviewResolveEnvelopeSchema = z.discriminatedUnion("state", [
     state: z.literal("findings"),
     nextAction: z.literal("respond"),
     payload: z.strictObject({
-      lane: z.enum(["frontline", "standard"]),
+      lane: z.literal("standard"),
       scope: ReviewScopeModeSchema,
       sourceId: ReviewSourceIdSchema,
       pass: ReviewPassSchema,
@@ -513,7 +509,7 @@ export const ReviewResolveEnvelopeSchema = z.discriminatedUnion("state", [
     state: z.literal("coverage-required"),
     nextAction: z.literal("select-coverage"),
     payload: z.strictObject({
-      lane: z.enum(["frontline", "standard"]),
+      lane: z.literal("standard"),
       scope: ReviewScopeModeSchema,
       sourceId: ReviewSourceIdSchema,
       pass: ReviewPassSchema,
@@ -529,7 +525,7 @@ export const ReviewResolveEnvelopeSchema = z.discriminatedUnion("state", [
     state: z.literal("blocked"),
     nextAction: z.literal("stop"),
     payload: z.strictObject({
-      lane: z.enum(["frontline", "standard"]),
+      lane: z.literal("standard"),
       scope: ReviewScopeModeSchema,
       sourceId: ReviewSourceIdSchema,
       outcome: ReviewAttemptOutcomeSchema,
@@ -542,7 +538,7 @@ export const ReviewResolveEnvelopeSchema = z.discriminatedUnion("state", [
     state: z.literal("unavailable"),
     nextAction: z.literal("stop"),
     payload: z.strictObject({
-      lane: z.enum(["frontline", "standard"]),
+      lane: z.literal("standard"),
       scope: ReviewScopeModeSchema,
       consumedPass: z.literal(false),
       attemptedSources: z.array(ReviewAttemptSchema).readonly(),
@@ -564,11 +560,11 @@ export const ReviewResolveEnvelopeSchema = z.discriminatedUnion("state", [
   z.strictObject({
     ...ReviewResolveHeaderShape,
     state: z.literal("ready"),
-    nextAction: z.enum(["run-frontline", "local-prepare", "hosted-request"]),
+    nextAction: z.enum(["local-prepare", "hosted-request"]),
     /** The submit-ready hosted request for an Errand's first pass, whose every input this request holds. */
-    action: HostedRequestEnvelopeSchema.optional(),
+    action: HostedRequestActionSchema.optional(),
     payload: z.strictObject({
-      lane: z.enum(["frontline", "standard"]),
+      lane: z.literal("standard"),
       scope: ReviewScopeModeSchema,
       sourceId: ReviewSourceIdSchema,
       pass: ReviewPassSchema,
@@ -621,30 +617,6 @@ function sourceSelectionRefusal(
   }, [diagnostic]);
 }
 
-/** Skip advisory frontline when all-ineligible sources include a scope decline; an unregistered one keeps the stop. */
-function frontlineScopeDecline(
-  request: ReviewPolicyRequest,
-  scope: z.infer<typeof ReviewScopeModeSchema>,
-  diagnostics: readonly ReviewDiagnostic[],
-): ReviewResolveEnvelope | null {
-  if (request.lane !== "frontline"
-    || !diagnostics.some((diagnostic) => diagnostic.code === "source-scope-ineligible")
-    || diagnostics.some((diagnostic) => diagnostic.code === "unknown-source")) {
-    return null;
-  }
-  return resolveEnvelope({
-    state: "skipped",
-    nextAction: "none",
-    payload: {
-      lane: "frontline",
-      scope,
-      consumedPass: false,
-      attemptedSources: request.attempts,
-      reason: "source-scope-ineligible",
-    },
-  }, diagnostics);
-}
-
 function ownerAcceptedEnvelope(
   request: ReviewPolicyRequest,
   scope: z.infer<typeof ReviewScopeModeSchema>,
@@ -673,10 +645,6 @@ export function resolveReviewPolicy(input: unknown): ReviewResolveEnvelope {
   const request = ReviewPolicyRequestSchema.parse(input);
   const scope = request.scopeSelection?.mode ?? "whole-target";
   const lastAttempt = lastEligibleAttempt(request);
-  // An admitted findings result keeps its response obligation even if a later invocation
-  // changes frontline activation or asks to skip a fresh run.
-  const unresolvedFindings = lastAttempt?.outcome === "findings"
-    && request.terminalResponseSettled !== true;
   if (request.scopeSelection !== undefined
     && !sameTarget(request.scopeSelection.target, request.target)) {
     return resolveEnvelope({
@@ -693,52 +661,7 @@ export function resolveReviewPolicy(input: unknown): ReviewResolveEnvelope {
       message: "The selected review scope does not belong to the current target.",
     }]);
   }
-  if (request.lane === "frontline" && !unresolvedFindings && request.invocation?.mode === "skip") {
-    return resolveEnvelope({
-      state: "skipped",
-      nextAction: "none",
-      payload: {
-        lane: "frontline",
-        scope,
-        consumedPass: false,
-        attemptedSources: request.attempts,
-        reason: "invocation-skip",
-      },
-    });
-  }
-  if (request.lane === "frontline"
-    && !unresolvedFindings
-    && (!request.frontlineActive || request.sources.length === 0)) {
-    return resolveEnvelope({
-      state: "skipped",
-      nextAction: "none",
-      payload: {
-        lane: "frontline",
-        scope,
-        consumedPass: false,
-        attemptedSources: request.attempts,
-        reason: request.frontlineActive ? "no-source" : "inactive",
-      },
-    });
-  }
-  const closedPhase = request.lane === "frontline" && !unresolvedFindings
-    ? closedFrontlinePhaseMessage(request)
-    : null;
-  if (closedPhase !== null) {
-    return resolveEnvelope({
-      state: "skipped",
-      nextAction: "none",
-      payload: {
-        lane: "frontline",
-        scope,
-        consumedPass: false,
-        attemptedSources: request.attempts,
-        reason: "phase-closed",
-      },
-    }, [{ code: request.stateOffBranch === true ? "frontline-window-closed" : "frontline-phase-closed", message: closedPhase }]);
-  }
-  if (request.lane === "standard"
-    && (request.sources.length === 0 || request.standardReview.obligation === "exempt")) {
+  if (request.sources.length === 0 || request.standardReview.obligation === "exempt") {
     return resolveEnvelope({
       state: "no-op",
       nextAction: "none",
@@ -753,7 +676,6 @@ export function resolveReviewPolicy(input: unknown): ReviewResolveEnvelope {
   const invalidOverrideReason = resolveInvalidOverrideReason(request)
     ?? invalidAdditionalPassReason({
       target: request.target,
-      lane: request.lane,
       completedPasses: request.completedPasses,
       authorization: request.additionalPassAuthorization,
       terminal: lastAttempt,
@@ -900,7 +822,7 @@ export function resolveReviewPolicy(input: unknown): ReviewResolveEnvelope {
       message: `The ${request.lane} lane has exhausted its configured pass ceiling.`,
     }]);
   }
-  const selectedSourceId = request.lane === "standard" && request.invocation?.mode === "force"
+  const selectedSourceId = request.invocation?.mode === "force"
     ? request.invocation.sourceId
     : undefined;
   const effectiveSources = selection.sources;
@@ -939,8 +861,7 @@ export function resolveReviewPolicy(input: unknown): ReviewResolveEnvelope {
   const safelyAttempted = new Set(request.attempts
     .filter((attempt) => isSafeUnavailable(attempt.outcome))
     .map((attempt) => attempt.sourceId));
-  const reservedHostedSource = request.lane === "standard"
-    && scope === "whole-target"
+  const reservedHostedSource = scope === "whole-target"
     && request.target.pullRequest === null
     ? effectiveSources.find((sourceId) =>
         !safelyAttempted.has(sourceId)
@@ -965,7 +886,7 @@ export function resolveReviewPolicy(input: unknown): ReviewResolveEnvelope {
       selectedSourceId === reservedHostedSource ? selectedSourceId : undefined));
   }
   if (ineligibleSources.length === effectiveSources.length) {
-    return frontlineScopeDecline(request, scope, diagnostics) ?? resolveEnvelope({
+    return resolveEnvelope({
       state: "unavailable",
       nextAction: "stop",
       payload: {
@@ -1026,7 +947,7 @@ export function resolveReviewPolicy(input: unknown): ReviewResolveEnvelope {
 }
 
 function ceilingPassCount(request: ReviewPolicyRequest): number {
-  return request.lane === "standard" ? request.nextPassContext?.completePasses ?? 0 : request.completedPasses;
+  return request.nextPassContext?.completePasses ?? 0;
 }
 
 function resolveInvalidOverrideReason(
@@ -1036,7 +957,7 @@ function resolveInvalidOverrideReason(
   if (override === undefined) return null;
   if (!sameTarget(override.target, request.target)) return "target-mismatch";
   if (override.lane !== request.lane) return "lane-mismatch";
-  if (request.lane === "standard" && request.chosenCoverage === "incremental") return "incremental-coverage";
+  if (request.chosenCoverage === "incremental") return "incremental-coverage";
   const lastAttempt = lastEligibleAttempt(request);
   const scope = request.scopeSelection?.mode ?? "whole-target";
   const terminalPassRecorded = lastAttempt !== undefined
@@ -1046,7 +967,7 @@ function resolveInvalidOverrideReason(
   if (override.exhaustedPassCount !== overrideBasePasses) return "pass-count-mismatch";
   if (override.nextPass !== overrideBasePasses + 1) return "next-pass-mismatch";
   const terminalComplete = terminalPassRecorded
-    && (request.lane === "frontline" || request.verifiedTerminalSignal?.effectiveCoverage === "complete");
+    && request.verifiedTerminalSignal?.effectiveCoverage === "complete";
   if (ceilingPassCount(request) - (terminalComplete ? 1 : 0) < request.maxPasses) return "ceiling-not-exhausted";
   return null;
 }

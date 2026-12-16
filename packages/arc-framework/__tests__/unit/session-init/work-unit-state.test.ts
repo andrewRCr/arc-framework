@@ -498,7 +498,9 @@ describe("runWorkUnitState (mergeable-sharpening tier)", () => {
 describe("work-unit session actions", () => {
   it.each([
     ["merged-needs-archival", { merged: true }, 0, true, /archive.*widget/i, "/repo"],
-    ["mergeable", { approved: true }, 2, true, /merge.*main.*integrat/i, undefined],
+    ["mergeable", { approved: true }, 2, true, /^Continue the integration workflow/i, undefined],
+    ["mergeability-unavailable", { approved: true, mergeReadinessProvisional: true }, 2, true,
+      /provisional.*integration workflow.*host requirements and base drift/i, undefined],
     ["mergeable", { approved: true }, 0, true, /integrat/i, undefined],
     ["mergeability-unavailable", { approved: true }, 0, false, /remote comparison/i, undefined],
     ["blocked", { changesRequested: true }, 0, true, /requested changes|failing checks/i, undefined],

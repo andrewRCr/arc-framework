@@ -17,7 +17,6 @@ const target = {
   pullRequest: 42,
   headSha: "a".repeat(40),
 };
-const prePrTarget = { ...target, pullRequest: null };
 
 const standardReview = {
   obligation: "required" as const,
@@ -263,72 +262,6 @@ describe("resolveReviewPolicy", () => {
     });
   });
 
-  describe("frontline scope declines", () => {
-    const chunkedFrontline = (sources: readonly string[]) => ({
-      schemaVersion: 1,
-      target: prePrTarget,
-      lane: "frontline",
-      frontlineActive: true,
-      standardReview,
-      sources,
-      completedPasses: 0,
-      maxPasses: 2,
-      attempts: [],
-      scopeSelection: { mode: "chunked", target: prePrTarget },
-    });
-
-    it("skips the advisory lane when its whole-target-only carrier cannot review the selected scope", () => {
-      expect(resolveReviewPolicy(withReviewNextPassContext(chunkedFrontline(["coderabbit-cli"])))).toMatchObject({
-        state: "skipped",
-        nextAction: "none",
-        diagnostics: [expect.objectContaining({
-          code: "source-scope-ineligible",
-          message: expect.stringContaining("coderabbit-cli"),
-        })],
-        payload: {
-          lane: "frontline",
-          scope: "chunked",
-          consumedPass: false,
-          attemptedSources: [],
-          reason: "source-scope-ineligible",
-        },
-      });
-    });
-
-    it("skips when scope and lane ineligibility together leave no source", () => {
-      expect(resolveReviewPolicy(withReviewNextPassContext(chunkedFrontline(["coderabbit-cli", "codex-pr"])))).toMatchObject({
-        state: "skipped",
-        payload: { reason: "source-scope-ineligible" },
-        diagnostics: expect.arrayContaining([
-          expect.objectContaining({ code: "source-scope-ineligible" }),
-          expect.objectContaining({ code: "source-lane-ineligible" }),
-        ]),
-      });
-    });
-
-    it("stops rather than masking an unregistered source behind a scope decline", () => {
-      expect(resolveReviewPolicy(withReviewNextPassContext(chunkedFrontline(["coderabbit-cli", "custom-reviewer"])))).toMatchObject({
-        state: "unavailable",
-        nextAction: "stop",
-        diagnostics: expect.arrayContaining([
-          expect.objectContaining({ code: "unknown-source" }),
-          expect.objectContaining({ code: "no-eligible-source" }),
-        ]),
-      });
-    });
-
-    it("stops when no source is scope-ineligible", () => {
-      expect(resolveReviewPolicy(withReviewNextPassContext(chunkedFrontline(["codex-pr"])))).toMatchObject({
-        state: "unavailable",
-        nextAction: "stop",
-      });
-      expect(resolveReviewPolicy(withReviewNextPassContext(chunkedFrontline(["custom-reviewer"])))).toMatchObject({
-        state: "unavailable",
-        nextAction: "stop",
-      });
-    });
-  });
-
   it("reports unknown sources while continuing with a registered fallback", () => {
     expect(resolveReviewPolicy(withReviewNextPassContext({
       schemaVersion: 1,
@@ -402,18 +335,7 @@ describe("resolveReviewPolicy", () => {
     });
   });
 
-  it("selects exactly one source for each lane independently", () => {
-    const frontline = resolveReviewPolicy(withReviewNextPassContext({
-      schemaVersion: 1,
-      target: prePrTarget,
-      lane: "frontline",
-      standardReview,
-      sources: ["coderabbit-cli"],
-      completedPasses: 0,
-      maxPasses: 2,
-      attempts: [],
-      frontlineActive: true,
-    }));
+  it("selects the first eligible configured source", () => {
     const standard = resolveReviewPolicy(withReviewNextPassContext({
       schemaVersion: 1,
       target,
@@ -425,11 +347,6 @@ describe("resolveReviewPolicy", () => {
       attempts: [],
     }));
 
-    expect(frontline).toMatchObject({
-      state: "ready",
-      nextAction: "run-frontline",
-      payload: { lane: "frontline", sourceId: "coderabbit-cli", pass: 1 },
-    });
     expect(standard).toMatchObject({
       state: "ready",
       nextAction: "local-prepare",
@@ -1135,22 +1052,7 @@ describe("resolveReviewPolicy", () => {
     });
   });
 
-  it("keeps frontline activation independent and honors an exempt standard obligation", () => {
-    expect(resolveReviewPolicy(withReviewNextPassContext({
-      schemaVersion: 1,
-      target,
-      lane: "frontline",
-      standardReview,
-      sources: ["coderabbit-cli"],
-      completedPasses: 0,
-      maxPasses: 2,
-      attempts: [],
-      frontlineActive: false,
-    }))).toMatchObject({
-      state: "skipped",
-      nextAction: "none",
-      payload: { lane: "frontline", reason: "inactive" },
-    });
+  it("honors an exempt standard obligation", () => {
     expect(resolveReviewPolicy(withReviewNextPassContext({
       schemaVersion: 1,
       target,
@@ -1172,92 +1074,7 @@ describe("resolveReviewPolicy", () => {
     });
   });
 
-  it("honors an explicit one-run frontline skip without disabling the configured lane", () => {
-    expect(resolveReviewPolicy(withReviewNextPassContext({
-      schemaVersion: 1,
-      target,
-      lane: "frontline",
-      standardReview,
-      sources: ["coderabbit-cli"],
-      completedPasses: 0,
-      maxPasses: 2,
-      attempts: [],
-      frontlineActive: true,
-      invocation: { mode: "skip" },
-    }))).toMatchObject({
-      state: "skipped",
-      nextAction: "none",
-      payload: {
-        lane: "frontline",
-        scope: "whole-target",
-        attemptedSources: [],
-        reason: "invocation-skip",
-      },
-    });
-  });
-
-  it.each([
-    { name: "a change request is open", phase: { target }, message: /open change request/ },
-    {
-      name: "its recorded phase has closed",
-      phase: { target: prePrTarget, frontlinePhaseClosed: true as const },
-      message: /already closed for this review subject/,
-    },
-  ])("closes the opening frontline phase once $name", ({ phase, message }) => {
-    const request = {
-      schemaVersion: 1, lane: "frontline" as const, standardReview, sources: ["coderabbit-cli"],
-      completedPasses: 0, maxPasses: 2, attempts: [], frontlineActive: true, ...phase,
-    };
-    expect(resolveReviewPolicy(withReviewNextPassContext(request))).toMatchObject({
-      state: "skipped",
-      nextAction: "none",
-      diagnostics: [{ code: "frontline-phase-closed", message: expect.stringMatching(message) }],
-      payload: { lane: "frontline", scope: "whole-target", attemptedSources: [], reason: "phase-closed" },
-    });
-  });
-
-  it("admits a recorded frontline phase closure only as repository-proven evidence", () => {
-    const opening = { schemaVersion: 1, target: prePrTarget, lane: "frontline" as const, standardReview,
-      completedPasses: 0, attempts: [], frontlineActive: true };
-    expect(resolveReviewPolicy(withReviewNextPassContext({ ...opening, sources: ["coderabbit-cli"], maxPasses: 2 })))
-      .toMatchObject({ state: "ready", nextAction: "run-frontline" });
-    assertSchemaRefuses(ReviewPolicyCommandRequestSchema, { ...opening, frontlinePhaseClosed: true });
-  });
-
-  it.each([
-    { frontlineActive: false, sources: ["coderabbit-cli"], invocation: undefined },
-    { frontlineActive: true, sources: ["coderabbit-cli"], invocation: { mode: "skip" as const } },
-    { frontlineActive: true, sources: ["coderabbit-cli"], invocation: undefined },
-    { frontlineActive: true, sources: ["coderabbit-cli"], invocation: undefined, closed: true },
-  ])("retains an admitted frontline findings response across activation changes and phase closure %j", ({
-    frontlineActive, sources, invocation, closed,
-  }) => {
-    expect(resolveReviewPolicy(withReviewNextPassContext({
-      schemaVersion: 1,
-      ...(closed === true ? { target: prePrTarget, frontlinePhaseClosed: true } : { target }),
-      lane: "frontline",
-      standardReview,
-      sources,
-      completedPasses: 1,
-      maxPasses: 2,
-      attempts: [{
-        sourceId: "coderabbit-cli",
-        outcome: "findings",
-        reviewOperationId: "frontline/attempt-1",
-      }],
-      verifiedTerminalSignal: {
-        reviewOperationId: "frontline/attempt-1",
-        confirmedFindingCount: 1,
-        maxConfirmedSeverity: "major",
-        materialFix: true,
-        effectiveCoverage: "complete" as const, coverageAdequate: true,
-      },
-      frontlineActive,
-      ...(invocation === undefined ? {} : { invocation }),
-    }))).toMatchObject({ state: "findings", nextAction: "respond" });
-  });
-
-  it("rejects a frontline invocation override on the standard lane", () => {
+  it("rejects a skip invocation on the standard lane", () => {
     expect(() => resolveReviewPolicy(withReviewNextPassContext({
       schemaVersion: 1,
       target,
@@ -1268,11 +1085,11 @@ describe("resolveReviewPolicy", () => {
       maxPasses: 2,
       attempts: [],
       invocation: { mode: "skip" },
-    }))).toThrow(/frontline invocation override/i);
+    }))).toThrow(/skip invocation cannot be applied to the standard lane/i);
   });
 
   it("rejects a standard source invocation on the frontline lane", () => {
-    expect(() => resolveReviewPolicy(withReviewNextPassContext({
+    expect(() => ReviewPolicyCommandRequestSchema.parse({
       schemaVersion: 1,
       target,
       lane: "frontline",
@@ -1283,11 +1100,11 @@ describe("resolveReviewPolicy", () => {
       attempts: [],
       frontlineActive: true,
       invocation: { mode: "force", sourceId: "coderabbit-cli" },
-    }))).toThrow(/standard source invocation.*frontline lane/i);
+    })).toThrow(/standard source invocation.*frontline lane/i);
   });
 
   it("rejects an Owner terminus on the advisory frontline lane", () => {
-    expect(() => resolveReviewPolicy(withReviewNextPassContext({
+    expect(() => ReviewPolicyCommandRequestSchema.parse({
       schemaVersion: 1,
       target,
       lane: "frontline",
@@ -1305,7 +1122,7 @@ describe("resolveReviewPolicy", () => {
         acceptedBy: "andrew",
         completedPasses: 1,
       },
-    }))).toThrow(/owner-accepted terminus.*standard lane/i);
+    })).toThrow(/owner-accepted terminus.*standard lane/i);
   });
 
   it("preserves safe attempts when an exempt standard obligation no-ops", () => {

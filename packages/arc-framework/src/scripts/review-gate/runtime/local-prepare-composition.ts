@@ -17,7 +17,6 @@ import { readLocalDeltaAdmissionSurface, readReservedWorkUnitObligation } from "
 import { deriveReviewNextPassContextFromAttempts } from "../policy/review-next-pass.js";
 
 import { createCandidateResponseHeadContinuationReader } from "./candidate-response-head-continuation.js";
-import { readFile } from "node:fs/promises";
 
 import { readConfigSettings } from "../../../lib/config/status-reader.js";
 import { createReviewCompositionContext } from "./composition-context.js";
@@ -75,8 +74,6 @@ import type { LocalPrepareDependencies } from "./local-prepare.js";
 import { readCandidateRecord } from "../../../lib/store/kinds/review/candidate/access.js";
 import { readRepositoryCandidateSupersessionChain } from "../../../lib/store/kinds/review/candidate/history.js";
 
-import { createLocalFrontlineSourcePreferenceReader } from
-  "../hosts/local/frontline-source-preferences.js";
 import { resolveConfiguredLanePolicy } from "../policy/lane-policy-config.js";
 import {
   assertEvidenceBoundReviewExecutionAdmission,
@@ -143,14 +140,9 @@ async function validateLocalPolicyAdmission(
   } = request;
 
       const settings = (await readConfigSettings(context.input.cwd)).settings;
-      const policy = await resolveConfiguredLanePolicy({
+      const policy = resolveConfiguredLanePolicy({
         lane: "standard",
         settings,
-        preferences: createLocalFrontlineSourcePreferenceReader({
-          cwd: context.input.cwd,
-          exec: context.input.exec,
-          readFile: (path) => readFile(path, "utf8"),
-        }),
       });
       const policyTarget = await resolveLocalPolicyTarget(
         context.input, repositoryId, target, settings["branch.base"],

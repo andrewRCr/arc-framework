@@ -2,7 +2,7 @@
 import { describeRecordConflicts } from "../../lib/store/conflict-diagnostics.js";
 
 import { OwnerIdentitySchema, recordReferences } from "../../lib/store/identity.js";
-import { parseEntryList } from "../../lib/store/kinds/entry-list.js";
+import { readEntryList } from "../../lib/store/kinds/entry-list.js";
 import type { StoreHandle } from "../../lib/store/create.js";
 import { createDefaultStorePorts } from "../../lib/store/default-ports.js";
 import type { StoreSyncPort } from "../../lib/store/operational-sync.js";
@@ -97,7 +97,7 @@ export async function readUserInboxFromStore(store: Store, identity: string): Pr
   }
   if (!store.capabilities.stateOffBranch) return read.result.content;
   if (read.result.conflicts.length > 0) throw new Error(`The personal inbox has unresolved conflicts.${describeRecordConflicts(read.result.conflicts)}`);
-  const parsed = parseEntryList(read.result.content, "personal/inbox");
+  const parsed = readEntryList(read.result.content, "personal/inbox");
   if (!parsed.success) throw new Error(parsed.error);
   return read.result.content;
 }

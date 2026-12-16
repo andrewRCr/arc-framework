@@ -1,4 +1,4 @@
-/** Production complete-basis transaction composition for ordinary Errand late-link. */
+/** production complete-basis transaction composition for ordinary Errand late-link */
 import { readRuntimeErrand, transitionRuntimeErrand, type ErrandRuntimeStorageOptions } from "../store/errand-runtime-transactions.js";
 
 import type { GitExec, GitExecInput } from "../git/exec.js";
@@ -15,7 +15,7 @@ export interface LinkOrdinaryErrandRuntimeOptions extends ErrandRuntimeStorageOp
   readonly execInput: GitExecInput;
 }
 
-/** Run one production ordinary-Errand late-link transaction. */
+/** run one production ordinary-Errand late-link transaction */
 export async function linkOrdinaryErrandAtRuntime(
   options: LinkOrdinaryErrandRuntimeOptions,
 ): Promise<ErrandOperationResult> {

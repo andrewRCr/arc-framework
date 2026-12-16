@@ -170,7 +170,7 @@ export interface CandidateSupersessionAncestor {
   /** Exact commit carrying this predecessor record, when resolved from repository history. */
   recordRevision?: string;
   reviewResponseCount: number;
-  /** Disposition identities let lane owners distinguish frontline from standard responses. */
+  /** Disposition identities identify the review owner that performed each response. */
   reviewDispositionIds?: readonly CanonicalDigest[];
 }
 

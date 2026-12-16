@@ -1,4 +1,4 @@
-/** Closed approval and application reports for removing an in-progress cut. */
+/** closed approval and application reports for removing an in-progress cut */
 import { z } from "zod";
 import { CanonicalDigestSchema } from "../kernel/index.js";
 import { RecordReferenceSchema } from "../store/identity.js";
@@ -10,12 +10,12 @@ const leftEdited = z.array(z.union([CutCompletedAuthoringSchema.shape.destinatio
   CutCompletedAuthoringSchema.shape.destinations.element.options[2]]));
 const details = { origin: CutMapMachineSchema.shape.origin, removals: z.array(RecordReferenceSchema), leftEdited };
 
-/** Exact removals, implicit conflict closures, and retained authoring shown for approval. */
+/** exact removals, implicit conflict closures, and retained authoring shown for approval */
 export const DecomposeDiscardPreviewSchema = z.strictObject({ kind: z.literal("preview"), mode: z.literal("discard"),
   ...details, applyAuthority: CanonicalDigestSchema, writes: z.array(MutationSchema) });
-/** Evidence of one discarded cut, with existing destinations left as authored. */
+/** evidence of one discarded cut, with existing destinations left as authored */
 export const DecomposeDiscardAppliedSchema = z.strictObject({ kind: z.literal("discarded"), ...details });
-/** A discard's complete public result. */
+/** a discard's complete public result */
 export const DecomposeDiscardReportSchema = z.union([DecomposeDiscardPreviewSchema, DecomposeDiscardAppliedSchema]);
-/** Structured discard output without backend objects. */
+/** structured discard output without backend objects */
 export type DecomposeDiscardReport = z.infer<typeof DecomposeDiscardReportSchema>;

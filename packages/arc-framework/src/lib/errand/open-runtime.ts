@@ -1,4 +1,4 @@
-/** Production authority, reader, and provisioning composition for ordinary Errand open. */
+/** production authority, reader, and provisioning composition for ordinary Errand open */
 import { randomUUID } from "node:crypto";
 import { readRuntimeErrand, transitionRuntimeErrand, type ErrandRuntimeStorageOptions } from "../store/errand-runtime-transactions.js";
 
@@ -42,7 +42,7 @@ export interface OpenOrdinaryErrandRuntimeOptions extends ErrandRuntimeStorageOp
   readonly inbox: ErrandInboxOrigin | null;
   readonly protection: "full" | "partial";
   readonly base: string;
-  /** Whether a new Errand branch must first synchronize the configured local base. */
+  /** whether a new Errand branch must first synchronize the configured local base */
   readonly syncBase: boolean;
   readonly createdAt: string;
   readonly identity: string;
@@ -55,7 +55,7 @@ export interface OpenOrdinaryErrandRuntimeOptions extends ErrandRuntimeStorageOp
     readonly claimId: string;
     readonly expectedHead: string;
   };
-  /** Owner UID of the live Errand the open's description plan expects to resume. The plan wrote no description for a
+  /** owner UID of the live Errand the open's description plan expects to resume. the plan wrote no description for a
    * new generation, so reaching a fresh claim instead refuses, as does reading or resuming another live generation. */
   readonly plannedResume?: string;
   readonly postCreateScript: string;
@@ -66,9 +66,9 @@ export interface OpenOrdinaryErrandRuntimeOptions extends ErrandRuntimeStorageOp
 }
 
 /**
- * Run the complete production ordinary-Errand open composition.
- * @param options - Runtime identity, topology, and provisioning inputs.
- * @returns The public mutation result.
+ * run the complete production ordinary-Errand open composition
+ * @param options - runtime identity, topology, and provisioning inputs
+ * @returns the public mutation result
  */
 export async function openOrdinaryErrandAtRuntime(
   options: OpenOrdinaryErrandRuntimeOptions,
@@ -77,9 +77,9 @@ export async function openOrdinaryErrandAtRuntime(
 }
 
 /**
- * Run production ordinary-Errand open with internal rollback evidence for composing callers.
- * @param options - Runtime identity, topology, and provisioning inputs.
- * @returns The mutation result and whether failed provisioning retained recovery state.
+ * run production ordinary-Errand open with internal rollback evidence for composing callers
+ * @param options - runtime identity, topology, and provisioning inputs
+ * @returns the mutation result and whether failed provisioning retained recovery state
  */
 export async function openOrdinaryErrandAtRuntimeWithDisposition(
   options: OpenOrdinaryErrandRuntimeOptions,
@@ -275,7 +275,7 @@ async function recoverOpenIdentityBranch(
     : { kind: "error", message: proof.message };
 }
 
-/** Prove the state-specific preservation or host predicate for ordinary Errand resume. */
+/** prove the state-specific preservation or host predicate for ordinary Errand resume */
 export async function authorizeOrdinaryErrandResume(
   exec: GitExec,
   base: string,

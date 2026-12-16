@@ -33,7 +33,7 @@ async function checkout(claim: string, compose = true) {
 
 it.each([
   { slug: "alpha", expected: ".arc/active/current/meta-alpha.md" },
-  { slug: "beta", expected: ".arc/active/in-flight/beta/meta-beta.md" },
+  { slug: "beta", expected: ".arc/active/in-flight/design-units/beta/meta-beta.md" },
 ])("resolves $slug through the store composed for that checkout", async ({ slug, expected }) => {
   const root = await checkout("alpha");
   expect(await workItemArtifactPath(root, slug, "meta", { kind: "active" }, null)).toBe(expected);
@@ -43,7 +43,7 @@ it("reads the checkout's effective flat layout from its project configuration", 
   const root = await checkout("alpha");
   await writeFile(join(root, ".arc", "system", "arc-config.yml"), "layout.active: flat\n");
   expect(await workItemArtifactPath(root, "alpha", "meta", { kind: "active" }, null)).toBe(".arc/active/meta-alpha.md");
-  expect(await workItemArtifactPath(root, "beta", "meta", { kind: "active" }, null)).toBe(".arc/active/in-flight/beta/meta-beta.md");
+  expect(await workItemArtifactPath(root, "beta", "meta", { kind: "active" }, null)).toBe(".arc/active/in-flight/design-units/beta/meta-beta.md");
 });
 
 it.each([false, true])("keeps the engine's %s capability over a store composed later in the command", async stateOffBranch => {
@@ -80,7 +80,7 @@ it("rereads the own claim after a marker is written in place during the command"
   expect(await workItemArtifactPath(root, "alpha", "meta", { kind: "active" }, null)).toBe(".arc/active/current/meta-alpha.md");
   await writeWorktreeMarker(root, claimMarker("beta"));
   expect(await workItemArtifactPath(root, "beta", "meta", { kind: "active" }, null)).toBe(".arc/active/current/meta-beta.md");
-  expect(await workItemArtifactPath(root, "alpha", "meta", { kind: "active" }, null)).toBe(".arc/active/in-flight/alpha/meta-alpha.md");
+  expect(await workItemArtifactPath(root, "alpha", "meta", { kind: "active" }, null)).toBe(".arc/active/in-flight/design-units/alpha/meta-alpha.md");
 });
 
 it.each(["exclusive-create", "replace", "restore", "remove"] as const)("invalidates the cached claim after a successful marker %s", async action => {
@@ -102,7 +102,7 @@ it.each(["exclusive-create", "replace", "restore", "remove"] as const)("invalida
   else expect((await removeWorktreeMarkerGeneration(root, current.bytes)).kind).toBe("removed");
   const slug = action === "remove" ? "alpha" : "beta";
   expect(await workItemArtifactPath(root, slug, "meta", { kind: "active" }, null))
-    .toBe(action === "remove" ? ".arc/active/in-flight/alpha/meta-alpha.md" : ".arc/active/current/meta-beta.md");
+    .toBe(action === "remove" ? ".arc/active/in-flight/design-units/alpha/meta-alpha.md" : ".arc/active/current/meta-beta.md");
 });
 
 it.each(["ownership", "husk", "primary-release"] as const)("updates path answers after the delegating %s writer", async action => {
@@ -119,7 +119,7 @@ it.each(["ownership", "husk", "primary-release"] as const)("updates path answers
   else expect((await removePrimaryTransientOccupancy(root, subject)).kind).toBe("removed");
   const slug = action === "ownership" ? "beta" : "alpha";
   expect(await workItemArtifactPath(root, slug, "meta", { kind: "active" }, null))
-    .toBe(action === "ownership" ? ".arc/active/current/meta-beta.md" : ".arc/active/in-flight/alpha/meta-alpha.md");
+    .toBe(action === "ownership" ? ".arc/active/current/meta-beta.md" : ".arc/active/in-flight/design-units/alpha/meta-alpha.md");
 });
 
 it("rereads layout facts when composition changes the root's effective backend", async () => {
@@ -155,7 +155,7 @@ it("keeps two checkout roots' cached claims separate within one process", async 
   const alpha = await checkout("alpha"), beta = await checkout("beta");
   expect(await workItemArtifactPath(alpha, "alpha", "meta", { kind: "active" }, null)).toBe(".arc/active/current/meta-alpha.md");
   expect(await workItemArtifactPath(beta, "beta", "meta", { kind: "active" }, null)).toBe(".arc/active/current/meta-beta.md");
-  expect(await workItemArtifactPath(alpha, "beta", "meta", { kind: "active" }, null)).toBe(".arc/active/in-flight/beta/meta-beta.md");
+  expect(await workItemArtifactPath(alpha, "beta", "meta", { kind: "active" }, null)).toBe(".arc/active/in-flight/design-units/beta/meta-beta.md");
 });
 
 it("replaces cached coordinates with a fresh read at a projection lease boundary", async () => {

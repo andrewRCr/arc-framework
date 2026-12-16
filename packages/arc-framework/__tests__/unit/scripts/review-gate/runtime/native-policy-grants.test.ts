@@ -57,7 +57,7 @@ it("drops a consumed full additional grant when native resolution supplies no re
 
 // A checkout whose review target, live work unit, and lane progress read, but whose Candidate subject cannot be observed:
 // no Git repository backs it, so reading the current Candidate target fails.
-async function storedGrantInput(lane: "frontline" | "standard", decisionLane: "frontline" | "standard", targetReadable = true) {
+async function storedGrantInput(decisionLane: "frontline" | "standard", targetReadable = true) {
   const h = createReviewHarness(), projectId = "123e4567-e89b-42d3-a456-426614174099";
   await h.seedProject(projectId);
   const primary = await h.seedMeta("example", { owner: "test-user", branch: null }, { kind: "active" },
@@ -86,7 +86,7 @@ async function storedGrantInput(lane: "frontline" | "standard", decisionLane: "f
     lineage: { kind: "candidate", candidateId: candidate.attestation.candidateId }, headSha: head } });
   const ports = bindNativeReviewPorts({ store: h.store, owner, publisher: new RepositoryGitCommonStatePublisher(checkout.exec, checkout.cwd),
     projectId: h.projectId });
-  const policyRequest = ReviewPolicyCommandRequestSchema.parse({ ...request, lane, target: { ...target, headSha: head } });
+  const policyRequest = ReviewPolicyCommandRequestSchema.parse({ ...request, target: { ...target, headSha: head } });
   return { policyRequest, compose: () => composeNativePolicyGrants({ ...checkout, workItem: owner, projectId: h.projectId,
     request: policyRequest, operationStore: ports.inFlight, resultReader: new StoredReviewResultReader({ responses: ports.responses, readProjectId: h.projectId }),
     baseBranch: "main", incremental: false }) };
@@ -94,12 +94,12 @@ async function storedGrantInput(lane: "frontline" | "standard", decisionLane: "f
 
 it("keeps a policy request as given, reading no review target, when only another lane's extra-pass decision is stored",
   async () => {
-    const h = await storedGrantInput("frontline", "standard", false);
+    const h = await storedGrantInput("frontline", false);
     await expect(h.compose()).resolves.toEqual(h.policyRequest);
   });
 
 it("takes a stored extra-pass decision without observing the Candidate subject when the request records none", async () => {
-  const h = await storedGrantInput("standard", "standard");
+  const h = await storedGrantInput("standard");
   await expect(h.compose()).resolves.toMatchObject({ lane: "standard", ceilingOverride: { exhaustedPassCount: 0, nextPass: 1 } });
 });
 

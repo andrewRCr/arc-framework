@@ -1,5 +1,5 @@
 /**
- * Neutral contracts for `arc view` artifact resolution and rendering.
+ * neutral contracts for `arc view` artifact resolution and rendering
  *
  * @module
  */
@@ -32,7 +32,7 @@ export type ViewArtifactResult = (
   | { status: "error"; kind: string; message: string }
 ) & { warnings?: readonly string[] };
 
-/** A resolved file or reference artifact ready for a viewer destination. */
+/** a resolved file or reference artifact ready for a viewer destination */
 export type ResolvedViewArtifact = Extract<ViewArtifactResult, { status: "resolved" }>;
 
 export interface ResolvedViewTarget {
@@ -50,12 +50,12 @@ export type ViewTargetResult =
   | { status: "completed"; slug: string }
   | { status: "unavailable"; slug?: string; message?: string };
 
-/** One record read selected by a semantic view kind. */
+/** one record read selected by a semantic view kind */
 export type StoreViewArtifactRead =
   | { status: "found"; path: string; content: string; version: RecordVersion; conflicts: readonly RecordReference[]; warnings?: string[] }
   | { status: "absent" }
   | { status: "error"; message: string };
-/** Store selection stays at the handler boundary; the resolver receives only record facts. */
+/** store selection stays at the handler boundary; the resolver receives only record facts */
 export interface StoreViewArtifactInput {
   kind: ViewKind;
   target?: ResolvedViewTarget;
@@ -81,11 +81,11 @@ export interface RunViewOptions {
   project: boolean;
   identity: string | null;
   current?: boolean;
-  /** Print the resolved artifact's absolute path instead of its content. */
+  /** print the resolved artifact's absolute path instead of its content */
   path?: boolean;
-  /** Open the actual resolved file in the configured editor. */
+  /** open the actual resolved file in the configured editor */
   editor?: boolean;
-  /** Explicit adapter-bound permission to hand off terminal interaction. */
+  /** explicit adapter-bound permission to hand off terminal interaction */
   editorAllowed?: boolean;
   forSlug?: string;
   nonInteractive?: boolean;

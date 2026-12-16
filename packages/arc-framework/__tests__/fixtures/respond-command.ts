@@ -20,7 +20,6 @@ import {
 import {
   ApprovedDispositionRecordSchema,
   currentApprovedDispositionNode,
-  createFrontlineOutcomeRecord,
   ErrandReviewBindingSchema,
   type ApprovedDispositionRecord,
 } from "../../src/scripts/review-gate/core/advisory-records.js";
@@ -40,7 +39,6 @@ import type { LocalReviewAuthority } from "../../src/scripts/review-gate/core/lo
 import { createLocalReviewSource } from "../../src/scripts/review-gate/core/local-review-source.js";
 import {
   computeConditionalPassAuthorizationId,
-  type FrontlineRunState,
   type LocalReviewState,
 } from "../../src/scripts/review-gate/core/operation-state-schema.js";
 import { bindReviewSourceReference } from "../../src/scripts/review-gate/core/review-source-reference.js";
@@ -49,9 +47,7 @@ import { projectHostedFinding } from "../../src/scripts/review-gate/hosted/await
 import { createHostedAdmission } from "../../src/scripts/review-gate/hosted/request.js";
 
 import { projectLocalReviewGuidance } from "../../src/scripts/review-gate/policy/local-review-guidance.js";
-import { CandidateBoundMemberFixAuthoringSchema } from "../../src/scripts/review-gate/core/review-command-envelope.js";
-import { normalizeFrontlineOutcome } from "../../src/scripts/review-gate/policy/frontline-outcome.js";
-import { computeFrontlineSourceBindingId } from "../../src/scripts/review-gate/core/frontline-source-binding.js";
+import type { StandardReviewObligationProjection } from "../../src/scripts/review-gate/policy/standard-review-projection-schema.js";
 import { type RespondCommandDependencies } from "../../src/scripts/review-gate/runtime/respond-command.js";
 import { createLocalReviewReceipt } from "../../src/scripts/review-gate/runtime/local-attestation.js";
 
@@ -80,6 +76,14 @@ export function fixture(
   },
   scopeMode: "whole-target" | "chunked" = "whole-target",
   logicalPass = 1,
+  projection: StandardReviewObligationProjection = {
+    obligation: "recommended",
+    reasons: ["routine-code"],
+    rubricVersion: "standard-review/v1",
+    rubricDigest: digest("rubric"),
+    retrigger: "full-final",
+    count: 1,
+  },
 ) {
   const target = createReviewTarget({
     schemaVersion: 2,
@@ -94,14 +98,7 @@ export function fixture(
   });
   const requirement = createReviewRequirement({
     target,
-    projection: {
-      obligation: "recommended",
-      reasons: ["routine-code"],
-      rubricVersion: "standard-review/v1",
-      rubricDigest: digest("rubric"),
-      retrigger: "full-final",
-      count: 1,
-    },
+    projection,
     acceptableSources: [{ sourceKind: "agent", qualifier: "standard-review/v1" }],
     initialAdmission: "checkpoint",
   });
@@ -392,21 +389,12 @@ export function dependencies(records: ReturnType<typeof fixture>) {
       approverIdentity: records.authority.authorIdentity,
       proposerIdentity: records.authority.runtimeIdentity,
     }),
-    resolveFrontlineActors: async () => ({
+    resolveHostedActors: async () => ({
       approverIdentity: records.authority.authorIdentity,
       proposerIdentity: records.authority.runtimeIdentity,
     }),
     resolveActiveErrand: async () => null,
     resolveDeliveryMemberFixTarget: async () => null,
-    resolveCandidateFixAuthoring: async ({ workUnit, expectedHead }) =>
-      CandidateBoundMemberFixAuthoringSchema.parse({
-        kind: "candidate",
-        workUnit,
-        head: expectedHead,
-        ref: "refs/heads/feat/example",
-        checkoutPath: "/repo",
-        deliverySuffixReconstruction: "after-candidate-advance",
-      }),
     now: () => "2026-07-23T21:00:00Z",
     readCandidateLineage: async () => {
       const record = candidateRecord();
@@ -442,7 +430,7 @@ export function dependencies(records: ReturnType<typeof fixture>) {
         state: "findings",
         nextAction: "respond",
         payload: {
-          lane: request.lane,
+          lane: "standard",
           scope: request.scopeSelection?.mode ?? "whole-target",
           sourceId: terminalAttempt?.sourceId ?? "delegated-agent",
           pass: Math.max(1, request.completedPasses),
@@ -462,7 +450,7 @@ export function dependencies(records: ReturnType<typeof fixture>) {
         },
       };
     },
-    readConfiguredLanePolicy: async lane => ({ sources: lane === "frontline" ? ["coderabbit-cli"] : ["delegated-agent"], maxPasses: 2 }),
+    readConfiguredLanePolicy: async () => ({ sources: ["delegated-agent"], maxPasses: 2 }),
     readReleaseInterlocks: async () => ({ commit: "on-workflow", push: "on-workflow" }),
     readProvisionalPassFacts: async ({ result, configuredMaxPasses, configuredSources }) => provisionalPassFactsFixture({ completePasses: result.admission.logicalPass - Number(result.admission.effectiveCoverage !== "complete"),
       ceiling: configuredMaxPasses, chainAdequate: result.admission.effectiveCoverage === "complete", delegatedAgentSelectable: configuredSources.includes("delegated-agent") }),
@@ -714,7 +702,6 @@ export function localRequest(
 export function policyRequest(
   records: ReturnType<typeof fixture>,
   input: {
-    lane?: "frontline" | "standard";
     sourceId?: string;
     reviewOperationId?: string;
     pullRequest?: number | null;
@@ -727,7 +714,7 @@ export function policyRequest(
       pullRequest: input.pullRequest ?? null,
       headSha: records.target.headSha,
     },
-    lane: input.lane ?? "standard" as const,
+    lane: "standard" as const,
     frontlineActive: false,
     standardReview: {
       obligation: records.operation.requirement.obligation,
@@ -898,61 +885,6 @@ export function hostedResult(input: ReturnType<typeof hostedResponseFixture>): R
   };
 }
 
-/** A frontline findings outcome for one fixture's finding, with the operation that produced it. */
-export function frontlineFixture(records: ReturnType<typeof fixture>, maxPasses = 2, admittedLineage?: LaneSubjectLineage) {
-  const source = {
-    sourceId: "coderabbit-cli",
-    kind: "command" as const,
-    executable: "coderabbit",
-    argv: ["review"],
-  };
-  const findingsOutcome = normalizeFrontlineOutcome({
-    providerResult: { kind: "findings", findings: [records.finding] },
-    source,
-    target: records.target,
-    pass: 1,
-    maxPasses,
-  });
-  const record = createFrontlineOutcomeRecord({
-    schemaVersion: 1,
-    semanticsVersion: "review-advisory/v1",
-    repositoryId: records.target.repositoryId,
-    operationId: "frontline-operation",
-    sourceIdentity: source.sourceId,
-    executableIdentity: {
-      digest: digest("coderabbit"),
-      qualifiedVersion: "coderabbit/1.0.0",
-    },
-    outcome: findingsOutcome,
-  });
-  const durableRef = "git-common:review-gate/outcomes/frontline.json#1";
-  const outcomeRef = bindReviewSourceReference({
-    kind: "frontline",
-    operationId: record.operationId,
-    durableRef,
-  });
-  const operation: FrontlineRunState = {
-    schemaVersion: 1,
-    semanticsVersion: "review-operation/v1",
-    kind: "frontline-run",
-    operationId: record.operationId,
-    updatedAt: "2026-07-23T17:00:00Z",
-    repositoryId: records.target.repositoryId,
-    targetId: records.target.targetId,
-    sourceIdentity: source.sourceId,
-    lineage: admittedLineage ?? {
-      kind: "candidate",
-      candidateId: digest("frontline-candidate"),
-    },
-    logicalPass: 1,
-    retryGeneration: 0,
-    outcome: "findings",
-    policyVersion: digest("frontline-policy"),
-    sourceBindingId: computeFrontlineSourceBindingId(source),
-  };
-  return { source, record, durableRef, outcomeRef, operation };
-}
-
 /** The same approved set, approved by an identity that is not the active local one. */
 export function foreignApproval(records: ReturnType<typeof fixture>) {
   const result = localResult(records);
@@ -967,38 +899,4 @@ export function foreignApproval(records: ReturnType<typeof fixture>) {
     finding: records.finding,
     approvedBy: "a-different-author",
   });
-}
-
-export function frontlineResult(input: {
-  operation: FrontlineRunState;
-  record: ReturnType<typeof createFrontlineOutcomeRecord>;
-  outcomeRef: string;
-}): ReviewResult {
-  const { operation, record, outcomeRef } = input;
-  if (record.outcome.outcome !== "clean" && record.outcome.outcome !== "findings") {
-    throw new Error("frontline result fixture must be terminal");
-  }
-  return {
-    kind: "frontline",
-    producerId: operation.operationId,
-    repositoryId: record.repositoryId,
-    target: record.outcome.target,
-    sourceIdentity: record.sourceIdentity,
-    originalOutcome: record.outcome.outcome,
-    findings: record.outcome.findings,
-    resultDigest: record.outcomeDigest,
-    admission: {
-      lineage: operation.lineage,
-      logicalPass: operation.logicalPass,
-      retryGeneration: operation.retryGeneration,
-      requestedCoverage: "complete",
-      effectiveCoverage: "complete",
-      scopeMode: "whole-target",
-      policyVersion: operation.policyVersion,
-    },
-    outcomeRef,
-    sourceBindingId: operation.sourceBindingId,
-    executableIdentity: record.executableIdentity,
-    outcome: record.outcome,
-  };
 }

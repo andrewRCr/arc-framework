@@ -1,7 +1,7 @@
 /**
- * Apply a file change plan — the I/O side of update and reconfigure.
+ * apply a file change plan — the I/O side of update and reconfigure.
  *
- * Takes a `FileChangePlan` (pure data) and executes it: renders templates,
+ * takes a `FileChangePlan` (pure data) and executes it: renders templates,
  * reads current files, performs three-way merges, writes results, and builds
  * the new manifest and pristine store.
  *
@@ -28,16 +28,16 @@ import {
   ARC_CONFIG_TEMPLATE_PATH,
 } from "../constants.js";
 
-// --- Types ---
+// --- types ---
 
-/** I/O dependencies for applying a change plan. */
+/** I/O dependencies for applying a change plan */
 export interface ApplyIO {
   readFile: ReadFileFn;
   writeFile: WriteFileFn;
   mkdir: MkdirFn;
 }
 
-/** Rendering context needed to render templates during apply. */
+/** rendering context needed to render templates during apply */
 export interface RenderContext {
   templateDir: string;
   tokens: Record<string, string>;
@@ -45,37 +45,37 @@ export interface RenderContext {
   configKeyOverrides: Record<string, string>;
 }
 
-/** Result of applying a file change plan. */
+/** result of applying a file change plan */
 export interface ApplyResult {
-  /** Files cleanly updated with new framework content. */
+  /** files cleanly updated with new framework content */
   updated: number;
-  /** Conflicted file paths requiring manual resolution. */
+  /** conflicted file paths requiring manual resolution */
   conflicts: string[];
-  /** Customized files with no stored baseline, kept local without this update's upstream changes. */
+  /** customized files with no stored baseline, kept local without this update's upstream changes */
   pristineRebuilt: string[];
-  /** Newly added file paths. */
+  /** newly added file paths */
   added: string[];
-  /** Removed Framework file paths (auto-deleted). */
+  /** removed Framework file paths (auto-deleted) */
   removed: string[];
-  /** Removed Configurable file paths (kept on disk for review). */
+  /** removed Configurable file paths (kept on disk for review) */
   keptForReview: string[];
-  /** Files with no changes needed. */
+  /** files with no changes needed */
   unchanged: number;
-  /** Scaffolded files skipped (adopter-owned). */
+  /** Scaffolded files skipped (adopter-owned) */
   skipped: number;
-  /** New manifest file entries (keyed by output path). */
+  /** new manifest file entries (keyed by output path) */
   newManifestFiles: Record<string, FileEntry>;
-  /** New pristine store (keyed by output path). */
+  /** new pristine store (keyed by output path) */
   newPristineStore: Record<string, string>;
 }
 
-// --- Shared Helpers ---
+// --- shared helpers ---
 
 /**
- * Render a template file with install config.
+ * render a template file with install config.
  *
  * arc-config.yml uses programmatic line-by-line override (preserving comments).
- * All other files use token substitution + conditional rendering.
+ * all other files use token substitution + conditional rendering.
  */
 export async function renderTemplate(
   templateDir: string,
@@ -98,7 +98,7 @@ export async function renderTemplate(
   return raw;
 }
 
-/** Read an installed Configurable copy, treating only ENOENT as absence. */
+/** read an installed Configurable copy, treating only ENOENT as absence */
 export async function readConfigurableCopy(
   arcDir: string,
   outputPath: string,
@@ -119,7 +119,7 @@ export async function readConfigurableCopy(
   }
 }
 
-/** Delete a file, ignoring ENOENT. */
+/** delete a file, ignoring ENOENT */
 export async function safeUnlink(path: string): Promise<void> {
   try {
     await unlink(path);
@@ -128,22 +128,22 @@ export async function safeUnlink(path: string): Promise<void> {
   }
 }
 
-// --- Apply Orchestrator ---
+// --- apply orchestrator ---
 
 /**
- * Apply a file change plan to disk.
+ * apply a file change plan to disk.
  *
- * Processes additions, removals, and merges from the plan, writing files
+ * processes additions, removals, and merges from the plan, writing files
  * and building the new manifest entries and pristine store. Scaffolded
  * files are carried forward from the old manifest unchanged.
  *
- * @param plan - The computed change plan (from `buildChangePlan`)
- * @param arcDir - Absolute path to the `.arc/` directory
- * @param oldManifest - The existing manifest (for carry-forward entries)
- * @param mergeFn - Content-based merge function (wraps git merge-file)
- * @param io - Filesystem I/O
- * @param renderCtx - Template rendering context
- * @returns Result with counts, file lists, and new manifest/pristine data
+ * @param plan - the computed change plan (from `buildChangePlan`)
+ * @param arcDir - absolute path to the `.arc/` directory
+ * @param oldManifest - the existing manifest (for carry-forward entries)
+ * @param mergeFn - content-based merge function (wraps git merge-file)
+ * @param io - filesystem I/O
+ * @param renderCtx - template rendering context
+ * @returns result with counts, file lists, and new manifest/pristine data
  */
 export async function applyChangePlan(
   plan: FileChangePlan,
@@ -173,7 +173,7 @@ export async function applyChangePlan(
       io.readFile,
     );
 
-  // Read Configurable copies before the first write so one unreadable file cannot leave a partially applied plan.
+  // read Configurable copies before the first write so one unreadable file cannot leave a partially applied plan
   const configurableCopies = new Map<string, string | undefined>();
   for (const entry of plan.merges) {
     if (entry.classification !== "Framework") {
@@ -188,7 +188,7 @@ export async function applyChangePlan(
     });
   }
 
-  // --- Process additions ---
+  // --- process additions ---
 
   for (const entry of plan.additions) {
     const rendered = await render(entry.templateFile);
@@ -204,7 +204,7 @@ export async function applyChangePlan(
     result.added.push(entry.outputPath);
   }
 
-  // --- Process removals ---
+  // --- process removals ---
 
   for (const entry of plan.removals) {
     const currentPath = join(arcDir, entry.outputPath);
@@ -218,12 +218,12 @@ export async function applyChangePlan(
         result.keptForReview.push(entry.outputPath);
         break;
       case "Scaffolded":
-        // Leave untouched — adopter-owned
+        // leave untouched — adopter-owned
         break;
     }
   }
 
-  // --- Carry forward scaffolded files ---
+  // --- carry forward scaffolded files ---
 
   for (const entry of plan.skipped) {
     if (entry.existingEntry) {
@@ -259,14 +259,14 @@ async function applyMerge(entry: PlannedMerge, context: {
   const currentPath = join(arcDir, entry.outputPath);
 
   // Framework files: wholesale replacement — skip merge, write directly.
-  // Adopter modifications are intentionally overwritten; customization
+  // adopter modifications are intentionally overwritten; customization
   // uses methods, check declarations, or config — not direct Framework edits.
   if (entry.classification === "Framework") {
     let current: string | undefined;
     try {
       current = await io.readFile(currentPath);
     } catch {
-      // File missing from disk
+      // file missing from disk
     }
 
     if (current === updated) {
@@ -295,13 +295,13 @@ async function applyMerge(entry: PlannedMerge, context: {
 
   const current = configurableCopy;
 
-  // With no stored baseline, the update stands in as the base, so the merge keeps the local content
+  // with no stored baseline, the update stands in as the base, so the merge keeps the local content
   const effectiveBase = entry.pristineContent ?? updated;
   const keptLocal = entry.pristineContent === undefined && current !== updated;
 
   const merged = await mergeFileContents(mergeFn, current, effectiveBase, updated);
 
-  // Rewriting the bytes already on disk would let a concurrent reader, such as another update's uncommitted-changes
+  // rewriting the bytes already on disk would let a concurrent reader, such as another update's uncommitted-changes
   // check, see the file truncated mid-write
   if (merged.content !== current) {
     await ensureDir(dirname(currentPath), io.mkdir);

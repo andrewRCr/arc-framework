@@ -1,4 +1,4 @@
-/** Surviving dependency and pause edges that would lose a removed provider. */
+/** surviving dependency and pause edges that would lose a removed provider */
 import type { Store } from "../store/contract.js";
 import type { StoreRecord } from "../store/read.js";
 import type { DecomposeSurvivingMember } from "./removal-holders.js";
@@ -7,7 +7,7 @@ import { SlugSchema } from "../kernel/index.js";
 import { sameOwner } from "../store/identity.js";
 import { decomposeStoreRefusal } from "./refusal.js";
 
-/** Count literal current names and aliases that still resolve to these generations. */
+/** count literal current names and aliases that still resolve to these generations */
 export async function decomposeRemovedMemberNames(store: Store, members: readonly StoreRecord[]): Promise<DecomposeResult<ReadonlySet<string>>> {
   const names = new Set(members.map(member => member.reference.owner.name));
   const aliases = members.flatMap(member => (member.aliases ?? []).map(alias => ({ member, alias })));
@@ -23,7 +23,7 @@ export async function decomposeRemovedMemberNames(store: Store, members: readonl
   return { status: "ok", result: names };
 }
 
-/** Name every surviving edge for its owner to retarget before removing a stub. */
+/** name every surviving edge for its owner to retarget before removing a stub */
 export function checkDecomposeRemovalEdges(entries: readonly DecomposeSurvivingMember[], names: ReadonlySet<string>): DecomposeRefusal | undefined {
   const dependencies: string[] = [], waits: string[] = [], pausedOwners: string[] = [];
   for (const entry of entries) {

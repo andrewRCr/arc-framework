@@ -1,4 +1,4 @@
-/** Structured authoring instructions derived from one landed additive batch. */
+/** structured authoring instructions derived from one landed additive batch */
 import { z } from "zod";
 import { SlugSchema } from "../kernel/index.js";
 import { RecordReferenceSchema, sameReference, type RecordReference } from "../store/identity.js";
@@ -9,7 +9,7 @@ import { renderV3DecomposeArgv } from "../work-unit/decompose-command-renderer.j
 
 const source = CutMapSchema.shape.machine.shape.sourceUnits.element;
 const copy = z.strictObject({ basename: z.string().min(1), reference: RecordReferenceSchema });
-/** Closed report of created records, allocation requirements, and the authoring continuation. */
+/** closed report of created records, allocation requirements, and the authoring continuation */
 export const DecomposeAdditiveReportSchema = z.strictObject({
   origin: SlugSchema,
   batchId: z.string().min(1),
@@ -23,10 +23,10 @@ export const DecomposeAdditiveReportSchema = z.strictObject({
     })) })),
   nextStep: z.strictObject({ kind: z.literal("author-then-preview"), text: z.string().min(1), argv: z.array(z.string()).min(1) }),
 });
-/** Additive completion packet, independent of the store's placement layout. */
+/** additive completion packet, independent of the store's placement layout */
 export type DecomposeAdditiveReport = z.infer<typeof DecomposeAdditiveReportSchema>;
 
-/** Describe landed records and every destination's required authoring without another store read. */
+/** describe landed records and every destination's required authoring without another store read */
 export function reportDecomposeAdditive(applied: Omit<DecomposeAdditiveApplied, "report">): DecomposeAdditiveReport {
   const argv = decomposeFinishArgv(applied.map.machine.origin.slug);
   return DecomposeAdditiveReportSchema.parse({ origin: applied.map.machine.origin.slug, batchId: applied.batch.batchId,

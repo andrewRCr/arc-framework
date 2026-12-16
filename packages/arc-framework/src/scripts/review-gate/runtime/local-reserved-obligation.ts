@@ -1,7 +1,7 @@
 /** Bind ordinary work-unit preparation and replay to the live reserved review obligation. */
+import type { ReviewIntegrationBoundary } from "../../../lib/store/kinds/review/integration-boundary/schema.js";
 import { readSubmissionBoundaryVersioned, type SubmissionBoundaryReadOptions } from "../../../lib/store/kinds/review/integration-boundary/access.js";
 import type { ReviewInvocationInput } from "./invocation.js";
-import type { PublishedIntegrationBoundaryLocus } from "../policy/integration-boundary-locus.js";
 import type { LocalReviewAuthority } from "../core/local-review-authority.js";
 import { canonicalize } from "../../../lib/kernel/index.js";
 import type { LaneSubjectLineage } from "../core/lane-admission.js";
@@ -18,7 +18,7 @@ import { rethrowNativeRefusal } from "../../../lib/store/native-refusal.js";
 /** Read one work unit's current Candidate boundary, optionally requiring an already resolved lineage. */
 export async function readLocalWorkUnitBoundary(
   cwd: string, workUnitId: string, candidateId?: string, options?: SubmissionBoundaryReadOptions,
-): Promise<PublishedIntegrationBoundaryLocus> {
+): Promise<ReviewIntegrationBoundary> {
   const boundary = (await readSubmissionBoundaryVersioned(cwd, workUnitId, options)).boundary;
   if (boundary === null || boundary.workUnit !== workUnitId) {
     throw new Error("Candidate lineage authority is unavailable for local review");

@@ -1,7 +1,8 @@
 /** Typed operational loci at the Candidate-to-publication boundary. */
 
 import { z } from "zod";
-import { IntegrationBoundaryLocusV2Schema, type IntegrationBoundaryLocusV2,
+import type { ReviewIntegrationBoundary } from "../../../lib/store/kinds/review/integration-boundary/schema.js";
+import { IntegrationBoundaryLocusV2Schema, PublishedIntegrationBoundaryLocusV2Schema, type IntegrationBoundaryLocusV2,
   type RunConvergenceVerificationActionV2Schema, type CandidateReviewResumeBoundaryV2Schema } from "./integration-boundary-locus-v2.js";
 export { IntegrationBoundaryLocusV2Schema };
 
@@ -20,6 +21,7 @@ import { CanonicalDigestSchema } from "../../../lib/kernel/schema/vocabulary.js"
 import { attestConvergenceArgv } from "../../integration/spine-refusal.js";
 import { GitObjectIdSchema } from "../core/gate-contract-v2-schema.js";
 import { ReviewResolveEnvelopeSchema } from "./review-policy-driver.js";
+import { StoredReviewResolveEnvelopeSchema } from "./integration-boundary-policy-schema.js";
 import { StandardReviewObligationProjectionSchema } from "./standard-review-projection-schema.js";
 import {
   DeliveryReviewMemberTerminusSchema,
@@ -29,7 +31,7 @@ import {
 } from "./review-terminus.js";
 
 import { CandidateIdSchema, CandidateSubjectDigestSchema, ActionFields, RunSelfReviewActionSchema,
-  ContinuePrePublicationActionSchema, ResolveDeliveryStatusActionSchema,
+  ContinuePrePublicationActionSchema, PublishedContinuePrePublicationActionSchema, ResolveDeliveryStatusActionSchema,
   PublishCandidateActionSchema, ContinuePublicationActionSchema, StandardReviewReservationTargetSchema,
   StandardReviewReservationV1Schema, type StandardReviewReservationV1, BoundaryIdentityShape, validateUniqueDeliveryTerminusVehicles } from "./integration-boundary-locus-shared.js";
 export { RunSelfReviewActionSchema, ContinuePrePublicationActionSchema, ContinueHostedReviewActionSchema,
@@ -86,12 +88,17 @@ function validateConvergenceAction(action: { requiredScope: "focused" | "full"; 
 export const RunConvergenceVerificationActionSchema = RunConvergenceVerificationActionFieldsSchema.superRefine(validateConvergenceAction);
 /** Published actions accept either backend's verification kind and projection-independent continuation. */
 const PublishedPostAttestContinuationSchema = PostAttestContinuationSchema.partial({ projectionDisposition: true });
+const LivePostAttestContinuationSchema = PostAttestContinuationSchema.extend({ nextAction: PublishedContinuePrePublicationActionSchema });
 export type PublishedPostAttestContinuation = z.infer<typeof PublishedPostAttestContinuationSchema>;
 /** Widened transport contract; persisted boundary versions retain their own strict schemas. */
 export const PublishedRunConvergenceVerificationActionSchema = RunConvergenceVerificationActionFieldsSchema.extend({
   verificationKind: z.enum(["focused", "tier-3", "merge"]),
   postAttestContinuation: PublishedPostAttestContinuationSchema,
 }).superRefine(validateConvergenceAction);
+
+export const LiveRunConvergenceVerificationActionSchema = PublishedRunConvergenceVerificationActionSchema.safeExtend({
+  postAttestContinuation: LivePostAttestContinuationSchema.partial({ projectionDisposition: true }),
+});
 
 /**
  * Compose a substitution-required convergence-verification action for one work unit.
@@ -176,10 +183,10 @@ export const CandidateSelfReviewBoundarySchema = z.strictObject({
   policy: z.null(),
   reservation: z.null(),
 });
-export const CandidatePolicyReviewBoundarySchema = z.strictObject({
+const CandidatePolicyReviewBoundarySchema = z.strictObject({
   ...CandidateReviewBoundaryFields,
   nextAction: ContinuePrePublicationActionSchema,
-  policy: ReviewResolveEnvelopeSchema,
+  policy: StoredReviewResolveEnvelopeSchema,
   reservation: z.null(),
 });
 export const CandidateReviewResumeBoundarySchema = z.strictObject({
@@ -194,11 +201,11 @@ export const CandidateReviewBoundarySchema = z.union([
   CandidatePolicyReviewBoundarySchema,
   CandidateReviewResumeBoundarySchema,
 ]);
-export const CandidateFixBoundarySchema = z.strictObject({
+const CandidateFixBoundarySchema = z.strictObject({
   ...BoundaryCommonShape,
   locus: z.literal("candidate-fix-pending"),
   nextAction: ContinuePrePublicationActionSchema,
-  policy: ReviewResolveEnvelopeSchema.nullable(),
+  policy: StoredReviewResolveEnvelopeSchema.nullable(),
   reservation: z.null(),
 });
 export const CandidateConvergenceBoundarySchema = z.strictObject({
@@ -295,8 +302,33 @@ export const IntegrationBoundaryLocusSchema = z.union([
   DeliveryStatusRequiredBoundarySchema,
 ]);
 export type IntegrationBoundaryLocus = z.infer<typeof IntegrationBoundaryLocusSchema>;
-/** Published boundary-bearing outputs carry the format held by their record. */
-export const PublishedIntegrationBoundaryLocusSchema = z.union([IntegrationBoundaryLocusSchema, IntegrationBoundaryLocusV2Schema]);
+export const PublishedCandidatePolicyReviewBoundarySchema = CandidatePolicyReviewBoundarySchema.extend({
+  nextAction: PublishedContinuePrePublicationActionSchema,
+  policy: ReviewResolveEnvelopeSchema,
+});
+export const PublishedCandidateReviewResumeBoundarySchema = CandidateReviewResumeBoundarySchema.extend({
+  nextAction: PublishedContinuePrePublicationActionSchema,
+  postAttestContinuation: LivePostAttestContinuationSchema.optional(),
+});
+export const PublishedCandidateFixBoundarySchema = CandidateFixBoundarySchema.extend({
+  nextAction: PublishedContinuePrePublicationActionSchema,
+  policy: ReviewResolveEnvelopeSchema.nullable(),
+});
+export const PublishedCandidateConvergenceBoundarySchema = CandidateConvergenceBoundarySchema.safeExtend({
+  nextAction: RunConvergenceVerificationActionSchema.safeExtend({ postAttestContinuation: LivePostAttestContinuationSchema }),
+});
+const PublishedHostedReviewPendingBoundarySchema = HostedReviewPendingBoundarySchema.safeExtend({
+  nextAction: PublishedContinuePrePublicationActionSchema,
+});
+const PublishedIntegrationBoundaryLocusV1Schema = z.union([
+  CandidateSelfReviewBoundarySchema, PublishedCandidatePolicyReviewBoundarySchema, PublishedCandidateReviewResumeBoundarySchema,
+  PublishedCandidateFixBoundarySchema, PublishedCandidateConvergenceBoundarySchema, CandidatePublishReadyBoundarySchema,
+  PublicationPendingBoundarySchema, PublishedHostedReviewPendingBoundarySchema, DeliveryStatusRequiredBoundarySchema,
+]);
+/** Boundary-bearing results validate the live actions in the record's format. */
+export const PublishedIntegrationBoundaryLocusSchema = z.union([
+  PublishedIntegrationBoundaryLocusV1Schema, PublishedIntegrationBoundaryLocusV2Schema,
+]);
 export type PublishedIntegrationBoundaryLocus = z.infer<typeof PublishedIntegrationBoundaryLocusSchema>;
 
 /** Parse one structural integration boundary. */
@@ -336,9 +368,9 @@ export function projectCandidateReviewBoundary(input: CandidateEntryCoordinates,
 /** Project native Candidate entry without copied policy state. */
 export function projectCandidateReviewBoundary(input: CandidateEntryCoordinates, schemaVersion: 2): IntegrationBoundaryLocusV2;
 /** Preserve the persisted format selected by the invocation. */
-export function projectCandidateReviewBoundary(input: CandidateEntryCoordinates, schemaVersion: 1 | 2): PublishedIntegrationBoundaryLocus;
+export function projectCandidateReviewBoundary(input: CandidateEntryCoordinates, schemaVersion: 1 | 2): ReviewIntegrationBoundary;
 /** Validate Candidate entry through its selected format. */
-export function projectCandidateReviewBoundary(input: CandidateEntryCoordinates, schemaVersion: 1 | 2 = 1): PublishedIntegrationBoundaryLocus {
+export function projectCandidateReviewBoundary(input: CandidateEntryCoordinates, schemaVersion: 1 | 2 = 1): ReviewIntegrationBoundary {
   const workUnit = SlugSchema.parse(input.workUnit);
   const candidateId = CandidateIdSchema.parse(input.candidateId);
   const schema = schemaVersion === 2 ? IntegrationBoundaryLocusV2Schema : IntegrationBoundaryLocusSchema;
@@ -361,7 +393,7 @@ export function projectCandidateReviewBoundary(input: CandidateEntryCoordinates,
 }
 
 interface AttestedBoundaryRecoveryInput extends CandidateSubjectCoordinates {
-  stored: PublishedIntegrationBoundaryLocus | null;
+  stored: ReviewIntegrationBoundary | null;
   repairCurrent: boolean;
 }
 
@@ -373,9 +405,9 @@ interface AttestedBoundaryRecoveryInput extends CandidateSubjectCoordinates {
  */
 export function recoverAttestedOwnerTerminusBoundary(input: AttestedBoundaryRecoveryInput & { stored: IntegrationBoundaryLocus | null }): IntegrationBoundaryLocus | null;
 /** Retain named native authority without decoding it as an embedded verdict. */
-export function recoverAttestedOwnerTerminusBoundary(input: AttestedBoundaryRecoveryInput): PublishedIntegrationBoundaryLocus | null;
+export function recoverAttestedOwnerTerminusBoundary(input: AttestedBoundaryRecoveryInput): ReviewIntegrationBoundary | null;
 /** Rebind the existing authority only after exact Candidate repair has been established. */
-export function recoverAttestedOwnerTerminusBoundary(input: AttestedBoundaryRecoveryInput): PublishedIntegrationBoundaryLocus | null {
+export function recoverAttestedOwnerTerminusBoundary(input: AttestedBoundaryRecoveryInput): ReviewIntegrationBoundary | null {
   const workUnit = SlugSchema.parse(input.workUnit);
   const candidateId = CandidateIdSchema.parse(input.candidateId);
   const candidateSubjectDigest = CandidateSubjectDigestSchema.parse(input.candidateSubjectDigest);
@@ -411,9 +443,9 @@ export function recoverAttestedSingletonPublicationBoundary(input: AttestedBound
   stored: IntegrationBoundaryLocus | null; publicLifecycle: boolean;
 }): IntegrationBoundaryLocus | null;
 /** Retain native publication bindings through an exact singleton continuation. */
-export function recoverAttestedSingletonPublicationBoundary(input: AttestedBoundaryRecoveryInput & { publicLifecycle: boolean }): PublishedIntegrationBoundaryLocus | null;
+export function recoverAttestedSingletonPublicationBoundary(input: AttestedBoundaryRecoveryInput & { publicLifecycle: boolean }): ReviewIntegrationBoundary | null;
 /** Preserve the stored format after singleton lifecycle and Candidate admission. */
-export function recoverAttestedSingletonPublicationBoundary(input: AttestedBoundaryRecoveryInput & { publicLifecycle: boolean }): PublishedIntegrationBoundaryLocus | null {
+export function recoverAttestedSingletonPublicationBoundary(input: AttestedBoundaryRecoveryInput & { publicLifecycle: boolean }): ReviewIntegrationBoundary | null {
   const stored = input.stored;
   if (!input.publicLifecycle
     || stored === null
@@ -430,8 +462,8 @@ export function recoverAttestedSingletonPublicationBoundary(input: AttestedBound
 }
 
 /** Identify publication records whose reservation belongs to a singleton Candidate. */
-export function isSingletonPublicationBoundary(stored: PublishedIntegrationBoundaryLocus | null): stored is Extract<
-  PublishedIntegrationBoundaryLocus, { locus: "publication-pending" | "hosted-review-pending" }
+export function isSingletonPublicationBoundary(stored: ReviewIntegrationBoundary | null): stored is Extract<
+  ReviewIntegrationBoundary, { locus: "publication-pending" | "hosted-review-pending" }
 > {
   return stored !== null && stored.mode === "integration-boundary"
     && (stored.locus === "publication-pending" || stored.locus === "hosted-review-pending")
@@ -440,16 +472,16 @@ export function isSingletonPublicationBoundary(stored: PublishedIntegrationBound
 
 /** Carry the exact stored publication record to a subject established by its caller. */
 export function withPublicationSubject(
-  stored: PublishedIntegrationBoundaryLocus,
-  candidateSubjectDigest: NonNullable<PublishedIntegrationBoundaryLocus["candidateSubjectDigest"]>,
-): PublishedIntegrationBoundaryLocus {
+  stored: ReviewIntegrationBoundary,
+  candidateSubjectDigest: NonNullable<ReviewIntegrationBoundary["candidateSubjectDigest"]>,
+): ReviewIntegrationBoundary {
   if (stored.candidateSubjectDigest === candidateSubjectDigest) return stored;
   const schema = stored.schemaVersion === 2 ? IntegrationBoundaryLocusV2Schema : IntegrationBoundaryLocusSchema;
   return schema.parse({ ...stored, candidateSubjectDigest });
 }
 
 interface SingletonResponseRebindInput {
-  stored: PublishedIntegrationBoundaryLocus | null;
+  stored: ReviewIntegrationBoundary | null;
   workUnit: string;
   response: CandidateReviewResponseEvidenceV1;
   requirePublished: boolean;
@@ -463,9 +495,9 @@ interface SingletonResponseRebindInput {
  */
 export function rebindSingletonPublicationResponseBoundary(input: SingletonResponseRebindInput & { stored: IntegrationBoundaryLocus | null }): IntegrationBoundaryLocus | null;
 /** Retain native readiness and decision references across a verified singleton response. */
-export function rebindSingletonPublicationResponseBoundary(input: SingletonResponseRebindInput): PublishedIntegrationBoundaryLocus | null;
+export function rebindSingletonPublicationResponseBoundary(input: SingletonResponseRebindInput): ReviewIntegrationBoundary | null;
 /** Enforce exact response coordinates before carrying either stored format. */
-export function rebindSingletonPublicationResponseBoundary(input: SingletonResponseRebindInput): PublishedIntegrationBoundaryLocus | null {
+export function rebindSingletonPublicationResponseBoundary(input: SingletonResponseRebindInput): ReviewIntegrationBoundary | null {
   const response = CandidateReviewResponseEvidenceV1Schema.parse(input.response);
   const stored = input.stored;
   if (!isSingletonPublicationBoundary(stored)) {
@@ -509,7 +541,7 @@ export function projectCandidateReviewResumeBoundary(input: CandidateReviewResum
 export function projectCandidateReviewResumeBoundary(input: NativeCandidateReviewResumeInput, schemaVersion: 2): IntegrationBoundaryLocusV2;
 /** Validate the selected format without translating embedded verdicts into decision references. */
 export function projectCandidateReviewResumeBoundary(input: CandidateReviewResumeInput | NativeCandidateReviewResumeInput,
-  schemaVersion: 1 | 2 = 1): PublishedIntegrationBoundaryLocus {
+  schemaVersion: 1 | 2 = 1): ReviewIntegrationBoundary {
   const workUnit = SlugSchema.parse(input.workUnit);
   const candidateId = CandidateIdSchema.parse(input.candidateId);
   const candidateSubjectDigest = CandidateSubjectDigestSchema.parse(input.candidateSubjectDigest);
@@ -542,9 +574,9 @@ export function projectCandidateFixResumeBoundary(input: CandidateSubjectCoordin
 /** Retain source-free native fix authority in a version-two boundary. */
 export function projectCandidateFixResumeBoundary(input: CandidateSubjectCoordinates, schemaVersion: 2): IntegrationBoundaryLocusV2;
 /** Preserve the persisted format selected by the invocation. */
-export function projectCandidateFixResumeBoundary(input: CandidateSubjectCoordinates, schemaVersion: 1 | 2): PublishedIntegrationBoundaryLocus;
+export function projectCandidateFixResumeBoundary(input: CandidateSubjectCoordinates, schemaVersion: 1 | 2): ReviewIntegrationBoundary;
 /** Validate fix re-entry through its selected format. */
-export function projectCandidateFixResumeBoundary(input: CandidateSubjectCoordinates, schemaVersion: 1 | 2 = 1): PublishedIntegrationBoundaryLocus {
+export function projectCandidateFixResumeBoundary(input: CandidateSubjectCoordinates, schemaVersion: 1 | 2 = 1): ReviewIntegrationBoundary {
   const workUnit = SlugSchema.parse(input.workUnit);
   const candidateId = CandidateIdSchema.parse(input.candidateId);
   const candidateSubjectDigest = CandidateSubjectDigestSchema.parse(input.candidateSubjectDigest);
@@ -581,18 +613,18 @@ export function recoverPrePublicationBoundary(input: {
 }): IntegrationBoundaryLocus | null;
 /** Retain the exact native or repository prepublication boundary when its subject matches. */
 export function recoverPrePublicationBoundary(input: {
-  stored: PublishedIntegrationBoundaryLocus | null;
+  stored: ReviewIntegrationBoundary | null;
   workUnit: string;
   candidateId: string;
   candidateSubjectDigest: string;
-}): PublishedIntegrationBoundaryLocus | null;
+}): ReviewIntegrationBoundary | null;
 /** Check common Candidate coordinates before carrying either persisted format. */
 export function recoverPrePublicationBoundary(input: {
-  stored: PublishedIntegrationBoundaryLocus | null;
+  stored: ReviewIntegrationBoundary | null;
   workUnit: string;
   candidateId: string;
   candidateSubjectDigest: string;
-}): PublishedIntegrationBoundaryLocus | null {
+}): ReviewIntegrationBoundary | null {
   const workUnit = SlugSchema.parse(input.workUnit);
   const candidateId = CandidateIdSchema.parse(input.candidateId);
   const candidateSubjectDigest = CandidateSubjectDigestSchema.parse(input.candidateSubjectDigest);
@@ -620,9 +652,9 @@ export function projectPublicationBoundary(input: unknown, schemaVersion: 1): In
 /** Project native publication with the readiness binding that authorized it. */
 export function projectPublicationBoundary(input: unknown, schemaVersion: 2): IntegrationBoundaryLocusV2;
 /** Select the persisted format explicitly at the backend boundary. */
-export function projectPublicationBoundary(input: unknown, schemaVersion: 1 | 2): PublishedIntegrationBoundaryLocus;
+export function projectPublicationBoundary(input: unknown, schemaVersion: 1 | 2): ReviewIntegrationBoundary;
 /** Preserve shared publication routing across both persisted formats. */
-export function projectPublicationBoundary(input: unknown, schemaVersion: 1 | 2): PublishedIntegrationBoundaryLocus {
+export function projectPublicationBoundary(input: unknown, schemaVersion: 1 | 2): ReviewIntegrationBoundary {
   const value = schemaVersion === 2 ? PublicationBoundaryInputV2Schema.parse(input) : PublicationBoundaryInputSchema.parse(input);
   const hosted = value.reservation !== null && value.changeRequest !== null;
   const deliveryHosted = hosted && value.reservation?.target.kind === "delivery";
@@ -676,7 +708,7 @@ interface CorrectiveDeliveryBoundaryInput {
   readonly candidateId: string;
   readonly candidateSubjectDigest: string;
   readonly supersedesCandidateId: string | null;
-  readonly sourceBoundary: PublishedIntegrationBoundaryLocus;
+  readonly sourceBoundary: ReviewIntegrationBoundary;
   readonly deliveryContinuation: DeliveryPublicReviewContinuationV1;
 }
 
@@ -688,16 +720,17 @@ interface CorrectiveDeliveryBoundaryInput {
  */
 export function projectCorrectiveDeliveryStatusBoundary(input: CorrectiveDeliveryBoundaryInput & { sourceBoundary: IntegrationBoundaryLocus }): IntegrationBoundaryLocus;
 /** Carry native delivery authority in the source boundary's own format. */
-export function projectCorrectiveDeliveryStatusBoundary(input: CorrectiveDeliveryBoundaryInput): PublishedIntegrationBoundaryLocus;
+export function projectCorrectiveDeliveryStatusBoundary(input: CorrectiveDeliveryBoundaryInput): ReviewIntegrationBoundary;
 /** Validate exact delivery binding before projecting either stored format. */
-export function projectCorrectiveDeliveryStatusBoundary(input: CorrectiveDeliveryBoundaryInput): PublishedIntegrationBoundaryLocus {
+export function projectCorrectiveDeliveryStatusBoundary(input: CorrectiveDeliveryBoundaryInput): ReviewIntegrationBoundary {
   const workUnit = SlugSchema.parse(input.workUnit);
   const candidateId = CandidateIdSchema.parse(input.candidateId);
   const candidateSubjectDigest = CandidateSubjectDigestSchema.parse(input.candidateSubjectDigest);
   const supersedesCandidateId = input.supersedesCandidateId === null
     ? null
     : CandidateIdSchema.parse(input.supersedesCandidateId);
-  const source = PublishedIntegrationBoundaryLocusSchema.parse(input.sourceBoundary);
+  const source = (input.sourceBoundary.schemaVersion === 2 ? IntegrationBoundaryLocusV2Schema : IntegrationBoundaryLocusSchema)
+    .parse(input.sourceBoundary);
   const continuation = DeliveryPublicReviewContinuationV1Schema.parse(input.deliveryContinuation);
   if (source.mode !== "integration-boundary"
     || (source.locus !== "publication-pending"
@@ -735,7 +768,7 @@ export function projectCorrectiveDeliveryStatusBoundary(input: CorrectiveDeliver
 }
 
 interface PublicationRecoveryInput {
-  stored: PublishedIntegrationBoundaryLocus | null;
+  stored: ReviewIntegrationBoundary | null;
   workUnit: string;
   branch: string;
   candidateId: string;
@@ -745,9 +778,9 @@ interface PublicationRecoveryInput {
 /** Recover the public integration projection without dropping same-Candidate prepublication authority. */
 export function recoverPublicationBoundary(input: PublicationRecoveryInput & { stored: IntegrationBoundaryLocus | null }): IntegrationBoundaryLocus | null;
 /** Recover publication while retaining the stored record's format. */
-export function recoverPublicationBoundary(input: PublicationRecoveryInput): PublishedIntegrationBoundaryLocus | null;
+export function recoverPublicationBoundary(input: PublicationRecoveryInput): ReviewIntegrationBoundary | null;
 /** Preserve the binding that authorized the transition to publication. */
-export function recoverPublicationBoundary(input: PublicationRecoveryInput): PublishedIntegrationBoundaryLocus | null {
+export function recoverPublicationBoundary(input: PublicationRecoveryInput): ReviewIntegrationBoundary | null {
   const stored = input.stored;
   if (stored === null
     || stored.workUnit !== input.workUnit
@@ -794,9 +827,9 @@ export function recoverPublicationBoundary(input: PublicationRecoveryInput): Pub
  */
 export function recoverIntegratingBoundary(input: PublicationRecoveryInput & { stored: IntegrationBoundaryLocus | null }): IntegrationBoundaryLocus | null;
 /** Recover either persisted format without reducing its stored authority. */
-export function recoverIntegratingBoundary(input: PublicationRecoveryInput): PublishedIntegrationBoundaryLocus | null;
+export function recoverIntegratingBoundary(input: PublicationRecoveryInput): ReviewIntegrationBoundary | null;
 /** Apply public recovery first, then exact Candidate prepublication recovery. */
-export function recoverIntegratingBoundary(input: PublicationRecoveryInput): PublishedIntegrationBoundaryLocus | null {
+export function recoverIntegratingBoundary(input: PublicationRecoveryInput): ReviewIntegrationBoundary | null {
   return recoverPublicationBoundary(input) ?? recoverPrePublicationBoundary({
     stored: input.stored,
     workUnit: input.workUnit,

@@ -1,5 +1,5 @@
 /**
- * Template domain — rendering, claims loading, file operations.
+ * template domain — rendering, claims loading, file operations
  *
  * @module
  */

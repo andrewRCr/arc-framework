@@ -13,7 +13,8 @@ import type { LocalReviewCoverageAdmission } from "../../src/scripts/review-gate
 import type { ReviewScopeMode } from "../../src/scripts/review-gate/core/review-primitives.js";
 import type { DeliveryLocalReviewAdmission } from "../../src/scripts/review-gate/policy/delivery-local-review-admission.js";
 import type { StandardReviewObligationProjection } from "../../src/scripts/review-gate/policy/standard-review-projection-schema.js";
-import { createFrontlineFixture } from "./frontline-review.js";
+import { frontlineCleanOutcome } from "./stored-frontline/outcomes-and-decisions.js";
+import { createReviewTarget } from "../../src/scripts/review-gate/core/gate-contract-v2.js";
 
 export function hostedOutcome(options: HostedHandleFixtureInput & {
   outcome?: "clean" | "findings"; findings?: readonly HostedFinding[]; coverageEvidence?: HostedCoverageEvidence;
@@ -39,20 +40,30 @@ export function hostedOutcome(options: HostedHandleFixtureInput & {
   };
 }
 
-export function frontlineOutcome(options: Parameters<typeof createFrontlineFixture>[1] & { target?: ReviewTarget } = {}) {
-  const { admission, outcomeRecord, run } = createFrontlineFixture(options.target, options);
-  return {
-    schemaVersion: 1, attemptId: admission.operationId, lane: "frontline", lineage: admission.lineage,
-    logicalPass: 1, retryGeneration: 0, source: { sourceId: outcomeRecord.sourceIdentity, kind: "frontline" },
-    target: admission.target, requestedCoverage: "complete", effectiveCoverage: "complete",
-    outcome: outcomeRecord.outcome.outcome, findings: outcomeRecord.outcome.findings, endedAt: "2026-10-19T13:00:00Z",
-    frontline: {
-      admission: { ...admission, frontlineReview: { ...admission.frontlineReview,
-        source: { sourceId: outcomeRecord.sourceIdentity, kind: "command", capability: null } } },
-      sourceBindingId: run.sourceBindingId,
-      outcomeDigest: outcomeRecord.outcomeDigest, executableIdentity: outcomeRecord.executableIdentity,
-      reason: outcomeRecord.outcome.reason,
-      ...(outcomeRecord.responseBinding === undefined ? {} : { responseBinding: outcomeRecord.responseBinding }),
+/** Re-coordinate a saved producer for tests that need historical records at another target. */
+export function frontlineOutcome(options: {
+  target?: ReviewTarget; lineage?: LaneSubjectLineage; logicalPass?: number; maxPasses?: number;
+  findings?: readonly NormalizedReviewFinding[]; responseBinding?: object;
+} = {}) {
+  const saved = frontlineCleanOutcome.expected;
+  const { targetId: _targetId, ...coordinates } = saved.target;
+  void _targetId;
+  const target = options.target ?? createReviewTarget({ ...coordinates, repositoryId: "repo-1" });
+  const lineage = options.lineage ?? { ...saved.lineage, vehicleIdentity: target.targetId, headSha: target.headSha };
+  const logicalPass = options.logicalPass ?? saved.logicalPass;
+  const maxPasses = options.maxPasses ?? saved.frontline.admission.maxPasses;
+  const attemptId = canonicalDigest({ target, lineage, logicalPass, maxPasses });
+  const findings = options.findings ?? [];
+  const outcome = findings.length === 0 ? "clean" : "findings";
+  const responseBinding = options.responseBinding;
+  const binding = saved.frontline;
+  return { ...saved, attemptId, target, lineage, logicalPass, outcome, findings,
+    frontline: { ...binding, admission: { ...binding.admission, operationId: attemptId, target, lineage,
+      logicalPass, maxPasses, frontlineReview: { ...binding.admission.frontlineReview, maxPasses } },
+      sourceBindingId: responseBinding === undefined ? binding.sourceBindingId
+        : canonicalDigest({ sourceBindingId: binding.sourceBindingId, responseBinding }),
+      outcomeDigest: canonicalDigest({ attemptId, outcome, findings }),
+      ...(responseBinding === undefined ? {} : { responseBinding }),
     },
   };
 }
@@ -62,6 +73,7 @@ export function localOutcome(options: {
   vehicle?: LocalReviewAuthority["vehicle"]; coverageAdmission?: LocalReviewCoverageAdmission;
   deliveryAdmission?: DeliveryLocalReviewAdmission; outcome?: "clean" | "findings" | "terminal-failure";
   findings?: NormalizedReviewFinding[]; retrigger?: StandardReviewObligationProjection["retrigger"];
+  reasons?: StandardReviewObligationProjection["reasons"];
   authority?: Partial<LocalReviewAuthority>; policyBindingDigest?: string; requestMechanism?: string;
 } = {}) {
   const target = options.target ?? createHostedHandleFixture().admission.reviewTarget;
@@ -71,7 +83,7 @@ export function localOutcome(options: {
   const outcome = options.outcome ?? "clean";
   const effectiveCoverage = outcome === "terminal-failure" ? null : coverageAdmission.requestedCoverage;
   const requirement = createReviewRequirement({
-    target, projection: { obligation: "required", reasons: ["sensitive-change-set"], rubricVersion: "standard-review/v1",
+    target, projection: { obligation: "required", reasons: options.reasons ?? ["sensitive-change-set"], rubricVersion: "standard-review/v1",
       rubricDigest: canonicalDigest({ rubric: 1 }), retrigger: options.retrigger ?? "full-final", count: 1 },
     acceptableSources: [{ sourceKind: "agent", qualifier: "standard-review/v1" }], initialAdmission: "automatic",
   });

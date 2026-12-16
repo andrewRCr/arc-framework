@@ -1,8 +1,8 @@
-/** Typed operation outcomes and repair information for store-backed decomposition. */
+/** typed operation outcomes and repair information for store-backed decomposition */
 import { z } from "zod";
 import { RemedySchema, StoreRefusalSchema, type StoreRefusal } from "../store/refusal.js";
 
-/** Domain conditions over records; repository candidates and Git pins have no role here. */
+/** domain conditions over records; repository candidates and Git pins have no role here */
 export const DecomposeReasonSchema = z.enum([
   "cut-in-flight", "inbound-held", "origin-state", "planning-profile", "source-artifact",
   "source-unit-duplicate", "outgoing-edge-duplicate", "machine-envelope", "source-conflict", "record-conflict", "inventory-incomplete",
@@ -30,7 +30,7 @@ const common = {
   remedy: RemedySchema,
 };
 
-/** A refused mode names its condition and preserves the operator's repair boundary. */
+/** a refused mode names its condition and preserves the operator's repair boundary */
 export const DecomposeRefusalSchema = z.union([
   z.strictObject({ ...common, reason: DecomposeReasonSchema }),
   z.strictObject({ ...common, reason: z.literal("version-conflict"), class: z.literal("recoverable"),
@@ -48,16 +48,16 @@ export const DecomposeRefusalSchema = z.union([
 ]);
 export type DecomposeRefusal = z.infer<typeof DecomposeRefusalSchema>;
 
-/** Lift a store failure without rewriting its authoritative recovery information. */
+/** lift a store failure without rewriting its authoritative recovery information */
 export function decomposeStoreRefusal(refusal: StoreRefusal): DecomposeRefusal {
   return { status: "refused", reason: "store", class: refusal.class,
     message: refusal.condition, remedy: refusal.remedy, storeRefusal: refusal };
 }
 
-/** Bind a mode's success payload to the shared refusal contract. */
+/** bind a mode's success payload to the shared refusal contract */
 export function decomposeResultSchema<T extends z.ZodType>(result: T) {
   return z.union([z.strictObject({ status: z.literal("ok"), result }), DecomposeRefusalSchema]);
 }
 
-/** Mode outcomes keep the success payload typed without erasing refusal details. */
+/** mode outcomes keep the success payload typed without erasing refusal details */
 export type DecomposeResult<T> = { status: "ok"; result: T } | DecomposeRefusal;

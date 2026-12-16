@@ -1,4 +1,4 @@
-/** Landed extraction evidence from the surviving generation's removed map history. */
+/** landed extraction evidence from the surviving generation's removed map history */
 import type { Store } from "../store/contract.js";
 import type { StoreRecord } from "../store/read.js";
 import type { DecomposeResult } from "./refusal.js";
@@ -7,7 +7,7 @@ import { DecomposeLandedCutSchema, type DecomposeLandedCut } from "./finish-repo
 import { recordReferences } from "../store/identity.js";
 import { decodeCutMapContent } from "../store/kinds/cut-map/index.js";
 
-/** Recognize only the latest map removal's terminal provenance for the current origin UID. */
+/** recognize only the latest map removal's terminal provenance for the current origin UID */
 export async function readDecomposeLandedExtraction(store: Store, primary: StoreRecord): Promise<DecomposeResult<DecomposeLandedCut | null>> {
   const owner = primary.reference.owner;
   if (owner.type !== "work-item" || owner.uid === undefined) return invalidHistory(owner.name);

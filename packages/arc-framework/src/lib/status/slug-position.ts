@@ -1,18 +1,18 @@
-/** Project a work unit's checkout-derived lifecycle position and the scope window routing reads from it. */
+/** project a work unit's checkout-derived lifecycle position and the scope window routing reads from it */
 
 import type { DerivedCheckoutRow } from "../locus/derived-roster.js";
 import type { LifecycleState } from "../work-unit/lifecycle-resolver.js";
 import type { MetaPause } from "../active/meta-schema.js";
 
-/** Whether a work unit can still take a routed concern: freely, only by a narrow test, or not at all. */
+/** whether a work unit can still take a routed concern: freely, only by a narrow test, or not at all */
 export type ScopeWindow = "open" | "gated" | "closed";
 
 type ResolvedContext = NonNullable<DerivedCheckoutRow["context"]>;
 
-/** A checkout row whose subject meta resolved. */
+/** a checkout row whose subject meta resolved */
 export type ResolvedCheckoutRow = DerivedCheckoutRow & { readonly context: ResolvedContext };
 
-/** Where one work unit stands, as its registered checkout derives it. */
+/** where one work unit stands, as its registered checkout derives it */
 export interface DerivedSlugPosition {
   readonly checkoutPath: string;
   readonly sessionType: ResolvedContext["sessionType"];
@@ -24,22 +24,22 @@ export interface DerivedSlugPosition {
   readonly verifying: boolean;
 }
 
-/** The scope window and what it was derived from. */
+/** the scope window and what it was derived from */
 export interface ScopeWindowFact {
   readonly window: ScopeWindow | null;
   readonly basis: "checkout" | "lifecycle";
   readonly reason: string;
 }
 
-/** The terminal work-unit verification task every task list ends with. */
+/** the terminal work-unit verification task every task list ends with */
 const TERMINAL_VERIFICATION_TITLE = "complete verification";
 
 /**
- * Select the one registered checkout that holds a work unit with a resolved context.
- * @param roster - Rows from one derived locus read.
- * @param slug - Work-unit slug.
- * @param uid - Operational owner UUID; omitted for tracked-state selection.
- * @returns The row, or null when no single resolved row holds the work unit.
+ * select the one registered checkout that holds a work unit with a resolved context
+ * @param roster - rows from one derived locus read
+ * @param slug - work-unit slug
+ * @param uid - operational owner UUID; omitted for tracked-state selection
+ * @returns the row, or null when no single resolved row holds the work unit
  */
 export function selectWorkUnitRow(roster: readonly DerivedCheckoutRow[], slug: string, uid?: string): ResolvedCheckoutRow | null {
   const matches = roster.filter((row): row is ResolvedCheckoutRow =>
@@ -48,9 +48,9 @@ export function selectWorkUnitRow(roster: readonly DerivedCheckoutRow[], slug: s
 }
 
 /**
- * Project a resolved checkout row into the work unit's position.
- * @param row - The work unit's registered checkout row.
- * @returns The position, including whether its open task is the terminal verification task.
+ * project a resolved checkout row into the work unit's position
+ * @param row - the work unit's registered checkout row
+ * @returns the position, including whether its open task is the terminal verification task
  */
 export function projectDerivedSlugPosition(row: ResolvedCheckoutRow): DerivedSlugPosition {
   const { context } = row;
@@ -71,9 +71,9 @@ export function projectDerivedSlugPosition(row: ResolvedCheckoutRow): DerivedSlu
 }
 
 /**
- * Read a work unit's position from the checkout roster, when it holds a checkout here.
- * @param options - Slug, its worktree path if one is registered, the reading identity, and the roster reader.
- * @returns The position or null, and a warning when the roster read fails.
+ * read a work unit's position from the checkout roster, when it holds a checkout here
+ * @param options - slug, its worktree path if one is registered, the reading identity, and the roster reader
+ * @returns the position or null, and a warning when the roster read fails
  */
 export async function readDerivedSlugPosition(options: {
   readonly slug: string;
@@ -93,11 +93,11 @@ export async function readDerivedSlugPosition(options: {
 }
 
 /**
- * Derive the scope window from a checkout position when one is available, otherwise from lifecycle state alone.
- * @param state - The work unit's lifecycle state.
- * @param position - Its checkout-derived position, or null without a single resolved checkout.
- * @param pause - A durable pause that defers routed concerns until resumption.
- * @returns The window, or a null window with the reason it cannot be read.
+ * derive the scope window from a checkout position when one is available, otherwise from lifecycle state alone
+ * @param state - the work unit's lifecycle state
+ * @param position - its checkout-derived position, or null without a single resolved checkout
+ * @param pause - a durable pause that defers routed concerns until resumption
+ * @returns the window, or a null window with the reason it cannot be read
  */
 export function projectScopeWindow(state: LifecycleState, position: DerivedSlugPosition | null, pause?: MetaPause): ScopeWindowFact {
   if (pause !== undefined) return { window: null, basis: "lifecycle", reason: "paused; a routed concern waits for its resumption" };
@@ -105,12 +105,12 @@ export function projectScopeWindow(state: LifecycleState, position: DerivedSlugP
   return fromCheckout ?? lifecycleWindow(state);
 }
 
-/** One terminal task of the final phase, titled by the task-list format. */
+/** one terminal task of the final phase, titled by the task-list format */
 function isTerminalVerificationTask(task: { readonly id: string; readonly title: string }): boolean {
   return /^\d+\.1$/u.test(task.id) && task.title.trim().toLowerCase() === TERMINAL_VERIFICATION_TITLE;
 }
 
-/** Window from a checkout position; null when the position has no session type to read. */
+/** window from a checkout position; null when the position has no session type to read */
 function checkoutWindow(position: DerivedSlugPosition): ScopeWindowFact | null {
   const fact = (window: ScopeWindow | null, reason: string): ScopeWindowFact => ({ window, basis: "checkout", reason });
   switch (position.sessionType) {
@@ -135,7 +135,7 @@ function checkoutWindow(position: DerivedSlugPosition): ScopeWindowFact | null {
   }
 }
 
-/** Window from lifecycle state alone, when no checkout position can be read. */
+/** window from lifecycle state alone, when no checkout position can be read */
 function lifecycleWindow(state: LifecycleState): ScopeWindowFact {
   const fact = (window: ScopeWindow | null, reason: string): ScopeWindowFact => ({ window, basis: "lifecycle", reason });
   switch (state) {

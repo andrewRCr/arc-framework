@@ -1,4 +1,4 @@
-/** Provider-aware reconciliation of retained members' seeded fields. */
+/** provider-aware reconciliation of retained members' seeded fields */
 import type { Store } from "../store/contract.js";
 import type { StoreRecord } from "../store/read.js";
 import type { DecomposeRevisionInput } from "./acquire-revision.js";
@@ -11,10 +11,10 @@ import { resolveDecomposeRetiredEdge } from "./retired-edge.js";
 import { decomposeStoreRefusal } from "./refusal.js";
 import { decomposeReadCache } from "./read-cache.js";
 
-/** A retained member's proposed content and provider records supporting its edge identities. */
+/** a retained member's proposed content and provider records supporting its edge identities */
 export interface DecomposeRevisionSeeds { content: string; records: readonly StoreRecord[] }
 
-/** Replace only prior seeded providers, preserving unrelated edges and compatible current aliases. */
+/** replace only prior seeded providers, preserving unrelated edges and compatible current aliases */
 export async function projectDecomposeRevisionSeeds(store: Store, prior: Pick<DecomposeRevisionInput, "map" | "members">, member: StoreRecord,
   desired: { dependsOn: readonly string[]; cohort: string | null; addedSlugs: ReadonlySet<string> }): Promise<DecomposeResult<DecomposeRevisionSeeds>> {
   store = decomposeReadCache(store, [member]);

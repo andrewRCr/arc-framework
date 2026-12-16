@@ -96,8 +96,16 @@ export const OwnActiveLocationSchema = z.strictObject({
 });
 /** Coordinates of the checkout's own active folder. */
 export type OwnActiveLocation = z.infer<typeof OwnActiveLocationSchema>;
+/** The kind of work item another checkout holds, which names its group under `in-flight/`. */
+export const InFlightItemSchema = z.enum(["design-unit", "errand"]);
+/** The kind of work item another checkout holds. */
+export type InFlightItem = z.infer<typeof InFlightItemSchema>;
+/** Another checkout's in-flight work item, in the group for its kind. */
+export const AnotherActiveLocationSchema = z.strictObject({ kind: z.literal("another"), item: InFlightItemSchema });
+/** Coordinates of another checkout's in-flight work item. */
+export type AnotherActiveLocation = z.infer<typeof AnotherActiveLocationSchema>;
 const ProjectWorkUnitActiveScopeSchema = ProjectActiveScopeSchema.extend({
-  location: z.discriminatedUnion("kind", [OwnActiveLocationSchema, z.strictObject({ kind: z.literal("another") })]).optional(),
+  location: z.discriminatedUnion("kind", [OwnActiveLocationSchema, AnotherActiveLocationSchema]).optional(),
 });
 const IdentityInboxScopeSchema = z.strictObject({ kind: z.literal("identity"), identity: SlugSchema });
 const ContributorActiveScopeSchema = z.strictObject({
@@ -139,6 +147,15 @@ function matchesOwnClaim(address: { placement: WorkUnitPlacement | z.infer<typeo
     || placement.scope.location?.kind !== "own" || placement.scope.location.claim === address.slug;
 }
 
+/** An address in another checkout's in-flight group must belong to that group's kind of work item. */
+function inGroupFor(item: InFlightItem) {
+  return (address: { placement: WorkUnitPlacement | z.infer<typeof ErrandPlacementSchema> }): boolean => {
+    const placement = address.placement;
+    return placement.kind !== "active" || placement.scope.kind !== "project"
+      || placement.scope.location?.kind !== "another" || placement.scope.location.item === item;
+  };
+}
+
 const PlannedCohortPlacementSchema = z.strictObject({ kind: z.literal("planned") });
 const CompletedCohortPlacementSchema = z.strictObject({
   kind: z.literal("completed"),
@@ -177,18 +194,22 @@ export const ArcLayoutAddressSchema = z.discriminatedUnion("kind", [
     placement: WorkUnitPlacementSchema,
     slug: SlugSchema,
     artifact: WorkUnitArtifactKindSchema,
-  }).refine(matchesOwnClaim, "An own location must name the checkout's claimed design unit."),
+  }).refine(matchesOwnClaim, "An own location must name the checkout's claimed design unit.")
+    .refine(inGroupFor("design-unit"), "Another checkout's design-unit artifact lies in the design-unit group."),
   z.strictObject({ kind: z.literal("work-unit-companion"), placement: WorkUnitPlacementSchema, slug: SlugSchema,
     key: z.string().superRefine(companionKeyRefinement),
   }).refine(matchesOwnClaim, "An own location must name the checkout's claimed design unit.")
+    .refine(inGroupFor("design-unit"), "Another checkout's design-unit companion lies in the design-unit group.")
     .refine(hasDistinctCompanionKey, "The companion key is reserved or has an earlier filename interpretation."),
   z.strictObject({ kind: z.literal("work-unit-spec-part"), placement: WorkUnitPlacementSchema, slug: SlugSchema,
     part: z.enum(["prd", "rfc"]),
-  }).refine(matchesOwnClaim, "An own location must name the checkout's claimed design unit."),
+  }).refine(matchesOwnClaim, "An own location must name the checkout's claimed design unit.")
+    .refine(inGroupFor("design-unit"), "Another checkout's spec part lies in the design-unit group."),
   z.strictObject({ kind: z.literal("work-unit-inbound"), placement: WorkUnitPlacementSchema, slug: SlugSchema,
   }).refine(matchesOwnClaim, "An own location must name the checkout's claimed work item."),
   z.strictObject({ kind: z.literal("errand-description"), placement: ErrandPlacementSchema, slug: SlugSchema,
-  }).refine(matchesOwnClaim, "An own location must name the checkout's claimed work item."),
+  }).refine(matchesOwnClaim, "An own location must name the checkout's claimed work item.")
+    .refine(inGroupFor("errand"), "Another checkout's Errand description lies in the Errand group."),
   z.strictObject({ kind: z.literal("cohort-copy"), cohort: SlugSchema, location: OwnActiveLocationSchema }),
   z.strictObject({
     kind: z.literal("cohort-document"),

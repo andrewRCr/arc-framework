@@ -1,4 +1,4 @@
-/** Resolve a compaction seed against registered worktree topology. */
+/** resolve a compaction seed against registered worktree topology */
 
 import { isAbsolute, resolve } from "node:path";
 
@@ -7,19 +7,19 @@ import { scanRegisteredWorktrees } from "../git/worktree-roster.js";
 import { resolveCompactionSeedPath } from "./emitter.js";
 import type { CompactionSeed } from "./schema.js";
 
-/** A seed-path resolution or a typed locus failure suitable for recovery output. */
+/** a seed-path resolution or a typed locus failure suitable for recovery output */
 export type RecoverySeedPathResolution =
   | { ok: true; path: string; source: "checkout-local" | "explicit" }
   | { ok: false; message: string; detail?: unknown };
 
-/** A validated registered checkout selected by the seed's exact locus hint. */
+/** a validated registered checkout selected by the seed's exact locus hint */
 export type RecoverySeedCheckoutResolution =
   | { ok: true; checkoutPath: string }
   | { ok: false; message: string; detail?: unknown };
 
 /**
- * Resolve either the invocation checkout's seed or an explicit adapter-supplied
- * path that exactly names one registered checkout's identity-local seed.
+ * resolve either the invocation checkout's seed or an explicit adapter-supplied
+ * path that exactly names one registered checkout's identity-local seed
  */
 export async function resolveRecoverySeedPath(options: {
   cwd: string;
@@ -61,7 +61,7 @@ export async function resolveRecoverySeedPath(options: {
   return { ok: true, path: candidate, source: "explicit" };
 }
 
-/** Validate that a parsed seed names the one registered checkout that owns its path. */
+/** validate that a parsed seed names the one registered checkout that owns its path */
 export async function resolveRecoverySeedCheckout(options: {
   seedPath: string;
   seed: CompactionSeed;

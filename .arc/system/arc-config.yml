@@ -197,21 +197,14 @@ platform.type: github
 
 # --- Review ---
 
-# Ordered registered sources for optional frontline pre-publication review.
-# Safe registry IDs only; never commands, executables, or reviewer identities.
-# Empty means unbound. Add developer overrides with `git config --add arc.frontlineSources <source-id>`.
-review.frontline_sources: []
-
-# Ordered sources for ordinary review. Empty disables the standard-review lane.
+# Ordered sources for standard review. An empty list disables standard review.
 # Built-ins: delegated-agent, coderabbit-pr, codex-pr.
-# delegated-agent runs fix checks; without it the lane stops after a pass approves material fixes.
+# delegated-agent runs fix checks. Without it, review stops after a pass approves material fixes.
 # Hosted sources run complete passes first or after a converged look.
 review.standard_sources: [codex-pr,delegated-agent]
 
-# Positive safe-integer ceilings. Frontline counts completed frontline passes.
-# Standard counts complete passes; fix checks and delta checks run outside its ceiling.
-# Exceeding either ceiling requires explicit approval for the named pass.
-review.frontline_max_passes: 2
+# Positive safe-integer ceiling for complete passes. Fix checks and delta checks run outside it.
+# Exceeding the ceiling requires explicit approval for the named pass.
 review.standard_max_passes: 2
 
 # Hosted review await timing. Each call waits for at most two minutes and begins
@@ -313,7 +306,7 @@ storage.track_design_docs: specs
 # Lay out the work item held by this checkout when operational state is off branch.
 #   nested - Place its files under .arc/active/current/. (default)
 #   flat   - Place its files directly under .arc/active/.
-# Other work items remain under .arc/active/in-flight/<slug>/.
+# Other work items remain under .arc/active/in-flight/design-units/<slug>/ or errands/<slug>/.
 layout.active: nested
 
 # --- Inbox ---

@@ -1,5 +1,4 @@
 /** Published native delivery phases shared by refusal and cutover tests. */
-import { SlugSchema } from "../../../src/lib/kernel/schema/slug.js";
 import { vi } from "vitest";
 import type { Store } from "../../../src/lib/store/contract.js";
 import { createNativeDeliveryReviewRepository } from "./native-delivery-repository.js";
@@ -9,7 +8,7 @@ import { writeMetaTaskList } from "../../../src/lib/store/kinds/meta/writers.js"
 import { lifecycleSuccess } from "./lifecycle-harness.js";
 import { renderDeliveryPlanSection } from "../../../src/lib/delivery/task-list-render.js";
 import { createReviewTarget } from "../../../src/scripts/review-gate/core/gate-contract-v2.js";
-import { frontlineOutcome, localOutcome, hostedOutcome } from "../../fixtures/review-outcome.js";
+import { localOutcome, hostedOutcome } from "../../fixtures/review-outcome.js";
 import { reviewEvidenceFixture } from "../../fixtures/review-evidence.js";
 import { ReviewOutcomeSchema } from "../../../src/lib/store/kinds/review/outcome/schema.js";
 import { ReviewEvidenceSchema } from "../../../src/lib/store/kinds/review/evidence/schema.js";
@@ -115,42 +114,15 @@ async function bindNativeDeliveryFixtureCheckout(h: Awaited<ReturnType<typeof cr
     createdAt: "2026-11-04T12:00:00Z", createdFor: boundWorkUnitSubject(h.primary) });
 }
 
-/** Prepare unbound private member worktrees and read their actual produced frontline target. */
-export async function createNativePrivateMemberFixture() {
+/** Read the standard hosted producer for a pinned member. */
+export async function createNativePinnedMemberFixture() {
   const h = await createNativePendingResponseFixture();
-  const { RepositoryDeliveryStateStore } = await import("../../../src/lib/delivery/local-stores.js");
   const { RepositoryGitCommonStatePublisher } = await import("../../../src/lib/git-common-state.js");
-  const { createPrePublicationCompositionDependencies } = await import("../../../src/scripts/review-gate/policy/pre-publication-composition.js");
   const { createRepositoryReviewResultReader } = await import("../../../src/scripts/review-gate/hosts/local/review-result-reader-composition.js");
-  const { mkdir } = await import("node:fs/promises");
-  const { dirname, resolve } = await import("node:path");
-  const publisher = new RepositoryGitCommonStatePublisher(h.realExec, h.cwd);
-  const removed = await new RepositoryDeliveryStateStore(publisher).remove(h.plan.planId, h.stateRevision);
-  if (removed.status !== "ok") throw new Error(removed.reason);
-  const commonDir = await h.git("rev-parse", "--git-common-dir");
-  for (const [index, member] of h.plan.members.entries()) {
-    const head = h.heads[index]!;
-    await h.git("update-ref", `refs/arc/delivery-candidates/${h.plan.planId}/${member.chunkKey}`, head);
-    const gatePath = resolve(h.cwd, commonDir, "arc", "delivery-gates", h.plan.planId, member.chunkKey);
-    await mkdir(dirname(gatePath), { recursive: true });
-    await h.git("worktree", "add", "--detach", gatePath, head);
-  }
   const invocation = { ...h.native, workItem: h.primary.reference.owner };
-  const composed = await createPrePublicationCompositionDependencies(invocation).readDeliveryReviewTargets("example");
-  if (composed.status !== "composed" || composed.targets[0] === undefined) throw new Error(JSON.stringify(composed));
-  const selected = composed.targets[0];
-  const terminal = h.state.members.at(-1)?.coordinates;
-  if (terminal === undefined || terminal === null) throw new Error("Expected terminal coordinates");
-  const candidateTarget = createReviewTarget({ schemaVersion: 2, semanticsVersion: "review-gate/v2",
-    kind: "change-set", repositoryId: h.projectId, baseRef: "main", diffBaseSha: selected.target.diffBaseSha,
-    diffBaseTree: selected.target.diffBaseTree, headSha: terminal.head, headTree: terminal.tree });
-  const outcome = ReviewOutcomeSchema.parse(frontlineOutcome({ target: selected.target,
-    lineage: { kind: "delivery-member", planId: h.plan.planId, deliverableId: selected.vehicle.deliverableId,
-      workUnitId: SlugSchema.parse("example") }, responseBinding: { candidate: { workUnit: SlugSchema.parse("example"),
-      candidateId: h.boundary.candidateId, target: candidateTarget }, deliveryMember: selected.vehicle } }));
-  await createReviewOutcomePort(h.reference.store, h.primary.reference.owner).create(outcome);
-  const result = await createRepositoryReviewResultReader(publisher, invocation).readResult(outcome.attemptId);
-  return { ...h, invocation, selected, result };
+  const publisher = new RepositoryGitCommonStatePublisher(h.realExec, h.cwd);
+  const result = await createRepositoryReviewResultReader(publisher, invocation).readResult(h.outcome.attemptId);
+  return { ...h, invocation, publisher, result };
 }
 
 /** Publish a changed terminal member awaiting scoped verification acknowledgment. */

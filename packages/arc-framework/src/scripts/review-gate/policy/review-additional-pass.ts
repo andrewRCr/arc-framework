@@ -49,7 +49,6 @@ export function verifiedAdditionalPassPredecessor(request: {
 }
 
 type FixCheckSuccessorRequest = {
-  lane: "frontline" | "standard";
   attempts: readonly ReviewAttempt[];
   verifiedTerminalSignal?: { reviewOperationId: string; effectiveCoverage: string | null; materialFix: boolean };
   standardReview: { retrigger: string };
@@ -64,7 +63,7 @@ type FixCheckSuccessorRequest = {
 export function isConvergedFixCheckCompleteSuccessor(request: FixCheckSuccessorRequest): boolean {
   const terminal = request.attempts.at(-1);
   const signal = request.verifiedTerminalSignal;
-  return request.lane === "standard" && (terminal?.outcome === "clean" || terminal?.outcome === "findings")
+  return (terminal?.outcome === "clean" || terminal?.outcome === "findings")
     && signal?.reviewOperationId === terminal.reviewOperationId
     && signal.effectiveCoverage === "incremental" && !signal.materialFix
     && request.standardReview.retrigger === "full-final"
@@ -81,18 +80,16 @@ export function isConvergedFixCheckCompleteSuccessor(request: FixCheckSuccessorR
  */
 export function invalidAdditionalPassReason(input: {
   target: z.infer<typeof ReviewPolicyTargetSchema>;
-  lane: "standard" | "frontline";
   completedPasses: number;
   authorization?: ReviewAdditionalPassAuthorization;
   terminal?: { outcome: string; reviewOperationId?: string };
   signal?: { coverageAdequate: boolean; materialFix: boolean };
   successor?: FixCheckSuccessorRequest;
-}): "target-mismatch" | "lane-mismatch" | "pass-count-mismatch" | "next-pass-mismatch"
+}): "target-mismatch" | "pass-count-mismatch" | "next-pass-mismatch"
   | "preceding-producer-mismatch" | "pass-not-converged" | null {
   const { authorization } = input;
   if (authorization === undefined) return null;
   if (!sameReviewTarget(authorization.target, input.target)) return "target-mismatch";
-  if (authorization.lane !== input.lane) return "lane-mismatch";
   if (authorization.completedPasses !== input.completedPasses) return "pass-count-mismatch";
   if (authorization.nextPass !== input.completedPasses + 1) return "next-pass-mismatch";
   if ((input.terminal?.outcome !== "clean" && input.terminal?.outcome !== "findings")

@@ -12,13 +12,11 @@ export const ProjectRoutingPromotionSchema = z.strictObject({
   schemaVersion: z.literal(1),
   policyId: PolicyIdSchema,
   authorSelfReview: z.enum(["recommended", "required"]).optional(),
-  frontlineAction: z.enum(["offer", "attempt"]).optional(),
   standardReview: z.enum(["recommended", "required"]).optional(),
   retrigger: z.enum(["incremental", "full-final"]).optional(),
   reasons: z.array(ProjectRoutingReasonSchema).min(1),
 }).refine((promotion) => (
   promotion.authorSelfReview !== undefined
-  || promotion.frontlineAction !== undefined
   || promotion.standardReview !== undefined
   || promotion.retrigger !== undefined
 ), {

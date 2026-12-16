@@ -52,9 +52,9 @@ to project records from the store into ignored, untracked files. The directory c
   (commit message validation), `arc-config.yml` (flat key-value project settings), `skills/`
   (canonical skill sources rendered to harness-specific subdirectories).
 - **Work surfaces** — The default nested layout projects this checkout's work under `active/current/` and selected
-  peers under `active/in-flight/<slug>/`. `backlog/` projects planned and provisional work, live cohort documents,
-  and the project inbox. `completed/` projects archived work by quarter (`YYYY-qN`). Use `arc status --project`
-  for live project status and readiness.
+  peers under `active/in-flight/`, grouped by kind. `backlog/` projects planned and provisional work, live cohort
+  documents, and the project inbox. `completed/` projects archived work by quarter (`YYYY-qN`). Use
+  `arc status --project` for live project status and readiness.
 
 ### CLI Package (`packages/arc-framework/`)
 
@@ -128,13 +128,12 @@ canonical commit/push path under workflow guidance. Off-workflow commits use raw
 
 ### Self-Hosting Review Gate
 
-Self-hosting integration runs one configured review loop through the shipped `arc review` command tree. Frontline
-sources run independently through `frontline resolve` and `frontline run`. The standard-review stream resolves one
-ordered source per pass: `delegated-agent` uses the local prepare/attest/resume boundary, while `coderabbit-pr` and
-`codex-pr` use the hosted request/await/settle boundary. Fix checks run locally on `delegated-agent`; hosted sources
-run complete passes with bare provider commands. After material fixes, a local fix check converges before another
-hosted pass. Chunking and source resolution return typed actions, so the workflow dispatches mechanics without
-reconstructing provider state or asking which source to try next.
+Self-hosting integration runs one configured review loop through the shipped `arc review` command tree. Standard
+review resolves one ordered source per pass. The `delegated-agent` source uses the local prepare/attest/resume boundary,
+while `coderabbit-pr` and `codex-pr` use the hosted request/await/settle boundary. Fix checks run locally on
+`delegated-agent`; hosted sources run complete passes with bare provider commands. After material fixes, a local fix
+check converges before another hosted pass. Chunking and source resolution return typed actions, so the workflow
+dispatches mechanics without reconstructing provider state or asking which source to try next.
 
 The CLI owns deterministic mechanics: immutable target and guidance bindings, ordered safe fallback, bounded
 awaiting, result normalization, and thread settlement. The operating agent owns bounded judgment about finding

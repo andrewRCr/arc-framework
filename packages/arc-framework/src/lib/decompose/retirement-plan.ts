@@ -1,4 +1,4 @@
-/** Read-only composition of retirement checks, writes, and version guards. */
+/** read-only composition of retirement checks, writes, and version guards */
 import type { DecomposeContext } from "./context.js";
 import type { DecomposeResult } from "./refusal.js";
 import type { DecomposeTerminalRecords } from "./acquire-terminal.js";
@@ -12,7 +12,7 @@ import { decomposeReadCache } from "./read-cache.js";
 import { checkDecomposeRetirementCheckout } from "./retirement-checkout.js";
 import { sameReference } from "../store/identity.js";
 
-/** Complete write preview; the executor supplies the primary removal at application. */
+/** complete write preview; the executor supplies the primary removal at application */
 export interface DecomposeRetirementPlan {
   input: DecomposeTerminalRecords;
   checkout: string | null;
@@ -22,7 +22,7 @@ export interface DecomposeRetirementPlan {
   writes: readonly Mutation[];
 }
 
-/** Acquire once, validate authoring and source bindings, and prepare one terminal transition. */
+/** acquire once, validate authoring and source bindings, and prepare one terminal transition */
 export async function prepareDecomposeRetirement(ctx: DecomposeContext, origin: string,
   selected?: DecomposeTerminalRecords): Promise<DecomposeResult<DecomposeRetirementPlan>> {
   const store = decomposeReadCache(ctx.executor.store);

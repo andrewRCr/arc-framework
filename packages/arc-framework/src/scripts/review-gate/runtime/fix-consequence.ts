@@ -6,7 +6,7 @@ import type { ProvisionalFixConsequence } from "../core/provisional-pass-assessm
 function nextPassCoverage(
   input: Parameters<typeof projectFixConsequence>[0], errand: boolean, convergedFixCheck: boolean,
 ): Extract<ProvisionalFixConsequence, { kind: "next-pass" }>["coverage"] {
-  if (input.result.kind !== "frontline" && input.chainAdequate && input.delegatedAgentSelectable) {
+  if (input.chainAdequate && input.delegatedAgentSelectable) {
     if (input.materialFix) return "incremental-when-proven";
     // A minor-only fix converges the look, so the configured source's complete pass comes first, beside a fix check:
     // under `full-final`, only where the approved fixes change behavior, as the performed fixes then must too.
@@ -33,8 +33,8 @@ export function projectFixConsequence(input: {
   const { result } = input;
   const lineage = result.admission.lineage;
   // An Errand's standard progress is bound to its head, so every fixed head starts unreviewed.
-  const errand = result.kind !== "frontline" && lineage.kind === "head-bound" && lineage.vehicleKind === "errand";
-  const convergedFixCheck = !input.materialFix && result.kind !== "frontline"
+  const errand = lineage.kind === "head-bound" && lineage.vehicleKind === "errand";
+  const convergedFixCheck = !input.materialFix
     && lineage.kind === "delivery-member" && result.requirement.retrigger === "full-final"
     && result.admission.effectiveCoverage === "incremental";
   if (input.materialFix || errand || convergedFixCheck) {
@@ -44,7 +44,7 @@ export function projectFixConsequence(input: {
     }
     return { kind: "next-pass", coverage };
   }
-  return result.kind === "frontline" || lineage.kind === "delivery-member"
+  return lineage.kind === "delivery-member"
     ? { kind: "lane-closes" }
     : { kind: "decided-at-fixed-head" };
 }

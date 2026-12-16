@@ -7,7 +7,6 @@ export const ReviewCommandErrorCodeSchema = z.enum([
   "project-identity-unavailable",
   "store-refused",
   "corrupt-state",
-  "uncertain-provider-execution",
   "unexpected-failure",
 ]);
 export type ReviewCommandErrorCode = z.infer<typeof ReviewCommandErrorCodeSchema>;

@@ -4,14 +4,15 @@ import { createKernelRegistry } from "../../../../../src/lib/kernel/index.js";
 import { registerReviewDomainSchemas } from "../../../../../src/scripts/review-gate/core/register-review-schemas.js";
 import { expect, it } from "vitest";
 import { boundaryContinuation, boundaryV1Fixture, boundaryV2Fixture } from "../../../../fixtures/review-boundary.js";
+import { withReviewNextPassContext } from "../../../../fixtures/review-next-pass.js";
 import { canonicalDigest } from "../../../../../src/lib/kernel/index.js";
 import { resolveReviewPolicy } from "../../../../../src/scripts/review-gate/policy/review-policy-driver.js";
 import { prePublicationBoundary, PrePublicationReviewEnvelopeSchema } from "../../../../../src/scripts/review-gate/policy/pre-publication-procedure.js";
 
-const policy = resolveReviewPolicy({ schemaVersion: 1, target: { repository: "owner/repo", pullRequest: null, headSha: "a".repeat(40) },
-  lane: "frontline", frontlineActive: true, standardReview: { obligation: "required", reasons: ["sensitive-change-set"],
+const policy = resolveReviewPolicy(withReviewNextPassContext({ schemaVersion: 1, target: { repository: "owner/repo", pullRequest: null, headSha: "a".repeat(40) },
+  lane: "standard", frontlineActive: false, standardReview: { obligation: "required", reasons: ["sensitive-change-set"],
     rubricVersion: "standard-review/v1", rubricDigest: canonicalDigest({ rubric: 1 }), retrigger: "full-final", count: 1 },
-  sources: ["coderabbit-cli"], completedPasses: 0, maxPasses: 2, attempts: [], invocation: { mode: "skip" } });
+  sources: ["delegated-agent"], completedPasses: 0, maxPasses: 2, attempts: [] }));
 const self = boundaryV2Fixture(), resume = { ...self, nextAction: boundaryContinuation.nextAction };
 const fix = boundaryV2Fixture("candidate-fix-pending"), convergence = boundaryV2Fixture("candidate-convergence-verification-pending");
 const ready = boundaryV2Fixture("candidate-publish-ready");

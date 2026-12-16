@@ -1,4 +1,4 @@
-/** Completed-map decoding with deterministic author-actionable issues. */
+/** completed-map decoding with deterministic author-actionable issues */
 import { CutMapSchema, type CutMap } from "./cut-map-schema.js";
 import type { CutMapIssue } from "./cut-map-issues.js";
 import { cutMachineIssue } from "./cut-map-machine-validation.js";
@@ -8,7 +8,7 @@ import { cutSourceTargetIssue, cutDependencyTargetIssue } from "./cut-map-refere
 import { cutShapeCardinalityIssue, cutPlacementCardinalityIssue, cutDestinationCoverageIssue } from "./cut-map-cardinality-validation.js";
 import { cutStructuralIssue } from "./cut-map-structure.js";
 export type CutMapDecodeResult = { status: "accepted"; value: CutMap } | { status: "rejected"; issue: CutMapIssue };
-/** Decode a completed map without imposing JSON byte formatting. */
+/** decode a completed map without imposing JSON byte formatting */
 export function decodeCutMap(input: unknown): CutMapDecodeResult {
   if (typeof input === "object" && input !== null && "schemaVersion" in input && input.schemaVersion === 3) return {
     status: "rejected", issue: { code: "unsupported-version", path: "schemaVersion", message: "Generate a version-4 map with --preflight." },

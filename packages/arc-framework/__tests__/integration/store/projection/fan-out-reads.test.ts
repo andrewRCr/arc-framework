@@ -34,7 +34,7 @@ it("shares the primary re-lay's owner listing and record reads for the whole rou
   success(await h.store.write({ action: "put", reference: primary.reference, expected: primary.version, placement: { kind: "active" },
     content: primary.content + "\nA metadata correction.\n", provenance: { verb: "save", lifecycleAction: "save" } }));
   for (const [checkout, path] of [[h.h.checkout, ".arc/active/current/meta-work-item-one.md"],
-    [h.sibling.checkout, ".arc/active/in-flight/work-item-one/meta-work-item-one.md"]] as const) {
+    [h.sibling.checkout, ".arc/active/in-flight/design-units/work-item-one/meta-work-item-one.md"]] as const) {
     expect(await readFile(join(checkout, path), "utf8")).toContain("A metadata correction.");
   }
   expect(observed.calls("version") - before.version).toBe(1);

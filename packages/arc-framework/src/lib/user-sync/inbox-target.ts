@@ -1,12 +1,12 @@
 /**
- * Work-unit target reads over `USER-INBOX` captures.
+ * work-unit target reads over `USER-INBOX` captures.
  *
- * A capture names the work unit it is addressed to on a top-level `WU_Target`
+ * a capture names the work unit it is addressed to on a top-level `WU_Target`
  * bullet, written in any of four forms: `` - `WU_Target: <slug>` ``,
  * `` - _WU_Target:_ `<slug>` ``, `- _WU_Target:_ <slug>`, or a bare
- * `- WU_Target: <slug>`. A `(planned)` or `(provisional)` commitment hint may
- * follow the slug. A mention inside prose or a nested bullet is not a target
- * line, and an undecided `TBD` names no work unit. An unindented target line
+ * `- WU_Target: <slug>`. a `(planned)` or `(provisional)` commitment hint may
+ * follow the slug. a mention inside prose or a nested bullet is not a target
+ * line, and an undecided `TBD` names no work unit. an unindented target line
  * that is not a list item names nothing, so it is reported rather than read.
  *
  * @module
@@ -18,21 +18,21 @@ import { parsePersonalInboxEntries, stripHtmlComments } from "../store/kinds/per
 import { targetNamedByLine } from "../store/kinds/entry-fields.js";
 import type { CrossWuEntry } from "./schema.js";
 
-/** One capture whose target line names the requested work unit. */
+/** one capture whose target line names the requested work unit */
 export interface InboxTargetEntry {
   readonly title: string;
   readonly section: Exclude<CrossWuEntry["section"], "Memories">;
-  /** Whether the capture carries `` _Hold:_ `true` ``. */
+  /** whether the capture carries `` _Hold:_ `true` `` */
   readonly held: boolean;
 }
 
-/** Selected captures in file order, plus every entry block or target line that could not be read. */
+/** selected captures in file order, plus every entry block or target line that could not be read */
 export interface InboxTargetListing {
   readonly entries: readonly InboxTargetEntry[];
   readonly diagnostics: readonly string[];
 }
 
-/** The top-level target lines in a block of inbox text that name `target`. */
+/** the top-level target lines in a block of inbox text that name `target` */
 function linesNamingTarget(text: string, target: string): string[] {
   const lines: string[] = [];
   for (const line of text.split("\n")) {
@@ -43,8 +43,8 @@ function linesNamingTarget(text: string, target: string): string[] {
 }
 
 /**
- * Target lines naming `target` that no readable entry accounts for: lines in an
- * unreadable entry, or outside the sections the entry parser reads.
+ * target lines naming `target` that no readable entry accounts for: lines in an
+ * unreadable entry, or outside the sections the entry parser reads
  */
 function strayTargetLines(content: string, target: string, readLines: readonly string[]): string[] {
   const unread = new Map<string, number>();
@@ -59,7 +59,7 @@ function strayTargetLines(content: string, target: string, readLines: readonly s
 }
 
 /**
- * Unindented lines that would name `target` as a list item but are not one, so no capture reads them. A comment
+ * unindented lines that would name `target` as a list item but are not one, so no capture reads them. a comment
  * left unclosed hides everything after it, as the store's entry parser reads it.
  */
 function unlistedTargetLines(content: string, target: string): string[] {
@@ -68,15 +68,15 @@ function unlistedTargetLines(content: string, target: string): string[] {
 }
 
 /**
- * Select the `USER-INBOX` captures whose target line names one work unit.
+ * select the `USER-INBOX` captures whose target line names one work unit.
  *
- * Callers that must prove no capture names the target treat a non-empty
+ * callers that must prove no capture names the target treat a non-empty
  * `diagnostics` as unproven: an unreadable entry, or a target line the entry
  * parser never reached, may be the capture that names it.
  *
- * @param content - Complete `USER-INBOX` content.
- * @param target - The work unit's slug.
- * @returns Matching captures in file order, plus unreadable-entry and stray-line diagnostics.
+ * @param content - complete `USER-INBOX` content
+ * @param target - the work unit's slug
+ * @returns matching captures in file order, plus unreadable-entry and stray-line diagnostics
  */
 export function listInboxEntriesNamingTarget(content: string, target: string): InboxTargetListing {
   const entries: InboxTargetEntry[] = [];

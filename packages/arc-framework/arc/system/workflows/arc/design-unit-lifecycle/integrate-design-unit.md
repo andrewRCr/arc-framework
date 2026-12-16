@@ -55,8 +55,8 @@ Dispatch only on the returned route. `not-applicable` continues ordinary singlet
 `deliveryStatusAction`; only a downstream explicit review action represents review work; do not resolve a singleton
 change request or enter delivery publication / position reconciliation. `review-fix-verification-required` invokes
 `arc delivery review-fix continue -` with only the repository and remote identities, then follows the resumable
-correction procedure in `deliver-stack.md`; do not enter verification of the whole design unit, frontline review, or
-singleton prepublication. `candidate-verification-required` leaves this workflow for Candidate verification closeout; it
+correction procedure in `deliver-stack.md`. Do not enter verification of the whole design unit or singleton
+prepublication. `candidate-verification-required` leaves this workflow for Candidate verification closeout; it
 synthesizes no attestation or review action. `correction-route-ambiguous` stops after rendering `recommendedActionText`.
 The seam has separated a design-unit branch carrying non-lifecycle content from an outstanding non-terminal member
 review, and it attributes that content to neither route. Obtain the Owner's selection between the two returned routes
@@ -155,14 +155,13 @@ must match the current Candidate and carries the ordered sources and exact oblig
   public status reducer for the design unit joins the current delivery bindings and durable review progress, selects the
   first outstanding retained member, observes that member's exact change request and checks, and returns a top-level
   `deliveryCursor`, the complete supporting conjunction, and the driver's next action. Only an exact
-  `review-hosted-request` result authorizes provider work. Do not invoke frontline review, generic prepublication,
-  private source selection, or a fallback at design-unit scope.
+  `review-hosted-request` result authorizes provider work. Do not invoke generic prepublication, private source
+  selection, or a fallback at design-unit scope.
 - For an ordinary singleton with a carried reservation, an exact open PR at the current head completes the
   `publication-pending / continue-publication` handoff. Resolve its `targetRef` and invoke
   `arc review status --target '{targetRef}'`. That status binds the reservation and durable pass progress to the
   open PR and returns the complete hosted request action; pass it unchanged to `arc review hosted request -` when
-  status selects `review-hosted-request`. Do not repeat settled frontline review or build a provider request from
-  pre-publication policy fields.
+  status selects `review-hosted-request`. Do not build a provider request from pre-publication policy fields.
 - `continue-pre-publication-review` remains the singleton continuation while a pre-publication action is still owed.
   Invoke `integrationBoundary.nextAction.command` and apply [code-review's successor decision][code-successor-decision]
   to its converged-fix-check continuation, including a hosted-first reservation before convergence verification or
@@ -255,11 +254,8 @@ before-fix settlement first, then pass `payload.correctionAction` unchanged. Aut
 `authoringAuthorization`; resume only through `resumeAction`. A missing, stale, or different locus stops before
 authoring.
 
-A Candidate-bound private-member fix instead returns `ready-to-fix / apply-fix` with `payload.authoring`. Author
-only at that exact active design-unit checkout, ref, and head; follow the Candidate response path in
-[`prepare-design-unit.md`](prepare-design-unit.md), and reconstruct the delivery suffix only after Candidate advance as
-the returned `deliverySuffixReconstruction` directs. A `ready-to-fix` response without `authoring` remains the
-ordinary singleton route and never substitutes for the delivery-owned controller.
+A `ready-to-fix / apply-fix` response is the ordinary singleton route and never substitutes for the delivery-owned
+controller.
 
 The action already carries the selected source, exact opened target, requested coverage, and any delivery-member
 vehicle. When `resolve-review-applicability` carries `terminusAction`, surface that exact Owner alternative first.

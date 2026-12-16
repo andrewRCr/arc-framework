@@ -1,4 +1,4 @@
-/** Read the current stored map without imposing finish or start admission rules. */
+/** read the current stored map without imposing finish or start admission rules */
 import type { Store } from "../store/contract.js";
 import type { StoreRecord } from "../store/read.js";
 import type { CutMap } from "./cut-map-schema.js";
@@ -12,10 +12,10 @@ import { readWorkUnit } from "../store/lifecycle-write.js";
 import { decodeCutMapContent, type StoredCutMap } from "../store/kinds/cut-map/index.js";
 import { decomposeStoreRefusal } from "./refusal.js";
 
-/** Current origin and stored authoring retained at their exact versions. */
+/** current origin and stored authoring retained at their exact versions */
 export interface DecomposeStoredCut { primary: StoreRecord; storedMap: StoreRecord; map: CutMap; storedCut: StoredCutMap }
 
-/** Select the origin by current or former slug and decode its current map, including conflicted content. */
+/** select the origin by current or former slug and decode its current map, including conflicted content */
 export async function acquireDecomposeStoredCut(store: Store, origin: string): Promise<DecomposeResult<DecomposeStoredCut>> {
   const primary = await readWorkUnit(store, origin);
   if (primary.status === "refused") return primary.refusal.code === "not-found"

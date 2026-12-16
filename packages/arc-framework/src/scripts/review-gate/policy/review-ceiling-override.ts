@@ -30,6 +30,13 @@ export const ReviewCeilingOverrideSchema = z.strictObject({
 }).superRefine(validateCeilingReference).readonly();
 export type ReviewCeilingOverride = z.infer<typeof ReviewCeilingOverrideSchema>;
 
+/** Ceiling authority returned in a standard-lane policy result. */
+export const StandardReviewCeilingOverrideSchema = z.strictObject({
+  target: ReviewPolicyTargetSchema,
+  ...CeilingJudgmentShape,
+  lane: z.literal("standard"),
+}).superRefine(validateCeilingReference).readonly();
+
 /** Remove a finished pass's ceiling authority when composing a fresh successor, preserving unspent grants. */
 export function omitSpentReviewCeilingOverride<Request extends {
   completedPasses: number; ceilingOverride?: { nextPass: number };

@@ -4,6 +4,8 @@ import { join } from "node:path";
 import { afterEach, expect, it, onTestFinished, vi } from "vitest";
 import { createReviewRepositoryHarness } from "../helpers/store/review-differential.js";
 import { recordReferences } from "../../src/lib/store/identity.js";
+import { recordKey } from "../helpers/store/model.js";
+import { canonicalize } from "../../src/lib/kernel/index.js";
 import { createUserIOContext } from "../../src/lib/io-context.js";
 import { AttestCommandInputSchema, attestCandidateWithReviewBoundary } from "../../src/handlers/lifecycle-delivery-review.js";
 import { collectCandidateSubjectTarget } from "../helpers/candidate-subject.js";
@@ -13,6 +15,17 @@ import { lifecycleSuccess } from "../helpers/store/lifecycle-harness.js";
 import { recordPut } from "../../src/lib/store/lifecycle-write.js";
 import { resolveChangeRequest } from "../../src/scripts/review-gate/change-request.js";
 import { createGhChangeRequestResolutionPort } from "../../src/scripts/review-gate/hosts/github/change-request.js";
+import { resolveWorkUnitSpecExportPath } from "../../src/lib/layout/index.js";
+import { FrontlineReviewWorkError } from "../../src/lib/store/kinds/review/stored-frontline.js";
+import { assertAttestableBoundary } from "../../src/lib/store/attest-publication.js";
+import { prepareSubmissionBoundaryPut, readSubmissionBoundaryVersioned } from
+  "../../src/lib/store/kinds/review/integration-boundary/access.js";
+import { parseIntegrationBoundaryLocus, createRunConvergenceVerificationAction } from
+  "../../src/scripts/review-gate/policy/integration-boundary-locus.js";
+import { IntegrationBoundaryLocusV2Schema } from "../../src/scripts/review-gate/policy/integration-boundary-locus-v2.js";
+import { frontlinePolicyBoundaryV1, frontlineResolverBoundaryV1, frontlineResolverBoundaryV2, frontlineRespondBoundaryV1,
+  frontlineRespondBoundaryV2 } from
+  "../fixtures/stored-frontline/boundaries-and-replay.js";
 
 afterEach(() => { vi.restoreAllMocks(); process.exitCode = 0; });
 
@@ -51,6 +64,95 @@ async function fixture(options: { complete?: boolean; tracking?: "none" | "specs
     return json ? JSON.parse(chunks.join("")) as unknown : chunks.join("");
   } };
 }
+
+type SavedFrontlineBoundary = typeof frontlineResolverBoundaryV1 | typeof frontlineResolverBoundaryV2
+  | typeof frontlineRespondBoundaryV1 | typeof frontlineRespondBoundaryV2;
+type SavedActionLocation = "direct action" | "post-attest continuation" | "convergence action";
+
+async function attestWithSavedAction(saved: SavedFrontlineBoundary, location: SavedActionLocation, superseded = false) {
+  const h = await fixture(), store = h.reference.store, { owner } = h.primary.reference;
+  const first = AttestResultSchema.parse(await h.attest());
+  if (first.status !== "attested") throw new Error("Expected an attested Candidate");
+  const stored = await readSubmissionBoundaryVersioned(h.cwd, "example", { store, owner });
+  const { schemaVersion, nextAction } = saved.expected;
+  const postAttestContinuation = {
+    reviewedHead: (await h.exec("git", ["rev-parse", "HEAD"], { cwd: h.cwd })).stdout.trim(), nextAction,
+    ...(schemaVersion === 1 ? { projectionDisposition: "keep-staged-until-publication" as const } : {}),
+  };
+  const boundary = {
+    ...saved.expected,
+    ...(superseded ? {} : { candidateId: first.locus.candidateId, candidateSubjectDigest: first.locus.candidateSubjectDigest }),
+    ...(location === "post-attest continuation" ? { locus: "candidate-review-pending", nextAction: {
+      kind: "continue-pre-publication-review", command: "arc review pre-publication example", interactionText: "Resume review.",
+    }, postAttestContinuation } : {}),
+    ...(location === "convergence action" ? { locus: "candidate-convergence-verification-pending",
+      nextAction: createRunConvergenceVerificationAction("example", "full", postAttestContinuation, schemaVersion) } : {}),
+  };
+  const parsed = schemaVersion === 1 ? parseIntegrationBoundaryLocus(boundary) : IntegrationBoundaryLocusV2Schema.parse(boundary);
+  if (schemaVersion === 1) {
+    // A retained version-one boundary predates the store's current write rules.
+    const record = store.state.records.get(recordKey(recordReferences["review/integration-boundary"](owner)));
+    if (record === undefined) throw new Error("Missing boundary record");
+    record.content = canonicalize(parsed);
+  } else {
+    lifecycleSuccess(await store.write({ ...prepareSubmissionBoundaryPut(parsed, stored.version, owner),
+      provenance: { verb: "seed-boundary", lifecycleAction: "edit" } }));
+  }
+  const path = resolveWorkUnitSpecExportPath("example");
+  await h.exec("git", ["restore", "--staged", "--", path], { cwd: h.cwd });
+  await writeFile(join(h.cwd, path), "# Local review copy\n");
+  return { ...h, store, path, readBoundary: () => readSubmissionBoundaryVersioned(h.cwd, "example", { store, owner }) };
+}
+
+const savedFrontlineBoundaries = [
+  ["resolver v1", frontlineResolverBoundaryV1], ["resolver v2", frontlineResolverBoundaryV2],
+  ["response v1", frontlineRespondBoundaryV1], ["response v2", frontlineRespondBoundaryV2],
+] as const;
+const savedActionLocations = ["direct action", "post-attest continuation", "convergence action"] as const;
+
+it.each(savedActionLocations.flatMap(location => savedFrontlineBoundaries.map(([name, saved]) =>
+  [location, name, saved] as const)))("refuses a carried %s with a saved frontline %s before writing or staging",
+  async (location, _name, saved) => {
+    const h = await attestWithSavedAction(saved, location);
+    const before = await h.store.version();
+    const result = await h.attest();
+    const error = new FrontlineReviewWorkError("unit");
+    expect.soft(result).toMatchObject({ status: "rejected", reason: error.message,
+      remedy: { invariant: error.message, text: error.remedy.text } });
+    expect.soft(process.exitCode).toBe(1);
+    expect.soft(await h.store.version()).toEqual(before);
+    expect.soft(await readFile(join(h.cwd, h.path), "utf8")).toBe("# Local review copy\n");
+    expect((await h.exec("git", ["diff", "--cached", "--name-only"], { cwd: h.cwd })).stdout).toBe("");
+  }, 30_000);
+
+// A version-one boundary whose saved policy still owes the frontline lane an approval; its action is the plain resume.
+const owingFrontlinePolicyV1 = { expected: { ...frontlinePolicyBoundaryV1.expected, policy: {
+  schemaVersion: 1, mode: "review-resolve", diagnostics: [], state: "approval-required", nextAction: "obtain-ceiling-override",
+  payload: { lane: "frontline", scope: "whole-target", consumedPass: false, attemptedSources: [], consequence: {
+    target: { repository: "owner/repo", pullRequest: null, headSha: "c".repeat(40) }, lane: "frontline",
+    exhaustedPassCount: 1, nextPass: 2 } } } } } as unknown as SavedFrontlineBoundary;
+
+it("refuses a carried version-one policy that still owes the frontline lane before writing or staging", async () => {
+  const h = await attestWithSavedAction(owingFrontlinePolicyV1, "direct action");
+  const before = await h.store.version();
+  const error = new FrontlineReviewWorkError("unit");
+  expect.soft(await h.attest()).toMatchObject({ status: "rejected", reason: error.message,
+    remedy: { invariant: error.message, text: error.remedy.text } });
+  expect.soft(await h.store.version()).toEqual(before);
+  expect.soft(await readFile(join(h.cwd, h.path), "utf8")).toBe("# Local review copy\n");
+  expect((await h.exec("git", ["diff", "--cached", "--name-only"], { cwd: h.cwd })).stdout).toBe("");
+}, 30_000);
+
+it("passes a carried version-one policy whose frontline lane was skipped", () => {
+  const skipped = parseIntegrationBoundaryLocus(frontlinePolicyBoundaryV1.expected);
+  expect(() => assertAttestableBoundary(skipped)).not.toThrow();
+});
+
+it.each(savedFrontlineBoundaries)("attests when the saved frontline %s belongs to a superseded boundary", async (_name, saved) => {
+  const h = await attestWithSavedAction(saved, "direct action", true);
+  expect(await h.attest()).toMatchObject({ status: "unchanged", designExport: { path: h.path, overwritten: true } });
+  expect((await h.readBoundary()).boundary).toMatchObject({ locus: "candidate-review-pending", nextAction: { kind: "run-self-review" } });
+}, 30_000);
 
 it.each([true, false])("reports replacement of a differing review copy on initial and unchanged attestation, json=%s", async json => {
   const h = await fixture(), path = ".arc/specs/example/spec-example.md";

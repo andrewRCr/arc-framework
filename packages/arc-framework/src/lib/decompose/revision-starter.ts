@@ -1,4 +1,4 @@
-/** Read-only re-binding of a stored cut's authoring to fresh source and edge facts. */
+/** read-only re-binding of a stored cut's authoring to fresh source and edge facts */
 import type { DecomposeContext } from "./context.js";
 import type { DecomposeResult } from "./refusal.js";
 import type { CutMap } from "./cut-map-schema.js";
@@ -13,7 +13,7 @@ import type { Store } from "../store/contract.js";
 import { decodeCutMapContent } from "../store/kinds/cut-map/index.js";
 import { renderV3DecomposeArgv } from "../work-unit/decompose-command-renderer.js";
 
-/** Emit canonical JSON containing carried authoring or its first reauthoring boundary. */
+/** emit canonical JSON containing carried authoring or its first reauthoring boundary */
 export async function runStoreDecomposeRevisionStarter(ctx: DecomposeContext, origin: string): Promise<DecomposeResult<string>> {
   const store = decomposeReadCache(ctx.executor.store);
   const acquired = await acquireDecomposeRevision({ ...ctx, executor: { ...ctx.executor, store } }, origin);

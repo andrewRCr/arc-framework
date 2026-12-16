@@ -2,17 +2,18 @@
 import { expect, it } from "vitest";
 import { projectFixedFindingPointers } from "../../../../../src/scripts/review-gate/core/fixed-finding-pointers.js";
 import { createLocalDeltaFixture } from "../../../../fixtures/local-review-delta.js";
-import { createFrontlineFixture } from "../../../../fixtures/frontline-review.js";
+import { findingsHostedResult } from "../../../../fixtures/review-response-proof.js";
 import { approvedRecord } from "../../../../fixtures/review-response-proof.js";
 
-it("selects only verified fixes from both lanes and exposes only their loci", async () => {
+it("selects only verified fixes from local and hosted reviews and exposes only their loci", async () => {
   const local = await createLocalDeltaFixture("Light");
   const prepared = await local.moveHead(); await local.conclude(prepared, "findings");
   const standard = await local.resultReader.readResult(prepared.operationId);
-  const frontline = createFrontlineFixture(prepared.target, { lineage: prepared.lineage, findings:
-    ["fixed", "legacy", "deferred", "rejected", "unsupported"].map((id, index) => ({ findingId: id,
-      sourceOrdinal: index + 1, severity: "major", locus: `src/${id}.ts:3`, evidenceUrlOrId: `source://${id}` })) });
-  const producer = await frontline.reader.readResult(frontline.run.operationId);
+  const hosted = findingsHostedResult(["major", "major", "major", "major", "major"]);
+  const ids = ["fixed", "legacy", "deferred", "rejected", "unsupported"];
+  const producer = { ...hosted, findings: hosted.findings.map((finding, index) => ({
+    ...finding, locus: `src/${ids[index]}.ts:3`,
+  })) };
   const records = [approvedRecord(standard, [{ sourceVerification: "verified", verifiedSeverity: "major", disposition: "fix" }]),
     approvedRecord(producer, [
       { sourceVerification: "verified", verifiedSeverity: "major", disposition: "fix", title: "Missing authorization check" },

@@ -1,4 +1,4 @@
-/** Git and filesystem selection boundaries for repository Markdown operations. */
+/** Git and filesystem selection boundaries for repository Markdown operations */
 
 import { basename, isAbsolute, join, relative, sep } from "node:path";
 
@@ -11,12 +11,12 @@ import { SlugSchema } from "../kernel/index.js";
 import { resolveArcPath } from "../layout/index.js";
 import { isMarkdownPathExcluded, validateMarkdownPath } from "./authority.js";
 
-/** The personal inbox's laid file name, which the selection excludes. */
+/** the personal inbox's laid file name, which the selection excludes */
 const PERSONAL_INBOX_FILE = basename(resolveArcPath({
   kind: "inbox", scope: { kind: "identity", identity: SlugSchema.parse("person") },
 }));
 
-/** Canonical repository Markdown selection mirrored by the root markdownlint config. */
+/** canonical repository Markdown selection mirrored by the root markdownlint config */
 export const MARKDOWN_SELECTION = {
   gitignore: false,
   globs: ["**/*.md"],
@@ -39,42 +39,42 @@ interface MarkdownPathStat {
   isSymbolicLink(): boolean;
 }
 
-/** Structural config validation result for one markdownlint config. */
+/** structural config validation result for one markdownlint config */
 export interface MarkdownSelectionValidationResult {
   readonly valid: boolean;
   readonly errors: readonly string[];
 }
 
-/** I/O boundaries for validating an explicit Markdown selection before content access. */
+/** I/O boundaries for validating an explicit Markdown selection before content access */
 export interface ValidateExplicitMarkdownPathsOptions {
   readonly root: string;
   readonly paths: readonly string[];
-  /** Only lint reads may follow a final symlink; migration reads require regular-file Git blobs. */
+  /** only lint reads may follow a final symlink; migration reads require regular-file Git blobs */
   readonly operation: "mutate" | "worktree-read" | "lint-read";
   /**
-   * Literal formatting inputs bypass Git selection but keep physical and authority checks.
-   * Only the invocation checkout's contained Git directories are excluded; embedded repositories stay eligible.
+   * literal formatting inputs bypass Git selection but keep physical and authority checks.
+   * only the invocation checkout's contained Git directories are excluded; embedded repositories stay eligible.
    */
   readonly allowIgnoredPaths?: ReadonlySet<string>;
-  /** Optional invocation-owned reader for repeated validations with allowIgnoredPaths. */
+  /** optional invocation-owned reader for repeated validations with allowIgnoredPaths */
   readonly readGitDirectories?: () => Promise<readonly string[]>;
   readonly exec: GitExec;
   readonly lstat: (path: string) => Promise<MarkdownPathStat>;
   readonly realpath: (path: string) => Promise<string>;
 }
 
-/** Pending repository-relative write targets and the boundaries needed to validate them. */
+/** pending repository-relative write targets and the boundaries needed to validate them */
 export interface ValidatePendingMarkdownPathsOptions
   extends Pick<ValidateExplicitMarkdownPathsOptions, "root" | "exec" | "lstat" | "realpath"> {
   readonly paths: readonly ManagedPath[];
 }
 
 /**
- * Inputs for selecting the complete Markdown corpus from one Git view.
+ * inputs for selecting the complete Markdown corpus from one Git view
  *
- * - `index` — blobs present in the index (staged corpus; pre-commit certification).
+ * - `index` — blobs present in the index (staged corpus; pre-commit certification)
  * - `worktree` — index paths plus untracked non-ignored worktree files, so mid-edit
- *   composition sees new Markdown that has not been staged yet.
+ *   composition sees new Markdown that has not been staged yet
  */
 export interface EnumerateTrackedMarkdownPathsOptions {
   readonly root: string;
@@ -82,7 +82,7 @@ export interface EnumerateTrackedMarkdownPathsOptions {
   readonly source: "worktree" | "index";
 }
 
-/** Dependencies for resolving the repository that owns a Markdown operation. */
+/** dependencies for resolving the repository that owns a Markdown operation */
 export interface MarkdownRepositoryRootOptions {
   readonly cwd: string;
   readonly exec: GitExec;
@@ -100,11 +100,11 @@ function arraysEqual(left: unknown, right: readonly string[]): boolean {
 }
 
 /**
- * Validate root selection equality or prohibit selection options in a nested config.
+ * validate root selection equality or prohibit selection options in a nested config
  *
- * @param candidate - Parsed markdownlint configuration
- * @param options - Whether this is the required repository-root configuration
- * @returns All structural selection errors
+ * @param candidate - parsed markdownlint configuration
+ * @param options - whether this is the required repository-root configuration
+ * @returns all structural selection errors
  */
 export function validateMarkdownSelectionConfig(
   candidate: unknown,
@@ -183,7 +183,7 @@ async function assertPendingMarkdownPathNotIgnored(
   });
 }
 
-/** Resolve the physical Git administration directories contained in the checkout. */
+/** resolve the physical Git administration directories contained in the checkout */
 export async function resolveMarkdownGitDirectories(
   options: Pick<ValidateExplicitMarkdownPathsOptions, "root" | "exec" | "realpath">,
 ): Promise<readonly string[]> {
@@ -209,10 +209,10 @@ function assertOutsideGitDirectories(directories: readonly string[], physical: s
 }
 
 /**
- * Validate explicit Markdown worktree paths and physical containment before any content loader runs.
+ * validate explicit Markdown worktree paths and physical containment before any content loader runs
  *
- * @param options - Repository root, candidate paths, operation policy, and injected boundaries
- * @returns Canonical repository-relative paths in caller order
+ * @param options - repository root, candidate paths, operation policy, and injected boundaries
+ * @returns canonical repository-relative paths in caller order
  */
 export async function validateExplicitMarkdownPaths(
   options: ValidateExplicitMarkdownPathsOptions,
@@ -277,7 +277,7 @@ async function nearestExistingMarkdownPath(
     } catch (error) {
       const code = (error as NodeJS.ErrnoException | undefined)?.code;
       if (finalStat !== undefined && !finalStat.isDirectory() && (code === "ENOENT" || code === "ENOTDIR")) {
-        // Windows reports a path below a file as absent rather than ENOTDIR.
+        // Windows reports a path below a file as absent rather than ENOTDIR
         const blocker = walked.join("/");
         throw new UserFacingError({
           code: "markdown.not-directory",
@@ -310,7 +310,7 @@ async function nearestExistingMarkdownPath(
   return native;
 }
 
-/** Validate the nearest existing ancestor and Git ignore status of each pending write. */
+/** validate the nearest existing ancestor and Git ignore status of each pending write */
 export async function validatePendingMarkdownPaths(
   options: ValidatePendingMarkdownPathsOptions,
 ): Promise<void> {
@@ -356,14 +356,14 @@ async function assertRegularFileTarget(
 }
 
 /**
- * Enumerate the canonical Markdown scope without consulting worktree glob walkers.
+ * enumerate the canonical Markdown scope without consulting worktree glob walkers.
  *
- * Worktree view includes untracked non-ignored files (`--others --exclude-standard`) so
+ * worktree view includes untracked non-ignored files (`--others --exclude-standard`) so
  * `lint:md` composition cannot false-green over new Markdown that only exists on disk.
- * Index view stays index-only for staged certification. Shared ignore policy still applies
+ * index view stays index-only for staged certification. shared ignore policy still applies
  * via {@link isMarkdownPathExcluded}.
  *
- * @param options - Repository root, Git boundary, and selected Git view
+ * @param options - repository root, Git boundary, and selected Git view
  * @returns NUL-safely decoded repository-relative paths in Git order
  */
 export async function enumerateTrackedMarkdownPaths(
@@ -394,10 +394,10 @@ export async function enumerateTrackedMarkdownPaths(
 }
 
 /**
- * Resolve and canonicalize the repository root through Git.
+ * resolve and canonicalize the repository root through Git
  *
- * @param options - Injected execution and filesystem boundaries
- * @returns Canonical native path to the Git top level
+ * @param options - injected execution and filesystem boundaries
+ * @returns canonical native path to the Git top level
  */
 export async function resolveMarkdownRepositoryRoot(
   options: MarkdownRepositoryRootOptions,

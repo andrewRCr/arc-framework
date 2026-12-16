@@ -70,7 +70,7 @@ import {
   readCandidateInheritedLaneProgress,
 } from "../lane-progress.js";
 import {
-  DeliveryLocalReviewAdmissionSchema,
+  StandardDeliveryLocalReviewAdmissionSchema,
   type DeliveryLocalReviewAdmission,
 } from "../policy/delivery-local-review-admission.js";
 import type { ReviewScopeMode } from "../core/review-primitives.js";
@@ -102,7 +102,7 @@ export const LocalPrepareRequestSchema = z.strictObject({
   /** Exact head of the delivery member to review; absent reviews the work-unit branch. */
   memberHeadObjectId: GitObjectIdSchema.optional(),
   /** Exact standard-lane admission returned by delivery-member status. */
-  deliveryAdmission: DeliveryLocalReviewAdmissionSchema.optional(),
+  deliveryAdmission: StandardDeliveryLocalReviewAdmissionSchema.optional(),
   /** Caller-held bounded judgment for a non-delivery standard-lane admission. */
   policyJudgment: ReviewLaneJudgmentSchema.optional(),
   /** Exact source-neutral coverage selected for a non-delivery local operation. */
@@ -139,7 +139,10 @@ export const LocalPrepareRequestSchema = z.strictObject({
     });
   }
 });
-export type LocalPrepareRequest = z.infer<typeof LocalPrepareRequestSchema>;
+/** Pending preparation can replay the delivery admission read from operation state. */
+export type LocalPrepareRequest = Omit<z.infer<typeof LocalPrepareRequestSchema>, "deliveryAdmission"> & {
+  deliveryAdmission?: DeliveryLocalReviewAdmission;
+};
 
 type AssuranceComposition =
   | {
@@ -922,7 +925,7 @@ export async function prepareLocalReview(
   requestInput: unknown,
   dependencies: LocalPrepareDependencies,
 ): Promise<z.infer<typeof LocalPrepareEnvelopeSchema>> {
-  let request = LocalPrepareRequestSchema.parse(requestInput);
+  let request: LocalPrepareRequest = LocalPrepareRequestSchema.parse(requestInput);
   requireNativeReviewDecisionReferences(() => dependencies.operationStore.stateOffBranch === true, request.policyJudgment, request.deliveryAdmission);
   request = await dependencies.resolvePassJudgments?.(request) ?? request;
   const stableReplay = await retryLaneOwnerConflicts(() => resolveStablePendingLocalReplay(

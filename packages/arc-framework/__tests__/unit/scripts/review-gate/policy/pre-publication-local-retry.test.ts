@@ -22,7 +22,7 @@ function compositionDependencies(fixture: Awaited<ReturnType<typeof createLocalC
     }),
     readAssurance: async () => ({
       status: "resolved", assurance: { workContext: "work-unit", workClass: "Heavy" },
-      activity: { selfReview: true, frontlineReview: true },
+      activity: { selfReview: true },
     }),
     resolveTarget: async () => ({
       status: "resolved", target: { repository: "owner/repository", pullRequest: null, headSha: target.headSha },
@@ -55,7 +55,7 @@ describe("pre-publication local continuation", () => {
         changeSetState: "known", contentKind: "code-bearing", reviewRisk: "routine",
         changeDeterminacy: "ordinary", ownership: "self", surfaceAuthority: "ordinary",
       },
-      lanes: { frontline: { invocation: { mode: "skip" as const } } },
+      lanes: {},
     };
     expect(await composePrePublicationReviewRequest(input, compositionDependencies(fixture))).toMatchObject({
       status: "refused", pendingReview: { lane: "standard", operationId: continuation.operationId },
@@ -74,7 +74,7 @@ describe("pre-publication local continuation", () => {
         changeSetState: "known", contentKind: "code-bearing", reviewRisk: "routine",
         changeDeterminacy: "ordinary", ownership: "self", surfaceAuthority: "ordinary",
       },
-      lanes: { frontline: { invocation: { mode: "skip" } }, standard: { scopeMode: "chunked" } },
+      lanes: { standard: { scopeMode: "chunked" } },
     }, compositionDependencies(fixture));
     expect(composition.status).toBe("composed");
     if (composition.status !== "composed") throw new Error(composition.reason);

@@ -38,7 +38,7 @@ async function fixture(sources = "[delegated-agent]", project = true) {
   await git("config", "arc.identity", "andrew");
   await mkdir(join(cwd, ".arc/system"), { recursive: true });
   await writeFile(join(cwd, ".arc/system/arc-config.yml"),
-    `branch.base: main\nreview.frontline_sources: [coderabbit-cli]\nreview.standard_sources: ${sources}\nreview.standard_max_passes: 3\n`);
+    `branch.base: main\nreview.standard_sources: ${sources}\nreview.standard_max_passes: 3\n`);
   await writeFile(join(cwd, ".gitignore"), ".arc/system/.internal/\n.arc/user/\n");
   await git("add", ".");
   await git("commit", "-m", "Configure policy context");
@@ -59,19 +59,19 @@ async function fixture(sources = "[delegated-agent]", project = true) {
   return { ...h, cwd, exec, git, headSha, run };
 }
 
-it.each(["frontline", "exempt", "source-free"] as const)("resolves an ownerless native %s request through the actual policy handler", async kind => {
+it.each(["exempt", "source-free"] as const)("resolves an ownerless native %s request through the actual policy handler", async kind => {
   const h = await fixture(kind === "source-free" ? "[]" : "[delegated-agent]");
   const required = projectStandardReviewObligation(resolveReviewRouting({}).decision);
   const standardReview = kind === "exempt" ? {
     ...required, obligation: "exempt", retrigger: "none", reasons: ["auto-eligible-planning"],
   } : required;
-  const request = { schemaVersion: 1, lane: kind === "frontline" ? "frontline" : "standard", frontlineActive: true,
+  const request = { schemaVersion: 1, lane: "standard", frontlineActive: true,
     target: { repository: "owner/repo", pullRequest: null, headSha: h.headSha }, standardReview, completedPasses: 0, attempts: [] };
   const expected = await h.run(request, false);
   expect(expected.exits, JSON.stringify(expected.value)).toEqual([]);
   const actual = await h.run(request);
   expect(actual).toEqual(expected);
-  expect(actual.value).toMatchObject({ state: kind === "frontline" ? "ready" : "no-op" });
+  expect(actual.value).toMatchObject({ state: "no-op" });
 }, 30_000);
 
 async function producedContext(h: Awaited<ReturnType<typeof fixture>>, kind: "runnable-standard" | "terminal-standard" | "terminal-frontline") {
@@ -128,7 +128,7 @@ it.each(["ceiling", "additional"] as const)("records and relays a native %s gran
   expect(await decisions.read(key)).toEqual(record);
 }, 30_000);
 
-it.each(["runnable-standard", "terminal-standard", "terminal-frontline"] as const)(
+it.each(["runnable-standard", "terminal-standard"] as const)(
   "refuses ownerless %s evidence and resolves after the owning branch is restored", async kind => {
     const h = await fixture(), produced = await producedContext(h, kind);
     const version = lifecycleSuccess(await h.reference.store.version());
@@ -146,15 +146,26 @@ it.each(["runnable-standard", "terminal-standard", "terminal-frontline"] as cons
     if (produced.stored !== null) expect(await produced.outcomes.read(produced.outcome.attemptId)).toEqual(produced.stored);
   }, 30_000);
 
+it("refuses a stored frontline request submitted from either checkout", async () => {
+  const h = await fixture(), produced = await producedContext(h, "terminal-frontline");
+  const version = lifecycleSuccess(await h.reference.store.version());
+  const refusal = { exits: [1], value: { error: { code: "invalid-input", message: expect.stringMatching(/lane[\s\S]*standard/iu) } } };
+  expect(await h.run(produced.request)).toMatchObject(refusal);
+  await h.git("switch", "-c", "topic/owner");
+  expect(await h.run(produced.request)).toMatchObject(refusal);
+  expect(lifecycleSuccess(await h.reference.store.version())).toBe(version);
+  expect(await produced.outcomes.read(produced.outcome.attemptId)).toEqual(produced.stored);
+}, 30_000);
+
 it("retains the project-identity remedy for fact-free policy and resolves after repair", async () => {
-  const h = await fixture("[delegated-agent]", false);
-  const request = { schemaVersion: 1, lane: "frontline", frontlineActive: true,
+  const h = await fixture("[]", false);
+  const request = { schemaVersion: 1, lane: "standard", frontlineActive: true,
     target: { repository: "owner/repo", pullRequest: null, headSha: h.headSha },
     standardReview: projectStandardReviewObligation(resolveReviewRouting({}).decision), completedPasses: 0, attempts: [] };
   expect(await h.run(request)).toMatchObject({ exits: [1], value: { error: { code: "project-identity-unavailable" },
     remedy: { argv: ["arc", "review", "resolve", "-"], stdin: request } } });
   await h.reference.seedProject(projectId);
-  expect(await h.run(request)).toMatchObject({ exits: [], value: { state: "ready" } });
+  expect(await h.run(request)).toMatchObject({ exits: [], value: { state: "no-op" } });
 }, 30_000);
 
 it("retains an already selected generation when its slug is reused beside an unlinked checkout", async () => {

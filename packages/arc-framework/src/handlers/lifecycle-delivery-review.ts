@@ -1,12 +1,13 @@
 /** Candidate attestation, publication review boundaries, and delivery withdrawal checks. */
 
+import type { ReviewIntegrationBoundary } from "../lib/store/kinds/review/integration-boundary/schema.js";
 import * as p from "../lib/terminal.js";
 import { z } from "zod";
 import { declareCliOptionSite, type CommandInputDeclaration } from "../lib/command-input/declaration.js";
 import { formatValue, parseMetaRecord, setMetaBulletFields, setMetaCandidate } from "../lib/active/meta-reader.js";
 import { checkCurrentWorkflowConsistency } from "../lib/active/current-workflow-consistency.js";
 import { checkAdvancingPause } from "../lib/store/lifecycle-pause.js";
-import { writeStoredAttestation, type StoredAttestationInput } from "../lib/store/attest-publication.js";
+import { assertAttestableBoundary, writeStoredAttestation, type StoredAttestationInput } from "../lib/store/attest-publication.js";
 import type { StoreRecord } from "../lib/store/read.js";
 import type { RecordObservation } from "../lib/store/write.js";
 import { isOffBranchStoreRefusal, StoreRefusalError } from "../lib/store/refusal-error.js";
@@ -65,13 +66,13 @@ import {
   projectCorrectiveDeliveryStatusBoundary,
   recoverAttestedOwnerTerminusBoundary,
   recoverAttestedSingletonPublicationBoundary,
-  type PublishedIntegrationBoundaryLocus,
 } from "../scripts/review-gate/policy/integration-boundary-locus.js";
 import { attestArgv, attestNewRootArgv, spineRemedy } from "../scripts/integration/spine-refusal.js";
 import { SlugSchema, validateManagedPath } from "../lib/kernel/index.js";
 import { type InteractionContext } from "../lib/command-input/interaction-context.js";
 import { ProjectIdentityError } from "../lib/store/project-identity.js";
 import { isNativeTypedRefusal, nativeRefusalReport, rethrowNativeRefusal } from "../lib/store/native-refusal.js";
+import { FrontlineReviewWorkError } from "../lib/store/kinds/review/stored-frontline.js";
 import { resolveNamedReviewWorkUnitInvocation } from "../scripts/review-gate/runtime/review-work-unit.js";
 import type { CommandInputRegistration } from "../lib/command-input/registry.js";
 import type { PublishOptions } from "./lifecycle.js";
@@ -163,10 +164,10 @@ export interface AttestOptions {
 
 /** Attest the current verified work-unit subject without changing lifecycle State. */
 function convergenceResumeAfterAttest(
-  existingBoundary: PublishedIntegrationBoundaryLocus | null,
+  existingBoundary: ReviewIntegrationBoundary | null,
   publication: Parameters<AttestContext["publish"]>[0],
   boundaryMatches: boolean,
-): PublishedIntegrationBoundaryLocus | null {
+): ReviewIntegrationBoundary | null {
   if (existingBoundary === null || !boundaryMatches
     || existingBoundary.locus !== "candidate-convergence-verification-pending") return null;
   const subject = {
@@ -228,13 +229,24 @@ export async function handleAttest(
 /** Execute attestation using the command's resolved checkout, identity, and operational Store. */
 export async function attestCandidateWithReviewBoundary(base: VerbBase,
   input: z.infer<typeof AttestCommandInputSchema>): Promise<void> {
-  await refusingStoreFailures(input.json === true, () => attestCandidate(base, input));
+  const retry = input.newRoot === true ? attestNewRootArgv(input.name) : attestArgv(input.name);
+  await refusingStoreFailures(input.json === true, () => attestCandidate(base, input), retry);
 }
 
-/** Render a native store, project-identity, or owner refusal raised by any of a verb's reads or writes. */
-async function refusingStoreFailures(json: boolean, run: () => Promise<void>): Promise<void> {
+/**
+ * Render a native store, project-identity, or owner refusal raised by any of a verb's reads or writes, and leftover
+ * frontline work with its shared remedy and the verb's own retry.
+ */
+async function refusingStoreFailures(json: boolean, run: () => Promise<void>, retry: readonly string[]): Promise<void> {
   try { await run(); }
-  catch (error) { if (!isNativeTypedRefusal(error) || !refuseAttestationStateFailure(error, json)) throw error; }
+  catch (error) {
+    if (error instanceof FrontlineReviewWorkError) {
+      await error.completeVehicle();
+      refuseWithRemedy(error.message, { invariant: error.message, text: error.remedy.text, argv: [...retry] }, json);
+      return;
+    }
+    if (!isNativeTypedRefusal(error) || !refuseAttestationStateFailure(error, json)) throw error;
+  }
 }
 
 async function attestCandidate(base: VerbBase, input: z.infer<typeof AttestCommandInputSchema>): Promise<void> {
@@ -351,31 +363,28 @@ async function attestCandidate(base: VerbBase, input: z.infer<typeof AttestComma
         const { publisher, family } = createReviewCompositionContext({ ...reviewInvocation, cwd: base.cwd, exec: base.io.exec });
         const store = family.ports.inFlight;
         const repositoryId = await resolveRepositoryIdentity(publisher, undefined, reviewInvocation);
-        for (const lane of ["frontline", "standard"] as const) {
-          const owner = await readLaneProgressOwner(store, {
-            lane, repositoryId, headSha: subject.target.revision,
-            lineage: { kind: "candidate", candidateId },
+        const lane = "standard";
+        const owner = await readLaneProgressOwner(store, {
+          lane, repositoryId, headSha: subject.target.revision,
+          lineage: { kind: "candidate", candidateId },
+        });
+        if (owner === null) return null;
+        const live = livePredecessorReviewAttempt(owner);
+        if (live === null) return null;
+        let recordRevision: string;
+        try {
+          recordRevision = await readRepositoryCandidateRecordRevision({
+            ...reviewInvocation, cwd: base.cwd, workUnit: input.name, candidateId,
+            reviewHeadSha: live.reviewHeadSha, exec: base.io.exec,
           });
-          if (owner === null) continue;
-          const live = livePredecessorReviewAttempt(owner);
-          if (live !== null) {
-            let recordRevision: string;
-            try {
-              recordRevision = await readRepositoryCandidateRecordRevision({
-                ...reviewInvocation, cwd: base.cwd, workUnit: input.name, candidateId,
-                reviewHeadSha: live.reviewHeadSha, exec: base.io.exec,
-              });
-            } catch (error) {
-              // A native store's refusal carries its own remedy, not the local Git history one below.
-              rethrowNativeRefusal(error);
-              throw new CandidateReviewRecoveryRefusal(
-                error instanceof Error ? error.message : String(error),
-              );
-            }
-            return { lane, ...live, recordRevision };
-          }
+        } catch (error) {
+          // Pass a native store refusal through with its own remedy.
+          rethrowNativeRefusal(error);
+          throw new CandidateReviewRecoveryRefusal(
+            error instanceof Error ? error.message : String(error),
+          );
         }
-        return null;
+        return { lane, ...live, recordRevision };
       },
       publish: async (publication) => {
         let deliveryLocus: ReturnType<typeof projectCorrectiveDeliveryStatusBoundary> | null = null;
@@ -404,16 +413,6 @@ async function attestCandidate(base: VerbBase, input: z.infer<typeof AttestComma
             );
           }
         }
-        designExport.result = await exportWorkUnitSpec({ cwd: base.cwd, workUnit: publication.name, store: executor.store,
-          owner: reviewInvocation.workItem, exec: base.io.exec, trackDesignDocs: settings["storage.track_design_docs"],
-          stageMatching: true });
-        const recordPath = boundarySchemaVersion === 2 ? null : await writeCandidateRecord(
-          base.cwd,
-          publication.name,
-          publication.record,
-          publication.expectedRecordVersion,
-          { store: executor.store, owner: reviewInvocation.workItem },
-        );
         const priorMeta = parseMetaRecord(metaContent);
         const existingBoundary = boundarySnapshot.boundary;
         const boundaryMatches = existingBoundary !== null
@@ -441,6 +440,17 @@ async function attestCandidate(base: VerbBase, input: z.infer<typeof AttestComma
                 candidateId: publication.candidateId,
                 candidateSubjectDigest: publication.candidateSubjectDigest,
               }, boundarySchemaVersion));
+        assertAttestableBoundary(locus);
+        designExport.result = await exportWorkUnitSpec({ cwd: base.cwd, workUnit: publication.name, store: executor.store,
+          owner: reviewInvocation.workItem, exec: base.io.exec, trackDesignDocs: settings["storage.track_design_docs"],
+          stageMatching: true });
+        const recordPath = boundarySchemaVersion === 2 ? null : await writeCandidateRecord(
+          base.cwd,
+          publication.name,
+          publication.record,
+          publication.expectedRecordVersion,
+          { store: executor.store, owner: reviewInvocation.workItem },
+        );
         const nextAction = priorMeta.state === "Shipped" ? publication.nextAction
           : locus === singletonPublication ? locus.nextAction.interactionText
           : boundaryMatches ? publication.nextAction : locus.nextAction.interactionText;
@@ -622,7 +632,8 @@ export async function publishCandidateWithReviewBoundary(
   primary?: StoreRecord,
   reference?: RecordReference,
 ): Promise<void> {
-  await refusingStoreFailures(input.json === true, () => publishCandidate(base, target, input, primary, reference));
+  await refusingStoreFailures(input.json === true, () => publishCandidate(base, target, input, primary, reference),
+    ["arc", "publish", target]);
 }
 
 async function publishCandidate(base: VerbBase, target: string, input: PublishOptions, primary?: StoreRecord,

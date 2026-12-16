@@ -72,6 +72,7 @@ import {
   type RenameMoveResidue,
 } from "./lifecycle-residue-sweep.js";
 import { locusWorkUnitAtPath } from "./locus-classification.js";
+import { readRenameMoveCheckoutState } from "../work-unit/rename-move-checkout.js";
 import {
   projectCleanupRemoteEvidence,
   type CleanupBaseEvidence,
@@ -312,7 +313,7 @@ export async function runStaleWorktreeSweep(
     return { ...projectedEvidence, worktrees, missingFolders, renameMoves: [], retirements: [], warnings };
   }
 
-  const renameMoves: RenameMoveResidue[] = [];
+  const markersRead = new Map<string, WorktreeMarkerReadResult & { bytes?: Buffer }>();
   const branchedMarkers = new Map<string, WorktreeMarkerReadResult>();
   for (const entry of cleanupTopology) {
     const branched = !entry.detached && entry.branch !== null;
@@ -325,20 +326,16 @@ export async function runStaleWorktreeSweep(
       warnings.push(`Could not read ${branched ? "branched" : "detached"} worktree marker at ${entry.path}: ${detail}`);
       continue;
     }
-    if (
-      marker.kind === "present"
-      && !options.store?.capabilities.stateOffBranch
-      && options.teamMode === true
-      && options.identity !== null
-      && options.identity !== undefined
-      && marker.marker.spawningIdentity !== options.identity
-    ) {
-      continue;
-    }
+    markersRead.set(entry.path, marker);
+    if (foreignTeamMarker(options, marker)) continue;
     if (branched) branchedMarkers.set(entry.path, marker);
-    const projected = projectRenameMoveRemedy(entry, marker, scan.worktrees, usesOffBranchState(options.store));
-    if (projected !== null) renameMoves.push(projected);
   }
+  const offered = new Set(cleanupTopology.filter((entry) => options.store?.capabilities.stateOffBranch
+    || (!entry.detached && entry.branch !== null)).map((entry) => entry.path));
+  const renameMoves = await pendingRenameMoves({
+    topology: scan.worktrees, markersRead, readMarker, exec, storeBacked: usesOffBranchState(options.store),
+    foreign: (marker) => foreignTeamMarker(options, marker), offered: (entry) => offered.has(entry.path),
+  });
   const retirementSweep = await runLandedRetirementSweep({
     store: options.store, projectId: options.projectId,
     topology: cleanupTopology,
@@ -385,6 +382,40 @@ export async function runStaleWorktreeSweep(
   };
 }
 
+
+/** in team mode on tracked state, a checkout another identity spawned is theirs to clean up */
+function foreignTeamMarker(options: RunStaleWorktreeSweepOptions, marker: WorktreeMarkerReadResult): boolean {
+  return marker.kind === "present"
+    && !options.store?.capabilities.stateOffBranch
+    && options.teamMode === true
+    && options.identity !== null
+    && options.identity !== undefined
+    && marker.marker.spawningIdentity !== options.identity;
+}
+
+/** every pending rename move on a registered checkout: its actions where cleanup selects the checkout, and elsewhere
+ * only the repair for a checkout that no longer holds its recorded branch or commit */
+async function pendingRenameMoves(context: {
+  topology: readonly RegisteredWorktree[];
+  markersRead: ReadonlyMap<string, WorktreeMarkerReadResult & { bytes?: Buffer }>;
+  readMarker: (path: string) => Promise<WorktreeMarkerReadResult & { bytes?: Buffer }>;
+  exec: GitExec;
+  storeBacked: boolean;
+  foreign: (marker: WorktreeMarkerReadResult) => boolean;
+  offered: (entry: RegisteredWorktree) => boolean;
+}): Promise<RenameMoveResidue[]> {
+  const moves: RenameMoveResidue[] = [];
+  for (const entry of context.topology) {
+    // an unreadable marker is warned about where cleanup reads or selects its checkout
+    const marker = context.markersRead.get(entry.path) ?? await context.readMarker(entry.path).catch(() => null);
+    const pending = marker?.kind === "present" ? marker.marker.renameMovePending : undefined;
+    if (marker === null || pending === undefined || context.foreign(marker)) continue;
+    const projected = projectRenameMoveRemedy(entry, marker, context.topology, context.storeBacked,
+      await readRenameMoveCheckoutState(context.exec, pending, entry));
+    if (projected !== null && (context.offered(entry) || projected.actions.length === 0)) moves.push(projected);
+  }
+  return moves;
+}
 
 async function inspectBranchedRemoval(entry: WorktreeRosterEntry & { branch: string }, context: {
   options: RunStaleWorktreeSweepOptions;

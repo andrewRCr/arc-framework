@@ -97,9 +97,7 @@ export function approvedRecord(
     producerId: result.producerId,
     resultDigest: result.resultDigest,
     policyVersion: result.admission.policyVersion,
-    ...(result.kind === "frontline" ? { frontlineBinding: { operationId: result.producerId,
-      sourceBindingId: result.sourceBindingId, outcomeDigest: result.resultDigest } } : {
-      rubricVersion: result.requirement.rubricVersion, rubricDigest: result.requirement.rubricDigest }),
+    rubricVersion: result.requirement.rubricVersion, rubricDigest: result.requirement.rubricDigest,
     proposedBy: "arc-cli/0.1.0",
     proposedVerification,
     findings: judgments.map((judgment, index) => {
@@ -133,9 +131,7 @@ export function approvedRecord(
     candidate: null,
     errand: null,
     deliveryMember: null,
-    source: result.kind === "frontline" ? { kind: "frontline",
-      outcomeRef: bindReviewSourceReference({ kind: "frontline", operationId: result.producerId, durableRef: result.outcomeRef })
-    } : result.kind === "attested-local" ? {
+    source: result.kind === "attested-local" ? {
       kind: "attested-local",
       receiptRef: bindReviewSourceReference({ kind: "attested-local", operationId: result.producerId, durableRef: result.receiptRef }),
       localSourceRef: result.localSourceRef,
@@ -154,12 +150,12 @@ export function approvedRecord(
         sourceId: result.sourceIdentity,
         reviewOperationId: result.producerId,
         completedPasses: result.admission.logicalPass,
-        lane: result.kind === "frontline" ? "frontline" : "standard",
-        ...(result.kind === "frontline" ? {} : { standardReview: {
+        lane: "standard",
+        standardReview: {
           obligation: result.requirement.obligation, reasons: result.requirement.reasons,
           rubricVersion: result.requirement.rubricVersion, rubricDigest: result.requirement.rubricDigest,
           retrigger: result.requirement.retrigger, count: result.requirement.count,
-        } }),
+        },
       }),
       fixAuthorization: null,
       errandFixResponse: null,

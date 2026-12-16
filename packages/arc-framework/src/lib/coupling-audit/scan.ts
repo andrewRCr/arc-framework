@@ -1,5 +1,5 @@
 /**
- * Pure deterministic scan engine for coupling-audit manifests and corpus files.
+ * pure deterministic scan engine for coupling-audit manifests and corpus files
  *
  * @module
  */
@@ -241,11 +241,11 @@ function partitionCandidates(
 }
 
 /**
- * Scan a validated manifest across an already collected authoritative corpus.
+ * scan a validated manifest across an already collected authoritative corpus
  *
- * @param manifest - Validated executable audit manifest.
- * @param files - Decoded and mechanically classified corpus files.
- * @returns Validated canonical scan result without volatile execution metadata.
+ * @param manifest - validated executable audit manifest
+ * @param files - decoded and mechanically classified corpus files
+ * @returns validated canonical scan result without volatile execution metadata
  */
 function buildClassInventoryState(
   manifest: CouplingManifest,
@@ -312,11 +312,11 @@ function buildClassInventoryState(
 }
 
 /**
- * Scan the canonical class inventories before historical residue dispositions are applied.
+ * scan the canonical class inventories before historical residue dispositions are applied
  *
- * @param manifest - Validated executable audit manifest.
- * @param files - Decoded and mechanically classified corpus files.
- * @returns Canonical disposition-independent source evidence.
+ * @param manifest - validated executable audit manifest
+ * @param files - decoded and mechanically classified corpus files
+ * @returns canonical disposition-independent source evidence
  */
 export function scanClassInventory(
   manifest: CouplingManifest,
@@ -326,11 +326,11 @@ export function scanClassInventory(
 }
 
 /**
- * Scan a validated manifest across an already collected authoritative corpus.
+ * scan a validated manifest across an already collected authoritative corpus
  *
- * @param manifest - Validated executable audit manifest.
- * @param files - Decoded and mechanically classified corpus files.
- * @returns Validated canonical scan result without volatile execution metadata.
+ * @param manifest - validated executable audit manifest
+ * @param files - decoded and mechanically classified corpus files
+ * @returns validated canonical scan result without volatile execution metadata
  */
 export function scanCorpus(manifest: CouplingManifest, files: readonly CorpusFile[]): CouplingScanResult {
   const state = buildClassInventoryState(manifest, files);

@@ -22,6 +22,15 @@ describe("former slug rule", () => {
   it("admits a creation taking an unused slug", async () => {
     expect(await checkFormerSlug(change("unused"))).toEqual([]);
   });
+  it.each(["design-units", "errands"])("refuses %s, a folder grouping in-flight work items, on creation and rename", async (name) => {
+    for (const kind of ["work-item/record", "work-item/meta"] as const) {
+      expect(await checkFormerSlug(change(name, ruleView(), undefined, kind))).toMatchObject([{ rule: "work-item.former-slug",
+        condition: `Slug \`${name}\` names the folder that groups in-flight work items of one kind.`,
+        remedy: { text: "Choose another slug, then retry the write." } }]);
+    }
+    const original = ruleRecord("work-item/record", "repair", own);
+    expect(await checkFormerSlug(change(name, ruleView([original]), { content: "" }))).toMatchObject([{ rule: "work-item.former-slug" }]);
+  });
 });
 
 function formerView(holderUid = other, withPrior = false) {

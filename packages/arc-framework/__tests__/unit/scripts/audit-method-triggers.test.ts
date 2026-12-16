@@ -97,20 +97,31 @@ describe("activatable method corpus", () => {
   it("matches package frontmatter to the typed registry defaults", () => {
     const methods = writeMethodsDir([]);
     writeFileSync(join(methods, "code-review-author.md"), activationMethod("code-review-author", true));
-    writeFileSync(join(methods, "code-review-frontline.md"), activationMethod("code-review-frontline", false));
     expect(auditActivatableMethodCorpus(methods)).toEqual([]);
   });
 
-  it("detects missing entries, default drift, and activation on unregistered methods", () => {
+  it("reports a missing registered method", () => {
+    const methods = writeMethodsDir([]);
+    expect(auditActivatableMethodCorpus(methods)).toEqual([
+      'Activatable method "code-review-author" is missing from the package method corpus.',
+    ]);
+  });
+
+  it("reports a registered method with the wrong package default", () => {
     const methods = writeMethodsDir([]);
     writeFileSync(join(methods, "code-review-author.md"), activationMethod("code-review-author", false));
+    expect(auditActivatableMethodCorpus(methods)).toEqual([
+      'Activatable method "code-review-author" must declare package default true.',
+    ]);
+  });
+
+  it("reports activation declared on an unregistered method", () => {
+    const methods = writeMethodsDir([]);
+    writeFileSync(join(methods, "code-review-author.md"), activationMethod("code-review-author", true));
     writeFileSync(join(methods, "other.md"), activationMethod("other", true));
-    const diagnostics = auditActivatableMethodCorpus(methods);
-    expect(diagnostics).toEqual(expect.arrayContaining([
-      expect.stringContaining("code-review-author"),
-      expect.stringContaining("code-review-frontline"),
-      expect.stringContaining("other"),
-    ]));
+    expect(auditActivatableMethodCorpus(methods)).toEqual([
+      'Method "other" declares active but is absent from the activatable-method registry.',
+    ]);
   });
 });
 

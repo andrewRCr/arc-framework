@@ -4,6 +4,7 @@ import { readSubmissionBoundaryVersioned } from "../../../lib/store/kinds/review
 import { resolveReviewStatus } from "../status.js";
 import { createReviewStatusPort } from "../status-composition.js";
 import { projectDeliveryLocalReviewAdmissionIdentity, type DeliveryLocalReviewAdmission } from "../policy/delivery-local-review-admission.js";
+import { StandardReviewCeilingOverrideSchema } from "../policy/review-ceiling-override.js";
 import type { StandardReviewObligationProjection } from "../policy/standard-review-projection-schema.js";
 import type { LocalReviewInvocationInput } from "./local-review-invocation.js";
 
@@ -23,7 +24,7 @@ export async function validateLocalDeliveryAdmission(input: LocalReviewInvocatio
     target: admission.statusTarget,
     ...(admission.ceilingOverride === undefined
       ? {}
-      : { ceilingOverride: admission.ceilingOverride }),
+      : { ceilingOverride: StandardReviewCeilingOverrideSchema.parse(admission.ceilingOverride) }),
     ...(admission.additionalPassAuthorization === undefined ? {}
       : { additionalPassAuthorization: admission.additionalPassAuthorization }),
     coverage: admission.requestedCoverage,

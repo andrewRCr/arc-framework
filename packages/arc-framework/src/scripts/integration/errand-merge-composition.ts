@@ -43,6 +43,7 @@ import {
 import { evaluateReviewReadiness } from "../review-gate/readiness.js";
 import { holdMergeLock, releaseMergeLock } from "../review-gate/merge-lock.js";
 import {
+  checkpointMovementCause,
   composeCheckpointMovementPlan,
   CheckpointMovementObservationSchema,
 } from "./checkpoint.js";
@@ -118,6 +119,7 @@ export function composeErrandFinalPlan(input: {
   );
   const observation = CheckpointMovementObservationSchema.parse({
     movement: input.drift.movement,
+    ...checkpointMovementCause(input.drift.overlap.status),
     integrationEvidenceComplete: input.drift.integrationEvidence?.coverage === "complete",
     feasibility: input.feasibility,
     admission: input.admission,

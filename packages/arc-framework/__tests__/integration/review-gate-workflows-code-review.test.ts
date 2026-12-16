@@ -75,7 +75,7 @@ async function expectPushedDescriptionUpkeep(workflow: string): Promise<string> 
 }
 
 describe("shared code-review workflow contracts", () => {
-  it("routes frontline and local review through the public advisory command surface", async () => {
+  it("routes local review through the public command surface", async () => {
     const paths = [
       ["system/workflows/arc/design-unit-lifecycle/prepare-design-unit.md", /targeted[\s\S]*focused[\s\S]*full/iu],
       ["system/workflows/arc/supplemental/run-errand.md", /supplemental[\s\S]*fresh/iu],
@@ -88,9 +88,7 @@ describe("shared code-review workflow contracts", () => {
       expect(project).toBe(packaged);
       const operation = await sharedSection(packaged, "local-operation");
       const response = await sharedSection(packaged, "findings-round");
-      expect(operation).toMatch(softWrappedProse("fresh ready resolution"));
       for (const command of [
-        "arc review frontline run -",
         "arc review local prepare -",
         "arc review local attest -",
         "arc review local resume -",
@@ -103,23 +101,8 @@ describe("shared code-review workflow contracts", () => {
       }
       if (path.includes("prepare-design-unit")) {
         expect(packaged).toContain("`nextAction.command`");
-        expect(packaged).toContain("`nextAction.request`");
-        expect(packaged).toContain("`nextAction.authorizationRequest`");
-        expect(packaged).toContain("`nextAction.resumeCommand`");
-        expect(packaged).toMatch(softWrappedPattern(/JSON\s+stdin/iu));
-        expect(packaged).toMatch(softWrappedPattern(/offered\s+\/\s+obtain-authorization[\s\S]*Approve\s+\(or\s+redirect\)\?/u));
       } else {
-        expect(packaged).toContain("arc review frontline resolve -");
-        const frontline = sectionBetween(packaged, "- `ready / run-frontline`", "- `ready / local-prepare`");
-        expect(frontline).toMatch(softWrappedPattern(/offered\s+\/\s+obtain-authorization[\s\S]*Approve\s+\(or\s+redirect\)\?/u));
-        expect(frontline).toMatch(softWrappedProse("On `offered / bind-source`, surface `payload.frontlineReview.promptText` and diagnostics"));
-        expect(frontline).toMatch(softWrappedProse("ask the Owner to select an available source or skip"));
-        expect(frontline).toMatch(softWrappedProse("`invocation.sourceId` set to the selected source, preserving `invocation.mode`"));
-        expect(frontline).toMatch(softWrappedProse("re-invoke the same request"));
-        expect(frontline).toMatch(softWrappedProse("`invocation.mode` set to `force`, preserving any `invocation.sourceId`"));
-        expect(frontline).toMatch(softWrappedProse('on decline, replace `invocation` with `{ "mode": "skip" }`'));
-        expect(frontline).toMatch(softWrappedProse("Dispatch the returned state again"));
-        expect(frontline).toMatch(softWrappedProse("only from `ready / run-frontline`"));
+        expect(packaged).toContain("arc review resolve -");
       }
       expect(operation).toMatch(softWrappedPattern(/runtime-owned\s+bindings/iu));
       expect(packaged).toContain("`findings / respond`");
@@ -132,6 +115,18 @@ describe("shared code-review workflow contracts", () => {
       expect(packaged).not.toMatch(softWrappedPattern(/review-suspension|promoted\s+watcher|scheduled\s+wakeup/iu));
       expect(packaged).not.toMatch(softWrappedPattern(/project\s+review\s+coordinator|coordinate-pr-review/iu));
     }
+  });
+
+  it("documents the request for an Owner-accepted review stop", async () => {
+    const workflow = await readRepositoryFile(
+      "packages/arc-framework/arc/system/workflows/arc/design-unit-lifecycle/prepare-design-unit.md",
+    );
+    const stop = sectionBetween(workflow, "After the Owner of the active design unit", "Apply [code-review");
+    const request = stop.match(/```json\n([^\n]+)\n```/u)?.[1];
+    expect(request).toBeDefined();
+    expect(JSON.parse(request ?? "")).toEqual({ standard: { terminus: { mode: "owner-accepted" } } });
+    expect(stop).toContain("arc review pre-publication <design-unit> --lanes -");
+    expect(stop).toMatch(softWrappedProse("`scopeMode` beside `terminus`"));
   });
 
   it("settles a verified Candidate fix before Candidate re-root", async () => {
@@ -367,7 +362,7 @@ describe("shared code-review workflow contracts", () => {
 
     expect(prepare).toMatch(/standard\.invocation:\s*\{ mode: "force", sourceId: "<source-id>" \}/u);
     expect(prepare).toMatch(
-      softWrappedPattern(/After\s+every\s+lane\s+operation,[\s\S]*typed\s+pre-publication[\s\S]*nextAction\.command[\s\S]*nextAction\.resumeCommand[\s\S]*opaque\s+resume\s+carries\s+judgment/u),
+      softWrappedPattern(/After\s+each\s+review\s+operation,[\s\S]*typed\s+pre-publication[\s\S]*nextAction\.command[\s\S]*opaque\s+resume\s+carries\s+judgment/u),
     );
     expect(errand).toMatch(/invocation:\s*\{ mode: "force", sourceId: "<source-id>" \}/u);
     expect(errand).toMatch(softWrappedPattern(/every\s+policy\s+call\s+for\s+that\s+target/u));
@@ -534,22 +529,22 @@ describe("shared code-review workflow contracts", () => {
       "packages/arc-framework/arc/system/workflows/arc/supplemental/run-errand.md",
     );
     expect(packaged).not.toContain("arc review changeset resolve");
-    const frontline = sectionBetween(
+    const prePublication = sectionBetween(
       packaged,
       "Compose the immutable policy target",
       "3. **Resolve the Errand PR**",
     );
-    expect(frontline).toMatch(softWrappedPattern(/Errand\s+atomicity[\s\S]*whole-target/iu));
-    expect(frontline).toContain("`findings / respond`");
-    expect(frontline).toContain("[code-findings-round]");
+    expect(prePublication).toMatch(softWrappedPattern(/Errand\s+atomicity[\s\S]*whole-target/iu));
+    expect(prePublication).toContain("`findings / respond`");
+    expect(prePublication).toContain("[code-findings-round]");
     const round = await sharedSection(packaged, "findings-round");
     expect(round).toContain("arc review respond -");
     expect(round).toContain("the caller's review-fix quality request");
-    expect(frontline).toContain("Findings rounds use `arc check increment`");
+    expect(prePublication).toContain("Findings rounds use `arc check increment`");
     expect(round).toMatch(softWrappedPattern(/quality\s+request[\s\S]*actual\s+new\s+target/iu));
-    expect(frontline).not.toContain("`chunk-pending / continue-chunks`");
-    expect(frontline).toMatch(/`stale-target \/ select-scope`[\s\S]*recompose[\s\S]*whole-target/iu);
-    expect(frontline).toContain("`blocked | unavailable | invalid-override / stop`");
+    expect(prePublication).not.toContain("`chunk-pending / continue-chunks`");
+    expect(prePublication).toMatch(/`stale-target \/ select-scope`[\s\S]*recompose[\s\S]*whole-target/iu);
+    expect(prePublication).toContain("`blocked | unavailable | invalid-override / stop`");
     expect(round).toMatch(softWrappedPattern(/complete\s+no-action\s+record-only\s+set[\s\S]*approval\s+for\s+its\s+exact\s+target/iu));
 
     const openPr = sectionBetween(

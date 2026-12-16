@@ -37,7 +37,7 @@ export const EarlierReviewAttemptQuerySchema = z.strictObject({
   currentHead: GitObjectIdSchema,
   /** Exact current diff base distinguishes a retargeted review at the same head. */
   currentBase: GitObjectIdSchema.optional(),
-  lane: z.enum(["frontline", "standard"]),
+  lane: z.literal("standard"),
   sourceId: SourceIdSchema,
   lineage: LaneSubjectLineageSchema,
   currentVehicle: DeliveryReviewMemberVehicleSchema.optional(),

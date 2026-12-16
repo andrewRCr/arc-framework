@@ -42,7 +42,6 @@ describe("readConfigSettings — AGENT_CONSUMABLE_KEYS", () => {
       "branch.base": "main",
       "worktree.harness_dirs": DEFAULT_WORKTREE_HARNESS_DIRS,
       "review.standard_sources": "[]",
-      "review.frontline_max_passes": "2",
       "review.standard_max_passes": "2",
       "review.hosted_await_timeout_seconds": "120",
       "review.hosted_await_initial_poll_interval_seconds": "15",
@@ -54,8 +53,8 @@ describe("readConfigSettings — AGENT_CONSUMABLE_KEYS", () => {
 
   // Keep this expected count hand-maintained: a catalog addition or omission must not
   // change both sides of the completeness check.
-  it("enumerates the 38 agent-consumable keys", () => {
-    expect(AGENT_CONSUMABLE_KEYS).toHaveLength(38);
+  it("enumerates the 36 agent-consumable keys", () => {
+    expect(AGENT_CONSUMABLE_KEYS).toHaveLength(36);
   });
 
   it("excludes all hooks.* keys", () => {
@@ -112,9 +111,7 @@ describe("readConfigSettings — default fallback", () => {
     expect(result.settings["merge.strategy"]).toBe("merge");
     expect(result.settings["merge.lock"]).toBe("none");
     expect(result.settings["platform.type"]).toBe("github");
-    expect(result.settings["review.frontline_sources"]).toBe("[]");
     expect(result.settings["review.standard_sources"]).toBe("[]");
-    expect(result.settings["review.frontline_max_passes"]).toBe("2");
     expect(result.settings["review.standard_max_passes"]).toBe("2");
     expect(result.settings["review.hosted_await_timeout_seconds"]).toBe("120");
     expect(result.settings["review.hosted_await_initial_poll_interval_seconds"]).toBe("15");
@@ -168,9 +165,7 @@ describe("readConfigSettings — user-supplied values", () => {
       "merge.strategy: rebase",
       "merge.lock: draft",
       "platform.type: gitlab",
-      "review.frontline_sources: [coderabbit-cli,project-reviewer]",
       "review.standard_sources: [coderabbit-pr,codex-pr,delegated-agent]",
-      "review.frontline_max_passes: 3",
       "review.standard_max_passes: 4",
       "review.hosted_await_timeout_seconds: 90",
       "review.hosted_await_initial_poll_interval_seconds: 10",
@@ -203,9 +198,7 @@ describe("readConfigSettings — user-supplied values", () => {
     expect(result.settings["worktree.harness_dirs"]).toBe(".codex,.custom-harness");
     expect(result.settings["commit.format"]).toBe("custom");
     expect(result.settings["merge.lock"]).toBe("draft");
-    expect(result.settings["review.frontline_sources"]).toBe("[coderabbit-cli,project-reviewer]");
     expect(result.settings["review.standard_sources"]).toBe("[coderabbit-pr,codex-pr,delegated-agent]");
-    expect(result.settings["review.frontline_max_passes"]).toBe("3");
     expect(result.settings["review.standard_max_passes"]).toBe("4");
     expect(result.settings["review.hosted_await_timeout_seconds"]).toBe("90");
     expect(result.settings["review.hosted_await_initial_poll_interval_seconds"]).toBe("10");

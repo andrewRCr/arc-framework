@@ -607,7 +607,6 @@ function assertConsumedRetry(
 ): void {
   if (match.authorization.status !== "consumed") throw new Error("conditional pass authorization is not consumed");
   const { original, replacement } = requireConsumedReviewRetryAttempts(match.progress, match.authorization.admissionId, input, next);
-  if (original.frontline !== undefined) return;
   const originalOperation = retryOperation(snapshot, original);
   const replacementOperation = retryOperation(snapshot, replacement);
   if (originalOperation === null || replacementOperation === null

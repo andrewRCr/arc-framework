@@ -75,7 +75,7 @@ it.each([false, true])("creates editable metadata without an unbound-marker noti
   const list = lifecycleSuccess(await h.store.list({ family: "work-item", kind: "work-item/meta" }));
   expect(list).toMatchObject({ status: "complete", records: [{ placement: { kind: "active" } }] });
   if (!here) {
-    const outside = await readFile(join(h.checkout, ".arc/active/in-flight/fresh/meta-fresh.md"), "utf8");
+    const outside = await readFile(join(h.checkout, ".arc/active/in-flight/design-units/fresh/meta-fresh.md"), "utf8");
     expect(outside).not.toContain("marker is unbound");
     expect(outside).not.toContain("arc materialize fresh --here");
   }
@@ -112,7 +112,7 @@ it.each([false, true])("fans out a refused stamp's protected meta and reprojects
   const live = lifecycleSuccess(await h.store.list({ family: "work-item", kind: "work-item/meta" }));
   expect(live).toMatchObject({ status: "complete", records: [{ placement: { kind: "active" } }] });
   const source = await locateProjection(h.checkout, createProjectionEnginePorts(h.checkout));
-  const protectedPath = here ? ".arc/active/current/meta-fresh.md" : ".arc/active/in-flight/fresh/meta-fresh.md";
+  const protectedPath = here ? ".arc/active/current/meta-fresh.md" : ".arc/active/in-flight/design-units/fresh/meta-fresh.md";
   expect(await readProjectionIndex(source, true, { groups: "all" })).toMatchObject({ kind: "index", index: { entries: {
     [protectedPath]: { protected: true, changed: true },
   } } });

@@ -1,4 +1,4 @@
-/** Shared admission for members and cohort documents removed by discard or revision. */
+/** shared admission for members and cohort documents removed by discard or revision */
 import type { DecomposeContext } from "./context.js";
 import type { DecomposeRefusal } from "./refusal.js";
 import type { StoreRecord } from "../store/read.js";
@@ -12,10 +12,10 @@ import { checkDecomposeRemovalCohorts } from "./removal-cohorts.js";
 import { splitEntryList } from "../store/concurrency/entries.js";
 import { entryVersion } from "../store/kinds/entry-fields.js";
 
-/** Acquired inputs, exact proposed writes, and the destination for held inbound work. */
+/** acquired inputs, exact proposed writes, and the destination for held inbound work */
 export interface DecomposeRemovalInput { records: readonly StoreRecord[]; writes: readonly Mutation[]; routeTo: string | undefined }
 
-/** Refuse removing protected member work before preparing an approval packet. */
+/** refuse removing protected member work before preparing an approval packet */
 export async function checkDecomposeRemovals(ctx: DecomposeContext, input: DecomposeRemovalInput): Promise<DecomposeRefusal | undefined> {
   const members = input.records.filter(record => record.reference.kind === "work-item/meta"
     && input.writes.some(write => write.action === "remove" && sameReference(write.reference, record.reference)));

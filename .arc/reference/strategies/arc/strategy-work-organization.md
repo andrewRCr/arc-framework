@@ -641,7 +641,7 @@ A unit decomposed or abandoned before activation can end without a branch or PR.
 
 **`active/current/` holds only this checkout's work item.** A design unit's current projection includes its files and
 copies of the live cohort documents it names, including the parent document for a nested cohort. Selected views
-of other work items have their own `active/in-flight/<slug>/` paths.
+of other work items lie under `active/in-flight/design-units/<slug>/` or `active/in-flight/errands/<slug>/`.
 
 With `layout.active: flat`, this checkout's own item and its cohort copies lie directly in `active/`. The in-flight
 views and the cohort documents' own planned-backlog paths keep their places.
@@ -650,7 +650,8 @@ views and the cohort documents' own planned-backlog paths keep their places.
 
 Each occupied worktree has its own current projection. The `arc.inflightView` setting selects sibling views by owner
 (`mine`, the default), exact cohort (`cohort`), or all in-flight work (`all`). Individual pins also select items.
-Dependency and cohort fields in the store express coordination across worktrees.
+`mine` and `cohort` leave out paused items, which `all` and pins still select. Dependency and cohort fields in the
+store express coordination across worktrees.
 
 ### Acceptance test
 
@@ -1069,7 +1070,9 @@ adding parallelism.
     spec-<slug>.md        # formalized design when present
     tasks-<slug>.md       # task list when generated
     notes-<slug>.md       # optional working context
-  in-flight/<slug>/     # selected views of other work items
+  in-flight/
+    design-units/<slug>/  # selected views of other design units
+    errands/<slug>/       # selected views of other Errands
 ```
 
 The default nested layout gives the claimed item the `current/` directory. See
