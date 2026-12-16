@@ -24,21 +24,6 @@ refuses a clone holding one and passes once it is removed.
   returns exactly one verdict — carries, a difference to read, a conflicted re-application with its paths, reconcile
   first, or could not run — derived fresh each time, with no verdict persisted and no new pair made.
 
-- _Approach:_ First confirm local history is complete (`readHistoryCompleteness` in
-  `src/lib/git/history-completeness.ts`) and that the current head has one merge base with the tip
-  (`resolveSoleMergeBase` in `src/lib/git/base-overlap.ts`, keeping its four outcomes), since a clean composition
-  certifies no merge base by itself. Then two compositions over the same observed tip: the starting point's change
-  re-applied with its recorded diff base exactly as stored (`git merge-tree --write-tree --merge-base <diff base>
-  <tip> <head>`) and the current head merged into the tip (`git merge-tree --write-tree <tip> <current head>`). Equal
-  clean trees carry. Compose on `readMergeTreeComposition` (`src/lib/git/merge-tree.ts`) in a new module of its own.
-
-- _Shape:_ A verdict that calls for a read carries both tree IDs in order (re-applied, then would-land), each
-  conflicted path apart from them even where the trees are equal, and the starting point's head and the current head
-  as commit context. Tasks 1.2, 2.3, 3.1 and 5.3 consume it.
-
-- _Note:_ Where a row's history is underdetermined, fix its commits, refs and pinned pair as its test is written.
-  The histories run during planning are described in `notes-review-orchestration-right-sizing.md` § Spec stage.
-
     - `[x]` **1.1.a The five verdicts**
         - `compareReviewToHead` (`src/lib/git/review-comparison.ts`) checks history completeness, exact endpoints and
           one merge base, then returns `carries`, `difference` or `conflicted-reapplication` (both trees in order, the
@@ -53,21 +38,13 @@ refuses a clone holding one and passes once it is removed.
           the next call after the repair. Tasks 2.2 and 3.1 wire it into command entry.
 
     - `[ ]` **1.1.c The local-read verdicts**
-        - Each row of the local-read acceptance table is owned here for its verdict, with the pair given explicitly
-          as the test's input. A row whose outcome names a read asserts here only that a read is owed; Task 1.2.a
-          asserts what it is given, and Task 1.3.a owns the lagging-branch and base-moves-during-read rows.
-        - Build `test-first` (one behavior at a time):
-            - the first-limit rows carry: a read concluded after base took a change's commit that base then
-              reverts; and the three fix-with-other-edits rows (adds a file base holds, deletes a file base also
-              deleted, removes a reviewed file base also added), with base then undoing its side
-            - the second-limit rows carry: a line the review deleted moved elsewhere by base, a `merge=union` path, a
-              configured merge driver, base absorbing a reviewed edit on the same path
-            - the third-limit row carries: a merge driver configured only locally
-            - the remaining verdict rows: a rebased change, an unchanged history, and a squash, rename, duplicated or
-              adopted commits and an equivalent rebuilt base carry; a head that no longer merges cleanly is
-              reconcile-first; a head with two merge bases could not run (the replacement-ref row is Task 1.1.b's)
-            - a head that only passed the comparison never becomes a starting point: base adopts a reviewed edit and
-              reverts it, each hop carries and the whole calls for a read
+        - `review-comparison-local-reads.test.ts` builds 33 scratch-repository histories with explicit pairs: every
+          local-read row but the replacement-ref row (1.1.b) and the lagging-branch and base-moves-during-read rows
+          (1.3.a), the rewrite row as five cases, and the hop-by-hop case. Each row gives its stated verdict.
+
+- _Outcome:_ The comparison is a pure Git read with no stored verdict. Its read verdicts carry what Tasks 1.2, 2.3,
+  3.1 and 5.3 consume: both tree IDs in order (re-applied, then would-land), the conflicted paths apart from them, and
+  both heads.
 
 ### `[ ]` **1.2 What a fresh read is given — D1.8**
 
