@@ -287,3 +287,57 @@ The full task audit at Phase 3's start (2026-12-16) read the code at `f5157122bb
 - **The branch run (Task 3.5).** It stands in for Phase 3's phase-close named-file dispatch, as the landing run does
   for Phase 5's, and the phase report says so. Start it once no other `ci.yml` dispatch runs on the branch, since a
   later dispatch cancels the earlier. The 12-16 nightly's longest shard took 74 minutes against the 150-minute cap.
+
+## Amendments
+
+### A1
+
+At Task 3.4.b's stop (2026-12-16) the Owner asked whether the list hides red failures and undercuts the nightly. Four
+weak points stood: a listed case that passes keeps its entry and the run stays green, against the repository's own
+`eslint-suppressions.json`, which refuses a fixed violation until pruned, and LLVM's `XFAIL`; time limits are excused as
+a class; green arrives over several hundred entries; and an entry without `text` excuses any error its test records.
+Three options went to the Owner: keep D9, make the list ratchet, or drop the list and stay red. The Owner leaned to the
+ratchet and asked for project-manager.ARC's read.
+
+project-manager.ARC (2:37 pm CT) chose the ratchet, on the condition that a ratchet red names what to remove and calls
+itself cleanup, so it does not become another red read past; asked for the excused counts by cause and the time-limit
+count beside the previous night's in the first line; and raised `text` on `per-file` entries. One task before Phase 4
+changes nothing in its ordering. The per-file queue's owner is the Codex runner's queue file, written at the re-measure,
+and its deadline Gate B's end of February. The time-limit blind spot ends when `test-suite-contention-hardening`'s
+limits land. The Owner approved all three at 2:43 pm CT and this row at 2:49 pm CT.
+
+Measured against the three nightlies, 263 of the 295 `per-file` test entries share a part of 20 characters or more
+across every error they recorded; 24 share only a generic prefix such as `AssertionError: expected` and 4 a short one,
+which are read; the 4 renamed `view/artifact` rows were not matched by their new names.
+
+Settled within the amendment:
+
+- Only a scheduled `full-portability.yml` run on `main` ratchets, reading the two scheduled runs before it against its
+  own list. A night counts only when the case passed with no recorded error in every attempt that ran it, so a rerun
+  night does not count.
+- An earlier run that cannot be read judges no case on its history and does not turn the run red: the ratchet is
+  cleanup, and a failed read should not hold the nightly.
+- A test that fails with no recorded error can no longer be listed once shared-fix entries are gone, since only an entry
+  without `text` covers an empty message. None appeared in the three nightlies.
+
+The superseded text:
+
+- § 2: "**`text`** is required for a capture's entry and for every `suite` or `file` entry."
+- § 4, It reports: "a listed case that passed, or an entry with `text` that no error of its still-failing case
+  contains".
+- § 11: "After this unit it records whether the commit has a non-timeout failure the known-failures list does not hold,
+  or a failing timing suite, or that the run could not reach a verdict."
+- § Alternatives ¶7: "**Red when a listed case passes**, as LLVM's `XFAIL` does. Set aside: the cases that flip between
+  nights would trip it most nights."
+
+#### Build context
+
+- `PortabilityPort.nightlies()` (`src/scripts/portability-verdict.ts`) lists `main`'s completed `full-portability.yml`
+  runs, and `Run` carries `event`; `CheckPort` (`src/lib/portability-check/gather.ts`) picks neither yet.
+  `gatherPortability` reads the list at a run's own head and throws when it is absent, as it is at every head before
+  this unit lands, so the history read takes the earlier runs' records alone and judges them against this run's list.
+- The check job (`check-full-portability`) stops at 15 minutes and today downloads its own run's 23 shard archives; a
+  scheduled nightly adds two runs' worth. Read the first nightly's job time and raise the limit if it nears it.
+- Task 3.5's branch run is a `ci.yml` run, so it shows the first line's counts without a previous-night comparison and
+  never ratchets; the rule's tests prove the ratchet.
+- Phase 5's moves to `per-file` (Tasks 5.3–5.6 and 5.7.b) each need `text`, which the list's unit test enforces.
