@@ -927,7 +927,7 @@ Owner's planning pass over `2b7f645d`, approved at 7:56 am CT 2026-12-16 and rev
   failures, which `ci-cross-platform-hardening` owns. Its rule against loosened assertions stays in § Decided.
 - **Open:** only the numbers the build measures; the five particulars loop 4 handed on and three more found in
   discovery were settled at create-spec (§ Hosted time limits § Open).
-- **Next:** the spec, `detailed` · RFC (create-spec, 2026-12-16). The split landed on 2026-12-09: `local-gate-admission`, `test-selection-by-reach` and `test-cost-budgets` are planned in
-  `test-suite-health`.
+- **Next:** the spec, `detailed` · RFC (create-spec, 2026-12-16). The split landed on 2026-12-09:
+  `local-gate-admission`, `test-selection-by-reach` and `test-cost-budgets` are planned in `test-suite-health`.
 
 ---
