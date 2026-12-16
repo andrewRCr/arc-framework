@@ -158,14 +158,10 @@ shard, and its check job reads them against the first list and posts the summary
 - _Goal:_ `portability-verdict` keeps reading named-file and nightly runs correctly now that a shard job's success no
   longer means its tests passed and an archive can hold a record without a report.
 
-    - `downloadReports` already reads each archive's report by its file name, and `readNightly` already skips a
-      cancelled nightly's archives; both stay. An archive without its report fails the whole read today, in
-      `downloadReports`'s `readFileSync`.
-    - Every attempt's reports still feed the comparison, as today.
-    - Build `test-first` (one behavior at a time):
-        - a report read by name beside a record
-        - a platform whose latest attempt has a shard archive without its report leaves every case on that platform
-          unattributed with that reason, read beside a healthy shard and an earlier attempt's report
+- _Outcome:_ `readNightly` downloads nightly archives with missing files allowed and indexes the reports it finds.
+  When a platform's latest attempt has a shard archive without its report, every case on that platform is
+  unattributed with a reason naming that archive; an earlier attempt's gap only drops that archive. A named-file
+  dispatch archive without its report is still refused.
 
 ### `[ ]` **3.3 Build the first list from the three latest nightlies — D9**
 
