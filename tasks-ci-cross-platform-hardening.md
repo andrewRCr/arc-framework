@@ -152,6 +152,8 @@ shard, and its check job reads them against the first list and posts the summary
 
 - _Outcome:_ A shard job now fails only when its setup, build or upload fails, and the check job carries the run's
   test verdict. `store-cross-call-sharing` also edits these workflows' timing jobs; whichever lands second merges.
+  The close also captured `f5157122bb` and `09b5d5bfdb`, fixes to Tasks 1.1, 1.2.b and 1.3.c's tests that no verb can
+  move to those closed tasks (`242234b8`).
 
 ### `[x]` **3.2 Read shard archives by file name in `portability-verdict` — D9**
 
@@ -169,33 +171,26 @@ shard, and its check job reads them against the first list and posts the summary
   each under the cause § 6's trace rules select and each test under a name of its own in its file, so the check reads
   `main`'s known failures from the first night.
 
-- **Additional Context:** `notes-ci-cross-platform-hardening.md` § Building the first list and § Phase 3 audit
-
     - `[ ]` **3.3.a Select the cases**
-        - A one-off build, not kept, reads the JSON reports of the three complete nightlies before the list's commit,
-          and applies § 7's selection and its reading of a time limit in those reports; an ambiguous one is read
-          against its source.
+        - 1,124 cases from nightlies `49762407521`, `49507402249` and `49254464210`, each at attempt 1: 1,116 Windows
+          tests, five macOS tests and three Windows file failures. No time limit needed reading against source, and
+          the latest nightly collects every selected case.
 
     - `[ ]` **3.3.b Give each listed test a name of its own**
-        - Each group of same-named tests in a file with at least one listed occurrence is renamed; a group whose
-          occurrences all pass keeps its name. In the latest nightlies these are `rename-reference-sweep`'s
-          "rewrites the registered spec basename-bound identity H1" (four) and "…tasks…" (two), and
-          `view/artifact`'s "bare view selects the furthest present artifact" (four): `it.each` titles with no
-          placeholder that tells their rows apart, each of which gains one.
+        - `rename-reference-sweep`'s identity-H1 rows now carry their title (`'%s'`), and `view/artifact`'s
+          furthest-artifact rows their present artifacts (`%j`); every listed name is now unique in its file.
 
     - `[ ]` **3.3.c Assign each entry its cause**
-        - § 6's trace rules, else `per-file`; the listed captures under their IDs with `text`; the failures outside
-          any test (`pre-push.e2e`'s hook, `install-script-policy`'s setup, `build-config`'s launch block) as `suite`
-          or `file` entries with `text`.
-        - A test Task 3.3.b renamed takes its new name; the old reports list its occurrences in file order, which
-          maps each to its row.
+        - From the failure message where a trace rule reads it, the 12-09 triage's buckets where it does not, and the
+          test's composed `PATH` or shared fake writer for `fake-program`. `review-evaluator-disclosure.e2e`'s 20
+          "Filename too long" cases go under `8840001d`, and `27bebf53` and `cc741dc1` have no failing case.
 
     - `[ ]` **3.3.d Write and validate the list**
-        - Write it through Task 2.1's validator and run its unit test. No nightly before this unit lands carries a
-          record, so the list's first read through the check is the branch run in Task 3.5.
-        - Before the commit, read the nightlies again as `notes-ci-cross-platform-hardening.md` § Reading a hosted run
-          says; a newer complete nightly or a new attempt rebuilds the selection from the current three (Task 3.3.a),
-          keeping the renames and causes that still apply.
+        - `portability-known-failures.json` holds 1,124 entries across 205 files and passes its validator.
+
+- _Outcome:_ By cause: `per-file` 302, `fake-program` 201, `posix-keyed-fake` 199, `posix-root` 110, `path-spelling` 94,
+  `repository-file-parent` 57, `restricted-path` 39, `real-program` 39, `unreadable-acl` 34, `8840001d` 23,
+  `linked-git-file` 18, `29085403` 8.
 
 ### `[ ]` **3.4 Record what a nightly's result means — D9**
 
