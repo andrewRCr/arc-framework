@@ -20,16 +20,15 @@ with no row is a gap to capture, not a license to build. Delivery stays paused; 
 as Errands that pass the cohort's pull-forward filter. The cutover landed on 2026-11-30 (#1410) and closed 26 register
 rows; `archive.cadence` now reads `with-integration`, so read `RELEASE-GATES` § Landing rules as revised after it.
 
-**An Owner-accepted review terminus does not yet bind — it is dropped when the Candidate advances and cannot cover
-frontline at all, so compose the Owner's "review is done" decision by hand and never let the gate re-ask:**
-_Remove when: `review-orchestration-right-sizing` lands an Owner-accepted stop that binds through later movement
-(its draft, § Design, The Owner-accepted stop; entries `923cc4e6` and `885a69d7`)._
+**An Owner-accepted review terminus does not yet bind — it is dropped when the Candidate advances, so compose the
+Owner's "review is done" decision by hand and never let the gate re-ask:**
+_Remove when: `review-orchestration-right-sizing` lands an Owner-accepted stop that binds through later movement (its
+draft, § Design, The Owner-accepted stop; entries `923cc4e6` and `885a69d7`)._
 _Id:_ `438cc21a`
 
 The three defects are recorded in `review-orchestration-right-sizing`'s draft, § Design, The Owner-accepted stop. Until
-it lands, express the decision as `lanes.frontline.invocation: { mode: "skip" }` plus `lanes.standard.terminus: { mode:
-"owner-accepted" }`, re-supplied after every Candidate advance, and say where it matters that the record reads
-frontline skipped rather than accepted residual risk. The Owner's acceptance binds thereafter: report that the subject
+it lands, express the decision as `lanes.standard.terminus: { mode: "owner-accepted" }`, re-supplied after every
+Candidate advance; `lanes` takes `standard` only. The Owner's acceptance binds thereafter: report that the subject
 moved, but never revoke, re-ask or route another metered pass on that movement alone.
 
 **Do not route anything into the project `ATOMIC-INBOX`; hold homeless atomics in `USER-INBOX`:**
@@ -46,15 +45,14 @@ _Remove when: `review-request-contracts` ships `D4.4` — `arc review resolve` a
 `standardReview` projection itself._
 _Id:_ `27687548`
 
-Every review verb now prints its request schema with `--schema`; read that, not source, for a request's shape. Two gaps
-remain: `arc review resolve -` still demands a `standardReview` projection no command emits, and
-`arc review frontline resolve -` types `changeSet` as unknown although it is the routing facts. Compose the facts from
-the five caller-owned judgments plus what `handlers/review.ts` (~1476) supplies for an Errand:
-`changeSetState: "known"`, `assurance: { workContext: "errand", workClass: "none" }`, and the method activity from
+Every review verb now prints its request schema with `--schema`; read that, not source, for a request's shape. One gap
+remains: `arc review resolve -` still demands a `standardReview` projection no command emits. Compose the facts from the
+five caller-owned judgments plus what `handlers/review.ts` supplies for an Errand: `changeSetState: "known"`,
+`assurance: { workContext: "errand", workClass: "none" }`, and the method activity from
 `resolveReviewMethodActivity(bindReviewMethodActivity(createLocalReviewMethodFilePort({ cwd })).activityPort)`. Run them
 through `resolveReviewRouting` and `projectStandardReviewObligation` in a scratch `.mts` under `packages/arc-framework`
-— a `.ts` at the repository root loads as CommonJS and fails on top-level await — then pass the facts unchanged as
-frontline's `changeSet` and the projection as `standardReview`. Never hand-write the projection or its rubric identity.
+— a `.ts` at the repository root loads as CommonJS and fails on top-level await — then pass the projection as
+`standardReview`. Never hand-write the projection or its rubric identity.
 
 **Leave `docs/` alone — it is deliberately stale until a holistic pre-1.0 rewrite:**
 _Remove when: `docs-content-sweep` (release-readiness) starts, or `docs/` is otherwise brought current._
