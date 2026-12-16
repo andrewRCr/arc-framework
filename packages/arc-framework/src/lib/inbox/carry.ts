@@ -3,7 +3,7 @@ import { ENTRY_FIELDS, drawEntryId, writeEntryFields, writeRoutedFrom } from "..
 import { localCalendarDate } from "../local-calendar-date.js";
 import { ENTRY_CONFIGS } from "../store/kinds/entry-configs.js";
 import { maskOpaque, rejoinEntryList, splitEntryList } from "../store/concurrency/entries.js";
-import { appendEntry, entryForDestination, entryHeadingForDestination } from "./entry-text.js";
+import { appendEntry, entryForDestination, entryHeadingForDestination, hiddenAppend } from "./entry-text.js";
 import { mayReplaceEntry } from "./admission.js";
 import { prepareEntryMove, type EntryMoveInput, type PreparedEntryMove } from "./mover.js";
 import { listCoordinate } from "./receipts.js";
@@ -34,6 +34,10 @@ export async function prepareSurvivorCarry(input: EntryMoveInput, held: InboxRow
     : writeEntryFields(entryForDestination(input.entry.raw, destination.kind, localCalendarDate(now), input.source === null ? null : listCoordinate(input.source, input.entry.section)), { Id: id, Cites: held.id });
   const content = replaces ? replaceEntry(destination.saved?.content ?? "", destination.kind, held.id, raw)
     : appendEntry(destination.saved?.content ?? "", input.section, raw);
+  if (content === undefined) {
+    const hidden = hiddenAppend(id, destination.selector);
+    return failure("record-malformed", hidden.condition, hidden.remedy);
+  }
   return { status: "ok", result: { ...plan, entryId: id, carried, writes: plan.writes.map((write, index) => index === 0 && write.action === "put" ? { ...write, content } : write) } };
 }
 

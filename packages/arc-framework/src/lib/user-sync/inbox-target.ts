@@ -34,12 +34,13 @@ export interface InboxTargetListing {
 
 /** the top-level target lines in a block of inbox text that name `target`, which a stray-line check accounts for */
 function linesNamingTarget(text: string, target: string): string[] {
-  const lines: string[] = [];
-  for (const line of text.split("\n")) {
-    const trimmed = line.trimEnd();
-    if (targetNamedByLine(trimmed) === target) lines.push(trimmed);
-  }
-  return lines;
+  const lines = text.split("\n").map((line) => line.trimEnd());
+  return lines.flatMap((line, index) => {
+    // a label holding nothing takes a value alone on the next line, as the store reads it
+    const next = lines[index + 1]?.trim() ?? "";
+    const read = /^- (?:_WU_Target:_|WU_Target:)$/u.test(line) && /^`[^`]+`$/u.test(next) ? `${line} ${next}` : line;
+    return targetNamedByLine(read) === target ? [read] : [];
+  });
 }
 
 /**

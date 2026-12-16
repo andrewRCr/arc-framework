@@ -99,9 +99,7 @@ export function readRemovalTrigger(raw: string): string | undefined {
  */
 export function writeRemovalTrigger(trigger: string): string { return `_Remove when: ${trigger.replace(/\.$/u, "")}._`; }
 /** write supplied fields in a leading group, retaining all other prose and fields.
- * each field leaves the body whole. a field the changes leave alone moves into the group with its whole item; a
- * written field keeps its nested content after its new line, and a cleared field's nested content joins the group's
- * last field, or stays under the field's bare label when no field remains.
+ * each field leaves the body whole, and a field the changes leave alone moves into the group with its own lines.
  * @param raw - heading entry bytes, excluding surrounding document comments
  * @param changes - fields to replace or remove (undefined)
  * @returns entry with its managed fields before its prose
@@ -119,25 +117,18 @@ export function writeEntryFields(raw: string, changes: Readonly<Record<string, s
   }
   const moved = new Map([...existing].filter(([field, held]) => !Object.hasOwn(changes, field) && held.lines !== undefined)
     .map(([field, held]) => [field, held]));
-  const group = Object.entries(fields).flatMap(([field, value]) => value === undefined ? [] : [[field, value] as const])
-    .sort(([a], [b]) => fieldRank(a) - fieldRank(b));
-  const placed = placeFields(raw, spans, { existing, moved, fields, comments, holder: group.length > 0 });
-  const kept = attachTrailingEntryComments(initial.header, withoutCuts(raw, bodyAt, placed.cuts), newline);
+  const movedSpans = new Set([...moved.values()].map((held) => held.span));
+  const kept = attachTrailingEntryComments(initial.header, withoutSpans(raw, bodyAt, spans, movedSpans, comments), newline);
   const body = kept.body.split("\n");
   while (body[0]?.trim() === "") body.shift();
   const openComment = htmlComments(body.join("\n")).some((comment) => !comment.closed);
   while (!openComment && body.at(-1)?.trim() === "") body.pop();
-  const rendered = group.map(([field, value]) => moved.get(field)?.lines
-    ?? [fieldBullet(field, value), placed.tails.get(field)].filter((text) => text !== undefined).join(newline));
-  const last = rendered.pop();
-  if (last !== undefined) rendered.push([last, ...placed.orphans].join(newline));
-  const lines = fields.Disposition === undefined ? rendered : ["", ...rendered.slice(0, 1), "", ...rendered.slice(1)];
-  return [kept.header, ...lines].join(newline) + (body.length ? `${newline}${newline}${body.join("\n")}` : "");
-}
-
-// a disposition leads the group and the identity closes it
-function fieldRank(field: string): number {
-  return field === "Disposition" ? -1 : Number(field === "Id");
+  const render = (field: string, value: string): string => moved.get(field)?.lines ?? fieldBullet(field, value);
+  const disposition = fields.Disposition === undefined ? [] : ["", render("Disposition", fields.Disposition), ""];
+  const managed = Object.entries(fields).flatMap(([field, value]) => field === "Disposition" || value === undefined ? [] : [[field, value] as const])
+    .sort(([a], [b]) => Number(a === "Id") - Number(b === "Id"))
+    .map(([field, value]) => render(field, value));
+  return [kept.header, ...disposition, ...managed].join(newline) + (body.length ? `${newline}${newline}${body.join("\n")}` : "");
 }
 
 function isEntryField(field: string): boolean {
@@ -146,79 +137,30 @@ function isEntryField(field: string): boolean {
 
 interface HeldField { readonly value: string; readonly span: EntryFieldSpan; readonly lines: string | undefined }
 
-// a field moves with its whole item only when no comment crosses the item's edges
+// a field moves with its own lines only when no comment crosses its edges
 function firstFields(raw: string, spans: readonly EntryFieldSpan[], comments: readonly (readonly [number, number])[]): Map<string, HeldField> {
   const held = new Map<string, HeldField>();
   for (const span of spans) {
     const value = fieldSpanValue(span);
     if (held.has(span.field) || value === undefined) continue;
-    held.set(span.field, { value, span, lines: crosses(comments, span.start, span.itemEnd) ? undefined : itemLines(raw, span) });
+    const crossed = comments.some(([start, end]) => start < span.end && end > span.start && (start < span.start || end > span.end));
+    held.set(span.field, { value, span, lines: crossed ? undefined : raw.slice(span.start, span.end).replace(/\r?\n$/u, "") });
   }
   return held;
-}
-
-// the item starts at column 0 wherever it lands, so an indented field stays a field of the group
-function itemLines(raw: string, span: EntryFieldSpan): string {
-  return raw.slice(span.start, span.itemEnd).replace(/\r?\n$/u, "").replace(/^[ \t]+/u, "");
-}
-
-function crosses(comments: readonly (readonly [number, number])[], start: number, end: number): boolean {
-  return comments.some(([from, to]) => from < end && to > start && (from < start || to > end));
 }
 
 function commentRanges(raw: string): (readonly [number, number])[] {
   return htmlComments(raw).map((comment) => [comment.start, comment.end] as const);
 }
 
-interface FieldPlan {
-  readonly existing: ReadonlyMap<string, HeldField>;
-  readonly moved: ReadonlyMap<string, HeldField>;
-  readonly fields: Readonly<Record<string, string | undefined>>;
-  readonly comments: readonly (readonly [number, number])[];
-  /** whether any field remains in the group to hold nested content */
-  readonly holder: boolean;
-}
-interface Cut { readonly start: number; readonly end: number; readonly text: string }
-interface Placement { readonly cuts: Cut[]; readonly tails: Map<string, string>; readonly orphans: string[] }
-
-// a field leaves whole, its nested content stays nested, and the comments inside its value stay where it was
-function placeFields(raw: string, spans: readonly EntryFieldSpan[], plan: FieldPlan): Placement {
-  const placement: Placement = { cuts: [], tails: new Map(), orphans: [] };
-  for (const span of spans) {
-    if (plan.moved.get(span.field)?.span === span) {
-      placement.cuts.push({ start: span.start, end: span.itemEnd, text: "" });
-      continue;
-    }
-    const kept = spanComments(raw, span, plan.comments);
-    const tail = raw.slice(span.end, span.itemEnd);
-    if (tail.trim() === "" || crosses(plan.comments, span.end, span.itemEnd)) {
-      placement.cuts.push({ start: span.start, end: span.end, text: kept });
-      continue;
-    }
-    const nested = tail.replace(/\r?\n$/u, "");
-    if (plan.existing.get(span.field)?.span === span && plan.fields[span.field] !== undefined) placement.tails.set(span.field, nested);
-    else if (plan.holder) placement.orphans.push(nested);
-    else {
-      placement.cuts.push({ start: span.start, end: span.end, text: bareLabel(raw, span) + kept });
-      continue;
-    }
-    placement.cuts.push({ start: span.start, end: span.itemEnd, text: kept });
-  }
-  return placement;
-}
-
-// a label without a value reads as no field, so the nested content under it stays nested
-function bareLabel(raw: string, span: EntryFieldSpan): string {
-  const value = raw.slice(span.start, span.end);
-  return `${/^[ \t]*/u.exec(value)?.[0] ?? ""}- _${span.field}:_${/\r?\n$/u.exec(value)?.[0] ?? "\n"}`;
-}
-
-function withoutCuts(raw: string, bodyAt: number, cuts: readonly Cut[]): string {
+// a field leaves whole, and the comments inside it stay where it was unless they move with it
+function withoutSpans(raw: string, bodyAt: number, spans: readonly EntryFieldSpan[], moved: ReadonlySet<EntryFieldSpan>,
+  comments: readonly (readonly [number, number])[]): string {
   let body = "";
   let at = bodyAt;
-  for (const cut of cuts) {
-    body += raw.slice(at, cut.start) + cut.text;
-    at = cut.end;
+  for (const span of spans) {
+    body += raw.slice(at, span.start) + (moved.has(span) ? "" : spanComments(raw, span, comments));
+    at = span.end;
   }
   return body + raw.slice(at);
 }
@@ -285,8 +227,8 @@ export function writeRoutedFrom(raw: string, origin?: string): string {
   if (identity === undefined) throw new Error("A routed entry must have an identity");
   const newline = raw.includes("\r\n") ? "\r\n" : "\n";
   const originLine = `- _Routed from:_ ${origin}`;
-  return rewritten.slice(0, identity.itemEnd).endsWith("\n")
-    ? `${rewritten.slice(0, identity.itemEnd)}${originLine}${newline}${rewritten.slice(identity.itemEnd)}`
+  return rewritten.slice(0, identity.end).endsWith("\n")
+    ? `${rewritten.slice(0, identity.end)}${originLine}${newline}${rewritten.slice(identity.end)}`
     : `${rewritten}${newline}${originLine}`;
 }
 /** Digest exactly the identity-bearing section and bytes compared by entry merge.

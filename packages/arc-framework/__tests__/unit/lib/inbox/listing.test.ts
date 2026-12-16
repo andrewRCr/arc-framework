@@ -87,10 +87,20 @@ describe("store inbox listing", () => {
     expect(await listInbox({ list: "personal", target: "example" }, context)).toMatchObject({ state: "clear", entries: [] });
     expect(await listInbox({ list: "personal", target: "elsewhere" }, context)).toMatchObject({ state: "named", entries: [{ id: "12345678", held: true, raw: expect.stringContaining(target) }] });
   });
-  it.each([" - _WU_Target:_ `example`", "- _WU_Target:_\n`example`"])("names a capture whose target the store reads: %j", async (target) => {
+  it("names a capture whose target value sits alone on the next line", async () => {
     const { f, context } = fixture();
-    await seed(f, f.reference("personal/inbox"), `## Work Unit\n### **Concern**\n${target}\n- _Id:_ \`12345678\`\n`);
+    await seed(f, f.reference("personal/inbox"), "## Work Unit\n### **Concern**\n- _WU_Target:_\n`example`\n- _Id:_ `12345678`\n");
     expect(await listInbox({ list: "personal", target: "example" }, context)).toMatchObject({ state: "named", entries: [{ id: "12345678" }] });
+  });
+  it("refuses a capture past the section rule whose target value sits alone on the next line", async () => {
+    const { f, context } = fixture();
+    await seed(f, f.reference("personal/inbox"), "## Work Unit\n### **Concern**\n- _Id:_ `12345678`\n\n---\n\n### **Stray**\n- _WU_Target:_\n`example`\n");
+    expect(await listInbox({ list: "personal", target: "example" }, context)).toMatchObject({ state: "refused", code: "record-malformed" });
+  });
+  it("reads an indented target line as naming no unit, in a capture or past the section rule", async () => {
+    const { f, context } = fixture();
+    await seed(f, f.reference("personal/inbox"), "## Work Unit\n### **Concern**\n - _WU_Target:_ `example`\n- _Id:_ `12345678`\n\n---\n\n### **Stray**\n - _WU_Target:_ `example`\n");
+    expect(await listInbox({ list: "personal", target: "example" }, context)).toMatchObject({ state: "clear", entries: [] });
   });
   it("names a capture whose second target line names the unit", async () => {
     const { f, context } = fixture();

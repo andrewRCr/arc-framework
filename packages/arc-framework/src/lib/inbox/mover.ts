@@ -1,7 +1,7 @@
 /** One shared write-set composer for routing, Errand adoption, return, and survivor carry. */
 import { sameReference } from "../store/identity.js";
 import { localCalendarDate } from "../local-calendar-date.js";
-import { appendEntry, withoutEntry, entryForDestination } from "./entry-text.js";
+import { appendEntry, hiddenAppend, withoutEntry, entryForDestination } from "./entry-text.js";
 import { listCoordinate, readRoutingReceipts, routingReceiptMutations, sameRoutingList } from "./receipts.js";
 import type { Mutation } from "../store/write.js";
 import type { ResolvedEntryList } from "./lists.js";
@@ -44,6 +44,10 @@ export async function prepareEntryMove(input: EntryMoveInput, context: InboxCont
   const sourceContent = source === null ? null : withoutEntry(source.saved?.content ?? "", source.kind, entry.id);
   const same = source !== null && sameReference(source.reference, destination.reference);
   const destinationContent = appendEntry(same ? sourceContent ?? "" : destination.saved?.content ?? "", input.section, raw);
+  if (destinationContent === undefined) {
+    const hidden = hiddenAppend(entry.id, destination.selector);
+    return failure("record-malformed", hidden.condition, hidden.remedy);
+  }
   const writes: Mutation[] = [{ action: "put", reference: destination.reference, content: destinationContent, expected: destination.saved?.version ?? null }];
   if (source !== null && !same && source.saved !== null) writes.push({ action: "put", reference: source.reference, content: sourceContent ?? "", expected: source.saved.version });
   const guarded = bindPrimaryAuthority(writes, [source, destination]);

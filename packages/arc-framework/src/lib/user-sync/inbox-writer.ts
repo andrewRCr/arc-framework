@@ -191,8 +191,10 @@ function executeBoundMark(
   entry: LocatedInboxEntry,
 ): { insertedLineCount: number } | null {
   const body = lines.slice(entry.start + 1, entry.end);
-  const dispositionIndices = body.flatMap((line, index) => line.startsWith("- _Disposition:_") ? [index] : []);
-  const dispatchIndices = body.flatMap((line, index) => line.startsWith("- _Dispatch:_") ? [index] : []);
+  // an example inside a comment or fence declares no disposition
+  const visible = maskOpaque(body.join("\n")).split("\n");
+  const dispositionIndices = visible.flatMap((line, index) => line.startsWith("- _Disposition:_") ? [index] : []);
+  const dispatchIndices = visible.flatMap((line, index) => line.startsWith("- _Dispatch:_") ? [index] : []);
   if (dispositionIndices.length === 0 && dispatchIndices.length === 0) return null;
   const dispositionIndex = dispositionIndices[0];
   if (
@@ -212,11 +214,14 @@ function executeBoundMark(
 
 /** omit the superseded retain envelope when comparing entry generations */
 function normalizeRetainedEntryForExecution(block: readonly string[]): string[] {
-  if (!block.some((line) => managedDescriptorValue(line, "Hold") === "true")) return [...block];
-  const preserveCreated = block.some((line) => managedDescriptorValue(line, "Remind") === "true");
-  const normalized = block.filter((line) =>
-    managedDescriptorValue(line, "Hold") !== "true"
-    && (preserveCreated || managedDescriptorValue(line, "Created") === undefined));
+  // only live descriptors leave the comparison, so an edited example inside a comment or fence still counts
+  const visible = maskOpaque(block.join("\n")).split("\n");
+  const live = (index: number, field: string): string | undefined => managedDescriptorValue(visible[index] ?? "", field);
+  if (!block.some((_, index) => live(index, "Hold") === "true")) return [...block];
+  const preserveCreated = block.some((_, index) => live(index, "Remind") === "true");
+  const normalized = block.filter((_, index) =>
+    live(index, "Hold") !== "true"
+    && (preserveCreated || live(index, "Created") === undefined));
   if (
     !preserveCreated
     && withoutTrailingCarriageReturn(normalized[1] ?? "") === ""

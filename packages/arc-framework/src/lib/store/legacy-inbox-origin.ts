@@ -15,7 +15,9 @@ export function legacyInboxEntryDigest(content: string, title: string, expectedD
     const visible = maskOpaque(part.bytes);
     if (matchInboxEntryTitle(visible.split("\n")[0] ?? "") !== title.trim()) return part;
     const id = entryFieldSpans(part.bytes).find((span) => span.field === "Id" && /^[0-9a-f]{8}$/u.test(backtickedFieldValue(span) ?? ""));
-    return id === undefined ? part : { ...part, bytes: part.bytes.slice(0, id.start) + part.bytes.slice(id.end) };
+    // only the line stamping adds may differ, so anything else written on it keeps the capture
+    const stamped = id !== undefined && /^- _Id:_ `[0-9a-f]{8}`(?:\r?\n)?$/u.test(part.bytes.slice(id.start, id.end));
+    return stamped ? { ...part, bytes: part.bytes.slice(0, id.start) + part.bytes.slice(id.end) } : part;
   });
   return inboxEntrySourceDigest(rejoinEntryList({ parts }), title);
 }

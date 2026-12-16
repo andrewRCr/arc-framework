@@ -46,6 +46,7 @@ export async function setErrandQueue(request: unknown, context: InboxContext): P
   const titles = await referenceTitles(context);
   if (titles.status === "refused") return refused(titles.refusal);
   const rendered = renderQueueSet(state.result, parsed.data.members, titles.result);
+  if (rendered.hidden !== undefined) return refused(failure("record-malformed", rendered.hidden.condition, rendered.hidden.remedy).refusal);
   const written = await context.store.write({ action: "put", reference: state.result.reference, content: rendered.content,
     ...(state.result.saved?.conflicts.length ? { resolves: state.result.saved.conflicts } : {}),
     expected: state.result.saved?.version ?? null, provenance: { verb: "errand-queue-set", lifecycleAction: "set" } });

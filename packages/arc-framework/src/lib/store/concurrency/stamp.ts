@@ -23,8 +23,8 @@ export function stampEntryIds(content: string, config: EntryListConfig, random: 
 }
 
 
-/** insert one entry's managed ID line in its kind's line form after the item of its last managed field holding a value,
- * outside any comment
+/** insert one entry's managed ID line in its kind's line form after its last managed field holding a value, outside any
+ * comment
  * @param entry - the entry, which carries no ID
  * @param config - entry grammar and managed fields
  * @param id - the ID to insert
@@ -38,10 +38,10 @@ export function insertEntryId(entry: ListEntry, config: EntryListConfig, id: str
   return insertOutsideComment(entry.bytes, offset, idLine, newline);
 }
 
-// the ID follows the whole item of the kind's last managed field, else the heading or the removal trigger
+// the ID follows the kind's last managed field, else the heading or the removal trigger
 function idOffset(bytes: string, config: EntryListConfig): number {
   const last = entryFieldSpans(bytes, config.shape).filter((span) => placesId(span, bytes, config)).at(-1);
-  if (last !== undefined) return last.itemEnd;
+  if (last !== undefined) return last.end;
   const lines = [...maskOpaque(bytes).matchAll(/[^\n]*(?:\n|$)/gu)].filter((line) => line[0].length > 0);
   const texts = lines.map((line) => line[0]);
   const line = lines[config.shape === "field-header" ? removalTriggerEnd(texts) : headingEnd(texts)];
@@ -49,14 +49,14 @@ function idOffset(bytes: string, config: EntryListConfig): number {
   return line.index + line[0].length;
 }
 
-// in a list that declares managed fields, field-shaped prose holds no value, so it places nothing
+// in a list that declares managed fields, only a managed field holding a value places the ID
 function placesId(span: EntryFieldSpan, bytes: string, config: EntryListConfig): boolean {
   if (config.managedFields === undefined) return true;
   if (fieldSpanValue(span) === undefined) return false;
-  if (config.shape !== "heading" || config.managedFields.includes(span.field)) return true;
+  if (config.managedFields.includes(span.field)) return true;
   // a disposition that opens the body leads the managed group
   const heading = bytes.indexOf("\n");
-  return span.field === "Disposition" && heading >= 0 && maskOpaque(bytes).slice(heading, span.start).trim() === "";
+  return config.shape === "heading" && span.field === "Disposition" && heading >= 0 && maskOpaque(bytes).slice(heading, span.start).trim() === "";
 }
 
 function removalTriggerEnd(lines: readonly string[]): number {
@@ -73,7 +73,8 @@ function headingEnd(lines: readonly string[]): number {
 }
 
 function insertOutsideComment(bytes:string,offset:number,idLine:string,newline:string): string {
-  const comment = htmlComments(bytes).find((candidate) => candidate.start < offset && offset < candidate.end);
+  // a comment left open runs to the text's end, so an insertion there would fall inside it
+  const comment = htmlComments(bytes).find((candidate) => candidate.start < offset && (offset < candidate.end || !candidate.closed));
   if (comment !== undefined) offset = comment.start;
   const prefix = offset > 0 && bytes[offset-1] !== "\n" ? newline : "";
   const suffix = offset < bytes.length ? newline : "";

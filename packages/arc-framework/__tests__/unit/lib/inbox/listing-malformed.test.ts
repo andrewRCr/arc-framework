@@ -8,7 +8,7 @@ import { MALFORMED_ENTRY_REMEDY } from "../../../../src/lib/store/kinds/entry-li
 
 const broken = (id: string, extra = ""): string => `### **Broken**\n- _Created:_ \`2026-01-01\`\n- _Id:_ \`${id}\`\n- _Hold:_ \`maybe\`${extra}\n\nProse`;
 const target = (slug: string): string => `\n- _WU_Target:_ \`${slug}\``;
-const unbulleted = (slug: string): string => `\n_WU_Target:_ \`${slug}\``;
+const unbulleted = (slug: string): string => `\n\n_WU_Target:_ \`${slug}\``;
 const plain = `### Plain title\n- _Created:_ \`2026-01-01\`\n- _Id:_ \`22222222\`${target("beta")}\n\nProse`;
 
 describe("a personal inbox holding one malformed entry", () => {
@@ -97,6 +97,19 @@ describe("a personal inbox holding one malformed entry", () => {
     expect(stdout).not.toContain("No inbox entries.");
     expect(stdout).toContain("1 inbound entries");
     expect(stderr).toContain("Warning [record-malformed]: Entry 22222222 (Inbound): Invalid Created entry value");
+  });
+
+  it("refuses a move whose entry a fence left open in the destination would pair with, and writes nothing", async () => {
+    const h = createInboxHarness();
+    await h.inbox("personal", entry("11111111", "First", "Example:\n\n~~~\nexample\n~~~"));
+    const destination = await h.workUnit("target", "test-user", "active", `${entry("22222222", "Held")}\n\n~~~`);
+    const listed = await listInbox({ list: "personal" }, h.context);
+    if (listed.state === "refused" || listed.entries[0] === undefined) throw new Error("expected the readable entry");
+    const before = await h.context.store.version();
+    expect(await routeEntry({ entryId: "11111111", from: "personal", expectedVersion: listed.entries[0].version,
+      to: destination.reference.owner.name }, h.context)).toMatchObject({ state: "refused",
+      reason: expect.stringContaining("Entry 11111111 would not read as written"), remedy: { text: expect.stringContaining("Close the open fence or comment") } });
+    expect(await h.context.store.version()).toEqual(before);
   });
 
   it("refuses a write to the list, naming the malformed entry, and writes nothing", async () => {

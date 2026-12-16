@@ -214,23 +214,22 @@ export interface EntryFieldSpan {
   readonly field: string;
   /** offset of the field's first line */
   readonly start: number;
-  /** offset after the last line of its value, line ending included */
+  /** offset after its last line, line ending included */
   readonly end: number;
-  /** offset after the last line of its whole list item, nested items, later paragraphs and lazy lines included */
-  readonly itemEnd: number;
   /** the visible item from its marker on, spelled with one `- `; a memory's field line as written */
   readonly item: string;
   /** the visible text after the label on the field's first line */
   readonly rest: string;
   /** the visible lines that continue the field */
   readonly continuation: readonly string[];
+  /** whether an unindented line carries the item's paragraph on past the field */
+  readonly lazy: boolean;
 }
 
 /** find an entry's descriptor fields by their place in its structure.
- * a heading entry's fields are its top-level `- _Field:_` items, each value running through its indented continuation
- * lines or a value alone on the next line, and each item through its nested content. a memory's fields are the
- * column-0 `_Field:_` lines after its removal trigger, up to the first blank line. comments, closed fences, titles,
- * paragraphs and nested items hold none.
+ * a heading entry's fields are its column-0 `- _Field:_` items, each running through its indented continuation lines
+ * or a value alone on the next line. a memory's fields are the column-0 `_Field:_` lines after its removal trigger, up
+ * to the first blank line. comments, closed fences, titles, paragraphs and indented or nested items hold none.
  * @param bytes - one entry's text
  * @param shape - the entry's list shape
  * @returns every field in document order
@@ -276,7 +275,6 @@ function textLines(text: string): TextLine[] {
 
 const LIST_ITEM = /^([ \t]*)([-+*]|\d{1,9}[.)])(?:([ \t]+)(.*))?$/u;
 const ATX_HEADING = /^ {0,3}#{1,6}(?:[ \t]|$)/u;
-const ITEM_HEADING = /^[ \t]*#{1,6}(?:[ \t]|$)/u;
 const FIELD_LABEL = /^(?:_(.+?):_|`?(WU_Target):)/u;
 
 interface ListItem { readonly indent: number; readonly content: number; readonly marker: string; readonly body: string }
@@ -301,71 +299,57 @@ function indentation(text: string): number {
   return columns(/^[ \t]*/u.exec(text)?.[0] ?? "");
 }
 
-interface OpenField { field: string; start: number; end: number; itemEnd: number; item: string; rest: string; continuation: string[] }
-interface HeadingScan { content: number | undefined; blank: boolean; field: OpenField | undefined; value: boolean; readonly spans: OpenField[] }
+interface OpenField { field: string; start: number; end: number; item: string; rest: string; continuation: string[]; lazy: boolean }
+interface HeadingScan { content: number | undefined; blank: boolean; open: OpenField | undefined; readonly spans: EntryFieldSpan[] }
 
 function headingFieldSpans(lines: readonly TextLine[]): EntryFieldSpan[] {
-  const scan: HeadingScan = { content: undefined, blank: false, field: undefined, value: false, spans: [] };
+  const scan: HeadingScan = { content: undefined, blank: false, open: undefined, spans: [] };
   for (const line of lines) {
     if (line.text.trim() === "") {
-      scan.value = false;
+      closeField(scan);
       scan.blank = true;
       continue;
     }
     const item = listItem(line.text);
-    // a line indented to the open item's content belongs to that item, a heading included
-    const inItem = scan.content !== undefined && indentation(line.text) >= scan.content;
-    if (!inItem && ATX_HEADING.test(line.text)) endList(scan);
-    else if (item !== undefined && item.indent < (scan.content ?? 4)) openField(scan, item, line);
-    else if (inItem) itemLine(scan, line, item === undefined && !ITEM_HEADING.test(line.text));
-    else otherLine(scan, line);
+    if (ATX_HEADING.test(line.text)) {
+      closeField(scan);
+      scan.content = undefined;
+    } else if (item !== undefined && item.indent < (scan.content ?? 4)) openField(scan, item, line);
+    else if (item !== undefined) closeField(scan);
+    else continueField(scan, line);
     scan.blank = false;
   }
+  closeField(scan);
   return scan.spans;
 }
 
+// an item indented from column 0 is never a field, so content a rewrite leaves behind cannot become one
 function openField(scan: HeadingScan, item: ListItem, line: TextLine): void {
+  closeField(scan);
   scan.content = item.content;
-  const label = item.marker === "-" ? FIELD_LABEL.exec(item.body) : null;
+  const label = item.marker === "-" && item.indent === 0 ? FIELD_LABEL.exec(item.body) : null;
   const field = label?.[1] ?? label?.[2];
-  scan.field = label === null || field === undefined ? undefined
-    : { field, start: line.start, end: line.end, itemEnd: line.end, item: `- ${item.body}`, rest: item.body.slice(label[0].length), continuation: [] };
-  scan.value = scan.field !== undefined;
-  if (scan.field !== undefined) scan.spans.push(scan.field);
+  if (label === null || field === undefined) return;
+  scan.open = { field, start: line.start, end: line.end, item: `- ${item.body}`, rest: item.body.slice(label[0].length), continuation: [], lazy: false };
 }
 
-// indented text continues the value until a blank line, a nested item or a heading ends it
-function itemLine(scan: HeadingScan, line: TextLine, text: boolean): void {
-  if (!text) scan.value = false;
-  extendField(scan, line);
-}
-
-// left of the item's content, indented text or a label's lone value continues the value; any other line is a lazy line
-// of the item, unless a blank line came first, which ends the list
-function otherLine(scan: HeadingScan, line: TextLine): void {
-  const field = scan.field;
-  if (scan.value && field !== undefined && (indentation(line.text) > 0 || (field.rest.trim() === "" && field.continuation.length === 0))) {
-    extendField(scan, line);
+// an indented line continues a field; so does a lone value line after a label that holds nothing
+function continueField(scan: HeadingScan, line: TextLine): void {
+  const open = scan.open;
+  if (open !== undefined && (indentation(line.text) > 0 || (open.rest.trim() === "" && open.continuation.length === 0))) {
+    open.continuation.push(line.text);
+    open.end = line.end;
     return;
   }
-  scan.value = false;
-  if (scan.blank || scan.content === undefined) endList(scan);
-  else extendField(scan, line);
+  // an unindented line right after the field goes on with its paragraph
+  if (open !== undefined) open.lazy = true;
+  closeField(scan);
+  if (scan.blank && scan.content !== undefined && indentation(line.text) < scan.content) scan.content = undefined;
 }
 
-function extendField(scan: HeadingScan, line: TextLine): void {
-  if (scan.field === undefined) return;
-  if (scan.value) {
-    scan.field.continuation.push(line.text);
-    scan.field.end = line.end;
-  }
-  scan.field.itemEnd = line.end;
-}
-
-function endList(scan: HeadingScan): void {
-  scan.content = undefined;
-  scan.field = undefined;
-  scan.value = false;
+function closeField(scan: HeadingScan): void {
+  if (scan.open !== undefined) scan.spans.push({ ...scan.open });
+  scan.open = undefined;
 }
 
 const HEADER_FIELD = /^_(.+?):_/u;
@@ -391,17 +375,17 @@ function headerField(lines: readonly TextLine[], index: number): EntryFieldSpan 
   const rest = line.text.slice(label[0].length);
   const next = lines[index + 1];
   const value = rest.trim() === "" && next !== undefined && next.text.trim() !== "" && !HEADER_FIELD.test(next.text) ? next : undefined;
-  const end = (value ?? line).end;
-  return { field: label[1], start: line.start, end, itemEnd: end, item: line.text, rest, continuation: value === undefined ? [] : [value.text] };
+  return { field: label[1], start: line.start, end: (value ?? line).end, item: line.text, rest, continuation: value === undefined ? [] : [value.text], lazy: false };
 }
 
 /** decode the value a field holds. a Shapes value is prose running through its lines, a target also reads in its
- * legacy spellings, and any other field holds only a backticked value.
+ * legacy spellings, and any other field holds only a backticked value, which an item going on past it makes prose.
  * @param span - one field
  * @returns the decoded value, or undefined when the field holds prose
  */
 export function fieldSpanValue(span: EntryFieldSpan): string | undefined {
   if (span.field === "Shapes") return shapesValue(span);
+  if (span.lazy) return undefined;
   if (span.field === "WU_Target" && span.continuation.length === 0) return targetLineValue(span.item) ?? backtickedFieldValue(span);
   return backtickedFieldValue(span);
 }

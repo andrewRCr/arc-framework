@@ -6,7 +6,7 @@ import { writeEntryFields } from "../store/kinds/entry-fields.js";
 import { maskOpaque, rejoinEntryList, splitEntryList, type ListEntry, type OutsideEntry } from "../store/concurrency/entries.js";
 import { ENTRY_CONFIGS } from "../store/kinds/entry-configs.js";
 import type { StoreRecord } from "../store/read.js";
-import { appendEntry } from "./entry-text.js";
+import { appendEntry, hiddenAppend } from "./entry-text.js";
 import { failure, withProvenance } from "./refusals.js";
 import { queueRankAssignments, type QueueReference } from "./queue-ranks.js";
 import type { InboxContext, InboxOutcome } from "./types.js";
@@ -16,6 +16,8 @@ import type { QueueMember } from "./queue.js";
 export interface StoredQueueMember extends QueueMember { raw: string }
 /** Queue document and all exact mutation evidence. */
 export interface QueueState { reference: RecordReference; saved: StoreRecord | null; members: StoredQueueMember[] }
+/** a rendered queue, or the member a fence or comment left open in the queue would hide, with its repair */
+export interface RenderedQueue { content: string; members: StoredQueueMember[]; hidden?: { condition: string; remedy: string } }
 /** Read and validate every member, including its list qualifier and fractional rank.
  * @param context - Store bound to the person whose queue is read.
  * @param mode - Whole-queue replacement may discard malformed members at the observed version.
@@ -55,7 +57,7 @@ function parseQueueMembers(content: string): InboxOutcome<StoredQueueMember[]> {
  * @param titles - Current reference titles, keyed by qualified inbox ID.
  * @returns New document text and its rank-ordered member result.
  */
-export function renderQueueSet(state: QueueState, desired: readonly QueueReference[], titles: ReadonlyMap<string, string>): { content: string; members: StoredQueueMember[] } {
+export function renderQueueSet(state: QueueState, desired: readonly QueueReference[], titles: ReadonlyMap<string, string>): RenderedQueue {
   const assignments = new Map(queueRankAssignments(state.members, desired).map((assignment) => [assignment.uid, assignment.rank]));
   const previous = new Map(state.members.map((member) => [member.id, member]));
   const members = desired.map((reference) => {
@@ -74,7 +76,12 @@ export function renderQueueSet(state: QueueState, desired: readonly QueueReferen
     const selected = part.id === undefined || !previous.has(part.id) ? undefined : byId.get(part.id);
     return selected === undefined ? [] : [{ ...part, bytes: selected.raw }];
   }) });
-  for (const member of members) if (!previous.has(member.id)) content = appendEntry(content, "Queue", member.raw);
+  for (const member of members) {
+    if (previous.has(member.id)) continue;
+    const appended = appendEntry(content, "Queue", member.raw);
+    if (appended === undefined) return { content, members: members.sort(compareQueueMembers), hidden: hiddenAppend(member.id, "the Errand queue") };
+    content = appended;
+  }
   return { content, members: members.sort(compareQueueMembers) };
 }
 

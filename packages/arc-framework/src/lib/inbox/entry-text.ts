@@ -49,19 +49,36 @@ export function withoutEntry(content: string, kind: EntryKind, id: string): stri
   const split = splitEntryList(content, ENTRY_CONFIGS[kind]);
   return rejoinEntryList({ parts: split.parts.filter((part) => part.kind !== "entry" || part.id !== id) });
 }
-/** Insert an entry in the explicitly selected section, preserving every existing byte.
- * @param content - Destination list, empty for a newly created list.
- * @param section - Declared section name.
- * @param raw - Entry bytes without surrounding separators.
- * @returns List with the new entry at its section's end.
+/** insert an entry in the explicitly selected section, preserving every existing byte.
+ * a fence or comment left open in the list may pair with the entry's own or run over it, so the insert is refused
+ * whenever the joined list would read any part differently from the parts alone.
+ * @param content - destination list, empty for a newly created list
+ * @param section - declared section name
+ * @param raw - entry bytes without surrounding separators
+ * @returns list with the new entry at its section's end, or undefined when the joined list would hide or change it
  */
-export function appendEntry(content: string, section: string, raw: string): string {
+export function appendEntry(content: string, section: string, raw: string): string | undefined {
   const visible = [...maskOpaque(content).matchAll(/[^\n]*(?:\n|$)/gu)].filter((line) => line[0].length > 0);
   const header = visible.findIndex((line) => line[0].trimEnd() === `## ${section}`);
-  if (header < 0) return `${separate(content)}## ${section}\n\n${raw}\n`;
+  if (header < 0) return readsAlike([`${separate(content)}## ${section}\n\n`, `${raw}\n`]);
   const boundary = visible.slice(header + 1).find((line) => /^## |^---\s*$/u.test(line[0].trimEnd()));
   const position = boundary?.index ?? content.length;
-  return `${separate(content.slice(0, position))}${raw}\n\n${content.slice(position)}`;
+  return readsAlike([separate(content.slice(0, position)), `${raw}\n\n`, content.slice(position)]);
+}
+
+/** state why an entry could not be appended to a list, and its repair
+ * @param id - the entry's identity
+ * @param list - the destination list as the caller names it
+ * @returns the refusal's condition and remedy
+ */
+export function hiddenAppend(id: string, list: string): { condition: string; remedy: string } {
+  return { condition: `Entry ${id} would not read as written in ${list}: a fence or comment left open there would pair with it or run over it.`,
+    remedy: `Close the open fence or comment in ${list}, then retry.` };
+}
+
+function readsAlike(parts: readonly string[]): string | undefined {
+  const joined = parts.join("");
+  return maskOpaque(joined) === parts.map((part) => maskOpaque(part)).join("") ? joined : undefined;
 }
 
 function separate(content: string): string { return content.length === 0 || content.endsWith("\n\n") ? content : `${content}${content.endsWith("\n") ? "\n" : "\n\n"}`; }
