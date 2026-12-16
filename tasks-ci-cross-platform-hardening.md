@@ -153,7 +153,7 @@ shard, and its check job reads them against the first list and posts the summary
 - _Outcome:_ A shard job now fails only when its setup, build or upload fails, and the check job carries the run's
   test verdict. `store-cross-call-sharing` also edits these workflows' timing jobs; whichever lands second merges.
 
-### `[ ]` **3.2 Read shard archives by file name in `portability-verdict` — D9**
+### `[x]` **3.2 Read shard archives by file name in `portability-verdict` — D9**
 
 - _Goal:_ `portability-verdict` keeps reading named-file and nightly runs correctly now that a shard job's success no
   longer means its tests passed and an archive can hold a record without a report.
