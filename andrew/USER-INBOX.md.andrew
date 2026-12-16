@@ -5011,6 +5011,20 @@
   Re-laying a record nobody edited replaces it with no copy.
 - _Captured during:_ `process-task-loop.CCPH`, Task 3.4.b, relayed to `project-manager.ARC`, 2026-12-16.
 
+### `[ ]` **Make the unit-rename planner rewrite the target fields the store reads**
+- _Created:_ `2026-12-16`
+- _Id:_ `ebe8e156`
+
+- _Observation:_ when a unit is renamed, reference reconciliation rewrites a capture's `WU_Target` by matching
+  column-0 lines one at a time (`user-reference-reconcile.ts`, `rewriteTargetLine` and its two callers). The store now
+  reads targets through the entry grammar, so the planner misses a target whose value sits alone on the next line,
+  rewrites a backticked target whose item goes on into prose (which the store reads as no target), and in its
+  tracked-file branch rewrites a target line inside a fenced example. No stored capture holds these shapes today.
+- _Approach:_ rewrite each entry's `WU_Target` fields found through `entryFieldSpans` and `fieldSpanValue`, in both
+  branches, keeping each branch's spelling rules.
+- _Captured during:_ the `entry-field-grammar` Errand's fix check (finding `grammar-local-2-F10`, deferred by the
+  Owner on 2026-12-16).
+
 ## Work Unit
 
 ### `[ ]` **Re-derive stub launch from ordinary lifecycle status**
