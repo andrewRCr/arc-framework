@@ -64,7 +64,7 @@ refuses a clone holding one and passes once it is removed.
           under `classifyPathTreatment`, listed with `--no-renames`, carries. A conflicted re-application never
           does, and a failed or malformed listing is a retry.
 
-### `[ ]` **1.3 The starting points a local read and an accepted stop leave — D1.4, D1.5, D1.10**
+### `[x]` **1.3 The starting points a local read and an accepted stop leave — D1.4, D1.5, D1.10**
 
 - _Goal:_ Each concluded local read and each accepted stop yields one pair whose diff base is the head's merge base
   with the observed remote tip, so the comparison from the latest pair decides the lagging-branch, hand-resolved and
@@ -79,7 +79,7 @@ refuses a clone holding one and passes once it is removed.
           comparison called for. Otherwise it names why: criteria, not concluded, input mismatch, or admission
           unavailable. `resolveReviewMergeBase` (`review-merge-base.ts`) checks history and endpoints first.
 
-    - `[ ]` **1.3.b An accepted stop's pair**
+    - `[x]` **1.3.b An accepted stop's pair**
         - `deriveAcceptedStopStartingPoint` (`src/lib/git/accepted-stop-starting-point.ts`) offers the accepted head
           and its merge base with the ask's observed tip, or refuses with the base-merge or confirm-base remedy.
           `applyAcceptedStopFix` moves only the head. `compareAcceptedStopToHead` holds, ends owing a read or a
