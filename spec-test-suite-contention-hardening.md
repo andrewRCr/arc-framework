@@ -118,10 +118,11 @@ _Editable in place until activation, then frozen; changes after that append: `Am
   the factor for every case. A case with no Linux sample is sized on its other platforms alone.
 
 **1.2 The fit's named settings.** The Linux floor, the percentile, the class ratio, the margin and the number of nights
-read, beside the near-limit share (§ 9), the ceiling's share of the job (1.7), the lifted run's planned share of a job
-and its lift cap (§ 7), the re-derivation cadence (§ 8.7) and the length of the success run (§ Success Criteria). Each
-is a named setting in the table (§ 2) with a default proposed with the first derivation and approved in its reviewed
-diff; a later change to one is a reviewed diff too. The fit is generous: a hang detector only has to catch a hang before
+read, beside the near-limit share (§ 9), the ceiling's share of the job (1.7), the re-derivation cadence (§ 8.7) and
+the length of the success run (§ Success Criteria). Each is a named setting in the table (§ 2) with a default proposed
+with the first derivation and approved in its reviewed diff; a later change to one is a reviewed diff too. The lifted
+run's planned share of a job and its lift cap come before the first derivation, so they are set in that run's own
+commit and recorded with its plan (§ 7). The fit is generous: a hang detector only has to catch a hang before
 the job limit does, while a limit that trips on a healthy night costs a rerun and a person's attention, so each case's
 slowest sample sits well inside its limit.
 
@@ -254,9 +255,10 @@ rules' tests.
 - **A duration source only.** The Linux jobs run with job-level `continue-on-error`, so no Linux failure, setup and
   upload included, sets the run's conclusion; Linux pass and fail stay `ci.yml`'s. A workflow contract test holds this.
   A failed Linux job's report still counts its passing cases, like any platform's; a job that wrote no report
-  contributes none.
-- **Its reports** are named like the other shards' (`full-portability-report-Linux-<shard>-<attempt>`). The
-  known-failures check's artifact matcher (`reportArtifact` in `src/lib/portability-verdict/reports.ts`) accepts only
+  contributes none. The known-failures check (§ 13) stays the nightly's red or green signal, and reads only Windows and
+  macOS.
+- **Its reports** are named like the other shards' (`full-portability-report-Linux-<shard>-<attempt>`). The report
+  matcher `portability-verdict.ts` uses (`reportArtifact` in `src/lib/portability-verdict/reports.ts`) accepts only
   `Windows` and `macOS` names, so it ignores them.
 - **Task locations.** Every nightly shard runs Vitest with `--includeTaskLocation`, so each JSON report row carries
   `location`: the line and column of the call in the test file that registered the case. Each row also carries the
@@ -280,8 +282,9 @@ rules' tests.
   and attempt read.
 - **The window** is the last nights, as many as the nights-read setting, plus any runs named.
 - **Samples.** Every passing case row in a JSON report (`status` `passed`, with its `duration`), on any of the three
-  platforms, is a sample of that case, and only samples size a class or a factor. A failure of any other kind, a skip,
-  or a file that did not load contributes nothing, so another case's failure never discards a measurement.
+  platforms and the timing job's report included, is a sample of that case, and only samples size a class or a
+  factor. A failure of any other kind, a skip, or a file that did not load contributes nothing, so another case's
+  failure never discards a measurement.
 - **Timeouts** are classified only from a run that carries the shard record (§ 13), by the timer its first recorded
   error names: a case limit (`Test timed out in <n>ms.`), a hook limit (`Hook timed out in <n>ms.` or the around-hook
   message), or a helper's limit (`TestTimeLimitError` anywhere along its cause chain). A timeout never raises a class:
@@ -388,7 +391,8 @@ any of its rows needs.
 
 **8.6 Reproducibility.** The table records the runs read, the settings and the source revision. Given the prior table,
 that revision and those runs, the script reproduces its raises and its lists while the runs' report artifacts are kept
-(`retention-days: 90` in `/.github/actions/full-portability-shard/action.yml`).
+(`retention-days: 90` in `/.github/actions/full-portability-shard/action.yml`). Edits a session made for rows the
+script listed (8.5) are not the script's, and the reviewed diff names them.
 
 **8.7 When it runs.** When the near-limit list (§ 9) asks for it, at the re-derivation cadence, and at each inbox drain
 (§ 10). A scheduled workflow opening pull requests is set aside: the table changes rarely and is a reviewed record.
@@ -603,9 +607,9 @@ This change lands when:
    test passes.
 3. **The table is derived:** it holds the derived classes, factors, hook class, named settings, wrapper list and
    derivation record, and no interim class or `nestedRunLimit` remains.
-4. **The script reproduces the table:** run at the verified head over the table's recorded runs, while their artifacts
-   are kept, it reproduces the checked-in table and the class named at each declaration, apart from lowerings a session
-   took from its list, which the reviewed diff names.
+4. **The script reproduces the table:** given the prior table and the source revision and runs the table records, while
+   the runs' artifacts are kept, it reproduces the checked-in table and the class named at each declaration, apart from
+   lowerings a session took from its list and edits for rows it listed, which the reviewed diff names.
 5. **The landing dispatch lists its near-limit cases**, as a file and in its summary.
 6. **The workflow contract tests** pin the Linux leg, its `continue-on-error`, `--includeTaskLocation` and the
    near-limit step.
@@ -634,9 +638,9 @@ Its reading rules:
 
 None blocks the build. The numbers come from the measurement, each under a rule fixed above: the class values and
 factors; the defaults of the named settings (the Linux floor, the percentile, the class ratio, the margin, the nights
-read, the near-limit share, the ceiling's share of the job, the lifted run's planned share and lift cap, the
-re-derivation cadence and the success run's length), proposed with the first derivation; and the Linux leg's shard
-count.
+read, the near-limit share, the ceiling's share of the job, the re-derivation cadence and the success run's length),
+proposed with the first derivation; the lifted run's planned share of a job and its lift cap, set in its commit; and
+the Linux leg's shard count.
 
 ## Amendments
 
