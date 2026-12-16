@@ -199,7 +199,7 @@ shard, and its check job reads them against the first list and posts the summary
           `cc741dc1` have no failing case.
 
     - `[x]` **3.3.d Write and validate the list**
-        - `portability-known-failures.json` holds 1,124 entries across 205 files and passes its validator.
+        - `portability-known-failures.json` holds 1,124 entries across 204 files and passes its validator.
 
 - _Outcome:_ By cause: `per-file` 296, `fake-program` 203, `posix-keyed-fake` 199, `posix-root` 110, `path-spelling` 94,
   `repository-file-parent` 57, `restricted-path` 39, `real-program` 39, `unreadable-acl` 34, `8840001d` 25,
@@ -228,30 +228,40 @@ shard, and its check job reads them against the first list and posts the summary
 ### `[ ]` **3.R Ratchet the list and require `text` on per-file entries — D9 (A1)**
 
 - _Goal:_ Under amendment A1, a scheduled nightly turns red, as cleanup, once a listed case has passed in it and in the
-  two scheduled nightlies before it; the summary's first line gives the verdict, the failed cases excused by cause and
-  the time-limit count beside the previous nightly's; and every `per-file` entry on the list carries `text`.
+  two scheduled nightlies before it; the summary's first line gives the verdict, the failed cases excused by cause, the
+  time-limit count beside the previous nightly's when that run was read, and whether history was judged or why not; and
+  every `per-file` entry on the list carries `text`.
 
 - **Additional Context:** `notes-ci-cross-platform-hardening.md` § A1
 
     - `[ ]` **3.R.a Require `text` on `per-file` entries and give the first list's theirs**
-        - `readKnownFailures` refuses a `per-file` entry without `text`, and the summary's paste line always carries
-          `text` from the error's first message line. Each first-list `per-file` entry takes the part every error its
-          case recorded across the three nightlies shares; a case sharing only a generic prefix is read and takes one
-          entry per distinct message, and the four renamed `view/artifact` rows take their old name's errors (spec § 7).
+        - `readKnownFailures` refuses a `per-file` entry without `text`, and the summary's draft entry line takes `text`
+          from the first non-blank line of the error's message or else of a cause's, shows each cause's first line, and
+          says to edit `text` to a part that names what failed; the fixtures and paste expectations that assume a
+          textless `per-file` test move with it, without weakening the matcher tests. Each first-list `per-file` entry
+          takes `text` under spec § 7's rule: from the errors of the nights its case was not a time limit, part of a
+          message that names what failed, one entry per group of errors sharing such a part; an error the reports show
+          only as `Error: STACK_TRACE_ERROR` takes none, and the four renamed `view/artifact` rows take their old name's
+          errors.
 
     - `[ ]` **3.R.b Turn a listed case that passed three scheduled nightlies red**
-        - In a scheduled `full-portability.yml` run on `main`, the check reads the two scheduled runs on `main` before
-          it through their records, against this run's list. A night counts only when the case passed with no recorded
-          error in every attempt that ran it, and an earlier run that cannot be read judges no case on its history (spec
-          § 4, with its proof bullets). Tests also drive the history read through a fake port: a scheduled run against
-          another event, and an earlier run that is cancelled, holds no record or fails to read.
+        - In a scheduled `full-portability.yml` run on `main`, the check reads its two predecessors, the scheduled runs
+          created before it whatever their status, for pass evidence and the previous time-limit count only, never for
+          its verdict. A night counts only when its run has a single attempt and the case passed with no recorded error;
+          a predecessor that is unfinished, cancelled, record-less, unreadable, rerun or changed when its status is read
+          again at the end, a failed listing, or a read over its time budget judges no case on history (spec § 4, with
+          its proof bullets). Tests also drive the history read through a fake port: a scheduled run against another
+          event, each unreadable predecessor, a rerun night, a status that changes before the last read, a budget that
+          runs out with the verdict kept, and a predecessor's red error left out of the verdict.
         - _Note:_ `notes-ci-cross-platform-hardening.md` § A1, Build context.
 
     - `[ ]` **3.R.c Open the summary with the verdict and its counts**
-        - The first line gives the verdict and, when red, whether it is cleanup only; the failed cases excused, each
-          once under its covering entry's cause; and the time-limit cases beside the previous scheduled nightly's count,
-          taken from 3.R.b's read, or why that nightly was not read. A cleanup red lists each entry to remove beneath
-          it, as its line in the list.
+        - The first line gives the verdict and, when red, whether it is cleanup only, never with another red item; the
+          failed cases excused, counting each whose errors in its shard's last attempt are all covered, once, under the
+          cause of the entry covering its first error; the time-limit cases beside the previous scheduled nightly's
+          count when 3.R.b read it, or saying it was not; and, in a scheduled nightly, whether history was judged or, if
+          not, which predecessor or listing failed. Every red with entries to remove lists them beneath the first line,
+          as their lines in the list.
 
 ### `[ ]` **3.5 Read a branch whole-suite run end to end** — validate exit criterion at segment scope
 
@@ -546,16 +556,19 @@ hook at its time limit.
 
 - `[ ]` `DEV-RULES.PROJECT` § Test execution states what a nightly's conclusion records, and the new ADR records D9.
 
-- `[ ]` In a scheduled nightly, the rule's tests turn the check red when a listed case passed in it and in the two
-  scheduled nightlies before it, with the summary's first line calling the red cleanup and listing the entry, and keep
-  it green when either earlier nightly cannot be read, the case failed or timed out in one of them, or the run is not a
-  scheduled nightly.
+- `[ ]` In a scheduled nightly, the rule's tests turn the check red when a listed case passed in it and in its two
+  predecessors, with the summary's first line saying cleanup only and the entry listed beneath it, and, beside another
+  red item, with the entry still listed and the first line never saying cleanup only; and, from an otherwise green run,
+  keep it green when a predecessor is unreadable, rerun or changed when read again, one of the three nights was a rerun,
+  the case failed or timed out in one of them, or the run is not a scheduled nightly. A listed pass short of three
+  nights stays green, as Criterion 2 has it.
 
 - `[ ]` The summary's first line gives the verdict, the failed cases entries excused by cause and the time-limit cases,
-  beside the previous scheduled nightly's count in a scheduled nightly.
+  beside the previous scheduled nightly's count when that run was read or saying it was not, and in a scheduled nightly
+  whether history was judged or, if not, which predecessor or listing failed.
 
 - `[ ]` The list's unit test refuses a `per-file` entry without `text`, and every `per-file` entry on the committed list
-  has one.
+  has one taken from its error's message that names what failed, not only an error type or a generic assertion phrase.
 
 - `[ ]` All quality gates pass (tests, linting, type checking)
 
