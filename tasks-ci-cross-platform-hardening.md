@@ -89,6 +89,7 @@ records before any workflow runs it.
   test fails on any list that does not parse, holds a malformed entry, is out of order, or repeats an entry.
 
     - _Retired in:_ Phase 5
+    - _Amended in:_ 3.R (A1)
 - _Outcome:_ `readKnownFailures` (`src/lib/portability-known-failures.ts`) returns the list's entries or every problem
   by entry number, for the check to reuse; it sorts in code-unit order with an entry lacking `text` first, and a repeat
   is the same five fields whatever the cause. The list starts empty, outside the packed tarball.
@@ -97,6 +98,8 @@ records before any workflow runs it.
 
 - _Goal:_ `npm run -s portability:check -- <run-id>` gathers, for a finished whole-suite run, every attempt's
   shard records and the list at the run's head commit, or refuses the run, or gives no result while shards still run.
+
+    - _Amended in:_ 3.R (A1)
 
 - _Outcome:_ `gatherPortability` (`src/lib/portability-check/gather.ts`) returns one `PortabilityInput`: every
   attempt's parsed records by platform, shard and attempt, each shard's last attempt, coverage, input problems and the
@@ -109,6 +112,8 @@ records before any workflow runs it.
 - _Goal:_ The check is green only when every required record is present and readable and every error in every record
   belongs to an entry or to a time-limit case, and it reports, without turning red, what spec § 4 says it reports.
 
+    - _Amended in:_ 3.R (A1)
+
 - _Outcome:_ `decidePortability` (`src/lib/portability-check/rule.ts`) judges every attempt's errors and takes entry
   statuses, gone entries and duplicate names from each shard's last attempt. Every error of a time-limit case belongs
   to the case whatever the entries say, while entry matching runs the same way there, so its entry still reads matched
@@ -118,6 +123,8 @@ records before any workflow runs it.
 
 - _Goal:_ A reader of the summary sees the run's totals, every time-limit case, every red error with what to do about
   it, and every error recorded after a time limit, so a green run never reads as a suite with no failures.
+
+    - _Amended in:_ 3.R (A1)
 
 - _Outcome:_ `formatSummary` (`src/lib/portability-check/summary.ts`) renders the headline, totals, red items, time-limit
   cases, entry statuses and the masked later-error groups as Markdown that also reads in a log. A red error an entry can
@@ -137,6 +144,8 @@ shard, and its check job reads them against the first list and posts the summary
 
 - _Goal:_ Every `full-portability.yml` run, and every `ci.yml` run with `run_full_portability_pair` and without
   `portability_timing_only`, ends in a check job that reads its own run, and the workflow contract tests pin it.
+
+    - _Amended in:_ 3.R (A1)
 
     - `[x]` **3.1.a Carry the record in the shard action**
         - The test step writes `full-portability-record.json` through an absolute `ARC_PORTABILITY_RECORD` and
@@ -170,6 +179,8 @@ shard, and its check job reads them against the first list and posts the summary
 - _Goal:_ The committed list holds every Windows and macOS failure other than a time limit that § 7's rule selects,
   each under the cause § 6's trace rules select and each test under a name of its own in its file, so the check reads
   `main`'s known failures from the first night.
+
+    - _Amended in:_ 3.R (A1)
 
     - `[x]` **3.3.a Select the cases**
         - 1,124 cases from nightlies `49762407521`, `49507402249` and `49254464210`, each at attempt 1: 1,116 Windows
@@ -213,6 +224,34 @@ shard, and its check job reads them against the first list and posts the summary
         - `adr-050-list-known-platform-failures.md`, `Proposed`: the list, the record, the check's rule, what a
           nightly's conclusion means in the clauses spec § 11 gives the rule sentence, how entries join and leave, and
           that the nightly and its check stay (D5). Its number is project-manager.ARC's assignment across the open units.
+
+### `[ ]` **3.R Ratchet the list and require `text` on per-file entries — D9 (A1)**
+
+- _Goal:_ Under amendment A1, a scheduled nightly turns red, as cleanup, once a listed case has passed in it and in the
+  two scheduled nightlies before it; the summary's first line gives the verdict, the failed cases excused by cause and
+  the time-limit count beside the previous nightly's; and every `per-file` entry on the list carries `text`.
+
+- **Additional Context:** `notes-ci-cross-platform-hardening.md` § A1
+
+    - `[ ]` **3.R.a Require `text` on `per-file` entries and give the first list's theirs**
+        - `readKnownFailures` refuses a `per-file` entry without `text`, and the summary's paste line always carries
+          `text` from the error's first message line. Each first-list `per-file` entry takes the part every error its
+          case recorded across the three nightlies shares; a case sharing only a generic prefix is read and takes one
+          entry per distinct message, and the four renamed `view/artifact` rows take their old name's errors (spec § 7).
+
+    - `[ ]` **3.R.b Turn a listed case that passed three scheduled nightlies red**
+        - In a scheduled `full-portability.yml` run on `main`, the check reads the two scheduled runs on `main` before
+          it through their records, against this run's list. A night counts only when the case passed with no recorded
+          error in every attempt that ran it, and an earlier run that cannot be read judges no case on its history (spec
+          § 4, with its proof bullets). Tests also drive the history read through a fake port: a scheduled run against
+          another event, and an earlier run that is cancelled, holds no record or fails to read.
+        - _Note:_ `notes-ci-cross-platform-hardening.md` § A1, Build context.
+
+    - `[ ]` **3.R.c Open the summary with the verdict and its counts**
+        - The first line gives the verdict and, when red, whether it is cleanup only; the failed cases excused, each
+          once under its covering entry's cause; and the time-limit cases beside the previous scheduled nightly's count,
+          taken from 3.R.b's read, or why that nightly was not read. A cleanup red lists each entry to remove beneath
+          it, as its line in the list.
 
 ### `[ ]` **3.5 Read a branch whole-suite run end to end** — validate exit criterion at segment scope
 
@@ -448,10 +487,10 @@ hook at its time limit.
 
     - `[ ]` **5.7.b Settle every red error and every shared-fix entry**
         - Join suite errors and a file's later errors from the record under § 6's rules (§ 7); extend a fix whose entry
-          still matches its trace, else move the entry to `per-file`; apply § 2's one-more-run rule, read as
-          `notes-ci-cross-platform-hardening.md` § Fix evidence step 4 reads it, to a listed case that timed out in its
-          proving run; confirm no failed prepared-copy removal follows a time limit and no prepared-copy teardown hook
-          reaches its limit.
+          still matches its trace, else move the entry to `per-file` with `text` from the landing run's record (A1);
+          apply § 2's one-more-run rule, read as `notes-ci-cross-platform-hardening.md` § Fix evidence step 4 reads it,
+          to a listed case that timed out in its proving run; confirm no failed prepared-copy removal follows a time
+          limit and no prepared-copy teardown hook reaches its limit.
         - For each file that creates or removes a prepared copy in a hook, read every error its tasks record in the
           landing records, not only the summary: a hook time limit at any position counts, one after a listed ordinary
           error included. A test's hook limit is told apart by the hook's line in the stack its shard's JSON report
@@ -506,6 +545,17 @@ hook at its time limit.
   adds, compares resolved paths, and `test-cost-ref`'s compares the checkout's root.
 
 - `[ ]` `DEV-RULES.PROJECT` § Test execution states what a nightly's conclusion records, and the new ADR records D9.
+
+- `[ ]` In a scheduled nightly, the rule's tests turn the check red when a listed case passed in it and in the two
+  scheduled nightlies before it, with the summary's first line calling the red cleanup and listing the entry, and keep
+  it green when either earlier nightly cannot be read, the case failed or timed out in one of them, or the run is not a
+  scheduled nightly.
+
+- `[ ]` The summary's first line gives the verdict, the failed cases entries excused by cause and the time-limit cases,
+  beside the previous scheduled nightly's count in a scheduled nightly.
+
+- `[ ]` The list's unit test refuses a `per-file` entry without `text`, and every `per-file` entry on the committed list
+  has one.
 
 - `[ ]` All quality gates pass (tests, linting, type checking)
 
