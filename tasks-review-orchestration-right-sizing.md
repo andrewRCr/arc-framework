@@ -46,7 +46,7 @@ refuses a clone holding one and passes once it is removed.
   3.1 and 5.3 consume: both tree IDs in order (re-applied, then would-land), the conflicted paths apart from them, and
   both heads.
 
-### `[ ]` **1.2 What a fresh read is given — D1.8**
+### `[x]` **1.2 What a fresh read is given — D1.8**
 
 - _Goal:_ A read the comparison calls for is given exactly the difference between the two would-land trees, with the
   commits since the last starting point as context and every conflicted path named, and a difference made only of
@@ -59,7 +59,7 @@ refuses a clone holding one and passes once it is removed.
           plus that difference where there is one. Every read-naming local-read and accepted-stop history asserts its
           exact name-status; the scratch-history builder moved to `__tests__/helpers/review-history.ts`.
 
-    - `[ ]` **1.2.b Never-reviewed paths carry**
+    - `[x]` **1.2.b Never-reviewed paths carry**
         - `compareReviewToHead` takes an optional `treatmentContext`. A clean difference whose every path is exempt
           under `classifyPathTreatment`, listed with `--no-renames`, carries. A conflicted re-application never
           does, and a failed or malformed listing is a retry.
