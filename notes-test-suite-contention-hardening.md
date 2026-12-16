@@ -163,4 +163,34 @@ settled:
   now bounds a helper only while `task.result.state` is `run`, and a teardown hook's helper stops by the hook class from
   its own start. `arc check increment` selected none of its 25 checks.
 
+## Draft review, loop 4
+
+- **Pass 1 of 2** (2026-12-16; `Class` `Heavy`): one fresh headless Codex pass through the host's review route on a
+  disposable clone at `main` `6cbd97ad8e`, with the draft, meta, inbound list, the cohort's sibling records, the two
+  neighbors' specs and inbound lists, the measurement evidence and the prior-art research copied in, and key files
+  adding the verdict script, the helpers and the probe sources. Same rubric as loops 1 to 3, with loop 3's findings as
+  labeled context only.
+    - 9 critical, 13 major, 3 minor in 893 s; all 25 verified against source, none refuted; the reviewer's runner probe
+      rerun with the same output, and F5's row confirmed in the five-night data. F25 regraded from minor to major with
+      F10. Recorded with `arc review adversarial record` (`draft-readiness`, record 4).
+    - Trend: the fourth consecutive loop in which the measurement mechanics drew most findings (18, 21, 25 across loops
+      2 to 4); 18 of the 25 loci sit mostly on text added since loop 3. F5 to F8 trace to the author's 7:48 am and 7:56
+      am CT recommendations, and the 7:58 am teardown correction did not hold (F6). F10 and F11 trace to the author's
+      4:26 pm CT framing to `project-manager.ARC`, which left out § 9's personal-capture tail, and to an end condition
+      naming a receiver that had not taken the duty.
+    - Approved (Owner, 9:12 am CT, "ok - agreed as proposed, yes"): cut back rather than repair. Helper limits returned
+      to the 12-09 rule, a named class times the factor (F6 to F8, half of F2), with `2b7f645d` re-folded as a named
+      class at each probe call and its stated loss accepted; hang routing follows `ci-cross-platform-hardening`'s spec §
+      9, keeping the drain reader, with entry `4a51788b` routed to `test-cost-budgets` to carry flagged suspects (F10,
+      F11, F25); F1, F3 to F5, F9, F12, F17 to F21 and F23 fixed in place; F2's remainder and F13 to F16 handed to
+      create-spec as named particulars; F22 left to the build; F24 rejected. No second pass and no fix check.
+    - Stop reason: `owner-accepted`.
+    - Kept files: prompt `21065a7dfdc6d43d63318a20fe389ca5de0cda0d6c7c4ff0cc2c424d117f9988.md` and report
+      `a8ab3252f90c9ca185e098ab25ee19e9da16202986754b518178805f8209316f.md`; reviewed versions, copied after launch from
+      unchanged bytes: draft `884003194546d6a0ecddfaeea75838e6ef076db01bf14a35d791694db4a3d8b9.md`, notes
+      `900b0cf225b73e39cd80e03df920eef841f8bcaeabf39c949f79fdf925897719.md`, meta
+      `40d828decc387728d6c108f4a64cf6861183e1cc6dac67bdbeb96c7b3c33cae5.md`, inbound
+      `2d1e72fb7d9cb08cc13332a8da4f21b6a50beedc868995949109c03cab514a78.md`; the copies of all four loops were removed
+      after this record.
+
 ---
