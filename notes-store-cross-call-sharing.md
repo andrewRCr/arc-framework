@@ -2972,7 +2972,7 @@ over 6.R3 against the built code; neither found anything. No independent pass, w
 | 1.5 and 6.3 (done)                         | `_Amended in:_ 6.R3 (A4)`: on macOS a slower command shows in the log           |
 | 6.3.c (done)                               | Unaffected: it reports Linux's misses of the bar                                |
 | 6.R (done)                                 | Unaffected: the fan-out's bound still fails on macOS                            |
-| 6.4 (done)                                 | Folded through 6.R3.b, which edits ADR-047's wall-clock check                   |
+| 6.4 (done)                                 | Folded through 6.R3.b, which edits ADR-049's wall-clock check                   |
 | Phase 6 exit criterion                     | Read under A4: on macOS the bound that fails the file is the fan-out's          |
 | 6.6                                        | Unaffected text: it re-runs the timing job and closes A1, A3 and A4             |
 | 7.1                                        | Unaffected text: its walk takes SC15 and dispositions SC6                       |
