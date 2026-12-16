@@ -282,9 +282,8 @@ The full task audit at Phase 3's start (2026-12-16) read the code at `f5157122bb
   `unit/portability-build-selection.test.ts` to `integration/`, and a case from `unit/git/process-executor.test.ts`
   to `integration/git-ssh-prompt-precedence.test.ts`. An entry under a path the branch no longer has reads as gone
   while its failure shows red.
-- **The ADR's number (Task 3.4.b).** The highest on `main` is `adr-045`, and `frontline-lane-removal` (#1548) takes
-  `adr-046` and `adr-047` (project-manager.ARC, 2026-12-16), so take the next free number; `lint:adr:numbers`
-  checks it.
+- **The ADR's number (Task 3.4.b).** `adr-050`, assigned by project-manager.ARC (2026-12-16) in creation order across
+  the open units; the assignments are in the agents directory's `arc-framework/IN-FORCE.md`.
 - **The branch run (Task 3.5).** It stands in for Phase 3's phase-close named-file dispatch, as the landing run does
   for Phase 5's, and the phase report says so. Start it once no other `ci.yml` dispatch runs on the branch, since a
   later dispatch cancels the earlier. The 12-16 nightly's longest shard took 74 minutes against the 150-minute cap.
