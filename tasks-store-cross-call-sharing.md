@@ -155,6 +155,7 @@ repeat, the long-idle case's starts at both sizes, and hosted Linux's medians.
 - _Goal:_ The timing file measures what a person waits for each bound command on the small store, and a median over a
   set bound fails the file instead of only being recorded.
     - _Amended in:_ 6.R (A1)
+    - _Amended in:_ 6.R3 (A4)
 
     - `[x]` **1.5.a Fail the ten-file fan-out over its bound**
         - `projectionTimingFailure` (`helpers/store/projection/timing-bound.ts`) names the case, the median and the bound
@@ -699,6 +700,7 @@ pass their bounds on Linux, macOS and Windows.
 ### `[x]` **6.3 Set the time bounds — § 1.1, § 1.6, § 1.7**
 
 - _Goal:_ A bound command that gets slower without moving a count fails the next night's timing run on each platform.
+    - _Amended in:_ 6.R3 (A4)
 
     - `[x]` **6.3.a Time the large store's cases**
         - The nine command cases run on the 2,000-unit fixture after the 200-unit ones, from one fixture build in the
@@ -776,6 +778,22 @@ pass their bounds on Linux, macOS and Windows.
       `notes-store-cross-call-sharing.md` § 6.R2's shared copies.
     - Tests: `timing-copy-reset.test.ts` (unit).
 
+### `[ ]` **6.R3 Report macOS command medians against their bounds — § 1.6, § 10**
+
+- _Goal:_ On macOS each command time case reports its median beside its bound without failing, while Linux and Windows
+  still fail on a median over bound and the fan-out still fails on all three, and the latency record says so (A4).
+
+    - `[ ]` **6.R3.a Report instead of failing on macOS**
+        - The bounds table names the platforms whose command medians it reports without failing, macOS alone, and a
+          lookup answers whether a platform fails on them. The timing file records each command's bound beside its
+          median, and on such a platform logs a median over its bound instead of failing. The fan-out's bound still
+          fails there.
+        - Tests: `latency-bounds.test.ts` (unit).
+
+    - `[ ]` **6.R3.b State it in the latency ADR**
+        - ADR-047's wall-clock check says macOS reports its command medians against their bounds without failing, and
+          why, and its negative consequences say a slower command on macOS shows only in the run's log.
+
 ### `[ ]` **6.6 Fail the check with seeded regressions** — validate exit criterion at segment scope
 
 - _Goal:_ The finished check is shown to fail for each kind of regression it exists for, and to pass on the build that
@@ -841,6 +859,15 @@ pass their bounds on Linux, macOS and Windows.
 
 - `[ ]` The latency ADR and the sharing ADR are accepted, ADR-043 is superseded, and the state-storage cohort's shared
   contracts name the transition record's `aliases`
+
+- `[ ]` The ten-file fan-out case fails on a median over a bound measured on each of Linux, macOS and Windows, and the
+  latency ADR states Linux's bound beside the bar's 750 ms (SC13)
+
+- `[ ]` With an ended sibling's history missing here, `arc locus` resolves its review, starts no fetch and leaves the
+  store's version as it was (SC14)
+
+- `[ ]` The command timing cases fail on a median over bound on Linux and Windows. On macOS they report each median
+  beside its bound and pass, with the run's log naming each median over its bound (SC15)
 
 - `[ ]` All quality gates pass (tests, linting, type checking)
 
