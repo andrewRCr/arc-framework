@@ -54,7 +54,8 @@ async function resolveNativeErrandPassGrants(input: ReviewInvocationInput & Erra
   const listing = await facts.decisions.list();
   if (listing.status !== "complete") throw reviewFactListingError(listing);
   if (input.ceilingOverride === undefined && input.additionalPassAuthorization === undefined
-    && !listing.records.some(({ value }) => value.choice.kind === "extra-pass" && value.choice.precondition.kind !== "approved-fix")) return {};
+    && !listing.records.some(({ value }) => value.lane === "standard" && value.choice.kind === "extra-pass"
+      && value.choice.precondition.kind !== "approved-fix")) return {};
   const coordinates = await currentErrandDiffBase(input.exec, input.policyTarget.headSha, input.currentBaseOid, input.currentBaseRef);
   if (coordinates === null) throw new Error("Resolve the Errand change request's exact current base and retry status with the same judgment.");
   const target = createReviewTarget({ schemaVersion: 2, semanticsVersion: "review-gate/v2", kind: "change-set",

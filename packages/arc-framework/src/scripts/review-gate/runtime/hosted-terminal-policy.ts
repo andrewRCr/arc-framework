@@ -55,7 +55,7 @@ async function readNativeTerminalGrants(input: Parameters<typeof resolveHostedTe
   if (facts === undefined) throw new Error("Restore the selected native review facts and retry reservation discharge.");
   const listing = await facts.decisions.list();
   if (listing.status !== "complete") throw reviewFactListingError(listing);
-  if (!listing.records.some(({ value }) => value.choice.kind === "extra-pass"
+  if (!listing.records.some(({ value }) => value.lane === "standard" && value.choice.kind === "extra-pass"
     && value.choice.precondition.kind !== "approved-fix")) return request;
   if (input.lineage === undefined) throw new Error("Restore the reservation's exact review lineage before reading its grants.");
   const resolved = await resolveNativeExtraPassJudgment({ facts, repositoryId: input.repositoryId,
