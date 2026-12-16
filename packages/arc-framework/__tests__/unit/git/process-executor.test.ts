@@ -379,3 +379,48 @@ describe("local-only object access", () => {
       .resolves.toBe("object\n");
   });
 });
+
+describe("Windows long paths", () => {
+  const unset = Object.assign(new Error("Command failed with exit code 1"), { exitCode: 1, stdout: "", stderr: "" });
+
+  it("sets core.longpaths in the repository's config before a worktree change on Windows", async () => {
+    vi.stubGlobal("process", { ...process, platform: "win32" });
+    execaMock.mockRejectedValueOnce(unset)
+      .mockResolvedValueOnce({ stdout: "", stderr: "" })
+      .mockResolvedValueOnce({ stdout: "Preparing worktree", stderr: "" });
+
+    await createExecaGitExec()("git", ["worktree", "add", "--detach", "C:/review/root", "HEAD"], { cwd: "C:/repo" });
+
+    expect(execaMock.mock.calls.map(([, args, options]) => [args, (options as { cwd?: string }).cwd])).toEqual([
+      [["config", "--type=bool", "--get", "core.longpaths"], "C:/repo"],
+      [["config", "--local", "core.longpaths", "true"], "C:/repo"],
+      [["worktree", "add", "--detach", "C:/review/root", "HEAD"], "C:/repo"],
+    ]);
+  });
+
+  it("runs worktree changes elsewhere, and other Windows commands, without reading the key", async () => {
+    execaMock.mockResolvedValue({ stdout: "", stderr: "" });
+    await createExecaGitExec()("git", ["worktree", "remove", "/checkout"]);
+    vi.stubGlobal("process", { ...process, platform: "win32" });
+    await createExecaGitExec()("git", ["worktree", "list", "--porcelain", "-z"]);
+
+    expect(execaMock.mock.calls.map(([, args]) => args)).toEqual([
+      ["worktree", "remove", "/checkout"],
+      ["worktree", "list", "--porcelain", "-z"],
+    ]);
+  });
+
+  it("names the key when a repository that sets it false cannot fit a worktree change's path", async () => {
+    vi.stubGlobal("process", { ...process, platform: "win32" });
+    execaMock.mockResolvedValueOnce({ stdout: "false\n", stderr: "" })
+      .mockRejectedValueOnce(Object.assign(new Error("Command failed with exit code 128"), {
+        exitCode: 128, stdout: "", stderr: "fatal: cannot create directory at 'deep/file.md': Filename too long\n",
+      }));
+
+    const failure = createExecaGitExec()("git", ["worktree", "add", "C:/root", "HEAD"]);
+
+    await expect(failure).rejects.toMatchObject({ kind: "nonzero-exit", exitCode: 128 });
+    await expect(failure).rejects.toThrow(/core\.longpaths is false/u);
+    expect(execaMock).toHaveBeenCalledTimes(2);
+  });
+});
