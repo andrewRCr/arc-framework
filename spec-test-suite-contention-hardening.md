@@ -212,9 +212,8 @@ from it.
 
 **1.9 Limits a test checks.** A limit that is itself the behavior a test checks keeps its literal value. It passes
 through the unscaled constructor (§ 2), never the class function, so it is never scaled or lifted, and the call carries
-the lint rule's disable comment with its reason.
-`__tests__/e2e/anchored-sequence.e2e.test.ts` is one: it gives a step 2 s, holds the child for 12 s, and requires the
-timed-out result within 9 s.
+the lint rule's disable comment with its reason. `__tests__/e2e/anchored-sequence.e2e.test.ts` is one: it gives a step
+2 s, holds the child for 12 s, and requires the timed-out result within 9 s.
 
 ### 2. The class function and the table
 
@@ -295,9 +294,9 @@ rules' tests.
   matcher `portability-verdict.ts` uses (`reportArtifact` in `src/lib/portability-verdict/reports.ts`) accepts only
   `Windows` and `macOS` names, so it ignores them.
 - **Task locations.** Every nightly shard and both timing jobs run Vitest with `--includeTaskLocation`, so each JSON
-  report row carries
-  `location`: the line and column of the call in the test file that registered the case. Each row also carries the
-  case's `meta`, which Vitest's JSON reporter writes whole when no `filterMeta` is set.
+  report row carries `location`: the line and column of the call in the test file that registered the case, when Vitest
+  finds one (§ 3). Each row also carries the case's `meta`, which Vitest's JSON reporter writes whole when no
+  `filterMeta` is set.
 - **Contract tests and documents.** `duration-layout-workflow.test.ts` and `review-gate-workflows.test.ts` pin the leg,
   its `continue-on-error` and `--includeTaskLocation`. `/.arc/reference/TECHNICAL-OVERVIEW.md` § 3 Infrastructure's
   Runners line and `/.arc/system/rules/DEV-RULES.PROJECT.md` § Test execution, which say the nightly runs Windows and
