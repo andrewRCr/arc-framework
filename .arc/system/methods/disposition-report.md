@@ -151,8 +151,8 @@ extend a status or evidence line with fields its source supplies.
 ---
 
 **Decisions**
-- After the fix: fix check, round 1 since pass 1. Recommended: check the fixed head because the fix changes merge
-  semantics.
+- After the fix: fix check, round 1 since pass 1, where its chain is proven. Recommended: check the fixed head because
+  the fix changes merge semantics.
 
 Approve: 1 fix → focused verification → commit → push?
 ```
