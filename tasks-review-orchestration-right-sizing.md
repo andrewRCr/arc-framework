@@ -47,17 +47,10 @@ refuses a clone holding one and passes once it is removed.
           (`readMergeTreeWriteTreeCapability`) tells an unsupported Git from a transient failure.
 
     - `[ ]` **1.1.b The replacement-ref check**
-        - The check reads the command's own environment, since ARC strips `GIT_REPLACE_REF_BASE` from the Git
-          processes it starts (`environmentForGitCwd` in `src/lib/git/process-executor.ts`), and lists
-          `refs/replace/` through Git, so packed refs count.
-        - Build `test-first` (one behavior at a time):
-            - a clone holding any ref under `refs/replace/`, loose or packed, is refused, with removing it as the
-              remedy
-            - a set `GIT_REPLACE_REF_BASE` in the command's environment is refused, with unsetting it as the remedy
-            - a failed listing is could not run, never a pass
-            - the comparison runs once the ref is removed or the variable unset
-        - The check is a function the review and landing commands call at entry; Tasks 2.2 and 3.1 wire it there and
-          test both refusals and the recovery through command entry.
+        - `checkReplacementRefs` (`src/lib/git/replacement-refs.ts`) reads the injected command environment and
+          lists refs with `git replace --list`, which also names packed and dangling symbolic replacement refs. It
+          refuses with the remove or unset remedy, returns a retry for a failed or malformed listing, and passes on
+          the next call after the repair. Tasks 2.2 and 3.1 wire it into command entry.
 
     - `[ ]` **1.1.c The local-read verdicts**
         - Each row of the local-read acceptance table is owned here for its verdict, with the pair given explicitly
