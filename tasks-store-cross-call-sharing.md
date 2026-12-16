@@ -728,11 +728,11 @@ pass their bounds on Linux, macOS and Windows.
 
 - **Additional Context:** `strategy-adr-methodology.md`
 
-    - ADR-047 (`adr-047-check-store-latency-and-work-counts.md`, Proposed) holds § 10's first entry: the bar, exact
+    - ADR-049 (`adr-049-check-store-latency-and-work-counts.md`, Proposed) holds § 10's first entry: the bar, exact
       count rows equal in starts at both sizes, no repeat in a session, the block on pull requests with no waiver,
       bounds from hosted medians with Linux's fan-out at 1,897 ms beside 750 ms, the 2,000-unit misses, and a unit's
       session reporting on its own unit.
-    - `main` had taken ADR-045 meanwhile, so the sharing ADR became ADR-046 and ADR-043's status names it.
+    - `main` took ADR-045, then ADR-046 and ADR-047, so the sharing ADR is ADR-048 and ADR-043's status names it.
 
 ### `[x]` **6.5 Record sharing within a command and a store call, superseding ADR-043 — § 10**
 
@@ -742,14 +742,14 @@ pass their bounds on Linux, macOS and Windows.
 - **Additional Context:** `strategy-adr-methodology.md`
 
     - `[x]` **6.5.a Write the sharing ADR**
-        - ADR-046 (`adr-046-share-store-reads-and-ref-updates.md`, Proposed) records the read session, reads sized by
+        - ADR-048 (`adr-048-share-store-reads-and-ref-updates.md`, Proposed) records the read session, reads sized by
           need, the registry as the record of former names, and the ref-update session with its hook-path and
           reflog-time limits, beside the alternatives declined.
         - It restates all six of ADR-043's rules: rule 2 now allows an open reader's removed object and unchecked
           captures, and rule 5 adds the read session to its holders.
 
     - `[x]` **6.5.b Supersede ADR-043**
-        - ADR-043's status reads `Superseded by ADR-046`. No strategy, rule or code comment cited it; completed work's
+        - ADR-043's status reads `Superseded by ADR-048`. No strategy, rule or code comment cited it; completed work's
           records keep their mentions.
 
 ### `[x]` **6.R Hold the fan-out to measured bounds — § 1.6, § 10**
@@ -760,7 +760,7 @@ pass their bounds on Linux, macOS and Windows.
     - `storeLatencyBounds.tenFileFanOutMedianMs` holds the fan-out's bounds from run `49538292999`, a third over each
       median: 1,897 ms on Linux, 2,850 on macOS and 8,860 on Windows. The fan-out case reads them through
       `storeFanOutMedianBound` and fails on a platform with none; `tenFileFanOut` still sets the notice.
-    - ADR-047 states Linux's 1,897 ms beside the bar's 750 ms.
+    - ADR-049 states Linux's 1,897 ms beside the bar's 750 ms.
 
 ### `[x]` **6.R2 Share each size's fixture copy across the timed commands — § 1.2, § 1.6**
 
@@ -791,7 +791,7 @@ pass their bounds on Linux, macOS and Windows.
         - Tests: `latency-bounds.test.ts` (unit).
 
     - `[x]` **6.R3.b State it in the latency ADR**
-        - ADR-047's wall-clock check says macOS reports a command's median beside its bound without failing, since
+        - ADR-049's wall-clock check says macOS reports a command's median beside its bound without failing, since
           hosted macOS runs took the commands up to 1.8 times the medians their bounds were set from. Its negative
           consequences say a slower command on macOS shows only in the timing run's log.
 
