@@ -2585,6 +2585,31 @@ ms, then the median of the pairs' differences (shared minus fresh):
   83% over the desktop's fresh-copy medians in § Phase 6's command timings, and the later ones within 3 to 16%. The
   paired run's medians match that table's, so that run met load on the desktop, not the shared copy.
 
+**All nine commands at both sizes.** 6.6's dispatch missed on hosted macOS and Linux at 200 units, which the pairing
+above did not cover, so a second throwaway run paired every command at both sizes on the m4 mini's native macOS and the
+desktop's WSL Linux. It made both copies before any command and ran the two session-start commands last, so the fresh
+copy had pulled nothing while the others were paired. Median of the pairs' differences, shared minus fresh, in ms and as
+a share of the fresh median:
+
+| Command                               | macOS, 200 | macOS, 2,000 | Linux, 200 | Linux, 2,000 |
+| ------------------------------------- | ---------: | -----------: | ---------: | -----------: |
+| `arc agenda session-init --json`      | 33 (3.4%)  |   56 (1.5%)  |   5 (0.3%) |  −12 (−0.1%) |
+| `arc status --session-init --json`    | 25 (2.7%)  |   58 (1.6%)  |   6 (0.3%) |  −34 (−0.4%) |
+| `arc status --session-handoff --json` | 13 (3.3%)  |   15 (1.2%)  | −7 (−0.8%) |     7 (0.3%) |
+| `arc status --json`                   |  6 (2.1%)  |   11 (1.0%)  |   0 (0.0%) |    39 (1.9%) |
+| `arc status --project --json`         |  8 (2.4%)  |   15 (1.2%)  | −9 (−1.3%) |  −31 (−1.2%) |
+| `arc locus`                           | 13 (3.8%)  |   14 (1.2%)  | −4 (−0.5%) |  −29 (−1.2%) |
+| `arc inbox personal`                  |  0 (0.0%)  |    0 (0.0%)  | −1 (−0.2%) |    11 (2.6%) |
+| `arc inbox timing-active-0000`        |  2 (0.9%)  |    3 (0.9%)  | −3 (−0.7%) |   −4 (−0.7%) |
+| `arc inbox project`                   |  1 (0.5%)  |    1 (0.4%)  |   0 (0.0%) |     0 (0.0%) |
+
+- **Linux** shows no cost: each command's differences change sign from pair to pair.
+- **macOS** shows a small one: the session-start and status commands' differences take the same sign in nearly every
+  pair, 2 to 4% at 200 units and 1 to 2% at 2,000, and the inbox commands stay under 1%. The cause is not shown. It
+  makes the timed cases slower rather than faster, by under a tenth of the bounds' third, while the hosted cells that
+  missed ran 1.4 to 1.8 times the bounds' run.
+- A reset took 0.2 s at 200 units and 1.6 s at 2,000 on the m4 mini's macOS, and 0.5 and 3.5 s on the desktop's WSL.
+
 ## A1 — The fan-out's bound (2026-12-11)
 
 **Finding.** Tasks 1.5.a and 1.6 fail the timing file on a ten-file fan-out median over `tenFileFanOut` and run it on
