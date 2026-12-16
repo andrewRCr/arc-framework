@@ -1,0 +1,161 @@
+```yaml
+findings:
+  - title: "Vitest locations cannot identify repeated rows or the declaration to edit"
+    severity: critical
+    locus: "Draft 166–176, 267–272, 328–335, 365–367"
+    evidence: "@vitest/runner 4.1.12 dist/chunk-artifact.js:1091–1100,1782–1798,2009–2038 registers each row at one call and searches for a test-file frame. __tests__/unit/view/artifact.test.ts:249–259 supplies four identical titles. review-probes/runner.mjs reproduced four locations of (9,22) with includeTaskLocation on. __tests__/helpers/store/suite-tools.ts:29–30 sets a shared limit outside the test file. The CI spec §2 renames listed duplicates only."
+    rationale: "The design treats a source coordinate as both occurrence identity and ownership of a timeout. A passing row can suppress a different row’s lift, a name filter selects both, and a wrapper’s frame does not identify its shared assignment. Define unique selection and grouping at the measured head and stop to reread changed or ambiguous mappings before applying them, with frequency and cost."
+    fails: "Draft readiness, mechanism validity and source-grounding across repeated cases and shared declarations."
+  - title: "The first measurement window can predate the evidence it must read"
+    severity: critical
+    locus: "Draft 144–153, 183–191, 295–309, 318–336"
+    evidence: "Step 1 introduces helper behavior dependent on the CI merge, yet step 1 and the branch dispatches can precede it. At 6cbd97ad8e the shard action writes only JSON, vitest.config.ts uses __tests__/helpers/unit-setup.ts timeout metadata only for unit projects, and no workflow enables task locations. The CI spec §§3,7 distinguishes older JSON from new records."
+    rationale: "The design assumes main and the branch already share the eventual format and timer behavior. Waiting to read old artifacts cannot add missing causes or locations. Decide which changes precede dispatch, which observations each generation can support and when to repeat at a compatible head. Early helper termination can change the baseline despite identical declared values."
+    fails: "Readiness and load-bearing assumptions for bootstrap and the first lift."
+  - title: "Timing jobs provide no shard record for the promised timeout decision"
+    severity: critical
+    locus: "Draft 174–191, 295–314, 318–336, 353–360"
+    evidence: ".github/actions/full-portability-shard/action.yml excludes both timing files. .github/workflows/full-portability.yml:127–142 and ci.yml portability-timing run test:file and upload JSON. review-probes/neighbors/ci-cross-platform-hardening/spec-ci-cross-platform-hardening.md (CI spec) §§3,5 gives test:full shards a record and timing jobs a separate verdict with no list. Vitest JsonReporter (dist/chunks/index.UpGiHP7g.js:3567–3594) omits error causes and suite errors."
+    rationale: "The design assumes every job supplies the shard evidence and hang exception. Neither a wrapped helper timeout in a timing case nor a suite error there is covered by that contract. Specify equivalent evidence or an explicit stop and read for timing and diagnostic jobs, and how a captured timing hang affects success while its job stays red."
+    fails: "Efficacy and system coherence. The whole-suite classifier and success test lack an input."
+  - title: "A timed-out suite setup has no selectable test for the diagnostic run"
+    severity: critical
+    locus: "Draft 166–177, 254–261, 325–335, 353–360"
+    evidence: "review-probes/evidence/timeout-residue-48270535003.md identifies a markdown-file-lint hook timeout in that run. In cases.json.gz all 25 Windows rows for that file are skipped on all five nights. __tests__/integration/markdown-file-lint.test.ts:27–61 has a file-level beforeAll. @vitest/runner/dist/chunk-artifact.js:3134–3141 records the error on the suite and skips descendants, also seen in review-probes/runner.mjs."
+    rationale: "Name selection excludes every blocked descendant before the generous hook class is set. Sizing the descendants from faster platforms or retaining old values gives no Windows measurement, and a recurring hook timeout has no passing case history to classify. Specify a targeted setup retry with dependent cases, how suite timers are lifted and how unresolved hooks and newly exposed failures are routed."
+    fails: "Goal coverage and failure behavior for the handed-over hook and hosted in-suite setup."
+  - title: "Case headroom cannot classify an earlier helper or hook timeout"
+    severity: critical
+    locus: "Draft 154–159, 172–190, 241–261, 318–328, 381–383"
+    evidence: "__tests__/integration/store-ref-processes.test.ts:25–51 sets a 90-second case around a 60-second writer (__tests__/helpers/store/ref-process.ts:8). The separate-layout four-surface row in review-probes/evidence/cases.json.gz passed in 60.2 seconds once, then timed out four times. The handover identifies the last as a helper limit. Defaults drop after the lift and explicit early stops remain possible."
+    rationale: "The classifier tests the outer allowance even when a different timer fired. With an illustrative 1.4 margin that pass fits 90 seconds and flags a suspect. With a larger margin a body raise leaves the earlier timer unchanged. A lifted helper can expire before the case cap too. Identify the binding timer, specify each kind’s lift and route insufficient helper or hook allowances to their own review."
+    fails: "Mechanism validity and efficacy. The proposed inference can misroute a healthy case or leave the active limit unchanged."
+  - title: "A grace timer cannot keep late work attached to its original case"
+    severity: critical
+    locus: "Draft 220–244, 378–381"
+    evidence: "@vitest/runner/dist/chunk-artifact.js:574–580,2261–2337,2948–2986 keeps one current test, rejects on timeout and continues to teardown. In review-probes/runner.mjs the timed-out body resumed and read 'next' from getCurrentTest(), even with sequential tests. Its afterEach already saw an aborted signal. __tests__/integration/local-vitest-related.test.ts:14,45–48 awaits setup before starting its helper and removes roots in afterEach."
+    rationale: "The helper looks up ownership at spawn. A timeout during earlier work leaves no child to stop. Its continuation can launch on the next test’s healthy signal or mistake teardown for a fresh allowance. Bind the owner before asynchronous work, reject late starts and distinguish teardown from stale continuations. For any unobservable window state loss, frequency and route to closure."
+    fails: "Mechanism validity and failure modes. The backstop does not enforce the promised case isolation."
+  - title: "Waiting for one child leaves independent exits and failed cleanup unsettled"
+    severity: critical
+    locus: "Draft 220–240, 245–253"
+    evidence: "__tests__/integration/store-ref-bursts.test.ts:102–115 awaits twenty writers with Promise.all. In __tests__/integration/store-ref-processes.test.ts:66–73 a failed assertion strands a paused writer. __tests__/helpers/store/ref-process.ts:27–39 registers a kill at onTestFinished. __tests__/helpers/store/projection-process.ts:74–77 waits there. Vitest runTest runs afterEach before onTestFinished. __tests__/e2e/true-race.ts:97–106 drains the group before removing its directory."
+    rationale: "A bounded wait can expire, and one rejecting writer can unwind a group while siblings remain live. A per-child deadline guarantees neither all exits nor a decision on missing exit confirmation. Define who drains all owned children on early failure or abort, what prevents removal and reuse if draining fails, and how to preserve the first failure. Distinguish direct exit from inherited pipes in anchored-sequence.e2e.test.ts:18–30."
+    fails: "Design audit and proportionality, adequacy-regression. Extend the existing group drain to all exit paths."
+  - title: "The backend evidence test can accept a timer as the expected rejection"
+    severity: critical
+    locus: "Draft 245–253 and folded 2b7f645d"
+    evidence: "__tests__/integration/ref-host-backend-evidence.test.ts:21–36 alters Git errors at the selected step, catches everything from probeBackend, then expects a passed roundtrip, unverified step and defined failure. __tests__/helpers/host-proof-faults.ts:7–16 reconstructs the error as nonzero-exit. __tests__/benchmarks/ref-host-backend.ts writes results in finally, which also performs Git cleanup."
+    rationale: "Rethrowing inside the probe stops one layer too early. A timeout after the roundtrip can satisfy the negative assertions if cleanup succeeds, or be replaced by a later cleanup or report error. Preserve the timer before fault injection and through cleanup and the test’s outer catch. Verify that canceling a target step reaches the shard record as the first error."
+    fails: "Efficacy and source-grounding propagation through all consumers of the four callbacks."
+  - title: "The acceptance streak can advance without evidence that the suite ran"
+    severity: critical
+    locus: "Draft 351–360 and folded 50c6764f"
+    evidence: "The skip rule is restricted to a load or hook failure hiding a previously timed-out case. packages/arc-framework/src/lib/vitest-completion.ts rejects zero completions but does not compare membership. The CI spec §§3–4 records collected tasks, permits gone entries and initially ignores time limits. Its §8 proof separately compares occurrences and skips. The shard action relies on ARC_STORE_BURSTS=1 and explicit exclusions."
+    rationale: "The proof uses absence of reported timeouts as evidence of coverage. Filtering out bursts, losing a shard, or newly skipping a slow case need not meet the stated exception. A night with a hidden case and another observed timeout also has no precedence rule. Name the verifier, eligible post-landing normal runs, coverage and skip comparison, evidence for hang exceptions and treatment of incomplete nights, including cost and frequency. Reuse §8 where applicable."
+    fails: "Success-signal adequacy and proportionality, adequacy-regression against the whole-suite goal."
+  - title: "The two units give the same hang to different owners and use different list rules"
+    severity: major
+    locus: "Draft 166–174, 195–211, 353–356, 710–729, 846–848"
+    evidence: "The CI spec §§2,8,9 calls for a full lift, sends post-merge hangs to the per-file queue until verification closes, requires message text and reviewed entries for captures and defers hang matching until counting begins. Its proof accepts only certain captures. The draft lifts selectively, always sends suspects to personal Errands and assumes listing keeps the check green."
+    rationale: "The draft changes one side of an agreement. A suspected fixture hang during the queue now has two destinations and no common acceptance rule. Reconcile the diagnostic scope, ownership, distinction between suspects and proven defects, and when a reviewed entry can excuse only its intended timeout."
+    fails: "Route-out check, failure behavior and coherence with the receiving spec."
+  - title: "The budget unit has not taken over suspected-hang investigations"
+    severity: major
+    locus: "Draft 199–211, 386–390"
+    evidence: "The draft retires the inbox reader when 54b6b816 lands. .arc/backlog/planned/test-suite-health/test-cost-budgets/draft-test-cost-budgets.md:80–101 covers stage-budget breaches. Its inbound ab78103a covers passing cases near their limits and 090d802c covers timing bounds. None takes timeout investigation, re-derivation at drains or capture and list updates."
+    rationale: "The handoff equates different triggers. A hang in a fast shard with comfortably passing samples can trigger neither a budget breach nor the passing near-limit list. Specify who reads suspects before the binding line takes effect and retain that duty until a receiver actually takes it."
+    fails: "Route-out acceptance and forward compatibility."
+  - title: "An excluded platform failure can still be classified as a hang"
+    severity: major
+    locus: "Draft 23–27, 166–171, 199–211, 315–328"
+    evidence: "review-probes/evidence/timeout-residue-48270535003.json retains 27 Windows cases after other failures. The CI spec §§2,7,8 keeps listed cases until proof and runs per-file fixes after merge. The draft excludes held cases only from lifted selection. The regular derivation ignores other failures and routes timeouts when passing samples fit."
+    rationale: "The ownership check is attached to one measurement path. A listed test can pass once, time out and fail its assertion in the same window, or change owner during diagnosis. Decide how current entries and post-fix proof gate both suspect sources and subsequent lifts. Stop and reread if ownership changes, with expected frequency and cost."
+    fails: "Route-out agreement and the project’s rule for observable races."
+  - title: "Distinct nights and reruns lack a stable observation point"
+    severity: major
+    locus: "Draft 302–309, 329–333, 353–360"
+    evidence: "Full portability has schedule and workflow_dispatch triggers. packages/arc-framework/src/scripts/portability-verdict.ts:26–30,224–225 lists completed main runs without event or attempt in the returned nightly. The draft says every read takes attempt one and the proof passes over a multi-attempt night. The CI spec §§4,8 rereads the attempt and rechecks before closure."
+    rationale: "Run identity, day and eligibility are conflated. Two main dispatches can inflate the window and a rerun begun mid-read can invalidate a counted night. Define distinct nights and attempt selection separately for derivation and proof. Recheck before use and reread on change, with frequency and cost. State the loss, frequency and remedy for changes after the last observable check."
+    fails: "Project race bar and reproducibility."
+  - title: "The worst-case dispatch omits independent per-test timers"
+    severity: major
+    locus: "Draft 172–177, 192–194, 254–260"
+    evidence: "@vitest/runner/dist/chunk-artifact.js:717–752,799–802,2948–2986 wraps each beforeEach, afterEach and onTestFinished callback separately from the body. __tests__/integration/local-vitest-related.test.ts:14 runs teardown per selected case. __tests__/helpers/store/projection-burst-fixture.ts:36–53 registers cleanup and starts writers that each register another cleanup."
+    rationale: "The job sum covers body caps and suite hooks. A body can spend nearly its full cap and still enter teardown with a fresh timer, repeatedly. A second dispatch with the same plan can lose the same report. Budget per-case setup and teardown, repeated setup and upload, or state a bounded recovery plan that reduces the selection on a lost report and accounts for its cost."
+    fails: "Design audit, mechanism validity and failure behavior under the 150-minute cap."
+  - title: "Ordinary hang detectors can exceed the job budget"
+    severity: major
+    locus: "Draft 99–114, 172–177, 195–206, 279–284"
+    evidence: "Draft 103–104 permits adding classes, with caps only for lifts. .github/workflows/full-portability.yml:48 allows 150 minutes. __tests__/helpers/heavy-first-sequencer.ts assigns whole files. The handover shows 13 sequential local-vitest-related timeouts in one file. A hypothetical 750-second effective allowance for those 13 stalls totals 9,750 seconds in a 9,000-second job."
+    rationale: "The fit establishes a lower bound on headroom but never checks whether a normal detector or a group of known stalls can expire while a report is still possible. Passing-only sizing removes timeout feedback, yet a long lifted pass or a shared factor can still break the job. Define the infeasible-fit response and how to recognize a lost normal report without declaring a hang."
+    fails: "Partial efficacy and failure handling under actual workflow caps."
+  - title: "A failed lift on one platform leaves the first shared assignment ambiguous"
+    severity: major
+    locus: "Draft 99–106, 122–128, 166–198, 267–272, 318–335"
+    evidence: "The handover at review-probes/evidence/timeout-residue-48270535003.md shows 13 local-vitest-related Windows timeouts with macOS passes. The draft says an unresolved or assertion-failing lift is unsized, fits every passing sample, and rounds up the old value only for declarations with no sample on any platform."
+    rationale: "The fallback is defined at a different granularity from the failed measurement. If a Windows lift fails, fitting the macOS passes can shrink the Windows allowance at first assignment. Preserving the old floor or withholding the declaration also fits parts of the text. Decide precedence for unresolved platforms and shared rows, including when to remeasure after a fix and what happens if no pass exists anywhere after the cap."
+    fails: "Draft divergence and failure behavior for the initial migration."
+  - title: "Lowering a common factor can undo the protections on individual classes"
+    severity: major
+    locus: "Draft 92–106, 122–135, 267–272, 322–328"
+    evidence: "The draft lists lower factors and lower declarations separately and bars cases with timeouts from the lowering list. A 40-second requirement fits both 15×3 and 30×2. Each component can thus be lowered from 30×3 in isolation, but together 15×2 fails. The same factor affects reviewed helper and hook classes."
+    rationale: "The acceptance rule tests components without defining the joint effect of the reviewed edits. A timeout-protected case can fall from 90 to 60 seconds without appearing on the list. Require a final check of effective limits across affected consumers, specify which evidence is needed for missing platforms, and decide whether any indirect reduction is intentionally allowed."
+    fails: "Draft divergence, mechanism validity and the loss required for any narrowing."
+  - title: "Replay omits the prior assignments that determine the output"
+    severity: major
+    locus: "Draft 122–135, 154–160, 267–272, 365–367"
+    evidence: "Classes live at call sites. Evidenced increases stand and reviewed helper and hook choices stay untouched. Identical factor and class tables and run IDs therefore allow two different starting declarations and two different results. .github/actions/full-portability-shard/action.yml:71 and full-portability.yml:142 retain reports for 90 days. src/scripts/portability-verdict.ts:98–100 omits expired artifacts."
+    rationale: "The replay inputs describe the scale but omit the version of the code being updated. Replaying against the result can silently preserve an incorrect raise. Bind the prior source revision, reviewed inputs and overrides, ordinary and lifted evidence and settings. Bound the reproduction promise by evidence availability and say when replay must stop."
+    fails: "Readiness and testability of the explicit reproduction criterion."
+  - title: "A bare-number ban cannot enforce the named-class inventory"
+    severity: major
+    locus: "Draft 212–219, 241–253, 273–278, 361–363, 383"
+    evidence: "__tests__/e2e/state-ref-race.e2e.test.ts:45 uses (ROUNDS + 1) * CALL_LIMIT, __tests__/integration/ci-build-transfer.test.ts:26,92,114 conditionals and multiplication, and __tests__/helpers/native-writer-fixture.ts:104 a Date.now() deadline. src/scripts/delivery/provider-process.ts:33 has a product timeout, and __tests__/benchmarks/ref-host-transport.ts:47 has a real-host limit the draft promises to leave alone."
+    rationale: "The proposed syntax test misses aliases, arithmetic and polling and risks changing unrelated literal limits if applied across both trees. Define the governed test interfaces, admissible class references and exceptions, including default inheritance. A small allowlist of accepted forms at those interfaces would enforce the invariant without analyzing all expressions."
+    fails: "Source-grounding propagation and adequacy of the inventory success signal."
+  - title: "The generated-code exclusion drops a harness timeout"
+    severity: major
+    locus: "Draft 212–219, 273–278, 361–363"
+    evidence: "__tests__/integration/dev-build-managed-run.test.ts:20–53 generates a test with execFileSync timeout 10,000 ms. It catches the error and returns status and streams. The assertions check lease inheritance and stale-source refusal. They never check elapsed time or a timeout."
+    rationale: "The exclusion equates where code is written with the behavior tested. This guard can still cut off a healthy child during a lift and surface as an assertion failure. Pass the harness allowance into the generated test and preserve timer identity, or state the lost coverage, receiver and recovery point for a deliberate cut."
+    fails: "Source-grounding and the narrowing rule. The example’s harness guard falls outside the claimed inventory."
+  - title: "Ignoring Linux artifacts does not isolate Linux job failures"
+    severity: major
+    locus: "Draft 292–314"
+    evidence: "src/lib/portability-verdict/reports.ts ignores Linux. .github/workflows/full-portability.yml:45–83 gives matrix jobs fail-fast false with no job-level error tolerance. The shard action runs npm ci, builds and requires successful upload. The neighboring CI spec §§5,11 continues only the test step and relies on the workflow conclusion."
+    rationale: "The draft equates the check’s input filter with the workflow verdict. A Linux setup or upload failure can still fail the nightly. Specify whether such failures influence the conclusion and how missing Linux evidence affects the first fit. If the leg is advisory, isolate its job failures and test that contract."
+    fails: "System coherence and failure behavior at the CI boundary."
+  - title: "The store profile can rank reporting frequency above family cost"
+    severity: major
+    locus: "Draft 342–347 and folded 913378b3 at 689–700"
+    evidence: "Windows store-ref-processes has 22 passes, 16 timeouts and two other failures in review-probes/evidence/cases.json.gz. __tests__/integration/store-ref-copy-journal-exits.test.ts:23–30 also does shared setup outside case durations. The draft sums nightly durations and fills never-passing cases from a split lift. The folded entry calls for fixed populations with comparable settings."
+    rationale: "The ranking has no common exposure. Five 20-second passes outrank one 80-second lifted pass if each observed duration counts once. Counting failed cutoffs instead measures a different cost. Choose comparable per-run family totals, say how to handle missing and split-run samples and keep unmeasured families visible before selecting the top ones."
+    fails: "Efficacy and divergence in which families receive the focused profile."
+  - title: "The store investigation has no explicit ADR disposition"
+    severity: minor
+    locus: "Draft 144–153, 342–347, 369–394 and folded 913378b3"
+    evidence: "The disposition list covers build order and sequencing with store-cross-call-sharing. It does not say how it treats the distinct decision to rank families from hosted durations, measure setup and Git starts separately and send fixes to Errands. .arc/system/methods/assess-draft-readiness.md criterion 4 covers every settled decision."
+    rationale: "The list classifies when profiling happens without classifying the chosen investigation. Explicitly include that method and handoff in a qualifying disposition. No new ADR is implied and no design decision changes."
+    fails: "ADR disposition completeness, a needs-detail gap."
+  - title: "The measurement summary overstates what the samples establish"
+    severity: minor
+    locus: "Draft 6–8, 23–55, 279–283"
+    evidence: "review-probes/evidence/nights.py groups by filename, joins failure messages and overwrites repeated file/title pairs. Comparing cases.json.gz to timeout-residue-48270535003.json gives 221 Windows keys versus 213 cases plus a hook, with five extra journal-exits and three follow-copy-off keys. stability.py reports 0.36 over 5,288 five-night passers, ratio.py compares 4,467 pairs in one run. Neither measures concurrent runs."
+    rationale: "The comparison mixes populations and infers causation from association. Explain the different counts, distinguish the two passing populations and label the origin of the old limits and effect of concurrent runs as hypotheses. No decision changes."
+    fails: "Source-grounding correction only. The measured spread and platform difference still motivate a hosted fit."
+  - title: "The shipped-status and prior-art claims need narrower attribution"
+    severity: minor
+    locus: "Draft 107–118, 183–187, 199–205, 216–217, 261"
+    evidence: "At 6cbd97ad8e packages/arc-framework has no portability-known-failures.json or portability:check script. CI spec §§2–5 proposes them. The supplied prior-art survey §§A–B, final section describes several systems with overrides and no sourced statistical policy. nights.py stores a broad timeout kind, and skipped rows do not record why setup failed."
+    rationale: "The wording merges planned and shipped behavior and treats indirect evidence as direct observation. Name Vitest’s JsonReporter and the proposed record writer, distinguish overrides from multipliers and qualify claims about the exact timer on every night. No decision changes."
+    fails: "Source-grounding correction only. The separate ownership conflict concerns the future contract itself."
+
+withstood:
+  - "The supplied inbound list is empty. The cohort records accept the two local halves (39a3b9bb, 65e1a9fe), the three selection entries and the near-limit list (ab78103a). The four external arc-homelab entry IDs are named at 818–824. Their receiving backlog was unavailable for independent verification."
+  - "withLocalHeavyTestAdmission bypasses CI. ci.yml does not give integration and E2E a main-push baseline. The separate Linux timing leg and retained update-ref work are in the store-cross-call-sharing spec, G5, §1.6 and SC6."
+  - "The unlifted 2-second behavior check in anchored-sequence.e2e.test.ts:18–31 preserves its 9-second assertion against a 12-second holder. Comparing the inherited timeout with the resolved bottom class also preserves the distinct override tests in unit/test-timeout-metadata.test.ts."
+  - "Passing-only sizing removes automatic increases driven by repeated cutoffs. Reusing nightly JSON and the planned shard record where available is proportionate. I found no need for a new historical telemetry service."
+
+verdict: "Andrew, the design is not ready to formalize. Case identity, timer ownership and proof of whole-suite execution remain unsettled. Scope artifact, full draft at 6cbd97ad8e. Runner independent, no session files loaded."
+```
