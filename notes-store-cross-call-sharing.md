@@ -2918,6 +2918,8 @@ fails `main`'s nightly and weekly timing runs and each unit's pair dispatch, and
 fail on it, and the run's log names each median over its bound. Linux and Windows still fail on a median over bound,
 and the fan-out still fails on all three. The macOS bounds stay in the table at their values. This holds until timing
 bounds are measured against a runner-speed baseline, which `test-cost-budgets` takes (its inbound entry `090d802c`).
+Removing the setting, failing macOS command medians again and amending the latency ADR are its inbound entry
+`c1895987`, which also carries the fan-out's risk below.
 Declined: re-setting the macOS bounds from the six attempts now, which is that entry's work and would still rest on a
 handful of runs; and rerunning the same head again, which three attempts did not pass.
 
