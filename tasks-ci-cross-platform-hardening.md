@@ -165,29 +165,29 @@ shard, and its check job reads them against the first list and posts the summary
   unattributed with a reason naming that archive; an earlier attempt's gap only drops that archive. A named-file
   dispatch archive without its report is still refused.
 
-### `[ ]` **3.3 Build the first list from the three latest nightlies — D9**
+### `[x]` **3.3 Build the first list from the three latest nightlies — D9**
 
 - _Goal:_ The committed list holds every Windows and macOS failure other than a time limit that § 7's rule selects,
   each under the cause § 6's trace rules select and each test under a name of its own in its file, so the check reads
   `main`'s known failures from the first night.
 
-    - `[ ]` **3.3.a Select the cases**
+    - `[x]` **3.3.a Select the cases**
         - 1,124 cases from nightlies `49762407521`, `49507402249` and `49254464210`, each at attempt 1: 1,116 Windows
           tests, five macOS tests and three Windows file failures. No time limit needed reading against source, and
           the latest nightly collects every selected case.
 
-    - `[ ]` **3.3.b Give each listed test a name of its own**
+    - `[x]` **3.3.b Give each listed test a name of its own**
         - `rename-reference-sweep`'s identity-H1 rows now carry their title (`'%s'`), and `view/artifact`'s
           furthest-artifact rows their present artifacts (`%j`); every listed name is now unique in its file.
 
-    - `[ ]` **3.3.c Assign each entry its cause**
+    - `[x]` **3.3.c Assign each entry its cause**
         - From the failure message where a trace rule reads it, the 12-09 triage's buckets where it does not, and the
           test's composed `PATH` or shared fake writer for `fake-program` where the failing call reaches the fake.
           `review-evaluator-disclosure.e2e`'s 20 "Filename too long" cases and `source-sweep`'s two go under
           `8840001d`, a removal that fails as a test's first error under `linked-git-file`, and `27bebf53` and
           `cc741dc1` have no failing case.
 
-    - `[ ]` **3.3.d Write and validate the list**
+    - `[x]` **3.3.d Write and validate the list**
         - `portability-known-failures.json` holds 1,124 entries across 205 files and passes its validator.
 
 - _Outcome:_ By cause: `per-file` 296, `fake-program` 203, `posix-keyed-fake` 199, `posix-root` 110, `path-spelling` 94,
