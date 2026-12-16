@@ -1,12 +1,12 @@
 /** One completeness-preserving reader for every route source and destination list. */
 import { SlugSchema } from "../kernel/index.js";
-import { describeMalformedEntry, MALFORMED_ENTRY_REMEDY, parseEntryList, type MalformedListEntry, type ParsedEntryList } from "../store/kinds/entry-list.js";
+import { describeMalformedEntry, MALFORMED_ENTRY_REMEDY, withoutSetAsideEntries, parseEntryList, type MalformedListEntry, type ParsedEntryList } from "../store/kinds/entry-list.js";
 import { maskComments } from "../store/concurrency/entries.js";
 import { listInboxEntriesNamingTarget } from "../user-sync/inbox-target.js";
 import { readEntryField, targetNamedByLine, validEntryFieldValue } from "../store/kinds/entry-fields.js";
 import { resolveEntryList, failure, type ResolvedEntryList } from "./lists.js";
 import { markSurvivors } from "./survivors.js";
-import { inboundPendingFigures } from "./pending.js";
+import { inboundPendingFigures, setAsidePending } from "./pending.js";
 import type { InboxContext, InboxResult, InboxRow, InboxRefusal, InboxOutcome } from "./types.js";
 import { inboxListStep } from "../store/pre-flip-steps.js";
 
@@ -35,15 +35,15 @@ export async function listInbox(input: { list: string; target?: string }, contex
   if (selected.status === "refused") return refused(input.list, selected.refusal);
   return { schemaVersion: 1, mode: "inbox", state: input.target === undefined ? "listed" : selected.result.length ? "named" : "clear", list: input.list,
     ...(input.target === undefined ? {} : { target: input.target }), entries: selected.result,
-    ...inboundFigures(resolved.result, rows.result, malformed.length, context),
+    ...inboundFigures(resolved.result, rows.result, malformed, context),
     ...(malformed.length === 0 ? {} : { malformed: malformed.map(namedMalformedEntry) }),
   };
 }
 
 /** Parse an already resolved list, retaining its record mutation basis on every row.
  * @param list - Record and declared grammar.
- * @param malformed - When given, receives the entries the grammar refuses, which are left out of the rows, in place of a
- * refusal of the whole list.
+ * @param malformed - when given, receives the entries the grammar refuses, which are left out of the rows, in place of a
+ * refusal of the whole list
  * @returns Exact entries or a malformed-list refusal.
  */
 export function rowsInList(list: ResolvedEntryList, malformed?: MalformedListEntry[]): InboxOutcome<InboxRow[]> {
@@ -72,17 +72,18 @@ function filterTarget(rows: InboxRow[], list: ResolvedEntryList, target: string 
   const unsettled = malformed.filter((entry) => mayNameTarget(entry, target));
   if (unsettled.length > 0) return failure("record-malformed",
     unsettled.map((entry) => `${describeMalformedEntry(entry)}: ${entry.reason}`).join("; "), MALFORMED_ENTRY_REMEDY);
-  // the set-aside entries were judged above by their own target lines, so only stray lines are left to find
-  const listing = listInboxEntriesNamingTarget(malformed.reduce((content, entry) => content.replace(entry.bytes, ""), list.saved?.content ?? ""), target);
+  // the set-aside entries were judged above, so only stray lines are left to find
+  const content = list.saved?.content ?? "";
+  const listing = listInboxEntriesNamingTarget(malformed.length === 0 ? content : withoutSetAsideEntries(content, list.kind), target);
   if (listing.diagnostics.length > 0) return failure("record-malformed", listing.diagnostics.join(" "), "Repair every unreadable capture or stray target line, then retry arc inbox personal --target <slug>.");
   return { status: "ok", result: rows.filter((row) => maskComments(row.raw).split("\n").some((line) => targetNamedByLine(line) === target)) };
 }
 
-// a refused entry decides a target's gate when it names the target, or when it is a capture with no valid target line
+// the target readers disagree on a refused entry, so it decides a unit's gate when its text mentions the unit at all, or
+// when it is a capture with no valid target line
 function mayNameTarget(entry: MalformedListEntry, target: string): boolean {
-  const lines = maskComments(entry.bytes).split("\n");
-  if (lines.some((line) => targetNamedByLine(line) === target)) return true;
-  return entry.section === "Work Unit" && !lines.some((line) => {
+  if (new RegExp(`(?<![\\w-])${target}(?![\\w-])`, "iu").test(entry.bytes)) return true;
+  return entry.section === "Work Unit" && !maskComments(entry.bytes).split("\n").some((line) => {
     const value = readEntryField(line, "WU_Target");
     return value !== undefined && validEntryFieldValue("WU_Target", value);
   });
@@ -92,11 +93,10 @@ function namedMalformedEntry(entry: MalformedListEntry): { id?: string; section:
   return { ...(entry.id === undefined ? {} : { id: entry.id }), section: entry.section, title: entry.title, reason: entry.reason };
 }
 
-function inboundFigures(list: ResolvedEntryList, rows: InboxRow[], setAside: number, context: InboxContext) {
+function inboundFigures(list: ResolvedEntryList, rows: InboxRow[], malformed: readonly MalformedListEntry[], context: InboxContext) {
   if (list.kind !== "work-item/inbound") return {};
-  // an entry set aside is still unsettled, so it keeps the list from reading as empty
-  const figures = inboundPendingFigures(rows, context.now());
-  const pending = { ...figures, count: figures.count + setAside };
+  // an entry set aside is still unsettled, so it counts and ages with the readable ones
+  const pending = inboundPendingFigures([...rows, ...malformed.map(setAsidePending)], context.now());
   const backlog = list.primary?.placement?.kind === "backlog";
   return { pending, ...(backlog && pending.count ? { retriage: { text: `Re-triage ${list.selector}: ${pending.count} inbound entries, oldest ${pending.oldestDate ?? "unknown date"}.` } } : {}) };
 }

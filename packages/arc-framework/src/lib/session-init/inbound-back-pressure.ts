@@ -1,6 +1,6 @@
 /** Current work-unit inbound pressure over operational records. */
 import { describeRecordConflicts } from "../store/conflict-diagnostics.js";
-import { inboundPendingFigures } from "../inbox/pending.js";
+import { inboundPendingFigures, setAsidePending } from "../inbox/pending.js";
 import { ParsedMetaRecordSchema } from "../active/meta-schema.js";
 import { describeMalformedEntry, readEntryList } from "../store/kinds/entry-list.js";
 import { readWorkUnit } from "../store/lifecycle-write.js";
@@ -47,9 +47,8 @@ async function readInboundBackPressure(options: RunInboundBackPressureOptions): 
       + describeRecordConflicts(read.result.conflicts));
   const parsed = readEntryList(read.status === "ok" ? read.result.content : "", "work-item/inbound");
   if (!parsed.success) throw new Error(parsed.error);
-  // an entry set aside is still unsettled, so it counts as pending and is named for repair
-  const readable = inboundPendingFigures(parsed.data.entries, options.now ?? new Date());
-  const figures = { ...readable, count: readable.count + parsed.data.malformed.length };
+  // an entry set aside is still unsettled, so it counts and ages as pending and is named for repair
+  const figures = inboundPendingFigures([...parsed.data.entries, ...parsed.data.malformed.map(setAsidePending)], options.now ?? new Date());
   const tripped = figures.count > options.countThreshold || (figures.oldestAgeDays !== null && figures.oldestAgeDays > options.ageThresholdDays);
   const name = primary.reference.owner.name;
   const actions = [...options.planningUnit === undefined ? [] : parsed.data.entries.map(entry => ({

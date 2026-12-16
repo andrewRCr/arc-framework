@@ -5,7 +5,7 @@ import { FAMILY_IDS, KIND_SHAPES, familyOf, type FamilyId, type KindId } from ".
 import type { StateVersion } from "./identity.js";
 import type { WriteCheck } from "./write-check.js";
 
-/** Pure family parser outcome; defects remain thrown rather than disguised as refusals. A refusal that sets aside only
+/** pure family parser outcome; defects remain thrown rather than disguised as refusals. a refusal that sets aside only
  * some entries carries the rest as `readable`, which reads may admit and writes never do. */
 export type RecordParser = (content: string) => { success: true; data: unknown } | { success: false; error: string; readable?: unknown };
 /** Parsed keys that hold an opaque saved-state anchor. */

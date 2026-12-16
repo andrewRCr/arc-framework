@@ -8,6 +8,8 @@ import { MALFORMED_ENTRY_REMEDY } from "../../../../src/lib/store/kinds/entry-li
 
 const broken = (id: string, extra = ""): string => `### **Broken**\n- _Created:_ \`2026-01-01\`\n- _Id:_ \`${id}\`\n- _Hold:_ \`maybe\`${extra}\n\nProse`;
 const target = (slug: string): string => `\n- _WU_Target:_ \`${slug}\``;
+const unbulleted = (slug: string): string => `\n_WU_Target:_ \`${slug}\``;
+const plain = `### Plain title\n- _Created:_ \`2026-01-01\`\n- _Id:_ \`22222222\`${target("beta")}\n\nProse`;
 
 describe("a personal inbox holding one malformed entry", () => {
   it("lists every other entry and names the malformed one", async () => {
@@ -37,6 +39,10 @@ describe("a personal inbox holding one malformed entry", () => {
     { name: "has a target still to be decided", malformed: broken("22222222", "\n- _WU_Target:_ `TBD`"), gate: "alpha", refused: false },
     { name: "lacks a bold title and names another unit", malformed: `### Plain title\n- _Created:_ \`2026-01-01\`\n- _Id:_ \`22222222\`${target("beta")}\n\nProse`, gate: "alpha", refused: false },
     { name: "lacks a bold title outside the capture section", malformed: "## Errand\n\n### Plain title\n- _Created:_ `2026-01-01`\n- _Id:_ `22222222`\n\nProse", gate: "alpha", refused: false },
+    { name: "lacks a bold title, after a copy of itself in a comment", malformed: `<!-- ${plain} -->\n\n${plain}`, gate: "alpha", refused: false },
+    { name: "names the gate's unit on an unbulleted line", malformed: broken("22222222", unbulleted("alpha")), gate: "alpha", refused: true },
+    { name: "names the gate's unit on an unbulleted line beside another target", malformed: broken("22222222", `${target("beta")}${unbulleted("alpha")}`), gate: "alpha", refused: true },
+    { name: "names the gate's unit outside the capture section", malformed: `## Errand\n\n${broken("22222222", unbulleted("alpha"))}`, gate: "alpha", refused: true },
   ])("decides a unit's capture gate only when it $name", async ({ malformed, gate, refused }) => {
     const h = createInboxHarness();
     await h.inbox("personal", `${entry("11111111", "First")}${target("gamma")}\n\n${malformed}`);
@@ -51,6 +57,25 @@ describe("a personal inbox holding one malformed entry", () => {
     const unit = await h.workUnit("target", "test-user", "active", "### **Broken**\n- _Created:_ `2026-12-8`\n- _Id:_ `22222222`\n\nProse");
     expect(await listInbox({ list: unit.reference.owner.name }, h.context)).toMatchObject({ state: "listed", entries: [],
       pending: { count: 1 }, malformed: [{ id: "22222222", reason: expect.stringMatching(/^Invalid Created entry value/u) }] });
+  });
+
+  it("ages a set-aside inbound entry by its creation date when that still reads", async () => {
+    const h = createInboxHarness();
+    const unit = await h.workUnit("target", "test-user", "active", "### **Readable**\n- _Created:_ `2026-12-08`\n- _Id:_ `11111111`\n\nProse\n\n"
+      + "### **Broken**\n- _Created:_ `2026-09-01`\n- _Id:_ `22222222`\n- _Cites:_ `nothex`\n\nProse");
+    expect(await listInbox({ list: unit.reference.owner.name }, h.context)).toMatchObject({ state: "listed", entries: [{ id: "11111111" }],
+      pending: { count: 2, oldestDate: "2026-09-01" }, malformed: [{ id: "22222222" }] });
+  });
+
+  it("prints a backlog list holding only set-aside entries as pending, not as empty", async () => {
+    const h = createInboxHarness();
+    const unit = await h.workUnit("target", "test-user", "backlog", "### **Broken**\n- _Created:_ `2026-12-8`\n- _Id:_ `22222222`\n\nProse");
+    let stdout = "", stderr = "";
+    await handleInbox(unit.reference.owner.name, {}, undefined, { store: h.context.store, identity: "test-user", cwd: "/repo", now: h.context.now,
+      output: { stdout: (text) => { stdout += text; }, stderr: (text) => { stderr += text; }, exit: () => undefined } });
+    expect(stdout).not.toContain("No inbox entries.");
+    expect(stdout).toContain("1 inbound entries");
+    expect(stderr).toContain("Warning [record-malformed]: Entry 22222222 (Inbound): Invalid Created entry value");
   });
 
   it("refuses a write to the list, naming the malformed entry, and writes nothing", async () => {

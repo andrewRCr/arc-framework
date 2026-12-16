@@ -11,17 +11,17 @@ export interface ParsedListEntry extends ListEntry {
 }
 /** Full lossless document plus its interpreted entry rows. */
 export interface ParsedEntryList extends SplitEntryList { entries: readonly ParsedListEntry[] }
-/** One entry the kind's grammar refuses, kept in place and named for its reader. */
+/** one entry the kind's grammar refuses, kept in place and named for its reader */
 export interface MalformedListEntry { section: string; id?: string; title: string; reason: string; bytes: string }
-/** A document whose refused entries are set aside; every part, refused entries included, stays in place. */
+/** a document whose refused entries are set aside; every part, refused entries included, stays in place */
 export interface ReadableEntryList extends ParsedEntryList { malformed: readonly MalformedListEntry[] }
 type ParseResult = { success: true; data: ParsedEntryList } | { success: false; error: string; readable?: ReadableEntryList };
 
-/** Parse a kind's document; malformed memory headers are rejected before splitting.
- * @param content - Entire document.
- * @param kind - Owning kind.
- * @returns Lossless parts and decoded rows, or a diagnostic; when only some entries are refused, the diagnostic names
- * each and carries the rest as `readable`.
+/** parse a kind's document; malformed memory headers are rejected before splitting
+ * @param content - entire document
+ * @param kind - owning kind
+ * @returns lossless parts and decoded rows, or a diagnostic; when only some entries are refused, the diagnostic names
+ * each and carries the rest as `readable`
  */
 export function parseEntryList(content: string, kind: EntryKind): ParseResult {
   const config = ENTRY_CONFIGS[kind];
@@ -42,24 +42,33 @@ export function parseEntryList(content: string, kind: EntryKind): ParseResult {
   if (repeated !== undefined) return { success: false, error: `${error}; Duplicate entry identity ${repeated}.` };
   return { success: false, error, readable: { ...split, entries, malformed } };
 }
-/** How to repair a list whose only defects are named entries. */
+/** how to repair a list whose only defects are named entries */
 export const MALFORMED_ENTRY_REMEDY = "Correct each named entry in the projected list and run arc save, then retry.";
-/** Read a kind's document, setting aside the entries its grammar refuses; whole-document defects still fail.
- * @param content - Entire document.
- * @param kind - Owning kind.
- * @returns The readable entries with the refused ones named, or the whole-document diagnostic.
+/** read a kind's document, setting aside the entries its grammar refuses; whole-document defects still fail
+ * @param content - entire document
+ * @param kind - owning kind
+ * @returns the readable entries with the refused ones named, or the whole-document diagnostic
  */
 export function readEntryList(content: string, kind: EntryKind): { success: true; data: ReadableEntryList } | { success: false; error: string } {
   const parsed = parseEntryList(content, kind);
   if (parsed.success) return { success: true, data: { ...parsed.data, malformed: [] } };
   return parsed.readable === undefined ? { success: false, error: parsed.error } : { success: true, data: parsed.readable };
 }
-/** Name a refused entry by its identity, or by its title when the identity is unreadable.
- * @param entry - Refused entry.
- * @returns A short label naming the entry and its section.
+/** name a refused entry by its identity, or by its title when the identity is unreadable
+ * @param entry - refused entry
+ * @returns a short label naming the entry and its section
  */
 export function describeMalformedEntry(entry: Pick<MalformedListEntry, "id" | "title" | "section">): string {
   return `Entry ${entry.id ?? `"${entry.title}"`} (${entry.section})`;
+}
+/** rejoin a kind's document without the entries its grammar refuses, keeping every other byte in place
+ * @param content - entire document
+ * @param kind - owning kind
+ * @returns the document text with each refused entry's bytes left out
+ */
+export function withoutSetAsideEntries(content: string, kind: EntryKind): string {
+  return splitEntryList(content, ENTRY_CONFIGS[kind]).parts.map((part) => part.kind === "outside" ? part.bytes
+    : `${typeof parseEntry(part, kind) === "string" ? "" : part.bytes}${part.separator}`).join("");
 }
 /** Round-trip a parsed document without dropping unrecognized descriptors or outside bytes.
  * @param document - Lossless production parser result.
