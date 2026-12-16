@@ -52,7 +52,7 @@ refuses a clone holding one and passes once it is removed.
   commits since the last starting point as context and every conflicted path named, and a difference made only of
   never-reviewed paths carries.
 
-    - `[ ]` **1.2.a The read's input**
+    - `[x]` **1.2.a The read's input**
         - `buildReviewDifferenceInput` (`src/lib/git/review-read-input.ts`) gives a read the two trees in order, the
           starting head to the current head as context, and every conflicted path, with no path list.
           `buildLocalCompleteReviewInput` gives a complete pass the whole change from the admitted head's merge base,
