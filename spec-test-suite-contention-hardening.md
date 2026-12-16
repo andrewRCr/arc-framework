@@ -296,10 +296,9 @@ rules' tests.
   matcher `portability-verdict.ts` uses (`reportArtifact` in `src/lib/portability-verdict/reports.ts`) accepts only
   `Windows` and `macOS` names, so it ignores them.
 - **Task locations.** Every nightly shard and every timing job, on each platform that runs one, run Vitest with
-  `--includeTaskLocation`, so each JSON
-  report row carries `location`: the line and column of the call in the test file that registered the case, when Vitest
-  finds one (§ 3). Each row also carries the case's `meta`, which Vitest's JSON reporter writes whole when no
-  `filterMeta` is set.
+  `--includeTaskLocation`, so each JSON report row carries `location`: the line and column of the call in the test file
+  that registered the case, when Vitest finds one (§ 3). Each row also carries the case's `meta`, which Vitest's JSON
+  reporter writes whole when no `filterMeta` is set.
 - **Contract tests and documents.** `duration-layout-workflow.test.ts` and `review-gate-workflows.test.ts` pin the leg,
   its `continue-on-error` and `--includeTaskLocation`. `/.arc/reference/TECHNICAL-OVERVIEW.md` § 3 Infrastructure's
   Runners line and `/.arc/system/rules/DEV-RULES.PROJECT.md` § Test execution, which say the nightly runs Windows and
