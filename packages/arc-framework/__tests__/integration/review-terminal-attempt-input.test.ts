@@ -153,11 +153,12 @@ describe("terminal attempt recovery through the CLI and repository records", () 
     const request = responsePolicyRequestFixture({ headSha: target.headSha,
       sourceId: "codex-pr", reviewOperationId: run.operationId });
     const input = join(root, ".git/terminal-request.json");
-    await writeFile(input, JSON.stringify({ ...request, frontlineActive: true,
+    const submitted = { ...request, frontlineActive: true,
       attempts: request.attempts.map(attempt => ({ ...attempt, outcome: "clean" })),
       ceilingOverride: { target: request.target, lane: "standard", exhaustedPassCount: 0, nextPass: 1 },
       additionalPassAuthorization: { target: request.target, lane: "standard",
-        precedingProducerId: run.operationId, completedPasses: 1, nextPass: 2 } }));
+        precedingProducerId: run.operationId, completedPasses: 1, nextPass: 2 } };
+    await writeFile(input, JSON.stringify(submitted));
     const before = await store.readOperationSnapshot();
     const refusal = await runCli(["review", "resolve", input], { cwd: root });
     expect(refusal.exitCode, refusal.stderr).toBe(1);
@@ -166,7 +167,7 @@ describe("terminal attempt recovery through the CLI and repository records", () 
       error: { code: "invalid-input", message: "This ARC version has no frontline review lane." },
       remedy: { text: expect.stringContaining("Finish the unit, through its merge") },
     });
-    expect(error).not.toHaveProperty("remedy.stdin");
+    expect(error).toMatchObject({ remedy: { argv: ["arc", "review", "resolve", "-"], stdin: submitted } });
     expect(await store.readOperationSnapshot()).toEqual(before);
   });
 });
