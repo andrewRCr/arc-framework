@@ -1199,10 +1199,10 @@ the bounds table's rows are keyed in code, and the fixture builder's internal sh
 ## Amendments
 
 - **A1** — 2026-12-11 — design: the timing check holds the ten-file fan-out to bounds set from hosted runs, and records
-  its miss of Linux's 750 ms. _Supersedes:_ § 1.6 ¶1. _Trigger:_ door. _Work:_ 6.R. _Revalidated:_ pending → 6.6.
+  its miss of Linux's 750 ms. _Supersedes:_ § 1.6 ¶1. _Trigger:_ door. _Work:_ 6.R. _Revalidated:_ 6.6.
 - **A2** — 2026-12-14 — design: once former names come from the registry, only handoff's history read pulls inside a
   session. _Supersedes:_ § 2.3, its bound paths. _Trigger:_ 3.5 must-stop. _Work:_ 3.5.R. _Revalidated:_ 3.6.
 - **A3** — 2026-12-15 — design: the state pull's own work misses 2 s at 2,000 units and goes to `state-pull-scaling`.
-  _Supersedes:_ § Non-Goals ¶1. _Trigger:_ 6.3.c must-stop. _Work:_ none. _Revalidated:_ pending → 6.6.
+  _Supersedes:_ § Non-Goals ¶1. _Trigger:_ 6.3.c must-stop. _Work:_ none. _Revalidated:_ 6.6.
 - **A4** — 2026-12-16 — design: on macOS the command time cases report their medians against their bounds without
-  failing. _Supersedes:_ § 1.6 ¶1. _Trigger:_ 6.6 segment. _Work:_ 6.R3. _Revalidated:_ pending → 6.6.
+  failing. _Supersedes:_ § 1.6 ¶1. _Trigger:_ 6.6 segment. _Work:_ 6.R3. _Revalidated:_ 6.6.
