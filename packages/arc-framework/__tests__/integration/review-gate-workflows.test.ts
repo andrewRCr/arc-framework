@@ -18,6 +18,8 @@ const root = resolve(import.meta.dirname, "../../../..");
 const readText = async (path: string): Promise<string> => (await readFile(path, "utf8")).replaceAll("\r\n", "\n");
 const read = async (name: string): Promise<string> => readText(resolve(root, ".github/workflows", name));
 const readRepositoryFile = async (path: string): Promise<string> => readText(resolve(root, path));
+const fullPortabilityDispatch =
+  "github.event_name == 'workflow_dispatch' && inputs.run_full_portability_pair && !inputs.portability_timing_only";
 /**
  * A file's bytes as Git stores them under the LF attribute, whatever endings the checkout left. Latin-1 maps each byte
  * to one character, so bytes that are not valid UTF-8 still compare as themselves.
@@ -290,16 +292,35 @@ describe("trusted review-gate workflows", () => {
     const ci = await read("ci.yml");
     const full = await read("full-portability.yml");
     expect(jobValue(ci, "measure-full-portability")).toMatchObject({
-      if: "${{ github.event_name == 'workflow_dispatch' && inputs.run_full_portability_pair && !inputs.portability_timing_only }}",
+      if: `\${{ ${fullPortabilityDispatch} }}`,
       needs: "setup",
     });
     expect(jobValue(ci, "ci_ok").needs).not.toContain("measure-full-portability");
+    expect(jobValue(ci, "ci_ok").needs).not.toContain("check-full-portability");
     expect(load(full)).toMatchObject({
       on: { schedule: [{ cron: "17 9 * * *" }], workflow_dispatch: null },
       concurrency: { group: "full-portability-${{ github.ref }}", "cancel-in-progress": false },
     });
     expect(Object.keys((load(full) as { on: Record<string, unknown> }).on)).toEqual(["schedule", "workflow_dispatch"]);
     expect(ci).toContain("group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}");
+  });
+
+  it.each([
+    ["full-portability.yml", "full-portability", "${{ !cancelled() }}"],
+    ["ci.yml", "measure-full-portability", `\${{ !cancelled() && ${fullPortabilityDispatch} }}`],
+  ])("checks its own whole-suite run after the shards in %s", async (file, needs, condition) => {
+    const check = jobValue(await read(file), "check-full-portability");
+    expect(check).toMatchObject({
+      needs,
+      if: condition,
+      "runs-on": "ubuntu-latest",
+      steps: expect.arrayContaining([
+        { uses: expect.stringMatching(/^actions\/checkout@/u),
+          with: { ref: "${{ github.sha }}", "persist-credentials": false } },
+        { run: "npm run -s portability:check -- ${{ github.run_id }}", env: { GH_TOKEN: "${{ github.token }}" } },
+      ]),
+    });
+    expect(check.permissions).toEqual({ actions: "read", contents: "read" });
   });
 
   it("selects workflow lint when a local action changes", async () => {
