@@ -126,9 +126,9 @@ An **entry** is one known failure on one platform:
 - **`kind`** follows the task Vitest records the error on: `test` for the test's own errors and its `beforeEach` and
   `afterEach` hooks' errors; `suite` for a `describe` block's `beforeAll` and `afterAll` errors; `file` for a file's
   top-level `beforeAll` and `afterAll` errors and its collection errors.
-- **`text`** is required for a capture's entry and for every `suite` or `file` entry. Every error the entry covers
-  must contain it in its message or in a message along its `cause` chain. An entry without `text` covers every error its
-  test records.
+- **`text`** is required on every entry but a `test` entry whose cause is a shared fix, and none of those remains once
+  this unit lands (A1). Every error the entry covers must contain it in its message or in a message along its `cause`
+  chain. An entry without `text` covers every error its test records.
 - **Several entries** may name the same test, suite or file only with different `text`, each then required. An error
   belongs to the entry whose `text` it contains, so two hooks of one block that fail for different reasons take two
   entries and can carry two causes.
@@ -143,7 +143,8 @@ An **entry** is one known failure on one platform:
   entry needs a capture or a queued Errand behind it.
 - **An entry leaves** only in a reviewed change that shows why: a run where the case passed with its fix, in its shard's
   last attempt at the fix's head, three consecutive nightlies where it passed without one, a platform skip § 10 allows,
-  or a deleted test. An entry with `text` that no error of its still-failing case contains is reported as unmatched, and
+  or a deleted test. From the third scheduled nightly in a row where its case passes, the check is red until the entry
+  leaves (§ 4, A1). An entry with `text` that no error of its still-failing case contains is reported as unmatched, and
   leaves only once whoever removes it has read why its error is gone. Whoever removes or moves an entry first reads the
   case's current failure.
 - **A listed case that times out in the run meant to prove its fix** gets one more named-file run on that platform, from
@@ -199,6 +200,12 @@ other reads, and reads again if the attempt changed. Earlier attempts' records a
 stays red after a passing rerun until it is read, then fixed or listed. An earlier attempt whose archive holds no record
 is red; one with no archive at all is not required (§ Stated limits).
 
+**Earlier nightlies** (A1). When the run is a scheduled `full-portability.yml` run on `main`, the check also reads the
+two scheduled runs on `main` before it, through their records, against the list at this run's head. A night counts as a
+pass for a listed case only when the case passed, with no recorded error, in every attempt that ran it. When either
+earlier run cannot be read, as before this unit lands, after a cancelled night or on a failed read, no case is judged on
+its history that night, and the summary's first line says why. Other runs read no earlier run.
+
 **A time limit.** A test, suite or file is a time-limit case when its first recorded error is one of:
 
 - Vitest's own limit: an error whose message begins `Test timed out in <n>ms.`, `Hook timed out in <n>ms.`, or, for an
@@ -225,25 +232,34 @@ unit changes only what they hand back.
 
 **The rule.** The run is green only when every record required above is present and readable, and every error in every
 record belongs to an entry or to a time-limit case. A failed test, suite or file with no recorded error and no failed
-child counts as one error with an empty message; a suite or file whose only failure is a failing child adds none.
-Only a test's entry without `text` covers an empty message, so a suite or file failing this way is red until fixed.
-Anything else is red: an error no entry covers, an entry's error missing its `text`, a listed test whose file and name
-more than one collected test in one record carries, which the summary names, an error outside any file, a missing or
-unreadable record, a missing shard.
+child counts as one error with an empty message; a suite or file whose only failure is a failing child adds none. Only a
+test's entry without `text` covers an empty message, and only an entry waiting on a shared fix may lack it, so once this
+unit lands any task failing this way is red until fixed (A1). Anything else is red: an error no entry covers, an entry's
+error missing its `text`, a listed test whose file and name more than one collected test in one record carries, which
+the summary names, an error outside any file, a missing or unreadable record, a missing shard.
+
+In a scheduled nightly, a listed case that passed in it and in the two scheduled nightlies before it is red too, until
+its entry leaves (A1). That red is cleanup, not a new failure, and the summary's first line says so.
 
 **It reports, and stays green, for:**
 
 - time-limit cases (§ 9);
-- a listed case that passed, or an entry with `text` that no error of its still-failing case contains;
+- a listed case that passed, short of the third scheduled nightly in a row above, or an entry with `text` that no error
+  of its still-failing case contains;
 - an entry whose test is gone, i.e. no record of that platform names it.
 
-Cases flip between nights: six did on 12-10.
+Cases flip between nights: six did on 12-10, so one pass alone never turns the run red.
 
 **The summary** goes to standard output and, in a workflow, to the job summary. It gives:
 
+- a first line (A1) giving the verdict and, when red, whether it is cleanup only; the failures entries excused, by cause
+  (`per-file`, captures, and shared fixes while any remain); and the time-limit cases, beside the previous scheduled
+  nightly's count in a scheduled nightly, or why that nightly was not read. A cleanup red lists each entry to remove
+  beneath it, as its line in the list;
 - totals of failures, time limits and entries, so a green run never reads as a suite with no failures;
 - each time-limit case, by platform, file and name;
-- each red error, with a ready-to-paste entry line where an entry can cover it, and otherwise what must be fixed;
+- each red error, with a ready-to-paste entry line carrying `text` from its first message line (A1) where an entry can
+  cover it, and otherwise what must be fixed;
 - listed cases that passed, unmatched entries, and gone entries;
 - every error recorded after a time limit, grouped by its message with paths and numbers masked, keeping a temporary
   directory's name stem such as `arc-prepared-copy-` or `arc-test-`, naming each test in a group (about fifteen groups
@@ -266,11 +282,15 @@ Cases flip between nights: six did on 12-10.
     - a listed name that two collected tests in one file share;
     - an unhandled or runner error;
     - a missing last-attempt record, an unreadable one, a missing shard, and records that disagree on `n`;
-    - an unlisted failure in an earlier attempt.
+    - an unlisted failure in an earlier attempt;
+    - in a scheduled nightly, a listed case that passed in it and in the two scheduled nightlies before it, with the
+      summary's first line calling the red cleanup and listing the entry (A1).
 
   The same tests show what stays green: a failure whose first error is a limit, including one nested in a `cause` or
   wrapped by `.resolves` (its later errors appear in the summary), and the summary naming each time-limit case, a hook's
-  and one with no later error included, a listed case that passed, an unmatched entry, and a gone entry.
+  and one with no later error included, a listed case that passed, an unmatched entry, and a gone entry. A listed case
+  that passed three nights stays green when either earlier nightly cannot be read, when it failed or timed out in one of
+  them, or when the run is not a scheduled nightly (A1).
 
 ### 5. Workflow changes
 
@@ -278,9 +298,9 @@ Cases flip between nights: six did on 12-10.
   `ARC_PORTABILITY_RECORD` and continues on error. The existing artifact carries the record beside the JSON report,
   which `portability-verdict` and § 8's skip comparison keep reading.
 - **`full-portability.yml`:** a check job on `ubuntu-latest` needs the shard matrix, runs unless the run was cancelled,
-  holds `actions: read` and `contents: read`, and runs the check on its own run. The two timing jobs keep their result
-  and have no list. A run is green only when the check job and both timing jobs are, whatever failed in them, a time
-  limit included.
+  holds `actions: read` and `contents: read`, and runs the check on its own run, which reads the two scheduled nightlies
+  before it when the run is one (§ 4, A1). The two timing jobs keep their result and have no list. A run is green only
+  when the check job and both timing jobs are, whatever failed in them, a time limit included.
 - **`ci.yml`:** the same check job follows `measure-full-portability` when `run_full_portability_pair` is set, so the
   landing run has a result. It stays out of `ci_ok`, as the measurement job is.
 - **Workflow contract tests** that pin these jobs (`duration-layout-workflow.test.ts`,
@@ -473,8 +493,11 @@ messages in § 4, as a file's message prints it, or that names a helper's limit 
 ambiguous one, such as an assertion that mentions "timed out", is read against its source. The check never uses this
 reading. Those reports hold each test's errors and a file's first error, but no suite's, so a suite's errors and a
 file's later errors join from the landing run's record. One that does not recur there is not listed, and is read like
-any new failure if it returns. Each entry takes the cause § 6's rules select. The landing run then reads the list
-through the check, and any red error it shows is read and fixed or listed.
+any new failure if it returns. Each entry takes the cause § 6's rules select. Each `per-file` entry also takes `text`
+(A1): the part every error its case recorded across the three nightlies shares. A case whose errors share only a generic
+prefix, such as `AssertionError: expected`, is read and takes one entry per distinct message, and a renamed test takes
+its old name's errors. The landing run then reads the list through the check, and any red error it shows is read and
+fixed or listed.
 
 Held Errand capture `ff895b95`, running the other anchored E2E files on Windows, is folded here: the nightly runs them,
 and their failures are on the first list.
@@ -533,8 +556,11 @@ and their failures are on the first list.
       suites included.
 - **Keeping it green** (D5): the nightly and its check stay after this unit. A new non-timeout failure in a case the
   list does not hold turns the nightly red the night it lands, unless it follows a time limit, when the summary shows
-  it. The phase-close dispatch and its attribution (`DEV-RULES.PROJECT` § Platform feedback at phase close) keep their
-  conditions, and once `main` is green few of a dispatch's red cases match a failure on `main`.
+  it. A red that only names entries to remove is cleanup (A1): while the per-file queue runs, its next Errand removes
+  them in its change, and after it a capture routed at the next inbox drain does. A case that leaves this way and fails
+  again is red as a new failure, and takes a capture as its cause. The phase-close dispatch and its attribution
+  (`DEV-RULES.PROJECT` § Platform feedback at phase close) keep their conditions, and once `main` is green few of a
+  dispatch's red cases match a failure on `main`.
 
 ### 9. Time limits and hangs (D2)
 
@@ -572,10 +598,10 @@ A case takes a named skip only if the denial also fails on the hosted runner, wh
 
 ### 11. The rule file
 
-`DEV-RULES.PROJECT` § Test execution says each completed `Full portability` run's conclusion records whether its
-commit passes. After this unit it records whether the commit has a non-timeout failure the known-failures list does not
-hold, or a failing timing suite, or that the run could not reach a verdict. That sentence changes in this unit's pull
-request.
+`DEV-RULES.PROJECT` § Test execution says each completed `Full portability` run's conclusion records whether its commit
+passes. After this unit it records whether the commit has a non-timeout failure the known-failures list does not hold, a
+listed failure that has passed three scheduled nightlies in a row (A1), or a failing timing suite, or that the run could
+not reach a verdict. That sentence changes in this unit's pull request.
 
 ### 12. Boundary and ADRs
 
@@ -620,8 +646,10 @@ request.
   helpers' messages vary. A named class through the `cause` chain survives `.resolves` wrapping, as the probe showed.
 - **`test.fails` or a skip in each failing test** (D9). Set aside: about 200 files edited, then edited again by their
   fixes, and a skip gives no signal at all.
-- **Red when a listed case passes**, as LLVM's `XFAIL` does. Set aside: the cases that flip between nights would trip
-  it most nights.
+- **Red when a listed case passes**, as LLVM's `XFAIL` does. Set aside on one pass: the cases that flip between nights
+  would trip it most nights. Red on the third scheduled nightly in a row is taken instead (A1), as the repository's
+  `eslint-suppressions.json` refuses a fixed violation until the record is pruned; without it an entry stays until
+  someone notices, and the list only grows.
 - **Keeping the unit Active until every Errand lands** (D1). Set aside: a long-held checkout and a branch with little
   content of its own. **One pull request for everything**: it reverses the parallel split and its forecast passes the
   size mark.
@@ -630,10 +658,12 @@ request.
 
 ## Cross-cutting Considerations
 
-- **Trust:** the check job holds `actions: read` and `contents: read` only, and reads artifacts of its own run. The list
-  changes only in reviewed pull requests, and every deferral is a line in a diff.
-- **Cost:** the shards run as today. The check job adds a few minutes on `ubuntu-latest`. The record adds a file of a
-  few megabytes per shard artifact, kept 90 days like the report.
+- **Trust:** the check job holds `actions: read` and `contents: read` only, and reads artifacts of its own run and, in a
+  scheduled nightly, of the two scheduled nightlies on `main` before it (A1). The list changes only in reviewed pull
+  requests, and every deferral is a line in a diff.
+- **Cost:** the shards run as today. The check job adds a few minutes on `ubuntu-latest`, and a few more in a scheduled
+  nightly, which downloads two earlier runs' archives (A1). The record adds a file of a few megabytes per shard
+  artifact, kept 90 days like the report.
 - **Testing:**
     - the record and rule proofs in § 4, and the list's own unit test (§ 2);
     - each shared fix proven by the cases it clears in the landing run;
@@ -646,9 +676,10 @@ request.
 
 ### Stated limits
 
-- **A listed case without `text`** can break at an earlier step than its known failure, or record a further error, and
-  nobody sees it until its entry is worked. How often is unknown. It closes when the case passes, and whoever removes or
-  moves the entry reads its current failure first.
+- **A listed case without `text`**, which only an entry waiting on a shared fix can be and none is once this unit lands
+  (A1), can break at an earlier step than its known failure, or record a further error, and nobody sees it until its
+  entry is worked. How often is unknown. It closes when the case passes, and whoever removes or moves the entry reads
+  its current failure first.
 - **A second failure inside a message that an entry's `text` matches** is excused until the entry goes. How often is
   unknown.
 - **A hook that fails with no error beside another failure on the same task**, a failing child or another error the task
@@ -681,6 +712,9 @@ request.
   show it, since neither platform's report names it; a test both platforms skip is collected, and shows. Loss: a Windows
   or macOS failure in it goes unseen. Frequency: unknown. Route: the review of the change that adds one, which reads its
   platform condition.
+- **A night whose earlier nightlies cannot be read** judges no case on its history (A1). Loss: an entry whose case
+  passes stays a night longer. Frequency: the first two nights after this unit lands, and the two after any cancelled or
+  unreadable night. Route: the summary's first line names the night it could not read.
 
 ## Success Criteria
 
@@ -701,6 +735,14 @@ This unit lands when:
 6. Every negative assertion over raw `git worktree list` output, in the files § 6 names and any the build's sweep
    adds, compares resolved paths, and `test-cost-ref`'s compares the checkout's root.
 7. `DEV-RULES.PROJECT` § Test execution states what a nightly's conclusion records, and the new ADR records D9.
+8. In a scheduled nightly, the rule's tests turn the check red when a listed case passed in it and in the two scheduled
+   nightlies before it, with the summary's first line calling the red cleanup and listing the entry, and keep it green
+   when either earlier nightly cannot be read, the case failed or timed out in one of them, or the run is not a
+   scheduled nightly (A1).
+9. The summary's first line gives the verdict, the failures entries excused by cause and the time-limit cases, beside
+   the previous scheduled nightly's count in a scheduled nightly (A1).
+10. The list's unit test refuses a `per-file` entry without `text`, and every `per-file` entry on the committed list has
+    one (A1).
 
 Goal 1 is the queue's: its verification Errand confirms it (§ 8).
 
@@ -715,4 +757,5 @@ None blocks the build. Two diagnoses are the build's, each with its outcome fixe
 
 ## Amendments
 
-None.
+- **A1** — 2026-12-16 — design: a case passing three nightlies turns red; per-file entries need `text`. _Supersedes:_
+  § 2 `text`, § 4 rule, § 11, § Alternatives ¶7. _Trigger:_ 3.4.b door. _Work:_ 3.R. _Revalidated:_ pending → 3.5.
