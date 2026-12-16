@@ -2684,6 +2684,27 @@ rounds 1 to 4, in ms:
   twice as slowly on some runners as on others, while the fixture's build and the fresh-copy evidence cases run at like
   speeds on both, so those cases do not show which runner a run drew.
 
+### 6.6's closing dispatch (2026-12-16)
+
+**For 6.6:** run `49898105986` at `2e16e14b2d`, after A4 and 6.R3, dispatched with `run_portability_pair=true`. Every
+job passed on its first attempt, the fourteen shards of the Windows and macOS pair among them.
+
+- **Counts.** The `e2e` job ran `store-cli-counts.e2e.test.ts`'s 11 cases at the set rows, in 1,894 s.
+- **Time.** Each command's median against its bound, the fan-out's median and bound in ms, and the timing tests' time:
+
+| Platform | Commands     | Fan-out       | Tests   |
+| -------- | ------------ | ------------- | ------: |
+| Linux    | 0.74 to 0.84 | 1,035 / 1,897 |   733 s |
+| macOS    | 0.48 to 0.88 | 1,889 / 2,850 | 1,119 s |
+| Windows  | 0.88 to 0.96 | 6,067 / 8,860 | 2,665 s |
+
+- **macOS ran fast**, near or below the bounds' run: the 200-unit agenda took 2,248 ms against 3,510 there, and the two
+  commands that had missed on every attempt, `arc status --session-handoff --json` and `arc status --project --json` at
+  2,000 units, 2,604 and 2,711 against bounds of 3,006 and 3,086. No median went over its bound, so the report path A4
+  added did not run; each command's entry in the report carries its `boundMs`.
+- **Windows sat closest:** every command at 0.88 to 0.96 of its bound, `arc inbox timing-active-0000` at 2,000 units the
+  highest at 1,424 ms against 1,488.
+
 ### 6.R2's shared copies (2026-12-15)
 
 **What a timed command's copy costs.** A throwaway probe prepared each fixture's copy, ran the nine caught-up commands
