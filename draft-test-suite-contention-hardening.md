@@ -5,8 +5,8 @@
 - **Purpose:** Make `main`'s whole suite run on hosted Windows and macOS without timeouts, by deriving each case's time
   limit per platform from measured hosted durations. The timeouts come mostly from limits sized for Linux and macOS,
   not from contention between concurrent runs (§ Problem / Motivation).
-- **Readiness:** maturing. Reshaped after each of three draft-review loops' first passes on 2026-12-15; one of four
-  reopened questions remains (§ Hosted time limits § Open).
+- **Readiness:** maturing. Reshaped after each of three draft-review loops' first passes on 2026-12-15; loop 3's four
+  reopened questions were settled by 7:54 am CT 2026-12-16 (§ Hosted time limits § Open).
 
 ---
 
@@ -144,11 +144,11 @@ This unit's own design.
   `nestedRunLimit`'s Windows ×3, so nothing changes yet, have helpers stop their children a grace period before the
   case's deadline and wait for them to exit, with the case's abort signal as the backstop, which follows
   `ci-cross-platform-hardening`'s merge since it throws that unit's `TestTimeLimitError` (7:48 am CT 2026-12-16), and
-  add the nightly's Linux leg (below); (2) measure the never-passing cases with their limits lifted (below), so the
-  cases that always time out report a real duration; (3) derive the classes, the factors and each case's first class
-  from the nightlies' passing runs and the lifted run, folding in the ×3, replacing today's values and dropping the
-  helpers' default limits; (4) add the near-limit list and re-derivation with its list of what could come down; (5)
-  profile the store-suite families (below).
+  add the nightly's Linux leg, dispatched at the branch head for the first Linux durations (below); (2) measure the
+  never-passing cases with their limits lifted (below), so the cases that always time out report a real duration; (3)
+  derive the classes, the factors and each case's first class from the nightlies' passing runs and the lifted run,
+  folding in the ×3, replacing today's values and dropping the helpers' default limits; (4) add the near-limit list and
+  re-derivation with its list of what could come down; (5) profile the store-suite families (below).
 - **Re-derivation is a script a session runs** (Owner, 7:53 am CT). It reads the last nightly reports, raises what the
   samples need in the class and factor table as an ordinary reviewed diff, and lists what could come down, when the
   near-limit list asks for it or on a set cadence. The table records the runs it was derived from and the fit's
@@ -277,13 +277,26 @@ This unit's own design.
 - **Linux durations come from a Linux leg in the nightly** (Owner, 2:33 pm CT 2026-12-15, replacing the 8:19 am CT
   choice of the Linux CI jobs, which rested on a wrong premise: `ci.yml`'s integration and E2E jobs run on pull
   requests, dispatches and the Monday schedule, never on a push to `main`, and no Linux job runs the bursts by default).
-  This unit adds Linux to `full-portability.yml`'s shard matrix: the whole suite, bursts on, at the same head on the
-  same night as Windows and macOS, on free hosted runners. The leg is a duration source only, outside the nightly's
-  verdict: Linux pass and fail stay `ci.yml`'s. Setting the classes on macOS instead was set aside: Linux would run at
-  values never measured there. Agreed with `ci-cross-platform-hardening` (2:30 pm CT 2026-12-15): its check reads only
-  Windows and macOS, its report matcher (`reportArtifact` in `src/lib/portability-verdict/reports.ts`) ignores a Linux
-  artifact, its verification keeps its own `ci.yml` Linux dispatches, and whichever unit lands second merges, the two
-  diffs meeting in the workflow contract tests (`duration-layout-workflow.test.ts`, `review-gate-workflows.test.ts`).
+  This unit adds Linux to `full-portability.yml`'s shard matrix: the whole suite apart from the timing suites' own job,
+  bursts on, at the same head on the same night as Windows and macOS, on free hosted runners. The leg is a duration
+  source only, outside the nightly's verdict: Linux pass and fail stay `ci.yml`'s. Setting the classes on macOS instead
+  was set aside: Linux would run at values never measured there. Agreed with `ci-cross-platform-hardening` (2:30 pm CT
+  2026-12-15): its check reads only Windows and macOS, its report matcher (`reportArtifact` in
+  `src/lib/portability-verdict/reports.ts`) ignores a Linux artifact, its verification keeps its own `ci.yml` Linux
+  dispatches, and whichever unit lands second merges, the two diffs meeting in the workflow contract tests
+  (`duration-layout-workflow.test.ts`, `review-gate-workflows.test.ts`). The first Linux durations come from dispatching
+  the nightly workflow at the branch head (Owner, 7:54 am CT 2026-12-16). Once build step 1 has added the leg, a session
+  dispatches `full-portability.yml` at the branch head on separate days, as many as the derivation's nights-read
+  setting, any time after about 5 pm CT once `gh run list` shows no other run in progress or queued, overnight being
+  simplest. The first derivation reads all three platforms from these runs, at one head on one day, beside main's
+  nightlies for Windows and macOS. Step 1 keeps today's values, so durations at the branch head match main's, and the
+  runs stay out of main's nightly reads, which list only `branch=main` runs (`nightlies` in
+  `src/scripts/portability-verdict.ts`). The wait overlaps step 2's wait for `ci-cross-platform-hardening`'s merge.
+  Landing the leg on main ahead of the unit was set aside: it is a second pull request, which the boundary decision
+  rules out while delivery is paused, and a third landing in the workflow contract tests. The timing suites' Linux leg
+  is `store-cross-call-sharing`'s (`ci-cross-platform-hardening`'s spec, Non-Goals); until it lands, their cases are
+  sized on Windows and macOS alone, as any case with no Linux duration is (above), and the timing job keeps its separate
+  verdict.
 - **The derivation reads each case's passing runs and timeouts** (Owner, 3:08 pm CT 2026-12-15, replacing the 2:33 pm CT
   rule that counted only whole nights, under which no night counted while other failures remained; what a timeout means,
   7:43 am CT 2026-12-16, replacing the 3:21 pm CT reading of a timeout as a sample of at least its limit, under which a
@@ -356,22 +369,19 @@ This unit's own design.
   Several alternatives were weighed, it differs from common practice in deriving each first class and in requiring
   evidence to move one, and it could be reversed.
 - **`none`, a temporary planning choice:** the build order, with step 2 after `ci-cross-platform-hardening`'s merge; the
-  lifted run's scope and its job plan; the routing of suspected hangs and its reader, until `test-cost-budgets`'
-  `54b6b816` lands; the review and candidate suites derived now; the store-suite order with `store-cross-call-sharing`;
-  the near-limit list carried by `test-cost-budgets`; no shard-composition change; no mechanism for a case near a
-  product deadline; the boundary decision.
+  lifted run's scope and its job plan; the first Linux durations from dispatches at the branch head; the routing of
+  suspected hangs and its reader, until `test-cost-budgets`' `54b6b816` lands; the review and candidate suites derived
+  now; the store-suite order with `store-cross-call-sharing`; the near-limit list carried by `test-cost-budgets`; no
+  shard-composition change; no mechanism for a case near a product deadline; the boundary decision.
 - **`none`, meeting none of the five criteria:** assertions stay strict and free hosted runners only, both standing
   practice recorded elsewhere.
 
 ### Open
 
-Reopened by loop 3's first pass (Owner, 4:02 pm CT 2026-12-15), for reshaping one question at a time. The § Decided text
-it reaches stands as written until reshaped. Of four, whether limits move upward only was settled at 4:20 pm CT
-2026-12-15, what a timeout means for sizing at 7:43 am CT 2026-12-16 (§ Decided, the derivation), and helper cleanup at
-7:48 am CT (§ Decided, inside a case). One remains:
-
-1. Where the first Linux durations come from: the nightly's Linux leg records nothing before this unit merges, but build
-   step 3 needs them.
+Loop 3's first pass reopened four questions (Owner, 4:02 pm CT 2026-12-15), reshaped with the Owner one at a time:
+whether limits move upward only (4:20 pm CT), what a timeout means for sizing (7:43 am CT 2026-12-16, § Decided, the
+derivation), helper cleanup (7:48 am CT, § Decided, inside a case) and where the first Linux durations come from (7:54
+am CT, § Decided, the Linux leg). None remains open.
 
 The question loop 2's first pass reopened, which measurement mechanisms a generous hang detector needs, was reshaped
 with the Owner one question at a time on 2026-12-15 (§ Decided, 3:08 pm to 3:38 pm CT), with a prior-art research pass
@@ -782,8 +792,7 @@ Owner's planning pass over later arrivals, approved at 2:39 pm CT 2026-12-15.
 
 - **Readiness:** maturing. All three review loops ended at their first pass as `re-entered` (Owner, 1:56 pm, 3:04 pm and
   4:02 pm CT 2026-12-15); the measurement design was reshaped one question at a time from 3:08 pm to 3:38 pm CT, and
-  four questions were reopened, of which three were settled by 7:48 am CT 2026-12-16 and one remains (§ Hosted time
-  limits § Open).
+  four questions were reopened and settled one at a time by 7:54 am CT 2026-12-16 (§ Hosted time limits § Open).
 - **Resolved:** the boundary (§ Boundary decision) and every decision in § Hosted time limits § Decided, with the
   dividing lines agreed with `ci-cross-platform-hardening` (including the nightly's Linux leg, 2:30 pm CT 2026-12-15)
   and `store-cross-call-sharing`.
@@ -791,9 +800,9 @@ Owner's planning pass over later arrivals, approved at 2:39 pm CT 2026-12-15.
   reproducing contention with concurrent suites, whose local half `local-gate-admission` holds; the choice among
   serializing suites, contention-aware scheduling and sized limits, settled as derived limits; the audit of non-timeout
   failures, which `ci-cross-platform-hardening` owns. Its rule against loosened assertions stays in § Decided.
-- **Open:** one reopened question, and the numbers the build measures (§ Hosted time limits § Open).
-- **Next:** reshape the remaining question with the Owner; the Owner's pass over inbound `2b7f645d`; readiness; then
-  create-spec, or a fresh review loop if the Owner chooses one. The split landed on 2026-12-09: `local-gate-admission`,
-  `test-selection-by-reach` and `test-cost-budgets` are planned in `test-suite-health`.
+- **Open:** the numbers the build measures (§ Hosted time limits § Open).
+- **Next:** the Owner's pass over inbound `2b7f645d`; readiness; then create-spec, or a fresh review loop if the Owner
+  chooses one. The split landed on 2026-12-09: `local-gate-admission`, `test-selection-by-reach` and `test-cost-budgets`
+  are planned in `test-suite-health`.
 
 ---
