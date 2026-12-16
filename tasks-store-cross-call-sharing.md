@@ -795,7 +795,7 @@ pass their bounds on Linux, macOS and Windows.
           hosted macOS runs took the commands up to 1.8 times the medians their bounds were set from. Its negative
           consequences say a slower command on macOS shows only in the timing run's log.
 
-### `[ ]` **6.6 Fail the check with seeded regressions** — validate exit criterion at segment scope
+### `[x]` **6.6 Fail the check with seeded regressions** — validate exit criterion at segment scope
 
 - _Goal:_ The finished check is shown to fail for each kind of regression it exists for, and to pass on the build that
   set it.
