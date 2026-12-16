@@ -130,7 +130,7 @@ it("refuses response and disposition reads while publication readiness binds the
 }, 120_000);
 
 it("refuses publication when its readiness read meets competing frontline roots", async () => {
-  const { b, owner, nativeB, outcome } = await competingReviewRoots("default", "frontline");
+  const { b, owner, outcome } = await competingReviewRoots("default", "frontline");
   const cwd = b.root, workUnit = owner.name, branch = "feat/example";
   const repository = outcome.target.repositoryId;
   await b.git(["switch", "-c", branch]);
@@ -157,23 +157,15 @@ it("refuses publication when its readiness read meets competing frontline roots"
   const stored = success(await b.store.read({ reference: boundaryRef }));
   const before = success(await b.store.version());
 
-  // Standard readiness filters frontline facts. Read response authority at the listing port to surface its refusal.
-  const readAuthority = vi.fn(() => nativeB.responses.read(outcome.attemptId, "authority"));
-  const store = Object.create(b.store) as Store;
-  store.list = async input => {
-    if (input.kind === "review/evidence") await readAuthority();
-    return b.store.list(input);
-  };
   const io = createUserIOContext();
   io.exec = b.exec;
   const output: string[] = [];
   const exitCode = process.exitCode;
   const write = vi.spyOn(process.stdout, "write").mockImplementation(chunk => { output.push(String(chunk)); return true; });
   try {
-    await publishCandidateWithReviewBoundary({ cwd, identity: "test-user", io, store }, workUnit, { json: true },
+    await publishCandidateWithReviewBoundary({ cwd, identity: "test-user", io, store: b.store }, workUnit, { json: true },
       primary, reference);
     const error = new FrontlineReviewWorkError("unit");
-    expect(readAuthority).toHaveBeenCalledOnce();
     expect(JSON.parse(output.join(""))).toMatchObject({ status: "rejected", reason: error.message,
       remedy: { invariant: error.message, text: error.remedy.text, argv: ["arc", "publish", workUnit] } });
     expect(process.exitCode).toBe(1);
