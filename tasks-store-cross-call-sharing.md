@@ -784,15 +784,16 @@ pass their bounds on Linux, macOS and Windows.
   still fail on a median over bound and the fan-out still fails on all three, and the latency record says so (A4).
 
     - `[ ]` **6.R3.a Report instead of failing on macOS**
-        - The bounds table names the platforms whose command medians it reports without failing, macOS alone, and a
-          lookup answers whether a platform fails on them. The timing file records each command's bound beside its
-          median, and on such a platform logs a median over its bound instead of failing. The fan-out's bound still
-          fails there.
+        - `storeLatencyBounds.reportedMedianPlatforms` names macOS alone, and `storeLatencyMedianBoundFails` answers
+          whether a platform fails on a command's median over its bound. The timing file records each command's
+          `boundMs` beside its median and on macOS logs a median over its bound instead of failing. The fan-out's
+          bound still fails there.
         - Tests: `latency-bounds.test.ts` (unit).
 
     - `[ ]` **6.R3.b State it in the latency ADR**
-        - ADR-047's wall-clock check says macOS reports its command medians against their bounds without failing, and
-          why, and its negative consequences say a slower command on macOS shows only in the run's log.
+        - ADR-047's wall-clock check says macOS reports a command's median beside its bound without failing, since
+          hosted macOS runs took the commands up to 1.8 times the medians their bounds were set from. Its negative
+          consequences say a slower command on macOS shows only in the timing run's log.
 
 ### `[ ]` **6.6 Fail the check with seeded regressions** — validate exit criterion at segment scope
 
