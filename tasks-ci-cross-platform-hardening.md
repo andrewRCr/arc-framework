@@ -220,8 +220,9 @@ shard, and its check job reads them against the first list and posts the summary
     - `[ ]` **3.4.a Change `DEV-RULES.PROJECT` § Test execution's sentence**
         - The sentence saying each completed `Full portability` run's conclusion records whether its commit passes
           (spec § 11).
-        - _Note:_ The rule files' owner makes the change, as the agents directory's `arc-framework/IN-FORCE.md`
-          names it when the build reaches it.
+        - _Note:_ This unit makes the change on its own branch. The owner line in the agents directory's
+          `arc-framework/IN-FORCE.md` that this note relied on lapsed when `naming-conventions`' sweep landed (#1511),
+          and no session owns the rule files now (project-manager.ARC, 2026-12-16).
 
     - `[ ]` **3.4.b Write the ADR for D9**
         - A new ADR: known platform failures are listed, and the nightly's result reads the list.
