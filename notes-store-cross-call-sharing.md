@@ -2583,7 +2583,7 @@ once under the Owner's rule for timing misses.
 **Allowed once by the Owner** after the two hosted probes below: run `49676086518`'s macOS timing job rerun a third time
 at `9ca9c57219`, bounds unchanged. It missed three cases, all at 2,000 units: `arc status --session-handoff --json` at
 3,660 ms against 3,006, `arc status --project --json` at 3,194 against 3,086, and `arc inbox timing-active-0000` at 938
-against 884. The first two have missed on all three attempts. Every 200-unit case passed, at 0.9 to 1.1 times the bounds'
+against 884. The first two have missed on all three attempts. Every 200-unit case passed, at 0.8 to 1.1 times the bounds'
 run, within or just above the fresh-copy runs' range.
 
 Medians at 2,000 units on hosted macOS, in ms:
@@ -2600,7 +2600,7 @@ Medians at 2,000 units on hosted macOS, in ms:
 
 - At 2,000 units the three shared-copy attempts ran handoff, project, the active inbox and `arc status --session-init`
   slower than all three fresh-copy attempts, while the third attempt matched them at 200 units. The hosted presence
-  probe covered 200 units only. `49581026776`'s first attempt, on fresh copies, also ran two 2,000-unit commands about
+  probe covered 200 units only. `49581026776`'s first attempt, on fresh copies, also ran three 2,000-unit commands about
   1.3 to 1.5 times the bounds' run, so the split leans toward the shared copy at 2,000 units without showing it.
 
 ### Hosted macOS: a fresh copy against the shared one (2026-12-16)
