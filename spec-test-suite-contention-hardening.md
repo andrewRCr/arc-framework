@@ -353,10 +353,10 @@ Its purpose is a real duration for each case that never passes at its current li
 - **When.** After the known-failures change (§ 13) merges into `main` and `main` into this branch, and after at least
   one nightly on `main` carrying the shard record.
 - **What it lifts.** From the window's nights that carry the shard record: each case that ended at a time limit and
-  never passed in any report read, on the platform where it ended, selected by name; and each suite-level hook that ended
-  at its limit, selected by its file with the cases it blocks. It leaves out a case the known-failures list holds with an entry its time-limit error matches (§ 13), and a
-  case that was skipped, failed an assertion or already passes, such as the burst cases and the timing suites at their
-  900 s limits.
+  never passed in any report read, on the platform where it ended, selected by name; and each suite-level hook that
+  ended at its limit, selected by its file with the cases it blocks. It leaves out a case the known-failures list holds
+  with an entry its time-limit error matches (§ 13), and a case that was skipped, failed an assertion or already passes,
+  such as the burst cases and the timing suites at their 900 s limits.
 - **The vehicle.** A throwaway branch, cut from this branch, carries one commit. The commit switches the lift on in the
   class function, ten times every limit routed through it, capped so each case fits one job with room for setup and
   upload; the cap applies to each final limit, after `nestedRunLimit`'s ×3 (§ 2). It replaces every test job in
@@ -447,10 +447,10 @@ explicit class at the call when the case needs more. A suite limit is a declarat
 helper that registers cases under more than one limit, as `registerStoreConformanceSuite` does, is not on the wrapper
 list, and a call to it is not recognized. A row from a run without locations matches a located row by file and full
 name. A row with no location, a row whose file or wrapper source changed since the run that located it, and a row whose
-call the script does not recognize are listed for the session instead of edited. The first derivation takes its locations from a whole-suite dispatch of
-`full-portability.yml` at the head it edits, after the branch's last base merge, so the list stays small; the script
-rewrites the class at each declaration, upward only outside the first derivation, to the highest
-any of its rows needs.
+call the script does not recognize are listed for the session instead of edited. The first derivation takes its
+locations from a whole-suite dispatch of `full-portability.yml` at the head it edits, after the branch's last base
+merge, so the list stays small; the script rewrites the class at each declaration, upward only outside the first
+derivation, to the highest any of its rows needs.
 
 **8.6 Reproducibility.** Helper classes, the hook class, the floors and evidenced moves are reviewed inputs: the script
 never derives them. The table records each with the revision that set it, beside the runs read, the settings and the
@@ -467,9 +467,9 @@ lowerings from the list are not the script's, and their reviewed diffs name them
 
 - The `task.timeout` metadata is recorded for every project's cases, not only the unit projects', so each report row
   carries its effective limit.
-- A nightly step after the shards and timing jobs, reading every report they wrote, lists each case whose passing time used more than the near-limit share of its limit,
-  per platform, as a machine-readable file uploaded with the run and in the run's summary. The list prompts a
-  re-derivation. `test-cost-budgets` carries it to sessions.
+- A nightly step after the shards and timing jobs, reading every report they wrote, lists each case whose passing time
+  used more than the near-limit share of its limit, per platform, as a machine-readable file uploaded with the run and
+  in the run's summary. The list prompts a re-derivation. `test-cost-budgets` carries it to sessions.
 
 ### 10. Suspected hangs
 
@@ -574,22 +574,21 @@ is merged into this branch. This spec and build step 1 do not wait for them; ste
 | Mapping by task location (8.5); nights and attempts (§ 6); the lint rule's forms (§ 4)       | `none`: tactical                            |
 | The evidence probes' four Git calls (1.6)                                                    | `none`: tactical, the stated loss accepted  |
 | Assertions stay strict; free hosted runners only                                             | `none`: meets none of the five criteria     |
-
-The new ADR records: a limit is a hang detector; every limit is a named class times a derived factor per platform, Linux
-the reference at factor 1, measured in the nightly's Linux leg; a factor is a percentile of per-case ratios above a Linux
-floor, a case's class covers its slowest sample on every platform with the margin, classes stop at a share of the job,
-a project default is the floor for the cases that inherit it, and a declaration registering many cases takes the highest
-class any of them needs; a session re-derives with a script, never at run time, from each case's passing runs in the
-nightly reports, raising a class or factor on one sample that needs it and never lowering one, while a session lowers
-from the script's list in a reviewed change, with the fit's settings named and changed only in a reviewed diff, and the
-table records its runs, settings, source revision and reviewed inputs so the script reproduces it while the reports are kept; a case
-moves to a slower class only with measured evidence in a reviewed change, never to clear a red run; every helper limit is
-a named class times the factor, hooks take one hook class, and a limit a test checks keeps its literal value; a timeout
-never raises a class: one at a helper's or hook's limit puts that limit up for review, and a case that ends at its case
-limit while its passing runs fit its class, or does not finish under a lifted limit, is investigated as a hang; each
-nightly publishes its near-limit cases, which prompts re-derivation; the lint rule and the type check enforce named
-classes. It names the alternatives weighed and how this differs from common practice: deriving each first class, and
-requiring evidence to move one.
+ The new ADR records: a limit is a hang detector; every limit is a named class times a derived factor per platform,
+Linux the reference at factor 1, measured in the nightly's Linux leg; a factor is a percentile of per-case ratios above
+a Linux floor, a case's class covers its slowest sample on every platform with the margin, classes stop at a share of
+the job, a project default is the floor for the cases that inherit it, and a declaration registering many cases takes
+the highest class any of them needs; a session re-derives with a script, never at run time, from each case's passing
+runs in the nightly reports, raising a class or factor on one sample that needs it and never lowering one, while a
+session lowers from the script's list in a reviewed change, with the fit's settings named and changed only in a reviewed
+diff, and the table records its runs, settings, source revision and reviewed inputs so the script reproduces it while
+the reports are kept; a case moves to a slower class only with measured evidence in a reviewed change, never to clear a
+red run; every helper limit is a named class times the factor, hooks take one hook class, and a limit a test checks
+keeps its literal value; a timeout never raises a class: one at a helper's or hook's limit puts that limit up for
+review, and a case that ends at its case limit while its passing runs fit its class, or does not finish under a lifted
+limit, is investigated as a hang; each nightly publishes its near-limit cases, which prompts re-derivation; the lint
+rule and the type check enforce named classes. It names the alternatives weighed and how this differs from common
+practice: deriving each first class, and requiring evidence to move one.
 
 ## Alternatives & Rationale
 
