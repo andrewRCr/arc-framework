@@ -39,9 +39,9 @@ export const CandidateSelfReviewBoundaryV2Schema = z.strictObject({ ...review, n
 export const CandidateReviewResumeBoundaryV2Schema = z.strictObject({ ...review, nextAction: ContinuePrePublicationActionSchema,
   reservation: StandardReviewReservationV1Schema.nullable(), postAttestContinuation: PostAttestContinuationV2Schema.optional() });
 const CandidateReviewBoundaryV2Schema = z.union([CandidateSelfReviewBoundaryV2Schema, CandidateReviewResumeBoundaryV2Schema]);
-export const CandidateFixBoundaryV2Schema = z.strictObject({ ...common, locus: z.literal("candidate-fix-pending"),
+const CandidateFixBoundaryV2Schema = z.strictObject({ ...common, locus: z.literal("candidate-fix-pending"),
   nextAction: ContinuePrePublicationActionSchema, reservation: z.null() });
-export const CandidateConvergenceBoundaryV2Schema = z.strictObject({ ...common, locus: z.literal("candidate-convergence-verification-pending"),
+const CandidateConvergenceBoundaryV2Schema = z.strictObject({ ...common, locus: z.literal("candidate-convergence-verification-pending"),
   nextAction: RunConvergenceVerificationActionV2Schema, reservation: StandardReviewReservationV1Schema.nullable(),
 }).superRefine((boundary, context) => {
   if (boundary.nextAction.attestArgv[2] !== boundary.workUnit) context.addIssue({ code: "custom", path: ["nextAction", "attestArgv", 2],

@@ -2241,7 +2241,7 @@ async function settledReviewLineage(): Promise<{ root: string; approvedHead: str
 /**
  * Run one in-process production call from inside the fixture checkout.
  *
- * The identity the review lanes resolve is read from the process working directory rather than a
+ * The identity the standard review lane resolves is read from the process working directory rather than a
  * passed root, which the subprocess verbs satisfy by construction and an in-process call does not.
  */
 async function inRepository<T>(root: string, run: () => Promise<T>): Promise<T> {

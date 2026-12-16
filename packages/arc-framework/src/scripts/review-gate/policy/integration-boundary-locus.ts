@@ -183,7 +183,7 @@ export const CandidateSelfReviewBoundarySchema = z.strictObject({
   policy: z.null(),
   reservation: z.null(),
 });
-export const CandidatePolicyReviewBoundarySchema = z.strictObject({
+const CandidatePolicyReviewBoundarySchema = z.strictObject({
   ...CandidateReviewBoundaryFields,
   nextAction: ContinuePrePublicationActionSchema,
   policy: StoredReviewResolveEnvelopeSchema,
@@ -201,7 +201,7 @@ export const CandidateReviewBoundarySchema = z.union([
   CandidatePolicyReviewBoundarySchema,
   CandidateReviewResumeBoundarySchema,
 ]);
-export const CandidateFixBoundarySchema = z.strictObject({
+const CandidateFixBoundarySchema = z.strictObject({
   ...BoundaryCommonShape,
   locus: z.literal("candidate-fix-pending"),
   nextAction: ContinuePrePublicationActionSchema,

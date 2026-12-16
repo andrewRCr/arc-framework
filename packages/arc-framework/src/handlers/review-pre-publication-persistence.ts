@@ -23,7 +23,7 @@ interface PersistenceInput {
 type PersistenceResult = "written" | "lane-moved" | SubmissionBoundaryVersionConflictError;
 
 /** Record an accepted native terminus decision alone, outside any boundary write. */
-export async function persistPrePublicationTerminusDecision(
+async function persistPrePublicationTerminusDecision(
   access: Pick<PrePublicationPersistenceAccess, "persistTerminusDecision">, root: string, decision: ReviewFactPut,
 ): Promise<void> {
   if (access.persistTerminusDecision === undefined) {

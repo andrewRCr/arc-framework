@@ -6,7 +6,7 @@ import { DeliveryReviewMemberVehicleSchema } from "../../../lib/delivery/review-
 import { SlugSchema } from "../../../lib/kernel/schema/slug.js";
 import { GitObjectIdSchema, ReviewCanonicalDigestSchema } from "./gate-contract-v2-schema.js";
 
-export const CandidateIdentitySchema = z.strictObject({
+const CandidateIdentitySchema = z.strictObject({
   workUnit: SlugSchema,
   candidateId: ReviewCanonicalDigestSchema,
 });
