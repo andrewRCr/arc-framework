@@ -253,3 +253,29 @@ Each shared fix proves itself and settles its entries in the change that carries
   reads a suite's or file's hook against its source, and holds the landing on one it cannot tell apart.
 - **The verifier records** the run's ID, head and attempts, the check's totals, both timing jobs' results, and how
   each hook time limit in a file with a prepared copy in a hook was read.
+
+### Phase 3 audit
+
+The full task audit at Phase 3's start (2026-12-16) read the code at `f5157122bb`, with `main` at `acc3be3ae0`.
+
+- **The shard action (Task 3.1.a).** Set `ARC_PORTABILITY_RECORD` to an absolute path under
+  `${{ github.workspace }}/packages/arc-framework/`, as `ARC_TEST_DURATION_FILE` is, and list both files in the upload's
+  `path`; `if-no-files-found: error` then fails only when neither file exists. Confirm that a composite action's step
+  takes `continue-on-error`, or keep the step's status in the shell. The contract test pins the upload's one-file `path`.
+- **The check job (Tasks 3.1.b and 3.1.c).** It can read its own run while that run is in progress. On 12-16 the
+  artifacts list and `gh run download` served an archive that attempt 2 of run `49667676003` uploaded while the run was
+  still in progress, and `gatherPortability` waits only on the current attempt's shard jobs and skips the timing
+  archives. The job needs a checkout at the run's head, Node and `npm ci` for `tsx`, and `GH_TOKEN` from the job's token.
+  In `ci.yml`, a run whose `setup` failed skips the shards, and the check refuses it as not a whole-suite run: red, with
+  that message.
+- **The first list's inputs (Task 3.3).** The kept archives are no longer the latest three. On 12-16 the three latest
+  complete nightlies were `49762407521` (`acc3be3ae0`), `49507402249` (`195b4a8c54`) and `49254464210` (`a7f9b839bd`),
+  and one completes each morning, so Task 3.3.d's re-read will likely rebuild the selection. The record names a file
+  by its package-relative POSIX path and a test by its titles joined with spaces, as the reports' `fullName` does, so
+  names carry over from the reports unchanged. The two older heads precede the branch's merge base, and `main` was 14
+  commits ahead, touching five unit test files, with a clean merge: merge `main` before Task 3.5 if the selection
+  reaches a file `main` changed after the base.
+- **The ADR's number (Task 3.4.b).** The highest is `adr-045`; check `main` and the open units when writing it.
+- **The branch run (Task 3.5).** It stands in for Phase 3's phase-close named-file dispatch, as the landing run does
+  for Phase 5's, and the phase report says so. Start it once no other `ci.yml` dispatch runs on the branch, since a
+  later dispatch cancels the earlier. The 12-16 nightly's longest shard took 74 minutes against the 150-minute cap.
