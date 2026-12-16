@@ -1833,6 +1833,18 @@ Three entries waited in this unit's inbound list (`review-orchestration-right-si
   rule without the entry's "census", and the section's lead says each change is to a recommendation, since the rounds
   and approvals stay as they are. Nothing else changed.
 
+### Execution
+
+#### Task 2.1.a merges `main` twice (2026-12-16)
+
+Task 2.1.a merges `main` once it holds both `frontline-lane-removal` and the launch kind's registration. At Phase 2's
+entry the removal had landed (#1548) and the registration had not: Errand `11c13ddb` was still held. The Owner chose to
+merge `main` now and start Task 2.1.b's re-check, and to merge `main` a second time once `11c13ddb` lands, before any
+task writes a launch record (the Owner, 2026-12-16, 3:55 pm CT, through project-manager.ARC, confirmed in this session
+at 4:03 pm CT). The 2026-12-11 term holds, since the re-check writes no launch. The first merge is `f45e768a37`
+(`main` at `8517356bc8`), made with `arc base merge`. The launch kind's name and path are read from the merged registry
+at the second merge.
+
 ## From the draft
 
 Supplemental context migrated from `draft-review-orchestration-right-sizing.md` at `create-spec`'s finalize
