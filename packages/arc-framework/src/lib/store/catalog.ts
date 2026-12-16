@@ -36,6 +36,7 @@ export const KIND_SHAPES = {
   "review/evidence-root-selection": keyed("work-item", "id"),
   "review/outcome": keyed("work-item", "id"),
   "review/decision": keyed("work-item", "id"),
+  "review/launch": keyed("work-item", "id"),
   "review/adversarial-pass": keyed("work-item", "pass"),
   "project-registry/identity": singleton("project"),
   "project-registry/counter": keyed("project", "name"),
