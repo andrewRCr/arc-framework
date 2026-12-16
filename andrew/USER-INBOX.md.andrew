@@ -4815,6 +4815,26 @@
 
 - _Captured during:_ the `rename-move-settlement` Errand, fix check 3's dispositions (Owner, 7:40 am CT 2026-12-16).
 
+### `[ ]` **Make the pre-publication correction test's fix commit detect a same-size rewrite**
+- _Created:_ `2026-12-16`
+- _Id:_ `27c71e92`
+
+- _Observation:_ the integration case "offers correction coverage after 'no selection'" in
+  `pre-publication-correction-proof.test.ts` failed once in a full integration run (`9cde4be9`, 2026-12-16): after the
+  case rewrote `source.ts` from `value = 1` to `value = 2`, its `git commit -am fix` reported nothing to commit. Three
+  reruns of the file at the same head passed all 26 cases, and it passed in the tier run before. Suspected cause, not
+  established: Git missed a rewrite of the same size made within one file-timestamp tick, so `commit -a` staged nothing.
+  Until fixed, the case can fail an integration run (and the pull-request CI tier) at random.
+
+- _Approach:_ reproduce it reliably first (loop the case, or pin the rewritten file's modification time to its first
+  write), then make the fixture's edit unambiguous to Git, such as a change of size or an explicit `git add` of the file
+  before the commit; check the file's other cases and neighboring fixtures for the same pattern.
+
+- _Files:_ `packages/arc-framework/__tests__/integration/pre-publication-correction-proof.test.ts`.
+
+- _Captured during:_ Errand `rename-move-settlement`, whose fourth fix round carries the failure to its merge gate
+  (Owner, 9:13 am CT 2026-12-16).
+
 ## Work Unit
 
 ### `[ ]` **Re-derive stub launch from ordinary lifecycle status**
