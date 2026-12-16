@@ -140,6 +140,13 @@ settled:
   and keeps the case off the come-down list; it replaces the 3:21 pm CT reading of a timeout as a sample of at least its
   limit (loop 3's F6). The success signal's hang exception was brought in line with the 4:31 pm CT routing at the same
   edit.
-- **Still open:** helper cleanup (F2) and where the first Linux durations come from (F10).
+- **Helper cleanup (7:48 am CT 2026-12-16, "agreed, let's go with A"):** a helper stops its child a named grace period
+  before the case's deadline (from `getCurrentTest()`'s start and limit), waits a bounded time for it to exit, and
+  throws `ci-cross-platform-hardening`'s `TestTimeLimitError` naming the child, Go `testenv` style; the case's abort
+  signal stays the backstop, and a surviving grandchild stays that unit's failed-removal fix. Set aside: the abort
+  signal alone with every teardown waiting on registered children, which names no child and lets an abandoned body run
+  into the next case. Two consequences written with it: the early stop lands after that unit's merge, and the derivation
+  knows a time-limit run by that unit's rule from its shard record.
+- **Still open:** where the first Linux durations come from (F10).
 
 ---
