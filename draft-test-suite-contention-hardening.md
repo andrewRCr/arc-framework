@@ -473,6 +473,27 @@ Create-spec's discovery settled three more (Owner, 2:23 pm CT 2026-12-16, "yes, 
   a Vitest limit in another is not caught; step 1 converts every such site there is, so only a new one could slip
   through, for review to catch.
 
+And two more (Owner, 2:34 pm CT 2026-12-16, "yes, agreed"), with four consequences written in:
+
+- What a project's default becomes. Each Vitest project's default keeps today's value, rounded up to a class, and is
+  the floor for the cases that inherit it: a case that needs more takes an explicit class at its call, the default
+  never rises for one case, and it comes down only from the script's list once every case that inherits it would fit
+  lower. Every project declares its defaults through the class function, the 5 s and 10 s it now inherits from Vitest
+  included, and a unit test holds each to its class. One shared bottom class was set aside: it would lower the 30 s
+  defaults and add an explicit class to hundreds of integration and E2E cases, buying only faster hang detection.
+- When the success signal is read. The unit lands on one `full-portability.yml` dispatch at the verified head in which,
+  on Windows and macOS at attempt 1, no case ends at a time limit other than a listed suspected hang, and the timing
+  jobs pass; a time limit there is met by an evidenced class move or a suspected-hang listing, then a new dispatch.
+  After landing, a verification Errand captured at landing reads the run of consecutive nightlies by § Success signal's
+  rules; a night with an unlisted time limit is met the same way and restarts the count. The run's length is a named
+  setting proposed with the first derivation. Proving the run before the merge, from branch-head dispatches on separate
+  days, was set aside: it holds the merge for days and restarts on any later code change.
+- Consequences: the lifted run selects its cases only from nightlies carrying `ci-cross-platform-hardening`'s shard
+  record, so it waits for at least one main nightly after that unit merges; the first derivation maps cases to
+  declarations from a whole-suite dispatch at the head it edits, after the last base merge; the lint rule also covers
+  `AbortSignal.timeout`'s argument; `DEV-RULES.PROJECT` § Test execution and `eslint/README.md` are updated beside
+  TECHNICAL-OVERVIEW's runner line, and a failed Linux job's report still counts its passing cases.
+
 The question loop 2's first pass reopened, which measurement mechanisms a generous hang detector needs, was reshaped
 with the Owner one question at a time on 2026-12-15 (§ Decided, 3:08 pm to 3:38 pm CT), with a prior-art research pass
 between the fourth and fifth questions. No record beyond the JSON reports the nightlies already write and
@@ -925,7 +946,7 @@ Owner's planning pass over `2b7f645d`, approved at 7:56 am CT 2026-12-16 and rev
   reproducing contention with concurrent suites, whose local half `local-gate-admission` holds; the choice among
   serializing suites, contention-aware scheduling and sized limits, settled as derived limits; the audit of non-timeout
   failures, which `ci-cross-platform-hardening` owns. Its rule against loosened assertions stays in § Decided.
-- **Open:** only the numbers the build measures; the five particulars loop 4 handed on and three more found in
+- **Open:** only the numbers the build measures; the five particulars loop 4 handed on and five more found in
   discovery were settled at create-spec (§ Hosted time limits § Open).
 - **Next:** the spec, `detailed` · RFC (create-spec, 2026-12-16). The split landed on 2026-12-09:
   `local-gate-admission`, `test-selection-by-reach` and `test-cost-budgets` are planned in `test-suite-health`.
