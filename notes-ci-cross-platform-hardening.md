@@ -307,16 +307,18 @@ and its deadline Gate B's end of February. The time-limit blind spot ends when `
 limits land. The Owner approved all three at 2:43 pm CT and this row at 2:49 pm CT.
 
 Measured against the three nightlies, 263 of the 295 `per-file` test entries share a part of 20 characters or more
-across every error they recorded; 24 share only a generic prefix such as `AssertionError: expected` and 4 a short one,
-which are read; the 4 renamed `view/artifact` rows were not matched by their new names.
+across every error they recorded; 24 share only a generic prefix such as `AssertionError: expected` and 4 a short one;
+the 4 renamed `view/artifact` rows were not matched by their new names. That count dropped every time-limit line
+wherever it fell, counted the reporter's error-type prefix and some generic assertion text as shared, and is an estimate
+only: the list takes its `text` under spec § 7's rule.
 
 Settled within the amendment:
 
-- Only a scheduled `full-portability.yml` run on `main` ratchets, reading the two scheduled runs before it against its
-  own list. A night counts only when the case passed with no recorded error in every attempt that ran it, so a rerun
-  night does not count.
-- An earlier run that cannot be read judges no case on its history and does not turn the run red: the ratchet is
-  cleanup, and a failed read should not hold the nightly.
+- Only a scheduled `full-portability.yml` run on `main` ratchets, reading its two scheduled predecessors, whatever their
+  status, against its own list, for pass evidence only. A night counts only when its run has a single attempt and the
+  case passed with no recorded error, so a rerun night breaks the run of passes.
+- An earlier run that cannot be read, or a read that outruns its time budget, judges no case on its history and does not
+  turn the run red: the ratchet is cleanup, and a failed read should not hold the nightly or lose its verdict.
 - A test that fails with no recorded error can no longer be listed once shared-fix entries are gone, since only an entry
   without `text` covers an empty message. None appeared in the three nightlies.
 
@@ -332,12 +334,56 @@ The superseded text:
 
 #### Build context
 
-- `PortabilityPort.nightlies()` (`src/scripts/portability-verdict.ts`) lists `main`'s completed `full-portability.yml`
-  runs, and `Run` carries `event`; `CheckPort` (`src/lib/portability-check/gather.ts`) picks neither yet.
-  `gatherPortability` reads the list at a run's own head and throws when it is absent, as it is at every head before
-  this unit lands, so the history read takes the earlier runs' records alone and judges them against this run's list.
-- The check job (`check-full-portability`) stops at 15 minutes and today downloads its own run's 23 shard archives; a
-  scheduled nightly adds two runs' worth. Read the first nightly's job time and raise the limit if it nears it.
+- `PortabilityPort.nightlies()` (`src/scripts/portability-verdict.ts`) lists only `main`'s completed
+  `full-portability.yml` runs and its `Nightly` projection drops `event`, while the predecessors are scheduled runs of
+  any status; `CheckPort` (`src/lib/portability-check/gather.ts`) picks `run`, whose `Run` already carries `event`, but
+  not a listing of earlier runs. `gatherPortability` reads the list at a run's own head and throws when it is absent, as
+  it is at every head before this unit lands, so the history read takes the predecessors' records alone and judges them
+  against this run's list.
+- The check job (`check-full-portability`) stops at 15 minutes and today downloads its own run's 23 shard archives. The
+  port's commands (`execFileSync`) carry no timeout, so the history read's budget bounds each command and the whole read
+  inside that limit, leaving this run's own read and summary their time.
 - Task 3.5's branch run is a `ci.yml` run, so it shows the first line's counts without a previous-night comparison and
   never ratchets; the rule's tests prove the ratchet.
 - Phase 5's moves to `per-file` (Tasks 5.3–5.6 and 5.7.b) each need `text`, which the list's unit test enforces.
+- Left to the build by the review's cuts: no eligibility recheck at removal, since a removal a later rerun of an earlier
+  nightly shows premature turns red the next night its case fails and is listed again; which cases whose old reports
+  show only `Error: STACK_TRACE_ERROR` to read at landing, which Task 5.7.b's settling of every red error covers; and
+  editing the draft entry line, which the list change's review checks.
+
+#### Review
+
+Rubric: `spec-review` (detailed, coherence and grounding), `assess-design-proportionality`, `design-audit`,
+`source-grounding` at artifact scope and `task-audit`'s grounding floor over the footprint, with the planning-review
+grading bar; fold verification on. Pass 1 ran on gpt-6.3-astra, fix checks on gpt-6.2-sol, headless on a disposable
+clone with no session files loaded. Prompts and reports are kept by hash under `adversarial-review/` in this unit's
+scratch folder.
+
+| Look        | Critical and major causes | Settled (Owner, CT)              |
+| ----------- | ------------------------: | -------------------------------- |
+| Pass 1 of 2 |                        10 | 15 fixed, none rejected, 3:15 pm |
+| Fix check 1 |                        10 | 10 fixed, 3:28 pm                |
+| Fix check 2 |                         6 | 7 cut back to rules, 4:05 pm     |
+
+Pass 1 (`14c99afe` prompt, `7da4ff3d` report; reviewed spec `c6ee7655`, tasks `7a9ed563`, notes `47e85371`; settled spec
+`2e94d257`, tasks `8cb156a9`, notes `bf4c0a31`) found the red's duration overstated (rolling windows cannot hold it
+until removal), no remover during the verification Errand or for mixed reds, predecessors' errors able to reach the
+verdict, rerun nights undefined, completed-only predecessor selection and unchecked attempt changes, a `text` rule and
+estimate that disagreed on which errors count and let generic or incidental fragments through, no single cause for a
+case with two covered errors, an unbounded history read, an understated stated limit, and an empty first line with a
+usable cause; plus four corrections (Criterion 8's wording, the build note on `event`, 204 files, fixtures).
+
+Fix check 1 (`672c3ee0` report; settled spec `c5023f61`, tasks `04cdf896`, notes `762cf790`) found the removal
+handoff still promising a red past the rolling window, green controls clashing with the ordinary red rule, rerun proof
+open to shard moves, a predecessor changing during the other's read, the first line's history fallbacks, the limit's
+loss, placeholder messages in the old reports, a generic outer line in the paste suggestion, partly covered counts,
+and a mixed red without removal lines. Its fixes removed machinery: rerun nights no longer count, and one status read
+at the end replaces per-read checks.
+
+Fix check 2 (`0957896e` report) closed the single-attempt rule, the all-covered count, the mixed-red
+rows and the final status read, and found the removal handoff, the acceptance wording, the first line's history
+fallbacks, the stated limit and the `text` handling open a third look running. Per-site repairs had not closed them,
+so the text was cut back to its rules instead, keeping the capability: removal relies on § 2's read-before-removing
+rule, the limit drops its figures, landing's red-error rule covers the placeholder cases, and the entry line is a
+draft the list change's review checks. The Owner declined a third fix check and the second pass (4:05 pm), so the
+loop ended Owner-accepted with that recurrence named, after a post-settle reread.
