@@ -1,4 +1,4 @@
-/** Exact-index markdownlint configuration loading and deterministic cascade resolution. */
+/** exact-index markdownlint configuration loading and deterministic cascade resolution */
 
 import type { Configuration } from "markdownlint";
 import { parse, type ParseError } from "jsonc-parser";
@@ -12,19 +12,19 @@ import {
 import type { ReadIndexedBlob } from "./indexed-snapshot.js";
 import { validateMarkdownSelectionConfig } from "./selection.js";
 
-/** One group of indexed Markdown paths sharing the same inherited rule configuration. */
+/** one group of indexed Markdown paths sharing the same inherited rule configuration */
 export interface IndexedMarkdownConfigurationGroup {
   readonly config: Configuration;
   readonly paths: readonly ManagedPath[];
 }
 
-/** Loaded indexed configuration evidence and its effective Markdown groups. */
+/** loaded indexed configuration evidence and its effective Markdown groups */
 export interface IndexedMarkdownConfigurationResult {
   readonly configPaths: readonly ManagedPath[];
   readonly groups: readonly IndexedMarkdownConfigurationGroup[];
 }
 
-/** Inputs for exact-index configuration loading and path grouping. */
+/** inputs for exact-index configuration loading and path grouping */
 export interface LoadIndexedMarkdownConfigurationGroupsOptions {
   readonly root: string;
   readonly exec: GitExec;
@@ -120,10 +120,10 @@ function effectiveConfiguration(
 }
 
 /**
- * Load every recognized indexed config once, validate the supported surface, and group Markdown paths.
+ * load every recognized indexed config once, validate the supported surface, and group Markdown paths
  *
- * @param options - Exact-index boundaries and the already-selected Markdown path set
- * @returns Indexed configuration paths and deterministic effective-config groups
+ * @param options - exact-index boundaries and the already-selected Markdown path set
+ * @returns indexed configuration paths and deterministic effective-config groups
  */
 export async function loadIndexedMarkdownConfigurationGroups(
   options: LoadIndexedMarkdownConfigurationGroupsOptions,

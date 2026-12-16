@@ -1,4 +1,4 @@
-/** Production local-frame transaction for ordinary Errand promotion. */
+/** production local-frame transaction for ordinary Errand promotion */
 import type { Store } from "../store/contract.js";
 import type { StoreSyncPort } from "../store/operational-sync.js";
 import type { LocusPorts } from "../work-unit/locus-ports.js";
@@ -43,11 +43,11 @@ import {
 } from "./promote.js";
 
 export interface PromoteOrdinaryErrandRuntimeOptions {
-  /** Optional operational store injected by the lifecycle caller. */
+  /** optional operational store injected by the lifecycle caller */
   store?: Store;
-  /** Optional synchronization bound to that same operational store. */
+  /** optional synchronization bound to that same operational store */
   sync?: StoreSyncPort;
-  /** Where the pull's notices are written; standard error by default. */
+  /** where the pull's notices are written; standard error by default */
   writeNotice?: (line: string) => void;
   projectId?: () => Promise<string>;
   locusPorts?: LocusPorts;
@@ -77,10 +77,10 @@ export type PromotionInboxSettlementResult =
   | { readonly kind: "error"; readonly message: string };
 
 /**
- * Promote an exact ordinary-v3 checkout from derived subject authority.
+ * promote an exact ordinary-v3 checkout from derived subject authority
  *
- * @param options - Exact identity, work-unit target, derived-frame reader, and mutation boundaries
- * @returns The producer-validated promotion result
+ * @param options - exact identity, work-unit target, derived-frame reader, and mutation boundaries
+ * @returns the producer-validated promotion result
  */
 export async function promoteOrdinaryErrandAtRuntime(
   options: PromoteOrdinaryErrandRuntimeOptions,
@@ -467,8 +467,8 @@ async function inspectCheckout(
     const meta = await readOptionalFile(absoluteMeta);
     const status = (await exec("git", ["status", "--porcelain", "--untracked-files=all"], { cwd: checkoutPath })).stdout;
     const entries = status.split(/\r?\n/u).filter(Boolean);
-    // Only the promotion's own write is recoverable dirt, and it produces exactly one untracked
-    // meta. Any other index or worktree state on that path is the user's, not the transaction's.
+    // only the promotion's own write is recoverable dirt, and it produces exactly one untracked
+    // meta. any other index or worktree state on that path is the user's, not the transaction's.
     const recoverable = branch === targetBranch && meta === expectedMeta;
     const allowedDirty = recoverable
       ? entries.every((entry) => entry === `?? ${metaPath}`)
@@ -492,9 +492,9 @@ async function inspectCheckout(
 }
 
 /**
- * Whether a checkout carries the evidence a completed promotion leaves behind.
+ * whether a checkout carries the evidence a completed promotion leaves behind.
  *
- * Persisted source provenance establishes identity; the renamed branch and exact meta additionally
+ * persisted source provenance establishes identity; the renamed branch and exact meta additionally
  * prove that the checkout-local half of the promotion reached its intended frame.
  */
 function carriesPromotedEvidence(

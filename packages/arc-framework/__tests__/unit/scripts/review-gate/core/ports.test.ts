@@ -8,7 +8,6 @@ import { canonicalDigest } from "../../../../../src/lib/kernel/index.js";
 
 import type {
   ApprovedDispositionRecord,
-  FrontlineOutcomeRecord,
 } from "../../../../../src/scripts/review-gate/core/advisory-records.js";
 import type {
   ReviewReceiptV2,
@@ -18,7 +17,6 @@ import type { ReviewOperationState } from "../../../../../src/scripts/review-gat
 import type {
   ApprovedDispositionRecordStore,
   ForwardReviewReceiptStore,
-  FrontlineOutcomeStore,
   LocalReviewSourceStore,
   ReviewOperationStateStore,
   ReviewReductionPort,
@@ -49,7 +47,6 @@ describe("review adapter ports", () => {
     const operation = { operationId: "operation-1" } as ReviewOperationState;
     const source = { sourceRef: "source-1" } as unknown as LocalReviewSource;
     const disposition = { operationId: "operation-1" } as ApprovedDispositionRecord;
-    const outcome = { operationId: "operation-1" } as FrontlineOutcomeRecord;
     const reduction = { state: "advisory-complete" } as ReviewReduceEnvelope;
 
     const forwardStore: ForwardReviewReceiptStore = {
@@ -68,10 +65,6 @@ describe("review adapter ports", () => {
       readDispositionRecord: async () => disposition,
       appendDispositionRecord: async () => ({ dispositionRecordRef: "disposition-1" }),
     };
-    const outcomeStore: FrontlineOutcomeStore = {
-      readOutcome: async () => ({ version: 1, record: outcome, outcomeRef: "outcome-1" }),
-      appendOutcome: async () => ({ version: 2, outcomeRef: "outcome-2" }),
-    };
     const reductionPort: ReviewReductionPort = {
       reduce: async () => reduction,
     };
@@ -83,7 +76,6 @@ describe("review adapter ports", () => {
     await expect(operationStore.readOperation("operation-1")).resolves.toEqual({ version: 1, state: operation });
     await expect(sourceStore.readSource("source-1")).resolves.toBe(source);
     await expect(dispositionStore.readDispositionRecord("operation-1")).resolves.toBe(disposition);
-    await expect(outcomeStore.readOutcome("operation-1")).resolves.toMatchObject({ record: outcome });
     await expect(reductionPort.reduce("operation-1")).resolves.toBe(reduction);
   });
 

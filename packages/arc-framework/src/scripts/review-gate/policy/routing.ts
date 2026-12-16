@@ -24,8 +24,6 @@ import {
 
 /** Ascending review-obligation lattice used by framework and project promotions. */
 export const REVIEW_OBLIGATION_ORDER = ["exempt", "recommended", "required"] as const;
-/** Ascending frontline-action lattice used by framework and project promotions. */
-export const FRONTLINE_ACTION_ORDER = ["skip", "offer", "attempt"] as const;
 /** Ascending retrigger lattice used by framework and project promotions. */
 export const REVIEW_RETRIGGER_ORDER = ["none", "incremental", "full-final"] as const;
 
@@ -96,18 +94,13 @@ function applyAssuranceAndActivity(
     ? "terminal-aggregate"
     : "none";
   const authorSelfReview = facts.activity.selfReview ? decision.authorSelfReview : "exempt";
-  const frontlineAction = facts.activity.frontlineReview ? decision.frontlineAction : "skip";
   const reasons = [...decision.reasons];
   if (!facts.activity.selfReview && !reasons.includes("self-review-inactive")) {
     reasons.push("self-review-inactive");
   }
-  if (!facts.activity.frontlineReview && !reasons.includes("frontline-inactive")) {
-    reasons.push("frontline-inactive");
-  }
   return ReviewRoutingDecisionSchema.parse({
     ...decision,
     authorSelfReview,
-    frontlineAction,
     assuranceMode,
     reasons,
   });
@@ -118,7 +111,6 @@ function reduceReviewRoutingBase(facts: ReviewRoutingFacts): ReviewRoutingDecisi
     return ReviewRoutingDecisionSchema.parse({
       schemaVersion: 1,
       authorSelfReview: "required",
-      frontlineAction: "attempt",
       standardReview: "required",
       retrigger: "full-final",
       assuranceMode: "none",
@@ -130,7 +122,6 @@ function reduceReviewRoutingBase(facts: ReviewRoutingFacts): ReviewRoutingDecisi
     return ReviewRoutingDecisionSchema.parse({
       schemaVersion: 1,
       authorSelfReview: "required",
-      frontlineAction: "attempt",
       standardReview: "required",
       retrigger: "full-final",
       assuranceMode: "none",
@@ -142,7 +133,6 @@ function reduceReviewRoutingBase(facts: ReviewRoutingFacts): ReviewRoutingDecisi
     return ReviewRoutingDecisionSchema.parse({
       schemaVersion: 1,
       authorSelfReview: "recommended",
-      frontlineAction: "skip",
       standardReview: "recommended",
       retrigger: "incremental",
       assuranceMode: "none",
@@ -154,7 +144,6 @@ function reduceReviewRoutingBase(facts: ReviewRoutingFacts): ReviewRoutingDecisi
     ? {
         schemaVersion: 1,
         authorSelfReview: "required",
-        frontlineAction: "offer",
         standardReview: "recommended",
         retrigger: "incremental",
         assuranceMode: "none",
@@ -163,7 +152,6 @@ function reduceReviewRoutingBase(facts: ReviewRoutingFacts): ReviewRoutingDecisi
     : {
         schemaVersion: 1,
         authorSelfReview: "required",
-        frontlineAction: "attempt",
         standardReview: "required",
         retrigger: "incremental",
         assuranceMode: "none",
@@ -220,9 +208,6 @@ function applyProjectPromotion(
   const authorSelfReview = promotion.authorSelfReview === undefined
     ? decision.authorSelfReview
     : promote(decision.authorSelfReview, promotion.authorSelfReview, REVIEW_OBLIGATION_ORDER);
-  const frontlineAction = promotion.frontlineAction === undefined
-    ? decision.frontlineAction
-    : promote(decision.frontlineAction, promotion.frontlineAction, FRONTLINE_ACTION_ORDER);
   let standardReview = promotion.standardReview === undefined
     ? decision.standardReview
     : promote(decision.standardReview, promotion.standardReview, REVIEW_OBLIGATION_ORDER);
@@ -239,7 +224,6 @@ function applyProjectPromotion(
   return ReviewRoutingDecisionSchema.parse({
     ...decision,
     authorSelfReview,
-    frontlineAction,
     standardReview,
     retrigger,
     reasons: [...decision.reasons, ...promotion.reasons],
@@ -270,7 +254,7 @@ export function resolveReviewRouting(
   if (activity === null) diagnostics.add("activity");
   else {
     for (const key of Object.keys(activity)) {
-      if (key !== "selfReview" && key !== "frontlineReview") diagnostics.add(`activity.${key}`);
+      if (key !== "selfReview") diagnostics.add(`activity.${key}`);
     }
   }
 
@@ -320,14 +304,6 @@ export function resolveReviewRouting(
         true,
         diagnostics,
         "activity.selfReview",
-      ),
-      frontlineReview: normalizeNestedField(
-        activity ?? {},
-        "frontlineReview",
-        z.boolean(),
-        true,
-        diagnostics,
-        "activity.frontlineReview",
       ),
     },
   };

@@ -1,4 +1,4 @@
-/** Explicit shared-selector worktree execution for markdownlint-cli2. */
+/** explicit shared-selector worktree execution for markdownlint-cli2 */
 
 import { relative, resolve, sep } from "node:path";
 
@@ -11,10 +11,10 @@ import { selectMarkdownlintPaths } from "./lint-selection.js";
 import { enumerateTrackedMarkdownPaths, validateExplicitMarkdownPaths,
   type ValidateExplicitMarkdownPathsOptions } from "./selection.js";
 
-/** Worktree markdownlint process boundary. */
+/** worktree markdownlint process boundary */
 export type ExecuteMarkdownlint = (root: string, args: readonly string[]) => Promise<number>;
 
-/** Dependencies for complete worktree markdownlint execution. */
+/** dependencies for complete worktree markdownlint execution */
 export interface RunWorktreeMarkdownlintOptions {
   readonly root: string;
   readonly exec: GitExec;
@@ -22,15 +22,15 @@ export interface RunWorktreeMarkdownlintOptions {
   readonly executeLinter: ExecuteMarkdownlint;
 }
 
-/** Result of the explicit-path worktree markdownlint process. */
+/** result of the explicit-path worktree markdownlint process */
 export interface WorktreeMarkdownlintResult {
   readonly exitCode: number;
   readonly paths: readonly ManagedPath[];
 }
 
 /**
- * Validate config parity, then lint every shared-selector worktree path explicitly —
- * including untracked non-ignored Markdown selected by the worktree Git view.
+ * validate config parity, then lint every shared-selector worktree path explicitly —
+ * including untracked non-ignored Markdown selected by the worktree Git view
  */
 export async function runWorktreeMarkdownlint(
   options: RunWorktreeMarkdownlintOptions,
@@ -46,7 +46,7 @@ export async function runWorktreeMarkdownlint(
 }
 
 
-/** Filesystem boundaries and explicit operands for focused worktree linting. */
+/** filesystem boundaries and explicit operands for focused worktree linting */
 export interface RunExplicitMarkdownlintOptions extends RunWorktreeMarkdownlintOptions {
   readonly paths: readonly string[];
   readonly allowIgnored?: boolean;
@@ -56,9 +56,9 @@ export interface RunExplicitMarkdownlintOptions extends RunWorktreeMarkdownlintO
 }
 
 /**
- * Refuse every excluded or unreadable operand before running the native linter.
- * @param options - Repository, explicit file operands, and filesystem/process boundaries
- * @returns Native lint status and the complete validated selection
+ * refuse every excluded or unreadable operand before running the native linter
+ * @param options - repository, explicit file operands, and filesystem/process boundaries
+ * @returns native lint status and the complete validated selection
  */
 export async function runExplicitMarkdownlint(
   options: RunExplicitMarkdownlintOptions,

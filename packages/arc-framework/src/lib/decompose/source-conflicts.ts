@@ -1,4 +1,4 @@
-/** Open-conflict refusals for records consumed by decomposition decisions. */
+/** open-conflict refusals for records consumed by decomposition decisions */
 import type { DecomposeOriginRecords } from "./acquire-origin.js";
 import type { DecomposeRefusal } from "./refusal.js";
 import { decomposeStoreRefusal } from "./refusal.js";
@@ -7,10 +7,10 @@ import { familyOf } from "../store/catalog.js";
 import type { StoreRecord } from "../store/read.js";
 import type { RecordReference } from "../store/identity.js";
 
-/** Projection repair available for source conflicts in the registered command surface. */
+/** projection repair available for source conflicts in the registered command surface */
 export const DECOMPOSE_SOURCE_CONFLICT_REMEDY = "Resolve the named conflict's markers in the projecting file and let write-back persist that resolution, or otherwise run arc save --resolve <token> from a checkout projecting the subject, then retry the selected mode.";
 
-/** Name source conflicts before an origin meta conflict can hide behind incomplete inventory. */
+/** name source conflicts before an origin meta conflict can hide behind incomplete inventory */
 export function checkDecomposeSourceConflicts(input: Pick<DecomposeOriginRecords, "primary" | "artifacts">): DecomposeRefusal | undefined {
   const meta = readLifecycleMetaFields(input.primary);
   if (meta.status === "refused") return decomposeStoreRefusal(meta.refusal);
@@ -21,7 +21,7 @@ export function checkDecomposeSourceConflicts(input: Pick<DecomposeOriginRecords
   return conflicts === undefined ? undefined : { ...conflicts, reason: "source-conflict" };
 }
 
-/** Refuse disputed content with the consuming operation's applicable recovery policy. */
+/** refuse disputed content with the consuming operation's applicable recovery policy */
 export function checkDecomposeRecordConflicts(records: readonly StoreRecord[], subject: string, remedy: string): DecomposeRefusal | undefined {
   const conflicts = records.flatMap(record => record.conflicts.map(reference => ({
     token: conflictToken(reference),

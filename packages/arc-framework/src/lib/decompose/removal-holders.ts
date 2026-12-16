@@ -1,4 +1,4 @@
-/** Complete surviving lifecycle observations for removal admission. */
+/** complete surviving lifecycle observations for removal admission */
 import type { Store } from "../store/contract.js";
 import type { Mutation } from "../store/write.js";
 import type { LifecycleEntry } from "../store/lifecycle-index.js";
@@ -10,7 +10,7 @@ import { readLifecycleView } from "../store/lifecycle-view.js";
 import { decomposeInventoryRefusal } from "./acquire-origin.js";
 import { decomposeStoreRefusal } from "./refusal.js";
 
-/** Project existing listed records through exact writes, excluding removed groups before lifecycle parsing. */
+/** project existing listed records through exact writes, excluding removed groups before lifecycle parsing */
 export function decomposeSurvivingStore(store: Store, writes: readonly Mutation[]): Store {
   const list: Store["list"] = async input => {
     const result = await store.list(input);
@@ -33,10 +33,10 @@ function projectedRecord(record: StoreRecord, writes: readonly Mutation[]): Stor
     ...(write.placement === undefined ? {} : { placement: write.placement }) }];
 }
 
-/** A proposed holder retains semantic fields without inventing a future stored version. */
+/** a proposed holder retains semantic fields without inventing a future stored version */
 export type DecomposeSurvivingMember = Pick<LifecycleEntry, "reference" | "fields"> & { proposedCreation?: boolean };
 
-/** Preserve unreadable and incomplete inventory evidence while selecting surviving open work. */
+/** preserve unreadable and incomplete inventory evidence while selecting surviving open work */
 export async function acquireDecomposeSurvivingMembers(checkoutRoot: string, store: Store, writes: readonly Mutation[]): Promise<DecomposeResult<readonly DecomposeSurvivingMember[]>> {
   const view = await readLifecycleView(checkoutRoot, decomposeSurvivingStore(store, writes));
   if (view.status === "refused") return decomposeStoreRefusal(view.refusal);

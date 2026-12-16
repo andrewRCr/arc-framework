@@ -29,7 +29,7 @@ export type ProvisionalFixConsequence = z.infer<typeof ProvisionalFixConsequence
 
 export const ProvisionalPassAssessmentSchema = z.strictObject({
   status: z.literal("provisional"),
-  lane: z.enum(["frontline", "standard"]),
+  lane: z.literal("standard"),
   admittedLogicalPass: ReviewPassSchema,
   ceilingPassCount: z.number().int().nonnegative(),
   configuredMaxPasses: ReviewPassSchema,
@@ -46,7 +46,7 @@ export const ProvisionalPassAssessmentSchema = z.strictObject({
   summaryText: z.string().trim().min(1),
   /** The look's kind, position, and source, such as `Standard code review — pass 2, delegated agent (local)`. */
   positionText: z.string().trim().min(1),
-  /** What the fixed head needs next, such as `frontline pass 2`, or null when no fix moves the head. */
+  /** What the fixed head needs next, such as `standard pass 2`, or null when no fix moves the head. */
   nextActivityText: z.string().trim().min(1).nullable(),
 }).superRefine((assessment, context) => {
   const position = assessment.ceilingPassCount < assessment.configuredMaxPasses

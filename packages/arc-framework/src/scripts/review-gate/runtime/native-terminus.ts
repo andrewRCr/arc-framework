@@ -1,9 +1,9 @@
 /** Resolve stored native termini without inventing their author or pass-count provenance. */
+import type { ReviewIntegrationBoundary } from "../../../lib/store/kinds/review/integration-boundary/schema.js";
 import { reviewFactListingError } from "../../../lib/store/kinds/review/fact-access.js";
 import type { CanonicalDigest } from "../../../lib/kernel/index.js";
 import type { ReviewDecision } from "../../../lib/store/kinds/review/decision/schema.js";
 import { reviewDecisionKey } from "../../../lib/store/kinds/review/decision/key.js";
-import type { PublishedIntegrationBoundaryLocus } from "../policy/integration-boundary-locus.js";
 import type { NativeReviewFactPorts } from "../core/ports.js";
 import { laneSubjectOwnerMatches } from "../core/lane-admission.js";
 import { NativeOwnerAcceptedReviewTerminusSchema, type NativeOwnerAcceptedReviewTerminus } from "../policy/review-terminus.js";
@@ -24,8 +24,8 @@ function newestFirst(left: ReviewDecision, right: ReviewDecision): number {
 }
 
 /** Bind only a boundary naming this exact current Candidate subject to its retained decision. */
-export function nativeBoundaryTerminusReference(boundary: PublishedIntegrationBoundaryLocus | null | undefined,
-  subject: ReviewDecision["subject"]): { decisionKey?: CanonicalDigest; carriedBoundary?: PublishedIntegrationBoundaryLocus } {
+export function nativeBoundaryTerminusReference(boundary: ReviewIntegrationBoundary | null | undefined,
+  subject: ReviewDecision["subject"]): { decisionKey?: CanonicalDigest; carriedBoundary?: ReviewIntegrationBoundary } {
   if (boundary?.schemaVersion !== 2 || boundary.terminus === null || boundary.candidateSubjectDigest === null
     || subject.lineage.kind !== "candidate"
     || boundary.candidateId !== subject.lineage.candidateId || boundary.candidateSubjectDigest !== subject.subjectDigest) return {};
@@ -33,7 +33,7 @@ export function nativeBoundaryTerminusReference(boundary: PublishedIntegrationBo
 }
 
 function carriedSubject(input: { subject: ReviewDecision["subject"]; decisionKey?: CanonicalDigest;
-  carriedBoundary?: PublishedIntegrationBoundaryLocus }, decisions: readonly ReviewDecision[]): ReviewDecision["subject"] | undefined {
+  carriedBoundary?: ReviewIntegrationBoundary }, decisions: readonly ReviewDecision[]): ReviewDecision["subject"] | undefined {
   const reference = nativeBoundaryTerminusReference(input.carriedBoundary, input.subject);
   if (reference.decisionKey === undefined || reference.decisionKey !== input.decisionKey) return undefined;
   return decisions.find(value => reviewDecisionKey(value) === reference.decisionKey
@@ -45,7 +45,7 @@ export async function resolveNativeReviewTerminus(input: {
   facts: Pick<NativeReviewFactPorts, "decisions">;
   subject: ReviewDecision["subject"];
   decisionKey?: CanonicalDigest;
-  carriedBoundary?: PublishedIntegrationBoundaryLocus;
+  carriedBoundary?: ReviewIntegrationBoundary;
 }): Promise<NativeOwnerAcceptedReviewTerminus | undefined> {
   const listing = await input.facts.decisions.list();
   if (listing.status !== "complete") throw reviewFactListingError(listing);

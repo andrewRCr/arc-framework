@@ -36,7 +36,9 @@ async function prepareInsert(input: RouteEntryInput, destination: ResolvedEntryL
   if (input.from !== undefined || input.expectedVersion !== undefined || !input.content?.trim()) return failure("invalid-input", "Insertion needs entry bytes on stdin and no --from or --expected-version.", "Use arc route --to <destination> with one entry on stdin.");
   const document = `## ${section}\n${input.content}`;
   const parsed = parseEntryList(document, destination.kind);
-  if (!parsed.success || parsed.data.entries.length !== 1) return failure("invalid-input", parsed.success ? "Insert exactly one entry." : parsed.error, `Supply one corrected entry on stdin; ${templateCommand(destination, section)} prints its shape.`);
+  if (!parsed.success || parsed.data.entries.length !== 1) return failure("invalid-input", parsed.success ? "Insert exactly one entry."
+    : parsed.readable?.malformed.length === 1 && parsed.readable.entries.length === 0 ? parsed.readable.malformed[0]?.reason ?? parsed.error : parsed.error,
+    `Supply one corrected entry on stdin; ${templateCommand(destination, section)} prints its shape.`);
   const id = parsed.data.entries[0]?.id ?? drawEntryId(new Set(held.map((row) => row.id)), context.random ?? Math.random);
   const stamped = stampEntryIds(document, ENTRY_CONFIGS[destination.kind], () => Number.parseInt(id, 16) / 0x100000000);
   const ready = parseEntryList(stamped, destination.kind);

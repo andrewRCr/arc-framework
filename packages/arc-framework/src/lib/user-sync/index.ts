@@ -1,5 +1,5 @@
 /**
- * User-sync helpers.
+ * user-sync helpers
  *
  * @module
  */

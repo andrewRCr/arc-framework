@@ -1,4 +1,4 @@
-/** Shape admission over the origin's current terminal-preparation records. */
+/** shape admission over the origin's current terminal-preparation records */
 import type { DecomposeTerminalRecords } from "./acquire-terminal.js";
 import type { DecomposeResult } from "./refusal.js";
 import type { DecomposeSourceFacts } from "./source-facts.js";
@@ -8,7 +8,7 @@ import { renderV3DecomposeArgv } from "../work-unit/decompose-command-renderer.j
 import { readLifecycleMetaFields } from "../store/lifecycle-write.js";
 import { decomposeStoreRefusal } from "./refusal.js";
 
-/** Validate the origin's current kind before preparing a terminal preview. */
+/** validate the origin's current kind before preparing a terminal preview */
 export function checkDecomposeTerminalOrigin(input: Pick<DecomposeTerminalRecords, "map" | "acquired">): DecomposeResult<DecomposeSourceFacts> {
   const primary = input.acquired.primary;
   const origin = primary.reference.owner.name;

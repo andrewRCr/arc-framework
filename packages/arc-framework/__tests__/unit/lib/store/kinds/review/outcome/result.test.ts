@@ -8,8 +8,8 @@ import type { RecordedEvaluatorDisclosure } from
   "../../../../../../../src/scripts/review-gate/core/evaluator-disclosure.js";
 import { acceptedDisclosure, recordedDisclosure } from "../../../../../../fixtures/evaluator-disclosure.js";
 import { createLocalContinuationFixture } from "../../../../../../fixtures/local-review-continuation.js";
-import { createFrontlineFixture } from "../../../../../../fixtures/frontline-review.js";
-import { frontlineOutcome } from "../../../../../../fixtures/review-outcome.js";
+
+import { frontlineCleanOutcome } from "../../../../../../fixtures/stored-frontline/outcomes-and-decisions.js";
 
 async function concludedLocalReview(disclosure?: RecordedEvaluatorDisclosure) {
   const fixture = await createLocalContinuationFixture();
@@ -62,11 +62,12 @@ describe("portable result identities", () => {
     expect(new Set(digests).size).toBe(digests.length);
   });
 
-  it("returns the frontline producer's original digest and approval context", async () => {
-    const fixture = createFrontlineFixture();
-    const result = await fixture.reader.readResult(fixture.admission.operationId);
-    const outcome = ReviewOutcomeSchema.parse(frontlineOutcome());
-    expect(reviewOutcomeResultDigest(outcome)).toBe(result.resultDigest);
-    expect(reviewOutcomeDispositionContext(outcome)).toEqual(dispositionSourceContextForResult(result));
+  it("retains the original digest and binding from a stored outcome", () => {
+    const outcome = ReviewOutcomeSchema.parse(JSON.parse(frontlineCleanOutcome.bytes));
+    const { frontline, attemptId } = frontlineCleanOutcome.expected;
+    expect(reviewOutcomeResultDigest(outcome)).toBe(frontline.outcomeDigest);
+    expect(reviewOutcomeDispositionContext(outcome)).toMatchObject({ producerId: attemptId,
+      frontlineBinding: { operationId: attemptId, sourceBindingId: frontline.sourceBindingId,
+        outcomeDigest: frontline.outcomeDigest } });
   });
 });

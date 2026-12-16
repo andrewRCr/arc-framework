@@ -227,50 +227,6 @@ describe("Candidate review usage across supersession", () => {
     if (root !== undefined) await cleanupTempDir(root);
   });
 
-  it("keeps an initial frontline skip closed across a fresh pre-publication process", async () => {
-    root = await fixture();
-    const attested = await runArc(["attest", "example", "--json"], root);
-    expect(attested.exitCode, JSON.stringify(attested)).toBe(0);
-    await expectNothingStaged(root);
-    await git(root, ["remote", "add", "origin", OFFLINE_ORIGIN]);
-
-    const lanesPath = join(root, ".git", "initial-frontline-skip.json");
-    await writeFile(lanesPath, JSON.stringify({
-      frontline: { scopeMode: "whole-target", invocation: { mode: "skip" } },
-      standard: { scopeMode: "whole-target" },
-    }));
-    const skipped = await runArc([
-      "review", "pre-publication", "example", "--self-review", "settled",
-      "--lanes", lanesPath,
-    ], root, { env: OFFLINE_ENV });
-    expect(skipped.exitCode, JSON.stringify(skipped)).toBe(0);
-    expect(JSON.parse(skipped.stdout)).toMatchObject({
-      locus: "candidate-review-pending",
-      policy: { state: "ready", payload: { lane: "standard", pass: 1 } },
-    });
-
-    // Each runArc launches a new CLI process. No evaluator has yet entered standard review.
-    const restarted = await runArc([
-      "review", "pre-publication", "example", "--self-review", "settled",
-    ], root, { env: OFFLINE_ENV });
-    expect(restarted.exitCode, JSON.stringify(restarted)).toBe(0);
-    expect(JSON.parse(restarted.stdout)).toMatchObject({
-      locus: "candidate-review-pending",
-      policy: { state: "ready", payload: { lane: "standard", pass: 1 } },
-    });
-    const { family } = await reviewComposition(root);
-    const decisions = await family.ports.decisions.list();
-    if (decisions.status !== "complete") throw new Error("review decisions unavailable");
-    expect(decisions.records.filter(({ value }) => value.lane === "frontline" && value.choice.kind === "lane-skip"))
-      .toHaveLength(1);
-    const snapshot = await family.ports.inFlight.readOperationSnapshot();
-    expect(snapshot.status).toBe("complete");
-    if (snapshot.status !== "complete") throw new Error("review operation snapshot unavailable");
-    expect(snapshot.records.filter(({ state }) => state.kind === "local-review")).toHaveLength(0);
-    expect(snapshot.records.filter(({ state }) => state.kind === "lane-progress"
-      && state.attempts.length > 0)).toHaveLength(0);
-  }, 120_000);
-
   it("refuses re-root until predecessor findings settle at their exact reviewed head", async () => {
     root = await fixture();
     const attested = await runArc(["attest", "example", "--json"], root);
@@ -368,7 +324,7 @@ describe("Candidate review usage across supersession", () => {
     });
   }, 120_000);
 
-  it("keeps two settled standard passes and frontline closure on a superseding root", async () => {
+  it("keeps two settled standard passes on a superseding root", async () => {
     root = await fixture();
     const first = await runArc(["attest", "example", "--json"], root);
     expect(first.exitCode, JSON.stringify(first)).toBe(0);
@@ -428,7 +384,6 @@ describe("Candidate review usage across supersession", () => {
         payload: { consequence: { exhaustedPassCount: 2, nextPass: 3 } },
       },
     });
-    expect(reviewed.stdout).not.toMatch(/frontline.*[Pp]ass 1/u);
 
     const replay = await runArc(
       ["review", "pre-publication", "example", "--self-review", "settled"],

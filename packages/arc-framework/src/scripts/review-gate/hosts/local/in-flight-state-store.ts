@@ -126,6 +126,7 @@ export class NativeReviewInFlightStateStore implements ReviewInFlightPort {
         records.set(record.operationId, { version: record.version, state: composeReviewInFlightState(record.state) });
       }
       for (const outcome of outcomes) {
+        if (outcome.lane !== "standard") continue;
         const id = outcomeLaneOperationId(outcome);
         if (!records.has(id)) records.set(id, { version: 0, state: null });
       }

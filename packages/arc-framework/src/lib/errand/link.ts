@@ -1,4 +1,4 @@
-/** Ordinary v3 Errand inbox-link composition. */
+/** ordinary v3 Errand inbox-link composition */
 
 import { projectLocusIdentity, type TransientIdentityRecord } from "./identity-record.js";
 import type { IdentityTransactionOutcome } from "./identity-transaction.js";
@@ -17,13 +17,13 @@ import { SlugSchema } from "../kernel/index.js";
 
 type LinkTransition = Extract<OrdinaryErrandTransition, { kind: "link" }>;
 
-/** Exact identity and inbox evidence boundaries for one v3 late-link operation. */
+/** exact identity and inbox evidence boundaries for one v3 late-link operation */
 export interface LinkOrdinaryErrandDependencies {
   readIdentity(slug: string): Promise<IdentityTransactionOutcome<TransientIdentityRecord | null>>;
   transact(request: LinkTransition): Promise<IdentityTransactionOutcome<OrdinaryErrandRecord | null>>;
 }
 
-/** Complete v3 late-link request after the live inbox entry has been inspected under lock. */
+/** complete v3 late-link request after the live inbox entry has been inspected under lock */
 export interface LinkOrdinaryErrandOptions {
   slug: string;
   inbox: ErrandInboxOrigin;
@@ -31,7 +31,7 @@ export interface LinkOrdinaryErrandOptions {
   dependencies: LinkOrdinaryErrandDependencies;
 }
 
-/** Link one exact open v3 ordinary Errand generation to one live inbox generation. */
+/** link one exact open v3 ordinary Errand generation to one live inbox generation */
 export async function linkOrdinaryErrand(
   options: LinkOrdinaryErrandOptions,
 ): Promise<ErrandOperationResult> {

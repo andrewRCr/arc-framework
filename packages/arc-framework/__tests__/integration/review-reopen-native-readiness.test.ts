@@ -69,7 +69,7 @@ it.each([{ accepted: false, keepPr: false }, { accepted: false, keepPr: true },
       attestedAt: "2026-10-20T12:00:00Z", verificationEvidenceRef: "test://verified" }), transitions: [], lineageAttestations: [] };
   await h.reference.seedCandidate(primary.reference.owner, candidate);
   const invocation = { ...h.native, exec, workItem: primary.reference.owner };
-  const lanes = { frontline: { invocation: { mode: "skip" } }, ...(accepted ? { standard: { terminus: { mode: "owner-accepted" } } } : {}) };
+  const lanes = { ...(accepted ? { standard: { terminus: { mode: "owner-accepted" } } } : {}) };
   const review = async (judgments: unknown = lanes) => {
     let output = "";
     const exits: number[] = [];
@@ -136,7 +136,7 @@ it.each([{ accepted: false, keepPr: false }, { accepted: false, keepPr: true },
     projectId: h.reference.projectId, workItem: primary.reference.owner }, { name: SlugSchema.parse("example"), scope: "full", json: true });
   expect(JSON.parse(attestOutput)).toMatchObject({ status: "unchanged", locus: { locus: "candidate-review-pending" } });
   expect((await readBoundary()).boundary).toEqual(pending);
-  const refreshed = await review({ frontline: { invocation: { mode: "skip" } } });
+  const refreshed = await review({});
   expect(refreshed).toMatchObject({ locus: "candidate-publish-ready", reservation: ready.reservation, terminus: ready.terminus });
   expect(await decisions.list()).toEqual(beforeDecisions);
   expect(lifecycleSuccess(await h.reference.store.read({ reference: primary.reference })).fields).toMatchObject({ state: "Active" });
@@ -170,7 +170,7 @@ it.each([{ accepted: false, keepPr: false }, { accepted: false, keepPr: true },
     kind: "candidate", candidateId: newCandidate.attestation.candidateId }, headSha: newHead,
     subjectDigest: newCandidate.subject.subjectDigest } })).toEqual({});
   expect((await readBoundary()).boundary).toMatchObject({ candidateId: newCandidate.attestation.candidateId, terminus: null });
-  const rerooted = await review({ frontline: { invocation: { mode: "skip" } } });
+  const rerooted = await review({});
   expect(rerooted).toMatchObject({ locus: "candidate-publish-ready", terminus: null });
   expect(rerooted.reservation).not.toBeNull();
 }, 30_000);

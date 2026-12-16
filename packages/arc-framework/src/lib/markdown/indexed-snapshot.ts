@@ -1,23 +1,23 @@
-/** Exact-index loading for the complete selected Markdown corpus. */
+/** exact-index loading for the complete selected Markdown corpus */
 
 import type { GitExec } from "../git/index.js";
 import { ArcError, type ManagedPath } from "../kernel/index.js";
 import { enumerateTrackedMarkdownPaths } from "./selection.js";
 
-/** Read one path from the current Git index. */
+/** read one path from the current Git index */
 export type ReadIndexedBlob = (root: string, path: string) => Promise<Uint8Array | null>;
 
-/** Read selected index paths in bulk, omitting absent blobs. */
+/** read selected index paths in bulk, omitting absent blobs */
 export type ReadIndexedBlobs = (root: string, paths: readonly string[]) => Promise<ReadonlyMap<string, Uint8Array>>;
 
-/** Dependencies for constructing one exact indexed Markdown snapshot. */
+/** dependencies for constructing one exact indexed Markdown snapshot */
 export interface LoadIndexedMarkdownSnapshotOptions {
   readonly root: string;
   readonly exec: GitExec;
   readonly readBlob: ReadIndexedBlob;
 }
 
-/** Repository-relative Markdown content loaded from one index view. */
+/** repository-relative Markdown content loaded from one index view */
 export type IndexedMarkdownSnapshot = ReadonlyMap<ManagedPath, string>;
 
 function decodeIndexedMarkdown(path: ManagedPath, bytes: Uint8Array): string {
@@ -31,10 +31,10 @@ function decodeIndexedMarkdown(path: ManagedPath, bytes: Uint8Array): string {
 }
 
 /**
- * Enumerate and load every selected Markdown blob from the current index exactly once.
+ * enumerate and load every selected Markdown blob from the current index exactly once
  *
- * @param options - Repository root and injected Git/blob boundaries
- * @returns A deterministic repository-relative content map
+ * @param options - repository root and injected Git/blob boundaries
+ * @returns a deterministic repository-relative content map
  */
 export async function loadIndexedMarkdownSnapshot(
   options: LoadIndexedMarkdownSnapshotOptions,

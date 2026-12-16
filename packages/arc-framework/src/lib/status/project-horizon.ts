@@ -1,13 +1,13 @@
-/** Compose the routing wait advisory from a target's scheduling horizon. */
+/** compose the routing wait advisory from a target's scheduling horizon */
 
 import type { LifecycleState } from "../work-unit/lifecycle-resolver.js";
 import type { ProjectReadinessRecord } from "./project-view.js";
 
 /**
- * Explain the wait implied by routing to a distant or paused target.
- * @param record - Selected target's identity, priority, and scheduling fact.
- * @param state - Canonical lifecycle state from the same composed record set.
- * @returns One advisory line, or null when no distant horizon applies.
+ * explain the wait implied by routing to a distant or paused target
+ * @param record - selected target's identity, priority, and scheduling fact
+ * @param state - canonical lifecycle state from the same composed record set
+ * @returns one advisory line, or null when no distant horizon applies
  */
 export function projectHorizonAdvisory(
   record: Pick<ProjectReadinessRecord, "slug" | "priority" | "scheduling" | "pause">,

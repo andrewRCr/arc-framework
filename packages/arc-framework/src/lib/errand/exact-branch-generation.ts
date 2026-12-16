@@ -1,17 +1,17 @@
 /**
- * Exact local-and-remote branch generation reads and teardown.
+ * exact local-and-remote branch generation reads and teardown.
  *
- * A transient tail settles in two durable steps: it deletes the branch refs of
- * one proven head, then retires the identity that named them. Nothing can make
+ * a transient tail settles in two durable steps: it deletes the branch refs of
+ * one proven head, then retires the identity that named them. nothing can make
  * those one transaction, so a failure between them leaves refs already gone and
  * a claim still standing — a state the next pass has to settle rather than
- * refuse. Each side is therefore classified before it is touched: present at the
+ * refuse. each side is therefore classified before it is touched: present at the
  * proven head (delete it), proven absent (an earlier pass deleted it), or moved
- * (refuse — the head being settled is no longer the head the ref carries). The
+ * (refuse — the head being settled is no longer the head the ref carries). the
  * remote-tracking cache is pruned after live-remote settlement so a host-deleted
  * source branch cannot survive locally as phantom in-flight work.
  *
- * Absence is a proof obligation, not a fallback: an unreachable remote is an
+ * absence is a proof obligation, not a fallback: an unreachable remote is an
  * error rather than an absent ref, so a network failure can never be read as a
  * completed deletion.
  *
@@ -25,56 +25,56 @@ import { uniqueRefToken } from "../git/ref-tree.js";
 import { fetchPrune } from "../work-unit/mutators/fetch-prune.js";
 import { deleteRemoteBranch } from "../work-unit/mutators/reconcile-branch.js";
 
-/** The remote every transient tail publishes its branch to. */
+/** the remote every transient tail publishes its branch to */
 const REMOTE = "origin";
 
-/** A ref read that resolved, proved absent, or could not be performed. */
+/** a ref read that resolved, proved absent, or could not be performed */
 export type OptionalCommit =
   | { kind: "absent" }
   | { kind: "present"; oid: string }
   | { kind: "error"; message: string };
 
-/** Operands shared by the exact-generation read and teardown. */
+/** operands shared by the exact-generation read and teardown */
 export interface ExactBranchGenerationOptions {
-  /** Branch whose local and remote refs form the generation. */
+  /** branch whose local and remote refs form the generation */
   readonly branch: string;
-  /** Subject noun used in refusal text — `Local ${subject} head moved.` */
+  /** subject noun used in refusal text — `Local ${subject} head moved.` */
   readonly subject: string;
-  /** Ref namespace the remote read fetches into; a unique token is appended. */
+  /** ref namespace the remote read fetches into; a unique token is appended */
   readonly temporaryRefNamespace: string;
 }
 
-/** Operands for {@link tearDownExactBranchGeneration}. */
+/** operands for {@link tearDownExactBranchGeneration} */
 export interface ExactBranchTeardownOptions extends ExactBranchGenerationOptions {
-  /** The head both refs must carry for their deletion to be authorized. */
+  /** the head both refs must carry for their deletion to be authorized */
   readonly expectedHead: string;
-  /** Revalidate caller authority after remote reads and immediately before each deletion. */
+  /** revalidate caller authority after remote reads and immediately before each deletion */
   readonly authorizeDelete?: () => Promise<ExactBranchTeardownAuthorization>;
-  /** Prove local branch deletion is safe after caller authority and immediately before mutation. */
+  /** prove local branch deletion is safe after caller authority and immediately before mutation */
   readonly authorizeLocalDelete?: () => Promise<ExactBranchTeardownAuthorization>;
-  /** Acquire authority that remains held through the exact local-ref deletion. */
+  /** acquire authority that remains held through the exact local-ref deletion */
   readonly acquireLocalDelete?: () => Promise<ExactBranchTeardownLockResult>;
 }
 
-/** Caller-owned authority checked inside the ref teardown boundary. */
+/** caller-owned authority checked inside the ref teardown boundary */
 export type ExactBranchTeardownAuthorization =
   | { kind: "authorized" }
   | { kind: "refused"; message: string }
   | { kind: "error"; message: string };
 
-/** Caller-owned authority held across the exact local-ref mutation. */
+/** caller-owned authority held across the exact local-ref mutation */
 export type ExactBranchTeardownLockResult =
   | { kind: "acquired"; release(): Promise<void> }
   | { kind: "refused"; message: string }
   | { kind: "error"; message: string };
 
-/** The exact head a branch carries on both sides, or why it cannot be read. */
+/** the exact head a branch carries on both sides, or why it cannot be read */
 export type ExactBranchGeneration =
   | { kind: "exact"; head: string }
   | { kind: "absent" }
   | { kind: "unproven"; message: string };
 
-/** Outcome of one exact branch-generation teardown pass. */
+/** outcome of one exact branch-generation teardown pass */
 export type ExactBranchTeardownResult =
   | { kind: "applied" | "idempotent" }
   | { kind: "authorization-refused"; message: string }
@@ -82,21 +82,21 @@ export type ExactBranchTeardownResult =
   | { kind: "error"; message: string };
 
 /**
- * Read the one head a branch carries locally and on its remote.
+ * read the one head a branch carries locally and on its remote.
  *
- * Used where the settled head is not already recorded — an open tail proves its
- * own head from the refs. Both sides absent is the generation an earlier pass
+ * used where the settled head is not already recorded — an open tail proves its
+ * own head from the refs. both sides absent is the generation an earlier pass
  * already deleted, which callers settle without a head to prove.
  *
- * The two sides are read asymmetrically because the teardown deletes them in a
+ * the two sides are read asymmetrically because the teardown deletes them in a
  * fixed order: a local head over a proven-absent remote is the state that
  * teardown leaves behind when it is interrupted between the two deletions, so it
- * still names this generation's head. The mirror is unreachable that way and
+ * still names this generation's head. the mirror is unreachable that way and
  * stays unproven, as does any reading that rests on an unread remote.
  *
- * @param exec - Injected git executor.
- * @param options - Branch, subject noun, and temporary ref namespace.
- * @returns The exact head, proven absence, or why neither could be established.
+ * @param exec - injected git executor
+ * @param options - branch, subject noun, and temporary ref namespace
+ * @returns the exact head, proven absence, or why neither could be established
  */
 export async function readExactBranchGeneration(
   exec: GitExec,
@@ -117,16 +117,16 @@ export async function readExactBranchGeneration(
 }
 
 /**
- * Delete the local and remote refs of one proven branch generation.
+ * delete the local and remote refs of one proven branch generation.
  *
- * Each side is deleted only while it still carries `expectedHead`, and a side
+ * each side is deleted only while it still carries `expectedHead`, and a side
  * proven absent is accepted as already deleted so a pass interrupted between the
  * two deletions — or between them and the identity retirement that follows —
  * settles on replay instead of refusing forever.
  *
- * @param exec - Injected git executor.
- * @param options - Branch, proven head, subject noun, and temporary ref namespace.
- * @returns Whether refs were deleted, were already gone, or could not be proven.
+ * @param exec - injected git executor
+ * @param options - branch, proven head, subject noun, and temporary ref namespace
+ * @returns whether refs were deleted, were already gone, or could not be proven
  */
 export async function tearDownExactBranchGeneration(
   exec: GitExec,
@@ -154,9 +154,9 @@ export async function tearDownExactBranchGeneration(
       return gitReadError(error, ["push", REMOTE, "--delete", options.branch]);
     }
   }
-  // A host may delete the live source branch at merge before close runs. The
+  // a host may delete the live source branch at merge before close runs. the
   // exact read then correctly reports remote absence, but only a prune retires
-  // the stale `origin/<branch>` tracking ref. Treat prune failure as partial
+  // the stale `origin/<branch>` tracking ref. treat prune failure as partial
   // teardown: the identity and local branch remain for a safe retry.
   try {
     await fetchPrune({ exec }, { remote: REMOTE });
@@ -229,11 +229,11 @@ async function authorizeDeletion(
 }
 
 /**
- * Resolve a ref to its commit, distinguishing an absent ref from a failed read.
+ * resolve a ref to its commit, distinguishing an absent ref from a failed read
  *
- * @param exec - Injected git executor.
- * @param ref - Fully qualified ref to resolve.
- * @returns The commit the ref carries, proven absence, or the failure.
+ * @param exec - injected git executor
+ * @param ref - fully qualified ref to resolve
+ * @returns the commit the ref carries, proven absence, or the failure
  */
 export async function resolveOptionalCommit(exec: GitExec, ref: string): Promise<OptionalCommit> {
   const args = ["rev-parse", "--verify", "--quiet", `${ref}^{commit}`];
@@ -248,7 +248,7 @@ export async function resolveOptionalCommit(exec: GitExec, ref: string): Promise
   }
 }
 
-/** Both sides of one branch, or the first failure that stopped the read. */
+/** both sides of one branch, or the first failure that stopped the read */
 type BothSides =
   | { kind: "read"; local: Exclude<OptionalCommit, { kind: "error" }>; remote: Exclude<OptionalCommit, { kind: "error" }> }
   | { kind: "error"; message: string };

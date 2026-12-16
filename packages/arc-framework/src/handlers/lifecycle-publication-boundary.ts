@@ -1,10 +1,10 @@
 /** Publication boundary transport and review progress shared by lifecycle publication paths. */
+import type { ReviewIntegrationBoundary } from "../lib/store/kinds/review/integration-boundary/schema.js";
 import type { GitExec } from "../lib/git/exec.js";
 import { canonicalize, type CanonicalDigest } from "../lib/kernel/index.js";
 import type { PublishParams } from "../lib/work-unit/verbs/publish.js";
 import { readSubmissionBoundaryVersioned, writeSubmissionBoundary } from "../lib/store/kinds/review/integration-boundary/access.js";
 import type { ReviewReadinessBinding } from "../lib/store/kinds/review/integration-boundary/readiness.js";
-import type { PublishedIntegrationBoundaryLocus } from "../scripts/review-gate/policy/integration-boundary-locus.js";
 import type { ReviewInvocationContext } from "../scripts/review-gate/runtime/invocation.js";
 import { createReviewCompositionContext } from "../scripts/review-gate/runtime/composition-context.js";
 import { resolveRepositoryIdentity } from "../scripts/review-gate/hosts/local/git-common-state.js";
@@ -49,7 +49,7 @@ interface PublicationBoundaryInput {
   cwd: string;
   exec: GitExec;
   invocation: ReviewInvocationContext;
-  snapshot: Awaited<ReturnType<typeof readSubmissionBoundaryVersioned>> & { boundary: PublishedIntegrationBoundaryLocus };
+  snapshot: Awaited<ReturnType<typeof readSubmissionBoundaryVersioned>> & { boundary: ReviewIntegrationBoundary };
   readStandardLaneOwnerVersion: () => Promise<number>;
   readReadinessBinding?: () => Promise<ReviewReadinessBinding>;
   /** Candidate version checked before asynchronous subject authorization. */
@@ -58,7 +58,7 @@ interface PublicationBoundaryInput {
 
 interface PublicationBoundaryAccess {
   ports: Pick<PublishParams, "claimPublicationBoundary" | "preparePublicationClaim">;
-  persistUnchanged(next: PublishedIntegrationBoundaryLocus): Promise<void>;
+  persistUnchanged(next: ReviewIntegrationBoundary): Promise<void>;
 }
 
 /** Keep publication claims and continuations on the selected version-bound transport. */
@@ -72,7 +72,7 @@ export function createPublicationBoundaryAccess(input: PublicationBoundaryInput)
     return prepareNativePublicationClaim({ store: input.invocation.store, cwd: input.cwd, owner: input.invocation.workItem,
       boundary: next, expectedVersion: version, readReadinessBinding: input.readReadinessBinding });
   };
-  const persist = async (next: PublishedIntegrationBoundaryLocus) => {
+  const persist = async (next: ReviewIntegrationBoundary) => {
     if (input.invocation.store.capabilities.stateOffBranch) {
       if (next.schemaVersion !== 2) throw new Error("Native publication requires a version-two boundary.");
       if (input.invocation.workItem === undefined || typeof input.candidateVersion !== "string") {
@@ -99,7 +99,7 @@ export function createPublicationBoundaryAccess(input: PublicationBoundaryInput)
       await persist(next);
     },
   };
-  return { ports, persistUnchanged: async (next: PublishedIntegrationBoundaryLocus) => {
+  return { ports, persistUnchanged: async (next: ReviewIntegrationBoundary) => {
     if (canonicalize(next) !== canonicalize(boundary)) await persist(next);
   } };
 }

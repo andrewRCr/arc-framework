@@ -1,4 +1,4 @@
-/** Preview and apply the difference between stored and newly authored cut maps. */
+/** preview and apply the difference between stored and newly authored cut maps */
 import type { DecomposeContext, DecomposeMapInput } from "./context.js";
 import type { DecomposeResult } from "./refusal.js";
 import { DecomposeRevisionPreviewSchema, DecomposeRevisionAppliedSchema, type DecomposeRevisionReport } from "./revision-report.js";
@@ -12,7 +12,7 @@ import { observeRecords } from "../store/record-observations.js";
 import { freshDecomposeRevisionRemedy, recheckDecomposeRevisionRefusal } from "./revision-recheck.js";
 import { sortByCanonicalBytes } from "../kernel/canonical/canonical-json.js";
 
-/** Revise one current cut under approval bound to its exact proposed writes. */
+/** revise one current cut under approval bound to its exact proposed writes */
 export async function runStoreDecomposeRevision(ctx: DecomposeContext, origin: string,
   input: DecomposeMapInput, options: { applyAuthority?: string } = {}): Promise<DecomposeResult<DecomposeRevisionReport>> {
   const prepared = await prepareDecomposeRevision(ctx, origin, input);

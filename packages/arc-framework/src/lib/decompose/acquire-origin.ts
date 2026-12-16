@@ -1,4 +1,4 @@
-/** Version-bound acquisition of an origin and its decomposition inputs through the store. */
+/** version-bound acquisition of an origin and its decomposition inputs through the store */
 import type { DecomposeContext } from "./context.js";
 import type { DecomposeResult, DecomposeRefusal } from "./refusal.js";
 import type { StoreRecord } from "../store/read.js";
@@ -18,7 +18,7 @@ import { acquireDecomposeEdgesFromStore, type DecomposeEdgeObservations } from "
 import { checkDecomposeSourceConflicts } from "./source-conflicts.js";
 import type { DecomposeReadStore } from "./read-store.js";
 
-/** Inputs retained for pure derivation and later prepared-write revalidation. */
+/** inputs retained for pure derivation and later prepared-write revalidation */
 export interface DecomposeOriginRecords {
   primary: StoreRecord;
   records: readonly StoreRecord[];
@@ -29,13 +29,13 @@ export interface DecomposeOriginRecords {
   storedMap?: StoreRecord;
 }
 
-/** Acquire the complete origin without using Git or applying start-only guards. */
+/** acquire the complete origin without using Git or applying start-only guards */
 export async function acquireDecomposeOrigin(ctx: DecomposeContext, slug: string,
   excludedOwnerUids: ReadonlySet<string> = new Set()): Promise<DecomposeResult<DecomposeOriginRecords>> {
   return acquireDecomposeOriginRecords(ctx.executor.store, slug, excludedOwnerUids, ctx.executor.store.capabilities);
 }
 
-/** Acquire origin facts using only read operations, with complete off-branch inventory by default. */
+/** acquire origin facts using only read operations, with complete off-branch inventory by default */
 export async function acquireDecomposeOriginRecords(store: DecomposeReadStore, slug: string,
   excludedOwnerUids: ReadonlySet<string> = new Set(), capabilities: Store["capabilities"] = { stateOffBranch: true },
 ): Promise<DecomposeResult<DecomposeOriginRecords>> {
@@ -69,7 +69,7 @@ export async function acquireDecomposeOriginRecords(store: DecomposeReadStore, s
     ...(map.status === "ok" ? { storedMap: map.result } : {}) } };
 }
 
-/** Preserve the complete lifecycle inventory's own repair information. */
+/** preserve the complete lifecycle inventory's own repair information */
 export function decomposeInventoryRefusal(store: Pick<Store, "capabilities">, listing: LifecycleIndexOutcome): DecomposeRefusal | undefined {
   try { requireCompleteInventory(store, listing); }
   catch (error) {

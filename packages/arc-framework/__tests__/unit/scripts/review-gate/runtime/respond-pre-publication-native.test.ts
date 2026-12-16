@@ -43,7 +43,6 @@ it("responds to the stored local outcome named by a pre-publication action", asy
   const { obligation, reasons, rubricVersion, rubricDigest, retrigger, count } = result.requirement;
   const standardReview = { obligation, reasons, rubricVersion, rubricDigest, retrigger, count };
   const policyTarget = { repository: "owner/repo", pullRequest: null, headSha: result.target.headSha };
-  const policy = { schemaVersion: 1, target: policyTarget, standardReview, maxPasses: 2 };
   const resultReader = createRepositoryReviewResultReader(context.publisher, invocation);
   const nextPassContext = await deriveReviewNextPassContext({ predecessor: result, completedPasses: progress.completedPasses,
     completePasses: progress.completePasses, currentTarget: result.target, currentLineage: result.admission.lineage,
@@ -59,11 +58,9 @@ it("responds to the stored local outcome named by a pre-publication action", asy
     reservationTarget: { kind: "pinned-head", repository: policyTarget.repository, headSha: policyTarget.headSha },
     routingFacts: { schemaVersion: 1, changeSetState: "known", contentKind: "code-bearing", reviewRisk: "routine",
       changeDeterminacy: "ordinary", ownership: "self", surfaceAuthority: "ordinary",
-      assurance: { workContext: "work-unit", workClass: "Light" }, activity: { selfReview: true, frontlineReview: true } },
-    frontline: { ...policy, lane: "frontline", frontlineActive: true, sources: ["coderabbit-cli"],
-      invocation: { mode: "skip" }, completedPasses: 0, attempts: [] },
+      assurance: { workContext: "work-unit", workClass: "Light" }, activity: { selfReview: true } },
     standard,
-    pendingResponse: { frontline: null, standard: projectPendingResponseSource(result, "incomplete", false) },
+    pendingResponse: { standard: projectPendingResponseSource(result, "incomplete", false) },
     candidate: { subjectDigest: candidate.subject.subjectDigest, implementationChanged: false,
       convergenceVerification: "satisfied", convergenceScope: null } });
   const envelope = projectPrePublicationReview(request, boundaryContinuation, { terminus: null, readinessBinding: null });

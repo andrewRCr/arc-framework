@@ -4,7 +4,7 @@ import { SlugSchema, type CanonicalDigest } from "../../../lib/kernel/index.js";
 import type { ReviewInFlightPort } from "../core/ports.js";
 import { readLocalReviewLiveContext } from "../hosts/local/live-context.js";
 import type { ReviewInvocationInput } from "../runtime/invocation.js";
-import { readNativeApprovedFixPassJudgment } from "../runtime/native-frontline-window.js";
+import { readNativeApprovedFixPassJudgment } from "../runtime/native-approved-fix-pass.js";
 import { createCandidateResponseHeadContinuationReader } from "../runtime/candidate-response-head-continuation.js";
 import { createReviewCompositionContext } from "../runtime/composition-context.js";
 import { resolveNativeInvocationExtraPassJudgment } from "../runtime/native-extra-pass.js";
@@ -13,7 +13,7 @@ import { prepareNativeReviewTerminus, type PreparedNativeReviewTerminus } from "
 import { resolveNativeReviewTerminus } from "../runtime/native-terminus.js";
 import type { ReviewLaneJudgment, ReviewPolicyBoundRequest } from "./review-policy-driver.js";
 import type { NativeOwnerAcceptedReviewTerminus } from "./review-terminus.js";
-import type { OwnerTerminusAuthorityRead, ReviewLane, PrePublicationCompositionDependencies } from "./pre-publication-contract.js";
+import type { OwnerTerminusAuthorityRead, PrePublicationCompositionDependencies } from "./pre-publication-contract.js";
 
 /** Preserve Owner-only terminus authorization while recording ordinary judgments under the active identity. */
 export function createPrePublicationOwnerJudgments(input: ReviewInvocationInput, store: ReviewInFlightPort):
@@ -72,10 +72,9 @@ export function createPrePublicationOwnerJudgments(input: ReviewInvocationInput,
 
 /** Preserve stored provenance unless this call supplies a newly authorized Owner judgment. */
 export function projectPrePublicationTerminus(input: {
-  lane: ReviewLane; judgment?: ReviewLaneJudgment; authority: OwnerTerminusAuthorityRead | null;
+  judgment?: ReviewLaneJudgment; authority: OwnerTerminusAuthorityRead | null;
   completedPasses: number; stored?: NativeOwnerAcceptedReviewTerminus;
 }): Pick<ReviewPolicyBoundRequest, "terminus"> {
-  if (input.lane !== "standard") return {};
   if (input.judgment?.terminus === undefined) return input.stored === undefined ? {} : { terminus: input.stored };
   if (input.authority?.status !== "authorized") return {};
   return { terminus: { schemaVersion: 1, semanticsVersion: "review-terminus/v1", kind: "owner-accepted", lane: "standard",

@@ -1,5 +1,5 @@
 /**
- * Manifest domain — I/O, hashing, update diffing, three-way merge.
+ * manifest domain — I/O, hashing, update diffing, three-way merge
  *
  * @module
  */

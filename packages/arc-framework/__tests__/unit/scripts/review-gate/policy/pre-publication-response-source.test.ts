@@ -71,19 +71,13 @@ describe("pre-publication pending response source", () => {
     expect(projectPendingResponseSource(result, "incomplete", true)).toEqual(pending);
   });
 
-  it("retains the original frontline and hosted producer across an unsettled response", () => {
-    const frontline = { kind: "frontline" as const, producerId: "frontline-1", outcomeRef: "outcome-1" };
+  it("retains the original hosted producer across an unsettled response", () => {
     const hosted = { kind: "hosted" as const, producerId: "attempt-1", laneOperationId: "lane-1" };
-    const frontlineSource = projectPendingResponseSource(frontline, "performed", false);
     const hostedSource = projectPendingResponseSource(hosted, "performed", false);
-    expect(frontlineSource?.kind).toBe("frontline");
     expect(hostedSource?.kind).toBe("hosted");
-    if (frontlineSource?.kind !== "frontline" || hostedSource?.kind !== "hosted") {
+    if (hostedSource?.kind !== "hosted") {
       throw new Error("expected bound response sources");
     }
-    expect(parseReviewSourceReference(frontlineSource.outcomeRef, "frontline")).toEqual({
-      kind: "frontline", operationId: "frontline-1", durableRef: "outcome-1",
-    });
     expect(parseReviewSourceReference(hostedSource.attemptRef, "hosted")).toEqual({
       kind: "hosted", operationId: "lane-1", durableRef: "attempt-1",
     });
@@ -91,16 +85,17 @@ describe("pre-publication pending response source", () => {
   });
 });
 
-it.each(["attested-local", "frontline", "hosted"] as const)("retains the selected native owner in a pending %s response", kind => {
+it.each(["attested-local", "hosted"] as const)("retains the selected native owner in a pending %s response", kind => {
   const workItem = OwnerIdentitySchema.parse({ type: "work-item", name: "example", uid: "14bc6336-193b-4d7a-9380-1b4ca79a714b" });
   const common = { repositoryId: "native-project", workItem, producerId: "producer-1" };
   const result = kind === "attested-local" ? { ...common, kind, receiptRef: "receipt-key" }
-    : kind === "frontline" ? { ...common, kind, outcomeRef: "outcome-key" } : { ...common, kind, laneOperationId: "lane-1" };
+    : { ...common, kind, laneOperationId: "lane-1" };
   const pending = projectPendingResponseSource(result, "incomplete", false);
   if (pending === null) throw new Error("Expected pending source");
   const reference = pending.kind === "attested-local" ? pending.receiptRef
-    : pending.kind === "frontline" ? pending.outcomeRef : pending.attemptRef;
+    : pending.kind === "hosted" ? pending.attemptRef : null;
+  if (reference === null) throw new Error("Expected standard response source");
   expect(parseReviewSourceReference(reference, kind, true)).toEqual({ repositoryId: common.repositoryId, workItem, kind,
     operationId: kind === "hosted" ? "lane-1" : common.producerId,
-    durableRef: kind === "hosted" ? common.producerId : kind === "frontline" ? "outcome-key" : "receipt-key" });
+    durableRef: kind === "hosted" ? common.producerId : "receipt-key" });
 });

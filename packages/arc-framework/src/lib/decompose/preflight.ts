@@ -1,4 +1,4 @@
-/** Read-only starter-map emission for a new store-backed decomposition. */
+/** read-only starter-map emission for a new store-backed decomposition */
 import type { DecomposeContext } from "./context.js";
 import type { DecomposeResult } from "./refusal.js";
 import type { DecomposeOriginRecords } from "./acquire-origin.js";
@@ -9,13 +9,13 @@ import { deriveDecomposeMachine } from "./machine-facts.js";
 import { createCutMapStarter } from "./cut-map-starter.js";
 import { canonicalize } from "../kernel/canonical/canonical-json.js";
 
-/** Fresh observations and their derived machine for a new cut. */
+/** fresh observations and their derived machine for a new cut */
 export interface DecomposePreflight {
   acquired: DecomposeOriginRecords;
   machine: CutMapMachine;
 }
 
-/** Repeat new-cut admission and derive the machine from one fresh acquisition. */
+/** repeat new-cut admission and derive the machine from one fresh acquisition */
 export async function prepareDecomposePreflight(ctx: DecomposeContext, origin: string): Promise<DecomposeResult<DecomposePreflight>> {
   const acquired = await acquireDecomposeOrigin(ctx, origin);
   if (acquired.status === "refused") return acquired;
@@ -26,7 +26,7 @@ export async function prepareDecomposePreflight(ctx: DecomposeContext, origin: s
   return { status: "ok", result: { acquired: acquired.result, machine: machine.result } };
 }
 
-/** Emit a canonical starter map without changing stored records. */
+/** emit a canonical starter map without changing stored records */
 export async function runStoreDecomposePreflight(ctx: DecomposeContext, origin: string): Promise<DecomposeResult<string>> {
   const prepared = await prepareDecomposePreflight(ctx, origin);
   if (prepared.status === "refused") return prepared;

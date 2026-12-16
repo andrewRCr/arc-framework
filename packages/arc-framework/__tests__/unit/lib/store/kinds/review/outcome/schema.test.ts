@@ -71,7 +71,7 @@ it("parses JSON and computes stable single-segment outcome keys", () => {
 it.each([
   ["two bindings", () => ({ ...localOutcome(), frontline: frontlineOutcome().frontline }), "outcome requires exactly one source binding"],
   ["no binding", () => { const value = localOutcome(); return { ...value, local: undefined }; }, "outcome requires exactly one source binding"],
-  ["frontline lane without frontline admission", () => ({ ...localOutcome(), lane: "frontline" }), "frontline lane requires its admitted frontline producer"],
+  ["frontline lane without frontline admission", () => ({ ...localOutcome(), lane: "frontline" }), "frontline lane, binding, and source kind must occur together"],
   ["findings on a local clean result", () => ({ ...localOutcome(), findings: [{ findingId: "f-1", severity: "major", locus: "src/a.ts:1", evidenceUrlOrId: "finding:f-1", sourceOrdinal: 1 }] }), "only findings outcomes carry a nonempty finding set"],
   ["findings on a frontline clean result", () => ({ ...frontlineOutcome(), findings: [{ findingId: "f-1", severity: "major", locus: "src/a.ts:1", evidenceUrlOrId: "finding:f-1", sourceOrdinal: 1 }] }), "only findings outcomes carry a nonempty finding set"],
   ["a local outcome at another lineage head", () => ({ ...localOutcome(), lineage: { kind: "head-bound", vehicleKind: "errand", vehicleIdentity: "claim-1", headSha: "a".repeat(40) } }), "outcome target must remain at its head-bound lineage head"],
@@ -81,12 +81,18 @@ it.each([
 });
 
 it.each([
-  ["a frontline verdict carrying a failure reason", () => ({ ...frontlineOutcome(), frontline: { ...frontlineOutcome().frontline, reason: { class: "execution-timeout" } } }), "frontline reason must match its recorded lane outcome"],
-  ["a frontline failure without its reason", () => ({ ...frontlineOutcome(), outcome: "timed-out", effectiveCoverage: null }), "frontline reason must match its recorded lane outcome"],
-  ["a launched frontline verdict without executable identity", () => ({ ...frontlineOutcome(), frontline: { ...frontlineOutcome().frontline, executableIdentity: null } }), "frontline executable identity must match whether its producer launched"],
-  ["a local attempt identity containing a path separator", () => { const value = localOutcome(); return { ...value, attemptId: "local/attempt", local: { ...value.local, operationId: "local/attempt" } }; }, "non-hosted outcome identity must be one path segment"],
-])("refuses %s", (_label, create, rule) => {
-  expect(refusalMessages(create())).toContain(rule);
+  ["a verdict carrying a failure reason", () => ({ ...frontlineOutcome(), frontline: { ...frontlineOutcome().frontline, reason: { class: "execution-timeout" } } })],
+  ["a failure without its reason", () => ({ ...frontlineOutcome(), outcome: "timed-out", effectiveCoverage: null })],
+  ["a verdict without executable identity", () => ({ ...frontlineOutcome(), frontline: { ...frontlineOutcome().frontline, executableIdentity: null } })],
+])("retains stored frontline result facts for %s", (_label, create) => {
+  const value = create();
+  expect(ReviewOutcomeSchema.safeParse(value)).toEqual({ success: true, data: value });
+});
+
+it("refuses a local attempt identity containing a path separator", () => {
+  const value = localOutcome();
+  expect(refusalMessages({ ...value, attemptId: "local/attempt", local: { ...value.local, operationId: "local/attempt" } }))
+    .toContain("non-hosted outcome identity must be one path segment");
 });
 
 it("reports multiple bindings explicitly", () => {

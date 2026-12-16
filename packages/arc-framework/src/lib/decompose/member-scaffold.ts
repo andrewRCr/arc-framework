@@ -1,4 +1,4 @@
-/** Member metadata and artifact creation plans over acquired decomposition records. */
+/** member metadata and artifact creation plans over acquired decomposition records */
 import type { DecomposeContext } from "./context.js";
 import type { CutMap } from "./cut-map-schema.js";
 import type { DecomposeOriginRecords } from "./acquire-origin.js";
@@ -18,17 +18,17 @@ import { copyDecomposeArtifact } from "./scaffold-copy.js";
 
 type Member = Extract<CutMap["authoring"]["destinations"][number], { kind: "new-member" }>;
 
-/** Created records grouped by the member they scaffold. */
+/** created records grouped by the member they scaffold */
 export interface DecomposeMemberScaffold {
   destinationId: string;
   slug: string;
   primary: RecordReference;
   copies: readonly { basename: string; reference: RecordReference }[];
 }
-/** One additive contribution, retaining member coordinates for its report. */
+/** one additive contribution, retaining member coordinates for its report */
 export interface DecomposeMemberScaffolds { members: readonly DecomposeMemberScaffold[]; writes: readonly Mutation[] }
 
-/** Prepare member seeds and copied planning artifacts without applying writes. */
+/** prepare member seeds and copied planning artifacts without applying writes */
 export function planDecomposeMembers(ctx: DecomposeContext, map: CutMap, acquired: DecomposeOriginRecords,
   topology: DecomposeTopology, dependencies: DecomposeDependencyProjection, createdSlugs?: ReadonlySet<string>): DecomposeResult<DecomposeMemberScaffolds> {
   const fields = readLifecycleMetaFields(acquired.primary);

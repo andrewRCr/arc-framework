@@ -1,4 +1,4 @@
-/** Current work-unit identity consumed by release and delivery entry points. */
+/** current work-unit identity consumed by release and delivery entry points */
 import { resolveCurrentWorkUnit } from "../store/current-work-unit.js";
 import { createStore } from "../store/create.js";
 import { createDefaultStorePorts } from "../store/default-store-ports.js";
@@ -17,15 +17,15 @@ export interface ResolveActiveWuOptions {
   projectId?: () => Promise<string>;
   rootSegments?: readonly string[];
 }
-/** The current work unit's projected active path and repository-qualified work branch. */
+/** the current work unit's projected active path and repository-qualified work branch */
 export interface ResolvedWu { path: string; name: string; branch: string | null }
 export type WuResolution =
   | ({ status: "resolved" } & ResolvedWu)
   | { status: "none" }
-  /** `cause` is the native typed refusal behind an off-branch read's failure, for callers that report it whole. */
+  /** `cause` is the native typed refusal behind an off-branch read's failure, for callers that report it whole */
   | { status: "ambiguous"; hint: string; cause?: NativeTypedRefusal };
 
-/** Resolve the checkout's current work unit through the operational storage contract. */
+/** resolve the checkout's current work unit through the operational storage contract */
 export async function resolveActiveWu(opts: ResolveActiveWuOptions): Promise<WuResolution> {
   const store = opts.store ?? createStore(createDefaultStorePorts({ checkoutRoot: opts.cwd }));
   const resolved = await resolveCurrentWorkUnit({ cwd: opts.cwd, store });
@@ -44,20 +44,20 @@ export async function resolveActiveWu(opts: ResolveActiveWuOptions): Promise<WuR
   return { status: "resolved", name: candidate.reference.owner.name, branch,
     path: await workItemArtifactPath(opts.cwd, candidate.reference.owner.name, "meta", { kind: "active" }, candidate.record?.cohort ?? null) };
 }
-/** An empty checkout is none; a read failure that left it empty is ambiguous, carrying any native refusal whole. */
+/** an empty checkout is none; a read failure that left it empty is ambiguous, carrying any native refusal whole */
 function unresolvedOccupancy(resolved: Extract<CurrentWorkUnitResolution, { status: "none" }>): WuResolution {
   if (resolved.warnings.length === 0) return { status: "none" };
   return { status: "ambiguous", hint: resolved.warnings.join("; "),
     ...(resolved.cause === undefined ? {} : { cause: resolved.cause }) };
 }
 
-/** Raise the native typed refusal behind an ambiguous resolution, for a caller that reports it whole. */
+/** raise the native typed refusal behind an ambiguous resolution, for a caller that reports it whole */
 export function raiseNativeResolutionRefusal(resolution: WuResolution): WuResolution {
   if (resolution.status === "ambiguous" && resolution.cause !== undefined) throw resolution.cause;
   return resolution;
 }
 
-/** Resolve the current work unit's projected active meta path for self-exclusion. */
+/** resolve the current work unit's projected active meta path for self-exclusion */
 export async function resolveOriginatingMetaPath(cwd: string, store?: Store, projectId?: () => Promise<string>): Promise<string | undefined> {
   const activeWu = await resolveActiveWu({ cwd, store, projectId });
   return activeWu.status === "resolved" ? activeWu.path : undefined;

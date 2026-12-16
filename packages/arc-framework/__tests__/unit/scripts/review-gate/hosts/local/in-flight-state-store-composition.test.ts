@@ -32,7 +32,7 @@ async function fixture(values: readonly ReviewOutcome[]) {
 
 it("reads an outcome-only local lane at version zero with its derived pass count", async () => {
   const outcome = ReviewOutcomeSchema.parse(localOutcome({ target }));
-  const { operations } = await fixture([outcome]);
+  const { operations } = await fixture([outcome, ReviewOutcomeSchema.parse(frontlineOutcome({ target }))]);
   const operationId = laneProgressOperationId({ lane: outcome.lane, repositoryId: outcome.target.repositoryId,
     headSha: outcome.target.headSha, lineage: outcome.lineage });
   const result = await operations.readOperation(operationId);
@@ -100,28 +100,6 @@ it("composes a hosted fallback after a local failure at the same logical pass", 
     completedPasses: 1, attempts: [{ attemptId: local.attemptId, terminalProducer: false },
       { attemptId: hosted.attemptId, changeRequestId: `pull/${hosted.hosted!.target.pullRequest}`, terminalProducer: true, hosted: { admission: hosted.hosted?.admission,
         sealedResult: hosted.hosted?.sealedResult } }] } });
-});
-
-it("composes imported frontline admission without restoring executable paths", async () => {
-  const outcome = ReviewOutcomeSchema.parse(frontlineOutcome({ target }));
-  const { operations } = await fixture([outcome]);
-  const operationId = laneProgressOperationId({ lane: "frontline", repositoryId: target.repositoryId,
-    headSha: target.headSha, lineage: outcome.lineage });
-  const result = await operations.readOperation(operationId);
-  expect(result).toMatchObject({ version: 0, state: { completedPasses: 1, attempts: [{
-    attemptId: outcome.attemptId, terminalProducer: true, frontline: { admission: outcome.frontline?.admission,
-      effectiveCoverage: "complete" } }] } });
-  expect(LaneProgressStateSchema.safeParse(result.state).success).toBe(true);
-  if (result.state?.kind !== "lane-progress") throw new Error("Expected frontline lane owner");
-  expect(result.state.attempts[0]?.frontline?.admission.frontlineReview.source).not.toHaveProperty("executable");
-});
-
-it("keeps executable admission mandatory for a pending frontline attempt", () => {
-  const outcome = ReviewOutcomeSchema.parse(frontlineOutcome({ target }));
-  expect(LaneAttemptSchema.safeParse({ attemptId: outcome.attemptId, logicalPass: outcome.logicalPass,
-    retryGeneration: outcome.retryGeneration, headSha: target.headSha, changeRequestId: null,
-    terminalProducer: false, sourceId: outcome.source.sourceId, outcome: "pending",
-    frontline: { admission: outcome.frontline?.admission, effectiveCoverage: null } }).success).toBe(false);
 });
 
 it("derives settled local findings from the exact stored approved response", async () => {

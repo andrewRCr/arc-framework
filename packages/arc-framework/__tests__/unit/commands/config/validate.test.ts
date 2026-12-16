@@ -264,13 +264,9 @@ describe("validateConfigFile", () => {
       readPath: "/resolved/config.yml",
       displayPath: "selected.yml",
       readFile: vi.fn().mockResolvedValue([
-        "review.frontline_sources: [coderabbit-cli, project-reviewer]",
         "review.standard_sources: [coderabbit-pr, codex-pr, delegated-agent]",
       ].join("\n")),
     });
-    expect(accepted.lines).toContain(
-      "PASS  review.frontline_sources entry is a safe registry ID",
-    );
     expect(accepted.lines).toContain("PASS  review.standard_sources entry is a standard source");
     expect(accepted.exitCode).toBe(0);
 
@@ -278,20 +274,16 @@ describe("validateConfigFile", () => {
       readPath: "/resolved/config.yml",
       displayPath: "selected.yml",
       readFile: vi.fn().mockResolvedValue([
-        "review.frontline_sources: [coderabbit-pr]",
         "review.standard_sources: [project-reviewer]",
       ].join("\n")),
     });
-    expect(rejected.lines).toContain(
-      "ERROR review.frontline_sources source 'coderabbit-pr' is not frontline-compatible",
-    );
     expect(rejected.lines).toContain(
       "ERROR review.standard_sources source 'project-reviewer' is not standard-compatible",
     );
     expect(rejected.exitCode).toBe(2);
   });
 
-  it("requires list syntax for standard sources and matched brackets for both source lists", async () => {
+  it("requires list syntax and matched brackets for standard sources", async () => {
     const scalar = await validateConfigFile({
       readPath: "/resolved/config.yml",
       displayPath: "selected.yml",
@@ -303,29 +295,23 @@ describe("validateConfigFile", () => {
       readPath: "/resolved/config.yml",
       displayPath: "selected.yml",
       readFile: vi.fn().mockResolvedValue([
-        "review.frontline_sources: [project-reviewer",
         "review.standard_sources: codex-pr]",
       ].join("\n")),
     });
-    expect(unmatched.lines).toContain(
-      "ERROR review.frontline_sources must use matched list brackets",
-    );
     expect(unmatched.lines).toContain(
       "ERROR review.standard_sources must use matched list brackets",
     );
     expect(unmatched.exitCode).toBe(2);
   });
 
-  it("applies positive safe-integer domains to review pass ceilings", async () => {
+  it("applies the positive safe-integer domain to the standard pass ceiling", async () => {
     const accepted = await validateConfigFile({
       readPath: "/resolved/config.yml",
       displayPath: "selected.yml",
       readFile: vi.fn().mockResolvedValue([
-        "review.frontline_max_passes: 1",
         "review.standard_max_passes: 9007199254740991",
       ].join("\n")),
     });
-    expect(accepted.lines).toContain("PASS  review.frontline_max_passes: 1");
     expect(accepted.lines).toContain(
       "PASS  review.standard_max_passes: 9007199254740991",
     );
@@ -335,13 +321,9 @@ describe("validateConfigFile", () => {
       readPath: "/resolved/config.yml",
       displayPath: "selected.yml",
       readFile: vi.fn().mockResolvedValue([
-        "review.frontline_max_passes: 0",
         "review.standard_max_passes: 9007199254740992",
       ].join("\n")),
     });
-    expect(rejected.lines).toContain(
-      "ERROR review.frontline_max_passes: '0' must be an unsigned base-10 safe integer >= 1",
-    );
     expect(rejected.lines).toContain(
       "ERROR review.standard_max_passes: '9007199254740992' must be an unsigned base-10 safe integer >= 1",
     );

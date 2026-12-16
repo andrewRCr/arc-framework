@@ -1,4 +1,4 @@
-/** Shared terminal admission and recipient preparation for both cut shapes. */
+/** shared terminal admission and recipient preparation for both cut shapes */
 import type { DecomposeContext } from "./context.js";
 import type { DecomposeResult } from "./refusal.js";
 import type { DecomposeTerminalRecords } from "./acquire-terminal.js";
@@ -13,14 +13,14 @@ import { prepareDecomposeTerminalRecords } from "./terminal-records.js";
 import { decomposeReadCache } from "./read-cache.js";
 import { sameReference } from "../store/identity.js";
 
-/** Checked cut inputs and every acquired version needed by either terminal writer. */
+/** checked cut inputs and every acquired version needed by either terminal writer */
 export interface DecomposeTerminalPreparation {
   input: DecomposeTerminalRecords;
   recordPlan: DecomposeTerminalRecordPlan;
   records: readonly StoreRecord[];
 }
 
-/** Repeat origin, seed, destination, source, and edge checks before preparing terminal writes. */
+/** repeat origin, seed, destination, source, and edge checks before preparing terminal writes */
 export async function prepareDecomposeTerminal(ctx: DecomposeContext, origin: string,
   mode: "retirement" | "extraction", selected?: DecomposeTerminalRecords): Promise<DecomposeResult<DecomposeTerminalPreparation>> {
   const reading = { ...ctx, executor: { ...ctx.executor, store: decomposeReadCache(ctx.executor.store) } };

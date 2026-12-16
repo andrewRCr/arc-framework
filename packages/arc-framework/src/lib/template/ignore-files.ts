@@ -1,4 +1,4 @@
-/** Preflight managed ignore outputs together, then install the fixed personal npm policy without overwriting it. */
+/** preflight managed ignore outputs together, then install the fixed personal npm policy without overwriting it */
 import { lstat, mkdir } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { UserFacingError } from "../errors.js";
@@ -9,7 +9,7 @@ import {
 } from "../personal-npm-ignore.js";
 import type { MkdirFn, ReadFileFn, WriteFileFn } from "./files.js";
 
-/** Additional setup boundaries; normal commands supply their existing create and directory operations. */
+/** additional setup boundaries; normal commands supply their existing create and directory operations */
 export interface IgnoreSetupIO {
   lstat?: IgnoreLstat;
   mkdir?: MkdirFn;
@@ -18,7 +18,7 @@ export interface IgnoreSetupIO {
 
 const nodeIgnoreLstat: IgnoreLstat = (path) => lstat(path, { bigint: true });
 
-/** Validate the complete output set without writing, so commands can refuse before installing other files. */
+/** validate the complete output set without writing, so commands can refuse before installing other files */
 export async function preflightIgnoreFiles(
   root: string, readFile: ReadFileFn, io: IgnoreSetupIO,
 ): Promise<"absent" | "accepted"> {
@@ -44,7 +44,7 @@ export async function preflightIgnoreFiles(
   return policy;
 }
 
-/** Refuse linked or aliased output files before any member is changed, and create only an absent npm policy. */
+/** refuse linked or aliased output files before any member is changed, and create only an absent npm policy */
 export async function prepareIgnoreFiles(root: string, readFile: ReadFileFn, io: IgnoreSetupIO): Promise<void> {
   if (await preflightIgnoreFiles(root, readFile, io) === "accepted") return;
   const stat = io.lstat ?? nodeIgnoreLstat;

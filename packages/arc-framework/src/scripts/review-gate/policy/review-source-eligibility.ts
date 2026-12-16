@@ -1,24 +1,19 @@
 /** Registered review-source capabilities and lane, scope, and target eligibility. */
 import type { z } from "zod";
+import { STORED_FRONTLINE_SOURCE_ELIGIBILITY } from "../../../lib/store/kinds/review/stored-frontline.js";
 import type { ReviewScopeModeSchema } from "../core/review-primitives.js";
-import type { ReviewPolicyRequest, ReviewResolveEnvelope } from "./review-policy-driver.js";
+import type { ReviewPolicyCommandRequest, ReviewPolicyRequest, ReviewResolveEnvelope } from "./review-policy-driver.js";
 type ReviewDiagnostic = ReviewResolveEnvelope["diagnostics"][number];
-type ReviewNextAction = Extract<ReviewResolveEnvelope, { state: "ready" }>["nextAction"];
+type ReviewSourceLane = ReviewPolicyCommandRequest["lane"];
 
 interface ReviewSourceCapability {
-  lanes: readonly ReviewPolicyRequest["lane"][];
+  lanes: readonly ReviewSourceLane[];
   scopes: readonly z.infer<typeof ReviewScopeModeSchema>[];
   requiresPullRequest: boolean;
-  nextAction: ReviewNextAction;
+  nextAction: "local-prepare" | "hosted-request";
 }
 
 export const REVIEW_SOURCE_CAPABILITIES: Readonly<Record<string, ReviewSourceCapability>> = {
-  "coderabbit-cli": {
-    lanes: ["frontline"],
-    scopes: ["whole-target"],
-    requiresPullRequest: false,
-    nextAction: "run-frontline",
-  },
   "coderabbit-pr": {
     lanes: ["standard"],
     scopes: ["whole-target"],
@@ -82,20 +77,19 @@ function selectMaterialFixReviewSources(configured: readonly string[], selection
 
 /** Select fresh-pass candidates without changing the list that binds recorded attempts. */
 export function selectReviewSources(request: Pick<ReviewPolicyRequest,
-  "lane" | "invocation" | "sources" | "selectionSources" | "configuredSources" | "nextPassContext" | "chosenCoverage">,
+  "invocation" | "sources" | "selectionSources" | "configuredSources" | "nextPassContext" | "chosenCoverage">,
 ): ReviewSourceSelection {
-  const forced = request.lane === "standard" && request.invocation?.mode === "force"
-    ? request.invocation.sourceId : undefined;
+  const forced = request.invocation?.mode === "force" ? request.invocation.sourceId : undefined;
   const selection = request.selectionSources ?? request.sources;
   const configured = request.configuredSources ?? selection;
-  if (request.lane === "standard" && request.nextPassContext?.incremental?.basis === "delta-check") {
+  if (request.nextPassContext?.incremental?.basis === "delta-check") {
     return selectDeltaReviewSources(configured, forced);
   }
-  if (request.lane === "standard" && request.nextPassContext?.convergence === "unconverged") {
+  if (request.nextPassContext?.convergence === "unconverged") {
     return selectMaterialFixReviewSources(configured, selection, forced);
   }
   // A chosen fix check after a converged look runs locally, whatever the configured rank of the complete pass beside it.
-  if (request.lane === "standard" && request.chosenCoverage === "incremental"
+  if (request.chosenCoverage === "incremental"
     && request.nextPassContext?.incremental?.basis === "fix-check" && configured.includes("delegated-agent")) {
     return forced === undefined || forced === "delegated-agent" ? { sources: ["delegated-agent"], refusal: null }
       : { sources: [], refusal: HOSTED_FIX_CHECK_DIAGNOSTIC };
@@ -109,14 +103,18 @@ export function selectReviewSources(request: Pick<ReviewPolicyRequest,
   return { sources: selection.slice(forced === undefined ? 0 : selection.indexOf(forced)), refusal: null };
 }
 
-/** Describe a registered source's eligibility for one lane, scope, and target. */
+/** Describe source eligibility for one lane, scope, and target. */
 export function sourceDiagnostic(
   sourceId: string,
-  lane: ReviewPolicyRequest["lane"],
+  lane: ReviewSourceLane,
   scope: z.infer<typeof ReviewScopeModeSchema>,
   pullRequest: number | null,
+  sourceUse: "registered-source" | "stored-attempt" = "registered-source",
 ): ReviewDiagnostic | null {
-  const capability = REVIEW_SOURCE_CAPABILITIES[sourceId];
+  const capability: Pick<ReviewSourceCapability, "lanes" | "scopes" | "requiresPullRequest"> | undefined =
+    sourceUse === "stored-attempt" && sourceId === STORED_FRONTLINE_SOURCE_ELIGIBILITY.sourceId
+      ? STORED_FRONTLINE_SOURCE_ELIGIBILITY
+      : REVIEW_SOURCE_CAPABILITIES[sourceId];
   if (capability === undefined) {
     return { code: "unknown-source", message: `Review source '${sourceId}' has no registered capability.` };
   }

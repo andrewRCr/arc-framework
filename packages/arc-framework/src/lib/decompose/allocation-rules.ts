@@ -1,4 +1,4 @@
-/** Pure allocation ownership and destination-identity conservation over cut maps. */
+/** pure allocation ownership and destination-identity conservation over cut maps */
 import type { CutMap } from "./cut-map-schema.js";
 import type { DecomposeRefusal } from "./refusal.js";
 import type { DecomposeHome } from "./check-homes.js";
@@ -9,12 +9,12 @@ import { decomposeMapRuleRefusal } from "./map-rule-refusal.js";
 type Destination = CutMap["authoring"]["destinations"][number];
 type Locator = CutMap["machine"]["sourceUnits"][number]["sourceLocator"];
 
-/** Check destination identity, locator ownership, and source ownership without reading target content. */
+/** check destination identity, locator ownership, and source ownership without reading target content */
 export function checkDecomposeAllocations(map: CutMap, homes: readonly DecomposeHome[] = []): DecomposeRefusal | undefined {
   return checkDestinationIdentities(map, homes) ?? checkDecomposeOriginDestinations(map, homes) ?? checkAllocationOwnership(map, homes);
 }
 
-/** Exclude the origin generation from every transfer home, including terminal conservation. */
+/** exclude the origin generation from every transfer home, including terminal conservation */
 export function checkDecomposeOriginDestinations(map: CutMap, homes: readonly DecomposeHome[]): DecomposeRefusal | undefined {
   for (const [index, destination] of map.authoring.destinations.entries()) {
     const home = homes.find(candidate => candidate.destinationId === destination.destinationId);

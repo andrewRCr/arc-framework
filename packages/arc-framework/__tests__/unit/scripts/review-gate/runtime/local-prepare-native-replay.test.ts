@@ -59,7 +59,6 @@ it("drops an exhausted singleton input before real policy validation and matches
   const scripted = scriptGitExec([
     { match: ["rev-parse", "HEAD"], responses: [{ stdout: target.headSha }] },
     { match: ["config", "--get", "remote.origin.url"], responses: [{ stdout: "https://github.com/owner/repository.git" }] },
-    { match: ["config", "--get-all", "arc.frontlineSources"], responses: [{ failure: { exitCode: 1 } }] },
     { match: ["check-ref-format", "--branch", "main"], responses: [{ stdout: "" }] },
     { match: ["rev-parse", "--verify", "refs/heads/main^{commit}"], responses: [{ stdout: target.headSha }] },
     { match: ["ls-remote", "--heads", "origin", "refs/heads/main"], responses: [{ stdout: "" }] },
@@ -229,7 +228,6 @@ it("admits and replays a third native same-head complete pass through real polic
       responses: [{ stdout: `${state.target.headSha}\trefs/heads/${errand.branch}` }] },
     { match: ["rev-parse", "HEAD"], responses: [{ stdout: state.target.headSha }] },
     { match: ["config", "--get", "remote.origin.url"], responses: [{ stdout: "https://github.com/owner/repository.git" }] },
-    { match: ["config", "--get-all", "arc.frontlineSources"], responses: [{ failure: { exitCode: 1 } }] },
     { match: ["check-ref-format", "--branch", "main"], responses: [{ stdout: "" }] },
     { match: ["rev-parse", "--verify", "refs/heads/main^{commit}"], responses: [{ stdout: state.target.diffBaseSha }] },
     { match: ["ls-remote", "--heads", "origin", "refs/heads/main"], responses: [{ stdout: "" }] },

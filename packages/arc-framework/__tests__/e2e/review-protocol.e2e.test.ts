@@ -1,10 +1,8 @@
 import { evaluatorDisclosure } from "../fixtures/evaluator-disclosure.js";
 import { withReviewReport } from "../fixtures/review-report-input.js";
-import { delimiter, join } from "node:path";
+import { join } from "node:path";
 import {
   access,
-  chmod,
-  mkdir,
   readFile,
   rm,
   writeFile,
@@ -13,7 +11,6 @@ import {
 import { afterEach, describe, expect, it } from "vitest";
 
 import { responsePolicyRequest } from "../fixtures/review-response-policy.js";
-import { fakeCodeRabbitCompletionLines } from "../helpers/fake-coderabbit.js";
 import { useInRepoStore } from "../helpers/in-repo-store-override.js";
 import { OwnerIdentitySchema, recordReferences } from "../../src/lib/store/identity.js";
 import { SlugSchema } from "../../src/lib/kernel/index.js";
@@ -29,9 +26,7 @@ import {
 
 import {
   approvedRejection,
-  commitState,
   continuation,
-  envelope,
   invoke,
   localPrepareRequest,
   prepareLocal,
@@ -39,11 +34,6 @@ import {
   type LocalPreparePayload,
   type ReductionFindingsPayload,
 } from "../helpers/review-protocol.js";
-
-interface FrontlineTerminalPayload {
-  operationId: string;
-  operationRef?: string;
-}
 
 const roots: string[] = [];
 
@@ -411,224 +401,4 @@ describe("built review protocol", () => {
     });
   });
 
-  it("withdraws an unused frontline admission through public verbs and refuses its old ready response", async () => {
-    const root = await fixture();
-    const headSha = await git(root, ["rev-parse", "HEAD"]);
-    const diffBaseSha = await git(root, ["merge-base", "main", "HEAD"]);
-    const target = { kind: "change-set", baseRef: "main", diffBaseSha, headSha };
-    const request = {
-      schemaVersion: 1, target,
-      changeSet: {
-        schemaVersion: 1, changeSetState: "known", contentKind: "code-bearing", reviewRisk: "routine",
-        changeDeterminacy: "ordinary", ownership: "self", surfaceAuthority: "ordinary",
-        assurance: { workContext: "work-unit", workClass: "Light" },
-        activity: { selfReview: true, frontlineReview: true },
-      },
-      invocation: { mode: "force", sourceId: "coderabbit-cli" },
-    };
-    const ready = await invoke(root, ["review", "frontline", "resolve", "-"], request);
-    expect(ready.state).toBe("ready");
-    await expect(invoke(root, ["review", "frontline", "resolve", "-"], {
-      ...request, invocation: { mode: "skip" },
-    })).resolves.toMatchObject({ state: "skipped", nextAction: "none" });
-    const refused = await runArcWithStdin(["review", "frontline", "run", "-"], root,
-      JSON.stringify({ schemaVersion: 1, target, resolution: ready }));
-    expect(refused.exitCode).toBe(1);
-    const result = JSON.parse(refused.stdout);
-    expect(result).toMatchObject({
-      error: { code: "invalid-input" },
-      diagnostics: [{ code: "frontline-admission-missing-admission" }],
-      remedy: { argv: ["arc", "review", "frontline", "resolve", "-"], stdin: { target } },
-    });
-    await expect(invoke(root, ["review", "frontline", "resolve", "-"], result.remedy.stdin))
-      .resolves.toMatchObject({ state: "skipped", nextAction: "none" });
-  });
-
-  it("requires fresh classification after a target changes and accepts the fresh resolve request", async () => {
-    const root = await fixture();
-    const target = { kind: "change-set", baseRef: "main",
-      diffBaseSha: await git(root, ["merge-base", "main", "HEAD"]),
-      headSha: await git(root, ["rev-parse", "HEAD"]),
-    };
-    const request = {
-      schemaVersion: 1, target,
-      changeSet: {
-        schemaVersion: 1, changeSetState: "known", contentKind: "code-bearing", reviewRisk: "routine",
-        changeDeterminacy: "ordinary", ownership: "self", surfaceAuthority: "ordinary",
-        assurance: { workContext: "work-unit", workClass: "Light" },
-        activity: { selfReview: true, frontlineReview: true },
-      },
-      invocation: { mode: "force", sourceId: "coderabbit-cli" },
-    };
-    const ready = await invoke(root, ["review", "frontline", "resolve", "-"], request);
-    expect(ready.state).toBe("ready");
-    await expect(invoke(root, ["review", "frontline", "resolve", "-"], {
-      ...request, invocation: { mode: "skip" },
-    })).resolves.toMatchObject({ state: "skipped", nextAction: "none" });
-    await writeFile(join(root, "reviewed.txt"), "changed target\n", "utf8");
-    await git(root, ["add", "reviewed.txt"]);
-    await git(root, ["commit", "-m", "change reviewed content"]);
-    const attested = await runArc(["attest", "review-protocol", "--json"], root);
-    expect(attested.exitCode).toBe(1);
-    const refresh = JSON.parse(attested.stdout);
-    expect(refresh).toMatchObject({ status: "blocked", nextAction: "establish-new-root" });
-    const refreshed = await runArc(refresh.continuation.argv.slice(1), root);
-    expect(refreshed.exitCode, refreshed.stderr || refreshed.stdout).toBe(0);
-    await commitState(root, "record changed Candidate");
-    const current = { ...target, headSha: await git(root, ["rev-parse", "HEAD"]) };
-    const refused = await runArcWithStdin(["review", "frontline", "run", "-"], root,
-      JSON.stringify({ schemaVersion: 1, target: current, resolution: ready }));
-    expect(refused.exitCode).toBe(1);
-    const refusal = JSON.parse(refused.stdout);
-    expect(refusal).toMatchObject({
-      diagnostics: [{ code: "frontline-admission-stale-target" }],
-      remedy: { argv: ["arc", "review", "frontline", "resolve", "--schema"] },
-    });
-    expect(refusal.remedy).not.toHaveProperty("stdin");
-    const contract = await runArc(refusal.remedy.argv.slice(1), root);
-    expect(contract.exitCode, contract.stderr || contract.stdout).toBe(0);
-    const schema = JSON.parse(contract.stdout);
-    expect(schema.rootId).toBe("urn:arc:schema:review-frontline-resolve-request");
-    expect(schema.schemas["review-frontline-resolve-request"]).toMatchObject({
-      type: "object", properties: { changeSet: expect.any(Object), target: expect.any(Object) },
-    });
-    const resolved = await invoke(root, ["review", "frontline", "resolve", "-"], {
-      ...request, target: current, changeSet: { ...request.changeSet, reviewRisk: "sensitive" },
-    });
-    expect(resolved).toMatchObject({
-      state: "skipped", nextAction: "none",
-      diagnostics: [{ code: "frontline-window-closed" }],
-      payload: { routing: { facts: { reviewRisk: "sensitive" } } },
-    });
-  });
-
-  it("replays an active frontline admission without waiting for its provider to finish", async () => {
-    const root = await fixture();
-    const target = { kind: "change-set", baseRef: "main",
-      headSha: await git(root, ["rev-parse", "HEAD"]),
-      diffBaseSha: await git(root, ["merge-base", "main", "HEAD"]),
-    };
-    const bin = join(root, ".git", "provider-bin");
-    const started = join(root, ".git", "provider-started");
-    const release = join(root, ".git", "provider-release");
-    const executable = join(bin, "coderabbit");
-    await mkdir(bin);
-    await writeFile(executable, ["#!/bin/sh",
-      'if [ "${1:-}" = "--version" ]; then printf "coderabbit 0.6.5\\n"; exit 0; fi',
-      'printf "started\\n" > "$STARTED_FILE"',
-      'while [ ! -f "$RELEASE_FILE" ]; do sleep 0.1; done',
-      ...fakeCodeRabbitCompletionLines(0), ""].join("\n"));
-    await chmod(executable, 0o755);
-    const request = {
-      schemaVersion: 1, target,
-      changeSet: {
-        schemaVersion: 1, changeSetState: "known", contentKind: "code-bearing", reviewRisk: "routine",
-        changeDeterminacy: "ordinary", ownership: "self", surfaceAuthority: "ordinary",
-        assurance: { workContext: "work-unit", workClass: "Light" },
-        activity: { selfReview: true, frontlineReview: true },
-      },
-      invocation: { mode: "force", sourceId: "coderabbit-cli" },
-    };
-    const ready = await invoke(root, ["review", "frontline", "resolve", "-"], request);
-    const running = runArcWithStdin(["review", "frontline", "run", "-"], root,
-      JSON.stringify({ schemaVersion: 1, target, resolution: ready, timeoutMs: 30_000 }), {
-        env: { PATH: `${bin}${delimiter}${process.env.PATH ?? ""}`, STARTED_FILE: started, RELEASE_FILE: release },
-      });
-    try {
-      await expect.poll(async () => access(started).then(() => true, () => false), { timeout: 10_000 }).toBe(true);
-      await expect(invoke(root, ["review", "frontline", "resolve", "-"], {
-        ...request, invocation: { mode: "skip" },
-      })).resolves.toMatchObject({ state: "ready", payload: ready.payload });
-    } finally {
-      await writeFile(release, "release\n");
-      await running;
-    }
-    expect(envelope(await running)).toMatchObject({ state: "clean", nextAction: "none" });
-  }, 60_000);
-
-  it("serializes overlapping exact-head frontline reviews through public verbs", async () => {
-    const root = await fixture();
-    const headSha = await git(root, ["rev-parse", "HEAD"]);
-    const diffBaseSha = await git(root, ["merge-base", "main", "HEAD"]);
-    const kind = "change-set";
-    const baseRef = "main";
-    const bin = join(root, ".git", "provider-bin");
-    const countFile = join(root, ".git", "coderabbit-runs");
-    const executable = join(bin, "coderabbit");
-    await mkdir(bin);
-    await writeFile(executable, [
-      "#!/bin/sh",
-      "if [ \"${1:-}\" = \"--version\" ]; then",
-      "  printf 'coderabbit 0.6.5\\n'",
-      "  exit 0",
-      "fi",
-      "printf 'run\\n' >> \"$COUNT_FILE\"",
-      "sleep 1",
-      ...fakeCodeRabbitCompletionLines(0),
-      "",
-    ].join("\n"), "utf8");
-    await chmod(executable, 0o755);
-    const environment = {
-      COUNT_FILE: countFile,
-      PATH: `${bin}${delimiter}${process.env.PATH ?? ""}`,
-    };
-    const resolveRequest = {
-      schemaVersion: 1,
-      target: { kind, baseRef, diffBaseSha, headSha },
-      changeSet: {
-        schemaVersion: 1,
-        changeSetState: "known",
-        contentKind: "code-bearing",
-        reviewRisk: "routine",
-        changeDeterminacy: "ordinary",
-        ownership: "self",
-        surfaceAuthority: "ordinary",
-        assurance: { workContext: "work-unit", workClass: "Light" },
-        activity: { selfReview: true, frontlineReview: true },
-      },
-      invocation: { mode: "force", sourceId: "coderabbit-cli" },
-    };
-    const resolved = await invoke(root, ["review", "frontline", "resolve", "-"], resolveRequest);
-    expect(resolved).toMatchObject({ state: "ready", nextAction: "run-frontline" });
-    const runRequest = {
-      schemaVersion: 1,
-      target: { kind, baseRef, diffBaseSha, headSha },
-      resolution: resolved,
-      timeoutMs: 5_000,
-    };
-    const [firstResult, secondResult] = await Promise.all([
-      runArcWithStdin(
-        ["review", "frontline", "run", "-"],
-        root,
-        `${JSON.stringify(runRequest)}\n`,
-        { env: environment },
-      ),
-      runArcWithStdin(
-        ["review", "frontline", "run", "-"],
-        root,
-        `${JSON.stringify(runRequest)}\n`,
-        { env: environment },
-      ),
-    ]);
-    const first = envelope(firstResult);
-    expect(first).toMatchObject({ state: "clean", nextAction: "none" });
-    const second = envelope(secondResult);
-    expect(second).toMatchObject({ state: "clean", nextAction: "none" });
-    expect((await readFile(countFile, "utf8")).trim().split("\n")).toHaveLength(1);
-
-    await expect(invoke(root, ["review", "frontline", "resolve", "-"], resolveRequest))
-      .resolves.toMatchObject({ state: "skipped", nextAction: "none" });
-
-    await expect(invoke(root, ["review", "reduce", "-"], {
-      schemaVersion: 1,
-      ...continuation(first.payload as FrontlineTerminalPayload),
-    })).resolves.toMatchObject({
-      state: "advisory-complete",
-      nextAction: "none",
-      payload: {
-        frontlineOutcomeRef: expect.any(String),
-        frontlineFollowUp: { action: "stop" },
-      },
-    });
-  });
 });

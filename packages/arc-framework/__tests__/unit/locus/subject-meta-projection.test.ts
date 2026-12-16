@@ -29,6 +29,8 @@ import type { CandidateTargetProjector } from
   "../../../src/lib/work-unit/candidate-effective-target.js";
 import { createReviewTarget } from "../../../src/scripts/review-gate/core/gate-contract-v2.js";
 
+import { FrontlineReviewWorkError } from "../../../src/lib/store/kinds/review/stored-frontline.js";
+
 const resolverInputs = vi.hoisted(() => [] as LoadSetProjectionInput[]);
 
 vi.mock("../../../src/lib/load-set/projection.js", async (importOriginal) => {
@@ -827,6 +829,42 @@ describe("checkout subject projection", () => {
         + `${RE_ROOT_SUBJECT.subjectDigest} --json\`; rerun recovery afterward.`,
       metaPath: ".arc/active/meta-demo.md",
     });
+  });
+
+  it("reports the frontline remedy when Candidate fix authority cannot be read", async () => {
+    const { options, files } = fixture();
+    const candidate = candidateRecord("demo");
+    const meta = [
+      "# Metadata: demo",
+      "",
+      "| **State** | **Owner** | **Branch** | **Class** | **Priority** |",
+      "| --------- | --------- | ---------- | --------- | ------------ |",
+      "| `Active` | `andrew` | `feat/demo` | — | — |",
+      "",
+      "- **Cohort:** `release/core`",
+      "- **Task List:** `tasks-demo.md`",
+      `- **Candidate:** \`${candidate.candidateId}\``,
+      "- **Current Workflow:** `prepare-work-unit`",
+      "- **Next Action:** stale narrative",
+      "",
+      "---",
+      "",
+    ].join("\n");
+    files.set(`${options.cwd}/.arc/active/meta-demo.md`, meta);
+    files.set(`${options.cwd}/.arc/system/.internal/candidates/demo.json`, candidate.content);
+
+    const error = new FrontlineReviewWorkError("unit");
+    await expect(projectCheckoutSubjectMeta({
+      ...options,
+      candidates: [{
+        kind: "read", name: "meta-demo.md", path: `${options.cwd}/.arc/active/meta-demo.md`, text: meta,
+      }],
+      io: {
+        ...options.io,
+        projectCandidateTarget: projectCandidateApplicabilityDecision,
+        readPendingCandidateReviewFixAuthority: async () => { throw error; },
+      },
+    })).resolves.toMatchObject({ kind: "unresolved", code: "subject-unresolved", message: error.remedy.text });
   });
 
   it("recovers Active prepublication at the pending Candidate fix before re-root", async () => {

@@ -367,7 +367,7 @@
       "count": 5
     },
     "sonarjs/cognitive-complexity": {
-      "count": 5
+      "count": 4
     }
   },
   "src/handlers/start.ts": {
@@ -2020,7 +2020,7 @@
   },
   "src/scripts/integration/lineage-review-composition.ts": {
     "sonarjs/cognitive-complexity": {
-      "count": 2
+      "count": 1
     }
   },
   "src/scripts/integration/merge-composition.ts": {
@@ -2194,19 +2194,6 @@
       "count": 1
     }
   },
-  "src/scripts/review-gate/policy/frontline-operation.ts": {
-    "sonarjs/cognitive-complexity": {
-      "count": 1
-    }
-  },
-  "src/scripts/review-gate/policy/frontline-phase.ts": {
-    "jsdoc/require-jsdoc": {
-      "count": 1
-    },
-    "sonarjs/cognitive-complexity": {
-      "count": 1
-    }
-  },
   "src/scripts/review-gate/policy/hosted-reservation-admission.ts": {
     "jsdoc/require-jsdoc": {
       "count": 1
@@ -2257,14 +2244,6 @@
       "count": 1
     }
   },
-  "src/scripts/review-gate/policy/pre-publication-request.ts": {
-    "max-lines-per-function": {
-      "count": 1
-    },
-    "sonarjs/cognitive-complexity": {
-      "count": 1
-    }
-  },
   "src/scripts/review-gate/policy/review-applicability-resolution.ts": {
     "sonarjs/cognitive-complexity": {
       "count": 2
@@ -2292,21 +2271,8 @@
     }
   },
   "src/scripts/review-gate/policy/routing.ts": {
-    "max-lines-per-function": {
-      "count": 1
-    },
     "sonarjs/cognitive-complexity": {
       "count": 2
-    }
-  },
-  "src/scripts/review-gate/providers/coderabbit/frontline-agent.ts": {
-    "sonarjs/cognitive-complexity": {
-      "count": 1
-    }
-  },
-  "src/scripts/review-gate/providers/coderabbit/frontline-execution.ts": {
-    "max-lines-per-function": {
-      "count": 1
     }
   },
   "src/scripts/review-gate/readiness.ts": {
@@ -2317,11 +2283,6 @@
       "count": 4
     },
     "sonarjs/cognitive-complexity": {
-      "count": 1
-    }
-  },
-  "src/scripts/review-gate/runtime/frontline-run-command.ts": {
-    "max-lines-per-function": {
       "count": 1
     }
   },

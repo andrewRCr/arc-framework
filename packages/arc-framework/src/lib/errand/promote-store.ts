@@ -1,4 +1,4 @@
-/** Store-backed frame steps composed by ordinary Errand promotion. */
+/** store-backed frame steps composed by ordinary Errand promotion */
 import { SlugSchema, type CanonicalDigest } from "../kernel/index.js";
 import { TransientIdentityRecordV3Schema, type TransientIdentityRecordV3 } from "./identity-record.js";
 import type { OrdinaryErrandRecord } from "./identity-transitions.js";
@@ -16,22 +16,22 @@ import type { StoreRecord } from "../store/read.js";
 import { ownerHolderRequest } from "../work-unit/locus-ports.js";
 import { checkCreationAdmission, renderCreationAdmissionRefusal } from "../store/creation-admission.js";
 import { settleCreationSlugEdges } from "../store/creation-slug-settlement.js";
-/** Caller-owned checkout frame metadata stays outside these storage steps. */
+/** caller-owned checkout frame metadata stays outside these storage steps */
 export interface StorePromotionOptions {
   store: Store; exec: GitExec; repository: string; slug: string; name: string; type?: string;
   floor: PromoteFloor; owner: string; identity: string; priority?: string; class?: string;
   checkout: (record: OrdinaryErrandRecord, mode: "replaceFrame" | "recoverPromoted", uid: string) => Promise<StorePromotionCheckoutResult>;
 }
-/** Exact checkout selected by caller-owned terminal or recovery authority. */
+/** exact checkout selected by caller-owned terminal or recovery authority */
 export type StorePromotionCheckoutResult = ({ kind: "ready" } & Pick<PromotionFrameReceipt, "checkoutPath" | "allocation" | "parentCheckoutPath">)
   | Exclude<PromotionFrameResult, PromotionFrameReceipt>;
 type BoundStorePromotionOptions = StorePromotionOptions & { cwd: string; frame: Pick<PromotionFrameReceipt, "checkoutPath" | "allocation" | "parentCheckoutPath"> };
-/** Storage-facing dependency slots; settlement remains the runtime caller's responsibility. */
+/** storage-facing dependency slots; settlement remains the runtime caller's responsibility */
 export type StorePromotionSteps = Pick<PromoteOrdinaryErrandDependencies, "readIdentity" | "recoverPromoted" | "replaceFrame" | "retire">;
 
-/** Build expected-version role change and its recoverable branch cut.
- * @param options - Bound store, Git, target, floor, and checkout metadata.
- * @returns Identity, frame, recovery, and retirement steps for the existing composition.
+/** build expected-version role change and its recoverable branch cut
+ * @param options - bound store, Git, target, floor, and checkout metadata
+ * @returns identity, frame, recovery, and retirement steps for the existing composition
  */
 export function createStorePromotionSteps(options: StorePromotionOptions): StorePromotionSteps {
   let basis: StoreRecord | undefined;

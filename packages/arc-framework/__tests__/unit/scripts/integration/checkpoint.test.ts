@@ -14,6 +14,7 @@ import { canonicalDigest } from "../../../../src/lib/kernel/canonical/canonical-
 import { SlugSchema } from "../../../../src/lib/kernel/schema/slug.js";
 import { classifyCandidateApplicability } from "../../../../src/lib/work-unit/candidate-applicability.js";
 import { CandidateSubjectUncollectableError } from "../../../../src/lib/work-unit/git-candidate-subject.js";
+import { FrontlineReviewWorkError } from "../../../../src/lib/store/kinds/review/stored-frontline.js";
 import { createCandidateSubjectSnapshot } from "../../../../src/lib/work-unit/candidate-attestation.js";
 import {
   composeCanonicalSettlementPlan,
@@ -247,6 +248,21 @@ describe("integration checkpoint", () => {
         reason: "composition-unavailable",
         detail: "The delivery terminal's predecessor base is not one coordinate.",
         remedy: { argv: ["arc", "integrate", "checkpoint", "example"] },
+      });
+  });
+
+  it("stops on a Candidate's frontline response with the shared error's remedy", async () => {
+    const deps = dependencies();
+    deps.readDrift = async () => CLEAN_DRIFT;
+    deps.composeSettlementPlan = async () => { throw new FrontlineReviewWorkError("unit"); };
+
+    // A plain rerun on this build stops the same way; the remedy has to name the build that can finish the unit.
+    await expect(checkpointIntegration({ schemaVersion: 1, workUnit: "example" }, deps))
+      .resolves.toMatchObject({
+        state: "blocked",
+        reason: "composition-unavailable",
+        detail: new FrontlineReviewWorkError().message,
+        remedy: { text: new FrontlineReviewWorkError("unit").remedy.text, argv: ["arc", "integrate", "checkpoint", "example"] },
       });
   });
 

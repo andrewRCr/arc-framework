@@ -1,10 +1,24 @@
 import { describe, expect, it, vi } from "vitest";
-import { parseReviewIntegrationBoundary } from "../../../../../../../src/lib/store/kinds/review/integration-boundary/parser.js";
+import { decodeReviewIntegrationBoundary, parseReviewIntegrationBoundary } from "../../../../../../../src/lib/store/kinds/review/integration-boundary/parser.js";
 import { boundaryLoci, boundaryV1Fixture, boundaryV2Fixture, boundaryContinuation } from "../../../../../../fixtures/review-boundary.js";
+import {
+  frontlinePolicyBoundaryV1, frontlineResolverBoundaryV1, frontlineResolverBoundaryV2,
+  frontlineRespondBoundaryV1, frontlineRespondBoundaryV2,
+} from "../../../../../../fixtures/stored-frontline/boundaries-and-replay.js";
 import { canonicalDigest } from "../../../../../../../src/lib/kernel/index.js";
 import { DeliveryReviewMemberVehicleSchema } from "../../../../../../../src/lib/delivery/review-vehicle.js";
 import { DeliveryPublicReviewContinuationV1Schema } from "../../../../../../../src/lib/delivery/public-review-continuation.js";
 import { createRunConvergenceVerificationAction } from "../../../../../../../src/scripts/review-gate/policy/integration-boundary-locus.js";
+
+it.each([
+  ["version 1 resolver request", frontlineResolverBoundaryV1],
+  ["version 2 resolver request", frontlineResolverBoundaryV2],
+  ["version 1 response source", frontlineRespondBoundaryV1],
+  ["version 2 response source", frontlineRespondBoundaryV2],
+  ["version 1 policy result", frontlinePolicyBoundaryV1],
+] as const)("decodes the stored frontline %s to its saved value", (_name, { bytes, expected }) => {
+  expect(decodeReviewIntegrationBoundary(bytes)).toStrictEqual({ success: true, data: expected });
+});
 
 describe("persisted publication boundary versions", () => {
   it.each(boundaryLoci)("reads version 1's %s as its existing parser does", (locus) => {

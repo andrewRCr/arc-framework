@@ -1,4 +1,4 @@
-/** Shared refusal and error vocabulary for Errand command results. */
+/** shared refusal and error vocabulary for Errand command results */
 
 import { z } from "zod";
 
@@ -89,7 +89,7 @@ export const ErrandErrorStageSchema = z.enum([
 export type ErrandErrorStage = z.infer<typeof ErrandErrorStageSchema>;
 export type ErrandErrorCode = `locus.${z.infer<typeof ErrandResultOperationSchema>}.${ErrandErrorStage}`;
 
-/** Compose the stable public error code for one Errand operation stage. */
+/** compose the stable public error code for one Errand operation stage */
 export function errandErrorCode(
   operation: z.infer<typeof ErrandResultOperationSchema>,
   stage: ErrandErrorStage,

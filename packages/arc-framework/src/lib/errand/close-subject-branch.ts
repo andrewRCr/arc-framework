@@ -1,4 +1,4 @@
-/** Before reading a branch, prove it belongs to the Errand whose checkout is absent locally. */
+/** before reading a branch, prove it belongs to the Errand whose checkout is absent locally */
 import { SlugSchema } from "../kernel/index.js";
 import { sameReference, type RecordReference } from "../store/identity.js";
 import { createProjectIdentityReader, resolveProjectIdentity } from "../store/project-identity.js";
@@ -9,7 +9,7 @@ import type { OrdinaryErrandRecord } from "./identity-transitions.js";
 
 type Refused = Extract<CloseTargetResolution, { kind: "refused" }>;
 
-/** Require a local exact-subject checkout or a branch link naming that subject alone. */
+/** require a local exact-subject checkout or a branch link naming that subject alone */
 export async function guardCloseSubjectBranch(options: Pick<CloseOrdinaryErrandRuntimeOptions,
   "store" | "projectId" | "readFrame" | "selectedRecord">, record: OrdinaryErrandRecord): Promise<Refused | null> {
   const store = options.store;
@@ -39,8 +39,8 @@ export async function guardCloseSubjectBranch(options: Pick<CloseOrdinaryErrandR
     ? null : refuse("The branch link does not name this subject alone; no branch evidence was read.");
 }
 
-/** A subject left awaiting merge holds no checkout anywhere, so no machine can serve today's instruction; the exit that
- * lands is every other link holder's completion, after which the link names this subject alone. */
+/** a subject left awaiting merge holds no checkout anywhere, so no machine can serve today's instruction; the exit that
+ * lands is every other link holder's completion, after which the link names this subject alone */
 function leftSubjectTie(record: OrdinaryErrandRecord, subject: RecordReference,
   tie: Extract<StoreRefusal, { code: "ambiguous-match" }>): Refused {
   const exits = tie.candidates.filter(candidate => !sameReference(candidate, subject)).map(candidate => {

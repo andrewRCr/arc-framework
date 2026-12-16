@@ -25,7 +25,7 @@ import { RoutingListSchema } from "../store/kinds/routing-receipt.js";
 import { SessionActionsSchema } from "./actions.js";
 
 import { hasExecuteBoundDisposition } from "../user-sync/inbox-writer.js";
-import { parseEntryList } from "../store/kinds/entry-list.js";
+import { describeMalformedEntry, readEntryList } from "../store/kinds/entry-list.js";
 import { parsePersonalInboxEntries } from "../store/kinds/personal-inbox.js";
 import type { EntryParse } from "../user-sync/schema.js";
 import { managedFlagIsTrue } from "./managed-field.js";
@@ -91,13 +91,14 @@ export function runInboxState(options: RunInboxStateOptions): InboxStateResult {
 }
 
 function queuedInboxState(content: string, queuedIds: ReadonlySet<string>, survivors?: readonly InboxSurvivor[]): InboxStateResult {
-  const parsed = parseEntryList(content, "personal/inbox");
+  const parsed = readEntryList(content, "personal/inbox");
   if (!parsed.success) throw new Error(parsed.error);
   const queued = (entry: (typeof parsed.data.entries)[number]): boolean => entry.fields.Id !== undefined && queuedIds.has(entry.fields.Id);
   const routableCount = parsed.data.entries.filter(entry => entry.fields.Hold !== "true" && !queued(entry)).length;
   const executeBoundCount = parsed.data.entries.filter(queued).length;
   const actions = [...(routableCount > 0 ? [{ text: "arc-session --housekeep" }] : []),
-    ...((survivors?.length ?? 0) > 0 ? [{ text: "arc inbox personal" }] : [])];
+    ...parsed.data.malformed.map(entry => ({ text: `Repair the personal inbox: ${describeMalformedEntry(entry)}: ${entry.reason}` })),
+    ...((survivors?.length ?? 0) > 0 || parsed.data.malformed.length > 0 ? [{ text: "arc inbox personal" }] : [])];
   return { routableCount, executeBoundCount, housekeepNeeded: routableCount > 0,
     ...(survivors === undefined ? {} : { survivors: [...survivors] }), ...(actions.length > 0 ? { actions } : {}) };
 }

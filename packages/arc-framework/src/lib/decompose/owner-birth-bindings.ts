@@ -1,4 +1,4 @@
-/** Prepare one selected stored map without deriving identity from mutable names. */
+/** prepare one selected stored map without deriving identity from mutable names */
 import type { Store, HistoryEntry } from "../store/contract.js";
 import type { Mutation } from "../store/write.js";
 import { recordReferences, OwnerIdentitySchema, type RecordReference } from "../store/identity.js";
@@ -9,19 +9,19 @@ import { SlugSchema } from "../kernel/index.js";
 import { acquireDecomposeMapHistory, deriveDecomposeBirthKey, resolveDecomposeOwnerBirth, unavailableDecomposeBirth } from "./owner-birth-history.js";
 import { decomposeStoreRefusal } from "./refusal.js";
 
-/** All cohort names still used by the selected placement, including a reused parent. */
+/** all cohort names still used by the selected placement, including a reused parent */
 export function decomposeSelectedCohortNames(map: CutMap): ReadonlySet<string> {
   return new Set(decomposeSelectedCohortPaths(map).flatMap(path => path.split("/").slice(-1)));
 }
 
-/** Full placement paths keep current eligibility independent of immutable birth names. */
+/** full placement paths keep current eligibility independent of immutable birth names */
 export function decomposeSelectedCohortPaths(map: CutMap): readonly string[] {
   const placement = map.authoring.placement;
   const path = placement.kind === "direct-member" ? null : placement.kind === "at-cap" ? placement.parent : placement.cohort;
   return path?.split("/").map((_, index, parts) => parts.slice(0, index + 1).join("/")) ?? [];
 }
 
-/** Preserve retained keys and derive only fresh primary bindings from the acquired prior history. */
+/** preserve retained keys and derive only fresh primary bindings from the acquired prior history */
 export async function prepareDecomposeStoredMap(store: Pick<Store, "history" | "read">, reference: RecordReference,
   map: CutMap, writes: readonly Mutation[], prior?: StoredCutMap): Promise<DecomposeResult<StoredCutMap>> {
   const history = await acquireDecomposeMapHistory(store, reference, true);

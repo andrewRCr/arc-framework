@@ -1,4 +1,4 @@
-/** Safety-gated ordinary-v3 Errand abandonment after local occupancy is gone. */
+/** safety-gated ordinary-v3 Errand abandonment after local occupancy is gone */
 
 import { caughtErrorMessage as message } from "../errors.js";
 import type { ChangeRequestLifecycleEvidence } from "./change-request-lifecycle.js";
@@ -46,7 +46,7 @@ export interface AbandonOrdinaryErrandOptions {
   dependencies: AbandonOrdinaryErrandDependencies;
 }
 
-/** Abandon one exact identity generation without interpreting absence as permission. */
+/** abandon one exact identity generation without interpreting absence as permission */
 export async function abandonOrdinaryErrand(
   options: AbandonOrdinaryErrandOptions,
 ): Promise<TerminalOperationOutcome> {

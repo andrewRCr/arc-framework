@@ -1,7 +1,7 @@
-/** Human output for labelled open conflict records in their preserved merge shapes. */
+/** human output for labelled open conflict records in their preserved merge shapes */
 import { ConflictRecordSchema, type ConflictRecord } from "../store/conflict.js";
 import type { StatusConflictRecord } from "./store-conflicts.js";
-/** Render tokens, subjects and preserved merge evidence without mutating records. */
+/** render tokens, subjects and preserved merge evidence without mutating records */
 export function renderStoreConflicts(records: readonly StatusConflictRecord[]): string {
   return records.length === 0 ? "No open store conflicts." : records.map(renderConflict).join("\n\n");
 }

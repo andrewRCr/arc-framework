@@ -11,7 +11,7 @@ import { NormalizedReviewFindingsSchema } from "../../../../../scripts/review-ga
 import { IncrementalReviewScopeSchema } from "../../../../../scripts/review-gate/core/incremental-review-scope.js";
 
 import { LocalOutcomeBindingSchema } from "./local.js";
-import { FrontlineOutcomeBindingSchema } from "./frontline.js";
+import { StoredFrontlineOutcomeBindingSchema } from "../stored-frontline.js";
 import { validateReviewOutcome } from "./validation.js";
 
 const hostedShape = LaneAttemptSchema.shape.hosted.unwrap().shape;
@@ -48,7 +48,7 @@ const ReviewOutcomeObjectSchema = z.strictObject({
   admittedBy: z.string().min(1).optional(),
   endedAt: z.iso.datetime({ offset: true }),
   hosted: HostedOutcomeBindingSchema.optional(),
-  frontline: FrontlineOutcomeBindingSchema.optional(),
+  frontline: StoredFrontlineOutcomeBindingSchema.optional(),
   local: LocalOutcomeBindingSchema.optional(),
 });
 export type ReviewOutcome = z.infer<typeof ReviewOutcomeObjectSchema>;

@@ -1,7 +1,7 @@
 /**
- * Task-list cursor projection.
+ * task-list cursor projection.
  *
- * Reads ARC task-list markdown and derives the durable execution cursor used
+ * reads ARC task-list markdown and derives the durable execution cursor used
  * for strategic partial reads: the parent task section plus the first open
  * executable checkbox in that section.
  *
@@ -39,67 +39,67 @@ const TASK_CURSOR_ITEM_SHAPE = {
   lineHint: POSITIVE_SAFE_INTEGER_SCHEMA,
 };
 
-/** Strict runtime authority for a task-list cursor anchor. */
+/** strict runtime authority for a task-list cursor anchor */
 export const TaskCursorItemSchema = z.strictObject(TASK_CURSOR_ITEM_SHAPE);
 
-/** Unknown-stripping persisted-reader variant for a cursor anchor. */
+/** unknown-stripping persisted-reader variant for a cursor anchor */
 export const TaskCursorItemReaderSchema = z.object(TASK_CURSOR_ITEM_SHAPE);
 
-/** A task-list cursor anchor with a 1-based line hint. */
+/** a task-list cursor anchor with a 1-based line hint */
 export type TaskCursorItem = z.infer<typeof TaskCursorItemSchema>;
 
-/** Durable cursor derived from task-list checkboxes. */
+/** durable cursor derived from task-list checkboxes */
 export const TaskListCursorSchema = z.strictObject({
   section: TaskCursorItemSchema,
   leaf: TaskCursorItemSchema,
 });
 
-/** Recursively unknown-stripping persisted-reader variant for a cursor. */
+/** recursively unknown-stripping persisted-reader variant for a cursor */
 export const TaskListCursorReaderSchema = z.object({
   section: TaskCursorItemReaderSchema,
   leaf: TaskCursorItemReaderSchema,
 });
 
-/** Durable cursor derived from task-list checkboxes. */
+/** durable cursor derived from task-list checkboxes */
 export type TaskListCursor = z.infer<typeof TaskListCursorSchema>;
 
-/** Failure details when task-list markdown looks like a task marker but is invalid. */
+/** failure details when task-list markdown looks like a task marker but is invalid */
 export const TaskListCursorMalformedSchema = z.strictObject({
   line: POSITIVE_SAFE_INTEGER_SCHEMA,
   message: NON_EMPTY_TEXT_SCHEMA,
 });
 
-/** Failure details when task-list markdown looks like a task marker but is invalid. */
+/** failure details when task-list markdown looks like a task marker but is invalid */
 export type TaskListCursorMalformed = z.infer<typeof TaskListCursorMalformedSchema>;
 
-/** Successful cursor-result branch. */
+/** successful cursor-result branch */
 export const TaskListCursorFoundSchema = z.strictObject({
   status: z.literal("found"),
   cursor: TaskListCursorSchema,
 });
 
-/** No-open-task cursor-result branch. */
+/** no-open-task cursor-result branch */
 export const TaskListCursorNoOpenTaskSchema = z.strictObject({
   status: z.literal("no-open-task"),
 });
 
-/** Malformed cursor-result branch. */
+/** malformed cursor-result branch */
 export const TaskListCursorMalformedResultSchema = z.strictObject({
   status: z.literal("malformed"),
   error: TaskListCursorMalformedSchema,
 });
 
-/** Strict runtime authority for the complete cursor result. */
+/** strict runtime authority for the complete cursor result */
 export const TaskListCursorResultSchema = z.discriminatedUnion("status", [
   TaskListCursorFoundSchema,
   TaskListCursorNoOpenTaskSchema,
   TaskListCursorMalformedResultSchema,
 ]);
 
-/** Result of resolving the current task-list cursor. */
+/** result of resolving the current task-list cursor */
 export type TaskListCursorResult = z.infer<typeof TaskListCursorResultSchema>;
 
-/** Phase/task/overall counts derived alongside the durable cursor. */
+/** phase/task/overall counts derived alongside the durable cursor */
 export interface TaskListTallies {
   phase: { current: number; total: number };
   taskId: string;
@@ -107,29 +107,29 @@ export interface TaskListTallies {
   overall: { done: number; total: number };
 }
 
-/** Cursor plus the phase-aware counts used by `arc view tasks`. */
+/** cursor plus the phase-aware counts used by `arc view tasks` */
 export type TaskListAnalysisResult =
   | { status: "found"; cursor: TaskListCursor; tallies: TaskListTallies; phaseHeadingLine?: number }
   | { status: "no-open-task"; tallies?: TaskListTallies }
   | { status: "malformed"; error: TaskListCursorMalformed };
 
-/** Result of resolving the terminal completed task. */
+/** result of resolving the terminal completed task */
 export type TaskListLastCompletedResult =
   | { status: "found"; item: TaskCursorItem }
   | { status: "none" }
   | { status: "malformed"; error: TaskListCursorMalformed };
 
-/** Current parent-task block extraction result. */
+/** current parent-task block extraction result */
 export type CurrentTaskRegionResult =
   | { status: "found"; content: string }
   | { status: "no-open-task" }
   | { status: "malformed"; error: TaskListCursorMalformed };
 
 /**
- * Resolve the current execution cursor from a task list.
+ * resolve the current execution cursor from a task list
  *
- * @param content - Raw task-list markdown
- * @returns The first open task cursor, no-open-task, or a malformed marker
+ * @param content - raw task-list markdown
+ * @returns the first open task cursor, no-open-task, or a malformed marker
  */
 export function resolveTaskListCursor(content: string): TaskListCursorResult {
   const analysis = analyzeTaskList(content);
@@ -138,7 +138,7 @@ export function resolveTaskListCursor(content: string): TaskListCursorResult {
   return { status: "found", cursor: analysis.cursor };
 }
 
-/** Parse task-list structure once and derive the cursor plus its display tallies. */
+/** parse task-list structure once and derive the cursor plus its display tallies */
 export function analyzeTaskList(content: string): TaskListAnalysisResult {
   const scan = scanTaskListStructure(content);
   if (scan.status === "malformed") return scan;
@@ -243,14 +243,14 @@ function analyzeTaskListEvents(events: readonly TaskListStructureEvent[]): TaskL
 }
 
 /**
- * Resolve the terminal completed task — the last `[x]` marker in document order.
+ * resolve the terminal completed task — the last `[x]` marker in document order.
  *
- * Document order makes the answer the deepest completed leaf on its own: a completed parent's
- * subtasks follow it, so the last marker seen is a subtask wherever one exists. A `[~]` marker is
+ * document order makes the answer the deepest completed leaf on its own: a completed parent's
+ * subtasks follow it, so the last marker seen is a subtask wherever one exists. a `[~]` marker is
  * a deliberate deferral rather than completed work and never answers.
  *
- * @param content - Raw task-list markdown
- * @returns The final completed item, `none` when nothing is complete, or a malformed marker
+ * @param content - raw task-list markdown
+ * @returns the final completed item, `none` when nothing is complete, or a malformed marker
  */
 export function resolveLastCompletedTask(content: string): TaskListLastCompletedResult {
   const scan = scanTaskListStructure(content);
@@ -262,7 +262,7 @@ export function resolveLastCompletedTask(content: string): TaskListLastCompleted
   return last === null ? { status: "none" } : { status: "found", item: last };
 }
 
-/** Extract the current parent-task block using the analyzed section line hint. */
+/** extract the current parent-task block using the analyzed section line hint */
 export function extractCurrentTaskRegion(content: string): CurrentTaskRegionResult {
   const scan = scanTaskListStructure(content);
   if (scan.status === "malformed") return scan;

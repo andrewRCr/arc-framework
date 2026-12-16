@@ -1,4 +1,4 @@
-/** Terminal lineage projection from a stored cut and current admitted record identities. */
+/** terminal lineage projection from a stored cut and current admitted record identities */
 import type { DecomposeContext } from "./context.js";
 import type { DecomposeTerminalRecords } from "./acquire-terminal.js";
 import type { DecomposeResult, DecomposeRefusal } from "./refusal.js";
@@ -16,10 +16,10 @@ import { SlugSchema } from "../kernel/index.js";
 import type { Store } from "../store/contract.js";
 import type { CutMapMachine } from "./cut-map-machine.js";
 
-/** A create-only lineage write and the provider observations that establish its current references. */
+/** a create-only lineage write and the provider observations that establish its current references */
 export interface DecomposeLineagePlan { lineage: LineageRecord; write: Extract<Mutation, { action: "put" }>; observations: readonly StoreRecord[] }
 
-/** Project an admitted retirement into generation-bearing terminal lineage. */
+/** project an admitted retirement into generation-bearing terminal lineage */
 export async function prepareDecomposeLineage(ctx: DecomposeContext, input: DecomposeTerminalRecords): Promise<DecomposeResult<DecomposeLineagePlan>> {
   const placement = checkDecomposeMemberPlacement(input);
   if (placement !== undefined) return placement;

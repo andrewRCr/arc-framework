@@ -184,17 +184,8 @@ function registryIdListField<const Key extends string, Schema extends z.ZodType<
   } satisfies ArcConfigFieldDescriptor<Key>;
 }
 
-const REGISTRY_ID_SOURCE = "[a-z][a-z0-9]*(?:-[a-z0-9]+)*";
 const STANDARD_SOURCE_ID_SOURCE = "(?:coderabbit-pr|codex-pr|delegated-agent)";
-const FRONTLINE_SOURCE_ID_SOURCE =
-  `(?!(?:${STANDARD_SOURCE_ID_SOURCE})(?=\\s*(?:,|\\]|$)))${REGISTRY_ID_SOURCE}`;
-const FRONTLINE_SOURCE_SEGMENT = `\\s*(?:${FRONTLINE_SOURCE_ID_SOURCE})?\\s*`;
 const STANDARD_SOURCE_SEGMENT = `\\s*(?:${STANDARD_SOURCE_ID_SOURCE})?\\s*`;
-const FrontlineSourceListSchema = z.string().regex(new RegExp(
-  `^(?:${FRONTLINE_SOURCE_SEGMENT}(?:,${FRONTLINE_SOURCE_SEGMENT})*`
-    + `|\\[${FRONTLINE_SOURCE_SEGMENT}(?:,${FRONTLINE_SOURCE_SEGMENT})*\\])$`,
-  "u",
-));
 const StandardSourceListSchema = z.string().regex(new RegExp(
   `^\\[${STANDARD_SOURCE_SEGMENT}(?:,${STANDARD_SOURCE_SEGMENT})*\\]$`,
   "u",
@@ -277,9 +268,7 @@ export const ARC_CONFIG_FIELDS = [
     ["github", "gitlab", "bitbucket", "azure-devops"],
     "github",
   ),
-  registryIdListField("review.frontline_sources", FrontlineSourceListSchema, "[]", "default"),
   registryIdListField("review.standard_sources", StandardSourceListSchema, "[]", "invalid"),
-  positiveSafeIntegerField("review.frontline_max_passes", "2", 1),
   positiveSafeIntegerField("review.standard_max_passes", "2", 1),
   positiveSafeIntegerField("review.hosted_await_timeout_seconds", "120", 1, 30 * 60),
   positiveSafeIntegerField("review.hosted_await_initial_poll_interval_seconds", "15", 1, 60),

@@ -1,4 +1,4 @@
-/** Narrow operation contracts and shared diagnostics for repository Markdown tooling. */
+/** narrow operation contracts and shared diagnostics for repository Markdown tooling */
 
 import { Buffer } from "node:buffer";
 
@@ -7,19 +7,19 @@ import { ArcError, validateManagedPath, type ManagedPath } from "../kernel/index
 import type { Classification } from "../types.js";
 import type { MarkdownPathIdentity } from "./authority.js";
 
-/** Explicit worktree formatter input. */
+/** explicit worktree formatter input */
 export interface ExplicitMarkdownFormatInput {
   readonly operation: "format-explicit";
   readonly paths: readonly ManagedPath[];
 }
 
-/** Complete selected-scope worktree lint input. */
+/** complete selected-scope worktree lint input */
 export interface WorktreeMarkdownLintInput {
   readonly operation: "lint-worktree";
   readonly paths: readonly ManagedPath[];
 }
 
-/** Complete selected-scope staged snapshot lint input. */
+/** complete selected-scope staged snapshot lint input */
 export interface StagedMarkdownLintInput {
   readonly operation: "lint-index";
   readonly paths: readonly ManagedPath[];
@@ -32,12 +32,12 @@ export type MarkdownOperationInput =
 
 export type MarkdownOperation = MarkdownOperationInput["operation"];
 
-/** The action or exact command that can resolve a finding. */
+/** the action or exact command that can resolve a finding */
 export type MarkdownRemedy =
   | { readonly command: string; readonly text?: never }
   | { readonly text: string; readonly command?: never };
 
-/** Shared file-specific diagnostic record retained by every operation result. */
+/** shared file-specific diagnostic record retained by every operation result */
 export interface MarkdownDiagnostic {
   readonly operation: MarkdownOperation;
   readonly path: ManagedPath;
@@ -46,7 +46,7 @@ export interface MarkdownDiagnostic {
   readonly remedy?: MarkdownRemedy;
 }
 
-/** Inputs for a stable Markdown diagnostic. */
+/** inputs for a stable Markdown diagnostic */
 export interface CreateMarkdownDiagnosticOptions {
   readonly operation: MarkdownOperation;
   readonly path: string;
@@ -56,7 +56,7 @@ export interface CreateMarkdownDiagnosticOptions {
   readonly formatter?: "tables" | "prose";
 }
 
-/** Inputs for adapting an operation loader failure to the shared CLI boundary. */
+/** inputs for adapting an operation loader failure to the shared CLI boundary */
 export interface AdaptMarkdownOperationErrorOptions {
   readonly operation: MarkdownOperation;
   readonly path: string;
@@ -64,13 +64,13 @@ export interface AdaptMarkdownOperationErrorOptions {
   readonly diagnostic?: MarkdownDiagnostic;
 }
 
-/** Byte range changed by an explicit formatter. */
+/** byte range changed by an explicit formatter */
 export interface MarkdownChangedRange {
   readonly start: number;
   readonly end: number;
 }
 
-/** Per-file formatter outcome before aggregation. */
+/** per-file formatter outcome before aggregation */
 export interface ExplicitMarkdownFormatFileInput {
   readonly identity: MarkdownPathIdentity;
   readonly status: "unchanged" | "changed" | "refused";
@@ -78,7 +78,7 @@ export interface ExplicitMarkdownFormatFileInput {
   readonly write: "unchanged" | "written" | "not-written";
 }
 
-/** Explicit formatter result; changed ranges and partial writes stay formatter-only. */
+/** explicit formatter result; changed ranges and partial writes stay formatter-only */
 export interface ExplicitMarkdownFormatResult {
   readonly operation: "format-explicit";
   readonly writeStatus: "none" | "complete" | "partial";
@@ -86,19 +86,19 @@ export interface ExplicitMarkdownFormatResult {
   readonly diagnostics: readonly MarkdownDiagnostic[];
 }
 
-/** Per-file worktree lint outcome. */
+/** per-file worktree lint outcome */
 export interface WorktreeMarkdownLintFileInput {
   readonly identity: MarkdownPathIdentity;
   readonly status: "clean" | "invalid" | "unreadable";
 }
 
-/** Per-file staged-snapshot lint outcome. */
+/** per-file staged-snapshot lint outcome */
 export interface StagedMarkdownLintFileInput {
   readonly identity: MarkdownPathIdentity;
   readonly status: "clean" | "invalid" | "unreadable";
 }
 
-/** Worktree lint result with no write or changed-range variants. */
+/** worktree lint result with no write or changed-range variants */
 export interface WorktreeMarkdownLintResult {
   readonly operation: "lint-worktree";
   readonly verdict: "pass" | "fail";
@@ -106,7 +106,7 @@ export interface WorktreeMarkdownLintResult {
   readonly diagnostics: readonly MarkdownDiagnostic[];
 }
 
-/** Staged-snapshot lint result with no worktree-write variants. */
+/** staged-snapshot lint result with no worktree-write variants */
 export interface StagedMarkdownLintResult {
   readonly operation: "lint-index";
   readonly verdict: "pass" | "fail";
@@ -114,7 +114,7 @@ export interface StagedMarkdownLintResult {
   readonly diagnostics: readonly MarkdownDiagnostic[];
 }
 
-/** Validate one canonical repository-relative Markdown path. */
+/** validate one canonical repository-relative Markdown path */
 export function validateMarkdownPath(path: string): ManagedPath {
   let managed: ManagedPath;
   try {
@@ -128,7 +128,7 @@ export function validateMarkdownPath(path: string): ManagedPath {
   return managed;
 }
 
-/** Build one discriminated operation input without widening its result type. */
+/** build one discriminated operation input without widening its result type */
 export function createMarkdownOperationInput(
   operation: "format-explicit",
   paths: readonly string[],
@@ -156,12 +156,12 @@ function frameworkProjectionCommand(path: ManagedPath): string {
   return `npm run render:framework -- ${shellQuote(path)}`;
 }
 
-/** Whether an installed copy can be created by Framework Markdown projection. */
+/** whether an installed copy can be created by Framework Markdown projection */
 export function isFrameworkMarkdownCopy(classification: Classification, output: ManagedPath): boolean {
   return classification === "Framework" && output.endsWith(".md");
 }
 
-/** Report a missing installed copy with the remedy for its class and file type. */
+/** report a missing installed copy with the remedy for its class and file type */
 export function createMissingMarkdownCopyError(
   source: ManagedPath, output: ManagedPath, classification: Classification,
 ): UserFacingError {
@@ -176,9 +176,9 @@ export function createMissingMarkdownCopyError(
 }
 
 /**
- * Build the refusal for a mapped copy path holding something other than a readable file.
+ * build the refusal for a mapped copy path holding something other than a readable file
  *
- * @param blocker - `not-file` when the path holds a directory or link, otherwise the error code examining it raised.
+ * @param blocker - `not-file` when the path holds a directory or link, otherwise the error code examining it raised
  */
 export function createBlockedMarkdownCopyError(
   output: ManagedPath, classification: Classification, blocker: string,
@@ -218,7 +218,7 @@ function diagnosticRemedy(options: CreateMarkdownDiagnosticOptions, path: Manage
   }
 }
 
-/** Create one path-preserving diagnostic with centrally owned remediation. */
+/** create one path-preserving diagnostic with centrally owned remediation */
 export function createMarkdownDiagnostic(options: CreateMarkdownDiagnosticOptions): MarkdownDiagnostic {
   const path = validateMarkdownPath(options.path);
   const remedy = diagnosticRemedy(options, path);
@@ -231,7 +231,7 @@ export function createMarkdownDiagnostic(options: CreateMarkdownDiagnosticOption
   };
 }
 
-/** Create the shared refusal/reroute diagnostic for an authority-owned path. */
+/** create the shared refusal/reroute diagnostic for an authority-owned path */
 export function createMarkdownRouteDiagnostic(
   operation: MarkdownOperation,
   identity: MarkdownPathIdentity,
@@ -277,7 +277,7 @@ export function createMarkdownRouteDiagnostic(
   }
 }
 
-/** Stable path/code/message ordering for multi-file diagnostic aggregation. */
+/** stable path/code/message ordering for multi-file diagnostic aggregation */
 export function aggregateMarkdownDiagnostics(
   diagnostics: readonly MarkdownDiagnostic[],
 ): readonly MarkdownDiagnostic[] {
@@ -287,7 +287,7 @@ export function aggregateMarkdownDiagnostics(
     || Buffer.compare(Buffer.from(left.message), Buffer.from(right.message)));
 }
 
-/** Aggregate explicit formatter files while retaining every per-path outcome. */
+/** aggregate explicit formatter files while retaining every per-path outcome */
 export function completeExplicitMarkdownFormat(
   files: readonly ExplicitMarkdownFormatFileInput[],
   diagnostics: readonly MarkdownDiagnostic[],
@@ -302,7 +302,7 @@ export function completeExplicitMarkdownFormat(
   };
 }
 
-/** Aggregate complete selected-scope worktree lint outcomes. */
+/** aggregate complete selected-scope worktree lint outcomes */
 export function completeWorktreeMarkdownLint(
   files: readonly WorktreeMarkdownLintFileInput[],
   diagnostics: readonly MarkdownDiagnostic[],
@@ -315,7 +315,7 @@ export function completeWorktreeMarkdownLint(
   };
 }
 
-/** Aggregate complete selected-scope staged lint outcomes. */
+/** aggregate complete selected-scope staged lint outcomes */
 export function completeStagedMarkdownLint(
   files: readonly StagedMarkdownLintFileInput[],
   diagnostics: readonly MarkdownDiagnostic[],
@@ -328,7 +328,7 @@ export function completeStagedMarkdownLint(
   };
 }
 
-/** Preserve operation and remedy context while adapting failures to {@link UserFacingError}. */
+/** preserve operation and remedy context while adapting failures to {@link UserFacingError} */
 export function adaptMarkdownOperationError(
   options: AdaptMarkdownOperationErrorOptions,
 ): UserFacingError {

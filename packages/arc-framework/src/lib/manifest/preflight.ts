@@ -1,7 +1,7 @@
 /**
- * The refusals a command that applies a change plan runs before its first write.
+ * the refusals a command that applies a change plan runs before its first write.
  *
- * `arc update` and `arc init --reconfigure` both apply a change plan over an installed project. Before either writes,
+ * `arc update` and `arc init --reconfigure` both apply a change plan over an installed project. before either writes,
  * it refuses over a symbolic link on any path it would write, over uncommitted changes to the files it would write, and
  * over files already at the paths it would add.
  *
@@ -19,29 +19,29 @@ import { PRISTINE_FILENAME } from "../constants.js";
 import type { GitExec } from "../git/index.js";
 import type { ReadFileFn } from "../template/index.js";
 
-/** What a plan's pre-write refusals read. */
+/** what a plan's pre-write refusals read */
 export interface PlanWriteCheck {
-  /** The change plan the command will apply */
+  /** the change plan the command will apply */
   plan: FileChangePlan;
-  /** The repository directory the command runs in */
+  /** the repository directory the command runs in */
   cwd: string;
-  /** Absolute path to the `.arc/` directory */
+  /** absolute path to the `.arc/` directory */
   arcDir: string;
-  /** Absolute path to the manifest, which the command rewrites beside the plan */
+  /** absolute path to the manifest, which the command rewrites beside the plan */
   manifestPath: string;
-  /** Template rendering context for the plan's additions */
+  /** template rendering context for the plan's additions */
   renderCtx: RenderContext;
   exec: GitExec;
   readFile: ReadFileFn;
-  /** The command applying the plan, named in each refusal */
+  /** the command applying the plan, named in each refusal */
   command: "update" | "reconfigure";
 }
 
 /**
- * Refuse a plan whose writes would follow a symbolic link or land on uncommitted changes, or whose additions would
- * replace a file already there.
+ * refuse a plan whose writes would follow a symbolic link or land on uncommitted changes, or whose additions would
+ * replace a file already there
  *
- * @param check - The plan and what the refusals read
+ * @param check - the plan and what the refusals read
  * @throws UserFacingError with code `manifest.install-path-symlinked` when a path the plan or its state files write, or
  *   a directory above one, is a symbolic link; `manifest.uncommitted-changes` when a file the plan writes, or the
  *   manifest, has uncommitted changes; or `manifest.install-paths-occupied` when an addition's path already holds other

@@ -1,9 +1,9 @@
-/** Resolve a conflict address without hiding same-name generations or incomplete evidence. */
+/** resolve a conflict address without hiding same-name generations or incomplete evidence */
 import type { Store } from "../store/contract.js";
 import { readStoreConflictFamily, type ConflictKind, type StoreConflictsView } from "./store-conflicts.js";
 import { parseConflictToken } from "./conflict-token.js";
 import type { StatusViewResult } from "./store-view-result.js";
-/** Read every in-scope holder matching the address's human coordinates. */
+/** read every in-scope holder matching the address's human coordinates */
 export async function readStoreConflictToken(options: { store: Store; identity: string | null; token: string }): Promise<StatusViewResult<StoreConflictsView>> {
   const reference = parseConflictToken(options.token);
   if (reference === null) return unknownToken(options.token);

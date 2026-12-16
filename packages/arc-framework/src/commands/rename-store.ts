@@ -11,7 +11,7 @@ import { readWorktreeMarkerGeneration, restoreWorktreeMarkerGeneration, type Wor
 import { resolvePrimaryWorktreePath } from "../lib/git/worktree-roster.js";
 import { reconcileWorkUnitWorktree, nodeReconcileWorkUnitWorktreeFs, resolveRenameWorktreeMove, type ReconcileWorkUnitWorktreeResult } from "../lib/work-unit/mutators/reconcile-work-unit-worktree.js";
 import type { WorktreeRenameMovePending } from "../lib/git/worktree-marker.js";
-import { GitProcessError } from "../lib/git/process-error.js";
+import { readCheckoutBranch } from "../lib/work-unit/rename-move-checkout.js";
 import { digestBytes } from "../lib/kernel/index.js";
 import type { GitExec } from "../lib/git/exec.js";
 import { quoteShellArgument } from "../lib/release/commit-message-retry.js";
@@ -42,8 +42,9 @@ export async function settleStoreRenameMove(command: RenameCheckoutCommand, name
     const checkout = await createNodeRenameWorktreeTransactionDriver({ exec }).rename({
       sourceCheckoutPath: command.cwd, targetCheckoutPath: command.cwd, sourceSlug: pending.oldSlug,
       targetSlug: pending.newSlug, expectedHead: head, expectedMarkerGeneration: expectedGeneration, renameMovePending: null,
+      settlesMove: true,
     });
-    if (checkout.kind === "refused") return settlementRefused(checkout.reason);
+    if (checkout.kind === "refused") return settlementRefused(checkout.condition ?? checkout.reason);
     if (checkout.kind === "unmanaged") return settlementRefused("the checkout no longer has an ownership marker");
     return { status: "renamed", shape: "spawned", recordBatch: "existing", pendingIntegration: false,
       advisories: [], report: emptyRenameReport(), checkout };
@@ -62,24 +63,29 @@ function settlementRefused(condition: string): Extract<RunRenameResult, { status
  * @param command - Resolved repository, identity, and production I/O.
  * @returns Before-batch checkout adapter.
  */
-export function storeRenameAdapters(command: RenameCheckoutCommand): Pick<StoreRenameContext, "renameCheckout" | "settleCheckoutMove"> {
+export function storeRenameAdapters(command: RenameCheckoutCommand):
+  Pick<StoreRenameContext, "renameCheckout" | "readCheckoutMove"> {
   const store = command.store ?? createStore(createDefaultStorePorts({ checkoutRoot: command.cwd, exec: command.io.exec }));
   const projectionRemovalSlots = createProjectionRemovalSlots({ store, identity: command.identity });
   return {
     renameCheckout: (request, onPrepared) => renameCheckout({ ...command, store }, projectionRemovalSlots, request, onPrepared),
-    settleCheckoutMove: async (request) => {
-      const landed = await landedMove(request);
-      return landed === null ? null : renameCheckout({ ...command, store }, projectionRemovalSlots, request, undefined, landed);
+    readCheckoutMove: async (request) => {
+      const move = await recordedMove(request);
+      if (move === null) return null;
+      if (!move.landed) return { landed: false, to: move.pending.to };
+      return { landed: true,
+        settle: (onPrepared) => renameCheckout({ ...command, store }, projectionRemovalSlots, request, onPrepared, move.generation) };
     },
   };
 }
-/** A deferred move of this rename has landed once its checkout is registered at the recorded destination. */
-async function landedMove(request: StoreRenameCheckoutRequest): Promise<PresentMarkerGeneration | null> {
+/** this rename's deferred move, which has landed once its checkout is registered at the recorded destination */
+async function recordedMove(request: StoreRenameCheckoutRequest):
+  Promise<{ generation: PresentMarkerGeneration; pending: WorktreeRenameMovePending; landed: boolean } | null> {
   const generation = await readWorktreeMarkerGeneration(request.checkoutPath);
   if (generation.kind !== "present") return null;
   const pending = generation.marker.renameMovePending;
-  return pending !== undefined && pending.newSlug === request.targetSlug && resolve(pending.to) === resolve(request.checkoutPath)
-    ? generation : null;
+  if (pending === undefined || pending.newSlug !== request.targetSlug) return null;
+  return { generation, pending, landed: resolve(pending.to) === resolve(request.checkoutPath) };
 }
 async function renameCheckout(command: RenameCheckoutCommand, projectionRemovalSlots: ProjectionRemovalSlots, request: StoreRenameCheckoutRequest,
   onPrepared?: (receipt: StoreRenameCheckoutReceipt) => void, landed?: PresentMarkerGeneration): Promise<StoreRenameCheckoutReceipt> {
@@ -104,7 +110,7 @@ async function renameCheckout(command: RenameCheckoutCommand, projectionRemovalS
   const driver = createNodeRenameWorktreeTransactionDriver({ exec: git });
   const outcome = await driver.rename({ sourceCheckoutPath: request.checkoutPath, targetCheckoutPath: targetPath,
     sourceSlug: request.sourceSlug, targetSlug: request.targetSlug, expectedHead: head, expectedMarkerGeneration: digestBytes(original.bytes),
-    renameMovePending: pending, ...(move === undefined ? {} : { move }) });
+    renameMovePending: pending, ...(landed === undefined ? {} : { settlesMove: true }), ...(move === undefined ? {} : { move }) });
   requireRenamedCheckout(outcome, landed !== undefined);
   if (pending !== null) worktree = deferredMoveNotice(pending, original.marker.createdFor, outcome.markerGeneration);
   const receipt: StoreRenameCheckoutReceipt = { report: { checkout: outcome, ...(worktree === undefined ? {} : { worktree }) },
@@ -131,7 +137,7 @@ async function renameCheckout(command: RenameCheckoutCommand, projectionRemovalS
 function requireRenamedCheckout(outcome: RenameWorktreeTransactionOutcome, settling: boolean):
   asserts outcome is Extract<RenameWorktreeTransactionOutcome, { kind: "renamed" | "idempotent" }> {
   if (outcome.kind === "refused" || outcome.kind === "unmanaged") {
-    const reason = outcome.kind === "refused" ? outcome.reason : "ownership unavailable";
+    const reason = outcome.kind === "refused" ? outcome.condition ?? outcome.reason : "ownership unavailable";
     throw new Error(settling
       ? `Checkout move settlement refused: ${reason}. Run arc agenda session-init --json from the primary checkout to inspect the current move before retrying.`
       : `Checkout rename refused: ${reason}.`);
@@ -150,9 +156,7 @@ function deferredMoveNotice(pending: WorktreeRenameMovePending, subject: Present
   };
 }
 async function deferredMove(exec: GitExec, request: StoreRenameCheckoutRequest, head: string, to: string): Promise<WorktreeRenameMovePending> {
-  let branch: string | null;
-  try { branch = (await exec("git", ["symbolic-ref", "--quiet", "--short", "HEAD"], { cwd: request.checkoutPath })).stdout.trim(); }
-  catch (error) { if (!(error instanceof GitProcessError && error.exitCode === 1)) throw error; branch = null; }
+  const branch = await readCheckoutBranch(exec, request.checkoutPath);
   return { oldSlug: request.sourceSlug, newSlug: request.targetSlug, branch, head, from: request.checkoutPath, to };
 }
 function checkoutMove(context: Pick<ReconcileWorkUnitWorktreeContext, "exec" | "store"> & { projectionRemovalSlots: ProjectionRemovalSlots }, cwd: string, from: string, to: string, remember: (result: ReconcileWorkUnitWorktreeResult) => void): RenameWorktreeMove {

@@ -19,7 +19,7 @@ import { spineRemedy, type SpineRemedy } from "../../integration/spine-refusal.j
 import type { ChangeRequestTargetRef } from "../change-request.js";
 import { ReviewDriverAdmissionError } from "../policy/review-execution-admission.js";
 import { LocalReviewResultReaderError } from "../hosts/local/review-result-reader.js";
-import { ReviewPolicyCommandRequestSchema, ReviewResolveEnvelopeSchema, type ReviewPolicyCommandRequest,
+import { StandardReviewPolicyCommandRequestSchema, ReviewResolveEnvelopeSchema, type ReviewPolicyCommandRequest,
   type ReviewResolveEnvelope } from "../policy/review-policy-driver.js";
 
 import { ReviewPolicyContextError } from "./review-policy-context.js";
@@ -61,8 +61,8 @@ function sourceSelectionInputError(error: unknown, request: unknown): ReviewSour
     || issue.path[0] !== "invocation" || issue.path[1] !== "sourceId") return null;
   const problem: unknown = issue.params?.reviewPolicySourceSelection;
   if (problem !== "unconfigured" && problem !== "precedes-progress") return null;
-  const parsed = ReviewPolicyCommandRequestSchema.safeParse(request);
-  if (!parsed.success || parsed.data.lane !== "standard" || parsed.data.invocation?.mode !== "force") return null;
+  const parsed = StandardReviewPolicyCommandRequestSchema.safeParse(request);
+  if (!parsed.success || parsed.data.invocation === undefined) return null;
   return new ReviewSourceSelectionInputError(problem, parsed.data.invocation.sourceId, error);
 }
 
@@ -277,7 +277,7 @@ export function reviewResolveError(error: unknown, request: unknown): unknown {
   const selection = sourceSelectionInputError(error, request);
   if (selection !== null) return selection;
   if (!(error instanceof LocalReviewResultReaderError) || error.code !== "missing-producer") return error;
-  const parsed = ReviewPolicyCommandRequestSchema.safeParse(request);
+  const parsed = StandardReviewPolicyCommandRequestSchema.safeParse(request);
   const attempt = parsed.success ? parsed.data.attempts.at(-1) : undefined;
   if (attempt?.sourceId !== "coderabbit-pr" && attempt?.sourceId !== "codex-pr") return error;
   return new LocalReviewResultReaderError(

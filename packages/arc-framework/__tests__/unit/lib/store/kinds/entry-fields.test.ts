@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import { readEntryField, writeEntryFields, readRemovalTrigger, writeRemovalTrigger, entryVersion, writeRoutedFrom, targetNamedByLine } from "../../../../../src/lib/store/kinds/entry-fields.js";
 import { maskComments } from "../../../../../src/lib/store/concurrency/entries.js";
 import { parseEntryList } from "../../../../../src/lib/store/kinds/entry-list.js";
+import { ENTRY_CONFIGS } from "../../../../../src/lib/store/kinds/entry-configs.js";
+import { stampEntryIds } from "../../../../../src/lib/store/concurrency/stamp.js";
 
 describe("shared entry fields", () => {
   it("reads legacy spellings and writes a leading managed group", () => {
@@ -118,7 +120,70 @@ it("preserves first-field parsing semantics while allowing an explicit identity 
   expect(readEntryField(canonical, "Id")).toBe("11111111");
   expect(readEntryField(canonical, "WU_Target")).toBe("first");
   expect(canonical).not.toContain("22222222");
-  const legacy = '### **A**\nIdentity: _Id:_ `11111111`\n- _Id:_ `22222222`\n\nProse';
-  expect(readEntryField(writeEntryFields(legacy, {}), "Id")).toBe("11111111");
+  const prose = '### **A**\nIdentity: _Id:_ `11111111`\n- _Id:_ `22222222`\n\nProse';
+  expect(readEntryField(writeEntryFields(prose, {}), "Id")).toBe("22222222");
+  expect(writeEntryFields(prose, {})).toContain("Identity: _Id:_ `11111111`");
   expect(readEntryField(writeEntryFields(raw, { Id: "33333333" }), "Id")).toBe("33333333");
+});
+
+describe("managed fields named in prose", () => {
+  const prose = "- _Why:_ an insert quoting the `_Id:_` field mid-sentence, beside `_Created:_` and\n  `_Cites:_` on a wrapped line";
+
+  it("reads a managed field only from a line that starts with it", () => {
+    for (const field of ["Id", "Created", "Cites"]) expect(readEntryField(`### **A**\n\n${prose}\n`, field)).toBeUndefined();
+    expect(readEntryField("### **A**\n- _Created:_ `2026-01-01`\n", "Created")).toBe("2026-01-01");
+    expect(readEntryField("**A:**\n_Remove when: done._\n_Id:_ `12345678`\n\nBody.", "Id")).toBe("12345678");
+  });
+
+  it("parses and rewrites an entry whose prose names a field before its bullet", () => {
+    const raw = `### **A**\n\n${prose}\n- _Id:_ \`12345678\`\n- _Created:_ \`2026-01-01\``;
+    expect(parseEntryList(`## Inbound\n${raw}\n`, "work-item/inbound")).toMatchObject({ success: true,
+      data: { entries: [{ id: "12345678", fields: { Created: "2026-01-01" } }] } });
+    const rewritten = writeEntryFields(raw, { Created: "2026-02-01" });
+    expect(readEntryField(rewritten, "Id")).toBe("12345678");
+    expect(rewritten).toContain(prose);
+  });
+
+  it("reads a field on its own line whatever the bullet's spacing, and keeps one identity through stamping and rewriting", () => {
+    const content = "## Errand\n\n### **Entry**\n\n-  _Id:_ `12345678`\n-\t_Hold:_ `true`\n";
+    expect(parseEntryList(content, "personal/inbox")).toMatchObject({ success: true,
+      data: { entries: [{ id: "12345678", fields: { Hold: "true" } }] } });
+    expect(stampEntryIds(content, ENTRY_CONFIGS["personal/inbox"], () => 0.5)).toBe(content);
+    const rewritten = writeEntryFields(content.slice("## Errand\n\n".length), { Created: "2026-02-01" });
+    expect(rewritten.match(/_Id:_/gu)).toHaveLength(1);
+    expect(readEntryField(rewritten, "Id")).toBe("12345678");
+    expect(readEntryField(rewritten, "Hold")).toBe("true");
+  });
+
+  it("leaves a wrapped prose line that starts with a field as prose, in a heading entry and in a memory", () => {
+    const heading = "## Errand\n\n### **Current**\n\nSee the earlier entry where\n_Id:_ `aaaaaaaa` is the example.\n\n- _Id:_ `12345678`\n";
+    expect(parseEntryList(heading, "personal/inbox")).toMatchObject({ success: true, data: { entries: [{ id: "12345678" }] } });
+    const memory = "## Memories\n\n**A memory whose title wraps where\n_Id:_ `aaaaaaaa` is cited:**\n_Remove when: done._\n_Id:_ `12345678`\n\nBody.\n";
+    expect(parseEntryList(memory, "personal/working-memory")).toMatchObject({ success: true, data: { entries: [{ id: "12345678" }] } });
+    const whole = "## Errand\n\n### **Current**\n\n- _Observation:_ The older entry with\n  _Id:_ `aaaaaaaa`\n  describes the error.\n\n- _Id:_ `12345678`\n";
+    expect(parseEntryList(whole, "personal/inbox")).toMatchObject({ success: true, data: { entries: [{ id: "12345678" }] } });
+  });
+
+  it("reads a field whose value sits alone on the next indented line, and stamps no second identity", () => {
+    const content = "## Errand\n\n### **Current**\n\n- _Id:_\n  `12345678`\n- _Hold:_\n  `true`\n\nBody.\n";
+    expect(parseEntryList(content, "personal/inbox")).toMatchObject({ success: true,
+      data: { entries: [{ id: "12345678", fields: { Hold: "true" } }] } });
+    expect(stampEntryIds(content, ENTRY_CONFIGS["personal/inbox"], () => 0.5)).toBe(content);
+  });
+
+  it("keeps nested field examples out of the managed group when rewriting", () => {
+    const raw = "### **Current**\n\n- _Observation:_ Example for a different unit\n  - _WU_Target:_ `other`\n  - _Hold:_ `true`\n- _WU_Target:_ `real`\n- _Id:_ `12345678`";
+    const rewritten = writeEntryFields(raw, { Created: "2026-12-15" });
+    expect(readEntryField(rewritten, "WU_Target")).toBe("real");
+    expect(readEntryField(rewritten, "Hold")).toBeUndefined();
+    expect(rewritten).toContain("  - _WU_Target:_ `other`\n  - _Hold:_ `true`");
+  });
+
+  it("keeps a comment terminator that shares a line with a field-shaped bullet", () => {
+    const raw = "### **A**\n- _Id:_ `12345678`\n\n<!-- keep\n--> - _Hold:_ `true`\n\nImportant prose.";
+    const rewritten = writeEntryFields(raw, { Created: "2026-12-15" });
+    expect(rewritten).toContain("--> - _Hold:_ `true`");
+    const parsed = parseEntryList(`## Errand\n\n${rewritten}\n\n## Work Unit\n\n### **B**\n- _Id:_ \`87654321\`\n`, "personal/inbox");
+    expect(parsed).toMatchObject({ success: true, data: { entries: [{ id: "12345678" }, { id: "87654321" }] } });
+  });
 });

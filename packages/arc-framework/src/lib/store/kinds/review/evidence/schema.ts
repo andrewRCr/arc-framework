@@ -3,12 +3,12 @@ import { z } from "zod";
 import { validateReviewEvidenceContent } from "./validation.js";
 import { ApprovedDispositionRecordSchema, ErrandReviewBindingSchema, ErrandReviewFixResponseSchema,
   DeliveryMemberReviewFixResponseSchema } from "../../../../../scripts/review-gate/core/advisory-records.js";
-import { DispositionSetSchema, DispositionApprovalSchema } from "../../../../../scripts/review-gate/core/disposition-records.js";
+import { DispositionSetSchema, StandardDispositionSetSchema, DispositionApprovalSchema } from "../../../../../scripts/review-gate/core/disposition-records.js";
 import { ReviewCanonicalDigestSchema } from "../../../../../scripts/review-gate/core/gate-contract-v2-schema.js";
 import { LaneResponsePerformanceSchema, HostedSettlementEvidenceSchema, HostedDispositionFindingActionSchema } from
   "../../../../../scripts/review-gate/core/operation-state-schema.js";
 import { ReviewFixTagsSchema } from "../../../../../scripts/review-gate/core/review-report-inputs.js";
-import { ReviewPolicyCommandRequestSchema } from "../../../../../scripts/review-gate/policy/review-policy-driver.js";
+import { ReviewPolicyCommandRequestSchema, ReviewPolicyResultRequestSchema } from "../../../../../scripts/review-gate/policy/review-policy-driver.js";
 import { DeliveryReviewMemberVehicleSchema } from "../../../../delivery/review-vehicle.js";
 
 const CandidateBindingSchema = ApprovedDispositionRecordSchema.shape.candidate.unwrap();
@@ -39,3 +39,9 @@ const ReviewEvidenceObjectSchema = z.strictObject({
 });
 export type ReviewEvidence = z.infer<typeof ReviewEvidenceObjectSchema>;
 export const ReviewEvidenceSchema = ReviewEvidenceObjectSchema.superRefine(validateReviewEvidenceContent);
+
+/** The evidence shown by repair for a standard producer. */
+export const StandardReviewEvidenceSchema = ReviewEvidenceObjectSchema.extend({
+  dispositionSet: StandardDispositionSetSchema,
+  responsePolicyRequest: ReviewPolicyResultRequestSchema,
+}).superRefine(validateReviewEvidenceContent);

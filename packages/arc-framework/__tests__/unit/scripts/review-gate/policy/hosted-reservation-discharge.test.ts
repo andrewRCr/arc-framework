@@ -494,7 +494,6 @@ describe("retained hosted predecessor policy", () => {
     const predecessor = hostedReviewResult({
       producerId: "hosted/prior-complete", headSha: oid("a"), coverage: "complete",
     });
-    if (predecessor.kind === "frontline") throw new Error("expected standard review");
     const current = reservation("codex-pr", ["codex-pr"]);
     expect(predecessorMatchesHostedReservationPolicy(predecessor, current)).toBe(true);
     expect(predecessorMatchesHostedReservationPolicy(predecessor, {

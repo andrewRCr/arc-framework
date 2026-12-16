@@ -1,4 +1,4 @@
-/** Carry stored decisions only when fresh machine facts preserve their authority. */
+/** carry stored decisions only when fresh machine facts preserve their authority */
 import type { CutMap } from "./cut-map-schema.js";
 import type { CutMapMachine } from "./cut-map-machine.js";
 import type { DecomposeResult } from "./refusal.js";
@@ -7,7 +7,7 @@ import { createCutMapStarter } from "./cut-map-starter.js";
 import { decodeCutMap } from "./cut-map-decode.js";
 import { decomposeRebindMachineMismatch } from "./rebind-machine.js";
 
-/** Replace the complete machine half, or retain the old authoring beside fresh author slots. */
+/** replace the complete machine half, or retain the old authoring beside fresh author slots */
 export function rebindDecomposeMap(map: CutMap, machine: CutMapMachine,
   previousMaps: readonly CutMap[]): DecomposeResult<DecomposeRevisionStarterReport> {
   const starter = createCutMapStarter(machine);

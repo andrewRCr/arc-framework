@@ -6,6 +6,7 @@ import { ReviewCommandErrorEnvelopeSchema } from "../scripts/review-gate/core/re
 import { reviewFailureRequestRemedy } from "../scripts/review-gate/runtime/project-identity-remedy.js";
 import { reviewContinuationRequestError } from "../scripts/review-gate/runtime/continuation-invocation.js";
 import type { SpineRemedy } from "../scripts/integration/spine-refusal.js";
+import { FrontlineReviewWorkError } from "../lib/store/kinds/review/stored-frontline.js";
 import { reviewCommandError, type ReviewFamilyMode, type ReviewHandlerErrorPhase } from "./review-handler-errors.js";
 /**
  * Build the request-source operand schema owned by one review command.
@@ -57,6 +58,8 @@ export async function executeReviewHandler(input: {
   mode: ReviewFamilyMode;
   source: string;
   requestSchema: ZodType;
+  /** A typed request refusal may need the selected project's reference context. */
+  parseRequest?(request: unknown, root: string): Promise<unknown>;
   resultSchema: ZodType;
   /** Error envelope owning `input.mode`; the review family's own by default. */
   errorSchema?: ZodType;
@@ -86,9 +89,12 @@ export async function executeReviewHandler(input: {
   let request: unknown;
   try {
     submittedRequest = JSON.parse(await input.dependencies.readText(operand.data.input));
-    request = input.requestSchema.parse(submittedRequest);
+    request = input.parseRequest === undefined
+      ? input.requestSchema.parse(submittedRequest)
+      : await input.parseRequest(submittedRequest, root);
   } catch (error) {
-    emitReviewCommandError(input.mode, error, "request", input.dependencies, errorSchema);
+    const remedy = reviewFailureRequestRemedy(input.mode, error, submittedRequest);
+    emitReviewCommandError(input.mode, error, "request", input.dependencies, errorSchema, remedy, submittedRequest);
     return;
   }
 
@@ -96,9 +102,10 @@ export async function executeReviewHandler(input: {
   try {
     rawResult = await input.execute(request, root);
   } catch (error) {
+    if (error instanceof FrontlineReviewWorkError) await error.completeVehicle();
     const remedy = reviewFailureRequestRemedy(input.mode, error, submittedRequest)
       ?? input.remedyFor?.(error, submittedRequest);
-    emitReviewCommandError(input.mode, error, "execution", input.dependencies, errorSchema, remedy);
+    emitReviewCommandError(input.mode, error, "execution", input.dependencies, errorSchema, remedy, submittedRequest);
     return;
   }
 
@@ -117,9 +124,10 @@ function emitReviewCommandError(
   dependencies: Pick<ReviewHandlerBoundary, "write" | "setExitCode">,
   errorSchema: ZodType,
   remedy?: SpineRemedy,
+  submittedRequest?: unknown,
 ): void {
   const remedyFor = remedy === undefined ? undefined : () => remedy;
   const requestError = reviewContinuationRequestError(mode, error, phase === "request");
-  dependencies.write(`${JSON.stringify(reviewCommandError(mode, requestError, phase, errorSchema, remedyFor))}\n`);
+  dependencies.write(`${JSON.stringify(reviewCommandError(mode, requestError, phase, errorSchema, remedyFor, submittedRequest))}\n`);
   dependencies.setExitCode(1);
 }

@@ -1,4 +1,4 @@
-/** Read-only terminal previews and apply-authority admission for stored cuts. */
+/** read-only terminal previews and apply-authority admission for stored cuts */
 import type { DecomposeContext } from "./context.js";
 import type { DecomposeResult, DecomposeRefusal } from "./refusal.js";
 import type { Store } from "../store/contract.js";
@@ -17,7 +17,7 @@ import { prepareDecomposeExtraction } from "./extraction.js";
 import { finishDecomposeExtraction } from "./extraction-finish.js";
 import { readDecomposeLandedExtraction } from "./landed-extraction.js";
 
-/** Preview a stored cut, or apply a freshly matched terminal preparation. */
+/** preview a stored cut, or apply a freshly matched terminal preparation */
 export async function runStoreDecomposeFinish(ctx: DecomposeContext, origin: string,
   options: { applyAuthority?: string } = {}): Promise<DecomposeResult<DecomposeFinishReport>> {
   const store = decomposeReadCache(ctx.executor.store);

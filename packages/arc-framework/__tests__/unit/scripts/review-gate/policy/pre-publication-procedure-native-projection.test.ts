@@ -1,6 +1,5 @@
 /** Native prepublication output derives routing while keeping stored authority portable. */
 import { expect, it } from "vitest";
-import { createReviewTarget } from "../../../../../src/scripts/review-gate/core/gate-contract-v2.js";
 import { canonicalDigest } from "../../../../../src/lib/kernel/index.js";
 import { boundaryContinuation } from "../../../../fixtures/review-boundary.js";
 import { PrePublicationReviewRequestSchema, prePublicationBoundary, projectPrePublicationReview } from
@@ -18,11 +17,10 @@ const request = PrePublicationReviewRequestSchema.parse({ schemaVersion: 1, work
   selfReview: "settled", target: null,
   routingFacts: { schemaVersion: 1, changeSetState: "known", contentKind: "code-bearing", reviewRisk: "routine",
     changeDeterminacy: "atomic", ownership: "self", surfaceAuthority: "ordinary",
-    assurance: { workContext: "work-unit", workClass: "Light" }, activity: { selfReview: true, frontlineReview: true } },
-  frontline: { ...policy, lane: "frontline", frontlineActive: true, sources: ["coderabbit-cli"], invocation: { mode: "skip" } },
+    assurance: { workContext: "work-unit", workClass: "Light" }, activity: { selfReview: true } },
   standard: { ...policy, lane: "standard", sources: ["codex-pr"],
     nextPassContext: { completePasses: 0, convergence: "none", responseDue: false, incremental: null } },
-  pendingResponse: { frontline: null, standard: null }, candidate: { subjectDigest: canonicalDigest({ subject: 1 }),
+  pendingResponse: { standard: null }, candidate: { subjectDigest: canonicalDigest({ subject: 1 }),
     implementationChanged: false, convergenceVerification: "satisfied", convergenceScope: null } });
 const authority = { terminus: null, readinessBinding: canonicalDigest({ readiness: 1 }) };
 
@@ -67,25 +65,12 @@ it.each([false, true])("keeps native findings resumable with response pending %s
     completedPasses: 1, attempts: [{ sourceId: "delegated-agent", outcome: "findings", reviewOperationId: "local/findings" }],
     verifiedTerminalSignal: { reviewOperationId: "local/findings", confirmedFindingCount: 1, maxConfirmedSeverity: "major",
       materialFix: true, effectiveCoverage: "complete", coverageAdequate: true } },
-    pendingResponse: { frontline: null, standard: responsePending ? { kind: "attested-local", receiptRef: "review-source" } : null } },
+    pendingResponse: { standard: responsePending ? { kind: "attested-local", receiptRef: "review-source" } : null } },
   boundaryContinuation, authority);
   expect(envelope).toMatchObject({ schemaVersion: 2, locus: "candidate-fix-pending", policy: { state: "findings" } });
   if (responsePending) expect(envelope.nextAction).toMatchObject({ command: "arc review respond -", responseOperationId: "local/findings",
     responseSource: { kind: "attested-local", receiptRef: "review-source" } });
   expect(prePublicationBoundary(envelope)).not.toHaveProperty("policy");
-});
-
-it("relays a native frontline ceiling decision in both resolve forms", () => {
-  const decisionKey = canonicalDigest({ ceiling: true });
-  const exact = createReviewTarget({ schemaVersion: 2, semanticsVersion: "review-gate/v2", kind: "change-set",
-    repositoryId: "repo-1", baseRef: "main", diffBaseSha: "b".repeat(40), diffBaseTree: "c".repeat(40),
-    headSha: target.headSha, headTree: "d".repeat(40) });
-  const envelope = projectPrePublicationReview({ ...request, target: exact, frontline: { ...request.frontline,
-    invocation: undefined, completedPasses: 2, ceilingOverride: {
-      target, lane: "frontline", exhaustedPassCount: 2, nextPass: 3, decisionKey } } }, boundaryContinuation, authority);
-  expect(envelope.nextAction).toMatchObject({ command: "arc review frontline resolve -",
-    request: { policyJudgment: { ceilingOverride: { decisionKey } } },
-    authorizationRequest: { policyJudgment: { ceilingOverride: { decisionKey } } } });
 });
 
 it.each([null, "recorded-owner"])("stores only the resolved native terminus key for author %s", acceptedBy => {

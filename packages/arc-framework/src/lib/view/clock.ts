@@ -1,4 +1,4 @@
-/** User-scoped clock-format resolution for `arc view`. */
+/** user-scoped clock-format resolution for `arc view` */
 
 import type { GitExec } from "../git/index.js";
 import { resolveGitConfigOverride } from "../config/resolve-override.js";
@@ -13,7 +13,7 @@ export interface ResolvedViewClock {
   warnings: string[];
 }
 
-/** Resolve the personal clock override, defaulting to 24-hour output. */
+/** resolve the personal clock override, defaulting to 24-hour output */
 export async function resolveViewClock(options: {
   cwd: string;
   exec: GitExec;
@@ -31,7 +31,7 @@ export async function resolveViewClock(options: {
   return { clock: resolved.value, warnings };
 }
 
-/** Whether a string is a supported viewer clock format. */
+/** whether a string is a supported viewer clock format */
 export function isViewClock(value: string): value is ViewClock {
   return (VIEW_CLOCKS as readonly string[]).includes(value);
 }

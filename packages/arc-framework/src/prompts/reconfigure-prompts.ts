@@ -1,8 +1,8 @@
 /**
- * Interactive prompts for `arc init --reconfigure`.
+ * interactive prompts for `arc init --reconfigure`.
  *
- * Settings screen — presents current install_config values as defaults,
- * lets the user change what they want. Only structural settings (pm_mode,
+ * settings screen — presents current install_config values as defaults,
+ * lets the user change what they want. only structural settings (pm_mode,
  * team_mode, project_name) are prompted; tools go through the add-agent
  * workflow.
  *
@@ -16,14 +16,14 @@ import type { InteractionContext } from "../lib/command-input/interaction-contex
 
 import type { InstallConfig } from "../lib/types.js";
 
-/** PM mode options matching the init prompt options. */
+/** PM mode options matching the init prompt options */
 const PM_MODE_OPTIONS: { value: string; label: string }[] = [
   { value: "none", label: "ARC Core" },
   { value: "arc-in-git", label: "ARC Core + Planning Module" },
   { value: "external", label: "ARC Core + External Tracker" },
 ];
 
-/** Result from the reconfigure prompt sequence. */
+/** result from the reconfigure prompt sequence */
 export interface ReconfigurePromptResult {
   project_name: string;
   pm_mode: string;
@@ -31,15 +31,15 @@ export interface ReconfigurePromptResult {
 }
 
 /**
- * Run the interactive reconfigure prompt sequence.
+ * run the interactive reconfigure prompt sequence.
  *
- * Shows current values as defaults — the user changes only what they want.
- * Tools are excluded (handled by add-agent workflow).
+ * shows current values as defaults — the user changes only what they want.
+ * tools are excluded (handled by add-agent workflow).
  *
- * @param current - Current install config from the manifest
- * @param context - Invocation interaction and authority
- * @param supplied - Explicit values supplied by the command adapter
- * @returns Prompt results, or `null` if the user cancelled
+ * @param current - current install config from the manifest
+ * @param context - invocation interaction and authority
+ * @param supplied - explicit values supplied by the command adapter
+ * @returns prompt results, or `null` if the user cancelled
  */
 export async function runReconfigurePrompts(
   current: InstallConfig,
@@ -55,7 +55,7 @@ export async function runReconfigurePrompts(
   try {
     if (context.interaction === "allowed") p.log.message("Change the settings you want, press Enter to keep current values.");
 
-    // 1. Project name
+    // 1. project name
     const nameAnswer = await prompt(reconfigureNamePromptSite, context, {
         message: "Project name?",
         defaultValue: current.project_name,
@@ -87,7 +87,7 @@ export async function runReconfigurePrompts(
 
     const pm_mode = pmAnswer.value;
 
-    // 3. Team mode
+    // 3. team mode
     const teamAnswer = await prompt(reconfigureTeamPromptSite, context, {
         message: "Enable multi-developer coordination? (ARC Team Mode)",
         initialValue: current.team_mode ?? false,
@@ -102,7 +102,7 @@ export async function runReconfigurePrompts(
 
     const team_mode = teamAnswer.value;
 
-    // Team mode warning — only when enabling (not already enabled)
+    // team mode warning — only when enabling (not already enabled)
     if (context.interaction === "allowed" && team_mode && !(current.team_mode ?? false)) {
       p.log.warn(
         "Team mode changes affect all developers in this repository.\n" +
@@ -118,14 +118,14 @@ export async function runReconfigurePrompts(
 }
 
 /**
- * Build new InstallConfig from reconfigure prompt results and current config.
+ * build new InstallConfig from reconfigure prompt results and current config.
  *
- * Merges prompt results (structural settings) with carried-forward values
- * (tools). Handles missing team_mode in old manifests by defaulting to false.
+ * merges prompt results (structural settings) with carried-forward values
+ * (tools). handles missing team_mode in old manifests by defaulting to false.
  *
- * @param promptResult - Results from interactive or non-interactive prompts
- * @param currentConfig - Current install config from the manifest
- * @returns Complete InstallConfig for the reconfigure operation
+ * @param promptResult - results from interactive or non-interactive prompts
+ * @param currentConfig - current install config from the manifest
+ * @returns complete InstallConfig for the reconfigure operation
  */
 export function buildReconfigureConfig(
   promptResult: ReconfigurePromptResult,
@@ -134,20 +134,20 @@ export function buildReconfigureConfig(
   return {
     project_name: promptResult.project_name,
     pm_mode: promptResult.pm_mode,
-    tools: currentConfig.tools, // Carried forward — tools change via add-agent
+    tools: currentConfig.tools, // carried forward — tools change via add-agent
     team_mode: promptResult.team_mode,
   };
 }
 
 /**
- * Build ReconfigurePromptResult from CLI flags for non-interactive mode.
+ * build ReconfigurePromptResult from CLI flags for non-interactive mode.
  *
- * Uses current config values as defaults, overriding only what the user
+ * uses current config values as defaults, overriding only what the user
  * explicitly specified via flags.
  *
- * @param currentConfig - Current install config from the manifest
+ * @param currentConfig - current install config from the manifest
  * @param opts - CLI flag values (undefined = use current)
- * @returns Prompt result with current values as defaults
+ * @returns prompt result with current values as defaults
  */
 export function buildNonInteractiveReconfigurePrompts(
   currentConfig: InstallConfig,
@@ -161,10 +161,10 @@ export function buildNonInteractiveReconfigurePrompts(
 }
 
 /**
- * Check whether the prompt result matches the current config (no changes).
+ * check whether the prompt result matches the current config (no changes)
  *
- * @param result - Prompt results to compare
- * @param currentConfig - Current install config from the manifest
+ * @param result - prompt results to compare
+ * @param currentConfig - current install config from the manifest
  * @returns true if all values are identical
  */
 export function isNoChange(
@@ -178,7 +178,7 @@ export function isNoChange(
   );
 }
 
-/** Declared acquisition policy for reconfigure name selection. */
+/** declared acquisition policy for reconfigure name selection */
 export const reconfigureNamePromptSite = declarePromptSite("prompt.reconfigure.name", "text",
   { file: "prompts/reconfigure-prompts.ts", symbol: "reconfigureNamePromptSite" }, {
     acquisition: "safe-default",
@@ -195,7 +195,7 @@ export const reconfigureNamePromptSite = declarePromptSite("prompt.reconfigure.n
     subprocess: "none"
   });
 
-/** Declared acquisition policy for reconfigure pm-mode selection. */
+/** declared acquisition policy for reconfigure pm-mode selection */
 export const reconfigurePmPromptSite = declarePromptSite("prompt.reconfigure.pm-mode", "select",
   { file: "prompts/reconfigure-prompts.ts", symbol: "reconfigurePmPromptSite" }, {
     acquisition: "safe-default",
@@ -212,7 +212,7 @@ export const reconfigurePmPromptSite = declarePromptSite("prompt.reconfigure.pm-
     subprocess: "none"
   });
 
-/** Declared acquisition policy for reconfigure team selection. */
+/** declared acquisition policy for reconfigure team selection */
 export const reconfigureTeamPromptSite = declarePromptSite("prompt.reconfigure.team", "confirm",
   { file: "prompts/reconfigure-prompts.ts", symbol: "reconfigureTeamPromptSite" }, {
     acquisition: "safe-default",

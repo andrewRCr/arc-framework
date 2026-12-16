@@ -1,4 +1,4 @@
-/** Strict v3 identity records for Errands and grooming claims. */
+/** strict v3 identity records for Errands and grooming claims */
 
 import { randomBytes } from "node:crypto";
 
@@ -100,7 +100,7 @@ const groomSchemas = [
     state: z.literal("open"),
     changeRequest: z.null(),
   }),
-  // Partial grooming commits onto the base itself, so nothing outside the claim
+  // partial grooming commits onto the base itself, so nothing outside the claim
   // records which head it settled on. `settled` carries that head from the pass
   // that proved it, which is what lets a retirement interrupted after occupancy
   // removal still prove the work landed.
@@ -117,25 +117,25 @@ const groomSchemas = [
   validateV3Lifecycle(value, context);
 }));
 
-/** Strict runtime authority for new v3 identity writes. */
+/** strict runtime authority for new v3 identity writes */
 export const TransientIdentityRecordV3Schema = z.union([
   ...ordinarySchemas,
   ...routingSchemas,
   ...groomSchemas,
 ]);
 
-/** Sole runtime authority for transient identity records. */
+/** sole runtime authority for transient identity records */
 export const TransientIdentityRecordSchema = TransientIdentityRecordV3Schema;
 
 export type TransientIdentityRecordV3 = z.infer<typeof TransientIdentityRecordV3Schema>;
 export type TransientIdentityRecord = z.infer<typeof TransientIdentityRecordSchema>;
 
-/** Mint an immutable 128-bit claim generation. */
+/** mint an immutable 128-bit claim generation */
 export function mintClaimId(): string {
   return randomBytes(16).toString("hex");
 }
 
-/** Serialize one validated record with stable key order and terminal newline. */
+/** serialize one validated record with stable key order and terminal newline */
 export function serializeTransientIdentityRecord(record: TransientIdentityRecord): string {
   return `${JSON.stringify(TransientIdentityRecordSchema.parse(record), null, 2)}\n`;
 }
@@ -146,7 +146,7 @@ export type TransientIdentityDecodeResult =
   | { kind: "unknown-version"; version: unknown }
   | { kind: "key-mismatch"; key: string; slug: string };
 
-/** Decode one untrusted identity blob without collapsing failures into absence. */
+/** decode one untrusted identity blob without collapsing failures into absence */
 export function deserializeTransientIdentityRecord(
   blob: string,
   key: string,
@@ -166,7 +166,7 @@ export function deserializeTransientIdentityRecord(
   return { kind: "valid", record: parsed.data };
 }
 
-/** Project a valid v3 authority into the public locus identity contract. */
+/** project a valid v3 authority into the public locus identity contract */
 export function projectLocusIdentity(record: TransientIdentityRecordV3): LocusIdentityV1 {
   if (record.kind === "groom") {
     return LocusIdentityV1Schema.parse({

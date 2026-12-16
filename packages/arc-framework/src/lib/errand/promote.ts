@@ -1,4 +1,4 @@
-/** Recoverable ordinary-v3 Errand-to-work-unit promotion composition. */
+/** recoverable ordinary-v3 Errand-to-work-unit promotion composition */
 
 import { SlugSchema, type CanonicalDigest } from "../kernel/index.js";
 import type { ErrandErrorCode, ErrandRefusalReason } from "./result-common.js";
@@ -9,7 +9,7 @@ import {
   type ErrandPromotionResult,
 } from "./promotion-result.js";
 
-/** Which wrapper floor the Errand crossed. */
+/** which wrapper floor the Errand crossed */
 export type PromoteFloor = "derivation" | "scale";
 
 type IdentityRead =
@@ -29,7 +29,7 @@ export interface PromotionFrameReceipt {
   originEntry: string | null;
   originEntrySourceDigest: CanonicalDigest | null;
   metaCommitted: boolean;
-  /** Operational owner binding; absent for tracked in-repo promotion. */
+  /** operational owner binding; absent for tracked in-repo promotion */
   uid?: string;
 }
 
@@ -71,10 +71,10 @@ export interface PromoteOrdinaryErrandOptions {
 }
 
 /**
- * Promote one live exact ordinary-v3 generation and settle its retained capture after the meta commit.
+ * promote one live exact ordinary-v3 generation and settle its retained capture after the meta commit
  *
- * @param options - Exact promotion target and identity/frame transaction boundaries
- * @returns The producer-validated prepared, settled, confirmation, refusal, or error result
+ * @param options - exact promotion target and identity/frame transaction boundaries
+ * @returns the producer-validated prepared, settled, confirmation, refusal, or error result
  */
 export async function promoteOrdinaryErrand(
   options: PromoteOrdinaryErrandOptions,

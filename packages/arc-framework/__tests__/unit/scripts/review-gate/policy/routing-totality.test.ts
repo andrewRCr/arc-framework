@@ -18,7 +18,6 @@ import {
   type ReviewRoutingFacts,
 } from "../../../../../src/scripts/review-gate/policy/routing-schema.js";
 import {
-  FRONTLINE_ACTION_ORDER,
   REVIEW_OBLIGATION_ORDER,
   REVIEW_RETRIGGER_ORDER,
   reduceReviewRouting,
@@ -34,7 +33,7 @@ const routineFacts: ReviewRoutingFacts = {
   ownership: "self",
   surfaceAuthority: "ordinary",
   assurance: { workContext: "work-unit", workClass: "Light" },
-  activity: { selfReview: true, frontlineReview: true },
+  activity: { selfReview: true },
 };
 
 function rank<T extends string>(value: T, order: readonly T[]): number {
@@ -44,8 +43,6 @@ function rank<T extends string>(value: T, order: readonly T[]): number {
 function expectNotLower(base: ReviewRoutingDecision, promoted: ReviewRoutingDecision): void {
   expect(rank(promoted.authorSelfReview, REVIEW_OBLIGATION_ORDER))
     .toBeGreaterThanOrEqual(rank(base.authorSelfReview, REVIEW_OBLIGATION_ORDER));
-  expect(rank(promoted.frontlineAction, FRONTLINE_ACTION_ORDER))
-    .toBeGreaterThanOrEqual(rank(base.frontlineAction, FRONTLINE_ACTION_ORDER));
   expect(rank(promoted.standardReview, REVIEW_OBLIGATION_ORDER))
     .toBeGreaterThanOrEqual(rank(base.standardReview, REVIEW_OBLIGATION_ORDER));
   expect(rank(promoted.retrigger, REVIEW_RETRIGGER_ORDER))
@@ -66,34 +63,32 @@ describe("review routing totality", () => {
                 for (const workContext of WorkContextSchema.options) {
                   for (const workClass of RoutingWorkClassSchema.options) {
                     for (const selfReview of [false, true]) {
-                      for (const frontlineReview of [false, true]) {
-                        combinations += 1;
-                        const facts = ReviewRoutingFactsSchema.parse({
-                          schemaVersion: 1,
-                          changeSetState,
-                          contentKind,
-                          reviewRisk,
-                          changeDeterminacy,
-                          ownership,
-                          surfaceAuthority,
-                          assurance: { workContext, workClass },
-                          activity: { selfReview, frontlineReview },
-                        });
-                        try {
-                          const decision = reduceReviewRouting(facts);
-                          if (!ReviewRoutingDecisionSchema.safeParse(decision).success) {
-                            failures.push(`${JSON.stringify(facts)}: invalid decision`);
-                          }
-                          if (decision.reasons.includes("auto-eligible-planning")) {
-                            failures.push(`${JSON.stringify(facts)}: retired routing reason`);
-                          }
-                          const congruent = decision.standardReview === "exempt"
-                            ? decision.retrigger === "none"
-                            : decision.retrigger !== "none";
-                          if (!congruent) failures.push(`${JSON.stringify(facts)}: incongruent retrigger`);
-                        } catch (error) {
-                          failures.push(`${JSON.stringify(facts)}: ${String(error)}`);
+                      combinations += 1;
+                      const facts = ReviewRoutingFactsSchema.parse({
+                        schemaVersion: 1,
+                        changeSetState,
+                        contentKind,
+                        reviewRisk,
+                        changeDeterminacy,
+                        ownership,
+                        surfaceAuthority,
+                        assurance: { workContext, workClass },
+                        activity: { selfReview },
+                      });
+                      try {
+                        const decision = reduceReviewRouting(facts);
+                        if (!ReviewRoutingDecisionSchema.safeParse(decision).success) {
+                          failures.push(`${JSON.stringify(facts)}: invalid decision`);
                         }
+                        if (decision.reasons.includes("auto-eligible-planning")) {
+                          failures.push(`${JSON.stringify(facts)}: retired routing reason`);
+                        }
+                        const congruent = decision.standardReview === "exempt"
+                          ? decision.retrigger === "none"
+                          : decision.retrigger !== "none";
+                        if (!congruent) failures.push(`${JSON.stringify(facts)}: incongruent retrigger`);
+                      } catch (error) {
+                        failures.push(`${JSON.stringify(facts)}: ${String(error)}`);
                       }
                     }
                   }
@@ -106,7 +101,7 @@ describe("review routing totality", () => {
     }
 
     expect(failures[0]).toBeUndefined();
-    expect(combinations).toBe(23_040);
+    expect(combinations).toBe(11_520);
   });
 
   it("pins every stable framework routing reason", () => {
@@ -152,18 +147,16 @@ describe("review routing promotion properties", () => {
       ownership: "self",
       surfaceAuthority: "ordinary",
       assurance: { workContext: "work-unit", workClass: "Light" },
-      activity: { selfReview: false, frontlineReview: false },
+      activity: { selfReview: false },
     }, () => ({
       schemaVersion: 1,
       policyId: "minimums",
       authorSelfReview: "required",
-      frontlineAction: "attempt",
       reasons: ["project:minimums:active-review"],
     }));
 
     expect(resolution.decision).toMatchObject({
       authorSelfReview: "exempt",
-      frontlineAction: "skip",
       standardReview: "recommended",
       retrigger: "incremental",
     });
@@ -175,20 +168,18 @@ describe("review routing promotion properties", () => {
         for (const ownership of OwnershipRelationSchema.options) {
           for (const surfaceAuthority of SurfaceAuthoritySchema.options) {
             for (const selfReview of [false, true]) {
-              for (const frontlineReview of [false, true]) {
-                const facts = {
-                  ...routineFacts,
-                  contentKind,
-                  changeDeterminacy,
-                  ownership,
-                  surfaceAuthority,
-                  activity: { selfReview, frontlineReview },
-                };
-                expectNotLower(
-                  reduceReviewRouting(facts),
-                  reduceReviewRouting({ ...facts, reviewRisk: "sensitive" }),
-                );
-              }
+              const facts = {
+                ...routineFacts,
+                contentKind,
+                changeDeterminacy,
+                ownership,
+                surfaceAuthority,
+                activity: { selfReview },
+              };
+              expectNotLower(
+                reduceReviewRouting(facts),
+                reduceReviewRouting({ ...facts, reviewRisk: "sensitive" }),
+              );
             }
           }
         }
@@ -228,31 +219,28 @@ describe("review routing promotion properties", () => {
     for (const contentKind of ReviewContentKindSchema.options) {
       for (const reviewRisk of ReviewRiskSchema.options) {
         for (const selfReview of [false, true]) {
-          for (const frontlineReview of [false, true]) {
-            const facts = {
-              ...routineFacts,
-              contentKind,
-              reviewRisk,
-              activity: { selfReview, frontlineReview },
-            };
-            const base = resolveReviewRouting(facts).decision;
-            const promoted = resolveReviewRouting(facts, () => ({
-              schemaVersion: 1,
-              policyId: "maximums",
-              authorSelfReview: "required",
-              frontlineAction: "attempt",
-              standardReview: "required",
-              retrigger: "full-final",
-              reasons: ["project:maximums:full-review"],
-            })).decision;
-            expectNotLower(base, promoted);
-          }
+          const facts = {
+            ...routineFacts,
+            contentKind,
+            reviewRisk,
+            activity: { selfReview },
+          };
+          const base = resolveReviewRouting(facts).decision;
+          const promoted = resolveReviewRouting(facts, () => ({
+            schemaVersion: 1,
+            policyId: "maximums",
+            authorSelfReview: "required",
+            standardReview: "required",
+            retrigger: "full-final",
+            reasons: ["project:maximums:full-review"],
+          })).decision;
+          expectNotLower(base, promoted);
         }
       }
     }
   });
 
-  it("changes only the result owned by each activity fact", () => {
+  it("keeps standard review steady when author review is inactive", () => {
     for (const contentKind of ReviewContentKindSchema.options) {
       for (const reviewRisk of ReviewRiskSchema.options) {
         const base = reduceReviewRouting({ ...routineFacts, contentKind, reviewRisk });
@@ -260,23 +248,10 @@ describe("review routing promotion properties", () => {
           ...routineFacts,
           contentKind,
           reviewRisk,
-          activity: { selfReview: false, frontlineReview: true },
-        });
-        const noFrontline = reduceReviewRouting({
-          ...routineFacts,
-          contentKind,
-          reviewRisk,
-          activity: { selfReview: true, frontlineReview: false },
+          activity: { selfReview: false },
         });
 
         expect(noSelfReview).toMatchObject({
-          frontlineAction: base.frontlineAction,
-          standardReview: base.standardReview,
-          retrigger: base.retrigger,
-          assuranceMode: base.assuranceMode,
-        });
-        expect(noFrontline).toMatchObject({
-          authorSelfReview: base.authorSelfReview,
           standardReview: base.standardReview,
           retrigger: base.retrigger,
           assuranceMode: base.assuranceMode,
@@ -293,14 +268,12 @@ describe("review routing promotion properties", () => {
     const withoutAssurance = decisions.map(({
       schemaVersion,
       authorSelfReview,
-      frontlineAction,
       standardReview,
       retrigger,
       reasons,
     }) => ({
       schemaVersion,
       authorSelfReview,
-      frontlineAction,
       standardReview,
       retrigger,
       reasons,

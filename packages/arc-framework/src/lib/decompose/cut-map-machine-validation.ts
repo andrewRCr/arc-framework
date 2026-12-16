@@ -1,9 +1,9 @@
-/** Canonical identity checks shared by starters and completed maps. */
+/** canonical identity checks shared by starters and completed maps */
 import { cutSourceId, cutIncomingEdgeId, cutOutgoingEdgeId, cutPreflightId, type CutMapMachine } from "./cut-map-machine.js";
 import type { CutMap, CutMapStarter } from "./cut-map-schema.js";
 import type { CutMapIssue } from "./cut-map-issues.js";
 
-/** Check a unique UTF-8 ordered identity sequence. */
+/** check a unique UTF-8 ordered identity sequence */
 export function cutIdentitiesOrdered(values: readonly string[]): boolean {
   let previous: string | undefined;
   for (const value of values) {
@@ -14,7 +14,7 @@ export function cutIdentitiesOrdered(values: readonly string[]): boolean {
   return true;
 }
 
-/** Compare the authored inventory to the machine inventory, including order. */
+/** compare the authored inventory to the machine inventory, including order */
 export function cutIdentityArraysMatch(
   machine: CutMapMachine,
   authoring: CutMapStarter["authoring"] | CutMap["authoring"],
@@ -27,7 +27,7 @@ export function cutIdentityArraysMatch(
       === authoring.outgoingDispositions.map(({ edgeId }) => edgeId).join("\0");
 }
 
-/** Return the first corrupt machine inventory or identity. */
+/** return the first corrupt machine inventory or identity */
 export function cutMachineIssue(machine: CutMapMachine): CutMapIssue | null {
   const inventories = [
     ["sourceUnits", machine.sourceUnits.map(({ sourceId }) => sourceId)],

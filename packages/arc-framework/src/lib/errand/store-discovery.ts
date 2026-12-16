@@ -1,4 +1,4 @@
-/** Independently pinned acquisitions for project Errands and one identity's claims. */
+/** independently pinned acquisitions for project Errands and one identity's claims */
 import type { Store } from "../store/contract.js";
 import { OwnerIdentitySchema } from "../store/identity.js";
 import type { StoreRecord, ListingDiagnostic } from "../store/read.js";
@@ -7,30 +7,30 @@ import type { StateVersion } from "../store/identity.js";
 import { deserializeTransientIdentityRecord, projectLocusIdentity, type TransientIdentityRecord } from "./identity-record.js";
 import type { LocusIdentityV1 } from "../locus/schema/index.js";
 
-/** Completeness applies independently to each acquisition. */
+/** completeness applies independently to each acquisition */
 export type StoreIdentityAcquisition =
   | { kind: "absent"; asOf?: StateVersion }
   | { kind: "error"; message: string }
   | { kind: "complete"; records: readonly StoreRecord[]; identities: readonly LocusIdentityV1[];
       decoded: ReadonlyMap<string, TransientIdentityRecord>; diagnostics: readonly ListingDiagnostic[]; missed: boolean; asOf?: StateVersion };
-/** What stopped an acquisition: the store's own refusal, or a listing it could not read. */
+/** what stopped an acquisition: the store's own refusal, or a listing it could not read */
 export type StoreIdentityAcquisitionFailure =
   | { kind: "refused"; refusal: StoreRefusal }
   | { kind: "unreadable"; condition: string; remedy: Remedy };
-/** An acquisition, with what stopped it when it failed. */
+/** an acquisition, with what stopped it when it failed */
 export type AcquisitionRead =
   | { acquisition: Exclude<StoreIdentityAcquisition, { kind: "error" }> }
   | { acquisition: Extract<StoreIdentityAcquisition, { kind: "error" }>; failure: StoreIdentityAcquisitionFailure };
 const ERRAND_LISTINGS: Parameters<Store["list"]>[0][] = [{ family: "work-item", kind: "work-item/record", filter: { locations: ["active"] } }];
-/** Read active project-scoped Errands, preserving malformed entries as diagnostics. */
+/** read active project-scoped Errands, preserving malformed entries as diagnostics */
 export async function acquireStoreErrands(store: Store): Promise<StoreIdentityAcquisition> {
   return (await acquire(store, ERRAND_LISTINGS, true)).acquisition;
 }
-/** Read active project-scoped Errands, and what stopped the read when it failed, for a caller refusing with it. */
+/** read active project-scoped Errands, and what stopped the read when it failed, for a caller refusing with it */
 export async function acquireStoreErrandsWithFailure(store: Store): Promise<AcquisitionRead> {
   return acquire(store, ERRAND_LISTINGS, true);
 }
-/** Read both identity-scoped claim kinds at the same saved-state anchor. */
+/** read both identity-scoped claim kinds at the same saved-state anchor */
 export async function acquireStoreClaims(store: Store, identity: string): Promise<StoreIdentityAcquisition> {
   const owner = OwnerIdentitySchema.parse({ type: "person", name: identity });
   return (await acquire(store, [{ family: "claims", kind: "claims/groom", owner }, { family: "claims", kind: "claims/housekeep", owner }],
@@ -78,7 +78,7 @@ function projectRecord(saved: StoreRecord, errands: boolean): { record?: Transie
   return { record: read.record, diagnostics: storeIdentityRecordDiagnostics(saved, read.record) };
 }
 
-/** Retain advisory problems on a valid decoded identity without withholding its role. */
+/** retain advisory problems on a valid decoded identity without withholding its role */
 export function storeIdentityRecordDiagnostics(saved: StoreRecord, record: TransientIdentityRecord): ListingDiagnostic[] {
   const ownerMissing = saved.reference.kind === "work-item/record" && record.kind === "errand"
     && record.purpose === "errand" && record.owner === undefined;

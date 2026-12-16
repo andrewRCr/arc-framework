@@ -1,4 +1,4 @@
-/** Version-bound acquisition for finishing a stored decomposition. */
+/** version-bound acquisition for finishing a stored decomposition */
 import type { DecomposeContext } from "./context.js";
 import type { DecomposeResult } from "./refusal.js";
 import type { CutMap } from "./cut-map-schema.js";
@@ -16,9 +16,9 @@ import { acquireDecomposeTerminalCohorts, acquireDecomposeTerminalHomes } from "
 import { sameReference } from "../store/identity.js";
 import { acquireDecomposeMembers } from "./member-identity.js";
 
-/** A map member's authenticated current primary, or absence after retirement or slug reuse. */
+/** a map member's authenticated current primary, or absence after retirement or slug reuse */
 export interface DecomposeTerminalMember { destinationId: string; slug: string; uid: string; primary: StoreRecord | null }
-/** One stored cut's complete preparation inputs, retained at their acquired versions. */
+/** one stored cut's complete preparation inputs, retained at their acquired versions */
 export interface DecomposeTerminalRecords {
   map: CutMap;
   storedCut: StoredCutMap;
@@ -30,7 +30,7 @@ export interface DecomposeTerminalRecords {
   records: readonly StoreRecord[];
 }
 
-/** Acquire the stored cut and every record required to prepare its terminal batch. */
+/** acquire the stored cut and every record required to prepare its terminal batch */
 export async function acquireDecomposeTerminal(ctx: DecomposeContext, origin: string): Promise<DecomposeResult<DecomposeTerminalRecords>> {
   const store = decomposeReadCache(ctx.executor.store);
   const reading = { ...ctx, executor: { ...ctx.executor, store } };

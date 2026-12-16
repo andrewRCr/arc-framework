@@ -1,4 +1,4 @@
-/** Reproducible semantic and byte-level checks for emphasis migrations. */
+/** reproducible semantic and byte-level checks for emphasis migrations */
 
 import { isDeepStrictEqual } from "node:util";
 
@@ -24,20 +24,20 @@ interface AstNode {
 
 type EmphasisKind = "emphasis" | "strong";
 
-/** Input bytes and repository-relative identity for one emphasis migration check. */
+/** input bytes and repository-relative identity for one emphasis migration check */
 export interface AuditEmphasisMigrationFileInput {
   readonly path: string;
   readonly baseline: Uint8Array;
   readonly candidate: Uint8Array;
 }
 
-/** Reproducible evidence for one emphasis-only migration. */
+/** reproducible evidence for one emphasis-only migration */
 export interface EmphasisMigrationFileAudit {
   readonly path: ManagedPath;
   readonly changedDelimiters: number;
 }
 
-/** Complete emphasis audit evidence pinned to one immutable baseline commit. */
+/** complete emphasis audit evidence pinned to one immutable baseline commit */
 export interface EmphasisMigrationAudit {
   readonly head: string;
   readonly files: readonly EmphasisMigrationFileAudit[];
@@ -100,7 +100,7 @@ function isPermittedSubstitution(kind: EmphasisKind, baseline: string, candidate
     : baseline === "_" && candidate === "*";
 }
 
-/** Require full-GFM structural equality and delimiter-only byte substitutions. */
+/** require full-GFM structural equality and delimiter-only byte substitutions */
 export function auditEmphasisMigrationFile(
   input: AuditEmphasisMigrationFileInput,
 ): EmphasisMigrationFileAudit {
@@ -132,7 +132,7 @@ export function auditEmphasisMigrationFile(
   return { path, changedDelimiters };
 }
 
-/** Pin HEAD, load exact Git baselines, and audit current bytes for the selected scope. */
+/** pin HEAD, load exact Git baselines, and audit current bytes for the selected scope */
 export async function prepareEmphasisMigrationAudit(
   options: PrepareEmphasisMigrationAuditOptions,
 ): Promise<EmphasisMigrationAudit> {

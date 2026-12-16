@@ -20,23 +20,11 @@ import type { ReviewResult } from "./review-result.js";
  * @param result - Immutable producer result whose identity and admission bind the proposal.
  * @returns The source context included in the disposition-set preimage.
  */
-export function dispositionSourceContextForResult(result: ReviewResult): DispositionSourceContext {
+export function dispositionSourceContextForResult(result: ReviewResult): Extract<DispositionSourceContext, { kind: "rubric" }> {
   const producer = {
     producerId: result.producerId,
     resultDigest: result.resultDigest,
   };
-  if (result.kind === "frontline") {
-    return {
-      ...producer,
-      kind: "frontline",
-      policyVersion: result.admission.policyVersion,
-      frontlineBinding: {
-        operationId: result.producerId,
-        sourceBindingId: result.sourceBindingId,
-        outcomeDigest: result.resultDigest,
-      },
-    };
-  }
   return {
     ...producer,
     kind: "rubric",
@@ -115,11 +103,6 @@ function approvedRecordSourceMatchesResult(
     return reference.operationId === result.producerId
       && reference.durableRef === result.receiptRef
       && source.localSourceRef === result.localSourceRef;
-  }
-  if (source.kind === "frontline" && result.kind === "frontline") {
-    const reference = parseReviewSourceReferenceForOwner(source.outcomeRef, "frontline", owner);
-    return reference.operationId === result.producerId
-      && reference.durableRef === result.outcomeRef;
   }
   if (source.kind === "hosted" && result.kind === "hosted") {
     const reference = parseReviewSourceReferenceForOwner(source.attemptRef, "hosted", owner);

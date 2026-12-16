@@ -2,6 +2,7 @@
 
 import { z } from "zod";
 import { CanonicalDigestSchema } from "../../../lib/kernel/schema/vocabulary.js";
+import { StoredFrontlineDispositionBindingSchema } from "../../../lib/store/kinds/review/stored-frontline.js";
 
 import type { CanonicalDigest, KernelRegistry } from "../../../lib/kernel/index.js";
 import { CandidateVerificationApplicabilitySchema } from
@@ -92,12 +93,7 @@ export function reportedDispositionNit(item: DispositionReportItem): true | unde
   return item.reportedNit;
 }
 
-export const FrontlineDispositionBindingSchema = z.strictObject({
-  operationId: IdentifierSchema,
-  sourceBindingId: CanonicalDigestSchema,
-  outcomeDigest: CanonicalDigestSchema,
-});
-export type FrontlineDispositionBinding = z.infer<typeof FrontlineDispositionBindingSchema>;
+export type FrontlineDispositionBinding = z.infer<typeof StoredFrontlineDispositionBindingSchema>;
 interface DispositionProducerBinding {
   producerId: string;
   resultDigest: CanonicalDigest;
@@ -125,7 +121,7 @@ const DispositionSetFieldsShape = {
   policyVersion: CanonicalDigestSchema,
   rubricVersion: IdentifierSchema.optional(),
   rubricDigest: CanonicalDigestSchema.optional(),
-  frontlineBinding: FrontlineDispositionBindingSchema.optional(),
+  frontlineBinding: StoredFrontlineDispositionBindingSchema.optional(),
   proposedBy: IdentifierSchema,
   proposedVerification: CandidateVerificationApplicabilitySchema,
   findings: z.array(DispositionReportItemSchema).min(1),
@@ -218,6 +214,16 @@ export const ProposedDispositionSetSchema = z.strictObject({
 });
 export type ProposedDispositionSet = z.infer<typeof ProposedDispositionSetSchema>;
 
+/** A disposition set returned for a standard producer. */
+export const StandardDispositionSetSchema = z.strictObject(DispositionSetSchema.shape).omit({ frontlineBinding: true }).extend({
+  rubricVersion: IdentifierSchema,
+  rubricDigest: CanonicalDigestSchema,
+});
+
+export const StandardProposedDispositionSetSchema = ProposedDispositionSetSchema.extend({
+  dispositionSet: StandardDispositionSetSchema,
+});
+
 const ApprovedDispositionSetObjectSchema = z.strictObject({
   ...DispositionStateFields,
   state: z.literal("approved"),
@@ -231,6 +237,10 @@ export const ApprovedDispositionSetSchema = ApprovedDispositionSetObjectSchema.s
   if (state.approval.approvedBy === state.dispositionSet.proposedBy) {
     context.addIssue({ code: "custom", message: "approval actor must be distinct from the proposer" });
   }
+});
+
+export const StandardApprovedDispositionSetSchema = ApprovedDispositionSetSchema.safeExtend({
+  dispositionSet: StandardDispositionSetSchema,
 });
 export type ApprovedDispositionSet = z.infer<typeof ApprovedDispositionSetSchema>;
 

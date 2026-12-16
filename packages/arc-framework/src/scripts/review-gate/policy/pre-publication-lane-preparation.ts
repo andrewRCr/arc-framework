@@ -6,7 +6,6 @@ import type { ReviewTarget } from "../core/gate-contract-v2-schema.js";
 import type { LanePolicyAttempt, LaneProgressProjection } from "../lane-progress.js";
 import type { CandidateRead, PrePublicationCompositionDependencies, PrePublicationComposition,
   PrePublicationCompositionInput, ReviewLane, ReviewPolicyTarget } from "./pre-publication-contract.js";
-import { frontlineResolveRequestFromAdmission } from "./frontline-command-schema.js";
 import { prePublicationGrantContext } from "./pre-publication-lane-judgments.js";
 
 /** A saved explicit input cannot be rebound to the selected composition. */
@@ -21,15 +20,15 @@ export function createPrePublicationLanePreparation(input: PrePublicationComposi
   type Prepared = { rawProgress: LaneProgressProjection; progress: LaneProgressProjection;
     sameHeadCandidate?: LanePolicyAttempt & { headSha: string } };
   const cache = new Map<string, Prepared>();
-  const prepare = async (lane: ReviewLane, policyTarget: ReviewPolicyTarget, exactTarget: ReviewTarget | null,
+  const prepare = async (policyTarget: ReviewPolicyTarget, exactTarget: ReviewTarget | null,
     heads: readonly string[], lineage?: LaneSubjectLineage): Promise<Prepared> => {
-    const key = canonicalize({ lane, policyTarget, exactTarget, heads, lineage: lineage ?? null });
+    const key = canonicalize({ policyTarget, exactTarget, heads, lineage: lineage ?? null });
     const prior = cache.get(key);
     if (prior !== undefined) return prior;
-    const rawProgress = await readComposedLaneProgress(dependencies, lane, policyTarget.headSha, heads, lineage,
+    const rawProgress = await readComposedLaneProgress(dependencies, "standard", policyTarget.headSha, heads, lineage,
       candidateAncestorsForLineage(candidate, lineage));
-    const separated = lane === "standard" ? separateSameHeadTerminals(rawProgress, exactTarget) : { progress: rawProgress };
-    await refusePendingLaneReview(separated.progress, lane, dependencies);
+    const separated = separateSameHeadTerminals(rawProgress, exactTarget);
+    await refusePendingLaneReview(separated.progress, dependencies);
     const prepared = { rawProgress, ...separated };
     cache.set(key, prepared);
     return prepared;
@@ -47,7 +46,7 @@ export function createPrePublicationLanePreparation(input: PrePublicationComposi
       throw new PrePublicationReplayMismatchError("scope");
     }
     for (const check of saved.checks) {
-      const { progress } = await prepare(check.lane, policyTarget, exactTarget, heads, lineage);
+      const { progress } = await prepare(policyTarget, exactTarget, heads, lineage);
       const context = prePublicationGrantContext({ candidate, lane: check.lane, policyTarget, exactTarget, progress, lineage });
       if (!await dependencies.recordedGrantMatches?.({ ...context, judgment: check.judgment })) {
         throw new PrePublicationReplayMismatchError("judgment");
@@ -63,26 +62,22 @@ export class PendingLaneReviewError extends Error {
   }
 }
 
-async function refusePendingLaneReview(progress: LaneProgressProjection, lane: ReviewLane,
+async function refusePendingLaneReview(progress: LaneProgressProjection,
   dependencies: PrePublicationCompositionDependencies): Promise<void> {
   if (progress.status !== "recorded") return;
   const pending = progress.attempts.find((attempt) => attempt.outcome === "pending");
   if (pending === undefined) return;
   const handle = pending.hosted?.handle;
-  const admission = pending.frontline?.admission;
-  const frontlineRequest = admission?.target.kind === "change-set"
-    ? frontlineResolveRequestFromAdmission(admission) : null;
   const reference = await dependencies.pendingOperationReference?.(pending);
   const operationRef = reference === undefined ? {} : { operationRef: reference };
   throw new PendingLaneReviewError({
-    lane,
+    lane: "standard",
     operationId: pending.attemptId,
     sourceId: pending.sourceId,
-    kind: pending.local !== undefined ? "local"
-      : pending.hosted !== undefined ? "hosted" : "frontline",
+    kind: pending.local !== undefined ? "local" : "hosted",
     request: pending.local !== undefined
       ? { schemaVersion: 1, operationId: pending.local.operationId ?? pending.attemptId, ...operationRef }
-      : handle ? { schemaVersion: 1, handle, ...operationRef } : frontlineRequest,
+      : handle ? { schemaVersion: 1, handle, ...operationRef } : null,
   });
 }
 

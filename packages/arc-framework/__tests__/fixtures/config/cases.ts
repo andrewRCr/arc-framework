@@ -17,7 +17,6 @@ export const EMPTY_CONFIG_VALIDATION_PASS_LINES = [
   "PASS  merge.strategy: [absent, default: merge]",
   "PASS  merge.lock: [absent, default: none]",
   "PASS  platform.type: [absent, default: github]",
-  "PASS  review.frontline_max_passes: 2",
   "PASS  review.standard_max_passes: 2",
   "PASS  review.hosted_await_timeout_seconds: 120",
   "PASS  review.hosted_await_initial_poll_interval_seconds: 15",

@@ -89,10 +89,12 @@ const RenameMoveReplaySchema = z.strictObject({
 const renameMoveFacts = {
   oldSlug: z.string(), newSlug: z.string(), branch: z.string().nullable(), head: z.string(), from: z.string(), to: z.string(),
 };
-/** The Git move then the settlement, or only the settlement once the checkout already moved; never a mix of the two. */
+/** the Git move then the settlement, only the settlement once the checkout already moved, or only the repair while the
+ * checkout no longer holds the recorded branch or commit; never a mix of them */
 const RenameMoveResidueSchema = z.union([
   z.strictObject({ ...renameMoveFacts, remedy: RenameMoveCommandSchema, actions: z.tuple([RenameMoveCommandSchema, RenameMoveReplaySchema]) }),
   z.strictObject({ ...renameMoveFacts, remedy: RenameMoveReplaySchema, actions: z.tuple([RenameMoveReplaySchema]) }),
+  z.strictObject({ ...renameMoveFacts, remedy: z.strictObject({ text: z.string().trim().min(1) }), actions: z.tuple([]) }),
 ]);
 
 /** Complete cleanup advisory with exact-evidence authorization constraints. */

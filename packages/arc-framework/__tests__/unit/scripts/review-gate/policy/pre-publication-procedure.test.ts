@@ -85,7 +85,7 @@ const routingFacts = {
   ownership: "self" as const,
   surfaceAuthority: "ordinary" as const,
   assurance: { workContext: "work-unit" as const, workClass: "Light" as const },
-  activity: { selfReview: true, frontlineReview: true },
+  activity: { selfReview: true },
 };
 
 describe("integration boundary locus", () => {
@@ -411,7 +411,6 @@ describe("integration boundary locus", () => {
   });
 
   it.each([
-    "continue-frontline-review",
     "continue-standard-review",
     "respond-to-findings",
   ])("rejects removed next-action kind %s", (kind) => {
@@ -467,7 +466,6 @@ describe("integration boundary locus", () => {
   it("rejects a deferred reservation outside candidate publish readiness", () => {
     const ready = projectPrePublicationReview(request({
       selfReview: "settled",
-      frontline: { ...request().frontline, frontlineActive: false, sources: [] },
     }), postAttestContinuation);
     expect(ready.reservation).not.toBeNull();
     expect(() => IntegrationBoundaryLocusSchema.parse({
@@ -569,17 +567,6 @@ function request(overrides: Record<string, unknown> = {}) {
       headTree: "d".repeat(40),
     }),
     routingFacts,
-    frontline: {
-      schemaVersion: 1,
-      target,
-      lane: "frontline",
-      frontlineActive: true,
-      standardReview,
-      sources: ["coderabbit-cli"],
-      completedPasses: 0,
-      maxPasses: 2,
-      attempts: [],
-    },
     standard: {
       schemaVersion: 1,
       target,
@@ -591,7 +578,7 @@ function request(overrides: Record<string, unknown> = {}) {
       maxPasses: 2,
       attempts: [],
     },
-    pendingResponse: { frontline: null, standard: null },
+    pendingResponse: { standard: null },
     candidate: {
       subjectDigest: SUBJECT_DIGEST,
       implementationChanged: false,
@@ -620,7 +607,6 @@ describe("projectPrePublicationReview", () => {
     };
     const input = {
       ...base,
-      frontline: { ...(base.frontline as Record<string, unknown>), frontlineActive: false, sources: [] },
       standard,
     };
     expect(projectPrePublicationReview(input, postAttestContinuation)).toMatchObject({
@@ -658,9 +644,8 @@ describe("projectPrePublicationReview", () => {
     };
     const pending = projectPrePublicationReview({
       ...base,
-      frontline: { ...(base.frontline as Record<string, unknown>), frontlineActive: false },
       standard,
-      pendingResponse: { frontline: null, standard: { kind: "attested-local", receiptRef: "minor-source" } },
+      pendingResponse: { standard: { kind: "attested-local", receiptRef: "minor-source" } },
     }, postAttestContinuation);
     expect(pending).toMatchObject({
       locus: "candidate-fix-pending",
@@ -673,9 +658,8 @@ describe("projectPrePublicationReview", () => {
     });
     const performed = projectPrePublicationReview({
       ...base,
-      frontline: { ...(base.frontline as Record<string, unknown>), frontlineActive: false },
       standard,
-      pendingResponse: { frontline: null, standard: null },
+      pendingResponse: { standard: null },
     }, postAttestContinuation);
     expect(performed).toMatchObject({
       locus: "candidate-publish-ready",
@@ -701,44 +685,12 @@ describe("projectPrePublicationReview", () => {
     };
     expect(projectPrePublicationReview({
       ...base,
-      frontline: { ...(base.frontline as Record<string, unknown>), frontlineActive: false },
       standard,
-      pendingResponse: { frontline: null, standard: null },
+      pendingResponse: { standard: null },
     }, postAttestContinuation)).toMatchObject({
       locus: "candidate-review-pending",
       policy: { state: "ready", nextAction: "local-prepare", payload: { pass: 2 } },
     });
-  });
-
-  it("keeps a minor frontline response pending before standard review", () => {
-    const base = request({ selfReview: "settled" });
-    const frontline = {
-      ...(base.frontline as Record<string, unknown>),
-      completedPasses: 1,
-      attempts: [{ sourceId: "coderabbit-cli", outcome: "findings", reviewOperationId: "frontline-minor" }],
-      verifiedTerminalSignal: {
-        reviewOperationId: "frontline-minor",
-        confirmedFindingCount: 1,
-        maxConfirmedSeverity: "minor",
-        materialFix: false,
-        effectiveCoverage: "complete" as const, coverageAdequate: true,
-      },
-    };
-    const pending = projectPrePublicationReview({
-      ...base,
-      frontline,
-      pendingResponse: { frontline: { kind: "frontline", outcomeRef: "frontline-source" }, standard: null },
-    }, postAttestContinuation);
-    expect(pending).toMatchObject({
-      locus: "candidate-fix-pending",
-      policy: { state: "pass-complete" },
-      nextAction: {
-        command: "arc review respond -",
-        responseOperationId: "frontline-minor",
-        responseSource: { kind: "frontline", outcomeRef: "frontline-source" },
-      },
-    });
-    expect(pending.nextAction.interactionText).toContain("frontline");
   });
 
   it("rejects a frontline authorization request that changes more than invocation mode", () => {
@@ -812,139 +764,18 @@ describe("projectPrePublicationReview", () => {
     expect(projectPrePublicationReview(request({ target: null }), postAttestContinuation).target).toBeNull();
   });
 
-  it("runs active author self-review before either configured lane", () => {
+  it("runs active author self-review before standard review", () => {
     expect(projectPrePublicationReview(request(), postAttestContinuation)).toMatchObject({
       locus: "candidate-review-pending",
       nextAction: { kind: "run-self-review" },
     });
   });
 
-  it("names the frontline resolver when that policy action is ready", () => {
-    expect(projectPrePublicationReview(request({ selfReview: "settled" }), postAttestContinuation)).toMatchObject({
-      locus: "candidate-review-pending",
-      policy: { state: "ready", nextAction: "run-frontline" },
-      nextAction: {
-        kind: "continue-pre-publication-review",
-        command: "arc review frontline resolve -",
-        request: {
-          schemaVersion: 1,
-          changeSet: routingFacts,
-          invocation: { mode: "inherit", sourceId: "coderabbit-cli" },
-          target: {
-            kind: "change-set",
-            baseRef: "main",
-            diffBaseSha: "b".repeat(40),
-            headSha: target.headSha,
-          },
-        },
-        authorizationRequest: {
-          schemaVersion: 1,
-          changeSet: routingFacts,
-          invocation: { mode: "force", sourceId: "coderabbit-cli" },
-          target: {
-            kind: "change-set",
-            baseRef: "main",
-            diffBaseSha: "b".repeat(40),
-            headSha: target.headSha,
-          },
-        },
-      },
-    });
-  });
-
-  it("carries a private member and ceiling approval in both public resolver requests", () => {
-    const memberHead = target.headSha;
-    const vehicle = {
-      kind: "delivery-member" as const,
-      planId: "11111111-1111-4111-8111-111111111111",
-      deliverableId: `sha256:${"1".repeat(64)}`,
-      workUnitId: "example",
-      head: memberHead,
-    };
-    const exact = createReviewTarget({
-      schemaVersion: 2,
-      semanticsVersion: "review-gate/v2",
-      kind: "delivery-member",
-      repositoryId: target.repository,
-      baseRef: "main",
-      diffBaseSha: "b".repeat(40),
-      diffBaseTree: "c".repeat(40),
-      headSha: memberHead,
-      headTree: "d".repeat(40),
-    });
+  it("preserves a hosted-first reservation", () => {
     const base = request({ selfReview: "settled" });
-    const projected = projectPrePublicationReview({
-      ...base,
-      target: exact,
-      responseBinding: {
-        candidate: {
-          workUnit: "example",
-          candidateId: base.candidateId,
-          head: "f".repeat(40),
-        },
-        deliveryMember: vehicle,
-      },
-      frontline: {
-        ...(base.frontline as Record<string, unknown>),
-        completedPasses: 2,
-        ceilingOverride: {
-          target: { ...target },
-          lane: "frontline",
-          exhaustedPassCount: 2,
-          nextPass: 3,
-          conditionalPassAuthorizationId: `sha256:${"e".repeat(64)}`,
-        },
-      },
-    }, postAttestContinuation);
-    expect(projected.nextAction).toMatchObject({
-      request: {
-        target: { kind: "delivery-member", headSha: memberHead },
-        vehicle,
-        policyJudgment: {
-          ceilingOverride: {
-            exhaustedPassCount: 2,
-            nextPass: 3,
-            conditionalPassAuthorizationId: `sha256:${"e".repeat(64)}`,
-          },
-        },
-      },
-      authorizationRequest: {
-        target: { kind: "delivery-member", headSha: memberHead },
-        vehicle,
-        policyJudgment: {
-          ceilingOverride: { exhaustedPassCount: 2, nextPass: 3 },
-        },
-      },
-    });
-    if (projected.nextAction.kind !== "continue-pre-publication-review") {
-      throw new Error("expected frontline continuation");
-    }
-    expect(projected.nextAction.request).not.toHaveProperty("pass");
-    expect(projected.nextAction.request).not.toHaveProperty("maxPasses");
-  });
-
-  it("runs frontline before standard and preserves a hosted-first reservation", () => {
-    const base = request({ selfReview: "settled" });
-    const frontline = base.frontline as Record<string, unknown>;
     const standard = base.standard as Record<string, unknown>;
     const result = projectPrePublicationReview({
       ...base,
-      frontline: {
-        ...frontline,
-        completedPasses: 1,
-        attempts: [{
-          sourceId: "coderabbit-cli",
-          outcome: "clean",
-          reviewOperationId: "frontline/attempt-1",
-        }],
-        verifiedTerminalSignal: {
-          reviewOperationId: "frontline/attempt-1",
-          confirmedFindingCount: 0,
-          maxConfirmedSeverity: null,
-          materialFix: false,
-          effectiveCoverage: "complete" as const, coverageAdequate: true,
-        },
-      },
       standard: {
         ...standard,
         sources: ["coderabbit-pr", "codex-pr", "delegated-agent"],
@@ -969,10 +800,6 @@ describe("projectPrePublicationReview", () => {
     const base = request({ selfReview: "inactive" });
     const result = projectPrePublicationReview({
       ...base,
-      frontline: {
-        ...(base.frontline as Record<string, unknown>),
-        frontlineActive: false,
-      },
       standard: {
         ...(base.standard as Record<string, unknown>),
         standardReview: {
@@ -996,7 +823,6 @@ describe("projectPrePublicationReview", () => {
     const base = request({ selfReview: "settled" });
     const result = projectPrePublicationReview({
       ...base,
-      frontline: { ...(base.frontline as Record<string, unknown>), frontlineActive: false, sources: [] },
       standard: {
         ...(base.standard as Record<string, unknown>),
         completedPasses: ownerAcceptedTerminus.completedPasses,
@@ -1015,11 +841,6 @@ describe("projectPrePublicationReview", () => {
     const base = request({ selfReview: "settled" });
     const result = projectPrePublicationReview({
       ...base,
-      frontline: {
-        ...(base.frontline as Record<string, unknown>),
-        frontlineActive: false,
-        sources: [],
-      },
       standard: {
         ...(base.standard as Record<string, unknown>),
         completedPasses: 5,
@@ -1037,15 +858,10 @@ describe("projectPrePublicationReview", () => {
     });
   });
 
-  it("uses an explicit frontline skip to continue into chunked local standard review", () => {
+  it("continues into chunked local standard review", () => {
     const base = request({ selfReview: "settled" });
     const result = projectPrePublicationReview({
       ...base,
-      frontline: {
-        ...(base.frontline as Record<string, unknown>),
-        invocation: { mode: "skip" },
-        scopeSelection: { mode: "chunked", target },
-      },
       standard: {
         ...(base.standard as Record<string, unknown>),
         scopeSelection: { mode: "chunked", target },
@@ -1072,11 +888,6 @@ describe("projectPrePublicationReview", () => {
     const base = request({ selfReview: "settled" });
     const result = projectPrePublicationReview({
       ...base,
-      frontline: {
-        ...(base.frontline as Record<string, unknown>),
-        target: hostedTarget,
-        frontlineActive: false,
-      },
       standard: {
         ...(base.standard as Record<string, unknown>),
         target: hostedTarget,
@@ -1098,10 +909,6 @@ describe("projectPrePublicationReview", () => {
     const base = request({ selfReview: "settled" });
     const result = projectPrePublicationReview({
       ...base,
-      frontline: {
-        ...(base.frontline as Record<string, unknown>),
-        frontlineActive: false,
-      },
       standard: {
         ...(base.standard as Record<string, unknown>),
         sources: ["delegated-agent", "codex-pr"],
@@ -1132,16 +939,17 @@ describe("projectPrePublicationReview", () => {
     const base = request({ selfReview: "settled" });
     const result = projectPrePublicationReview({
       ...base,
-      frontline: {
-        ...(base.frontline as Record<string, unknown>),
+      standard: {
+        ...(base.standard as Record<string, unknown>),
+        sources: ["delegated-agent"],
         completedPasses: 1,
         attempts: [{
-          sourceId: "coderabbit-cli",
+          sourceId: "delegated-agent",
           outcome: "findings",
-          reviewOperationId: "frontline/attempt-1",
+          reviewOperationId: "standard/attempt-1",
         }],
         verifiedTerminalSignal: {
-          reviewOperationId: "frontline/attempt-1",
+          reviewOperationId: "standard/attempt-1",
           confirmedFindingCount: 1,
           maxConfirmedSeverity: "major",
           materialFix: true,
@@ -1152,7 +960,7 @@ describe("projectPrePublicationReview", () => {
 
     expect(result).toMatchObject({
       locus: "candidate-fix-pending",
-      policy: { state: "findings", payload: { lane: "frontline", consumedPass: true } },
+      policy: { state: "findings", payload: { lane: "standard", consumedPass: true } },
       nextAction: { kind: "continue-pre-publication-review" },
     });
   });
@@ -1169,10 +977,6 @@ describe("projectPrePublicationReview", () => {
     });
     const result = projectPrePublicationReview({
       ...base,
-      frontline: {
-        ...(base.frontline as Record<string, unknown>),
-        frontlineActive: false,
-      },
     }, postAttestContinuation);
 
     expect(result).toMatchObject({
@@ -1205,10 +1009,6 @@ describe("projectPrePublicationReview", () => {
     });
     const result = projectPrePublicationReview({
       ...base,
-      frontline: {
-        ...(base.frontline as Record<string, unknown>),
-        frontlineActive: false,
-      },
     }, postAttestContinuation);
 
     expect(result).toMatchObject({
@@ -1238,10 +1038,6 @@ describe("projectPrePublicationReview", () => {
     });
     const result = projectPrePublicationReview({
       ...base,
-      frontline: {
-        ...(base.frontline as Record<string, unknown>),
-        frontlineActive: false,
-      },
     }, postAttestContinuation);
 
     expect(result).toMatchObject({
@@ -1296,10 +1092,6 @@ describe("projectPrePublicationReview", () => {
     });
     const result = projectPrePublicationReview({
       ...base,
-      frontline: {
-        ...(base.frontline as Record<string, unknown>),
-        frontlineActive: false,
-      },
     }, postAttestContinuation);
 
     expect(result).toMatchObject({
@@ -1313,17 +1105,9 @@ describe("projectPrePublicationReview", () => {
     const base = request({ selfReview: "settled" });
     const valid = projectPrePublicationReview({
       ...base,
-      frontline: {
-        ...(base.frontline as Record<string, unknown>),
-        frontlineActive: false,
-      },
     }, postAttestContinuation);
     const accepted = projectPrePublicationReview({
       ...base,
-      frontline: {
-        ...(base.frontline as Record<string, unknown>),
-        frontlineActive: false,
-      },
       standard: {
         ...(base.standard as Record<string, unknown>),
         completedPasses: 5,
@@ -1421,8 +1205,8 @@ describe("projectPrePublicationReview", () => {
     const oldTarget = { ...target, headSha: "d".repeat(40) };
     const result = projectPrePublicationReview({
       ...base,
-      frontline: {
-        ...(base.frontline as Record<string, unknown>),
+      standard: {
+        ...(base.standard as Record<string, unknown>),
         scopeSelection: { mode: "whole-target", target: oldTarget },
       },
     }, postAttestContinuation);
@@ -1438,9 +1222,11 @@ describe("projectPrePublicationReview", () => {
     const base = request({ selfReview: "settled" });
     const result = projectPrePublicationReview({
       ...base,
-      frontline: {
-        ...(base.frontline as Record<string, unknown>),
+      standard: {
+        ...(base.standard as Record<string, unknown>),
+        sources: ["delegated-agent"],
         completedPasses: 2,
+        nextPassContext: { completePasses: 2, convergence: "none", responseDue: false, incremental: null },
       },
     }, postAttestContinuation);
 

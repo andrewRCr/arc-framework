@@ -1,6 +1,6 @@
 /** Expected-version publication of one native Candidate, boundary, and metadata orientation. */
+import type { ReviewIntegrationBoundary } from "./kinds/review/integration-boundary/schema.js";
 import type { AttestContext } from "../work-unit/verbs/attest.js";
-import type { PublishedIntegrationBoundaryLocus } from "../../scripts/review-gate/policy/integration-boundary-locus.js";
 import type { Store } from "./contract.js";
 import type { StoreRecord } from "./read.js";
 import type { StoreResult } from "./refusal.js";
@@ -9,9 +9,33 @@ import { writeMetaCurrentWorkflow, writeMetaNextAction } from "./kinds/meta/writ
 import { prepareCandidateRecordPut } from "./kinds/review/candidate/access.js";
 import { prepareSubmissionBoundaryPut } from "./kinds/review/integration-boundary/access.js";
 import type { RecordObservation } from "./write.js";
+import { FrontlineReviewWorkError } from "./kinds/review/stored-frontline.js";
 
 type Publication = Parameters<AttestContext["publish"]>[0];
 type PublishedAttestation = Awaited<ReturnType<AttestContext["publish"]>>;
+
+/** Whether a saved boundary action continues frontline review, which this version cannot run. */
+export function isFrontlineAction(action: ReviewIntegrationBoundary["nextAction"]): boolean {
+  if (action.kind === "run-convergence-verification") return isFrontlineAction(action.postAttestContinuation.nextAction);
+  // The stored reader admits typed resolver requests only for the frontline resolver.
+  return action.kind === "continue-pre-publication-review"
+    && (action.request !== undefined || action.responseSource?.kind === "frontline");
+}
+
+/** A version-one policy still owing the frontline lane a pass or an approval; a skipped or completed lane owes nothing. */
+function owesFrontlinePolicy(boundary: ReviewIntegrationBoundary): boolean {
+  if (boundary.schemaVersion !== 1 || boundary.policy?.payload.lane !== "frontline") return false;
+  return boundary.policy.state !== "skipped" && boundary.policy.state !== "pass-complete";
+}
+
+/** Refuse a selected boundary carrying forward retired review work before attestation publishes it. */
+export function assertAttestableBoundary(boundary: ReviewIntegrationBoundary): void {
+  if (owesFrontlinePolicy(boundary) || isFrontlineAction(boundary.nextAction)
+    || ("postAttestContinuation" in boundary && boundary.postAttestContinuation !== undefined
+      && isFrontlineAction(boundary.postAttestContinuation.nextAction))) {
+    throw new FrontlineReviewWorkError("unit");
+  }
+}
 /** Exact record bases and the caller's selected publication continuation. */
 export interface StoredAttestationInput {
   cwd: string;
@@ -19,7 +43,7 @@ export interface StoredAttestationInput {
   primary: StoreRecord;
   taskListObservation: RecordObservation;
   publication: Publication;
-  boundary: PublishedIntegrationBoundaryLocus;
+  boundary: ReviewIntegrationBoundary;
   expectedBoundaryVersion: string | null;
   boundaryMatches: boolean;
   nextAction: string;

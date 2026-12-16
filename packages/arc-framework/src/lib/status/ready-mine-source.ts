@@ -1,9 +1,9 @@
 /**
- * Filesystem source for the ready-mine slice — scans local planned metas and
+ * filesystem source for the ready-mine slice — scans local planned metas and
  * resolves dependency satisfaction through the lifecycle index, producing the
  * render rows the user view's ready section consumes.
  *
- * Two reads, both local:
+ * two reads, both local:
  *
  * - **Planned set** — every `meta-*.md` under `backlog/planned/**` (recursive, so
  *   both standalone and cohort-wrapped subdirs are covered), parsed into the
@@ -12,9 +12,9 @@
  *   `completed/`, so dependency satisfaction can distinguish shipped targets
  *   from dangling edges.
  *
- * The pure {@link buildReadyMineSlice} applies the identity and unblocked filters.
- * Because every read is local, this source is always available — it never depends
- * on remote reachability, unlike the git-derived in-flight slice.
+ * the pure {@link buildReadyMineSlice} applies the identity and unblocked filters.
+ * because every read is local, this source is always available — it never depends
+ * on remote reachability, unlike the Git-derived in-flight slice.
  *
  * @module
  */
@@ -32,7 +32,7 @@ import {
 import { buildReadyMineSlice, type PlannedWorkUnit } from "./ready-mine.js";
 import type { StatusViewRow } from "./render.js";
 
-/** `meta-<name>.md` filename shape; capture group 1 is the canonical WU-name. */
+/** `meta-<name>.md` filename shape; capture group 1 is the canonical WU-name */
 const META_FILE_RE = /^meta-(.+)\.md$/;
 
 const NODE_FS: LifecycleIndexFs = {
@@ -40,21 +40,21 @@ const NODE_FS: LifecycleIndexFs = {
   readFile: (p) => readFile(p, "utf8"),
 };
 
-/** Options for {@link loadReadyMineSlice}. */
+/** options for {@link loadReadyMineSlice} */
 export interface LoadReadyMineSliceOptions {
-  /** Repository root (the directory containing `.arc/`). */
+  /** repository root (the directory containing `.arc/`) */
   cwd: string;
-  /** Owner to filter to; `null` keeps every planned WU. */
+  /** owner to filter to; `null` keeps every planned WU */
   identity: string | null;
 }
 
-/** The canonical WU-name from a `meta-<name>.md` path. */
+/** the canonical WU-name from a `meta-<name>.md` path */
 function wuNameOf(metaPath: string): string {
   const match = META_FILE_RE.exec(basename(metaPath));
   return match?.[1] ?? basename(metaPath);
 }
 
-/** Parse one planned meta into its render-relevant fields. */
+/** parse one planned meta into its render-relevant fields */
 async function parsePlanned(metaPath: string): Promise<PlannedWorkUnit | null> {
   let content: string;
   try {
@@ -62,7 +62,7 @@ async function parsePlanned(metaPath: string): Promise<PlannedWorkUnit | null> {
   } catch {
     return null;
   }
-  // The view is advisory — one malformed meta must not crash the scan.
+  // the view is advisory — one malformed meta must not crash the scan
   let record;
   try {
     record = parseMetaRecord(content);
@@ -81,10 +81,10 @@ async function parsePlanned(metaPath: string): Promise<PlannedWorkUnit | null> {
 }
 
 /**
- * Load the identity's ready-mine slice from local planned metas.
+ * load the identity's ready-mine slice from local planned metas
  *
- * @param options - Repository root and the identity filter.
- * @returns The ready render rows (owned, unblocked planned work).
+ * @param options - repository root and the identity filter
+ * @returns the ready render rows (owned, unblocked planned work)
  */
 export async function loadReadyMineSlice(
   options: LoadReadyMineSliceOptions,

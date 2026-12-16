@@ -129,7 +129,7 @@ export async function respondThroughHandler(harness: FanOutHarness, request: unk
     approverIdentity: "andrew",
     proposerIdentity: "arc-cli/integration-test",
   });
-  dependencies.resolveFrontlineActors = async () => ({
+  dependencies.resolveHostedActors = async () => ({
     approverIdentity: "andrew",
     proposerIdentity: "arc-cli/integration-test",
   });
@@ -609,7 +609,7 @@ export async function completeLocalReviewThroughHandlers(
     composeAssurance: async () => ({
       status: "resolved" as const,
       assurance: { workContext: "work-unit" as const, workClass: "Heavy" as const },
-      activity: { selfReview: true, frontlineReview: true },
+      activity: { selfReview: true },
       guidance: projectLocalReviewGuidance(),
       diagnostics: [] as const,
     }),

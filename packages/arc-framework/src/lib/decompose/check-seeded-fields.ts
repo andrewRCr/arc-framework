@@ -1,4 +1,4 @@
-/** Validation of member fields seeded by a stored decomposition. */
+/** validation of member fields seeded by a stored decomposition */
 import type { DecomposeContext } from "./context.js";
 import type { DecomposeTerminalRecords, DecomposeTerminalMember } from "./acquire-terminal.js";
 import type { DecomposeResult, DecomposeRefusal } from "./refusal.js";
@@ -15,9 +15,9 @@ import { sameReference } from "../store/identity.js";
 import { decomposeReviseArgv } from "./command-argv.js";
 import { renderV3DecomposeArgv } from "../work-unit/decompose-command-renderer.js";
 
-/** Read-only evidence supporting acceptance of the members' seeded fields. */
+/** read-only evidence supporting acceptance of the members' seeded fields */
 export interface DecomposeSeededFields { observations: readonly StoreRecord[] }
-/** Require the fields the cut decided while allowing member grooming. */
+/** require the fields the cut decided while allowing member grooming */
 export async function checkDecomposeSeededFields(ctx: DecomposeContext, input: DecomposeTerminalRecords): Promise<DecomposeResult<DecomposeSeededFields>> {
   const placement = checkDecomposeMemberPlacement(input);
   if (placement !== undefined) return placement;

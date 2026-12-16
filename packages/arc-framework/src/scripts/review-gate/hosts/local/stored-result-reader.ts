@@ -1,11 +1,10 @@
 /** Immutable producer results read from the invocation's portable review facts. */
-import { StoreRefusalError } from "../../../../lib/store/refusal-error.js";
-import { projectStoredFrontlineOutcome } from "../../core/frontline-result.js";
+import { isNativeTypedRefusal } from "../../../../lib/store/native-refusal.js";
 import type { ReviewResponsePort, ReviewResultReader, StoredReviewFact } from "../../core/ports.js";
+import { FrontlineReviewWorkError } from "../../../../lib/store/kinds/review/stored-frontline.js";
 import type { ReviewResult } from "../../core/review-result.js";
 import type { ReviewOutcome } from "../../../../lib/store/kinds/review/outcome/schema.js";
 import type { OwnerIdentity } from "../../../../lib/store/identity.js";
-import { ProjectIdentityError } from "../../../../lib/store/project-identity.js";
 import { reviewOutcomeKey } from "../../../../lib/store/kinds/review/outcome/key.js";
 import { reviewOutcomeResultDigest } from "../../../../lib/store/kinds/review/outcome/result.js";
 import type { ReviewEvidence } from "../../../../lib/store/kinds/review/evidence/schema.js";
@@ -49,11 +48,10 @@ export class StoredReviewResultReader implements ReviewResultReader {
         if (response.authority !== "loaded") throw new LocalReviewResultReaderError("corrupt-result", "Hosted results require loaded response authority.");
         return { response, result: hostedResult(stored.value, stored.reference.owner, response.evidence.map(record => record.value)) };
       }
-      return { response, result: stored.value.frontline === undefined ? localResult(stored.value, stored.reference.owner)
-        : frontlineResult(stored.value, stored.reference.owner) };
+      if (stored.value.lane === "frontline") throw new FrontlineReviewWorkError();
+      return { response, result: localResult(stored.value, stored.reference.owner) };
     } catch (error) {
-      if (error instanceof LocalReviewResultReaderError || error instanceof ProjectIdentityError
-        || (error instanceof StoreRefusalError && error.offBranch)) throw error;
+      if (error instanceof LocalReviewResultReaderError || isNativeTypedRefusal(error)) throw error;
       throw new LocalReviewResultReaderError("corrupt-result", error instanceof Error ? error.message : "producer result cannot be validated");
     }
   }
@@ -80,24 +78,6 @@ function hostedResult(outcome: ReviewOutcome, workItem: OwnerIdentity, evidence:
     hostSettlementFindingIds: sealed.findings.filter(finding => finding.settlement === "reply-and-resolve").map(finding => finding.findingId),
     noHostSettlementFindingIds: sealed.findings.filter(finding => finding.settlement === "not-applicable").map(finding => finding.findingId),
     settled: reviewOutcomeIsSettled(outcome, evidence) };
-}
-
-function frontlineResult(outcome: ReviewOutcome, workItem: OwnerIdentity): ReviewResult {
-  const frontline = outcome.frontline;
-  if (frontline === undefined || (outcome.outcome !== "clean" && outcome.outcome !== "findings")) {
-    throw new LocalReviewResultReaderError("missing-result", "The producer has no immutable frontline verdict.");
-  }
-  const admission = frontline.admission;
-  return { kind: "frontline", workItem, producerId: outcome.attemptId, repositoryId: outcome.target.repositoryId,
-    target: outcome.target, sourceIdentity: outcome.source.sourceId, originalOutcome: outcome.outcome,
-    findings: outcome.findings, resultDigest: frontline.outcomeDigest,
-    admission: { lineage: outcome.lineage, logicalPass: outcome.logicalPass, retryGeneration: outcome.retryGeneration,
-      requestedCoverage: outcome.requestedCoverage, effectiveCoverage: outcome.effectiveCoverage,
-      scopeMode: "whole-target", policyVersion: admission.policyVersion },
-    outcomeRef: reviewOutcomeKey(outcome), sourceBindingId: frontline.sourceBindingId,
-    executableIdentity: frontline.executableIdentity,
-    outcome: projectStoredFrontlineOutcome(outcome),
-    ...(frontline.responseBinding === undefined ? {} : { responseBinding: frontline.responseBinding }) };
 }
 
 function localResult(outcome: ReviewOutcome, workItem: OwnerIdentity): ReviewResult {

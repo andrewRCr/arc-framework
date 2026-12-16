@@ -1,4 +1,4 @@
-/** Preview and apply removal of the records created by an in-progress cut. */
+/** preview and apply removal of the records created by an in-progress cut */
 import type { DecomposeContext } from "./context.js";
 import type { DecomposeResult } from "./refusal.js";
 import type { DecomposeDiscardPlan } from "./discard-plan.js";
@@ -16,7 +16,7 @@ import { batchLifecycleWrites } from "../store/lifecycle-write.js";
 import { decomposeProvenance } from "./provenance.js";
 import { observeRecords } from "../store/record-observations.js";
 
-/** Remove an approved cut's member groups, new cohort documents, and stored map. */
+/** remove an approved cut's member groups, new cohort documents, and stored map */
 export async function runStoreDecomposeDiscard(ctx: DecomposeContext, origin: string,
   options: { applyAuthority?: string } = {}): Promise<DecomposeResult<DecomposeDiscardReport>> {
   const prepared = await prepareDecomposeDiscard(ctx, origin);

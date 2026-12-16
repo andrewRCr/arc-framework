@@ -1,9 +1,9 @@
 /**
- * Skill generation pipeline — claimed skill sources to per-tool copies.
+ * skill generation pipeline — claimed skill sources to per-tool copies.
  *
- * Reads claimed SKILL.md files, resolves target directories, produces
+ * reads claimed SKILL.md files, resolves target directories, produces
  * output entries for each skill × target combination, and writes them
- * to disk. Also handles codex YAML supplement generation.
+ * to disk. also handles codex YAML supplement generation.
  */
 
 import { join, dirname } from "node:path";
@@ -14,44 +14,44 @@ import {
 import type { ReadIO } from "../types.js";
 import { resolveSkillTargets } from "./resolution.js";
 
-// --- Types ---
+// --- types ---
 
-/** A single generated output file ready to write to disk. */
+/** a single generated output file ready to write to disk */
 export interface SkillOutput {
-  /** Output path relative to repo root (e.g., `.agents/skills/arc-session/SKILL.md`). */
+  /** output path relative to repo root (e.g., `.agents/skills/arc-session/SKILL.md`) */
   path: string;
-  /** File content. */
+  /** file content */
   content: string;
 }
 
-/** Injectable I/O for skill generation (testability). */
+/** injectable I/O for skill generation (testability) */
 export type SkillGenerationIO = ReadIO;
 
-/** Result from skill generation — outputs to write and any warnings emitted. */
+/** result from skill generation — outputs to write and any warnings emitted */
 export interface SkillGenerationResult {
   outputs: SkillOutput[];
   warnings: string[];
-  /** Resolved target directories (e.g., `.agents/skills`, `.claude/skills`). */
+  /** resolved target directories (e.g., `.agents/skills`, `.claude/skills`) */
   targetDirs: string[];
 }
 
-// --- Frontmatter Parsing ---
+// --- frontmatter parsing ---
 
-/** Parsed YAML frontmatter from a SKILL.md file. */
+/** parsed YAML frontmatter from a SKILL.md file */
 export interface SkillFrontmatter {
   name: string;
   description: string;
 }
 
 /**
- * Parse YAML frontmatter from a SKILL.md file.
+ * parse YAML frontmatter from a SKILL.md file.
  *
- * Extracts `name` and `description` fields from the `---` delimited
- * frontmatter block. Lightweight regex-based parser — no YAML library needed
+ * extracts `name` and `description` fields from the `---` delimited
+ * frontmatter block. lightweight regex-based parser — no YAML library needed
  * since skill frontmatter uses only simple key-value pairs.
  *
- * @param content - Full SKILL.md file content
- * @returns Parsed frontmatter, or null if no valid frontmatter found
+ * @param content - full SKILL.md file content
+ * @returns parsed frontmatter, or null if no valid frontmatter found
  */
 export function parseSkillFrontmatter(
   content: string,
@@ -67,13 +67,13 @@ export function parseSkillFrontmatter(
   return { name, description };
 }
 
-// --- Codex YAML Generation ---
+// --- Codex YAML generation ---
 
 /**
- * Convert a skill name to a display name for codex YAML.
+ * convert a skill name to a display name for codex YAML.
  *
- * Replaces hyphens with spaces, uppercases "arc", and title-cases other words.
- * Example: "arc-session" → "ARC Session"
+ * replaces hyphens with spaces, uppercases "arc", and title-cases other words.
+ * example: "arc-session" → "ARC Session".
  */
 function toDisplayName(name: string): string {
   return name
@@ -83,9 +83,9 @@ function toDisplayName(name: string): string {
 }
 
 /**
- * Generate a codex `openai.yaml` supplement from skill frontmatter.
+ * generate a codex `openai.yaml` supplement from skill frontmatter
  *
- * @param frontmatter - Parsed skill frontmatter
+ * @param frontmatter - parsed skill frontmatter
  * @returns YAML content string
  */
 export function buildCodexYaml(frontmatter: SkillFrontmatter): string {
@@ -100,22 +100,22 @@ export function buildCodexYaml(frontmatter: SkillFrontmatter): string {
   ].join("\n");
 }
 
-// --- Generator ---
+// --- generator ---
 
 /**
- * Generate per-tool copies of the claimed skill sources.
+ * generate per-tool copies of the claimed skill sources.
  *
- * Reads claimed SKILL.md files, resolves target directories from selected
+ * reads claimed SKILL.md files, resolves target directories from selected
  * tools, and produces output entries for each skill × target combination.
- * For targets with codex-yaml supplement, also generates `openai.yaml`.
+ * for targets with codex-yaml supplement, also generates `openai.yaml`.
  *
- * Modification detection: when an existing file at a target path differs from
+ * modification detection: when an existing file at a target path differs from
  * the source content, a warning is emitted and the output contains the source content.
  *
- * @param tools - Selected tool identifiers from init prompts
- * @param sourceSkillsDir - Absolute path to the package's skill sources
- * @param existingDirs - Existing skill directories, relative to the repository root
- * @param cwd - Repository root (for reading existing files during modification detection)
+ * @param tools - selected tool identifiers from init prompts
+ * @param sourceSkillsDir - absolute path to the package's skill sources
+ * @param existingDirs - existing skill directories, relative to the repository root
+ * @param cwd - repository root (for reading existing files during modification detection)
  */
 export async function generateSkills(
   tools: string[],
@@ -150,7 +150,7 @@ export async function generateSkills(
 
       outputs.push({ path: outputPath, content });
 
-      // Generate codex-yaml supplement if needed
+      // generate codex-yaml supplement if needed
       if (target.supplements.includes("codex-yaml")) {
         const frontmatter = parseSkillFrontmatter(content);
         if (frontmatter) {
@@ -177,18 +177,18 @@ async function skillWasModified(path: string, source: string, io: SkillGeneratio
   }
 }
 
-// --- Write Pipeline ---
+// --- write pipeline ---
 
 /**
- * Write generated skill outputs to disk.
+ * write generated skill outputs to disk.
  *
- * Creates directories as needed and writes each output file. Used by both
+ * creates directories as needed and writes each output file. used by both
  * init and update commands after `generateSkills()` produces the output set.
  *
- * @param result - Skill generation result from `generateSkills()`
- * @param cwd - Repository root
- * @param mkdirFn - Injectable mkdir function
- * @param writeFn - Injectable write function
+ * @param result - skill generation result from `generateSkills()`
+ * @param cwd - repository root
+ * @param mkdirFn - injectable mkdir function
+ * @param writeFn - injectable write function
  */
 export async function writeSkillOutputs(
   result: SkillGenerationResult,
@@ -204,22 +204,22 @@ export async function writeSkillOutputs(
 }
 
 /**
- * Compute gitignore entries for generated skill directories.
+ * compute gitignore entries for generated skill directories.
  *
- * Returns one entry per target directory with a glob matching all ARC skill
- * subdirectories. These are deterministic copies that `arc update`
+ * returns one entry per target directory with a glob matching all ARC skill
+ * subdirectories. these are deterministic copies that `arc update`
  * regenerates — no need to track in git.
  *
- * @param targetDirs - Resolved skill directories from generation result
- * @returns Gitignore patterns to add
+ * @param targetDirs - resolved skill directories from generation result
+ * @returns gitignore patterns to add
  */
 export function skillGitignoreEntries(targetDirs: string[]): string[] {
   return targetDirs.map((dir) => `${dir}/arc-*/`);
 }
 
-// --- Cleanup Pipeline ---
+// --- cleanup pipeline ---
 
-/** Injectable I/O for skill removal (testability). */
+/** injectable I/O for skill removal (testability) */
 export interface SkillRemovalIO {
   access: (path: string) => Promise<void>;
   unlink: (path: string) => Promise<void>;
@@ -227,13 +227,13 @@ export interface SkillRemovalIO {
 }
 
 /**
- * Remove ARC-generated skill files from the given target directories.
+ * remove ARC-generated skill files from the given target directories.
  *
- * Removes `SKILL.md` and its generated supplement for each claimed skill.
- * Removes the skill's directories when empty and preserves any other files.
+ * removes `SKILL.md` and its generated supplement for each claimed skill.
+ * removes the skill's directories when empty and preserves any other files.
  *
- * @param targetDirs - Skill directories to clean (relative to cwd)
- * @returns Paths relative to the repository root for skills whose files were removed
+ * @param targetDirs - skill directories to clean (relative to cwd)
+ * @returns paths relative to the repository root for skills whose files were removed
  */
 export async function removeArcSkills(
   targetDirs: string[],
@@ -254,11 +254,11 @@ export async function removeArcSkills(
         continue;
       }
 
-      // Remove known files (SKILL.md + optional codex supplement)
+      // remove known files (SKILL.md + optional codex supplement)
       await safeRemove(io.unlink, skillMdPath);
       await safeRemove(io.unlink, join(skillDir, "agents", "openai.yaml"));
 
-      // Remove empty subdirectories (agents/, then the skill dir itself)
+      // remove empty subdirectories (agents/, then the skill dir itself)
       await safeRemove(io.rmdir, join(skillDir, "agents"));
       await safeRemove(io.rmdir, skillDir);
 
@@ -269,7 +269,7 @@ export async function removeArcSkills(
   return removed;
 }
 
-/** Remove a path, ignoring ENOENT and ENOTEMPTY. */
+/** remove a path, ignoring ENOENT and ENOTEMPTY */
 async function safeRemove(fn: (path: string) => Promise<void>, path: string): Promise<void> {
   try {
     await fn(path);

@@ -1,5 +1,5 @@
 /**
- * Interlock-state validation + authorization decision for the release-wrapper
+ * interlock-state validation + authorization decision for the release-wrapper
  * commands (`arc release commit` / `arc release push`).
  *
  * **Defensive validation, not policy enforcement.** The release wrapper is
@@ -7,27 +7,27 @@
  * "agent uses wrapper to bypass prompt, or uses raw git which the harness
  * prompts on." Code 11 (`interlock-not-authorized`) fires only when the
  * agent invokes the wrapper outside the configured scope — a defensive
- * backstop against agent confusion. In normal use, the agent's contract
+ * backstop against agent confusion. in normal use, the agent's contract
  * handles tool selection; code 11 should not fire.
  *
  * **Authorization rule.** Each wrapper command has a fixed scope; the
  * wrapper authorizes when configured permission overlaps the scope.
  *
  * - `arc release commit` scope: any commit the agent fires (task-work ∪
- *   ceremony). Authorized when `commit_interlock` is `on-task-approval`
- *   (covers task-work) or `on-workflow` (covers all). Refused on `manual`
+ *   ceremony). authorized when `commit_interlock` is `on-task-approval`
+ *   (covers task-work) or `on-workflow` (covers all). refused on `manual`
  *   (zero scope).
  * - `arc release push` scope: ceremony push only (sync uses its own internal
- *   helper). Authorized when `push_interlock` is `on-workflow`. Refused on
+ *   helper). authorized when `push_interlock` is `on-workflow`. refused on
  *   `manual` (zero scope) or `on-sync` (sync ⊄ ceremony).
  *
  * **Branch-protection check.** Independent of interlock; under
  * `branch.protection: full`, both commit and push refuse on direct ops
- * against the configured `branch.base`. Under `partial` (the default), no
+ * against the configured `branch.base`. under `partial` (the default), no
  * refusal regardless of branch.
  *
  * **Composition.** Caller resolves settings once via `resolveAllSettings`
- * and passes the result in; this module is pure logic with no I/O. The
+ * and passes the result in; this module is pure logic with no I/O. the
  * shared `formatRefusal()` composer produces a three-line refusal message
  * (identifier line + what-happened + remediation) consumed across the
  * commit / push handlers and the sync audit-log retrofit.
@@ -39,22 +39,22 @@ import type { ResolvedSettingsResult } from "../config/resolved-settings.js";
 import type { ConfigSettings } from "../config/schema.js";
 import type { AuthorizationDecision, FormatRefusal } from "./types.js";
 
-/** Release-wrapper operation kind. */
+/** release-wrapper operation kind */
 export type ReleaseOperation = "commit" | "push";
 
 export interface AuthorizeReleaseOptions {
   operation: ReleaseOperation;
-  /** Resolved settings produced by `resolveAllSettings` — single I/O round-trip. */
+  /** resolved settings produced by `resolveAllSettings` — single I/O round-trip */
   settings: ResolvedSettingsResult;
-  /** Current git branch name. Read by the caller (cheap; one git invocation). */
+  /** current git branch name. read by the caller (cheap; one git invocation). */
   currentBranch: string;
 }
 
 /**
- * Apply branch-protection and interlock checks against the resolved
- * configuration. Returns an `authorize` decision when both gates pass; a
+ * apply branch-protection and interlock checks against the resolved
+ * configuration. returns an `authorize` decision when both gates pass; a
  * `refuse` decision keyed by code (13 for branch-protection, 11 for
- * interlock) otherwise. Branch-protection short-circuits before the
+ * interlock) otherwise. branch-protection short-circuits before the
  * interlock check.
  */
 export function authorizeRelease(opts: AuthorizeReleaseOptions): AuthorizationDecision {
@@ -65,26 +65,26 @@ export function authorizeRelease(opts: AuthorizeReleaseOptions): AuthorizationDe
 }
 
 /**
- * Branch-protection predicate: `true` when `branch.protection` is `full` and
- * the given branch is the configured `branch.base`. The shared rule behind both
+ * branch-protection predicate: `true` when `branch.protection` is `full` and
+ * the given branch is the configured `branch.base`. the shared rule behind both
  * the release-wrapper branch-protection gate ({@link checkBranchProtection}) and
  * the cold-start protected-branch guard — direct work on the protected base is
  * refused under `full`; `partial` (the default) protects nothing.
  *
- * @param settings - Resolved config settings carrying `branch.protection` / `branch.base`.
- * @param branch - The branch to test against the protected base.
- * @returns `true` when the branch is the protected base under full protection.
+ * @param settings - resolved config settings carrying `branch.protection` / `branch.base`
+ * @param branch - the branch to test against the protected base
+ * @returns `true` when the branch is the protected base under full protection
  */
 export function isProtectedBranch(settings: ConfigSettings, branch: string): boolean {
   return settings["branch.protection"] === "full" && branch === settings["branch.base"];
 }
 
 /**
- * Branch-protection gate. Returns the code 13 refusal when
+ * branch-protection gate. returns the code 13 refusal when
  * `branch.protection: full` and the current branch matches the configured
- * base; null otherwise. Exported so the push cascade can sequence branch
+ * base; null otherwise. exported so the push cascade can sequence branch
  * protection (13) → pushability (14) → interlock (11) without re-deriving
- * the check inline. Return type narrows to the code 13 arm so callers
+ * the check inline. return type narrows to the code 13 arm so callers
  * forward the result without re-narrowing the discriminator.
  */
 export function checkBranchProtection(
@@ -100,9 +100,9 @@ export function checkBranchProtection(
 }
 
 /**
- * Interlock gate. Returns an `authorize` decision when the configured
+ * interlock gate. returns an `authorize` decision when the configured
  * interlock value covers the wrapper's scope; otherwise a code 11 refusal
- * carrying the offending setting key + value. Exported so the push cascade
+ * carrying the offending setting key + value. exported so the push cascade
  * can defer this check until after pushability (14).
  */
 export function checkInterlock(opts: AuthorizeReleaseOptions): AuthorizationDecision {
@@ -132,19 +132,19 @@ export function checkInterlock(opts: AuthorizeReleaseOptions): AuthorizationDeci
   };
 }
 
-// --- Refusal message composer ---
+// --- refusal message composer ---
 
 /**
- * Three-line refusal message: identifier line, what-happened sentence,
- * remediation hint. Single source of truth for refusal-message format
- * across the release handlers and the sync audit-log retrofit. Code 11
+ * three-line refusal message: identifier line, what-happened sentence,
+ * remediation hint. single source of truth for refusal-message format
+ * across the release handlers and the sync audit-log retrofit. code 11
  * remediation follows the prompt-vs-bypass framing — raw `git` first
  * (the harness-prompt path), config escalation second.
  */
 export const formatRefusal: FormatRefusal = (decision) => {
   if (decision.kind === "authorize") {
-    // Authorize is not a refusal; preserved here for total-function shape.
-    // Callers that reach this branch likely have a logic error.
+    // authorize is not a refusal; preserved here for total-function shape.
+    // callers that reach this branch likely have a logic error.
     return "";
   }
 

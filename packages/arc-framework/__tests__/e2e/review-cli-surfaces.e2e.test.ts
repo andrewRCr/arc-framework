@@ -10,8 +10,6 @@ import { Ajv2020, type AnySchema } from "ajv/dist/2020.js";
 
 import { createProductionSchemaRegistry } from "../../src/production-schema-registry.js";
 import { projectKernelSchemaClosure } from "../../src/lib/kernel/schema/generate.js";
-import type { KernelJSONSchemaBundle } from "../../src/lib/kernel/index.js";
-import { resolveSchemaReference } from "../helpers/schema-reference.js";
 import { adversarialPassFixture } from "../fixtures/review-adversarial-pass.js";
 import { runCli } from "../helpers/run-cli.js";
 import { useInRepoStore } from "../helpers/in-repo-store-override.js";
@@ -88,7 +86,6 @@ describe("packaged review CLI surfaces", () => {
 
   it.each([
     [["review", "changeset", "resolve"], "urn:arc:schema:review-chunking-resolve-request"],
-    [["review", "frontline", "run"], "urn:arc:schema:review-frontline-run-request"],
     [["review", "resolve"], "urn:arc:schema:review-resolve-request"],
     [["review", "hosted", "await"], "urn:arc:schema:review-hosted-await-request"],
     [["review", "reduce"], "urn:arc:schema:review-reduce-request"],
@@ -97,7 +94,6 @@ describe("packaged review CLI surfaces", () => {
     [["review", "lane", "read"], "urn:arc:schema:review-lane-read-request"],
     [["review", "adversarial", "record"], "urn:arc:schema:review-adversarial-record-request"],
     [["review", "readiness"], "urn:arc:schema:review-readiness-request"],
-    [["review", "frontline", "resolve"], "urn:arc:schema:review-frontline-resolve-request"],
     [["review", "hosted", "settle"], "urn:arc:schema:review-hosted-settle-request"],
     [["review", "hosted", "dismiss"], "urn:arc:schema:review-hosted-dismiss-request"],
     [["review", "local", "prepare"], "urn:arc:schema:review-local-prepare-request"],
@@ -125,25 +121,6 @@ describe("packaged review CLI surfaces", () => {
     expect(output.rootId).toBe(rootId);
     const schemaId = rootId.replace("urn:arc:schema:", "");
     expect(output.schemas[schemaId]).toEqual(projectKernelSchemaClosure(createProductionSchemaRegistry(), schemaId));
-    if (rootId === "urn:arc:schema:review-frontline-resolve-request") {
-      const publicRequest = output.schemas["review-frontline-resolve-request"] as {
-        properties: Record<string, AnySchema>;
-        required: string[];
-      };
-      expect(publicRequest.required).toContain("target");
-      expect(publicRequest.properties).not.toHaveProperty("pass");
-      expect(publicRequest.properties).not.toHaveProperty("maxPasses");
-      const target = resolveSchemaReference(
-        output as KernelJSONSchemaBundle, publicRequest.properties.target,
-        output.schemas["review-frontline-resolve-request"] as KernelJSONSchemaBundle["schemas"][string],
-      );
-      expect(target).toMatchObject({
-        type: "object",
-        required: ["kind", "baseRef", "diffBaseSha", "headSha"],
-      });
-      expect(target.properties)
-        .not.toHaveProperty("repositoryId");
-    }
     if (rootId === "urn:arc:schema:review-adversarial-record-request") {
       const { artifacts, codeHead, ...header } = adversarialPassFixture();
       void artifacts; void codeHead;

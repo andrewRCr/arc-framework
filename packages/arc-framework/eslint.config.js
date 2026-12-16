@@ -12,6 +12,9 @@ import { projectionRemovalBindingRule } from "./eslint/projection-removal-bindin
 
 const src = (path) => `src/${path}`;
 const subtree = (path) => `src/${path}/${TYPESCRIPT_SCOPE}`;
+const installCommentStyle = ["lib/manifest", "lib/template", "lib/skills", "lib/install-check"].map(subtree);
+const smallLibraryCommentStyle = ["lib/coupling-audit", "lib/user-sync", "lib/load-set", "lib/task-list"].map(subtree);
+const promptAndViewCommentStyle = ["lib/compaction-seed", "lib/view", "prompts"].map(subtree);
 const dependencyMessage = "Use the owning architecture boundary";
 const referenceSyntax = (regex) => [
   `ImportExpression[source.value=${regex}]`,
@@ -258,8 +261,63 @@ export default tseslint.config(
       "__tests__/unit/comment-style.test.ts",
       "__tests__/unit/comment-style-check.test.ts",
       "__tests__/integration/eslint-comment-style.test.ts",
+      subtree("lib/decompose"),
+      subtree("lib/markdown"),
+      ...installCommentStyle,
+      ...smallLibraryCommentStyle,
+      ...promptAndViewCommentStyle,
     ],
     rules: { "arc/comment-final-period": "error" },
+  },
+  {
+    files: [subtree("lib/decompose")],
+    rules: { "capitalized-comments": ["error", "never", { ignorePattern: String.raw`JSON\b` }] },
+  },
+  {
+    files: [subtree("lib/markdown")],
+    rules: { "capitalized-comments": ["error", "never", { ignorePattern: String.raw`(?:Git|I/O|Promise|Windows)\b` }] },
+  },
+  {
+    files: installCommentStyle,
+    rules: { "capitalized-comments": ["error", "never", { ignorePattern: String.raw`(?:Configurable|Framework|I/O|Scaffolded|Windows)\b` }] },
+  },
+  {
+    files: smallLibraryCommentStyle,
+    rules: { "capitalized-comments": ["error", "never", { ignorePattern: String.raw`(?:ARC|HTML|ISO)\b` }] },
+  },
+  {
+    files: promptAndViewCommentStyle,
+    rules: { "capitalized-comments": ["error", "never", { ignorePattern: String.raw`(?:Git|HEAD|PM)\b` }] },
+  },
+  {
+    files: [subtree("lib/errand")],
+    ignores: [src("lib/errand/terminal-result.ts")],
+    rules: {
+      "arc/comment-final-period": "error",
+      "capitalized-comments": ["error", "never", { ignorePattern: String.raw`(?:Errand|Git|JSON)\b` }],
+    },
+  },
+  {
+    files: [subtree("lib/status")],
+    ignores: [src("lib/status/store-conflicts.ts")],
+    rules: {
+      "arc/comment-final-period": "error",
+      "capitalized-comments": ["error", "never", { ignorePattern: String.raw`(?:Errand|Git|ROADMAP)\b` }],
+    },
+  },
+  {
+    files: [subtree("lib/active")],
+    rules: {
+      "arc/comment-final-period": "error",
+      "capitalized-comments": ["error", "never", { ignorePattern: String.raw`(?:Candidate|State)\b` }],
+    },
+  },
+  {
+    files: [subtree("lib/release")],
+    rules: {
+      "arc/comment-final-period": "error",
+      "capitalized-comments": ["error", "never", { ignorePattern: String.raw`Git\b` }],
+    },
   },
   {
     files: [src("commands/start.ts"), src("commands/rename.ts"), src("commands/rename-store.ts"), src("handlers/lifecycle.ts")],

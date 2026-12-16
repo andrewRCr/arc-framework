@@ -1,10 +1,11 @@
 /** The submit-ready hosted request that admits an Errand's first standard review pass. */
 
+import type { z } from "zod";
+
 import type { ReviewScopeMode } from "../core/review-primitives.js";
 import {
   HostedProviderIdSchema,
-  HostedRequestEnvelopeSchema,
-  type HostedRequestEnvelope,
+  HostedRequestActionSchema,
 } from "../hosted/request.js";
 import { isSafeUnavailable } from "./review-policy-attempt.js";
 import type { ReviewPolicyRequest } from "./review-policy-driver.js";
@@ -23,15 +24,15 @@ export function errandFirstPassHostedRequest(
   request: ReviewPolicyRequest,
   scope: ReviewScopeMode,
   sourceId: string,
-): HostedRequestEnvelope | null {
+): z.infer<typeof HostedRequestActionSchema> | null {
   const provider = HostedProviderIdSchema.safeParse(sourceId);
   const { pullRequest } = request.target;
-  if (request.errandVehicle !== true || request.lane !== "standard" || scope !== "whole-target"
+  if (request.errandVehicle !== true || scope !== "whole-target"
     || request.completedPasses !== 0 || pullRequest === null || !provider.success
     || !request.attempts.every((attempt) => isSafeUnavailable(attempt.outcome))) {
     return null;
   }
-  return HostedRequestEnvelopeSchema.parse({
+  return HostedRequestActionSchema.parse({
     schemaVersion: 1,
     target: { repository: request.target.repository, pullRequest, headSha: request.target.headSha },
     provider: provider.data,

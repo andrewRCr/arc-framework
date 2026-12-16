@@ -125,7 +125,7 @@ export function createLocalReviewPreparationFixture(options: { repositoryId?: st
   const composeAssurance = vi.fn(async () => ({
     status: "resolved" as const,
     assurance: { workContext: "work-unit" as const, workClass: "Heavy" as const },
-    activity: { selfReview: true, frontlineReview: true },
+    activity: { selfReview: true },
     guidance: projectLocalReviewGuidance(),
     diagnostics: [],
   }));

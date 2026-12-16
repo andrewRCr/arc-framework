@@ -1,4 +1,4 @@
-/** Format the ownership decisions recorded in an install change plan. */
+/** format the ownership decisions recorded in an install change plan */
 
 import type { FileChangePlan, HeldReclassification } from "./plan.js";
 
@@ -8,7 +8,7 @@ const heldReasons: Record<HeldReclassification["condition"], string> = {
   "no-recorded-hash": "its entry has no recorded hash",
 };
 
-/** List class changes and explain the claims held under their recorded classes. */
+/** list class changes and explain the claims held under their recorded classes */
 export function formatReclassificationReport({ reclassified, held }: Pick<FileChangePlan, "reclassified" | "held">): string[] {
   const changes = reclassified.length > 0
     ? ["File classification changed:", ...reclassified.map((change) => `  ${change}`)]

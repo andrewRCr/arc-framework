@@ -638,8 +638,9 @@ function hostedAwaitBinding(
  * consuming one, matching the review-policy driver's own `consumedPass` distinction.
  *
  * `repositoryId` is the store's own repository identity, not the host's `owner/repo` slug — every
- * sibling operation record keys on that identity, and both lanes must key alike for one reader to
- * find either. The host coordinates travel on `changeRequestId` and the caller's policy target.
+ * sibling operation record keys on that identity, so the hosted attempt joins the standard lane's
+ * progress under the same key as local attempts. The host coordinates travel on `changeRequestId`
+ * and the caller's policy target.
  *
  * @param store - Versioned operation-state storage boundary.
  * @param input - The repository identity, the hosted await result, and the timestamp.

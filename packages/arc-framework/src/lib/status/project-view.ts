@@ -1,9 +1,9 @@
 /**
- * Project readiness view composer — renders `.arc/backlog/ROADMAP.md` from the
+ * project readiness view composer — renders `.arc/backlog/ROADMAP.md` from the
  * resolved project-readiness record graph.
  *
- * This is the file-writing counterpart to the shared status render primitive.
- * Resolved records feed a lifecycle index; dependency satisfaction then follows
+ * this is the file-writing counterpart to the shared status render primitive.
+ * resolved records feed a lifecycle index; dependency satisfaction then follows
  * canonical lifecycle predicates before rows group into In Flight, Ready,
  * Blocked depth bands, and Parked.
  *
@@ -43,16 +43,16 @@ import type { TransitionOverlayCompositionInput } from "../work-unit/transition-
 
 import { renderStatusTable, type StatusColumn, type StatusViewRow } from "./render.js";
 
-/** Directory-entry shape the shared lifecycle tier walk needs. */
+/** directory-entry shape the shared lifecycle tier walk needs */
 export type ProjectViewDirEntry = DirEntry;
 
-/** Filesystem seams for composing the project readiness view — the lifecycle index's seam. */
+/** filesystem seams for composing the project readiness view — the lifecycle index's seam */
 export type ProjectViewFs = LifecycleIndexFs;
 
-/** Lifecycle tier represented by a project-readiness record. */
+/** lifecycle tier represented by a project-readiness record */
 export type ProjectReadinessLocation = "active" | "planned" | "provisional" | "completed";
 
-/** Source family that contributed a project-readiness record. */
+/** source family that contributed a project-readiness record */
 export type ProjectReadinessSourceKind =
   | "active-meta"
   | "backlog-stub"
@@ -60,14 +60,14 @@ export type ProjectReadinessSourceKind =
   | "in-flight-meta"
   | "store";
 
-/** Provenance for one source candidate that contributed to a merged record. */
+/** provenance for one source candidate that contributed to a merged record */
 export interface ProjectReadinessRecordSource {
   kind: ProjectReadinessSourceKind;
   location: ProjectReadinessLocation;
   path?: string;
 }
 
-/** A candidate record before slug-keyed source precedence is applied. */
+/** a candidate record before slug-keyed source precedence is applied */
 export interface ProjectReadinessRecordCandidate {
   slug: string;
   location: ProjectReadinessLocation;
@@ -82,16 +82,16 @@ export interface ProjectReadinessRecordCandidate {
   pause?: MetaPause;
 }
 
-/** One resolved project-readiness record after source precedence is applied. */
+/** one resolved project-readiness record after source precedence is applied */
 export interface ProjectReadinessRecord extends ProjectReadinessRecordCandidate {
   source: ProjectReadinessRecordSource;
   sources: readonly ProjectReadinessRecordSource[];
   scheduling?: "parked";
-  /** Optional derived thesis; populated only when requested by the caller. */
+  /** optional derived thesis; populated only when requested by the caller */
   purpose?: string | null;
 }
 
-/** One losslessly retained record candidate before slug-keyed view merging. */
+/** one losslessly retained record candidate before slug-keyed view merging */
 export interface ProjectReadinessAcceptedCandidate {
   slug: string;
   path: string;
@@ -99,10 +99,10 @@ export interface ProjectReadinessAcceptedCandidate {
   record: ProjectReadinessRecord;
 }
 
-/** Why one discovered project record could not enter candidate composition. */
+/** why one discovered project record could not enter candidate composition */
 export type ProjectReadinessRejectedReason = "unreadable" | "malformed" | "unsupported-lifecycle";
 
-/** Typed source evidence for one project record rejected before view merging. */
+/** typed source evidence for one project record rejected before view merging */
 export interface ProjectReadinessRejectedRecord {
   slugHint: string | null;
   path: string;
@@ -110,14 +110,14 @@ export interface ProjectReadinessRejectedRecord {
   reason: ProjectReadinessRejectedReason;
 }
 
-/** Derivation warning facts the pure composer can elevate into the render. */
+/** derivation warning facts the pure composer can elevate into the render */
 export interface ProjectReadinessDerivationWarning {
   code: "stale-location-dropped" | "stale-location-shadow";
   workUnit?: string;
   rendered: string;
 }
 
-/** Structured composer warning codes returned alongside the project view. */
+/** structured composer warning codes returned alongside the project view */
 export type ProjectReadinessWarningCode =
   | "dangling-dependency"
   | "oracle-degraded"
@@ -129,7 +129,7 @@ export type ProjectReadinessWarningCode =
   | "pull-notice"
   | "slug-clash";
 
-/** A project-readiness warning produced from dependency or provenance classification. */
+/** a project-readiness warning produced from dependency or provenance classification */
 export interface ProjectReadinessWarning {
   code: ProjectReadinessWarningCode;
   workUnit?: string;
@@ -137,27 +137,27 @@ export interface ProjectReadinessWarning {
   rendered: string;
 }
 
-/** Acquired dependency identity, including a current primary that supersedes an archived namesake. */
+/** acquired dependency identity, including a current primary that supersedes an archived namesake */
 export type ProjectDependencyResolution =
   | { kind: "listed"; slug: string }
-  /** Exact generation outside the standing graph; its namesake supplies no classification or depth. */
+  /** exact generation outside the standing graph; its namesake supplies no classification or depth */
   | { kind: "verdict"; slug: string; satisfied: boolean }
   | { kind: "unsatisfied"; warning?: ProjectReadinessWarning };
-/** Resolutions keyed first by the dependent, then by the edge exactly as written. */
+/** resolutions keyed first by the dependent, then by the edge exactly as written */
 export type ProjectDependencyResolutions = ReadonlyMap<string, ReadonlyMap<string, ProjectDependencyResolution>>;
 
-/** Dependency satisfaction fact computed from lifecycle classification. */
+/** dependency satisfaction fact computed from lifecycle classification */
 export type ProjectDependencySatisfaction = "satisfied" | "unsatisfied";
 
-/** Readiness verdict supplied by the configured readiness provider. */
+/** readiness verdict supplied by the configured readiness provider */
 export type ProjectReadinessVerdict = "ready" | "blocked";
 
-/** Batch readiness provider contract: records in, per-slug verdicts out. */
+/** batch readiness provider contract: records in, per-slug verdicts out */
 export interface ProjectReadinessProvider {
   resolve(records: readonly ProjectReadinessRecord[]): ReadonlyMap<string, ProjectReadinessVerdict>;
 }
 
-/** Per-record facts the render layer consumes to build readiness tiers. */
+/** per-record facts the render layer consumes to build readiness tiers */
 export interface ProjectReadinessFact {
   slug: string;
   purpose: string | null;
@@ -170,48 +170,48 @@ export interface ProjectReadinessFact {
   unsatisfiedDependencies: readonly string[];
 }
 
-/** Resolver output consumed by {@link composeProjectReadinessView}. */
+/** resolver output consumed by {@link composeProjectReadinessView} */
 export interface ProjectReadinessViewInput {
   title: string;
   records: ProjectReadinessRecord[];
   derivationWarnings: ProjectReadinessDerivationWarning[];
   sourceWarnings: ProjectReadinessWarning[];
-  /** Whether the resolver observed changing in-flight inputs during derivation. */
+  /** whether the resolver observed changing in-flight inputs during derivation */
   indeterminate: boolean;
 }
 
-/** Shared tree + oracle record composition before render-specific warning projection. */
+/** shared tree + oracle record composition before render-specific warning projection */
 export interface ProjectReadinessCompositionResult {
-  /** Ordered unmerged candidates; duplicate slugs remain distinct. */
+  /** ordered unmerged candidates; duplicate slugs remain distinct */
   acceptedCandidates: ProjectReadinessAcceptedCandidate[];
-  /** Discovered records that could not enter the ordinary merged view. */
+  /** discovered records that could not enter the ordinary merged view */
   rejectedRecords: ProjectReadinessRejectedRecord[];
   records: ProjectReadinessRecord[];
-  /** Resolved records contributed by the current tracked tree before oracle composition. */
+  /** resolved records contributed by the current tracked tree before oracle composition */
   treeRecords: ProjectReadinessRecord[];
   derivationWarnings: ProjectReadinessDerivationWarning[];
   sourceWarnings: ProjectReadinessWarning[];
   indeterminate: boolean;
-  /** Native oracle result retained for non-render consumers; absent on tree-only composition. */
+  /** native oracle result retained for non-render consumers; absent on tree-only composition */
   oracleResult: DeriveInFlightResult | null;
-  /** Ordinary merged projection retained beside the lossless evidence. */
+  /** ordinary merged projection retained beside the lossless evidence */
   view: ProjectReadinessViewInput;
 }
 
-/** Checked-out branch whose staged tree record supersedes its own at-ref candidate. */
+/** checked-out branch whose staged tree record supersedes its own at-ref candidate */
 export interface ProjectReadinessProspectiveInput {
   currentBranch: string;
 }
 
-/** Shared in-flight oracle inputs for project-readiness renders. */
+/** shared in-flight oracle inputs for project-readiness renders */
 interface ProjectReadinessOracleOptionsBase {
   exec: GitExec;
   baseBranch?: string;
   errandSlugByBranch?: ReadonlyMap<string, string>;
   /**
-   * Whether the errand-record read that produced `errandSlugByBranch` was
-   * complete. When `false`, record-less branches degrade to
-   * `classification-unavailable` rather than `no-record-or-meta`. Defaults to
+   * whether the errand-record read that produced `errandSlugByBranch` was
+   * complete. when `false`, record-less branches degrade to
+   * `classification-unavailable` rather than `no-record-or-meta`. defaults to
    * true inside the derivation when omitted.
    */
   errandRecordsComplete?: boolean;
@@ -219,48 +219,48 @@ interface ProjectReadinessOracleOptionsBase {
   timeoutMs?: number;
 }
 
-/** In-flight oracle inputs with an explicit acquisition policy. */
+/** in-flight oracle inputs with an explicit acquisition policy */
 export type ProjectReadinessOracleOptions = ProjectReadinessOracleOptionsBase & (
   | { acquisitionPolicy: "local"; suppliedResult?: never }
   | { acquisitionPolicy: "passive-live"; suppliedResult?: never }
   | { acquisitionPolicy: "materialized-live"; suppliedResult: DeriveInFlightResult }
 );
 
-/** Local-ref oracle inputs for tracked project-readiness renders. */
+/** local-ref oracle inputs for tracked project-readiness renders */
 export type ProjectReadinessLocalRefsOptions = ProjectReadinessOracleOptionsBase & {
   acquisitionPolicy?: "local";
 };
 
-/** Options for the tree-backed resolver. */
+/** options for the tree-backed resolver */
 export interface ResolveProjectReadinessViewInputOptions {
-  /** Repository root containing `.arc/`. */
+  /** repository root containing `.arc/` */
   cwd: string;
-  /** Optional H1 text without the leading `#`; omitted uses the renderer default. */
+  /** optional H1 text without the leading `#`; omitted uses the renderer default */
   title?: string;
-  /** Injectable filesystem for tests and handler-owned I/O contexts. */
+  /** injectable filesystem for tests and handler-owned I/O contexts */
   fs?: ProjectViewFs;
-  /** Opt into artifact reads for typed status listings; Markdown-only callers leave this off. */
+  /** opt into artifact reads for typed status listings; Markdown-only callers leave this off */
   includePurpose?: boolean;
-  /** Local-only ref reader used by the optional purpose pass. */
+  /** local-only ref reader used by the optional purpose pass */
   readAtRef?: WorkUnitArtifactReaders["readAtRef"];
-  /** Optional local-ref oracle input to merge at-ref active metas into the record set. */
+  /** optional local-ref oracle input to merge at-ref active metas into the record set */
   localRefs?: ProjectReadinessLocalRefsOptions;
-  /** Optional in-flight oracle input to merge at-ref active metas into the record set. */
+  /** optional in-flight oracle input to merge at-ref active metas into the record set */
   oracle?: ProjectReadinessOracleOptions;
-  /** Treat this staged tree as authoritative for the checked-out branch's own work unit. */
+  /** treat this staged tree as authoritative for the checked-out branch's own work unit */
   prospective?: ProjectReadinessProspectiveInput;
-  /** Optional exact transition suppressions, orthogonal to staged-tree precedence. */
+  /** optional exact transition suppressions, orthogonal to staged-tree precedence */
   transitionOverlays?: readonly TransitionOverlayCompositionInput[];
 }
 
-/** Structured freshness stamp rendered in the view header. */
+/** structured freshness stamp rendered in the view header */
 export interface ProjectReadinessRenderStamp {
   ref: string;
   scope?: string;
   liveView?: string;
 }
 
-/** Options for resolving a project-readiness freshness stamp. */
+/** options for resolving a project-readiness freshness stamp */
 export interface ResolveProjectReadinessRenderStampOptions {
   exec: GitExec;
   cwd: string;
@@ -268,36 +268,36 @@ export interface ResolveProjectReadinessRenderStampOptions {
   liveView?: string;
 }
 
-/** Options for {@link composeProjectReadinessView}. */
+/** options for {@link composeProjectReadinessView} */
 export interface ComposeProjectReadinessViewOptions {
-  /** Optional repository-file freshness marker to print in the header. */
+  /** optional repository-file freshness marker to print in the header */
   renderedRef?: string | ProjectReadinessRenderStamp;
-  /** H1 text without the leading `#`. */
+  /** h1 text without the leading `#` */
   title: string;
-  /** Already-resolved project-readiness records. */
+  /** already-resolved project-readiness records */
   records: readonly ProjectReadinessRecord[];
-  /** Source warnings from the resolver or oracle. */
+  /** source warnings from the resolver or oracle */
   sourceWarnings?: readonly ProjectReadinessWarning[];
-  /** Derivation warnings to classify against the same lifecycle index. */
+  /** derivation warnings to classify against the same lifecycle index */
   derivationWarnings?: readonly ProjectReadinessDerivationWarning[];
-  /** Whether the source snapshot was indeterminate even if no source warning was supplied. */
+  /** whether the source snapshot was indeterminate even if no source warning was supplied */
   indeterminate?: boolean;
-  /** Readiness provider; omitted uses dependency satisfaction as readiness. */
+  /** readiness provider; omitted uses dependency satisfaction as readiness */
   readinessProvider?: ProjectReadinessProvider;
-  /** Acquired meanings of edges absent from this record graph. */
+  /** acquired meanings of edges absent from this record graph */
   dependencyResolutions?: ProjectDependencyResolutions;
-  /** Marks acquired from the pause-marking function, never computed by the composer. */
+  /** marks acquired from the pause-marking function, never computed by the composer */
   pausedMarks?: ReadonlyMap<string, ProjectReadinessPauseMarks>;
 }
 
-/** Render result plus structured warnings for the caller to surface separately. */
+/** render result plus structured warnings for the caller to surface separately */
 export interface ProjectReadinessViewResult {
   markdown: string;
   warnings: ProjectReadinessWarning[];
   facts: ProjectReadinessFact[];
 }
 
-/** A blocked planned row plus the unresolved edges it displays. */
+/** a blocked planned row plus the unresolved edges it displays */
 interface BlockedRow {
   row: StatusViewRow;
   resolvedTargets: string[];
@@ -310,7 +310,7 @@ interface DependencyClassification {
 }
 
 const META_FILE_RE = /^meta-(.+)\.md$/u;
-/** Default title shared by repository and store-backed project views. */
+/** default title shared by repository and store-backed project views */
 export const PROJECT_READINESS_TITLE = "Roadmap: Project Status";
 const INDETERMINATE_ORACLE_WARNING: ProjectReadinessWarning = {
   code: "oracle-degraded",
@@ -334,7 +334,7 @@ export const PROJECT_READINESS_COLUMNS = [
   "cohort",
 ] as const satisfies readonly StatusColumn[];
 
-/** Pause rows retain the in-flight columns before their durable waiting context. */
+/** pause rows retain the in-flight columns before their durable waiting context */
 export const PROJECT_PAUSED_COLUMNS = [
   ...PROJECT_IN_FLIGHT_COLUMNS, "pauseReason", "pauseWaitsOn", "pauseOpen", "pauseMark",
 ] as const satisfies readonly StatusColumn[];
@@ -344,7 +344,7 @@ const DEFAULT_FS: ProjectViewFs = {
   readFile: (path) => readFile(path, "utf8"),
 };
 
-/** Resolve the standard render stamp for tracked and live project-readiness views. */
+/** resolve the standard render stamp for tracked and live project-readiness views */
 export async function resolveProjectReadinessRenderStamp(
   options: ResolveProjectReadinessRenderStampOptions,
 ): Promise<ProjectReadinessRenderStamp> {
@@ -362,7 +362,7 @@ export async function resolveProjectReadinessRenderStamp(
   };
 }
 
-/** Resolve the canonical slug from a meta filename. */
+/** resolve the canonical slug from a meta filename */
 function slugOf(path: string): string {
   return META_FILE_RE.exec(basename(path))?.[1] ?? basename(path);
 }
@@ -391,7 +391,7 @@ function sourceFor(location: ProjectReadinessLocation, path: string | undefined)
   };
 }
 
-/** Parse one meta into the renderer's compact project-view row shape. */
+/** parse one meta into the renderer's compact project-view row shape */
 async function readProjectMeta(
   fs: ProjectViewFs,
   location: ProjectReadinessLocation,
@@ -443,7 +443,7 @@ async function readProjectMeta(
   };
 }
 
-/** Load lifecycle-tier metas from disk into unmerged record candidates. */
+/** load lifecycle-tier metas from disk into unmerged record candidates */
 async function loadProjectRecords(
   cwd: string,
   fs: ProjectViewFs,
@@ -521,11 +521,11 @@ function selectRecordCandidate(
 }
 
 /**
- * Merge source candidates into one slug-keyed project-readiness record set.
+ * merge source candidates into one slug-keyed project-readiness record set.
  *
- * Operational records first resolve through their existing lifecycle precedence. A
+ * operational records first resolve through their existing lifecycle precedence. a
  * branch-observed meta may supplement a backlog-only or absent operational record,
- * but cannot resurrect a terminal Shipped record. Parking remains an axis overlay
+ * but cannot resurrect a terminal Shipped record. parking remains an axis overlay
  * except when the authoritative winner is terminal.
  */
 export function mergeProjectReadinessRecords(
@@ -554,7 +554,7 @@ export function mergeProjectReadinessRecords(
     });
 }
 
-/** Resolve the project-readiness view title from render inputs only. */
+/** resolve the project-readiness view title from render inputs only */
 function resolveTitle(title: string | undefined): string {
   return title ?? PROJECT_READINESS_TITLE;
 }
@@ -755,13 +755,13 @@ function inFlightResultIndeterminate(result: Awaited<ReturnType<typeof deriveInF
 }
 
 function oracleOptionsFor(options: ResolveProjectReadinessViewInputOptions): ProjectReadinessOracleOptions | undefined {
-  // `oracle` is the full live/local input contract; `localRefs` is only the tracked-render shorthand.
+  // `oracle` is the full live/local input contract; `localRefs` is only the tracked-render shorthand
   if (options.oracle !== undefined) return options.oracle;
   if (options.localRefs === undefined) return undefined;
   return { ...options.localRefs, acquisitionPolicy: "local" };
 }
 
-/** Resolve the shared tree + oracle record set used by project rendering and lifecycle queries. */
+/** resolve the shared tree + oracle record set used by project rendering and lifecycle queries */
 export async function resolveProjectReadinessComposition(
   options: ResolveProjectReadinessViewInputOptions,
 ): Promise<ProjectReadinessCompositionResult> {
@@ -809,7 +809,7 @@ export async function resolveProjectReadinessComposition(
   };
 }
 
-/** Resolve tree-backed records and the title read into a compose-ready input. */
+/** resolve tree-backed records and the title read into a compose-ready input */
 export async function resolveProjectReadinessViewInput(
   options: ResolveProjectReadinessViewInputOptions,
 ): Promise<ProjectReadinessViewInput> {
@@ -841,7 +841,7 @@ interface DependencyEdgeClassification {
   warning?: ProjectReadinessWarning;
 }
 
-/** Report an unsatisfied edge whose current target is no work unit. */
+/** report an unsatisfied edge whose current target is no work unit */
 export function missingDependencyWarning(dependent: string, dependency: string): ProjectReadinessWarning {
   return { code: "dangling-dependency", workUnit: dependent, dependency,
     rendered: `\`${dependent}\` depends on missing design unit \`${dependency}\`; treating the edge as blocked.` };
@@ -916,14 +916,14 @@ function dependencyReadiness(records: readonly ProjectReadinessRecord[], classif
   return new Map(records.map(record => [record.slug, unsatisfiedFor(classification, record.slug).length === 0 ? "ready" : "blocked"]));
 }
 
-/** Default provider: a record is ready exactly when all dependency edges are satisfied. */
+/** default provider: a record is ready exactly when all dependency edges are satisfied */
 export const depsOnlyReadinessProvider: ProjectReadinessProvider = {
   resolve(records) {
     return dependencyReadiness(records, classifyDependencies(records, lifecycleIndexFromRecords(records)));
   },
 };
 
-/** Build a render row from a resolved record, filtering dependency display to unsatisfied edges. */
+/** build a render row from a resolved record, filtering dependency display to unsatisfied edges */
 function rowOf(
   record: ProjectReadinessRecord,
   unsatisfiedDeps: readonly string[],
@@ -973,7 +973,7 @@ function factsFor(
   });
 }
 
-/** Depth-band blocked rows by longest unresolved blocked-dependency chain. */
+/** depth-band blocked rows by longest unresolved blocked-dependency chain */
 function blockedDepths(blocked: ReadonlyMap<string, BlockedRow>): Map<number, StatusViewRow[]> {
   const memo = new Map<string, number>();
 
@@ -1000,14 +1000,14 @@ function blockedDepths(blocked: ReadonlyMap<string, BlockedRow>): Map<number, St
   return groups;
 }
 
-/** Render one tier, using a stable placeholder when the tier is empty. */
+/** render one tier, using a stable placeholder when the tier is empty */
 function renderTier(rows: readonly StatusViewRow[], columns: readonly StatusColumn[], empty: string): string {
   return rows.length === 0 ? empty : renderStatusTable(rows, columns);
 }
 
 function renderStamp(stamp: string | ProjectReadinessRenderStamp): string {
   const resolved = typeof stamp === "string" ? { ref: stamp } : stamp;
-  // The rendered body carries no commit ref. A ref baked into the body makes the
+  // the rendered body carries no commit ref. a ref baked into the body makes the
   // projection a function of whichever commit the renderer observed, so two callers
   // rendering the same state disagree, and every commit invalidates the last render.
   const lines = [
@@ -1020,20 +1020,20 @@ function renderStamp(stamp: string | ProjectReadinessRenderStamp): string {
   return lines.map((line) => `> ${line}`).join("\n");
 }
 
-/** One blocked record with the written dependency edges its row displays. */
+/** one blocked record with the written dependency edges its row displays */
 export interface ProjectReadinessBlockedRecord {
   record: ProjectReadinessRecord;
   unsatisfied: readonly string[];
-  /** Listed target slugs used only for dependency-depth banding. */
+  /** listed target slugs used only for dependency-depth banding */
   resolvedTargets: readonly string[];
 }
 
-/** A record whose validated pause made it eligible for the Paused tier. */
+/** a record whose validated pause made it eligible for the Paused tier */
 export type ProjectReadinessPausedRecord = ProjectReadinessRecord & { pause: MetaPause };
-/** Caller-supplied marks carried by the pause-marking function's result. */
+/** caller-supplied marks carried by the pause-marking function's result */
 export type ProjectReadinessPauseMarks = readonly ("resumable" | "review-due")[];
 
-/** Shared record tiers and their dependency facts, before render-row construction. */
+/** shared record tiers and their dependency facts, before render-row construction */
 export interface ProjectReadinessTierClassification {
   inFlight: ProjectReadinessRecord[];
   ready: ProjectReadinessRecord[];
@@ -1044,9 +1044,9 @@ export interface ProjectReadinessTierClassification {
   warnings: ProjectReadinessWarning[];
 }
 
-/** Classify resolved records for project and identity status without constructing render rows.
- * @param options - Records, optional readiness provider, and derivation diagnostics.
- * @returns Mutually exclusive scheduling tiers plus the facts used to classify them.
+/** classify resolved records for project and identity status without constructing render rows
+ * @param options - records, optional readiness provider, and derivation diagnostics
+ * @returns mutually exclusive scheduling tiers plus the facts used to classify them
  */
 export function classifyProjectReadinessRecords(
   options: Pick<ComposeProjectReadinessViewOptions, "records" | "readinessProvider" | "derivationWarnings" | "dependencyResolutions">,
@@ -1082,10 +1082,10 @@ function pausedRowOf(record: ProjectReadinessPausedRecord, unsatisfied: readonly
 }
 
 /**
- * Compose the project readiness view from resolved records.
+ * compose the project readiness view from resolved records
  *
- * @param options - Header freshness marker, title, and resolved records.
- * @returns The markdown body plus structured warnings, without requiring a trailing newline.
+ * @param options - header freshness marker, title, and resolved records
+ * @returns the Markdown body plus structured warnings, without requiring a trailing newline
  */
 export function composeProjectReadinessViewResult(
   options: ComposeProjectReadinessViewOptions,
@@ -1150,10 +1150,10 @@ export function composeProjectReadinessViewResult(
 }
 
 /**
- * Compose only the project readiness markdown body.
+ * compose only the project readiness Markdown body
  *
- * @param options - Header freshness marker, title, and resolved records.
- * @returns The complete markdown body, without requiring a trailing newline.
+ * @param options - header freshness marker, title, and resolved records
+ * @returns the complete Markdown body, without requiring a trailing newline
  */
 export function composeProjectReadinessView(
   options: ComposeProjectReadinessViewOptions,

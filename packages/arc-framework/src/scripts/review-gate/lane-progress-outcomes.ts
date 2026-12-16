@@ -1,10 +1,5 @@
 /** Publish immutable ended-attempt facts before pruning their pending lane execution. */
 import type { LocalReviewState, LaneProgressState } from "./core/operation-state-schema.js";
-import { canonicalize } from "../../lib/kernel/index.js";
-import { storedFrontlineAdmissionMatches, projectStoredFrontlineOutcome } from "./core/frontline-result.js";
-import type { FrontlineAdmission } from "./core/frontline-admission.js";
-import type { FrontlineReviewOutcome } from "./policy/frontline-outcome.js";
-import type { ReviewOutcomePort } from "./core/ports.js";
 import type { ReviewReceiptV2 } from "./core/gate-contract-v2-schema.js";
 import type { ReviewLaneTransitionStore } from "./core/ports.js";
 import { mapReviewAttempt } from "../../lib/store/kinds/review/mapping-outcomes.js";
@@ -18,13 +13,6 @@ export async function publishEndedLaneOutcome(store: ReviewLaneTransitionStore, 
   endedAt: string; local?: LocalLaneOutcomeSource;
 }): Promise<void> {
   if (store.outcomeWriter === undefined || input.attempt.outcome === "pending") return;
-  if (input.attempt.frontline !== undefined) {
-    const stored = await store.outcomeWriter.read(input.attempt.attemptId);
-    if (stored?.value.frontline === undefined) {
-      throw new Error(`Frontline result '${input.attempt.attemptId}' is not stored; replay its run before ending the attempt.`);
-    }
-    return;
-  }
   const local = input.local;
   const value = mapReviewAttempt(input.attempt, input.lane, input.endedAt, {
     operations: new Map(local === undefined ? [] : [[local.state.operationId, local.state]]),
@@ -32,21 +20,4 @@ export async function publishEndedLaneOutcome(store: ReviewLaneTransitionStore, 
   });
   await store.outcomeWriter.create({ ...value,
     ...(input.attempt.admittedBy === undefined ? {} : { admittedBy: input.attempt.admittedBy }) });
-}
-
-/** Verify the run's immutable result before accepting its lane completion. */
-export async function confirmStoredFrontlineOutcome(outcomes: ReviewOutcomePort, admission: FrontlineAdmission,
-  outcome: FrontlineReviewOutcome): Promise<void> {
-  const stored = await outcomes.read(admission.operationId);
-  if (stored?.value.frontline === undefined) {
-    throw new Error(`Frontline result '${admission.operationId}' is not stored; replay its run before ending the attempt.`);
-  }
-  const binding = stored.value.frontline;
-  const sourceMatches = canonicalize(outcome.source) === canonicalize(admission.frontlineReview.source)
-    || canonicalize(outcome.source) === canonicalize(binding.admission.frontlineReview.source);
-  if (!sourceMatches || !storedFrontlineAdmissionMatches(stored.value, admission, binding.responseBinding)
-    || canonicalize({ ...outcome, source: binding.admission.frontlineReview.source })
-      !== canonicalize(projectStoredFrontlineOutcome(stored.value))) {
-    throw new Error(`Frontline result '${admission.operationId}' does not match its admitted completion.`);
-  }
 }

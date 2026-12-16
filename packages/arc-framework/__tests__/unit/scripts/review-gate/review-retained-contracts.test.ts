@@ -6,7 +6,6 @@ import { canonicalDigest, createKernelRegistry } from "../../../../src/lib/kerne
 import { ReviewRequirementV2Schema } from "../../../../src/scripts/review-gate/core/gate-contract-v2-schema.js";
 import { registerReviewDomainSchemas } from "../../../../src/scripts/review-gate/core/register-review-schemas.js";
 import { ReviewMethodActivitySchema } from "../../../../src/scripts/review-gate/policy/assurance-schema.js";
-import { FrontlineExecutionOutcomeSchema } from "../../../../src/scripts/review-gate/policy/frontline-outcome.js";
 import {
   createStandardReviewReservation, RunSelfReviewActionSchema, StandardReviewReservationV1Schema,
 } from "../../../../src/scripts/review-gate/policy/integration-boundary-locus.js";
@@ -25,7 +24,6 @@ const schemas = [
   ["standard-contract", StandardReviewContractSchema],
   ["requirement", ReviewRequirementV2Schema],
   ["legacy-requirement", ReviewRequirementV2Schema],
-  ["frontline-outcome", FrontlineExecutionOutcomeSchema],
   ["reservation", StandardReviewReservationV1Schema],
   ["guidance", StandardReviewGuidanceProjectionSchema],
   ["activity", ReviewMethodActivitySchema],
@@ -79,7 +77,7 @@ describe("retained review contracts", () => {
     const registry = registerReviewDomainSchemas(createKernelRegistry());
     for (const id of [
       "standard-review-contract", "standard-review-rubric-digest-preimage", "standard-review-obligation-projection",
-      "review-method-activity", "review-routing-decision", "project-routing-promotion", "frontline-execution-outcome",
+      "review-method-activity", "review-routing-decision", "project-routing-promotion",
     ]) expect(registry.get(id)).toBeDefined();
   });
 });

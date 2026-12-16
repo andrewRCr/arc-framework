@@ -13,7 +13,7 @@ import type { GitExec } from "../../../src/lib/git/exec.js";
 interface FakePr {
   headRefName: string;
   state: string;
-  reviewDecision: string;
+  reviewDecision: string | null | undefined;
   statusCheckRollup: unknown[];
 }
 
@@ -41,7 +41,7 @@ const lastExecOptions = (exec: GitExec): { signal?: AbortSignal } | undefined =>
   (vi.mocked(exec).mock.calls.at(-1)?.[2]) as { signal?: AbortSignal } | undefined;
 
 describe("createGhWorkUnitPrSource", () => {
-  it("maps an approved, green open PR to mergeable-shaped facts", async () => {
+  it("keeps merge readiness provisional when native review is approved", async () => {
     const source = createGhWorkUnitPrSource(buildExec({ prs: [pr({ reviewDecision: "APPROVED" })] }));
 
     const result = await source(["feat/widget"]);
@@ -52,6 +52,7 @@ describe("createGhWorkUnitPrSource", () => {
       approved: true,
       changesRequested: false,
       checksFailed: false,
+      mergeReadinessProvisional: true,
     });
   });
 
@@ -63,28 +64,40 @@ describe("createGhWorkUnitPrSource", () => {
     expect((await source(["feat/widget"])).get("feat/widget")).toMatchObject({
       changesRequested: true,
       approved: false,
+      mergeReadinessProvisional: false,
     });
   });
 
-  it("flags checksFailed from a failing statusCheckRollup entry (CheckRun conclusion)", async () => {
+  it.each(["", null])("treats native review decision %j as clear without certifying required checks", async (reviewDecision) => {
     const source = createGhWorkUnitPrSource(
-      buildExec({
-        prs: [pr({ reviewDecision: "APPROVED", statusCheckRollup: [{ conclusion: "FAILURE" }] })],
-      }),
+      buildExec({ prs: [pr({ reviewDecision, statusCheckRollup: [{ conclusion: "FAILURE" }, { state: "ERROR" }] })] }),
     );
 
     expect((await source(["feat/widget"])).get("feat/widget")).toMatchObject({
       approved: true,
-      checksFailed: true,
+      changesRequested: false,
+      checksFailed: false,
+      mergeReadinessProvisional: true,
     });
   });
 
-  it("flags checksFailed from a failing StatusContext state", async () => {
-    const source = createGhWorkUnitPrSource(
-      buildExec({ prs: [pr({ statusCheckRollup: [{ state: "ERROR" }] })] }),
-    );
+  it.each([undefined, "UNRECOGNIZED"])("keeps readiness provisional when the review decision is %j", async (reviewDecision) => {
+    const source = createGhWorkUnitPrSource(buildExec({ prs: [pr({ reviewDecision })] }));
 
-    expect((await source(["feat/widget"])).get("feat/widget")?.checksFailed).toBe(true);
+    expect((await source(["feat/widget"])).get("feat/widget")).toMatchObject({
+      approved: false,
+      mergeReadinessProvisional: true,
+    });
+  });
+
+  it("preserves an explicit host requirement for approval", async () => {
+    const source = createGhWorkUnitPrSource(buildExec({ prs: [pr()] }));
+
+    expect((await source(["feat/widget"])).get("feat/widget")).toMatchObject({
+      approved: false,
+      changesRequested: false,
+      mergeReadinessProvisional: false,
+    });
   });
 
   it("maps a merged PR to merged facts", async () => {

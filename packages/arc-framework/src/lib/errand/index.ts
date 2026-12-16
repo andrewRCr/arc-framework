@@ -1,6 +1,6 @@
 /**
  * Errand domain — v3 transient identities, lifecycle operations, and the
- * orphan state-ref merge backing identity synchronization.
+ * orphan state-ref merge backing identity synchronization
  *
  * @module
  */
