@@ -4893,6 +4893,22 @@
 
 - _Captured during:_ Errand `rename-move-settlement`, pass 2's dispositions (Owner, 10:11 am CT 2026-12-16).
 
+### `[ ]` **Let a fix to a closed task's work be captured to that task, not to the next one closed**
+- _Created:_ `2026-12-16`
+- _Id:_ `242234b8`
+
+- _Observation:_ a commit that fixes work an already-closed task built has no capture home. `arc release commit
+  --close=<ids>` captures by default every commit no task has captured yet, so the next close claims it, and
+  `arc task close --commit <sha>` names only the tasks being closed. `arc task` has no verb to attach a commit to a
+  closed task or detach it from the wrong one, so the delivery and review records read the fix as the next task's work.
+  In `ci-cross-platform-hardening`, `f5157122bb` and `09b5d5bfdb` fixed tests that Tasks 1.1, 1.2.b and 1.3.c built,
+  and `--close=3.1.a,3.1.b,3.1.c` captured both under 3.1.
+- _Approach:_ fold into held § Errand `d106a902` (a close's default capture of an earlier commit, and removing a wrong
+  capture) at the next drain, widening its remedy to attaching a commit to a closed task as well as detaching it;
+  `714c50f1` and `d106a902`'s folded `03d6580d` are the same verb family.
+- _Captured during:_ `ci-cross-platform-hardening`'s Task 3.1 close (2026-12-16); the Owner approved the capture at
+  10:13 am CT 12-16 and asked `project-manager.ARC` to route it.
+
 ## Work Unit
 
 ### `[ ]` **Re-derive stub launch from ordinary lifecycle status**
