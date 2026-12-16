@@ -313,6 +313,13 @@ export default tseslint.config(
     },
   },
   {
+    files: [subtree("lib/release")],
+    rules: {
+      "arc/comment-final-period": "error",
+      "capitalized-comments": ["error", "never", { ignorePattern: String.raw`Git\b` }],
+    },
+  },
+  {
     files: [src("commands/start.ts"), src("commands/rename.ts"), src("commands/rename-store.ts"), src("handlers/lifecycle.ts")],
     rules: { "arc/projection-removal-binding": "error" },
   },

@@ -1,20 +1,20 @@
-/** Generation-aware storage for the worktree-local latest commit-message retry. */
+/** generation-aware storage for the worktree-local latest commit-message retry */
 
 import { join, resolve } from "node:path";
 
 import { retryTransientFileSystemRefusal } from "../fs.js";
 import { COMMIT_MESSAGE_RETRY_FILENAME } from "./commit-message-retry.js";
 
-/** Lockfile that serializes retry replacement and successful-consumption cleanup. */
+/** lockfile that serializes retry replacement and successful-consumption cleanup */
 export const COMMIT_MESSAGE_RETRY_LOCK_FILENAME = `${COMMIT_MESSAGE_RETRY_FILENAME}.lock`;
 
-/** Writable private temporary file used during atomic retry replacement. */
+/** writable private temporary file used during atomic retry replacement */
 export interface CommitMessageRetryFileHandle {
   writeFile: (bytes: Uint8Array) => Promise<void>;
   close: () => Promise<void>;
 }
 
-/** System boundaries required by the retry store. */
+/** system boundaries required by the retry store */
 export interface CommitMessageRetryStoreDeps {
   resolveGitDir: (cwd: string) => Promise<string>;
   randomId: () => string;
@@ -25,7 +25,7 @@ export interface CommitMessageRetryStoreDeps {
   withLock: <T>(path: string, operation: () => Promise<T>) => Promise<T>;
 }
 
-/** Serialized latest-retry persistence and cleanup operations. */
+/** serialized latest-retry persistence and cleanup operations */
 export interface CommitMessageRetryStore {
   persist: (opts: { cwd: string; bytes: Uint8Array }) => Promise<{ path: string }>;
   cleanup: (opts: {
@@ -40,10 +40,10 @@ function isErrnoCode(cause: unknown, code: string): boolean {
 }
 
 /**
- * Create a retry store whose replacement and cleanup operations share one lock.
+ * create a retry store whose replacement and cleanup operations share one lock
  *
- * @param deps - Filesystem, Git-directory, identity, and locking boundaries.
- * @returns Serialized persistence and cleanup operations.
+ * @param deps - filesystem, Git-directory, identity, and locking boundaries
+ * @returns serialized persistence and cleanup operations
  */
 export function createCommitMessageRetryStore(
   deps: CommitMessageRetryStoreDeps,

@@ -1,13 +1,13 @@
 /**
- * Closed classification of commit-message sources accepted by the release wrapper.
+ * closed classification of commit-message sources accepted by the release wrapper.
  *
- * The classifier recognizes only argument grammar it can interpret without
- * guessing. Unsupported, ambiguous, and invalid forms remain owned by Git.
+ * the classifier recognizes only argument grammar it can interpret without
+ * guessing. unsupported, ambiguous, and invalid forms remain owned by Git.
  *
  * @module
  */
 
-/** The semantic role of a recognized short `git commit` option. */
+/** the semantic role of a recognized short `git commit` option */
 export type CommitShortOptionRole =
   | "ordinary"
   | "no-commit"
@@ -19,7 +19,7 @@ export type CommitShortOptionRole =
   | "reedit"
   | "template";
 
-/** One member recognized while walking a short-option cluster. */
+/** one member recognized while walking a short-option cluster */
 export interface CommitShortOptionMember {
   option: string;
   offset: number;
@@ -31,7 +31,7 @@ export interface CommitShortOptionMember {
     | { kind: "missing" };
 }
 
-/** Result of walking one short-option token. */
+/** result of walking one short-option token */
 export type CommitShortOptionWalkResult =
   | {
       kind: "recognized";
@@ -69,13 +69,13 @@ const SHORT_OPTIONS: Readonly<Record<string, ShortOptionSpec>> = {
 };
 
 /**
- * Walk one short `git commit` option token using the classifier's closed table.
- * Required-operand members terminate the cluster and consume either the token
- * remainder or `nextArg`. Optional/ambiguous and unknown members are unsupported.
+ * walk one short `git commit` option token using the classifier's closed table.
+ * required-operand members terminate the cluster and consume either the token
+ * remainder or `nextArg`. optional/ambiguous and unknown members are unsupported.
  *
- * @param token - A candidate short-option token such as `-qammessage`.
- * @param nextArg - The following argv token, when present.
- * @returns The recognized members or the first unsupported cluster offset.
+ * @param token - a candidate short-option token such as `-qammessage`
+ * @param nextArg - the following argv token, when present
+ * @returns the recognized members or the first unsupported cluster offset
  */
 export function walkCommitShortOption(
   token: string,
@@ -125,12 +125,12 @@ export function walkCommitShortOption(
   return { kind: "recognized", members, consumedNext: false };
 }
 
-/** A deterministic message source the wrapper can assemble before invoking Git. */
+/** a deterministic message source the wrapper can assemble before invoking Git */
 export type AssembledCommitMessageSource =
   | { kind: "messages"; values: readonly string[] }
   | { kind: "file"; path: string };
 
-/** Closed classification result for release-commit message input. */
+/** closed classification result for release-commit message input */
 export type CommitMessageInputClassification =
   | { kind: "assembled"; source: AssembledCommitMessageSource }
   | { kind: "reuse-head" }
@@ -144,7 +144,7 @@ export type CommitMessageInputClassification =
         | "git-managed-message";
     };
 
-/** Inputs needed to classify a release-commit invocation. */
+/** inputs needed to classify a release-commit invocation */
 export interface ClassifyCommitMessageInputOptions {
   args: readonly string[];
   stdinIsTTY: boolean;
@@ -207,7 +207,7 @@ const LONG_AMBIGUOUS_OPTIONS: ReadonlySet<string> = new Set([
   "--untracked-files",
 ]);
 
-// Include specialized options alongside the grouped grammar for prefix resolution.
+// include specialized options alongside the grouped grammar for prefix resolution
 const LONG_OPTION_NAMES: ReadonlySet<string> = new Set([
   ...LONG_ORDINARY_OPTIONS,
   ...LONG_NO_COMMIT_OPTIONS,
@@ -417,7 +417,7 @@ function applyLongOption(state: ScanState, arg: string, args: readonly string[],
   return false;
 }
 
-/** Report whether a token names an exact long option in the closed commit grammar. */
+/** report whether a token names an exact long option in the closed commit grammar */
 export function isExactCommitLongOption(token: string): boolean {
   return LONG_OPTION_NAMES.has(splitLongOption(token).name);
 }
@@ -432,12 +432,12 @@ function resolveLongOperandOption(token: string): string | null {
 }
 
 /**
- * Report whether an exact or unambiguously abbreviated commit option consumes
- * the following argv token. Ambiguous and unknown options consume nothing.
+ * report whether an exact or unambiguously abbreviated commit option consumes
+ * the following argv token. ambiguous and unknown options consume nothing.
  *
- * @param token - Candidate short or long commit option.
- * @param nextArg - Following argv token, when present.
- * @returns Whether the recognized option consumes `nextArg` as its operand.
+ * @param token - candidate short or long commit option
+ * @param nextArg - following argv token, when present
+ * @returns whether the recognized option consumes `nextArg` as its operand
  */
 export function commitOptionConsumesNext(token: string, nextArg: string | undefined): boolean {
   if (token.startsWith("--")) {
@@ -469,10 +469,10 @@ function scanCommitOption(args: readonly string[], index: number, arg: string, s
 }
 
 /**
- * Classify the commit-message input represented by `args`.
+ * classify the commit-message input represented by `args`
  *
- * @param options - Invocation argv, stdin TTY state, and resolved cleanup config.
- * @returns An assembled source, proven HEAD-message reuse, an editor refusal, or pass-through.
+ * @param options - invocation argv, stdin TTY state, and resolved cleanup config
+ * @returns an assembled source, proven HEAD-message reuse, an editor refusal, or pass-through
  */
 export function classifyCommitMessageInput(
   options: ClassifyCommitMessageInputOptions,
@@ -536,12 +536,12 @@ export function classifyCommitMessageInput(
 }
 
 /**
- * Rewrite the single recognized `-F` / `--file` operand while preserving its
- * original separated, attached, long, or clustered option shape.
+ * rewrite the single recognized `-F` / `--file` operand while preserving its
+ * original separated, attached, long, or clustered option shape
  *
- * @param args - Caller commit argv already classified as one file source.
- * @param path - Replacement snapshot path.
- * @returns A copied argv with only the file operand replaced.
+ * @param args - caller commit argv already classified as one file source
+ * @param path - replacement snapshot path
+ * @returns a copied argv with only the file operand replaced
  */
 export function rewriteCommitFileSource(args: readonly string[], path: string): string[] {
   const rewritten = [...args];
@@ -573,7 +573,7 @@ export function rewriteCommitFileSource(args: readonly string[], path: string): 
   return rewritten;
 }
 
-/** The options that supply a commit message, by short-option role and long name. */
+/** the options that supply a commit message, by short-option role and long name */
 interface MessageSourceForms {
   roles: ReadonlySet<CommitShortOptionRole>;
   longOptions: ReadonlySet<string>;
@@ -584,7 +584,7 @@ const MESSAGE_OPERANDS: MessageSourceForms = {
   longOptions: new Set(["--message"]),
 };
 
-/** Every message source a prepared file can stand in for; a reused message also carries authorship, so it stays. */
+/** every message source a prepared file can stand in for; a reused message also carries authorship, so it stays */
 const EVERY_MESSAGE_SOURCE: MessageSourceForms = {
   roles: new Set(["message", "file", "template"]),
   longOptions: new Set(["--message", "--file", "--template"]),
@@ -594,36 +594,36 @@ const REUSE_ROLES: ReadonlySet<CommitShortOptionRole> = new Set(["reuse", "reedi
 const REUSE_LONG_OPTIONS: ReadonlySet<string> = new Set(["--reuse-message", "--reedit-message"]);
 
 /**
- * Rewrite `args` by stripping every recognized `-m` / `--message` message
- * operand and routing the commit message through a snapshot file instead.
+ * rewrite `args` by stripping every recognized `-m` / `--message` message
+ * operand and routing the commit message through a snapshot file instead
  *
- * @param args - Caller commit argv containing zero or more message operands.
- * @param path - Snapshot file path to append via `-F`.
- * @returns A new argv with message operands removed and `-F path` appended.
+ * @param args - caller commit argv containing zero or more message operands
+ * @param path - snapshot file path to append via `-F`
+ * @returns a new argv with message operands removed and `-F path` appended
  */
 export function rewriteCommitMessagesToFile(args: readonly string[], path: string): string[] {
   return routeMessageSourcesToFile(args, path, MESSAGE_OPERANDS);
 }
 
 /**
- * Replace every message source in `args` (messages, a message file, or a template) with `-F path` ahead of any `--`,
- * keeping every other argument, so a retry repeats the same commit with a prepared message. A reused message (`-C`,
+ * replace every message source in `args` (messages, a message file, or a template) with `-F path` ahead of any `--`,
+ * keeping every other argument, so a retry repeats the same commit with a prepared message. a reused message (`-C`,
  * `-c`) stays, since it also carries that commit's author and date; see {@link reusesCommitMessage}.
  *
- * @param args - The commit's argv.
- * @param path - Prepared message file to name with `-F`.
- * @returns A new argv whose only message source is `-F path`.
+ * @param args - the commit's argv
+ * @param path - prepared message file to name with `-F`
+ * @returns a new argv whose only message source is `-F path`
  */
 export function replaceCommitMessageSource(args: readonly string[], path: string): string[] {
   return routeMessageSourcesToFile(args, path, EVERY_MESSAGE_SOURCE);
 }
 
 /**
- * Report whether `args` reuse another commit's message with `-C`, `-c`, or their long forms, which also carry that
- * commit's author and date. Option operands and tokens after `--` remain data.
+ * report whether `args` reuse another commit's message with `-C`, `-c`, or their long forms, which also carry that
+ * commit's author and date. option operands and tokens after `--` remain data.
  *
- * @param args - The commit's argv.
- * @returns Whether a prepared message file would change the commit's authorship.
+ * @param args - the commit's argv
+ * @returns whether a prepared message file would change the commit's authorship
  */
 export function reusesCommitMessage(args: readonly string[]): boolean {
   for (let index = 0; index < args.length; index += 1) {
@@ -640,10 +640,10 @@ export function reusesCommitMessage(args: readonly string[]): boolean {
 }
 
 /**
- * Copy the long option at `index` into `result` with any separate operand it consumes, or drop it when it is one of
- * `forms`' message sources.
+ * copy the long option at `index` into `result` with any separate operand it consumes, or drop it when it is one of
+ * `forms`' message sources
  *
- * @returns How many argv tokens the option spans.
+ * @returns how many argv tokens the option spans
  */
 function copyLongOption(result: string[], args: readonly string[], index: number, forms: MessageSourceForms): number {
   const arg = args[index] ?? "";

@@ -1,4 +1,4 @@
-/** Runtime and TypeScript authority for release audit entries. */
+/** runtime and TypeScript authority for release audit entries */
 
 import { z } from "zod";
 
@@ -8,10 +8,10 @@ export const CommitInterlockSchema = z.enum(["manual", "on-task-approval", "on-w
 export const PushInterlockSchema = z.enum(["manual", "on-sync", "on-workflow"]);
 const SyncInterlockSchema = z.enum(["manual", "on-handoff", "on-workflow"]);
 
-/** Audit-log JSONL command discriminator. */
+/** audit-log JSONL command discriminator */
 export const AuditCommandSchema = z.enum(["release-commit", "release-push", "sync"]);
 
-/** Numeric refusal codes persisted by release audit entries. */
+/** numeric refusal codes persisted by release audit entries */
 export const RefusalCodeSchema = z.union([
   z.literal(10),
   z.literal(11),
@@ -23,7 +23,7 @@ export const RefusalCodeSchema = z.union([
   z.literal(17),
 ]);
 
-/** Active-work-unit identity persisted with an audit entry. */
+/** active-work-unit identity persisted with an audit entry */
 export const AuditWorkUnitSchema = z.strictObject({ name: z.string() });
 
 const CommitInterlockStateSchema = z.strictObject({
@@ -44,7 +44,7 @@ const SyncInterlockStateSchema = z.strictObject({
   syncInterlock: createResolvedConfigOverrideSchema(SyncInterlockSchema),
 });
 
-/** Per-command interlock snapshot persisted with an audit entry. */
+/** per-command interlock snapshot persisted with an audit entry */
 export const AuditInterlockStateSchema = z.discriminatedUnion("command", [
   CommitInterlockStateSchema,
   PushInterlockStateSchema,
@@ -58,10 +58,10 @@ const syncOutcomeShape = {
   worktree: z.string(),
   exitCode: z.number(),
 };
-// A cell naming the state leg (`state-only`, `state+…`) always records that leg's result.
+// a cell naming the state leg (`state-only`, `state+…`) always records that leg's result
 const SyncOutcomeSchema = z.union([
   z.strictObject({ ...syncOutcomeShape, cell: z.string().regex(/^(?!state[+-])/u) }),
-  // Off-branch state records the pull's token, then the push's, joined by ` | `.
+  // off-branch state records the pull's token, then the push's, joined by ` | `
   z.strictObject({ ...syncOutcomeShape, cell: z.string(), state: z.string() }),
 ]);
 const HookFailedOutcomeSchema = z.strictObject({
@@ -76,7 +76,7 @@ const PreflightFailedOutcomeSchema = z.strictObject({
 const ClosePrecheckFailedOutcomeSchema = z.strictObject({ kind: z.literal("close-precheck-failed"), check: z.string().min(1) });
 const RefusedOutcomeSchema = z.strictObject({ kind: z.literal("refused") });
 
-/** Outcome variants represented in the version-2 audit log. */
+/** outcome variants represented in the version-2 audit log */
 export const AuditOutcomeSchema = z.union([
   CommitOutcomeSchema,
   PushOutcomeSchema,
@@ -120,7 +120,7 @@ const pushRefusalCodeSchema = z.union([
   z.literal(15),
 ]);
 
-/** Complete structural authority for version-2 audit entries. */
+/** complete structural authority for version-2 audit entries */
 export const AuditEntrySchema = z.union([
   z.strictObject({
     ...commitShape,
@@ -172,14 +172,14 @@ export const AuditEntrySchema = z.union([
 export type AuditCommand = z.infer<typeof AuditCommandSchema>;
 
 /**
- * Numeric exit code emitted on refusal. Stable surface: test suites,
+ * numeric exit code emitted on refusal. stable surface: test suites,
  * harness gates, and downstream tooling match on these values.
  *
- * Code 15 (`arg-grammar-fallthrough`) is runtime-emitted by `arc release
+ * code 15 (`arg-grammar-fallthrough`) is runtime-emitted by `arc release
  * push` when positional `<remote> <branch>` arguments do not match the
- * wrapper's fixed target (`origin <current-branch>`). The detail payload
+ * wrapper's fixed target (`origin <current-branch>`). the detail payload
  * carries the attempted and expected refs so the refusal message can name
- * both. Arg-grammar issues outside this narrow check still fall through to
+ * both. arg-grammar issues outside this narrow check still fall through to
  * git's parser; the code's name preserves the broader category for future
  * detections.
  */

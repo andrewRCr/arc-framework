@@ -1,8 +1,8 @@
 /**
- * Release-wrapper setup marker storage.
+ * release-wrapper setup marker storage.
  *
- * Stores per-developer, per-machine harness setup posture at
- * `.arc/user/{identity}/.internal/release-setup.json`. Missing marker files
+ * stores per-developer, per-machine harness setup posture at
+ * `.arc/user/{identity}/.internal/release-setup.json`. missing marker files
  * read as an empty schema-v1 marker so setup and status callers can treat
  * "not installed yet" as ordinary state.
  *
@@ -58,17 +58,17 @@ export type MarkerReadResult =
 
 export type MarkerWriteResult = MarkerReadResult;
 
-/** Empty schema-v1 marker value used when no marker file exists yet. */
+/** empty schema-v1 marker value used when no marker file exists yet */
 export function emptyMarker(): MarkerSchemaV1 {
   return { schemaVersion: 1, harnesses: [] };
 }
 
 /**
- * Resolve the release setup marker path for the given identity, anchored at
- * `cwd`. Pure path math — does not touch the filesystem.
+ * resolve the release setup marker path for the given identity, anchored at
+ * `cwd`. pure path math — does not touch the filesystem.
  *
- * @param ctx - Repository root and identity used for user workspace pathing
- * @returns Absolute marker file path under `.arc/user/{identity}/.internal/`
+ * @param ctx - repository root and identity used for user workspace pathing
+ * @returns absolute marker file path under `.arc/user/{identity}/.internal/`
  */
 export function resolveMarkerPath(ctx: MarkerPathContext): string {
   const identity = SlugSchema.parse(ctx.identity);
@@ -82,11 +82,11 @@ export function resolveMarkerPath(ctx: MarkerPathContext): string {
 }
 
 /**
- * Ensure the marker parent directory (`.arc/user/{identity}/.internal/`)
- * exists. Idempotent: creates the directory tree on first call, no-op when
+ * ensure the marker parent directory (`.arc/user/{identity}/.internal/`)
+ * exists. idempotent: creates the directory tree on first call, no-op when
  * the directory already exists.
  *
- * @param ctx - Repository root and identity used for user workspace pathing
+ * @param ctx - repository root and identity used for user workspace pathing
  */
 export async function ensureMarkerParent(ctx: MarkerPathContext): Promise<void> {
   const parent = dirname(resolveMarkerPath(ctx));
@@ -94,11 +94,11 @@ export async function ensureMarkerParent(ctx: MarkerPathContext): Promise<void> 
 }
 
 /**
- * Read the release setup marker. Missing files and missing identities return
+ * read the release setup marker. missing files and missing identities return
  * the empty schema-v1 marker.
  *
- * @param ctx - Repository root and optional identity used for marker lookup
- * @returns Parsed marker, empty default, or a typed read error
+ * @param ctx - repository root and optional identity used for marker lookup
+ * @returns parsed marker, empty default, or a typed read error
  */
 export async function readMarker(ctx: MarkerContext): Promise<MarkerReadResult> {
   if (ctx.identity === null) {
@@ -164,12 +164,12 @@ export async function readMarker(ctx: MarkerContext): Promise<MarkerReadResult> 
 }
 
 /**
- * Add a harness entry when absent, or replace the existing entry with the
- * same `name`. Other harness entries are preserved in their existing order.
+ * add a harness entry when absent, or replace the existing entry with the
+ * same `name`. other harness entries are preserved in their existing order.
  *
- * @param ctx - Repository root and identity used for marker lookup and write
- * @param entry - Harness setup entry to append or replace by name
- * @returns Updated marker or a typed read/write error
+ * @param ctx - repository root and identity used for marker lookup and write
+ * @param entry - harness setup entry to append or replace by name
+ * @returns updated marker or a typed read/write error
  */
 export async function upsertHarness(
   ctx: MarkerContext,
@@ -196,12 +196,12 @@ export async function upsertHarness(
 }
 
 /**
- * Remove a harness entry by `name`. Missing names are a no-op success that
+ * remove a harness entry by `name`. missing names are a no-op success that
  * preserves the current marker.
  *
- * @param ctx - Repository root and identity used for marker lookup and write
- * @param name - Harness name to remove
- * @returns Updated marker or a typed read/write error
+ * @param ctx - repository root and identity used for marker lookup and write
+ * @param name - harness name to remove
+ * @returns updated marker or a typed read/write error
  */
 export async function removeHarness(
   ctx: MarkerContext,
@@ -225,20 +225,20 @@ export async function removeHarness(
 }
 
 /**
- * Return whether a value is a supported harness setup mode.
+ * return whether a value is a supported harness setup mode
  *
- * @param value - Unverified value from caller or parsed JSON
- * @returns Whether `value` is a schema-v1 harness mode
+ * @param value - unverified value from caller or parsed JSON
+ * @returns whether `value` is a schema-v1 harness mode
  */
 export function isHarnessMode(value: unknown): value is HarnessMode {
   return value === "default-prompt" || value === "bypass";
 }
 
 /**
- * Runtime guard for one schema-v1 harness entry.
+ * runtime guard for one schema-v1 harness entry
  *
- * @param value - Unverified value from caller or parsed JSON
- * @returns Whether `value` is a valid schema-v1 harness entry
+ * @param value - unverified value from caller or parsed JSON
+ * @returns whether `value` is a valid schema-v1 harness entry
  */
 export function isHarnessEntry(value: unknown): value is HarnessEntry {
   if (typeof value !== "object" || value === null) return false;
@@ -249,10 +249,10 @@ export function isHarnessEntry(value: unknown): value is HarnessEntry {
 }
 
 /**
- * Runtime guard for the schema-v1 marker envelope.
+ * runtime guard for the schema-v1 marker envelope
  *
- * @param value - Unverified value from caller or parsed JSON
- * @returns Whether `value` is a valid schema-v1 marker envelope
+ * @param value - unverified value from caller or parsed JSON
+ * @returns whether `value` is a valid schema-v1 marker envelope
  */
 export function isMarkerSchemaV1(value: unknown): value is MarkerSchemaV1 {
   if (typeof value !== "object" || value === null) return false;

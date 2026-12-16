@@ -1,9 +1,9 @@
 /**
- * Destructive-flag refusal lists and detection for the release commit
- * and push wrappers. Single source of truth — every refusal-taxonomy
+ * destructive-flag refusal lists and detection for the release commit
+ * and push wrappers. single source of truth — every refusal-taxonomy
  * code-12 callsite imports the lists from here.
  *
- * The push detector also recognizes the `+refspec` syntax (a leading `+`
+ * the push detector also recognizes the `+refspec` syntax (a leading `+`
  * on a refspec argv token, e.g., `+main:main`), which git treats as a
  * force-push regardless of the surrounding flag set.
  *
@@ -19,7 +19,7 @@ import {
 } from "./commit-message-source.js";
 
 /**
- * Flags that `arc release commit` refuses unconditionally. `--amend` is not
+ * flags that `arc release commit` refuses unconditionally. `--amend` is not
  * among them: the handler refuses it with off-branch state, or once `HEAD` is on
  * a remote-tracking ref (see {@link detectCommitAmend}).
  *
@@ -34,7 +34,7 @@ export const COMMIT_DESTRUCTIVE_FLAGS = [
 ] as const;
 
 /**
- * Flags that `arc release push` refuses unconditionally. The `+refspec`
+ * flags that `arc release push` refuses unconditionally. the `+refspec`
  * pattern is detected separately — see {@link PUSH_REFSPEC_FORCE_IDENTIFIER}.
  */
 export const PUSH_DESTRUCTIVE_FLAGS = [
@@ -47,8 +47,8 @@ export const PUSH_DESTRUCTIVE_FLAGS = [
 ] as const;
 
 /**
- * Canonical identifier returned by {@link detectPushDestructive} when an
- * argv element matches the `+refspec` force-push pattern. Stable string
+ * canonical identifier returned by {@link detectPushDestructive} when an
+ * argv element matches the `+refspec` force-push pattern. stable string
  * for refusal-message construction — the literal argv element
  * (`+main:main`, `+feat:dev`, etc.) varies per invocation and isn't
  * useful as a lookup key.
@@ -56,11 +56,11 @@ export const PUSH_DESTRUCTIVE_FLAGS = [
 export const PUSH_REFSPEC_FORCE_IDENTIFIER = "+refspec";
 
 /**
- * Match exact blocked flags and attached values first, then honor recognized
+ * match exact blocked flags and attached values first, then honor recognized
  * exact option names before conservatively refusing remaining long-option
  * prefixes of a listed flag, including ambiguous prefixes. Git
  * accepts abbreviated long options; a refusal must not depend on spelling
- * the full name. Return the canonical flag for stable refusal messages.
+ * the full name. return the canonical flag for stable refusal messages.
  */
 function matchDestructive(
   token: string,
@@ -77,7 +77,7 @@ function matchDestructive(
   return flags.find((flag) => flag.startsWith(name)) ?? null;
 }
 
-/** Yield each commit argv token before `--` that is not an option's operand. */
+/** yield each commit argv token before `--` that is not an option's operand */
 function* commitOptionTokens(argv: readonly string[]): Generator<string> {
   for (let index = 0; index < argv.length; index += 1) {
     const token = argv[index];
@@ -88,8 +88,8 @@ function* commitOptionTokens(argv: readonly string[]): Generator<string> {
 }
 
 /**
- * Return the matched commit-side destructive-flag identifier on first option
- * hit across `argv`, or null when none match. Option operands and tokens after
+ * return the matched commit-side destructive-flag identifier on first option
+ * hit across `argv`, or null when none match. option operands and tokens after
  * `--` remain data rather than being reinterpreted as flags.
  */
 export function detectCommitDestructive(argv: readonly string[]): string | null {
@@ -102,8 +102,8 @@ export function detectCommitDestructive(argv: readonly string[]): string | null 
 }
 
 /**
- * Report whether `argv` asks `git commit` to amend `HEAD`, which rewrites a
- * published commit once `HEAD` is on a remote-tracking ref. Option operands
+ * report whether `argv` asks `git commit` to amend `HEAD`, which rewrites a
+ * published commit once `HEAD` is on a remote-tracking ref. option operands
  * and tokens after `--` remain data.
  */
 export function detectCommitAmend(argv: readonly string[]): boolean {
@@ -121,16 +121,16 @@ function containsNoVerifyShortOption(token: string): boolean {
     return walk.members.some((member) => member.option === "n");
   }
 
-  // Every member before an unsupported offset is a recognized no-operand
-  // option; required-operand members terminate the walk as recognized.
+  // every member before an unsupported offset is a recognized no-operand
+  // option; required-operand members terminate the walk as recognized
   return token.slice(1, walk.offset).includes("n");
 }
 
 /**
- * Return the matched push-side destructive-flag identifier on first hit
- * across `argv`, or null when none match. Matches exact flags, attached
+ * return the matched push-side destructive-flag identifier on first hit
+ * across `argv`, or null when none match. matches exact flags, attached
  * values, and conservative long-option prefixes (see {@link matchDestructive}).
- * Also recognizes the `+refspec` pattern (any token whose first character
+ * also recognizes the `+refspec` pattern (any token whose first character
  * is `+` and that has a body after the `+`), returning
  * {@link PUSH_REFSPEC_FORCE_IDENTIFIER}.
  */
