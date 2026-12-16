@@ -4931,6 +4931,21 @@
 
 - _Captured during:_ Errand `rename-move-settlement`, fix check 4's dispositions (Owner, 11:03 am CT 2026-12-16).
 
+### `[ ]` **Keep ADR numbers unique across open branches, not only against base**
+- _Created:_ `2026-12-16`
+- _Id:_ `ac9edfa5`
+
+- _Observation:_ `lint:adr` (`check-adr-records.ts`) checks an ADR's number for uniqueness only against the base tree,
+  so two open branches that each take the next free number both pass and collide at the second merge, which must then
+  rename its records and every reference to them. On 2026-12-16 `frontline-lane-removal` (#1548) and
+  `store-cross-call-sharing` both held ADR-046 and ADR-047, and `ci-cross-platform-hardening` was about to take ADR-048
+  beside them; `project-manager.ARC` assigned numbers by hand (048–049, 050, 051 for the right-sizing throughline) in
+  the project's in-force list.
+- _Approach:_ reserve a number when an ADR is created (a store record naming the unit or Errand, released if the ADR is
+  dropped), or have the lint read the numbers on open units' branches as well as base and refuse a duplicate; the
+  methodology's "numbers increment sequentially based on creation order" then holds across parallel work.
+- _Captured during:_ `frontline-lane-removal`'s landing and `ci-cross-platform-hardening`'s Task 3.4.b (2026-12-16).
+
 ## Work Unit
 
 ### `[ ]` **Re-derive stub launch from ordinary lifecycle status**
