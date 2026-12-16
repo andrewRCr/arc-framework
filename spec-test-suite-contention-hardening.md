@@ -712,9 +712,9 @@ This change lands when:
 
 **After landing, the success run.** A verification Errand, captured when this change lands, reads `main`'s nightlies
 under the known-failures check (§ 13), from the first nightly after that check starts counting time limits. It passes
-when, over a run of consecutive counted nights as long as the success-run setting, every night is green under the
-check. The check already turns a missing shard or record red, holds the list to its own entry rules, and calls a run
-green only when its timing jobs pass. Its reading rules:
+when, over a run of consecutive counted nights as long as the success-run setting, every night is green under the check.
+The check already turns a missing shard or record red and holds the list to its own entry rules, and a run is green only
+when the check and its timing jobs pass (§ 13). Its reading rules:
 
 - The Errand reads only completed runs, each at attempt 1.
 - A night green under the check counts.
