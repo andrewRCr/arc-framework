@@ -46,7 +46,7 @@ refuses a clone holding one and passes once it is removed.
           caller-confirmed lost starting point, a new look or stop. An uncached probe
           (`readMergeTreeWriteTreeCapability`) tells an unsupported Git from a transient failure.
 
-    - `[ ]` **1.1.b The replacement-ref check**
+    - `[x]` **1.1.b The replacement-ref check**
         - `checkReplacementRefs` (`src/lib/git/replacement-refs.ts`) reads the injected command environment and
           lists refs with `git replace --list`, which also names packed and dangling symbolic replacement refs. It
           refuses with the remove or unset remedy, returns a retry for a failed or malformed listing, and passes on
