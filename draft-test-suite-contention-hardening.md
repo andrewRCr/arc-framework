@@ -382,6 +382,8 @@ This unit's own design.
   suspected hangs and its reader, until `test-cost-budgets`' `54b6b816` lands; the review and candidate suites derived
   now; the store-suite order with `store-cross-call-sharing`; the near-limit list carried by `test-cost-budgets`; no
   shard-composition change; no mechanism for a case near a product deadline; the boundary decision.
+- **`none`, a tactical choice:** the evidence probes' Git callbacks as helpers and the probes' rethrow of the time-limit
+  error, an application of the helper rule the new ADR records.
 - **`none`, meeting none of the five criteria:** assertions stay strict and free hosted runners only, both standing
   practice recorded elsewhere.
 
