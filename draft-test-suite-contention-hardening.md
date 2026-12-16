@@ -403,7 +403,8 @@ derivation), helper cleanup (7:48 am CT, returned to the 12-09 rule at 9:12 am C
 every declared limit takes a class) and where the first Linux durations come from (7:54 am CT, § Decided, the Linux
 leg). None remains open.
 
-Loop 4's first pass (Owner, 9:12 am CT 2026-12-16) handed these particulars to create-spec; the direction holds:
+Loop 4's first pass (Owner, 9:12 am CT 2026-12-16) handed these particulars to create-spec, which settled them at its
+entry:
 
 - Which runs carry what the first derivation reads (its F2). Settled at create-spec's entry (Owner, 11:05 am CT
   2026-12-16, "Ok, agreed"): passing durations are read from every run in the window, main's nightlies, the
@@ -416,11 +417,30 @@ Loop 4's first pass (Owner, 9:12 am CT 2026-12-16) handed these particulars to c
   as that unit's first list does once (its spec § 7), was set aside as a second classifier. The loss: a case that
   times out only on nights before the record is not flagged by the first derivation, and is by the next one if it
   recurs.
-- What counts as a distinct night and which attempt is read, for the derivation and the success signal, given that main
-  also takes dispatches (its F13).
-- The per-test hook timers in the lifted run's job plan (its F14).
-- A top class that keeps a shard's report inside the 150-minute job, and the response when a fit would not (its F15).
-- A platform where a case stayed unresolved keeps at least today's limit there (its F16).
+- Distinct nights and attempts (its F13). Settled (Owner, 11:07 am CT 2026-12-16, "Yes, agreed as proposed", for this
+  and the three below): a night is one `schedule` run of `full-portability.yml` on main; a dispatch on main is never
+  one, and the derivation reads a dispatch only when its run ID is named, as the first derivation names the
+  branch-head runs. The derivation reads attempt 1 of each night, whose shard report artifacts keep their attempt in
+  their names, so a rerun night still gives samples; the table records each run ID and attempt read. The success signal
+  follows `ci-cross-platform-hardening`'s verification (its spec § 8): a night with more than one attempt is passed
+  over, and the session records each night's attempt and passes the night over if it changes before the proof closes.
+- The per-test hook timers in the lifted run's job plan (its F14). Every `beforeEach`, `afterEach` and `onTestFinished`
+  callback has its own timer, and fixtures register them at run time, so no count from source bounds them. Each job's
+  capped case limits, suite hooks and setup are planned to a set share of the 150 minutes, a named setting, leaving the
+  rest for per-test hooks and upload. A job that ends without its report makes its cases inconclusive (§ Decided), and
+  their second run gives each case a job of its own; a second loss stops for the session.
+- A ceiling on the classes (its F15). No case's effective limit on any platform exceeds a set share of the job, a named
+  setting whose default comes with the first derivation's diff, and classes stop there. A case whose samples need more
+  keeps the top class and is listed as too slow to fit, for the session to capture to be split or sped up. A shard that
+  still ends at the job limit turns `ci-cross-platform-hardening`'s check red for its missing record and is no evidence
+  that a case hung (that unit's spec § 9); the derivation reads no samples from it, the success signal passes the night
+  over, and the session reads the job's log.
+- A floor where a case stayed unresolved (its F16). Where the lifted run leaves a case unresolved on a platform, the
+  first derivation gives its declaration the smallest class that covers every passing sample on every platform with
+  the margin and, times that platform's factor, is at least today's effective limit there, `nestedRunLimit`'s Windows ×3
+  included; a declaration registering several cases takes the highest any needs. It comes down only from the list, once
+  a fix lets the case pass and the nightlies give it samples. A case that passes nowhere keeps today's value, rounded up
+  to a class.
 
 The question loop 2's first pass reopened, which measurement mechanisms a generous hang detector needs, was reshaped
 with the Owner one question at a time on 2026-12-15 (§ Decided, 3:08 pm to 3:38 pm CT), with a prior-art research pass
