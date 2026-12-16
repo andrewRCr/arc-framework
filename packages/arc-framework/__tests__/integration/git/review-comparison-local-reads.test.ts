@@ -1,32 +1,10 @@
-import { rm, writeFile } from "node:fs/promises";
-import { join } from "node:path";
-import { describe, expect, it, onTestFinished } from "vitest";
+import { describe, expect, it } from "vitest";
 
-import { compareReviewToHead, type ReviewStartingPoint } from "../../../src/lib/git/review-comparison.js";
-import { cleanupTempDir, commitAll, createTempRepo, makeGitExec } from "../../helpers/integration.js";
+import type { compareReviewToHead } from "../../../src/lib/git/review-comparison.js";
+import { buildReviewDifferenceInput } from "../../../src/lib/git/review-read-input.js";
+import { history } from "../../helpers/review-history.js";
 
-type Changes = Record<string, string | null>;
-
-async function history(initial: Changes = {}) {
-  const cwd = await createTempRepo("arc-review-history-");
-  onTestFinished(() => cleanupTempDir(cwd));
-  const exec = makeGitExec(cwd);
-  const git = async (...args: string[]) => (await exec("git", args)).stdout;
-  const head = () => git("rev-parse", "HEAD");
-  const commit = async (message: string, changes: Changes = {}) => {
-    for (const [path, text] of Object.entries(changes)) {
-      if (text === null) await rm(join(cwd, path));
-      else await writeFile(join(cwd, path), text);
-    }
-    await commitAll(cwd, message);
-    return head();
-  };
-  const initialBase = await commit("initial base", { anchor: "unchanged\n", ...initial });
-  await git("switch", "-c", "topic");
-  const compare = (startingPoint: ReviewStartingPoint, baseTipSha: string, currentHeadSha: string) =>
-    compareReviewToHead({ cwd, startingPoint, baseTipSha, currentHeadSha });
-  return { git, head, commit, compare, initialBase };
-}
+type Changes = NonNullable<Parameters<typeof history>[0]>;
 
 async function reviewedAddition() {
   const repo = await history();
@@ -285,8 +263,8 @@ async function expectRead(result: ReturnType<typeof compareReviewToHead>) {
   expect(["difference", "conflicted-reapplication"]).toContain((await result).kind);
 }
 
-describe("A read is owed", () => {
-  it("owes a read for a later fix after base adoption, two further reads, and a base revert", async () => {
+describe("The difference a read receives", () => {
+  it("reads the difference for a later fix after base adoption, two further reads, and a base revert", async () => {
     const { git, commit, compare, required } = await reviewedAddition();
     await git("switch", "main");
     await git("merge", "--ff-only", required);
@@ -300,36 +278,36 @@ describe("A read is owed", () => {
     await git("switch", "topic");
     const fixed = await commit("make the last fix", { correction: "unread\n" });
 
-    await expectRead(compare(startingPoint, tip, fixed));
+    await expectDifference(git, compare(startingPoint, tip, fixed), "A\tcorrection");
   });
 
-  it("owes a read at the unchanged head when base adopts and reverts its first commit", async () => {
+  it("reads the difference at the unchanged head when base adopts and reverts its first commit", async () => {
     const { initialBase, required, reviewed, git, compare } = await reviewedAddition();
     const tip = await adoptThenRevert(git, required);
 
-    await expectRead(compare({ diffBaseSha: initialBase, headSha: reviewed }, tip, reviewed));
+    await expectDifference(git, compare({ diffBaseSha: initialBase, headSha: reviewed }, tip, reviewed), "D\trequired");
   });
 
-  it("owes a read after base adopts and reverts a reviewed commit and the topic adds an approved fix", async () => {
+  it("reads the difference after base adopts and reverts a reviewed commit and the topic adds an approved fix", async () => {
     const { initialBase, required, reviewed, git, commit, compare } = await reviewedAddition();
     const tip = await adoptThenRevert(git, required);
     await git("switch", "topic");
     const fixed = await commit("make the approved fix", { correction: "unread\n" });
 
-    await expectRead(compare({ diffBaseSha: initialBase, headSha: reviewed }, tip, fixed));
+    await expectDifference(git, compare({ diffBaseSha: initialBase, headSha: reviewed }, tip, fixed), "A\tcorrection\nD\trequired");
   });
 
-  it("owes a code read after a criteria read at the fixed head when base reverts a reviewed commit", async () => {
+  it("reads the code difference after a criteria read at the fixed head when base reverts a reviewed commit", async () => {
     const { initialBase, required, git, commit, compare } = await reviewedAddition();
     const fixed = await commit("fix included in the concluded code pass", { correction: "read\n" });
     const codePair = { diffBaseSha: initialBase, headSha: fixed };
     const tip = await adoptThenRevert(git, required);
     const criteriaHead = fixed;
 
-    await expectRead(compare(codePair, tip, criteriaHead));
+    await expectDifference(git, compare(codePair, tip, criteriaHead), "D\trequired");
   });
 
-  it("owes a read when base adopts a mid-branch deletion the reviewed head had restored", async () => {
+  it("reads the difference when base adopts a mid-branch deletion the reviewed head had restored", async () => {
     const { initialBase, commit, git, compare } = await history({ policy: "original\n" });
     const deletion = await commit("remove the policy temporarily", { policy: null });
     const reviewed = await commit("restore the policy and add the feature", {
@@ -339,10 +317,10 @@ describe("A read is owed", () => {
     await git("switch", "main");
     await git("merge", "--ff-only", deletion);
 
-    await expectRead(compare({ diffBaseSha: initialBase, headSha: reviewed }, deletion, reviewed));
+    await expectDifference(git, compare({ diffBaseSha: initialBase, headSha: reviewed }, deletion, reviewed), "A\tpolicy");
   });
 
-  it("owes a read when base rewinds behind a file held by the read's diff base", async () => {
+  it("reads the difference when base rewinds behind a file held by the read's diff base", async () => {
     const { initialBase, commit, git, compare } = await history();
     await git("switch", "main");
     const readBase = await commit("base adds policy", { policy: "base\n" });
@@ -351,17 +329,28 @@ describe("A read is owed", () => {
     const reviewed = await commit("add feature", { feature: "reviewed\n" });
     await git("branch", "-f", "main", initialBase);
 
-    await expectRead(compare({ diffBaseSha: readBase, headSha: reviewed }, initialBase, reviewed));
+    await expectDifference(git, compare({ diffBaseSha: readBase, headSha: reviewed }, initialBase, reviewed), "A\tpolicy");
   });
 
-  it("owes a read when the topic reverts its own reviewed addition", async () => {
+  it("reads the difference when the topic reverts its own reviewed addition", async () => {
     const { initialBase, required, reviewed, git, head, compare } = await reviewedAddition();
     await git("revert", "--no-edit", required);
 
-    await expectRead(compare({ diffBaseSha: initialBase, headSha: reviewed }, initialBase, await head()));
+    await expectDifference(git, compare({ diffBaseSha: initialBase, headSha: reviewed }, initialBase, await head()), "D\trequired");
   });
 
-  it("owes a read at landing when base removes reviewed content after the merge was planned", async () => {
+  it("reads the deletion after base adopts and removes a path during the previous read", async () => {
+    const { initialBase, required, reviewed, git, commit, compare } = await reviewedAddition();
+    const readHead = await commit("fix the feature", { feature: "fixed\n" });
+    const earlierPair = { diffBaseSha: initialBase, headSha: reviewed };
+    const startingPoint = { diffBaseSha: await git("merge-base", initialBase, readHead), headSha: readHead };
+    await expect(compare(earlierPair, initialBase, readHead)).resolves.toMatchObject({ kind: "difference" });
+
+    const tip = await adoptThenRevert(git, required);
+    await expectDifference(git, compare(startingPoint, tip, readHead), "D\trequired");
+  });
+
+  it("reads the difference at landing when base removes reviewed content after the merge was planned", async () => {
     const { initialBase, required, reviewed, git, compare } = await reviewedAddition();
     await git("switch", "main");
     await git("merge", "--ff-only", required);
@@ -371,27 +360,42 @@ describe("A read is owed", () => {
 
     await git("revert", "--no-edit", required);
     const landingTip = await git("rev-parse", "HEAD");
-    await expectRead(compare(startingPoint, landingTip, reviewed));
+    await expectDifference(git, compare(startingPoint, landingTip, reviewed), "D\trequired");
   });
 
-  it("owes a read when an otherwise unchanged history adds one fix", async () => {
-    const { initialBase, reviewed, commit, compare } = await reviewedAddition();
+  it("reads the difference when an otherwise unchanged history adds one fix", async () => {
+    const { initialBase, reviewed, commit, git, compare } = await reviewedAddition();
     const fixed = await commit("add a fix", { fix: "unread\n" });
 
-    await expectRead(compare({ diffBaseSha: initialBase, headSha: reviewed }, initialBase, fixed));
+    await expectDifference(git, compare({ diffBaseSha: initialBase, headSha: reviewed }, initialBase, fixed), "A\tfix");
   });
 
-  it("owes a read when base undoes its copy of a fix that carried unread", async () => {
+  it("reads the difference when base undoes its copy of a fix that carried unread", async () => {
     const { startingPoint, fixed, baseEdit, git, compare } = await independentlyFixedPath();
     await expect(compare(startingPoint, baseEdit, fixed)).resolves.toEqual({ kind: "carries" });
 
     await git("switch", "main");
     await git("revert", "--no-edit", baseEdit);
     const tip = await git("rev-parse", "HEAD");
-    await expectRead(compare(startingPoint, tip, fixed));
+    await expectDifference(git, compare(startingPoint, tip, fixed), "A\tcorrection");
   });
 
-  it("owes a read from the original pair even though base adoption and revert carry hop by hop", async () => {
+  it("reads only the correction when a fix also adds a file base already held at the read", async () => {
+    const { commit, git, compare } = await history({ correction: "initial\n" });
+    const reviewed = await commit("add feature", { feature: "reviewed\n" });
+    await git("switch", "main");
+    const observedTip = await commit("base adds the shared file", { shared: "same\n" });
+    const startingPoint = { diffBaseSha: await git("merge-base", observedTip, reviewed), headSha: reviewed };
+    await git("switch", "topic");
+    const fixed = await commit("add the shared file and correct a second file", {
+      shared: "same\n",
+      correction: "fixed\n",
+    });
+
+    await expectDifference(git, compare(startingPoint, observedTip, fixed), "M\tcorrection");
+  });
+
+  it("reads the loss from the original pair even though base adoption and revert carry hop by hop", async () => {
     const { initialBase, required, reviewed, git, commit, head, compare } = await reviewedAddition();
     const startingPoint = { diffBaseSha: initialBase, headSha: reviewed };
     await git("switch", "main");
@@ -411,9 +415,49 @@ describe("A read is owed", () => {
 
     const intermediate = { diffBaseSha: adoptedTip, headSha: carriedHead };
     await expect(compare(intermediate, revertedTip, finalHead)).resolves.toEqual({ kind: "carries" });
-    await expectRead(compare(startingPoint, revertedTip, finalHead));
+    await expectDifference(git, compare(startingPoint, revertedTip, finalHead), "D\trequired");
   });
 });
+
+describe("The difference after an accepted stop", () => {
+  it("reads the deletion when base adopts and removes the accepted change's file after the ask", async () => {
+    const { required, reviewed, git, commit, compare } = await reviewedAddition();
+    await git("switch", "main");
+    const askTip = await commit("advance base before the ask", { outside: "base\n" });
+    const startingPoint = { diffBaseSha: await git("merge-base", askTip, reviewed), headSha: reviewed };
+    await git("merge", "--no-edit", required);
+    const tip = await commit("remove the adopted file", { required: null });
+
+    await expectDifference(git, compare(startingPoint, tip, reviewed), "D\trequired");
+  });
+
+  it("reads the manually resolved conflict after the ask", async () => {
+    const { initialBase, reviewed, git, commit, compare } = await reviewedAddition();
+    const askTip = initialBase;
+    const startingPoint = { diffBaseSha: await git("merge-base", askTip, reviewed), headSha: reviewed };
+    await git("switch", "main");
+    const tip = await commit("base adds its own required file", { required: "base\n" });
+    await git("switch", "topic");
+    await expect(git("merge", "--no-edit", tip)).rejects.toMatchObject({ exitCode: 1 });
+    const resolved = await commit("resolve the required file by hand", { required: "combined\n" });
+
+    await expectDifference(git, compare(startingPoint, tip, resolved), "M\trequired", ["required"]);
+  });
+});
+
+async function expectDifference(
+  git: Awaited<ReturnType<typeof history>>["git"],
+  result: ReturnType<typeof compareReviewToHead>,
+  expected: string,
+  conflictedPaths: readonly string[] = [],
+) {
+  const verdict = await result;
+  expect(verdict.kind).toBe(conflictedPaths.length === 0 ? "difference" : "conflicted-reapplication");
+  if (verdict.kind !== "difference" && verdict.kind !== "conflicted-reapplication") return;
+  const input = buildReviewDifferenceInput(verdict);
+  expect(await git("diff", "--name-status", "--no-renames", ...input.trees)).toBe(expected);
+  expect(input.conflictedPaths).toEqual(conflictedPaths);
+}
 
 describe("The current head cannot be compared", () => {
   it("requires reconciliation when the current head no longer merges cleanly into base", async () => {
