@@ -4936,6 +4936,32 @@
 - _Captured during:_ `review-orchestration-right-sizing` Task 1.2.b, whose test was rewritten to assert with
   `--diff-filter=R --name-only` instead (the Owner approved the capture, 2026-12-16, 4:03 pm CT).
 
+### `[ ]` **Let `--next` stop only for what needs the person, and drop read-only reference findings from session start**
+- _Created:_ `2026-12-16`
+- _Id:_ `0a516eda`
+
+- _Observation:_ `/arc-session --next` on a clean `store-cross-call-sharing` resume (3:58 pm CT 2026-12-16) still asked
+  "proceed?". `canAutoProceed` (`commands/agenda/orientation.ts`) refuses whenever any `render` or `note` step other
+  than the header is present, so any informational line stops it. Here two lines did. One was the calm base line ("Base
+  `main`: 1 integration ahead. No substantive overlap. …"). The other was "Current design unit
+  `store-cross-call-sharing` has advisory reference findings. Inspect them with `arc design-unit reconcile … --json`"
+  (`lib/session-init/current-wu-reconcile.ts`): four mentions, in the unit's notes, of a unit folded into it. These
+  findings are read-only by definition (`lib/work-unit/reference-reconcile.ts`), notes are history that will not be
+  rewritten, and the session ran the command only to learn there was nothing to do. It will recur at every start. With
+  some line nearly always present, `--next` almost never takes effect. The Owner (4:03 pm CT): "kind of defeats the
+  purpose".
+- _Approach:_ give each orientation step a stated effect on auto-proceed and default every step to stopping. A short
+  list of informational surfaces still shows but no longer stops `--next`: a calm or degraded base line, pending
+  tracked reconcile edits (one line; applying them is mechanical), the unconsumed-signal note, delivery position and
+  the task cursor. Offers, stops, a mismatch, meta blockers, a base change that overlaps the unit's files, an unsettled
+  sync, an unreadable slot, a broken locus and a misconfigured hooks path keep stopping it. In session start, report
+  reference findings only when tracked edits are pending or the reconcile is blocked. Read-only advisories stay in
+  `arc design-unit reconcile`, and mentions inside notes are never counted. Test a clean resume with each listed line
+  proceeding, and one with an overlapping base change stopping. This takes the "actionable now" register early for
+  auto-proceed alone; `operational-advisory-registers` still classifies the rest.
+- _Captured during:_ `project-manager.ARC`, the Owner's question about a `store-cross-call-sharing` session start,
+  2026-12-16.
+
 ## Work Unit
 
 ### `[ ]` **Re-derive stub launch from ordinary lifecycle status**
