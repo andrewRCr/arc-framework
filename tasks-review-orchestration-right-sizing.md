@@ -107,13 +107,10 @@ refuses a clone holding one and passes once it is removed.
           keeps the request open. Built in 1.4.a's module, so the two land as one commit.
 
     - `[ ]` **1.4.c The hosted-read histories**
-        - Build `test-first` (one behavior at a time):
-            - every row of the hosted-read acceptance table, its outcome as the design states it
-            - the fourth-limit rows assert the read is credited, so a change that closes the limit shows as a
-              changed row
-            - the four stack-member rows run with the admitted base as a parameter
-            - a plain forward base edit to a line an earlier read covered, while a later head restored it, refuses
-              the completion and does not admit the next request; its exits are a local read or an accepted stop
+        - `hosted-review-starting-point.test.ts` (integration) builds every hosted-read row from real observations
+          at request and completion, the rewind row with and without a topic commit; the fourth-limit rows assert a
+          credited pair and the stack-member rows take the admitted base as a parameter. The proposed plain forward
+          base edit refuses the completion and blocks the next request, as proposed.
 
 ## **Phase 2:** The launch and head-bound review records
 
