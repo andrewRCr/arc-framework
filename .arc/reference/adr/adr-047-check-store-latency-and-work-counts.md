@@ -63,6 +63,10 @@ on Linux, macOS and Windows. We will set each bound in the table from a hosted r
 third. A median over its bound fails the timing suite, so a slowdown can fail even when the counts match. On Linux a
 200-unit bound never exceeds the command's bar. The measured Linux fan-out bound is 1,897 ms, above the bar's 750 ms.
 
+On macOS the suite reports a command's median beside its bound and does not fail on it. Hosted macOS runs took the
+commands up to 1.8 times the medians their bounds were set from, and the slow runs followed the runner rather than the
+code, so a bound a third over one run's median failed slow runners. The fan-out's bound fails on all three platforms.
+
 At 2,000 units the bounds follow the measured medians, with no cap at the bar. There, on hosted Linux, the two
 session-start commands took 6.5 to 6.9 s, `arc status --session-handoff` 2.3 s, and `arc status`,
 `arc status --project` and `arc locus` 1.9 to 2.5 s, while the `arc inbox` selectors stayed within 1 s.
@@ -88,6 +92,8 @@ checkout roster and uses a successful roster to report recovery and the person's
   that session start runs before it reads, which compares every current folder with every incoming one. An index of
   records kept across commands would reach the reads but not the pull.
 - Stale personal references can wait until the next session in the primary checkout.
+- On macOS a command that gets slower shows only in the timing run's log, until its bounds account for how fast the
+  runner is.
 
 ---
 
