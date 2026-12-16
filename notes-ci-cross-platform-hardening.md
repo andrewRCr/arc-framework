@@ -153,8 +153,9 @@ only each test's first error.
   `path-spelling`, S5 `repository-file-parent`, S6 `restricted-path`, S7 `unreadable-acl`, S8 `linked-git-file`, S9 the
   filesystem limits, S10 `real-program`.
 - **Three nights** is the Owner's 2026-12-07 definition of a steady suite.
-- **The rule file's sentence** (spec § 11) changes through the rule files' owner, as the agents directory's
-  `arc-framework/IN-FORCE.md` names it when the build reaches it.
+- **The rule file's sentence** (spec § 11) changes on this unit's branch, in its own pull request. No session owns
+  the rule files since `naming-conventions`' sweep landed (#1511) and its owner line lapsed (project-manager.ARC,
+  2026-12-16).
 - **`store-ref-adoption-existing`'s** mid-test rename failure is not `linked-git-file`'s; it goes to `per-file`.
 - **Folded at the design's inbound pass** (2026-12-09): `c42fc517` into `path-spelling`, `unreadable-acl`,
   `fake-program` and the product questions; `edec6112` into `path-spelling` (eight cases); `3ebac08b`, the cleanup half
