@@ -1,0 +1,103 @@
+You are performing one fresh adversarial-review pass.
+
+Goal: a fix check of round 1 after pass 1 of amendment A1 to the specification of the work unit
+`ci-cross-platform-hardening`. Pass 1's findings were all approved as fixes and landed in the spec, the task list and the
+notes. Answer one question: does each fix resolve its finding, is it grounded in the code, did it propagate everywhere
+the amendment states the changed rule, and did any fix introduce a new defect?
+
+Use only the context supplied in this prompt plus source files you inspect directly.
+Do not rely on the primary agent's intent, unstated assumptions, or prior session context.
+Personal files under `.arc/user/` and a meta's session context carry that context; read them only where this prompt
+names them.
+
+Rubric (the four axes; read `.arc/system/methods/source-grounding.md` before forming findings, since two axes use it):
+- **closure** — does each fix resolve its finding?
+- **behavioral grounding** — `source-grounding` at `fold` scope, probe-backed;
+- **propagation and completeness** — `source-grounding`'s sweep;
+- **new failure** — did a fix introduce a defect?
+Grading bar for this repository's design and spec reviews (binding): (a) a wrong or incomplete claim about today's code
+is a material finding only where a decision in the spec would change if it were corrected; otherwise report it as
+`minor` and say it is a correction for the spec and build; (b) name each finding's cause, and do not split one cause
+into several findings; (c) where a rule must hold across in-flight races the tool can observe, the design stops and
+re-reads (fails closed) rather than writing an exact carry rule; where no observation can witness a window, it states a
+limit with its loss, frequency and route to closing, and you grade it as a stated limit, checking those three are true.
+
+Artifacts (paths — read them directly before forming any finding). This clone is at `8a9a4f9808`, the unit's branch
+head; the spec, task list and notes are stored records copied here, not tracked.
+- Kept versions of each touched artifact: the version pass 1 reviewed, `review-input/reviewed/<name>`, and the settled
+  version, `review-input/settled/<name>`, for `spec-ci-cross-platform-hardening.md`, `tasks-ci-cross-platform-hardening.md`
+  and `notes-ci-cross-platform-hardening.md`. A1's footprint is every spec passage marked `(A1)`, its Amendments row,
+  Success Criteria 8–10, Task 3.R, the `_Amended in:_ 3.R (A1)` lines, Task 5.7.b's first bullet, the task list's last
+  three content criteria, and the notes' § A1 under `## Amendments`.
+- Upstream chain and evidence: the code under `packages/arc-framework/`; `review-input/nightlies/<run>/<shard>/`, the
+  Vitest JSON reports of the three nightlies the committed list was built from; `review-input/text-cost.py`, the script
+  behind the notes' estimate (`python3 review-input/text-cost.py review-input packages/arc-framework/portability-known-failures.json`).
+- Key files, not necessarily complete (paths under `packages/arc-framework/` unless rooted):
+  `portability-known-failures.json`, `src/lib/portability-known-failures.ts`, `src/lib/portability-record.ts`,
+  `src/lib/portability-check/gather.ts`, `src/lib/portability-check/records.ts`, `src/lib/portability-check/rule.ts`,
+  `src/lib/portability-check/summary.ts`, `src/scripts/portability-check.ts`, `src/scripts/portability-verdict.ts`,
+  `__tests__/unit/lib/portability-known-failures.test.ts`, `__tests__/unit/lib/portability-check/`,
+  `__tests__/unit/scripts/portability-check.test.ts`; `/.github/workflows/full-portability.yml`,
+  `/.github/workflows/ci.yml`; `/.arc/system/workflows/arc/supplemental/drain-inbox.md`.
+
+Orientation (paths — read them directly before forming any finding):
+- `.arc/reference/agent-briefs/AGENT-BRIEF.ARC.md`
+- `.arc/reference/agent-briefs/AGENT-BRIEF.PROJECT.md`
+
+Read the complete current artifacts, their upstream chain, and the four-axis rubric.
+Derive the change from both kept versions of each touched artifact, then check the
+findings' approved actions and the listed corrections and other approved changes
+against that diff. Attack the change in its whole-artifact context for closure,
+grounding, propagation, completeness, and new failure. The change, not the account,
+is the search frontier. If kept versions are unavailable, scope from the account
+alone and state that limitation in the report.
+
+Prior findings and fixes: `review-input/pass1-report.md` holds pass 1's findings as reported (numbered 1–15 in report
+order), and `review-input/account.md` their approved actions and each change's locus.
+
+Authored partition:
+None. No authored partition applies to this call.
+
+Aggregate evidence:
+None. This is not an authored-partition aggregate call.
+
+Partition map:
+None. No partition map applies to this call.
+
+Attack the artifact against the rubric. Try to break it. Do not manufacture findings:
+if the artifact holds up, say that plainly and specifically.
+
+`withstood` records decision-relevant attention without a finding. It does not mean the
+artifact is correct, complete, or cleared. Include it only where the absence of a finding
+is informative; do not enumerate every touched region.
+
+Do not edit the target, assign dispositions, close conversations, or attest the result.
+Do not decide loop state, continuation, or authorization.
+
+Scope: write only under `review-probes/` and the report file; change no tracked file. Checks: focused probes only
+(reading source, `git` history, small scripts over the evidence). Do not run test tiers or the full suite; a single test
+file through `arc-offload npm run -s test:file -- <file>` is allowed where a claim turns on it. Write the report early
+and keep it current, so a stopped run still leaves findings. Do the work yourself; do not delegate.
+Advisor: none.
+
+Return exactly this report shape, as YAML: the complete report, not a pointer to it, is your final message. The
+`verdict` names the scope (`fold`) and the runner (`author`, `separation-failure` or `independent`) by
+`source-grounding`'s rule:
+
+```yaml
+findings:
+  - title:      # one line, at most 160 characters
+    severity:   # critical | major | minor
+    locus:      # the specific passage, file, symbol, or diff region at issue
+    evidence:   # paths + source-grounded observations
+    rationale:  # why it breaks, or what two competent engineers would build differently
+    fails:      # supplied rubric item it fails, in the review's terms; none with its reason
+
+withstood:
+  - # decision-relevant claim or region examined with no finding to report
+
+verdict:        # one line keyed to the question above, naming the scope and the runner
+```
+
+For each finding, include source-grounded evidence. The primary will verify every
+finding against source before acting on it.
