@@ -5048,7 +5048,10 @@
   with `cutover-in-repo-removal`); (5) outside cleanup's selection, a checkout whose ownership session start reports
   unresolved for another reason, such as a store conflict, also lists its repair (text only, no action) beside the
   warning to repair that ownership, where the Errand's earlier round listed only a checkout unresolved for topology
-  mismatch alone (kept, Owner, 9:13 am CT 2026-12-16).
+  mismatch alone (kept, Owner, 9:13 am CT 2026-12-16); (6) a moved checkout whose recorded source another worktree
+  now occupies gets no repair listing, since session start skips it before checking whether it left its recorded
+  branch or commit (the base listed nothing there either, and the settlement's own refusal still names the mismatch;
+  deferred, Owner, 10:11 am CT 2026-12-16).
 
 - _Approach:_ decide which ownership evidence admits an offer (row kind, subject UID, marker generation, diagnostics,
   a fresh store read), keeping retired rows of completed design units, which own their checkouts; key nothing on a fact
@@ -5056,8 +5059,9 @@
 
 - _Scope:_ what the project lacks until this lands: session start offers no move for case (1), whose workaround is a
   plain `arc rename <old> <new>` replay from the moved checkout, which settles it; cases (2) and (3) keep the offers
-  session start made before the Errand, and case (5) shows only repair text. Evidence: the Errand's review records, fix
-  check 3's disposition set `sha256:a4a7028b0ee58c6f405bb3ca3d411d7793805d9dfcec3d738188013a36ac36fb`.
+  session start made before the Errand, case (5) shows only repair text, and case (6) none. Evidence: the Errand's
+  review records, fix check 3's disposition set
+  `sha256:a4a7028b0ee58c6f405bb3ca3d411d7793805d9dfcec3d738188013a36ac36fb`.
 
 - _Captured during:_ the `rename-move-settlement` Errand, fix check 3's dispositions (Owner, 7:40 am CT 2026-12-16).
 
