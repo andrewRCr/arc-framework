@@ -1835,6 +1835,17 @@ Three entries waited in this unit's inbound list (`review-orchestration-right-si
 
 ### Execution
 
+#### Standing authorizations for the build (2026-12-16)
+
+- **Deferred review over Phases 1 to 7** (the Owner, 2:27 pm CT): "batch all non-verification phases under deferred
+  review, as per the protocol, with atomic commits as you go". Each task commits and closes on completion (`arc release
+  commit --close=<id>`); the range stops early only on a stop condition (a design question, a gate failure with no
+  in-scope fix, a blocking dependency, or scope well past the task's).
+- **Push and platform dispatch at each phase close** (the Owner, 2:35 pm CT, "yes, that's fine"): push the branch and
+  dispatch the phase's `portability_files` run without stopping, and report the result at the next report.
+- **Builds are delegated** under the project's execution relaxation ("use /delegate wherever applicable"); every
+  judgment, gate and commit stays with the session.
+
 #### Task 2.1.a merges `main` twice (2026-12-16)
 
 Task 2.1.a merges `main` once it holds both `frontline-lane-removal` and the launch kind's registration. At Phase 2's
