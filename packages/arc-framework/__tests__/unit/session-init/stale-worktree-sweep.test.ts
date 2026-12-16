@@ -584,6 +584,27 @@ describe("runStaleWorktreeSweep", () => {
     }]);
   });
 
+  it("lists the repair for a branch-recorded move whose checkout went detached", async () => {
+    const head = "0123456789abcdef0123456789abcdef01234567";
+    const pending = { oldSlug: "old-name", newSlug: "new-name", branch: "feat/new-name", head,
+      from: "/wt/project.old-name", to: "/wt/project.new-name" };
+    const result = await runStaleWorktreeSweep({
+      roster: { entries: [], warnings: [] },
+      worktreeIdentity: { kind: "linked", path: "/wt/project.new-name" },
+      baseBranch: "main",
+      exec: buildExec({ clean: true, merged: false }),
+      readMarker: async () => ({ kind: "present", marker: { spawnedByArc: true, wuName: "new-name",
+        createdFor: { kind: "work-unit", name: "new-name" }, spawningIdentity: "andrew", createdAt: "2026-07-23T00:00:00.000Z",
+        renameMovePending: pending } }),
+      scanWorktrees: async () => ({ ok: true, worktrees: [{ folderPresent: true, path: "/wt/project.new-name", head,
+        branch: null, detached: true, primary: false }] }),
+    });
+
+    expect(result.renameMoves).toEqual([{ ...pending, actions: [], remedy: {
+      text: "The checkout at '/wt/project.new-name' holds a detached HEAD, not the recorded branch 'feat/new-name'; "
+        + "switch it back with git switch 'feat/new-name' to settle the move." } }]);
+  });
+
   it("blocks a dirty stamped husk", async () => {
     const result = await runStaleWorktreeSweep({
       baseEvidence: { remoteSyncEnabled: true,
