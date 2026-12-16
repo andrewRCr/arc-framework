@@ -5,8 +5,9 @@
 - **Purpose:** Make `main`'s whole suite run on hosted Windows and macOS without timeouts, by deriving each case's time
   limit per platform from measured hosted durations. The timeouts come mostly from limits sized for Linux and macOS,
   not from contention between concurrent runs (§ Problem / Motivation).
-- **Readiness:** maturing. Reshaped after each of three draft-review loops' first passes on 2026-12-15; loop 3's four
-  reopened questions were settled by 7:54 am CT 2026-12-16 (§ Hosted time limits § Open).
+- **Readiness:** formalization-ready (7:58 am CT 2026-12-16). Reshaped after each of three draft-review loops' first
+  passes on 2026-12-15; loop 3's four reopened questions were settled by 7:54 am CT 2026-12-16 (§ Hosted time limits §
+  Open).
 
 ---
 
@@ -223,12 +224,16 @@ This unit's own design.
       helper whose limit ends a process. It reads the case at run time through `getCurrentTest()`, whose task carries
       the case's start (`task.result.startTime`, set before `beforeEach`, so the deadline errs early) and its limit
       (`task.timeout`), so its call sites do not change; the suite declares no concurrent cases, under which the current
-      case would be ambiguous. Teardown so starts with the direct child gone, the case's failure names the child that
-      hung, which a suspected hang's capture carries, and the body unwinds inside its own case rather than running on
-      into the next one, where a helper it calls would read the next case. The grace is a named setting, the larger of a
-      floor and a share of the case's remaining time, proposed in build step 1's reviewed diff. The case's own timer
-      stays the backstop for a body stuck outside any helper: the helper also passes the case's abort signal to its
-      child (`task.context.signal`, which `@vitest/runner` 4.1.12 aborts when the case times out, through
+      case would be ambiguous. The case's deadline bounds a helper only while the case runs, through `beforeEach` and
+      its body, where `task.result.state` is `run`. In a teardown hook after it (`afterEach`, `onTestFinished`),
+      `runTest` in `@vitest/runner` has already set the state to `pass` or `fail` and the deadline may have passed, so
+      the hook's own timer is the bound: the helper stops its child the grace before the hook class elapses from its own
+      start, as where no case runs (below). Teardown so starts with the direct child gone, the case's failure names the
+      child that hung, which a suspected hang's capture carries, and the body unwinds inside its own case rather than
+      running on into the next one, where a helper it calls would read the next case. The grace is a named setting, the
+      larger of a floor and a share of the case's remaining time, proposed in build step 1's reviewed diff. The case's
+      own timer stays the backstop for a body stuck outside any helper: the helper also passes the case's abort signal
+      to its child (`task.context.signal`, which `@vitest/runner` 4.1.12 aborts when the case times out, through
       `abortIfTimeout`, without waiting for the body). A grandchild that outlives its stopped parent and holds the
       repository is `ci-cross-platform-hardening`'s failed-removal fix (its spec § 6). This also ends today's early
       stops of healthy calls, such as `runScript`'s 10 s on the integrity script's Windows cases.
@@ -833,9 +838,10 @@ Owner's planning pass over `2b7f645d`, approved at 7:56 am CT 2026-12-16.
 
 ## Continuity
 
-- **Readiness:** maturing. All three review loops ended at their first pass as `re-entered` (Owner, 1:56 pm, 3:04 pm and
-  4:02 pm CT 2026-12-15); the measurement design was reshaped one question at a time from 3:08 pm to 3:38 pm CT, and
-  four questions were reopened and settled one at a time by 7:54 am CT 2026-12-16 (§ Hosted time limits § Open).
+- **Readiness:** formalization-ready: readiness re-run at 7:58 am CT 2026-12-16 after the reshaping and the Owner's pass
+  over `2b7f645d`. All three review loops ended at their first pass as `re-entered` (Owner, 1:56 pm, 3:04 pm and 4:02 pm
+  CT 2026-12-15); the measurement design was reshaped one question at a time from 3:08 pm to 3:38 pm CT, and four
+  questions were reopened and settled one at a time by 7:54 am CT 2026-12-16 (§ Hosted time limits § Open).
 - **Resolved:** the boundary (§ Boundary decision) and every decision in § Hosted time limits § Decided, with the
   dividing lines agreed with `ci-cross-platform-hardening` (including the nightly's Linux leg, 2:30 pm CT 2026-12-15)
   and `store-cross-call-sharing`.
