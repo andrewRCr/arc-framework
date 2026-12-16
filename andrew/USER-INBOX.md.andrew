@@ -4835,6 +4835,24 @@
 - _Captured during:_ Errand `rename-move-settlement`, whose fourth fix round carries the failure to its merge gate
   (Owner, 9:13 am CT 2026-12-16).
 
+### `[ ]` **Refuse only the capture gates a malformed capture may name, once descriptor fields share one grammar**
+- _Created:_ `2026-12-16`
+- _Id:_ `9f660080`
+
+- _Observation:_ while any entry in a personal inbox is malformed, `arc inbox personal --target <slug>` refuses for
+  every unit, naming each malformed entry, so one bad capture holds every unit's verification and activation gate
+  until it is corrected. Errand `malformed-entry-isolation` tried refusing only the units a malformed capture might
+  name. Three review looks in a row found a capture that slipped past that judgment, each through a disagreement
+  between the field readers (a target line with no bullet, a slug in underscore emphasis), so it kept this rule.
+
+- _Approach:_ once capture `0e1d0746` gives the reader, the writer and the taken-in matcher one descriptor grammar,
+  judge a malformed capture's target with it: refuse a unit's gate when the capture names that unit or names no
+  readable target, and clear it otherwise.
+
+- _Files:_ `lib/inbox/listing.ts`, `lib/user-sync/inbox-target.ts`, `lib/store/kinds/entry-fields.ts`.
+
+- _Captured during:_ Errand `malformed-entry-isolation`, at its second review pass.
+
 ## Work Unit
 
 ### `[ ]` **Re-derive stub launch from ordinary lifecycle status**
