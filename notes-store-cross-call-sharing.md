@@ -2588,14 +2588,21 @@ just before the next was made, so no deletion ran straight before a timed block.
 | `arc status --project --json`, 2,000         | shared |  3,675 |  3,331 |           0.91 |  3,086 |
 | `arc inbox personal`, 2,000                  | fresh  |    440 |    488 |           1.11 |    562 |
 
-- **The shared copy costs hosted macOS nothing measurable.** The ratio changes sign from case to case, and in four of
-  the five the arm timed first was the faster.
-- **Fresh copies miss too.** On this runner the fresh-copy arm exceeded the bound in all four cases that missed on both
-  of 6.6's attempts, by 5 to 19%. Against the bounds' run its four medians ran about 1.4 to 1.6 times, and
-  `arc inbox personal`'s 1.04.
-- **The CLI is the same.** Between `33bfe34f81`, the head of the fresh-copy run `49581026776` that missed one macOS case
-  and then none, and `9ca9c57219`, only the two ADRs' status lines and the timing test's copies differ. The runner is
-  what separates those passes from 6.6's misses.
+- **A reset costs nothing measurable against a fresh copy beside it.** The ratio changes sign from case to case, and in
+  four of the five the arm timed first was the faster. With one block per arm this rules out the misses' 1.4 to 1.8
+  times the bounds' run, not the m4 mini's 1 to 4%.
+- **Fresh copies missed too, with the size's shared copy and its snapshot on disk.** The fresh-copy arm exceeded the
+  bound in all four cases that missed on both of 6.6's attempts, by 5 to 19%, at about 1.4 to 1.6 times the bounds'
+  run, while `arc inbox personal` ran at 1.04.
+- **Not shown to be the runner.** The CLI's source is the same at `33bfe34f81`, the head of the fresh-copy run
+  `49581026776`, and at `9ca9c57219`: only the two ADRs' status lines and the timing test's copies differ. The five
+  timing runs used one runner image (`20261111.635`; the probe ran on `20261207.648`). The work done before any shared
+  copy exists ran at like speeds in the runs that missed and those that passed: the command fixture built in 133 and
+  127 s against 134, 117 and 83, and the fresh-copy evidence cases came within 7% of the slowest passing run. The
+  commands still ran about 1.5 times slower: `arc status --project` at 200 units took 688, 722 and 579 ms in the bounds'
+  run and `49581026776`'s two attempts, and 1,107 and 1,032 ms in 6.6's, when only the 200-unit shared copy was on disk.
+  Every run that missed had a shared copy and its snapshot on disk, the probe's fresh arm included, and none that passed
+  did.
 - A fresh 2,000-unit copy took 151 to 190 s to prepare here and a reset 5 to 11 s; the shared copy with its snapshot
   took 227 s. Samples drifted within blocks again: `arc status --project` at 2,000 units on the shared copy ran 2,862 to
   3,541 ms for eight samples and 4,262 to 4,548 for the last three.
