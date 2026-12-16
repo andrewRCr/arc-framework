@@ -43,7 +43,6 @@ const normalizedFinding = {
 const routing = {
   schemaVersion: 1 as const,
   authorSelfReview: "required" as const,
-  frontlineAction: "attempt" as const,
   standardReview: "required" as const,
   retrigger: "full-final" as const,
   assuranceMode: "terminal-aggregate" as const,

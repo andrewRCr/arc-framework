@@ -6,9 +6,9 @@ import type { ApprovedDispositionRecord } from "../core/advisory-records.js";
 import type { ReviewOperationStateStore, ApprovedDispositionRecordStore } from "../core/ports.js";
 import { readLaneProgressOwner, readCandidateInheritedLaneProgress } from "../lane-progress.js";
 
-/** Read the current and inherited owners of both lanes, joining records through their producer identities. */
+/** Read the current and inherited standard lane owners, joining records through their producer identities. */
 export async function readReviewLaneHistory(input: {
-  readonly store: Pick<ReviewOperationStateStore, "readOperation">;
+  readonly store: Pick<ReviewOperationStateStore, "readOperation" | "nativeFacts" | "stateOffBranch">;
   readonly dispositionStore: Pick<ApprovedDispositionRecordStore, "readDispositionRecord">;
   readonly resolveSupersessionAncestors: (workUnitId: string, candidateId: string) => Promise<readonly CandidateSupersessionAncestor[]>;
   readonly repositoryId: string; readonly headSha: string; readonly lineage: LaneSubjectLineage; readonly workUnitId?: string;
@@ -16,12 +16,11 @@ export async function readReviewLaneHistory(input: {
   const ancestors = input.lineage.kind === "candidate" && input.workUnitId !== undefined
     ? await input.resolveSupersessionAncestors(input.workUnitId, input.lineage.candidateId) : [];
   const inheritedLineages = [...ancestors].reverse().map(ancestor => ({ kind: "candidate" as const, candidateId: ancestor.candidateId }));
-  const lanes = await Promise.all((["frontline", "standard"] as const).map(async lane => {
-    const inherited = await readCandidateInheritedLaneProgress(input.store, { ...input, lane, ancestors });
-    const current = await readLaneProgressOwner(input.store, { ...input, lane });
-    return [...inherited.ancestorOwners].reverse().map(({ owner }) => owner).concat(current);
-  }));
-  const progress = lanes.flat().filter((owner): owner is LaneProgressState => owner !== null);
+  const lane = "standard";
+  const inherited = await readCandidateInheritedLaneProgress(input.store, { ...input, lane, ancestors });
+  const current = await readLaneProgressOwner(input.store, { ...input, lane });
+  const progress = [...inherited.ancestorOwners].reverse().map(({ owner }) => owner).concat(current)
+    .filter((owner): owner is LaneProgressState => owner !== null);
   const producerIds = new Set(progress.flatMap(owner => owner.attempts.map(attempt => attempt.attemptId)));
   // Namespace snapshots acquire publication locks, even for an empty namespace.
   const records = await Promise.all([...producerIds].map(id => input.dispositionStore.readDispositionRecord(id)));

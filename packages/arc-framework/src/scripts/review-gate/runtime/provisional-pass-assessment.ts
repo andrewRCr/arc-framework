@@ -15,14 +15,6 @@ export interface ProvisionalStandardPassFacts {
   readonly delegatedAgentSelectable: boolean;
 }
 
-/** A frontline next pass names the coverage it expects; the standard lane selects its own. */
-function nextPassCoverage(consequence: Extract<ProvisionalFixConsequence, { kind: "next-pass" }>,
-  lane: "frontline" | "standard"): string {
-  return lane === "standard" || consequence.coverage === null ? ""
-    : consequence.coverage === "complete" ? ", with complete coverage"
-      : ", covering only the fix where its chain is proven";
-}
-
 /** Both looks a minor-only fix admits, the complete pass first below the ceiling and after the fix check at it. */
 function eitherLookText(belowCeiling: boolean, nextPass: string, nextFixCheck: string): string {
   return belowCeiling
@@ -32,7 +24,6 @@ function eitherLookText(belowCeiling: boolean, nextPass: string, nextFixCheck: s
 
 function fixConsequenceText(
   consequence: ProvisionalFixConsequence,
-  lane: "frontline" | "standard",
   belowCeiling: boolean,
   nextPass: string,
   nextFixCheck: string,
@@ -41,18 +32,18 @@ function fixConsequenceText(
     case "no-fix":
       return "";
     case "lane-closes":
-      return ` Approving a FIX moves the head without another ${lane === "standard" ? "standard complete" : lane} pass.`;
+      return ` Approving a FIX moves the head without another standard complete pass.`;
     case "next-pass": {
-      if (lane === "standard" && consequence.coverage === "incremental-when-proven") {
+      if (consequence.coverage === "incremental-when-proven") {
         return ` Approving a FIX moves the head, which needs a ${nextFixCheck}, where its chain is proven.`;
       }
-      if (lane === "standard" && consequence.coverage === "complete-or-incremental") {
+      if (consequence.coverage === "complete-or-incremental") {
         return ` Approving a FIX moves the head, which needs ${eitherLookText(belowCeiling, nextPass, nextFixCheck)}.`;
       }
-      return ` Approving a FIX moves the head, which needs ${nextPass}${nextPassCoverage(consequence, lane)}.`;
+      return ` Approving a FIX moves the head, which needs ${nextPass}.`;
     }
     case "ceiling-decision":
-      return ` Approving a FIX moves the head, and another ${lane === "standard" ? "complete pass" : "pass"} needs a ceiling decision.`;
+      return ` Approving a FIX moves the head, and another complete pass needs a ceiling decision.`;
     case "decided-at-fixed-head":
       return " Approving a FIX moves the head; review status there decides whether another complete pass is needed.";
   }
@@ -61,7 +52,6 @@ function fixConsequenceText(
 /** What the fixed head needs next, phrased to follow "After the fix:", or null when no fix moves the head. */
 function nextActivityText(
   consequence: ProvisionalFixConsequence,
-  lane: "frontline" | "standard",
   belowCeiling: boolean,
   nextPass: string,
   nextFixCheck: string,
@@ -70,16 +60,16 @@ function nextActivityText(
     case "no-fix":
       return null;
     case "lane-closes":
-      return `no further ${lane === "standard" ? "standard complete" : lane} pass`;
+      return "no further standard complete pass";
     case "next-pass":
-      if (lane === "standard" && consequence.coverage === "incremental-when-proven") {
+      if (consequence.coverage === "incremental-when-proven") {
         return `${nextFixCheck}, where its chain is proven`;
       }
-      return lane === "standard" && consequence.coverage === "complete-or-incremental"
+      return consequence.coverage === "complete-or-incremental"
         ? eitherLookText(belowCeiling, nextPass, nextFixCheck)
-        : `${nextPass}${nextPassCoverage(consequence, lane)}`;
+        : nextPass;
     case "ceiling-decision":
-      return `another ${lane === "standard" ? "complete pass" : "pass"}, which needs a ceiling decision`;
+      return "another complete pass, which needs a ceiling decision";
     case "decided-at-fixed-head":
       return "review status there decides whether another complete pass is needed";
   }
@@ -117,8 +107,6 @@ function sourceText(result: ReviewResult): string {
       return `${HOSTED_SOURCE_NAMES[result.sourceIdentity] ?? result.sourceIdentity} (hosted)`;
     case "attested-local":
       return "delegated agent (local)";
-    case "frontline":
-      return `${result.sourceIdentity} (local)`;
   }
 }
 
@@ -138,34 +126,18 @@ function standardPosition(result: ReviewResult, facts: NextPassFacts, ceiling: n
   return `fix check, round ${fixCheckRound(result, facts)} since pass ${pass}${note}`;
 }
 
-/** Name the review kind, then the look's position, then its source. */
-function positionText(input: {
-  lane: "frontline" | "standard";
-  result: ReviewResult;
-  admittedLogicalPass: number;
-  configuredMaxPasses: number;
-  standardFacts?: ProvisionalStandardPassFacts;
-}): string {
-  const position = input.lane === "standard" && input.standardFacts !== undefined
-    ? `Standard code review — ${standardPosition(input.result, input.standardFacts.facts, input.configuredMaxPasses)}`
-    : `Frontline code review — pass ${input.admittedLogicalPass}`
-      + limitNote(input.admittedLogicalPass, input.configuredMaxPasses);
-  return `${position}, ${sourceText(input.result)}`;
-}
-
-/** Project a proposal against repository-derived standard facts or the recorded frontline ordinal. */
+/** Project a proposal against repository-derived standard facts. */
 export function projectProvisionalPassAssessment(input: {
   proposal: ProposedDispositionSet;
-  lane: "frontline" | "standard";
+  lane: "standard";
   result: ReviewResult;
   admittedLogicalPass: number;
   configuredMaxPasses: number;
-  standardFacts?: ProvisionalStandardPassFacts;
+  standardFacts: ProvisionalStandardPassFacts;
 }): z.infer<typeof ProvisionalPassAssessmentSchema> {
   const proposedSignal = proposedReviewSignal(input.proposal);
   const { confirmedFindingCount, maxConfirmedSeverity, materialFix } = proposedSignal;
-  if (input.lane === "standard" && input.standardFacts === undefined) throw new Error("standard pass facts are required");
-  const ceilingPassCount = input.lane === "frontline" ? input.admittedLogicalPass : input.standardFacts?.facts.completePasses ?? input.admittedLogicalPass;
+  const ceilingPassCount = input.standardFacts.facts.completePasses;
   const capPosition = ceilingPassCount < input.configuredMaxPasses
     ? "below-ceiling" as const
     : ceilingPassCount === input.configuredMaxPasses
@@ -174,8 +146,8 @@ export function projectProvisionalPassAssessment(input: {
   const fixConsequence = projectFixConsequence({
     proposal: input.proposal,
     result: input.result,
-    chainAdequate: input.standardFacts?.chainAdequate ?? false,
-    delegatedAgentSelectable: input.standardFacts?.delegatedAgentSelectable ?? false,
+    chainAdequate: input.standardFacts.chainAdequate,
+    delegatedAgentSelectable: input.standardFacts.delegatedAgentSelectable,
     materialFix,
     belowCeiling: capPosition === "below-ceiling",
   });
@@ -185,12 +157,12 @@ export function projectProvisionalPassAssessment(input: {
     ? "No confirmed findings."
     : `${confirmedFindingCount} confirmed finding${confirmedFindingCount === 1 ? "" : "s"}, `
       + `highest ${severitySymbol[maxConfirmedSeverity]} ${maxConfirmedSeverity}.`;
-  const nextPass = `${input.lane === "standard" ? "standard complete" : "frontline"} pass ${ceilingPassCount + 1}`;
-  const nextFixCheck = input.standardFacts === undefined ? ""
-    : `fix check, round ${fixCheckRound(input.result, input.standardFacts.facts) + 1} since pass ${ceilingPassCount}`;
+  const nextPass = `standard complete pass ${ceilingPassCount + 1}`;
+  const nextFixCheck = `fix check, round ${fixCheckRound(input.result, input.standardFacts.facts) + 1} since pass ${ceilingPassCount}`;
   const belowCeiling = capPosition === "below-ceiling";
-  const consequenceText = fixConsequenceText(fixConsequence, input.lane, belowCeiling, nextPass, nextFixCheck);
-  const reviewText = positionText(input);
+  const consequenceText = fixConsequenceText(fixConsequence, belowCeiling, nextPass, nextFixCheck);
+  const position = standardPosition(input.result, input.standardFacts.facts, input.configuredMaxPasses);
+  const reviewText = `Standard code review — ${position}, ${sourceText(input.result)}`;
   return ProvisionalPassAssessmentSchema.parse({
     status: "provisional",
     lane: input.lane,
@@ -204,7 +176,7 @@ export function projectProvisionalPassAssessment(input: {
     nextPassAuthority: "none",
     summaryText: `${reviewText}. ${signalText}${consequenceText}`,
     positionText: reviewText,
-    nextActivityText: nextActivityText(fixConsequence, input.lane, belowCeiling, nextPass, nextFixCheck),
+    nextActivityText: nextActivityText(fixConsequence, belowCeiling, nextPass, nextFixCheck),
   });
 }
 

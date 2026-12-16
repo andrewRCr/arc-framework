@@ -20,6 +20,9 @@ import {
 } from "../../src/commands/config.js";
 import { ConfigSessionInitResultSchema } from "../../src/commands/config/status.js";
 import { resolveAllSettings } from "../../src/lib/config/resolved-settings.js";
+import { readConfigSettings } from "../../src/lib/config/status-reader.js";
+import { validateConfigFile } from "../../src/commands/config/validate.js";
+import { runCli } from "../helpers/run-cli.js";
 import type { ConfigSessionInitSettings } from "../../src/commands/config.js";
 
 const noGitConfigExec = scriptGitExec([{
@@ -59,6 +62,37 @@ describe("runConfigStatus — full mode", () => {
     await rm(fixture.root, { recursive: true, force: true });
   });
 
+  it.each([
+    ["review.unknown_sources", "[project-reviewer]"],
+    ["review.unknown_limit", "4"],
+  ])("warns about the unknown %s key and ignores its value", async (key, value) => {
+    await writeFile(fixture.configPath, `${key}: ${value}\n`);
+
+    const validation = await validateConfigFile({ readPath: fixture.configPath, displayPath: "arc-config.yml" });
+    expect.soft(validation.lines).toContain(`WARN  Unknown key: '${key}' (possible typo?)`);
+    expect(validation.errors).toBe(0);
+    expect((await readConfigSettings(fixture.root)).settings).not.toHaveProperty([key]);
+  });
+
+  it("lists the supported review settings in config status", async () => {
+    await writeFile(fixture.configPath, "review.standard_sources: [delegated-agent]\n");
+
+    const result = await runCli(["config", "status", "--json"], { cwd: fixture.root });
+    expect(result.exitCode, result.stderr).toBe(0);
+    const status = JSON.parse(result.stdout) as Awaited<ReturnType<typeof runConfigStatus>>;
+    expect(Object.keys(status.settings).filter(key => key.startsWith("review.")).sort()).toEqual([
+      "review.checks_await_initial_poll_interval_seconds",
+      "review.checks_await_timeout_seconds",
+      "review.hosted_await_attention_after_minutes",
+      "review.hosted_await_initial_poll_interval_seconds",
+      "review.hosted_await_timeout_seconds",
+      "review.standard_max_passes",
+      "review.standard_sources",
+    ]);
+    expect(status.settings["review.standard_sources"]).toBe("[delegated-agent]");
+    expect(status.defaultsApplied).toContain("review.standard_max_passes");
+  });
+
   it("returns full settings when arc-config.yml contains every key", async () => {
     const content = [
       "branch.base: main",
@@ -69,7 +103,7 @@ describe("runConfigStatus — full mode", () => {
       "commit.context_pattern:",
       "merge.strategy: merge",
       "platform.type: github",
-      "review.frontline_sources: [project-reviewer]",
+      "review.standard_sources: [delegated-agent]",
       "changeset.advisory_threshold_lines: 5000",
       "changeset.advisory_threshold_files: 150",
       "pm.mode: arc-in-git",
@@ -84,7 +118,7 @@ describe("runConfigStatus — full mode", () => {
     expect(result.mode).toBe("full");
     expect(result.settings["pm.mode"]).toBe("arc-in-git");
     expect(result.settings["branch.protection"]).toBe("full");
-    expect(result.settings["review.frontline_sources"]).toBe("[project-reviewer]");
+    expect(result.settings["review.standard_sources"]).toBe("[delegated-agent]");
     expect(result.settings["changeset.advisory_threshold_lines"]).toBe("5000");
     expect(result.settings["changeset.advisory_threshold_files"]).toBe("150");
     expect(result.settings["session.init_pull.worktree"]).toBe("prompt");

@@ -20,7 +20,7 @@ afterEach(async () => {
   await rm(root, { recursive: true, force: true });
 });
 
-const operationId = "frontline/lock-scope-regression";
+const operationId = "local-review/lock-test";
 const operationLockId = canonicalDigest({ domain: "arc.review-gate.operation-lock/v1", operationId })
   .slice("sha256:".length);
 

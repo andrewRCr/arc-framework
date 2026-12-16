@@ -1,6 +1,5 @@
 /** Durable per-attempt lane progress at the fidelity the review-policy driver reads. */
 
-import { frontlineLaneOutcome } from "./core/frontline-lane-outcome.js";
 import { recordNativeResponsePerformance, settleNativeLaneFindings } from "./runtime/native-response-transitions.js";
 import { createHash } from "node:crypto";
 
@@ -14,20 +13,18 @@ import {
   type LaneProgressState,
 } from "./core/operation-state-schema.js";
 import type { ReviewResult } from "./core/review-result.js";
-import type { FrontlineAdmission } from "./core/frontline-admission.js";
 import {
   laneSubjectOwner,
   laneSubjectOwnerMatches,
   type LaneSubjectLineage,
 } from "./core/lane-admission.js";
-import { confirmStoredFrontlineOutcome, publishEndedLaneOutcome, type LocalLaneOutcomeSource } from "./lane-progress-outcomes.js";
+import { publishEndedLaneOutcome, type LocalLaneOutcomeSource } from "./lane-progress-outcomes.js";
 import type { ReviewLaneTransitionStore, ReviewOperationStateStore } from "./core/ports.js";
 import {
   isReviewVersionConflict,
   REVIEW_VERSION_RETRY_ATTEMPTS,
 } from "./core/version-conflict.js";
 export { hostedLaneAttemptId } from "./hosted/request.js";
-import type { FrontlineReviewOutcome } from "./policy/frontline-outcome.js";
 
 import { completeHostedAttemptIfReady } from "./hosted-response-completion.js";
 export { completeHostedAttemptIfReady } from "./hosted-response-completion.js";
@@ -122,11 +119,6 @@ function recordResponsePerformanceOnAttempt(
 
 function pendingAttemptCanAdvance(pending: LaneAttempt, next: LaneAttempt): boolean {
   if (pending.outcome !== "pending" || next.outcome === "pending") return false;
-  if (pending.frontline !== undefined || next.frontline !== undefined) {
-    return pending.frontline !== undefined
-      && next.frontline !== undefined
-      && canonicalize(pending.frontline.admission) === canonicalize(next.frontline.admission);
-  }
   if (pending.local !== undefined || next.local !== undefined) return pendingLocalCanAdvance(pending, next);
   return pendingHostedCanAdvance(pending, next);
 }
@@ -195,34 +187,6 @@ function pendingHostedCanAdvance(pending: LaneAttempt, next: LaneAttempt): boole
     requirement: nextHosted.requirement,
     actorIdentity: nextHosted.actorIdentity,
   });
-}
-
-function retryableFrontlineAttemptCanAdvance(previous: LaneAttempt, next: LaneAttempt): boolean {
-  return (previous.outcome === "timed-out"
-      || previous.outcome === "rate-limited"
-      || previous.outcome === "transient-unavailable")
-    && previous.sourceId === next.sourceId
-    && previous.logicalPass === next.logicalPass
-    && next.retryGeneration > previous.retryGeneration
-    && previous.chunkSeriesComplete === false
-    && previous.hosted === undefined
-    && previous.local === undefined
-    && next.hosted === undefined
-    && next.local === undefined;
-}
-
-/** Present retry generations as one policy attempt while retaining durable outcomes. */
-function projectFrontlineAttempts(attempts: readonly LaneAttempt[]): readonly LaneAttempt[] {
-  const projected: LaneAttempt[] = [];
-  for (const attempt of attempts) {
-    const previous = projected.at(-1);
-    if (previous !== undefined && retryableFrontlineAttemptCanAdvance(previous, attempt)) {
-      projected[projected.length - 1] = attempt;
-    } else {
-      projected.push(attempt);
-    }
-  }
-  return projected;
 }
 
 function localLaneAttemptMatchesState(attempt: LaneAttempt, state: LocalReviewState): boolean {
@@ -345,8 +309,7 @@ export function countCompleteLogicalPasses(attempts: readonly LaneAttempt[]): nu
   return new Set(attempts.filter((attempt) => (
     attempt.terminalProducer
       && (attempt.local?.effectiveCoverage === "complete"
-        || attempt.hosted?.effectiveCoverage === "complete"
-        || attempt.frontline?.effectiveCoverage === "complete")
+        || attempt.hosted?.effectiveCoverage === "complete")
   )).map(({ logicalPass }) => logicalPass)).size;
 }
 
@@ -454,7 +417,6 @@ function buildLaneAttempt(
     ...(input.chunkSeriesComplete === undefined ? {} : { chunkSeriesComplete: input.chunkSeriesComplete }),
     ...(input.hosted === undefined ? {} : { hosted: input.hosted }),
     ...(input.local === undefined ? {} : { local: input.local }),
-    ...(input.frontline === undefined ? {} : { frontline: input.frontline }),
   };
 }
 
@@ -539,7 +501,6 @@ export async function recordLaneAttempt(
     hosted?: LaneAttempt["hosted"];
     local?: LaneAttempt["local"];
     localOutcome?: LocalLaneOutcomeSource;
-    frontline?: LaneAttempt["frontline"];
     now: string;
     advancePendingAttempt?: boolean;
     logicalPass?: number;
@@ -639,57 +600,6 @@ export { captureConditionalNextPassAuthorization, withdrawConditionalNextPassAut
   "./lane-progress-conditional.js";
 export type { ConditionalPassWithdrawalResult } from "./lane-progress-conditional.js";
 
-/**
- * Record one concluded frontline execution against its lane progress.
- *
- * @param store - Versioned operation-state storage boundary.
- * @param input - The frontline execution outcome and the timestamp to record it at.
- * @returns The published record, or `null` when the outcome concluded no attempt.
- */
-export async function recordFrontlineAttempt(
-  store: ReviewLaneTransitionStore,
-  input: { admission: FrontlineAdmission; outcome: FrontlineReviewOutcome; now: string },
-): Promise<LaneProgressState | null> {
-  const { admission, outcome } = input;
-  if (store.outcomeWriter !== undefined) {
-    await confirmStoredFrontlineOutcome(store.outcomeWriter, admission, outcome);
-    return await readLaneProgressOwner(store, { lane: "frontline", repositoryId: outcome.target.repositoryId,
-      headSha: outcome.target.headSha, lineage: admission.lineage });
-  }
-  const admittedSource = admission.frontlineReview.source;
-  if (admittedSource === null
-    || canonicalize(outcome.target) !== canonicalize(admission.target)
-    || canonicalize(outcome.source) !== canonicalize(admittedSource)
-    || outcome.pass !== admission.logicalPass
-    || outcome.maxPasses !== admission.maxPasses) {
-    throw new Error("frontline outcome does not match its admission");
-  }
-  const laneOutcome = frontlineLaneOutcome(outcome.outcome, outcome.reason?.class ?? null);
-  if (laneOutcome === null) return null;
-  const complete = laneOutcome === "clean" || laneOutcome === "findings";
-  return await recordLaneAttempt(store, {
-    lane: "frontline",
-    repositoryId: outcome.target.repositoryId,
-    changeRequestId: null,
-    headSha: outcome.target.headSha,
-    lineage: admission.lineage,
-    logicalPass: admission.logicalPass,
-    retryGeneration: admission.retryGeneration,
-    attemptId: admission.operationId,
-    sourceId: outcome.source.sourceId,
-    outcome: laneOutcome,
-    consumedPass: complete,
-    chunkSeriesComplete: complete,
-    frontline: {
-      admission,
-      effectiveCoverage: complete ? "complete" : null,
-    },
-    now: input.now,
-    advancePendingAttempt: true,
-  });
-}
-
-/** Mark one persisted findings verdict settled after its approved record is durable. */
 type SettleLaneAttemptInput = Parameters<typeof settleLaneAttempt>[1];
 
 function settledLaneAttempt(attempt: LaneAttempt, input: SettleLaneAttemptInput): LaneAttempt {
@@ -876,7 +786,6 @@ export type LanePolicyAttempt = Pick<
   responsePerformance?: LaneAttempt["responsePerformance"];
   hosted?: LaneAttempt["hosted"];
   local?: LanePolicyLocalBinding;
-  frontline?: LaneAttempt["frontline"];
 };
 
 export type LaneProgressProjection =
@@ -889,9 +798,9 @@ export type LaneProgressProjection =
     historicalAttempt?: LanePolicyAttempt & { headSha: string };
   };
 
-function selectHistoricalOwnerAttempt(attempts: readonly LaneAttempt[], lane: LaneProgressState["lane"],
+function selectHistoricalOwnerAttempt(attempts: readonly LaneAttempt[],
   headSha: string, currentAttemptCount: number): LaneAttempt | undefined {
-  if (lane !== "standard" || currentAttemptCount > 0) return undefined;
+  if (currentAttemptCount > 0) return undefined;
   return [...attempts]
     .filter((attempt) => attempt.headSha !== headSha && attempt.terminalProducer
       && (attempt.outcome === "clean" || attempt.outcome === "findings"
@@ -939,7 +848,7 @@ export async function readLaneResponsePerformance(
   predecessor: ReviewResult,
 ): Promise<LaneResponsePerformance | null> {
   const owner = await readLaneProgressOwner(store, {
-    lane: predecessor.kind === "frontline" ? "frontline" : "standard",
+    lane: "standard",
     repositoryId: predecessor.repositoryId,
     headSha: predecessor.target.headSha,
     lineage: predecessor.admission.lineage,
@@ -987,6 +896,7 @@ export async function readLaneProgress(
     lineage?: LaneSubjectLineage;
   },
 ): Promise<LaneProgressProjection> {
+  if (input.lane !== "standard") return { status: "unrecorded" };
   const { state } = await store.readOperation(laneProgressOperationId(input));
   if (state === null || state.kind !== "lane-progress") return { status: "unrecorded" };
   if (state.lane !== input.lane
@@ -997,9 +907,7 @@ export async function readLaneProgress(
     status: "recorded",
     completedPasses: state.completedPasses,
     completePasses: countCompleteLogicalPasses(state.attempts),
-    attempts: state.lane === "frontline"
-      ? projectFrontlineAttempts(state.attempts.filter((attempt) => attempt.headSha === input.headSha))
-      : projectLocalRetryAttempts(state.attempts).filter((attempt) => attempt.headSha === input.headSha),
+    attempts: projectLocalRetryAttempts(state.attempts).filter((attempt) => attempt.headSha === input.headSha),
   };
 }
 
@@ -1014,6 +922,7 @@ export async function readLaneProgressAcrossLineage(
     lineage?: LaneSubjectLineage;
   },
 ): Promise<LaneProgressProjection> {
+  if (input.lane !== "standard") return { status: "unrecorded" };
   const owner = input.lineage === undefined
     ? null
     : await readLaneProgressOwner(store, {
@@ -1034,16 +943,14 @@ export async function readLaneProgressAcrossLineage(
   if (owner !== null) {
     const currentAttempts = owner.attempts.filter((attempt) => attempt.headSha === input.headSha);
     const historicalAttempt = selectHistoricalOwnerAttempt(
-      owner.attempts, input.lane, input.headSha, currentAttempts.length,
+      owner.attempts, input.headSha, currentAttempts.length,
     );
     return {
       status: "recorded",
       completedPasses: owner.completedPasses,
       completePasses: countCompleteLogicalPasses(owner.attempts),
       ...(historicalAttempt === undefined ? {} : { historicalAttempt }),
-      attempts: owner.lane === "frontline"
-        ? projectFrontlineAttempts(currentAttempts)
-        : projectLocalRetryAttempts(owner.attempts).filter((attempt) => attempt.headSha === input.headSha),
+      attempts: projectLocalRetryAttempts(owner.attempts).filter((attempt) => attempt.headSha === input.headSha),
     };
   }
   const current = records.find(({ headSha }) => headSha === input.headSha)?.progress;
@@ -1061,7 +968,7 @@ export async function readLaneProgressAcrossLineage(
     completedPasses,
     completePasses,
     attempts: current?.status === "recorded" ? current.attempts : [],
-    ...(input.lane !== "standard" || (current?.status === "recorded" && current.attempts.length > 0)
+    ...(current?.status === "recorded" && current.attempts.length > 0
       ? {}
       : {
           historicalAttempt: records.flatMap(({ headSha, progress }) => progress.status === "recorded"

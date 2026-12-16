@@ -32,6 +32,6 @@ describe("Owner terminus at coverage-required", () => {
   it("continues refusing acceptance on the frontline lane", () => {
     const { nextPassContext: _context, ...standard } = request("clean", false); void _context;
     expect(() => resolveReviewPolicy({ ...standard, lane: "frontline", frontlineActive: true }))
-      .toThrow(/owner-accepted terminus.*standard lane/i);
+      .toThrow(/standard/iu);
   });
 });

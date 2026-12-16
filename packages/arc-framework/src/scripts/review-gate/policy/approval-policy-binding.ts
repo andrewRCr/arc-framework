@@ -14,7 +14,7 @@ import type { ReviewPolicyCommandRequest } from "./review-policy-driver.js";
  * its attempts must end in. The rest of the request is the caller's own routing input.
  */
 export const ApprovalPolicyBindingSchema = z.strictObject({
-  lane: z.enum(["frontline", "standard"]),
+  lane: z.literal("standard"),
   headSha: GitObjectIdSchema,
   pullRequest: z.int().positive().nullable(),
   repository: z.string().trim().min(1).optional(),

@@ -66,7 +66,7 @@ it.each([true, false])("publication retains Candidate evidence and name admissio
   let reviewOutput = "";
   await handleReviewPrePublication("example", { selfReview: "settled", lanes: "lanes.json" }, {
     resolveRoot: () => cwd, write: text => { reviewOutput += text; }, setExitCode: () => undefined,
-    readText: async () => JSON.stringify({ frontline: { invocation: { mode: "skip" } }, standard: { terminus: { mode: "owner-accepted" } } }),
+    readText: async () => JSON.stringify({ standard: { terminus: { mode: "owner-accepted" } } }),
   }, undefined, { ...h.native, exec, workItem: primary.reference.owner });
   expect(JSON.parse(reviewOutput), reviewOutput).toMatchObject({ locus: "candidate-publish-ready" });
   const readBoundary = () => readSubmissionBoundaryVersioned(cwd, "example", { store: h.reference.store, owner: primary.reference.owner });

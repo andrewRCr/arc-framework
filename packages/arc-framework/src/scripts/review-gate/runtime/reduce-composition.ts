@@ -3,7 +3,6 @@
 import { bindReviewSourceReferenceForInvocation } from "./source-invocation.js";
 import type { ReviewInvocationInput } from "./invocation.js";
 import { createReviewCompositionContext } from "./composition-context.js";
-import { LocalFrontlineOutcomeStore } from "../hosts/local/frontline-outcome-store.js";
 import { resolveRepositoryIdentity } from "../hosts/local/git-common-state.js";
 import { LocalForwardReviewReceiptStore } from "../hosts/local/receipt-store.js";
 import { createRepositoryReviewResultReader } from
@@ -32,7 +31,6 @@ export function createReduceDependencies(options: ReviewInvocationInput): Reduce
     operationStore: prepare.operationStore,
     ...(family.mode === "stored" ? { outcomes: family.ports.outcomes } : {}),
     sourceStore: prepare.sourceStore,
-    outcomeStore: new LocalFrontlineOutcomeStore(publisher),
     resultReader: createRepositoryReviewResultReader(publisher, input),
     dispositionStore: family.ports.dispositions,
     readReceiptEntries: async (targetId) => (await receipts()).readReceiptEntries(targetId),

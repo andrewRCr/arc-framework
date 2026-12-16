@@ -243,7 +243,7 @@ it("reuses a recorded ceiling override for complete hosted offers after a native
   const standardReview = projectStandardReviewObligation(resolveReviewRouting({ schemaVersion: 1,
     changeSetState: "known", contentKind: "code-bearing", reviewRisk: "routine", changeDeterminacy: "atomic",
     ownership: "self", surfaceAuthority: "ordinary", assurance: { workContext: "errand", workClass: "none" },
-    activity: { selfReview: true, frontlineReview: true } }).decision);
+    activity: { selfReview: true } }).decision);
   const outcome = ReviewOutcomeSchema.parse(hostedOutcome({ repositoryId: h.projectId, provider: "codex-pr",
     target: h.policyTarget, reviewTarget: oldTarget, standardReview,
     vehicle: { kind: "errand", key: "repair", claimId, branch, sources: ["codex-pr"], standardReview },

@@ -7,6 +7,8 @@ import type { StandardReviewObligationProjection } from "./policy/standard-revie
 import { projectHostedIncrementalRefusal, projectReviewDriverRefusal, ReviewDriverRefusalReasonSchema, ReviewDriverRefusalSchema } from "./status-driver-refusal.js";
 import { routeDischargeCoverageOffer, type ReviewStatusRoute } from "./status-route.js";
 import { z } from "zod";
+import { PublishedContinuePrePublicationActionSchema } from "./policy/integration-boundary-locus-shared.js";
+import type { UnreservedReviewObligation } from "./status-unreserved-obligation.js";
 import { NativeReviewOperationRefSchema, nativeReviewOperationReferenceMatches } from "./core/review-operation-reference.js";
 
 import {
@@ -54,13 +56,13 @@ import {
 import { HostedFindingsResponsePlanSchema } from "./core/response-plan-schema.js";
 import {
   ReviewAdditionalPassAuthorizationSchema,
-  ReviewCeilingOverrideSchema,
   type ReviewAdditionalPassAuthorization,
   type ReviewCeilingOverride,
   type ReviewResolveEnvelope,
 } from "./policy/review-policy-driver.js";
+import { StandardReviewCeilingOverrideSchema } from "./policy/review-ceiling-override.js";
 import {
-  DeliveryLocalReviewAdmissionSchema,
+  StandardDeliveryLocalReviewAdmissionSchema,
   DeliveryLocalReviewScopeSelectionSchema,
   DeliveryLocalReviewSelectionSchema,
 } from "./policy/delivery-local-review-admission.js";
@@ -69,8 +71,7 @@ import {
 } from "./policy/delivery-review-terminus.js";
 import type { ResolvedDeliveryReviewMemberTerminus } from "./policy/review-terminus.js";
 import {
-  ContinuePrePublicationActionSchema,
-  PublishedRunConvergenceVerificationActionSchema,
+  LiveRunConvergenceVerificationActionSchema,
   RunSelfReviewActionSchema,
 } from "./policy/integration-boundary-locus.js";
 import {
@@ -95,7 +96,7 @@ const ReviewApplicabilitySelectionActionSchema = z.union([
 
 export const ReviewStatusTargetInputSchema = z.strictObject({
   target: ChangeRequestTargetRefSchema,
-  ceilingOverride: ReviewCeilingOverrideSchema.optional(),
+  ceilingOverride: StandardReviewCeilingOverrideSchema.optional(),
   additionalPassAuthorization: ReviewAdditionalPassAuthorizationSchema.optional(),
   coverage: HostedReviewCoverageSchema.optional(),
   sourceId: ReviewStatusSourceIdSchema.optional(),
@@ -103,7 +104,7 @@ export const ReviewStatusTargetInputSchema = z.strictObject({
 export type ReviewStatusTargetInput = z.infer<typeof ReviewStatusTargetInputSchema>;
 export const ReviewStatusWorkUnitInputSchema = z.strictObject({
   workUnitId: SlugSchema,
-  ceilingOverride: ReviewCeilingOverrideSchema.optional(),
+  ceilingOverride: StandardReviewCeilingOverrideSchema.optional(),
   additionalPassAuthorization: ReviewAdditionalPassAuthorizationSchema.optional(),
   coverage: HostedReviewCoverageSchema.optional(),
   sourceId: ReviewStatusSourceIdSchema.optional(),
@@ -280,8 +281,8 @@ const RoutedReviewCoverageRequiredSchema = z.strictObject({
 /** The next step a Candidate's own boundary names while its pre-publication review is outstanding. */
 const PrePublicationContinuationSchema = z.discriminatedUnion("kind", [
   RunSelfReviewActionSchema,
-  ContinuePrePublicationActionSchema,
-  PublishedRunConvergenceVerificationActionSchema,
+  PublishedContinuePrePublicationActionSchema,
+  LiveRunConvergenceVerificationActionSchema,
 ]);
 
 export const RoutedReviewObligationSchema = z.union([
@@ -357,7 +358,7 @@ export const RoutedReviewObligationSchema = z.union([
       (conjunction) => conjunction.status === "outstanding",
       "delivery local review requires an outstanding conjunction",
     ),
-    localAction: DeliveryLocalReviewSelectionSchema,
+    localAction: DeliveryLocalReviewSelectionSchema.safeExtend({ ceilingOverride: StandardReviewCeilingOverrideSchema.optional() }),
   }),
   z.strictObject({
     state: z.literal("review-required"),
@@ -411,19 +412,19 @@ export const RoutedReviewObligationSchema = z.union([
       (conjunction) => conjunction.status === "outstanding",
       "delivery review ceiling approval requires an outstanding conjunction",
     ),
-    consequence: ReviewCeilingOverrideSchema,
+    consequence: StandardReviewCeilingOverrideSchema,
   }),
   z.strictObject({
     state: z.literal("approval-required"),
     detail: z.string().min(1),
     scope: z.literal("errand"),
-    consequence: ReviewCeilingOverrideSchema,
+    consequence: StandardReviewCeilingOverrideSchema,
   }),
   z.strictObject({
     state: z.literal("approval-required"),
     detail: z.string().min(1),
     scope: z.literal("singleton"),
-    consequence: ReviewCeilingOverrideSchema,
+    consequence: StandardReviewCeilingOverrideSchema,
   }),
   z.strictObject({
     state: z.literal("applicability-blocked"),
@@ -880,9 +881,7 @@ export function composeDeliveryReviewObligation(input: {
       detail: "The first outstanding delivery member has no standard-review driver admission.",
     };
   }
-  if (discharge.requestAdmission.state !== "ready"
-    || (discharge.requestAdmission.nextAction !== "hosted-request"
-      && discharge.requestAdmission.nextAction !== "local-prepare")) {
+  if (discharge.requestAdmission.state !== "ready") {
     return {
       state: "blocked",
       detail: `The standard-review driver refused a member review request (${discharge.requestAdmission.state}).`,
@@ -1079,7 +1078,7 @@ const ReviewStatusLocalPrepareSchema = z.strictObject({
   ...ReviewStatusBaseShape,
   state: z.literal("review-required"),
   nextAction: z.literal("review-local-prepare"),
-  action: DeliveryLocalReviewAdmissionSchema,
+  action: StandardDeliveryLocalReviewAdmissionSchema,
   terminusAction: DeliveryReviewTerminusAcceptanceActionSchema.optional(),
 });
 const ReviewStatusSingletonLocalPrepareSchema = z.strictObject({
@@ -1109,7 +1108,7 @@ const ReviewStatusCeilingApprovalSchema = z.strictObject({
   ...ReviewStatusBaseShape,
   state: z.literal("approval-required"),
   nextAction: z.literal("obtain-ceiling-override"),
-  consequence: ReviewCeilingOverrideSchema,
+  consequence: StandardReviewCeilingOverrideSchema,
   terminusAction: DeliveryReviewTerminusAcceptanceActionSchema.optional(),
 });
 const ReviewStatusApplicabilityRerunSchema = z.strictObject({
@@ -1290,7 +1289,7 @@ export interface ReviewStatusObservation {
   actualHeadSha: string;
   requiredChecks: RequiredCheckStatus;
   hostReview?: HostReviewStatus;
-  routedObligation: RoutedReviewObligation;
+  routedObligation: RoutedReviewObligation | UnreservedReviewObligation;
   currentBaseOid: string | null;
   baseContained: boolean;
   workUnitId?: string;
@@ -1643,7 +1642,7 @@ export async function resolveReviewStatus(
         ...base,
         state: "review-required",
         nextAction: "review-local-prepare",
-        action: DeliveryLocalReviewAdmissionSchema.parse({
+        action: StandardDeliveryLocalReviewAdmissionSchema.parse({
           ...base.routedObligation.localAction,
           statusTarget: request.target,
         }),

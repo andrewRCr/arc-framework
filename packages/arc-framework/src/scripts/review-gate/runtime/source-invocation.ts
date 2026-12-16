@@ -16,7 +16,7 @@ export async function selectedSourceOwner(input: ReviewInvocationContext): Promi
 /** The commands that emit a review source of this kind, for a remedy that resubmits the reference they emitted. */
 export function reviewSourceProducer(kind: BoundReviewSourceReference["kind"]): string {
   return kind === "hosted" ? "arc review hosted await"
-    : kind === "frontline" ? "arc review frontline run or arc review reduce"
+    : kind === "frontline" ? "arc review reduce"
     : "arc review local attest, arc review local resume, or arc review reduce";
 }
 

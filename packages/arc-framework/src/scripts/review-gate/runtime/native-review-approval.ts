@@ -76,7 +76,9 @@ export async function replayNativeReviewApproval(prior: StoredReviewFact<ReviewE
     throw new Error("Approval conflicts with its recorded response; replay the original approval.");
   }
   if (prior.value.policyProjectionPending === true && node.policyProjectionPending === undefined) {
-    const next = { ...prior.value, responsePolicyRequest: node.responsePolicyRequest };
+    const next = { ...prior.value, responsePolicyRequest: {
+      ...node.responsePolicyRequest, frontlineActive: prior.value.responsePolicyRequest.frontlineActive,
+    } };
     delete next.policyProjectionPending;
     return evidence.advance(next, prior.version);
   }

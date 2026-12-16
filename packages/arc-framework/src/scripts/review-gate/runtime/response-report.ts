@@ -93,17 +93,12 @@ export async function readResponsePassAssessment(
   result: ReviewResult, proposal: ProposedDispositionSet,
   dependencies: Pick<RespondCommandDependencies, "readConfiguredLanePolicy" | "readProvisionalPassFacts">,
 ) {
-  const lane = result.kind === "frontline" ? "frontline" : "standard";
-  const configured = await dependencies.readConfiguredLanePolicy(lane);
-  // Frontline follow-up reads the pass and ceiling its outcome recorded, not the configuration current now.
-  const passPosition = result.kind === "frontline"
-    ? { admittedLogicalPass: result.outcome.pass, configuredMaxPasses: result.outcome.maxPasses }
-    : { admittedLogicalPass: result.admission.logicalPass, configuredMaxPasses: configured.maxPasses };
-  const standardFacts = lane === "frontline" ? undefined : await dependencies.readProvisionalPassFacts({
+  const configured = await dependencies.readConfiguredLanePolicy("standard");
+  const standardFacts = await dependencies.readProvisionalPassFacts({
     result, proposal, configuredSources: configured.sources, configuredMaxPasses: configured.maxPasses,
   });
-  return { standardFacts, assessment: projectProvisionalPassAssessment({ proposal, result, lane, ...passPosition,
-    ...(standardFacts === undefined ? {} : { standardFacts }) }) };
+  return { standardFacts, assessment: projectProvisionalPassAssessment({ proposal, result, lane: "standard",
+    admittedLogicalPass: result.admission.logicalPass, configuredMaxPasses: configured.maxPasses, standardFacts }) };
 }
 
 

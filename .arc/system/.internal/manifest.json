@@ -372,10 +372,6 @@
       "classification": "Configurable",
       "pristine_hash": "a780f8a3bbe2f837ccc9ad4f75b2fec49e662ac88ff5af94ae11bb3756bb57f0"
     },
-    "system/methods/code-review-frontline.md": {
-      "classification": "Configurable",
-      "pristine_hash": "f4153c74b9820aea7d9c18b62324dabca4e0fc8c349c75d47f61d6b5d3501a18"
-    },
     "system/methods/code-review-standard.md": {
       "classification": "Configurable",
       "pristine_hash": "30a25c21468138764b63510d6703f2de3c894be0c6d457a212a7780909d816cc"

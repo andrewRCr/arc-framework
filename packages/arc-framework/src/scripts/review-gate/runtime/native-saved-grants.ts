@@ -3,7 +3,7 @@ import { canonicalize } from "../../../lib/kernel/index.js";
 import type { NativeReviewFactPorts } from "../core/ports.js";
 import type { PrePublicationGrantContext } from "../policy/pre-publication-contract.js";
 import type { ConfirmResponseHeadContinuation } from "../core/response-head-continuation.js";
-import { readNativeApprovedFixPassJudgment } from "./native-frontline-window.js";
+import { readNativeApprovedFixPassJudgment } from "./native-approved-fix-pass.js";
 import { recordedNativeExtraPassJudgmentMatches } from "./native-extra-pass.js";
 
 /** Use the existing ordinary and approved-fix readers with the same context as the selected lane. */

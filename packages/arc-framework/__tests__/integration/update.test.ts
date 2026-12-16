@@ -285,7 +285,7 @@ describe("update integration — baseline (real recipe)", () => {
     const perFilePaths = [
       ...[
         "assess-boundary-fit", "assess-design-proportionality", "assess-draft-readiness", "adversarial-review",
-        "route-discovered-work", "classify-design-unit", "commit-footer", "commit-format", "code-review-frontline", "code-review-standard",
+        "route-discovered-work", "classify-design-unit", "commit-footer", "commit-format", "code-review-standard",
         "implementation-audit", "review-chunking", "code-review-author", "design-audit",
         "disposition-report",
         "issue-triage", "resolve-plan-segmentation", "resolve-planning-depth",
@@ -717,22 +717,57 @@ describe("update integration — changeset advisory thresholds", () => {
     }
   });
 
+  it("inserts changeset advisory thresholds after the standard sources", async () => {
+    const source = "review.standard_sources: [delegated-agent]";
+    const following = [
+      "review.standard_max_passes: 3",
+      "review.hosted_await_timeout_seconds: 120",
+      "review.hosted_await_initial_poll_interval_seconds: 15",
+      "review.hosted_await_attention_after_minutes: 15",
+      "review.checks_await_timeout_seconds: 300",
+      "review.checks_await_initial_poll_interval_seconds: 5",
+      "pm.mode: none",
+      "team.mode: false",
+      "",
+    ];
+    const pristine = [source, ...following].join("\n");
+    const withThresholds = [
+      source,
+      "",
+      "# Exact-target changeset-size advisory thresholds for considering contract-cohesive review chunks.",
+      "# These are not chunk-size caps or review-provider limits. Either dimension can be",
+      "# enabled independently; 0 disables that dimension (both 0 preserves whole-target review).",
+      "changeset.advisory_threshold_lines: 0",
+      "changeset.advisory_threshold_files: 0",
+      ...following,
+    ].join("\n");
+    const current = withThresholds.replace("changeset.advisory_threshold_lines: 0", "changeset.advisory_threshold_lines: 5000");
+    const template = withThresholds.replace("# Exact-target changeset-size advisory thresholds for considering contract-cohesive review chunks.",
+      "# Changeset-size advisory thresholds for considering review chunks.");
+
+    const result = await runArcConfigUpdate(current, template, pristine);
+
+    const content = await readFile(join(tempDir, ".arc", configPath), "utf-8");
+    expect(result.conflicts, content).toEqual([]);
+    expect(content).toEqual(template.replace("changeset.advisory_threshold_lines: 0", "changeset.advisory_threshold_lines: 5000"));
+  });
+
   it("preserves changeset advisory threshold overrides", async () => {
     const pristineConfig = [
-      "review.frontline_sources: []",
+      "review.standard_sources: []",
       "changeset.advisory_threshold_lines: 0",
       "changeset.advisory_threshold_files: 0",
       "",
     ].join("\n");
     const result = await runArcConfigUpdate(
       [
-        "review.frontline_sources: [project-reviewer]",
+        "review.standard_sources: [delegated-agent]",
         "changeset.advisory_threshold_lines: 5000",
         "changeset.advisory_threshold_files: 150",
         "",
       ].join("\n"),
       [
-        "review.frontline_sources: []",
+        "review.standard_sources: []",
         "changeset.advisory_threshold_lines: 0",
         "changeset.advisory_threshold_files: 0",
         "",
@@ -742,7 +777,7 @@ describe("update integration — changeset advisory thresholds", () => {
 
     const content = await readFile(join(tempDir, ".arc", configPath), "utf-8");
     expect(result.conflicts, content).toEqual([]);
-    expect(content).toContain("review.frontline_sources: [project-reviewer]");
+    expect(content).toContain("review.standard_sources: [delegated-agent]");
     expect(content).toContain("changeset.advisory_threshold_lines: 5000");
     expect(content).toContain("changeset.advisory_threshold_files: 150");
   });

@@ -1,20 +1,21 @@
 /** Conditional supersession preflight keeps consumption authoritative after execution pruning. */
 import { expect, it, onTestFinished } from "vitest";
 import { canonicalDigest } from "../../../../../src/lib/kernel/index.js";
-import { createNativeConditionalFrontlineFixture, completeNativeConditionalFrontline, approveNextNativeConditionalFix } from "../../../../fixtures/native-conditional-pass.js";
+import { admitConditionalLocal, completeConditionalLocal, createNativeConditionalLocalFixture,
+  prepareConditionalLocal } from "../../../../fixtures/native-conditional-local.js";
+import { approveNextNativeConditionalFix } from "../../../../fixtures/native-conditional-pass.js";
 import { createReviewCheckout } from "../../../../helpers/store/review-checkout.js";
 import { RepositoryGitCommonStatePublisher } from "../../../../../src/lib/git-common-state.js";
 import { NativeReviewInFlightStateStore } from "../../../../../src/scripts/review-gate/hosts/local/in-flight-state-store.js";
-import { recordLaneAttempt } from "../../../../../src/scripts/review-gate/lane-progress.js";
-import { createFrontlineAdmission } from "../../../../../src/scripts/review-gate/core/frontline-admission.js";
 import { publishNativeConditionalWithdrawal } from "../../../../../src/scripts/review-gate/runtime/native-conditional-withdrawal.js";
 import { inspectNativeConditionalPassSupersession } from "../../../../../src/scripts/review-gate/runtime/native-conditional-supersession.js";
 
 it.each(["pending", "ended"] as const)("refuses to supersede a consumed grant with a %s admission and preserves its valid continuation", async phase => {
-  const h = await createNativeConditionalFrontlineFixture();
+  const h = await createNativeConditionalLocalFixture();
   onTestFinished(h.cleanup);
-  await recordLaneAttempt(h.operations, h.pendingInput);
-  if (phase === "ended") await completeNativeConditionalFrontline(h, "malformed");
+  const prepared = await prepareConditionalLocal(h);
+  await admitConditionalLocal(h, prepared);
+  if (phase === "ended") await completeConditionalLocal(h, prepared.state, "failed");
   const checkout = phase === "ended" ? await createReviewCheckout(h.f.h) : null;
   if (checkout !== null) onTestFinished(checkout.cleanup);
   const inFlight = checkout === null ? h.operations : new NativeReviewInFlightStateStore({
@@ -25,21 +26,15 @@ it.each(["pending", "ended"] as const)("refuses to supersede a consumed grant wi
     ...h.f.input.capture, successorDispositionSetId: canonicalDigest({ successor: 1 }) } })).toMatchObject({
       state: "refused", reason: "fix-consumed" });
   expect(await h.f.input.decisions.read(h.authorizationId)).toEqual(before);
-  if (phase === "pending") {
-    await completeNativeConditionalFrontline(h, "clean");
-    expect((await h.f.input.outcomes.read(h.admission.operationId))?.value.outcome).toBe("clean");
-  } else {
-    const admission = createFrontlineAdmission({ ...h.admission, retryGeneration: 1 });
-    await recordLaneAttempt(h.operations, { ...h.pendingInput, attemptId: admission.operationId, retryGeneration: 1,
-      frontline: { admission, effectiveCoverage: null }, conditionalPendingAdmission: {
-        ...h.pendingInput.conditionalPendingAdmission, admissionId: admission.operationId } });
-    await completeNativeConditionalFrontline({ ...h, admission }, "clean", h.admission.operationId);
-    expect((await h.f.input.outcomes.read(admission.operationId))?.value).toMatchObject({ outcome: "clean", admittedBy: h.authorizationId });
-  }
+  const continuation = phase === "ended" ? await prepareConditionalLocal(h, 1) : prepared;
+  if (phase === "ended") await admitConditionalLocal(h, continuation);
+  await completeConditionalLocal(h, continuation.state, "clean");
+  expect((await h.f.input.outcomes.read(continuation.state.operationId))?.value)
+    .toMatchObject({ outcome: "clean", admittedBy: h.authorizationId });
 });
 
 it("keeps an unconsumed or withdrawn grant eligible for succession without rewriting its decision", async () => {
-  const h = await createNativeConditionalFrontlineFixture(false);
+  const h = await createNativeConditionalLocalFixture(false);
   onTestFinished(h.cleanup);
   const input = { ...h.f.input, inFlight: h.operations, supersession: {
     ...h.f.input.capture, successorDispositionSetId: canonicalDigest({ successor: 1 }) } };
@@ -50,16 +45,17 @@ it("keeps an unconsumed or withdrawn grant eligible for succession without rewri
     now: "2026-10-20T13:01:00Z" } });
   expect(await inspectNativeConditionalPassSupersession(input)).toEqual({ state: "ready" });
   expect(await h.f.input.decisions.read(h.authorizationId)).toEqual(before);
-  const pendingInput = await approveNextNativeConditionalFix(h);
-  await recordLaneAttempt(h.operations, pendingInput);
-  await completeNativeConditionalFrontline(h, "clean");
-  expect((await h.f.input.outcomes.read(h.admission.operationId))?.value.outcome).toBe("clean");
+  const authorizationId = await approveNextNativeConditionalFix(h);
+  const prepared = await prepareConditionalLocal(h);
+  await admitConditionalLocal({ ...h, authorizationId }, prepared);
+  await completeConditionalLocal(h, prepared.state, "clean");
+  expect((await h.f.input.outcomes.read(prepared.state.operationId))?.value.outcome).toBe("clean");
 });
 
 it("refuses an unreadable execution snapshot and permits succession after its record is restored", async () => {
-  const h = await createNativeConditionalFrontlineFixture(false);
+  const h = await createNativeConditionalLocalFixture(false);
   onTestFinished(h.cleanup);
-  await recordLaneAttempt(h.operations, { ...h.pendingInput, conditionalPendingAdmission: undefined });
+  await admitConditionalLocal(h, await prepareConditionalLocal(h), null);
   const location = { root: "review-gate", namespace: "in-flight" } as const;
   const entry = (await h.publisher.snapshot(location))[0];
   if (entry?.kind !== "file") throw new Error("Expected the real pending execution record");

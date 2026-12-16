@@ -26,7 +26,7 @@ type PrivateCandidateCorrectionInput = {
 
 function privateCandidateTargetsMatch(input: PrivateCandidateCorrectionInput): boolean {
   const { predecessor, currentTarget, currentLineage, candidate } = input;
-  return predecessor.kind !== "frontline" && predecessor.originalOutcome === "findings"
+  return predecessor.originalOutcome === "findings"
     && predecessor.target.kind === "change-set" && currentTarget.kind === "change-set"
     && currentLineage.kind === "candidate"
     && predecessor.repositoryId === currentTarget.repositoryId

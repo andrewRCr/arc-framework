@@ -13,6 +13,7 @@ import {
   deliveryThreeMemberStackPlanFixture,
 } from "../../fixtures/delivery-plan.js";
 import { deliveryStateFixture } from "../../fixtures/delivery-state.js";
+import { FrontlineReviewWorkError } from "../../../src/lib/store/kinds/review/stored-frontline.js";
 
 function publicationFields(plan: ReturnType<typeof deliveryStackPlanFixture>) {
   return {
@@ -1018,6 +1019,21 @@ describe("delivery execution handler", () => {
       recommendedActionText:
         "Pass the repository as the exact host locator `owner/name`, then rerun the delivery correction command.",
     });
+    expect(setExitCode).toHaveBeenCalledWith(1);
+  });
+
+  it("reports a Candidate's frontline review-fix response with the shared error's remedy", async () => {
+    const write = vi.fn();
+    const setExitCode = vi.fn();
+    await handleDeliveryExecution("review-fix-continue" as never, { input: "-" }, undefined, {
+      readText: vi.fn().mockResolvedValue(JSON.stringify({ repository: "owner/repo", remote: "origin" })),
+      execute: vi.fn().mockRejectedValue(new FrontlineReviewWorkError("unit")),
+      write,
+      setExitCode,
+    });
+
+    expect(JSON.parse(write.mock.calls[0]?.[0] as string)).toMatchObject({ status: "refused",
+      reason: "execution-unavailable", recommendedActionText: new FrontlineReviewWorkError("unit").remedy.text });
     expect(setExitCode).toHaveBeenCalledWith(1);
   });
 

@@ -7,7 +7,7 @@ import { publishNativeReviewApproval } from "../../../../../src/scripts/review-g
 import { publishNativeConditionalPass } from "../../../../../src/scripts/review-gate/runtime/native-conditional-pass.js";
 
 
-it.each(["local", "frontline", "hosted"] as const)("captures a %s approved-fix decision once under its existing authorization ID", async kind => {
+it.each(["local", "hosted"] as const)("captures a %s approved-fix decision once under its existing authorization ID", async kind => {
   const { h, primary, outcome, approval, input } = await conditionalCapture(kind);
   if (approval === null) throw new Error("Expected a recorded approval");
   const stored = await publishNativeConditionalPass(input);
@@ -26,7 +26,7 @@ it.each(["local", "frontline", "hosted"] as const)("captures a %s approved-fix d
 });
 
 it("refuses a foreign authorizer and continues with the recorded disposition approver", async () => {
-  const { input } = await conditionalCapture("frontline");
+  const { input } = await conditionalCapture("local");
   await expect(publishNativeConditionalPass({ ...input, capture: { ...input.capture,
     authorizedBy: "another-authorizer" } })).rejects.toThrow("recorded disposition approver");
   expect(await input.decisions.list()).toEqual({ status: "complete", records: [] });
@@ -42,7 +42,7 @@ it("refuses capture before approval and continues after that approval is recorde
 });
 
 it("refuses capture for an approval that approves no fix, recording no decision", async () => {
-  const { input, approval } = await conditionalCapture("local", true, undefined, undefined, "defer");
+  const { input, approval } = await conditionalCapture("local", true, undefined, "defer");
   if (approval === null) throw new Error("Expected a recorded approval");
   await expect(publishNativeConditionalPass(input)).rejects.toThrow("only for the current approved fix response");
   expect(await input.decisions.list()).toEqual({ status: "complete", records: [] });

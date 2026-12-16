@@ -11,7 +11,6 @@ import {
   type CandidateRead,
   type ImmutableTargetRead,
   type PrePublicationCompositionDependencies,
-  type ReviewLane,
   type TargetRead,
 } from "../../../../../src/scripts/review-gate/policy/pre-publication-request.js";
 import type { IncrementalPredecessorApplicability } from "../../../../../src/scripts/review-gate/policy/incremental-coverage-basis.js";
@@ -50,7 +49,7 @@ const currentCandidate: CandidateRead = {
 const resolvedAssurance: AssuranceRead = {
   status: "resolved",
   assurance: { workContext: "work-unit", workClass: "Heavy" },
-  activity: { selfReview: true, frontlineReview: false },
+  activity: { selfReview: true },
 };
 
 const resolvedTarget: TargetRead = {
@@ -197,9 +196,7 @@ function dependencies(
       completePasses: 0,
       attempts: [],
     })),
-    readLanePolicy: vi.fn(async (lane: ReviewLane) => lane === "frontline"
-      ? { sources: [], maxPasses: 2 }
-      : { sources: ["codex-pr"], maxPasses: 2 }),
+    readLanePolicy: vi.fn(async () => ({ sources: ["codex-pr"], maxPasses: 2 })),
     ...overrides,
   };
 }

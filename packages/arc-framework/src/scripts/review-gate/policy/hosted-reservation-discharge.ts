@@ -698,7 +698,6 @@ export function createHostedReservationDischargeReader(options: ReviewInvocation
       const predecessor = await resultReader.readResult(attempt.attemptId)
         .catch((error: unknown) => { rethrowNativeRefusal(error); return null; });
       if (predecessor === null
-        || predecessor.kind === "frontline"
         || (predecessor.kind === "hosted"
           ? predecessor.sourceIdentity !== attempt.sourceId
           : attempt.sourceId !== "delegated-agent")

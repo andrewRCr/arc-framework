@@ -5,7 +5,7 @@ import { OwnerIdentitySchema, StateVersionSchema, StoredUidSchema, RecordReferen
 import { RecordObservationSchema } from "./write.js";
 import { WholeRecordConflictSchema } from "./conflict.js";
 import { storeResultSchema } from "./refusal.js";
-import { ReviewEvidenceSchema } from "./kinds/review/evidence/schema.js";
+import { StandardReviewEvidenceSchema } from "./kinds/review/evidence/schema.js";
 import { ReviewEvidenceRootSelectionSchema } from "./kinds/review/evidence-root-selection/schema.js";
 import { ReviewCanonicalDigestSchema, ReviewIdentifierSchema } from "../../scripts/review-gate/core/gate-contract-v2-schema.js";
 
@@ -37,7 +37,7 @@ const context = { schemaVersion: z.literal(1), ...handle,
   outcome: z.strictObject({ reference: RecordReferenceSchema, version: RecordVersionSchema,
     outcomeKey: z.string(), resultDigest: ReviewCanonicalDigestSchema.nullable() }),
   branches: z.array(z.strictObject({ root: ReviewCanonicalDigestSchema, records: z.array(z.strictObject({
-    reference: RecordReferenceSchema, version: RecordVersionSchema, value: ReviewEvidenceSchema,
+    reference: RecordReferenceSchema, version: RecordVersionSchema, value: StandardReviewEvidenceSchema,
     performed: z.boolean(), settled: z.boolean(),
   })).min(1) })), eligibleChoices: z.array(ReviewCanonicalDigestSchema),
   selector: z.strictObject({ observation: RecordObservationSchema, value: ReviewEvidenceRootSelectionSchema.nullable(),

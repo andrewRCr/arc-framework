@@ -16,7 +16,7 @@ import {
   type ReviewResponseState,
 } from "./response-plan-schema.js";
 
-/** Compose the exact approved local/frontline settlement action consumed by `review respond`. */
+/** Compose the exact approved review settlement action consumed by `review respond`. */
 export function composeReviewResponseSettlementAction(input: {
   originTarget: ReviewResponseSettlementAction["originTarget"];
   fixTarget: ReviewResponseSettlementAction["fixTarget"];

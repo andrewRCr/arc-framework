@@ -20,6 +20,7 @@ import { createIntegrationMergeDependencies } from "../scripts/integration/merge
 import { resolveReviewInvocation, type ReviewInvocationInput, type ReviewInvocationOptions } from "../scripts/review-gate/runtime/invocation.js";
 import { resolveNamedReviewWorkUnitInvocation } from "../scripts/review-gate/runtime/review-work-unit.js";
 import { ProjectIdentityError } from "../lib/store/project-identity.js";
+import { FrontlineReviewWorkError } from "../lib/store/kinds/review/stored-frontline.js";
 import { spineRemedy } from "../scripts/integration/spine-refusal.js";
 import {
   IntegrationMergeResultSchema,
@@ -205,7 +206,8 @@ export async function handleIntegrationMerge(
   } catch (error) {
     dependencies.write(`${JSON.stringify(mergeOperationRefusal(
       parsed.data.name,
-      stableOperationFailureDetail(error),
+      error instanceof FrontlineReviewWorkError ? error : stableOperationFailureDetail(error),
+      parsed.data.checkpoint,
     ))}\n`);
     dependencies.setExitCode(1);
   }

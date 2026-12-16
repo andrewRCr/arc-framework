@@ -22,6 +22,7 @@ import {
   handleReviewHostedAwait,
   handleReviewHostedRequest,
   handleReviewPrePublication,
+  handleReviewStatus,
 } from "../../src/handlers/review.js";
 import { HostedRequestResultSchema } from "../../src/scripts/review-gate/hosted/request.js";
 import { recordHostedRequestAdmission, recordHostedRequestConclusion } from "../../src/scripts/review-gate/lane-progress.js";
@@ -74,6 +75,7 @@ import { useInRepoStoreForEach } from "../helpers/in-repo-store-override.js";
 import { readStoreRecord, seedStore } from "../helpers/store/seed-store.js";
 import { seedWorkUnit } from "../helpers/store/seed-work-unit.js";
 import { createHostedHandleFixture } from "../fixtures/hosted-review.js";
+import { frontlinePolicyBoundaryV1, frontlineResolverBoundaryV2 } from "../fixtures/stored-frontline/boundaries-and-replay.js";
 
 const WORK_UNIT = "example";
 const HEAD_REF = `feat/${WORK_UNIT}`;
@@ -403,6 +405,21 @@ describe("review status before the work unit publishes", () => {
     });
   });
 
+  it("refuses the saved frontline action projected from a current unreserved boundary", async () => {
+    const fixture = await singletonUnderReview();
+    const stored = await readBoundary(fixture.root);
+    if (stored.boundary?.schemaVersion !== 2) throw new Error("Expected a version-two boundary");
+    const boundary = IntegrationBoundaryLocusV2Schema.parse({
+      ...frontlineResolverBoundaryV2.expected,
+      candidateId: stored.boundary.candidateId,
+      candidateSubjectDigest: stored.boundary.candidateSubjectDigest,
+    });
+    await writeSubmissionBoundary(fixture.root, boundary, stored.version, await access(fixture.root));
+
+    await expect(statusThroughPort(fixture)).rejects.toThrow(expect.objectContaining({ name: "ZodError" }));
+    expect((await readBoundary(fixture.root)).boundary).toEqual(boundary);
+  });
+
   it("settles once pre-publication review has, with only publication left", async () => {
     const fixture = await singletonUnderReview();
     const reviewed = await runHandlerAt(fixture.root, async () => {
@@ -417,6 +434,32 @@ describe("review status before the work unit publishes", () => {
       nextAction: "continue-reconcile",
       routedObligation: { state: "settled" },
     });
+  });
+});
+
+describe("review status of a retained publication boundary", () => {
+  useInRepoStoreForEach();
+
+  it("projects the saved standard action from a version-one boundary with a frontline policy", async () => {
+    const fixture = await singletonUnderReview();
+    const stored = await readBoundary(fixture.root);
+    if (stored.boundary?.schemaVersion !== 1) throw new Error("Expected a version-one boundary");
+    const boundary = parseIntegrationBoundaryLocus({
+      ...frontlinePolicyBoundaryV1.expected,
+      candidateId: stored.boundary.candidateId,
+      candidateSubjectDigest: stored.boundary.candidateSubjectDigest,
+    });
+    await writeSubmissionBoundary(fixture.root, boundary, stored.version, await access(fixture.root));
+
+    const target = JSON.stringify({ repository: REPOSITORY, headRef: HEAD_REF, headSha: fixture.headSha });
+    const status = await withHost(fixture.bin, () => runHandlerAt(fixture.root, () =>
+      handleReviewStatus({ target }, machineContext())));
+    expect(status.exitCode, status.stdout + status.stderr).toBe(0);
+    expect(JSON.parse(status.stdout)).toMatchObject({
+      state: "review-required", nextAction: "continue-pre-publication", action: boundary.nextAction,
+      routedObligation: { state: "review-required", prePublicationAction: boundary.nextAction },
+    });
+    expect((await readBoundary(fixture.root)).boundary).toEqual(boundary);
   });
 });
 

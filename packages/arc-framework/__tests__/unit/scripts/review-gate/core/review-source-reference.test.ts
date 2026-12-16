@@ -44,8 +44,8 @@ describe("portable review references", () => {
     const input = { ...operation, workItem: OwnerIdentitySchema.parse({ ...owner, name: "work-".repeat(50) + "unit" }),
       operationId: "a".repeat(128) };
     expect(parseNativeReviewOperationReference(bindNativeReviewOperationReference(input))).toEqual(input);
-    const source = { ...input, kind: "frontline" as const, durableRef: "result/" + "z".repeat(256) };
-    expect(parseReviewSourceReference(bindReviewSourceReference(source), "frontline", true)).toEqual(source);
+    const source = { ...input, kind: "attested-local" as const, durableRef: "result/" + "z".repeat(256) };
+    expect(parseReviewSourceReference(bindReviewSourceReference(source), "attested-local", true)).toEqual(source);
   });
 
   it("keeps hosted lane and acknowledged-attempt coordinates distinct", () => {
@@ -81,18 +81,18 @@ describe("portable review references", () => {
 
   it("rejects a native source decoded as another source kind", () => {
     const reference = bindReviewSourceReference({ ...operation, kind: "hosted", durableRef: "acknowledged-attempt" });
-    expect(() => parseReviewSourceReference(reference, "frontline", true)).toThrow("kind mismatch");
+    expect(() => parseReviewSourceReference(reference, "attested-local", true)).toThrow("kind mismatch");
   });
 
   it("rejects incomplete native coordinates rather than falling back to a repository reference", () => {
-    expect(() => bindReviewSourceReference({ kind: "frontline", operationId: operation.operationId,
+    expect(() => bindReviewSourceReference({ kind: "hosted", operationId: operation.operationId,
       durableRef: "result-key", repositoryId: operation.repositoryId } as BoundReviewSourceReference))
       .toThrow(expect.objectContaining({ issues: expect.arrayContaining([expect.objectContaining({ path: ["workItem"], code: "invalid_union" })]) }));
   });
 
   it("keeps repository readers from accepting native owner coordinates", () => {
-    const reference = bindReviewSourceReference({ ...operation, kind: "frontline", durableRef: "result-key" });
-    expect(() => parseReviewSourceReference(reference, "frontline")).toThrow("review source reference kind mismatch");
+    const reference = bindReviewSourceReference({ ...operation, kind: "attested-local", durableRef: "result-key" });
+    expect(() => parseReviewSourceReference(reference, "attested-local")).toThrow("review source reference kind mismatch");
   });
 
   it("refuses an unsupported operation reference version", () => {

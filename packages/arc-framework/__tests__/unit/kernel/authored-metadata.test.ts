@@ -39,8 +39,6 @@ describe("authored schema metadata", () => {
       "errand-queue-set-request",
       "review-adversarial-record-request",
       "review-chunking-resolve-request",
-      "review-frontline-resolve-request",
-      "review-frontline-run-request",
       "review-hosted-await-request",
       "review-hosted-dismiss-request",
       "review-hosted-request-request",

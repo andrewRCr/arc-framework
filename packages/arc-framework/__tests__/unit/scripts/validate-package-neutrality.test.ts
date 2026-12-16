@@ -175,7 +175,6 @@ describe("validateFiles", () => {
   it("accepts registered review activation defaults", () => {
     const validFiles = {
       "packages/arc-framework/arc/system/methods/code-review-author.md": activatableMethod("code-review-author", true),
-      "packages/arc-framework/arc/system/methods/code-review-frontline.md": activatableMethod("code-review-frontline", false),
     };
     expect(validateFiles(Object.keys(validFiles), fakeReader(validFiles))).toEqual({
       pass: true,

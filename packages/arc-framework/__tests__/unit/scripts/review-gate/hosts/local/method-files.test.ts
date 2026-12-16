@@ -18,10 +18,9 @@ const method = (name: string, active: boolean): string => [
 ].join("\n");
 
 describe("local review method files", () => {
-  it.each(["/repo", "/repo/cafe\u0301"])("reads the registered review methods from %s", (cwd) => {
+  it.each(["/repo", "/repo/cafe\u0301"])("reads the registered author review method from %s", (cwd) => {
     const contents = new Map([
       [join(cwd, ".arc", "system", "methods", "code-review-author.md"), method("code-review-author", false)],
-      [join(cwd, ".arc", "system", "methods", "code-review-frontline.md"), method("code-review-frontline", true)],
     ]);
     const readFile = (path: string): string => {
       const content = contents.get(path);
@@ -35,7 +34,7 @@ describe("local review method files", () => {
       { resolveReviewRubricBinding: () => { throw new Error("must not resolve absence"); } },
     );
 
-    expect(result.assurance.activity).toEqual({ selfReview: false, frontlineReview: true });
+    expect(result.assurance.activity).toEqual({ selfReview: false });
   });
 
   it.each(["/repo", "/repo/cafe\u0301"])("resolves an exact rubric identity from %s", (cwd) => {

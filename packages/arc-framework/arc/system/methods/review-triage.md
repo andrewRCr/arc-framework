@@ -157,13 +157,13 @@ fix-round signals. Producer-native labels, capture ordinals, and references rema
 
 The report's header names the review kind, the lane's position, the source that ran it, and the verified counts, as
 `Standard code review — fix check, round R since pass N, Codex (hosted)` or
-`Frontline code review — pass N, coderabbit-cli (local)`; the position adds `(limit reached)` or `(over limit)` once the
-configured limit binds. Its Decisions block carries the step the fixed head needs, naming each look it admits, then your
-`successorRecommendation` under `Recommended:`, then open questions. The command states the step and the label, so write
-the recommendation as the choice you recommend and why, in a sentence or two, without a label or restating the fix, the
-step, or its authorization. Recommend the step or stopping, never a look the step does not name. Where the step leaves
-the next look to review status at the fixed head, recommend provisionally, say that the fixed head decides, and recheck
-the recommendation against that head's lane read `nextLooks` before any look is dispatched. Supply a clear
+`Standard code review — pass N, delegated agent (local)`. The position adds `(limit reached)` or `(over limit)` once
+the configured limit binds. Its Decisions block carries the step the fixed head needs, naming each look it admits, then
+your `successorRecommendation` under `Recommended:`, then open questions. The command states the step and the label,
+so write the recommendation as the choice you recommend and why, in a sentence or two, without a label or restating the
+fix, the step, or its authorization. Recommend the step or stopping, never a look the step does not name. Where the step
+leaves the next look to review status at the fixed head, recommend provisionally, say that the fixed head decides, and
+recheck the recommendation against that head's lane read `nextLooks` before any look is dispatched. Supply a clear
 recommendation from expected signal and cost, including at the ceiling. When a fix requires a fix check or complete
 pass, the recommendation covers that activity, as spend the approver may decline. Emit the composed report without
 adding a second header, Decisions block, or approval question. Once the lane has two or more looks, its Trend sets your

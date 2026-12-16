@@ -55,18 +55,21 @@ async function fixture() {
   const state = {
     schemaVersion: 1 as const,
     semanticsVersion: "review-operation/v1" as const,
-    operationId: "frontline-target-source-0",
+    operationId: "hosted-review-suspension",
     updatedAt: "2026-07-20T20:00:00Z",
-    kind: "frontline-run" as const,
+    kind: "review-suspension" as const,
+    vehicle: { kind: "work-unit" as const, identity: "example" },
     repositoryId: "repo-1",
+    changeRequestId: "pull/42",
     targetId: digest("target"),
-    sourceIdentity: "local-frontline",
-    lineage: { kind: "candidate" as const, candidateId: digest("candidate") },
-    logicalPass: 1,
-    retryGeneration: 0,
-    outcome: "findings" as const,
+    requestId: digest("request"),
+    sourceIdentity: "codex-pr",
+    generation: 1,
     policyVersion: digest("policy"),
-    sourceBindingId: digest("source-binding"),
+    rubricVersion: "standard-review/v1",
+    rubricDigest: digest("rubric"),
+    deadlineAt: "2026-07-20T21:00:00Z",
+    wakeupToken: digest("wakeup"),
   };
   return { root, commonDir, exec, store, state };
 }
@@ -258,7 +261,7 @@ describe("local review operation state authority", () => {
     await expect(records.store.publishOperation({
       ...records.state,
       updatedAt: "2026-07-20T20:01:00Z",
-      outcome: "clean",
+      deadlineAt: "2026-07-20T21:01:00Z",
     }, 0)).rejects.toThrow(/version-conflict/u);
     await expect(records.store.readOperation(records.state.operationId)).resolves.toEqual(before);
   });

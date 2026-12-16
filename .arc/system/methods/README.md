@@ -18,10 +18,7 @@ it is independent of `override-active` (whether an override is populated) and `o
 Unregistered methods must omit `active`. Missing or malformed project activation emits a diagnostic and falls back
 to the registered package default.
 
-| Activatable method    | Package default | Activity                                            |
-| --------------------- | --------------- | --------------------------------------------------- |
-| code-review-author    | `true`          | Author-side aggregate diff preflight                |
-| code-review-frontline | `false`         | Advisory distinct-context review before PR creation |
+`code-review-author` controls the author-side aggregate diff preflight and defaults to `true`.
 
 **Loading model:** Method defaults and overrides load on-demand at their fire-points, including session-init's read
 rule and `fragment` steps. The `override-active` field serves the framework-repo CI audit, docs generation, and
@@ -44,8 +41,8 @@ configurability model, see [Configurability Architecture Strategy][config-arch].
   [spec-review](spec-review.md), [task-audit](task-audit.md), [design-audit](design-audit.md),
   [implementation-audit](implementation-audit.md), [validate-criteria](validate-criteria.md), and
   [code-review-author](code-review-author.md), code review's author check.
-- **Vehicles:** [adversarial-review](adversarial-review.md), [code-review-frontline](code-review-frontline.md), and
-  [code-review-standard](code-review-standard.md).
+- **Independent review:** [adversarial-review](adversarial-review.md) supplies the evaluator procedure.
+  [code-review-standard](code-review-standard.md) defines the evidence that satisfies code review.
 - **Findings:** [review-triage](review-triage.md), [review-response](review-response.md), and
   [disposition-report](disposition-report.md).
 - **Routing:** [classify-review-risk](classify-review-risk.md), [review-chunking](review-chunking.md), and
@@ -65,11 +62,10 @@ when populating any `.override` section. Methods not listed here are independent
 | commit-format                 | commit-footer, pull-request-format                                                     | Both govern the commit message                       |
 | pull-request-format           | commit-format                                                                          | Title grammar and decision content                   |
 | commit-footer                 | commit-format                                                                          | Both govern the commit message                       |
-| code-review-frontline         | adversarial-review, implementation-audit, review-chunking, review-triage               | Advisory review mechanism, scope, and lens           |
 | code-review-standard          | adversarial-review, implementation-audit, review-chunking, review-triage               | Satisfying standard, mechanism, and lens             |
-| review-chunking               | code-review-frontline, code-review-standard                                            | Bounded review-scope consumers                       |
+| review-chunking               | code-review-standard                                                                   | Bounded review-scope consumer                        |
 | code-review-author            | code-review                                                                            | Pure author check; shared caller owns findings       |
-| code-review                   | code-review-author, code-review-frontline, code-review-standard, review-model          | Code review dispatch procedures                      |
+| code-review                   | code-review-author, code-review-standard, review-model                                 | Code review dispatch procedures                      |
 | planning-review               | adversarial-review, review-model                                                       | Planning stage checks, independent offer, and reread |
 | verification-review           | validate-criteria, adversarial-review, review-model                                    | Criteria walk and independent companion              |
 | review-model                  | adversarial-review, review-triage, review-response                                     | Shared passes, rounds, convergence, and cadence      |

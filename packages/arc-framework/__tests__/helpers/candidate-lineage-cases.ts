@@ -23,9 +23,6 @@ const INTEGRATION_CASES = new Set([
 
 const NATIVE_CASES = {
   correction: new Set([
-    "advances the root Candidate after a private delivery-member frontline fix",
-    "keeps bound delivery-member frontline authority on the bound route",
-    "refuses a reachable commit outside the current Candidate frontline target",
     "resumes a Candidate change-set fix before requiring a new root",
     "retains author judgment when resuming a verified Candidate fix",
     "replays an already-settled no-fix Candidate response at terminal settlement",

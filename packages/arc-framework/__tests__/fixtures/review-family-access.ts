@@ -47,8 +47,6 @@ async function approveLocalReview(harness: ReturnType<typeof createReviewHarness
       readReceiptEntries: async targetId => targetId === receipt.targetId ? [{ receipt, durableEvidenceRef }] : [],
       readReceiptReference: async ref => ref === durableEvidenceRef ? receipt : null,
     },
-    outcomeStore: { readOutcome: async () => ({ version: 0, record: null, outcomeRef: null }),
-      appendOutcome: async () => { throw new Error("Unexpected frontline outcome"); } },
   });
   const producer = await new StoredReviewResultReader({ ...ports, readProjectId: harness.projectId }).readResult(state.operationId);
   const cloneLocal = await resultReader.readResult(state.operationId);

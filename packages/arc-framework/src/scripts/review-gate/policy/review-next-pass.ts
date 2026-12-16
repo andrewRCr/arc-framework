@@ -89,7 +89,6 @@ export async function confirmReviewCorrectionLeg(input: ReviewCorrectionLegInput
 
 function samePolicy(predecessor: ReviewResult, input: ReviewNextPassInput,
   currentTarget: PerformedResponseProofInput["currentTarget"]): boolean {
-  if (predecessor.kind === "frontline") return false;
   const { obligation, reasons, rubricVersion, rubricDigest, retrigger, count } = predecessor.requirement;
   return predecessor.admission.logicalPass === input.completedPasses
     && predecessor.repositoryId === currentTarget.repositoryId

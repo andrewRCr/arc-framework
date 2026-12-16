@@ -58,7 +58,7 @@ export function buildIncrementalCorrectionScope(input: {
   readonly applicability?: IncrementalPredecessorApplicability;
 }): IncrementalReviewScope | null {
   const { predecessor, response } = input;
-  if (predecessor.kind === "frontline" || response.status !== "performed" || (!response.hasFix && input.applicability !== "range-proven")) return null;
+  if (response.status !== "performed" || (!response.hasFix && input.applicability !== "range-proven")) return null;
   const predecessorScope = predecessor.admission.correctionScope;
   const basisHeadSha = predecessor.admission.effectiveCoverage === "complete"
     ? predecessor.target.headSha
@@ -166,15 +166,8 @@ function sameLineage(left: ReviewResult, right: ReviewResult): boolean {
   return laneSubjectOwnerMatches(left.admission.lineage, right.admission.lineage);
 }
 
-function resultLane(result: ReviewResult): "frontline" | "standard" {
-  return result.kind === "frontline" ? "frontline" : "standard";
-}
-
 function compatibleStandardPolicy(left: ReviewResult, right: ReviewResult): boolean {
-  if (left.kind === "frontline" || right.kind === "frontline") {
-    return left.admission.policyVersion === right.admission.policyVersion;
-  }
-  const project = (result: Exclude<ReviewResult, { kind: "frontline" }>) => ({
+  const project = (result: ReviewResult) => ({
     obligation: result.requirement.obligation,
     reasons: [...result.requirement.reasons].sort(),
     rubricVersion: result.requirement.rubricVersion,
@@ -192,9 +185,6 @@ function validatePredecessor(
 ): Extract<IncrementalCoverageBasisResult, { readonly status: "inadequate" }> | null {
     if (predecessor.target.headSha !== expectedHeadSha) {
       return inadequate("predecessor-target-mismatch", { producerId: predecessor.producerId });
-    }
-    if (resultLane(predecessor) !== resultLane(result)) {
-      return inadequate("incompatible-lane", { producerId: predecessor.producerId });
     }
     if (predecessor.repositoryId !== result.repositoryId) {
       return inadequate("incompatible-repository", { producerId: predecessor.producerId });

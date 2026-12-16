@@ -1,6 +1,11 @@
 /** Review obligations for publication boundaries without a hosted-review reservation. */
 import type { ReviewIntegrationBoundary } from "../../lib/store/kinds/review/integration-boundary/schema.js";
-import type { RoutedReviewObligation } from "./status.js";
+type UnreservedBoundaryAction = Extract<ReviewIntegrationBoundary, { locus: "candidate-review-pending"
+  | "candidate-fix-pending" | "candidate-convergence-verification-pending" }>["nextAction"];
+
+export type UnreservedReviewObligation =
+  | { state: "settled" | "blocked"; detail: string }
+  | { state: "review-required"; detail: string; prePublicationAction: UnreservedBoundaryAction };
 
 /**
  * Read what a publication boundary that reserved no hosted review still owes.
@@ -12,7 +17,7 @@ import type { RoutedReviewObligation } from "./status.js";
  * @returns The settled obligation, the outstanding one carrying the boundary's continuation, or a block for a
  *   locus that cannot exist without a reservation.
  */
-export function readUnreservedObligation(boundary: ReviewIntegrationBoundary): RoutedReviewObligation {
+export function readUnreservedObligation(boundary: ReviewIntegrationBoundary): UnreservedReviewObligation {
   switch (boundary.locus) {
     case "candidate-publish-ready":
     case "publication-pending":

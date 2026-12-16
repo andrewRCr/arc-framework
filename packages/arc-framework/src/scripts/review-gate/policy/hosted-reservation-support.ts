@@ -114,7 +114,7 @@ export async function selectRetainedCoverageAttempts(
 
 /** Require the retained producer to cover the same standard-review policy as this reservation. */
 export function predecessorMatchesHostedReservationPolicy(
-  predecessor: Exclude<ReviewResult, { kind: "frontline" }>,
+  predecessor: ReviewResult,
   reservation: StandardReviewReservationV1,
 ): boolean {
   const predecessorPolicy = {
@@ -182,12 +182,8 @@ export async function confirmIncrementalPredecessorApplicability(input: {
   if (predecessor.repositoryId !== current.repositoryId) return "unavailable";
   const confirmGrounds = async () => {
     if (canonicalize(predecessor.target) === canonicalize(current.target)) return "applicable";
-    const sourceId = predecessor.kind === "hosted"
-      ? predecessor.sourceIdentity
-      : predecessor.kind === "attested-local"
-        ? "delegated-agent"
-        : undefined;
-    if (sourceId === undefined || input.readEarlierAttemptApplicability === undefined) return "unavailable";
+    const sourceId = predecessor.kind === "hosted" ? predecessor.sourceIdentity : "delegated-agent";
+    if (input.readEarlierAttemptApplicability === undefined) return "unavailable";
     return incrementalApplicabilityFromEarlierRead({
       producerId: predecessor.producerId,
       producerTarget: predecessor.target,

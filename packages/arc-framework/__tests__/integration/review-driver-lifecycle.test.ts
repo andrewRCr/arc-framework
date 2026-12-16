@@ -44,7 +44,7 @@ describe("lifecycle review driver", () => {
       expect(packaged).toContain("arc review changeset resolve -");
     } else {
       expect(packaged).not.toContain("arc review changeset resolve -");
-      expect(packaged).toContain("Errand atomicity fixes each role's");
+      expect(packaged).toContain("Errand atomicity fixes `scopeSelection`");
     }
     expect(packaged).toContain("review applicability");
     expect(packaged).toContain("assess-evidence-applicability");

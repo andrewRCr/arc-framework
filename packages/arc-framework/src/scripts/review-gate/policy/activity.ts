@@ -22,7 +22,6 @@ export interface BoundReviewMethodActivity {
   readonly activityPort: ReviewMethodActivityPort;
   readonly activations: {
     readonly selfReview: MethodActivationResolution;
-    readonly frontlineReview: MethodActivationResolution;
   };
   readonly diagnostics: readonly string[];
 }
@@ -45,12 +44,11 @@ function recordAt(value: unknown): Record<string, unknown> | null {
 /** Resolve registered method files and bind their booleans through the injected routing port. */
 export function bindReviewMethodActivity(port: ReviewMethodFilePort): BoundReviewMethodActivity {
   const selfReview = resolveMethodActivation("code-review-author", port);
-  const frontlineReview = resolveMethodActivation("code-review-frontline", port);
-  const activity = { selfReview: selfReview.active, frontlineReview: frontlineReview.active };
+  const activity = { selfReview: selfReview.active };
   return {
     activityPort: { readReviewMethodActivity: () => activity },
-    activations: { selfReview, frontlineReview },
-    diagnostics: [...selfReview.diagnostics, ...frontlineReview.diagnostics].sort(),
+    activations: { selfReview },
+    diagnostics: [...selfReview.diagnostics].sort(),
   };
 }
 
@@ -61,18 +59,15 @@ export function resolveReviewMethodActivity(port: ReviewMethodActivityPort): Rev
   const record = observed ?? {};
   if (observed === null) diagnostics.add("activity");
   for (const key of Object.keys(record)) {
-    if (key !== "selfReview" && key !== "frontlineReview") diagnostics.add(`activity.${key}`);
+    if (key !== "selfReview") diagnostics.add(`activity.${key}`);
   }
 
   const selfReview = z.boolean().safeParse(record.selfReview);
-  const frontlineReview = z.boolean().safeParse(record.frontlineReview);
   if (!selfReview.success) diagnostics.add("activity.selfReview");
-  if (!frontlineReview.success) diagnostics.add("activity.frontlineReview");
 
   return {
     activity: {
       selfReview: selfReview.success ? selfReview.data : true,
-      frontlineReview: frontlineReview.success ? frontlineReview.data : true,
     },
     diagnostics: [...diagnostics].sort(),
   };

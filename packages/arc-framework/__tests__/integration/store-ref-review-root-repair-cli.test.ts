@@ -6,6 +6,9 @@ import { expect, it } from "vitest";
 import { competingReviewRoots } from "../helpers/store/competing-review-roots.js";
 import { runArcWithStdin } from "../e2e/helpers.js";
 import { canonicalDigest } from "../../src/lib/kernel/index.js";
+import { FrontlineReviewWorkError } from "../../src/lib/store/kinds/review/stored-frontline.js";
+import { decodeReviewOutcome } from "../../src/lib/store/kinds/review/outcome/parser.js";
+import { frontlineCleanOutcome } from "../fixtures/stored-frontline/outcomes-and-decisions.js";
 import { ReviewRootRepairResultSchema } from "../../src/lib/store/review-root-repair-schema.js";
 
 it.each(["default", "separate"] as const)("discovers, previews, and applies native repair through the built CLI (%s)", async layout => {
@@ -18,6 +21,9 @@ it.each(["default", "separate"] as const)("discovers, previews, and applies nati
   await mkdir(directory, { recursive: true });
   const legacyPath = join(directory, `disposition-${canonicalDigest({ operationId: f.outcome.attemptId }).slice(7)}.json`);
   await writeFile(legacyPath, "unreadable legacy approval");
+  const historical = decodeReviewOutcome(frontlineCleanOutcome.bytes);
+  if (!historical.success) throw new Error("Expected the historical outcome");
+  await f.nativeB.outcomes.create(historical.data);
   const request = { schemaVersion: 1, operation: "preview", workItem: f.owner, producerId: f.outcome.attemptId };
   const file = join(f.b.root, "root-preview.json");
   await writeFile(file, JSON.stringify(request));
@@ -49,3 +55,14 @@ it.each(["default", "separate"] as const)("discovers, previews, and applies nati
     refusal: { code: "identity-mismatch", class: "recoverable" } });
   expect(await readFile(legacyPath, "utf8")).toBe("unreadable legacy approval");
 }, 180_000);
+
+it("refuses to preview a frontline producer and leaves both approved roots in the store", async () => {
+  const f = await competingReviewRoots("default", "frontline");
+  const before = await f.b.store.version();
+  const request = { schemaVersion: 1, operation: "preview", workItem: f.owner, producerId: f.outcome.attemptId };
+  const result = await runArcWithStdin(["store", "repair-review-roots", "-"], f.b.root, JSON.stringify(request));
+  expect(await f.b.store.version()).toEqual(before);
+  expect(ReviewRootRepairResultSchema.parse(JSON.parse(result.stdout))).toMatchObject({ status: "refused",
+    refusal: { code: "record-malformed", remedy: new FrontlineReviewWorkError("unit").remedy } });
+  expect(result.exitCode).toBe(1);
+}, 120_000);

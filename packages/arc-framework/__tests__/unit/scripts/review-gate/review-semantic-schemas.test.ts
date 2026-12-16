@@ -32,7 +32,6 @@ import {
   ChangeDeterminacySchema,
   ChangeSetStateSchema,
   CoreRoutingReasonSchema,
-  FrontlineActionSchema,
   OwnershipRelationSchema,
   ReviewContentKindSchema,
   ReviewObligationSchema,
@@ -47,8 +46,7 @@ import {
 describe("review semantic schemas", () => {
   it.each([
     ReviewObligationSchema,
-    FrontlineActionSchema,
-    ReviewRetriggerSchema,
+      ReviewRetriggerSchema,
     AssuranceModeSchema,
     CoreRoutingReasonSchema,
     ChangeSetStateSchema,
@@ -98,9 +96,8 @@ describe("review semantic schemas", () => {
   });
 
   it("accepts independently normalized activity and assurance facts", () => {
-    expect(ReviewMethodActivitySchema.parse({ selfReview: true, frontlineReview: false })).toEqual({
+    expect(ReviewMethodActivitySchema.parse({ selfReview: true })).toEqual({
       selfReview: true,
-      frontlineReview: false,
     });
     expect(ReviewAssuranceInputSchema.parse({ workContext: "unscoped", workClass: "Heavy" })).toEqual({
       workContext: "unscoped",
@@ -108,7 +105,6 @@ describe("review semantic schemas", () => {
     });
     assertSchemaRefuses(ReviewMethodActivitySchema, {
       selfReview: true,
-      frontlineReview: false,
       hostedReview: true,
     });
   });
@@ -123,7 +119,7 @@ describe("review semantic schemas", () => {
       ownership: "self",
       surfaceAuthority: "ordinary",
       assurance: { workContext: "work-unit", workClass: "Heavy" },
-      activity: { selfReview: true, frontlineReview: false },
+      activity: { selfReview: true },
     };
     expect(ReviewRoutingFactsSchema.parse(facts)).toEqual(facts);
     assertSchemaRefuses(ReviewRoutingFactsSchema, { ...facts, surfaceAuthority: "planning-grooming" });
@@ -138,7 +134,6 @@ describe("review semantic schemas", () => {
     const decision = {
       schemaVersion: 1,
       authorSelfReview: "recommended",
-      frontlineAction: "skip",
       standardReview: "exempt",
       retrigger: "none",
       assuranceMode: "terminal-aggregate",
@@ -196,7 +191,6 @@ describe("review semantic schemas", () => {
       { id: "fix-consumption", version: 2, owner: "finding-settlement" },
       { id: "local-review-source", version: 1, owner: "local-source" },
       { id: "approved-disposition-record", version: 1, owner: "advisory-records" },
-      { id: "frontline-outcome-record", version: 1, owner: "advisory-records" },
       { id: "review-reduction-projection", version: 1, owner: "advisory-records" },
       {
         id: "review-operation-state",

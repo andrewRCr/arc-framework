@@ -46,6 +46,7 @@ import {
   DispositionCauseSchema,
   DispositionIssueSchema,
   DispositionTitleSchema,
+  StandardApprovedDispositionSetSchema,
   type DispositionSourceContext,
   type ProposedDispositionSet,
   type ApprovedDispositionSet,
@@ -73,6 +74,7 @@ import type {
   ApprovedDispositionRecordStore,
   ReviewResultReader,
 } from "../core/ports.js";
+import { FrontlineReviewWorkError } from "../../../lib/store/kinds/review/stored-frontline.js";
 import type { ReviewResult } from "../core/review-result.js";
 import type { DesignExportResult } from "../../../lib/work-unit/design-export.js";
 import {
@@ -81,12 +83,7 @@ import {
   validateApprovedDispositionSetForResult,
 } from "../core/review-result-disposition.js";
 import {
-  frontlineResponseBindingMatchesTarget,
-  type BoundFrontlineResponseBinding,
-} from "../core/frontline-response-binding.js";
-import {
   RespondEnvelopeSchema,
-  type CandidateBoundMemberFixAuthoring,
 } from "../core/review-command-envelope.js";
 import {
   parseReviewSourceReference,
@@ -97,6 +94,7 @@ import { projectReviewResponse } from "../core/response-plan.js";
 import {
   ReviewResponseSettlementRequestSchema,
   ReviewResponseSettlementSourceSchema,
+  StandardReviewResponseSettlementSourceSchema,
   type ReviewResponseInput,
 } from "../core/response-plan-schema.js";
 import type {
@@ -109,17 +107,11 @@ import {
   projectCandidateDeltaVerification,
   recordCandidateVerifiedResponse,
 } from "../policy/pre-publication-procedure.js";
-import {
-  projectFrontlineResponse,
-} from "../policy/frontline-response.js";
-import {
-  projectFrontlineFollowUpAdvice,
-} from "../policy/frontline-follow-up.js";
-import type { FrontlineReviewOutcome } from "../policy/frontline-outcome.js";
 import type { DeliveryLocalReviewAdmission } from
   "../policy/delivery-local-review-admission.js";
 import {
   ReviewPolicyCommandRequestSchema,
+  StandardReviewPolicyCommandRequestSchema,
   type ReviewPolicyCommandRequest,
   type ReviewResolveEnvelope,
 } from "../policy/review-policy-driver.js";
@@ -267,11 +259,38 @@ const RespondApprovedRequestSchema = ReviewResponseSettlementRequestSchema.exten
   }
 });
 
+const StandardRespondApprovedRequestSchema = RespondApprovedRequestSchema.safeExtend({
+  source: StandardReviewResponseSettlementSourceSchema,
+  policyRequest: StandardReviewPolicyCommandRequestSchema,
+  dispositions: StandardApprovedDispositionSetSchema,
+});
+
 export const RespondRequestSchema = z.union([
+  RespondProposalRequestSchema.extend({ source: StandardReviewResponseSettlementSourceSchema }),
+  StandardRespondApprovedRequestSchema,
+  RespondConditionalNextPassWithdrawalRequestSchema.extend({ source: StandardReviewResponseSettlementSourceSchema }),
+]);
+
+const FrontlineResponseDiscriminatorSchema = z.looseObject({
+  source: z.looseObject({ kind: z.literal("frontline") }),
+});
+const StoredRespondRequestSchema = z.union([
   RespondProposalRequestSchema,
   RespondApprovedRequestSchema,
   RespondConditionalNextPassWithdrawalRequestSchema,
 ]);
+
+/** Validate a withdrawn lane's response before reporting the refusal for its source. */
+export async function parseRespondRequest(
+  input: unknown,
+  refuseFrontline: (reference: string) => Promise<never>,
+): Promise<z.infer<typeof RespondRequestSchema>> {
+  if (FrontlineResponseDiscriminatorSchema.safeParse(input).success) {
+    const { source } = StoredRespondRequestSchema.parse(input);
+    if (source.kind === "frontline") return refuseFrontline(source.outcomeRef);
+  }
+  return RespondRequestSchema.parse(input);
+}
 
 interface ResponseActors {
   approverIdentity: string;
@@ -332,7 +351,7 @@ export interface RespondCommandDependencies {
     evaluatorIdentity: string,
     admittedAuthorIdentity?: string,
   ): Promise<ResponseActors>;
-  resolveFrontlineActors(): Promise<ResponseActors>;
+  resolveHostedActors(): Promise<ResponseActors>;
   /** Exact ordinary Errand occupying the current branch, or null outside an Errand. */
   resolveActiveErrand(): Promise<ErrandReviewBinding | null>;
   /** Current exact coordinates for the originating hosted delivery member, or null when unavailable. */
@@ -342,10 +361,6 @@ export interface RespondCommandDependencies {
     hostedTarget: HostedTarget;
   }): Promise<{ currentTarget: ReviewTarget; hostedFixTarget: HostedTarget } | null>;
   /** Active work-unit checkout where a Candidate-bound private-member fix must be authored. */
-  resolveCandidateFixAuthoring(input: {
-    workUnit: string;
-    expectedHead: string;
-  }): Promise<CandidateBoundMemberFixAuthoring | null>;
   now(): string;
   /** Null when the response target identifies no active or archived Candidate lineage. */
   readCandidateLineage(target: ReviewTarget): Promise<CandidateLineageBinding | null>;
@@ -374,7 +389,7 @@ export interface RespondCommandDependencies {
     toHeadSha: string;
   }): Promise<boolean>;
   settleLaneFindings(input: {
-    lane: "frontline" | "standard";
+    lane: "standard";
     repositoryId: string;
     headSha: string;
     lineage?: LaneSubjectLineage;
@@ -384,7 +399,7 @@ export interface RespondCommandDependencies {
     producedHeadSha: string;
   }): Promise<void>;
   recordResponsePerformance(input: {
-    lane: "frontline" | "standard";
+    lane: "standard";
     repositoryId: string;
     headSha: string;
     lineage: LaneSubjectLineage;
@@ -406,7 +421,7 @@ export interface RespondCommandDependencies {
     confirmedProducerTarget: ReviewTarget,
   ): Promise<ReviewResolveEnvelope>;
   /** Read the lane's effective current config without resolving or spending review policy. */
-  readConfiguredLanePolicy(lane: "frontline" | "standard"): Promise<LanePolicyConfig>;
+  readConfiguredLanePolicy(lane: "standard"): Promise<LanePolicyConfig>;
   /** Read the commit and push interlocks that decide what a disposition approval releases. */
   readReleaseInterlocks(): Promise<{ commit: CommitInterlock; push: PushInterlock }>;
   /** Read the result's own lane and predict incremental eligibility before any proposed fix is performed. */
@@ -415,7 +430,7 @@ export interface RespondCommandDependencies {
     configuredSources: readonly string[]; configuredMaxPasses: number;
   }): Promise<ProvisionalStandardPassFacts>;
   captureConditionalNextPass(input: {
-    lane: "frontline" | "standard";
+    lane: "standard";
     repositoryId: string;
     headSha: string;
     lineage: LaneSubjectLineage;
@@ -427,7 +442,7 @@ export interface RespondCommandDependencies {
   }): Promise<{ authorizationId: CanonicalDigest }>;
   withdrawConditionalNextPass(input: {
     authorizationId: CanonicalDigest;
-    lane: "frontline" | "standard";
+    lane: "standard";
     repositoryId: string;
     headSha: string;
     lineage: LaneSubjectLineage;
@@ -447,7 +462,7 @@ export interface RespondCommandDependencies {
       }
   >;
   invalidateConditionalNextPass(input: {
-    lane: "frontline" | "standard";
+    lane: "standard";
     repositoryId: string;
     headSha: string;
     lineage: LaneSubjectLineage;
@@ -456,7 +471,7 @@ export interface RespondCommandDependencies {
     successorDispositionSetId: CanonicalDigest;
   }): Promise<void>;
   preflightConditionalNextPassInvalidation(input: {
-    lane: "frontline" | "standard";
+    lane: "standard";
     repositoryId: string;
     headSha: string;
     lineage: LaneSubjectLineage;
@@ -519,15 +534,13 @@ interface ResolvedResponseSource {
   operationId: string;
   repositoryId: string;
   target: ReviewTarget;
-  findings: FrontlineReviewOutcome["findings"];
+  findings: Array<ReviewResult["findings"][number]>;
   sourceIdentity: string;
   source: ApprovedDispositionRecord["source"];
   dispositionContext: DispositionSourceContext;
   actors: ResponseActors;
   laneLineage?: LaneSubjectLineage;
   deliveryAdmission?: DeliveryLocalReviewAdmission;
-  responseBinding?: BoundFrontlineResponseBinding;
-  frontlineOutcome?: FrontlineReviewOutcome;
   hostedAttempt?: {
     operationId: string;
     attemptId: string;
@@ -549,7 +562,7 @@ function approvedPolicyVehicle(source: ResolvedResponseSource): Pick<ApprovalPol
   if (source.result.kind === "hosted") {
     return { pullRequest: source.result.hostedTarget.pullRequest, repository: source.result.hostedTarget.repository };
   }
-  if (source.result.kind === "attested-local" && source.result.deliveryAdmission !== undefined) {
+  if (source.result.deliveryAdmission !== undefined) {
     const { target } = source.result.deliveryAdmission;
     return { pullRequest: target.pullRequest, repository: target.repository };
   }
@@ -559,7 +572,7 @@ function approvedPolicyVehicle(source: ResolvedResponseSource): Pick<ApprovalPol
 /** What the approved call's policy request must carry to name this findings producer. */
 function approvalPolicyBinding(source: ResolvedResponseSource): ApprovalPolicyBinding {
   return {
-    lane: source.result.kind === "frontline" ? "frontline" : "standard",
+    lane: "standard",
     headSha: source.target.headSha,
     ...approvedPolicyVehicle(source),
     scopeMode: source.result.admission.scopeMode,
@@ -688,20 +701,8 @@ function prepareDispositionProposal(
       ...(finding.nit === true ? { reportedNit: true as const } : {}),
     };
   });
-  const dispositionContext = source.dispositionContext.kind === "rubric"
-    ? {
-        producerId: source.dispositionContext.producerId,
-        resultDigest: source.dispositionContext.resultDigest,
-        policyVersion: source.dispositionContext.policyVersion,
-        rubricVersion: source.dispositionContext.rubricVersion,
-        rubricDigest: source.dispositionContext.rubricDigest,
-      }
-    : {
-        producerId: source.dispositionContext.producerId,
-        resultDigest: source.dispositionContext.resultDigest,
-        policyVersion: source.dispositionContext.policyVersion,
-        frontlineBinding: source.dispositionContext.frontlineBinding,
-      };
+  const { kind: ignored, ...dispositionContext } = source.dispositionContext;
+  void ignored;
   try {
     return proposeDispositionSet(createDispositionSet({
       schemaVersion: 2,
@@ -751,41 +752,6 @@ async function resolveLocalSource(
   };
 }
 
-async function resolveFrontlineSource(
-  request: RespondSource & { kind: "frontline" },
-  dependencies: RespondCommandDependencies,
-): Promise<ResolvedResponseSource> {
-  const reference = await parseSourceReference(request.outcomeRef, "frontline", dependencies);
-  const result = await dependencies.resultReader.readResult(reference.operationId);
-  if (result.kind !== "frontline" || result.outcomeRef !== reference.durableRef) {
-    throw new RespondCommandError("corrupt-state", "frontline response source snapshot mismatch");
-  }
-  const responseBinding = (result as typeof result & {
-    responseBinding?: BoundFrontlineResponseBinding;
-  }).responseBinding;
-  if (responseBinding !== undefined
-    && !frontlineResponseBindingMatchesTarget(result.target, responseBinding)) {
-    throw new RespondCommandError("corrupt-state", "Frontline response binding does not match its exact targets");
-  }
-  if (result.originalOutcome !== "findings") {
-    throw new RespondCommandError("invalid-input", "frontline response requires a findings outcome");
-  }
-  return {
-    result,
-    operationId: result.producerId,
-    repositoryId: result.repositoryId,
-    target: result.target,
-    findings: [...result.findings],
-    sourceIdentity: result.sourceIdentity,
-    source: { kind: "frontline", outcomeRef: request.outcomeRef },
-    dispositionContext: dispositionSourceContextForResult(result),
-    actors: await dependencies.resolveFrontlineActors(),
-    frontlineOutcome: result.outcome,
-    laneLineage: result.admission.lineage,
-    ...(responseBinding === undefined ? {} : { responseBinding }),
-  };
-}
-
 async function resolveHostedSource(
   request: RespondSource & { kind: "hosted" },
   dependencies: RespondCommandDependencies,
@@ -807,7 +773,7 @@ async function resolveHostedSource(
     sourceIdentity: result.sourceIdentity,
     source: { kind: "hosted", attemptRef: request.attemptRef, hostedResultId: result.resultDigest },
     dispositionContext: dispositionSourceContextForResult(result),
-    actors: await dependencies.resolveFrontlineActors(),
+    actors: await dependencies.resolveHostedActors(),
     hostedAttempt: {
       operationId: result.laneOperationId,
       attemptId: result.producerId,
@@ -871,7 +837,6 @@ function projectApprovedResponse(
     routing: {
       schemaVersion: 1,
       authorSelfReview: "required",
-      frontlineAction: "attempt",
       standardReview: "required",
       retrigger: "full-final",
       assuranceMode: "terminal-aggregate",
@@ -890,16 +855,7 @@ function projectApprovedResponse(
       reroute: false,
     },
   };
-  return source.frontlineOutcome === undefined
-    ? projectReviewResponse({
-        ...response,
-        currentTarget: source.target,
-        findings: source.findings,
-      })
-    : projectFrontlineResponse({
-        ...response,
-        outcome: source.frontlineOutcome,
-      });
+  return projectReviewResponse({ ...response, currentTarget: source.target, findings: source.findings });
 }
 
 async function recordPerformedResponse(
@@ -911,7 +867,7 @@ async function recordPerformedResponse(
   candidateResponseId?: CanonicalDigest,
 ): Promise<void> {
   await dependencies.recordResponsePerformance({
-    lane: source.frontlineOutcome === undefined ? "standard" : "frontline",
+    lane: "standard",
     repositoryId: source.repositoryId,
     headSha: source.target.headSha,
     lineage: source.result.admission.lineage,
@@ -1013,7 +969,7 @@ async function replayCandidateResponse(
     await dependencies.rebindSingletonPublicationResponse({
       workUnit: lineage.workUnit,
       response: matching,
-      requirePublished: source.result.kind === "hosted" && source.responseBinding?.deliveryMember === undefined,
+      requirePublished: source.result.kind === "hosted",
     });
     await recordPerformedResponse(
       source,
@@ -1042,7 +998,7 @@ async function replayCandidateResponse(
 
 async function exportCandidateResponseDesign(source: ResolvedResponseSource, workUnit: string,
   dependencies: RespondCommandDependencies): Promise<Array<{ code: string; message: string }>> {
-  if (source.target.kind === "delivery-member" || source.responseBinding?.deliveryMember !== undefined
+  if (source.target.kind === "delivery-member"
     || source.hostedAttempt?.vehicle !== undefined || source.deliveryAdmission !== undefined) return [];
   const exported = await dependencies.exportCandidateDesign?.(workUnit);
   if (exported == null) return [];
@@ -1053,17 +1009,12 @@ async function exportCandidateResponseDesign(source: ResolvedResponseSource, wor
 
 function candidateAuthorityBindingMatches(
   existing: ApprovedDispositionRecord | null,
-  source: ResolvedResponseSource,
   lineage: CandidateLineageBinding,
 ): boolean {
   if (existing === null || existing.candidate === null || existing.errand !== null) return false;
   const candidateMatches = existing.candidate.workUnit === lineage.workUnit
     && existing.candidate.candidateId === lineage.record.attestation.candidateId;
-  const memberMatches = source.responseBinding === undefined
-    ? existing.deliveryMember === null
-    : existing.deliveryMember !== null
-      && canonicalize(existing.deliveryMember) === canonicalize(source.responseBinding.deliveryMember);
-  return candidateMatches && memberMatches;
+  return candidateMatches && existing.deliveryMember === null;
 }
 
 function candidateAuthorityApprovalMatches(
@@ -1096,7 +1047,7 @@ async function assertCandidateResponseAuthority(
   } catch {
     expectedAuthorization = null;
   }
-  if (!candidateAuthorityBindingMatches(existing, source, lineage)
+  if (!candidateAuthorityBindingMatches(existing, lineage)
     || !candidateAuthorityApprovalMatches(existing, current, source, dispositions, expectedAuthorization)) {
     throw new RespondCommandError(
       "invalid-input",
@@ -1117,7 +1068,7 @@ async function persistCandidateResponse(
   continuation: PerformedResponseContinuation,
   dependencies: RespondCommandDependencies,
 ): Promise<z.infer<typeof RespondEnvelopeSchema>> {
-  const candidateTarget = source.responseBinding?.candidate.target ?? source.target;
+  const candidateTarget = source.target;
   const lineage = await dependencies.readCandidateLineage(candidateTarget);
   if (lineage === null) {
     throw new RespondCommandError(
@@ -1177,7 +1128,7 @@ async function persistCandidateResponse(
   await dependencies.rebindSingletonPublicationResponse({
     workUnit: lineage.workUnit,
     response,
-    requirePublished: source.result.kind === "hosted" && source.responseBinding?.deliveryMember === undefined,
+    requirePublished: source.result.kind === "hosted",
   });
   await recordPerformedResponse(
     source,
@@ -1595,7 +1546,7 @@ async function candidatePerformedFixHead(
 ): Promise<string | null> {
   if (existing.candidate === null) return null;
   const lineage = await dependencies.readCandidateLineage(
-    source.responseBinding?.candidate.target ?? source.target,
+    source.target,
   );
   const responses = lineage === null ? [] : candidateReviewResponses(lineage.record).filter((response) =>
     response.dispositionId === dispositions.dispositionSet.dispositionSetId
@@ -1641,7 +1592,7 @@ async function approvedFixPerformedForReplay(
 }
 
 /**
- * A local or frontline review leaves a durable operation to reduce once its response settles; a hosted attempt
+ * A local review leaves a durable operation to reduce once its response settles; a hosted attempt
  * leaves none, so its lane continues through the policy continuation or the change request's review status.
  */
 function settledNextAction(source: ResolvedResponseSource): "reduce" | "continue-review" {
@@ -1713,15 +1664,16 @@ export async function respondToReviewCommand(
   requestInput: unknown,
   dependencies: RespondCommandDependencies,
 ): Promise<z.infer<typeof RespondEnvelopeSchema>> {
-  const request = RespondRequestSchema.parse(requestInput);
+  const request = await parseRespondRequest(requestInput, async reference => {
+    await parseSourceReference(reference, "frontline", dependencies);
+    throw new FrontlineReviewWorkError();
+  });
   if ("policyRequest" in request) requireNativeReviewDecisionReferences(dependencies.stateOffBranch === true, request.policyRequest);
   let source: ResolvedResponseSource;
   try {
     source = request.source.kind === "attested-local"
       ? await resolveLocalSource(request.source, dependencies)
-      : request.source.kind === "frontline"
-        ? await resolveFrontlineSource(request.source, dependencies)
-        : await resolveHostedSource(request.source, dependencies);
+      : await resolveHostedSource(request.source, dependencies);
   } catch (error) {
     if (error instanceof RespondCommandError || isNativeTypedRefusal(error)
       || (typeof error === "object" && error !== null && "code" in error
@@ -1736,7 +1688,7 @@ export async function respondToReviewCommand(
   const unreferenced = await withoutResponseDecisionReferences(request, source, dependencies);
   return dependencies.withOperationLock(
     laneContinuationOperationId({
-      lane: source.result.kind === "frontline" ? "frontline" : "standard",
+      lane: "standard",
       repositoryId: source.repositoryId,
       headSha: source.target.headSha,
       lineage: source.result.admission.lineage,
@@ -1794,7 +1746,7 @@ async function withdrawConditionalResponseAuthority(
     }
     const result = await dependencies.withdrawConditionalNextPass({
       authorizationId: withdrawal.conditionalPassAuthorizationId,
-      lane: source.result.kind === "frontline" ? "frontline" : "standard",
+      lane: "standard",
       repositoryId: source.repositoryId,
       headSha: source.target.headSha,
       lineage: source.result.admission.lineage,
@@ -1844,7 +1796,7 @@ async function proposedApprovalRelease(
   supersession: z.infer<typeof RespondSupersessionSchema> | undefined,
   dependencies: RespondCommandDependencies,
 ): Promise<ResponseApprovalRelease> {
-  const deliveryMember = source.responseBinding?.deliveryMember ?? source.hostedAttempt?.vehicle
+  const deliveryMember = source.hostedAttempt?.vehicle
     ?? source.deliveryAdmission?.vehicle;
   const interlocks = deliveryMember === undefined
     ? await dependencies.readReleaseInterlocks()
@@ -2095,7 +2047,7 @@ async function resolveCandidateBoundFix(
 ): Promise<CandidateLineageBinding | null> {
   if (verifiedFix === undefined || recordedFix?.candidate === null || recordedFix?.candidate === undefined
     || source.hostedAttempt?.vehicle !== undefined || source.deliveryAdmission?.vehicle !== undefined) return null;
-  return dependencies.readCandidateLineage(source.responseBinding?.candidate.target ?? source.target);
+  return dependencies.readCandidateLineage(source.target);
 }
 
 async function resolveVerifiedFixTarget(
@@ -2133,7 +2085,7 @@ async function resolveVerifiedFixTarget(
   }
   const candidateBoundFix = await resolveCandidateBoundFix(source, recordedFix, verifiedFix, dependencies);
   if (candidateBoundFix !== null) {
-    const reviewedCandidateTarget = source.responseBinding?.candidate.target ?? source.target;
+    const reviewedCandidateTarget = source.target;
     changedTarget = candidateBoundFix.candidateFixTarget.targetId === reviewedCandidateTarget.targetId
       ? null : candidateBoundFix.candidateFixTarget;
   }
@@ -2168,7 +2120,7 @@ async function resolveResponsePosition(
   }
   if (confirmation.state === "stale-target" && verifiedFix === undefined && settledFixTarget === undefined) {
     const lineage = await dependencies.readCandidateLineage(
-      source.responseBinding?.candidate.target ?? source.target,
+      source.target,
     );
     const currentness = lineage === null
       ? null
@@ -2188,66 +2140,6 @@ async function resolveResponsePosition(
   return { kind: "resolved", recordedFix, changedTarget, deliveryMemberFixTarget, unchangedCandidateLineage };
 }
 
-async function resolveCandidateMemberAuthoring(
-  source: ResolvedResponseSource,
-  lineage: CandidateLineageBinding | null,
-  plan: ReturnType<typeof projectApprovedResponse>,
-  dependencies: RespondCommandDependencies,
-): Promise<
-  | { kind: "ready"; authoring: CandidateBoundMemberFixAuthoring | null }
-  | { kind: "refused"; envelope: z.infer<typeof RespondEnvelopeSchema> }
-> {
-  const requiresCandidateMemberAuthoring = plan.state === "ready-to-fix"
-    && source.responseBinding !== undefined;
-  let candidateMemberAuthoring: CandidateBoundMemberFixAuthoring | null = null;
-  if (requiresCandidateMemberAuthoring && lineage === null) {
-    throw new RespondCommandError(
-      "corrupt-state",
-      "Candidate-bound delivery-member fix authoring requires the active design-unit checkout.",
-    );
-  }
-  if (requiresCandidateMemberAuthoring && lineage !== null) {
-    const binding = source.responseBinding?.candidate;
-    if (binding === undefined
-      || binding.workUnit !== lineage.workUnit
-      || binding.candidateId !== lineage.record.attestation.candidateId
-      || binding.target.headSha !== lineage.reviewed.recognizedTarget.revision) {
-      throw new RespondCommandError(
-        "corrupt-state",
-        "Candidate-bound delivery-member fix authoring does not match its managed Candidate lineage.",
-      );
-    }
-    const currentness = projectEffectiveCandidateCurrentness(lineage.effective);
-    if (!("status" in currentness) || currentness.status !== "current") {
-      return { kind: "refused" as const, envelope: staleTargetEnvelope(source.operationId, binding.target, lineage.candidateFixTarget) };
-    }
-    if (currentness.recognizedRevision !== lineage.candidateFixTarget.headSha) {
-      throw new RespondCommandError(
-        "corrupt-state",
-        "Candidate-bound delivery-member fix authoring resolved inconsistent current Candidate heads.",
-      );
-    }
-    if (lineage.unstagedReviewablePaths.length > 0) {
-      throw new RespondCommandError(
-        "invalid-input",
-        "Candidate-bound delivery-member fix authoring requires no unstaged reviewable paths; found: "
-          + lineage.unstagedReviewablePaths.join(", "),
-      );
-    }
-    candidateMemberAuthoring = await dependencies.resolveCandidateFixAuthoring({
-      workUnit: lineage.workUnit,
-      expectedHead: currentness.recognizedRevision,
-    });
-  }
-  if (requiresCandidateMemberAuthoring && candidateMemberAuthoring === null) {
-    throw new RespondCommandError(
-      "corrupt-state",
-      "Candidate-bound delivery-member fix authoring requires the active design-unit checkout.",
-    );
-  }
-  return { kind: "ready", authoring: candidateMemberAuthoring };
-}
-
 async function appendAndResolveApprovedPolicy(
   record: ApprovedDispositionRecord,
   policyRequestToResolve: ReviewPolicyCommandRequest,
@@ -2263,7 +2155,9 @@ async function appendAndResolveApprovedPolicy(
       approvedDispositionLineage: record.approvedDispositionLineage.map((node) => {
         if (node.approvedDisposition.dispositionSet.dispositionSetId
           !== record.currentDispositionSetId) return node;
-        const settled = { ...node, responsePolicyRequest: recordedPolicyRequest };
+        const settled = { ...node, responsePolicyRequest: {
+          ...recordedPolicyRequest, frontlineActive: node.responsePolicyRequest.frontlineActive,
+        } };
         delete settled.policyProjectionPending;
         return settled;
       }),
@@ -2273,8 +2167,13 @@ async function appendAndResolveApprovedPolicy(
   return { appended, policy };
 }
 
+function canonicalReplayPolicyRequest({ frontlineActive, ...request }: ReviewPolicyCommandRequest): string {
+  void frontlineActive;
+  return canonicalize(request);
+}
+
 async function settleNewApprovedResponse(
-  request: z.infer<typeof RespondApprovedRequestSchema>,
+  request: z.infer<typeof StandardRespondApprovedRequestSchema>,
   source: ResolvedResponseSource,
   dispositions: ApprovedDispositionSet,
   dispositionReportText: string,
@@ -2288,27 +2187,12 @@ async function settleNewApprovedResponse(
   if (plan.state !== "ready-to-fix" && plan.state !== "ready-to-close") {
     throw new RespondCommandError("corrupt-state", `approved response produced unsupported state '${plan.state}'`);
   }
-  const frontlineFollowUp = source.frontlineOutcome === undefined
-    ? undefined
-    : projectFrontlineFollowUpAdvice({
-        outcome: source.frontlineOutcome,
-        dispositionState: dispositions,
-      });
-  const deliveryMember = source.responseBinding?.deliveryMember
-    ?? source.hostedAttempt?.vehicle
-    ?? source.deliveryAdmission?.vehicle
-    ?? null;
-  const lineage = source.responseBinding === undefined && deliveryMember !== null
-    ? null
-    : unchangedCandidateLineage ?? await dependencies.readCandidateLineage(
-        source.responseBinding?.candidate.target ?? source.target,
-      );
+  const deliveryMember = source.hostedAttempt?.vehicle ?? source.deliveryAdmission?.vehicle ?? null;
+  const lineage = deliveryMember !== null ? null
+    : unchangedCandidateLineage ?? await dependencies.readCandidateLineage(source.target);
   const errand = lineage === null && deliveryMember === null
     ? source.errand ?? await dependencies.resolveActiveErrand()
     : null;
-  const authoringResolution = await resolveCandidateMemberAuthoring(source, lineage, plan, dependencies);
-  if (authoringResolution.kind === "refused") return authoringResolution.envelope;
-  const candidateMemberAuthoring = authoringResolution.authoring;
   const existing = await dependencies.dispositionStore.readDispositionRecord(source.operationId);
   const expectedConditionalAuthorizationId = conditionalAuthorization === undefined
     ? undefined
@@ -2347,7 +2231,7 @@ async function settleNewApprovedResponse(
     if (existing !== null) {
       const current = currentApprovedDispositionNode(existing);
       if (current.policyProjectionPending !== true
-        && canonicalize(current.responsePolicyRequest) !== canonicalize(responsePolicyRequest)) {
+        && canonicalReplayPolicyRequest(current.responsePolicyRequest) !== canonicalReplayPolicyRequest(responsePolicyRequest)) {
         throw new RespondCommandError(
           "invalid-input",
           "approved response already resolved a different policy request; replay its exact policy request",
@@ -2406,7 +2290,7 @@ async function settleNewApprovedResponse(
         });
       }
       if (existingCurrent.policyProjectionPending !== true
-        && canonicalize(existingCurrent.responsePolicyRequest) !== canonicalize(responsePolicyRequest)) {
+        && canonicalReplayPolicyRequest(existingCurrent.responsePolicyRequest) !== canonicalReplayPolicyRequest(responsePolicyRequest)) {
         throw new RespondCommandError(
           "invalid-input",
           "approved successor already resolved a different policy request; replay its exact policy request",
@@ -2559,7 +2443,7 @@ async function settleNewApprovedResponse(
       };
   if (source.hostedAttempt === undefined && plan.state === "ready-to-close") {
     await dependencies.settleLaneFindings({
-      lane: source.frontlineOutcome === undefined ? "standard" : "frontline",
+      lane: "standard",
       repositoryId: source.repositoryId,
       headSha: source.target.headSha,
       ...(source.laneLineage === undefined ? {} : { lineage: source.laneLineage }),
@@ -2655,9 +2539,7 @@ async function settleNewApprovedResponse(
         : {
             reentryCommand: "respond-verified-fix",
           }),
-      ...(frontlineFollowUp === undefined ? {} : { frontlineFollowUp }),
       ...(hostedSettlementPlan === undefined ? {} : { hostedSettlementPlan }),
-      ...(candidateMemberAuthoring === null ? {} : { authoring: candidateMemberAuthoring }),
     },
   });
 }

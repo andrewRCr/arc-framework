@@ -144,7 +144,7 @@ describe("prepublication workflow boundary", () => {
       const method = await readFile(resolve(root, "system/methods/code-review.md"), "utf8");
       for (const [workflow, carrierAction] of [
         [delivery, "`review-hosted-request` enters"],
-        [preparation, "arc review frontline run -"],
+        [preparation, "arc review local prepare -"],
         [integration, "`review-hosted-request` enters"],
       ] as const) {
         const scopeGuard = workflow.indexOf("[code-chunk-gate]");

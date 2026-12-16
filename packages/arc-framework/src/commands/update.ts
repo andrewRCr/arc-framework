@@ -139,7 +139,7 @@ function ensureChangesetAdvisoryThresholds(yamlContent: string): string {
   }
 
   const insertAfter = lines.findIndex(
-    (line) => parseConfigLine(line)?.key === "review.frontline_sources",
+    (line) => parseConfigLine(line)?.key === "review.standard_sources",
   );
   const additions = keys.has(linesKey) || keys.has(filesKey)
     ? [

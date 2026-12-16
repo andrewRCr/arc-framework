@@ -82,8 +82,13 @@ export type DerivedPrimaryAvailability =
   | { readonly kind: "unsafe"; readonly checkoutPath: string | null; readonly reasons: readonly string[] };
 
 /** Build-order migration frame selected beside the retiring record-backed state. */
-export interface DerivedLocusFrame extends z.infer<typeof DerivedLocusFrameSchema> {
-  readonly roster: z.infer<typeof DerivedLocusFrameSchema>["roster"];
+type DerivedLocusFrameResult = z.infer<typeof DerivedLocusFrameSchema>;
+export interface DerivedLocusFrame extends Omit<z.infer<typeof DerivedLocusFrameSchema>, "roster" | "entering" | "active"> {
+  readonly roster: readonly DerivedCheckoutRow[];
+  readonly entering: DerivedEnteringCheckout;
+  readonly active: (Omit<NonNullable<DerivedLocusFrameResult["active"]>, "context"> & {
+    context: NonNullable<DerivedCheckoutRow["context"]>;
+  }) | null;
 }
 
 /** Select the canonical entering checkout from one worktree-derived evidence snapshot. */

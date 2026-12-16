@@ -1,5 +1,5 @@
 /** Shared repository reads and results for pre-publication composition. */
-import type { FrontlineResolveRequest } from "./frontline-command-schema.js";
+import type { ReviewIntegrationBoundary } from "../../../lib/store/kinds/review/integration-boundary/schema.js";
 import type { PreparedNativeReviewTerminus } from "../runtime/native-terminus-write.js";
 import type { PerformedResponseProofInput } from "./performed-response-proof.js";
 import type { CanonicalDigest } from "../../../lib/kernel/canonical/canonical-json.js";
@@ -17,22 +17,22 @@ import type { PreBindingDeliveryReviewTargets } from "./pre-publication-delivery
 import type { PrePublicationReviewRequest } from "./pre-publication-procedure.js";
 import type { ReviewLaneJudgment } from "./review-policy-driver.js";
 import type { NativeOwnerAcceptedReviewTerminus } from "./review-terminus.js";
-import type { PublishedIntegrationBoundaryLocus, StandardReviewReservationTarget } from "./integration-boundary-locus.js";
+import type { StandardReviewReservationTarget } from "./integration-boundary-locus.js";
 import type { LaneResponsePerformance } from "../core/operation-state-schema.js";
 import type { ReviewResult } from "../core/review-result.js";
 import type { IncrementalPredecessorApplicability } from "./incremental-coverage-basis.js";
 
 /** The author self-review states the procedure distinguishes. */
 export type PrePublicationSelfReviewState = PrePublicationReviewRequest["selfReview"];
-/** The two lanes a pre-publication request composes. */
-export type ReviewLane = PrePublicationReviewRequest["frontline"]["lane"];
+/** The lane a pre-publication request composes. */
+export type ReviewLane = PrePublicationReviewRequest["standard"]["lane"];
 /**
- * The target both lanes route against — repository, pull request, and head.
+ * The target standard policy routes against — repository, pull request, and head.
  *
  * Lane routing needs no more than this. It is not the exact-target identity the review operations
  * themselves bind to; that is {@link ImmutableTargetRead}, composed separately below.
  */
-export type ReviewPolicyTarget = PrePublicationReviewRequest["frontline"]["target"];
+export type ReviewPolicyTarget = PrePublicationReviewRequest["standard"]["target"];
 
 export type CandidateRead =
   | { status: "missing" }
@@ -120,7 +120,7 @@ export interface PrePublicationCompositionDependencies {
   }): Promise<PreparedNativeReviewTerminus>;
   resolveNativeTerminus?(input: {
     decisionKey?: CanonicalDigest;
-    carriedBoundary?: PublishedIntegrationBoundaryLocus;
+    carriedBoundary?: ReviewIntegrationBoundary;
     subject: { lineage: LaneSubjectLineage; headSha: string; subjectDigest: CanonicalDigest | null };
   }): Promise<NativeOwnerAcceptedReviewTerminus | undefined>;
   resolveExtraPassJudgment?(input: PrePublicationGrantContext): Promise<ReviewLaneJudgment | undefined>;
@@ -134,11 +134,6 @@ export interface PrePublicationCompositionDependencies {
   ): Promise<LaneProgressProjection>;
   /** Bind a pending native continuation to the selected project and exact work-item generation. */
   pendingOperationReference?(attempt: LanePolicyAttempt): Promise<string | undefined>;
-  readSingletonFrontlinePhaseClosed?(
-    candidateId: CanonicalDigest,
-    ancestors: readonly CandidateSupersessionAncestor[],
-    headSha?: string,
-  ): Promise<boolean>;
   readLanePolicy(lane: ReviewLane): Promise<LanePolicyConfig>;
   resultReader: ReviewResultReader;
   dispositionStore: ApprovedDispositionRecordReader;
@@ -176,8 +171,6 @@ export interface PrePublicationCompositionInput {
    * dropping a malformed ceiling override silently re-blocks a pass the operator already approved.
    */
   lanes?: unknown;
-  /** Exact frontline head to which a caller-carried one-pass ceiling approval remains bound. */
-  frontlineCeilingHeadSha?: string;
   /** Saved target that must remain among the examined members before call grants bind. */
   scopeJudgmentTarget?: ReviewTarget;
   /** Internal handler checks; never serialized into call-input continuations. */
@@ -201,7 +194,7 @@ export type PrePublicationComposition =
   | {
     status: "refused";
     reason: string;
-    /** Explicit native inputs failed read-only comparison before either lane recorded grants. */
+    /** Explicit native inputs failed read-only comparison before the standard lane recorded grants. */
     savedJudgmentMismatch?: true;
     savedScopeMismatch?: true;
     code?: Extract<ReviewPrePublicationRefusalCode,
@@ -218,20 +211,15 @@ export type PrePublicationComposition =
       selectedScope: ReviewScopeMode;
       target: ReviewTarget;
     };
-    /** The carried Owner terminus a native scope refusal records before its call-input continuation. */
-    terminusDecision?: PreparedNativeReviewTerminus;
-    /** A delivery plan refused before selecting its member, so its continuation keeps grants no subject yet binds. */
-    retainsGrants?: true;
     /** The delivery member targets this call's selection examined, in plan order, through the refusing one. */
     examinedTargets?: readonly ReviewTarget[];
     pendingReview?: {
       lane: ReviewLane;
       operationId: string;
       sourceId: string;
-      kind: "local" | "hosted" | "frontline";
+      kind: "local" | "hosted";
       request: { schemaVersion: 1; operationId: string; operationRef?: string }
         | { schemaVersion: 1; handle: NonNullable<NonNullable<LanePolicyAttempt["hosted"]>["handle"]>; operationRef?: string }
-        | FrontlineResolveRequest
         | null;
     };
   };

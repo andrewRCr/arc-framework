@@ -4,6 +4,9 @@ import {
   CandidateSupersessionResolutionError,
   type CandidateSupersessionAncestor,
 } from "../../lib/work-unit/candidate-attestation.js";
+import { FrontlineReviewWorkError } from "../../lib/store/kinds/review/stored-frontline.js";
+import type { CanonicalDigest } from "../../lib/kernel/index.js";
+import { reviewOutcomeKey } from "../../lib/store/kinds/review/outcome/key.js";
 import type { LaneProgressState } from "./core/operation-state-schema.js";
 import type { ReviewOperationStateStore } from "./core/ports.js";
 import { countCompleteLogicalPasses, readLaneProgressOwner } from "./lane-progress.js";
@@ -29,6 +32,26 @@ function frontlinePerformedDispositionIds(owner: LaneProgressState | null): Read
   ].map((performance) => performance.dispositionSetId)) ?? []);
 }
 
+type SupersessionStore = Pick<ReviewOperationStateStore, "readOperation" | "stateOffBranch" | "nativeFacts">;
+
+async function readHistoricalFrontlineDispositions(store: SupersessionStore, input: {
+  repositoryId: string; headSha: string; candidateId: CanonicalDigest;
+}): Promise<ReadonlySet<string>> {
+  if (store.nativeFacts === undefined) {
+    return frontlinePerformedDispositionIds(await readLaneProgressOwner(store, {
+      ...input, lane: "frontline", lineage: { kind: "candidate", candidateId: input.candidateId },
+    }));
+  }
+  const { outcomes, evidence } = await store.nativeFacts.responses.list();
+  const producers = new Set(outcomes.map(record => record.value)
+    .filter(outcome => outcome.lane === "frontline" && outcome.target.repositoryId === input.repositoryId
+      && outcome.lineage.kind === "candidate" && outcome.lineage.candidateId === input.candidateId)
+    .map(reviewOutcomeKey));
+  return new Set(evidence.map(record => record.value)
+    .filter(value => value.performance !== undefined && producers.has(value.result.outcomeKey))
+    .map(value => value.dispositionSet.dispositionSetId));
+}
+
 function inheritedCandidateOwner(owner: LaneProgressState | null, stateOffBranch: boolean): LaneProgressState | null {
   if (owner === null || !stateOffBranch) return owner;
   const attempts = owner.attempts.filter(attempt => attempt.outcome !== "partial"
@@ -47,7 +70,7 @@ function predecessorReviewRecovery(ancestor: CandidateSupersessionAncestor, lane
 
 /** Count consumed passes on validated older Candidate owners without importing their attempts. */
 export async function readCandidateInheritedLaneProgress(
-  store: Pick<ReviewOperationStateStore, "readOperation" | "stateOffBranch">,
+  store: SupersessionStore,
   input: {
     lane: LaneProgressState["lane"];
     repositoryId: string;
@@ -81,13 +104,12 @@ export async function readCandidateInheritedLaneProgress(
       continue;
     }
     if (input.lane === "standard" && ancestor.reviewResponseCount > 0) {
-      const frontlineOwner = await readLaneProgressOwner(store, {
-        lane: "frontline", repositoryId: input.repositoryId, headSha: input.headSha,
-        lineage: { kind: "candidate", candidateId: ancestor.candidateId },
+      const frontlineDispositionIds = await readHistoricalFrontlineDispositions(store, {
+        ...input, candidateId: ancestor.candidateId,
       });
-      const frontlineDispositionIds = frontlinePerformedDispositionIds(frontlineOwner);
       if (ancestor.reviewDispositionIds !== undefined
-        && ancestor.reviewDispositionIds.every((id) => frontlineDispositionIds.has(id))) continue;
+        && ancestor.reviewDispositionIds.length > 0
+        && ancestor.reviewDispositionIds.every((id) => frontlineDispositionIds.has(id))) throw new FrontlineReviewWorkError("unit");
       throw new CandidateSupersessionResolutionError(
         `The superseded Candidate ${ancestor.candidateId} has review responses that are not accounted for by its frontline owner, but its standard lane owner is missing. Restore the shared review operation and retry pre-publication review.`,
       );

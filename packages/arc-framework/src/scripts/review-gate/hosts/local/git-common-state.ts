@@ -45,7 +45,7 @@ export async function withRepositoryLocalReviewLock<T>(
   return withAdvisoryLock(join(root, ".sweep.lock"), action);
 }
 
-/** Serialize one provider-effectful frontline operation across repository-local callers. */
+/** Serialize a review operation across repository-local callers. */
 export async function withRepositoryReviewOperationLock<T>(
   exec: GitExec,
   cwd: string,

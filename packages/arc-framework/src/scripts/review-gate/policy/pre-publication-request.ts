@@ -21,26 +21,24 @@ import { bindReviewSourceReference } from "../core/review-source-reference.js";
 import type { LaneSubjectLineage } from "../core/lane-admission.js";
 import { laneSubjectOwnerMatches } from "../core/lane-admission.js";
 
-import type { PreBindingDeliveryReviewTarget } from "./pre-publication-delivery-targets.js";
+import type { PreBindingDeliveryReviewTarget, PreBindingDeliveryReviewTargets } from "./pre-publication-delivery-targets.js";
 import {
   PrePublicationReviewRequestSchema,
   type PrePublicationReviewRequest,
 } from "./pre-publication-procedure.js";
 import {
   projectReviewPolicyAttempt,
-  resolveReviewPolicy,
   ReviewLaneJudgmentSchema,
   type ReviewPolicyBoundRequest,
-  type ReviewPolicyRequest,
   type ReviewLaneJudgment,
 } from "./review-policy-driver.js";
 import {
   bindReviewPolicyContinuationEvidence,
-  bindReviewPolicyEvidence,
   readIncrementalPredecessorResponseEvidence,
   ReviewProducerPolicyMismatchError,
   ReviewProducerScopeMismatchError,
 } from "./review-policy-evidence.js";
+import type { LanePolicyConfig } from "./lane-policy-config.js";
 import type { ResolvedOwnerAcceptedReviewTerminus } from "./review-terminus.js";
 import { projectStandardReviewObligation } from "./standard-review-projection.js";
 import { resolveReviewRouting } from "./routing.js";
@@ -49,8 +47,8 @@ import type { StandardReviewReservationV1 } from "./integration-boundary-locus.j
 import type { ReviewResult } from "../core/review-result.js";
 
 import type {
-  ReviewLane, ReviewPolicyTarget, PrePublicationCompositionDependencies,
-  PrePublicationCompositionInput, PrePublicationComposition,
+  ReviewPolicyTarget, PrePublicationCompositionDependencies,
+  PrePublicationCompositionInput, PrePublicationComposition, CandidateRead, ImmutableTargetRead, ReservationTargetRead,
 } from "./pre-publication-contract.js";
 export type {
   PrePublicationSelfReviewState, ReviewLane, ReviewPolicyTarget, CandidateRead, AssuranceRead, TargetRead,
@@ -60,37 +58,7 @@ export type {
 
 /** Per-lane scope, invocation, ceiling, and Owner-terminus judgment, keyed by lane. */
 export const PrePublicationLaneJudgmentsSchema = z.strictObject({
-  frontline: ReviewLaneJudgmentSchema.optional(),
   standard: ReviewLaneJudgmentSchema.optional(),
-}).superRefine((judgments, context) => {
-  if (judgments.standard?.invocation?.mode === "skip") {
-    context.addIssue({
-      code: "custom",
-      message: "frontline invocation override cannot be applied to the standard lane",
-      path: ["standard", "invocation"],
-    });
-  }
-  if (judgments.frontline?.invocation?.mode === "force") {
-    context.addIssue({
-      code: "custom",
-      message: "standard source invocation cannot be applied to the frontline lane",
-      path: ["frontline", "invocation"],
-    });
-  }
-  if (judgments.frontline?.terminus !== undefined) {
-    context.addIssue({
-      code: "custom",
-      message: "owner-accepted terminus can be applied only to the standard lane",
-      path: ["frontline", "terminus"],
-    });
-  }
-  if (judgments.frontline?.additionalPassAuthorization !== undefined) {
-    context.addIssue({
-      code: "custom",
-      message: "additional review after convergence can be applied only to the standard lane",
-      path: ["frontline", "additionalPassAuthorization"],
-    });
-  }
 }).readonly();
 export type PrePublicationLaneJudgments = z.infer<typeof PrePublicationLaneJudgmentsSchema>;
 
@@ -110,15 +78,6 @@ export function consumeOwnerAcceptedTerminus(input: unknown): unknown {
   const standard = { ...parsed.data.standard };
   delete standard.terminus;
   return { ...parsed.data, standard };
-}
-
-/** Remove a one-pass frontline ceiling approval before another exact member is selected. */
-export function consumeFrontlineCeilingOverride(input: unknown): unknown {
-  const parsed = PrePublicationLaneJudgmentsSchema.safeParse(input ?? {});
-  if (!parsed.success || parsed.data.frontline?.ceilingOverride === undefined) return input;
-  const frontline = { ...parsed.data.frontline };
-  delete frontline.ceilingOverride;
-  return { ...parsed.data, frontline };
 }
 
 /** Keep post-publication source routing on the ordered reservation rather than live config order. */
@@ -177,8 +136,8 @@ const UNESTABLISHED_CHANGE_SET_FACTS = {
  * one that never ran. The gap is surfaced rather than resolved, because resolving it needs progress
  * this system does not keep.
  */
-function unrecordedLaneAdvisory(lane: ReviewLane): string {
-  return `The ${lane} lane has no durable progress at this head and is composed as no attempts; `
+function unrecordedLaneAdvisory(): string {
+  return "The standard lane has no durable progress at this head and is composed as no attempts; "
     + "a source that persists nothing at attempt end is indistinguishable from one that never ran.";
 }
 
@@ -186,7 +145,7 @@ function unrecordedLaneAdvisory(lane: ReviewLane): string {
  * An absent exact target is reported rather than refused, so what it costs has to be said.
  *
  * The lane routing below is unaffected; what becomes unreachable is every exact-target operation the
- * envelope routes to — chunking resolution and a frontline run alike.
+ * envelope routes to.
  */
 function unavailableTargetAdvisory(reason: string): string {
   return `No exact review target could be composed from this checkout (${reason}); the exact-target `
@@ -229,7 +188,7 @@ function evidenceCompositionRefusal(error: unknown): PrePublicationComposition {
       code: "scope-judgment-required",
       reason: error.message,
       scopeMismatch: {
-        lane: error.lane,
+        lane: "standard",
         observedScope: error.observedScope,
         selectedScope: error.selectedScope,
         target: error.target,
@@ -240,7 +199,6 @@ function evidenceCompositionRefusal(error: unknown): PrePublicationComposition {
 }
 
 async function applicableHistoricalAttempt(input: {
-  lane: ReviewLane;
   progress: LaneProgressProjection;
   sameHeadCandidate?: LanePolicyAttempt & { headSha: string };
   exactTarget: ReviewTarget | null;
@@ -252,7 +210,7 @@ async function applicableHistoricalAttempt(input: {
   const { progress, exactTarget, lineage } = input;
   const historical = progress.status === "recorded"
     ? input.sameHeadCandidate ?? progress.historicalAttempt : undefined;
-  if (input.lane !== "standard" || progress.status !== "recorded"
+  if (progress.status !== "recorded"
     || progress.attempts.length > 0 || historical === undefined
     || exactTarget === null || lineage === undefined) return undefined;
   const prior = await input.dependencies.resultReader.readResult(historical.attemptId);
@@ -340,7 +298,6 @@ export function currentDispositionSettled(
 /** Preserve a bound response route until the approved disposition and exact lane settlement both finish. */
 export function projectPendingResponseSource(
   result: (Pick<Extract<ReviewResult, { kind: "attested-local" }>, "kind" | "producerId" | "receiptRef">
-    | Pick<Extract<ReviewResult, { kind: "frontline" }>, "kind" | "producerId" | "outcomeRef">
     | Pick<Extract<ReviewResult, { kind: "hosted" }>, "kind" | "producerId" | "laneOperationId">) & Partial<Pick<ReviewResult, "repositoryId" | "workItem">>,
   responseStatus: "performed" | "incomplete",
   terminalSettled: boolean,
@@ -352,11 +309,6 @@ export function projectPendingResponseSource(
   if (result.kind === "attested-local") {
     return { kind: "attested-local", receiptRef: bindReviewSourceReference({ ...owner,
       kind: "attested-local", operationId: result.producerId, durableRef: result.receiptRef,
-    }) };
-  }
-  if (result.kind === "frontline") {
-    return { kind: "frontline", outcomeRef: bindReviewSourceReference({ ...owner,
-      kind: "frontline", operationId: result.producerId, durableRef: result.outcomeRef,
     }) };
   }
   return { kind: "hosted", attemptRef: bindReviewSourceReference({ ...owner,
@@ -396,122 +348,132 @@ function standardNextPassProgress(progress: LaneProgressProjection) {
   return { completePasses: progress.completePasses, predecessorOperationId: earlier?.attemptId };
 }
 
-interface LaneCompositionState {
-  advisories: string[];
-  terminalAttempts: Partial<Record<ReviewLane, LanePolicyAttempt>>;
-  pendingSources: Partial<Record<ReviewLane, z.infer<typeof ReviewResponseSettlementSourceSchema> | null>>;
-  judgedPasses: Partial<Record<ReviewLane, number>>;
-}
-
 type DeliveryMemberSelection = {
   exactTarget: ReviewTarget;
   policyTarget: ReviewPolicyTarget;
   lineage: LaneSubjectLineage;
-  frontline: ReviewPolicyRequest;
   vehicle: PreBindingDeliveryReviewTarget["vehicle"];
 };
-type FrontlineFailureContext = [ReviewPolicyTarget, ReviewTarget | null, readonly string[], LaneSubjectLineage?];
-type DeliverySelectionResult = {
-  advisories: string[];
-  laneState: LaneCompositionState;
-  examinedTargets: ReviewTarget[];
-} & ({ kind: "selected"; selected: DeliveryMemberSelection } | { kind: "empty" }
-  | { kind: "failed"; error: unknown; context: FrontlineFailureContext; selecting: boolean });
 
 function savedScopeExamined(saved: ReviewTarget | undefined, targets: readonly (ReviewTarget | null)[]): boolean {
   return saved === undefined || targets.some(target => target !== null && canonicalize(target) === canonicalize(saved));
 }
 
-async function selectDeliveryReviewMember(input: {
-  targets: readonly PreBindingDeliveryReviewTarget[];
-  repository: string;
-  native: boolean;
-  scopeJudgmentTarget?: ReviewTarget;
-  onExamined(target: ReviewTarget): void;
-  beforeSelected(target: ReviewPolicyTarget, exact: ReviewTarget, heads: readonly string[], lineage: LaneSubjectLineage): Promise<void>;
-  judgment: ReviewLaneJudgment | undefined;
-  composeFrontline(target: ReviewPolicyTarget, exact: ReviewTarget, lineage: LaneSubjectLineage,
-    judgment: ReviewLaneJudgment | undefined, state: LaneCompositionState): Promise<ReviewPolicyRequest>;
-}): Promise<DeliverySelectionResult> {
-  const laneState: LaneCompositionState = { advisories: [], terminalAttempts: {}, pendingSources: {}, judgedPasses: {} };
-  const examinedTargets: ReviewTarget[] = [];
-  const result = { advisories: laneState.advisories, laneState, examinedTargets };
-  const selectionJudgment = input.native ? withoutExtraPassGrants(input.judgment) : input.judgment;
+function selectDeliveryReviewMember(
+  targets: readonly PreBindingDeliveryReviewTarget[],
+  repository: string,
+  examinedTargets: ReviewTarget[],
+): DeliveryMemberSelection | null {
   let selected: DeliveryMemberSelection | null = null;
-  // Stored decisions select the member before caller grants bind to that one exact subject.
-  for (const member of input.targets) {
+  for (const member of targets) {
     examinedTargets.push(member.target);
-    input.onExamined(member.target);
-    const policyTarget = { repository: input.repository, pullRequest: null, headSha: member.target.headSha };
+    const policyTarget = { repository, pullRequest: null, headSha: member.target.headSha };
     const lineage: LaneSubjectLineage = { kind: "delivery-member", planId: member.vehicle.planId,
       deliverableId: member.vehicle.deliverableId, workUnitId: member.vehicle.workUnitId };
-    let frontline: ReviewPolicyRequest;
-    try {
-      frontline = await input.composeFrontline(policyTarget, member.target, lineage, selectionJudgment, laneState);
-    } catch (error) {
-      return { ...result, kind: "failed", error,
-        context: [policyTarget, member.target, [member.target.headSha], lineage], selecting: input.native };
-    }
-    selected = { exactTarget: member.target, policyTarget, lineage, frontline, vehicle: member.vehicle };
-    const state = resolveReviewPolicy(frontline).state;
-    if (laneState.pendingSources.frontline !== null || (state !== "skipped" && state !== "pass-complete")) break;
+    selected = { exactTarget: member.target, policyTarget, lineage, vehicle: member.vehicle };
   }
-  if (selected === null) return { ...result, kind: "empty" };
-  if (input.native) {
-    try {
-      await input.beforeSelected(selected.policyTarget, selected.exactTarget, [selected.exactTarget.headSha], selected.lineage);
-      selected.frontline = await input.composeFrontline(selected.policyTarget, selected.exactTarget,
-        selected.lineage, savedScopeExamined(input.scopeJudgmentTarget, examinedTargets)
-          ? input.judgment : withoutExtraPassGrants(input.judgment), { ...laneState, advisories: [] });
-    } catch (error) {
-      return { ...result, kind: "failed", error, context: [selected.policyTarget, selected.exactTarget,
-        [selected.exactTarget.headSha], selected.lineage], selecting: false };
-    }
-  }
-  return { ...result, kind: "selected", selected };
+  return selected;
 }
 
-/**
- * Compose both lane policy requests for one work unit from repository state and author judgment.
- *
- * Per-attempt progress comes from the durable lane record rather than the caller, so source order
- * and pass ceilings stay with the CLI rather than being assembled by whoever invokes the command.
- * The caller's contribution is judgment the repository cannot read — whether self-review ran, what
- * kind of change set this is, and each lane's bounded scope, invocation, approved
- * ceiling override, or explicit Owner terminus. The decisions those facts feed are reduced here
- * rather than by the caller, and the target and lane every per-lane input would otherwise restate
- * are supplied from the resolved composition.
- *
- * @param input - The target work unit and the author judgment described above.
- * @param dependencies - The repository reads bound by the production composition root.
- * @returns The composed request with any composition advisories, or a refusal naming what is missing.
- */
-export async function composePrePublicationReviewRequest(
-  input: PrePublicationCompositionInput,
+interface ComposeStandardReviewInput {
+  workUnit: string;
+  candidate: Extract<CandidateRead, { status: "current" }>;
+  policyTarget: ReviewPolicyTarget;
+  exactTarget: ReviewTarget | null;
+  lineage: LaneSubjectLineage;
+  prepared: Awaited<ReturnType<ReturnType<typeof createPrePublicationLanePreparation>["prepare"]>>;
+  callerJudgment?: ReviewLaneJudgment;
+  ownerTerminusAuthority: Awaited<ReturnType<PrePublicationCompositionDependencies["readOwnerTerminusAuthority"]>> | null;
+  standardReview: ReviewPolicyBoundRequest["standardReview"];
+  policy: LanePolicyConfig;
+  dependencies: PrePublicationCompositionDependencies;
+}
+
+async function composeStandardReview(input: ComposeStandardReviewInput) {
+  const { workUnit, candidate, policyTarget, exactTarget, lineage, prepared, callerJudgment,
+    ownerTerminusAuthority, standardReview, policy, dependencies } = input;
+  const { rawProgress, progress, sameHeadCandidate } = prepared;
+  const lane = "standard";
+  const { completedPasses, currentLineage, judgment, invocation, extraPassAuthority, terminus } =
+    await composePrePublicationLaneJudgment({ candidate, lane, lineage, policyTarget, exactTarget, progress,
+      judgment: callerJudgment, dependencies });
+  const historicalAttempt = await applicableHistoricalAttempt({
+    progress, sameHeadCandidate, exactTarget, lineage, workUnit, policyTarget, dependencies,
+  });
+  const terminal = effectiveTerminalAttempt(progress, historicalAttempt);
+  const policyInput: ReviewPolicyBoundRequest = {
+    schemaVersion: 1,
+    target: policyTarget,
+    lane,
+    frontlineActive: false,
+    standardReview,
+    completedPasses,
+    attempts: policyAttempts(progress, historicalAttempt),
+    ...extraPassAuthority,
+    ...projectPrePublicationTerminus({ judgment, authority: ownerTerminusAuthority, completedPasses, stored: terminus }),
+    ...(judgment?.scopeMode === undefined
+      ? {}
+      : { scopeSelection: { mode: judgment.scopeMode, target: policyTarget } }),
+    ...(invocation === undefined ? {} : { invocation }),
+  };
+  // A fresh findings result exposes its response route before the Owner approves dispositions.
+  const pendingSource = await terminalResponseSource(policyInput, dependencies, terminal);
+  const evidenceDependencies = {
+    ...(dependencies.stateOffBranch === true ? { stateOffBranch: true as const } : {}),
+    allowUnapprovedFindings: pendingSource !== null,
+    terminalResponseSettled: settledTerminalResponse(terminal, pendingSource),
+    sources: policy.sources,
+    maxPasses: policy.maxPasses,
+    ...(historicalAttempt === undefined ? {} : { historicalProducerId: historicalAttempt.attemptId }),
+    resultReader: dependencies.resultReader,
+    dispositionStore: dependencies.dispositionStore,
+    readResponsePerformance: (predecessor: ReviewResult) => dependencies.readResponsePerformance(predecessor),
+    confirmIncrementalApplicability: (predecessor: ReviewResult, current: ReviewResult) =>
+      current.admission.lineage.kind === "delivery-member"
+        && predecessor.repositoryId === current.repositoryId
+        && laneSubjectOwnerMatches(predecessor.admission.lineage, current.admission.lineage)
+        && canonicalize(predecessor.target) === canonicalize(current.target)
+        ? Promise.resolve("applicable" as const)
+        : dependencies.confirmIncrementalApplicability(workUnit, predecessor, current, policyTarget),
+    confirmTarget: () => exactTarget === null
+      ? Promise.reject(new Error("terminal review progress requires a current exact review target"))
+      : Promise.resolve(exactTarget),
+  };
+  const nextPassContext = await deriveReviewNextPassContextFromAttempts({
+    attempts: policyInput.attempts, completedPasses, ...standardNextPassProgress(rawProgress),
+    currentTarget: exactTarget, currentLineage, standardReview,
+    resultReader: dependencies.resultReader, dispositionStore: dependencies.dispositionStore,
+    readResponsePerformance: evidenceDependencies.readResponsePerformance,
+    confirmApplicability: evidenceDependencies.confirmIncrementalApplicability,
+    confirmCurrentApplicability: predecessor => exactTarget === null ? Promise.resolve("unavailable")
+      : dependencies.confirmPriorProducerApplicability(workUnit, predecessor, exactTarget, currentLineage, policyTarget),
+    ...await readCandidateCorrectionContext(dependencies, workUnit, policy.sources),
+  });
+  const native = dependencies.resolveExtraPassJudgment !== undefined;
+  const continuationInput = applyPrePublicationExtraPassJudgment(policyInput, { lane, policyTarget, judgment, native });
+  const bound = await bindReviewPolicyContinuationEvidence(continuationInput, {
+    terminalResponsePerformed: evidenceDependencies.terminalResponseSettled,
+  }, { ...evidenceDependencies, nextPassContext });
+  const standard = applyPrePublicationExtraPassJudgment(bound, { lane, policyTarget, judgment: callerJudgment, native });
+  return { standard, pendingSource };
+}
+
+type PrePublicationTargetRead =
+  | { status: "refused"; reason: string }
+  | {
+    status: "resolved";
+    target: ReviewPolicyTarget;
+    reservationTarget: Extract<ReservationTargetRead, { status: "resolved" }>["target"];
+    deliveryTargets: Exclude<PreBindingDeliveryReviewTargets, { status: "refused" }>;
+    immutable: ImmutableTargetRead;
+    pendingCandidateFix: boolean;
+  };
+
+async function readPrePublicationTargets(
+  workUnit: string,
+  candidate: Extract<CandidateRead, { status: "current" }>,
   dependencies: PrePublicationCompositionDependencies,
-): Promise<PrePublicationComposition> {
-  const candidate = await dependencies.readCandidate(input.workUnit);
-  if (candidate.status === "missing") {
-    return { status: "refused", reason: `No managed Candidate record exists for \`${input.workUnit}\`.` };
-  }
-  if (candidate.status === "blocked") {
-    return {
-      status: "refused",
-      code: "candidate-unexplained-delta",
-      reason: candidate.reason,
-      candidateContinuation: candidate.continuation,
-    };
-  }
-
-  const assurance = await dependencies.readAssurance(input.workUnit);
-  if (assurance.status === "refused") return { status: "refused", reason: assurance.reason };
-  if (input.selfReview === "settled" && !assurance.activity.selfReview) {
-    return {
-      status: "refused",
-      reason: "Self-review cannot be reported settled while the effective method is inactive.",
-    };
-  }
-
+): Promise<PrePublicationTargetRead> {
   const resolvedTarget = await dependencies.resolveTarget(candidate.headSha);
   if (resolvedTarget.status === "refused") return { status: "refused", reason: resolvedTarget.reason };
   const { target } = resolvedTarget;
@@ -527,7 +489,7 @@ export async function composePrePublicationReviewRequest(
   };
   const pendingCandidateFix = candidate.pendingReviewTarget !== undefined;
   const reservationTarget = candidate.pendingReviewTarget === undefined
-    ? await dependencies.readReservationTarget(input.workUnit, singletonReservation)
+    ? await dependencies.readReservationTarget(workUnit, singletonReservation)
     : {
         status: "resolved" as const,
         target: { kind: "pinned-head" as const, ...singletonReservation },
@@ -536,7 +498,7 @@ export async function composePrePublicationReviewRequest(
     return { status: "refused", reason: reservationTarget.reason };
   }
   const deliveryTargets = candidate.pendingReviewTarget === undefined
-    ? await dependencies.readDeliveryReviewTargets(input.workUnit)
+    ? await dependencies.readDeliveryReviewTargets(workUnit)
     : { status: "absent" as const };
   if (deliveryTargets.status === "refused") {
     return {
@@ -544,12 +506,10 @@ export async function composePrePublicationReviewRequest(
       reason: `The pre-publication delivery-member targets could not be composed (${deliveryTargets.reason}).`,
     };
   }
-  const reservationMatchesDelivery = pendingCandidateFix
-    ? true
-    : deliveryTargets.status === "composed"
+  const reservationMatchesDelivery = deliveryTargets.status === "composed"
     ? reservationTarget.target.kind === "delivery"
       && reservationTarget.target.planId === deliveryTargets.planId
-      && reservationTarget.target.workUnitId === input.workUnit
+      && reservationTarget.target.workUnitId === workUnit
     : reservationTarget.target.kind === "pinned-head";
   if (!reservationMatchesDelivery) {
     return {
@@ -576,203 +536,28 @@ export async function composePrePublicationReviewRequest(
     };
   }
 
-  const lanes = PrePublicationLaneJudgmentsSchema.safeParse(input.lanes ?? {});
-  if (!lanes.success) {
-    return {
-      status: "refused",
-      reason: "The supplied per-lane review judgment is not composable: "
-        + lanes.error.issues.map(({ path, message }) => `${path.join(".")}: ${message}`).join("; "),
-    };
+  return { status: "resolved", target, reservationTarget: reservationTarget.target, deliveryTargets, immutable, pendingCandidateFix };
+}
+
+function selectStandardReviewTarget(
+  targets: Extract<PrePublicationTargetRead, { status: "resolved" }>,
+  candidate: Extract<CandidateRead, { status: "current" }>,
+  examinedTargets: ReviewTarget[],
+) {
+  const { deliveryTargets, target, immutable, pendingCandidateFix } = targets;
+  const selected = deliveryTargets.status === "composed"
+    ? selectDeliveryReviewMember(deliveryTargets.targets, target.repository, examinedTargets) : null;
+  if (deliveryTargets.status === "composed" && selected === null) {
+    return { status: "refused" as const, reason: "The canonical delivery plan produced no private review members." };
   }
-
-  const ownerTerminusAuthority = lanes.data.standard?.terminus === undefined
-    ? null
-    : await dependencies.readOwnerTerminusAuthority(input.workUnit);
-  if (ownerTerminusAuthority?.status === "refused") {
-    return { status: "refused", reason: ownerTerminusAuthority.reason };
-  }
-
-  const routing = resolveReviewRouting(
-    routingInput(input.changeSet, assurance.assurance, assurance.activity),
-  );
-  const standardReview = projectStandardReviewObligation(routing.decision);
-
-  const advisories: string[] = [];
-  if (routing.diagnostics.length > 0) advisories.push(rejectedRoutingAdvisory(routing.diagnostics));
-  if (immutable.status === "unavailable") advisories.push(unavailableTargetAdvisory(immutable.reason));
-  const [frontlinePolicy, standardPolicy] = await Promise.all([
-    dependencies.readLanePolicy("frontline"),
-    dependencies.readLanePolicy("standard"),
-  ]);
-  const laneState: LaneCompositionState = { advisories, terminalAttempts: {}, pendingSources: {}, judgedPasses: {} };
-  const { pendingSources, judgedPasses } = laneState;
-  // A delivery call examines several member targets; a scope judgment confirmed for any of them still binds.
-  const examinedTargets: ReviewTarget[] = [];
-  // Every composed or evidence-refused result also carries the routing inputs normalization rejected.
-  const withCompositionContext = (composition: PrePublicationComposition): PrePublicationComposition => ({
-    ...composition,
-    ...(examinedTargets.length === 0 ? {} : { examinedTargets: [...examinedTargets] }),
-    ...(routing.diagnostics.length === 0 ? {} : { routingDiagnostics: routing.diagnostics }),
-  });
-  const preparation = createPrePublicationLanePreparation(input, candidate, dependencies, examinedTargets);
-  const judgeLane = async (
-    lane: ReviewLane,
-    policyTarget: ReviewPolicyTarget,
-    exactTarget: ReviewTarget | null,
-    lineageHeadShas: readonly string[],
-    lineage?: LaneSubjectLineage,
-    callerJudgment = lanes.data[lane],
-    state = laneState,
-  ) => {
-    const { rawProgress, progress, sameHeadCandidate } = await preparation.prepare(
-      lane, policyTarget, exactTarget, lineageHeadShas, lineage);
-    if (progress.status === "unrecorded") state.advisories.push(unrecordedLaneAdvisory(lane));
-    const savedScopeCurrent = savedScopeExamined(input.scopeJudgmentTarget, [...examinedTargets, exactTarget]);
-    const boundFrontlineElsewhere = lane === "frontline" && input.frontlineCeilingHeadSha !== undefined
-      && input.frontlineCeilingHeadSha !== policyTarget.headSha;
-    const admittedJudgment = savedScopeCurrent && !boundFrontlineElsewhere
-      ? callerJudgment : withoutExtraPassGrants(callerJudgment);
-    const judged = await composePrePublicationLaneJudgment({ candidate, lane, lineage, policyTarget, exactTarget, progress,
-      judgment: admittedJudgment, dependencies });
-    state.judgedPasses[lane] = judged.completedPasses;
-    return { ...judged, rawProgress, progress, sameHeadCandidate };
-  };
-  const composeLane = async (...args: Parameters<typeof judgeLane>) => {
-    const [lane, policyTarget, exactTarget, , lineage, , state = laneState] = args;
-    const policy = lane === "frontline" ? frontlinePolicy : standardPolicy;
-    const { completedPasses, currentLineage, judgment, invocation, frontlinePhaseClosed, extraPassAuthority, terminus,
-      rawProgress, progress, sameHeadCandidate } = await judgeLane(...args);
-    const historicalAttempt = await applicableHistoricalAttempt({
-      lane, progress, sameHeadCandidate, exactTarget, lineage,
-      workUnit: input.workUnit, policyTarget, dependencies,
-    });
-    state.terminalAttempts[lane] = effectiveTerminalAttempt(progress, historicalAttempt);
-    const policyInput: ReviewPolicyBoundRequest = {
-      schemaVersion: 1,
-      target: policyTarget,
-      lane,
-      frontlineActive: assurance.activity.frontlineReview
-        && routing.decision.frontlineAction !== "skip",
-      standardReview,
-      completedPasses,
-      attempts: policyAttempts(progress, historicalAttempt),
-      ...extraPassAuthority,
-      ...projectPrePublicationTerminus({ lane, judgment, authority: ownerTerminusAuthority, completedPasses, stored: terminus }),
-      ...(judgment?.scopeMode === undefined
-        ? {}
-        : { scopeSelection: { mode: judgment.scopeMode, target: policyTarget } }),
-      ...(invocation === undefined ? {} : { invocation }),
-    };
-    // A fresh findings result must expose the exact response route before dispositions exist.
-    // Binding still validates the immutable producer; only this known pending route permits its
-    // provisional policy signal while approval and response remain incomplete.
-    const pendingSource = await terminalResponseSource(
-      policyInput, dependencies, state.terminalAttempts[lane],
-    );
-    state.pendingSources[lane] = pendingSource;
-    const evidenceDependencies = {
-      ...(dependencies.stateOffBranch === true ? { stateOffBranch: true as const } : {}),
-      ...(frontlinePhaseClosed === true ? { frontlinePhaseClosed: true } : {}),
-      allowUnapprovedFindings: pendingSource !== null,
-      terminalResponseSettled: settledTerminalResponse(state.terminalAttempts[lane], pendingSource),
-      sources: policy.sources,
-      maxPasses: policy.maxPasses,
-      ...(historicalAttempt === undefined
-        ? {} : { historicalProducerId: historicalAttempt.attemptId }),
-      resultReader: dependencies.resultReader,
-      dispositionStore: dependencies.dispositionStore,
-      readResponsePerformance: (predecessor: ReviewResult) => dependencies.readResponsePerformance(predecessor),
-      confirmIncrementalApplicability: (predecessor: ReviewResult, current: ReviewResult) =>
-        current.admission.lineage.kind === "delivery-member"
-          && predecessor.repositoryId === current.repositoryId
-          && laneSubjectOwnerMatches(predecessor.admission.lineage, current.admission.lineage)
-          && canonicalize(predecessor.target) === canonicalize(current.target)
-          ? Promise.resolve("applicable" as const)
-          : dependencies.confirmIncrementalApplicability(
-            input.workUnit, predecessor, current, policyTarget,
-          ),
-      confirmTarget: () => exactTarget === null
-        ? Promise.reject(new Error("terminal review progress requires a current exact review target"))
-        : Promise.resolve(exactTarget),
-    };
-    if (lane === "frontline") return bindReviewPolicyEvidence(policyInput, evidenceDependencies);
-    const nextPassContext = await deriveReviewNextPassContextFromAttempts({
-      attempts: policyInput.attempts, completedPasses: policyInput.completedPasses, ...standardNextPassProgress(rawProgress),
-      currentTarget: exactTarget, currentLineage, standardReview,
-      resultReader: dependencies.resultReader, dispositionStore: dependencies.dispositionStore,
-      readResponsePerformance: evidenceDependencies.readResponsePerformance,
-      confirmApplicability: evidenceDependencies.confirmIncrementalApplicability,
-      confirmCurrentApplicability: predecessor => exactTarget === null ? Promise.resolve("unavailable")
-        : dependencies.confirmPriorProducerApplicability(input.workUnit, predecessor, exactTarget, currentLineage, policyTarget),
-      ...await readCandidateCorrectionContext(dependencies, input.workUnit, policy.sources),
-    });
-    const continuationInput = applyPrePublicationExtraPassJudgment(policyInput, { lane, policyTarget, judgment,
-      native: dependencies.resolveExtraPassJudgment !== undefined, frontlineCeilingHeadSha: input.frontlineCeilingHeadSha });
-    return bindReviewPolicyContinuationEvidence(continuationInput, {
-      terminalResponsePerformed: evidenceDependencies.terminalResponseSettled,
-    }, { ...evidenceDependencies, nextPassContext });
-  };
-  const withCeilingOverride = <Request extends Awaited<ReturnType<typeof composeLane>>>(
-    lane: ReviewLane,
-    policyTarget: ReviewPolicyTarget,
-    request: Request,
-  ): Request => {
-    return applyPrePublicationExtraPassJudgment(request, { lane, policyTarget, judgment: lanes.data[lane],
-      native: dependencies.resolveExtraPassJudgment !== undefined, frontlineCeilingHeadSha: input.frontlineCeilingHeadSha });
-  };
-  // A frontline scope refusal ends composition before the standard lane is judged, and a native continuation
-  // carries only call inputs, so the refusal first records the standard judgments and terminus this call carried.
-  // While a delivery plan still selects its member, no subject exists yet for the call's grants: the pass count is
-  // judged without them, and the continuation keeps them for the member its re-entry selects.
-  const refuseFrontline = async (
-    error: unknown,
-    [standardTarget, standardExactTarget, standardHeads, standardLineage]:
-      [ReviewPolicyTarget, ReviewTarget | null, readonly string[], LaneSubjectLineage?],
-    selecting = false,
-  ): Promise<PrePublicationComposition> => {
-    const refusal = withCompositionContext(evidenceCompositionRefusal(error));
-    if (refusal.status !== "refused" || refusal.scopeMismatch === undefined
-      || dependencies.resolveExtraPassJudgment === undefined) return refusal;
-    try {
-      if (judgedPasses.standard === undefined) {
-        await judgeLane("standard", standardTarget, standardExactTarget, standardHeads, standardLineage,
-          selecting ? withoutExtraPassGrants(lanes.data.standard) : lanes.data.standard);
-      }
-    } catch (judgmentError) {
-      return withCompositionContext(evidenceCompositionRefusal(judgmentError));
-    }
-    const terminusDecision = await preparePrePublicationTerminusDecision({ candidateId: candidate.candidateId,
-      subjectDigest: candidate.subjectDigest, completedPasses: judgedPasses.standard ?? 0,
-      judgment: lanes.data.standard, authority: ownerTerminusAuthority, dependencies });
-    return { ...refusal, ...(terminusDecision === undefined ? {} : { terminusDecision }),
-      ...(selecting ? { retainsGrants: true as const } : {}) };
-  };
-  let exactTarget: ReviewTarget | null;
-  let policyTarget: ReviewPolicyTarget;
-  let policyLineage: readonly string[];
-  let selectedLineage: LaneSubjectLineage;
-  let frontline: Awaited<ReturnType<typeof composeLane>>;
-  let responseBinding: PrePublicationReviewRequest["responseBinding"] = undefined;
-  if (deliveryTargets.status === "composed") {
-    const selection = await selectDeliveryReviewMember({ targets: deliveryTargets.targets, repository: target.repository,
-      native: dependencies.resolveExtraPassJudgment !== undefined, judgment: lanes.data.frontline,
-      scopeJudgmentTarget: input.scopeJudgmentTarget, beforeSelected: preparation.verify,
-      onExamined: target => { examinedTargets.push(target); },
-      composeFrontline: (memberTarget, exact, lineage, judgment, state) => composeLane("frontline", memberTarget,
-        exact, [exact.headSha], lineage, judgment, state) });
-    advisories.push(...selection.advisories);
-    Object.assign(laneState.terminalAttempts, selection.laneState.terminalAttempts);
-    Object.assign(pendingSources, selection.laneState.pendingSources);
-    Object.assign(judgedPasses, selection.laneState.judgedPasses);
-    if (selection.kind === "failed") return refuseFrontline(selection.error, selection.context, selection.selecting);
-    if (selection.kind === "empty") return { status: "refused",
-      reason: "The canonical delivery plan produced no private review members." };
-    const { selected } = selection;
-    exactTarget = selected.exactTarget;
-    policyTarget = selected.policyTarget;
-    policyLineage = [selected.exactTarget.headSha];
-    selectedLineage = selected.lineage;
-    frontline = withCeilingOverride("frontline", policyTarget, selected.frontline);
+  const exactTarget = selected?.exactTarget ?? (immutable.status === "resolved" ? immutable.target : null);
+  const pendingMemberFix = pendingCandidateFix && exactTarget?.kind === "delivery-member";
+  const policyTarget = selected?.policyTarget ?? (pendingMemberFix
+    ? { repository: target.repository, pullRequest: null, headSha: exactTarget.headSha } : target);
+  const policyLineage = selected !== null || pendingMemberFix ? [policyTarget.headSha] : candidate.lineageHeadShas;
+  const lineage = selected?.lineage ?? { kind: "candidate" as const, candidateId: candidate.candidateId };
+  let responseBinding: PrePublicationReviewRequest["responseBinding"];
+  if (selected !== null) {
     if (immutable.status !== "resolved") {
       throw new Error("private delivery-member review requires a resolved root Candidate target");
     }
@@ -784,72 +569,129 @@ export async function composePrePublicationReviewRequest(
       },
       deliveryMember: selected.vehicle,
     };
-  } else if (pendingCandidateFix
-    && immutable.status === "resolved"
-    && immutable.target.kind === "delivery-member") {
-    exactTarget = immutable.target;
-    policyTarget = {
-      repository: target.repository,
-      pullRequest: null,
-      headSha: immutable.target.headSha,
-    };
-    policyLineage = [immutable.target.headSha];
-    selectedLineage = { kind: "candidate", candidateId: candidate.candidateId };
-    try {
-      await preparation.verify(policyTarget, exactTarget, policyLineage, selectedLineage);
-      frontline = withCeilingOverride(
-        "frontline",
-        policyTarget,
-        await composeLane("frontline", policyTarget, exactTarget, policyLineage, selectedLineage),
-      );
-    } catch (error) {
-      return refuseFrontline(error, [policyTarget, exactTarget, policyLineage, selectedLineage]);
-    }
-  } else {
-    exactTarget = immutable.status === "resolved" ? immutable.target : null;
-    policyTarget = target;
-    policyLineage = candidate.lineageHeadShas;
-    selectedLineage = { kind: "candidate", candidateId: candidate.candidateId };
-    let singletonFrontline: Awaited<ReturnType<typeof composeLane>>;
-    try {
-      await preparation.verify(policyTarget, exactTarget, policyLineage, selectedLineage);
-      singletonFrontline = await composeLane("frontline", policyTarget, exactTarget, policyLineage, selectedLineage);
-    } catch (error) {
-      return refuseFrontline(error, [policyTarget, exactTarget, policyLineage, selectedLineage]);
-    }
-    frontline = withCeilingOverride("frontline", policyTarget, singletonFrontline);
   }
-  let standardRequest: Awaited<ReturnType<typeof composeLane>>;
+  return { status: "selected" as const, exactTarget, policyTarget, policyLineage, lineage, responseBinding };
+}
+
+async function readPrePublicationInputs(
+  input: PrePublicationCompositionInput,
+  dependencies: PrePublicationCompositionDependencies,
+) {
+  const candidate = await dependencies.readCandidate(input.workUnit);
+  if (candidate.status === "missing") {
+    return { status: "refused" as const, reason: `No managed Candidate record exists for \`${input.workUnit}\`.` };
+  }
+  if (candidate.status === "blocked") {
+    return {
+      status: "refused" as const,
+      code: "candidate-unexplained-delta" as const,
+      reason: candidate.reason,
+      candidateContinuation: candidate.continuation,
+    };
+  }
+
+  const assurance = await dependencies.readAssurance(input.workUnit);
+  if (assurance.status === "refused") return { status: "refused" as const, reason: assurance.reason };
+  if (input.selfReview === "settled" && !assurance.activity.selfReview) {
+    return {
+      status: "refused" as const,
+      reason: "Self-review cannot be reported settled while the effective method is inactive.",
+    };
+  }
+
+  const targets = await readPrePublicationTargets(input.workUnit, candidate, dependencies);
+  if (targets.status === "refused") return targets;
+
+  const lanes = PrePublicationLaneJudgmentsSchema.safeParse(input.lanes ?? {});
+  if (!lanes.success) {
+    return {
+      status: "refused" as const,
+      reason: "The supplied per-lane review judgment is not composable: "
+        + lanes.error.issues.map(({ path, message }) => `${path.join(".")}: ${message}`).join("; "),
+    };
+  }
+
+  const ownerTerminusAuthority = lanes.data.standard?.terminus === undefined
+    ? null
+    : await dependencies.readOwnerTerminusAuthority(input.workUnit);
+  if (ownerTerminusAuthority?.status === "refused") {
+    return { status: "refused" as const, reason: ownerTerminusAuthority.reason };
+  }
+
+  return { status: "resolved" as const, candidate, assurance, targets, judgment: lanes.data.standard, ownerTerminusAuthority };
+}
+
+/**
+ * Compose the standard review policy request for one work unit from repository state and author judgment.
+ *
+ * Per-attempt progress comes from the durable lane record rather than the caller, so source order
+ * and pass ceilings stay with the CLI rather than being assembled by whoever invokes the command.
+ * The caller's contribution is judgment the repository cannot read — whether self-review ran, what
+ * kind of change set this is, and the bounded scope, invocation, approved
+ * ceiling override, or explicit Owner terminus. The decisions those facts feed are reduced here
+ * rather than by the caller, and the target and lane every per-lane input would otherwise restate
+ * are supplied from the resolved composition.
+ *
+ * @param input - The target work unit and the author judgment described above.
+ * @param dependencies - The repository reads bound by the production composition root.
+ * @returns The composed request with any composition advisories, or a refusal naming what is missing.
+ */
+export async function composePrePublicationReviewRequest(
+  input: PrePublicationCompositionInput,
+  dependencies: PrePublicationCompositionDependencies,
+): Promise<PrePublicationComposition> {
+  const inputs = await readPrePublicationInputs(input, dependencies);
+  if (inputs.status === "refused") return inputs;
+  const { candidate, assurance, targets, judgment, ownerTerminusAuthority } = inputs;
+  const { reservationTarget, immutable } = targets;
+
+  const routing = resolveReviewRouting(
+    routingInput(input.changeSet, assurance.assurance, assurance.activity),
+  );
+  const standardReview = projectStandardReviewObligation(routing.decision);
+
+  const advisories: string[] = [];
+  if (routing.diagnostics.length > 0) advisories.push(rejectedRoutingAdvisory(routing.diagnostics));
+  if (immutable.status === "unavailable") advisories.push(unavailableTargetAdvisory(immutable.reason));
+  const policy = await dependencies.readLanePolicy("standard");
+  // A delivery call examines several member targets; a scope judgment confirmed for any of them still binds.
+  const examinedTargets: ReviewTarget[] = [];
+  const withCompositionContext = (composition: PrePublicationComposition): PrePublicationComposition => ({
+    ...composition,
+    ...(examinedTargets.length === 0 ? {} : { examinedTargets: [...examinedTargets] }),
+    ...(routing.diagnostics.length === 0 ? {} : { routingDiagnostics: routing.diagnostics }),
+  });
+  const scope = selectStandardReviewTarget(targets, candidate, examinedTargets);
+  if (scope.status === "refused") return scope;
+  const { exactTarget, policyTarget, policyLineage, lineage, responseBinding } = scope;
+  const preparation = createPrePublicationLanePreparation(input, candidate, dependencies, examinedTargets);
+  let standardReviewInput: Awaited<ReturnType<typeof composeStandardReview>>;
   try {
-    standardRequest = await composeLane(
-      "standard",
-      policyTarget,
-      exactTarget,
-      policyLineage,
-      selectedLineage,
-    );
+    await preparation.verify(policyTarget, exactTarget, policyLineage, lineage);
+    const prepared = await preparation.prepare(policyTarget, exactTarget, policyLineage, lineage);
+    if (prepared.progress.status === "unrecorded") advisories.push(unrecordedLaneAdvisory());
+    const callerJudgment = savedScopeExamined(input.scopeJudgmentTarget, [...examinedTargets, exactTarget])
+      ? judgment : withoutExtraPassGrants(judgment);
+    standardReviewInput = await composeStandardReview({
+      workUnit: input.workUnit, candidate, policyTarget, exactTarget, lineage, prepared, callerJudgment,
+      ownerTerminusAuthority, standardReview, policy, dependencies,
+    });
   } catch (error) {
     return withCompositionContext(evidenceCompositionRefusal(error));
   }
-  const standard = withCeilingOverride("standard", policyTarget, standardRequest);
-  const pendingResponse: PrePublicationReviewRequest["pendingResponse"] = {
-    frontline: pendingSources.frontline ?? null,
-    standard: pendingSources.standard ?? null,
-  };
 
   const composed = {
     schemaVersion: 1,
     workUnit: input.workUnit,
     candidateId: candidate.candidateId,
-    reservationTarget: reservationTarget.target,
+    reservationTarget,
     target: exactTarget,
     routingFacts: routing.facts,
     selfReview: input.selfReview === "settled"
       ? "settled"
       : assurance.activity.selfReview ? "pending" : "inactive",
-    frontline,
-    standard,
-    pendingResponse,
+    standard: standardReviewInput.standard,
+    pendingResponse: { standard: standardReviewInput.pendingSource },
     candidate: {
       subjectDigest: candidate.subjectDigest,
       implementationChanged: candidate.implementationChanged,
@@ -871,7 +713,7 @@ export async function composePrePublicationReviewRequest(
   }
   const terminusDecision = await preparePrePublicationTerminusDecision({ candidateId: request.data.candidateId,
     subjectDigest: request.data.candidate.subjectDigest, completedPasses: request.data.standard.completedPasses,
-    judgment: lanes.data.standard, authority: ownerTerminusAuthority, dependencies });
+    judgment: judgment, authority: ownerTerminusAuthority, dependencies });
   return withCompositionContext({
     status: "composed",
     request: request.data,
