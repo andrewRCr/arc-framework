@@ -4933,3 +4933,32 @@
 
 - _Captured during:_ Errand `malformed-entry-isolation`, set aside at its opening (Owner, 3:34 pm CT 12-15).
 
+### `[ ]` **Decide what evidence lets session start offer a forced worktree move**
+- _WU_Target:_ `TBD`
+- _Created:_ `2026-12-16`
+- _Id:_ `bff44cc9`
+
+- _Observation:_ session start offers a pending rename move's actions (`git worktree move -f -f`, then
+  `arc rename … --settle-move <generation>`) only for a checkout cleanup selects, as it did before the
+  `rename-move-settlement` Errand; every other checkout gets only a repair listing once it has left its recorded branch
+  or commit. That Errand's review found the rule both too narrow and too wide, and three replacement rules each drew the
+  next round's findings, so the Errand cut back to it (Owner, 7:40 am CT 2026-12-16). Open: (1) too narrow: a detached
+  checkout whose design unit links a branch is a topology mismatch that cleanup does not select, so session start
+  offers no move for it; (2) too wide: cleanup selects a checkout whose design unit's record is missing (to release it)
+  and one whose marker changed after the roster read, so a forced move is offered without evidence that the marker's
+  design unit owns the checkout; (3) a store conflict on the owner's record that arrives between session start's roster
+  read and the sweep's own reads does not withdraw the offer (the settlement rechecks the marker generation, the forced
+  folder move before it does not); (4) the in-repo backend never consults the derived roster (test-only; its arms go
+  with `cutover-in-repo-removal`).
+
+- _Approach:_ decide which ownership evidence admits an offer (row kind, subject UID, marker generation, diagnostics,
+  a fresh store read), keeping retired rows of completed design units, which own their checkouts; key nothing on a fact
+  the same rename changes. A rule here is session start's authority model, a design question, not a settlement patch.
+
+- _Scope:_ what the project lacks until this lands: session start offers no move for case (1), whose workaround is a
+  plain `arc rename <old> <new>` replay from the moved checkout, which settles it; cases (2) and (3) keep the offers
+  session start made before the Errand. Evidence: the Errand's review records, fix check 3's disposition set
+  `sha256:a4a7028b0ee58c6f405bb3ca3d411d7793805d9dfcec3d738188013a36ac36fb`.
+
+- _Captured during:_ the `rename-move-settlement` Errand, fix check 3's dispositions (Owner, 7:40 am CT 2026-12-16).
+
