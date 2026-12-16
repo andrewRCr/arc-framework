@@ -95,13 +95,13 @@ refuses a clone holding one and passes once it is removed.
 - _Note:_ Holds a proposed answer to check against the code before building on it:
   `notes-review-orchestration-right-sizing.md` § Proposed answers.
 
-    - `[ ]` **1.4.a The four conditions over two observations**
+    - `[x]` **1.4.a The four conditions over two observations**
         - `admitHostedReview` and `completeHostedReview` (`src/lib/git/hosted-review-starting-point.ts`) check
           history completeness, bind both observations to the request's exact head, and credit the request's merge
           base and named head where all four conditions hold. The fourth reuses the comparison with its exempt
           paths; the proposed answer on exempt paths matched the code.
 
-    - `[ ]` **1.4.b The three stops and their remedies**
+    - `[x]` **1.4.b The three stops and their remedies**
         - The same module returns not admitted (no pass, nothing recorded, with retry, base-merge, confirm-base or
           local-read-or-stop remedies), a refused completion that counts its pass, or a completion not observed that
           keeps the request open. Built in 1.4.a's module, so the two land as one commit.
