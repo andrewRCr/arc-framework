@@ -74,16 +74,10 @@ refuses a clone holding one and passes once it is removed.
   `notes-review-orchestration-right-sizing.md` § Proposed answers.
 
     - `[ ]` **1.3.a A concluded local read's pair**
-        - The pair is derived from the facts captured at the read's admission, and is credited only when an eligible
-          code read concludes having been given the input Task 1.2 defines.
-        - Build `test-first` (one behavior at a time):
-            - the head is the head the read was admitted on, and the diff base its merge base with the remote tip the
-              admitting command observed, never the local base branch
-            - the local base branch lagging the remote is decided on the observed tip
-            - a hand-resolved conflict read clean carries on the second look
-            - an accepted fix restoring a path to its first-base value carries on the second look
-            - base moving during a read and deleting a path is read as the deletion afterwards
-            - a criteria read, a bounded reread at a fixed head included, never becomes the code lane's pair
+        - `deriveLocalReadStartingPoint` (`src/lib/git/local-read-starting-point.ts`) credits the admitted head and
+          its merge base with the tip observed at admission, only for a concluded code read given the input the
+          comparison called for. Otherwise it names why: criteria, not concluded, input mismatch, or admission
+          unavailable. `resolveReviewMergeBase` (`review-merge-base.ts`) checks history and endpoints first.
 
     - `[ ]` **1.3.b An accepted stop's pair**
         - Build `test-first` (one behavior at a time):
