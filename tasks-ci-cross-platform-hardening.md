@@ -138,28 +138,20 @@ shard, and its check job reads them against the first list and posts the summary
 - _Goal:_ Every `full-portability.yml` run, and every `ci.yml` run with `run_full_portability_pair` and without
   `portability_timing_only`, ends in a check job that reads its own run, and the workflow contract tests pin it.
 
-- _Note:_ `store-cross-call-sharing` also edits these workflows' timing jobs; whichever lands second merges.
-
-- **Additional Context:** `notes-ci-cross-platform-hardening.md` § Phase 3 audit
-
-    - The workflow contract tests that pin these jobs, `duration-layout-workflow.test.ts` and
-      `review-gate-workflows.test.ts`, pin each change below.
-
     - `[ ]` **3.1.a Carry the record in the shard action**
-        - `.github/actions/full-portability-shard/action.yml`: the test step sets `ARC_PORTABILITY_RECORD` and
-          continues on error; the existing archive carries the record beside the JSON report.
+        - The test step writes `full-portability-record.json` through an absolute `ARC_PORTABILITY_RECORD` and
+          continues on error; the upload's `path` lists the report and the record, so the archive holds both.
 
     - `[ ]` **3.1.b Add the check job to `full-portability.yml`**
-        - On `ubuntu-latest`, needs the shard matrix, runs unless the run was cancelled, holds `actions: read` and
-          `contents: read`, and runs the check on its own run with the job's token passed to `gh`; the two timing jobs
-          keep their result and have no list.
-        - _Note:_ The job reads its own run while the run is still in progress, which assumes the artifacts list and
-          `gh run download` serve an in-progress run's archives; Task 3.5's run exercises it.
+        - `check-full-portability` needs the shard matrix, runs unless cancelled, and runs `portability:check` on
+          `github.run_id` with read-only Actions and contents permissions; its setup mirrors `merge-test-durations`.
 
     - `[ ]` **3.1.c Add the check job to `ci.yml`'s measurement path**
-        - Needs `measure-full-portability` and runs on `!cancelled()` together with that job's input condition, so a
-          failed shard still gets its check and a dispatch that also sets `portability_timing_only` runs none; outside
-          `ci_ok`. The contract test pins both halves: the status function, and a dispatch setting both inputs.
+        - The same job needs `measure-full-portability` under `!cancelled()` and that job's input condition, outside
+          `ci_ok`. `review-gate-workflows.test.ts` pins both jobs, and `duration-layout-workflow.test.ts` the action.
+
+- _Outcome:_ A shard job now fails only when its setup, build or upload fails, and the check job carries the run's
+  test verdict. `store-cross-call-sharing` also edits these workflows' timing jobs; whichever lands second merges.
 
 ### `[ ]` **3.2 Read shard archives by file name in `portability-verdict` — D9**
 
