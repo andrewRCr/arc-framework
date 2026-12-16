@@ -5,9 +5,10 @@
 - **Purpose:** Make `main`'s whole suite run on hosted Windows and macOS without timeouts, by deriving each case's time
   limit per platform from measured hosted durations. The timeouts come mostly from limits sized for Linux and macOS,
   not from contention between concurrent runs (§ Problem / Motivation).
-- **Readiness:** maturing: loop 4's first pass settled by a cut-back at 9:12 am CT 2026-12-16; readiness re-run next.
-  Reshaped after each of three draft-review loops' first passes on 2026-12-15; loop 3's four reopened questions were
-  settled by 7:54 am CT 2026-12-16 (§ Hosted time limits § Open).
+- **Readiness:** formalization-ready (9:20 am CT 2026-12-16), after loop 4's first pass was settled by a cut-back at
+  9:12 am CT; five particulars go to create-spec (§ Hosted time limits § Open). Reshaped after each of three
+  draft-review loops' first passes on 2026-12-15; loop 3's four reopened questions were settled by 7:54 am CT 2026-12-16
+  (§ Hosted time limits § Open).
 
 ---
 
@@ -851,11 +852,12 @@ Owner's planning pass over `2b7f645d`, approved at 7:56 am CT 2026-12-16 and rev
 
 ## Continuity
 
-- **Readiness:** maturing: loop 4's first pass (2026-12-16) drew 25 findings, settled at 9:12 am CT by a cut-back to the
-  12-09 helper rule and `ci-cross-platform-hardening`'s § 9 routing, in-place fixes, and particulars handed to
-  create-spec; readiness re-run next. All three review loops ended at their first pass as `re-entered` (Owner, 1:56 pm,
-  3:04 pm and 4:02 pm CT 2026-12-15); the measurement design was reshaped one question at a time from 3:08 pm to 3:38 pm
-  CT, and four questions were reopened and settled one at a time by 7:54 am CT 2026-12-16 (§ Hosted time limits § Open).
+- **Readiness:** formalization-ready: loop 4's first pass (2026-12-16) drew 25 findings, settled at 9:12 am CT by a
+  cut-back to the 12-09 helper rule and `ci-cross-platform-hardening`'s § 9 routing, in-place fixes, and particulars
+  handed to create-spec; readiness re-run at 9:20 am CT: ready, with five particulars for create-spec to settle at its
+  entry. All three review loops ended at their first pass as `re-entered` (Owner, 1:56 pm, 3:04 pm and 4:02 pm CT
+  2026-12-15); the measurement design was reshaped one question at a time from 3:08 pm to 3:38 pm CT, and four questions
+  were reopened and settled one at a time by 7:54 am CT 2026-12-16 (§ Hosted time limits § Open).
 - **Resolved:** the boundary (§ Boundary decision) and every decision in § Hosted time limits § Decided, with the
   dividing lines agreed with `ci-cross-platform-hardening` (including the nightly's Linux leg, 2:30 pm CT 2026-12-15)
   and `store-cross-call-sharing`.
@@ -863,9 +865,10 @@ Owner's planning pass over `2b7f645d`, approved at 7:56 am CT 2026-12-16 and rev
   reproducing contention with concurrent suites, whose local half `local-gate-admission` holds; the choice among
   serializing suites, contention-aware scheduling and sized limits, settled as derived limits; the audit of non-timeout
   failures, which `ci-cross-platform-hardening` owns. Its rule against loosened assertions stays in § Decided.
-- **Open:** the numbers the build measures (§ Hosted time limits § Open).
-- **Next:** readiness; then create-spec, or a fresh review loop if the Owner chooses one. The split landed on
-  2026-12-09: `local-gate-admission`, `test-selection-by-reach` and `test-cost-budgets` are planned in
+- **Open:** the five particulars loop 4 handed to create-spec and the numbers the build measures (§ Hosted time limits §
+  Open).
+- **Next:** the Class write and the move to create-spec, with no second draft pass (Owner, 9:12 am CT 2026-12-16). The
+  split landed on 2026-12-09: `local-gate-admission`, `test-selection-by-reach` and `test-cost-budgets` are planned in
   `test-suite-health`.
 
 ---
