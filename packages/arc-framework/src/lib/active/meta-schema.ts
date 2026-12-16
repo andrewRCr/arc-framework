@@ -1,4 +1,4 @@
-/** Storage-agnostic semantic contract for work-unit metadata. */
+/** storage-agnostic semantic contract for work-unit metadata */
 
 import { z } from "zod";
 
@@ -12,7 +12,7 @@ import {
   WorkUnitStateSchema,
 } from "../kernel/index.js";
 
-/** Whole verb-owned pause section, independent of lifecycle placement. */
+/** whole verb-owned pause section, independent of lifecycle placement */
 export const MetaPauseSchema = z.strictObject({
   pausedBy: SlugSchema,
   since: z.string().regex(z.regexes.datetime({})),
@@ -24,7 +24,7 @@ export const MetaPauseSchema = z.strictObject({
   resumeNotes: z.string().nullable().default(null),
   open: z.boolean().default(false),
 });
-/** Tolerant scalar evidence from a present Pause section, retaining independent meta fields. */
+/** tolerant scalar evidence from a present Pause section, retaining independent meta fields */
 export const ParsedMetaPauseSchema = MetaPauseSchema.extend({
   pausedBy: z.string(), since: z.string(), reason: z.string(),
   waitsOn: z.discriminatedUnion("kind", [
@@ -32,33 +32,33 @@ export const ParsedMetaPauseSchema = MetaPauseSchema.extend({
     z.strictObject({ kind: z.literal("note"), text: z.string() }),
   ]).nullable().default(null),
 });
-/** Parsed Pause evidence; durable validation owns its scalar vocabulary. */
+/** parsed Pause evidence; durable validation owns its scalar vocabulary */
 export type ParsedMetaPause = z.infer<typeof ParsedMetaPauseSchema>;
 
-/** Semantic pause state written by pause and resume. */
+/** semantic pause state written by pause and resume */
 export type MetaPause = z.infer<typeof MetaPauseSchema>;
 
 const SemanticStringSchema = z.string()
   .min(1)
   .regex(/^(?!—$|\[(?:none|internal|TBD)\]$)[\s\S]+$/);
 
-/** Resolved or deliberately unresolved work-unit weight. */
+/** resolved or deliberately unresolved work-unit weight */
 export const MetaWorkClassSchema = z.union([WorkClassSchema, z.literal("TBD")]);
 
-/** Resolved or deliberately unresolved work-unit priority. */
+/** resolved or deliberately unresolved work-unit priority */
 export const MetaPrioritySchema = z.union([PrioritySchema, z.literal("TBD")]);
 
-/** Semantic origin: a locator, the internal token, or an `[internal] — <prose>` narrative. */
+/** semantic origin: a locator, the internal token, or an `[internal] — <prose>` narrative */
 export const MetaOriginSchema = SemanticStringSchema;
 
-/** Canonical originating Errand generation retained by a promoted work unit. */
+/** canonical originating Errand generation retained by a promoted work unit */
 export const MetaPromotionReceiptSchema = z.string()
   .regex(/^errand-v1\/[a-z0-9]+(?:-[a-z0-9]+)*\/[a-f0-9]{32}$/u);
 
-/** Candidate attestation identity projected into the managed work-unit record. */
+/** Candidate attestation identity projected into the managed work-unit record */
 export const MetaCandidateIdSchema = CanonicalDigestSchema;
 
-/** Exact Markdown-label to semantic-key mapping for managed meta fields. */
+/** exact Markdown-label to semantic-key mapping for managed meta fields */
 export const META_FIELD_KEYS = [
   { name: "State", key: "state" },
   { name: "Owner", key: "owner" },
@@ -95,10 +95,10 @@ const metaProjectionShape = Object.fromEntries(
 ) as MetaProjectionShape;
 
 /**
- * Complete tokenizer output keyed by the current Markdown labels.
+ * complete tokenizer output keyed by the current Markdown labels.
  *
- * Historical and ordinary work-unit metas omit Promotion Receipt entirely.
- * Normalize that optional projection field to null so downstream semantic
+ * historical and ordinary work-unit metas omit Promotion Receipt entirely.
+ * normalize that optional projection field to null so downstream semantic
  * adapters retain a complete record without making old metas unreadable.
  */
 export const MetaProjectionRecordSchema = z.strictObject(metaProjectionShape).extend({
@@ -111,7 +111,7 @@ export const MetaProjectionRecordSchema = z.strictObject(metaProjectionShape).ex
 
 const ParsedStringSchema = SemanticStringSchema.nullable();
 
-/** Tolerant semantic adapter record recovered from a Markdown projection. */
+/** tolerant semantic adapter record recovered from a Markdown projection */
 export const ParsedMetaRecordSchema = z.strictObject({
   state: ParsedStringSchema,
   owner: ParsedStringSchema,
@@ -142,7 +142,7 @@ export const ParsedMetaRecordSchema = z.strictObject({
   releaseNotesEntry: z.array(z.string()).default([]),
 });
 
-/** Complete durable semantic record independent of its Markdown projection. */
+/** complete durable semantic record independent of its Markdown projection */
 export const MetaRecordSchema = z.strictObject({
   state: WorkUnitStateSchema,
   owner: SemanticStringSchema,
