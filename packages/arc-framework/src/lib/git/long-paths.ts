@@ -1,4 +1,4 @@
-/** Keep the checkouts ARC creates, removes or moves readable past Windows' 260-character path limit. */
+/** keep the checkouts ARC creates, removes or moves readable past Windows' 260-character path limit */
 import type { GitExec, GitExecOptions } from "./exec.js";
 import { isGitProcessError, withGitProcessHint } from "./process-error.js";
 
@@ -10,18 +10,18 @@ const TOO_LONG = /filename too long/iu;
 const DISABLED_HINT = "core.longpaths is false for this repository, so Git cannot use a path past Windows' "
   + "260-character limit; set it to true to allow one";
 
-/** The worktree subcommand an argument list runs, with the global options before it. */
+/** the worktree subcommand an argument list runs, with the global options before it */
 export interface WorktreeChange {
   readonly options: readonly string[];
   readonly subcommand: string;
 }
 
-/** What the repository's long-path setting was before a worktree change, or that this change set it. */
+/** what the repository's long-path setting was before a worktree change, or that this change set it */
 export type LongPathsState = "enabled" | "disabled" | "set";
 
 /**
- * Read whether a Git argument list creates, removes or moves a worktree.
- * @returns The change with its leading global options, or undefined for any other command.
+ * read whether a Git argument list creates, removes or moves a worktree
+ * @returns the change with its leading global options, or undefined for any other command
  */
 export function worktreeChange(args: readonly string[]): WorktreeChange | undefined {
   let index = 0;
@@ -34,10 +34,10 @@ export function worktreeChange(args: readonly string[]): WorktreeChange | undefi
 }
 
 /**
- * Set `core.longpaths` in the repository's own config when no config scope sets it, so every Git client in the
- * repository's checkouts reads paths past Windows' limit; a value already set stays.
- * @param leadingOptions - The worktree change's global options, which select the same repository.
- * @param options - The worktree change's own options, whose directory and cancellation the reads share.
+ * set `core.longpaths` in the repository's own config when no config scope sets it, so every Git client in the
+ * repository's checkouts reads paths past Windows' limit; a value already set stays
+ * @param leadingOptions - the worktree change's global options, which select the same repository
+ * @param options - the worktree change's own options, whose directory and cancellation the reads share
  */
 export async function ensureRepositoryLongPaths(
   exec: GitExec, leadingOptions: readonly string[], options: GitExecOptions | undefined,
@@ -56,9 +56,9 @@ export async function ensureRepositoryLongPaths(
 }
 
 /**
- * Name the setting in a worktree change's failure when the repository turned long paths off and Git reported a path
- * past the limit.
- * @returns The failure with that hint, or the failure unchanged.
+ * name the setting in a worktree change's failure when the repository turned long paths off and Git reported a path
+ * past the limit
+ * @returns the failure with that hint, or the failure unchanged
  */
 export function withLongPathsHint(error: unknown, state: LongPathsState): unknown {
   if (state !== "disabled" || !isGitProcessError(error) || !TOO_LONG.test(error.stderr)) return error;

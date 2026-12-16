@@ -73,7 +73,7 @@ export class GitProcessError extends ArcError {
   readonly expectedOutcome?: GitExpectedOutcome;
   /** A canceled process whose descendants could not be confirmed ended, because the platform's process utility failed. */
   readonly descendantsUnconfirmed: boolean;
-  /** What to do about the failure, when the caller knows. */
+  /** what to do about the failure, when the caller knows */
   readonly hint?: string;
 
   /**
@@ -117,11 +117,11 @@ export class GitProcessError extends ArcError {
 }
 
 /**
- * Rebuild a Git process failure with a hint its message carries ahead of Git's own output.
+ * rebuild a Git process failure with a hint its message carries ahead of Git's own output
  *
- * @param error - The failure, whose streams, status and cause stay unchanged.
- * @param hint - What to do about it.
- * @returns The same failure with the hint.
+ * @param error - the failure, whose streams, status and cause stay unchanged
+ * @param hint - what to do about it
+ * @returns the same failure with the hint
  */
 export function withGitProcessHint(error: GitProcessError, hint: string): GitProcessError {
   return new GitProcessError({

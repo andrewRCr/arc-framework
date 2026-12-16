@@ -113,12 +113,12 @@ function withRecordedParents(environment: NodeJS.ProcessEnv | undefined,
 }
 
 /**
- * Construct the captured-output execa adapter without changing the live binding. On Windows, a call that creates,
+ * construct the captured-output execa adapter without changing the live binding. on Windows, a call that creates,
  * removes or moves a worktree first sets `core.longpaths` in the repository's own config when no config scope sets it.
  *
- * @param maxBuffer - Captured-output ceiling; injectable only for focused process-boundary tests.
- * @param environment - Optional snapshot used by this binding without changing process.env.
- * @returns A plain-Promise {@link GitExec} implementation.
+ * @param maxBuffer - captured-output ceiling; injectable only for focused process-boundary tests
+ * @param environment - optional snapshot used by this binding without changing process.env
+ * @returns a plain-Promise {@link GitExec} implementation
  */
 export function createExecaGitExec(maxBuffer = MAX_GIT_OUTPUT_BYTES, environment?: NodeJS.ProcessEnv): GitExec {
   const run = createCapturedGitRun(maxBuffer, environment);
