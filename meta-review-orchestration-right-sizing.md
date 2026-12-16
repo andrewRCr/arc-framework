@@ -19,7 +19,7 @@
 
 - **Next Action:** Start Task 1.1 — The comparison and the local-read histories, once `frontline-lane-removal` lands
 
-- **State at Handoff:** `7c85287ec94bb9f3d53a5d43208d2281d3dfd985`
+- **State at Handoff:** `c93da1e9aa71ac923556d39cca275ae9da7bd920`
 - **Commit at Handoff:** `611b8d61faa0bf431527d1d37a0340de598e00f5`
 
 - **PR URL:** [none]
@@ -38,9 +38,11 @@
 ### Blockers
 
 - Implementation waits for `frontline-lane-removal` to land (the Owner, 2026-12-15, 1:14 pm CT, at this unit's
-  activation: "wait for FLR to land to begin"). At handoff it was Active in its verification phase (Task 8.1). Check
-  `arc status frontline-lane-removal` first, and start Task 1.1 only once it reports shipped. The plan would let
-  Phase 1 start before the removal lands; the Owner chose to wait, so this answers this unit's start only.
+  activation: "wait for FLR to land to begin"). Start Task 1.1 only once its pull request, #1548, is merged into
+  `main` (`gh pr view 1548 --json state,mergedAt`). `arc status frontline-lane-removal` is not that test: it has
+  reported the unit shipped since its archive was written, while #1548 was still an open draft (2026-12-16; inbox
+  entry `b8250f07`). The plan would let Phase 1 start before the removal lands; the Owner chose to wait, so this
+  answers this unit's start only.
 
 ### Additional Context
 
