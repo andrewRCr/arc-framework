@@ -2602,7 +2602,29 @@ Medians at 2,000 units on hosted macOS, in ms:
   slower than all three fresh-copy attempts, while the third attempt matched them at 200 units. Every fresh-copy run
   came before every shared-copy one, and the hosted presence probe covered 200 units only. `49581026776`'s first
   attempt, on fresh copies, also ran three 2,000-unit commands about 1.3 to 1.5 times the bounds' run, so the split
-  leans toward the shared copy at 2,000 units without showing it.
+  leans toward the shared copy at 2,000 units without showing it. § Hosted macOS at 2,000 units then cleared it.
+
+### Hosted macOS at 2,000 units (2026-12-16)
+
+**For 6.6's stop, after the third attempt:** the presence probe below, run at 2,000 units on one hosted macOS runner in
+run `49854798262`, on 6.6's runner image (`20261111.635`). It timed three commands on a fresh copy with no shared copy on
+disk, on a fresh copy with one and its snapshot present, and on the shared copy after a reset, over two rounds with the
+order of the fresh conditions swapped. Medians in ms, rounds 1 and 2:
+
+| Command                               | Fresh, no shared copy | Fresh, shared copy present | Shared copy after reset | Bound |
+| ------------------------------------- | --------------------: | -------------------------: | ----------------------: | ----: |
+| `arc status --session-handoff --json` |          3,907, 3,397 |               3,077, 3,976 |            2,354, 2,965 | 3,006 |
+| `arc status --project --json`         |          3,382, 3,460 |               2,637, 3,392 |            2,704, 2,749 | 3,086 |
+| `arc inbox timing-active-0000`        |              755, 931 |                   561, 696 |                620, 626 |   884 |
+
+- **The shared copy is not the cause at 2,000 units either.** The reset copy, as the timed cases use it, was the fastest
+  condition in four of six blocks and under every bound. Fresh copies with no shared copy, as the cases ran before
+  6.R2, missed the bound in five of six blocks.
+- **A shared copy on disk slowed nothing:** fresh copies with one present ran faster than without in five of six
+  blocks.
+- **This runner was slow:** the command fixture built in 167 s, against 83 to 134 in the six timing attempts. The split
+  between the fresh-copy and shared-copy attempts follows when they ran, not the copy. The misses come from hosted
+  macOS's speed varying more between runs than bounds a third over one run's median allow.
 
 ### Hosted macOS: a fresh copy against the shared one (2026-12-16)
 
