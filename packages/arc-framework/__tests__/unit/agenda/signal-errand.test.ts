@@ -141,19 +141,30 @@ describe("Errand signal entry", () => {
     expect(repaired.steps).not.toEqual(expect.arrayContaining([expect.objectContaining({ surface: "errand-inbox" })]));
   });
 
-  it("offers the readable captures and names each unreadable entry with its repair", async () => {
+  const unreadableInbox = async (): Promise<string> => "## Errand\n\n" + entry("11111111", "Captured concern", "- _Hold:_ `true`")
+    + "\n\n### **Broken**\n- _Created:_ `2026-01-01`\n- _Id:_ `22222222`\n- _Hold:_ `maybe`\n\nProse";
+
+  it("asks for a capture naming each unreadable entry with its repair, and offers the readable captures", async () => {
     const { input } = await createSignalAgendaFixture();
     input.signals = { errand: true };
-    input.entry.readUserInbox = async () => "## Errand\n\n" + entry("11111111", "Captured concern", "- _Hold:_ `true`")
-      + "\n\n### **Broken**\n- _Created:_ `2026-01-01`\n- _Id:_ `22222222`\n- _Hold:_ `maybe`\n\nProse";
+    input.entry.readUserInbox = unreadableInbox;
+    const agenda = await compile(input);
+    const offer = agenda.steps.at(-1);
+    expect(offer).toMatchObject({ type: "offer", ask: "now", text: expect.stringContaining("Entry 22222222 (Errand): Invalid Hold entry value: maybe"),
+      choices: expect.arrayContaining([
+        expect.objectContaining({ kind: "signal", label: "Captured concern (personal:11111111)", value: "personal:11111111" }),
+      ]) });
+    expect(offer).toMatchObject({ text: expect.stringContaining(MALFORMED_ENTRY_REMEDY) });
+  });
+
+  it("notes each unreadable entry with its repair before a seeded launch", async () => {
+    const { input } = await createSignalAgendaFixture();
+    input.signals = { errand: "personal:11111111" };
+    input.entry.readUserInbox = unreadableInbox;
     const agenda = await compile(input);
     expect(agenda.steps).toEqual(expect.arrayContaining([expect.objectContaining({ type: "note", surface: "errand-inbox",
       text: expect.stringContaining("Entry 22222222 (Errand): Invalid Hold entry value: maybe") })]));
-    expect(agenda.steps).toEqual(expect.arrayContaining([expect.objectContaining({ type: "note", surface: "errand-inbox",
-      text: expect.stringContaining(MALFORMED_ENTRY_REMEDY) })]));
-    expect(agenda.steps.at(-1)).toMatchObject({ type: "offer", choices: expect.arrayContaining([
-      expect.objectContaining({ kind: "signal", label: "Captured concern (personal:11111111)", value: "personal:11111111" }),
-    ]) });
+    expect(agenda.steps.at(-1)).toMatchObject({ type: "fragment", args: { mode: "launch", fromInbox: "personal:11111111" } });
   });
 
   it.each(["Hold", "Remind"])("adopts an exact flagged capture with %s", async flag => {

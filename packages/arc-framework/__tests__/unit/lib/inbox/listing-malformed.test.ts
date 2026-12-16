@@ -1,5 +1,5 @@
 /** listing keeps a list's readable entries and names a malformed one, while every capture gate and every write refuses until it is corrected */
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { createInboxHarness, entry } from "../../../helpers/inbox-harness.js";
 import { listInbox } from "../../../../src/lib/inbox/listing.js";
 import { routeEntry } from "../../../../src/lib/inbox/route.js";
@@ -53,6 +53,24 @@ describe("a personal inbox holding one malformed entry", () => {
     const listed = await listInbox({ list: "personal", target: "alpha" }, h.context);
     expect(listed).toMatchObject({ state: "refused", reason: expect.stringContaining("Entry 22222222 (Work Unit): Invalid Hold entry value: maybe") });
     expect(listed).toMatchObject({ reason: expect.stringContaining("Entry 33333333 (Work Unit): Invalid Hold entry value: maybe") });
+  });
+
+  it("names the set-aside entries in a refused capture gate before reading routing receipts", async () => {
+    const unreadableReceipts = (h: ReturnType<typeof createInboxHarness>) => {
+      const list = h.context.store.list.bind(h.context.store);
+      vi.spyOn(h.context.store, "list").mockImplementation(async (query) => query.kind === "personal/routing-receipt"
+        ? { status: "ok", result: { status: "unreadable", condition: "Routing receipts could not be read.", remedy: { text: "Repair the receipts." } } } as never
+        : list(query));
+    };
+    const withSetAside = createInboxHarness();
+    await withSetAside.inbox("personal", `${entry("11111111", "First")}${target("alpha")}\n\n${broken("22222222", target("beta"))}`);
+    unreadableReceipts(withSetAside);
+    expect(await listInbox({ list: "personal", target: "alpha" }, withSetAside.context)).toMatchObject({ state: "refused", code: "record-malformed",
+      reason: expect.stringContaining("Entry 22222222"), remedy: { text: MALFORMED_ENTRY_REMEDY } });
+    const repaired = createInboxHarness();
+    await repaired.inbox("personal", `${entry("11111111", "First")}${target("alpha")}`);
+    unreadableReceipts(repaired);
+    expect(await listInbox({ list: "personal", target: "alpha" }, repaired.context)).toMatchObject({ state: "refused", code: "observation-incomplete" });
   });
 
   it("counts a set-aside inbound entry as pending, so the list never reads as empty", async () => {
