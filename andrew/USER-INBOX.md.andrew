@@ -4988,6 +4988,29 @@
 
 - _Captured during:_ Errand `windows-path-limit` (Owner, 4:06 pm CT 2026-12-16).
 
+### `[ ]` **Find why a save set aside another unit's record that nothing in the checkout had edited**
+- _Created:_ `2026-12-16`
+- _Id:_ `307835b8`
+
+- _Observation:_ in `ci-cross-platform-hardening`'s checkout (dev CLI 0.1.0), `npx arc save` at 4:05 pm CT 2026-12-16
+  (`b92fef50…`) stored only that unit's spec, task list and notes. `arc status --json` then showed the projection
+  ready with `files: []` and one `copies` entry: `store-cross-call-sharing`'s
+  `notes-store-cross-call-sharing.md` under `.arc/active/in-flight/design-units/`, set aside under
+  `.arc/system/.local/projection/aside/…/<hash>.aside`. The copy (254 KB) was last modified 3:47 pm, and its folder
+  was created at 4:05 pm. It held an older version of those notes. The newly laid file, under a later `arc-base`,
+  differed from it only by an added `## Contents` section of about 66 lines, written by that unit's own session. No
+  command in the checkout wrote the file. Between 3:47 and 4:05 pm the checkout ran only commands that project
+  automatically (`arc check increment`, `arc selection --changed`, `arc view`, `arc review adversarial record`). The
+  next save (4:17 pm, `29260594…`) left `copies: []`, and the aside file was gone with no hand removal. The Owner
+  (4:16 pm CT, in that session): "that should be investigated as it shouldn't have happened."
+- _Approach:_ fold into `b9f57d78` (unchanged planning files briefly set aside while other sessions save), as its
+  strongest case. This record belongs to another unit and nobody in the checkout edited it, and the copy lasted 12
+  minutes across several commands, not seconds. Find what made the projection read the 3:47 pm file as a local edit:
+  an automatic lay whose record of what it laid lags the file it wrote, or two projections in one checkout overlapping.
+  Then whether the next save's removal of the copy is the designed cleanup of a copy matching a stored version.
+  Re-laying a record nobody edited replaces it with no copy.
+- _Captured during:_ `process-task-loop.CCPH`, Task 3.4.b, relayed to `project-manager.ARC`, 2026-12-16.
+
 ## Work Unit
 
 ### `[ ]` **Re-derive stub launch from ordinary lifecycle status**
