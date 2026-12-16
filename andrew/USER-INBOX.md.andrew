@@ -4797,6 +4797,24 @@
 
 - _Captured during:_ Errand `malformed-entry-isolation`, deferred at its first fix check.
 
+### `[ ]` **Restore the rename transaction's marker when its post-write inspection throws**
+- _Created:_ `2026-12-16`
+- _Id:_ `f9cf3fa4`
+
+- _Observation:_ the rename worktree transaction replaces the checkout's ownership marker and then inspects the
+  checkout's topology. A refusal there restores the prior marker, but a thrown read (a Git or file-system error) skips
+  the restore, so a rename, or a move settlement, can report failure while its marker write stands; for a settlement,
+  the pending move is then already cleared. It predates the `rename-move-settlement` Errand: the transaction had the
+  same write-then-inspect shape before it.
+
+- _Approach:_ restore the prior marker generation on any throw after the write, as on a refusal, and report an
+  incomplete restore with its recovery. Cover both settlement paths (the `--settle-move` command and the plain replay)
+  and an ordinary rename, each with a test that fails without the fix.
+
+- _Files:_ `packages/arc-framework/src/lib/work-unit/rename-worktree-transaction.ts`.
+
+- _Captured during:_ the `rename-move-settlement` Errand, fix check 3's dispositions (Owner, 7:40 am CT 2026-12-16).
+
 ## Work Unit
 
 ### `[ ]` **Re-derive stub launch from ordinary lifecycle status**
