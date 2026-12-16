@@ -2705,6 +2705,16 @@ job passed on its first attempt, the fourteen shards of the Windows and macOS pa
 - **Windows sat closest:** every command at 0.88 to 0.96 of its bound, `arc inbox timing-active-0000` at 2,000 units the
   highest at 1,424 ms against 1,488.
 
+### Merging `main` after Phase 6 (2026-12-16)
+
+`a40457e66b` merged 121 commits of `main` after 6.6 closed, and `f3c90ab073` renumbered this unit's ADRs to ADR-048 and
+ADR-049 after main's ADR-046 and ADR-047. Four files conflicted, each with main's change that keeps an entry list
+readable when one entry is malformed: the inbox handler and listing take main's set-aside entries under this unit's
+refusal helper and read session, session context takes `readEntryList` beside the store handle, and `readRefContent`
+keeps a record whose refused entries are set aside readable while its parse stays memoized once a session. At the
+merged head, `store-cli-counts.e2e.test.ts`' 11 cases passed at the set rows on the m4 mini's Linux runner, with the
+session-counts suite and the ten other tests that import the four files.
+
 ### 6.R2's shared copies (2026-12-15)
 
 **What a timed command's copy costs.** A throwaway probe prepared each fixture's copy, ran the nine caught-up commands
