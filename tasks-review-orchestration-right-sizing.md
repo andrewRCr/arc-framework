@@ -40,20 +40,11 @@ refuses a clone holding one and passes once it is removed.
   The histories run during planning are described in `notes-review-orchestration-right-sizing.md` § Spec stage.
 
     - `[ ]` **1.1.a The five verdicts**
-        - Build `test-first` (one behavior at a time):
-            - clean and equal carries, and nothing is persisted
-            - clean and different is a difference to read
-            - a conflicting re-application is a read with each conflicted path named, even where the two trees agree
-            - a current head that does not merge cleanly into the tip is reconcile-first, with no comparison
-            - could not run, for unverified endpoints, a missing or ambiguous merge base, a Git failure, and a Git
-              without `merge-tree --write-tree`: a retry or the named repair, and the normal path reachable after it
-            - incomplete local history, as in a shallow clone, is could not run with fetching or deepening as the
-              remedy, never an unrelated history
-            - a transient failure of the merge-tree capability probe (`merge-tree-capability.ts`) reports a retry,
-              not an unsupported Git
-            - where the reviewed commits are confirmed lost, the look no longer describes the head; a retryable
-              failure leaves the starting point in place
-            - the same verdict at a moved and an unmoved head; who moved the head never enters
+        - `compareReviewToHead` (`src/lib/git/review-comparison.ts`) checks history completeness, exact endpoints and
+          one merge base, then returns `carries`, `difference` or `conflicted-reapplication` (both trees in order, the
+          conflicted paths, both heads), `reconcile-first`, or `could-not-run` with a retry, a named repair or, for a
+          caller-confirmed lost starting point, a new look or stop. An uncached probe
+          (`readMergeTreeWriteTreeCapability`) tells an unsupported Git from a transient failure.
 
     - `[ ]` **1.1.b The replacement-ref check**
         - The check reads the command's own environment, since ARC strips `GIT_REPLACE_REF_BASE` from the Git
