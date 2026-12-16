@@ -1,4 +1,4 @@
-# ADR-047: Check Store Latency and Work Counts
+# ADR-049: Check Store Latency and Work Counts
 
 ## Status
 
@@ -12,7 +12,7 @@ Wall-clock measurements also vary by platform and runner load, while the same wo
 
 Using a maximum count would let a run that silently skipped counted work pass as a faster one. Exact counts catch that
 drop. Evidence from the command's output and diagnostics also shows that the measured work ran, even when all its
-counts match. The companion decision, `adr-046-share-store-reads-and-ref-updates.md`, describes how eligible store
+counts match. The companion decision, `adr-048-share-store-reads-and-ref-updates.md`, describes how eligible store
 reads and ref updates share work.
 
 ## Decision
