@@ -4764,6 +4764,23 @@
 
 - _Captured during:_ Errand `malformed-entry-isolation`, deferred at its first review pass.
 
+### `[ ]` **Say the Errand queue is blocked, not empty, when every member is left out**
+- _Created:_ `2026-12-16`
+- _Id:_ `c8e97e8d`
+
+- _Observation:_ when no queued member can start, `arc errand next` returns `state: "empty"` with the prompt text "No
+  execute-bound Errand is queued.", and the session agenda renders only that text. The left-out members and each one's
+  reason and repair are in the result but never shown, so a queue whose members are all blocked (an entry gone, an
+  open Errand holding it, or a malformed sibling entry in its inbox) reads the same as an empty queue. When a later
+  member can start, the agenda launches it without naming the blocked ones before it.
+
+- _Approach:_ give the startup result a blocked state, or prompt text naming each left-out member with its reason and
+  repair, and render it in the agenda's queue head beside any offer.
+
+- _Files:_ `commands/errand-next.ts`, `commands/agenda/signal-errand.ts`, `lib/inbox/offer.ts`.
+
+- _Captured during:_ Errand `malformed-entry-isolation`, deferred at its first fix check.
+
 ## Work Unit
 
 ### `[ ]` **Re-derive stub launch from ordinary lifecycle status**
