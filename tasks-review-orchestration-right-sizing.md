@@ -18,7 +18,7 @@ _Exit criterion:_ Every row of the design's acceptance tables (local reads, acce
 test over a history built in a scratch repository, each row owned by one subtask, and the replacement-ref check
 refuses a clone holding one and passes once it is removed.
 
-### `[ ]` **1.1 The comparison and the local-read histories — D1.3, D1.9, D1.10**
+### `[x]` **1.1 The comparison and the local-read histories — D1.3, D1.9, D1.10**
 
 - _Goal:_ Given a starting point (a diff base and a head), an observed remote base tip and the current head, the CLI
   returns exactly one verdict — carries, a difference to read, a conflicted re-application with its paths, reconcile
@@ -37,7 +37,7 @@ refuses a clone holding one and passes once it is removed.
           refuses with the remove or unset remedy, returns a retry for a failed or malformed listing, and passes on
           the next call after the repair. Tasks 2.2 and 3.1 wire it into command entry.
 
-    - `[ ]` **1.1.c The local-read verdicts**
+    - `[x]` **1.1.c The local-read verdicts**
         - `review-comparison-local-reads.test.ts` builds 33 scratch-repository histories with explicit pairs: every
           local-read row but the replacement-ref row (1.1.b) and the lagging-branch and base-moves-during-read rows
           (1.3.a), the rewrite row as five cases, and the hop-by-hop case. Each row gives its stated verdict.
