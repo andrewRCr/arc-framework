@@ -4962,6 +4962,32 @@
 - _Captured during:_ `project-manager.ARC`, the Owner's question about a `store-cross-call-sharing` session start,
   2026-12-16.
 
+### `[ ]` **Find why candidate-lineage, errand.e2e and the supersession E2E fail on hosted Windows once past the path limit**
+- _Created:_ `2026-12-16`
+- _Id:_ `615ef867`
+
+- _Observation:_ with `core.longpaths` set before ARC's worktree changes (Errand `windows-path-limit`), "Filename too
+  long" is gone on hosted Windows, but a targeted dispatch of seven files at `531ac1085a` (run 49907081141, two
+  attempts) still failed 29, then 13 cases in `integration/candidate-lineage.test.ts`, `e2e/errand.e2e.test.ts` and
+  `e2e/review-candidate-supersession.e2e.test.ts`, which ran together in one shard. Signatures: EBUSY on fixture
+  cleanup (20 to 30 per attempt), 30 s, 60 s and 120 s time limits, `GH_TOKEN` unset for `gh` in two `errand close`
+  cases (the same text as `main`'s nightly 49762407521), and two seen only on that branch: a fresh fixture's first
+  `arc review local prepare` returning another case's approved respond result (suspected: state left behind through
+  the shared fixture template after a failed cleanup) and an attest refused with `project-identity-unavailable`. Many
+  cases changed outcome between attempts. Most of these cases used to fail fast on the path limit, so they had no
+  recent Windows result past that point. The same files at `main` `8517356bc8`: run 49916859357, for comparison.
+
+- _Approach:_ compare the two runs case by case with `npm run -s portability:verdict`, dispatch the three files
+  separately to tell contention from defects, then fix each case or list it under its own cause in
+  `portability-known-failures.json` once that list is on `main`.
+
+- _Files:_ the three test files and `packages/arc-framework/__tests__/helpers/candidate-lineage-suite.ts`.
+
+- _Evidence:_ verdicts, the rerun's Windows job log and the `desktop-windows` runs in
+  `~/dev/agents/arc-framework/runs/inbox/windows-uncovered-failures-2026-12-16/`.
+
+- _Captured during:_ Errand `windows-path-limit` (Owner, 4:06 pm CT 2026-12-16).
+
 ## Work Unit
 
 ### `[ ]` **Re-derive stub launch from ordinary lifecycle status**
