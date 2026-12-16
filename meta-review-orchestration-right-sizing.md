@@ -5,7 +5,7 @@
 | `Active`  | `andrew`  | `feat/review-orchestration-right-sizing` | `Heavy`   | `P2`         |
 
 - **Cohort:** `review-right-sizing`
-- **Depends On:** `frontline-lane-removal`
+- **Depends On:** [none]
 
 - **Origin:** [internal]
 - **Design:** `spec-review-orchestration-right-sizing.md`
