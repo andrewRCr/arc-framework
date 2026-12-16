@@ -44,7 +44,7 @@ describe("rename reference planning and application", () => {
     ["notes", "# Notes: sample", "# Notes: renamed-sample"],
     ["research", "# Research: sample", "# Research: renamed-sample"],
     ["analysis", "# Analysis: sample", "# Analysis: renamed-sample"],
-  ])("rewrites the registered %s basename-bound identity H1", async (prefix, title, expectedTitle) => {
+  ])("rewrites the registered %s basename-bound identity H1 '%s'", async (prefix, title, expectedTitle) => {
     const path = `.arc/active/${prefix}-sample.md`;
     const body = prefix === "meta" ? [
       "",

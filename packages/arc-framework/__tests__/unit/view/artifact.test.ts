@@ -251,7 +251,7 @@ describe("resolveViewArtifact", () => {
     [["meta", "draft"], "draft"],
     [["meta", "draft", "spec"], "spec"],
     [["meta", "draft", "spec", "tasks"], "tasks"],
-  ])("bare view selects the furthest present artifact", async (presentKinds, expectedKind) => {
+  ])("bare view selects the furthest present artifact among %j", async (presentKinds, expectedKind) => {
     const paths = new Set(presentKinds.map((kind) => `/repo/.arc/active/${kind}-feature.md`));
     await expect(resolve(undefined, deps({
       pathExists: vi.fn(async (path: string) => paths.has(path)),
