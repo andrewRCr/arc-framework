@@ -4,6 +4,7 @@ import {
   compareReviewToHead,
   type ReviewComparisonOptions,
 } from "../../../src/lib/git/review-comparison.js";
+import { resolveArcPath } from "../../../src/lib/layout/index.js";
 import {
   type GitExecScriptEntry,
   type RawGitExecScriptEntry,
@@ -195,4 +196,55 @@ it("leaves the starting point standing when verification fails and carries on re
     recovery: { kind: "retry", remedy: expect.stringMatching(/retry/iu) },
   });
   await expect(compareReviewToHead(confirmed)).resolves.toEqual({ kind: "carries" });
+});
+
+const roadmap = resolveArcPath({ kind: "project-document", document: "roadmap" });
+const cleanPathListing = { stdout: `${roadmap}\0` };
+
+function comparisonWithPathListing(responses: GitExecScriptEntry["responses"]) {
+  return comparison([
+    { match: { prefix: ["diff", "--name-only"] }, responses },
+  ], [{
+    match: { prefix: ["diff", "--name-only"] },
+    responses: [{ stdout: Buffer.concat([Buffer.from(roadmap), Buffer.from([0xff, 0])]) }],
+  }, {
+    match: { prefix: ["merge-tree", "--write-tree", "--merge-base"] },
+    responses: [{ stdout: Buffer.from(`${"6".repeat(40)}\0`) }],
+  }, {
+    match: { prefix: ["merge-tree", "--write-tree", "--name-only"] },
+    responses: [{ stdout: Buffer.from(`${tree}\0`) }],
+  }]);
+}
+
+it("asks to retry when Git fails to list changed paths and carries after a valid listing", async () => {
+  const options = comparisonWithPathListing([
+    { failure: { exitCode: 128, stderr: "fatal: unable to read tree" } },
+    cleanPathListing,
+  ]);
+
+  await expect(compareReviewToHead(options)).resolves.toMatchObject({
+    kind: "could-not-run",
+    reason: "git-failure",
+    detail: expect.stringMatching(/could not list.*changed paths/iu),
+    recovery: { kind: "retry", remedy: expect.stringMatching(/retry/iu) },
+  });
+  await expect(compareReviewToHead(options)).resolves.toEqual({ kind: "carries" });
+});
+
+it.each([
+  ["an empty listing", ""],
+  ["an unterminated listing", roadmap],
+  ["a listing with an empty path", `${roadmap}\0\0`],
+  ["a listing with an absolute path", `/${roadmap}\0`],
+  ["a listing with invalid UTF-8", `${roadmap}\ufffd\0`],
+] as const)("asks to retry when the changed path listing is invalid and Git emits %s", async (_problem, stdout) => {
+  const options = comparisonWithPathListing([{ stdout }, cleanPathListing]);
+
+  await expect(compareReviewToHead(options)).resolves.toMatchObject({
+    kind: "could-not-run",
+    reason: "git-failure",
+    detail: expect.stringMatching(/malformed path listing/iu),
+    recovery: { kind: "retry", remedy: expect.stringMatching(/retry/iu) },
+  });
+  await expect(compareReviewToHead(options)).resolves.toEqual({ kind: "carries" });
 });

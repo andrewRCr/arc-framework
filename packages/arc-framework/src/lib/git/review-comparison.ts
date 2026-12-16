@@ -1,5 +1,6 @@
 /** compare the last reviewed change with what the current head would land */
 
+import { classifyPathTreatment, type PathTreatmentContext } from "../evidence-applicability/path-treatment.js";
 import { resolveSoleMergeBase } from "./base-overlap.js";
 import type { GitExec, RawGitExec } from "./exec.js";
 import { readHistoryCompleteness } from "./history-completeness.js";
@@ -21,6 +22,8 @@ export interface ReviewComparisonOptions {
   readonly baseTipSha: string;
   readonly currentHeadSha: string;
   readonly cwd: string;
+  /** the owning work unit and its projected paths, when the caller has them */
+  readonly treatmentContext?: PathTreatmentContext;
   /** caller confirmation that an unavailable commit of this starting point cannot be recovered */
   readonly confirmedLostStartingPoint?: true;
   readonly exec?: GitExec;
@@ -150,13 +153,17 @@ export async function compareReviewToHead(options: ReviewComparisonOptions): Pro
 
   const rawGit = options.rawExec ?? createExecaRawGitExec(options.cwd);
   const rawExec: RawGitExec = (args, controls) => rawGit(args, { ...controls, cwd: options.cwd });
-  return compareCompositions(options, rawExec);
+  return compareCompositions(options, rawExec, exec);
 }
 
-async function compareCompositions(options: ReviewComparisonOptions, exec: RawGitExec): Promise<ReviewComparisonVerdict> {
+async function compareCompositions(
+  options: ReviewComparisonOptions,
+  rawExec: RawGitExec,
+  exec: GitExec,
+): Promise<ReviewComparisonVerdict> {
   const { baseTipSha, currentHeadSha, startingPoint } = options;
   const current = await readMergeTreeComposition({
-    exec, left: baseTipSha, right: currentHeadSha, writeTreeCapability: "supported",
+    exec: rawExec, left: baseTipSha, right: currentHeadSha, writeTreeCapability: "supported",
   });
   if (current.state === "conflict") {
     return {
@@ -167,16 +174,61 @@ async function compareCompositions(options: ReviewComparisonOptions, exec: RawGi
   }
   if (current.state === "unavailable") return retry(`Could not compose the current head. ${current.detail}`);
   const reapplied = await readMergeTreeComposition({
-    exec, left: baseTipSha, right: startingPoint.headSha, mergeBase: startingPoint.diffBaseSha,
+    exec: rawExec, left: baseTipSha, right: startingPoint.headSha, mergeBase: startingPoint.diffBaseSha,
     writeTreeCapability: "supported",
   });
   if (reapplied.state === "unavailable") return retry(`Could not re-apply the reviewed change. ${reapplied.detail}`);
-  if (reapplied.state === "clean" && reapplied.tree === current.tree) return { kind: "carries" };
+  const trees = [reapplied.tree, current.tree] as const;
+  if (reapplied.state === "clean") {
+    if (reapplied.tree === current.tree) return { kind: "carries" };
+    const carry = await carryExemptDifference(exec, rawExec, trees, options.treatmentContext);
+    if (carry !== null) return carry;
+  }
   return {
     kind: reapplied.state === "conflict" ? "conflicted-reapplication" : "difference",
-    trees: [reapplied.tree, current.tree],
+    trees,
     conflictedPaths: reapplied.state === "conflict" ? reapplied.paths : [],
     startingHeadSha: startingPoint.headSha,
     currentHeadSha,
   };
+}
+
+async function carryExemptDifference(
+  exec: GitExec,
+  rawExec: RawGitExec,
+  trees: ReviewReadDetails["trees"],
+  context: PathTreatmentContext | undefined,
+): Promise<Extract<ReviewComparisonVerdict, { kind: "carries" | "could-not-run" }> | null> {
+  const args = [
+    "diff", "--name-only", "-z", "--no-renames", "--no-relative", "--no-ext-diff",
+    "--ignore-submodules=none", ...trees, "--",
+  ];
+  try {
+    const { stdout } = await exec("git", args, { objectAccess: "local-only", preserveOutput: true });
+    // re-read the bytes when a literal replacement character could be mistaken for invalid UTF-8
+    const listing = stdout.includes("\ufffd") ? await readExactPathListing(rawExec, args) : stdout;
+    const paths = parseChangedTreePaths(listing);
+    if (paths === null) return retry("Git returned a malformed path listing for the review trees.");
+    return paths.every((path) => classifyPathTreatment(path, context) !== "reviewable")
+      ? { kind: "carries" }
+      : null;
+  } catch {
+    return retry("Could not list or classify the changed paths between the review trees.");
+  }
+}
+
+async function readExactPathListing(exec: RawGitExec, args: string[]): Promise<string | null> {
+  const { stdout } = await exec(args, { objectAccess: "local-only" });
+  try {
+    return new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(stdout);
+  } catch {
+    return null;
+  }
+}
+
+function parseChangedTreePaths(stdout: string | null): string[] | null {
+  if (stdout === null || !stdout.endsWith("\0")) return null;
+  const paths = stdout.slice(0, -1).split("\0");
+  const invalid = paths.some((path) => path.split("/").some((part) => part === "" || part === "." || part === ".."));
+  return invalid ? null : paths;
 }
