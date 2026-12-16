@@ -2051,6 +2051,12 @@ rounds' sets and stop reason `cap-exhausted`. Every fold is a local correction o
   where applicable"). Phase 7, verification, is outside it.
 - **Every push of this unit's branch is approved** (Owner, 2026-12-15, 7:39 am CT: "all pushes are approved, no need to
   repeat ask").
+- **Merging `main` is at the session's discretion between tasks** (Owner: "there won't be another session until
+  verificatoin - I'd merge it in in between tasks, at your discretion").
+- **Once `frontline-lane-removal` (#1548) lands,** finish or cancel any review in progress before merging `main`: the new
+  build refuses stored frontline work and a `frontline` key in `--lanes`. That merge renumbers this unit's ADR-046 and
+  ADR-047 to 048 and 049, since #1548 holds those numbers; `lint:adr:numbers` names the targets, and the task list's ADR
+  references move with them (project-manager.ARC, 2026-12-16).
 
 ### The first run (2026-12-11)
 
