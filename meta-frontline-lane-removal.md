@@ -27,17 +27,17 @@
 
 Code review now has one lane, the standard lane; the optional frontline review lane is gone.
 
+### Changed
+
+- Review records an earlier version wrote stay readable, so a standard review already in progress carries on. Frontline
+  work an earlier version left unfinished stops with one error that says to finish it on a version that has the lane.
+
 ### Removed
 
 - The `arc review frontline resolve` and `arc review frontline run` commands, the `coderabbit-cli` review source, the
   `review.frontline_sources` and `review.frontline_max_passes` settings with the Git config key
   `arc.frontlineSources`, and the `code-review-frontline` method. A configuration that names a removed setting gets a
   warning and is otherwise read as before, and `arc update` lists the old method file as removed from the framework.
-
-### Changed
-
-- Review records an earlier version wrote stay readable, so a standard review already in progress carries on. Frontline
-  work an earlier version left unfinished stops with one error that says to finish it on a version that has the lane.
 
 ### Breaking Changes
 
