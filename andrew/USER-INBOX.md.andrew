@@ -4864,6 +4864,18 @@
 - _Approach:_ Check `Object.hasOwn` before dereferencing, and test the unknown-source path with `constructor`.
 - _Captured during:_ `frontline-lane-removal`'s author check (finding A2), 2026-12-16
 
+### `[ ]` **Show hosted fix checks nowhere in the review report examples**
+- _Created:_ `2026-12-16`
+- _Id:_ `c7c52f25`
+
+- _Observation:_ `review-triage.md`'s report header example and `disposition-report.md`'s second (thread-settlement)
+  example show `Standard code review — fix check, … Codex (hosted)`, but the hosted path refuses incremental coverage
+  (`HostedIncrementalCoverageError` in `handlers/review.ts`; the Codex provider refuses it too). The examples teach a
+  report the command cannot produce. Unchanged since before `frontline-lane-removal`.
+- _Approach:_ Use a hosted complete pass for the hosted examples, with matching trend and next round, and a local
+  delegated agent for every fix check; both copies of each method.
+- _Captured during:_ `frontline-lane-removal`'s author check (finding A3), 2026-12-16
+
 ## Work Unit
 
 ### `[ ]` **Re-derive stub launch from ordinary lifecycle status**
