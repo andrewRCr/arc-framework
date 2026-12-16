@@ -1,0 +1,232 @@
+findings:
+  - title: "Two earlier records cannot keep a cleanup red in force until removal"
+    severity: critical
+    locus: "Spec §§2, 4, 11 and Trust, lines 145–150, 204–208, 242–250, 602–605, 662–664. Criterion 8 and Task 3.R.b."
+    evidence: >-
+      Sections 2 and 4 say red until removal. Compare pass/pass/pass/covered failure with
+      failure/pass/pass/covered failure, keeping the list unchanged. On night four the three permitted
+      records are identical. src/lib/portability-check/rule.ts:126–146,183–201 excuses the listed failure.
+      src/scripts/portability-check.ts:49–60 writes no durable cleanup decision.
+    rationale: >-
+      Only the first history has an outstanding removal. A rolling check turns both green and passes
+      Criterion 8. Choose rolling eligibility and specify relapse before removal, or supply evidence of
+      the outstanding obligation if it must persist. Test night four with the entry still present.
+    fails: "Design-audit efficacy and spec-review coherence. The duration of the red is a masked decision."
+
+  - title: "The last Errand can be blocked by a cleanup red assigned to its nonexistent successor"
+    severity: critical
+    locus: "Spec §8 lines 517–518, 534–546, 558–564 and Goal 1. Notes §A1 lines 303–308."
+    evidence: >-
+      The last Errand waits for three green nights and may retain accepted captures. If such a case passes
+      on all three, night three is red. The next Errand owns removal while the queue runs, but there is
+      no next Errand. After the queue the only named recipient is a capture routed at the next drain.
+      .arc/system/workflows/arc/supplemental/drain-inbox.md:38–43,219–244 reads existing captures and can
+      close with execution pending.
+    rationale: >-
+      Continued passes can prevent verification from ever finishing. Name who removes entries during
+      verification, who creates and takes the capture afterward, what remains red meanwhile and when proof
+      resumes. Cover removals alongside new failures too, since §8 assigns only cleanup-only reds.
+    fails: "Goal 1 efficacy and the route-out requirement for a holder, interim loss and return point."
+
+  - title: "The ordinary red rule can import historical failures that today's change fixed"
+    severity: major
+    locus: "Spec §4 Earlier nightlies and The rule, lines 204–208 and 234–243. Task 3.R.b and Criterion 8."
+    evidence: >-
+      Both predecessors are read against today's list. The rule still requires every error in every record
+      to be covered or time-limited. Section 2 permits removing an entry with its proven fix. If it failed
+      yesterday and passes today after removal, yesterday's error has no entry today.
+      src/lib/portability-check/rule.ts:133–146,183–201 makes any such error in its inputs red.
+    rationale: >-
+      One implementation propagates the historical red for two nights after a successful fix. Another
+      consults history only for pass evidence and the comparison count. The test of a still-listed failure
+      cannot distinguish them. Bound the ordinary verdict to the target run, retaining every required
+      attempt, and test a removed failure and an unrelated historical red.
+    fails: "Spec-review binding completeness and Goal 2. The same current failures can yield opposite verdicts."
+
+  - title: "The ratchet lacks a consistent rule for positive evidence on rerun nights"
+    severity: major
+    locus: "Spec §4 lines 196–208, Stated limits 707–710, Criterion 8, Task 3.R.b and notes §A1 lines 316–318."
+    evidence: >-
+      The spec and task require a pass in every attempt that ran the case. The notes conclude a rerun
+      night does not count. __tests__/unit/scripts/portability-check.test.ts:235–258,282–287 shows carried
+      shards, a check-only retry with unchanged records and an accepted missing superseded archive.
+      src/lib/portability-check/records.ts:82–115 requires archives only for the last executions.
+    rationale: >-
+      A check-only retry preserves a clean pass under one rule and disqualifies the night under the other.
+      A later pass cannot prove what happened in a missing first archive. The stated loss omits false
+      retirement. Define positive proof separately from ordinary green and Goal 1. Require an observed
+      pass, withhold cleanup on unresolved executions, and test a carried pass, fail then pass, skip and
+      missing archive. No rerun appears in the three samples. A gap can cost another clean window.
+    fails: "Reader independence, proof of every attempt and the fail-closed grading bar."
+
+  - title: "A stable target attempt does not establish stable predecessors"
+    severity: major
+    locus: "Spec §4 Inputs and Earlier nightlies, lines 189–208. Task 3.R.b and notes lines 169–178,336–339."
+    evidence: >-
+      gatherPortability in src/lib/portability-check/gather.ts:94–107 rechecks only its target ID.
+      checkout.nightlies in src/scripts/portability-verdict.ts:278–279 lists completed runs only. During
+      a manual replay a predecessor being rerun can be absent from that list, or its attempt can change
+      after its records are read while the target attempt stays fixed.
+    rationale: >-
+      A reader can skip over the actual predecessor or recommend removal using a superseded pass.
+      Select the immediate scheduled predecessors relative to the target, including unfinished ones.
+      Recheck their attempts and completion before using the evidence. On change reread or withhold
+      cleanup with a reason. A final check costs one metadata read per predecessor plus a repeat on
+      movement. No rerun was observed in the three samples. Retain the notes' limit for movement after
+      the last read.
+    fails: "Design-audit failure handling and the required stop and reread for observable races."
+
+  - title: "The first-list text rule and its measurement use different sets of errors"
+    severity: major
+    locus: "Spec §§4 and 7 lines 210–214,234–237,487–501. Task 3.R.a, notes lines 310–312 and review-input/text-cost.py:15–19."
+    evidence: >-
+      The script drops 39 timeout markers on 25 matched per-file tests regardless of position. Keeping
+      every reported first line gives 262 cases sharing 20 consecutive characters versus 263 in the script.
+      For portability-known-failures.json:126, Windows shard 6 shows ProjectIdentityError in 49762407521
+      and 49254464210 but only Error: STACK_TRACE_ERROR in 49507402249. At line 590, 49762407521
+      Windows shard 9 records an assertion, that marker and a removal failure, in order.
+    rationale: >-
+      Section 7 requires every error. Section 4 excuses the whole case only when the first error is a limit.
+      The script keeps later cleanup errors on limit-first cases and discards later limits on ordinary cases.
+      This changes which exceptions get written. Specify which occurrences supply text, how to handle
+      a placeholder whose real message is absent and when the landing record must supply it.
+    fails: "Source-grounding of the measurement and binding completeness of the migration."
+
+  - title: "An incidental substring can satisfy the migration while masking unrelated failures"
+    severity: major
+    locus: "Spec §§2 and 7 lines 125–135,497–500. Task 3.R.a and Criterion 10."
+    evidence: >-
+      For portability-known-failures.json:128 the three Windows shard 6 reports show a missing project
+      identity, a version rejection and a failed removal. The supplied script yields 're'. At lines 571
+      and 573 it counts 'AssertionError: expected {' as stable for two distinct assertions at
+      __tests__/integration/store-ref-follow-copy-handoff.test.ts:118,124. src/lib/portability-record.ts:133–151
+      separates name and message. src/lib/portability-check/rule.ts:99–102 searches only messages and causes.
+    rationale: >-
+      The split exception covers only generic prefixes. A shared interior fragment like 're' even excuses
+      a new 'permission refused' error. Copying the reporter's type prefix can instead miss the known error.
+      Require a distinguishing part of the actual message, split unrelated errors when none exists,
+      and check a known match alongside a different failure. Nonempty text alone passes Criterion 10.
+    fails: "Goal 2 efficacy and the ability of Criterion 10 to distinguish effective coverage."
+
+  - title: "A case with two covered errors has no unique cause for the first line"
+    severity: major
+    locus: "Spec §§2 and 4 lines 133–135,256–259. Criterion 9 and Task 3.R.c."
+    evidence: >-
+      Section 2 allows two hooks of one suite with different causes. src/lib/portability-check/rule.ts:126–146
+      selects an entry separately for each error. __tests__/unit/lib/portability-check/rule.test.ts:293–310
+      demonstrates separate owners. Task 2.3's first-in-list tie break applies to one error.
+    rationale: >-
+      One hook covered by a capture and another by per-file yield one failed suite with two owners.
+      Error order and list order can select different causes. Define which cases count when only some
+      errors are covered, how attempts combine and which single cause wins. Test those totals.
+    fails: "Spec-review binding completeness. Criterion 9 cannot identify the correct counts."
+
+  - title: "A stalled optional history download can consume the mandatory verdict's entire job"
+    severity: major
+    locus: "Spec §4 lines 204–208, Task 3.R.b and notes lines 319–320,340–341."
+    evidence: >-
+      .github/workflows/full-portability.yml:87–118 caps the whole check job at 15 minutes.
+      src/scripts/portability-verdict.ts:204–214,226–239 uses synchronous commands without a timeout.
+      src/scripts/portability-check.ts:54–66 emits the summary only after gathering returns.
+    rationale: >-
+      A stalled predecessor read can kill the job before it reports today's result or explains missing
+      history. Raising the job limit after observing a slow night leaves the same failure path.
+      Bound optional reads within the job budget and prove that budget exhaustion preserves the current
+      verdict and diagnostic. The three legacy runs did not exercise this path.
+    fails: "Design-audit failure behavior. The promised fallback covers a thrown read but leaves a hung read unresolved."
+
+  - title: "The stated one-night loss from unreadable history is not bounded to one night"
+    severity: major
+    locus: "Spec §4 lines 204–208,256–259, Stated limits 717–719, Criteria 8–9 and Task 3.R.c."
+    evidence: >-
+      With three actual passes and a transient read failure on the third night, cleanup is suppressed.
+      A covered failure on the fourth night can then recur indefinitely. A cancelled predecessor occupies
+      two windows, while a transient failure to fetch it need affect only one. If only the older read
+      fails, the previous count is available even though history cannot be judged.
+    rationale: >-
+      The missed removal can leave a recurring failure excused until another qualifying streak or review.
+      State the actual loss, distinguish permanent gaps from read failures of unknown frequency and
+      give the recovery route. Require the reason even beside an available previous count, and allow
+      the reason in place of the count when the immediately previous run is unavailable.
+    fails: "Stated-limit loss, frequency and closure. Task 3.R.c and Criterion 9 omit distinct fallback outcomes."
+
+  - title: "A listable cause can have an empty outer first line"
+    severity: major
+    locus: "Spec §§2 and 4 lines 130–132,235–238,262–263. Task 3.R.a."
+    evidence: >-
+      src/lib/portability-record.ts:133–151 preserves an empty outer message and a nonempty cause.
+      src/lib/portability-check/rule.ts:99–102 matches the cause. For an empty message with cause
+      'lock refused', src/lib/portability-check/summary.ts:64–75 either omits text on a new test or
+      says no entry covers it when text is required. A leading newline also makes firstLine empty.
+    rationale: >-
+      No valid nonempty paste line can use that first line, yet the error is listable. Define a fallback
+      to a usable message or cause line, or give explicit manual guidance. Keep truly absent payloads
+      unlistable and test both paths when making text mandatory.
+    fails: "Spec-review coherence and propagation of the new text requirement to the summary."
+
+  - title: "The acceptance wording puts removal rows in a different place from Task 3.R.c"
+    severity: minor
+    locus: "Spec §4 lines 256–259,287–288, Criteria 2 and 8. Tasks lines 252–255,533–535,550–553."
+    evidence: >-
+      The proof and Criterion 8 say the first line calls the red cleanup and lists the entry.
+      The summary contract and 3.R.c put each list line beneath it. Criterion 2 still treats listed
+      passes as green. .arc/system/workflows/arc/supplemental/amend-design.md:233–235 freezes existing criteria.
+    rationale: >-
+      Clarify the new proof and appended criterion with several due entries, the cleanup-only flag on
+      the first line and exact rows below, including a mixed red that must never say cleanup only.
+      Cross-reference the exception to the frozen green-pass criterion so verification preserves ordinary listed passes.
+    fails: "Spec-review coherence between the proof, success criteria and task."
+
+  - title: "CheckPort already exposes the target event through run()"
+    severity: minor
+    locus: "Notes §A1 Build context lines 336–339 and Task 3.R.b."
+    evidence: >-
+      src/lib/portability-check/gather.ts:8,61 picks run. src/scripts/portability-verdict.ts:18–29,36–48,278–279
+      gives Run an event and head_branch. The completed Nightly projection lacks event, and CheckPort
+      omits nightlies. __tests__/unit/scripts/portability-check.test.ts:45–50 already supplies event.
+    rationale: >-
+      Correction for the spec and build. Distinguish the available target metadata from the missing
+      historical selection. Preserve portabilityVerdict's existing ancestral comparison at lines 150–152.
+    fails: "Minor source-grounding error. The scheduled-main policy stands."
+
+  - title: "Task 3.3 counts platform and path pairs as distinct files"
+    severity: minor
+    locus: "Task 3.3.d line 203 and portability-known-failures.json:3–6,537–540."
+    evidence: >-
+      The 1,124 rows have 204 distinct file paths and 205 platform/path pairs.
+      __tests__/integration/store-lifecycle-storage.test.ts occurs on both platforms.
+    rationale: >-
+      Correction for the spec and build. Use 204 for a file sweep and retain both platforms when
+      assigning text. The first-list membership and cause totals stand.
+    fails: "Minor task-audit grounding error in the count's unit."
+
+  - title: "The text migration leaves existing positive test fixtures invalid"
+    severity: minor
+    locus: "Task 3.R.a and the tests for amended Tasks 2.1–2.4."
+    evidence: >-
+      Under __tests__/unit, lib/portability-known-failures.test.ts:14–32 expects a textless per-file
+      test to parse. lib/portability-check/rule.test.ts:10,36–42 validates one in every makeInput call.
+      lib/portability-check/summary.test.ts:11,36–49,86–106 and scripts/portability-check.test.ts:100–109,161–176
+      also depend on that shape.
+    rationale: >-
+      Correction for the spec and build. Move valid fixtures and paste expectations with the validator.
+      Preserve the temporary shared-fix exception and its retirement proof without weakening matcher tests.
+    fails: "Minor task-audit propagation gap. The policy stands."
+
+withstood:
+  - >-
+    The 69 supplied reports contain 3,894 failed assertions, all with failure messages. The script
+    reproduces its 263/24/4/4 buckets. The four missing names are the renamed view/artifact rows
+    at 8a9a4f9808. The 296th per-file entry is a file failure already carrying text.
+  - >-
+    Reusing records, the existing matcher and the summary is proportionate for a rolling check.
+    Entry statuses alone lose earlier attempts and omit unlisted passes (src/lib/portability-check/rule.ts:146,198–201).
+    .github/actions/full-portability-shard/action.yml:52–75 retains records for 90 days.
+    The workflow matrices provide 14 Windows and nine macOS shards, with read-only check jobs.
+    Task 3.5's ci.yml dispatch correctly exercises the non-scheduled path.
+  - >-
+    Task 5.7.b carries text into landing reclassifications. The shared-fix exception ends with the
+    removal of shared causes. The ESLint pruning analogy holds at the file/rule count level under
+    .arc/system/rules/DEV-RULES.PROJECT.md:27–52.
+
+verdict: "Andrew, A1 is not ready to build from. Independent artifact-scope review at 8a9a4f9808, no session files loaded. Package paths are relative to packages/arc-framework."
