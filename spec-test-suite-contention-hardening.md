@@ -472,8 +472,8 @@ lowerings from the list are not the script's, and their reviewed diffs name them
 
 ### 10. Suspected hangs
 
-- **Sources:** the lifted run's cases unresolved at the cap (§ 7); the nightly cases the derivation flags (§ 6); and,
-  after landing, a hook that ends at its class on Windows or macOS (1.5).
+- **Sources:** the lifted run's cases and suite hooks unresolved at the cap (§ 7); the nightly cases the derivation
+  flags (§ 6); and, after landing, a hook that ends at its class on Windows or macOS (1.5).
 - **Routing** follows the known-failures process (§ 13): to that process's open intake while it is open, to its per-file
   Errand queue once it lands, and, once its verification Errand closes, to a personal § Errand capture that
   `project-manager.ARC` ranks and whose fix runs as an Errand. The capture carries the case, its runs and logs, and its
@@ -705,8 +705,8 @@ This change lands when:
 5. **The landing dispatch lists its near-limit cases**, as a file and in its summary.
 6. **The workflow contract tests** pin the Linux leg, its `continue-on-error`, `--includeTaskLocation` and the
    near-limit step.
-7. **The lifted run is recorded:** its plan, run IDs and each case's outcome, with every unresolved case routed as a
-   suspected hang.
+7. **The lifted run is recorded:** its plan, run IDs and each case's outcome, with every unresolved case and suite hook
+   routed as a suspected hang.
 8. **The store-suite families are profiled**, and each fix found is captured as an Errand.
 9. **The documents are updated** (§ Cross-cutting Considerations) and the new ADR is written.
 
