@@ -50,3 +50,24 @@
 - _Captured during:_ `test-suite-contention-hardening` draft-design, draft review loop 4's first pass (its F11),
   2026-12-16.
 
+### `[ ]` **When `090d802c`'s baseline bounds land, make macOS command medians fail again**
+- _Shapes:_ `` `090d802c` (runner-speed baseline), as one obligation of its landing ``
+- _Created:_ `2026-12-16`
+- _Id:_ `c1895987`
+
+- _Observation:_ `store-cross-call-sharing`'s amendment A4 (Owner, 2:19 pm CT 2026-12-16, "ok - yes, agreed") stops
+  its store timing run failing on macOS command medians over their bounds: it reports each median beside its bound
+  and logs any over it. Linux and Windows still fail, and the ten-file fan-out still fails on all three platforms.
+  Cause: on hosted macOS, three attempts of run `49676086518` took the commands up to 1.8 times the medians their
+  bounds were set from, while each bound is only a third over one run; two hosted probes ruled out the shared fixture
+  copy. The setting is `storeLatencyBounds.reportedMedianPlatforms: ["darwin"]` in
+  `packages/arc-framework/src/lib/store/projection/latency-bounds.ts`, read through `storeLatencyMedianBoundFails`
+  (commit `f0dd3f849d` on `chore/store-cross-call-sharing`). That unit's latency ADR
+  (`check-store-latency-and-work-counts`, ADR-049 once renumbered) states the exception "until its bounds account for
+  how fast the runner is". Nothing else names who removes it.
+- _Approach:_ in the change that lands `090d802c`'s baseline bounds, drop the setting, make macOS command medians fail
+  again, and amend the latency ADR's text to match. Related risk for the same baseline: macOS's fan-out bound
+  (2,850 ms) is also a third over one run; it held on all six hosted macOS attempts at 1,384 to 2,699 ms, which
+  leaves little room on a slower runner.
+- _Captured during:_ `project-manager.ARC`, at `process-task-loop.SCCS`'s request after amendment A4, 2026-12-16.
+
