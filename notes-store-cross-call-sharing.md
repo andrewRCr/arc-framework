@@ -2541,6 +2541,37 @@ once as the timing bounds' free look.
   `main`'s nightly `49507402249`. Both files passed in that nightly; `portability:verdict` found no per-case report.
 - **Lint.** `lint:adr:status` refuses ADR-046 and ADR-047 while they read Proposed: a new ADR merges Accepted.
 
+### 6.6's second dispatch (2026-12-15)
+
+**For 6.6:** run `49676086518` at `9ca9c57219`, with the ADRs accepted and 6.R2's shared copies, dispatched with
+`run_portability_pair=true`. Every failure on the first attempt was a timing-bound miss, so its failed jobs were rerun
+once under the Owner's rule for timing misses.
+
+- **Passed on the first attempt:** the `e2e` job at the set rows, lint, and all fourteen shards of the Windows and macOS
+  pair, Windows shard 6 among them.
+- **Windows** passed in 51 minutes, against 110 in run `49581026776`. Its medians sat 1.20 to 1.32 times the bounds'
+  run, against bounds at 1.33, on a runner as slow as that run's first attempt: there fresh copies gave 1.25 to 1.38,
+  and here each command came within 1 to 5% below it.
+- **Linux** missed all 18 command bounds on the first attempt, at 1.49 to 1.67 times the bounds' run. The runner was as
+  slow as `49581026776`'s first attempt, which missed all 18 on fresh copies: materialization took 2,085 ms against
+  2,095 there and 1,346 in the bounds' run. The rerun passed every command at 0.93 to 1.09 times the bounds' run.
+- **macOS** missed 9 on the first attempt and 6 on the rerun. Four missed on both:
+
+| Case                                          | Bound, ms | First attempt |  Rerun |
+| --------------------------------------------- | --------: | ------------: | -----: |
+| `arc status --project --json`, 200            |       918 |         1,107 |  1,032 |
+| `arc agenda session-init --json`, 2,000       |    12,270 |        13,100 | 16,619 |
+| `arc status --session-handoff --json`, 2,000  |     3,006 |         3,472 |  3,285 |
+| `arc status --project --json`, 2,000          |     3,086 |         3,938 |  3,404 |
+
+- **macOS before the shared copies.** On fresh copies, `49581026776` missed one macOS case on its first attempt and
+  none on its rerun. Hosted macOS also moves far between runs on its own: that rerun's no-change start took 30 ms, the
+  bounds' run 60, and this rerun 97. On the m4 mini's native macOS the shared copy costs 1 to 4% (§ 6.R2's shared
+  copies), a small fraction of these misses; whether hosted macOS pays more for it has not been measured.
+- **Per-sample times** on hosted macOS climb or fall within a case: on the rerun `arc status --session-handoff` at
+  2,000 units rose from 2,582 to 4,970 ms over its eleven samples, and `arc inbox project` at 200 fell from 1,041 to
+  516.
+
 ### 6.R2's shared copies (2026-12-15)
 
 **What a timed command's copy costs.** A throwaway probe prepared each fixture's copy, ran the nine caught-up commands
