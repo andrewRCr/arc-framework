@@ -4,6 +4,7 @@ import { SlugSchema } from "../../lib/kernel/index.js";
 import { basename } from "node:path";
 import { resolveArcPath } from "../../lib/layout/index.js";
 import { resolveErrandNext } from "../errand-next.js";
+import { describeMalformedEntry, MALFORMED_ENTRY_REMEDY } from "../../lib/store/kinds/entry-list.js";
 import { projectErrandCaptures, resolveErrandCapture, type ErrandCapture } from "./errand-captures.js";
 import { buildAgendaArgv } from "./argv.js";
 import type { AgendaCompileInput } from "./compile-input.js";
@@ -31,13 +32,16 @@ export async function compileErrandSignal(input: AgendaCompileInput): Promise<Se
 }
 
 async function readCaptures(input: AgendaCompileInput): Promise<{ entries: ErrandCapture[]; notes: AgendaStep[] }> {
+  const inbox = (): string => basename(resolveArcPath({ kind: "inbox", scope: { kind: "identity", identity: SlugSchema.parse(input.entry.identity ?? "identity") } }), ".md");
   try {
     const content = await input.entry.readUserInbox(input.entry.identity ?? "");
-    return { entries: projectErrandCaptures(content, input.entry.store?.capabilities.stateOffBranch === true), notes: [] };
+    const { entries, unreadable } = projectErrandCaptures(content, input.entry.store?.capabilities.stateOffBranch === true);
+    return { entries, notes: unreadable.length === 0 ? [] : [{ type: "note", surface: "errand-inbox",
+      text: `${inbox()} has entries that cannot be read; the picker leaves them out, and the inbox refuses writes until they are corrected. `
+        + `${MALFORMED_ENTRY_REMEDY} ${unreadable.map(entry => `${describeMalformedEntry(entry)}: ${entry.reason}`).join("; ")}` }] };
   } catch (error) {
-    const inbox = basename(resolveArcPath({ kind: "inbox", scope: { kind: "identity", identity: SlugSchema.parse(input.entry.identity ?? "identity") } }), ".md");
     return { entries: [], notes: [{ type: "note", surface: "errand-inbox",
-      text: `${inbox} could not be read: ${error instanceof Error ? error.message : String(error)}` }] };
+      text: `${inbox()} could not be read: ${error instanceof Error ? error.message : String(error)}` }] };
   }
 }
 

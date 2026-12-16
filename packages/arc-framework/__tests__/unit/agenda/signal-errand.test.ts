@@ -7,6 +7,7 @@ import { describeStorePull } from "../../../src/lib/session-init/store-user-pull
 import { setErrandQueue } from "../../../src/lib/inbox/queue.js";
 import { dirtyState } from "../../helpers/session-init-fixtures.js";
 import { entry } from "../../helpers/inbox-harness.js";
+import { MALFORMED_ENTRY_REMEDY } from "../../../src/lib/store/kinds/entry-list.js";
 import { createSignalAgendaFixture } from "../../helpers/agenda-signal-fixtures.js";
 
 async function compile(input: AgendaCompileInput) {
@@ -138,6 +139,21 @@ describe("Errand signal entry", () => {
       expect.objectContaining({ kind: "signal", value: "Captured concern" }),
     ]) });
     expect(repaired.steps).not.toEqual(expect.arrayContaining([expect.objectContaining({ surface: "errand-inbox" })]));
+  });
+
+  it("offers the readable captures and names each unreadable entry with its repair", async () => {
+    const { input } = await createSignalAgendaFixture();
+    input.signals = { errand: true };
+    input.entry.readUserInbox = async () => "## Errand\n\n" + entry("11111111", "Captured concern", "- _Hold:_ `true`")
+      + "\n\n### **Broken**\n- _Created:_ `2026-01-01`\n- _Id:_ `22222222`\n- _Hold:_ `maybe`\n\nProse";
+    const agenda = await compile(input);
+    expect(agenda.steps).toEqual(expect.arrayContaining([expect.objectContaining({ type: "note", surface: "errand-inbox",
+      text: expect.stringContaining("Entry 22222222 (Errand): Invalid Hold entry value: maybe") })]));
+    expect(agenda.steps).toEqual(expect.arrayContaining([expect.objectContaining({ type: "note", surface: "errand-inbox",
+      text: expect.stringContaining(MALFORMED_ENTRY_REMEDY) })]));
+    expect(agenda.steps.at(-1)).toMatchObject({ type: "offer", choices: expect.arrayContaining([
+      expect.objectContaining({ kind: "signal", label: "Captured concern (personal:11111111)", value: "personal:11111111" }),
+    ]) });
   });
 
   it.each(["Hold", "Remind"])("adopts an exact flagged capture with %s", async flag => {

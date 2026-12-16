@@ -61,15 +61,6 @@ export function readEntryList(content: string, kind: EntryKind): { success: true
 export function describeMalformedEntry(entry: Pick<MalformedListEntry, "id" | "title" | "section">): string {
   return `Entry ${entry.id ?? `"${entry.title}"`} (${entry.section})`;
 }
-/** rejoin a kind's document without the entries its grammar refuses, keeping every other byte in place
- * @param content - entire document
- * @param kind - owning kind
- * @returns the document text with each refused entry's bytes left out
- */
-export function withoutSetAsideEntries(content: string, kind: EntryKind): string {
-  return splitEntryList(content, ENTRY_CONFIGS[kind]).parts.map((part) => part.kind === "outside" ? part.bytes
-    : `${typeof parseEntry(part, kind) === "string" ? "" : part.bytes}${part.separator}`).join("");
-}
 /** Round-trip a parsed document without dropping unrecognized descriptors or outside bytes.
  * @param document - Lossless production parser result.
  * @returns Original document text.

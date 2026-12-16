@@ -1,9 +1,9 @@
 /** One completeness-preserving reader for every route source and destination list. */
 import { SlugSchema } from "../kernel/index.js";
-import { describeMalformedEntry, MALFORMED_ENTRY_REMEDY, withoutSetAsideEntries, parseEntryList, type MalformedListEntry, type ParsedEntryList } from "../store/kinds/entry-list.js";
+import { describeMalformedEntry, MALFORMED_ENTRY_REMEDY, parseEntryList, type MalformedListEntry, type ParsedEntryList } from "../store/kinds/entry-list.js";
 import { maskComments } from "../store/concurrency/entries.js";
 import { listInboxEntriesNamingTarget } from "../user-sync/inbox-target.js";
-import { readEntryField, targetNamedByLine, validEntryFieldValue } from "../store/kinds/entry-fields.js";
+import { targetNamedByLine } from "../store/kinds/entry-fields.js";
 import { resolveEntryList, failure, type ResolvedEntryList } from "./lists.js";
 import { markSurvivors } from "./survivors.js";
 import { inboundPendingFigures, setAsidePending } from "./pending.js";
@@ -69,24 +69,12 @@ export function rowsInList(list: ResolvedEntryList, malformed?: MalformedListEnt
 function filterTarget(rows: InboxRow[], list: ResolvedEntryList, target: string | undefined,
   malformed: readonly MalformedListEntry[]): InboxOutcome<InboxRow[]> {
   if (target === undefined) return { status: "ok", result: rows };
-  const unsettled = malformed.filter((entry) => mayNameTarget(entry, target));
-  if (unsettled.length > 0) return failure("record-malformed",
-    unsettled.map((entry) => `${describeMalformedEntry(entry)}: ${entry.reason}`).join("; "), MALFORMED_ENTRY_REMEDY);
-  // the set-aside entries were judged above, so only stray lines are left to find
-  const content = list.saved?.content ?? "";
-  const listing = listInboxEntriesNamingTarget(malformed.length === 0 ? content : withoutSetAsideEntries(content, list.kind), target);
+  // a set-aside entry may name any unit, so every unit's gate waits for its repair
+  if (malformed.length > 0) return failure("record-malformed",
+    malformed.map((entry) => `${describeMalformedEntry(entry)}: ${entry.reason}`).join("; "), MALFORMED_ENTRY_REMEDY);
+  const listing = listInboxEntriesNamingTarget(list.saved?.content ?? "", target);
   if (listing.diagnostics.length > 0) return failure("record-malformed", listing.diagnostics.join(" "), "Repair every unreadable capture or stray target line, then retry arc inbox personal --target <slug>.");
   return { status: "ok", result: rows.filter((row) => maskComments(row.raw).split("\n").some((line) => targetNamedByLine(line) === target)) };
-}
-
-// the target readers disagree on a refused entry, so it decides a unit's gate when its text mentions the unit at all, or
-// when it is a capture with no valid target line
-function mayNameTarget(entry: MalformedListEntry, target: string): boolean {
-  if (new RegExp(`(?<![\\w-])${target}(?![\\w-])`, "iu").test(entry.bytes)) return true;
-  return entry.section === "Work Unit" && !maskComments(entry.bytes).split("\n").some((line) => {
-    const value = readEntryField(line, "WU_Target");
-    return value !== undefined && validEntryFieldValue("WU_Target", value);
-  });
 }
 
 function namedMalformedEntry(entry: MalformedListEntry): { id?: string; section: string; title: string; reason: string } {
