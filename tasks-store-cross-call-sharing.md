@@ -800,12 +800,16 @@ pass their bounds on Linux, macOS and Windows.
 - _Goal:_ The finished check is shown to fail for each kind of regression it exists for, and to pass on the build that
   set it.
 
-    - In throwaway builds, seed one change at a time in a measured command: an extra Git start, an extra decode, an
-      extra parse, and one of each removed. Each fails with the command, the store size, the count and its row. A decode
-      repeated in one session fails as a repeat.
-    - Dispatch CI at the pushed head with `run_portability_pair=true`. The `e2e` job passes at the set rows, and the
-      timing job passes on Linux, macOS and Windows.
-    - Request `arc check segment`.
+    - Seven seeds in a throwaway build of `33bfe34f81`, one per measured command: an extra and a removed Git start, an
+      extra, a removed and a repeated decode, an extra metadata parse and a removed content parse. Each failed at both
+      sizes as `count-mismatch` naming the command, case, size, count and row, the repeat also as `repeated-in-session`.
+      Since then the count check's path changed only by 6.R3's lookup.
+    - Run `49898105986` at `2e16e14b2d` (`run_portability_pair=true`) passed every job on its first attempt: `e2e` at
+      the set rows, and the timing job on Linux (0.74 to 0.84 of each bound), Windows (0.88 to 0.96) and macOS under A4
+      with no median over its bound (0.48 to 0.88), so A4's report path did not run. The fan-out held on all three.
+    - Failed before it: `49581026776` (Linux 18, macOS 1 and Windows 6 time misses on its first attempt, and a Windows
+      shard 6 time limit on each) and `49676086518` (macOS 9, 6 and 3 misses over three attempts, Linux 18 on the
+      first). Closes A1, A3 and A4. `notes-store-cross-call-sharing.md` § 6.6's closing dispatch.
 
 ## **Phase 7:** Verification
 
