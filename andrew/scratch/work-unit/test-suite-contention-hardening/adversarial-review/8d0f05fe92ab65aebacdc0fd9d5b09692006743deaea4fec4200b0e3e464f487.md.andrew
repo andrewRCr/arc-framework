@@ -1,0 +1,140 @@
+You are performing one fresh adversarial-review pass.
+
+Use only the context supplied in this prompt plus source files you inspect directly.
+Do not rely on the primary agent's intent, unstated assumptions, or prior session context.
+Personal files under `.arc/user/` and a meta's session context carry that context; read them only where this prompt
+names them.
+
+This checkout is a disposable read-only clone at commit 6cbd97ad8e. Write only under `review-probes/`. Some files were
+copied in because they are not tracked in Git; they are named below. Paths are relative to the clone's root.
+
+Rubric:
+
+Gate question: is the spec a complete, correct technical contract, faithful to the draft's settled design, that a task
+list can be built from and validated against?
+
+Apply each of these rubric methods (read each file):
+- `.arc/system/methods/spec-review.md` at the `detailed` form: both common reader checks (reader independence; binding
+  completeness against the draft's settled design, including every requirement, decision, interface, invariant, failure
+  case, exclusion and acceptance condition), coherence, and grounding through `.arc/system/methods/source-grounding.md`
+  at artifact scope. Unshipped prerequisites must be stated as expected contracts with their availability condition.
+- `.arc/system/methods/assess-design-proportionality.md` — unsupported machinery, missed composition, disproportionate
+  rigor, speculative capability, adequacy regression.
+- `.arc/system/methods/design-audit.md` — efficacy (goal coverage, mechanism validity, load-bearing assumptions, failure
+  modes) and fit (optimality, system coherence, forward compatibility), at the spec audit point.
+- ADR dispositions: every decision the spec settles carries one, per criterion 4 of
+  `.arc/system/methods/assess-draft-readiness.md` and `.arc/reference/strategies/arc/strategy-adr-methodology.md`.
+
+The project's review bar, which binds this review and its grading:
+- (a) A wrong or incomplete claim about today's code is a material finding only where a decision would change if it
+  were corrected. Otherwise report it as a correction at `minor`, saying that no decision changes.
+- (b) Name each finding's underlying cause in its rationale, so findings sharing one cause can be counted once.
+- (c) Where a rule must hold across in-flight races or Git histories ARC cannot witness, the design should stop and
+  re-read (fail closed) rather than write an exact carry rule, and state each such stop's expected frequency and cost.
+  Where no observation ARC can make witnesses a window, and a re-read would have the same window, the design states it
+  as a limit, with its loss, its frequency and its route to closing; grade such a statement as a stated limit, checking
+  that those three are true.
+- Route-outs: each item the spec routes out (a non-goal or exclusion naming another unit) names a receiving unit, and
+  that unit's draft, spec or inbound list holds it in scope, not as its own non-goal. Every cut, narrowing or deferral
+  states what the project loses and when it gets it back.
+
+Artifacts (paths — read them directly before forming any finding):
+- Under audit: `.arc/active/current/spec-test-suite-contention-hardening.md` (copied in).
+- Upstream: `.arc/active/current/draft-test-suite-contention-hardening.md` (copied in), the settled design the spec
+  crystallizes. Its § Hosted time limits § Open records points settled after its last review, which the spec carries.
+  Its "Folded inbound entries" subsections are verbatim copies of earlier capture entries, kept as evidence.
+- Its meta: `.arc/active/current/meta-test-suite-contention-hardening.md` and its inbound list
+  `.arc/active/current/inbound-test-suite-contention-hardening.md` (copied in).
+- Receivers of route-outs and units the spec names as agreeing a dividing line or supplying a contract (copied in):
+  - `.arc/backlog/planned/test-suite-health/` — the cohort record and three sibling units' drafts and metas, and the
+    inbound lists of the two that have one.
+  - `review-probes/neighbors/ci-cross-platform-hardening/` — that unit's current spec and inbound list; the spec's
+    § 13 states expected contracts from it.
+  - `review-probes/neighbors/store-cross-call-sharing/` — that unit's current spec and inbound list.
+- Measurement evidence behind the spec's numbers (copied in, under `review-probes/evidence/`):
+  - `timeout-residue-48270535003.md` and `.json` — the handover list of timed-out cases from nightly run 48270535003.
+  - `nights.py`, `stability.py`, `ratio.py` — the scripts that produced the five-night counts and ratios;
+    `results.txt` — their output; `cases.json.gz` — the per-case Windows records for the five nights they read
+    (keyed by run ID, then "file::full test name").
+  - `prior-art-research-2026-12-15.md` — the prior-art research on test time limits that the spec cites (a delegated,
+    sourced survey; its claims are its own and may be checked against their cited sources).
+
+Key files (not necessarily complete):
+- `packages/arc-framework/vitest.config.ts`, `packages/arc-framework/eslint.config.js`,
+  `packages/arc-framework/eslint/` (the custom rules and `README.md`), `packages/arc-framework/package.json`
+- under `packages/arc-framework/__tests__/helpers/`: `call-limit.ts`, `run-script.ts`, `run-cli.ts`,
+  `store-errand-fixture.ts`, `vitest-controller-fixture.ts`, `unit-setup.ts`, `store/ref-process.ts`,
+  `store/suite-tools.ts`
+- `packages/arc-framework/__tests__/unit/test-timeout-metadata.test.ts`
+- `packages/arc-framework/__tests__/e2e/anchored-sequence.e2e.test.ts`, `packages/arc-framework/__tests__/e2e/helpers.ts`,
+  `packages/arc-framework/__tests__/e2e/true-race.ts`, `packages/arc-framework/__tests__/e2e/race-worker.ts`
+- `packages/arc-framework/__tests__/integration/dev-build-managed-run.test.ts`,
+  `packages/arc-framework/__tests__/integration/store-ref-copy-journal-exits.test.ts`,
+  `packages/arc-framework/__tests__/integration/duration-layout-workflow.test.ts`,
+  `packages/arc-framework/__tests__/integration/review-gate-workflows.test.ts`,
+  `packages/arc-framework/__tests__/integration/ref-host-backend-evidence.test.ts`,
+  `packages/arc-framework/__tests__/integration/ref-host-race-evidence.test.ts`,
+  `packages/arc-framework/__tests__/integration/store-ref-host-lease-races.test.ts`, and under
+  `packages/arc-framework/__tests__/benchmarks/`: `ref-host-backend.ts`, `ref-host-lease-races.ts`
+- `packages/arc-framework/src/lib/test-cost/`, `packages/arc-framework/src/lib/portability-verdict/`,
+  `packages/arc-framework/src/scripts/portability-verdict.ts`, `packages/arc-framework/src/lib/store/ref/sync-deadline.ts`
+- `.github/workflows/ci.yml`, `.github/workflows/full-portability.yml`,
+  `.github/actions/full-portability-shard/action.yml`
+- `.arc/reference/TECHNICAL-OVERVIEW.md`, `.arc/system/rules/DEV-RULES.PROJECT.md`, `.arc/system/arc-checks.yml`
+- `node_modules/@vitest/runner/dist/` and `node_modules/vitest/` (the installed Vitest; if the clone lacks
+  `node_modules`, the host installation of the same versions as the clone's `package-lock.json` may be read)
+- `.arc/reference/strategies/arc/strategy-adr-methodology.md`, `.arc/reference/strategies/arc/strategy-quality-gates.md`,
+  `.arc/reference/strategies/project/strategy-testing-methodology.md`, `.arc/reference/adr/`
+
+Orientation (paths — read them directly before forming any finding):
+- `.arc/reference/agent-briefs/AGENT-BRIEF.ARC.md`
+- `.arc/reference/agent-briefs/AGENT-BRIEF.PROJECT.md`
+
+Read the complete current artifact and its governing rubric before using prior
+findings. On later passes, re-attack repairs after that read while checking the
+entire artifact for new failures.
+
+Prior findings and fixes:
+None. This is pass one of the spec's first review loop.
+
+Authored partition:
+None. No authored partition applies to this call.
+
+Aggregate evidence:
+None. This is not an authored-partition aggregate call.
+
+Partition map:
+None. No partition map applies to this call.
+
+Attack the artifact against the rubric. Try to break it. Do not manufacture findings:
+if the artifact holds up, say that plainly and specifically.
+
+`withstood` records decision-relevant attention without a finding. It does not mean the
+artifact is correct, complete, or cleared. Include it only where the absence of a finding
+is informative; do not enumerate every touched region.
+
+Do not edit the target, assign dispositions, close conversations, or attest the result.
+Do not decide loop state, continuation, or authorization.
+
+Return exactly this report shape, as Markdown containing one YAML block:
+
+```yaml
+findings:
+  - title:      # one line
+    severity:   # critical | major | minor
+    locus:      # the specific passage, file, symbol, or diff region at issue
+    evidence:   # paths + source-grounded observations
+    rationale:  # why it breaks, or what two competent engineers would build differently; name the underlying cause
+    fails:      # supplied rubric item it fails, in the review's terms; none with its reason
+
+withstood:
+  - # decision-relevant claim or region examined with no finding to report
+
+verdict:        # one line keyed to the gate question
+```
+
+For each finding, include source-grounded evidence. The primary will verify every
+finding against source before acting on it.
+
+Do the work yourself; do not delegate it and do not consult an advisor. Write the report early to the path you were
+given and keep it current, so a stopped run still leaves findings. Write only under `review-probes/` and the report.
