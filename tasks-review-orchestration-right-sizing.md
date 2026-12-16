@@ -39,7 +39,7 @@ refuses a clone holding one and passes once it is removed.
 - _Note:_ Where a row's history is underdetermined, fix its commits, refs and pinned pair as its test is written.
   The histories run during planning are described in `notes-review-orchestration-right-sizing.md` § Spec stage.
 
-    - `[ ]` **1.1.a The five verdicts**
+    - `[x]` **1.1.a The five verdicts**
         - `compareReviewToHead` (`src/lib/git/review-comparison.ts`) checks history completeness, exact endpoints and
           one merge base, then returns `carries`, `difference` or `conflicted-reapplication` (both trees in order, the
           conflicted paths, both heads), `reconcile-first`, or `could-not-run` with a retry, a named repair or, for a
