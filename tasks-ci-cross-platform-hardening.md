@@ -210,7 +210,9 @@ shard, and its check job reads them against the first list and posts the summary
           and no session owns the rule files now (project-manager.ARC, 2026-12-16).
 
     - `[ ]` **3.4.b Write the ADR for D9**
-        - A new ADR: known platform failures are listed, and the nightly's result reads the list.
+        - `adr-050-list-known-platform-failures.md`, `Proposed`: the list, the record, the check's rule, what a
+          nightly's conclusion means in the clauses spec § 11 gives the rule sentence, how entries join and leave, and
+          that the nightly and its check stay (D5). Its number is project-manager.ARC's assignment across the open units.
 
 ### `[ ]` **3.5 Read a branch whole-suite run end to end** — validate exit criterion at segment scope
 
