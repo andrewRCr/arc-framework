@@ -320,6 +320,24 @@ and an approval that name the retired source.
   `f0a18d24`'s hosted outcome. Found: the same two saved frontline steps in work item `00551c03`'s identity-root
   checkpoints, and nothing else. No name is held only at `origin` (519 refs listed). Leftovers on disk are unchanged.
 
+### At the merge: the landing's run (2026-12-16)
+
+- **Builds:** the branch at `d44405b8cb`, after merging `main` at `acc3be3ae0`, against that new merge base's export,
+  whose lockfile matches `fc21567024`'s, so it reuses that export's installed modules; each reader ran from its own
+  sources and asserted its module root. Same invocations as at Phase 7's close: corpus
+  `captures/landing-d44405b8cb-2026-12-16`, and the merge check at 10:36 am CT with output
+  `captures/merge-check-landing-d44405b8cb/merge-check.json` and control `sensitive-change-set`.
+- **Read comparison: no difference.** 1,682 records from 527 store refs: 1,672 equal, 10 refused by both, none changed,
+  refused by one build alone or unreported. By kind: outcome 638, evidence 399, decision 75, Candidate 118, integration
+  boundary 118, evidence-root selection 0, in-flight 319, saved checkpoint 15; 162 adversarial passes apart. The 10
+  refused by both are the baseline's ten Candidate records; the four local outcomes with a `disclosure` member now read
+  on both builds, since the new merge base reads that member.
+- **Merge check: found (exit 1).** Every input was read: 179 live work refs, 348 other refs skipped; 20 review records
+  decoded besides adversarial passes; 15 saved checkpoints and 319 in-flight records decoded. The control
+  `sensitive-change-set` was found in 25 places, in outcomes and evidence records of three live work refs. Found: the
+  same two saved frontline steps in work item `00551c03`'s identity-root checkpoints, unchanged since 2026-12-03, and
+  nothing else. No name is held only at `origin` (526 refs listed).
+
 ## Mentions of the lane left in source and tests
 
 At `de9cdc5180` (2026-12-15), every file under `packages/arc-framework/src` and `__tests__` that mentions
