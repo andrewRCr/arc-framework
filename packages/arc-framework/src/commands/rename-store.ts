@@ -42,6 +42,7 @@ export async function settleStoreRenameMove(command: RenameCheckoutCommand, name
     const checkout = await createNodeRenameWorktreeTransactionDriver({ exec }).rename({
       sourceCheckoutPath: command.cwd, targetCheckoutPath: command.cwd, sourceSlug: pending.oldSlug,
       targetSlug: pending.newSlug, expectedHead: head, expectedMarkerGeneration: expectedGeneration, renameMovePending: null,
+      settlesMove: true,
     });
     if (checkout.kind === "refused") return settlementRefused(checkout.condition ?? checkout.reason);
     if (checkout.kind === "unmanaged") return settlementRefused("the checkout no longer has an ownership marker");
@@ -63,18 +64,17 @@ function settlementRefused(condition: string): Extract<RunRenameResult, { status
  * @returns Before-batch checkout adapter.
  */
 export function storeRenameAdapters(command: RenameCheckoutCommand):
-  Pick<StoreRenameContext, "renameCheckout" | "settleCheckoutMove" | "pendingCheckoutMove"> {
+  Pick<StoreRenameContext, "renameCheckout" | "readCheckoutMove"> {
   const store = command.store ?? createStore(createDefaultStorePorts({ checkoutRoot: command.cwd, exec: command.io.exec }));
   const projectionRemovalSlots = createProjectionRemovalSlots({ store, identity: command.identity });
   return {
     renameCheckout: (request, onPrepared) => renameCheckout({ ...command, store }, projectionRemovalSlots, request, onPrepared),
-    settleCheckoutMove: async (request) => {
+    readCheckoutMove: async (request) => {
       const move = await recordedMove(request);
-      return move?.landed === true ? renameCheckout({ ...command, store }, projectionRemovalSlots, request, undefined, move.generation) : null;
-    },
-    pendingCheckoutMove: async (request) => {
-      const move = await recordedMove(request);
-      return move === null || move.landed ? null : { from: move.pending.from, to: move.pending.to };
+      if (move === null) return null;
+      if (!move.landed) return { landed: false, to: move.pending.to };
+      return { landed: true,
+        settle: (onPrepared) => renameCheckout({ ...command, store }, projectionRemovalSlots, request, onPrepared, move.generation) };
     },
   };
 }
@@ -110,7 +110,7 @@ async function renameCheckout(command: RenameCheckoutCommand, projectionRemovalS
   const driver = createNodeRenameWorktreeTransactionDriver({ exec: git });
   const outcome = await driver.rename({ sourceCheckoutPath: request.checkoutPath, targetCheckoutPath: targetPath,
     sourceSlug: request.sourceSlug, targetSlug: request.targetSlug, expectedHead: head, expectedMarkerGeneration: digestBytes(original.bytes),
-    renameMovePending: pending, ...(move === undefined ? {} : { move }) });
+    renameMovePending: pending, ...(landed === undefined ? {} : { settlesMove: true }), ...(move === undefined ? {} : { move }) });
   requireRenamedCheckout(outcome, landed !== undefined);
   if (pending !== null) worktree = deferredMoveNotice(pending, original.marker.createdFor, outcome.markerGeneration);
   const receipt: StoreRenameCheckoutReceipt = { report: { checkout: outcome, ...(worktree === undefined ? {} : { worktree }) },

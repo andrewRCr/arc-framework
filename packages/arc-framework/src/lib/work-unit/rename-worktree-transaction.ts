@@ -43,6 +43,8 @@ export interface RenameWorktreeTransactionRequest {
   readonly move?: RenameWorktreeMove;
   /** Explicit pending state; `null` clears a previously deferred move and `undefined` preserves it. */
   readonly renameMovePending?: WorktreeRenameMovePending | null;
+  /** set only by a caller settling a landed move, the one request that checks the checkout still holds the recorded work */
+  readonly settlesMove?: boolean;
 }
 
 /** Why a rename declined to mutate marker or checkout state. */
@@ -206,8 +208,8 @@ async function applyUnderMutex(
   };
 }
 
-/** settling a landed move clears its record only while the checkout still holds the recorded branch or commit. a
- * request that moves the checkout or renames it to another name is a later rename, which replaces the record. */
+/** settling a landed move clears its record only while the checkout still holds the recorded branch or commit. any
+ * other request is a later rename, which replaces the record whatever name it targets. */
 async function landedMoveRefusal(
   exec: GitExec,
   request: RenameWorktreeTransactionRequest,
@@ -216,7 +218,8 @@ async function landedMoveRefusal(
 ): Promise<RenameWorktreeTransactionOutcome | null> {
   const pending = marker.renameMovePending;
   if (
-    pending === undefined
+    request.settlesMove !== true
+    || pending === undefined
     || request.renameMovePending !== null
     || request.move !== undefined
     || request.targetSlug !== pending.newSlug

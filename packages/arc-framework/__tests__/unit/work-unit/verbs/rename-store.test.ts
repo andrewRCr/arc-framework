@@ -323,6 +323,10 @@ it("renames a detached Planning holder through its final qualified work link", a
   { operand: "source", targetSlug: "target" })).toMatchObject({ status: "renamed" });
   expect(h.refs).toEqual(new Set(["feat/target"]));
 });
+/** a settled checkout's receipt, with the rollback a test observes */
+function settledReceipt(rollback: () => Promise<void> = async () => {}) {
+  return { report: { checkout: { kind: "renamed" as const, checkoutPath: "/holder/target", markerGeneration: "settled" } }, rollback };
+}
 async function landedCatchUp() {
   const h = await branchFixture();
   const holder = { ...h.ctx, locusPorts: { ...locusPorts, findHoldingCheckout: boundHolderLookup(h.primary, () => "/holder/source") },
@@ -342,7 +346,8 @@ it("refuses a replay's landed move before catching up a branch or writing the re
   const { h, holder, history, calls } = await landedCatchUp();
   const condition = "Checkout move settlement refused: the checkout holds branch 'feat/other', not the recorded branch 'feat/source'";
 
-  expect(await runStoreRename({ ...holder, settleCheckoutMove: async () => { throw new Error(condition); } },
+  expect(await runStoreRename({ ...holder, readCheckoutMove: async () => ({ landed: true,
+    settle: async () => { throw new Error(condition); } }) },
     { operand: "source", targetSlug: "target" })).toMatchObject({ status: "rejected", reason: expect.stringContaining(condition) });
   expect(h.refs).toEqual(new Set(["feat/source"]));
   expect(h.git.calls.slice(calls).some((call) => call.args[0] === "branch")).toBe(false);
@@ -350,13 +355,12 @@ it("refuses a replay's landed move before catching up a branch or writing the re
 });
 it("refuses a replay before its recorded move lands, keeping the branch that move names and the record", async () => {
   const { h, holder, history, calls } = await landedCatchUp();
-  const settled: unknown[] = [];
+  const readings: unknown[] = [];
 
-  expect(await runStoreRename({ ...holder, pendingCheckoutMove: async () => ({ from: "/holder/source", to: "/holder/target" }),
-    settleCheckoutMove: async (request) => { settled.push(request); return null; } },
+  expect(await runStoreRename({ ...holder, readCheckoutMove: async (request) => { readings.push(request); return { landed: false, to: "/holder/target" }; } },
   { operand: "source", targetSlug: "target" })).toMatchObject({ status: "rejected", reason: expect.stringContaining("has not landed"),
     remedy: { text: expect.stringContaining("git worktree move -f -f '/holder/source' '/holder/target'") } });
-  expect(settled).toEqual([]);
+  expect(readings).toEqual([{ checkoutPath: "/holder/source", sourceSlug: "source", targetSlug: "target" }]);
   expect(h.refs).toEqual(new Set(["feat/source"]));
   expect(h.git.calls.slice(calls).some((call) => call.args[0] === "branch")).toBe(false);
   expect(lifecycleSuccess(await h.store.history({ reference: h.primary.reference }))).toEqual(history);
@@ -364,10 +368,13 @@ it("refuses a replay before its recorded move lands, keeping the branch that mov
 it("settles a replay's landed move while its checkout still holds the recorded branch, then catches the branch up", async () => {
   const { h, holder } = await landedCatchUp();
   const heldAtSettlement: string[][] = [];
+  let readings = 0;
 
-  expect(await runStoreRename({ ...holder, pendingCheckoutMove: async () => null,
-    settleCheckoutMove: async () => { heldAtSettlement.push([...h.refs]); return null; } },
-    { operand: "source", targetSlug: "target" })).toMatchObject({ status: "renamed" });
+  expect(await runStoreRename({ ...holder, readCheckoutMove: async () => {
+    readings += 1;
+    return { landed: true, settle: async () => { heldAtSettlement.push([...h.refs]); return settledReceipt(); } };
+  } }, { operand: "source", targetSlug: "target" })).toMatchObject({ status: "renamed" });
+  expect(readings).toBe(1);
   expect(heldAtSettlement).toEqual([["feat/source"]]);
   expect(h.refs).toEqual(new Set(["feat/target"]));
 });
@@ -377,10 +384,22 @@ it("rolls a replay's settlement back with its branch catch-up when the record wr
   h.store.batch = async () => ({ status: "refused", refusal: { code: "version-conflict", class: "recoverable",
     records: [h.primary.reference], condition: "The record changed.", remedy: { text: "Retry the rename." } } });
 
-  expect(await runStoreRename({ ...holder, settleCheckoutMove: async () => ({
-    report: { checkout: { kind: "renamed" as const, checkoutPath: "/holder/target", markerGeneration: "settled" } },
-    rollback: async () => { undone.push([...h.refs]); },
-  }) }, { operand: "source", targetSlug: "target" })).toMatchObject({ status: "rejected", refusal: { code: "version-conflict" } });
+  expect(await runStoreRename({ ...holder, readCheckoutMove: async () => ({ landed: true,
+    settle: async () => settledReceipt(async () => { undone.push([...h.refs]); }) }) },
+  { operand: "source", targetSlug: "target" })).toMatchObject({ status: "rejected", refusal: { code: "version-conflict" } });
+  expect(undone).toEqual([["feat/source"]]);
+  expect(h.refs).toEqual(new Set(["feat/source"]));
+  expect(lifecycleSuccess(await h.store.history({ reference: h.primary.reference }))).toEqual(history);
+});
+it("rolls back a replay's settlement that fails after its marker write, before catching up the branch", async () => {
+  const { h, holder, history } = await landedCatchUp();
+  const undone: string[][] = [];
+  const failure = "Checkout marker changed after its rename transaction.";
+
+  expect(await runStoreRename({ ...holder, readCheckoutMove: async () => ({ landed: true, settle: async (onPrepared) => {
+    onPrepared(settledReceipt(async () => { undone.push([...h.refs]); }));
+    throw new Error(failure);
+  } }) }, { operand: "source", targetSlug: "target" })).toMatchObject({ status: "rejected", reason: expect.stringContaining(failure) });
   expect(undone).toEqual([["feat/source"]]);
   expect(h.refs).toEqual(new Set(["feat/source"]));
   expect(lifecycleSuccess(await h.store.history({ reference: h.primary.reference }))).toEqual(history);

@@ -402,7 +402,7 @@ describe("settling a landed rename move", () => {
     h.setRegisteredBranch(branch);
     const settle = (head = HEAD) => createNodeRenameWorktreeTransactionDriver({ exec: h.exec }).rename({
       sourceCheckoutPath: h.target, targetCheckoutPath: h.target, sourceSlug: "old-name", targetSlug: "new-name",
-      expectedHead: head, renameMovePending: null,
+      expectedHead: head, renameMovePending: null, settlesMove: true,
     });
     return { ...h, pending, settle };
   }
@@ -495,6 +495,20 @@ describe("settling a landed rename move", () => {
 
     expect(outcome).toMatchObject({ kind: "renamed", checkoutPath: h.target });
     expect(await readWorktreeMarker(h.target)).toMatchObject({ kind: "present", marker: { wuName: "later-name" } });
+  });
+
+  it("checks the recorded work only for a declared settlement, so a later rename back to the recorded name proceeds", async () => {
+    const h = await landed();
+    h.setRegisteredBranch("feat/other");
+
+    const outcome = await createNodeRenameWorktreeTransactionDriver({ exec: h.exec }).rename({
+      sourceCheckoutPath: h.target, targetCheckoutPath: h.target, sourceSlug: "third-name", targetSlug: "new-name",
+      expectedHead: HEAD, renameMovePending: null,
+    });
+
+    expect(outcome).toMatchObject({ kind: "renamed", checkoutPath: h.target });
+    expect(await readWorktreeMarker(h.target)).toMatchObject({ kind: "present", marker: { wuName: "new-name" } });
+    expect(await readWorktreeMarker(h.target)).not.toHaveProperty("marker.renameMovePending");
   });
 
   it("refuses a HEAD that moves during the settlement and keeps the move for session start to offer again", async () => {
