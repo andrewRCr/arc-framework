@@ -132,3 +132,19 @@
 - _Captured during:_ `project-manager.ARC`, the Owner's question about a `review-orchestration-right-sizing` session
   start's report, 2026-12-16.
 
+### `[ ]` **Start from `--next` stopping only for steps that need the person: Errand `212efa8e` takes it first**
+- _Created:_ `2026-12-16`
+- _Id:_ `fff48b86`
+
+- _Observation:_ `canAutoProceed` (`commands/agenda/orientation.ts`) lets any informational session-start line stop
+  `--next`, so it almost never takes effect. The Owner approved taking the "actionable now" register early, for
+  auto-proceed alone (2026-12-16, 4:05 pm CT, "yes, agreed"). Capture `0a516eda`, folded into Errand `212efa8e` after
+  `store-cross-call-sharing` lands, will do two things. Each orientation step gets a stated effect on auto-proceed,
+  stopping by default, with a short list of informational surfaces exempted. Session start also stops reporting
+  read-only reference findings.
+- _Approach:_ when this unit resumes, take that per-step effect as the first field of its register inventory, and
+  reconcile it with `BaseDriftRegister` and `notesDriftSurface` in the same mapping. Its exempt list is a starting
+  point, not a classification.
+- _Captured during:_ `project-manager.ARC`, the Owner's question about `--next` on a `store-cross-call-sharing`
+  session start, 2026-12-16.
+
