@@ -4898,6 +4898,25 @@
   methodology's "numbers increment sequentially based on creation order" then holds across parallel work.
 - _Captured during:_ `frontline-lane-removal`'s landing and `ci-cross-platform-hardening`'s Task 3.4.b (2026-12-16).
 
+### `[ ]` **Silence session start's base line when the base moved without touching this unit's files**
+- _Created:_ `2026-12-16`
+- _Id:_ `250e447d`
+
+- _Observation:_ a `review-orchestration-right-sizing` session start (2:26 pm CT 12-16) showed, for a base that had
+  moved with no overlap: "Base `main`: 1 sibling integration ahead — `frontline-lane-removal` PR #1548. 9
+  integrations ahead. No substantive overlap. Movement is disjoint. The typed checkpoint decides whether integration
+  proceeds, reconciles, or stops." This is the `calm` register (`lib/git/base-drift-register.ts`). It tells the
+  person nothing to act on, it shows in nearly every worktree session that is behind its base, and the session
+  start's workflow relays it word for word. The Owner, 2:28 pm CT: "from a user perspective this is just awful".
+- _Approach:_ fold into `212efa8e` at pickup; it changes the same session-start slot, after
+  `store-cross-call-sharing` lands. When the register is `calm`, session start shows no base line. `attention` and
+  `degraded` registers still show, and `calm` stays available wherever else it is read (integration, `arc base
+  drift`). Test both: a calm base shows nothing, an overlapping one still shows.
+- _Owner:_ 2026-12-16, 2:34 pm CT, "yes, agreed", to widening `212efa8e` to silence the base line when the base
+  moved without touching the unit's files, and noting it in `operational-advisory-registers`' inbound.
+- _Captured during:_ `project-manager.ARC`, the Owner's question about a `review-orchestration-right-sizing` session
+  start's report, 2026-12-16.
+
 ## Work Unit
 
 ### `[ ]` **Re-derive stub launch from ordinary lifecycle status**
