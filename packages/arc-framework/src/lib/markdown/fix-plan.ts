@@ -1,4 +1,4 @@
-/** Exact Markdown fix corpus and mutation planning before any tool execution. */
+/** exact Markdown fix corpus and mutation planning before any tool execution */
 import type { RawGitExec } from "../git/exec.js";
 import type { GitExec } from "../git/index.js";
 import { join, relative, resolve, sep } from "node:path";
@@ -12,7 +12,7 @@ import { loadWorktreeMarkdownConfigurations } from "./configuration.js";
 import { selectMarkdownlintPaths } from "./lint-selection.js";
 import { validateMarkdownPath } from "./authority.js";
 
-/** Repository boundaries shared by fix selection and write validation. */
+/** repository boundaries shared by fix selection and write validation */
 export interface MarkdownFixIO {
   exec: GitExec;
   rawGit: RawGitExec;
@@ -22,19 +22,19 @@ export interface MarkdownFixIO {
   readText(path: string): Promise<string>;
 }
 
-/** Complete admitted corpus and the paths whose ignored membership the supplier authorizes. */
+/** complete admitted corpus and the paths whose ignored membership the supplier authorizes */
 export interface MarkdownFixCorpus {
   paths: readonly ManagedPath[];
   projectedPaths: ReadonlySet<string>;
 }
 
-/** Validated writable files and explicit reports for listed paths that cannot be written. */
+/** validated writable files and explicit reports for listed paths that cannot be written */
 export interface MarkdownFixPlan {
   paths: readonly ManagedPath[];
   skipped: readonly { path: string; reason: string }[];
 }
 
-/** Validate the complete explicit subset and every write before returning a mutating plan. */
+/** validate the complete explicit subset and every write before returning a mutating plan */
 export async function prepareMarkdownFix(root: string, io: MarkdownFixIO,
   paths?: readonly string[]): Promise<MarkdownFixPlan> {
   const corpus = await resolveMarkdownFixCorpus(root, io);
@@ -66,7 +66,7 @@ export async function prepareMarkdownFix(root: string, io: MarkdownFixIO,
   return { paths: writable, skipped };
 }
 
-/** Resolve the full Git-plus-projected lint corpus before any mutation. */
+/** resolve the full Git-plus-projected lint corpus before any mutation */
 export async function resolveMarkdownFixCorpus(root: string, io: MarkdownFixIO): Promise<MarkdownFixCorpus> {
   const selection = await Promise.resolve().then(() => io.readProjectedSelection(root, { changed: false }))
     .catch((error: unknown) => ({ status: "unavailable" as const, reason: String(error) }));
@@ -86,7 +86,7 @@ export async function resolveMarkdownFixCorpus(root: string, io: MarkdownFixIO):
       await io.lstat(join(root, path));
     } catch (error) {
       if (typeof error === "object" && error !== null && "code" in error && error.code === "ENOENT") continue;
-      // Retain other stat failures for write validation to report as unsafe.
+      // retain other stat failures for write validation to report as unsafe
     }
     present.push(path);
   }

@@ -1,16 +1,16 @@
 /**
- * Shared machine-readable types for the repository coupling audit.
+ * shared machine-readable types for the repository coupling audit
  *
  * @module
  */
 
-/** Closed file-surface taxonomy used for counts and ranking thresholds. */
+/** closed file-surface taxonomy used for counts and ranking thresholds */
 export type SurfaceKind = "test" | "workflow" | "template" | "code" | "prose" | "config";
 
-/** Orthogonal origin tag for a file in the bounded audit corpus. */
+/** orthogonal origin tag for a file in the bounded audit corpus */
 export type CorpusLocus = "package" | "installed-delta" | "repo-root-delta";
 
-/** Closed coupling mechanisms covered by name classes and catch-all vectors. */
+/** closed coupling mechanisms covered by name classes and catch-all vectors */
 export type CouplingIdiom =
   | "path-literal"
   | "directory-state"
@@ -20,13 +20,13 @@ export type CouplingIdiom =
   | "config-key"
   | "doc-name";
 
-/** Recorded class volatility; unresolved ratings block report projection. */
+/** recorded class volatility; unresolved ratings block report projection */
 export type Volatility = "unresolved" | "high" | "stable";
 
-/** Ranked 2x2 disposition derived from fan-out and volatility. */
+/** ranked 2x2 disposition derived from fan-out and volatility */
 export type QuadrantVerdict = "abstract" | "change-with-mover" | "leave-alone" | "retain-local";
 
-/** Literal or regular-expression pattern stored in the audit manifest. */
+/** literal or regular-expression pattern stored in the audit manifest */
 export interface AuditPattern {
   id: string;
   form: "literal" | "regex";
@@ -35,14 +35,14 @@ export interface AuditPattern {
   flags?: string;
 }
 
-/** Source record grounding a name-keyed assumption class. */
+/** source record grounding a name-keyed assumption class */
 export interface SourceCitation {
   path: string;
   anchor: string;
   workUnit: string;
 }
 
-/** One volatile-name or standalone-idiom assumption class. */
+/** one volatile-name or standalone-idiom assumption class */
 export interface AssumptionClass {
   id: string;
   key: { kind: "name" | "idiom"; value: string };
@@ -55,7 +55,7 @@ export interface AssumptionClass {
   };
 }
 
-/** Catch-all capture vector proving coverage of one coupling mechanism. */
+/** catch-all capture vector proving coverage of one coupling mechanism */
 export interface CatchAllVector {
   id: string;
   idiom: CouplingIdiom;
@@ -63,14 +63,14 @@ export interface CatchAllVector {
   surfaceKinds: SurfaceKind[];
 }
 
-/** Closed declarative predicate for a recorded bulk residue disposition. */
+/** closed declarative predicate for a recorded bulk residue disposition */
 export interface BulkPredicate {
   field: "path" | "token" | "surfaceKind" | "locus" | "idiom" | "vectorId";
   operator: "equals" | "in" | "prefix";
   values: string[];
 }
 
-/** Versioned executable manifest for the coupling audit. */
+/** versioned executable manifest for the coupling audit */
 export interface CouplingManifest {
   version: 1;
   corpus: {
@@ -94,7 +94,7 @@ export interface CouplingManifest {
   sampleCaps: { codePerClass: number; residueTotal: number };
 }
 
-/** Normalized source span emitted by a catch-all vector or class pattern. */
+/** normalized source span emitted by a catch-all vector or class pattern */
 export interface CandidateEvidence {
   id: string;
   path: string;
@@ -111,13 +111,13 @@ export interface CandidateEvidence {
   evidenceDigest: string;
 }
 
-/** One normalized class hit; class coverage must overlap the candidate token/span. */
+/** one normalized class hit; class coverage must overlap the candidate token/span */
 export interface ClassifiedHit extends CandidateEvidence {
   classId: string;
   patternId: string;
 }
 
-/** One mechanically ranked report row, keyed back to the authoritative class record. */
+/** one mechanically ranked report row, keyed back to the authoritative class record */
 export interface RankedInventoryRecord {
   rank: number;
   classId: string;
@@ -147,7 +147,7 @@ export interface RankedInventoryRecord {
   rankKey: string;
 }
 
-/** Dependency-critical projections consumed by later report and routing work. */
+/** dependency-critical projections consumed by later report and routing work */
 export interface CouplingReportInputs {
   rankedInventory: RankedInventoryRecord[];
   substrateAbstractions: Array<{
@@ -163,7 +163,7 @@ export interface CouplingReportInputs {
   };
 }
 
-/** Canonical mechanical scan core retained as report input and evidence. */
+/** canonical mechanical scan core retained as report input and evidence */
 export interface CouplingScanCore {
   version: 1;
   manifestDigest: string;
@@ -189,12 +189,12 @@ export interface CouplingScanCore {
   diagnostics: Array<{ code: string; path: string; message: string }>;
 }
 
-/** Complete canonical scan result with mechanically derived report inputs. */
+/** complete canonical scan result with mechanically derived report inputs */
 export interface CouplingScanResult extends CouplingScanCore {
   reportInputs: CouplingReportInputs;
 }
 
-/** Disposition-independent canonical source evidence for one coupling scan. */
+/** disposition-independent canonical source evidence for one coupling scan */
 export interface CouplingClassInventory {
   readonly version: 1;
   readonly manifestDigest: string;
@@ -202,7 +202,7 @@ export interface CouplingClassInventory {
   readonly classes: CouplingScanResult["classes"];
 }
 
-/** Canonical cross-WU finding ledger bound to one exact scan result. */
+/** canonical cross-WU finding ledger bound to one exact scan result */
 export interface RoutingLedger {
   version: 1;
   resultDigest: string;

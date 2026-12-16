@@ -1,4 +1,4 @@
-/** Record-backed placement and cohort-structure planning for decomposition. */
+/** record-backed placement and cohort-structure planning for decomposition */
 import type { CutMap } from "./cut-map-schema.js";
 import type { DecomposeNames } from "./check-names.js";
 import type { DecomposeResult } from "./refusal.js";
@@ -10,7 +10,7 @@ export type DecomposeLogicalAnchor = { kind: "direct-member"; slug: string }
   | { kind: "cohort" | "subcohort"; cohort: string }
   | { kind: "at-cap-fanout"; parent: string; origin: string };
 
-/** Placement facts consumed by member scaffolds and terminal cohort updates. */
+/** placement facts consumed by member scaffolds and terminal cohort updates */
 export interface DecomposeTopology {
   logicalAnchor: DecomposeLogicalAnchor;
   constituents: readonly string[];
@@ -18,7 +18,7 @@ export interface DecomposeTopology {
   fanout?: StoreRecord;
 }
 
-/** Plan the authored placement, counting an extraction's surviving origin as a constituent. */
+/** plan the authored placement, counting an extraction's surviving origin as a constituent */
 export function planDecomposeTopology(map: CutMap, names: DecomposeNames): DecomposeResult<DecomposeTopology> {
   const { placement, destinations } = map.authoring;
   const members = destinations.flatMap(destination => destination.kind === "new-member" ? [destination.slug] : []);

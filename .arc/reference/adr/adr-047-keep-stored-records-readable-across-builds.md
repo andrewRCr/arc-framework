@@ -1,4 +1,4 @@
-# ADR-045: Keep Stored Records Readable Across Builds
+# ADR-047: Keep Stored Records Readable Across Builds
 
 ## Status
 

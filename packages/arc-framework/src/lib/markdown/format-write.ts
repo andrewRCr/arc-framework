@@ -1,4 +1,4 @@
-/** Sequential execution and partial-failure reporting for validated Markdown plans. */
+/** sequential execution and partial-failure reporting for validated Markdown plans */
 
 import { join } from "node:path";
 
@@ -11,10 +11,10 @@ import {
 } from "./contracts.js";
 import type { ExplicitMarkdownFormatPlan } from "./format-plan.js";
 
-/** Injected per-file atomic writer. */
+/** injected per-file atomic writer */
 export type MarkdownPlanWriter = (path: ManagedPath, bytes: Uint8Array) => Promise<void>;
 
-/** Structured operating-system failure after a validated plan began writing. */
+/** structured operating-system failure after a validated plan began writing */
 export interface MarkdownWriteFailure {
   readonly written: readonly ManagedPath[];
   readonly failed: ManagedPath;
@@ -22,18 +22,18 @@ export interface MarkdownWriteFailure {
   readonly cause: unknown;
 }
 
-/** Final operation result plus optional partial-write failure detail. */
+/** final operation result plus optional partial-write failure detail */
 export interface MarkdownPlanExecution {
   readonly result: ExplicitMarkdownFormatResult;
   readonly failure?: MarkdownWriteFailure;
 }
 
-/** Bind the shared same-directory atomic writer to one repository root. */
+/** bind the shared same-directory atomic writer to one repository root */
 export function createAtomicMarkdownPlanWriter(root: string): MarkdownPlanWriter {
   return async (path, bytes) => atomicWriteFile(join(root, ...path.split("/")), bytes);
 }
 
-/** Write changed candidates in plan order, stopping deterministically on the first failure. */
+/** write changed candidates in plan order, stopping deterministically on the first failure */
 export async function executeMarkdownFormatPlan(
   plan: ExplicitMarkdownFormatPlan,
   writer: MarkdownPlanWriter,

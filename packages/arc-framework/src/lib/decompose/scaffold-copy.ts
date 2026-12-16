@@ -1,4 +1,4 @@
-/** Planning-artifact copies with first-line retitling and task-list admission. */
+/** planning-artifact copies with first-line retitling and task-list admission */
 import type { DecomposeContext } from "./context.js";
 import type { DecomposeOriginRecords } from "./acquire-origin.js";
 import type { DecomposeResult, DecomposeRefusal } from "./refusal.js";
@@ -12,10 +12,10 @@ import { parseTaskListRecord } from "../store/kinds/task-list/parser.js";
 import { scanTaskListStructure } from "../task-list/scanner.js";
 import { checkDecomposeRecordConflicts, DECOMPOSE_SOURCE_CONFLICT_REMEDY } from "./source-conflicts.js";
 
-/** One new artifact's coordinates and expected-absence write. */
+/** one new artifact's coordinates and expected-absence write */
 export interface DecomposeScaffoldCopy { basename: string; reference: RecordReference; write: Mutation }
 
-/** Copy an acquired artifact, preserving the body and changing only the first title occurrence. */
+/** copy an acquired artifact, preserving the body and changing only the first title occurrence */
 export function copyDecomposeArtifact(ctx: DecomposeContext, acquired: DecomposeOriginRecords,
   owner: OwnerIdentity, basename: string): DecomposeResult<DecomposeScaffoldCopy> {
   const source = acquired.artifacts.find(artifact => artifact.basename === basename);

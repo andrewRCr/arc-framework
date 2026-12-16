@@ -1,6 +1,6 @@
-/** Source-preserving wrapping units for Markdown prose and underwrap diagnostics. */
+/** source-preserving wrapping units for Markdown prose and underwrap diagnostics */
 
-/** One wrapping unit and its offsets in the original JavaScript string. */
+/** one wrapping unit and its offsets in the original JavaScript string */
 export interface ProseAtom {
   readonly start: number;
   readonly end: number;
@@ -51,7 +51,7 @@ function words(source: string): ProseAtom[] {
   return result;
 }
 
-/** Keep code spans, section references, and significant horizontal spacing indivisible. */
+/** keep code spans, section references, and significant horizontal spacing indivisible */
 export function proseAtoms(source: string): readonly ProseAtom[] {
   const result: ProseAtom[] = [];
   for (const atom of words(source)) {
@@ -69,7 +69,7 @@ export function proseAtoms(source: string): readonly ProseAtom[] {
   return result;
 }
 
-/** Return the next movable source unit at each soft physical-line boundary. */
+/** return the next movable source unit at each soft physical-line boundary */
 export function nextLineProseAtoms(lines: readonly string[]): readonly (string | undefined)[] {
   const source = lines.join("\n");
   const atoms = proseAtoms(source);

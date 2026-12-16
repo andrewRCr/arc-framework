@@ -7,6 +7,7 @@
  * ahead of it are stubbed, the Candidate reduction it branches on is not.
  */
 import type { ReviewIntegrationBoundary } from "../../src/lib/store/kinds/review/integration-boundary/schema.js";
+import { evaluatorDisclosure } from "../fixtures/evaluator-disclosure.js";
 import { withReviewReport } from "../fixtures/review-report-input.js";
 import { captureCandidateFixResume, resumeVerifiedCandidate } from "./resume-verified-candidate.js";
 
@@ -769,6 +770,7 @@ async function reviewToFindings(root: string, reviewRisk?: "routine" | "sensitiv
     ...continuation,
     result: {
       status: "complete",
+      disclosure: evaluatorDisclosure(),
       result: "findings",
       targetId: prepared.target.targetId,
       headSha: prepared.target.headSha,

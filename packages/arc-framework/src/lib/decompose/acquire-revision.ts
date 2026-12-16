@@ -1,4 +1,4 @@
-/** One fresh source derivation and member-authentication pass shared by revision modes. */
+/** one fresh source derivation and member-authentication pass shared by revision modes */
 import type { DecomposeContext } from "./context.js";
 import type { DecomposeResult } from "./refusal.js";
 import type { DecomposeStoredCut } from "./stored-cut.js";
@@ -11,14 +11,14 @@ import { acquireDecomposeOrigin } from "./acquire-origin.js";
 import { deriveDecomposeMachine } from "./machine-facts.js";
 import { decomposeReadCache } from "./read-cache.js";
 
-/** Stored authoring and fresh facts, with exactly one authenticated member selection. */
+/** stored authoring and fresh facts, with exactly one authenticated member selection */
 export interface DecomposeRevisionInput extends DecomposeStoredCut {
   members: readonly DecomposeTerminalMember[];
   acquired: DecomposeOriginRecords;
   machine: CutMapMachine;
 }
 
-/** Re-derive the origin without start-only guards, excluding only genuine current-cut member generations. */
+/** re-derive the origin without start-only guards, excluding only genuine current-cut member generations */
 export async function acquireDecomposeRevision(ctx: DecomposeContext, origin: string): Promise<DecomposeResult<DecomposeRevisionInput>> {
   const store = decomposeReadCache(ctx.executor.store);
   const stored = await acquireDecomposeStoredCut(store, origin);

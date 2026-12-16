@@ -1,5 +1,5 @@
 /**
- * Pure report-input projections over canonical coupling scan evidence.
+ * pure report-input projections over canonical coupling scan evidence
  *
  * @module
  */
@@ -35,11 +35,11 @@ function uniqueSorted(values: readonly string[]): string[] {
 }
 
 /**
- * Build the complete ranked inventory and both hard-consumer extracts.
+ * build the complete ranked inventory and both hard-consumer extracts
  *
- * @param manifest - Canonical source classes, thresholds, and dispositions.
- * @param result - Mechanical scan core before report-input projection.
- * @returns Deterministic report inputs keyed back to canonical evidence.
+ * @param manifest - canonical source classes, thresholds, and dispositions
+ * @param result - mechanical scan core before report-input projection
+ * @returns deterministic report inputs keyed back to canonical evidence
  */
 export function buildReportInputs(manifest: CouplingManifest, result: CouplingScanCore): CouplingReportInputs {
   const assumptions = new Map(manifest.classes.map((entry) => [entry.id, entry]));

@@ -1,4 +1,4 @@
-/** Recoverable full-protection ordinary-Errand leave composition. */
+/** recoverable full-protection ordinary-Errand leave composition */
 
 import { caughtErrorMessage as errorMessage, writeDebugErrorStack } from "../errors.js";
 import {
@@ -22,10 +22,7 @@ export type LeaveAuthorization =
   | { kind: "error"; code: ErrandErrorCode; message: string };
 
 export type LeaveCleanupResult =
-  | {
-      kind: "applied" | "idempotent";
-      parentCheckoutPath: string | null;
-    }
+  | { kind: "applied" | "idempotent" }
   | { kind: "refused"; reason: ErrandRefusalReason; message: string }
   | { kind: "error"; code: ErrandErrorCode; message: string };
 
@@ -43,7 +40,7 @@ export interface LeaveOrdinaryErrandOptions {
   dependencies: LeaveOrdinaryErrandDependencies;
 }
 
-/** Persist an exact ordinary-Errand tail, then close only its exact local occupancy. */
+/** persist an exact ordinary-Errand tail, then close only its exact local occupancy */
 export async function leaveOrdinaryErrand(
   options: LeaveOrdinaryErrandOptions,
 ): Promise<TerminalOperationOutcome> {
@@ -117,9 +114,7 @@ export async function leaveOrdinaryErrand(
     operation: "errand-leave",
     identity: projectLocusIdentity(target),
     nextOffer: null,
-    recommendedPromptText: cleanup.parentCheckoutPath === null
-      ? `Left Errand '${slug}' ${options.state}; no parent session was restored.`
-      : `Left Errand '${slug}' ${options.state}; restored session home '${cleanup.parentCheckoutPath}'.`,
+    recommendedPromptText: `Left Errand '${slug}' ${options.state}.`,
   });
 }
 

@@ -45,9 +45,10 @@ describe("Plan signal entry", () => {
 
   it.each([false, true])("degrades a real wrong-family or ambiguous lookup and accepts another stub: ambiguous=%s", async ambiguous => {
     const { input, h } = await fixture();
+    // A work item may not take a cohort's name, so the stub is written first.
+    if (ambiguous) await h.seedMeta("shared", { state: "Planning" }, { kind: "backlog", commitment: "planned" });
     await h.seed(recordReferences["cohort/document"](OwnerIdentitySchema.parse({ type: "cohort", name: "shared" })),
       "# Cohort: shared\n\n**Purpose:** Group work.\n\n**Parent:** [none]\n");
-    if (ambiguous) await h.seedMeta("shared", { state: "Planning" }, { kind: "backlog", commitment: "planned" });
     const refused = await readWorkUnit(h.store, "shared");
     if (refused.status !== "refused") throw new Error("Expected an actual logical lookup refusal");
     input.signals = { plan: "shared" };

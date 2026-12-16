@@ -1,4 +1,4 @@
-/** Expected-state transitions for ordinary v3 Errand identities. */
+/** expected-state transitions for ordinary v3 Errand identities */
 
 import {
   TransientIdentityRecordV3Schema,
@@ -19,17 +19,17 @@ import type { CanonicalDigest } from "../kernel/index.js";
 
 const pauseHeadEvidenceBrand: unique symbol = Symbol("PauseHeadEvidence");
 
-/** Stable refusal emitted when a link transition observes a different inbox generation. */
+/** stable refusal emitted when a link transition observes a different inbox generation */
 export const ORDINARY_ERRAND_INBOX_LINK_CONFLICT_REASON =
   "Errand is already linked to a different inbox capture";
 
-/** Ordinary, non-routing v3 Errand identity. */
+/** ordinary, non-routing v3 Errand identity */
 export type OrdinaryErrandRecord = Extract<
   TransientIdentityRecordV3,
   { kind: "errand"; purpose: "errand" }
 >;
 
-/** Exact pre-transaction proof that a pause head is durably remote-backed. */
+/** exact pre-transaction proof that a pause head is durably remote-backed */
 export interface PauseHeadEvidence {
   readonly [pauseHeadEvidenceBrand]: true;
   readonly terminalHead: string;
@@ -37,26 +37,26 @@ export interface PauseHeadEvidence {
   readonly savedHeadIsAncestor: boolean;
 }
 
-/** Inputs for proving that an ordinary Errand branch head is durably remote-backed. */
+/** inputs for proving that an ordinary Errand branch head is durably remote-backed */
 export interface ProvePauseHeadParams {
   readonly remote: string;
   readonly branch: string;
   readonly savedHead: string;
 }
 
-/** Outcome of an exact local-head and fetched-remote ancestry proof. */
+/** outcome of an exact local-head and fetched-remote ancestry proof */
 export type ProvePauseHeadOutcome =
   | { kind: "proven"; evidence: PauseHeadEvidence }
   | { kind: "refused"; reason: string }
   | { kind: "error"; stage: "local-head" | "fetch" | "remote-head" | "ancestry" | "cleanup"; message: string };
 
-/** Repository coordinates configured for an awaiting-merge transition. */
+/** repository coordinates configured for an awaiting-merge transition */
 export type AwaitMergeConfiguredCoordinates = Pick<
   LocusChangeRequestV1,
   "repositoryRef" | "hostRef" | "baseRef"
 >;
 
-/** Closed ordinary-Errand transition vocabulary. */
+/** closed ordinary-Errand transition vocabulary */
 export type OrdinaryErrandTransition =
   | { kind: "create"; record: OrdinaryErrandRecord; ownerUid?: string }
   | {
@@ -95,8 +95,8 @@ export type OrdinaryErrandTransition =
       changeRequest: LocusChangeRequestV1;
       lifecycle: ChangeRequestLifecycleEvidence;
       /**
-       * Caller attestation that the recorded change-request head was proven, in local git, to be
-       * an ancestor of `changeRequest.headSha`. Authorizes a close whose head moved past the
+       * caller attestation that the recorded change-request head was proven, in local git, to be
+       * an ancestor of `changeRequest.headSha`. authorizes a close whose head moved past the
        * recorded one on otherwise-identical coordinates; this transform is pure and cannot run
        * that proof itself.
        */
@@ -111,16 +111,16 @@ export type OrdinaryErrandTransition =
   | { kind: "retire"; previous: OrdinaryErrandRecord; reason: "abandon"; authorization: "local" }
   | { kind: "retire"; previous: OrdinaryErrandRecord; reason: "abandon"; lifecycle: ChangeRequestLifecycleEvidence };
 
-/** Synchronous pure transform for an ordinary Errand request. */
+/** synchronous pure transform for an ordinary Errand request */
 export type OrdinaryErrandTransform = (
   records: ReadonlyMap<string, TransientIdentityRecord>,
 ) => IdentityTransformDecision<OrdinaryErrandRecord | null>;
 
 /**
- * Build an idempotent complete-basis transform for one ordinary Errand edge.
+ * build an idempotent complete-basis transform for one ordinary Errand edge
  *
- * @param request - Exact previous generation, requested edge, and required evidence.
- * @returns A transform suitable for {@link transactTransientIdentities}.
+ * @param request - exact previous generation, requested edge, and required evidence
+ * @returns a transform suitable for {@link transactTransientIdentities}
  */
 export function ordinaryErrandTransform(
   request: OrdinaryErrandTransition,
@@ -128,7 +128,7 @@ export function ordinaryErrandTransform(
   return (basis) => transitionOrdinaryErrand(basis, request);
 }
 
-/** Restore an exact resumed generation to its previous identity tail after allocation failure. */
+/** restore an exact resumed generation to its previous identity tail after allocation failure */
 export function rollbackOrdinaryErrandResumeTransform(
   previous: OrdinaryErrandRecord,
   resumed: OrdinaryErrandRecord,
@@ -148,11 +148,11 @@ export function rollbackOrdinaryErrandResumeTransform(
 }
 
 /**
- * Prove a pause head against the exact local branch tip and a freshly fetched remote branch tip.
+ * prove a pause head against the exact local branch tip and a freshly fetched remote branch tip
  *
- * @param exec - Argument-array Git execution boundary.
- * @param params - Remote, branch, and caller-observed terminal head.
- * @returns Proven evidence, a state refusal, or a typed operational failure.
+ * @param exec - argument-array Git execution boundary
+ * @param params - remote, branch, and caller-observed terminal head
+ * @returns proven evidence, a state refusal, or a typed operational failure
  */
 export async function provePauseHead(
   exec: GitExec,
@@ -386,9 +386,9 @@ function retirementDesired(
   if (reason === "promotion" && previous.state === "open" && hasLocalAuthorization(request)) {
     return { kind: "desired", record: null };
   }
-  // A recorded change request is the authority when the Errand has one; an open Errand that
+  // a recorded change request is the authority when the Errand has one; an open Errand that
   // merged in place has none, so the caller's observed coordinates stand in — proven merged by
-  // the same host truth either way, never by the branch existing.
+  // the same host truth either way, never by the branch existing
   if (reason === "close" && "changeRequest" in request
     && (previous.state === "awaiting-merge"
       ? changeRequestsEqual(previous.changeRequest, request.changeRequest)

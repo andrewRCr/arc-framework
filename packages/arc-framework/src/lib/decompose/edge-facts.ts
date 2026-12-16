@@ -1,4 +1,4 @@
-/** Dependency identity observations and pure machine-edge projection for decomposition. */
+/** dependency identity observations and pure machine-edge projection for decomposition */
 import type { DecomposeContext } from "./context.js";
 import type { DecomposeOriginRecords } from "./acquire-origin.js";
 import type { DecomposeResult } from "./refusal.js";
@@ -12,16 +12,16 @@ import type { LifecycleEntry } from "../store/lifecycle-index.js";
 type Dependent = CutMapMachine["incomingEdges"][number]["dependent"];
 type Provider = CutMapMachine["outgoingEdges"][number]["provider"];
 
-/** Resolved owners retain authored provider slugs and current dependent names. */
+/** resolved owners retain authored provider slugs and current dependent names */
 export interface DecomposeEdgeObservations { incoming: readonly Dependent[]; outgoing: readonly Provider[] }
 
-/** Resolve dependencies once over the acquired inventory and the store's identity lookups. */
+/** resolve dependencies once over the acquired inventory and the store's identity lookups */
 export async function acquireDecomposeEdges(ctx: DecomposeContext,
   input: Pick<DecomposeOriginRecords, "primary" | "incomingCandidates">): Promise<DecomposeResult<DecomposeEdgeObservations>> {
   return acquireDecomposeEdgesFromStore(ctx.executor.store, input);
 }
 
-/** Resolve the same edge identities from a preparation or atomic admission lookup view. */
+/** resolve the same edge identities from a preparation or atomic admission lookup view */
 export async function acquireDecomposeEdgesFromStore(store: Pick<Store, "lookup">,
   input: Pick<DecomposeOriginRecords, "primary" | "incomingCandidates">): Promise<DecomposeResult<DecomposeEdgeObservations>> {
   const origin = input.primary.reference.owner;
@@ -102,7 +102,7 @@ async function outgoingOwners(slugs: readonly string[], lookup: Store["lookup"])
   return { status: "ok", result: providers };
 }
 
-/** Project observed generations into stable, canonically ordered machine edges. */
+/** project observed generations into stable, canonically ordered machine edges */
 export function deriveDecomposeEdges(input: DecomposeEdgeObservations): Pick<CutMapMachine, "incomingEdges" | "outgoingEdges"> {
   const incomingEdges = input.incoming.map(dependent => ({ dependent, edgeId: cutIncomingEdgeId({ dependent }) }));
   const outgoingEdges = input.outgoing.map(provider => ({ provider, edgeId: cutOutgoingEdgeId({ provider }) }));

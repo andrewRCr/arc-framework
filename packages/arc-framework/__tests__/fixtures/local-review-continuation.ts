@@ -5,6 +5,7 @@ import { withReviewNextPassContext } from "./review-next-pass.js";
 import { createLocalReviewPreparationFixture } from "./local-review-preparation.js";
 import { createReviewReceipt, createReviewTarget } from "../../src/scripts/review-gate/core/gate-contract-v2.js";
 import type { ReviewTarget } from "../../src/scripts/review-gate/core/gate-contract-v2-schema.js";
+import type { RecordedEvaluatorDisclosure } from "../../src/scripts/review-gate/core/evaluator-disclosure.js";
 import type { LocalReviewState } from "../../src/scripts/review-gate/core/operation-state-schema.js";
 import { LocalReviewResultReader } from "../../src/scripts/review-gate/hosts/local/review-result-reader.js";
 import { recordLocalReceiptConclusion } from "../../src/scripts/review-gate/lane-progress.js";
@@ -60,7 +61,8 @@ export async function createLocalContinuationFixture(scopeMode: "whole-target" |
     target = createReviewTarget({ ...coordinates, headSha: seed.repeat(40), headTree: seed.repeat(40) });
     return prepare(coverageAdmission);
   }
-  async function conclude(state: LocalReviewState, result: "clean" | "findings" | "failed") {
+  async function conclude(state: LocalReviewState, result: "clean" | "findings" | "failed",
+    disclosure?: RecordedEvaluatorDisclosure) {
     const receipt = createReviewReceipt({
       target: state.target, requirement: state.requirement, request: state.request,
       applicabilityId: null, reviewRunId: `run-${state.retryGeneration}`,
@@ -70,7 +72,7 @@ export async function createLocalContinuationFixture(scopeMode: "whole-target" |
       result, findings: result === "findings" ? [{
         findingId: "finding-1", severity: "major", locus: "src/example.ts:1",
         evidenceUrlOrId: "finding-1", sourceOrdinal: 1,
-      }] : [],
+      }] : [], disclosure,
     });
     receipts.push(receipt);
     await recordLocalReceiptConclusion(fixture.dependencies.operationStore, { state, receipt, now: fixture.dependencies.now() });

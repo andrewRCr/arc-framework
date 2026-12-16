@@ -1,4 +1,5 @@
 /** Native cancellation stores its ended attempt and replays from that outcome after execution is pruned. */
+import { evaluatorDisclosure } from "../../../../fixtures/evaluator-disclosure.js";
 import { expect, it, onTestFinished } from "vitest";
 import { nativeLocalReview } from "../../../../fixtures/native-local-review.js";
 import { cancelLocalReviewCommand, type LocalCancelDependencies } from "../../../../../src/scripts/review-gate/runtime/local-cancel-command.js";
@@ -67,7 +68,7 @@ it("replays a pruned native cancellation as terminal and finishes its interrupte
 it("replays an attested native operation as terminal without releasing its materialization", async () => {
   const h = await nativeLocalReview();
   onTestFinished(h.cleanup);
-  expect(await attestLocalReviewCommand({ schemaVersion: 1, operationId: h.state.operationId, result: { status: "complete",
+  expect(await attestLocalReviewCommand({ schemaVersion: 1, operationId: h.state.operationId, result: { status: "complete", disclosure: evaluatorDisclosure(),
     result: "clean", evaluatorIdentity: h.state.request.evaluatorIdentity, reviewRunId: "native-review", applicabilityId: null,
     findings: [] } }, attestDependencies(h))).toMatchObject({ state: "attested-current" });
   const stored = await h.outcomes.read(h.state.operationId);

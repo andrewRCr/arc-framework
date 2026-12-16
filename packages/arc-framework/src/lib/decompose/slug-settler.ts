@@ -1,4 +1,4 @@
-/** Metadata writes for a before-state plan settling reused provider names. */
+/** metadata writes for a before-state plan settling reused provider names */
 import type { DecomposeSlugSettlementPlan } from "./slug-settlement.js";
 import type { DecomposeResult } from "./refusal.js";
 import type { StoreRecord } from "../store/read.js";
@@ -9,7 +9,7 @@ import { writeMetaDependsOn } from "../store/kinds/meta/writers.js";
 import { replaceDependencySlot } from "./dependency-slot.js";
 import { decomposeStoreRefusal } from "./refusal.js";
 
-/** Collapse every settled slot on a stub into one expected-version metadata write. */
+/** collapse every settled slot on a stub into one expected-version metadata write */
 export function decomposeSlugSettlementWrites(plan: DecomposeSlugSettlementPlan): DecomposeResult<readonly Mutation[]> {
   const groups: { primary: StoreRecord; targets: readonly string[] }[] = [];
   for (const settlement of plan.settlements) {

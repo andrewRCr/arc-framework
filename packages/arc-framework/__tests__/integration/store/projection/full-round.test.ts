@@ -46,13 +46,14 @@ async function assertLayout(checkout: string, own: string, other: string): Promi
   const active = join(checkout, ".arc/active");
   expect((await readdir(active)).sort()).toEqual(["current", "in-flight"]);
   expect((await readdir(join(active, "current"))).sort()).toEqual([`meta-${own}.md`, `notes-${own}.md`]);
-  expect(await readdir(join(active, "in-flight"))).toEqual([other]);
-  expect((await readdir(join(active, "in-flight", other))).sort()).toEqual([`meta-${other}.md`, `notes-${other}.md`]);
+  expect(await readdir(join(active, "in-flight"))).toEqual(["design-units"]);
+  expect(await readdir(join(active, "in-flight", "design-units"))).toEqual([other]);
+  expect((await readdir(join(active, "in-flight", "design-units", other))).sort()).toEqual([`meta-${other}.md`, `notes-${other}.md`]);
   expect((await stat(join(checkout, ".arc/user/andrew/scratch/work-unit", own))).isDirectory()).toBe(true);
   const index = await indexAt(checkout);
   expect(index.entries[`.arc/active/current/notes-${own}.md`]).toMatchObject({ kind: "record", protected: false });
-  expect(index.entries[`.arc/active/in-flight/${other}/notes-${other}.md`]).toMatchObject({ kind: "record", protected: false });
-  expect(index.entries[`.arc/active/in-flight/${other}/meta-${other}.md`]).toMatchObject({ kind: "record", protected: true });
+  expect(index.entries[`.arc/active/in-flight/design-units/${other}/notes-${other}.md`]).toMatchObject({ kind: "record", protected: false });
+  expect(index.entries[`.arc/active/in-flight/design-units/${other}/meta-${other}.md`]).toMatchObject({ kind: "record", protected: true });
 }
 
 async function runSync(store: Store, checkout: string) {
@@ -93,7 +94,7 @@ it("keeps one linked repository coherent through complete projection operations"
   await program.parseAsync(["spawn-probe"], { from: "user" });
   expect(errors).toEqual([]);
   await assertLayout(h.checkout, own, other); await assertLayout(checkout, other, own);
-  const peerFile = join(checkout, `.arc/active/in-flight/${own}/notes-${own}.md`);
+  const peerFile = join(checkout, `.arc/active/in-flight/design-units/${own}/notes-${own}.md`);
 
   await h.edit("opening\nA hand edit in the writer.\nclosing\n");
   expect(await startProjection(input)).toMatchObject({ kind: "ready" }); await endProjection(input);

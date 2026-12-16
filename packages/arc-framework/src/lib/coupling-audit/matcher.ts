@@ -1,5 +1,5 @@
 /**
- * Deterministic literal and regular-expression matching with source evidence.
+ * deterministic literal and regular-expression matching with source evidence
  *
  * @module
  */
@@ -7,7 +7,7 @@
 import { CouplingAuditScanError } from "./contracts.js";
 import type { AuditPattern } from "./types.js";
 
-/** One pattern match with zero-based offsets and one-based human locations. */
+/** one pattern match with zero-based offsets and one-based human locations */
 export interface PatternMatch {
   patternId: string;
   start: number;
@@ -55,12 +55,12 @@ function location(content: string, start: number, end: number): Omit<PatternMatc
 }
 
 /**
- * Find every non-overlapping occurrence of one pattern. Global iteration is
+ * find every non-overlapping occurrence of one pattern. global iteration is
  * engine-owned regardless of declared regex flags.
  *
- * @param content - Decoded UTF-8 file content.
- * @param pattern - Validated manifest pattern.
- * @returns Stable matches in source order.
+ * @param content - decoded UTF-8 file content
+ * @param pattern - validated manifest pattern
+ * @returns stable matches in source order
  */
 export function findPatternMatches(content: string, pattern: AuditPattern): PatternMatch[] {
   const regex = compile(pattern);
@@ -75,11 +75,11 @@ export function findPatternMatches(content: string, pattern: AuditPattern): Patt
 }
 
 /**
- * Find all evidence from a pattern set without suppressing cross-pattern overlap.
+ * find all evidence from a pattern set without suppressing cross-pattern overlap
  *
- * @param content - Decoded UTF-8 file content.
- * @param patterns - Manifest pattern set.
- * @returns Matches ordered by span then pattern ID.
+ * @param content - decoded UTF-8 file content
+ * @param patterns - manifest pattern set
+ * @returns matches ordered by span then pattern ID
  */
 export function findPatternSetMatches(content: string, patterns: readonly AuditPattern[]): PatternMatch[] {
   return patterns

@@ -1,4 +1,4 @@
-/** Completed-map admission against fresh store-backed preflight facts. */
+/** completed-map admission against fresh store-backed preflight facts */
 import type { DecomposeContext, DecomposeMapInput } from "./context.js";
 import type { DecomposeResult } from "./refusal.js";
 import type { CutMap } from "./cut-map-schema.js";
@@ -10,13 +10,13 @@ import { canonicalize } from "../kernel/canonical/canonical-json.js";
 
 export type DecomposeAdditiveMode = "execute" | "extract";
 
-/** A decoded map and the fresh records to which its machine is bound. */
+/** a decoded map and the fresh records to which its machine is bound */
 export interface BoundDecomposeMap {
   map: CutMap;
   acquired: DecomposeOriginRecords;
 }
 
-/** Validate a completed map before deriving any writes. */
+/** validate a completed map before deriving any writes */
 export async function bindDecomposeMap(ctx: DecomposeContext, origin: string, mode: DecomposeAdditiveMode,
   input: DecomposeMapInput): Promise<DecomposeResult<BoundDecomposeMap>> {
   const decoded = decodeCutMap(input.cutMap);

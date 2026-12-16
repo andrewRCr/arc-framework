@@ -38,7 +38,7 @@ import type { CleanupBaseEvidence } from "./cleanup-remote-evidence.js";
 /** Live PR disposition facts for one branch, sharpening a presence-tier leaf. */
 export type WorkUnitPrFacts = Pick<
   InFlightWorkUnitFacts,
-  "merged" | "hasOpenPr" | "approved" | "changesRequested" | "checksFailed"
+  "merged" | "hasOpenPr" | "approved" | "changesRequested" | "checksFailed" | "mergeReadinessProvisional"
 >;
 
 /**
@@ -230,12 +230,10 @@ async function overlayBehindBaseSnapshot(
 }
 
 /**
- * Compatibility overlay for callers that have not supplied advertised evidence.
- * The integration base carries commits the
- * branch lacks, so a merge needs the base folded in first. Reuses the shared
- * ahead/behind distance primitive against the *local* `origin/<base>` tracking
- * ref (no fetch), keeping this an always-on, network-free read. A missing base
- * ref. Unexpected local graph failures propagate to the runtime probe boundary
+ * compatibility overlay for callers that have not supplied advertised evidence.
+ * reuses the shared ahead/behind distance primitive against the local
+ * `origin/<base>` tracking ref (no fetch). the result describes branch distance.
+ * unexpected local graph failures propagate to the runtime probe boundary
  * instead of publishing an ordinary known-false relation.
  */
 async function overlayBehindBase(
@@ -355,11 +353,8 @@ function withWorkUnitActions(
       return { ...report, actions: [{ text: `Archive design unit \`${report.name}\` after its merged pull request.`,
         ...(checkout === undefined ? {} : { checkout }) }] };
     }
-    case "mergeable": {
-      const prefix = report.behindBase.status === "known" && report.behindBase.value
-        ? `Merge base \`${options.baseBranch}\` into \`${report.branch}\` first. ` : "";
-      return { ...report, actions: [{ text: `${prefix}Complete the integration workflow for \`${report.name}\`.` }] };
-    }
+    case "mergeable":
+      return { ...report, actions: [{ text: `Continue the integration workflow for \`${report.name}\`.` }] };
     case "mergeability-unavailable":
       return { ...report, actions: [{ text: report.mergeabilityGuidance }] };
     case "blocked":

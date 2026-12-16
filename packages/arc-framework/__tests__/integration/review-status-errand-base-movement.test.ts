@@ -1,5 +1,6 @@
 /** Exact Errand review clearance across real base movement and native status composition. */
 
+import { evaluatorDisclosure } from "../fixtures/evaluator-disclosure.js";
 import { chmod, mkdir, writeFile } from "node:fs/promises";
 import { delimiter, dirname, join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -55,7 +56,7 @@ const ERRAND = OwnerIdentitySchema.parse({ type: "work-item", name: slug });
 /** Whether the running case is on the store, which holds the Errand as a record and its review in the Errand's records,
  * rather than on the in-repo store, which keeps both in repository-wide Git state. */
 function onStore(): boolean {
-  return process.env[IN_REPO_STORE_OVERRIDE] === undefined;
+  return (process.env[IN_REPO_STORE_OVERRIDE] ?? "") === "";
 }
 
 /** The Errand's stored work item, which the store's review records belong to; the in-repo store names none. */
@@ -207,7 +208,8 @@ async function recordLocalReview(root: string, status: "complete" | "failed" = "
     readText: async () => JSON.stringify({
       schemaVersion: 1, operationId: prepared.payload.operationId,
       result: { status, result: status === "complete" ? "clean" : null, evaluatorIdentity: "fresh-subagent/independent-reviewer",
-        reviewRunId: "integration-run", applicabilityId: null, findings: [] },
+        reviewRunId: "integration-run", applicabilityId: null, findings: [],
+        ...(status === "complete" ? { disclosure: evaluatorDisclosure() } : {}) },
     }),
   });
   expect(exits, output.join("")).toEqual([]);

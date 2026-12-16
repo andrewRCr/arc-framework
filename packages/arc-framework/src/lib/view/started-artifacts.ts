@@ -1,4 +1,4 @@
-/** Select the current metadata and artifact source for a started work unit. */
+/** select the current metadata and artifact source for a started work unit */
 
 import { dirname, isAbsolute, join, posix } from "node:path";
 import { parseMetaRecord } from "../active/meta-reader.js";
@@ -9,10 +9,10 @@ import { createWorkUnitArtifactReader, readRegularWorkUnitArtifact, selectWorkUn
 import type { ResolvedViewArtifact, ResolvedViewTarget, ViewArtifactResult, ViewKind, ViewTargetResult } from "./types.js";
 
 /**
- * Read prepared reference content or the selected real file.
- * @param artifact - Resolved artifact.
- * @param readFile - Caller-bound filesystem reader.
- * @returns Selected UTF-8 content.
+ * read prepared reference content or the selected real file
+ * @param artifact - resolved artifact
+ * @param readFile - caller-bound filesystem reader
+ * @returns selected UTF-8 content
  */
 export async function readViewArtifactContent(
   artifact: ResolvedViewArtifact, readFile: (path: string) => Promise<string>,
@@ -21,7 +21,7 @@ export async function readViewArtifactContent(
   const text = await readFile(artifact.path);
   if (parseStampedFile(text).stamp === null) return text;
 
-  // Remove the stamp at its projection position, leaving notices and the rest of the file intact.
+  // remove the stamp at its projection position, leaving notices and the rest of the file intact
   const lines = text.split("\n");
   const frontmatter = (line: string): boolean => line === "---" || line === "---\r";
   const stampIndex = frontmatter(lines[0] ?? "") ? lines.findIndex((line, index) => index > 0 && frontmatter(line)) + 1 : 0;
@@ -30,9 +30,9 @@ export async function readViewArtifactContent(
 }
 
 /**
- * Name the selected copy for presentation.
- * @param artifact - Resolved file or reference artifact.
- * @returns File path or ref-qualified display label.
+ * name the selected copy for presentation
+ * @param artifact - resolved file or reference artifact
+ * @returns file path or ref-qualified display label
  */
 export function viewArtifactDisplayLabel(artifact: ResolvedViewArtifact): string {
   if ("source" in artifact) return artifact.displayLabel;
@@ -40,9 +40,9 @@ export function viewArtifactDisplayLabel(artifact: ResolvedViewArtifact): string
 }
 
 /**
- * Explain why a reference artifact cannot be given to a file consumer.
- * @param artifact - Resolved artifact.
- * @returns A rendering remedy for reference content, or null for real files.
+ * explain why a reference artifact cannot be given to a file consumer
+ * @param artifact - resolved artifact
+ * @returns a rendering remedy for reference content, or null for real files
  */
 export function viewArtifactFileRefusal(artifact: ResolvedViewArtifact): string | null {
   if ("source" in artifact) {
@@ -57,15 +57,15 @@ export function viewArtifactFileRefusal(artifact: ResolvedViewArtifact): string 
 }
 
 /**
- * Read a target's own metadata for companion-document selection.
- * @param input - Selected target and caller-bound checkout/ref readers.
- * @returns Metadata from the selected source, or null when unavailable.
+ * read a target's own metadata for companion-document selection
+ * @param input - selected target and caller-bound checkout/ref readers
+ * @returns metadata from the selected source, or null when unavailable
  */
 export async function readViewTargetMeta(input: ViewTargetArtifactInput): Promise<string | null> {
   return await readTargetArtifact(input, input.target.metaPath);
 }
 
-/** Readers bound to one selected viewer target. */
+/** readers bound to one selected viewer target */
 export interface ViewTargetArtifactInput {
   cwd: string;
   target: ResolvedViewTarget;
@@ -74,9 +74,9 @@ export interface ViewTargetArtifactInput {
 }
 
 /**
- * Resolve the selected target's Design list through the shared purpose selector.
- * @param input - Target and caller-bound source readers.
- * @returns The selected file or ref content, or normal absence.
+ * resolve the selected target's Design list through the shared purpose selector
+ * @param input - target and caller-bound source readers
+ * @returns the selected file or ref content, or normal absence
  */
 export async function resolveViewDesignArtifact(input: ViewTargetArtifactInput): Promise<ViewArtifactResult> {
   const meta = await readViewTargetMeta(input);
@@ -107,11 +107,11 @@ async function readTargetArtifact(input: ViewTargetArtifactInput, path: string):
 }
 
 /**
- * Preserve repository-relative paths at refs and materialize selected checkout paths.
- * @param cwd - Invoking checkout root.
- * @param target - Selected target.
- * @param path - Artifact path relative to its checkout or ref.
- * @returns A ref-relative path or absolute file path.
+ * preserve repository-relative paths at refs and materialize selected checkout paths
+ * @param cwd - invoking checkout root
+ * @param target - selected target
+ * @param path - artifact path relative to its checkout or ref
+ * @returns a ref-relative path or absolute file path
  */
 export function viewWorkUnitArtifactPath(cwd: string, target: ResolvedViewTarget, path: string): string {
   return target.artifactSource?.kind === "ref" || isAbsolute(path)
@@ -119,9 +119,9 @@ export function viewWorkUnitArtifactPath(cwd: string, target: ResolvedViewTarget
 }
 
 /**
- * Resolve reference content without consulting another checkout's file copy.
- * @param input - Artifact identity, selected target, and caller-bound local ref reader.
- * @returns A ref-backed result, or null when ordinary file resolution applies.
+ * resolve reference content without consulting another checkout's file copy
+ * @param input - artifact identity, selected target, and caller-bound local ref reader
+ * @returns a ref-backed result, or null when ordinary file resolution applies
  */
 export async function resolveRefViewArtifact(input: {
   kind: ViewKind;
@@ -142,16 +142,16 @@ export async function resolveRefViewArtifact(input: {
 }
 
 /**
- * Select the checkout root used for a work unit's own file artifacts.
- * @param cwd - Invoking checkout for ordinary local targets.
- * @param target - Selected viewer target and its optional registered checkout.
- * @returns The selected work-unit checkout root.
+ * select the checkout root used for a work unit's own file artifacts
+ * @param cwd - invoking checkout for ordinary local targets
+ * @param target - selected viewer target and its optional registered checkout
+ * @returns the selected work-unit checkout root
  */
 export function viewWorkUnitCheckoutRoot(cwd: string, target: ResolvedViewTarget): string {
   return target.artifactSource?.kind === "checkout" ? target.artifactSource.cwd : cwd;
 }
 
-/** Inputs bound by the viewer to one selected record and its metadata readers. */
+/** inputs bound by the viewer to one selected record and its metadata readers */
 export interface StartedViewTargetInput {
   record: ProjectReadinessRecord;
   worktreePath?: string;
@@ -160,9 +160,9 @@ export interface StartedViewTargetInput {
 }
 
 /**
- * Prefer a registered checkout's working copy, otherwise keep the selected local ref.
- * @param input - Selected record, registered checkout, and caller-owned readers.
- * @returns The started target, or unavailable when its own metadata cannot be read.
+ * prefer a registered checkout's working copy, otherwise keep the selected local ref
+ * @param input - selected record, registered checkout, and caller-owned readers
+ * @returns the started target, or unavailable when its own metadata cannot be read
  */
 export async function resolveStartedViewTarget(input: StartedViewTargetInput): Promise<ViewTargetResult> {
   const unavailable = { status: "unavailable" as const, slug: input.record.slug };

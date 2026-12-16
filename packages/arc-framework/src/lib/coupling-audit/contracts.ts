@@ -1,5 +1,5 @@
 /**
- * Strict unknown-input parsers for coupling-audit machine artifacts.
+ * strict unknown-input parsers for coupling-audit machine artifacts
  *
  * @module
  */
@@ -37,13 +37,13 @@ function digestCanonicalValue(value: unknown): string {
   );
 }
 
-/** Validation error carrying an actionable artifact-field path. */
+/** validation error carrying an actionable artifact-field path */
 export class CouplingAuditValidationError extends Error {
   /**
-   * Create a contract validation error.
+   * create a contract validation error
    *
-   * @param path - Dot/index path to the invalid field.
-   * @param detail - Expected shape or violated invariant.
+   * @param path - dot/index path to the invalid field
+   * @param detail - expected shape or violated invariant
    */
   constructor(path: string, detail: string) {
     super(`Invalid coupling-audit artifact at ${path}: ${detail}`);
@@ -51,18 +51,18 @@ export class CouplingAuditValidationError extends Error {
   }
 }
 
-/** A recorded bulk disposition no longer matches its bound member set. */
+/** a recorded bulk disposition no longer matches its bound member set */
 export class CouplingAuditStaleDispositionError extends Error {
-  /** @param dispositionId - Stable manifest disposition identifier. */
+  /** @param dispositionId - stable manifest disposition identifier */
   constructor(dispositionId: string) {
     super(`Stale coupling-audit bulk disposition: ${dispositionId}`);
     this.name = "CouplingAuditStaleDispositionError";
   }
 }
 
-/** Repository enumeration failed after its inputs passed validation. */
+/** repository enumeration failed after its inputs passed validation */
 export class CouplingAuditScanError extends Error {
-  /** @param detail - Underlying read, decode, or scan failure. */
+  /** @param detail - underlying read, decode, or scan failure */
   constructor(detail: string) {
     super(`Coupling-audit scan failed: ${detail}`);
     this.name = "CouplingAuditScanError";
@@ -70,11 +70,11 @@ export class CouplingAuditScanError extends Error {
 }
 
 /**
- * Map known failure classes to the repository-audit process contract.
- * Residue-bearing successful results still return zero.
+ * map known failure classes to the repository-audit process contract.
+ * residue-bearing successful results still return zero.
  *
- * @param error - Failure raised at the executable boundary.
- * @returns Stable process exit code.
+ * @param error - failure raised at the executable boundary
+ * @returns stable process exit code
  */
 export function couplingAuditExitCode(error: unknown): 2 | 3 | 4 {
   if (error instanceof CouplingAuditValidationError) return 2;
@@ -272,11 +272,11 @@ function validateThresholds(value: unknown, path = "manifest.thresholds"): void 
 }
 
 /**
- * Parse and validate a coupling-audit manifest from an external JSON boundary.
+ * parse and validate a coupling-audit manifest from an external JSON boundary
  *
- * @param value - Unknown parsed JSON value.
- * @returns The validated manifest without dropping fields.
- * @throws {@link CouplingAuditValidationError} on the first actionable defect.
+ * @param value - unknown parsed JSON value
+ * @returns the validated manifest without dropping fields
+ * @throws {@link CouplingAuditValidationError} on the first actionable defect
  */
 export function parseCouplingManifest(value: unknown): CouplingManifest {
   const manifest = record(value, "manifest");
@@ -492,10 +492,10 @@ function validateReportInputs(result: Record<string, unknown>, classes: Record<s
 }
 
 /**
- * Parse and validate a canonical coupling-audit scan result.
+ * parse and validate a canonical coupling-audit scan result
  *
- * @param value - Unknown parsed JSON value.
- * @returns The validated result without dropping fields.
+ * @param value - unknown parsed JSON value
+ * @returns the validated result without dropping fields
  */
 export function parseCouplingScanResult(value: unknown): CouplingScanResult {
   const result = record(value, "result");
@@ -526,12 +526,12 @@ export function parseCouplingScanResult(value: unknown): CouplingScanResult {
 }
 
 /**
- * Parse a routing ledger and verify that every packet binds to the requested
- * canonical scan result.
+ * parse a routing ledger and verify that every packet binds to the requested
+ * canonical scan result
  *
- * @param value - Unknown parsed JSON value.
- * @param expectedResultDigest - SHA-256 digest of the canonical result input.
- * @returns The validated routing ledger.
+ * @param value - unknown parsed JSON value
+ * @param expectedResultDigest - SHA-256 digest of the canonical result input
+ * @returns the validated routing ledger
  */
 export function parseRoutingLedger(value: unknown, expectedResultDigest: string): RoutingLedger {
   validateDigest(expectedResultDigest, "expectedResultDigest");

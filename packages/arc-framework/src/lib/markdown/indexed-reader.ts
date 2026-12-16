@@ -1,15 +1,15 @@
-/** Fresh single and bulk reads of exact indexed Markdown and checker inputs. */
+/** fresh single and bulk reads of exact indexed Markdown and checker inputs */
 
 import { readGitBlobBytes, readGitBlobEntries } from "../io-context.js";
 import type { ReadIndexedBlob, ReadIndexedBlobs } from "./indexed-snapshot.js";
 
-/** Single and bulk views over the caller's selected index. */
+/** single and bulk views over the caller's selected index */
 export interface IndexedMarkdownReader {
   readonly readBlob: ReadIndexedBlob;
   readonly readBlobs: ReadIndexedBlobs;
 }
 
-/** Create a fresh reader bound to the caller's captured index selection. */
+/** create a fresh reader bound to the caller's captured index selection */
 export function createIndexedMarkdownReader(indexFile?: string): IndexedMarkdownReader {
   return {
     readBlob: (root, path) => readGitBlobBytes(root, null, path, { indexFile }),

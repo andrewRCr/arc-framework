@@ -1,4 +1,4 @@
-/** Check rendered anchor targets and the destinations carried by skill sources. */
+/** check rendered anchor targets and the destinations carried by skill sources */
 
 import { posix } from "node:path";
 import { decodeLinkComponent, headingAnchors, type MarkdownParseCache } from "../../scripts/audit-links.js";
@@ -12,7 +12,7 @@ interface SampleAnchors {
   dependent: ReadonlySet<string>;
 }
 
-/** Collect the anchors lost when only the project name changes. */
+/** collect the anchors lost when only the project name changes */
 export function compareSampleAnchors(
   outputs: ReadonlyMap<string, string>,
   alternateOutputs: ReadonlyMap<string, string>,
@@ -30,7 +30,7 @@ export function compareSampleAnchors(
   return samples;
 }
 
-/** Refuse links to an anchor produced by the project name. */
+/** refuse links to an anchor produced by the project name */
 export function nameDependentAnchorProblems(
   source: string,
   targets: readonly string[],
@@ -50,7 +50,7 @@ export function nameDependentAnchorProblems(
   });
 }
 
-/** Refuse nonempty same-file fragments without a rendered target anchor. */
+/** refuse nonempty same-file fragments without a rendered target anchor */
 export function sameFileAnchorProblems(
   content: string,
   targets: readonly string[],
@@ -67,7 +67,7 @@ export function sameFileAnchorProblems(
   }));
 }
 
-/** Refuse relative destinations that would move with a skill's harness copy. */
+/** refuse relative destinations that would move with a skill's harness copy */
 export function skillTargetProblems(
   source: string,
   targets: readonly string[],

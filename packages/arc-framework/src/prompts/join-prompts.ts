@@ -1,11 +1,11 @@
 /**
- * Interactive prompts for `arc join`.
+ * interactive prompts for `arc join`.
  *
- * Two declared questions:
+ * two declared questions:
  * 1. role — select between Team member (maintainer) and Contributor
  * 2. tools — autocomplete multiselect of AI development tools (shared with init)
  *
- * Returns a {@link JoinPromptResult} for the join orchestrator.
+ * returns a {@link JoinPromptResult} for the join orchestrator.
  */
 
 import * as p from "../lib/terminal.js";
@@ -16,32 +16,32 @@ import type { InteractionContext } from "../lib/command-input/interaction-contex
 import { promptTools } from "./init-prompts.js";
 import type { JoinPromptResult } from "../commands/join.js";
 
-/** Role options for the join prompt. */
+/** role options for the join prompt */
 const ROLE_OPTIONS: { value: string; label: string; hint?: string }[] = [
   { value: "maintainer", label: "Team member", hint: "full ARC workflow access" },
   { value: "contributor", label: "Contributor", hint: "streamlined workflow" },
 ];
 
-/** Options for the join prompt sequence. */
+/** options for the join prompt sequence */
 export interface JoinPromptOptions {
-  /** When true, skip role prompt and use "contributor". */
+  /** when true, skip role prompt and use "contributor" */
   contributor?: boolean;
-  /** Current role (for reconfigure — used as default selection). */
+  /** current role (for reconfigure — used as default selection) */
   currentRole?: "maintainer" | "contributor";
-  /** Current tools (for reconfigure — used as default selection). */
+  /** current tools (for reconfigure — used as default selection) */
   currentTools?: string[];
-  /** Adapter-resolved role; skips the role prompt when present. */
+  /** adapter-resolved role; skips the role prompt when present */
   suppliedRole?: "maintainer" | "contributor";
-  /** Adapter-resolved tools; skips the tools prompt when present. */
+  /** adapter-resolved tools; skips the tools prompt when present */
   suppliedTools?: readonly string[];
 }
 
 /**
- * Run the interactive join prompt sequence.
+ * run the interactive join prompt sequence
  *
- * @param context - Invocation interaction and authority
- * @param options - Optional overrides (e.g., --contributor flag)
- * @returns Prompt results, or `null` if the user cancelled
+ * @param context - invocation interaction and authority
+ * @param options - optional overrides (e.g., --contributor flag)
+ * @returns prompt results, or `null` if the user cancelled
  */
 export async function runJoinPrompts(
   context: InteractionContext,
@@ -78,7 +78,7 @@ export async function runJoinPrompts(
   }
 }
 
-/** Declared acquisition policy for join role selection. */
+/** declared acquisition policy for join role selection */
 export const joinRolePromptSite = declarePromptSite("prompt.join.role", "select",
   { file: "prompts/join-prompts.ts", symbol: "joinRolePromptSite" }, {
     acquisition: "safe-default",
@@ -95,7 +95,7 @@ export const joinRolePromptSite = declarePromptSite("prompt.join.role", "select"
     subprocess: "none"
   });
 
-/** Declared acquisition policy for join tools selection. */
+/** declared acquisition policy for join tools selection */
 export const joinToolsPromptSite = declarePromptSite("prompt.join.tools", "multiselect",
   { file: "prompts/join-prompts.ts", symbol: "joinToolsPromptSite" }, {
     acquisition: "safe-default",

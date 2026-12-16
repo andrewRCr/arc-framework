@@ -5,12 +5,16 @@ import { join } from "node:path";
 import tseslint from "typescript-eslint";
 import { composeArchitectureBans, TYPESCRIPT_SCOPE } from "./eslint/architecture-config.ts";
 import { ARCHITECTURE_RULES, createArchitectureImportsRule } from "./eslint/architecture-imports.ts";
+import { commentFinalPeriodRule } from "./eslint/comment-style.ts";
 import { moduleDocCommentRule } from "./eslint/module-doc-comment.ts";
 import { refCompletedFailureRule } from "./eslint/ref-completed-failure.ts";
 import { projectionRemovalBindingRule } from "./eslint/projection-removal-binding.ts";
 
 const src = (path) => `src/${path}`;
 const subtree = (path) => `src/${path}/${TYPESCRIPT_SCOPE}`;
+const installCommentStyle = ["lib/manifest", "lib/template", "lib/skills", "lib/install-check"].map(subtree);
+const smallLibraryCommentStyle = ["lib/coupling-audit", "lib/user-sync", "lib/load-set", "lib/task-list"].map(subtree);
+const promptAndViewCommentStyle = ["lib/compaction-seed", "lib/view", "prompts"].map(subtree);
 const dependencyMessage = "Use the owning architecture boundary";
 const referenceSyntax = (regex) => [
   `ImportExpression[source.value=${regex}]`,
@@ -173,6 +177,7 @@ export default tseslint.config(
         rules: {
           ...Object.fromEntries(Object.entries(ARCHITECTURE_RULES).map(([rule, predicates]) =>
             [rule, createArchitectureImportsRule(join(import.meta.dirname, "src"), predicates)])),
+          "comment-final-period": commentFinalPeriodRule,
           "module-doc-comment": moduleDocCommentRule,
           "ref-completed-failure": refCompletedFailureRule,
           "projection-removal-binding": projectionRemovalBindingRule,
@@ -248,6 +253,49 @@ export default tseslint.config(
   {
     files: ["src/lib/store/ref/**/*.ts"],
     rules: { "arc/ref-completed-failure": "error" },
+  },
+  // files whose comments follow the house comment style; an area joins when its sweep lands
+  {
+    files: [
+      src("scripts/comment-style-check.ts"),
+      "__tests__/unit/comment-style.test.ts",
+      "__tests__/unit/comment-style-check.test.ts",
+      "__tests__/integration/eslint-comment-style.test.ts",
+      subtree("lib/decompose"),
+      subtree("lib/markdown"),
+      ...installCommentStyle,
+      ...smallLibraryCommentStyle,
+      ...promptAndViewCommentStyle,
+    ],
+    rules: { "arc/comment-final-period": "error" },
+  },
+  {
+    files: [subtree("lib/decompose")],
+    rules: { "capitalized-comments": ["error", "never", { ignorePattern: String.raw`JSON\b` }] },
+  },
+  {
+    files: [subtree("lib/markdown")],
+    rules: { "capitalized-comments": ["error", "never", { ignorePattern: String.raw`(?:Git|I/O|Promise|Windows)\b` }] },
+  },
+  {
+    files: installCommentStyle,
+    rules: { "capitalized-comments": ["error", "never", { ignorePattern: String.raw`(?:Configurable|Framework|I/O|Scaffolded|Windows)\b` }] },
+  },
+  {
+    files: smallLibraryCommentStyle,
+    rules: { "capitalized-comments": ["error", "never", { ignorePattern: String.raw`(?:ARC|HTML|ISO)\b` }] },
+  },
+  {
+    files: promptAndViewCommentStyle,
+    rules: { "capitalized-comments": ["error", "never", { ignorePattern: String.raw`(?:Git|HEAD|PM)\b` }] },
+  },
+  {
+    files: [subtree("lib/errand")],
+    ignores: [src("lib/errand/terminal-result.ts")],
+    rules: {
+      "arc/comment-final-period": "error",
+      "capitalized-comments": ["error", "never", { ignorePattern: String.raw`(?:Errand|Git|JSON)\b` }],
+    },
   },
   {
     files: [src("commands/start.ts"), src("commands/rename.ts"), src("commands/rename-store.ts"), src("handlers/lifecycle.ts")],

@@ -38,8 +38,8 @@ evidence, `nextOffer`, and `recommendedPromptText`. For `link`, require `allocat
 consume the exact updated subject and identity/origin evidence. For terminal `close` / `abandon` / `leave` results:
 
 - On `applied` / `idempotent`, consume `operation`, `subject`, `generation`, `checkoutPath`,
-  `parentCheckoutPath`, `settlement`, `nextOffer`, and `recommendedPromptText`. Only an `idempotent` result proving
-  terminal absence may carry null `subject` and `generation`; evidence-bearing results carry both exactly.
+  `parentCheckoutPath`, `settlement`, `nextOffer`, and `recommendedPromptText`. Close and leave name the continuation
+  in `restorationCheckoutPath`. Only an absence-proving `idempotent` result may have null `subject` and `generation`.
 - On `confirmation-required`, bind the named `operation`, exact `subject`, `generation`, `checkoutPath`, and
   `destructiveEffect`; surface the effect and the retry command from `recommendedPromptText`, then stop. On explicit
   approval, invoke only that verb-owned retry. The verb re-derives fresh evidence and the supplied generation
@@ -81,13 +81,16 @@ session at that checkout and stop before execution.
 
 3. **Open or resume the Errand checkout.**
 
-   - **Launch mode:** invoke `arc errand open <slug> --intent <text> --json`. For an inbox entry, add
-     `--from-inbox <personal|project>:<id>`, passing a supplied `fromInbox` unchanged. Render the result's
-     `recommendedPromptText`, then work from its exact `allocation.checkoutPath`. Full protection allocates the free
-     primary or a provisioned transient and mints the exact v3 identity, moving the entry into the Errand's
-     description and off the Errand queue; partial protection occupies only a safe free primary, creates no branch or
-     portable identity, and takes the entry off the queue, leaving it in the inbox until close. A warm entry never
-     moves the session home or repurposes its design-unit checkout.
+   - **Launch mode:** invoke `arc errand open <slug> --intent <text> --json`. Pass a supplied `fromInbox` unchanged as
+     `--from-inbox <personal|project>:<id>`. Render `recommendedPromptText` and use `allocation.checkoutPath`.
+     A warm entry preserves the session home and its design-unit checkout.
+     - **Full protection:** allocate the free primary or a transient and mint the v3 identity. The opening batch
+       takes the inbox version read into the description and drops its queue reference, if any. An edit made
+       after the read stays in the inbox.
+     - **Partial protection:** occupy the safe free primary without a branch or portable identity. The inbox entry
+       stays until close. If the post-open queue write is refused, ARC reports an error and leaves the Errand open
+       and the reference queued.
+     - **Either mode:** queue removal uses the version read at start. A reference re-ranked afterward stays queued.
    - **Isolate posture:** when the session was started with `--isolate`, or the developer asks to keep the primary
      free, add `--isolate` to this and every later `arc errand open` the session makes. Each Errand then gets its
      own provisioned transient and the primary stays free for another session; partial protection refuses it.
@@ -353,14 +356,14 @@ remote base all name the same exact head. Any tracked change continues through t
    current claim, repository/PR, base/head, reviewed delta, and completed response. Its accepted continuation goes
    to the reviewed merge lane below; recheck its exact authority at Step 5 and immediately before release.
 
-   On interruption, retain the returned operation ID and follow the last typed `state` / `nextAction`. Resume a
+   On interruption, keep the returned operation ID and follow the last typed `state` / `nextAction`. Resume a
    suspended local operation with `arc review local resume -`; re-invoke the owning idempotent verb for hosted await,
    response, settlement, or reduction. Never reconstruct review state from workflow prose or invent
    design-unit state: the Errand branch, PR, and public operation references are sufficient continuity.
 
    After every target movement, return through the routed review action and dispatch its typed continuation. Do not
    classify movement or choose review scope from prose. When Step 6 supplies a `supplemental` recommendation, request
-   complete pass the review status offers; when it supplies `fresh`, repeat the complete applicable review. Under an
+   the complete pass the review status offers; when it supplies `fresh`, repeat the complete applicable review. Under an
    Owner-directed review stop, a changed target, or a base movement the [Errand stop's disjoint-drift
    condition][code-errand-stop] does not keep, requires a new exact offer describing the changed delta and the returned
    review-applicability result; never carry the prior acceptance forward.
@@ -426,7 +429,7 @@ remote base all name the same exact head. Any tracked change continues through t
    the integration interlock. To dismiss a review service's review on that direction, pass
    `{ "schemaVersion": 1, "target": <target>, "review": <blocking review> }` to `arc review hosted dismiss -`, with
    the exact `{ repository, pullRequest, headSha }` target and the blocking review unchanged. It refuses a person's
-   review or one whose service still has an unresolved thread, and writes the dismissal message itself.
+   review or one whose service still has an unresolved thread, and writes its own dismissal message.
    `approval-required` names a host approval still missing. `unavailable` surfaces its `detail`; inspect the PR's
    native review on the host instead.
 
@@ -573,18 +576,16 @@ Report each supplied `leftOut` and `skipped` queue member by inbox and entry ID 
 these diagnostics even when `nextOffer` is null.
 
 When the current conversation has already agreed one exact next Errand, that named target takes precedence over
-`nextOffer` and needs no additional completion offer. From the restored checkout (parent or between design units),
-derive and confirm a branch-safe `<slug>`, then invoke
-`arc errand open <slug> --from-inbox <personal|project>:<id> --json`, adding
-`--isolate` under the session's isolate posture. Consume the open result as the new sibling locus. The target must
-resolve to one exact Errand entry; stop when it is missing or ambiguous.
+`nextOffer` and needs no additional completion offer. From `restorationCheckoutPath`, confirm a branch-safe `<slug>` and
+run `arc errand open <slug> --from-inbox <personal|project>:<id> --json`. Add `--isolate` under the session's isolate
+posture. Consume the allocation as the new locus. Stop if the target is missing or ambiguous.
 
-Otherwise, when the result carries `nextOffer`, offer only that exact head of the Errand queue, the first entry a start
-would accept (`kind`, `key`, and `parentCheckoutPath`). On acceptance, enter from `parentCheckoutPath` when non-null,
-otherwise from the returned checkout between design units; derive and confirm a branch-safe `<slug>` for
-`nextOffer.key`, then invoke `arc errand open <slug> --from-inbox <nextOffer.key> --json`, adding `--isolate` under the
-session's isolate posture. Consume the open result as the new sibling locus. On decline, return to the restored checkout
-(parent or between design units). Never scan for a substitute or reorder the queue.
+Otherwise, offer only the exact head of the Errand queue in `nextOffer`.
+
+On acceptance, derive and confirm a branch-safe `<slug>` and run `arc errand open <slug> --from-inbox <nextOffer.key> --json`
+from `restorationCheckoutPath`. Add `--isolate` under the session's isolate posture. Consume the allocation as the new locus.
+On decline, return to the restoration checkout. If the destination is absent, resolve it through `arc locus` before
+continuing. Never substitute or reorder the queue.
 
 **Post-leave merge.** If the merge lands after the session ends, the [finalize pass][finalize-pass] or next session
 re-enters through the identity's owning open or materialize driver, then invokes `arc errand close`. Exact replay is

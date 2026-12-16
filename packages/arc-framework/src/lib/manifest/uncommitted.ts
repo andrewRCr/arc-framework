@@ -1,9 +1,9 @@
 /**
- * Uncommitted changes among the files an update or reconfigure writes — refused so it starts from a clean point.
+ * uncommitted changes among the files an update or reconfigure writes — refused so it starts from a clean point.
  *
- * Both rewrite ARC's installed files in place. Over uncommitted changes to those files, their own changes cannot be
+ * both rewrite ARC's installed files in place. over uncommitted changes to those files, their own changes cannot be
  * told apart from the project's or reset on their own, and an untracked file they overwrite cannot be restored at
- * all. Changes elsewhere in the working tree are left alone.
+ * all. changes elsewhere in the working tree are left alone.
  *
  * @module
  */
@@ -15,11 +15,11 @@ import { UserFacingError } from "../errors.js";
 import type { GitExec } from "../git/index.js";
 
 /**
- * List the files a plan writes or deletes: every merge and addition, and each Framework removal.
+ * list the files a plan writes or deletes: every merge and addition, and each Framework removal
  *
- * @param plan - The change plan
- * @param arcDir - Absolute path to the `.arc/` directory
- * @returns Absolute paths
+ * @param plan - the change plan
+ * @param arcDir - absolute path to the `.arc/` directory
+ * @returns absolute paths
  */
 export function plannedWritePaths(plan: FileChangePlan, arcDir: string): string[] {
   return [
@@ -30,16 +30,16 @@ export function plannedWritePaths(plan: FileChangePlan, arcDir: string): string[
 }
 
 /**
- * Find files with reported changes or index flags that can hide worktree changes.
+ * find files with reported changes or index flags that can hide worktree changes
  *
  * @param exec - Git executor
- * @param cwd - A directory inside the repository
- * @param paths - Files to check, absolute or relative to `cwd`
- * @returns Repository-relative paths, with status entries before index-flag entries
+ * @param cwd - a directory inside the repository
+ * @param paths - files to check, absolute or relative to `cwd`
+ * @returns repository-relative paths, with status entries before index-flag entries
  */
 export async function findUncommittedPaths(exec: GitExec, cwd: string, paths: readonly string[]): Promise<string[]> {
   if (paths.length === 0) return [];
-  // Relative pathspecs keep a full install's file list well inside Windows' command-line limit.
+  // relative pathspecs keep a full install's file list well inside Windows' command-line limit
   const pathspecs = paths.map((path) => relative(cwd, resolve(cwd, path)));
   const { stdout } = await exec(
     "git",
@@ -55,24 +55,24 @@ export async function findUncommittedPaths(exec: GitExec, cwd: string, paths: re
     const field = fields[index] ?? "";
     if (field.length < 4) continue;
     dirty.add(field.slice(3));
-    // A rename or copy is followed by its source path
+    // a rename or copy is followed by its source path
     if ("RC".includes(field[0] ?? " ") || "RC".includes(field[1] ?? " ")) index++;
   }
   const index = await exec("git", ["--literal-pathspecs", "ls-files", "-v", "-z", "--full-name", "--", ...pathspecs], { cwd });
   for (const entry of index.stdout.split("\0").filter(Boolean)) {
     const tag = entry.charAt(0);
-    // -v lowercases the tag for assume-unchanged, including a lowercase S for both flags.
+    // -v lowercases the tag for assume-unchanged, including a lowercase S for both flags
     if (tag === "S" || tag === tag.toLowerCase()) dirty.add(entry.slice(2));
   }
   return [...dirty];
 }
 
 /**
- * Build the refusal for an update or reconfigure over uncommitted changes to the files it writes.
+ * build the refusal for an update or reconfigure over uncommitted changes to the files it writes
  *
- * @param paths - Repository-relative paths with uncommitted changes
- * @param command - The refusing command
- * @returns The user-facing refusal, naming each file and the remedy
+ * @param paths - repository-relative paths with uncommitted changes
+ * @param command - the refusing command
+ * @returns the user-facing refusal, naming each file and the remedy
  */
 export function uncommittedChangesError(
   paths: readonly string[],

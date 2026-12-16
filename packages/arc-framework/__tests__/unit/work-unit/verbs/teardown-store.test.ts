@@ -48,6 +48,91 @@ describe("store retirement ref sets", () => {
     const h = await fixture({ end }); expect(await runTeardown(h.ctx, { subject: { kind: "slug", slug: "demo" }, base: "main" })).toMatchObject({ status: "torn-down", branchDeleted: true, remoteBranchDeleted: true });
     expect(h.refs.has("refs/heads/feat/demo")).toBe(false);
   });
+  it("keeps origin's branch when the base fetch fails and only the local base holds the merge", async () => {
+    const h = await fixture({ end: "archive" });
+    const localMerge = "1".repeat(40);
+    h.refs.set("refs/heads/main", localMerge);
+    const exec = h.ctx.exec;
+    h.ctx.exec = async (command, args, options) => {
+      if (args[0] === "fetch") throw Object.assign(new Error("fatal: unable to access 'origin'"), { exitCode: 128 });
+      if (args[0] === "cherry") return { stdout: args[1] === localMerge ? "" : "+ unlanded\n" };
+      return exec(command, args, options);
+    };
+    const result = await runTeardown(h.ctx, { subject: { kind: "slug", slug: "demo" }, base: "main" });
+    expect(result).toMatchObject({ status: "torn-down", branchDeleted: true, remoteBranchDeleted: false,
+      notices: expect.arrayContaining([expect.stringContaining("Kept origin/feat/demo: the main base could not be refreshed")]) });
+    expect(h.refs.has("remote/feat/demo")).toBe(true);
+    expect(h.refs.has("refs/remotes/origin/feat/demo")).toBe(true);
+  });
+  it("keeps origin's branch when the fetched base holds the merge but origin advertises another base", async () => {
+    const h = await fixture({ end: "archive" });
+    const fetchedMerge = "1".repeat(40);
+    h.refs.set("refs/remotes/origin/main", fetchedMerge);
+    const exec = h.ctx.exec;
+    h.ctx.exec = async (command, args, options) => args[0] === "cherry"
+      ? { stdout: args[1] === fetchedMerge ? "" : "+ unlanded\n" } : exec(command, args, options);
+    const result = await runTeardown(h.ctx, { subject: { kind: "slug", slug: "demo" }, base: "main" });
+    expect(result).toMatchObject({ status: "torn-down", branchDeleted: true, remoteBranchDeleted: false,
+      notices: expect.arrayContaining([expect.stringContaining("Kept origin/feat/demo: origin advertises a different main")]) });
+    expect(h.refs.has("remote/feat/demo")).toBe(true);
+    expect(h.refs.has("refs/remotes/origin/feat/demo")).toBe(true);
+  });
+  it("keeps origin's branch when a branch named after the base's ref is listed first and holds the fetched merge", async () => {
+    const h = await fixture({ end: "archive" });
+    const fetchedMerge = "1".repeat(40), advertisedBase = h.refs.get("remote/main")!;
+    h.refs.set("refs/remotes/origin/main", fetchedMerge);
+    const exec = h.ctx.exec;
+    h.ctx.exec = async (command, args, options) => {
+      if (args[0] === "ls-remote" && args.at(-1) === "refs/heads/main") {
+        return { stdout: `${fetchedMerge}\trefs/heads/archive/refs/heads/main\n${advertisedBase}\trefs/heads/main\n` };
+      }
+      if (args[0] === "cherry") return { stdout: args[1] === fetchedMerge ? "" : "+ unlanded\n" };
+      return exec(command, args, options);
+    };
+    const result = await runTeardown(h.ctx, { subject: { kind: "slug", slug: "demo" }, base: "main" });
+    expect(result).toMatchObject({ status: "torn-down", branchDeleted: true, remoteBranchDeleted: false,
+      notices: expect.arrayContaining([expect.stringContaining("Kept origin/feat/demo: origin advertises a different main")]) });
+    expect(h.refs.has("remote/feat/demo")).toBe(true);
+  });
+  it("keeps origin's branch when origin pushes somewhere other than it fetches", async () => {
+    const h = await fixture({ end: "archive" });
+    const exec = h.ctx.exec;
+    h.ctx.exec = async (command, args, options) => {
+      if (args[0] === "remote" && args[1] === "get-url") return { stdout: args.includes("--push") ? "https://push.example/repo.git\n" : "https://fetch.example/repo.git\n" };
+      return exec(command, args, options);
+    };
+    const result = await runTeardown(h.ctx, { subject: { kind: "slug", slug: "demo" }, base: "main" });
+    expect(result).toMatchObject({ status: "torn-down", branchDeleted: true, remoteBranchDeleted: false,
+      notices: expect.arrayContaining([expect.stringContaining("Kept origin/feat/demo: origin does not push to exactly the one URL it fetches from")]) });
+    expect(h.refs.has("remote/feat/demo")).toBe(true);
+    expect(h.state().mutations.some((args) => args[0] === "push")).toBe(false);
+  });
+  it("keeps origin's branch when its push URL differs from its fetch URL only by a trailing space", async () => {
+    const h = await fixture({ end: "archive" });
+    const exec = h.ctx.exec;
+    h.ctx.exec = async (command, args, options) => {
+      if (args[0] !== "remote" || args[1] !== "get-url") return exec(command, args, options);
+      const listed = args.includes("--push") ? "/srv/repo.git \n" : "/srv/repo.git\n";
+      // the production executor trims trailing whitespace unless output is preserved
+      return { stdout: options?.preserveOutput === true ? listed : listed.trimEnd() };
+    };
+    const result = await runTeardown(h.ctx, { subject: { kind: "slug", slug: "demo" }, base: "main" });
+    expect(result).toMatchObject({ status: "torn-down", branchDeleted: true, remoteBranchDeleted: false,
+      notices: expect.arrayContaining([expect.stringContaining("Kept origin/feat/demo: origin does not push to exactly the one URL it fetches from")]) });
+    expect(h.refs.has("remote/feat/demo")).toBe(true);
+  });
+  it("finishes a landed teardown without a remote notice when the repository has no origin", async () => {
+    const h = await fixture({ end: "archive" });
+    const exec = h.ctx.exec;
+    h.ctx.exec = async (command, args, options) => {
+      if (args[0] === "remote") return { stdout: "" };
+      if (args[0] === "fetch") throw Object.assign(new Error("fatal: 'origin' does not appear to be a git repository"), { exitCode: 128 });
+      return exec(command, args, options);
+    };
+    const result = await runTeardown(h.ctx, { subject: { kind: "slug", slug: "demo" }, base: "main" });
+    expect(result).toMatchObject({ status: "torn-down", branchDeleted: true, remoteBranchDeleted: false });
+    expect(result.status === "torn-down" && result.notices.some((notice) => notice.includes("Kept origin/"))).toBe(false);
+  });
   it("keeps an unlanded remote while its upstream preserves the local archive branch", async () => {
     const h = await fixture({ end: "archive", unlanded: true }); expect(await runTeardown(h.ctx, { subject: { kind: "slug", slug: "demo" }, base: "main" })).toMatchObject({ status: "torn-down", branchDeleted: true, remoteBranchDeleted: false });
     expect(h.refs.has("remote/feat/demo")).toBe(true);

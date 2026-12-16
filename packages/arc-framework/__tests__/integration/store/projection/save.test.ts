@@ -618,7 +618,7 @@ it("names an unprojected in-flight subject's exact owner and resolves once refre
   expect(success(await f.store.version())).toBe(before);
   expect(success(await f.store.read({ reference: subject.reference })).conflicts).toEqual([conflict]);
   const path = resolveArcPath({ kind: "work-unit-companion", slug: SlugSchema.parse("beta"), key: "correction.txt",
-    placement: { kind: "active", scope: { kind: "project", location: { kind: "another" } } } });
+    placement: { kind: "active", scope: { kind: "project", location: { kind: "another", item: "design-unit" } } } });
   expect(await readFile(join(f.root, path), "utf8")).toContain(content);
   expect(await readProjectionIndex(projected.location, true)).toMatchObject({ kind: "index", index: {
     entries: { [path]: { reference: subject.reference, unshown: [conflict] } },

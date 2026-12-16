@@ -1,8 +1,8 @@
-/** Pure dependency-metadata alignment for Markdown width semantics. */
+/** pure dependency-metadata alignment for Markdown width semantics */
 
 import { ArcError } from "../kernel/index.js";
 
-/** Manifest, lockfile, and loaded-module evidence for Markdown dependencies. */
+/** manifest, lockfile, and loaded-module evidence for Markdown dependencies */
 export interface MarkdownDependencyAlignmentInput {
   readonly rootManifest: unknown;
   readonly packageManifest: unknown;
@@ -10,13 +10,13 @@ export interface MarkdownDependencyAlignmentInput {
   readonly runtimeVersions: MarkdownRuntimeVersions;
 }
 
-/** One aligned pair of versions used by Markdown linting and rendering. */
+/** one aligned pair of versions used by Markdown linting and rendering */
 export interface MarkdownDependencyVersions {
   readonly markdownlint: string;
   readonly stringWidth: string;
 }
 
-/** Implementations resolved by staged tooling and the worktree CLI2 entry point. */
+/** implementations resolved by staged tooling and the worktree CLI2 entry point */
 export interface MarkdownRuntimeVersions extends MarkdownDependencyVersions {
   readonly cli2: MarkdownDependencyVersions;
 }
@@ -67,7 +67,7 @@ function lockedDependency(
   }
 }
 
-/** Validate all declared, locked, and loaded versions against markdownlint's width dependency. */
+/** validate all declared, locked, and loaded versions against markdownlint's width dependency */
 export function assertMarkdownDependencyAlignment(
   input: MarkdownDependencyAlignmentInput,
 ): MarkdownDependencyVersions {

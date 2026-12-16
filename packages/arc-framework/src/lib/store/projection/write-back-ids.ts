@@ -1,7 +1,7 @@
 /** Restore missing entry identities and deterministically replace editor-created duplicates. */
 import { CANONICAL_DIGEST_PREFIX, canonicalize, digestBytes } from "../../kernel/canonical/canonical-json.js";
 import type { RecordReference } from "../identity.js";
-import { maskComments, rejoinEntryList, splitEntryList, type EntryListConfig, type ListEntry } from "../concurrency/entries.js";
+import { ENTRY_ID_FIELD, maskComments, rejoinEntryList, splitEntryList, type EntryListConfig, type ListEntry } from "../concurrency/entries.js";
 import { drawId } from "../concurrency/stamp.js";
 import { restoreEntryIds } from "./taken-in.js";
 
@@ -38,7 +38,7 @@ export function restoreWriteBackIds(input: {
 }
 
 function replaceId(entry: ListEntry, id: string): string {
-  const match = /_Id:_\s*`([0-9a-f]{8})`/u.exec(maskComments(entry.bytes));
+  const match = ENTRY_ID_FIELD.exec(maskComments(entry.bytes));
   if (match === null) throw new Error("The entry's managed ID has no visible field");
   const offset = match.index + match[0].indexOf("`") + 1;
   return entry.bytes.slice(0, offset) + id + entry.bytes.slice(offset + 8);

@@ -1,4 +1,4 @@
-/** Before-state settlement plans for stub edges naming a reused member slug. */
+/** before-state settlement plans for stub edges naming a reused member slug */
 import type { DecomposeContext } from "./context.js";
 import type { CutMap } from "./cut-map-schema.js";
 import type { DecomposeOriginRecords } from "./acquire-origin.js";
@@ -12,7 +12,7 @@ import { readLifecycleMetaFields } from "../store/lifecycle-write.js";
 import { decomposeStoreRefusal } from "./refusal.js";
 import { resolveDecomposeRetiredEdge } from "./retired-edge.js";
 
-/** A prior generation's edge, held at the dependent's acquired metadata version. */
+/** a prior generation's edge, held at the dependent's acquired metadata version */
 export interface DecomposeSlugSettlement {
   primary: StoreRecord;
   edge: string;
@@ -20,14 +20,14 @@ export interface DecomposeSlugSettlement {
   disposition: DependencyDisposition;
 }
 
-/** Read guards retained alongside the edges that can be settled without owner judgment. */
+/** read guards retained alongside the edges that can be settled without owner judgment */
 export interface DecomposeSlugSettlementPlan {
   settlements: readonly DecomposeSlugSettlement[];
   records: readonly StoreRecord[];
   absenceObservations: readonly RecordObservation[];
 }
 
-/** Plan only resolvable stub edges, leaving held, started, and ambiguous edges for the store's slug guard. */
+/** plan only resolvable stub edges, leaving held, started, and ambiguous edges for the store's slug guard */
 export async function planDecomposeSlugSettlements(ctx: DecomposeContext, map: CutMap,
   acquired: DecomposeOriginRecords, records: readonly StoreRecord[] = [], createdSlugs?: ReadonlySet<string>): Promise<DecomposeResult<DecomposeSlugSettlementPlan>> {
   const slugs = createdSlugs ?? new Set(map.authoring.destinations.flatMap(destination => destination.kind === "new-member" ? [destination.slug] : []));

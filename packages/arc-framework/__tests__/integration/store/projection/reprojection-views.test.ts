@@ -24,7 +24,7 @@ it.each([false, true])("adds the all view and safely removes it again with a pro
     { kind: "active" });
   h.f.identity("andrew");
   await rm(join(h.projected.location.stateDir, "index"));
-  const command = { checkout: h.f.root, store: h.f.store }, path = ".arc/active/in-flight/beta/meta-beta.md";
+  const command = { checkout: h.f.root, store: h.f.store }, path = ".arc/active/in-flight/design-units/beta/meta-beta.md";
   const cycle = async () => { expect(await startProjection(command)).toMatchObject({ kind: "ready" }); await endProjection(command); };
   await cycle();
   await expect(access(join(h.f.root, path))).rejects.toMatchObject({ code: "ENOENT" });
@@ -66,7 +66,7 @@ it("finishes a held companion's departure from the view once its edit is deleted
   const notes = await seed(h.f, recordReferences["work-item/notes"](owner), "Beta's notes.\n");
   h.f.identity("andrew");
   await rm(join(h.projected.location.stateDir, "index"));
-  const command = { checkout: h.f.root, store: h.f.store }, path = ".arc/active/in-flight/beta/notes-beta.md";
+  const command = { checkout: h.f.root, store: h.f.store }, path = ".arc/active/in-flight/design-units/beta/notes-beta.md";
   const cycle = async () => { expect(await startProjection(command)).toMatchObject({ kind: "ready" }); await endProjection(command); };
   await h.f.ports.exec("git", ["config", "arc.inflightView", "all"], { cwd: h.f.root });
   await cycle();

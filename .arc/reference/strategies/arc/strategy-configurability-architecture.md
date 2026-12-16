@@ -258,8 +258,9 @@ Strategy][interlock-release-wrappers] for the trust model and per-harness setup 
 Set the view with `git config --local arc.inflightView <mode>`; the last value wins. Add each pin with
 `git config --local --add arc.inflightPin <slug>`. `mine` selects active work items owned by the current identity,
 `cohort` selects other members of the cohort named by the checkout's design unit, and `all` selects every active work
-item. Pins add to each mode; the checkout's own work item is always excluded. `arc status` names unknown modes, which
-use `mine`, and pins naming no active work item, which add nothing.
+item. `mine` and `cohort` leave out a paused work item. Pins add to each mode, paused items included; the checkout's
+own work item is always excluded. `arc status` names unknown modes, which use `mine`, and pins naming no active work
+item, which add nothing.
 
 ### Settings with behavioral implications
 

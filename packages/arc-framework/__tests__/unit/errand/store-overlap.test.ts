@@ -160,7 +160,7 @@ it("classifies the checkout's own companion using its flat layout before checkin
   await writeFile(join(cwd, ".arc", "system", "arc-config.yml"), `layout.active: ${layout}\n`);
   createRefStore(createDefaultRefStorePorts({ checkoutRoot: cwd, backingRepository: async () => null }));
   const own = ".arc/active/notes-x-caller.md";
-  const other = ".arc/active/in-flight/x-caller/meta-x-caller.md";
+  const other = ".arc/active/in-flight/design-units/x-caller/meta-x-caller.md";
   const fake = scriptGitExec([{ match: { prefix: ["for-each-ref"] }, responses: [{ stdout: "" }] }]);
   const result = await runStoreErrandOverlap({ store: h.store, exec: fake.exec, cwd, identity: "alice", teamMode: false,
     baseBranch: "main", projectId: async () => "project", readFrame: async () => frame({ kind: "work-unit", key: "caller", uid: subject.uid }, cwd),

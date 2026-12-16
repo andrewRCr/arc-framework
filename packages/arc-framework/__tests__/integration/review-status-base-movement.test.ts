@@ -110,7 +110,7 @@ const META_PATH = `.arc/active/meta-${WORK_UNIT}.md`;
 /** Whether the running case is on the store, which holds the work unit's records off the branch, rather than on the
  * in-repo store, which keeps them as tracked files a case commits. */
 function onStore(): boolean {
-  return process.env[IN_REPO_STORE_OVERRIDE] === undefined;
+  return (process.env[IN_REPO_STORE_OVERRIDE] ?? "") === "";
 }
 
 /** The work item a command composes for the work unit: on the store, its stored identity; the in-repo store keys its

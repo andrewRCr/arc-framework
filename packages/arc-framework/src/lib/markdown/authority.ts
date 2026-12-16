@@ -1,4 +1,4 @@
-/** Repository-relative authority and selection for Markdown operations. */
+/** repository-relative authority and selection for Markdown operations */
 
 import { join } from "node:path";
 import { UserFacingError } from "../errors.js";
@@ -20,7 +20,7 @@ export { validateMarkdownPath } from "./contracts.js";
 const PACKAGE_ARC_PREFIX = "packages/arc-framework/arc/";
 const PROJECT_ARC_PREFIX = ".arc/";
 
-/** Stable authority identities consumed by Markdown operation policy. */
+/** stable authority identities consumed by Markdown operation policy */
 export type MarkdownAuthorityKind =
   | "package-framework"
   | "rendered-framework"
@@ -32,41 +32,41 @@ export type MarkdownAuthorityKind =
   | "managed-meta"
   | "excluded";
 
-/** One repository-relative Markdown path and any current package/instance relationship. */
+/** one repository-relative Markdown path and any current package/instance relationship */
 export interface MarkdownPathIdentity {
   readonly path: ManagedPath;
   readonly kind: MarkdownAuthorityKind;
   readonly counterpart?: ManagedPath;
-  /** The installed Framework Markdown counterpart is absent and can be projected. */
+  /** the installed Framework Markdown counterpart is absent and can be projected */
   readonly pendingCounterpart?: true;
   readonly classification?: Classification;
 }
 
-/** Inputs whose combined evidence defines current package/instance relationships. */
+/** inputs whose combined evidence defines current package/instance relationships */
 export interface CreateMarkdownAuthorityOptions {
   readonly recipe: Recipe;
-  /** Source paths relative to the package template directory. */
+  /** source paths relative to the package template directory */
   readonly listing: readonly string[];
   readonly manifest: Manifest;
   readonly existingPaths: ReadonlySet<string>;
 }
 
-/** Filesystem boundaries for loading current-install authority evidence. */
+/** filesystem boundaries for loading current-install authority evidence */
 export interface LoadMarkdownAuthorityOptions {
   readonly root: string;
   readonly readFile: (path: string) => Promise<string>;
   readonly lstat: (path: string) => Promise<MarkdownPathStat>;
   readonly fs?: PackageListingFs;
-  /** Record absent Framework Markdown copies so the renderer can create them. */
+  /** record absent Framework Markdown copies so the renderer can create them */
   readonly allowPendingFrameworkCopies?: boolean;
 }
 
-/** Pure classifier over one validated current-install authority index. */
+/** pure classifier over one validated current-install authority index */
 export interface MarkdownAuthority {
   classify(path: string): MarkdownPathIdentity;
 }
 
-/** Loaded current-install evidence and its derived Markdown authority. */
+/** loaded current-install evidence and its derived Markdown authority */
 export interface LoadedMarkdownAuthority {
   readonly authority: MarkdownAuthority;
   readonly manifest: Manifest;
@@ -79,7 +79,7 @@ interface MarkdownPathStat {
   isSymbolicLink(): boolean;
 }
 
-/** Deterministic formatting disposition resolved before content is read. */
+/** deterministic formatting disposition resolved before content is read */
 export type MarkdownFormattingRoute =
   | { readonly action: "format-source"; readonly writes: readonly ManagedPath[] }
   | { readonly action: "format-direct"; readonly writes: readonly [ManagedPath] }
@@ -97,7 +97,7 @@ function authorityError(message: string, code = "markdown.authority"): ArcError 
   return new ArcError(message, code as `markdown.${Lowercase<string>}`);
 }
 
-/** Whether a canonical Markdown path is outside the selected current corpus. */
+/** whether a canonical Markdown path is outside the selected current corpus */
 export function isMarkdownPathExcluded(path: ManagedPath): boolean {
   const segments = path.split("/");
   return segments.some((segment) => segment === "node_modules" || segment === "venv" || segment.startsWith(".venv"))
@@ -113,10 +113,10 @@ function isManagedMeta(path: ManagedPath): boolean {
 }
 
 /**
- * Build current package/instance authority from recipe, stored install config, and manifest evidence.
+ * build current package/instance authority from recipe, stored install config, and manifest evidence
  *
- * @param options - Validated current-install evidence and paths known to exist
- * @returns A pure repository-relative classifier
+ * @param options - validated current-install evidence and paths known to exist
+ * @returns a pure repository-relative classifier
  */
 export function createMarkdownAuthority(options: CreateMarkdownAuthorityOptions): MarkdownAuthority {
   validateAuthorityManifest(options.manifest);
@@ -230,10 +230,10 @@ function packageIdentity(
 }
 
 /**
- * Load current-install manifest and recipe evidence without reading selected Markdown content.
+ * load current-install manifest and recipe evidence without reading selected Markdown content
  *
- * @param options - Repository root and injected read-only filesystem boundaries
- * @returns Current authority classifier
+ * @param options - repository root and injected read-only filesystem boundaries
+ * @returns current authority classifier
  */
 export async function loadMarkdownAuthorityContext(
   options: LoadMarkdownAuthorityOptions,
@@ -297,27 +297,27 @@ async function readMarkdownCopyPaths(options: LoadMarkdownAuthorityOptions, reso
   return { existingPaths, pendingOutputs, blockedOutputs };
 }
 
-/** Report a copy path as `file`, `absent`, `not-file`, or the error code examining it raised. */
+/** report a copy path as `file`, `absent`, `not-file`, or the error code examining it raised */
 async function examineCopyPath(options: LoadMarkdownAuthorityOptions, output: string): Promise<string> {
   try {
     return (await options.lstat(join(options.root, ...output.split("/")))).isFile() ? "file" : "not-file";
   } catch (error) {
     const code = typeof error === "object" && error !== null && "code" in error ? String(error.code) : "an error";
-    // A file standing in for a parent folder reads as ENOTDIR, or as ENOENT on Windows; the pending-path check refuses it.
+    // a file standing in for a parent folder reads as ENOTDIR, or as ENOENT on Windows; the pending-path check refuses it
     return code === "ENOENT" || code === "ENOTDIR" ? "absent" : code;
   }
 }
 
-/** Load only the current Markdown authority classifier. */
+/** load only the current Markdown authority classifier */
 export async function loadMarkdownAuthority(options: LoadMarkdownAuthorityOptions): Promise<MarkdownAuthority> {
   return (await loadMarkdownAuthorityContext(options)).authority;
 }
 
 /**
- * Derive formatter policy from path identity without performing I/O.
+ * derive formatter policy from path identity without performing I/O
  *
- * @param identity - Authority identity produced by {@link createMarkdownAuthority}
- * @returns Formatting action or refusal
+ * @param identity - authority identity produced by {@link createMarkdownAuthority}
+ * @returns formatting action or refusal
  */
 export function routeMarkdownFormatting(identity: MarkdownPathIdentity): MarkdownFormattingRoute {
   switch (identity.kind) {
@@ -341,7 +341,7 @@ export function routeMarkdownFormatting(identity: MarkdownPathIdentity): Markdow
   }
 }
 
-/** Lint includes every current authority copy and excludes only explicit non-corpus identities. */
+/** lint includes every current authority copy and excludes only explicit non-corpus identities */
 export function isMarkdownLintIncluded(identity: MarkdownPathIdentity): boolean {
   return identity.kind !== "excluded";
 }

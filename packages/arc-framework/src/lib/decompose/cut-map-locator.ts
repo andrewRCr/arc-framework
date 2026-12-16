@@ -1,8 +1,8 @@
-/** Scalar-Unicode admission for record-bound locators over the shared locator grammar. */
+/** scalar-Unicode admission for record-bound locators over the shared locator grammar */
 import { V3DecomposeLocatorSchema } from "../work-unit/decompose-content.js";
 import { isWellFormedUnicode } from "../kernel/canonical/unicode.js";
 
-/** Keep every locator string inside the canonical storage and hashing domain. */
+/** keep every locator string inside the canonical storage and hashing domain */
 export const CutLocatorSchema = V3DecomposeLocatorSchema.superRefine((locator, ctx) => {
   const strings: { value: string; path: (string | number)[] }[] = [{ value: locator.artifact, path: ["artifact"] }];
   if (locator.kind === "section") {

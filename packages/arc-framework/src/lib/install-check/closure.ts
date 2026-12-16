@@ -1,4 +1,4 @@
-/** Render and audit the Markdown that an install configuration produces. */
+/** render and audit the Markdown that an install configuration produces */
 
 import { posix, relative, sep } from "node:path";
 import { auditLinks, type LinkAuditIo, type MarkdownParseCache } from "../../scripts/audit-links.js";
@@ -21,20 +21,20 @@ import {
 const TEMPLATE_DIR = "arc";
 const ARC_PREFIX = `${resolveArcPath({ kind: "arc-root" })}/`;
 
-/** The resolved files and rendered Markdown for one install. */
+/** the resolved files and rendered Markdown for one install */
 export interface RenderedInstall {
-  /** Includes files that can be link targets without being rendered as Markdown. */
+  /** includes files that can be link targets without being rendered as Markdown */
   installed: readonly InstallResolution["installed"][number][];
-  /** Rendered Markdown keyed by its manifest output path, relative to the ARC root. */
+  /** rendered Markdown keyed by its manifest output path, relative to the ARC root */
   outputs: ReadonlyMap<string, string>;
-  /** Original Markdown keyed by its package source path. */
+  /** original Markdown keyed by its package source path */
   sourceContents: ReadonlyMap<string, string>;
 }
 
 /**
- * Render the installed Markdown for one set of init answers.
- * @param listing - Tracked source paths relative to the package template root.
- * @param readContent - Return a listed source's contents using its template-relative POSIX path.
+ * render the installed Markdown for one set of init answers
+ * @param listing - tracked source paths relative to the package template root
+ * @param readContent - return a listed source's contents using its template-relative POSIX path
  */
 export async function renderInstallConfiguration(
   listing: readonly string[],
@@ -63,9 +63,9 @@ export async function renderInstallConfiguration(
 }
 
 /**
- * Audit the Markdown an install writes and identify the answers behind each defect.
- * @param alternateOutputs - The same install rendered under the second sample project name.
- * @param parseCache - Reuse rendered Markdown trees across configurations when auditing an install matrix.
+ * audit the Markdown an install writes and identify the answers behind each defect
+ * @param alternateOutputs - the same install rendered under the second sample project name
+ * @param parseCache - reuse rendered Markdown trees across configurations when auditing an install matrix
  */
 export function auditInstallConfiguration(
   { installed, outputs, sourceContents }: RenderedInstall,
@@ -213,9 +213,9 @@ function configurationLabel(table: InstallClaimsTable, answers: InstallConfigura
 }
 
 /**
- * Audit each derived install, or return the predicate defects that prevent deriving the configurations.
- * @param listing - Tracked source paths relative to the package template root.
- * @param readContent - Return a listed source's contents using its template-relative POSIX path.
+ * audit each derived install, or return the predicate defects that prevent deriving the configurations
+ * @param listing - tracked source paths relative to the package template root
+ * @param readContent - return a listed source's contents using its template-relative POSIX path
  */
 export async function checkInstallClosure(
   listing: readonly string[],

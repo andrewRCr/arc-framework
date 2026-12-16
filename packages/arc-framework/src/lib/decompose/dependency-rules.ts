@@ -1,11 +1,11 @@
-/** Authored edge conservation independent of mutable recipient projection. */
+/** authored edge conservation independent of mutable recipient projection */
 import type { CutMap } from "./cut-map-schema.js";
 import type { DecomposeDependencyFacts } from "./dependency-facts.js";
 import type { DecomposeRefusal } from "./refusal.js";
 import { decomposeMapRuleRefusal } from "./map-rule-refusal.js";
 import type { StoreRecord } from "../store/read.js";
 
-/** Reject origin retention in retirement, self dependencies, and invalid external edges at their authored loci. */
+/** reject origin retention in retirement, self dependencies, and invalid external edges at their authored loci */
 export function checkDecomposeDependencyRules(map: CutMap, facts: DecomposeDependencyFacts,
   phase: "additive" | "terminal" = "additive"): DecomposeRefusal | undefined {
   const originNames = new Set<string>([map.machine.origin.slug, ...(facts.origin.aliases ?? [])]);

@@ -1,4 +1,4 @@
-/** Read the installed copies needed to assess claims that raise ARC's ownership. */
+/** read the installed copies needed to assess claims that raise ARC's ownership */
 
 import { stat } from "node:fs/promises";
 import { join } from "node:path";
@@ -9,15 +9,15 @@ import type { ReadFileFn } from "../template/files.js";
 import type { Manifest } from "../types.js";
 import { raisesOwnership } from "./plan.js";
 
-/** Report whether a path names a directory, following links. */
+/** report whether a path names a directory, following links */
 export type StatPathFn = (path: string) => Promise<{ isDirectory(): boolean }>;
 
 /**
- * Read each kept file whose claim raises ownership, leaving absent copies out of the map.
+ * read each kept file whose claim raises ownership, leaving absent copies out of the map
  *
- * @param statPath - Examines the folders above a copy reported absent, which some platforms report for a copy below a
- *   file standing where a folder belongs.
- * @throws UserFacingError when a copy cannot be read for a reason other than absence.
+ * @param statPath - examines the folders above a copy reported absent, which some platforms report for a copy below a
+ *   file standing where a folder belongs
+ * @throws UserFacingError when a copy cannot be read for a reason other than absence
  */
 export async function readRaisedCopies(
   arcDir: string,
@@ -48,7 +48,7 @@ async function readRaisedCopy(
   }
 }
 
-/** Windows reports a path below a file as absent, so absence only counts once every existing folder above is one. */
+/** Windows reports a path below a file as absent, so absence only counts once every existing folder above is one */
 async function refuseFileAboveCopy(arcDir: string, outputPath: string, statPath: StatPathFn): Promise<void> {
   const folders = outputPath.split("/").slice(0, -1);
   for (let depth = 1; depth <= folders.length; depth++) {

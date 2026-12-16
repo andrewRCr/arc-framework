@@ -22,9 +22,12 @@ describe("entry field value contracts", () => {
     expect(writeEntryFields(raw, { Id: "12345678", Created: "2026-01-01" }))
       .toBe('### **Title**\n- _Hold:_ `true`\n- _Created:_ `2026-01-01`\n- _Id:_ `12345678`\n\n- _Why:_ prose');
   });
-  it("retains raw probe matching anywhere and escapes field labels literally", () => {
-    expect(managedFieldValue("prose _Hold:_ `true`", "Hold")).toBe("true");
-    expect(managedFieldValue("_a.b:_ `yes` _axb:_ `no`", "a.b")).toBe("yes");
+  it("reads a probe field only from a line that starts with it and escapes field labels literally", () => {
+    expect(managedFieldValue("prose _Hold:_ `true`", "Hold")).toBeUndefined();
+    expect(managedFieldValue("prose\n- _Hold:_ `true`", "Hold")).toBe("true");
+    expect(managedFieldValue("_axb:_ `no`\n_a.b:_ `yes`", "a.b")).toBe("yes");
+    expect(managedFieldValue("- _Hold:_ `true` <!-- why -->", "Hold")).toBe("true");
+    expect(managedFieldValue("<!--\n- _Hold:_ `true`\n-->", "Hold")).toBeUndefined();
   });
   it("writes disposition as the first body line and retains the execute mark", () => {
     const raw = writeEntryFields("### **Title**\n\nProse", { Created: "2026-01-01", Disposition: "execute-bound" });

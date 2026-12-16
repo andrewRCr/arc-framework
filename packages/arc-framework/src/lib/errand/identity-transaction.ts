@@ -1,4 +1,4 @@
-/** Complete-basis reconciliation and compare-and-swap identity transactions. */
+/** complete-basis reconciliation and compare-and-swap identity transactions */
 
 import {
   isCasRejectionError,
@@ -25,36 +25,36 @@ import {
 import { reconcileIdentityObjects } from "./identity-object-reconcile.js";
 import { storeImportedHere, StoreImportedError } from "../store/store-imported.js";
 
-/** Caller decision over one freshly reconciled complete identity basis. */
+/** caller decision over one freshly reconciled complete identity basis */
 export type IdentityTransformDecision<T> =
   | { kind: "applied"; records: ReadonlyMap<string, TransientIdentityRecord>; value: T;
-      /** Explicit intended puts/removals; omission retains the existing whole-record producer behavior. */
+      /** explicit intended puts/removals; omission retains the existing whole-record producer behavior */
       mutationKeys?: ReadonlySet<string> }
   | { kind: "idempotent"; value: T }
   | { kind: "refused"; reason: string };
 
-/** Pure expected-state transform re-entered after every bounded retry. */
+/** pure expected-state transform re-entered after every bounded retry */
 export type IdentityTransform<T> = (
   records: ReadonlyMap<string, TransientIdentityRecord>,
   objects?: ReadonlyMap<string, string>,
 ) => IdentityTransformDecision<T> | Promise<IdentityTransformDecision<T>>;
 
-/** Inputs for a complete-basis identity transaction. */
+/** inputs for a complete-basis identity transaction */
 export interface IdentityTransactionParams<T> {
-  /** Configured remote name, or `null` for local-only identity authority. */
+  /** configured remote name, or `null` for local-only identity authority */
   readonly remote: string | null;
-  /** Commit message used when the transaction changes or reconciles the tree. */
+  /** commit message used when the transaction changes or reconciles the tree */
   readonly message: string;
-  /** Idempotent expected-state transform. */
+  /** idempotent expected-state transform */
   readonly transform: IdentityTransform<T>;
-  /** Observe this caller's applied decision only after its local compare-and-swap completes. */
+  /** observe this caller's applied decision only after its local compare-and-swap completes */
   readonly onLocalCommit?: (value: T) => void;
 }
 
-/** The step of an identity transaction a failure reached. */
+/** the step of an identity transaction a failure reached */
 export type IdentityTransactionStage = "fetch" | "basis" | "transform" | "write" | "push" | "cleanup";
 
-/** Single-channel transaction outcome. */
+/** single-channel transaction outcome */
 export type IdentityTransactionOutcome<T> =
   | { kind: "applied"; value: T; tip: string }
   | { kind: "idempotent"; value: T; tip: string | null }
@@ -75,11 +75,11 @@ type RetryResult =
 type AttemptResult<T> = IdentityTransactionOutcome<T> | RetryResult;
 
 /**
- * Run an idempotent transform over a complete local/remote identity basis.
+ * run an idempotent transform over a complete local/remote identity basis
  *
- * @param io - Identity ref read/write boundaries.
- * @param params - Remote selection, commit message, and expected-state transform.
- * @returns Applied, idempotent, refused, or operational error without throwing.
+ * @param io - identity ref read/write boundaries
+ * @param params - remote selection, commit message, and expected-state transform
+ * @returns applied, idempotent, refused, or operational error without throwing
  */
 export async function transactTransientIdentities<T>(
   io: ErrandRecordIO,

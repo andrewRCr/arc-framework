@@ -110,6 +110,32 @@ function partialRow(): DerivedCheckoutRow {
 }
 
 describe("Errand terminal authority", () => {
+  it.each(["close", "leave"] as const)("selects a resumable parent for %s and falls back if it disappears", operation => {
+    const root = foreignEnteringRow();
+    const parent: DerivedCheckoutRow = {
+      ...root,
+      kind: "work-unit",
+      checkout: { ...root.checkout, path: "/repo.warm", primary: false },
+      subject: { kind: "work-unit", key: "warm" },
+      lifecycleLocation: "active",
+      context: {
+        kind: "resolved", metaPath: ".arc/active/meta-warm.md", owner: "andrew", branch: "feat/warm",
+        sessionType: "execution", workflow: "process-task-loop", stage: null, taskListPath: null, taskCursor: null,
+        cohortDocPath: null, loadSet: { manifestVersion: 1, entries: [] }, integrationBoundary: null,
+      },
+    };
+    const current: DerivedCheckoutRow = { ...transientRow(), parentCheckoutPath: parent.checkout.path };
+    const locus = { ...frame(current), roster: [current, root, parent] };
+    expect(authorizeErrandTerminal({ frame: locus, operation, subject: SUBJECT }))
+      .toMatchObject({ kind: "authorized", restorationCheckoutPath: parent.checkout.path });
+
+    const missing = { ...parent, checkout: { ...parent.checkout, folderPresent: false } };
+    const stale = { ...locus, roster: [current, root, missing] };
+    expect(authorizeErrandTerminal({ frame: stale, operation, subject: SUBJECT })).toMatchObject({
+      kind: "authorized", parentCheckoutPath: parent.checkout.path, restorationCheckoutPath: root.checkout.path,
+    });
+  });
+
   it.each(["close", "abandon"] as const)("repeats the original UID in the %s confirmation retry", operation => {
     const operand = "ABCDEF01-2345-4678-9ABC-DEF012345678";
     const result = authorizeErrandTerminal({ frame: frame(transientRow(), foreignEnteringRow()), operation, subject: SUBJECT, operand });

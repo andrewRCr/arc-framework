@@ -9,7 +9,7 @@
  */
 
 import { SlugSchema, type Slug } from "../kernel/index.js";
-import { resolveArcPath } from "./projection.js";
+import { inFlightItemOfGroup, resolveArcPath } from "./projection.js";
 import {
   ArcLayoutAddressSchema,
   companionFileKey,
@@ -89,8 +89,9 @@ function candidatePlacements(directory: readonly string[], active?: ActiveLayout
 
 function activePlacements(directory: readonly string[], context?: ActiveLayoutContext): WorkUnitPlacement[] {
   if (directory[0] !== "active") return [];
-  if (directory.length === 3 && directory[1] === "in-flight") {
-    return [{ kind: "active", scope: { kind: "project", location: { kind: "another" } } }];
+  if (directory.length === 4 && directory[1] === "in-flight") {
+    const item = inFlightItemOfGroup(directory[2]);
+    return item === null ? [] : [{ kind: "active", scope: { kind: "project", location: { kind: "another", item } } }];
   }
   if (context === undefined) return directory.length === 1 ? [{ kind: "active", scope: { kind: "project" } }] : [];
   if (context.claim === null) return [];

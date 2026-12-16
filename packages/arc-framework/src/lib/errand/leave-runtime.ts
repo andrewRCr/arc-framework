@@ -1,4 +1,4 @@
-/** Production identity, preservation, and derived-occupancy composition for Errand leave. */
+/** production identity, preservation, and derived-occupancy composition for Errand leave */
 import { readRuntimeErrand, transitionRuntimeErrand, type ErrandRuntimeStorageOptions } from "../store/errand-runtime-transactions.js";
 
 import { checkWorktreeRemoval, describeRemovalRefusal, type ProjectionRemovalSlots } from "../git/worktree-removal.js";
@@ -37,7 +37,7 @@ export interface LeaveOrdinaryErrandRuntimeOptions extends ErrandRuntimeStorageO
   readonly onAuthority?: (authority: ErrandTerminalAuthority) => void;
 }
 
-/** Run one ordinary Errand leave from identity and derived checkout authority. */
+/** run one ordinary Errand leave from identity and derived checkout authority */
 export async function leaveOrdinaryErrandAtRuntime(
   options: LeaveOrdinaryErrandRuntimeOptions,
 ): ReturnType<typeof leaveOrdinaryErrand> {
@@ -73,10 +73,7 @@ export async function leaveOrdinaryErrandAtRuntime(
         if (settled.kind === "error") {
           return { kind: "error", code: "locus.errand-leave.cleanup", message: settled.message };
         }
-        return {
-          kind: settled.kind,
-          parentCheckoutPath: settled.parentCheckoutPath,
-        };
+        return { kind: settled.kind };
       },
     },
   });
@@ -90,8 +87,8 @@ function inertDependencies(): Parameters<typeof leaveOrdinaryErrand>[0]["depende
 }
 
 /**
- * The retirement leave performs once the record is paused must be feasible first: a spawned checkout's removal, or the
- * primary's projection release, the primary keeping its folder.
+ * the retirement leave performs once the record is paused must be feasible first: a spawned checkout's removal, or the
+ * primary's projection release, the primary keeping its folder
  */
 async function checkLeaveRetirement(options: LeaveOrdinaryErrandRuntimeOptions, checkoutPath: string,
   primary: boolean): Promise<string | null> {

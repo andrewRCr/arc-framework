@@ -4,7 +4,7 @@
 
 Accepted (2026-12-15)
 
-Delivered with the change that removes the lane (`frontline-lane-removal`). ADR-045, delivered in the same change,
+Delivered with the change that removes the lane (`frontline-lane-removal`). ADR-047, delivered in the same change,
 carries the rule under which the lane's stored records stay readable.
 
 The accepted losses under Consequences that concern leftover work rest on two facts the Owner confirmed on 2026-12-11:

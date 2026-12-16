@@ -204,6 +204,7 @@ export function createReviewReceipt(input: ReviewReceiptCreationInput): ReviewRe
     rubricDigest: creation.requirement.rubricDigest,
     result: creation.result,
     findings: creation.findings,
+    ...(creation.disclosure === undefined ? {} : { disclosure: creation.disclosure }),
   });
 }
 

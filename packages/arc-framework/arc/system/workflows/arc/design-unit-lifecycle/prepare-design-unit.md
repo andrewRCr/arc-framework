@@ -142,12 +142,12 @@ For `run-self-review`, run [code-review's author check][code-author-check] befor
 
 For `run-convergence-verification`, use only the typed action's `nextAction.requiredScope`: `focused` requests
 `arc check gate push --range --force`; `full` requests `arc check gate merge --force`. Retain
-`nextAction.verificationKind`, obtain a fresh verification evidence reference, replace only the
-`{verificationEvidenceRef}` operand in `nextAction.attestArgv`, and invoke that exact argv. Never select a
-verification scope in prose or substitute the Candidate root task-list reference. Complete the final forced merge
-check without an intervening commit. Commit nothing between the attestation and re-entry either, including the review
-copy the attestation stages; for a single-PR integration, [`integrate-design-unit.md`](integrate-design-unit.md) Step 1
-commits that copy before its first push.
+`nextAction.verificationKind`, obtain a fresh verification evidence reference — a commit, a CI run ID, or a check and
+its result at the named head, never a local path — replace only the `{verificationEvidenceRef}` operand in
+`nextAction.attestArgv`, and invoke that exact argv. Never select a verification scope in prose or substitute the
+Candidate root task-list reference. Complete the final forced merge check without an intervening commit. Commit nothing
+between the attestation and re-entry either, including the review copy the attestation stages; for a single-PR
+integration, [`integrate-design-unit.md`](integrate-design-unit.md) Step 1 commits that copy before its first push.
 
 - `no-op | pass-complete / none` — lane complete.
 - `owner-accepted / none` — standard lane complete by the design unit's Owner explicitly accepting the risk.

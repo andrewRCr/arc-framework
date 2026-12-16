@@ -1,17 +1,17 @@
-/** Pure three-way reconciliation of per-key identity blob object IDs. */
+/** pure three-way reconciliation of per-key identity blob object IDs */
 
-/** Result of reconciling local and remote identity objects from a common basis. */
+/** result of reconciling local and remote identity objects from a common basis */
 export type IdentityObjectReconcile =
   | { kind: "merged"; objects: Map<string, string> }
   | { kind: "conflict"; keys: string[] };
 
 /**
- * Three-way reconcile per-key identity blob changes.
+ * three-way reconcile per-key identity blob changes
  *
- * @param base - Common-history key to blob-OID state.
- * @param local - Tip-pinned local key to blob-OID state.
- * @param remote - Tip-pinned fetched-remote key to blob-OID state.
- * @returns The union of independent changes or every divergently changed key.
+ * @param base - common-history key to blob-OID state
+ * @param local - tip-pinned local key to blob-OID state
+ * @param remote - tip-pinned fetched-remote key to blob-OID state
+ * @returns the union of independent changes or every divergently changed key
  */
 export function reconcileIdentityObjects(
   base: ReadonlyMap<string, string>,

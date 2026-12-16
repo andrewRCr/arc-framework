@@ -17,6 +17,7 @@ import { Command, CommanderError, Option } from "commander";
 import { getFrameworkVersion } from "./lib/version.js";
 import { applyArcHelp, configureArcHelp } from "./lib/cli-help.js";
 import { formatUnexpectedError, writeDebugErrorStack } from "./lib/errors.js";
+import { refuseLocalReviewRootCommand } from "./lib/local-review-root.js";
 import {
   runDevBuildGuard,
   createDevBuildGuardDeps,
@@ -713,6 +714,16 @@ program
     {},
     async (context, workClass: string, slug?: string) => {
       await (await import("./handlers/lifecycle.js")).handleSetClass(workClass, slug, context);
+    },
+  ));
+
+program
+  .command("set-priority <priority> [slug]")
+  .description("Set the current or named design unit's Priority: P1 | P2 | P3")
+  .action(withInteractionContext(
+    {},
+    async (context, priority: string, slug?: string) => {
+      await (await import("./handlers/lifecycle.js")).handleSetPriority(priority, slug, context);
     },
   ));
 
@@ -2283,6 +2294,8 @@ reviewCmd
       await (await import("./handlers/review.js")).handleReviewPrePublication(name, options, {}, context);
     },
   ));
+
+program.hook("preAction", refuseLocalReviewRootCommand);
 
 // --- Dev-mode stale-build guard (self-hosting only) ---
 

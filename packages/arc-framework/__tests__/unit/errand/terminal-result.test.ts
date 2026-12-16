@@ -26,6 +26,29 @@ const IDENTITY = {
 };
 
 describe("Errand terminal results", () => {
+  it("names the restoration checkout without offering a removed parent to the next Errand", () => {
+    const checkoutPath = "/repo.repair", parentCheckoutPath = "/repo.removed";
+    const result = completeErrandTerminalResult({
+      result: createTerminalOperationOutcome({
+        outcome: "applied", operation: "errand-close", identity: IDENTITY, recommendedPromptText: "Closed Errand.",
+        nextOffer: { kind: "errand", key: "personal:12345678", parentCheckoutPath },
+      }),
+      authority: {
+        kind: "authorized", authority: "current-checkout", subject: SUBJECT, generation: GENERATION,
+        checkoutPath, parentCheckoutPath, restorationCheckoutPath: "/repo", row: null,
+      },
+      evidence: {
+        subject: SUBJECT, generation: GENERATION, checkoutPath, parentCheckoutPath,
+        settlement: { kind: "capture", disposition: "absent", originEntry: null },
+      },
+    });
+    expect(result).toMatchObject({
+      outcome: "applied", checkoutPath, parentCheckoutPath, restorationCheckoutPath: "/repo",
+      recommendedPromptText: "Closed Errand. Continue from checkout '/repo'.",
+      nextOffer: { kind: "errand", key: "personal:12345678", parentCheckoutPath: null },
+    });
+  });
+
   it("carries the exact foreign authority evidence in a typed confirmation result", () => {
     const result = {
       outcome: "confirmation-required",

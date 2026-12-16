@@ -65,15 +65,16 @@ it.each([false, true])("ranks a work unit's current name above a cohort's former
 
 it("ranks a live work unit above a closed cohort under the same name", async () => {
   const h = createLifecycleHarness();
-  await cohort(h, "shared", true);
+  // A work item may not take a cohort's name, so the work unit is written first.
   const meta = await h.seedMeta("shared");
+  await cohort(h, "shared", true);
   expect(lifecycleSuccess(await h.store.lookup({ kind: "slug", slug: SlugSchema.parse("shared") })).reference).toEqual(meta.reference);
 });
 
 it("refuses a live cohort and work unit under one name with both references", async () => {
   const h = createLifecycleHarness();
-  const reference = await cohort(h, "shared");
   const meta = await h.seedMeta("shared");
+  const reference = await cohort(h, "shared");
   expect(await h.store.lookup({ kind: "slug", slug: SlugSchema.parse("shared") })).toMatchObject({ status: "refused",
     refusal: { code: "ambiguous-match", tie: { liveness: "live", name: "current" }, candidates: expect.arrayContaining([reference, meta.reference]),
       remedy: clashRepair([reference, meta.reference], { liveness: "live", name: "current" }) } });
@@ -113,8 +114,8 @@ it("keeps completed cohort and Errand-only ties ambiguous", async () => {
   const h = createLifecycleHarness();
   const meta = await archive(h, await h.seedMeta("shared"));
   const document = await cohort(h, "shared", true);
-  const first = await errand(h, "errands"), second = await errand(h, "errands");
-  for (const [slug, candidates] of [["shared", [meta.reference, document]], ["errands", [first.reference, second.reference]]] as const) {
+  const first = await errand(h, "errand-only"), second = await errand(h, "errand-only");
+  for (const [slug, candidates] of [["shared", [meta.reference, document]], ["errand-only", [first.reference, second.reference]]] as const) {
     expect(await h.store.lookup({ kind: "slug", slug: SlugSchema.parse(slug) })).toMatchObject({ status: "refused",
       refusal: { code: "ambiguous-match", tie: { liveness: "completed", name: "current" }, candidates: expect.arrayContaining([...candidates]) } });
   }

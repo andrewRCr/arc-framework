@@ -1,9 +1,10 @@
-/** Subject-scoped authority for Errand terminal operations. */
+/** subject-scoped authority for Errand terminal operations */
 
 import type { Store } from "../store/contract.js";
 import { readStoreTerminalBasis } from "./store-terminal-basis.js";
 import type { DerivedLocusFrame } from "../locus/derived-reader.js";
 import type { DerivedCheckoutRow } from "../locus/derived-roster.js";
+import { liveLocusParentPath } from "../locus/session-guidance.js";
 
 export type ErrandTerminalOperation = "close" | "abandon" | "leave" | "promote";
 
@@ -18,6 +19,7 @@ export type ErrandTerminalAuthority =
       readonly subject: ErrandTerminalSubject;
       readonly checkoutPath: string | null;
       readonly parentCheckoutPath: string | null;
+      readonly restorationCheckoutPath?: string | null;
       readonly generation: string;
       readonly row: DerivedCheckoutRow | null;
     }
@@ -41,7 +43,7 @@ export interface AuthorizeErrandTerminalOptions {
   readonly retryArguments?: readonly string[];
 }
 
-/** Authorize legacy callers synchronously and selected-store callers with exact record proof. */
+/** authorize legacy callers synchronously and selected-store callers with exact record proof */
 export function authorizeErrandTerminal(options: AuthorizeErrandTerminalOptions & { store: Store }): Promise<ErrandTerminalAuthority>;
 export function authorizeErrandTerminal(options: AuthorizeErrandTerminalOptions & { store?: undefined }): ErrandTerminalAuthority;
 export function authorizeErrandTerminal(options: AuthorizeErrandTerminalOptions & { store?: Store }): ErrandTerminalAuthority | Promise<ErrandTerminalAuthority>;
@@ -96,6 +98,7 @@ function authorizeFromCheckout(options: AuthorizeErrandTerminalOptions, storeBas
       subject: options.subject,
       checkoutPath: row.checkout.path,
       parentCheckoutPath: row.parentCheckoutPath,
+      ...restorationCheckout(options, row.parentCheckoutPath),
       generation,
       row,
     };
@@ -107,6 +110,7 @@ function authorizeFromCheckout(options: AuthorizeErrandTerminalOptions, storeBas
       subject: options.subject,
       checkoutPath: row.checkout.path,
       parentCheckoutPath: row.parentCheckoutPath,
+      ...restorationCheckout(options, row.parentCheckoutPath),
       generation,
       row,
     };
@@ -162,6 +166,7 @@ function authorizeIdentityOnly(options: AuthorizeErrandTerminalOptions, storeBas
       subject: options.subject,
       checkoutPath: null,
       parentCheckoutPath: null,
+      ...restorationCheckout(options, null),
       generation,
       row: null,
     };
@@ -182,6 +187,16 @@ function authorizeIdentityOnly(options: AuthorizeErrandTerminalOptions, storeBas
     destructiveEffect: destructiveEffect(options.operation),
     recommendedPromptText: renderRetry(options, generation),
   };
+}
+
+function restorationCheckout(
+  { frame, operation }: AuthorizeErrandTerminalOptions,
+  parentCheckoutPath: string | null,
+): { restorationCheckoutPath?: string | null } {
+  if (operation !== "close" && operation !== "leave") return {};
+  const primary = frame.roster.find((row) =>
+    row.checkout.primary && row.checkout.folderPresent && row.checkout.path === frame.primaryAvailability.checkoutPath);
+  return { restorationCheckoutPath: liveLocusParentPath(frame, parentCheckoutPath) ?? primary?.checkout.path ?? null };
 }
 
 function sameSubject(row: DerivedCheckoutRow, subject: ErrandTerminalSubject): boolean {

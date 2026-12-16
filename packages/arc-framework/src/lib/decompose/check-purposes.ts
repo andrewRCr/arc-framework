@@ -1,10 +1,10 @@
-/** Purpose admission for cohort documents created by a decomposition. */
+/** purpose admission for cohort documents created by a decomposition */
 import type { CutMap } from "./cut-map-schema.js";
 import type { DecomposeNames } from "./check-names.js";
 import type { DecomposeRefusal } from "./refusal.js";
 import { decomposeMapRuleRefusal } from "./map-rule-refusal.js";
 
-/** Require a Purpose for new or cut-owned documents, keeping reused documents under write-back. */
+/** require a Purpose for new or cut-owned documents, keeping reused documents under write-back */
 export function checkDecomposePurposes(map: CutMap, names: DecomposeNames, ownedCohorts: ReadonlySet<string> = new Set()): DecomposeRefusal | undefined {
   const placement = map.authoring.placement;
   if (placement.kind === "direct-member" || placement.kind === "at-cap") return undefined;

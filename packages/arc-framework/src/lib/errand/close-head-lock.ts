@@ -1,4 +1,4 @@
-/** Durable retry cleanup for Errand close checkout locks. */
+/** durable retry cleanup for Errand close checkout locks */
 
 import { randomUUID } from "node:crypto";
 import { link, open, readFile, unlink } from "node:fs/promises";
@@ -20,7 +20,7 @@ import { describeErrandBranchOccupant, findErrandBranchOccupant } from "./branch
 const RECEIPT_KIND = "arc-errand-close-head-lock";
 const CLAIM_ID_PATTERN = /^[0-9a-f]{32}$/u;
 
-/** Exact Errand generation protected by a checkout HEAD lock. */
+/** exact Errand generation protected by a checkout HEAD lock */
 export interface ErrandCloseHeadLockIdentity {
   readonly slug: string;
   readonly claimId: string;
@@ -39,7 +39,7 @@ interface CloseHeadLockHandle {
   close(): Promise<void>;
 }
 
-/** File boundaries used to persist and recover one checkout lock receipt. */
+/** file boundaries used to persist and recover one checkout lock receipt */
 export interface CloseHeadLockFileIO {
   openExclusive(path: string): Promise<CloseHeadLockHandle>;
   link(existingPath: string, newPath: string): Promise<void>;
@@ -54,23 +54,23 @@ const NODE_FILE_IO: CloseHeadLockFileIO = {
   unlink,
 };
 
-/** Result of inspecting an abandoned close receipt after terminal identity absence. */
+/** result of inspecting an abandoned close receipt after terminal identity absence */
 export type FinalizedCloseHeadLockRecovery =
   | { kind: "absent" | "recovered" }
   | { kind: "blocked"; message: string }
   | { kind: "error"; message: string };
 
-/** Authority held over every registered checkout during local Errand-ref deletion. */
+/** authority held over every registered checkout during local Errand-ref deletion */
 export type ErrandCloseBranchDeletionLockResult =
   | { kind: "acquired"; release(): Promise<void> }
   | { kind: "refused"; message: string }
   | { kind: "error"; message: string };
 
 /**
- * Acquire the checkout HEAD lock and persist the exact Errand generation it protects.
+ * acquire the checkout HEAD lock and persist the exact Errand generation it protects
  *
- * @param options - Checkout, generation, authority proof, and optional file boundary.
- * @returns A caller-owned authority lock, a concurrent-lock refusal, or an operational error.
+ * @param options - checkout, generation, authority proof, and optional file boundary
+ * @returns a caller-owned authority lock, a concurrent-lock refusal, or an operational error
  */
 export async function acquireErrandCloseHeadLock(options: {
   exec: GitExec;
@@ -129,10 +129,10 @@ export async function acquireErrandCloseHeadLock(options: {
 }
 
 /**
- * Remove an exact ARC-owned close lock after terminal identity absence.
+ * remove an exact ARC-owned close lock after terminal identity absence
  *
- * @param options - Repository, finalized Errand slug, optional exact claim, and file boundary.
- * @returns Whether no matching receipt existed, it was recovered, or cleanup failed.
+ * @param options - repository, finalized Errand slug, optional exact claim, and file boundary
+ * @returns whether no matching receipt existed, it was recovered, or cleanup failed
  */
 export async function recoverFinalizedErrandCloseHeadLock(options: {
   exec: GitExec;
@@ -159,10 +159,10 @@ export async function recoverFinalizedErrandCloseHeadLock(options: {
 }
 
 /**
- * Lock every registered checkout while one exact Errand branch is deleted locally.
+ * lock every registered checkout while one exact Errand branch is deleted locally
  *
- * @param options - Exact Errand generation, target branch, and any already-held checkout guard.
- * @returns Roster-wide locks, an occupancy refusal, or an operational failure.
+ * @param options - exact Errand generation, target branch, and any already-held checkout guard
+ * @returns roster-wide locks, an occupancy refusal, or an operational failure
  */
 export async function acquireErrandCloseBranchDeletionHeadLocks(options: {
   exec: GitExec;
@@ -239,8 +239,8 @@ async function readBranchDeletionAuthority(options: {
   if (!roster.ok) {
     return { kind: "error", message: `Local Errand branch occupancy cannot be proven: ${roster.message}` };
   }
-  // Absent locked registrations hold their branch but need no HEAD lock.
-  // Comparing the physical path set still refuses a folder restored mid-lock.
+  // absent locked registrations hold their branch but need no HEAD lock.
+  // comparing the physical path set still refuses a folder restored mid-lock.
   const worktrees = roster.worktrees.filter((worktree) => worktree.folderPresent);
   const occupied = findErrandBranchOccupant(roster.worktrees, options.branch);
   return occupied === undefined
@@ -304,7 +304,7 @@ async function recoverCheckoutHeadLock(options: {
     || receipt.checkoutPath !== options.checkoutPath) {
     return { kind: "absent" };
   }
-  // Identity absence proves the close is terminal. Exact bytes prevent cleanup from
+  // identity absence proves the close is terminal. exact bytes prevent cleanup from
   // removing a replacement lock generation published after this read.
   let currentBytes: string;
   try {

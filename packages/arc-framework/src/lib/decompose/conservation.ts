@@ -1,4 +1,4 @@
-/** Current destination locator resolution over version-bound stored records. */
+/** current destination locator resolution over version-bound stored records */
 import type { DecomposeContext } from "./context.js";
 import type { DecomposeTerminalRecords } from "./acquire-terminal.js";
 import type { DecomposeResult, DecomposeRefusal } from "./refusal.js";
@@ -18,13 +18,13 @@ import { checkDecomposeRecordConflicts, DECOMPOSE_SOURCE_CONFLICT_REMEDY } from 
 import { sameReference } from "../store/identity.js";
 import { checkDecomposeOriginDestinations } from "./allocation-rules.js";
 
-/** One allocation's current resolved section and its exact stored-record basis. */
+/** one allocation's current resolved section and its exact stored-record basis */
 export interface DecomposeResolvedAllocation {
   allocationIndex: number; sourceId: string; destinationId: string; record: StoreRecord; unit: V3DecomposeContentUnit;
 }
-/** Resolved content and selected destination records retained for revalidation. */
+/** resolved content and selected destination records retained for revalidation */
 export interface DecomposeConservation { allocations: readonly DecomposeResolvedAllocation[]; records: readonly StoreRecord[] }
-/** Require every destination allocation's complete saved locator to resolve exactly once. */
+/** require every destination allocation's complete saved locator to resolve exactly once */
 export async function checkDecomposeConservation(ctx: DecomposeContext, input: DecomposeTerminalRecords): Promise<DecomposeResult<DecomposeConservation>> {
   const origin = checkDecomposeOriginDestinations(input.map, input.homes);
   if (origin !== undefined) {

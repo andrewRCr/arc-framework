@@ -1,4 +1,4 @@
-/** Added scaffolds, retained seed edits, and removed whole member groups. */
+/** added scaffolds, retained seed edits, and removed whole member groups */
 import type { DecomposeContext } from "./context.js";
 import type { DecomposeRevisionAdmission } from "./revision-admission.js";
 import type { DecomposeResult } from "./refusal.js";
@@ -15,14 +15,14 @@ import { sameReference } from "../store/identity.js";
 import { decomposeStoreRefusal } from "./refusal.js";
 import { decomposeMapRuleRefusal } from "./map-rule-refusal.js";
 
-/** Added member names depend on map membership, never destination IDs or reused generations. */
+/** added member names depend on map membership, never destination IDs or reused generations */
 export function decomposeRevisionAddedSlugs(input: DecomposeRevisionAdmission): ReadonlySet<string> {
   const prior = new Set(input.prior.members.map(member => member.slug));
   return new Set(input.map.authoring.destinations.flatMap(destination => destination.kind === "new-member"
     && !prior.has(destination.slug) ? [destination.slug] : []));
 }
 
-/** Prepare member changes, combining any prior-generation settlement into each retained metadata put. */
+/** prepare member changes, combining any prior-generation settlement into each retained metadata put */
 export async function prepareDecomposeRevisionMembers(ctx: DecomposeContext, input: DecomposeRevisionAdmission,
   settled: readonly Mutation[]): Promise<DecomposeResult<{ records: readonly StoreRecord[]; writes: readonly Mutation[] }>> {
   const addedSlugs = decomposeRevisionAddedSlugs(input);

@@ -431,8 +431,9 @@ or a blocker, propose a `WORKING-MEMORY.md` entry removed once that context is r
 the pending integration step: `integrate-design-unit Step 8 — persisted archive recovery`, then Step 10's behind-base
 reconcile gate and merge, while the pull request is open, or
 `integrate-design-unit Step 11 — post-merge worktree cleanup` once it has merged. When the
-archive ran before any pull request existed, the line says that none exists yet, and the next session asks the Owner how
-to open one.
+archive ran before any pull request existed, the line says that none exists yet and names
+`integrate-design-unit Step 8 — persisted archive recovery (no PR)`. The next session asks the Owner to authorize
+the branch push and PR opening through that route, then follows its instructions to record the PR URL.
 
 ## Sync
 

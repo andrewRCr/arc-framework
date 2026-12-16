@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { expect, it, onTestFinished } from "vitest";
 import { createReviewRepositoryHarness } from "../helpers/store/review-differential.js";
 import { localReviewResult } from "../helpers/in-process-review.js";
+import { evaluatorDisclosureFor } from "../fixtures/evaluator-disclosure.js";
 import { lifecycleSuccess } from "../helpers/store/lifecycle-harness.js";
 import { approvedRecord } from "../fixtures/review-response-proof.js";
 import { reviewEvidenceFixture } from "../fixtures/review-evidence.js";
@@ -211,7 +212,8 @@ it.each([false, true].flatMap(native => (["whole-target", "chunked"] as const).m
   if (coverageAdmission === undefined) throw new Error("Expected the approved fix-check choice");
   const prepared = LocalPrepareEnvelopeSchema.parse(await h.invoke(handleReviewLocalPrepare, { ...request, coverageAdmission }));
   if (prepared.state !== "ready") throw new Error(JSON.stringify(prepared));
-  await h.invoke(handleReviewLocalAttest, localReviewResult(prepared.payload, "clean-fix-check", []));
+  await h.invoke(handleReviewLocalAttest, localReviewResult(prepared.payload, "clean-fix-check", [],
+    evaluatorDisclosureFor(fromScope)));
   await h.invoke(handleReviewReduce, { schemaVersion: 1, operationId: prepared.payload.operationId });
   const predecessor = await h.reader.readResult(prepared.payload.operationId);
   expect(predecessor).toMatchObject({ admission: { logicalPass: 3, scopeMode: fromScope, effectiveCoverage: "incremental" }, originalOutcome: "clean" });
@@ -237,7 +239,8 @@ it.each([false, true].flatMap(native => (["whole-target", "chunked"] as const).m
     policyJudgment: judgment, coverageAdmission: { requestedCoverage: "complete" } }));
   expect(successor, JSON.stringify(successor)).toMatchObject({ state: "ready", payload: { request: { logicalPass: 4 } } });
   if (successor.state !== "ready") throw new Error("Expected complete-successor preparation");
-  await h.invoke(handleReviewLocalAttest, localReviewResult(successor.payload, "clean-complete-successor", []));
+  await h.invoke(handleReviewLocalAttest, localReviewResult(successor.payload, "clean-complete-successor", [],
+    evaluatorDisclosureFor(toScope)));
   await h.invoke(handleReviewReduce, { schemaVersion: 1, operationId: successor.payload.operationId });
   const completed = await h.reader.readResult(successor.payload.operationId);
   expect(completed).toMatchObject({ admission: { logicalPass: 4, scopeMode: toScope, effectiveCoverage: "complete" } });

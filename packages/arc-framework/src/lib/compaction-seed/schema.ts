@@ -1,8 +1,8 @@
 /**
- * Compaction-seed runtime authority and JSON boundary helpers.
+ * compaction-seed runtime authority and JSON boundary helpers.
  *
- * The strict producer schema and recursively stripping persisted-reader schema
- * derive from one field graph. Version posture remains enforced explicitly at
+ * the strict producer schema and recursively stripping persisted-reader schema
+ * derive from one field graph. version posture remains enforced explicitly at
  * the read boundary because registry metadata is declarative.
  *
  * @module
@@ -26,7 +26,7 @@ import {
 } from "../locus/schema/index.js";
 import type { DerivedLocusFrame } from "../locus/derived-reader.js";
 
-/** Current compaction-seed envelope version. */
+/** current compaction-seed envelope version */
 export const COMPACTION_SEED_SCHEMA_VERSION = 2;
 
 const REPOSITORY_RELATIVE_PATH_SCHEMA = z.string().refine(isRepositoryRelativePath, {
@@ -41,7 +41,7 @@ const ABSOLUTE_REPOSITORY_ROOT_SCHEMA = z.string().refine((value) =>
   ), { error: "Repository root must be absolute" });
 const SESSION_TYPE_SCHEMA = z.enum(["planning", "execution", "prepublication", "integration"]);
 
-/** Checkout-local recovery hint captured from the entering derived frame. */
+/** checkout-local recovery hint captured from the entering derived frame */
 export const CompactionSeedLocusHintSchema = z.strictObject({
   checkoutPath: LocusAbsolutePathSchema,
   parentCheckoutPath: LocusAbsolutePathSchema.nullable(),
@@ -65,10 +65,10 @@ const COMPACTION_SEED_FIELDS = {
   locus: CompactionSeedLocusHintSchema,
 };
 
-/** Strict producer authority for schema-v2 compaction seeds. */
+/** strict producer authority for schema-v2 compaction seeds */
 export const CompactionSeedSchema = z.strictObject(COMPACTION_SEED_FIELDS);
 
-/** Recursively unknown-stripping authority for persisted seed reads. */
+/** recursively unknown-stripping authority for persisted seed reads */
 export const CompactionSeedReaderSchema = z.object({
   ...COMPACTION_SEED_FIELDS,
   taskCursor: TaskListCursorReaderSchema.nullable(),
@@ -76,19 +76,19 @@ export const CompactionSeedReaderSchema = z.object({
   locus: z.object(CompactionSeedLocusHintSchema.shape),
 });
 
-/** Version literal for schema-v2 compaction-seed envelopes. */
+/** version literal for schema-v2 compaction-seed envelopes */
 export type CompactionSeedSchemaVersion = z.infer<typeof COMPACTION_SEED_FIELDS.schemaVersion>;
 
-/** Session lifecycle type captured by the seed when a WU is active. */
+/** session lifecycle type captured by the seed when a WU is active */
 export type CompactionSeedSessionType = z.infer<typeof SESSION_TYPE_SCHEMA>;
 
-/** Schema-v1 compaction seed derived from its strict producer authority. */
+/** schema-v1 compaction seed derived from its strict producer authority */
 export type CompactionSeed = z.infer<typeof CompactionSeedSchema>;
 
-/** Exact entering-checkout and marker-parent facts retained by schema-v2 seeds. */
+/** exact entering-checkout and marker-parent facts retained by schema-v2 seeds */
 export type CompactionSeedLocusHint = z.infer<typeof CompactionSeedLocusHintSchema>;
 
-/** Complete field set compared when auditing one locus-generation hint. */
+/** complete field set compared when auditing one locus-generation hint */
 export const COMPACTION_SEED_LOCUS_HINT_FIELDS = Object.freeze(
   Object.keys(CompactionSeedLocusHintSchema.shape) as (keyof CompactionSeedLocusHint)[],
 );
@@ -97,7 +97,7 @@ type DerivedLocusProbe =
   | { ok: true; value: DerivedLocusFrame }
   | { ok: false; error: unknown };
 
-/** Derive exact physical checkout-local facts from the shared entering frame. */
+/** derive exact physical checkout-local facts from the shared entering frame */
 export function deriveCompactionSeedLocusHint(
   probe: DerivedLocusProbe,
 ): CompactionSeedLocusHint | null {
@@ -109,28 +109,28 @@ export function deriveCompactionSeedLocusHint(
   };
 }
 
-/** Parse/validation failure for a compaction-seed JSON boundary. */
+/** parse/validation failure for a compaction-seed JSON boundary */
 export interface CompactionSeedSchemaError {
-  /** Error category for callers that need to branch without parsing prose. */
+  /** error category for callers that need to branch without parsing prose */
   kind: "malformed-json" | "schema-version-mismatch" | "invalid-schema";
-  /** Human-readable failure detail including normalized issue paths. */
+  /** human-readable failure detail including normalized issue paths */
   message: string;
-  /** Schema version found on a mismatch, if the payload exposed one. */
+  /** schema version found on a mismatch, if the payload exposed one */
   actualVersion?: unknown;
-  /** Underlying JSON parse error. */
+  /** underlying JSON parse error */
   cause?: Error;
 }
 
-/** Result of parsing untrusted JSON into a compaction seed. */
+/** result of parsing untrusted JSON into a compaction seed */
 export type CompactionSeedParseResult =
   | { ok: true; seed: CompactionSeed }
   | { ok: false; error: CompactionSeedSchemaError };
 
 /**
- * Parse and validate a JSON-encoded compaction seed.
+ * parse and validate a JSON-encoded compaction seed
  *
- * @param content - Raw JSON file content
- * @returns The canonical typed seed or a categorized schema error
+ * @param content - raw JSON file content
+ * @returns the canonical typed seed or a categorized schema error
  */
 export function parseCompactionSeedJson(content: string): CompactionSeedParseResult {
   let parsed: unknown;
@@ -171,10 +171,10 @@ export function parseCompactionSeedJson(content: string): CompactionSeedParseRes
 }
 
 /**
- * Serialize a strict producer seed as stable pretty JSON.
+ * serialize a strict producer seed as stable pretty JSON
  *
- * @param seed - Producer value to validate and serialize
- * @returns Pretty JSON with a trailing newline for file writes
+ * @param seed - producer value to validate and serialize
+ * @returns pretty JSON with a trailing newline for file writes
  */
 export function stringifyCompactionSeed(seed: CompactionSeed): string {
   assertCompactionSeed(seed);
@@ -182,20 +182,20 @@ export function stringifyCompactionSeed(seed: CompactionSeed): string {
 }
 
 /**
- * Test whether a value satisfies the strict producer contract.
+ * test whether a value satisfies the strict producer contract
  *
- * @param value - Unverified producer value
- * @returns Whether the complete strict schema accepts the value
+ * @param value - unverified producer value
+ * @returns whether the complete strict schema accepts the value
  */
 export function isCompactionSeed(value: unknown): value is CompactionSeed {
   return CompactionSeedSchema.safeParse(value).success;
 }
 
 /**
- * Assert that a value satisfies the strict schema-v2 producer contract.
+ * assert that a value satisfies the strict schema-v2 producer contract
  *
- * @param value - Unverified producer value
- * @throws When the version or record shape is invalid
+ * @param value - unverified producer value
+ * @throws when the version or record shape is invalid
  */
 export function assertCompactionSeed(value: unknown): asserts value is CompactionSeed {
   if (!isRecord(value) || value.schemaVersion !== COMPACTION_SEED_SCHEMA_VERSION) {

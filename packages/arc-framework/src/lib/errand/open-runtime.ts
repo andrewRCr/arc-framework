@@ -1,4 +1,4 @@
-/** Production authority, reader, and provisioning composition for ordinary Errand open. */
+/** production authority, reader, and provisioning composition for ordinary Errand open */
 import { randomUUID } from "node:crypto";
 import { readRuntimeErrand, transitionRuntimeErrand, type ErrandRuntimeStorageOptions } from "../store/errand-runtime-transactions.js";
 
@@ -42,7 +42,7 @@ export interface OpenOrdinaryErrandRuntimeOptions extends ErrandRuntimeStorageOp
   readonly inbox: ErrandInboxOrigin | null;
   readonly protection: "full" | "partial";
   readonly base: string;
-  /** Whether a new Errand branch must first synchronize the configured local base. */
+  /** whether a new Errand branch must first synchronize the configured local base */
   readonly syncBase: boolean;
   readonly createdAt: string;
   readonly identity: string;
@@ -55,6 +55,9 @@ export interface OpenOrdinaryErrandRuntimeOptions extends ErrandRuntimeStorageOp
     readonly claimId: string;
     readonly expectedHead: string;
   };
+  /** owner UID of the live Errand the open's description plan expects to resume. the plan wrote no description for a
+   * new generation, so reaching a fresh claim instead refuses, as does reading or resuming another live generation. */
+  readonly plannedResume?: string;
   readonly postCreateScript: string;
   readonly registeredHarnessDirs: string;
   readonly identityGlobalUserDir: string;
@@ -63,9 +66,9 @@ export interface OpenOrdinaryErrandRuntimeOptions extends ErrandRuntimeStorageOp
 }
 
 /**
- * Run the complete production ordinary-Errand open composition.
- * @param options - Runtime identity, topology, and provisioning inputs.
- * @returns The public mutation result.
+ * run the complete production ordinary-Errand open composition
+ * @param options - runtime identity, topology, and provisioning inputs
+ * @returns the public mutation result
  */
 export async function openOrdinaryErrandAtRuntime(
   options: OpenOrdinaryErrandRuntimeOptions,
@@ -74,15 +77,16 @@ export async function openOrdinaryErrandAtRuntime(
 }
 
 /**
- * Run production ordinary-Errand open with internal rollback evidence for composing callers.
- * @param options - Runtime identity, topology, and provisioning inputs.
- * @returns The mutation result and whether failed provisioning retained recovery state.
+ * run production ordinary-Errand open with internal rollback evidence for composing callers
+ * @param options - runtime identity, topology, and provisioning inputs
+ * @returns the mutation result and whether failed provisioning retained recovery state
  */
 export async function openOrdinaryErrandAtRuntimeWithDisposition(
   options: OpenOrdinaryErrandRuntimeOptions,
 ): Promise<OpenOrdinaryErrandExecution> {
   let spawnLock: OpenOrdinaryErrandExecution["spawnLock"];
   const ownerUid = planOpenOwnerUid(options);
+  const planned = options.plannedResume === undefined ? {} : { plannedGeneration: options.plannedResume };
   const execution = await openOrdinaryErrandWithDisposition({
     slug: options.slug,
     ownerUid,
@@ -106,7 +110,7 @@ export async function openOrdinaryErrandAtRuntimeWithDisposition(
         exec: options.exec,
       }),
       readIdentity: async () => {
-        const read = await readRuntimeErrand({ ...options, opening: true }, options, options.slug);
+        const read = await readRuntimeErrand({ ...options, ...planned, opening: true }, options, options.slug);
         if (read.kind === "applied" || read.kind === "idempotent") {
           if (options.expectedResumeGeneration !== undefined
             && !matchesExpectedResumeGeneration(read.value, options.expectedResumeGeneration)) {
@@ -127,6 +131,9 @@ export async function openOrdinaryErrandAtRuntimeWithDisposition(
       ),
       recoverOpen: (record) => recoverOpenIdentityBranch(options.exec, options.base, record),
       claim: async (record) => {
+        if (options.plannedResume !== undefined) return { kind: "refused", reason: `Errand ${record.slug} was planned to resume its `
+          + `open generation (UID ${options.plannedResume}), which is no longer open, so no description was planned for a new `
+          + "Errand. No writes were applied; run arc errand open again." };
         const claimed = await transitionRuntimeErrand(options, options, { kind: "create", record, ownerUid }, `arc: open errand ${record.slug}`);
         if (claimed.kind === "applied" || claimed.kind === "idempotent") {
           if (claimed.value === null) return { kind: "error", message: "Identity claim returned no record" };
@@ -137,7 +144,8 @@ export async function openOrdinaryErrandAtRuntimeWithDisposition(
           : { kind: "error", message: claimed.message };
       },
       resume: async (record, authorization, updatedAt) => {
-        const resumed = await transitionRuntimeErrand(options, options, { kind: "resume", previous: record, authorization, updatedAt }, `arc: resume errand ${record.slug}`);
+        const resumed = await transitionRuntimeErrand({ ...options, ...planned }, options, { kind: "resume", previous: record, authorization, updatedAt },
+          `arc: resume errand ${record.slug}`);
         if (resumed.kind === "applied" || resumed.kind === "idempotent") {
           if (resumed.value === null) return { kind: "error" as const, message: "Resume returned no identity" };
           return { kind: resumed.kind, record: resumed.value };
@@ -267,7 +275,7 @@ async function recoverOpenIdentityBranch(
     : { kind: "error", message: proof.message };
 }
 
-/** Prove the state-specific preservation or host predicate for ordinary Errand resume. */
+/** prove the state-specific preservation or host predicate for ordinary Errand resume */
 export async function authorizeOrdinaryErrandResume(
   exec: GitExec,
   base: string,

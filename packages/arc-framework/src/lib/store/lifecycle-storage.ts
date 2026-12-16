@@ -81,7 +81,7 @@ export async function workItemLayoutPlacement(checkoutRoot: string, slug: string
   const context = await resolveCheckoutLayoutContext(checkoutRoot);
   if (context === undefined) return placement;
   const location = context.claim === slug ? { kind: "own" as const, claim: context.claim, layoutActive: context.layoutActive }
-    : { kind: "another" as const };
+    : { kind: "another" as const, item: "design-unit" as const };
   return { kind: "active", scope: { kind: "project", location } };
 }
 function flatWorkItemLayoutPlacement(readPlacement: z.infer<typeof WorkUnitReadPlacementSchema>, cohort: string | null): WorkUnitPlacement {

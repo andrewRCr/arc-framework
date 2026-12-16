@@ -1,4 +1,4 @@
-/** Check the package listing against the install claims table. */
+/** check the package listing against the install claims table */
 
 import { fromMarkdown } from "mdast-util-from-markdown";
 import { parseFrontmatter } from "../frontmatter/generic.js";
@@ -13,9 +13,9 @@ const SKILL_SOURCE = /^system\/\.internal\/skills\/([^/]+)\/SKILL\.md$/u;
 const SKILLS_README = "system/.internal/skills/README.md";
 
 /**
- * Report disagreements between a package's tracked sources and its install claims.
- * @param listing - Tracked file paths relative to the package's template root.
- * @param readContent - Return listed source contents for method frontmatter and the skills README.
+ * report disagreements between a package's tracked sources and its install claims
+ * @param listing - tracked file paths relative to the package's template root
+ * @param readContent - return listed source contents for method frontmatter and the skills README
  */
 export function checkInstallCoverage(
   listing: readonly string[],

@@ -1,4 +1,4 @@
-/** Owner boundaries and retained identities specific to cut revisions. */
+/** owner boundaries and retained identities specific to cut revisions */
 import type { BoundDecomposeRevision } from "./bind-revision.js";
 import type { DecomposeCohortObservation } from "./check-names.js";
 import { renderV3DecomposeArgv } from "../work-unit/decompose-command-renderer.js";
@@ -9,7 +9,7 @@ import { parseLifecycleMetaContent } from "../store/lifecycle-meta-content.js";
 import { decomposeStoreRefusal } from "./refusal.js";
 import { decomposeMapRuleRefusal } from "./map-rule-refusal.js";
 
-/** Leave a started member's actual seeded-field moves to its owner or a revised decision. */
+/** leave a started member's actual seeded-field moves to its owner or a revised decision */
 export function checkDecomposeRevisionSeedMove(primary: StoreRecord, content: string): DecomposeRefusal | undefined {
   if (primary.placement?.kind === "backlog" || primary.content === content) return undefined;
   const before = readLifecycleMetaFields(primary);
@@ -29,7 +29,7 @@ export function checkDecomposeRevisionSeedMove(primary: StoreRecord, content: st
     remedy: { text: `Have ${slug}'s owner set ${changes.map(change => `${change.field} to ${change.target}`).join(" and ")} through write-back, or drop the named field move from the revised map, then retry.` } };
 }
 
-/** Require original member names and reject keeping missing generations or reparenting cut-owned documents. */
+/** require original member names and reject keeping missing generations or reparenting cut-owned documents */
 export function checkDecomposeRevisionIdentities(input: BoundDecomposeRevision,
   ownedCohorts: readonly DecomposeCohortObservation[]): DecomposeRefusal | undefined {
   const kept = new Set(input.map.authoring.destinations.flatMap(destination => destination.kind === "new-member" ? [destination.slug] : []));

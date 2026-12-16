@@ -1,4 +1,4 @@
-/** Pure spacing validation for ARC task-list root descriptor clusters. */
+/** pure spacing validation for ARC task-list root descriptor clusters */
 
 import {
   scanTaskListStructure,
@@ -6,13 +6,13 @@ import {
   type TaskStructureItem,
 } from "../task-list/scanner.js";
 
-/** One in-memory Markdown document checked by the descriptor rule. */
+/** one in-memory Markdown document checked by the descriptor rule */
 export interface TaskDescriptorDocument {
   readonly path: string;
   readonly content: string;
 }
 
-/** One missing separator inside a wrapped root descriptor cluster. */
+/** one missing separator inside a wrapped root descriptor cluster */
 export interface TaskDescriptorSpacingDiagnostic {
   readonly path: string;
   readonly line: number;
@@ -22,7 +22,7 @@ export interface TaskDescriptorSpacingDiagnostic {
   readonly message: string;
 }
 
-/** One root task descriptor and the physical lines its value spans. */
+/** one root task descriptor and the physical lines its value spans */
 export interface TaskDescriptorExtent {
   readonly parent: TaskStructureItem;
   readonly label: string;
@@ -31,7 +31,7 @@ export interface TaskDescriptorExtent {
   readonly wrapped: boolean;
 }
 
-/** Resolve opening descriptor extents for every structurally valid parent task. */
+/** resolve opening descriptor extents for every structurally valid parent task */
 export function scanTaskDescriptorExtents(content: string): readonly TaskDescriptorExtent[] {
   const scan = scanTaskListStructure(content);
   if (scan.status === "malformed") return [];
@@ -90,10 +90,10 @@ const CONTINUATION_RE = /^(?: {2,}|\t)\S/u;
 const LIST_ITEM_RE = /^\s*(?:[-+*]|\d+[.)])\s+/u;
 
 /**
- * Validate root descriptor spacing without reading from or writing to disk.
+ * validate root descriptor spacing without reading from or writing to disk
  *
- * @param document - Repository-relative path and Markdown content
- * @returns Every malformed adjacent descriptor pair
+ * @param document - repository-relative path and Markdown content
+ * @returns every malformed adjacent descriptor pair
  */
 export function validateTaskDescriptorSpacing(
   document: TaskDescriptorDocument,

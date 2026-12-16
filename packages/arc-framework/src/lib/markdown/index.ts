@@ -1,4 +1,4 @@
-/** Public Markdown operation authority and selection contracts. */
+/** public Markdown operation authority and selection contracts */
 
 export * from "./authority.js";
 export * from "./checker-alignment.js";

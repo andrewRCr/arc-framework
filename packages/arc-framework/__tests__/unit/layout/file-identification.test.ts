@@ -39,7 +39,7 @@ it.each(["nested", "flat"] as const)("inverts the claimed work item's %s locatio
 
 it("inverts another work item's directory without borrowing a checkout claim", () => {
   const address = ArcLayoutAddressSchema.parse({ kind: "work-unit-artifact", slug: "other-item", artifact: "tasks",
-    placement: { kind: "active", scope: { kind: "project", location: { kind: "another" } } } });
+    placement: { kind: "active", scope: { kind: "project", location: { kind: "another", item: "design-unit" } } } });
   expect(identifyArcFileAddress(resolveArcPath(address))).toEqual(address);
 });
 
@@ -91,7 +91,7 @@ it.each([
 });
 
 it("does not replace an unrelated established container with a guessed work-item owner", () => {
-  expect(identifyArcFileAddress(".arc/active/in-flight/another/meta-another.md", {
+  expect(identifyArcFileAddress(".arc/active/in-flight/design-units/another/meta-another.md", {
     workItem: establishedContainer("alpha"),
   })).toBeNull();
 });
@@ -154,11 +154,11 @@ it.each(["nested", "flat", "another", "completed"] as const)("round-trips an Err
   const slug = SlugSchema.parse("fix-something");
   const active = { claim: slug, layoutActive: location === "flat" ? "flat" as const : "nested" as const };
   const placement = location === "completed" ? { kind: "completed", quarter: "2026-q4" }
-    : { kind: "active", scope: { kind: "project", location: location === "another" ? { kind: "another" }
+    : { kind: "active", scope: { kind: "project", location: location === "another" ? { kind: "another", item: "errand" }
       : { kind: "own", ...active } } };
   const address = ArcLayoutAddressSchema.parse({ kind: "errand-description", slug, placement });
   const directory = location === "completed" ? ".arc/completed/2026-q4" : location === "another"
-    ? `.arc/active/in-flight/${slug}` : location === "flat" ? ".arc/active" : ".arc/active/current";
+    ? `.arc/active/in-flight/errands/${slug}` : location === "flat" ? ".arc/active" : ".arc/active/current";
   const path = `${directory}/errand-${slug}.md`;
   expect(resolveArcPath(address)).toBe(path);
   const identified = identifyArcFileAddress(path, { active });
@@ -170,7 +170,7 @@ it.each(["nested", "flat", "another", "completed"] as const)("round-trips an Err
 it("keeps another work item's folder outside the flat checkout's companion tree", () => {
   const active = { claim: SlugSchema.parse("own-item"), layoutActive: "flat" as const };
   const address = ArcLayoutAddressSchema.parse({ kind: "work-unit-inbound", slug: "another",
-    placement: { kind: "active", scope: { kind: "project", location: { kind: "another" } } } });
+    placement: { kind: "active", scope: { kind: "project", location: { kind: "another", item: "errand" } } } });
   expect(identifyArcFileAddress(resolveArcPath(address), { active })).toEqual(address);
 });
 
@@ -246,4 +246,23 @@ it("reserves a cohort-prefixed companion key even when it contains a subfolder",
   const key = "cohort-core/note.txt";
   expect.soft(ArcLayoutAddressSchema.safeParse({ kind: "work-unit-companion", slug: container.slug, placement: container.placement, key }).success).toBe(false);
   expect.soft(identifyArcFileAddress(`${resolveArcPath(container)}/${key}`, { workItem: container })).toBeNull();
+});
+
+it("keeps each kind of work item in its own in-flight group", () => {
+  const another = (item: "design-unit" | "errand") => ({ kind: "active", scope: { kind: "project", location: { kind: "another", item } } });
+  expect(ArcLayoutAddressSchema.safeParse({ kind: "errand-description", slug: "fix-it", placement: another("design-unit") }).success).toBe(false);
+  expect(ArcLayoutAddressSchema.safeParse({ kind: "work-unit-artifact", slug: "beta", artifact: "meta", placement: another("errand") }).success)
+    .toBe(false);
+  const inbound = ArcLayoutAddressSchema.parse({ kind: "work-unit-inbound", slug: "fix-it", placement: another("errand") });
+  expect(resolveArcPath(inbound)).toBe(".arc/active/in-flight/errands/fix-it/inbound-fix-it.md");
+  expect(identifyArcFileAddress(resolveArcPath(inbound))).toEqual(inbound);
+});
+
+it.each([
+  ".arc/active/in-flight/beta/meta-beta.md",
+  ".arc/active/in-flight/errands/beta/meta-beta.md",
+  ".arc/active/in-flight/design-units/fix-it/errand-fix-it.md",
+  ".arc/active/in-flight/other/beta/meta-beta.md",
+])("leaves %s, outside its kind's in-flight group, unidentified", path => {
+  expect(identifyArcFileAddress(path)).toBeNull();
 });

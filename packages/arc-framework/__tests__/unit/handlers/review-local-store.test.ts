@@ -1,4 +1,5 @@
 /** Default local review handlers select native checkout authority before binding durable ports. */
+import { evaluatorDisclosure } from "../../fixtures/evaluator-disclosure.js";
 import { storeRepairCases } from "../../fixtures/store-repair-remedies.js";
 import { StoreRefusalSchema } from "../../../src/lib/store/refusal.js";
 import { createRepositoryReviewResultReader } from "../../../src/scripts/review-gate/hosts/local/review-result-reader-composition.js";
@@ -72,7 +73,7 @@ async function fixture(project = true, vehicle: "work-unit" | "errand" = "errand
   let currentHead = head;
   const checkout = await createReviewCheckout(h, { script: [
     { match: ["reset", "--hard"], responses: [{ stdout: "" }] },
-    { match: ["clean", "-fdx"], responses: [{ stdout: "" }] },
+    { match: ["clean", "-ffdx"], responses: [{ stdout: "" }] },
     { match: { prefix: ["worktree", "remove"] }, responses: [async ({ args }) => {
       const root = args[2]; if (root === undefined) throw new Error("Expected materialization path");
       materialized.delete(root); await rm(root, { recursive: true, force: true }); return { stdout: "" };
@@ -182,8 +183,9 @@ async function fixture(project = true, vehicle: "work-unit" | "errand" = "errand
   }, setIdentity: (identity: string) => { activeIdentity = identity; }, attest: async (operationId: string, override?: ContinuationOverride, completion?: LocalReviewEvaluatorResult) => {
     let output = "";
     await handleReviewLocalAttest("-", { resolveRoot: () => checkout.cwd,
-      readText: async () => JSON.stringify({ schemaVersion: 1, operationId, operationRef: referenceFor(operationId, override), result: completion ?? { status: "partial", result: null,
-        evaluatorIdentity: "fresh-reviewer", reviewRunId: "test-run", applicabilityId: null, findings: [] } }),
+      readText: async () => JSON.stringify({ schemaVersion: 1, operationId, operationRef: referenceFor(operationId, override), result: completion?.status === "complete"
+        ? { ...completion, disclosure: evaluatorDisclosure() }
+        : completion ?? { status: "partial", result: null, evaluatorIdentity: "fresh-reviewer", reviewRunId: "test-run", applicabilityId: null, findings: [] } }),
       write: text => { output += text; }, setExitCode: () => {} },
     undefined, { ...checkout, store: override?.store ?? checkout.store, workItem: override?.workItem, projectId: createProjectIdentityReader(checkout.store) });
     return JSON.parse(output) as unknown;

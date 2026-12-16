@@ -1,4 +1,4 @@
-/** Complete, tip-pinned reads of the transient identity tree. */
+/** complete, tip-pinned reads of the transient identity tree */
 
 import type { GitExec } from "../git/exec.js";
 import { isGitProcessError } from "../git/process-error.js";
@@ -10,13 +10,13 @@ import {
 } from "./identity-record.js";
 import { errandsRef } from "./ref-tree.js";
 
-/** Injected boundary for one identity-tree snapshot. */
+/** injected boundary for one identity-tree snapshot */
 export interface IdentitySnapshotIO {
   readonly exec: GitExec;
   readonly identity: string;
 }
 
-/** Invalid entries retained without making an otherwise complete scan disappear. */
+/** invalid entries retained without making an otherwise complete scan disappear */
 export type IdentitySnapshotDiagnostic =
   | { kind: "malformed"; key: string; message: string }
   | { kind: "oversized"; key: string; declaredBytes: number }
@@ -24,7 +24,7 @@ export type IdentitySnapshotDiagnostic =
   | { kind: "unknown-version"; key: string; version: unknown }
   | { kind: "key-mismatch"; key: string; slug: string };
 
-/** Exact snapshot outcome; only `complete` is a safe mutation basis. */
+/** exact snapshot outcome; only `complete` is a safe mutation basis */
 export type TransientIdentitySnapshot =
   | { kind: "absent" }
   | { kind: "error"; stage: "tip" | "tree"; message: string; error?: unknown }
@@ -44,10 +44,10 @@ interface TreeBlobEntry {
 }
 
 /**
- * Read the identity ref at one immutable commit and preserve all entry failures.
+ * read the identity ref at one immutable commit and preserve all entry failures
  *
- * @param io - Identity plus injected Git process boundary.
- * @returns Clean absence, a root-level failure, or the complete pinned snapshot.
+ * @param io - identity plus injected Git process boundary
+ * @returns clean absence, a root-level failure, or the complete pinned snapshot
  */
 export async function readTransientIdentitySnapshot(
   io: IdentitySnapshotIO,
@@ -56,11 +56,11 @@ export async function readTransientIdentitySnapshot(
 }
 
 /**
- * Read an exact identity-tree snapshot from an explicitly selected ref.
+ * read an exact identity-tree snapshot from an explicitly selected ref
  *
- * @param io - Identity plus injected Git process boundary.
- * @param ref - Local, fetched, or immutable identity ref to inspect.
- * @returns Clean absence, a root-level failure, or the complete pinned snapshot.
+ * @param io - identity plus injected Git process boundary
+ * @param ref - local, fetched, or immutable identity ref to inspect
+ * @returns clean absence, a root-level failure, or the complete pinned snapshot
  */
 export async function readTransientIdentitySnapshotAtRef(
   io: IdentitySnapshotIO,

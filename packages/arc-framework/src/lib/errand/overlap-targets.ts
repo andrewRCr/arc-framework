@@ -1,4 +1,4 @@
-/** Resolve advisory state targets from indexed authority or established physical ownership. */
+/** resolve advisory state targets from indexed authority or established physical ownership */
 import { identifyArcFileAddress, type ActiveLayoutContext } from "../layout/index.js";
 import { classifyStoreAddress, type ClassifiedStoreTarget } from "../store/target-classification.js";
 import type { RecordReference } from "../store/identity.js";
@@ -6,14 +6,14 @@ import type { ProjectionIndexRead } from "../store/projection/index-file.js";
 import { resolveBacklogOwnership } from "../store/projection/container-ownership.js";
 import type { Store } from "../store/contract.js";
 
-/** Exact indexed references survive physical renames and competing filename interpretations. */
+/** exact indexed references survive physical renames and competing filename interpretations */
 export type OverlapStateTarget = ClassifiedStoreTarget & { reference?: RecordReference };
-/** State refusals stay outside code probing and carry their repair guidance. */
+/** state refusals stay outside code probing and carry their repair guidance */
 export interface OverlapTargets {
   code: string[]; state: { path: string; target: OverlapStateTarget }[]; notes: string[];
 }
 
-/** Resolve only requested paths; do not scan the store for advisory ownership. */
+/** resolve only requested paths; do not scan the store for advisory ownership */
 export async function resolveOverlapTargets(input: {
   store: Store; cwd: string; identity: string; targetPaths: readonly string[];
 }, active: ActiveLayoutContext | undefined, read: ProjectionIndexRead): Promise<OverlapTargets> {

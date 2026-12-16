@@ -1,29 +1,29 @@
 /**
- * Line-oriented structural scanner for ARC task lists.
+ * line-oriented structural scanner for ARC task lists
  *
  * @module
  */
 
 import { z } from "zod";
 
-/** Runtime authority for canonical parent-task identities. */
+/** runtime authority for canonical parent-task identities */
 export const ParentTaskIdSchema = z.string()
   .regex(/^\d+(?:\.[0-9A-Za-z]+)+$/u)
   .refine((value) => !/^\d+\.\d+\.\d+(?:\.|$)/u.test(value), {
     error: "Numeric third task-id segments are not executable parent ids",
   });
 
-/** Supported task checkbox markers. */
+/** supported task checkbox markers */
 export type TaskMarker = " " | "x" | "~";
 
-/** Canonical task identity parsed from a task marker. */
+/** canonical task identity parsed from a task marker */
 export interface TaskStructureItem {
   id: string;
   title: string;
   lineHint: number;
 }
 
-/** Stable structural events emitted for task-list consumers. */
+/** stable structural events emitted for task-list consumers */
 export type TaskListStructureEvent =
   | { type: "phase"; line: number; id: string; title: string }
   | { type: "parent"; line: number; marker: TaskMarker; item: TaskStructureItem }
@@ -32,13 +32,13 @@ export type TaskListStructureEvent =
   | { type: "fence"; line: number }
   | { type: "content"; line: number; text: string };
 
-/** Scanner failure for a task-shaped marker outside the canonical grammar. */
+/** scanner failure for a task-shaped marker outside the canonical grammar */
 export interface TaskListStructureError {
   line: number;
   message: string;
 }
 
-/** Complete structural scan result. */
+/** complete structural scan result */
 export type TaskListStructureResult =
   | { status: "scanned"; events: TaskListStructureEvent[] }
   | { status: "malformed"; error: TaskListStructureError };
@@ -62,10 +62,10 @@ interface OpenFence {
 }
 
 /**
- * Scan task-list Markdown into validated structural events.
+ * scan task-list Markdown into validated structural events
  *
- * @param content - Raw task-list Markdown
- * @returns Structural events or the first malformed task marker
+ * @param content - raw task-list Markdown
+ * @returns structural events or the first malformed task marker
  */
 export function scanTaskListStructure(content: string): TaskListStructureResult {
   const events: TaskListStructureEvent[] = [];

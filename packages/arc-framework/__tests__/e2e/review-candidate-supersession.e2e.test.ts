@@ -1,3 +1,4 @@
+import { evaluatorDisclosure } from "../fixtures/evaluator-disclosure.js";
 import { withReviewReport } from "../fixtures/review-report-input.js";
 /** Real-CLI regression for review pass accounting across an explicit Candidate supersession. */
 
@@ -132,6 +133,7 @@ async function materialReview(root: string, runId: string): Promise<FindingsSour
     ...continuation(payload),
     result: {
       status: "complete",
+      disclosure: evaluatorDisclosure(),
       result: "findings",
       targetId: payload.target.targetId,
       headSha: payload.target.headSha,

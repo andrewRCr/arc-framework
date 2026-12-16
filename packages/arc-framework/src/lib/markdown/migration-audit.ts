@@ -1,10 +1,10 @@
-/** Shared exact-commit baseline loading for reproducible Markdown migration audits. */
+/** shared exact-commit baseline loading for reproducible Markdown migration audits */
 
 import type { GitExec } from "../git/index.js";
 import { ArcError, type ManagedPath } from "../kernel/index.js";
 import { enumerateTrackedMarkdownPaths, validateExplicitMarkdownPaths } from "./selection.js";
 
-/** Filesystem and Git boundaries for preparing a Markdown migration audit. */
+/** filesystem and Git boundaries for preparing a Markdown migration audit */
 export interface PrepareMarkdownMigrationAuditOptions {
   readonly root: string;
   readonly paths?: readonly string[];
@@ -19,20 +19,20 @@ export interface PrepareMarkdownMigrationAuditOptions {
   readonly readBytes: (path: ManagedPath) => Promise<Uint8Array>;
 }
 
-/** One selected file loaded from an immutable baseline and the current worktree. */
+/** one selected file loaded from an immutable baseline and the current worktree */
 export interface MarkdownMigrationFile {
   readonly path: ManagedPath;
   readonly baseline: Uint8Array;
   readonly candidate: Uint8Array;
 }
 
-/** Exact baseline commit and selected file inputs for a migration proof. */
+/** exact baseline commit and selected file inputs for a migration proof */
 export interface MarkdownMigrationInputs {
   readonly head: string;
   readonly files: readonly MarkdownMigrationFile[];
 }
 
-/** Pin HEAD and load exact baseline/current bytes for an authority-selected Markdown scope. */
+/** pin HEAD and load exact baseline/current bytes for an authority-selected Markdown scope */
 export async function prepareMarkdownMigrationInputs(
   options: PrepareMarkdownMigrationAuditOptions,
 ): Promise<MarkdownMigrationInputs> {
