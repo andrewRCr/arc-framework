@@ -1,0 +1,127 @@
+You are performing one fresh adversarial-review pass.
+
+Use only the context supplied in this prompt plus source files you inspect directly.
+Do not rely on the primary agent's intent, unstated assumptions, or prior session context.
+Personal files under `.arc/user/` and a meta's session context carry that context; read them only where this prompt
+names them.
+
+This checkout is a disposable read-only clone at commit 6cbd97ad8e. Write only under `review-probes/`. Some files were
+copied in because they are not tracked in Git; they are named below. Paths are relative to the clone's root.
+
+Rubric:
+
+This is a fix check: an independent review of the changes made to a reviewed specification in response to one review
+pass. Apply these four axes to the change:
+
+- **closure** — does each fix resolve its finding?
+- **behavioral grounding** — every claim the change makes about what shipped code, CI, tooling or another unit's
+  specification does holds at source, probe-backed where cheap (`.arc/system/methods/source-grounding.md`, `fold`
+  scope).
+- **propagation and completeness** — each rule, concept or list the change adds or alters reaches everything it
+  governs in the specification and its upstream chain, and in source where it concerns code (`source-grounding`'s
+  propagation sweep).
+- **new failure** — did a fix introduce a defect: a contradiction, a gap, a broken rule elsewhere in the
+  specification, or a claim that no longer holds?
+
+The project's review bar, which binds this review and its grading:
+- (a) A wrong or incomplete claim about today's code is a material finding only where a decision would change if it
+  were corrected. Otherwise report it as a correction at `minor`, saying that no decision changes.
+- (b) Name each finding's underlying cause in its rationale, so findings sharing one cause can be counted once.
+- (c) Where a rule must hold across in-flight races or Git histories ARC cannot witness, the design should stop and
+  re-read (fail closed) rather than write an exact carry rule, and state each such stop's expected frequency and cost.
+  Where no observation ARC can make witnesses a window, and a re-read would have the same window, the design states it
+  as a limit, with its loss, its frequency and its route to closing; grade such a statement as a stated limit, checking
+  that those three are true.
+
+Artifacts (paths — read them directly before forming any finding):
+- Kept versions of the one touched planning artifact:
+  - before: `review-probes/kept/spec-reviewed-pass1.md` — the specification as the pass reviewed it;
+  - after: `.arc/active/current/spec-test-suite-contention-hardening.md` — the settled specification (copied in).
+  The two differ in their first line, a storage marker, which is not part of the change.
+- Upstream chain (copied in): `.arc/active/current/draft-test-suite-contention-hardening.md`, the settled design the
+  specification crystallizes (unchanged since the pass); its meta and inbound list in `.arc/active/current/`; the cohort
+  and sibling units under `.arc/backlog/planned/test-suite-health/`; and, under `review-probes/neighbors/`, the current
+  specifications and inbound lists of `ci-cross-platform-hardening` (whose contracts the specification's § 13 states)
+  and `store-cross-call-sharing`.
+
+Key files (not necessarily complete):
+- `packages/arc-framework/vitest.config.ts`, `packages/arc-framework/eslint.config.js`, `packages/arc-framework/eslint/`
+- under `packages/arc-framework/__tests__/helpers/`: `call-limit.ts`, `store/suite-tools.ts`,
+  `store/conformance-suite.ts`, `store/read-only-git-remote.ts`, `store/ref-process.ts`, `vitest-controller-fixture.ts`,
+  `unit-setup.ts`
+- `packages/arc-framework/__tests__/e2e/anchored-sequence.e2e.test.ts`, `packages/arc-framework/__tests__/e2e/helpers.ts`
+- `packages/arc-framework/__tests__/integration/store-ref-bursts.test.ts`,
+  `packages/arc-framework/__tests__/integration/review-fan-out-lifecycle.test.ts`,
+  `packages/arc-framework/__tests__/integration/ref-host-race-evidence.test.ts`,
+  `packages/arc-framework/__tests__/benchmarks/ref-host-lease-races.ts`
+- `packages/arc-framework/src/lib/portability-verdict/`, `packages/arc-framework/src/scripts/portability-verdict.ts`
+- `.github/workflows/full-portability.yml`, `.github/actions/full-portability-shard/action.yml`
+- `node_modules/@vitest/runner/dist/` and `node_modules/vitest/` (the installed Vitest; if the clone lacks
+  `node_modules`, the host installation of the same versions as the clone's `package-lock.json` may be read)
+
+Orientation (paths — read them directly before forming any finding):
+- `.arc/reference/agent-briefs/AGENT-BRIEF.ARC.md`
+- `.arc/reference/agent-briefs/AGENT-BRIEF.PROJECT.md`
+
+Read the complete current artifacts, their upstream chain, and the four-axis rubric.
+Derive the change from both kept versions of each touched artifact, then check the
+findings' approved actions and the listed corrections and other approved changes
+against that diff. Attack the change in its whole-artifact context for closure,
+grounding, propagation, completeness, and new failure. The change, not the account,
+is the search frontier. If kept versions are unavailable, scope from the account
+alone and state that limitation in the report.
+
+Prior findings and fixes:
+- The pass's findings, as reported: `review-probes/prior/pass1-findings.md`, F1 to F24 in the order listed there.
+- Approved actions: `fix` for each of F1 to F24.
+- Corrections made while grounding the fixes:
+  - § 2, the module: the sentence on fractional limits names Node's `AbortSignal.timeout` and child-process `timeout`
+    options.
+  - § 13, the known-failures list and its check: until the list marks hangs, a suspected hang's entry is an ordinary
+    entry whose cause is its capture's ID, or `per-file` while a queued Errand holds it.
+  - § 1.9 and § 5, task locations: two paragraphs reflowed; § 5's location sentence adds "when Vitest finds one (§ 3)".
+- Other changes approved since the reviewed version: none.
+
+Authored partition:
+None. No authored partition applies to this call.
+
+Aggregate evidence:
+None. This is not an authored-partition aggregate call.
+
+Partition map:
+None. No partition map applies to this call.
+
+Attack the artifact against the rubric. Try to break it. Do not manufacture findings:
+if the artifact holds up, say that plainly and specifically.
+
+`withstood` records decision-relevant attention without a finding. It does not mean the
+artifact is correct, complete, or cleared. Include it only where the absence of a finding
+is informative; do not enumerate every touched region.
+
+Do not edit the target, assign dispositions, close conversations, or attest the result.
+Do not decide loop state, continuation, or authorization.
+
+Return exactly this report shape, as Markdown containing one YAML block:
+
+```yaml
+findings:
+  - title:      # one line
+    severity:   # critical | major | minor
+    locus:      # the specific passage, file, symbol, or diff region at issue
+    evidence:   # paths + source-grounded observations
+    rationale:  # why it breaks, or what two competent engineers would build differently; name the underlying cause
+    fails:      # supplied rubric axis it fails (closure, grounding, propagation and completeness, new failure); which
+                #   pass finding it concerns, if any
+
+withstood:
+  - # decision-relevant claim or region examined with no finding to report
+
+verdict:        # one line naming the scope and the runner (author | separation-failure | independent), and any
+                #   session files you loaded
+```
+
+For each finding, include source-grounded evidence. The primary will verify every
+finding against source before acting on it.
+
+Do the work yourself; do not delegate it and do not consult an advisor. Write the report early to the path you were
+given and keep it current, so a stopped run still leaves findings. Write only under `review-probes/` and the report.
