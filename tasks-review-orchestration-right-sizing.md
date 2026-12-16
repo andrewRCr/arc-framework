@@ -73,7 +73,7 @@ refuses a clone holding one and passes once it is removed.
 - _Note:_ Holds a proposed answer to check against the code before building on it:
   `notes-review-orchestration-right-sizing.md` § Proposed answers.
 
-    - `[ ]` **1.3.a A concluded local read's pair**
+    - `[x]` **1.3.a A concluded local read's pair**
         - `deriveLocalReadStartingPoint` (`src/lib/git/local-read-starting-point.ts`) credits the admitted head and
           its merge base with the tip observed at admission, only for a concluded code read given the input the
           comparison called for. Otherwise it names why: criteria, not concluded, input mismatch, or admission
