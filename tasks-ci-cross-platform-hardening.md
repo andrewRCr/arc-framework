@@ -220,7 +220,7 @@ shard, and its check job reads them against the first list and posts the summary
           `arc-framework/IN-FORCE.md` that this note relied on lapsed when `naming-conventions`' sweep landed (#1511),
           and no session owns the rule files now (project-manager.ARC, 2026-12-16).
 
-    - `[ ]` **3.4.b Write the ADR for D9**
+    - `[x]` **3.4.b Write the ADR for D9**
         - `adr-050-list-known-platform-failures.md`, `Proposed`, numbered by project-manager.ARC across the open units:
           the list, the record, the check, amendment A1's ratchet, the result's meaning in spec § 11's amended clauses,
           how entries join and leave, where it applies, and that it stays. It turns `Accepted` in this unit's change
