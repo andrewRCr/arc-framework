@@ -53,16 +53,11 @@ refuses a clone holding one and passes once it is removed.
   never-reviewed paths carries.
 
     - `[ ]` **1.2.a The read's input**
-        - Build `test-first` (one behavior at a time):
-            - each row of the local-read and accepted-stop tables whose outcome names a read is given exactly the
-              content its outcome names
-            - reviewed content that base has removed, and unread content that would now land, both show in the
-              difference
-            - with base unmoved since the last starting point, a fix that adds a file base had already added before
-              the last read, and changes a second file, is given only the second file (the first limit)
-            - a conflicted path with no hunk in the difference is still part of what the read covers
-            - the input is a difference between two trees, with no path list and no path bound
-            - a local complete pass is given the whole change and, where there is one, that difference
+        - `buildReviewDifferenceInput` (`src/lib/git/review-read-input.ts`) gives a read the two trees in order, the
+          starting head to the current head as context, and every conflicted path, with no path list.
+          `buildLocalCompleteReviewInput` gives a complete pass the whole change from the admitted head's merge base,
+          plus that difference where there is one. Every read-naming local-read and accepted-stop history asserts its
+          exact name-status; the scratch-history builder moved to `__tests__/helpers/review-history.ts`.
 
     - `[ ]` **1.2.b Never-reviewed paths carry**
         - Read `classifyPathTreatment` (`src/lib/evidence-applicability/path-treatment.ts`) with a
