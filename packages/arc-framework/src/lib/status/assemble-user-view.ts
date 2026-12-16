@@ -1,17 +1,17 @@
 /**
- * Seam-binding assembly for the `STATUS.USER` (in-flight-mine) view — the single
+ * seam-binding assembly for the `STATUS.USER` (in-flight-mine) view — the single
  * place that closes {@link runStatusUserView}'s injected reads over the real git
  * executor and filesystem.
  *
- * Two callers share this assembly so the rendered view never forks:
+ * two callers share this assembly so the rendered view never forks:
  *
- * - The `arc status --user` handler, which prints the result to the terminal.
- * - The lifecycle executor's `reconcile-status-user` side-effect, which renders
+ * - the `arc status --user` handler, which prints the result to the terminal.
+ * - the lifecycle executor's `reconcile-status-user` side-effect, which renders
  *   in local-only mode and writes the result to `STATUS.USER.md` on a location
  *   move.
  *
- * The assembly binds two reads: the last-rendered cache (the degrade target
- * when the remote is unreachable) and the local ready-mine slice. The ready
+ * the assembly binds two reads: the last-rendered cache (the degrade target
+ * when the remote is unreachable) and the local ready-mine slice. the ready
  * slice reads the filesystem directly through {@link loadReadyMineSlice}; the
  * in-flight half comes entirely from the oracle, including local worktree branches.
  *
@@ -27,36 +27,36 @@ import { SlugSchema } from "../kernel/index.js";
 import { loadReadyMineSlice } from "./ready-mine-source.js";
 import { runStatusUserView, type StatusUserViewResult } from "./user-view.js";
 
-/** Ambient inputs the assembly closes the view's reads over. */
+/** ambient inputs the assembly closes the view's reads over */
 export interface AssembleStatusUserViewDeps {
-  /** Repository root containing `.arc/` — the cache and ready-slice path base. */
+  /** repository root containing `.arc/` — the cache and ready-slice path base */
   cwd: string;
-  /** Injectable git executor. */
+  /** injectable Git executor */
   exec: GitExec;
-  /** Resolved identity; `null` short-circuits (the view is identity-scoped). */
+  /** resolved identity; `null` short-circuits (the view is identity-scoped) */
   identity: string | null;
-  /** Team mode — gates the in-flight oracle's identity filtering. */
+  /** team mode — gates the in-flight oracle's identity filtering */
   teamMode: boolean;
-  /** `--local` / `--no-fetch`: skip the network read, render from local refs. */
+  /** `--local` / `--no-fetch`: skip the network read, render from local refs */
   localOnly: boolean;
-  /** Configured base branch; excluded from in-flight classification. */
+  /** configured base branch; excluded from in-flight classification */
   baseBranch?: string;
-  /** Slugs whose checkout lifecycle record classifies them as parked. */
+  /** slugs whose checkout lifecycle record classifies them as parked */
   parkedSlugs?: ReadonlySet<string>;
-  /** Read a file as UTF-8 — used for the `STATUS.USER` cache. */
+  /** read a file as UTF-8 — used for the `STATUS.USER` cache */
   readFile: (path: string) => Promise<string>;
-  /** Optional writer for persisting a freshly rendered STATUS.USER cache. */
+  /** optional writer for persisting a freshly rendered STATUS.USER cache */
   writeFile?: (path: string, content: string) => Promise<void>;
-  /** Optional directory creator paired with {@link writeFile}. */
+  /** optional directory creator paired with {@link writeFile} */
   mkdir?: (path: string, options: { recursive: boolean }) => Promise<void>;
 }
 
 /**
- * Assemble and run the `STATUS.USER` view — bind the cache and ready-mine reads,
- * then delegate to {@link runStatusUserView}.
+ * assemble and run the `STATUS.USER` view — bind the cache and ready-mine reads,
+ * then delegate to {@link runStatusUserView}
  *
- * @param deps - Repository root, git executor, identity, mode flags, and the I/O seams.
- * @returns The rendered view result (rendered table, degraded cache, or status message).
+ * @param deps - repository root, Git executor, identity, mode flags, and the I/O seams
+ * @returns the rendered view result (rendered table, degraded cache, or status message)
  */
 export async function assembleStatusUserView(
   deps: AssembleStatusUserViewDeps,
@@ -99,7 +99,7 @@ export async function assembleStatusUserView(
       await mkdir(dirname(statusUserPath), { recursive: true });
       await writeFile(statusUserPath, view.output.endsWith("\n") ? view.output : `${view.output}\n`);
     } catch {
-      // Advisory cache only — a failed write must not break the already-rendered view.
+      // advisory cache only — a failed write must not break the already-rendered view
     }
   }
 

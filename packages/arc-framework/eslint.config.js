@@ -298,6 +298,14 @@ export default tseslint.config(
     },
   },
   {
+    files: [subtree("lib/status")],
+    ignores: [src("lib/status/store-conflicts.ts")],
+    rules: {
+      "arc/comment-final-period": "error",
+      "capitalized-comments": ["error", "never", { ignorePattern: String.raw`(?:Errand|Git|ROADMAP)\b` }],
+    },
+  },
+  {
     files: [src("commands/start.ts"), src("commands/rename.ts"), src("commands/rename-store.ts"), src("handlers/lifecycle.ts")],
     rules: { "arc/projection-removal-binding": "error" },
   },
