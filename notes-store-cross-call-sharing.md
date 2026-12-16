@@ -2610,8 +2610,24 @@ just before the next was made, so no deletion ran straight before a timed block.
 **On the m4 mini's native macOS** a throwaway run timed `arc status --project --json` and `arc inbox personal` on fresh
 200-unit copies with no shared copy on disk and with one and its snapshot present, alternating over four rounds, and on
 the shared copy after a reset. The fresh copies' medians matched within 4 ms in every round, at 333 to 346 ms and 212 to
-219, and the reset copy ran 1 to 3% slower on `arc status --project`, as in the pairs below. A shared copy on disk does
-not slow native macOS; whether it slows hosted macOS's virtual machine is not yet measured.
+219, and the reset copy ran 1 to 3% slower on `arc status --project`, as in the pairs below.
+
+**On hosted macOS** the same file ran in run `49830477794`, on 6.6's runner image (`20261111.635`). A shared copy on disk
+slowed nothing there either, and the reset copy was the fastest. Medians of `arc status --project --json` at 200 units,
+rounds 1 to 4, in ms:
+
+| Condition                        | Round 1 | Round 2 | Round 3 | Round 4 |
+| -------------------------------- | ------: | ------: | ------: | ------: |
+| Fresh copy, no shared copy       |     760 |     753 |     700 |     750 |
+| Fresh copy, shared copy present  |     683 |     726 |     702 |     676 |
+| Shared copy after reset          |     680 |     724 |     658 |     658 |
+
+- `arc inbox personal` ran 418 to 551 ms without a shared copy, 419 to 484 with one present and 428 to 493 after a
+  reset.
+- Every condition came in under the 918 ms bound, which 6.6's attempts missed at 1,107 and 1,032 ms on the same image.
+  Neither the shared copy nor its reset accounts for the misses. Hosted macOS runs `arc` commands up to about 1.6 times
+  slower on some runners than on others, while the fixture's build and the fresh-copy evidence cases run at like
+  speeds on both, so those cases do not show which runner a run drew.
 
 ### 6.R2's shared copies (2026-12-15)
 
