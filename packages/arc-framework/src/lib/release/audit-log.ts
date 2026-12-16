@@ -1,14 +1,14 @@
 /**
- * Audit-log writer for the release-wrapper validation library.
+ * audit-log writer for the release-wrapper validation library.
  *
- * Emits one schema-validated JSONL entry per `arc release commit`,
+ * emits one schema-validated JSONL entry per `arc release commit`,
  * `arc release push`, and `arc sync` invocation under
  * `.arc/user/{identity}/.internal/.audit-log.jsonl` — append-only,
- * gitignored, per-identity. Argv sanitization redacts `-m` /
+ * gitignored, per-identity. argv sanitization redacts `-m` /
  * `--message` payloads at write time so commit-message content never
  * lands on disk in the audit log.
  *
- * Failure-mode split: schema violations throw (precondition violation
+ * failure-mode split: schema violations throw (precondition violation
  * surfaced at test time); I/O failures return `{ ok: false, error }`
  * so an unwritable audit log never masks a successful
  * commit/push/sync.
@@ -36,8 +36,8 @@ export interface AuditLogContext {
 }
 
 /**
- * Resolve the audit-log file path for the given identity, anchored at
- * `cwd`. Pure path math — does not touch the filesystem.
+ * resolve the audit-log file path for the given identity, anchored at
+ * `cwd`. pure path math — does not touch the filesystem.
  */
 export function resolveAuditLogPath(ctx: AuditLogContext): string {
   const identity = SlugSchema.parse(ctx.identity);
@@ -51,8 +51,8 @@ export function resolveAuditLogPath(ctx: AuditLogContext): string {
 }
 
 /**
- * Ensure the audit-log parent directory (`.arc/user/{identity}/.internal/`)
- * exists. Idempotent: creates the directory tree on first call, no-op when
+ * ensure the audit-log parent directory (`.arc/user/{identity}/.internal/`)
+ * exists. idempotent: creates the directory tree on first call, no-op when
  * the directory already exists.
  */
 export async function ensureAuditLogParent(ctx: AuditLogContext): Promise<void> {
@@ -68,11 +68,11 @@ function isMessageLongOption(option: string): boolean {
 }
 
 /**
- * Redact commit-message payloads from a wrapped-git argv: replace any
+ * redact commit-message payloads from a wrapped-git argv: replace any
  * `-m` / `--message` value — separated (`-m subj`), attached-short
  * (`-msubj`), attached-long (`--message=subj`), or a Git-accepted
  * abbreviated long form — with `<redacted>`, preserving flag shape so
- * the audit entry remains structurally faithful. Non-message args
+ * the audit entry remains structurally faithful. non-message args
  * (including `--file` paths and push remotes/refspecs) are kept verbatim.
  */
 export function sanitizeArgs(command: AuditCommand, args: readonly string[]): string[] {
@@ -143,9 +143,9 @@ export function sanitizeArgs(command: AuditCommand, args: readonly string[]): st
 }
 
 /**
- * Map the active-WU resolver result to the audit-entry `wu` field.
- * @param resolved - Resolved work-unit identity, or null when none resolved.
- * @returns The supplied work-unit name, or null when no work unit resolved.
+ * map the active-WU resolver result to the audit-entry `wu` field
+ * @param resolved - resolved work-unit identity, or null when none resolved
+ * @returns the supplied work-unit name, or null when no work unit resolved
  */
 export function toAuditWorkUnit(
   resolved: { name: string } | null,
@@ -155,9 +155,9 @@ export function toAuditWorkUnit(
 }
 
 /**
- * Append one audit entry to the per-identity JSONL log. Schema-validates the
+ * append one audit entry to the per-identity JSONL log. schema-validates the
  * entry (throws on violation — precondition failure surfaced at test time)
- * before any I/O. Filesystem errors return `{ ok: false, error }` so an
+ * before any I/O. filesystem errors return `{ ok: false, error }` so an
  * unwritable audit log never masks a successful commit/push/sync.
  */
 export async function appendAuditEntry(opts: {

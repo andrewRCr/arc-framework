@@ -1,31 +1,31 @@
 /**
- * Argv normalizer for `arc release push`.
+ * argv normalizer for `arc release push`.
  *
- * The push wrapper always supplies `origin <current-branch>` to the wrapped
- * `git push`. Workflow prose, however, naturally expresses push targets as
+ * the push wrapper always supplies `origin <current-branch>` to the wrapped
+ * `git push`. workflow prose, however, naturally expresses push targets as
  * raw-git positional fragments (`origin <branch>`, `-u origin <branch>`).
- * Copy-pasting those literally into a wrapper invocation expands into a
- * malformed spawn (`git push origin <branch> origin <branch>`). This module
+ * copy-pasting those literally into a wrapper invocation expands into a
+ * malformed spawn (`git push origin <branch> origin <branch>`). this module
  * detects and reconciles the positional pair: matching pairs are stripped,
  * mismatched pairs refuse with code 15 carrying the attempted/expected
  * ref detail.
  *
- * Recognized positional forms:
+ * recognized positional forms:
  * - `<remote> <branch>` — two consecutive non-flag tokens
  * - `-u <remote> <branch>` / `--set-upstream <remote> <branch>` — the flag
  *   is preserved; only the positional pair is stripped
  *
- * Required-value options (`-o` / `--push-option`, `--repo`, `--receive-pack`,
+ * required-value options (`-o` / `--push-option`, `--repo`, `--receive-pack`,
  * and `--exec`), including unique long-option abbreviations, consume the next
- * token as data so it is not misread as the start of a positional pair. Single positional tokens (no following non-flag) pass through unchanged;
- * other flags and flag-with-`=value` forms also pass through. Arg-grammar
+ * token as data so it is not misread as the start of a positional pair. single positional tokens (no following non-flag) pass through unchanged;
+ * other flags and flag-with-`=value` forms also pass through. arg-grammar
  * issues outside this narrow scope continue to fall through to git's own
  * parser.
  *
  * @module
  */
 
-/** Result of normalizing a release-push argv against the wrapper's target. */
+/** result of normalizing a release-push argv against the wrapper's target */
 export type NormalizeReleasePushArgsResult =
   | { kind: "ok"; args: string[] }
   | {
@@ -49,8 +49,8 @@ const LONG_OPTION_NAMES = LONG_OPTIONS.flatMap((option) => [option, `--no-${opti
 const EXPECTED_REMOTE = "origin";
 
 /**
- * Report whether a push option consumes the next token as a required value.
- * Exact names take precedence over unique long-option prefixes; attached,
+ * report whether a push option consumes the next token as a required value.
+ * exact names take precedence over unique long-option prefixes; attached,
  * optional, negated, ambiguous, and unknown forms consume no extra token.
  */
 export function pushOptionConsumesNext(token: string, nextArg: string | undefined): boolean {
@@ -63,15 +63,15 @@ export function pushOptionConsumesNext(token: string, nextArg: string | undefine
 }
 
 /**
- * Normalize positional `<remote> <branch>` arguments against the wrapper's
- * fixed push target. Returns `{ kind: "ok", args }` with positional pairs
+ * normalize positional `<remote> <branch>` arguments against the wrapper's
+ * fixed push target. returns `{ kind: "ok", args }` with positional pairs
  * stripped (flags preserved) on a match; `{ kind: "mismatch", … }` on the
  * first detected divergence.
  *
- * Tokens beginning with `-` are treated as flags and passed through. The
+ * tokens beginning with `-` are treated as flags and passed through. the
  * `-u` / `--set-upstream` flags consume the next two positional tokens
  * when both are present as non-flags; the flag itself is preserved in the
- * normalized output. A leading flag with no following positional pair is
+ * normalized output. a leading flag with no following positional pair is
  * left intact.
  */
 export function normalizeReleasePushArgs(
@@ -130,7 +130,7 @@ export function normalizeReleasePushArgs(
 }
 
 /**
- * Read two consecutive non-flag tokens starting at `start`. Returns the
+ * read two consecutive non-flag tokens starting at `start`. returns the
  * pair when both are present and neither begins with `-`; null otherwise.
  */
 function readPositionalPair(
@@ -145,8 +145,8 @@ function readPositionalPair(
 }
 
 /**
- * Compare a detected positional pair against the wrapper's fixed target
- * (`origin <currentBranch>`). Returns a `mismatch` result on divergence;
+ * compare a detected positional pair against the wrapper's fixed target
+ * (`origin <currentBranch>`). returns a `mismatch` result on divergence;
  * null when the pair matches and can be stripped silently.
  */
 function checkPair(
