@@ -21,6 +21,9 @@ async function run(fixture: Fixture, args: string[] = [], env: NodeJS.ProcessEnv
   });
 }
 
+// a local run builds the CLI itself, which a CI job's skip-build setting would refuse
+const localRun = { CI: "", ARC_TEST_ALLOW_CONCURRENCY: "", ARC_E2E_SKIP_BUILD: undefined };
+
 async function readRecord(root: string) {
   const record = parsePortabilityRecord(JSON.parse(await readFile(join(root, PORTABILITY_RECORD_FILE), "utf8")));
   if (record === null) throw new Error("Invalid portability record");
@@ -279,7 +282,7 @@ it.each([false, true])("writes after lease release fails when test execution thr
         }
       }
     `);
-    const result = await run(fixture, [], { CI: "", ARC_TEST_ALLOW_CONCURRENCY: "" });
+    const result = await run(fixture, [], localRun);
     expect(result.code, result.stdout + result.stderr).toBe(1);
     expect(result.stderr).toContain(runThrows ? admissionLock : artifactLock);
     const record = await readRecord(fixture.root);
@@ -301,7 +304,7 @@ it.each([false, true])("writes after lease release fails when test execution thr
 it("records admission failure and still closes the controller", async () => {
   await withFixture(async (fixture) => {
     await writeIntegrationCase(fixture);
-    const result = await run(fixture, [], { CI: "", ARC_TEST_ALLOW_CONCURRENCY: "", LC_ALL: "C" });
+    const result = await run(fixture, [], { ...localRun, LC_ALL: "C" });
     expect(result.code, result.stdout + result.stderr).toBe(1);
     expect(result.stderr).toContain("not a git repository");
     expect(await readFile(fixture.events, "utf8")).toContain("closed");

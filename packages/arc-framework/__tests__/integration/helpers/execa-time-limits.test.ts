@@ -44,9 +44,10 @@ it.each(sites)("%s rejects with the named process time limit", async (_name, run
   await expect(result).rejects.toMatchObject({ stderr: "fixture diagnostic" });
 }, 10_000);
 
+// detached, or Windows ends the holder with its parent and the output closes at once
 const holdOutput = `
   require("node:child_process").spawn(process.execPath, ["-e", "setTimeout(() => {}, 6000)"],
-    { stdio: ["ignore", "inherit", "inherit"] }).unref();
+    { stdio: ["ignore", "inherit", "inherit"], detached: true }).unref();
 `;
 for (const held of [false, true]) {
   it.each(sites)(`%s preserves a nonzero exit (output held open: ${held})`, async (name, run) => {
@@ -60,7 +61,9 @@ for (const held of [false, true]) {
 }
 
 it.each(sites)("%s preserves a launch failure", async (name, run) => {
-  launch.mockImplementation((_file, _args, options) => execa(join(root, "missing-fixture-executable"), [], options));
+  // a missing directory, since Windows runs a program it cannot find through cmd.exe, which exits 1
+  launch.mockImplementation((_file, _args, options) => execa(process.execPath, ["-e", ""],
+    { ...options, cwd: join(root, "missing-fixture-directory") }));
   const result = run();
   if (name === "hook commit") {
     await expect(result).rejects.toMatchObject({ code: "ENOENT", timedOut: false });
