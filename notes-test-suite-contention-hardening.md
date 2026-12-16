@@ -650,9 +650,9 @@ Owner's planning pass over `2b7f645d`, approved at 7:56 am CT 2026-12-16 and rev
 
 ### Dropped from the 2026-08-10 draft
 
-The draft of 2026-08-10 dropped, on purpose: contention as the cause, which § Problem / Motivation replaces; reproducing
-contention with concurrent suites, whose local half `local-gate-admission` holds; the choice among serializing suites,
-contention-aware scheduling and sized limits, settled as derived limits; the audit of non-timeout failures, which
-`ci-cross-platform-hardening` owns. Its rule against loosened assertions stays, in the spec's § 14.
+Left out of the 2026-08-10 draft on purpose: contention as the cause, which the spec's Introduction replaces;
+reproducing contention with concurrent suites, whose local half `local-gate-admission` holds; the choice among
+serializing suites, contention-aware scheduling and sized limits, settled as derived limits; the audit of non-timeout
+failures, which `ci-cross-platform-hardening` owns. Its rule against loosened assertions stays, in the spec's § 14.
 
 ---
