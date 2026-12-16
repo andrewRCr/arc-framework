@@ -285,11 +285,11 @@ rules' tests.
 - **Timeouts** are classified only from a run that carries the shard record (§ 13), by the timer its first recorded
   error names: a case limit (`Test timed out in <n>ms.`), a hook limit (`Hook timed out in <n>ms.` or the around-hook
   message), or a helper's limit (`TestTimeLimitError` anywhere along its cause chain). A timeout never raises a class:
-  - a stop at a helper's or a hook's own limit lists that limit for an evidenced move;
-  - a stop at the case's limit, while the case's passing runs fit its class with the margin, flags the case as a
-    suspected intermittent hang (§ 10); when they do not fit, the samples raise the class themselves;
-  - a case the known-failures list holds is never flagged;
-  - a case with a timeout among the runs read is never listed to come down.
+    - a stop at a helper's or a hook's own limit lists that limit for an evidenced move;
+    - a stop at the case's limit, while the case's passing runs fit its class with the margin, flags the case as a
+      suspected intermittent hang (§ 10); when they do not fit, the samples raise the class themselves;
+    - a case the known-failures list holds is never flagged;
+    - a case with a timeout among the runs read is never listed to come down.
 - **Runs without the record.** A failed row in a run without the shard record cannot be classified. It only keeps its
   case off the come-down list and, in the first derivation, at today's effective limit or above; it flags no hang and
   lists no helper or hook limit. A case that times out only in such runs is flagged by a later derivation if it
@@ -325,19 +325,19 @@ Its purpose is a real duration for each case that never passes at its current li
   hook callback has its own timer, and fixtures register them at run time, so no count from source bounds them. A file
   that would not fit one job is split by case.
 - **Outcomes.**
-  - A case that passes is slow. Its duration is one sample, provisional like any other: later nightlies at its new limit
-    add more.
-  - A case that fails an assertion is an ordinary failure. It is not sized, and goes to the known-failures process.
-  - A case whose first recorded error is Vitest's own limit or `TestTimeLimitError` along its cause chain ended at its
-    capped lifted limit and is unresolved at the cap. It is a suspected hang, not a proven one, since nothing
-    establishes that tenfold or one run settles it. It is not sized from that run (§ 8.3 sets its floor), and it is
-    routed (§ 10). `local-vitest-related.test.ts`'s 13 cases, which end at exactly 90 s on Windows every night where
-    macOS runs them in about 8 s, are the likely first.
-  - A failure that ran past its case's original limit without either error is read by the session before it is
-    routed: a helper that kills its child can turn a hang into an ordinary-looking failure, as
-    `runVitestControllerFixture` in `__tests__/helpers/vitest-controller-fixture.ts` does with exit code 1.
-  - A case whose result is unclear, or whose job ended without its report, is inconclusive. It runs once more, in a job
-    of its own. A second inconclusive result stops for the session, which reads the job's log.
+    - A case that passes is slow. Its duration is one sample, provisional like any other: later nightlies at its new limit
+      add more.
+    - A case that fails an assertion is an ordinary failure. It is not sized, and goes to the known-failures process.
+    - A case whose first recorded error is Vitest's own limit or `TestTimeLimitError` along its cause chain ended at its
+      capped lifted limit and is unresolved at the cap. It is a suspected hang, not a proven one, since nothing
+      establishes that tenfold or one run settles it. It is not sized from that run (§ 8.3 sets its floor), and it is
+      routed (§ 10). `local-vitest-related.test.ts`'s 13 cases, which end at exactly 90 s on Windows every night where
+      macOS runs them in about 8 s, are the likely first.
+    - A failure that ran past its case's original limit without either error is read by the session before it is
+      routed: a helper that kills its child can turn a hang into an ordinary-looking failure, as
+      `runVitestControllerFixture` in `__tests__/helpers/vitest-controller-fixture.ts` does with exit code 1.
+    - A case whose result is unclear, or whose job ended without its report, is inconclusive. It runs once more, in a job
+      of its own. A second inconclusive result stops for the session, which reads the job's log.
 
 ### 8. The derivation script
 
