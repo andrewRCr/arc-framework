@@ -121,7 +121,7 @@ An **entry** is one known failure on one platform:
 | `kind`     | `test`, `suite` or `file`: the task Vitest records the error on (below)                                                           |
 | `name`     | a test's ancestor titles and title joined by one space, as the JSON report's `fullName`; a suite's the same way; empty for a file |
 | `cause`    | `per-file`, a capture's eight-hex ID, or, only before this unit lands, a shared fix's slug from § 6                               |
-| `text`     | optional: a non-empty part of the message that stays the same from run to run                                                     |
+| `text`     | a non-empty part of the message that stays the same from run to run; required but as below                                        |
 
 - **`kind`** follows the task Vitest records the error on: `test` for the test's own errors and its `beforeEach` and
   `afterEach` hooks' errors; `suite` for a `describe` block's `beforeAll` and `afterAll` errors; `file` for a file's
@@ -239,7 +239,7 @@ error missing its `text`, a listed test whose file and name more than one collec
 the summary names, an error outside any file, a missing or unreadable record, a missing shard.
 
 In a scheduled nightly, a listed case that passed in it and in the two scheduled nightlies before it is red too, until
-its entry leaves (A1). That red is cleanup, not a new failure, and the summary's first line says so.
+its entries leave (A1). That red is cleanup, not a new failure, and the summary's first line says so.
 
 **It reports, and stays green, for:**
 
@@ -252,10 +252,10 @@ Cases flip between nights: six did on 12-10, so one pass alone never turns the r
 
 **The summary** goes to standard output and, in a workflow, to the job summary. It gives:
 
-- a first line (A1) giving the verdict and, when red, whether it is cleanup only; the failures entries excused, by cause
-  (`per-file`, captures, and shared fixes while any remain); and the time-limit cases, beside the previous scheduled
-  nightly's count in a scheduled nightly, or why that nightly was not read. A cleanup red lists each entry to remove
-  beneath it, as its line in the list;
+- a first line (A1) giving the verdict and, when red, whether it is cleanup only; the failed cases entries excused, each
+  counted once under the cause of the entry that covers it (`per-file`, captures, and shared fixes while any remain);
+  and the time-limit cases, beside the previous scheduled nightly's count in a scheduled nightly, or why that nightly
+  was not read. A cleanup red lists each entry to remove beneath it, as its line in the list;
 - totals of failures, time limits and entries, so a green run never reads as a suite with no failures;
 - each time-limit case, by platform, file and name;
 - each red error, with a ready-to-paste entry line carrying `text` from its first message line (A1) where an entry can
@@ -609,7 +609,7 @@ not reach a verdict. That sentence changes in this unit's pull request.
 
 - It covers one concern, a whole suite that holds on every platform, with one measurement.
 - Forecast change set: 4,500–5,500 lines. The shared fixes take 1,500–2,500 across about 150 test files, the largest
-  `fake-program`. The record, check and their tests take about 1,500. The list takes about 1,100 lines, one per
+  `fake-program`. The record, check and their tests take about 2,000 with A1. The list takes about 1,100 lines, one per
   entry. Workflows and the ADR take about 200.
 - Both marks hold: 10,000 changed lines, and 1,500 lines of spec.
 - The per-file work is a queue of Errands, not a cut. `fake-program`'s reach (about 46 files, against the eight first
@@ -685,9 +685,10 @@ not reach a verdict. That sentence changes in this unit's pull request.
 - **A hook that fails with no error beside another failure on the same task**, a failing child or another error the task
   records, is not seen: Vitest marks the task failed for either and records no error for the hook. Loss: the hook's
   failure waits until the other failure is fixed; a suite or file then still fails with no error and turns red.
-  Frequency: none seen; it needs a hook that throws an empty `AggregateError` or an empty array. Route: for a suite or
-  file, the other failure's fix exposes it; a test listed without `text` keeps covering the empty error until whoever
-  works that entry reads the test's current failure.
+  Frequency: none seen; it needs a hook that throws an empty `AggregateError` or an empty array. Route: the other
+  failure's fix exposes it, for a test too once this unit lands, since no entry then lacks `text` (A1); before that, a
+  test listed without `text` keeps covering the empty error until whoever works that entry reads the test's current
+  failure.
 - **An error a test records after a time limit** does not turn the check red until the limit stops firing, which the
   contention unit's limits bring. The summary shows it, and Goal 1's verification reads it.
 - **A listed test that another branch renames** shows the next night as a gone entry and, if it still fails, as one red
@@ -739,8 +740,8 @@ This unit lands when:
    nightlies before it, with the summary's first line calling the red cleanup and listing the entry, and keep it green
    when either earlier nightly cannot be read, the case failed or timed out in one of them, or the run is not a
    scheduled nightly (A1).
-9. The summary's first line gives the verdict, the failures entries excused by cause and the time-limit cases, beside
-   the previous scheduled nightly's count in a scheduled nightly (A1).
+9. The summary's first line gives the verdict, the failed cases entries excused by cause and the time-limit cases,
+   beside the previous scheduled nightly's count in a scheduled nightly (A1).
 10. The list's unit test refuses a `per-file` entry without `text`, and every `per-file` entry on the committed list has
     one (A1).
 
