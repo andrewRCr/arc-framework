@@ -147,6 +147,10 @@ settled:
   signal alone with every teardown waiting on registered children, which names no child and lets an abandoned body run
   into the next case. Two consequences written with it: the early stop lands after that unit's merge, and the derivation
   knows a time-limit run by that unit's rule from its shard record.
-- **Still open:** where the first Linux durations come from (F10).
+- **First Linux durations (7:54 am CT 2026-12-16, "yes, agreed"):** dispatch `full-portability.yml` at the branch head
+  on separate days once step 1 adds the Linux leg, as many as the nights-read setting, any time after about 5 pm CT
+  after checking nothing else is running ("though shouldn't be typically"), overnight being simplest. Set aside: landing
+  the leg on main early, a second pull request while delivery is paused. The timing suites stay sized on Windows and
+  macOS until `store-cross-call-sharing` adds their Linux leg. All four reopened questions are settled.
 
 ---
