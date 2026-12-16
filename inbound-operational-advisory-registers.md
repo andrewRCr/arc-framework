@@ -117,3 +117,18 @@
   `rewrite-with-lease` with `append-only` opt-in (ADR-035 items 9 and 10), built by `history-policy`.
 - _Approach:_ Re-derive whatever rests on append-only against the policy at next planning.
 
+### `[ ]` **Start from a silent calm base line: Errand `212efa8e` takes it before this unit resumes**
+- _Created:_ `2026-12-16`
+- _Id:_ `d21a9782`
+
+- _Observation:_ this draft's § Direction keeps an ordinary steady state silent, and names base drift as the one
+  advisory a healthy session still rendered. The Owner approved pulling that one case forward (2026-12-16, 2:34 pm
+  CT, "yes, agreed"): Errand `212efa8e`, after `store-cross-call-sharing` lands, stops session start showing the
+  base line when its register is `calm`. Its `attention` and `degraded` text is unchanged and still reads as
+  written for the integration flow: "1 sibling integration ahead … 9 integrations ahead" reads as two conflicting
+  counts, and "The typed checkpoint decides whether integration proceeds, reconciles, or stops" speaks to the agent.
+- _Approach:_ treat the calm case as settled when this unit resumes; its register inventory covers the remaining
+  `attention` and `degraded` wording with the other session-start surfaces.
+- _Captured during:_ `project-manager.ARC`, the Owner's question about a `review-orchestration-right-sizing` session
+  start's report, 2026-12-16.
+
