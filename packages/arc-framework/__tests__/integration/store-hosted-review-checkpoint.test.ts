@@ -1,3 +1,4 @@
+import { verificationTaskList } from "../fixtures/verification-task.js";
 import { chmod, mkdir, writeFile } from "node:fs/promises";
 import { delimiter, join } from "node:path";
 import { expect, it, onTestFinished, vi } from "vitest";
@@ -77,7 +78,7 @@ async function hostedReviewCheckout() {
 
   await seedStore(cwd, identity, [projectIdentityRecord(frontlineCleanOutcome.expected.target.repositoryId)]);
   const { meta } = await seedWorkUnit(cwd, workUnit, {
-    identity, branch, bind: cwd, taskList: "# Task List: Example\n\n### `[x]` **1.1 Implement example**\n",
+    identity, branch, bind: cwd, taskList: verificationTaskList("x"),
     content: `${makeMetaFixture(workUnit, {
       state: "Integrating", owner: identity, branch, workClass: "Light", taskList: "tasks-example.md",
     })}\n`

@@ -25,6 +25,7 @@ import { exportWorkUnitSpec } from "../lib/work-unit/design-export.js";
 import { createPublicationBoundaryAccess, openPublicationReviewContext } from "./lifecycle-publication-boundary.js";
 import { CanonicalDigestSchema } from "../lib/kernel/schema/vocabulary.js";
 import { resolveReviewInvocation } from "../scripts/review-gate/runtime/invocation.js";
+import { RepositoryDeliveryMemberLookup } from "../scripts/review-gate/hosts/local/delivery-member-lookup.js";
 import { createReviewCompositionContext } from "../scripts/review-gate/runtime/composition-context.js";
 import {
   resolveRepositoryIdentity,
@@ -638,6 +639,14 @@ export async function publishCandidateWithReviewBoundary(
     ["arc", "publish", target]);
 }
 
+async function isSingletonPublication(input: ConstructorParameters<typeof RepositoryDeliveryMemberLookup>[0], name: string,
+  baseBranch: string, boundary: ReviewIntegrationBoundary): Promise<boolean> {
+  if (boundary.reservation !== null) return boundary.reservation.target.kind === "pinned-head";
+  const delivery = await new RepositoryDeliveryMemberLookup({ ...input, readOnly: true }).resolveReservationRecords(name,
+    baseBranch === "" ? { status: "unestablished" } : { status: "established", ref: `refs/heads/${baseBranch}` });
+  return delivery.status !== "planned" && delivery.status !== "bound";
+}
+
 async function publishCandidate(base: VerbBase, target: string, input: PublishOptions, primary?: StoreRecord,
   reference?: RecordReference): Promise<void> {
   const { action } = input;
@@ -716,6 +725,8 @@ async function publishCandidate(base: VerbBase, target: string, input: PublishOp
       lineage: { kind: "candidate", candidateId: candidate.candidateId },
     }),
     10_000, async () => {
+      const requireVerification = candidate.approvedHead !== null
+        && await isSingletonPublication(reviewInvocation, target, settings["branch.base"].trim(), boundary);
       const outcome = await runPublish(executor, {
         name: target,
         reference,
@@ -738,13 +749,14 @@ async function publishCandidate(base: VerbBase, target: string, input: PublishOp
         },
         readStandardLaneOwnerVersion, readReadinessBinding,
         ...boundaryAccess.ports,
+        ...(requireVerification ? { requireClosedVerificationTask: true as const } : {}),
         ...(candidate.approvedHead !== null && boundary.reservation?.target.kind !== "delivery" ? {
           mergeGate: { approvedHead: candidate.approvedHead, run: async () => (await import("./check/run-cli.js")).runMergeGate(base.cwd),
             readHeadTree: (head: string) => readCheckedOutHeadTree(base.io.exec, base.cwd, head) },
         } : {}),
         ...(input.allowAdvisories === true ? { allowAdvisories: true } : {}),
       });
-      if (outcome.status === "unchanged") await boundaryAccess.persistUnchanged(outcome.boundary);
+      if (outcome.status === "unchanged") await boundaryAccess.persistUnchanged(outcome.boundary, outcome.verificationTask);
       return outcome;
     });
   if (result.status === "rejected") {

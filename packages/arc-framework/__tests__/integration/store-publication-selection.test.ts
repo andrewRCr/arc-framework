@@ -1,4 +1,10 @@
 /** Publication handlers keep the selected record through Candidate evidence and a concurrent name clash. */
+import { deliveryStackPlanForWorkUnitFixture } from "../fixtures/delivery-plan.js";
+import { RepositoryGitCommonStatePublisher } from "../../src/lib/git-common-state.js";
+import { RepositoryDeliveryPlanStore } from "../../src/lib/delivery/local-stores.js";
+import { DeliveryPlanV1Codec } from "../../src/lib/delivery/plan.js";
+import { verificationTaskList } from "../fixtures/verification-task.js";
+import { runTaskClose } from "../../src/lib/work-unit/verbs/task-close.js";
 import { boundWorkUnitSubject } from "../helpers/store/bound-checkout.js";
 import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
 import { mkdir, writeFile } from "node:fs/promises";
@@ -27,7 +33,8 @@ import { handlePublish } from "../../src/handlers/lifecycle.js";
 beforeEach(() => { vi.resetAllMocks(); state.base = undefined; state.executor = undefined; });
 afterEach(() => { vi.restoreAllMocks(); });
 
-it.each([true, false])("publication retains Candidate evidence and name admission through a clash, explicit=%s", async explicit => {
+it.each([[true, false], [false, false], [true, true]] as const)(
+  "publication retains exact Candidate and unit selection, explicit=%s, delivery=%s", async (explicit, delivery) => {
   const h = await createReviewRepositoryHarness();
   onTestFinished(h.cleanup);
   const { cwd } = h.native;
@@ -54,8 +61,7 @@ it.each([true, false])("publication retains Candidate evidence and name admissio
   });
   if (!explicit) await writeWorktreeMarker(cwd, { spawnedByArc: false, spawningIdentity: "test-user",
     createdAt: "2026-10-14T00:00:00Z", createdFor: boundWorkUnitSubject(primary) });
-  await h.reference.seed(recordReferences["work-item/task-list"](primary.reference.owner),
-    "# Task List: Example\n\n## **Phase 1:** Build\n\n### `[x]` **1.1 Build feature**\n");
+  const tasks = await h.reference.seed(recordReferences["work-item/task-list"](primary.reference.owner), verificationTaskList(" "));
   const collected = await collectGitCandidateSubject({ cwd, name: "example", baseBranch: "main", exec });
   if (collected.status !== "collected") throw new Error(collected.detail);
   await h.reference.seedCandidate(primary.reference.owner, { schemaVersion: 1, semanticsVersion: "candidate-attestation/v1",
@@ -68,9 +74,22 @@ it.each([true, false])("publication retains Candidate evidence and name admissio
     resolveRoot: () => cwd, write: text => { reviewOutput += text; }, setExitCode: () => undefined,
     readText: async () => JSON.stringify({ standard: { terminus: { mode: "owner-accepted" } } }),
   }, undefined, { ...h.native, exec, workItem: primary.reference.owner });
-  expect(JSON.parse(reviewOutput), reviewOutput).toMatchObject({ locus: "candidate-publish-ready" });
+  expect(JSON.parse(reviewOutput), reviewOutput).toMatchObject({
+    locus: "candidate-publish-ready", verificationTask: { id: "1.1", state: "open", projectedState: "closed",
+      closeArgv: ["arc", "task", "close", "1.1", "--state-only"] },
+  });
+  expect(lifecycleSuccess(await h.reference.store.read({ reference: tasks.reference })).content).toBe(tasks.content);
+  if (delivery) {
+    const plan = deliveryStackPlanForWorkUnitFixture("example");
+    const plans = new RepositoryDeliveryPlanStore(new RepositoryGitCommonStatePublisher(exec, cwd), DeliveryPlanV1Codec);
+    expect(await plans.publishCurrent(plan.planId, plan, null)).toMatchObject({ status: "ok" });
+  } else {
+    await expect(runTaskClose({ cwd, slug: "example", exec, baseBranch: "main", store: h.reference.store,
+      projectId: async () => projectId }, { ids: ["1.1"], stateOnly: true })).resolves.toMatchObject({ status: "closed", changed: true });
+  }
   const readBoundary = () => readSubmissionBoundaryVersioned(cwd, "example", { store: h.reference.store, owner: primary.reference.owner });
   const ready = await readBoundary();
+  const closedPrimary = lifecycleSuccess(await h.reference.store.read({ reference: primary.reference }));
   const other = await h.reference.seedMeta("other");
   const store = createClashDouble(h.reference.store, { slug: "example", holders: [primary.reference, other.reference],
     mode: explicit ? "mid-verb" : "clash" });
@@ -79,7 +98,13 @@ it.each([true, false])("publication retains Candidate evidence and name admissio
   state.executor = buildExecutorContext({ cwd, io, store, projectId: async () => projectId, identity: "test-user", teamMode: false, internalTemplateDir: "/templates" });
   const result = await runHandlerAt(cwd, () => handlePublish(explicit ? "example" : undefined, { json: true }));
   expect(result.exitCode, result.stdout + result.stderr).toBe(explicit ? 0 : 1);
-  expect(JSON.parse(result.stdout)).toMatchObject(explicit ? { status: "published" }
+  if (delivery) {
+    const publication = JSON.parse(result.stdout) as unknown;
+    expect(publication).not.toHaveProperty("verificationTask");
+    expect(publication).toMatchObject({ mergeGate: { state: "none-declared", tree: await git("rev-parse", "HEAD^{tree}") } });
+  }
+  expect(JSON.parse(result.stdout)).toMatchObject(explicit ? { status: "published",
+    ...(delivery ? {} : { verificationTask: { id: "1.1", state: "closed" } }) }
     : { status: "rejected", refusal: { code: "ambiguous-match", candidates: expect.arrayContaining([
       { ...primary.reference, owner: { ...primary.reference.owner, name: "example" } },
       { ...other.reference, owner: { ...other.reference.owner, name: "example" } },
@@ -87,7 +112,7 @@ it.each([true, false])("publication retains Candidate evidence and name admissio
   const after = lifecycleSuccess(await h.reference.store.read({ reference: primary.reference }));
   expect(after.fields).toMatchObject({ state: explicit ? "Integrating" : "Active" });
   if (!explicit) {
-    expect(after).toEqual(primary);
+    expect(after).toEqual(closedPrimary);
     expect(await readBoundary()).toEqual(ready);
   }
   expect(lifecycleSuccess(await h.reference.store.read({ reference: other.reference }))).toEqual(other);

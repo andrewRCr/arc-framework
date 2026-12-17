@@ -8,7 +8,7 @@ import { checkAdvancingPause } from "../../store/lifecycle-pause.js";
 import { executeTransition, type ExecuteTransitionContext } from "../lifecycle-executor.js";
 import { linkedWorkBranch } from "../linked-work-branch.js";
 import type { CurrentWuReconcileHost } from "../side-effects/discharge-dep-edges.js";
-import { authorizeActivePublication, verifyPublicationMergeGate, type PublishParams, type PublishResult, type SubmissionAuthorization } from "./publish.js";
+import { authorizeActivePublication, verifyPublicationWitnesses, type PublishParams, type PublishResult, type SubmissionAuthorization } from "./publish.js";
 import { IntegrationBoundaryLocusV2Schema, projectPublicationBoundary } from "../../../scripts/review-gate/policy/integration-boundary-locus.js";
 import type { IntegrationBoundaryLocusV2 } from "../../../scripts/review-gate/policy/integration-boundary-locus-v2.js";
 import { spineRemedy } from "../../../scripts/integration/spine-refusal.js";
@@ -66,14 +66,14 @@ async function commitPublication(ctx: ExecuteTransitionContext & { store: Store 
     candidateSubjectDigest: refreshed.candidateSubjectDigest, reservation: authorization.reservation, terminus: authorization.terminus,
     ...("readinessBinding" in boundaryBasis ? { readinessBinding: boundaryBasis.readinessBinding } : {}), changeRequest: null }, 2);
   if (params.preparePublicationClaim === undefined) return reject("Native publication claim preparation is unavailable. Re-enter publication through the lifecycle command.");
-  const gate = await verifyPublicationMergeGate(params);
-  if (gate.status === "rejected") return gate;
+  const verified = await verifyPublicationWitnesses(params, ctx.store, primary.reference.owner);
+  if (verified.status === "rejected") return verified;
   let claim: Mutation;
   try { claim = await params.preparePublicationClaim(boundary); }
   catch (error) { return rejectPublicationClaim(error, reject); }
   const outcome = await executeTransition(ctx, { verb: "publish", slug: params.name,
-    inputs: { storeTransition: { primary, additionalWrites: [claim], observations: [current.candidateObservation] }, softFields: { nextAction: params.nextAction ?? boundary.nextAction.interactionText } } });
-  return outcome.status === "ok" ? { status: "published", outcome, metaPath, reconcile: applied, boundary, ...("mergeGate" in gate ? { mergeGate: gate.mergeGate } : {}) } : outcome.status === "rejected" ? reject(outcome.message, outcome.refusal, outcome.remedy) : reject(outcome.message);
+    inputs: { storeTransition: { primary, additionalWrites: [claim], observations: [current.candidateObservation, ...(verified.taskObservation === undefined ? [] : [verified.taskObservation])] }, softFields: { nextAction: params.nextAction ?? boundary.nextAction.interactionText } } });
+  return outcome.status === "ok" ? { status: "published", outcome, metaPath, reconcile: applied, boundary, mergeGate: verified.mergeGate, verificationTask: verified.verificationTask } : outcome.status === "rejected" ? reject(outcome.message, outcome.refusal, outcome.remedy) : reject(outcome.message);
 }
 
 function refreshedCandidateFailure(params: Pick<PublishParams, "candidateId">,
@@ -157,7 +157,7 @@ async function inspectPublication(ctx: ExecuteTransitionContext & { store: Store
     return reject("The Candidate changed after its checked version was read. Recompute Candidate authorization, then retry.");
   }
   if (meta.state === "Shipped" || (meta.state === "Integrating" && meta.currentWorkflow === "integrate-work-unit")) {
-    return resumeIntegratingPublication(params, branch, reject);
+    return resumeIntegratingPublication(params, { branch, store: ctx.store, owner: read.result.reference.owner }, reject);
   }
   return { status: "ready", branch, metaPath, primary: read.result, candidateObservation: candidate.result.observation };
 }
@@ -177,7 +177,9 @@ async function readPublicationCandidate(store: Store, primary: StoreRecord): Pro
     remedy: { text: "Repair the Candidate record or resolve its named conflicts, then retry publication." } } };
 }
 
-async function resumeIntegratingPublication(params: PublishParams, branch: string, reject: PublicationReject):
+async function resumeIntegratingPublication(params: PublishParams, context: {
+  branch: string; store: Store; owner: StoreRecord["reference"]["owner"];
+}, reject: PublicationReject):
   Promise<Extract<PublishResult, { status: "rejected" | "unchanged" }>> {
   const parsed = IntegrationBoundaryLocusV2Schema.safeParse(params.boundary);
   if (!parsed.success) return reject("Native publication requires a version-two readiness boundary. Run pre-publication review again.", undefined,
@@ -191,8 +193,11 @@ async function resumeIntegratingPublication(params: PublishParams, branch: strin
   try { authorization = await authorizeStoredPublication(params, boundary); }
   catch (error) { return rejectStoreFailure(error, reject); }
   if (authorization.status === "refused") return reject(authorization.reason, undefined, prePublicationRemedy(params.name));
-  if (boundary.locus === "publication-pending") return { status: "unchanged", boundary };
-  return { status: "unchanged", boundary: projectPublicationBoundary({ workUnit: params.name, branch,
+  const verified = await verifyPublicationWitnesses(params, context.store, context.owner);
+  if (verified.status === "rejected") return verified;
+  const evidence = { mergeGate: verified.mergeGate, verificationTask: verified.verificationTask };
+  if (boundary.locus === "publication-pending") return { status: "unchanged", boundary, ...evidence };
+  return { status: "unchanged", ...evidence, boundary: projectPublicationBoundary({ workUnit: params.name, branch: context.branch,
     candidateId: params.candidateId, candidateSubjectDigest: params.candidateSubjectDigest,
     reservation: authorization.reservation, terminus: authorization.terminus, changeRequest: null,
     ...("readinessBinding" in boundary ? { readinessBinding: boundary.readinessBinding } : {}) }, 2) };

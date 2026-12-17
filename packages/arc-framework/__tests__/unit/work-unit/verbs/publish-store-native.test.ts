@@ -1,4 +1,7 @@
 /** Native publication commits its readiness claim and lifecycle move together. */
+import { verificationTaskList } from "../../../fixtures/verification-task.js";
+import { recordPut } from "../../../../src/lib/store/lifecycle-write.js";
+import { recordReferences } from "../../../../src/lib/store/identity.js";
 import { expect, it, onTestFinished } from "vitest";
 import { ReviewOwnerSelectionError } from "../../../../src/lib/store/kinds/review/errors.js";
 import { storedWorkUnitMismatch } from "../../../../src/lib/store/kinds/review/access-shared.js";
@@ -535,5 +538,57 @@ it("reports a gate with no checks declared when publishing", async () => {
   } };
   expect(await runPublish(h.ctx, params)).toMatchObject({
     status: "published", mergeGate: { state: "none-declared", tree, checks: [] },
+  });
+});
+
+
+it.each([" " as const, "~" as const, null])("refuses publication unless the verification task is complete, marker=%s", async marker => {
+  const h = await fixture(), params = { ...h.params, requireClosedVerificationTask: true as const };
+  if (marker !== null) await h.seed(recordReferences["work-item/task-list"](h.primary.reference.owner), verificationTaskList(marker));
+  expect(await runPublish(h.ctx, params)).toMatchObject({
+    status: "rejected", reason: expect.stringMatching(marker === null ? /task-list record.+missing/u : /verification task.+(?:open|deferred)/iu),
+  });
+  expect(lifecycleSuccess(await h.store.read({ reference: h.primary.reference })).fields).toMatchObject({ state: "Active" });
+});
+
+it("publishes with the closed task's selected record version", async () => {
+  const h = await fixture(), params = { ...h.params, requireClosedVerificationTask: true as const };
+  const tasks = await h.seed(recordReferences["work-item/task-list"](h.primary.reference.owner), verificationTaskList("x"));
+  expect(await runPublish(h.ctx, params)).toMatchObject({
+    status: "published", verificationTask: { id: "1.1", state: "closed", version: tasks.version },
+  });
+});
+
+it.each(["candidate-publish-ready", "publication-pending"] as const)(
+  "requires current verification before resuming %s publication", async locus => {
+    const h = await fixture();
+    const first = await runPublish(h.ctx, h.params);
+    if (first.status !== "published") throw new Error("expected the interrupted publication to have moved the lifecycle");
+    const params = { ...h.params, boundary: locus === "candidate-publish-ready" ? h.params.boundary : first.boundary,
+      requireClosedVerificationTask: true as const };
+    expect(await runPublish(h.ctx, params)).toMatchObject({
+      status: "rejected", reason: expect.stringMatching(/task-list record.+missing/u),
+    });
+    const tasks = await h.seed(recordReferences["work-item/task-list"](h.primary.reference.owner), verificationTaskList("x"));
+    expect(await runPublish(h.ctx, params)).toMatchObject({ status: "unchanged",
+      verificationTask: { state: "closed", version: tasks.version } });
+  },
+);
+
+
+it("refuses a changed task version during the publication claim and retries against the current close", async () => {
+  const h = await fixture(), params = { ...h.params, requireClosedVerificationTask: true as const };
+  const task = await h.seed(recordReferences["work-item/task-list"](h.primary.reference.owner), verificationTaskList("x"));
+  const moved = await runPublish(h.ctx, { ...params, preparePublicationClaim: async boundary => {
+    const claim = await params.preparePublicationClaim(boundary);
+    lifecycleSuccess(await h.store.write({ ...recordPut(task, { content: `${task.content}\nVerification notes were updated.\n` }),
+      provenance: { verb: "test", lifecycleAction: "edit" } }));
+    return claim;
+  } });
+  expect(moved).toMatchObject({ status: "rejected" });
+  expect(lifecycleSuccess(await h.store.read({ reference: h.primary.reference })).fields).toMatchObject({ state: "Active" });
+  const current = lifecycleSuccess(await h.store.read({ reference: task.reference }));
+  expect(await runPublish(h.ctx, params)).toMatchObject({
+    status: "published", verificationTask: { state: "closed", version: current.version },
   });
 });

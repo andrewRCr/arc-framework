@@ -716,3 +716,12 @@ it("refuses replacement refs before accepting the Errand's own run", async () =>
   await git(fixture.root, ["replace", "-d", fixture.target.headSha]);
   expect(await fixture.awaitChecks()).toMatchObject({ state: "green" });
 });
+
+it("settles a full Errand with its reviewed head and host run and no verification task", async () => {
+  const fixture = await reviewedErrand("hosted", "disjoint");
+  await advanceBase({ cwd: fixture.root, paths: fixture.paths.base });
+  const status = await fixture.status();
+  expect(status).toMatchObject({ state: "settled", requiredChecks: "green", routedObligation: { state: "settled" } });
+  expect(status).not.toHaveProperty("verificationTask");
+  expect(await fixture.awaitChecks()).toMatchObject({ state: "green" });
+});

@@ -2,6 +2,7 @@
 import type { ReviewIntegrationBoundary } from "../lib/store/kinds/review/integration-boundary/schema.js";
 import type { GitExec } from "../lib/git/exec.js";
 import { canonicalize, type CanonicalDigest } from "../lib/kernel/index.js";
+import type { VerificationTaskEvidence } from "../lib/work-unit/verification-task.js";
 import type { PublishParams } from "../lib/work-unit/verbs/publish.js";
 import { readSubmissionBoundaryVersioned, writeSubmissionBoundary } from "../lib/store/kinds/review/integration-boundary/access.js";
 import type { ReviewReadinessBinding } from "../lib/store/kinds/review/integration-boundary/readiness.js";
@@ -58,7 +59,7 @@ interface PublicationBoundaryInput {
 
 interface PublicationBoundaryAccess {
   ports: Pick<PublishParams, "claimPublicationBoundary" | "preparePublicationClaim">;
-  persistUnchanged(next: ReviewIntegrationBoundary): Promise<void>;
+  persistUnchanged(next: ReviewIntegrationBoundary, verification?: VerificationTaskEvidence): Promise<void>;
 }
 
 /** Keep publication claims and continuations on the selected version-bound transport. */
@@ -72,7 +73,7 @@ export function createPublicationBoundaryAccess(input: PublicationBoundaryInput)
     return prepareNativePublicationClaim({ store: input.invocation.store, cwd: input.cwd, owner: input.invocation.workItem,
       boundary: next, expectedVersion: version, readReadinessBinding: input.readReadinessBinding });
   };
-  const persist = async (next: ReviewIntegrationBoundary) => {
+  const persist = async (next: ReviewIntegrationBoundary, verification?: VerificationTaskEvidence) => {
     if (input.invocation.store.capabilities.stateOffBranch) {
       if (next.schemaVersion !== 2) throw new Error("Native publication requires a version-two boundary.");
       if (input.invocation.workItem === undefined || typeof input.candidateVersion !== "string") {
@@ -81,7 +82,9 @@ export function createPublicationBoundaryAccess(input: PublicationBoundaryInput)
       const mutation = await prepareNative(next);
       unwrapReviewRecordResult(input.invocation.store, await input.invocation.store.batch({ writes: [mutation],
         observations: [{ reference: recordReferences["review/candidate"](input.invocation.workItem),
-          expected: { version: RecordVersionSchema.parse(input.candidateVersion), conflicts: [] } }],
+          expected: { version: RecordVersionSchema.parse(input.candidateVersion), conflicts: [] } },
+          ...(verification === undefined ? [] : [{ reference: recordReferences["work-item/task-list"](input.invocation.workItem),
+            expected: { version: verification.version, conflicts: [] } }])],
         provenance: { verb: "publish", lifecycleAction: "publish" } }));
       return;
     }
@@ -99,7 +102,7 @@ export function createPublicationBoundaryAccess(input: PublicationBoundaryInput)
       await persist(next);
     },
   };
-  return { ports, persistUnchanged: async (next: ReviewIntegrationBoundary) => {
-    if (canonicalize(next) !== canonicalize(boundary)) await persist(next);
+  return { ports, persistUnchanged: async (next: ReviewIntegrationBoundary, verification?: VerificationTaskEvidence) => {
+    if (canonicalize(next) !== canonicalize(boundary)) await persist(next, verification);
   } };
 }

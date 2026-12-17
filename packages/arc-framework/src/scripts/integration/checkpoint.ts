@@ -31,6 +31,7 @@ import {
   type MergeMethodResolveResult,
   type MergeMethodStackPosition,
 } from "../review-gate/merge-method.js";
+import { readCheckpointVerificationTask, requireClosedVerificationTask, VerificationTaskEvidenceSchema, VerificationTaskRefusal } from "../../lib/work-unit/verification-task.js";
 import { RequiredCheckSchema } from "../review-gate/checks-await.js";
 import { RequiredCheckStatusSchema } from "../review-gate/status.js";
 import {
@@ -784,6 +785,7 @@ export const IntegrationCheckpointResultSchema = z.union([
       interlockSurface: CheckpointInterlockSurfaceSchema,
       movementObservation: CheckpointMovementObservationSchema,
       mergeGate: HeadMergeGateEvidenceSchema.optional(),
+      verificationTask: VerificationTaskEvidenceSchema.optional(),
     }),
   }),
   z.strictObject({
@@ -953,6 +955,7 @@ export interface IntegrationCheckpointDependencies {
   readonly boundarySchemaVersion: 1 | 2;
   readDrift(workUnit: string): Promise<BaseDriftResult>;
   mergeGate?: HeadMergeGatePort;
+  verification?: Parameters<typeof readCheckpointVerificationTask>[0];
   classifyDeliveryDrift(workUnit: string, drift: BaseDriftResult): Promise<DeliveryDriftClassificationResult>;
   readMovementObservation(workUnit: string, drift: BaseDriftResult): Promise<{
     feasibility: GitMergeFeasibility;
@@ -1625,6 +1628,9 @@ export async function checkpointIntegration(
         payload: { mergeMethod },
       });
     }
+    const verificationTask = delivery.status === "not-applicable" && dependencies.verification !== undefined
+      ? requireClosedVerificationTask(await readCheckpointVerificationTask(dependencies.verification, request.workUnit,
+        composition.statusSummary.changeRequest.headRef)).task : undefined;
     const mergeGate = delivery.status === "not-applicable" && dependencies.mergeGate !== undefined
       ? await observeHeadMergeGate(dependencies.mergeGate, composition.approvedHead) : undefined;
     const settlementPlan = CanonicalSettlementPlanSchema.parse(await dependencies.composeSettlementPlan({
@@ -1738,6 +1744,7 @@ export async function checkpointIntegration(
         interlockSurface,
         movementObservation: observation,
         mergeGate,
+        verificationTask,
       },
     });
   } catch (error) {
@@ -1755,7 +1762,9 @@ export async function checkpointIntegration(
           ? checkpointFrontlineWorkRemedy(error, request.workUnit)
           : error instanceof HeadMergeGateRefusal
             ? spineRemedy(error.condition, error.repair, checkpointResumeArgv(request.workUnit))
-            : checkpointRemedy("composition-unavailable", request.workUnit),
+            : error instanceof VerificationTaskRefusal
+              ? spineRemedy(error.message, error.repair, checkpointResumeArgv(request.workUnit))
+              : checkpointRemedy("composition-unavailable", request.workUnit),
       payload: {
         detail: boundedCheckpointDetail(error instanceof Error ? error.message : String(error),
           "Checkpoint composition failed without diagnostic detail."),

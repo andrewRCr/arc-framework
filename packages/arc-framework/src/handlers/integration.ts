@@ -1,4 +1,5 @@
 /** CLI adapter for typed integration procedures. */
+import { readReviewWorkUnitByRef } from "../lib/store/review-work-unit.js";
 import { readCheckedOutHeadTree } from "../lib/checks/head-merge-gate.js";
 
 
@@ -101,10 +102,15 @@ function stableOperationFailureDetail(error: unknown): string {
   return (detail || "The integration operation failed without diagnostic detail.").slice(0, 4_096);
 }
 
-async function resolveIntegrationReviewInvocation(options: ReviewInvocationInput, workUnit: string): Promise<ReviewInvocationInput> {
+async function resolveIntegrationReviewInvocation(options: ReviewInvocationInput, workUnit: string): Promise<ReviewInvocationInput & ReturnType<typeof resolveReviewInvocation>> {
   const input = { ...options, ...resolveReviewInvocation(options) };
   if (!input.store.capabilities.stateOffBranch) return input;
   await input.projectId();
+  if (input.workItem === undefined) {
+    const branch = (await input.exec("git", ["rev-parse", "--abbrev-ref", "HEAD"], { cwd: input.cwd })).stdout.trim();
+    const linked = await readReviewWorkUnitByRef(input, branch);
+    if (linked?.name === workUnit) return { ...input, workItem: linked.record.reference.owner };
+  }
   const selected = await resolveNamedReviewWorkUnitInvocation(input, workUnit);
   if (selected.workItem === undefined) {
     throw new Error(`No stored design unit is named \`${workUnit}\`. Name the design unit to integrate, then retry.`);
@@ -123,13 +129,14 @@ export async function handleIntegrationCheckpoint(
   const exec = createGitExec(interaction?.subprocess);
   const dependencies: IntegrationCheckpointHandlerDependencies = {
     resolveRoot: () => resolveArcRoot(),
-    checkpoint: async (root, workUnit) => checkpointIntegration(
-      { schemaVersion: 1, workUnit },
-      {
-        ...createIntegrationCheckpointDependencies(await resolveIntegrationReviewInvocation({ ...invocation, cwd: root, exec }, workUnit)),
+    checkpoint: async (root, workUnit) => {
+      const bound = await resolveIntegrationReviewInvocation({ ...invocation, cwd: root, exec }, workUnit);
+      return checkpointIntegration({ schemaVersion: 1, workUnit }, {
+        ...createIntegrationCheckpointDependencies(bound),
         mergeGate: { run: async () => (await import("./check/run-cli.js")).runMergeGate(root), readHeadTree: head => readCheckedOutHeadTree(exec, root, head) },
-      },
-    ),
+        verification: bound,
+      });
+    },
     write: (text) => process.stdout.write(text),
     setExitCode: (code) => { process.exitCode = code; },
     ...overrides,

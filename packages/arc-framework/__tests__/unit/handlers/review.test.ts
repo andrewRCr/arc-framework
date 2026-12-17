@@ -1,3 +1,4 @@
+import { VerificationTaskRefusal } from "../../../src/lib/work-unit/verification-task.js";
 import { evaluatorDisclosure } from "../../fixtures/evaluator-disclosure.js";
 import { withReviewReport } from "../../fixtures/review-report-input.js";
 import { createDefaultStorePorts } from "../../../src/lib/store/default-ports.js";
@@ -2084,6 +2085,9 @@ describe("handleReviewPrePublication", () => {
         convergenceScope: null,
         lineageHeadShas: [target.headSha],
       }),
+      readVerificationTask: async () => {
+        throw new VerificationTaskRefusal("The task-list record is missing.", "Restore the task list.", "missing");
+      },
       readBoundary: async () => ({ boundary: null, version: null }),
       readStandardLaneOwnerVersion: vi.fn(async () => 0),
       withStandardLaneLock: async <T>(_root: string, _candidateId: string, _headSha: string,

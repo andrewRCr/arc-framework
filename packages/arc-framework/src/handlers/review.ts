@@ -1,4 +1,5 @@
 /** Machine-readable review workflow handlers. */
+import { projectVerificationTask, readNamedVerificationTask } from "../lib/work-unit/verification-task.js";
 import { requireReviewWorkItem } from "../lib/store/kinds/review/access-shared.js";
 import { persistPrePublicationOutcome, type PrePublicationPersistenceAccess } from "./review-pre-publication-persistence.js";
 import { readReviewReadinessBinding } from "../scripts/review-gate/runtime/readiness-binding.js";
@@ -3654,6 +3655,7 @@ export interface ReviewPrePublicationHandlerDependencies extends PrePublicationP
   readText(source: string): Promise<string>;
   readRootGitHead(root: string): Promise<string>;
   readCandidate(root: string, workUnit: string): Promise<CandidateRead>;
+  readVerificationTask(root: string, workUnit: string): ReturnType<typeof readNamedVerificationTask>;
   readBoundary(root: string, workUnit: string): Promise<VersionedSubmissionBoundary>;
   compose(
     root: string,
@@ -3746,6 +3748,10 @@ function defaultPrePublicationDependencies(
         : await readSubmissionBoundaryVersioned(root, workUnit, { store: bound.store, owner: bound.workItem });
       boundarySnapshots.set(workUnit, snapshot);
       return snapshot;
+    },
+    readVerificationTask: (root, workUnit) => {
+      const selected = selectedInvocationFor(root);
+      return readNamedVerificationTask(selected.store, workUnit, selected.workItem);
     },
     ...prePublicationReviewAccess(exec, selectedInvocationFor),
     compose: async (root, input, judgment) => {
@@ -3953,6 +3959,7 @@ export async function handleReviewPrePublication(
   };
 
   let envelope: PrePublicationReviewEnvelope;
+  let projectSingletonClose = false;
   let routingDiagnostics: readonly string[];
   try {
     const boundarySnapshot = await dependencies.readBoundary(root, input.data.name);
@@ -4231,6 +4238,7 @@ export async function handleReviewPrePublication(
         return;
       }
       envelope = bindPrePublicationProgress(envelope, progressBeforeCompose);
+      projectSingletonClose = composition.request.reservationTarget.kind === "pinned-head";
     }
     const persisted = await persistPrePublicationOutcome(dependencies, { root, envelope, currentHead: currentRootHead,
       recoveryVersion: orderingRecovery?.expectedBoundaryVersion, decision: composition.terminusDecision?.put });
@@ -4248,8 +4256,13 @@ export async function handleReviewPrePublication(
   }
 
   try {
-    dependencies.write(`${JSON.stringify(PrePublicationReviewEnvelopeSchema.parse(routingDiagnostics.length === 0
-      ? envelope : { ...envelope, diagnostics: routingInputDiagnostics(routingDiagnostics) }))}\n`);
+    const verification = projectSingletonClose
+      ? await projectVerificationTask(() => dependencies.readVerificationTask(root, envelope.workUnit)) : undefined;
+    dependencies.write(`${JSON.stringify(PrePublicationReviewEnvelopeSchema.parse({
+      ...envelope,
+      ...(routingDiagnostics.length === 0 ? {} : { diagnostics: routingInputDiagnostics(routingDiagnostics) }),
+      ...(verification === undefined ? {} : { verificationTask: verification }),
+    }))}\n`);
   } catch (error) {
     emitFailure(error, "output");
   }

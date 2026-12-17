@@ -1,4 +1,5 @@
 /** Candidate delta reviews after an exact applicability selection advances the same root. */
+import { verificationTaskList } from "../fixtures/verification-task.js";
 import { access, mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -94,7 +95,7 @@ async function prepareMovedCandidate(fullFinal: boolean, publication: boolean | 
   await writeFile(join(cwd, ".arc/active/meta-example.md"), makeMetaFixture("example", {
     owner: "andrew", branch: "feat/example", workClass: "Light", taskList: "tasks-example.md",
     lastCompleted: "verification" }));
-  await writeFile(join(cwd, ".arc/active/tasks-example.md"), "# Task List: Example\n\n### `[x]` **1.1 Verification**\n");
+  await writeFile(join(cwd, ".arc/active/tasks-example.md"), verificationTaskList("x"));
   const reviewCopy = resolveWorkUnitSpecExportPath("example");
   if (publication === true && fullFinal) {
     await mkdir(dirname(join(cwd, reviewCopy)), { recursive: true });

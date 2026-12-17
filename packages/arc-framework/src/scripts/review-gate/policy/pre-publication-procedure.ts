@@ -1,5 +1,6 @@
 /** Typed pre-publication review, delta verification, and Candidate convergence procedure. */
 
+import { VerificationTaskProjectionSchema } from "../../../lib/work-unit/verification-task.js";
 import type { ReviewIntegrationBoundary } from "../../../lib/store/kinds/review/integration-boundary/schema.js";
 import { z } from "zod";
 import { CanonicalDigestSchema } from "../../../lib/kernel/schema/vocabulary.js";
@@ -136,6 +137,7 @@ const PrePublicationEnvelopeFields = {
   responseBinding: DeliveryMemberBindingSchema.optional(),
   /** Why this call composed what it did, such as routing inputs it rejected; never part of the durable boundary. */
   diagnostics: z.array(ReviewCommandDiagnosticSchema).optional(),
+  verificationTask: VerificationTaskProjectionSchema.optional(),
 };
 export const PrePublicationReviewEnvelopeSchema = z.union([
   CandidateSelfReviewBoundaryV2Schema.extend({ ...PrePublicationEnvelopeFields, policy: z.null() }),
