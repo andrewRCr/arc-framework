@@ -178,7 +178,7 @@ case's or suite's limit and a helper's splits into two names with their own clas
   with their reasons. The interim table gains `interim100ms` for two watchdogs, and `__tests__/unit/**` joins the
   rules' scope.
 
-### `[ ]` **3.4 Convert the E2E tests — § 3**
+### `[x]` **3.4 Convert the E2E tests — § 3**
 
 - _Goal:_ Every limit declared under `__tests__/e2e/` names a class at today's value, with the rule holding the tier.
 
