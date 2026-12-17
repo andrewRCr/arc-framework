@@ -178,7 +178,7 @@ publication, the checkpoint and the merge, beside the Candidate checks Phase 4 r
           is. Through Phase 3 a singleton's looks keep the Candidate's lane lineage and response path, and the Git
           common directory's wire shape keeps its fields.
 
-    - `[ ]` **2.3.b The launch binds the head and the criteria**
+    - `[x]` **2.3.b The launch binds the head and the criteria**
         - `arc review launch [input]` takes the last `arc review changeset resolve` result (with `forLaunch: true` it
           returns a launch basis: the vehicle, the owner's generation, the branch and, on a singleton, the artifact
           versions), a purpose (`criteria-walk` or `follow-up`), the marks and any after-publication fix answers, and
