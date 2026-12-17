@@ -421,3 +421,55 @@
 
 - _Captured during:_ Errand `malformed-entry-isolation`, at its second review pass.
 
+### `[ ]` **Make one reading decide both where an entry ends and which of its lines are fields**
+- _Shapes:_ `§ Re-scope, file-as-record: fields parsed from the file and validated when written back`
+- _Created:_ `2026-12-17`
+- _Id:_ `3c54a97b`
+
+- _Observation:_ main's line splitter decides where sections and entries end, the Markdown parser decides which lines
+  are fields, and the two disagree. The `entry-field-grammar` Errand rebuilt field reading on the Owner's ruling of
+  2026-12-17: read only the descriptor list ARC writes directly under the heading, plus wrapped Shapes and Disposition
+  values; any other field-like line makes the entry malformed and every write to it refuses; entry bodies are never read
+  for fields. It parsed that list with the mdast parser the store already uses for fences and headings. Its fifth review
+  drew 11 findings, each verified against main with a probe. Three causes drew findings in the third, fourth and fifth
+  reviews, each where the line rules and the parsed tree disagree: readers that keep their own line rules, where
+  comments end, and where the writer and stamping put lines. The Errand stopped there. Its branch
+  `fix/entry-field-grammar-fe61a5e2` stays on GitHub at `addaba6486`, and disposition set
+  `sha256:53eb92e4edd901f8ee6025d6dc46c35697d44be23e6a74eeb83116ac84d9dcca` defers all 11 here.
+
+- _On main today (four):_ F3 (`grammar-local-5-F3`, major): the title-based locator behind the execute-bound listing and
+  inbox removal ignores the store's malformed verdict, so it lists and removes a capture the store calls malformed. F5
+  (`grammar-local-5-F9`, major), its reader half: the session reader and the capture gate accept a Hold of `false`, and
+  stamping adds a second Id beside an invalid one. F10 (`grammar-local-5-F10`, minor): a working-memory body's Id check
+  is narrower than a heading entry's, so a numbered or bold Id line passes and the memory takes a new Id. F11
+  (`grammar-local-5-F8`, minor): empty Shapes and Disposition labels parse and take writes.
+
+- _On the branch only (seven):_ F1 (`grammar-local-5-F1`, critical): a comment opened on the heading line hides its
+  lines from the splitter but not from the parser, so fields inside it read as live and the capture gate holds a
+  commented-out target. F2 (`grammar-local-5-F2`, critical): clearing a wrapped Shapes removes its whole list item, with
+  a fenced example nested under it. F4 (`grammar-local-5-F7`, major): an entry left unstamped because it is malformed
+  reaches the entry merge, which throws instead of giving the recoverable diagnostic. F6 (`grammar-local-5-F5`, major):
+  stamping a `*` or `+` list adds a hyphen item that starts a second list, so the entry reads malformed; under a heading
+  spaced with a non-breaking space, which the splitter takes as a heading and the parser does not, it writes the Id
+  above the heading. F7 (`grammar-local-5-F6`, major): stamping's added blank line stops projection restoring the Ids of
+  entries with repeated titles. F8 (`grammar-local-5-F4`, major): a move and then a removal leave an inline comment in
+  the destination, which breaks the ruling's invariant that a move and then a removal leave nothing behind. F9
+  (`grammar-local-5-F11`, minor): a new field goes before an existing Id even when another managed field follows it,
+  where main puts it after the last managed field. F5's writer half is also the branch's own: the field writer writes
+  beside an invalid Id that main refuses.
+
+- _Approach:_ settle one reading of the whole list before rebuilding the field rules. Either the parser decides where
+  sections and entries end as well as which lines are fields, or the line rules decide both; every reader (session
+  start, the capture gate, the title locator, the rename planner, the legacy digest and the taken-in matcher) then asks
+  that one reading. Add a round-trip property over every write and stamp, seeded with these findings' shapes, and make
+  the merge refuse a malformed entry recoverably instead of throwing. Under the ruling seven stored entries read as
+  malformed: three inbound captures in this project, repaired in the store on 2026-12-17, and four prose `_Hold:_` lines
+  in CineXplorer's personal inbox, which need repair before the stricter reading ships. Entry `7f4944fb` in this list
+  shows the routing writer parting a wrapped Shapes value from its continuation line.
+
+- _Sequencing:_ taken up with operational-state-docs after the end-of-February 2027 deadline, together with `0e1d0746`,
+  `6a4bf94d`, `62c6b7ce`, `52bfc9fc`, `ebe8e156` and `9f660080`, routed here on 2026-12-17.
+
+- _Captured during:_ the `entry-field-grammar` Errand's fifth review (operation
+  `local-f821fd1cc81df5fdd3bc9cc5ef439b45dee5535c1b7342c5b841b64bcdfc91b5`), stopped by the Owner on 2026-12-17.
+
