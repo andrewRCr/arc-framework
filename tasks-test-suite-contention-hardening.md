@@ -249,7 +249,7 @@ case's or suite's limit and a helper's splits into two names with their own clas
           `test-cost-run.test.ts`'s Vitest metadata stays literal; `fixtures/checks/hook-manager.ts` names classes.
           The benchmarks converted with the E2E helpers (3.2.c).
 
-### `[ ]` **3.8 Type every helper's limit parameter as `TimeLimit` and apply the rule to all tests — § 4**
+### `[x]` **3.8 Type every helper's limit parameter as `TimeLimit` and apply the rule to all tests — § 4**
 
 - _Goal:_ The test type check rejects a bare number passed as any helper's limit, positional ones included, and the
   rule holds every file under `__tests__/`.
