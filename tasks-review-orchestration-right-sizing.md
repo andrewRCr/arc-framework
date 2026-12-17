@@ -164,12 +164,6 @@ publication, the checkpoint and the merge, beside the Candidate checks Phase 4 r
   criterion's identity and mark, and names every look it admits and every read it skips with the reason, so nothing
   afterwards reads `HEAD` and a resuming session tells an owed read from a skipped one.
 
-- _Note:_ The record holds a binding and no result. It is the one record kind the design adds, owned as the vehicle's
-  other review records are, one per launch.
-
-- _Note:_ Holds a proposed answer to check against the code before building on it:
-  `notes-review-orchestration-right-sizing.md` § Proposed answers.
-
     - `[x]` **2.3.a A singleton's binding**
         - `ReviewEvidenceBindingSchema` gains a singleton binding naming the unit, its storage generation and the head
           (`src/lib/store/kinds/review/launch/binding.ts`), shared with the launch, which binds an Errand's head alone.
@@ -191,65 +185,29 @@ publication, the checkpoint and the merge, beside the Candidate checks Phase 4 r
           names are Task 2.3.c's.
 
     - `[ ]` **2.3.c Admitted, skipped and owed reads**
-        - List every site that converts between a look's logical pass and the completed-pass count: `nextLogicalPass`
-          (`src/lib/store/kinds/review/outcome/counts.ts`), the policy driver's admissions and next pass, hosted
-          admission and discharge, the terminal policy, status (`readReviewStatusPassFailure`, `status-errand.ts`), the
-          response request, lane-progress validation, the producer's pass check, the predecessor match, the
-          additional-pass checks, and the approved-fix decision's write check and key (`decision/check.ts`,
-          `decision/key.ts`); record the list in the task's outcome.
-        - Build `test-first` (one behavior at a time):
-            - each admitted look is named by the request ID computed before admission, from content holding its
-              logical pass, with the base tip observed for it
-            - a criteria read, which has no lane request, has its base tip and that tip's merge base with the head
-              recorded in its launch, with code review off too
-            - a fresh look, a redo included, takes the next logical pass above every stored attempt of the owner,
-              local and hosted, at retry generation zero, where `recordHostedRequestAdmission` counts completed passes
-              today; a cancel's replacement and a retry keep their pass and take the next retry generation
-              (`conditional-retry-contract.ts`, `set-rules.ts`); a replay keeps its identity, and an older failed or
-              pending attempt holding a number leaves the new one a distinct ID
-            - that number comes from every stored outcome of the owner across lanes and lineages, each earlier
-              Candidate ID of the unit included, with its pending local attempts and hosted reservations; an
-              incomplete listing refuses, and the lane projections (`readLaneProgressAcrossLineage`,
-              `readOperationSnapshot`), which read one lineage or the standard lane, do not serve
-            - an approved fix's decision finds its producer by the producer's identity without equating its logical
-              pass with the completed count it exhausts; its key stays count-relative, so an older decision's key
-              reproduces, and the pass it grants takes the allocator's number, with no field added
-            - every site the inventory lists takes the allocator's number and the completed count apart
-            - a local redo after an older failed pass 1 takes pass 2 and counts one completed pass, through
-              `arc review local prepare` and `attest`
-            - status, the response, the next policy action, the ceiling and the additional-pass grant each read it so;
-              the hosted redo is Task 2.5.c's
-            - one request holds the lane at a time across different request IDs; a redo and a retry at one head, run
-              together, each reach their own outcome
-            - each skipped read is recorded with its reason, the reads off or no reader able to run
-            - a code pass that routing places on the pull request is recorded as owed there, with the sources routing
-              chose; it runs on them after the source list is emptied, or an accepted stop ends it
-            - the launch's request ID, the local evaluator's request ID (`createReviewRequest`) and the hosted
-              admission ID (`hostedAdmissionId`) are named apart, and each lookup says which it compares
-            - the launch's request ID is derived from fields the admission and the ended outcome already store, so
-              closure finds a launched look's outcome from stored facts, with the owner index only a cache
-            - the launch runs on every path, and where no read can run it records the binding and reports none ran
-            - an Errand on which no read runs and no code pass is owed on the pull request records no launch
-            - every later read, a fix's read and a hosted pass included, is launched the same way and holds the marks
-              as they stand; a bounded criteria read's launch names the criteria pass whose fixes it reads
-            - the launch at a head holding approved criteria fixes names their criteria pass and the fix IDs it
-              witnesses, whether their read runs or is skipped, and closure and an accepted stop take the fixes' head
-              from it
-            - it binds their transition as a code fix's response does (`consumeFixAuthorization`), from the head their
-              criteria pass read and with the diff base that pass's launch recorded, never computed again at the fix,
-              once per approval, so no later launch witnesses them again at another head
-            - tested on seeded criteria-pass and fix records: an unrelated commit after the witnessing launch, base
-              taking the read head before the fix, and a resume; the stop and closure across an interrupted fix are
-              Task 3.2.a's
-            - the launch names a look only after its observations and its authority checks pass; a request refused
-              there leaves no entry, and its refusal names its exits (Task 2.5.a)
-            - a request the launch names with no owner reservation, no pending attempt and no ended outcome was never
-              admitted: an admitting command (local prepare, the hosted request), never a read, admits it under that
-              launch where the base tip and head the launch recorded are still those observed, which the request ID
-              cannot show since it holds the merge base and not the tip, and otherwise launches anew, which supersedes
-              it unadmitted; closure does not wait on it; an ended local read is known by its durable outcome
-              (`pruneEndedReviewExecution`), and each write is tested with an interruption after it, the outcome's
-              included (`HostedRequestOwnerIndex.reserve`, `recordHostedRequestAdmission`)
+        - One allocator (`src/scripts/review-gate/core/review-pass-allocation.ts`, over the owner's claim inventory in
+          `src/lib/store/kinds/review/launch/access.ts`) numbers a fresh look above every stored attempt of the owner,
+          across lanes, lineages and earlier Candidate IDs, pending local attempts and hosted claims, at retry
+          generation zero, and refuses an incomplete listing; a retry or a cancel's replacement keeps its pass and takes
+          the next generation. The launch names each admitted look by a request digest of its own, apart from the local
+          evaluator's request ID and the hosted admission ID, derived from fields the admission and ended outcome store,
+          and records each skipped read with its reason, a code pass owed on the pull request with its sources, a
+          criteria read's base tip and merge base, and a criteria fix witness (the pass, the fix IDs, the read's head,
+          tip and merge base; one per fix). Local prepare admits under a launch, resumes one by its ID while the
+          recorded head and tip hold, and supersedes it otherwise; an Errand with nothing run or owed records none.
+        - The sites that convert between a logical pass and the completed count, each now taking the allocator's number
+          and the completed count apart: the outcome counts (`counts.ts`, whose count-derived `nextLogicalPass` is
+          removed); lane progress, supersession and local in-flight outcomes; local prepare, replay and launch
+          admission; the retry contract and set rules; the policy driver and execution admission; policy evidence, the
+          next pass and its handler context; the additional-pass and ceiling-override checks; local and hosted coverage
+          selection; hosted request admission and the review handler; hosted reservation admission, discharge, support
+          and next-pass context; the hosted terminal policy and native pass judgments and grants; status
+          (`status-pass-failure.ts`, `status-errand.ts`, native Errand grants); the response
+          (`respond-command.ts`, `respond-composition.ts`, the provisional assessment); conditional state validation;
+          native conditional and approved-fix admission; native extra-pass input and reach; and the approved-fix
+          decision's check and key (`decision/check.ts`, `decision/key.ts`), whose count-relative key reproduces older
+          IDs. A delivery member and a record written before the launch keep their count-based reading. The live
+          hosted request's wiring, its owner index and replay are Task 2.5's.
 
 ### `[x]` **2.4 Criteria pass records bound to their launch — D1.2, D1.16**
 
