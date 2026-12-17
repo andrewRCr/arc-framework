@@ -141,13 +141,15 @@ case's or suite's limit and a helper's splits into two names with their own clas
   list names each wrapper that registers cases under one limit.
 
     - `[ ]` **3.2.a Convert the shared helpers' constants, defaults and watchdogs**
-        - `CALL_LIMIT` (`call-limit.ts`), `DEFAULT_TIMEOUT_MS` (`run-cli.ts`, `run-script.ts`), `ERRAND_TIMEOUT_MS`
-          (`store-errand-fixture.ts`), `CASE_TIMEOUT_MS` (`store/suite-tools.ts`) and `startRefWriter`'s 60 s default
-          (`store/ref-process.ts`); `startProjectionWriter` has no default, so its callers' limits convert in their
-          batches.
-        - Every timer watchdog that rejects or fails a wait when it fires, such as the 5 s one in
-          `store/read-only-git-remote.ts`.
-        - The rules' `error`-level block opens with `__tests__/helpers/**` as its first files (2.3.b).
+        - Nineteen helper files name classes at today's values: the shared constants and defaults, `startRefWriter`'s
+          default with its parameter still `number`, the rule's 26 reports, `hook-manager-tools.ts`'s 180 s lock wait,
+          and the watchdogs (the Git daemon's 5 s, the compiler shutdown's 3 s, the native writer fixture's 10 s and
+          20 s, the 10 s one computed in the parent for its child's code). `PROJECTION_BURST_TIMEOUT_MS` keeps the
+          burst cases' limit and `PROJECTION_WRITER_TIMEOUT_MS` takes the writers'.
+        - The store fixtures' 20 ms and 100 ms lock budgets stay literal (notes § Limits a test checks); a force-kill
+          delay, a stale age, a shard-planning estimate and virtual clock steps are not limits.
+        - The rules' `error` block opens with `__tests__/helpers/**`, pinned by a test that reads the package's lint
+          configuration.
 
     - `[ ]` **3.2.b Keep `nestedRunLimit` under the lift cap**
         - It keeps its Windows ×3 over the class function's value until the first derivation folds it into the factor.
