@@ -1,0 +1,146 @@
+findings:
+  - title: "A refused projection ignore guard can pass the shared measurement checks"
+    severity: major
+    locus: "packages/arc-framework/src/lib/store/projection/engine-start.ts:67-76,87-95 and __tests__/helpers/store/cli-run-evidence.ts:7-17"
+    evidence: >-
+      projection/sweep.ts:92-103 returns before examining the aside folder when the guard refuses every root.
+      engine-start.ts records the refusal in diagnostics. With a settled current index, refresh.ts:80-85
+      reports none and command-hooks.ts:49-60 publishes ready. In review-probes/projection-seam.mjs I
+      injected the guard failure. The hook printed the refusal to stderr while requireProjectionStart and
+      requireInboxEntries accepted the sample. An explicit refused start failed the control.
+    rationale: >-
+      Spec §1.3 requires a reported refusal to fail the run. The timing path at
+      __tests__/integration/store-ref-projection-timing.test.ts:106-114 accepts this sample without
+      checking counts. Carry the guard refusal in the start event and reject it in the shared check.
+    fails: SC5
+
+  - title: "The projection hook can print a notice before a bound command reports store-moved"
+    severity: minor
+    locus: "packages/arc-framework/src/lib/store/projection/command-hooks.ts:49-60 and src/handlers/status/read-session.ts:38-54"
+    evidence: >-
+      src/cli.ts:2331 registers the hook. projection/engine-start.ts:93 and timings.ts:56-84 enqueue
+      a notice when the nine-start median exceeds its threshold. projection/report.ts:10-19 flushes it
+      during preAction. With nine 100 ms samples on Linux and a move injected at close,
+      review-probes/projection-seam.mjs observed the 60 ms threshold warning before the status read,
+      followed by store-moved.
+    rationale: >-
+      §2.2 puts projection before the session. The task criterion says before any output, so the handler's
+      check comes too late for this stderr output. Buffer the notices for bound commands until the closing
+      check determines the result, preserving diagnostics when reporting a refusal.
+    fails: "A store that moves, or a pull that moves the state"
+
+  - title: "A successful origin merge lets both session-start checks accept an explicitly incomplete pull"
+    severity: minor
+    locus: "packages/arc-framework/__tests__/helpers/store/cli-run-evidence.ts:27-70"
+    evidence: >-
+      With an additional read remote carrying refs/arc/project/moved, src/lib/store/ref/pull.ts:56-81,109-129,188-198
+      returns a terminal refusal alongside origin's clean merge. Only the merge publishes an event.
+      src/lib/store/operational-sync-bindings.ts:29-49 produces incomplete, which
+      src/lib/session-init/store-user-pull.ts:16-23 returns as a value. In review-probes/pull-seam.mjs,
+      injected fetch results passed the pull and output checks for status and agenda, including the
+      store-sync note emitted by src/commands/agenda/orientation.ts:141-149. Omitting an expected ref failed.
+    rationale: >-
+      This requires a read source beyond the default fixture. The timed run can report that part of the
+      pull was refused and still pass §1.3's checks. Verify overall pull completion alongside exact origin
+      merge membership and test a mixed result.
+    fails: SC5
+
+withstood:
+  - >-
+    ADR-048:39-127 carries forward all six reuse rules and separates the lifetime of the command's read
+    session from that of a store operation's ref updater. It states the removed-pack, unchecked-capture,
+    hook-path and reflog limits. ADR-043 changes only its status.
+  - >-
+    src/lib/store/ref/session-movement.ts:33-39 distinguishes newly fetched history from changes to held
+    history and manifest refs. ref/manifest.ts:87-109 shares successful retention and lets waiters retry
+    a failed attempt. The deferred seed write at src/handlers/status.ts:188-197 follows close.
+  - >-
+    src/lib/store/ref/codec.ts:118-129 supplies registry aliases without changing the transition version.
+    terminal-alias-map.ts:5-16 groups distinct targets and leaves ambiguity decisions to the consumers.
+    The paused-work and scratch fallbacks still check the listing and conflicts before using the map.
+  - >-
+    The isolated copy supplies logical ref names to the equal-tip comparison. The merge accounts for
+    its own committed writes and routed deletions before checking skipped refs against the final capture
+    at ref/migrate-copy.ts:20-38, sync-merge.ts:128-152 and sync-pull-lifecycle.ts:60-63,94-99.
+
+coverage: >-
+  All 191 paths in git diff 8517356bc8 29f1fe6ce7 are accounted for once in the partition.
+  The reports cover C1's 23, C2's 21, C3's 38, C4's 45 and C5's 62 paths, including the deleted helper.
+  I checked every changed hunk of the two status tests C4 read in part, reviewed both seam ADRs in full
+  and traced the cross-chunk contracts at their use sites. No uncovered file remained.
+  Short source and test paths are relative to packages/arc-framework. C1 through C5 refer to the supplied
+  chunk reports, with findings numbered in report order. My three probes used source functions with
+  controlled inputs and stubbed I/O. I did not run the built CLI or full suites.
+
+criteria:
+  - >-
+    SC1 — unobservable here. The small Linux bounds in src/lib/store/projection/latency-bounds.ts:51-165
+    respect the 2 s and 1 s bars. No verified-head run_portability_pair=true dispatch or hosted medians
+    were available.
+  - >-
+    SC2 — holds in the checked rows and enforcement. All ten size pairs have equal Git starts, including
+    98 for long idle. store-cli-counts.e2e.test.ts:75-98 also compares actual starts across sizes.
+    I did not remeasure them.
+  - >-
+    SC3 — holds in the measured-path implementation. diagnostics.ts:28-47 and latency-bounds.ts:275-350
+    agree on key identity. No kind is exempt. Replay contributes to totals outside session repeats.
+    The A5 negative test at store-ref-session-counts.test.ts:64-76 isolates decode reuse.
+  - >-
+    SC4 — holds. .github/workflows/ci.yml:717-778,1474-1497 routes and aggregates e2e.
+    review-probes/policy.mjs verified that all 160 single-count increases and decreases across
+    four metrics and 20 rows returned the command, size, actual count and row.
+  - >-
+    SC5 — fails. Seam findings 1 and 3, C1 findings 1–5 and C2 finding 1 affect the shared
+    evidence checks.
+  - >-
+    SC6 — unobservable here. Both three-platform matrices invoke both timing files with ARC_STORE_BURSTS=1
+    at ci.yml:1094-1099,1193-1200 and full-portability.yml:85-95,135-142. A4 and SC15 govern macOS commands.
+  - >-
+    SC7 — holds. src/commands/status/run.ts:170-183,277-280 and schema.ts:560-572 agree on known identity
+    and published primary. On checkout-identity failure the fallback includes the slot, while missing
+    primary-only hygiene slots stop validation before stdout at src/handlers/status.ts:195-197.
+  - >-
+    SC8 — fails. C5 finding 2. The old helper is gone. The criterion provides no exception for
+    renameOrigin at src/lib/store/lifecycle-rename.ts:97-100.
+  - >-
+    SC9 — holds. Both delivery paths use src/lib/delivery/git-landing-result.ts:29 with an empty refmap.
+    C3 exercised exact and wildcard mappings, pruning and tag options on files and reftable.
+  - >-
+    SC10 — unobservable here. The operation binding at ref/operation-scope.ts:23-31 and
+    ref/ref-transaction.ts:14-18 enables reuse. Neither file's Linux reduction against 19560820a9,
+    parent of 95fb079e1f, was measured here.
+  - >-
+    SC11 — holds in the documented design and enforcement. Spec §1.7 and A3 distinguish read growth
+    from the pull cost assigned to state-pull-scaling. ADR-049:70-72,91-94 records the misses.
+    Large rows have separate time bounds and blocking exact counts. Hosted calibration was unavailable.
+  - >-
+    SC12 — fails. C3 finding 3, C4 findings 3–6 and C5 findings 3–4 identify missing test scenarios.
+    The full Windows shard includes integration tests at .github/actions/full-portability-shard/action.yml:52-57.
+    Its execution was unobservable.
+  - >-
+    A store that moves, or a pull that moves the state — fails. C3 finding 1, C4 finding 1 and seam
+    finding 2. The closing check cannot retract earlier output.
+  - >-
+    The latency ADR and the sharing ADR — holds. ADR-048 and ADR-049 are accepted, ADR-043 is superseded,
+    and review-inputs/cohort-state-storage.md:230-234 explicitly covers aliases on listed and point reads.
+  - >-
+    SC13 — unobservable here. The ten-file gate at store-ref-projection-timing.test.ts:381-384 blocks
+    above 1,897 ms on Linux, 2,850 ms on macOS and 8,860 ms on Windows. ADR-049:61-67 states Linux's
+    bound beside 750 ms. I could not verify hosted calibration or outcomes.
+  - >-
+    SC14 — unobservable here. C4 finding 3 and C5 finding 3 agree with the source. The integration
+    review and the removed history belong to different UIDs in session-review-fixture.ts:23-75.
+    The no-fetch and unchanged-version checks therefore leave the requested case open.
+  - >-
+    SC15 — unobservable here. The policy probe checked all 54 command bounds.
+    store-ref-projection-timing.test.ts:455-471 records each median and bound, throws on Linux
+    and Windows and logs each macOS overrun. Hosted logs were unavailable.
+  - >-
+    All quality gates pass — unobservable here. git diff --check passed and the focused probes ran.
+    Full tests, lint and type checking were outside this pass.
+  - >-
+    Ready for integration — fails. The failed criteria remain material, as do C3 finding 2, C4 finding 2
+    and C5 finding 1. In particular, src/lib/store/handle-sessions.ts:137-148 returns the applied pull
+    result only after successful recapture. No intervening layer retains its one-time notices on rejection.
+
+verdict: "Andrew, the change fails SC5, SC8, SC12 and the store-movement criterion. It does not meet the integration criteria."
