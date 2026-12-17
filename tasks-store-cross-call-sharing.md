@@ -829,7 +829,7 @@ pass their bounds on Linux, macOS and Windows.
           work when both ran (`ProjectionStartApplied`). Tests: a guard refusal and its repair, an unresolved plan at
           the saved version, and reprojection both caught up and behind.
 
-    - `[ ]` **6.R5.c Take a resumed rename's former name from its record**
+    - `[x]` **6.R5.c Take a resumed rename's former name from its record**
         - `renameOrigin` takes the last of the primary's `aliases`. Test: a resumed rename with the unit's history
           unavailable.
 
