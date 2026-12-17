@@ -246,6 +246,24 @@ Sequencing the spec leaves open, approved at the structural pass (Owner, 10:09 a
   conversion's no-change proof compares a throwaway Linux listing of every case's limit at its base and head, while
   helper and hook limits rest on the interim table's value-for-value mapping and review.
 
+## Measurement-task audits
+
+Owner direction, 2026-12-17, 11:22 am CT, at task generation. When the build reaches a measurement task, it runs the
+task audit (`arc-task-audit`, full depth) on that task before starting it, against the code as it then stands, focused
+on whether the derived numbers would come out right. The measurement tasks:
+
+- the derivation script: 4.3 (reading runs, samples and timeouts), 5.1 to 5.4 (fit and raise, mapping, record and
+  replay, the first derivation's rules) and 5.5 (the first derivation itself);
+- the lifted run: 4.4 (its plan) and 4.5 (the run and its reconciliation);
+- the come-down list and the script's other lists: 6.3.
+
+The focus is the numbers the task produces or consumes: which runs, attempts, reports and rows are read; the
+arithmetic, units and rounding from a duration to a class and factor; the margin, ceiling, floors and the lift cap;
+which declaration each row's number lands on; and the job budgets of the lifted run. The audit reads the code as it
+stands after the known-failures change merges (4.2), since that change's merged code, not § 13's expectation of it,
+is what these tasks read. A finding is handled at that task's start, through the amendment gate where it reaches the
+spec.
+
 ## Task-list review, loop 1
 
 - **Pass 1 of 2** (2026-12-17; `Class` `Heavy`): one fresh headless Codex pass (gpt-6.3-astra, xhigh) through the
