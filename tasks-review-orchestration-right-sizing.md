@@ -233,7 +233,7 @@ publication, the checkpoint and the merge, beside the Candidate checks Phase 4 r
 - _Note:_ The lookup and lock order and the sealed result's consumers are in
   `notes-review-orchestration-right-sizing.md` § Held for the re-audit.
 
-    - `[ ]` **2.5.a The request's observation**
+    - `[x]` **2.5.a The request's observation**
         - `arc review hosted request` takes its launch as local prepare does (`launch` or `launchId`, refused on a
           delivery member; neither keeps today's route with no launch), observes the pull request and the base's
           remote-tracking tip, and derives the admission's diff base from that tip, on a fresh request and a resumed
