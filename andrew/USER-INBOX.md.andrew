@@ -5000,6 +5000,15 @@
   an ambiguous or unknown one.
 - _Captured during:_ `store-cross-call-sharing` Tasks 6.R5 and 6.R6 commit ceremonies, approved for capture 2026-12-17.
 
+### `[ ]` **Report late projection obstructions and hold the refresh anchor**
+- _Created:_ `2026-12-17`
+- _Id:_ `af6c66ec`
+
+- _Observation:_ Main already drops a late destination obstruction when the replacement rename fails. The file remains pending, but refresh can advance the store version without a repair message. Initial materialization also omits the remedy for a blocked install.
+- _Approach:_ Carry the existing obstruction outcome and remedy through the replacement and materialization callers. Exercise a blocked rename and initial lay, and preserve the separate behavior for a concurrent save.
+- _Files:_ `swap.ts`, `refresh.ts`, and `materialization.ts` under `lib/store/projection/`.
+- _Captured during:_ PR #1555, local fix check pass 7.
+
 ## Work Unit
 
 ### `[ ]` **Re-derive stub launch from ordinary lifecycle status**
