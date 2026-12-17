@@ -145,6 +145,7 @@ import { reviewInFlight } from "../fixtures/review-response-policy.js";
 import { withInRepoStore } from "./in-repo-store-override.js";
 import { readStoreRecord, removeStoreRecord, seedStore } from "./store/seed-store.js";
 import { seedWorkUnit } from "./store/seed-work-unit.js";
+import { timeLimit } from "./time-limit.js";
 
 const execFileAsync = promisify(execFile);
 
@@ -268,7 +269,7 @@ interface ProposalPayload {
   };
 }
 
-const SUBPROCESS_HEAVY_TIMEOUT = 120_000;
+const SUBPROCESS_HEAVY_TIMEOUT = timeLimit("interim120s");
 
 /** A closed task list the store holds; the store refuses a list without the canonical task headings. */
 const CLOSED_TASKS = "# Task List: Example\n\n## **Phase 1:** Verification\n\n### `[x]` **1.1 Verification complete**\n";

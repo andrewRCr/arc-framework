@@ -9,8 +9,9 @@ import { SlugSchema } from "../../src/lib/kernel/index.js";
 import { OwnerIdentitySchema, recordReferences, type RecordReference } from "../../src/lib/store/identity.js";
 import { cleanupTempDir, createTempRepo, git, runArc, runArcAnchored, type RunResult } from "../e2e/helpers.js";
 import { readStoreRecord, seedStore } from "./store/seed-store.js";
+import { timeLimit } from "./time-limit.js";
 
-export const ERRAND_TIMEOUT_MS = 90_000;
+export const ERRAND_TIMEOUT_MS = timeLimit("interim90s");
 const identity = SlugSchema.parse("test-user");
 const person = OwnerIdentitySchema.parse({ type: "person", name: identity });
 export const personalInbox = recordReferences["personal/inbox"](person);

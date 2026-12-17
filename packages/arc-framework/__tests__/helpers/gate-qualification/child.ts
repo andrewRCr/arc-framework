@@ -18,10 +18,11 @@ import { createCheckRunnerRequestControl } from "../../../src/lib/checks/runner/
 import type { CheckExecutionAttempt, CheckExecutionPreparation } from "../../../src/lib/checks/runner/execution.js";
 import { runDeclaredRequest, type DeclaredCheckDependencies } from "../../../src/handlers/check/run.js";
 import { readNativeShardObservations } from "../native-shard-evidence.js";
+import { timeLimit } from "../time-limit.js";
 import { identity, instrumentDeclaration, type CapturedGateCheck, type GateTrial, type GateTrialReport } from "./model.js";
 
 async function query(argv: readonly [string, ...string[]]): Promise<unknown> {
-  const result = await execa(argv[0], argv.slice(1), { reject: false, timeout: 15_000 });
+  const result = await execa(argv[0], argv.slice(1), { reject: false, timeout: timeLimit("interim15s") });
   if (result.exitCode !== 0) throw new Error(result.stderr || `Provider query exited ${result.exitCode}`);
   return JSON.parse(result.stdout);
 }

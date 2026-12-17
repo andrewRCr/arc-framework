@@ -257,6 +257,11 @@ export default tseslint.config(
     files: ["src/lib/store/ref/**/*.ts"],
     rules: { "arc/ref-completed-failure": "error" },
   },
+  // files whose declared time limits name a class; a group joins when its conversion lands
+  {
+    files: ["__tests__/helpers/**/*.ts"],
+    rules: { "arc/time-limit-class": "error", "arc/time-limit-disable-reason": "error" },
+  },
   // files whose comments follow the house comment style; an area joins when its sweep lands
   {
     files: [

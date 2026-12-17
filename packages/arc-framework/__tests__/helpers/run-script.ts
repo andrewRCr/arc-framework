@@ -17,6 +17,7 @@
 import { spawn } from "node:child_process";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { timeLimit } from "./time-limit.js";
 
 /** Absolute path to the repo-root `scripts/` directory. */
 export const SCRIPTS_DIR = resolve(
@@ -31,7 +32,7 @@ export const CLASSIFY_SCRIPT = resolve(SCRIPTS_DIR, "classify-change.sh");
 export const REVIEW_PROJECTION_SCRIPT = resolve(SCRIPTS_DIR, "review-projection.sh");
 
 /** Default subprocess timeout in milliseconds. */
-const DEFAULT_TIMEOUT_MS = 10_000;
+const DEFAULT_TIMEOUT_MS = timeLimit("interim10s");
 
 /** Optional overrides for a {@link runScript} invocation. */
 export interface RunScriptOptions {

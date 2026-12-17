@@ -4,6 +4,7 @@ import { execFileSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { lstatSync, mkdirSync, mkdtempSync, readdirSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
+import { timeLimit } from "./time-limit.js";
 
 /** Name prefix of one integration run's directory under the selected root. */
 export const INTEGRATION_RUN_ROOT_PREFIX = "arc-integration-run-";
@@ -23,7 +24,7 @@ export function selectIntegrationTempRoot(
   candidateRoot: string,
   platform: NodeJS.Platform = process.platform,
   executeProbe: (path: string) => void = (path) => {
-    execFileSync(path, [], { stdio: "ignore", timeout: 1_000 });
+    execFileSync(path, [], { stdio: "ignore", timeout: timeLimit("interim1s") });
   },
 ): string | undefined {
   if (platform !== "linux") return undefined;

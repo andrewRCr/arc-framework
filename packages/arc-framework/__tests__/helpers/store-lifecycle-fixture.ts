@@ -13,8 +13,9 @@ import type { StoreRecord } from "../../src/lib/store/read.js";
 import { cleanupTempDir, commitAll, createTempRepo, git, runArcNoTty, unwrapPresentationOutput } from "../e2e/helpers.js";
 import { stateGit } from "./store-locus-inbox-fixture.js";
 import { readStoreRecord } from "./store/seed-store.js";
+import { timeLimit } from "./time-limit.js";
 
-export const LIFECYCLE_TIMEOUT_MS = 90_000;
+export const LIFECYCLE_TIMEOUT_MS = timeLimit("interim90s");
 export const LIFECYCLE_IDENTITY = SlugSchema.parse("test-user");
 export const PERSONAL_BYTES = Buffer.from("Keep this personal edit\r\n");
 

@@ -7,6 +7,7 @@ import { createHash } from "node:crypto";
 import { mkdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { acquireAdvisoryLock, releaseAdvisoryLock } from "../../src/lib/advisory-lock.js";
+import { timeLimit } from "./time-limit.js";
 
 declare module "vitest" {
   interface ProvidedContext { arcHookManagerTools: HookManagerTools }
@@ -17,7 +18,7 @@ export interface HookManagerTools { lefthook: string; preCommit: string }
 /** Process boundary returning captured standard output. */
 export type ToolExec = (file: string, args: string[]) => Promise<string>;
 const nativeExec: ToolExec = async (file, args) => (await execa(file, args, {
-  timeout: 120_000, env: { FORCE_COLOR: "0", PIP_DISABLE_PIP_VERSION_CHECK: "1" },
+  timeout: timeLimit("interim120s"), env: { FORCE_COLOR: "0", PIP_DISABLE_PIP_VERSION_CHECK: "1" },
 })).stdout;
 
 /**
@@ -53,7 +54,7 @@ async function cachedPreCommit(exec: ToolExec, options: { cacheRoot?: string; py
     const key = createHash("sha256").update(`${process.platform}:${process.arch}:${identity}:4.4.0`).digest("hex");
     const cache = options.cacheRoot ?? join(tmpdir(), "arc-e2e-hook-tools");
     await mkdir(cache, { recursive: true });
-    const lock = await acquireAdvisoryLock(join(cache, `${key}.lock`), { maxWaitMs: 180_000 });
+    const lock = await acquireAdvisoryLock(join(cache, `${key}.lock`), { maxWaitMs: timeLimit("interim180s") });
     try {
       const environment = join(cache, key);
       const bin = join(environment, process.platform === "win32" ? "Scripts" : "bin");

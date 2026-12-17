@@ -6,6 +6,7 @@ import {
   type RecordReference, type StoreRecord, type StoreResult, type WritePlacement, type WriteInput, type Mutation,
 } from "../../../src/lib/store/index.js";
 import type { ConformanceFixture, ConformanceRegistration, SuiteItem } from "./fixture-contract.js";
+import { timeLimit } from "../time-limit.js";
 
 /** One numbered item's backend registration context. */
 export interface SuiteContext { item: SuiteItem; registration: ConformanceRegistration; coverage?: AssertionCoverage; selects?: CaseSelection }
@@ -19,7 +20,7 @@ export interface AssertionCoverage { registered: Map<SuiteItem, Map<FamilyId, Se
 export function createAssertionCoverage(): AssertionCoverage { return { registered: new Map(), used: new Set(), cases: new Map() }; }
 // A hang guard only: range files sharing a small runner slow the heaviest sync case past the 30 s default, and the
 // timing suite's budgets, not this limit, hold the store's speed.
-const CASE_TIMEOUT_MS = 90_000;
+const CASE_TIMEOUT_MS = timeLimit("interim90s");
 /** Register one case: record its ID and run it when this file selects it.
  * @param context - Item, registration, inventory, and this file's selection.
  * @param id - The case's ID within its item, which a declared subset names.

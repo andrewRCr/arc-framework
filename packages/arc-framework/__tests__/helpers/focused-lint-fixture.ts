@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { execa } from "execa";
 import { copyLiveTree } from "./copy-live-tree.js";
+import { timeLimit } from "./time-limit.js";
 
 /**
  * Compose real npm scripts, ESLint suppression, and independently failing files.
@@ -48,6 +49,6 @@ export default [{ files: ["src/**/*.ts"], rules: { "no-unused-vars": "error" } }
  */
 export async function runFocusedLintFixture(root: string, args: string[]): Promise<{ code: number; stdout: string; stderr: string }> {
   const result = await execa("npm", ["run", "-s", "lint:ts:file", "--", ...args],
-    { cwd: root, reject: false, timeout: 30_000, maxBuffer: 16 * 1024 * 1024 });
+    { cwd: root, reject: false, timeout: timeLimit("interim30s"), maxBuffer: 16 * 1024 * 1024 });
   return { code: result.exitCode ?? 1, stdout: result.stdout, stderr: result.stderr };
 }

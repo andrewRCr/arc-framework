@@ -1,3 +1,5 @@
+import { timeLimit } from "./time-limit.js";
+
 /**
  * The time limit test helpers give one child-process call, such as an `arc` run.
  *
@@ -5,7 +7,7 @@
  * only a call that is itself too slow fails the case, and a hung call still fails at its own limit. Nested test runs
  * take {@link NESTED_CALL_LIMIT} instead, and a case that makes them counts in that limit.
  */
-export const CALL_LIMIT = 30_000;
+export const CALL_LIMIT = timeLimit("interim30s");
 
 /**
  * How many times longer a nested test run may take on Windows.

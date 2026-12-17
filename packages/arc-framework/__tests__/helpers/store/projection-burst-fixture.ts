@@ -13,11 +13,14 @@ import { preparedRefSync } from "./ref-sync.js";
 import { configureEngineCheckout } from "./projection/engine-fixture.js";
 import { seedProjection } from "./projection/seeded-projection.js";
 import { removeGitBackedDir } from "../temp-repo.js";
+import { timeLimit } from "../time-limit.js";
 import { success } from "./suite-tools.js";
 import { startProjectionWriter } from "./projection-process.js";
 
 export const PROJECTION_BURST_WRITERS = 20;
-export const PROJECTION_BURST_TIMEOUT_MS = 900_000;
+export const PROJECTION_BURST_TIMEOUT_MS = timeLimit("interim900s");
+// the writers' own limit, kept apart from the cases' so each class moves on its own evidence
+const PROJECTION_WRITER_TIMEOUT_MS = timeLimit("interim900s");
 export const BURST_PATH = ".arc/user/andrew/INBOX.USER.md";
 export const BURST_REFERENCE = RecordReferenceSchema.parse({ kind: "personal/inbox", owner: { type: "person", name: "andrew" } });
 export const BURST_PROVENANCE = { verb: "save", lifecycleAction: "save" };
@@ -48,7 +51,7 @@ export async function projectionBurstFixture(layout: "default" | "separate") {
   const writers: ReturnType<typeof startProjectionWriter>[] = [], pids: number[] = [];
   for (const [i, root] of roots.entries()) {
     const writer = startProjectionWriter({ root, editorRoot: roots[(i + 1) % roots.length]!,
-      path: BURST_PATH, reference: BURST_REFERENCE }, PROJECTION_BURST_TIMEOUT_MS);
+      path: BURST_PATH, reference: BURST_REFERENCE }, PROJECTION_WRITER_TIMEOUT_MS);
     writers.push(writer); pids.push(await writer.ready);
   }
   if (new Set(pids).size !== roots.length) throw new Error("Each worktree must run in an independent process");

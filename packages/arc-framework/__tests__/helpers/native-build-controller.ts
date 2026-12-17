@@ -3,6 +3,7 @@ import { execFile, type ChildProcess } from "node:child_process";
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { makeNativeBuildFixture } from "./native-build-fixture.js";
+import { timeLimit } from "./time-limit.js";
 
 /** Barrier paths and the real controller process created by this fixture. */
 export interface NativeBuildController {
@@ -132,7 +133,7 @@ async function cleanupDetachedCompiler(packageRoot: string): Promise<void> {
     if (typeof error === "object" && error !== null && "code" in error && error.code === "ESRCH") return;
     throw error;
   }
-  const deadline = Date.now() + 3_000;
+  const deadline = Date.now() + timeLimit("interim3s");
   while (true) {
     try { process.kill(pid, 0); }
     catch (error) {

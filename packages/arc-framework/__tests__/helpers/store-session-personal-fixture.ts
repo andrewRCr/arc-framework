@@ -10,9 +10,10 @@ import { selectStore } from "../../src/lib/store/create.js";
 import { createDefaultStorePorts } from "../../src/lib/store/default-ports.js";
 import { OwnerIdentitySchema, recordReferences } from "../../src/lib/store/identity.js";
 import type { StoreResult } from "../../src/lib/store/refusal.js";
+import { timeLimit } from "./time-limit.js";
 
 export const sessionIdentity = SlugSchema.parse("test-user");
-export const SESSION_COMMAND_TIMEOUT_MS = 90_000;
+export const SESSION_COMMAND_TIMEOUT_MS = timeLimit("interim90s");
 
 export function personalRecords(identity: string) {
   const owner = OwnerIdentitySchema.parse({ type: "person", name: identity });

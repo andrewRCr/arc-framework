@@ -4,8 +4,9 @@ import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
 import { onTestFinished } from "vitest";
 import { RefProcessJobSchema, RefProcessReportSchema, type RefProcessJob, type RefProcessReport } from "../../fixtures/store/ref-process-protocol.js";
+import { timeLimit } from "../time-limit.js";
 
-export function startRefWriter(root: string, input: RefProcessJob, timeoutMs = 60_000) {
+export function startRefWriter(root: string, input: RefProcessJob, timeoutMs: number = timeLimit("interim60s")) {
   const job = RefProcessJobSchema.parse(input);
   const env = { ...process.env };
   delete env.FORCE_COLOR;

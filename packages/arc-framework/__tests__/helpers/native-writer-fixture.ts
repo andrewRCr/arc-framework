@@ -4,6 +4,7 @@ import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { NESTED_CALL_LIMIT } from "./call-limit.js";
 import { copyLiveDependencies } from "./copy-live-dependencies.js";
+import { timeLimit } from "./time-limit.js";
 import { makeVitestRuntimeFixture } from "./vitest-runtime-fixture.js";
 
 /** Compose real runtime setup with private native caches and a closing gate. */
@@ -65,7 +66,7 @@ export async function exposeNativeWriterLeaseHandoff(packageRoot: string): Promi
     await releaseAdvisoryLockConfirmed(handle, { removeFile: async (path) => {
       await unlink(path);
       if (path !== handle.path) return;
-      const deadline = Date.now() + 10_000;
+      const deadline = Date.now() + ${timeLimit("interim10s")};
       while (Date.now() < deadline) {
         try { await access(${JSON.stringify(retryMarker)}); return; }
         catch { await new Promise(resolve => setTimeout(resolve, 5)); }
@@ -101,7 +102,7 @@ export function startNativeWriter(packageRoot: string, writer: string, gate?: st
 
 /** Wait for a semantic process event, preserving a bounded diagnostic on failure. */
 export async function waitForNativeWriter(predicate: () => Promise<boolean> | boolean, description: string): Promise<void> {
-  const deadline = Date.now() + 20_000;
+  const deadline = Date.now() + timeLimit("interim20s");
   while (!(await predicate())) {
     if (Date.now() >= deadline) throw new Error(`Timed out waiting for ${description}`);
     await new Promise((resolve) => setTimeout(resolve, 20));

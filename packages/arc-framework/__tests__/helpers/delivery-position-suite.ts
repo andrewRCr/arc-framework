@@ -142,9 +142,9 @@ import { expectPinnedObservation } from "../helpers/pinned-observation.js";
 import { useInRepoStore } from "../helpers/in-repo-store-override.js";
 import { IN_REPO_STORE_OVERRIDE } from "../../src/lib/store/selection.js";
 import { runArc as runBuiltArc, runArcWithStdin as runBuiltArcWithStdin } from "../e2e/helpers.js";
-import { CALL_LIMIT } from "./call-limit.js";
 import { localReviewResult } from "./in-process-review.js";
 import { continuation, envelope, localPrepareRequest } from "./review-protocol.js";
+import { timeLimit } from "./time-limit.js";
 import {
   copyPreparedRepository,
   PREPARED_REMOTE_PATH,
@@ -1014,7 +1014,7 @@ async function memberReviewFixture() {
   return fixture;
 }
 
-const MEMBER_REVIEW_TIMEOUT_MS = 4 * CALL_LIMIT;
+const MEMBER_REVIEW_TIMEOUT_MS = timeLimit("interim120s");
 
 /** Register each case only in the tier whose boundary it exercises. */
 export function registerDeliveryPositionSuite(mode: DeliveryPositionSuiteMode): void {
@@ -3035,7 +3035,7 @@ export function registerDeliveryPositionSuite(mode: DeliveryPositionSuiteMode): 
       state: "ready",
       nextAction: "request-approval",
     });
-  }, 60_000);
+  }, timeLimit("interim60s"));
 
   it("routes review-fix planning through an append-only terminal authoring advance", async () => {
     const fixture = await positionFixture("terminal-authoring");
@@ -4640,7 +4640,7 @@ export function registerDeliveryPositionSuite(mode: DeliveryPositionSuiteMode): 
         effectLog: [],
       });
     }
-  }, 240_000);
+  }, timeLimit("interim240s"));
 
   it("plans a bound terminal correction as ordinary top authoring", async () => {
     const fixture = await positionFixture();

@@ -152,3 +152,12 @@ it.each([
 it("leaves a disable comment for another rule alone", async () => {
   expect(await reported("// eslint-disable-next-line no-console\nconsole.log(1);")).toEqual([]);
 });
+
+// one file from each group that has joined the rules' scope
+it.each(["__tests__/helpers/call-limit.ts", "__tests__/helpers/store/suite-tools.ts"])(
+  "holds %s to both rules in the package's lint configuration", async (file) => {
+    const config = await new ESLint({ cwd: packageRoot }).calculateConfigForFile(resolve(packageRoot, file)) as
+      { rules?: Record<string, unknown> };
+    expect(config.rules?.[ruleId]).toEqual([2]);
+    expect(config.rules?.[reasonRuleId]).toEqual([2]);
+  });
