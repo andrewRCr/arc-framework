@@ -2,7 +2,7 @@
  * E2E coverage for the installed commit-msg hook.
  *
  * Exercises real Git hook invocation against executable installed copies in
- * temporary repositories. The tests remain standalone and import only Node builtins.
+ * temporary repositories.
  */
 
 import { execFile, spawn } from "node:child_process";
@@ -22,6 +22,7 @@ import { promisify } from "node:util";
 
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 
+import { writeFakeProgram } from "../helpers/fake-program.js";
 import { removeGitBackedDir } from "../helpers/temp-repo.js";
 
 const execFileAsync = promisify(execFile);
@@ -108,20 +109,30 @@ async function installHook(
   await git(["config", "core.hooksPath", ".arc/system/.internal/githooks"], fixture.root);
 }
 
-async function installFakeArc(
-  path: string,
-  exitCode: number,
-  label = "delegated validator",
-): Promise<void> {
-  await mkdir(dirname(path), { recursive: true });
-  await writeFile(path, [
-    "#!/bin/sh",
+function fakeArcBody(exitCode: number, label = "delegated validator"): string {
+  return [
     "printf '%s\\n' \"$@\" > \"$ARC_TEST_CAPTURE\"",
     `echo "${label}"`,
     `exit ${exitCode}`,
     "",
-  ].join("\n"));
+  ].join("\n");
+}
+
+async function installFakeArc(path: string, exitCode: number, label?: string): Promise<void> {
+  await mkdir(dirname(path), { recursive: true });
+  await writeFile(path, `#!/bin/sh\n${fakeArcBody(exitCode, label)}`);
   await chmod(path, 0o755);
+}
+
+async function installGlobalFakeArc(fixture: RepositoryFixture, exitCode: number): Promise<string> {
+  const bin = join(fixture.root, "global-bin");
+  await mkdir(bin, { recursive: true });
+  await writeFakeProgram(bin, "arc", {
+    runtime: "shell",
+    basePath: process.env.PATH ?? "",
+    body: fakeArcBody(exitCode, "global validator"),
+  });
+  return [bin, restrictedPath].join(delimiter);
 }
 
 async function runProcess(
@@ -227,14 +238,11 @@ describe("installed commit-msg gating", () => {
 describe("installed commit-msg CLI resolution", () => {
   it("prefers the repository-local CLI over a global executable", async () => {
     const fixture = await createRepository();
-    const globalBin = join(fixture.root, "global-bin");
     await installHook(fixture);
     await installFakeArc(join(fixture.root, "node_modules/.bin/arc"), 0, "local validator");
-    await installFakeArc(join(globalBin, "arc"), 1, "global validator");
+    const PATH = await installGlobalFakeArc(fixture, 1);
 
-    const result = await attemptCommit(fixture, "local validation wins", {
-      PATH: `${globalBin}${delimiter}${restrictedPath}`,
-    });
+    const result = await attemptCommit(fixture, "local validation wins", { PATH });
 
     expect(result.exitCode).toBe(0);
     expect(result.stdout + result.stderr).toContain("local validator");
@@ -243,13 +251,10 @@ describe("installed commit-msg CLI resolution", () => {
 
   it("falls back to a global CLI when the repository has no local executable", async () => {
     const fixture = await createRepository();
-    const globalBin = join(fixture.root, "global-bin");
     await installHook(fixture);
-    await installFakeArc(join(globalBin, "arc"), 0, "global validator");
+    const PATH = await installGlobalFakeArc(fixture, 0);
 
-    const result = await attemptCommit(fixture, "global validation fallback", {
-      PATH: `${globalBin}${delimiter}${restrictedPath}`,
-    });
+    const result = await attemptCommit(fixture, "global validation fallback", { PATH });
 
     expect(result.exitCode).toBe(0);
     expect(result.stdout + result.stderr).toContain("global validator");

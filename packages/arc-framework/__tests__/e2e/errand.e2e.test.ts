@@ -8,9 +8,9 @@
 import { withReviewReport } from "../fixtures/review-report-input.js";
 
 import { execFile } from "node:child_process";
-import { access, chmod, mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
+import { access, mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, sep } from "node:path";
 import { promisify } from "node:util";
 
 import { describe, it, expect, beforeAll, beforeEach, afterAll, afterEach } from "vitest";
@@ -24,6 +24,7 @@ import {
   runArcWithStdin,
 } from "./helpers.js";
 import { advanceBaseStep, movementPaths } from "../helpers/base-advance.js";
+import { resolveRealProgram, writeFakeProgram } from "../helpers/fake-program.js";
 import { initializedRepository } from "../helpers/initialized-repository.js";
 import {
   copyPreparedRepository,
@@ -304,7 +305,7 @@ async function createMergedGhFixture(cwd: string, slug: string, branch?: string,
   branchFile: string;
   ghDir: string;
   remoteDir: string;
-  env: Record<string, string>;
+  env: { PATH: string; ARC_TEST_MERGED_BRANCH_FILE: string };
 }> {
   const remoteDir = `${cwd}-${slug}-remote.git`;
   const ghDir = await mkdtemp(join(tmpdir(), "arc-gh-"));
@@ -321,8 +322,7 @@ async function createMergedGhFixture(cwd: string, slug: string, branch?: string,
   const exactArgs = "pr list --repo owner/repo --state merged --head $head --limit 2 --json baseRefName,headRefName,headRefOid";
   const lifecycleArgs = "pr list --repo owner/repo --state all --head $head --limit 100"
     + " --json number,state,baseRefName,headRefName,headRefOid,reviewDecision";
-  const script = [
-    "#!/bin/sh",
+  const body = [
     "set -eu",
     'head=""; previous=""',
     'for argument in "$@"; do',
@@ -343,11 +343,8 @@ async function createMergedGhFixture(cwd: string, slug: string, branch?: string,
     "esac",
     "",
   ].join("\n");
-  await writeFile(join(ghDir, "gh"), script, "utf-8");
-  await chmod(join(ghDir, "gh"), 0o755);
-  return { branchFile, ghDir, remoteDir, env: {
-    PATH: `${ghDir}:${process.env.PATH ?? ""}`, ARC_TEST_MERGED_BRANCH_FILE: branchFile,
-  } };
+  const PATH = await writeFakeProgram(ghDir, "gh", { runtime: "shell", basePath: process.env.PATH ?? "", body });
+  return { branchFile, ghDir, remoteDir, env: { PATH, ARC_TEST_MERGED_BRANCH_FILE: branchFile } };
 }
 
 /** Record the opened checkout's exact branch before subsequent steps can switch away from it. */
@@ -1363,9 +1360,8 @@ describe("arc errand close", () => {
       const triggerPath = join(gitDir, "switch-after-ref-fetch");
       const blockedPath = `${triggerPath}.blocked`;
       const switchedPath = `${triggerPath}.switched`;
-      const realGit = (await execFileAsync("sh", ["-c", "command -v git"])).stdout.trim();
-      const gitWrapper = [
-        "#!/bin/sh",
+      const realGit = resolveRealProgram("git", process.env.PATH ?? "").split(sep).join("/");
+      const body = [
         "set -eu",
         "if [ -f \"$ARC_TEST_GIT_SWITCH_TRIGGER\" ] && [ \"$#\" -eq 4 ] \\",
         "    && [ \"$1\" = fetch ] && [ \"$2\" = -- ] && [ \"$3\" = origin ]; then",
@@ -1384,14 +1380,13 @@ describe("arc errand close", () => {
         "exec \"$ARC_TEST_REAL_GIT\" \"$@\"",
         "",
       ].join("\n");
-      await writeFile(join(gitDir, "git"), gitWrapper, "utf-8");
-      await chmod(join(gitDir, "git"), 0o755);
       await setFullProtection(tmpDir);
       await git(tmpDir, ["add", "-A"]);
       await git(tmpDir, ["commit", "--no-verify", "-m", "enable full protection"]);
       await git(tmpDir, ["branch", "feat/displaced"]);
       const host = await createMergedGhFixture(tmpDir, slug);
       try {
+        const PATH = await writeFakeProgram(gitDir, "git", { runtime: "shell", basePath: host.env.PATH, body });
         // The store suffixes the Errand's branch, so the wrapper is armed with the branch the open reports.
         const opened = await runArcAnchoredSequence([["errand", "open", slug, "--json"]], tmpDir,
           { env: host.env, timeout: 60_000 });
@@ -1411,7 +1406,7 @@ describe("arc errand close", () => {
         ], tmpDir, {
           env: {
             ...host.env,
-            PATH: `${gitDir}:${host.env.PATH}`,
+            PATH,
             ARC_TEST_GIT_SWITCH_TRIGGER: triggerPath,
             ARC_TEST_GIT_SWITCH_BLOCKED: blockedPath,
             ARC_TEST_GIT_SWITCHED: switchedPath,
@@ -1446,9 +1441,8 @@ describe("arc errand close", () => {
       const triggerPath = join(gitDir, "switch-before-local-delete");
       const blockedPath = `${triggerPath}.blocked`;
       const switchedPath = `${triggerPath}.switched`;
-      const realGit = (await execFileAsync("sh", ["-c", "command -v git"])).stdout.trim();
-      const gitWrapper = [
-        "#!/bin/sh",
+      const realGit = resolveRealProgram("git", process.env.PATH ?? "").split(sep).join("/");
+      const body = [
         "set -eu",
         "if [ -f \"$ARC_TEST_GIT_SWITCH_TRIGGER\" ] && [ \"$#\" -eq 4 ] \\",
         "    && [ \"$1\" = update-ref ] && [ \"$2\" = -d ] \\",
@@ -1462,8 +1456,6 @@ describe("arc errand close", () => {
         "exec \"$ARC_TEST_REAL_GIT\" \"$@\"",
         "",
       ].join("\n");
-      await writeFile(join(gitDir, "git"), gitWrapper, "utf-8");
-      await chmod(join(gitDir, "git"), 0o755);
       await setFullProtection(tmpDir);
       await git(tmpDir, ["add", "-A"]);
       await git(tmpDir, ["commit", "--no-verify", "-m", "enable full protection"]);
@@ -1471,6 +1463,7 @@ describe("arc errand close", () => {
       await git(tmpDir, ["worktree", "add", linkedDir, linkedBranch]);
       const host = await createMergedGhFixture(tmpDir, slug);
       try {
+        const PATH = await writeFakeProgram(gitDir, "git", { runtime: "shell", basePath: host.env.PATH, body });
         // The store suffixes the Errand's branch, so the wrapper is armed with the branch the open reports.
         const opened = await runArcAnchoredSequence([["errand", "open", slug, "--json"]], tmpDir,
           { env: host.env, timeout: 60_000 });
@@ -1490,7 +1483,7 @@ describe("arc errand close", () => {
         ], tmpDir, {
           env: {
             ...host.env,
-            PATH: `${gitDir}:${host.env.PATH}`,
+            PATH,
             ARC_TEST_GIT_SWITCH_TRIGGER: triggerPath,
             ARC_TEST_GIT_SWITCH_BLOCKED: blockedPath,
             ARC_TEST_GIT_SWITCHED: switchedPath,
@@ -1655,15 +1648,16 @@ describe("arc errand close", () => {
   it("refuses an awaiting v3 tail before host access when origin is absent", async () => {
     const ghDir = await mkdtemp(join(tmpdir(), "arc-gh-unexpected-"));
     const marker = join(ghDir, "called");
-    await writeFile(join(ghDir, "gh"), "#!/bin/sh\nprintf called > \"$GH_CALLED\"\nexit 99\n", "utf-8");
-    await chmod(join(ghDir, "gh"), 0o755);
+    const PATH = await writeFakeProgram(ghDir, "gh", {
+      runtime: "shell", basePath: process.env.PATH ?? "", body: 'printf called > "$GH_CALLED"\nexit 99\n',
+    });
     await setFullProtection(tmpDir);
     await seedAwaitingV3Errand(tmpDir, "unconfigured-tail");
     try {
       const result = await runArc(
         ["errand", "close", "unconfigured-tail", "--json"],
         tmpDir,
-        { env: { PATH: `${ghDir}:${process.env.PATH ?? ""}`, GH_CALLED: marker } },
+        { env: { PATH, GH_CALLED: marker } },
       );
 
       expect(result.exitCode, result.stdout + result.stderr).toBe(1);
