@@ -4859,6 +4859,13 @@
   cases changed outcome between attempts. Most of these cases used to fail fast on the path limit, so they had no
   recent Windows result past that point. The same files at `main` `8517356bc8`: run 49916859357, for comparison.
 
+- _Also:_ `unit/git/process-executor.test.ts`'s "proves inherited conflicting values lose by OpenSSH first-value
+  precedence" timed out at its own 2 s limit on hosted Windows twice (2.8 s, then 2.6 s) in a dispatch of three files at
+  `00986c86a2` (run 50163786477, attempts 1 and 2). It passed in `main`'s nightly 49762407521 and on the
+  `desktop-windows` runner, and it runs the raw executor, outside the long-path change. Suspected: a cold first
+  Git-over-SSH start on a fresh runner, which the whole suite warms earlier. Its job logs and verdict are in the
+  evidence folder below, named `ssh-precedence-*` (Owner, 4:14 pm CT 2026-12-17).
+
 - _Approach:_ compare the two runs case by case with `npm run -s portability:verdict`, dispatch the three files
   separately to tell contention from defects, then fix each case or list it under its own cause in
   `portability-known-failures.json` once that list is on `main`.
