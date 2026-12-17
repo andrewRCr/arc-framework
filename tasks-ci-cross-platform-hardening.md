@@ -262,7 +262,7 @@ shard, and its check job reads them against the first list and posts the summary
           or each reason it was not. Beneath it, every cleanup red's entries appear as their lines in the list, and the
           red item points to them.
 
-### `[ ]` **3.5 Read a branch whole-suite run end to end** — validate exit criterion at segment scope
+### `[x]` **3.5 Read a branch whole-suite run end to end** — validate exit criterion at segment scope
 
 - _Goal:_ A whole-suite pair run at the branch head shows the record, the check job and the first list working
   together on hosted Windows and macOS.
