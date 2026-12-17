@@ -32,11 +32,10 @@
 - _Captured during:_ `project-manager.ARC`, forwarding the sweep's landing notice to parked units, 2026-12-11.
 
 ### `[ ]` **Let the project's configuration set standard review's obligation and retrigger, not only raise them (host-strictness audit)**
-- _Shapes:_ `code review's default: when a standard review is owed, how it is retriggered, and whether a recommended`
+- _Shapes:_ `code review's default: when a standard review is owed, how it is retriggered, and whether a recommended review is owed when no reader can run it`
 - _Created:_ `2026-12-14`
 - _Id:_ `7394c70a`
 
-  review is owed when no reader can run it
 - _Observation:_ audit of `main` at `2e79aaaa37` (2026-12-14), audit claim, unverified: standard review's obligation
   and retrigger mode come from ARC's risk routing (`review-gate/policy/routing.ts`, about 216–245), where a project's
   promotions can only raise them, so the project's configuration cannot lower an obligation ARC chose; and a
