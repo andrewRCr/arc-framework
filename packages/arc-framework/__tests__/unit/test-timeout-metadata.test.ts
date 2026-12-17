@@ -3,10 +3,11 @@
 import { expect, it } from "vitest";
 
 import { TEST_COST_VITEST_TIMEOUT_META } from "../../src/lib/test-cost/metrics.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 it("records the project default timeout", ({ task }) => {
   const metadata = task.meta as Readonly<Record<string, unknown>>;
-  expect(metadata[TEST_COST_VITEST_TIMEOUT_META]).toBe(5_000);
+  expect(metadata[TEST_COST_VITEST_TIMEOUT_META]).toBe(timeLimit("interim5s"));
 });
 
 it("records a positional timeout", ({ task }) => {

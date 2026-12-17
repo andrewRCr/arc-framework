@@ -8,6 +8,7 @@ import { fileURLToPath } from "node:url";
 import { ISOLATED_UNIT_MOCK_FILES } from "./__tests__/helpers/isolated-unit-mock-files.js";
 import { integrationRunRootPath, selectIntegrationTempRoot } from "./__tests__/helpers/integration-temp-root.js";
 import { resolveVitestMaxWorkers } from "./__tests__/helpers/vitest-worker-policy.js";
+import { timeLimit } from "./__tests__/helpers/time-limit.js";
 
 // Absolute package root from this config file — not process.cwd(). `root: "."`
 // resolves against the invoker's cwd, so `npx vitest --config …` from the monorepo
@@ -72,9 +73,12 @@ const integrationTest = {
   root: packageRoot,
   ...(integrationRunRoot === undefined ? {} : { env: { TMPDIR: integrationRunRoot } }),
   globalSetup: ["__tests__/integration/global-setup.ts"],
-  testTimeout: 30_000,
+  testTimeout: timeLimit("interim30s"),
+  hookTimeout: timeLimit("interim10s"),
   ...emptySuiteRuntimeOptions,
 };
+// the unit projects declare the case and hook limits Vitest would otherwise give them
+const unitTimeLimits = { testTimeout: timeLimit("interim5s"), hookTimeout: timeLimit("interim10s") };
 
 export default defineConfig({
   test: {
@@ -92,6 +96,7 @@ export default defineConfig({
           // Module-mocking files are quarantined to the `unit-mocks` tier, so the
           // main unit tier can drop per-file isolation for its module-import win.
           isolate: false,
+          ...unitTimeLimits,
           ...emptySuiteRuntimeOptions,
         },
       },
@@ -103,6 +108,7 @@ export default defineConfig({
           setupFiles: ["__tests__/helpers/unit-setup.ts"],
           include: [...ISOLATED_UNIT_MOCK_FILES],
           isolate: true,
+          ...unitTimeLimits,
           ...emptySuiteRuntimeOptions,
         },
       },
@@ -142,8 +148,8 @@ export default defineConfig({
           root: packageRoot,
           include: ["__tests__/e2e/**/*.test.ts"],
           globalSetup: ["__tests__/e2e/global-setup.ts"],
-          testTimeout: 30_000,
-          hookTimeout: 60_000,
+          testTimeout: timeLimit("interim30s"),
+          hookTimeout: timeLimit("interim60s"),
           ...emptySuiteRuntimeOptions,
         },
       },
