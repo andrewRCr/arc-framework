@@ -100,6 +100,25 @@ it.each(modes.map(mode => ({ mode })))("refuses status $mode when a probe consum
   expect(rerun.stdout).toContain("work-item-one");
 });
 
+it.each(["JSON", "text"])("keeps the project fetch warning on a store-moved refusal in %s", async format => {
+  const f = await fixture();
+  const missingRemote = join(f.root, ".git", "missing-state-remote");
+  await f.exec("git", ["remote", "set-url", "origin", missingRemote]);
+  binding.wrap = handle => ({ ...handle, close: async () => {
+    await moveReadStore(f.root, f.exec, "default");
+    return handle.close();
+  } });
+  const args = ["status", "--project", "--fetch", ...(format === "JSON" ? ["--json"] : [])];
+  const output = await readSessionCli(f.root, args).finally(() => { binding.wrap = undefined; });
+  expect(output.exitCode, output.stderr).toBe(1);
+  expect(output.stderr).toContain("Error [store-moved]");
+  if (format === "JSON") {
+    expect(JSON.parse(output.stdout)).toMatchObject({ status: "refused", warnings: [expect.stringContaining("missing-state-remote")] });
+  } else {
+    expect(output.stderr).toMatch(/^warning: .*missing-state-remote/mu);
+  }
+});
+
 it("prints the status snapshot before the end hook takes in a late edit", async () => {
   const f = await fixture();
   const record = await seed(f, f.reference("personal/document"), "Opening\nOriginal text\nClosing\nMore text\n");

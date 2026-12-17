@@ -1,7 +1,7 @@
 /** Read saved operational history with one narrowly named synchronization retry. */
 import type { StoreResult, StoreRefusal } from "../store/refusal.js";
 import { storeMovedRefusalFrom } from "../store/refusal-error.js";
-import { createStoreSyncPort, type StoreSyncPort } from "../store/operational-sync.js";
+import { createStoreSyncPort, PullResultSchema, type StoreSyncPort } from "../store/operational-sync.js";
 import { consumePull, writePullNotices } from "../store/pull-consumption.js";
 
 /** A refused history operation retains the provider's original condition and repair. */
@@ -31,7 +31,7 @@ export async function readStateHistory<T>(operation: () => Promise<StoreResult<T
 }
 // A failed read source leaves the state leg's history in place, so only the state remote stops the retry.
 async function requireHistoryPull(sync: StoreSyncPort, refs: readonly string[], refusal: StoreRefusal, writeNotice?: (line: string) => void): Promise<void> {
-  const pulled = await pullHistory(sync, refs, refusal);
+  const pulled = await pullHistory(sync, refs, refusal, writeNotice);
   const consumed = consumePull(pulled);
   writePullNotices(consumed.notices.filter(notice => notice !== consumed.designationNotice), writeNotice);
   if (consumed.kind === "stop") throw new Error(`${refusal.condition} ${refusal.remedy.text} ${consumed.reason}`);
@@ -39,11 +39,16 @@ async function requireHistoryPull(sync: StoreSyncPort, refs: readonly string[], 
     throw new Error(`${refusal.condition} ${refusal.remedy.text} ${consumed.designationNotice}`);
   }
 }
-async function pullHistory(sync: StoreSyncPort, refs: readonly string[], refusal: StoreRefusal) {
+async function pullHistory(sync: StoreSyncPort, refs: readonly string[], refusal: StoreRefusal, writeNotice?: (line: string) => void) {
   try { return await sync.pull(refs); }
   catch (error) {
     const moved = storeMovedRefusalFrom(error);
-    if (moved) throw new StateHistoryRefusal(moved);
+    if (moved) {
+      const applied = error instanceof Error && "appliedPull" in error
+        ? PullResultSchema.safeParse(error.appliedPull).data : undefined;
+      if (applied) writePullNotices(consumePull(applied).notices, writeNotice);
+      throw new StateHistoryRefusal(moved);
+    }
     throw new Error(`${refusal.condition} ${error instanceof Error ? error.message : String(error)} ${refusal.remedy.text}`, { cause: error });
   }
 }

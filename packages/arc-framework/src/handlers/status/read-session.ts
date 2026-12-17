@@ -46,10 +46,10 @@ export async function finishStoreRead<T>(context: { closeStore?: StoreHandle["cl
 
 /** render a status refusal even if a probe handled the store's error itself */
 export async function finishStatusRead<T>(context: { closeStore?: StoreHandle["close"] }, opts: StatusCliOptions,
-  read: () => Promise<T>): Promise<{ result: T } | null> {
+  read: () => Promise<T>, warnings: readonly string[] = []): Promise<{ result: T } | null> {
   const outcome = await finishStoreRead(context, read);
   if ("moved" in outcome) {
-    renderStatusViewRefusal(outcome.moved, opts);
+    renderStatusViewRefusal(outcome.moved, opts, warnings);
     return null;
   }
   return outcome;
