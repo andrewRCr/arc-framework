@@ -1,0 +1,106 @@
+findings:
+  - title: "Long-idle evidence accepts a replay that left the seeded notes file pending"
+    severity: major
+    locus: "packages/arc-framework/src/lib/store/projection/refresh.ts:87-90,117-127"
+    evidence: |
+      swap.ts:116-128,222-230 retains the old file as pending after a refused rename and reports it in unreplaced. The refresh discards that list. ownership-handoff.ts:25-44 checks only arriving references, so a change to an existing notes file can advance the index. The fixture changes that file in ref-projection-timing-windows.ts:69-74. In review-probes/projection.mjs an injected rename failure left the original entry pending with the new index version and applied=replayed. Both requireProjectionCatchUp and requireCurrentUnit passed.
+    rationale: |
+      The index records how far the refresh read even when a changed file could not be installed. Require the measured catch-up to leave no pending seeded files or include unreplaced paths in its diagnostics. Preserve the normal retry behavior.
+    fails: SC5
+
+  - title: "A projection end skipped after a successful replay is invisible to the measurement"
+    severity: major
+    locus: "packages/arc-framework/src/lib/store/projection/command-hooks.ts:50-67"
+    evidence: |
+      The hook copies diagnostics before the action. Replacing an existing file can leave copies for settlement (engine-binding.ts:73, end-work.ts:13-15). engine-end.ts:18-22,52-55 reports a held end lock without throwing. report.ts:10-20 writes the skip to stderr. In review-probes/projection.mjs the actual hooks emitted a clean replay event followed by "Projection end skipped: held". Neither catch-up nor status evidence failed.
+    rationale: |
+      The command can explicitly skip its second check after advancing the index. Check post-action diagnostics in the measured run, for example by rejecting the specific skip on stderr. Test a lock held only at settlement.
+    fails: SC5
+
+  - title: "Both session-start checks accept a failed base diff or history scan"
+    severity: major
+    locus: "packages/arc-framework/__tests__/helpers/store/cli-run-evidence.ts:64-85"
+    evidence: |
+      src/lib/git/base-overlap.ts:181-195,232-239 and base-integration-evidence.ts:37-49 convert Git failures into unavailable evidence. base-distance.ts:211-223,371-401 still returns diverged, exact and a reconcile register. src/commands/agenda/checkout.ts:58-62 renders that register as base-drift. review-probes/branch.mjs injected a failed second diff and, separately, a failed log. Both commands' guards accepted the unavailable results with the same six analyzer Git calls as the successful control.
+    rationale: |
+      A run can explicitly report that part of the seeded comparison failed while retaining the expected surface names and Git starts. Check overlap availability and the history scan in status and the corresponding base-drift text or structured facts in agenda. Allow the fixture's ordinary unclassified commit.
+    fails: SC5
+
+  - title: "Session-init status accepts a local base that could not be compared"
+    severity: major
+    locus: "packages/arc-framework/__tests__/helpers/store/cli-run-evidence.ts:73-85"
+    evidence: |
+      src/handlers/status.ts:455-518 compares the local base independently of HEAD. src/lib/git/base-branch-sync.ts:249-267,328-340 returns remote-unavailable with local-base-absent and exact remote evidence for an absent local ref. The advertised object can still be local, so HEAD versus origin/main stays diverged. review-probes/branch.mjs passed this result through all three session-init status output checks.
+    rationale: |
+      Exact remote evidence cannot establish that local main was compared. Require baseBranchSync to report the seeded clean state and cover an absent local ref with the advertised commit still available.
+    fails: SC5
+
+  - title: "Status accepts a rejected tracking update from a read-only remote"
+    severity: major
+    locus: "packages/arc-framework/__tests__/helpers/store/cli-run-evidence.ts:32-55"
+    evidence: |
+      src/lib/store/ref/fetch-check.ts:35-53 reports tracking-update-failed for a refused fast-forward. pull.ts:92-100,109-130 publishes only the push remote's merge event. A rejected row also sets observed.changed. src/lib/store/operational-sync-bindings.ts:29-50 and src/lib/session-init/store-user-pull.ts:16-23 retain notices on pulled. In review-probes/composed.mjs a clean origin and a refused secondary project/inbox update passed both pull checks and the status branch guard. The existing test at __tests__/e2e/store-cli-evidence.e2e.test.ts:185-207 covers incomplete.
+    rationale: |
+      The measurement accepts a pull whose own summary says Git could not update the ref. Reject notices in the aggregate user result as well as the origin event and test a rejected update on a reachable read source.
+    fails: SC5
+
+  - title: "Agenda loses a failed inbound-list probe before the measurement checks it"
+    severity: major
+    locus: "packages/arc-framework/__tests__/helpers/store/cli-run-evidence.ts:65-70"
+    evidence: |
+      src/commands/status/run.ts:164-183,769-784 probes the owning unit's inbound list. src/lib/session-init/inbound-back-pressure.ts:39-49 throws on a refused read. The resulting failed inboundBackPressure slot is absent from both src/commands/agenda/orientation.ts:29-32,66-78 and document.ts:10-13. review-probes/composed.mjs injected a refused inbound read. The core steps matched those for success and both agenda guards passed. A failed deliveryPosition control produced degraded-slot and failed.
+    rationale: |
+      The timed agenda can skip a seeded list read silently. Expose this failure through a degraded-slot or a measurement diagnostic and exercise an isolated refusal in agenda.
+    fails: SC5
+
+  - title: "A failed output check suppresses the count and row for an already measured regression"
+    severity: minor
+    locus: "packages/arc-framework/__tests__/e2e/store-cli-counts.e2e.test.ts:61-70,91-97"
+    evidence: |
+      measureCase runs every evidence assertion before returning the measured trace. Count comparisons occur only after both sizes return. In review-probes/count-failure.mjs a supplied personal inbox trace with zero decodes instead of one reported the count and row when the entry was present. With identical counts and an empty listing, cli-output-evidence.ts:154-157 threw first. Only the missing-entry error reached the caller.
+    rationale: |
+      A shortcut can drop work and its seeded output together. CI still fails, but SC4 requires the count and row in that failure. Compare each completed measurement before a throwing evidence assertion or aggregate both failures, retaining the cross-size comparison.
+    fails: SC4
+
+withstood:
+  - "The 20 rows cover all ten cases at both sizes with equal Git starts per pair. The comparator tests drift in both directions and session repeats independently. The A5 test disables the record cache while keeping parse counts fixed."
+  - "The revised guards catch a refused view inventory, an unavailable upstream or current-unit reconciliation, an outright incomplete pull, start diagnostics, an unresolved plan and layout reprojection. The long-idle guard rejects a rebuild even if it reaches the target version."
+  - "The timing matrices include all three platforms. Only macOS command overruns are report-only under A4. Fan-out remains blocking on all three. ADR-049:64 places Linux's 1,897 ms bound beside the 750 ms bar."
+
+coverage:
+  - packages/arc-framework/__tests__/e2e/store-cli-counts.e2e.test.ts: read in full
+  - packages/arc-framework/__tests__/e2e/store-cli-evidence.e2e.test.ts: read in full
+  - packages/arc-framework/__tests__/e2e/store-cli-measurement.e2e.test.ts: read in full
+  - packages/arc-framework/__tests__/helpers/store/cli-invocations.ts: read in full
+  - packages/arc-framework/__tests__/helpers/store/cli-output-evidence.ts: read in full
+  - packages/arc-framework/__tests__/helpers/store/cli-run-evidence.ts: read in full
+  - packages/arc-framework/__tests__/helpers/store/measure-cli-preload.mjs: read in full
+  - packages/arc-framework/__tests__/helpers/store/measure-cli.ts: read in full
+  - packages/arc-framework/__tests__/helpers/store/timing-evidence-fixture.ts: read in full
+  - packages/arc-framework/__tests__/integration/store-ref-pull-diagnostics.test.ts: read in full
+  - packages/arc-framework/__tests__/integration/store-ref-read-events.test.ts: read in full
+  - packages/arc-framework/__tests__/integration/store-ref-session-counts.test.ts: read in full
+  - packages/arc-framework/__tests__/integration/store/projection/start-diagnostics.test.ts: read in full
+  - packages/arc-framework/__tests__/integration/store/projection/status.test.ts: read in full
+  - packages/arc-framework/__tests__/unit/lib/store/diagnostics.test.ts: read in full
+  - packages/arc-framework/__tests__/unit/lib/store/projection/latency-bounds.test.ts: read in full
+  - packages/arc-framework/src/lib/store/diagnostics.ts: read in full
+  - packages/arc-framework/src/lib/store/projection/command-hooks.ts: read in full
+  - packages/arc-framework/src/lib/store/projection/engine-start.ts: read in full
+  - packages/arc-framework/src/lib/store/projection/engine.ts: read in full
+  - packages/arc-framework/src/lib/store/projection/latency-bounds.ts: read in full
+  - packages/arc-framework/src/lib/store/projection/refresh.ts: read in full
+  - packages/arc-framework/src/lib/store/ref/pull.ts: read in full
+
+summary: |
+  Reviewed 8517356bc8..907047c3c7. Package paths are relative to packages/arc-framework/. The governing completion rule is in review-inputs/spec-store-cross-call-sharing.md:296-301,333-338,365-367.
+
+  __tests__/helpers/store/cli-invocations.ts:24-49 supplies output checks to __tests__/e2e/store-cli-counts.e2e.test.ts:61-67 and __tests__/integration/store-ref-projection-timing.test.ts:106-114. Timed commands omit the count channels. Only the count suite runs long idle. __tests__/helpers/store/ref-projection-timing.ts:57-67 and timing-evidence-fixture.ts:16-45 supply sizes, expected refs and window endpoints.
+
+  src/lib/store/ref/backend.ts:102-109 supplies the session and memo. batch-read.ts:97,169-170 attaches them outside replay. codec.ts:87-101, metadata.ts:30-48, content-read.ts:34-56 and history-snapshots.ts:60-69 feed src/lib/store/projection/latency-bounds.ts:275-351. src/lib/store/ref/sync-pull-lifecycle.ts:55-69 supplies lifecycle holds to pull.ts:109-130. src/commands/agenda/index.ts:38-45 compiles the status result before the command closes its store read.
+
+  vitest.config.ts:141-144 and .github/workflows/ci.yml:717-778 select Linux e2e. The timing jobs at ci.yml:1085-1099,1193-1200 and full-portability.yml:85-95,135-142 use the thresholds through __tests__/integration/store-ref-projection-timing.test.ts:381-384,462-471. src/lib/store/ref/ref-transaction.ts:14-18 and operation-scope.ts:24-31 share the update process per repository. .github/actions/full-portability-shard/action.yml:52-63 includes non-timing integration tests.
+
+  I ran four isolated Node probes under review-probes/ using source functions with injected I/O and fixture data. These establish the evidence guards' behavior. Full CLI process totals remain unverified. The clone lacked installed dependencies and a built CLI, so I did not run Vitest or project gates. I could not observe hosted medians, independently verify the measurements behind the 2,000-unit bounds, or observe repeated Linux counts, SC10's parent comparison or SC12's Windows run.
+
+verdict: "Andrew, chunk 1 falls short of SC5 on incomplete measured work and SC4 on reporting simultaneous count and output failures."
