@@ -387,3 +387,18 @@
 - _Captured during:_ the `entry-field-grammar` Errand's third review (findings `grammar-local-3-F1`, `-F8`, `-F9`
   and `-F12`, and the rule withdrawn from `grammar-local-2-F11`), deferred by the Owner on 2026-12-17.
 
+### `[ ]` **Make the unit-rename planner rewrite the target fields the store reads**
+- _Created:_ `2026-12-17`
+- _Id:_ `ebe8e156`
+- _Routed from:_ personal (andrew) § Errand
+
+- _Observation:_ when a unit is renamed, reference reconciliation rewrites a capture's `WU_Target` by matching
+  column-0 lines one at a time (`user-reference-reconcile.ts`, `rewriteTargetLine` and its two callers). The store now
+  reads targets through the entry grammar, so the planner misses a target whose value sits alone on the next line,
+  rewrites a backticked target whose item goes on into prose (which the store reads as no target), and in its
+  tracked-file branch rewrites a target line inside a fenced example. No stored capture holds these shapes today.
+- _Approach:_ rewrite each entry's `WU_Target` fields found through `entryFieldSpans` and `fieldSpanValue`, in both
+  branches, keeping each branch's spelling rules.
+- _Captured during:_ the `entry-field-grammar` Errand's fix check (finding `grammar-local-2-F10`, deferred by the
+  Owner on 2026-12-16).
+
