@@ -13,7 +13,7 @@ import { UserReferenceReconcileSessionResultSchema } from "./user-reference-reco
 import { applyScratchReconcile, planScratchReconcile, type ScratchReconcileInput, type ScratchReconcilePlan } from "./user-reference-scratch.js";
 import { targetNamedByLine } from "./store/kinds/entry-fields.js";
 import { parseEntryList } from "./store/kinds/entry-list.js";
-import { maskOpaque } from "./store/concurrency/entries.js";
+import { entryFieldSpans, lineIndexAt, textLines } from "./store/concurrency/entries.js";
 
 import type { Store } from "./store/contract.js";
 import type { StoreRecord } from "./store/read.js";
@@ -260,7 +260,10 @@ function rewriteParsedInbox(content: string, rewrite: (line: string, visible: st
     const original = part.bytes + (part.kind === "entry" ? part.separator : "");
     lineIndex += original.split("\n").length - 1;
     if (part.kind !== "entry" || part.section !== "Work Unit") return original;
-    const visible = maskOpaque(part.bytes).split("\n");
+    // only the target fields of the descriptor list are read, so only they are renamed
+    const lines = textLines(part.bytes);
+    const targets = new Set(entryFieldSpans(part.bytes).filter((span) => span.field === "WU_Target").map((span) => lineIndexAt(lines, span.start)));
+    const visible = part.bytes.split("\n").map((line, index) => targets.has(index) ? line : "");
     return part.bytes.split("\n").map((line, index) => rewrite(line, visible[index] ?? "", start + index)).join("\n") + part.separator;
   }).join("");
 }

@@ -61,7 +61,6 @@ describe("managed ID stamping", () => {
     [heading,'## Errand\n\n### **Entry**\n\n- _Created:_ `2026-10-01`\n\n<!-- example\n- _Description:_ example field\n-->\n\nactual body\n'],
     [field,'## Memories\n\n<!-- example\n_Remove when:_ example\n-->\n\n**Memory:**\n_Remove when:_ real\n\nbody\n'],
     [heading,'## Errand\n\n### **Entry**\n- _Description:_ real <!-- example\n- _Description:_ hidden\n-->\n\nbody\n'],
-    [field,'## Memories\n\n**Memory:**\n_Remove when:_ real <!-- example\n_Remove when:_ hidden\n-->\n\nbody\n']
   ] as const)("stamps a usable identity outside comment examples for %j", (config,input) => {
     for (const newline of ["\n","\r\n"]) {
       const content = input.replaceAll("\n",newline);
@@ -121,6 +120,13 @@ it("adds an ID without normalizing mixed line endings or descriptor continuation
   expect(stamped.replace('- _Id:_ `80000000`\r\n', '')).toBe(text);
 });
 
+it("leaves a memory whose header holds a comment unstamped, since it is malformed", () => {
+  for (const newline of ["\n","\r\n"]) {
+    const content = "## Memories\n\n**Memory:**\n_Remove when:_ real <!-- example\n_Remove when:_ hidden\n-->\n\nbody\n".replaceAll("\n",newline);
+    expect(stampEntryIds(content,field,()=>0.5)).toBe(content);
+  }
+});
+
 describe("an identity cited in prose", () => {
   const cite = "- _Why:_ follows the entry _Id:_ `aaaaaaaa` named in this sentence";
 
@@ -130,7 +136,13 @@ describe("an identity cited in prose", () => {
     expect(listed("## Memories\n\n**Memory:**\n_Remove when:_ real\nIt follows _Id:_ `aaaaaaaa` in prose.\n_Id:_ `12345678`\n", field)).toEqual(["12345678"]);
   });
 
-  it.each([cite, "See the entry whose\n_Id:_ `aaaaaaaa` is cited here.", "- _Observation:_ The older entry with\n  _Id:_ `aaaaaaaa`\n  describes the error."])("is left in place when a duplicate's own identity is replaced: %j", (citation) => {
+  it.each(["See the entry whose\n_Id:_ `aaaaaaaa` is cited here.", "- _Observation:_ The older entry with\n  _Id:_ `aaaaaaaa`\n  describes the error."])("makes a duplicate malformed when a line of its prose starts with the field, so its identity stays as written: %j", (citation) => {
+    const reference = keyedReference(OwnerIdentitySchema.parse({ type: "person", name: "owner" }), "personal/document", "list.md");
+    const content = `## Errand\n\n### **First**\n- _Id:_ \`12345678\`\n\n### **Copy**\n${citation}\n- _Id:_ \`12345678\`\n`;
+    expect(restoreWriteBackIds({ reference, base: "", content, grammar: heading }).content).toBe(content);
+  });
+
+  it.each([cite])("is left in place when a duplicate's own identity is replaced: %j", (citation) => {
     const reference = keyedReference(OwnerIdentitySchema.parse({ type: "person", name: "owner" }), "personal/document", "list.md");
     const content = `## Errand\n\n### **First**\n- _Id:_ \`12345678\`\n\n### **Copy**\n${citation}\n- _Id:_ \`12345678\`\n`;
     const restored = restoreWriteBackIds({ reference, base: "", content, grammar: heading }).content;

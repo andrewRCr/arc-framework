@@ -41,7 +41,7 @@ it.each(["inbound-held", "source-conflict", "cut-in-flight"] as const)("repeats 
   let repair: () => Promise<unknown>;
   if (reason === "inbound-held") {
     const held = await h.seed(recordReferences["work-item/inbound"](h.primary.reference.owner),
-      "# Inbound\n\n## Inbound\n\n### Captured work\n\n_Id:_ `1234abcd`\n\nFold this work.\n");
+      "# Inbound\n\n## Inbound\n\n### Captured work\n\n- _Id:_ `1234abcd`\n\nFold this work.\n");
     repair = () => h.handEdit(held, "# Inbound\n\n## Inbound\n");
   } else if (reason === "source-conflict") {
     const reference = recordReferences["work-item/conflict-record"](h.primary.reference.owner, "11111111");

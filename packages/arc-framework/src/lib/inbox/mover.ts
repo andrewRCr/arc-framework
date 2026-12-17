@@ -18,6 +18,8 @@ export interface EntryMoveInput {
   entry: Pick<InboxRow, "id" | "raw" | "section">;
   section: string;
   preserveCreated?: boolean;
+  /** the caller writes the destination's content itself, so the move's own append is not checked */
+  composesDestination?: boolean;
 }
 /** Companion writes join the caller's primary operation in one atomic batch. */
 export interface PreparedEntryMove { writes: Mutation[]; entryId: string; destination: RoutingCoordinate; carried?: "replaced" | "cited" }
@@ -44,11 +46,11 @@ export async function prepareEntryMove(input: EntryMoveInput, context: InboxCont
   const sourceContent = source === null ? null : withoutEntry(source.saved?.content ?? "", source.kind, entry.id);
   const same = source !== null && sameReference(source.reference, destination.reference);
   const destinationContent = appendEntry(same ? sourceContent ?? "" : destination.saved?.content ?? "", input.section, raw);
-  if (destinationContent === undefined) {
+  if (destinationContent === undefined && input.composesDestination !== true) {
     const hidden = hiddenAppend(entry.id, destination.selector);
     return failure("record-malformed", hidden.condition, hidden.remedy);
   }
-  const writes: Mutation[] = [{ action: "put", reference: destination.reference, content: destinationContent, expected: destination.saved?.version ?? null }];
+  const writes: Mutation[] = [{ action: "put", reference: destination.reference, content: destinationContent ?? destination.saved?.content ?? "", expected: destination.saved?.version ?? null }];
   if (source !== null && !same && source.saved !== null) writes.push({ action: "put", reference: source.reference, content: sourceContent ?? "", expected: source.saved.version });
   const guarded = bindPrimaryAuthority(writes, [source, destination]);
   if (guarded.status === "refused") return guarded;

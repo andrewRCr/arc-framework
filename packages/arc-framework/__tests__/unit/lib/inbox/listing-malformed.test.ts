@@ -9,6 +9,8 @@ import { MALFORMED_ENTRY_REMEDY } from "../../../../src/lib/store/kinds/entry-li
 const broken = (id: string, extra = ""): string => `### **Broken**\n- _Created:_ \`2026-01-01\`\n- _Id:_ \`${id}\`\n- _Hold:_ \`maybe\`${extra}\n\nProse`;
 const target = (slug: string): string => `\n- _WU_Target:_ \`${slug}\``;
 const unbulleted = (slug: string): string => `\n\n_WU_Target:_ \`${slug}\``;
+// a capture's target sits in its descriptor list, above the prose
+const targeted = (text: string, slug: string): string => text.replace("\n\nProse", `${target(slug)}\n\nProse`);
 const plain = `### Plain title\n- _Created:_ \`2026-01-01\`\n- _Id:_ \`22222222\`${target("beta")}\n\nProse`;
 
 describe("a personal inbox holding one malformed entry", () => {
@@ -42,14 +44,14 @@ describe("a personal inbox holding one malformed entry", () => {
     { name: "mentions the gate's unit in underscore emphasis", malformed: broken("22222222", `${target("beta")}\n\nAfter _alpha_ lands.`) },
   ])("refuses every unit's capture gate while an entry is set aside, when it $name", async ({ malformed }) => {
     const h = createInboxHarness();
-    await h.inbox("personal", `${entry("11111111", "First")}${target("gamma")}\n\n${malformed}`);
+    await h.inbox("personal", `${targeted(entry("11111111", "First"), "gamma")}\n\n${malformed}`);
     expect(await listInbox({ list: "personal", target: "alpha" }, h.context)).toMatchObject({ state: "refused", code: "record-malformed",
       reason: expect.stringContaining("Entry 22222222"), remedy: { text: MALFORMED_ENTRY_REMEDY } });
   });
 
   it("names each set-aside entry in a refused capture gate", async () => {
     const h = createInboxHarness();
-    await h.inbox("personal", `${entry("11111111", "First")}${target("gamma")}\n\n${broken("22222222", target("beta"))}\n\n${broken("33333333", target("beta"))}`);
+    await h.inbox("personal", `${targeted(entry("11111111", "First"), "gamma")}\n\n${broken("22222222", target("beta"))}\n\n${broken("33333333", target("beta"))}`);
     const listed = await listInbox({ list: "personal", target: "alpha" }, h.context);
     expect(listed).toMatchObject({ state: "refused", reason: expect.stringContaining("Entry 22222222 (Work Unit): Invalid Hold entry value: maybe") });
     expect(listed).toMatchObject({ reason: expect.stringContaining("Entry 33333333 (Work Unit): Invalid Hold entry value: maybe") });
@@ -63,12 +65,12 @@ describe("a personal inbox holding one malformed entry", () => {
         : list(query));
     };
     const withSetAside = createInboxHarness();
-    await withSetAside.inbox("personal", `${entry("11111111", "First")}${target("alpha")}\n\n${broken("22222222", target("beta"))}`);
+    await withSetAside.inbox("personal", `${targeted(entry("11111111", "First"), "alpha")}\n\n${broken("22222222", target("beta"))}`);
     unreadableReceipts(withSetAside);
     expect(await listInbox({ list: "personal", target: "alpha" }, withSetAside.context)).toMatchObject({ state: "refused", code: "record-malformed",
       reason: expect.stringContaining("Entry 22222222"), remedy: { text: MALFORMED_ENTRY_REMEDY } });
     const repaired = createInboxHarness();
-    await repaired.inbox("personal", `${entry("11111111", "First")}${target("alpha")}`);
+    await repaired.inbox("personal", `${targeted(entry("11111111", "First"), "alpha")}`);
     unreadableReceipts(repaired);
     expect(await listInbox({ list: "personal", target: "alpha" }, repaired.context)).toMatchObject({ state: "refused", code: "observation-incomplete" });
   });

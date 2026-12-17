@@ -1,6 +1,6 @@
 /** Stable managed entry IDs drawn only from a caller-provided random source. */
 import {
-  entryFieldSpans, fieldSpanValue, htmlComments, maskOpaque, rejoinEntryList, splitEntryList, triggerEnd, type EntryFieldSpan,
+  editLines, entryStructure, fieldInsertion, identityLine, lineIndexAt, rejoinEntryList, splitEntryList, textLines,
   type EntryListConfig, type ListEntry,
 } from "./entries.js";
 
@@ -16,79 +16,32 @@ export function stampEntryIds(content: string, config: EntryListConfig, random: 
   const parts = split.parts.map((part) => {
     if (part.kind !== "entry" || part.id !== undefined) return part;
     const id = drawId(used,random);
+    const bytes = insertEntryId(part,config,id);
+    if (bytes === part.bytes) return part;
     used.add(id);
-    return {...part,id,bytes:insertEntryId(part,config,id)};
+    return {...part,id,bytes};
   });
   return rejoinEntryList({parts});
 }
 
-
-/** insert one entry's managed ID line in its kind's line form after its last managed field holding a value, outside any
- * comment
+/** insert one entry's managed ID line: in a heading entry's descriptor list after its last managed field, else at the
+ * list's end, else as a new list under the heading; in a memory, after its removal trigger
  * @param entry - the entry, which carries no ID
- * @param config - entry grammar and managed fields
+ * @param config - entry grammar
  * @param id - the ID to insert
- * @returns the entry's bytes with the ID line inserted
+ * @returns the entry's bytes with the ID line inserted, or unchanged when the entry is malformed and takes no write
  */
 export function insertEntryId(entry: ListEntry, config: EntryListConfig, id: string): string {
-  const offset = idOffset(entry.bytes, config);
-  const before = entry.bytes.slice(0, offset);
-  const newline = before.endsWith("\r\n") || (!before.endsWith("\n") && entry.bytes.includes("\r\n")) ? "\r\n" : "\n";
-  const idLine = `${config.shape === "heading" ? "- " : ""}_Id:_ \`${id}\``;
-  return insertOutsideComment(entry.bytes, offset, [idLine], newline);
+  const structure = entryStructure(entry.bytes, config.shape);
+  if (structure.problem !== undefined) return entry.bytes;
+  const line = identityLine(id, config.shape);
+  const lines = textLines(entry.bytes);
+  if (config.shape === "field-header") return editLines(entry.bytes, new Map(), { before: lineIndexAt(lines, structure.bodyStart), lines: [line] });
+  const { before, opens } = fieldInsertion(structure, entry.bytes, { identity: true });
+  const next = lines[before]?.text;
+  // a paragraph straight after a new list would read as the identity's continuation
+  return editLines(entry.bytes, new Map(), { before, lines: opens && next !== undefined && next.trim() !== "" ? [line, ""] : [line] });
 }
-
-// the ID follows the kind's last managed field, else the heading or the removal trigger
-function idOffset(bytes: string, config: EntryListConfig): number {
-  const last = entryFieldSpans(bytes, config.shape).filter((span) => placesId(span, bytes, config)).at(-1);
-  if (last !== undefined) return last.end;
-  const lines = [...maskOpaque(bytes).matchAll(/[^\n]*(?:\n|$)/gu)].filter((line) => line[0].length > 0);
-  const texts = lines.map((line) => line[0]);
-  const line = lines[config.shape === "field-header" ? removalTriggerEnd(texts) : headingEnd(texts)];
-  if (line === undefined) throw new Error("Entry has no header");
-  return line.index + line[0].length;
-}
-
-// in a list that declares managed fields, only a managed field holding a value places the ID
-function placesId(span: EntryFieldSpan, bytes: string, config: EntryListConfig): boolean {
-  if (config.managedFields === undefined) return true;
-  if (fieldSpanValue(span) === undefined) return false;
-  if (config.managedFields.includes(span.field)) return true;
-  // a disposition that opens the body leads the managed group
-  const heading = bytes.indexOf("\n");
-  return config.shape === "heading" && span.field === "Disposition" && heading >= 0 && maskOpaque(bytes).slice(heading, span.start).trim() === "";
-}
-
-function removalTriggerEnd(lines: readonly string[]): number {
-  const trigger = lines.findIndex((line) => /^[_*]Remove when:/u.test(line.trim()));
-  if (trigger < 0) throw new Error("Field-header entry has no removal trigger");
-  return triggerEnd(lines, trigger);
-}
-
-function headingEnd(lines: readonly string[]): number {
-  let position = 0;
-  // an indented line after the ID would continue its value
-  while (/^[ \t]+\S/u.test(lines[position + 1] ?? "")) position++;
-  return position;
-}
-
-/** insert whole lines into an entry at a line boundary, moving the insertion before any comment it would fall inside
- * @param bytes - one entry's text
- * @param offset - where the lines go, at the start of a line or the text's end
- * @param lines - the lines to insert
- * @param newline - the entry's line ending
- * @returns the entry with the lines inserted
- */
-export function insertOutsideComment(bytes: string, offset: number, lines: readonly string[], newline: string): string {
-  // a comment left open runs to the text's end, so an insertion there would fall inside it
-  const comment = htmlComments(bytes).find((candidate) => candidate.start < offset && (offset < candidate.end || !candidate.closed));
-  if (comment !== undefined) offset = comment.start;
-  const prefix = offset > 0 && bytes[offset-1] !== "\n" ? newline : "";
-  const suffix = offset < bytes.length ? newline : "";
-  const inserted = prefix+lines.join(newline)+suffix;
-  return bytes.slice(0,offset)+inserted+bytes.slice(offset);
-}
-
 
 /** Draw a unique list-local identity using the same primitive as first-persist stamping.
  * @param used - Identities already held in this list.

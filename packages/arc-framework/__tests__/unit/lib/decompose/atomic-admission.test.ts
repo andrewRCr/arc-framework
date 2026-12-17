@@ -177,7 +177,7 @@ it("refuses an inbound list created at additive admission and completes after it
   let competing: unknown;
   h.ctx.executor.store = withCompetingBatch(h.store, async () => {
     await h.seed(recordReferences["work-item/inbound"](h.primary.reference.owner),
-      "# Inbound\n\n## Inbound\n\n### Held concern\n\n_Id:_ `1234abcd`\n\nKeep this concern.\n");
+      "# Inbound\n\n## Inbound\n\n### Held concern\n\n- _Id:_ `1234abcd`\n\nKeep this concern.\n");
     competing = lifecycleSuccess(await h.store.version());
   });
   const input = { cutMap: h.map, cutMapPath: "cut.json" };

@@ -19,13 +19,13 @@ async function setListed(context: InboxContext, ...ids: string[]) {
   return setErrandQueue({ ...request(...ids), expectedVersion: await listedVersion(context) }, context);
 }
 describe("identity Errand queue", () => {
-  it.each(["\n", "\r\n"])("retains heading-spanning comments when reranking a queue member with %j endings", async (newline) => {
+  it.each(["\n", "\r\n"])("retains a heading comment when reranking a queue member with %j endings", async (newline) => {
     const h = createInboxHarness();
     await h.inbox("personal", [entry("11111111", "One"), entry("22222222", "Two"), entry("33333333", "Three")].join("\n\n"));
     expect(await setListed(h.context, "11111111", "22222222", "33333333")).toMatchObject({ state: "set" });
     const ref = recordReferences["personal/errand-queue"](OwnerIdentitySchema.parse({ type: "person", name: "test-user" }));
     const prior = success(await h.context.store.read({ reference: ref }));
-    const comment = "<!--\n- _Id:_ `deadbeef`\nKeep this heading note.\n-->";
+    const comment = "<!-- - _Id:_ `deadbeef` Keep this heading note. -->";
     success(await h.context.store.write({ action: "put", reference: ref, expected: prior.version,
       content: prior.content.replace("### **Two**", `### **Two** ${comment}`).replaceAll("\n", newline),
       provenance: { verb: "edit", lifecycleAction: "edit" } }));

@@ -1,5 +1,5 @@
 /** Production entry-list parsing, preserving unknown descriptors and surrounding bytes. */
-import { entryFieldSpans, fieldHeaderSpans, maskComments, maskOpaque, rejoinEntryList, splitEntryList, type ListEntry, type SplitEntryList } from "../concurrency/entries.js";
+import { entryStructure, fieldHeaderSpans, maskComments, rejoinEntryList, splitEntryList, type ListEntry, type SplitEntryList } from "../concurrency/entries.js";
 import { ENTRY_CONFIGS, type EntryKind } from "./entry-configs.js";
 import { entryVersion, fieldValue, invalidEntryFieldValue, matchInboxEntryTitle, readRemovalTrigger, validEntryFieldValue } from "./entry-fields.js";
 
@@ -79,7 +79,7 @@ function repeatedIdentity(parts: SplitEntryList["parts"]): string | undefined {
 }
 
 function malformedEntry(part: ListEntry, kind: EntryKind, reason: string): MalformedListEntry {
-  const visible = maskOpaque(part.bytes);
+  const visible = maskComments(part.bytes);
   const heading = visible.split("\n")[0] ?? "";
   const title = entryTitle(visible, kind) ?? heading.replace(/^###\s*/u, "").trim();
   return { section: part.section, ...(part.id === undefined ? {} : { id: part.id }), title, reason, bytes: part.bytes };
@@ -92,12 +92,14 @@ function entryTitle(visible: string, kind: EntryKind): string | null {
 
 function parseEntry(part: ListEntry, kind: EntryKind): ParsedListEntry | string {
   const config = ENTRY_CONFIGS[kind];
-  const visible = maskOpaque(part.bytes);
-  const spans = entryFieldSpans(part.bytes, config.shape);
+  const visible = maskComments(part.bytes);
+  const structure = entryStructure(part.bytes, config.shape);
+  const spans = structure.spans;
   const heading = visible.split("\n")[0] ?? "";
   const title = entryTitle(visible, kind);
   // Project captures historically admit any H3 heading; personal captures retain their bold-title contract.
   if (title === null && kind === "personal/inbox") return `${part.section} entry missing bold title: ${heading} — a personal entry's heading is ### \`[ ]\` **<title>**.`;
+  if (structure.problem !== undefined) return structure.problem;
   const fields: Record<string, string> = {};
   for (const field of ["Id", ...config.managedFields]) {
     const value = field === "Remove when" ? readRemovalTrigger(visible) : fieldValue(spans, field);

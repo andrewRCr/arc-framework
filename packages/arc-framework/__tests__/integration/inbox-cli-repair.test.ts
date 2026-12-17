@@ -19,13 +19,13 @@ async function routedInboundNotes(newline: string) {
   const routed = (await cliRows(f, workUnit.reference.owner.name))[0]; if (!routed) throw new Error("No routed inbound");
   const fields = routed.raw.split(/\r?\n/u).filter(line => line.startsWith("- "));
   expect(fields.at(-1)).toMatch(/^- _Routed from:_ project /u);
-  const first = ["<!--", "First inbound note.", "-->"].join(newline);
+  const first = "<!-- First inbound note. -->";
   const second = ["<!--", "Second inbound note.", "-->"].join(newline);
   const footer = "<!-- Inbound document footer. -->";
   const inbound = await resolveEntryList(workUnit.reference.owner.name, f.h.context);
   if (inbound.status !== "ok" || !inbound.result.saved) throw new Error("No inbound record");
-  await editRecord(f, inbound.result.saved, ["## Inbound", "", `### **Concern** ${first}`, second,
-    ...fields, "", footer, ""].join(newline));
+  await editRecord(f, inbound.result.saved, ["## Inbound", "", `### **Concern** ${first}`,
+    ...fields, "", second, "Actual prose", "", footer, ""].join(newline));
   const row = (await cliRows(f, workUnit.reference.owner.name))[0]; if (!row) throw new Error("No annotated entry");
   expect(row.raw).toContain(first); expect(row.raw).toContain(second); expect(row.raw).not.toContain(footer);
   return { f, workUnit, row, first, second, footer };
@@ -35,7 +35,7 @@ it("keeps the capture gate clear for commented targets and names a visible held 
   const f = await repairCliFixture(), personal = await resolveEntryList("personal", f.h.context);
   if (personal.status !== "ok" || !personal.result.saved) throw new Error("No personal inbox");
   const comment = '<!--\n- WU_Target: example\n-->\n<!-- - _WU_Target:_ `example` -->';
-  const content = `## Work Unit\n\n${entry()}\n- _Hold:_ \`true\`\n- WU_Target: elsewhere\n${comment}\nActual prose\n`;
+  const content = `## Work Unit\n\n${entry().replace("\n\nProse", "\n- _Hold:_ `true`\n- _WU_Target:_ `elsewhere`")}\n${comment}\nActual prose\n`;
   await editRecord(f, personal.result.saved, content);
   const saved = success(await f.h.context.store.read({ reference: personal.result.reference }));
   const list = (target: string) => repairCli(f, ["inbox", "personal", "--target", target, "--json"]);
@@ -49,7 +49,7 @@ it("routes the visible entry identity and fields while retaining commented examp
   const f = await repairCliFixture(), source = await resolveEntryList("project", f.h.context);
   if (source.status !== "ok" || !source.result.saved) throw new Error("No source");
   const comment = '<!--\n- _Id:_ `deadbeef`\n- _Shapes:_ `Example decision`\n- _Routed from:_ example\n-->';
-  await editRecord(f, source.result.saved, `## Inbox\n\n${entry()}\n- _Shapes:_ \`Actual decision\`\n${comment}\nActual prose\n`);
+  await editRecord(f, source.result.saved, `## Inbox\n\n${entry().replace("\n\nProse", "\n- _Shapes:_ `Actual decision`")}\n${comment}\nActual prose\n`);
   const row = (await cliRows(f, "project"))[0]; if (!row) throw new Error("No capture");
   expect(await repairCli(f, ["route", row.id, "--from", "project", "--expected-version", row.version,
     "--to", "personal", "--section", "Errand"])).toMatchObject({ exitCode: 0, result: { state: "routed", entryId: row.id } });
@@ -63,7 +63,7 @@ it("routes the visible entry identity and fields while retaining commented examp
 it.each(["\n", "\r\n"])("keeps receipt and destination IDs equal through heading comments with %j endings", async (newline) => {
   const f = await repairCliFixture(), source = await resolveEntryList("project", f.h.context);
   if (source.status !== "ok" || !source.result.saved) throw new Error("No source");
-  const comment = ["<!--", "", "Keep the heading note.", "-->"].join(newline);
+  const comment = "<!-- Keep the heading note. -->";
   const capture = (id: string) => [`### **Concern** ${comment}`, `- _Id:_ \`${id}\``, "", "Actual prose"].join(newline);
   await editRecord(f, source.result.saved, `## Inbox${newline}${newline}${capture("12345678")}${newline}`);
   const row = (await cliRows(f, "project"))[0]; if (!row) throw new Error("No capture");
@@ -89,7 +89,7 @@ it.each(["\n", "\r\n"])("keeps receipt and destination IDs equal through heading
 it.each([
   { heading: "Concern", title: "Concern" },
   { heading: "Plain **bold** concern", title: "Plain **bold** concern" },
-  { heading: "Concern <!--\nHeading note.\n-->", title: "Concern" },
+  { heading: "Concern <!-- Heading note. -->", title: "Concern" },
 ])("routes an admitted $heading through an Errand and returns its full title on abandon", async ({ heading, title }) => {
   const f = await repairCliFixture(), workUnit = await f.h.workUnit("plain-heading");
   const reference = recordReferences["work-item/inbound"](workUnit.reference.owner);
@@ -103,7 +103,7 @@ it.each([
   if (heading.includes("<!--")) {
     const description = await resolveEntryList("plain-return", f.h.context);
     if (description.status !== "ok" || !description.result.saved) throw new Error("No description");
-    await editRecord(f, description.result.saved, description.result.saved.content.replace("<!--\nHeading note.\n-->", "")
+    await editRecord(f, description.result.saved, description.result.saved.content.replace(" <!-- Heading note. -->", "")
       .replace("### [ ] Concern", `### [ ] ${heading}`));
   }
   expect(await repairCli(f, ["errand", "abandon", "plain-return", "--json"])).toMatchObject({ result: { outcome: "applied" } });
@@ -116,7 +116,7 @@ it.each([
 it.each(["\n", "\r\n"])("carries a heading-only comment through route and onward route with %j endings", async newline => {
   const f = await repairCliFixture(), source = await resolveEntryList("project", f.h.context);
   if (source.status !== "ok" || !source.result.saved) throw new Error("No source");
-  const comment = ["<!--", "Keep this capture note.", "-->"].join(newline);
+  const comment = "<!-- Keep this capture note. -->";
   await editRecord(f, source.result.saved, [`## Inbox`, "", `### **Concern** ${comment}`, '- _Id:_ `12345678`', ""].join(newline));
   const row = (await cliRows(f, "project"))[0]; if (!row) throw new Error("No capture");
   expect(await repairCli(f, ["route", row.id, "--from", "project", "--expected-version", row.version, "--to", "personal", "--section", "Errand"]))
@@ -140,7 +140,7 @@ it.each(["\n", "\r\n"])("carries a heading-only comment through route and onward
 
 it.each(["\n", "\r\n"])("returns an Errand's heading-only comment on abandon with %j endings", async newline => {
   const f = await repairCliFixture(), workUnit = await f.h.workUnit("heading-note");
-  const comment = ["<!--", "Keep this return note.", "-->"].join(newline);
+  const comment = "<!-- Keep this return note. -->";
   success(await f.h.context.store.write({ action: "put", reference: recordReferences["work-item/inbound"](workUnit.reference.owner), expected: null,
     content: ["## Inbound", "", `### [ ] Concern ${comment}`, '- _Id:_ `87654321`', ""].join(newline), provenance: { verb: "edit", lifecycleAction: "edit" } }));
   expect(await repairCli(f, ["errand", "open", "heading-note-return", "--intent", "Other concern", "--json"]))
@@ -154,17 +154,15 @@ it.each(["\n", "\r\n"])("returns an Errand's heading-only comment on abandon wit
   expect(await cliRows(f, "heading-note-return")).toEqual([]);
 }, 30000);
 
-it.each(["\n", "\r\n"].flatMap(newline => ["next-line", "blank-line", "interleaved"].map(layout =>
-  ({ newline, layout, ending: newline === "\n" ? "LF" : "CRLF" }))))(
-  "carries both field-group notes through onward routing with $layout and $ending", async ({ newline, layout }) => {
+it.each(["\n", "\r\n"].map(newline => ({ newline, ending: newline === "\n" ? "LF" : "CRLF" })))(
+  "carries a heading note and an entry note through onward routing with $ending", async ({ newline }) => {
   const f = await repairCliFixture(), source = await resolveEntryList("project", f.h.context);
   if (source.status !== "ok" || !source.result.saved) throw new Error("No source");
-  const first = ["<!--", "First heading note.", "-->"].join(newline);
+  const first = "<!-- First heading note. -->";
   const second = ["<!--", "Second entry note.", "-->"].join(newline);
   const footer = "<!-- Project-level footer. -->";
-  const between = layout === "blank-line" ? [""] : layout === "interleaved" ? ['- _Created:_ `2026-01-01`'] : [];
-  await editRecord(f, source.result.saved, ["## Inbox", "", `### **Concern **bold** note** ${first}`, ...between, second,
-    '- _Id:_ `12345678`', "", footer, ""].join(newline));
+  await editRecord(f, source.result.saved, ["## Inbox", "", `### **Concern **bold** note** ${first}`, '- _Created:_ `2026-01-01`',
+    '- _Id:_ `12345678`', "", second, "Actual prose", "", footer, ""].join(newline));
   const row = (await cliRows(f, "project"))[0]; if (!row) throw new Error("No capture");
   expect(row.raw).toContain(second);
   expect(row.raw).not.toContain(footer);
@@ -191,11 +189,11 @@ it.each(["\n", "\r\n"].flatMap(newline => ["next-line", "blank-line", "interleav
     ] });
 }, 30000);
 
-it.each(["\n", "\r\n"])("returns interspersed entry notes from an Errand with %j endings", async newline => {
+it.each(["\n", "\r\n"])("returns an Errand's heading note and entry note on abandon with %j endings", async newline => {
   const f = await repairCliFixture(), workUnit = await f.h.workUnit("field-notes");
-  const first = ["<!--", "First return note.", "-->"].join(newline), second = ["<!--", "Second return note.", "-->"].join(newline);
+  const first = "<!-- First return note. -->", second = ["<!--", "Second return note.", "-->"].join(newline);
   success(await f.h.context.store.write({ action: "put", reference: recordReferences["work-item/inbound"](workUnit.reference.owner), expected: null,
-    content: ["## Inbound", "", `### [ ] Concern ${first}`, '- _Created:_ `2026-01-01`', second, '- _Id:_ `87654321`', ""].join(newline),
+    content: ["## Inbound", "", `### [ ] Concern ${first}`, '- _Created:_ `2026-01-01`', '- _Id:_ `87654321`', "", second, "Actual prose", ""].join(newline),
     provenance: { verb: "edit", lifecycleAction: "edit" } }));
   expect(await repairCli(f, ["errand", "open", "field-notes-return", "--intent", "Other concern", "--json"]))
     .toMatchObject({ result: { outcome: "applied" } });

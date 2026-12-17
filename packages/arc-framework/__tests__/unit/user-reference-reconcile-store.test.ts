@@ -160,14 +160,13 @@ it.each(["\n", "\r\n"])("updates only visible entry targets, preserving comments
   const h = await fixture();
   const content = ["# Inbox", "", "## Work Unit", "", "- WU_Target: former", "",
     "<!--", "### **Commented example**", "- WU_Target: former", "- _Id:_ `deadbeef`", "-->", "",
-    "### **Live capture**", "<!--", "- _WU_Target:_ `former`", "-->",
-    "- WU_Target: former (planned) <!-- keep this former example -->", "- _Id:_ `12345678`", "",
+    "### **Live capture**", "- _WU_Target:_ `former (planned)`", "- _Id:_ `12345678`", "",
+    "<!--", "- _WU_Target:_ `former`", "-->", "", "Keep this former example.", "",
     "<!-- trailing comment", "- _WU_Target:_ `former`", "-->", "", "---", "- WU_Target: former", ""].join(newline);
   lifecycleSuccess(await h.store.write({ ...recordPut(h.inbox, { content }), provenance: { verb: "capture", lifecycleAction: "update" } }));
   const fresh = lifecycleSuccess(await createStoreUserReferencePrepareContext({ cwd: "/project", store: h.store, identity: "andrew" }));
   expect(await runUserReferenceReconcile({ ...h.context, preparedStore: fresh.preparedStore,
     transitions: fresh.authority.transitions, readSurfaces: async () => fresh.surfaces })).toMatchObject({ status: "applied" });
   expect(lifecycleSuccess(await h.store.read({ reference: h.inbox.reference })).content).toBe(content.replace(
-    "- WU_Target: former (planned) <!-- keep this former example -->",
-    "- WU_Target: current (planned) <!-- keep this former example -->"));
+    "- _WU_Target:_ `former (planned)`", "- _WU_Target:_ `current (planned)`"));
 });

@@ -15,7 +15,9 @@ describe("production entry grammars", () => {
   it.each(Object.keys(ENTRY_CONFIGS) as (keyof typeof ENTRY_CONFIGS)[])("decodes only admitted fields for %s while retaining bytes", (kind) => {
     const config = ENTRY_CONFIGS[kind];
     const header = config.shape === "heading" ? "### **Example**" : "**Example:**\n_Remove when: done._";
-    const raw = `${header}\n- _Id:_ \`12345678\`\n- _Created:_ \`2026-01-01\`\n- _Hold:_ \`true\`\n\n- _Why:_ body`;
+    // a memory's header holds only its identity after the removal trigger
+    const fields = config.shape === "heading" ? "- _Id:_ `12345678`\n- _Created:_ `2026-01-01`\n- _Hold:_ `true`" : "_Id:_ `12345678`";
+    const raw = `${header}\n${fields}\n\n- _Why:_ body`;
     const content = `## ${config.sections[0]}\n\n${raw}\n\n## Outside\n### **Unowned**\n`;
     const parsed = parseEntryList(content, kind);
     expect(parsed.success).toBe(true);

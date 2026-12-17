@@ -560,7 +560,8 @@ function additionalDependencyViolations(
         const target = resolve(dirname(filename), specifier);
         const tableDependency = filename === join(concurrencyRoot,"table-padding.ts") &&
           ["mdast-util-from-markdown","mdast-util-gfm-table","micromark-extension-gfm-table","../../markdown/display-width.js"].includes(specifier);
-        forbidden = !tableDependency && specifier !== "node-diff3" && (!specifier.startsWith(".") ||
+        const entryGrammarParser = filename === join(concurrencyRoot,"markdown-tree.ts") && specifier === "mdast-util-from-markdown";
+        forbidden = !tableDependency && !entryGrammarParser && specifier !== "node-diff3" && (!specifier.startsWith(".") ||
           !(target.startsWith(concurrencyRoot + sep) || target.startsWith(join(sourceRoot, "lib/kernel") + sep)
             || dirname(target) === join(sourceRoot, "lib/store")));
       } else if (predicate === "store-reference") {

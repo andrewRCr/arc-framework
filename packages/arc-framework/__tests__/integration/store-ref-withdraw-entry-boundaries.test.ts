@@ -23,8 +23,10 @@ async function start(h: RefSyncFixture, name: string) {
 
 function document(kind: EntryKind, text: string, id: string | null = "11111111"): string {
   const grammar = ENTRY_CONFIGS[kind], section = grammar.sections[0];
-  const header = grammar.shape === "field-header" ? "**Concern:**\n_Remove when:_ `resolved`" : "### **Concern**";
-  return `# Entries\n\n## ${section}\n\n${header}\n\n${id === null ? "" : `- _Id:_ \`${id}\`\n\n`}${text}\n`;
+  if (grammar.shape === "field-header") {
+    return `# Entries\n\n## ${section}\n\n**Concern:**\n_Remove when:_ \`resolved\`\n${id === null ? "" : `_Id:_ \`${id}\`\n`}\n${text}\n`;
+  }
+  return `# Entries\n\n## ${section}\n\n### **Concern**\n\n${id === null ? "" : `- _Id:_ \`${id}\`\n\n`}${text}\n`;
 }
 
 /** Modify an actual stored tree without discarding the producer's other paths or batch receipt. */

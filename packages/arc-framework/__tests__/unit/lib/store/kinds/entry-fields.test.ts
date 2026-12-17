@@ -1,26 +1,28 @@
 import { describe, expect, it } from "vitest";
 import { readEntryField, writeEntryFields, readRemovalTrigger, writeRemovalTrigger, entryVersion, writeRoutedFrom, targetNamedByLine } from "../../../../../src/lib/store/kinds/entry-fields.js";
-import { maskOpaque } from "../../../../../src/lib/store/concurrency/entries.js";
+import { entryStructure, maskComments } from "../../../../../src/lib/store/concurrency/entries.js";
 import { parseEntryList } from "../../../../../src/lib/store/kinds/entry-list.js";
 import { ENTRY_CONFIGS } from "../../../../../src/lib/store/kinds/entry-configs.js";
 import { stampEntryIds } from "../../../../../src/lib/store/concurrency/stamp.js";
 
+const MALFORMED = /The entry is malformed, so no field is written/u;
+
 describe("shared entry fields", () => {
-  it("reads legacy spellings and rewrites the written fields in place", () => {
-    const raw = '### **Title**\n\n- WU_Target: unit (planned)\n- _Shapes:_ Section 2\n- _Why:_ prose\n';
+  it("reads the older backticked target spelling and rewrites the written fields in place", () => {
+    const raw = '### **Title**\n\n- `WU_Target: unit (planned)`\n- _Shapes:_ Section 2\n- _Why:_ prose\n';
     expect(readEntryField(raw, "WU_Target")).toBe("unit (planned)");
     expect(readEntryField(raw, "Shapes")).toBe("Section 2");
     expect(writeEntryFields(raw, { Created: "2026-01-01", WU_Target: "unit", Shapes: "Section 2" }))
-      .toBe('### **Title**\n\n- _WU_Target:_ `unit`\n- _Shapes:_ `Section 2`\n- _Created:_ `2026-01-01`\n- _Why:_ prose');
+      .toBe('### **Title**\n\n- _WU_Target:_ `unit`\n- _Shapes:_ `Section 2`\n- _Created:_ `2026-01-01`\n- _Why:_ prose\n');
   });
-  it("reads the managed target field whether or not its value is backticked", () => {
-    expect(readEntryField("### **Title**\n\n- _WU_Target:_ unit (planned)\n", "WU_Target")).toBe("unit (planned)");
+  it("reads the managed target field from its backticked value, and a target line outside any entry in any spelling", () => {
+    expect(readEntryField("### **Title**\n\n- _WU_Target:_ `unit (planned)`\n", "WU_Target")).toBe("unit (planned)");
+    expect(entryStructure("### **Title**\n\n- _WU_Target:_ unit (planned)\n").problem).toMatch(/is not a WU_Target field ARC writes/u);
     expect(targetNamedByLine("- _WU_Target:_ unit")).toBe("unit");
     expect(targetNamedByLine("- _WU_Target:_ `unit (provisional)`")).toBe("unit");
     expect(targetNamedByLine("- _WU_Target:_ TBD")).toBeUndefined();
     expect(targetNamedByLine("- _WU_Target:_ ")).toBeUndefined();
     expect(targetNamedByLine("- _WU_Target:_ unit `note`")).toBeUndefined();
-    expect(readEntryField("### **Title**\n\n- _WU_Target:_ ``\n", "WU_Target")).toBe("");
   });
   it("reads wrapped triggers in either delimiter and writes the canonical trigger", () => {
     for (const delimiter of ["_", "*"]) expect(readRemovalTrigger(`${delimiter}Remove when: the first\nand last line.${delimiter}\nbody`)).toBe("the first\nand last line.");
@@ -43,87 +45,61 @@ describe("shared entry fields", () => {
     const comment = ["<!--", '- _Id:_ `deadbeef`', '- _Shapes:_ `Example decision`', "-->"].join(newline);
     const raw = ['### **Title**', '- _Id:_ `12345678`', '- _Shapes:_ `Actual decision`', "", comment, "Actual prose"].join(newline);
     const rewritten = writeEntryFields(raw, { Created: "2026-02-01" });
-    expect(readEntryField(maskOpaque(rewritten), "Id")).toBe("12345678");
-    expect(readEntryField(maskOpaque(rewritten), "Shapes")).toBe("Actual decision");
+    expect(readEntryField(rewritten, "Id")).toBe("12345678");
+    expect(readEntryField(rewritten, "Shapes")).toBe("Actual decision");
     expect(rewritten).toContain(comment);
     expect(rewritten).toContain("Actual prose");
   });
-  it.each(["\n", "\r\n"])("retains inline comment bytes while replacing visible fields with %j endings", (newline) => {
-    const comment = "<!-- Keep this example: _Id:_ `deadbeef` -->";
-    const raw = ['### **Title**', `- _Id:_ \`12345678\` ${comment}`, "", "Actual prose"].join(newline);
-    const rewritten = writeEntryFields(raw, { Created: "2026-02-01" });
-    expect(rewritten).toContain(comment);
-    expect(readEntryField(maskOpaque(rewritten), "Id")).toBe("12345678");
+  it.each(["\n", "\r\n"])("refuses to write an entry whose identity line carries a comment, with %j endings", (newline) => {
+    const raw = ['### **Title**', "- _Id:_ `12345678` <!-- Keep this example: _Id:_ `deadbeef` -->", "", "Actual prose"].join(newline);
+    expect(() => writeEntryFields(raw, { Created: "2026-02-01" })).toThrow(MALFORMED);
   });
-  it("retains opaque routing examples when replacing an origin", () => {
+  it("retains opaque routing examples in the body when replacing an origin", () => {
     const comment = '<!--\n- _Id:_ `deadbeef`\n- _Routed from:_ example\n-->';
-    const raw = `### **Title**\n${comment}\n- _Id:_ \`12345678\`\n- _Routed from:_ previous\n\nProse`;
+    const raw = `### **Title**\n- _Id:_ \`12345678\`\n- _Routed from:_ previous\n\n${comment}\n\nProse`;
     const rewritten = writeRoutedFrom(raw, "project");
     expect(rewritten).toContain(comment);
-    expect(maskOpaque(rewritten)).toContain('- _Id:_ `12345678`\n- _Routed from:_ project\n');
-    expect(maskOpaque(rewritten)).not.toContain("previous");
+    expect(maskComments(rewritten)).toContain('- _Id:_ `12345678`\n- _Routed from:_ project\n');
+    expect(maskComments(rewritten)).not.toContain("previous");
   });
-  it("retains an inline comment when removing the visible origin", () => {
-    const comment = "<!-- Keep this routing explanation -->";
-    const raw = `### **Title**\n- _Id:_ \`12345678\`\n- _Routed from:_ previous ${comment}\n\nProse`;
-    const rewritten = writeRoutedFrom(raw);
-    expect(rewritten).toContain(comment);
-    expect(maskOpaque(rewritten)).not.toContain("Routed from");
+  it("removes the routing origin's whole line, a comment on it included", () => {
+    const raw = "### **Title**\n- _Id:_ `12345678`\n- _Routed from:_ previous <!-- Keep this routing explanation -->\n\nProse";
+    expect(writeRoutedFrom(raw)).toBe("### **Title**\n- _Id:_ `12345678`\n\nProse");
   });
   it("retains the complete opaque tail of an unclosed comment", () => {
     const comment = "<!--\nAn unfinished example\n\n";
     const raw = `### **Title**\n- _Id:_ \`12345678\`\n${comment}`;
     expect(writeEntryFields(raw, { Created: "2026-02-01" })).toContain(comment);
   });
-  it.each(["\n", "\r\n"])("keeps identity visible beside a heading-spanning comment with %j endings", (newline) => {
-    const comment = ["<!--", "", '- _Id:_ `deadbeef`', "-->"].join(newline);
-    const raw = [`### **Title** ${comment}`, '- _Id:_ `12345678`', "", "Actual prose"].join(newline);
-    const rewritten = writeEntryFields(raw, { Created: "2026-02-01" });
-    expect(readEntryField(maskOpaque(rewritten), "Id")).toBe("12345678");
-    expect(readEntryField(maskOpaque(rewritten), "Created")).toBe("2026-02-01");
-    expect(rewritten).toContain(comment);
-    expect(rewritten).toContain("Actual prose");
-  });
   it.each(["\n", "\r\n"].flatMap(newline => [
+    ["<!--", "", '- _Id:_ `deadbeef`', "-->"],
     ["<!--", "Keep the heading note.", "-->"],
     ["<!--", "First heading note.", "--> <!--", "Last heading note.", "-->"],
   ].map(lines => ({ newline, comment: lines.join(newline) }))))(
-    "keeps a closed heading comment entry-owned without following prose: $comment", ({ newline, comment }) => {
-      const rewritten = writeEntryFields([`### **Title** ${comment}`, '- _Id:_ `12345678`'].join(newline), { Created: "2026-02-01" });
-      const parsed = parseEntryList(`## Errand${newline}${newline}${rewritten}${newline}`, "personal/inbox");
-      expect(parsed).toMatchObject({ success: true, data: { entries: [{ id: "12345678", bytes: expect.stringContaining(comment),
-        fields: { Created: "2026-02-01" } }] } });
+    "refuses to write an entry whose heading opens a comment across lines above its fields: $comment", ({ newline, comment }) => {
+      const raw = [`### **Title** ${comment}`, '- _Id:_ `12345678`', "", "Actual prose"].join(newline);
+      expect(parseEntryList(`## Errand${newline}${newline}${raw}${newline}`, "personal/inbox").success).toBe(false);
+      expect(() => writeEntryFields(raw, { Created: "2026-02-01" })).toThrow(MALFORMED);
     });
-  it.each(["\n", "\r\n"].flatMap(newline => ["next-line", "blank-line", "interleaved"].flatMap(layout =>
-    ["once", "replacement"].map(passes => ({ newline, layout, passes, ending: newline === "\n" ? "LF" : "CRLF" }))))) (
-    "keeps field-group comments entry-owned across $layout notes and $passes writes with $ending endings", ({ newline, layout, passes }) => {
+  it.each(["\n", "\r\n"].flatMap(newline => ["next-line", "blank-line", "interleaved"].map(layout => ({ newline, layout }))))(
+    "refuses to write an entry whose fields follow a comment block under its heading, with $layout notes", ({ newline, layout }) => {
       const first = ["<!--", "First heading note.", "-->"].join(newline);
       const second = ["<!--", "Second entry note.", "-->"].join(newline);
       const between = layout === "blank-line" ? [""] : layout === "interleaved" ? ['- _Created:_ `2026-01-01`'] : [];
       const raw = [`### **Title** ${first}`, ...between, second, '- _Id:_ `12345678`'].join(newline);
-      const original = parseEntryList(`## Errand${newline}${raw}${newline}`, "personal/inbox");
-      expect(original).toMatchObject({ success: true, data: { entries: [{ id: "12345678", bytes: expect.stringContaining(second) }] } });
-      const source = passes === "once" ? raw : writeEntryFields(raw, { Id: undefined, Created: undefined });
-      const rewritten = writeEntryFields(source, { Id: "12345678", Created: "2026-02-01" });
-      const parsed = parseEntryList(`## Errand${newline}${rewritten}${newline}`, "personal/inbox");
-      expect(parsed).toMatchObject({ success: true, data: { entries: [{ id: "12345678", bytes: expect.stringContaining(second),
-        fields: { Created: "2026-02-01" } }] } });
-      if (!parsed.success) throw new Error(parsed.error);
-      expect(parsed.data.entries[0]?.bytes).toContain(first);
+      expect(parseEntryList(`## Errand${newline}${raw}${newline}`, "personal/inbox").success).toBe(false);
+      expect(() => writeEntryFields(raw, { Id: "12345678", Created: "2026-02-01" })).toThrow(MALFORMED);
     });
 });
 
-
-it("preserves first-field parsing semantics, leaves fields it does not write alone, and replaces an identity it writes", () => {
-  const raw = '### **A**\n- _Id:_ `11111111`\n- _Id:_ `22222222`\n- WU_Target: first\n- WU_Target: second\n\nProse';
+it("replaces an identity it writes and leaves the lines of fields it does not write alone", () => {
+  const raw = '### **A**\n- _Id:_ `11111111`\n- `WU_Target: first`\n\nProse';
   const canonical = writeEntryFields(raw, { Created: "2026-02-01" });
-  expect(readEntryField(canonical, "Id")).toBe("11111111");
-  expect(readEntryField(canonical, "WU_Target")).toBe("first");
-  expect(canonical).toContain("- _Id:_ `22222222`\n- WU_Target: first\n- WU_Target: second");
-  const prose = '### **A**\nIdentity: _Id:_ `11111111`\n- _Id:_ `22222222`\n\nProse';
-  expect(readEntryField(writeEntryFields(prose, {}), "Id")).toBe("22222222");
-  expect(writeEntryFields(prose, {})).toContain("Identity: _Id:_ `11111111`");
+  expect(canonical).toBe('### **A**\n- _Created:_ `2026-02-01`\n- _Id:_ `11111111`\n- `WU_Target: first`\n\nProse');
   expect(readEntryField(writeEntryFields(raw, { Id: "33333333" }), "Id")).toBe("33333333");
+  for (const repeated of ['### **A**\n- _Id:_ `11111111`\n- _Id:_ `22222222`\n\nProse', '### **A**\nIdentity: _Id:_ `11111111`\n- _Id:_ `22222222`\n\nProse']) {
+    expect(() => writeEntryFields(repeated, {})).toThrow(MALFORMED);
+  }
 });
 
 describe("managed fields named in prose", () => {
@@ -144,39 +120,30 @@ describe("managed fields named in prose", () => {
     expect(rewritten).toContain(prose);
   });
 
-  it("reads a field on its own line whatever the bullet's spacing, and keeps one identity through stamping and rewriting", () => {
-    const content = "## Errand\n\n### **Entry**\n\n-  _Id:_ `12345678`\n-\t_Hold:_ `true`\n";
-    expect(parseEntryList(content, "personal/inbox")).toMatchObject({ success: true,
-      data: { entries: [{ id: "12345678", fields: { Hold: "true" } }] } });
+  it.each(["-  _Id:_ `12345678`", "-\t_Hold:_ `true`"])("finds an entry malformed when a field's bullet is spaced as ARC never writes it: %j", (line) => {
+    const content = `## Errand\n\n### **Entry**\n\n${line}\n`;
+    expect(parseEntryList(content, "personal/inbox").success).toBe(false);
     expect(stampEntryIds(content, ENTRY_CONFIGS["personal/inbox"], () => 0.5)).toBe(content);
-    const rewritten = writeEntryFields(content.slice("## Errand\n\n".length), { Created: "2026-02-01" });
-    expect(rewritten.match(/_Id:_/gu)).toHaveLength(1);
-    expect(readEntryField(rewritten, "Id")).toBe("12345678");
-    expect(readEntryField(rewritten, "Hold")).toBe("true");
   });
 
-  it("leaves a wrapped prose line that starts with a field as prose, in a heading entry and in a memory", () => {
-    const heading = "## Errand\n\n### **Current**\n\nSee the earlier entry where\n_Id:_ `aaaaaaaa` is the example.\n\n- _Id:_ `12345678`\n";
-    expect(parseEntryList(heading, "personal/inbox")).toMatchObject({ success: true, data: { entries: [{ id: "12345678" }] } });
+  it("reads a wrapped memory title that starts a line with a field as title text, and a prose line that does as malformed", () => {
     const memory = "## Memories\n\n**A memory whose title wraps where\n_Id:_ `aaaaaaaa` is cited:**\n_Remove when: done._\n_Id:_ `12345678`\n\nBody.\n";
     expect(parseEntryList(memory, "personal/working-memory")).toMatchObject({ success: true, data: { entries: [{ id: "12345678" }] } });
+    const heading = "## Errand\n\n### **Current**\n\nSee the earlier entry where\n_Id:_ `aaaaaaaa` is the example.\n\n- _Id:_ `12345678`\n";
+    expect(parseEntryList(heading, "personal/inbox").success).toBe(false);
     const whole = "## Errand\n\n### **Current**\n\n- _Observation:_ The older entry with\n  _Id:_ `aaaaaaaa`\n  describes the error.\n\n- _Id:_ `12345678`\n";
-    expect(parseEntryList(whole, "personal/inbox")).toMatchObject({ success: true, data: { entries: [{ id: "12345678" }] } });
+    expect(parseEntryList(whole, "personal/inbox").success).toBe(false);
   });
 
-  it("reads a field whose value sits alone on the next indented line, and stamps no second identity", () => {
+  it("finds a field whose value sits alone on the next indented line malformed, and stamps no identity", () => {
     const content = "## Errand\n\n### **Current**\n\n- _Id:_\n  `12345678`\n- _Hold:_\n  `true`\n\nBody.\n";
-    expect(parseEntryList(content, "personal/inbox")).toMatchObject({ success: true,
-      data: { entries: [{ id: "12345678", fields: { Hold: "true" } }] } });
+    expect(parseEntryList(content, "personal/inbox").success).toBe(false);
     expect(stampEntryIds(content, ENTRY_CONFIGS["personal/inbox"], () => 0.5)).toBe(content);
   });
 
-  it("keeps nested field examples out of the managed group when rewriting", () => {
+  it("refuses to write an entry holding field examples nested under a descriptor", () => {
     const raw = "### **Current**\n\n- _Observation:_ Example for a different unit\n  - _WU_Target:_ `other`\n  - _Hold:_ `true`\n- _WU_Target:_ `real`\n- _Id:_ `12345678`";
-    const rewritten = writeEntryFields(raw, { Created: "2026-12-15" });
-    expect(readEntryField(rewritten, "WU_Target")).toBe("real");
-    expect(readEntryField(rewritten, "Hold")).toBeUndefined();
-    expect(rewritten).toContain("  - _WU_Target:_ `other`\n  - _Hold:_ `true`");
+    expect(() => writeEntryFields(raw, { Created: "2026-12-15" })).toThrow(MALFORMED);
   });
 
   it("keeps a comment terminator that shares a line with a field-shaped bullet", () => {

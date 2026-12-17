@@ -11,7 +11,7 @@ const inbox = (errand: string[], workUnit: string[]): string =>
   ["# User Inbox", "", "## Errand", "", ...errand, "## Work Unit", "", ...workUnit].join("\n");
 
 describe("listInboxEntriesNamingTarget", () => {
-  it("selects every target line form in file order", () => {
+  it("selects the target spellings the store reads in file order, and reports the others as malformed captures", () => {
     const content = inbox([], [
       entry("Backticked line", "- `WU_Target: seam-lifecycle`", "- _Observation:_ one."),
       entry("Managed field", "- _WU_Target:_ `seam-lifecycle`"),
@@ -23,31 +23,40 @@ describe("listInboxEntriesNamingTarget", () => {
       entries: [
         { title: "Backticked line", section: "Work Unit", held: false },
         { title: "Managed field", section: "Work Unit", held: false },
-        { title: "Managed field, bare value", section: "Work Unit", held: false },
-        { title: "Bare line", section: "Work Unit", held: false },
       ],
-      diagnostics: [],
+      diagnostics: [
+        "INBOX.USER Work Unit entry \"Managed field, bare value\" is malformed: '- _WU_Target:_ seam-lifecycle' is not a WU_Target field ARC writes, which is - _WU_Target:_ `<value>` alone on its line",
+        "INBOX.USER Work Unit entry \"Bare line\" is malformed: '- WU_Target: seam-lifecycle' is not a WU_Target field ARC writes, which is - _WU_Target:_ `<value>` alone on its line",
+      ],
     });
   });
 
-  it("reports a target line that is not a list item, since it may be the capture that names the target", () => {
+  it("reports a capture whose target line is not a list item as malformed, since it may name the target", () => {
     const content = inbox([], [
       entry("Paragraph line", "WU_Target: seam-lifecycle"),
       entry("Paragraph field", "_WU_Target:_ `seam-lifecycle (planned)`"),
-      entry("Other target", "WU_Target: seam-locus"),
     ]);
 
     expect(listInboxEntriesNamingTarget(content, "seam-lifecycle")).toEqual({
       entries: [],
       diagnostics: [
-        "A target line naming seam-lifecycle is not a list item, so no capture reads it: WU_Target: seam-lifecycle",
-        "A target line naming seam-lifecycle is not a list item, so no capture reads it: _WU_Target:_ `seam-lifecycle (planned)`",
+        "INBOX.USER Work Unit entry \"Paragraph line\" is malformed: 'WU_Target: seam-lifecycle' names the managed field WU_Target outside the descriptor list under the heading, where it is never read",
+        "INBOX.USER Work Unit entry \"Paragraph field\" is malformed: '_WU_Target:_ `seam-lifecycle (planned)`' names the managed field WU_Target outside the descriptor list under the heading, where it is never read",
       ],
     });
   });
 
+  it("reports a target line outside every entry that is not a list item", () => {
+    const content = inbox([], [entry("Before the rule", "- _Observation:_ one."), "---", "", "WU_Target: seam-lifecycle", "", "_WU_Target:_ `seam-locus`", ""]);
+
+    expect(listInboxEntriesNamingTarget(content, "seam-lifecycle")).toEqual({
+      entries: [],
+      diagnostics: ["A target line naming seam-lifecycle is not a list item, so no capture reads it: WU_Target: seam-lifecycle"],
+    });
+  });
+
   it("does not report a non-list target line inside a comment left unclosed", () => {
-    const content = inbox([], [entry("Readable", "- WU_Target: seam-locus"), "<!--", "WU_Target: seam-lifecycle", ""]);
+    const content = inbox([], [entry("Readable", "- _WU_Target:_ `seam-locus`"), "<!--", "WU_Target: seam-lifecycle", ""]);
 
     expect(listInboxEntriesNamingTarget(content, "seam-lifecycle")).toEqual({ entries: [], diagnostics: [] });
   });
@@ -55,7 +64,7 @@ describe("listInboxEntriesNamingTarget", () => {
   it("reads a planned or provisional commitment suffix as the same target", () => {
     const content = inbox([], [
       entry("Planned hint", "- `WU_Target: seam-lifecycle (planned)`"),
-      entry("Provisional hint", "- WU_Target: seam-lifecycle (provisional)"),
+      entry("Provisional hint", "- _WU_Target:_ `seam-lifecycle (provisional)`"),
     ]);
 
     expect(listInboxEntriesNamingTarget(content, "seam-lifecycle").entries.map((found) => found.title))
@@ -75,7 +84,7 @@ describe("listInboxEntriesNamingTarget", () => {
   });
 
   it("selects a capture in the Errand section when it carries a target line", () => {
-    const content = inbox([entry("Misfiled capture", "- WU_Target: seam-lifecycle")], []);
+    const content = inbox([entry("Misfiled capture", "- _WU_Target:_ `seam-lifecycle`")], []);
 
     expect(listInboxEntriesNamingTarget(content, "seam-lifecycle").entries).toEqual([
       { title: "Misfiled capture", section: "Errand", held: false },
@@ -85,17 +94,22 @@ describe("listInboxEntriesNamingTarget", () => {
   it("skips other targets, undecided targets, slug prefixes, and prose mentions", () => {
     const content = inbox([], [
       entry("Other target", "- `WU_Target: seam-locus`"),
-      entry("Undecided", "- WU_Target: TBD"),
+      entry("Undecided", "- _WU_Target:_ `TBD`"),
       entry("Longer slug", "- `WU_Target: seam-lifecycle-followup`"),
-      entry(
-        "Prose mention",
-        "- _Routed from:_ the inbox (`WU_Target: seam-lifecycle`), housekeep drain.",
-        "  - `WU_Target: seam-lifecycle`",
-      ),
+      entry("Prose mention", "- _Routed from:_ the inbox (`WU_Target: seam-lifecycle`), housekeep drain."),
     ]);
 
     expect(listInboxEntriesNamingTarget(content, "seam-lifecycle")).toEqual({ entries: [], diagnostics: [] });
     expect(listInboxEntriesNamingTarget(content, "seam").entries).toEqual([]);
+  });
+
+  it("reports a capture whose target item is nested under a descriptor as malformed", () => {
+    const content = inbox([], [entry("Nested", "- _Observation:_ an example capture:", "  - `WU_Target: seam-lifecycle`")]);
+
+    expect(listInboxEntriesNamingTarget(content, "seam-lifecycle")).toEqual({
+      entries: [],
+      diagnostics: ["INBOX.USER Work Unit entry \"Nested\" is malformed: '- `WU_Target: seam-lifecycle`' names the managed field WU_Target outside the descriptor list under the heading, where it is never read"],
+    });
   });
 
   it("ignores commented shape examples", () => {
@@ -116,20 +130,17 @@ describe("listInboxEntriesNamingTarget", () => {
     const listing = listInboxEntriesNamingTarget(content, "seam-lifecycle");
 
     expect(listing.entries).toEqual([{ title: "Readable", section: "Work Unit", held: false }]);
-    expect(listing.diagnostics).toEqual([
-      "INBOX.USER Work Unit entry missing bold title: ### `[ ]` missing bold title",
-      "A line naming seam-lifecycle sits outside any readable inbox entry: - `WU_Target: seam-lifecycle`",
-    ]);
+    expect(listing.diagnostics).toEqual(["INBOX.USER Work Unit entry missing bold title: ### `[ ]` missing bold title"]);
   });
 
-  it("reports a target line in a repeated section, then lists the capture once the sections merge", () => {
-    const first = entry("First section", "- WU_Target: other");
-    const misplaced = entry("Second section", "- WU_Target: seam-lifecycle");
+  it("lists a capture in a repeated section, as the store reads it, and once the sections merge", () => {
+    const first = entry("First section", "- _WU_Target:_ `other`");
+    const misplaced = entry("Second section", "- _WU_Target:_ `seam-lifecycle`");
     const duplicated = [inbox([], [first]), "## Work Unit", "", misplaced].join("\n");
 
     expect(listInboxEntriesNamingTarget(duplicated, "seam-lifecycle")).toEqual({
-      entries: [],
-      diagnostics: ["A line naming seam-lifecycle sits outside any readable inbox entry: - WU_Target: seam-lifecycle"],
+      entries: [{ title: "Second section", section: "Work Unit", held: false }],
+      diagnostics: [],
     });
     expect(listInboxEntriesNamingTarget(inbox([], [first, misplaced]), "seam-lifecycle")).toEqual({
       entries: [{ title: "Second section", section: "Work Unit", held: false }],
@@ -160,16 +171,17 @@ describe("listInboxEntriesNamingTarget", () => {
       ]);
     });
 
-  it("reports an unbulleted target label whose value sits alone on the next line", () => {
-    const content = inbox([], [entry("Paragraph label", "_WU_Target:_", "`seam-lifecycle`")]);
+  it("reports an unbulleted target label whose value sits alone on the next line, in a capture or outside every entry", () => {
+    const content = inbox([], [entry("Paragraph label", "_WU_Target:_", "`seam-lifecycle`"), "---", "", "_WU_Target:_", "`seam-lifecycle`", ""]);
     expect(listInboxEntriesNamingTarget(content, "seam-lifecycle").diagnostics).toEqual([
+      "INBOX.USER Work Unit entry \"Paragraph label\" is malformed: '_WU_Target:_' names the managed field WU_Target outside the descriptor list under the heading, where it is never read",
       "A target line naming seam-lifecycle is not a list item, so no capture reads it: _WU_Target:_ `seam-lifecycle`",
     ]);
   });
 
   it("reads removal tombstones after the sections as no target", () => {
     const content = [
-      inbox([], [entry("Live", "- WU_Target: seam-lifecycle")]),
+      inbox([], [entry("Live", "- _WU_Target:_ `seam-lifecycle`")]),
       "## Removed: Retired capture",
       "",
       "- _Section:_ Work Unit",

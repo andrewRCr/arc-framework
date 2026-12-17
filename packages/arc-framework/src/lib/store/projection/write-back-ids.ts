@@ -2,7 +2,7 @@
 import { CANONICAL_DIGEST_PREFIX, canonicalize, digestBytes } from "../../kernel/canonical/canonical-json.js";
 import type { RecordReference } from "../identity.js";
 import {
-  backtickedFieldValue, entryFieldSpans, maskOpaque, rejoinEntryList, splitEntryList, type EntryListConfig, type ListEntry,
+  backtickedFieldValue, entryStructure, rejoinEntryList, splitEntryList, type EntryListConfig, type ListEntry,
 } from "../concurrency/entries.js";
 import { drawId } from "../concurrency/stamp.js";
 import { restoreEntryIds } from "./taken-in.js";
@@ -27,7 +27,8 @@ export function restoreWriteBackIds(input: {
   const seen = new Set<string>();
   const parts = split.parts.map(part => {
     if (part.kind !== "entry" || part.id === undefined) return part;
-    if (!seen.has(part.id)) {
+    // a malformed entry takes no write, so its identity stays as the author left it
+    if (!seen.has(part.id) || entryStructure(part.bytes, input.grammar.shape).problem !== undefined) {
       seen.add(part.id);
       return part;
     }
@@ -40,8 +41,8 @@ export function restoreWriteBackIds(input: {
 }
 
 function replaceId(entry: ListEntry, grammar: EntryListConfig, id: string): string {
-  const field = entryFieldSpans(entry.bytes, grammar.shape).find((span) => span.field === "Id" && backtickedFieldValue(span) === entry.id);
+  const field = entryStructure(entry.bytes, grammar.shape).spans.find((span) => span.field === "Id" && backtickedFieldValue(span) === entry.id);
   if (field === undefined) throw new Error("The entry's managed ID has no visible field");
-  const offset = maskOpaque(entry.bytes).indexOf(`\`${entry.id ?? ""}\``, field.start) + 1;
+  const offset = entry.bytes.indexOf(`\`${entry.id ?? ""}\``, field.start) + 1;
   return entry.bytes.slice(0, offset) + id + entry.bytes.slice(offset + 8);
 }

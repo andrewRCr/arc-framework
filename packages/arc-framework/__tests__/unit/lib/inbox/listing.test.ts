@@ -73,43 +73,53 @@ describe("store inbox listing", () => {
     expect(result.state, JSON.stringify(result)).toBe("listed");
     if (result.state !== "refused") expect(result.entries).toMatchObject([{ id: "12345678", version: entryVersion({ section, bytes: raw }), raw, sourceVersion: saved.version }]);
   });
-  it("filters all target spellings and refuses target filters on other lists", async () => {
+  it.each(["- _WU_Target:_ `example`", "- `WU_Target: example`"])("filters the target spelling %s and refuses target filters on other lists", async (line) => {
     const { f, context } = fixture();
-    await seed(f, f.reference("personal/inbox"), '## Work Unit\n### **Concern**\n- WU_Target: example\n- _Id:_ `12345678`\n');
+    await seed(f, f.reference("personal/inbox"), `## Work Unit\n### **Concern**\n${line}\n- _Id:_ \`12345678\`\n`);
     expect((await listInbox({ list: "personal", target: "example" }, context)).state).toBe("named");
     expect((await listInbox({ list: "personal", target: "elsewhere" }, context)).state).toBe("clear");
     expect(await listInbox({ list: "project", target: "example" }, context)).toMatchObject({ state: "refused", remedy: { text: expect.stringContaining("arc inbox personal --target") } });
   });
+  it.each(["- WU_Target: example", "- _WU_Target:_ example"])("refuses every target filter while a capture spells its target as %s", async (line) => {
+    const { f, context } = fixture();
+    await seed(f, f.reference("personal/inbox"), `## Work Unit\n### **Concern**\n${line}\n- _Id:_ \`12345678\`\n`);
+    expect(await listInbox({ list: "personal", target: "elsewhere" }, context)).toMatchObject({ state: "refused", code: "record-malformed",
+      reason: expect.stringContaining("is not a WU_Target field ARC writes") });
+  });
   it.each(['- WU_Target: example', '- _WU_Target:_ `example`', '- `WU_Target: example`'])("ignores commented target examples: %s", async (target) => {
     const { f, context } = fixture();
-    const content = `## Work Unit\n### **Concern**\n- _Id:_ \`12345678\`\n- _Hold:_ \`true\`\n- WU_Target: elsewhere\n<!--\n${target}\n-->\n<!-- ${target} -->\nActual prose\n`;
+    const content = `## Work Unit\n### **Concern**\n- _Id:_ \`12345678\`\n- _Hold:_ \`true\`\n- _WU_Target:_ \`elsewhere\`\n<!--\n${target}\n-->\n<!-- ${target} -->\nActual prose\n`;
     await seed(f, f.reference("personal/inbox"), content);
     expect(await listInbox({ list: "personal", target: "example" }, context)).toMatchObject({ state: "clear", entries: [] });
     expect(await listInbox({ list: "personal", target: "elsewhere" }, context)).toMatchObject({ state: "named", entries: [{ id: "12345678", held: true, raw: expect.stringContaining(target) }] });
   });
-  it("names a capture whose target value sits alone on the next line", async () => {
+  it("refuses a capture whose target value sits alone on the next line", async () => {
     const { f, context } = fixture();
     await seed(f, f.reference("personal/inbox"), "## Work Unit\n### **Concern**\n- _WU_Target:_\n`example`\n- _Id:_ `12345678`\n");
-    expect(await listInbox({ list: "personal", target: "example" }, context)).toMatchObject({ state: "named", entries: [{ id: "12345678" }] });
+    expect(await listInbox({ list: "personal", target: "example" }, context)).toMatchObject({ state: "refused", code: "record-malformed" });
   });
   it("refuses a capture past the section rule whose target value sits alone on the next line", async () => {
     const { f, context } = fixture();
     await seed(f, f.reference("personal/inbox"), "## Work Unit\n### **Concern**\n- _Id:_ `12345678`\n\n---\n\n### **Stray**\n- _WU_Target:_\n`example`\n");
     expect(await listInbox({ list: "personal", target: "example" }, context)).toMatchObject({ state: "refused", code: "record-malformed" });
   });
-  it("reads an indented target line as naming no unit, in a capture or past the section rule", async () => {
+  it("refuses a capture whose target item is indented, and reads an indented line past the section rule as naming no unit", async () => {
     const { f, context } = fixture();
-    await seed(f, f.reference("personal/inbox"), "## Work Unit\n### **Concern**\n - _WU_Target:_ `example`\n- _Id:_ `12345678`\n\n---\n\n### **Stray**\n - _WU_Target:_ `example`\n");
-    expect(await listInbox({ list: "personal", target: "example" }, context)).toMatchObject({ state: "clear", entries: [] });
+    await seed(f, f.reference("personal/inbox"), "## Work Unit\n### **Concern**\n - _WU_Target:_ `example`\n- _Id:_ `12345678`\n");
+    expect(await listInbox({ list: "personal", target: "elsewhere" }, context)).toMatchObject({ state: "refused", code: "record-malformed" });
+    const stray = fixture();
+    await seed(stray.f, stray.f.reference("personal/inbox"), "## Work Unit\n### **Concern**\n- _Id:_ `12345678`\n\n---\n\n### **Stray**\n - _WU_Target:_ `example`\n");
+    expect(await listInbox({ list: "personal", target: "example" }, stray.context)).toMatchObject({ state: "clear", entries: [] });
   });
-  it("names a capture whose second target line names the unit", async () => {
+  it("refuses a capture that repeats its target field", async () => {
     const { f, context } = fixture();
     await seed(f, f.reference("personal/inbox"), "## Work Unit\n### **Concern**\n- _WU_Target:_ `elsewhere`\n- _WU_Target:_ `example`\n- _Id:_ `12345678`\n");
-    expect(await listInbox({ list: "personal", target: "example" }, context)).toMatchObject({ state: "named", entries: [{ id: "12345678" }] });
+    expect(await listInbox({ list: "personal", target: "example" }, context)).toMatchObject({ state: "refused", code: "record-malformed",
+      reason: expect.stringContaining("the managed field WU_Target appears more than once") });
   });
   it("ignores a fenced target example", async () => {
     const { f, context } = fixture();
-    await seed(f, f.reference("personal/inbox"), "## Work Unit\n### **Concern**\n- _Id:_ `12345678`\n- WU_Target: elsewhere\n\n```\n- _WU_Target:_ `example`\n```\n");
+    await seed(f, f.reference("personal/inbox"), "## Work Unit\n### **Concern**\n- _Id:_ `12345678`\n- _WU_Target:_ `elsewhere`\n\n```\n- _WU_Target:_ `example`\n```\n");
     expect(await listInbox({ list: "personal", target: "example" }, context)).toMatchObject({ state: "clear", entries: [] });
     expect(await listInbox({ list: "personal", target: "elsewhere" }, context)).toMatchObject({ state: "named", entries: [{ id: "12345678" }] });
   });

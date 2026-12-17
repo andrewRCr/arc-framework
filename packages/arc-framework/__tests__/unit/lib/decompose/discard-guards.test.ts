@@ -58,7 +58,7 @@ it("names each held inbound entry's routing version and admits after a direct st
   const h = await createDecomposeTerminalFixture();
   const member = lifecycleSuccess(await readWorkUnit(h.store, "member-a"));
   const inbound = await h.seed(recordReferences["work-item/inbound"](member.reference.owner),
-    "# Inbound\n\n## Inbound\n\n### First concern\n\n_Id:_ `1234abcd`\n\nRetain this work.\n\n### Second concern\n\n_Id:_ `2345bcde`\n\nRetain this too.\n");
+    "# Inbound\n\n## Inbound\n\n### First concern\n\n- _Id:_ `1234abcd`\n\nRetain this work.\n\n### Second concern\n\n- _Id:_ `2345bcde`\n\nRetain this too.\n");
   expect((await runStoreDecomposeDiscard(h.ctx, "origin")).status).toBe("ok");
   h.ctx.inboundGrammar = ENTRY_CONFIGS["work-item/inbound"];
   const grammar = h.ctx.inboundGrammar;

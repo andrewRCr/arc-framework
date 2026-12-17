@@ -6,7 +6,7 @@ import { randomBytes } from "node:crypto";
 import { mkdir, readFile, rm } from "node:fs/promises";
 import { join } from "node:path";
 import {
-  backtickedFieldValue, entryFieldSpans, fieldHeaderSpans, maskOpaque, rejoinEntryList, splitEntryList, type EntryListConfig, type ListEntry,
+  backtickedFieldValue, entryFieldSpans, fieldHeaderSpans, maskComments, rejoinEntryList, splitEntryList, type EntryListConfig, type ListEntry,
   type SplitEntryList,
 } from "../concurrency/entries.js";
 import { insertEntryId } from "../concurrency/stamp.js";
@@ -52,7 +52,8 @@ export function restoreEntryIds(content: string, reference: string, config: Entr
   }
   return rejoinEntryList({ parts: split.parts.map((part) => {
     const id = part.kind === "entry" ? given.get(part) : undefined;
-    return part.kind !== "entry" || id === undefined ? part : { ...part, id, bytes: insertEntryId(part, config, id) };
+    const bytes = part.kind !== "entry" || id === undefined ? undefined : insertEntryId(part, config, id);
+    return bytes === undefined || bytes === part.bytes ? part : { ...part, id, bytes };
   }) });
 }
 
@@ -67,7 +68,7 @@ function sameHeading(entry: ListEntry, candidate: ListEntry, config: EntryListCo
 }
 
 function headingOf(entry: ListEntry, config: EntryListConfig): string {
-  const lines = maskOpaque(entry.bytes).split("\n");
+  const lines = maskComments(entry.bytes).split("\n");
   if (config.shape === "heading") return (lines[0] ?? "").trimEnd();
   const header = fieldHeaderSpans(lines).find((span) => span.problem === null);
   return header === undefined ? "" : lines.slice(header.start, header.end + 1).map((line) => line.trim()).join(" ");

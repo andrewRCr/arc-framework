@@ -2,7 +2,7 @@
 import { ENTRY_FIELDS, drawEntryId, writeEntryFields, writeRoutedFrom } from "../store/kinds/entry-fields.js";
 import { localCalendarDate } from "../local-calendar-date.js";
 import { ENTRY_CONFIGS } from "../store/kinds/entry-configs.js";
-import { maskOpaque, rejoinEntryList, splitEntryList } from "../store/concurrency/entries.js";
+import { entryFieldSpans, rejoinEntryList, splitEntryList } from "../store/concurrency/entries.js";
 import { appendEntry, entryForDestination, entryHeadingForDestination, hiddenAppend } from "./entry-text.js";
 import { mayReplaceEntry } from "./admission.js";
 import { prepareEntryMove, type EntryMoveInput, type PreparedEntryMove } from "./mover.js";
@@ -21,7 +21,8 @@ export async function prepareSurvivorCarry(input: EntryMoveInput, held: InboxRow
   if (input.section !== held.section) return failure("section-mismatch", `Entry ${held.id} is already held in ${held.section}, not ${input.section}.`,
     `Retry the survivor carry with --section ${JSON.stringify(held.section)}.`);
   const now = context.now();
-  const prepared = await prepareEntryMove(input, { ...context, now: () => now });
+  // the carry writes the destination itself, so only what it writes is checked
+  const prepared = await prepareEntryMove({ ...input, composesDestination: true }, { ...context, now: () => now });
   if (prepared.status === "refused") return prepared;
   const plan = prepared.result;
   const destination = input.destination;
@@ -45,7 +46,7 @@ function replacementProse(raw: string, held: InboxRow): string {
   const changes = Object.fromEntries(ENTRY_FIELDS.map((field) => [field, undefined]));
   const prose = writeRoutedFrom(writeEntryFields(raw, changes));
   const replacement = writeEntryFields(prose, held.fields);
-  const origin = /^- _Routed from:_[ \t]*([^\r\n]*)/mu.exec(maskOpaque(held.raw))?.[1]?.trimEnd();
+  const origin = entryFieldSpans(held.raw).find((span) => span.field === "Routed from")?.rest.trim();
   return writeRoutedFrom(replacement, origin);
 }
 

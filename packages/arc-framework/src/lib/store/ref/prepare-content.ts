@@ -6,7 +6,7 @@ import type { KindId } from "../catalog.js";
 import type { StoreResult, StoreRefusal } from "../refusal.js";
 import { createHash } from "node:crypto";
 import { stampEntryIds, splitEntryList } from "../concurrency/index.js";
-import { maskOpaque } from "../concurrency/entries.js";
+import { maskComments } from "../concurrency/entries.js";
 import { MALFORMED_ENTRY_REMEDY } from "../kinds/entry-list.js";
 
 /** Prepare incoming bytes before owner resolution, retaining their original mutation basis. */
@@ -40,7 +40,7 @@ function checkRefEntryProblem(reference: RecordReference, content: string, confi
       condition: `Entry ID ${entry.id} occurs more than once.`,
       remedy: { text: "Give the later entry a fresh ID or drop its ID line for stamping, then retry." } };
     if (entry.id) seen.add(entry.id);
-    if (config.shape === "field-header" && !maskOpaque(entry.bytes).split(/\r?\n/u).some((line) => /^[_*]Remove when:/u.test(line.trim()))) {
+    if (config.shape === "field-header" && !maskComments(entry.bytes).split(/\r?\n/u).some((line) => /^[_*]Remove when:/u.test(line.trim()))) {
       const [label] = entry.bytes.split(/\r?\n/u, 1);
       return { code: "record-malformed", class: "recoverable", reference, rule: "entry-id",
         condition: `Entry ${label} has no removal trigger.`,

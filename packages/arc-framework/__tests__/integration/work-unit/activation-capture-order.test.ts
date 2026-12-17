@@ -48,7 +48,7 @@ it.each(["retained aside edit", "rendered conflict"] as const)("retains the sour
   if (notes === undefined) throw new Error("Expected a seeded notes record");
   const inbox = await readStoreRecord(h.repo, LIFECYCLE_IDENTITY, personalInbox);
   await seedStore(h.repo, LIFECYCLE_IDENTITY, [{ reference: inbox.reference, expected: inbox.version,
-    content: "# User Inbox\n\n## Work Unit\n\n### **Survey concern**\n- WU_Target: example\n- _Id:_ `12345678`\n" }]);
+    content: "# User Inbox\n\n## Work Unit\n\n### **Survey concern**\n- _WU_Target:_ `example`\n- _Id:_ `12345678`\n" }]);
   const list = async () => {
     const result = await h.run(["inbox", "personal", "--target", "example", "--json"]);
     expect(result.exitCode, result.output).toBe(0);
@@ -114,7 +114,7 @@ it("preserves the capture when the in-repo backend refuses removal after recordi
   await git(h.repo, ["add", "--", notes]);
   await git(h.repo, ["commit", "-m", "Create work unit notes"]);
   await writeFile(join(h.repo, notes), `# Notes: Example\n\n${disposition}\n`);
-  const capture = `# User Inbox\n\n## Work Unit\n\n### \`[ ]\` **${title}**\n\n- WU_Target: example\n`;
+  const capture = `# User Inbox\n\n## Work Unit\n\n### \`[ ]\` **${title}**\n\n- _WU_Target:_ \`example\`\n`;
   await writeFile(join(h.repo, inbox), capture);
   expect(await readFile(join(h.repo, inbox), "utf8")).toBe(capture);
 

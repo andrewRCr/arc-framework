@@ -18,7 +18,7 @@ vi.mock("../../src/lib/store/create.js", async importOriginal => {
   return { ...original, createStore: (...args: Parameters<typeof original.createStore>) => binding.store ?? original.createStore(...args) };
 });
 
-const capture = "### **Concern**\n- _Created:_ `2026-01-01`\n- WU_Target: example\n- _Id:_ `12345678`\n\nProse";
+const capture = "### **Concern**\n- _Created:_ `2026-01-01`\n- _WU_Target:_ `example`\n- _Id:_ `12345678`\n\nProse";
 
 async function fixture() {
   const f = await createRefFixture(createKindRegistry(PRODUCTION_REGISTRATIONS)), exec = makeGitExec(f.root);

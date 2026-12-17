@@ -14,7 +14,7 @@ async function source(h: ReturnType<typeof createInboxHarness>) {
 describe("atomic versioned entry routes", () => {
   it.each([
     { heading: "Plain **bold** concern", title: "Plain **bold** concern", comment: "<!-- Body note. -->" },
-    { heading: "Plain concern <!--\nHeading note.\n-->", title: "Plain concern", comment: "<!--\nHeading note.\n-->" },
+    { heading: "Plain concern <!-- Heading note. -->", title: "Plain concern", comment: "<!-- Heading note. -->" },
   ])("preserves $title through personal routing and a return to the project inbox", async ({ heading, title, comment }) => {
     const h = createInboxHarness(); await h.inbox("project", entry().replace("### **Concern**", `### [x] ${heading}`) + "\n<!-- Body note. -->\nActual prose");
     await h.inbox("personal", "");
@@ -73,16 +73,11 @@ describe("atomic versioned entry routes", () => {
 });
 
 
-it("keeps the listed identity and receipt when repeated managed IDs are canonicalized", async () => {
+it("sets aside an entry that repeats its managed ID, and routes nothing from it", async () => {
   const h = createInboxHarness();
   await h.inbox("personal", '### **Repeated**\n- _Id:_ `11111111`\n- _Id:_ `22222222`\n\nProse');
-  const target = await h.workUnit();
-  const listed = await listInbox({ list: "personal" }, h.context);
-  if (listed.state !== "listed" || !listed.entries[0]) throw new Error("Entry required");
-  const row = listed.entries[0];
-  expect(await routeEntry({ entryId: row.id, expectedVersion: row.version, from: "personal", to: target.reference.owner.name }, h.context)).toMatchObject({ state: "routed", entryId: "11111111" });
-  expect(await listInbox({ list: target.reference.owner.name }, h.context)).toMatchObject({ entries: [{ id: "11111111", fields: { Id: "11111111" } }] });
-  expect(await listInbox({ list: "personal" }, h.context)).toMatchObject({ entries: [] });
-  const receipts = await readRoutingReceipts(h.context);
-  expect(receipts).toMatchObject({ status: "ok", result: [{ entryId: "11111111" }] });
+  await h.workUnit();
+  expect(await listInbox({ list: "personal" }, h.context)).toMatchObject({ entries: [],
+    malformed: [{ id: "11111111", reason: expect.stringContaining("the managed field Id appears more than once") }] });
+  expect(await readRoutingReceipts(h.context)).toMatchObject({ status: "ok", result: [] });
 });

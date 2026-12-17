@@ -1,4 +1,5 @@
-/** Lossless generic Markdown entry splitting and stable managed identity stamping. */
+/** Lossless generic Markdown entry splitting and the entry field grammar. */
+import { parseMarkdown, type MarkdownNode } from "./markdown-tree.js";
 
 /** Role-based entry grammars; callers supply the sections that hold entries. */
 export interface EntryListConfig { readonly shape: "heading" | "field-header"; readonly sections: readonly string[]; readonly managedFields?: readonly string[] }
@@ -108,8 +109,7 @@ function fieldHeaderProblem(lines: readonly string[], start: number, end: number
 }
 
 /** hide HTML comments from a list's structure while retaining offsets and line endings, so a section, entry or
- * boundary inside one is not read. a comment left open runs to the text's end. a fence is no structure here: it hides
- * fields only inside the entry that holds it, so no fence pairs across entries.
+ * boundary inside one is not read. a comment left open runs to the text's end.
  * @param content - a whole list
  * @returns equal-length text with comment characters hidden
  */
@@ -117,116 +117,26 @@ export function maskComments(content: string): string {
   return content.replace(/<!--[\s\S]*?(?:-->|$)/gu, (comment) => comment.replace(/[^\r\n]/g, " "));
 }
 
-/** hide HTML comments and closed fenced code in one entry's text while retaining offsets and line endings.
- * whichever opens first runs to its own close. a comment that opens its line also hides the rest of the line it closes
- * on, which Markdown reads as part of the comment, and a fence with no closing line stays ordinary text.
- * @param content - one entry's text, or a field's lines within it
- * @returns equal-length text with opaque characters hidden
+/** hide what Markdown renders as code or raw HTML, comments included, while retaining offsets and line endings, so
+ * text inside a fence or a comment is never read as a field
+ * @param content - one entry's text, or another stretch of a list read alone
+ * @returns equal-length text with those characters hidden
  */
-export function maskOpaque(content: string): string {
-  let masked = "";
-  let at = 0;
-  for (const { start, end } of opaqueRegions(content)) {
-    // one space per UTF-16 unit, so every offset holds
-    masked += content.slice(at, start) + content.slice(start, end).replace(/[^\r\n]/g, " ");
-    at = end;
-  }
-  return masked + content.slice(at);
+export function maskCodeAndComments(content: string): string {
+  return maskRanges(content, opaqueRanges(parseMarkdown(content)));
 }
 
-/** one HTML comment a reader honors: its opener outside closed fenced code, through its own close */
-export interface HtmlComment {
-  readonly start: number;
-  /** offset after its closing delimiter, or the text's end when it is left open */
-  readonly end: number;
-  readonly closed: boolean;
-}
+/** The fields owned by the shared entry grammar, including compatibility-only disposition. */
+export const ENTRY_FIELD_LABELS = ["Id", "Created", "Remind", "Hold", "WU_Target", "Shapes", "Cites", "Disposition", "Inbox", "Rank"] as const;
 
-/** find the HTML comments in Markdown by the same pass that masks it, so a comment opener inside a fence is text
- * @param content - Markdown text
- * @returns comments in document order
- */
-export function htmlComments(content: string): readonly HtmlComment[] {
-  return opaqueRegions(content).flatMap((region) => region.comment === undefined ? [] : [region.comment]);
-}
-
-interface OpaqueRegion { readonly start: number; readonly end: number; readonly comment?: HtmlComment }
-
-function opaqueRegions(content: string): OpaqueRegion[] {
-  const regions: OpaqueRegion[] = [];
-  let at = 0;
-  while (at < content.length) {
-    const opener = content.indexOf("<!--", at);
-    const fence = closedFence(content, at, opener < 0 ? content.length : opener);
-    const region = fence === undefined ? commentRegion(content, opener) : { start: fence[0], end: fence[1] };
-    if (region === undefined) break;
-    regions.push(region);
-    at = region.end;
-  }
-  return regions;
-}
-
-function commentRegion(content: string, opener: number): OpaqueRegion | undefined {
-  if (opener < 0) return undefined;
-  const closing = content.indexOf("-->", opener + 4);
-  const comment = { start: opener, end: closing < 0 ? content.length : closing + 3, closed: closing >= 0 };
-  return { start: opener, end: comment.closed ? commentEnd(content, opener, comment.end) : content.length, comment };
-}
-
-// Markdown reads a comment that opens its line as a block running to the end of the line it closes on
-function commentEnd(content: string, start: number, closed: number): number {
-  const lineStart = content.lastIndexOf("\n", start - 1) + 1;
-  if (content.slice(lineStart, start).trim() !== "") return closed;
-  const lineEnd = content.indexOf("\n", closed);
-  return lineEnd < 0 ? content.length : lineEnd;
-}
-
-function closedFence(content: string, from: number, before: number): readonly [number, number] | undefined {
-  let start: number | undefined = from === 0 || content[from - 1] === "\n" ? from : nextLineStart(content, from);
-  while (start !== undefined && start < before) {
-    const end = lineEndAt(content, start);
-    const opening = fenceOpening(content.slice(start, end));
-    const close = opening === undefined ? undefined : fenceClose(content, end, opening);
-    if (close !== undefined) return [start, close];
-    start = nextLineStart(content, end);
-  }
-  return undefined;
-}
-
-function fenceOpening(line: string): string | undefined {
-  const match = /^[ \t]*(`{3,}|~{3,})([^\r]*)\r?$/u.exec(line);
-  if (match?.[1] === undefined) return undefined;
-  // an info string after backticks holds none, or the line is inline code
-  return match[1].startsWith("`") && match[2]?.includes("`") === true ? undefined : match[1];
-}
-
-function fenceClose(content: string, openingEnd: number, opening: string): number | undefined {
-  for (let start = nextLineStart(content, openingEnd); start !== undefined; start = nextLineStart(content, lineEndAt(content, start))) {
-    const end = lineEndAt(content, start);
-    const fence = /^[ \t]*(`{3,}|~{3,})[ \t]*\r?$/u.exec(content.slice(start, end))?.[1];
-    if (fence !== undefined && fence[0] === opening[0] && fence.length >= opening.length) return end;
-  }
-  return undefined;
-}
-
-function lineEndAt(content: string, start: number): number {
-  const end = content.indexOf("\n", start);
-  return end < 0 ? content.length : end;
-}
-
-function nextLineStart(content: string, from: number): number | undefined {
-  const end = content.indexOf("\n", from);
-  return end < 0 ? undefined : end + 1;
-}
-
-/** one descriptor field of an entry: its label, the visible text it holds, and the bytes its lines occupy */
+/** one labeled item of an entry's descriptor list, or a memory's identity line */
 export interface EntryFieldSpan {
   readonly field: string;
   /** offset of the field's first line */
   readonly start: number;
   /** offset after its last line, line ending included */
   readonly end: number;
-  /** the visible item from its marker on, spelled with one `- `; a memory's field line as written */
+  /** the field's first line as Markdown renders it, code and comments hidden */
   readonly item: string;
   /** the visible text after the label on the field's first line */
   readonly rest: string;
@@ -234,30 +144,57 @@ export interface EntryFieldSpan {
   readonly continuation: readonly string[];
 }
 
-/** find an entry's descriptor fields by their place in its structure.
- * a heading entry's fields are its column-0 `- _Field:_` items, each running through its indented continuation lines
- * or a value alone on the next line. a memory's fields are the column-0 `_Field:_` lines after its removal trigger, up
- * to the first blank line. comments, closed fences, titles, paragraphs and indented or nested items hold none.
- * @param bytes - one entry's text
- * @param shape - the entry's list shape
- * @returns every field in document order
- */
-export function entryFieldSpans(bytes: string, shape: EntryListConfig["shape"] = "heading"): readonly EntryFieldSpan[] {
-  const lines = textLines(maskOpaque(bytes));
-  return shape === "heading" ? headingFieldSpans(lines) : headerFieldSpans(lines);
+/** what an entry holds as fields, where they sit, and why the entry is malformed, when it is */
+export interface EntryStructure {
+  /** the labeled items of the descriptor list under the heading, or a memory's identity line, in order */
+  readonly spans: readonly EntryFieldSpan[];
+  /** offset of the descriptor list's first item, or undefined when the entry has none */
+  readonly blockStart: number | undefined;
+  /** offset after the descriptor list's last line, or undefined when the entry has none */
+  readonly blockEnd: number | undefined;
+  /** offset after the heading line, or after a memory's removal trigger */
+  readonly bodyStart: number;
+  /** the identity the descriptor list or memory header holds, read even when the entry is malformed */
+  readonly id: string | undefined;
+  /** why the entry is malformed: a managed field line in a form ARC does not write, or one outside the descriptors */
+  readonly problem: string | undefined;
 }
 
-/** read a field's backticked value, when that value is all the field holds, on its first line or alone on the next
+/** read an entry's fields from the descriptor list ARC writes, the list directly under the heading, and from nowhere
+ * else. a managed field there is one line, `- _Field:_ \`value\``, except that `Shapes` and `Disposition` may wrap; a
+ * target may also read `` - `WU_Target: slug` ``. a managed field line in any other form or place makes the entry
+ * malformed, apart from lines Markdown renders as code or comments, which are never read. a memory's fields are its
+ * identity line after the removal trigger.
+ * @param bytes - one entry's text
+ * @param shape - the entry's list shape
+ * @returns the entry's fields and placement, and any reason it is malformed
+ */
+export function entryStructure(bytes: string, shape: EntryListConfig["shape"] = "heading"): EntryStructure {
+  const key = `${shape}\0${bytes}`;
+  const cached = structures.get(key);
+  if (cached !== undefined) return cached;
+  const structure = shape === "heading" ? headingStructure(bytes) : headerStructure(bytes);
+  if (structures.size >= STRUCTURE_CACHE_SIZE) structures.delete(structures.keys().next().value as string);
+  structures.set(key, structure);
+  return structure;
+}
+
+/** read an entry's descriptor fields
+ * @param bytes - one entry's text
+ * @param shape - the entry's list shape
+ * @returns every labeled descriptor in document order
+ */
+export function entryFieldSpans(bytes: string, shape: EntryListConfig["shape"] = "heading"): readonly EntryFieldSpan[] {
+  return entryStructure(bytes, shape).spans;
+}
+
+/** read a field's backticked value, when that value is all its one line holds
  * @param span - one field
- * @returns the text between the backticks, or undefined when the field holds prose
+ * @returns the text between the backticks, or undefined when the field holds prose or runs on
  */
 export function backtickedFieldValue(span: Pick<EntryFieldSpan, "rest" | "continuation">): string | undefined {
-  const rest = span.rest.trim();
-  const [next, ...more] = span.continuation;
-  let text: string | undefined;
-  if (rest !== "") text = next === undefined ? rest : undefined;
-  else if (more.length === 0) text = next?.trim();
-  return text === undefined ? undefined : /^`([^`]*)`$/u.exec(text)?.[1];
+  if (span.continuation.length > 0) return undefined;
+  return /^`([^`]*)`$/u.exec(span.rest.trim())?.[1];
 }
 
 /** find the last line of a removal trigger, which wraps until its closing delimiter
@@ -274,128 +211,94 @@ export function triggerEnd(lines: readonly string[], trigger: number): number {
   return position;
 }
 
-interface TextLine { readonly text: string; readonly start: number; readonly end: number }
+/** one line of text with the offsets it occupies */
+export interface TextLine {
+  /** the line without its ending */
+  readonly text: string;
+  readonly start: number;
+  /** offset after the line, its ending included */
+  readonly end: number;
+}
 
-function textLines(text: string): TextLine[] {
+/** split text into lines, keeping each line's offsets
+ * @param text - any text
+ * @returns its lines, with no empty line after a final line ending
+ */
+export function textLines(text: string): TextLine[] {
   return [...text.matchAll(/[^\n]*(?:\n|$)/gu)].filter((line) => line[0].length > 0)
     .map((line) => ({ text: line[0].replace(/\r?\n?$/u, ""), start: line.index, end: line.index + line[0].length }));
 }
 
-const LIST_ITEM = /^([ \t]*)([-+*]|\d{1,9}[.)])(?:([ \t]+)(.*))?$/u;
-const ATX_HEADING = /^ {0,3}#{1,6}(?:[ \t]|$)/u;
-const FIELD_LABEL = /^(?:_(.+?):_|`?(WU_Target):)/u;
-
-interface ListItem { readonly indent: number; readonly content: number; readonly marker: string; readonly body: string }
-
-function listItem(text: string): ListItem | undefined {
-  const match = LIST_ITEM.exec(text);
-  if (match === null) return undefined;
-  const [, lead = "", marker = "", gap = "", body = ""] = match;
-  const indent = columns(lead);
-  const after = indent + marker.length;
-  const spacing = columns(lead + marker + gap) - after;
-  return { indent, marker, body, content: body === "" || spacing > 4 ? after + 1 : after + spacing };
+/** the index of the line holding an offset
+ * @param lines - a text's lines
+ * @param offset - an offset within the text
+ * @returns the line's index, or the line count when the offset is past the last line
+ */
+export function lineIndexAt(lines: readonly TextLine[], offset: number): number {
+  const index = lines.findIndex((line) => offset < line.end);
+  return index < 0 ? lines.length : index;
 }
 
-function columns(text: string): number {
-  let width = 0;
-  for (const char of text) width = char === "\t" ? width + 4 - (width % 4) : width + 1;
-  return width;
-}
-
-function indentation(text: string): number {
-  return columns(/^[ \t]*/u.exec(text)?.[0] ?? "");
-}
-
-interface OpenField { field: string; start: number; end: number; item: string; rest: string; continuation: string[] }
-interface HeadingScan { content: number | undefined; blank: boolean; open: OpenField | undefined; readonly spans: EntryFieldSpan[] }
-
-function headingFieldSpans(lines: readonly TextLine[]): EntryFieldSpan[] {
-  const scan: HeadingScan = { content: undefined, blank: false, open: undefined, spans: [] };
-  for (const line of lines) {
-    if (line.text.trim() === "") {
-      closeField(scan);
-      scan.blank = true;
+/** replace, remove and insert whole lines, keeping each kept line's own ending and whether the text ends with one. an
+ * inserted line takes the text's line ending.
+ * @param text - one entry's text
+ * @param replaced - line indices mapped to a replacement line, or null to remove the line
+ * @param insert - lines to insert before a line index, or at the line count to append
+ * @returns the edited text
+ */
+export function editLines(text: string, replaced: ReadonlyMap<number, string | null>, insert?: { readonly before: number; readonly lines: readonly string[] }): string {
+  const lines = textLines(text);
+  const newline = text.includes("\r\n") ? "\r\n" : "\n";
+  const out: { readonly text: string; readonly ending: string }[] = [];
+  const blankBefore = (): boolean => (out.at(-1)?.text ?? "x").trim() === "";
+  let removedAfterBlank = false;
+  for (let index = 0; index <= lines.length; index++) {
+    if (insert?.before === index) out.push(...insert.lines.map((inserted) => ({ text: inserted, ending: newline })));
+    const line = lines[index];
+    if (line === undefined) break;
+    const replacement = replaced.has(index) ? replaced.get(index) ?? null : line.text;
+    if (replacement === null) {
+      removedAfterBlank ||= blankBefore();
       continue;
     }
-    const item = listItem(line.text);
-    if (ATX_HEADING.test(line.text)) {
-      closeField(scan);
-      scan.content = undefined;
-    } else if (item !== undefined && item.indent < (scan.content ?? 4)) openField(scan, item, line);
-    else if (item !== undefined) closeField(scan);
-    else continueField(scan, line);
-    scan.blank = false;
+    // a removal between two blank lines leaves one
+    if (removedAfterBlank && replacement.trim() === "" && blankBefore()) { removedAfterBlank = false; continue; }
+    removedAfterBlank = false;
+    out.push({ text: replacement, ending: text.slice(line.start + line.text.length, line.end) });
   }
-  closeField(scan);
-  return scan.spans;
+  while (out.length > 1 && (out.at(-1)?.text ?? "").trim() === "" && replaced.size > 0) out.pop();
+  const final = /\r?\n$/u.exec(text)?.[0] ?? "";
+  return out.map((line, index) => line.text + (index === out.length - 1 ? final : line.ending || newline)).join("");
 }
 
-// an item indented from column 0 is never a field, so content a rewrite leaves behind cannot become one
-function openField(scan: HeadingScan, item: ListItem, line: TextLine): void {
-  closeField(scan);
-  scan.content = item.content;
-  const label = item.marker === "-" && item.indent === 0 ? FIELD_LABEL.exec(item.body) : null;
-  const field = label?.[1] ?? label?.[2];
-  if (label === null || field === undefined) return;
-  scan.open = { field, start: line.start, end: line.end, item: `- ${item.body}`, rest: item.body.slice(label[0].length), continuation: [] };
-}
-
-// an indented line continues a field; so does a lone value line after a label that holds nothing
-function continueField(scan: HeadingScan, line: TextLine): void {
-  const open = scan.open;
-  if (open !== undefined && (indentation(line.text) > 0 || (open.rest.trim() === "" && open.continuation.length === 0))) {
-    open.continuation.push(line.text);
-    open.end = line.end;
-    return;
-  }
-  closeField(scan);
-  if (scan.blank && scan.content !== undefined && indentation(line.text) < scan.content) scan.content = undefined;
-}
-
-function closeField(scan: HeadingScan): void {
-  if (scan.open !== undefined) scan.spans.push({ ...scan.open });
-  scan.open = undefined;
-}
-
-const HEADER_FIELD = /^_(.+?):_/u;
-
-function headerFieldSpans(lines: readonly TextLine[]): EntryFieldSpan[] {
-  const texts = lines.map((line) => line.text);
-  const header = fieldHeaderSpans(texts).find((span) => span.problem === null);
-  if (header === undefined) return [];
-  const spans: EntryFieldSpan[] = [];
-  for (let index = triggerEnd(texts, header.trigger) + 1; index < lines.length && texts[index]?.trim() !== ""; index++) {
-    const span = headerField(lines, index);
-    if (span === undefined) continue;
-    spans.push(span);
-    if (span.continuation.length > 0) index++;
-  }
-  return spans;
-}
-
-function headerField(lines: readonly TextLine[], index: number): EntryFieldSpan | undefined {
-  const line = lines[index];
-  const label = line === undefined ? null : HEADER_FIELD.exec(line.text);
-  if (line === undefined || label?.[1] === undefined) return undefined;
-  const rest = line.text.slice(label[0].length);
-  const next = lines[index + 1];
-  const value = rest.trim() === "" && next !== undefined && next.text.trim() !== "" && !HEADER_FIELD.test(next.text) ? next : undefined;
-  return { field: label[1], start: line.start, end: (value ?? line).end, item: line.text, rest, continuation: value === undefined ? [] : [value.text] };
-}
-
-/** decode the value a field holds. a Shapes value is prose running through its lines, a target also reads in its
- * legacy spellings, and any other field holds only a backticked value.
- * @param span - one field
- * @returns the decoded value, or undefined when the field holds prose
+/** the identity line a removal trigger is followed by in a memory, or a heading entry's identity item
+ * @param id - eight lowercase hexadecimal digits
+ * @param shape - the entry's list shape
+ * @returns the line ARC writes
  */
-export function fieldSpanValue(span: EntryFieldSpan): string | undefined {
-  if (span.field === "Shapes") return shapesValue(span);
-  if (span.field === "WU_Target" && span.continuation.length === 0) return targetLineValue(span.item) ?? backtickedFieldValue(span);
-  return backtickedFieldValue(span);
+export function identityLine(id: string, shape: EntryListConfig["shape"]): string {
+  return `${shape === "heading" ? "- " : ""}_Id:_ \`${id}\``;
 }
 
-// the capture gates' top-level target spellings; a backticked value is the whole item, but for a commitment hint
+/** where a new managed field line goes: before the identity when one is kept and the field is not the identity, else
+ * after the last managed field, else at the descriptor list's end, else in a new list under the heading
+ * @param structure - the entry's structure, which must not be malformed
+ * @param text - the entry's text
+ * @param options - whether the line is the identity, and which fields leave
+ * @returns the line index to insert before, and whether the line opens the descriptor list
+ */
+export function fieldInsertion(structure: EntryStructure, text: string, options: { readonly identity: boolean; readonly leaving?: ReadonlySet<EntryFieldSpan> }): { before: number; opens: boolean } {
+  const lines = textLines(text);
+  const managed = structure.spans.filter((span) => (ENTRY_FIELD_LABELS as readonly string[]).includes(span.field) && options.leaving?.has(span) !== true);
+  const identity = options.identity ? undefined : managed.find((span) => span.field === "Id");
+  if (identity !== undefined) return { before: lineIndexAt(lines, identity.start), opens: false };
+  const last = managed.at(-1);
+  if (last !== undefined) return { before: lineIndexAt(lines, last.end - 1) + 1, opens: false };
+  if (structure.blockEnd !== undefined) return { before: lineIndexAt(lines, structure.blockEnd - 1) + 1, opens: false };
+  return { before: lineIndexAt(lines, structure.bodyStart), opens: true };
+}
+
+/** the capture gates' top-level target spellings, read in lines outside any entry and by the unit-rename planner */
 const TARGET_LINE = /^- (?:`WU_Target:\s*([^`]+)`(?:\s+\((?:planned|provisional)\))?$|_WU_Target:_\s*(?:`([^`]+)`(?:\s+\((?:planned|provisional)\))?$|([^`\s].*))|WU_Target:\s*(.+))/u;
 
 /** read the value a target item names in any of its spellings
@@ -405,6 +308,20 @@ const TARGET_LINE = /^- (?:`WU_Target:\s*([^`]+)`(?:\s+\((?:planned|provisional)
 export function targetLineValue(line: string): string | undefined {
   const match = TARGET_LINE.exec(line.trimEnd());
   return (match?.[1] ?? match?.[2] ?? match?.[3] ?? match?.[4])?.trim();
+}
+
+/** decode the value a field holds. a Shapes value is prose running through its lines, a target also reads in its
+ * whole-backticked spelling, and any other field holds only a backticked value on its one line.
+ * @param span - one field
+ * @returns the decoded value, or undefined when the field holds prose
+ */
+export function fieldSpanValue(span: EntryFieldSpan): string | undefined {
+  if (span.field === "Shapes") return shapesValue(span);
+  if (span.field === "WU_Target" && span.continuation.length === 0) {
+    const legacy = LEGACY_TARGET_ITEM.exec(span.item.trimEnd())?.[1]?.trim();
+    if (legacy !== undefined) return legacy;
+  }
+  return backtickedFieldValue(span);
 }
 
 // a Shapes value is prose, so it runs through every line of its field
@@ -419,28 +336,202 @@ function shapesValue(span: EntryFieldSpan): string | undefined {
   return body.startsWith(" ") && body.endsWith(" ") ? body.slice(1, -1) : value;
 }
 
-/** read the entry's stable managed identity from its fields
+/** read the entry's stable managed identity
  * @param bytes - one entry's text
  * @param shape - the entry's list shape
  * @returns its valid lowercase eight-hex identity, if present
  */
 export function readEntryId(bytes: string, shape: EntryListConfig["shape"] = "heading"): string | undefined {
-  for (const span of entryFieldSpans(bytes, shape)) {
-    const value = span.field === "Id" ? backtickedFieldValue(span) : undefined;
-    if (value !== undefined && /^[0-9a-f]{8}$/u.test(value)) return value;
-  }
-  return undefined;
+  return entryStructure(bytes, shape).id;
 }
 
-/** Find the start of document-level closed comments following an entry's content.
- * @param block - Entry block whose trailing closed comments are outside its content.
- * @returns First trailing comment offset, or the block length when none follows.
+/** find the start of document-level closed comments following an entry's content. a comment opener inside a closed
+ * fence opens no comment.
+ * @param block - entry block whose trailing closed comments are outside its content
+ * @returns first trailing comment offset, or the block length when none follows
  */
 export function entryContentEnd(block: string): number {
+  if (!block.includes("<!--")) return block.length;
+  const fences = closedFenceRanges(block);
+  const comments: (readonly [number, number])[] = [];
+  for (let at = block.indexOf("<!--"); at >= 0; at = block.indexOf("<!--", at)) {
+    const fence = fences.find(([start, end]) => at >= start && at < end);
+    if (fence !== undefined) {
+      at = fence[1];
+      continue;
+    }
+    const close = block.indexOf("-->", at + 4);
+    if (close < 0) break;
+    comments.push([at, close + 3]);
+    at = close + 3;
+  }
   let end = block.length;
-  for (const comment of htmlComments(block).filter((candidate) => candidate.closed).reverse()) {
-    if (block.slice(comment.end, end).trim().length > 0) break;
-    end = comment.start;
+  for (const [start, stop] of comments.reverse()) {
+    if (block.slice(stop, end).trim().length > 0) break;
+    end = start;
   }
   return end;
+}
+
+const STRUCTURE_CACHE_SIZE = 4096;
+// entries repeat across one command's reads and writes, and a reading depends only on the bytes and the shape
+const structures = new Map<string, EntryStructure>();
+const WRAPPING_FIELDS: ReadonlySet<string> = new Set(["Shapes", "Disposition"]);
+const LABELS = ENTRY_FIELD_LABELS.join("|");
+// a line ARC would take for a managed field in any spelling, as an item or not
+const FIELD_LIKE = new RegExp(`^[ \\t]*(?:[-*+][ \\t]+|\\d{1,9}[.)][ \\t]+)?(?:_(${LABELS}):_|\\*{1,2}(${LABELS}):\\*{1,2}|\`?(WU_Target):)`, "u");
+const ITEM_LABEL = /^- (?:_([^\r\n]+?):_|`(WU_Target):)/u;
+const MANAGED_ITEM = /^- _([A-Za-z_]+):_ `[^`]+`[ \t]*$/u;
+const LEGACY_TARGET_ITEM = /^- `WU_Target:[ \t]*([^`]+)`(?:[ \t]+\((?:planned|provisional)\))?[ \t]*$/u;
+const WRAPPING_ITEM = /^- _(Shapes|Disposition):_(?:[ \t]|$)/u;
+const IDENTITY_ITEM = /^- _Id:_ `([0-9a-f]{8})`/u;
+const MEMORY_IDENTITY = /^_Id:_ `([0-9a-f]{8})`[ \t]*$/u;
+
+function opaqueRanges(tree: MarkdownNode): (readonly [number, number])[] {
+  const ranges: (readonly [number, number])[] = [];
+  const visit = (node: MarkdownNode): void => {
+    const start = node.position?.start.offset, end = node.position?.end.offset;
+    if ((node.type === "code" || node.type === "html") && start !== undefined && end !== undefined) ranges.push([start, end]);
+    else if ("children" in node) for (const child of node.children) visit(child);
+  };
+  visit(tree);
+  return ranges;
+}
+
+// a fence left open is ordinary text here, so it never hides what follows its entry
+function closedFenceRanges(text: string): (readonly [number, number])[] {
+  const ranges: (readonly [number, number])[] = [];
+  const visit = (node: MarkdownNode): void => {
+    const start = node.position?.start.offset, end = node.position?.end.offset;
+    if (node.type === "code" && start !== undefined && end !== undefined) {
+      const lines = text.slice(start, end).split(/\r?\n/u);
+      const opener = /^[ \t]*(`{3,}|~{3,})/u.exec(lines[0] ?? "")?.[1];
+      const closer = lines.length > 1 ? /^[ \t]*(`{3,}|~{3,})[ \t]*$/u.exec(lines.at(-1) ?? "")?.[1] : undefined;
+      if (opener !== undefined && closer !== undefined && closer[0] === opener[0] && closer.length >= opener.length) ranges.push([start, end]);
+    } else if ("children" in node) for (const child of node.children) visit(child);
+  };
+  visit(parseMarkdown(text));
+  return ranges;
+}
+
+function maskRanges(content: string, ranges: readonly (readonly [number, number])[]): string {
+  let masked = "";
+  let at = 0;
+  for (const [start, end] of ranges) {
+    // one space per UTF-16 unit, so every offset holds
+    masked += content.slice(at, start) + content.slice(start, end).replace(/[^\r\n]/g, " ");
+    at = end;
+  }
+  return masked + content.slice(at);
+}
+
+function fieldLike(line: string): string | undefined {
+  const match = FIELD_LIKE.exec(line);
+  return match?.[1] ?? match?.[2] ?? match?.[3];
+}
+
+function quoted(line: string): string {
+  const trimmed = line.trim();
+  return `'${trimmed.length > 60 ? `${trimmed.slice(0, 57)}...` : trimmed}'`;
+}
+
+function wellFormedItem(field: string, line: string, oneLine: boolean): boolean {
+  if (WRAPPING_FIELDS.has(field)) return WRAPPING_ITEM.exec(line)?.[1] === field;
+  if (!oneLine) return false;
+  return MANAGED_ITEM.exec(line)?.[1] === field || (field === "WU_Target" && LEGACY_TARGET_ITEM.test(line));
+}
+
+type ListItem = Extract<MarkdownNode, { type: "listItem" }>;
+
+// an entry's lines as written and with code and comments hidden, which every step of its reading shares
+interface EntryText {
+  readonly bytes: string;
+  readonly lines: readonly TextLine[];
+  readonly visible: readonly TextLine[];
+}
+
+function headingStructure(bytes: string): EntryStructure {
+  const tree = parseMarkdown(bytes);
+  const text: EntryText = { bytes, lines: textLines(bytes), visible: textLines(maskRanges(bytes, opaqueRanges(tree))) };
+  const { lines } = text;
+  const headed = tree.children[0]?.type === "heading";
+  const node = tree.children[headed ? 1 : 0];
+  const items = node?.type === "list" && node.ordered !== true ? node.children : [];
+  const reading = readDescriptorItems(text, items);
+  const problems = [...reading.problems, ...strayFieldLines(text, reading.firstLines, headed ? 1 : 0), ...indentedOpening(lines, headed && items.length === 0)];
+  const listEnd = node?.type === "list" && items.length > 0 ? node.position?.end.offset : undefined;
+  return { spans: reading.spans, blockStart: items.length === 0 ? undefined : lines[lineIndexAt(lines, items[0]?.position?.start.offset ?? 0)]?.start,
+    blockEnd: listEnd === undefined ? undefined : lines[lineIndexAt(lines, Math.max(0, listEnd - 1))]?.end,
+    bodyStart: headed ? lines[0]?.end ?? bytes.length : 0, id: reading.id, problem: problems.length === 0 ? undefined : problems.join("; ") };
+}
+
+function readDescriptorItems(text: EntryText, items: readonly ListItem[]): { spans: EntryFieldSpan[]; problems: string[]; firstLines: Set<number>; id: string | undefined } {
+  const reading = { spans: [] as EntryFieldSpan[], problems: [] as string[], firstLines: new Set<number>(), id: undefined as string | undefined };
+  const seen = new Set<string>();
+  for (const item of items) {
+    const start = item.position?.start.offset ?? 0;
+    const first = lineIndexAt(text.lines, start);
+    const last = lineIndexAt(text.lines, Math.max(start, (item.position?.end.offset ?? start) - 1));
+    reading.firstLines.add(first);
+    const problem = itemProblem(text.lines[first]?.text ?? "", text.visible[first]?.text ?? "", first === last, seen);
+    if (problem !== undefined) reading.problems.push(problem);
+    const span = itemSpan(text, first, last);
+    if (span === undefined) continue;
+    if (span.field === "Id" && reading.id === undefined) reading.id = IDENTITY_ITEM.exec(text.lines[first]?.text ?? "")?.[1];
+    reading.spans.push(span);
+  }
+  return reading;
+}
+
+function itemProblem(line: string, shown: string, oneLine: boolean, seen: Set<string>): string | undefined {
+  const managed = fieldLike(shown);
+  if (managed === undefined) return undefined;
+  const repeated = seen.has(managed);
+  seen.add(managed);
+  if (repeated) return `the managed field ${managed} appears more than once in the descriptor list`;
+  if (wellFormedItem(managed, line, oneLine)) return undefined;
+  return `${quoted(line)} is not a ${managed} field ARC writes, which is ${WRAPPING_FIELDS.has(managed) ? `- _${managed}:_ <value>` : `- _${managed}:_ \`<value>\` alone on its line`}`;
+}
+
+function itemSpan(text: EntryText, first: number, last: number): EntryFieldSpan | undefined {
+  const shown = text.visible[first]?.text ?? "";
+  const label = ITEM_LABEL.exec(shown);
+  const field = label?.[1] ?? label?.[2];
+  if (label === null || field === undefined) return undefined;
+  return { field, start: text.lines[first]?.start ?? 0, end: text.lines[last]?.end ?? text.bytes.length, item: shown,
+    rest: shown.slice(label[0].length), continuation: text.visible.slice(first + 1, last + 1).map((line) => line.text) };
+}
+
+function strayFieldLines(text: EntryText, itemLines: ReadonlySet<number>, from: number): string[] {
+  return text.visible.flatMap((line, index) => {
+    const managed = index < from || itemLines.has(index) ? undefined : fieldLike(line.text);
+    return managed === undefined ? [] : [`${quoted(text.lines[index]?.text ?? "")} names the managed field ${managed} outside the descriptor list under the heading, where it is never read`];
+  });
+}
+
+function indentedOpening(lines: readonly TextLine[], listless: boolean): string[] {
+  const opening = listless ? lines.slice(1).find((line) => line.text.trim() !== "") : undefined;
+  // a descriptor list opened above indented text would take that text in as its own
+  return opening !== undefined && /^(?: {2}|\t| \t)/u.test(opening.text) ? [`${quoted(opening.text)} starts the entry's text indented, so no descriptor list can open above it`] : [];
+}
+
+function headerStructure(bytes: string): EntryStructure {
+  const lines = textLines(bytes);
+  const texts = textLines(maskComments(bytes)).map((line) => line.text);
+  const header = fieldHeaderSpans(texts).find((span) => span.problem === null);
+  if (header === undefined) return { spans: [], blockStart: undefined, blockEnd: undefined, bodyStart: bytes.length, id: undefined, problem: undefined };
+  const trigger = triggerEnd(texts, header.trigger);
+  const spans: EntryFieldSpan[] = [];
+  const problems: string[] = [];
+  let index = trigger + 1;
+  for (; index < lines.length && (lines[index]?.text ?? "").trim() !== ""; index++) {
+    const line = lines[index] as TextLine;
+    if (MEMORY_IDENTITY.test(line.text) && spans.length === 0) {
+      spans.push({ field: "Id", start: line.start, end: line.end, item: line.text, rest: line.text.slice("_Id:_".length), continuation: [] });
+    } else problems.push(`${quoted(line.text)} is not a header line ARC writes: after the removal trigger only _Id:_ \`<value>\` follows`);
+  }
+  const body = textLines(maskCodeAndComments(bytes)).slice(index);
+  for (const line of body) if (/^[ \t]*(?:[-*+][ \t]+)?_Id:_/u.test(line.text)) problems.push(`${quoted(lines[lineIndexAt(lines, line.start)]?.text ?? "")} is an identity line in the memory's body, where it is never read`);
+  const id = spans[0] === undefined ? undefined : MEMORY_IDENTITY.exec(spans[0].item)?.[1];
+  return { spans, blockStart: undefined, blockEnd: undefined, bodyStart: lines[trigger]?.end ?? bytes.length, id, problem: problems.length === 0 ? undefined : problems.join("; ") };
 }

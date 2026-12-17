@@ -330,7 +330,7 @@ it("reads each birth history once and keeps revision observations flat as histor
 it("rebinds an existing cut while the origin holds an inbound entry", async () => {
   const h = await createDecomposeTerminalFixture();
   await h.seed(recordReferences["work-item/inbound"](h.primary.reference.owner),
-    "# Inbound\n\n## Inbound\n\n### A concern\n\n_Id:_ `1234abcd`\n\nKeep this concern.\n");
+    "# Inbound\n\n## Inbound\n\n### A concern\n\n- _Id:_ `1234abcd`\n\nKeep this concern.\n");
   h.ctx.inboundGrammar = ENTRY_CONFIGS["work-item/inbound"];
   expect(await revision(h.ctx)).toMatchObject({ status: "carried", map: { authoring: h.map.authoring } });
 });

@@ -101,7 +101,7 @@ it("names each inbound entry's routing version and a retained member, then admit
   const h = await createDecomposeTerminalFixture();
   const removed = lifecycleSuccess(await readWorkUnit(h.store, "member-b"));
   const inbound = await h.seed(recordReferences["work-item/inbound"](removed.reference.owner),
-    "# Inbound\n\n## Inbound\n\n### First concern\n\n_Id:_ `1234abcd`\n\nRetain this work.\n\n### Second concern\n\n_Id:_ `2345bcde`\n\nRetain this too.\n");
+    "# Inbound\n\n## Inbound\n\n### First concern\n\n- _Id:_ `1234abcd`\n\nRetain this work.\n\n### Second concern\n\n- _Id:_ `2345bcde`\n\nRetain this too.\n");
   const map = dropSecond(h);
   expect((await preview(h, map)).status).toBe("ok");
   h.ctx.inboundGrammar = ENTRY_CONFIGS["work-item/inbound"];
@@ -163,7 +163,7 @@ it("requires a retained routing recipient when all old members would leave, then
   const h = await createDecomposeTerminalFixture();
   const removed = lifecycleSuccess(await readWorkUnit(h.store, "member-b"));
   const inbound = await h.seed(recordReferences["work-item/inbound"](removed.reference.owner),
-    "# Inbound\n\n## Inbound\n\n### Held concern\n\n_Id:_ `1234abcd`\n\nKeep this concern.\n");
+    "# Inbound\n\n## Inbound\n\n### Held concern\n\n- _Id:_ `1234abcd`\n\nKeep this concern.\n");
   h.ctx.inboundGrammar = ENTRY_CONFIGS["work-item/inbound"];
   const map = structuredClone(h.map);
   for (const destination of map.authoring.destinations) if (destination.kind === "new-member")

@@ -23,8 +23,8 @@ async function start(h: RefSyncFixture, name: string) {
 }
 
 function document(memory: boolean, text: string): string {
-  const header = memory ? "## Memories\n\n**Concern:**\n_Remove when:_ `resolved`" : "## Errand\n\n### **Concern**";
-  return `# Entries\n\n${header}\n\n- _Id:_ \`11111111\`\n\n${text}\n`;
+  const header = memory ? "## Memories\n\n**Concern:**\n_Remove when:_ `resolved`\n_Id:_ `11111111`" : "## Errand\n\n### **Concern**\n\n- _Id:_ `11111111`";
+  return `# Entries\n\n${header}\n\n${text}\n`;
 }
 
 /** Clone a genuine tree/receipt, optionally changing one blob or its explicit ancestry. */

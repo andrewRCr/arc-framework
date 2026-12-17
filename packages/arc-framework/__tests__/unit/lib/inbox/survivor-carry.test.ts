@@ -6,7 +6,7 @@ import { listInbox } from "../../../../src/lib/inbox/listing.js";
 import { routeEntry } from "../../../../src/lib/inbox/route.js";
 import { recordReferences } from "../../../../src/lib/store/identity.js";
 import { ArchiveQuarterSchema } from "../../../../src/lib/kernel/index.js";
-import { maskOpaque } from "../../../../src/lib/store/concurrency/entries.js";
+import { maskComments } from "../../../../src/lib/store/concurrency/entries.js";
 
 async function racedSurvivor(owner = "test-user") {
   const h = createInboxHarness(), saved = await h.inbox("personal"), target = await h.workUnit("target", owner);
@@ -24,7 +24,7 @@ async function racedSurvivor(owner = "test-user") {
   return { h, target, row: survivor.entries[0], input: { entryId: row.id, from: "personal", expectedVersion: survivor.entries[0].version, to: target.reference.owner.name } };
 }
 describe("survivor carry boundaries", () => {
-  it.each(["\n", "\r\n"].flatMap(newline => ["held-example", "source-heading"].map(mode => ({ newline, mode }))))(
+  it.each(["\n", "\r\n"].flatMap(newline => ["held-example", "source-example"].map(mode => ({ newline, mode }))))(
     "keeps genuine visible provenance across $mode comments with $newline endings", async ({ newline, mode }) => {
       const { h, target, input } = await racedSurvivor();
       const origin = "personal (test-user) \u00a7 Work Unit";
@@ -32,23 +32,23 @@ describe("survivor carry boundaries", () => {
       const held = success(await h.context.store.read({ reference: ref }));
       const example = "<!--\n- _Routed from:_ imaginary origin\n-->";
       success(await h.context.store.write({ action: "put", reference: ref, expected: held.version,
-        content: held.content.replace("### **Concern**", mode === "held-example" ? `### **Concern** ${example}` : "### **Concern**").replaceAll("\n", newline),
+        content: held.content.replace("Prose", mode === "held-example" ? `${example}\n\nProse` : "Prose").replaceAll("\n", newline),
         provenance: { verb: "edit", lifecycleAction: "edit" } }));
       const sourceRef = h.fixture.reference("personal/inbox"), saved = success(await h.context.store.read({ reference: sourceRef }));
-      const headingComment = "<!--\n- _Id:_ `deadbeef`\n-->";
+      const sourceComment = "<!--\n- _Id:_ `deadbeef`\n-->";
       success(await h.context.store.write({ action: "put", reference: sourceRef, expected: saved.version,
-        content: saved.content.replace("### **Concern**", mode === "source-heading" ? `### **Concern** ${headingComment}` : "### **Concern**").replaceAll("\n", newline),
+        content: saved.content.replace("New survivor prose", mode === "source-example" ? `${sourceComment}\n\nNew survivor prose` : "New survivor prose").replaceAll("\n", newline),
         provenance: { verb: "edit", lifecycleAction: "edit" } }));
       const current = await listInbox({ list: "personal" }, h.context);
       if (current.state === "refused" || current.entries[0] === undefined) throw new Error("Expected survivor");
       expect(await routeEntry({ ...input, expectedVersion: current.entries[0].version }, h.context)).toMatchObject({ state: "routed", carried: "replaced" });
       const home = await listInbox({ list: target.reference.owner.name }, h.context);
       if (home.state === "refused" || home.entries[0] === undefined) throw new Error("Expected survivor home");
-      const visible = maskOpaque(home.entries[0].raw);
+      const visible = maskComments(home.entries[0].raw);
       expect(visible).toContain(`- _Routed from:_ ${origin}`);
       expect(visible).not.toContain("imaginary origin");
       expect(home.entries[0].raw).toContain("New survivor prose");
-      if (mode === "source-heading") expect(home.entries[0].raw).toContain(headingComment.replaceAll("\n", newline));
+      if (mode === "source-example") expect(home.entries[0].raw).toContain(sourceComment.replaceAll("\n", newline));
     });
   it("keeps the next entry readable when the carried prose leaves a fence open that its neighbour's fence line would close", async () => {
     const { h, target, row, input } = await racedSurvivor();
@@ -66,6 +66,18 @@ describe("survivor carry boundaries", () => {
     if (home.state === "refused") throw new Error("Expected survivor home");
     expect(home.entries.map((entry) => entry.id)).toEqual([row.id, "22222222"]);
     expect(home.entries[0]?.raw).toContain("~~~example");
+  });
+  it("replaces a held entry ahead of another that ends in a comment left open, which the replacement never follows", async () => {
+    const { h, target, row, input } = await racedSurvivor();
+    const ref = recordReferences["work-item/inbound"](target.reference.owner);
+    const held = success(await h.context.store.read({ reference: ref }));
+    success(await h.context.store.write({ action: "put", reference: ref, expected: held.version,
+      content: `${held.content.trimEnd()}\n\n### **Neighbour**\n- _Id:_ \`22222222\`\n\n<!-- unfinished\n`, provenance: { verb: "edit", lifecycleAction: "edit" } }));
+    expect(await routeEntry(input, h.context)).toMatchObject({ state: "routed", carried: "replaced" });
+    const home = await listInbox({ list: target.reference.owner.name }, h.context);
+    if (home.state === "refused") throw new Error("Expected survivor home");
+    expect(home.entries.map((entry) => entry.id)).toEqual([row.id, "22222222"]);
+    expect(home.entries[0]?.raw).toContain("New survivor prose");
   });
   it("refuses a survivor carry into a different section and continues in its held section", async () => {
     const h = createInboxHarness(), saved = await h.inbox("project"); await h.inbox("personal", "");
@@ -93,10 +105,10 @@ describe("survivor carry boundaries", () => {
   it.each([
     { heading: "Updated concern", title: "Updated concern" },
     { heading: "Updated **bold** concern", title: "Updated **bold** concern" },
-    { heading: "Updated concern <!--\nHeading note.\n-->", title: "Updated concern" },
+    { heading: "Updated concern <!-- Heading note. -->", title: "Updated concern" },
   ])("normalizes a survivor's edited $heading when replacing its held personal capture", async ({ heading, title }) => {
     const h = createInboxHarness();
-    const saved = await h.inbox("project", entry() + "\n- _Hold:_ `true`\n<!-- Keep this comment. -->\nActual prose");
+    const saved = await h.inbox("project", entry().replace("\n\nProse", "\n- _Hold:_ `true`\n\nProse") + "\n<!-- Keep this comment. -->\nActual prose");
     await h.inbox("personal", "");
     const listed = await listInbox({ list: "project" }, h.context);
     if (listed.state === "refused" || !listed.entries[0]) throw new Error("No capture");

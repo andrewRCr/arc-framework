@@ -15,8 +15,8 @@ async function plantInbox(f: RefConformanceFixture, content: string) {
   ], { parents: [tip] });
 }
 
-const inbox = "# Inbox\n\n## Errand\n\n### [ ] One\n_Id:_ `abcdef01`\n\nOne.\n";
-const duplicate = `${inbox}\n### [ ] Two\n_Id:_ \`abcdef01\`\n\nTwo.\n`;
+const inbox = "# Inbox\n\n## Errand\n\n### [ ] One\n- _Id:_ `abcdef01`\n\nOne.\n";
+const duplicate = `${inbox}\n### [ ] Two\n- _Id:_ \`abcdef01\`\n\nTwo.\n`;
 
 describe("stale merge admission", () => {
   it("reports all unmergeable stale puts and removals without publishing any write", async () => {

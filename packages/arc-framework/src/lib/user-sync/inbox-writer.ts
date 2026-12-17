@@ -12,12 +12,11 @@
  * @module
  */
 
-import { maskComments, maskOpaque } from "../store/concurrency/entries.js";
+import { entryStructure, fieldSpanValue, lineIndexAt, maskCodeAndComments, maskComments, textLines } from "../store/concurrency/entries.js";
 import { PERSONAL_INBOX_LABEL } from "../store/kinds/personal-inbox.js";
 import { matchInboxEntryTitle } from "../store/kinds/entry-fields.js";
 import { contentDigest } from "../canonical/content-digest.js";
 import type { CanonicalDigest } from "../kernel/canonical/canonical-json.js";
-import { managedFieldValue } from "../session-init/managed-field.js";
 
 /** sections whose H3 children are routable inbox entries */
 const ENTRY_SECTIONS = ["Errand", "Work Unit"];
@@ -131,11 +130,6 @@ function descriptorKey(line: string | undefined): string | null {
   return /^- (_[^_]+:_)/u.exec(line ?? "")?.[1] ?? null;
 }
 
-function managedDescriptorValue(line: string, field: string): string | undefined {
-  const value = withoutTrailingCarriageReturn(line);
-  return descriptorKey(value) === `_${field}:_` ? managedFieldValue(value, field) : undefined;
-}
-
 /** render one body line for a diagnostic, bounding an arbitrarily long descriptor */
 function describeLine(line: string | undefined): string {
   if (line === undefined) return "nothing";
@@ -191,11 +185,17 @@ function executeBoundMark(
   entry: LocatedInboxEntry,
 ): { insertedLineCount: number } | null {
   const body = lines.slice(entry.start + 1, entry.end);
-  // an example inside a comment or fence declares no disposition, and a comment opened on the heading runs into the body
-  const visible = maskOpaque(lines.slice(entry.start, entry.end).join("\n")).split("\n").slice(1);
+  const text = lines.slice(entry.start, entry.end).join("\n");
+  // an example inside a comment or fence declares no disposition
+  const visible = maskCodeAndComments(text).split("\n").slice(1);
   const dispositionIndices = visible.flatMap((line, index) => line.startsWith("- _Disposition:_") ? [index] : []);
   const dispatchIndices = visible.flatMap((line, index) => line.startsWith("- _Dispatch:_") ? [index] : []);
   if (dispositionIndices.length === 0 && dispatchIndices.length === 0) return null;
+  // a disposition whose item runs on holds prose, as the field grammar reads it
+  const entryLines = textLines(text);
+  const runsOn = entryStructure(text).spans.some((span) => span.field === "Disposition" && lineIndexAt(entryLines, span.start) - 1 === dispositionIndices[0]
+    && span.continuation.length > 0);
+  if (dispositionIndices.length === 1 && dispatchIndices.length === 0 && runsOn) return null;
   const dispositionIndex = dispositionIndices[0];
   if (
     dispositionIndices.length !== 1
@@ -214,9 +214,15 @@ function executeBoundMark(
 
 /** omit the superseded retain envelope when comparing entry generations */
 function normalizeRetainedEntryForExecution(block: readonly string[]): string[] {
-  // only live descriptors leave the comparison, so an edited example inside a comment or fence still counts
-  const visible = maskOpaque(block.join("\n")).split("\n");
-  const live = (index: number, field: string): string | undefined => managedDescriptorValue(visible[index] ?? "", field);
+  // only the descriptor list's fields leave the comparison, so an edit anywhere else still counts
+  const text = block.join("\n");
+  const lines = textLines(text);
+  const values = new Map<string, string>();
+  for (const span of entryStructure(text).spans) {
+    const value = fieldSpanValue(span);
+    if (value !== undefined && span.continuation.length === 0) values.set(`${lineIndexAt(lines, span.start)}:${span.field}`, value);
+  }
+  const live = (index: number, field: string): string | undefined => values.get(`${index}:${field}`);
   if (!block.some((_, index) => live(index, "Hold") === "true")) return [...block];
   const preserveCreated = block.some((_, index) => live(index, "Remind") === "true");
   const normalized = block.filter((_, index) =>

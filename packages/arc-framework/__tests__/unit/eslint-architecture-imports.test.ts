@@ -261,6 +261,16 @@ describe("pure table merge dependencies", () => {
     });
 });
 
+describe("the entry grammar's Markdown parser", () => {
+  it("allows the Markdown parser only at the entry grammar's parser boundary", () => {
+    const text = 'import { fromMarkdown } from "mdast-util-from-markdown";';
+    expect(violations("lib/store/concurrency/markdown-tree.ts",text,"store-concurrency")).toEqual([]);
+    expect(violations("lib/store/concurrency/entries.ts",text,"store-concurrency")).toContain("forbidden module reference mdast-util-from-markdown");
+    expect(violations("lib/store/concurrency/markdown-tree.ts",'import { gfmTableFromMarkdown } from "mdast-util-gfm-table";',"store-concurrency"))
+      .toContain("forbidden module reference mdast-util-gfm-table");
+  });
+});
+
 describe("aliased Node loader module references", () => {
   const targets = [
     ["handlers/outside.ts", "../lib/active/meta-reader.js", "store-raw-state"],

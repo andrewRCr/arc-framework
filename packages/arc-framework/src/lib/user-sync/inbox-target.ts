@@ -1,21 +1,19 @@
 /**
  * work-unit target reads over `USER-INBOX` captures.
  *
- * a capture names the work unit it is addressed to in a top-level `WU_Target`
- * field, read as the store reads it, in any of four forms: `` - `WU_Target: <slug>` ``,
- * `` - _WU_Target:_ `<slug>` ``, `- _WU_Target:_ <slug>`, or a bare
- * `- WU_Target: <slug>`. a `(planned)` or `(provisional)` commitment hint may
- * follow the slug. a mention inside prose, a nested bullet, a comment or a fenced
- * example is not a target, and an undecided `TBD` names no work unit. an unindented
- * target line that is not a list item names nothing, so it is reported rather than read.
+ * a capture names the work unit it is addressed to in its descriptor list's `WU_Target` field, read as the store reads
+ * it: `` - _WU_Target:_ `<slug>` `` or `` - `WU_Target: <slug>` ``, with an optional `(planned)` or `(provisional)`
+ * hint after the slug. an undecided `TBD` names no work unit. an entry the store refuses is reported, since it may be
+ * the capture that names the unit. outside any entry, a target line in any of the older spellings is reported too.
  *
  * @module
  */
 
 import { managedFlagIsTrue } from "../session-init/managed-field.js";
-import { entryFieldSpans, maskComments, maskOpaque } from "../store/concurrency/entries.js";
+import { maskCodeAndComments, splitEntryList } from "../store/concurrency/entries.js";
+import { ENTRY_CONFIGS } from "../store/kinds/entry-configs.js";
 import { parsePersonalInboxEntries } from "../store/kinds/personal-inbox.js";
-import { targetNamedByField, targetsNamedByEntry } from "../store/kinds/entry-fields.js";
+import { targetNamedByLine, targetsNamedByEntry } from "../store/kinds/entry-fields.js";
 import type { CrossWuEntry } from "./schema.js";
 
 /** one capture whose target line names the requested work unit */
@@ -32,87 +30,57 @@ export interface InboxTargetListing {
   readonly diagnostics: readonly string[];
 }
 
-/** the target fields in an entry or a stretch of the list that name `target`, each spelled as one line, as the store reads them */
-function fieldsNamingTarget(text: string, target: string, from?: ReadonlySet<number>): string[] {
-  return entryFieldSpans(text).flatMap((span) => targetNamedByField(span) === target && (from?.has(span.start) ?? true)
-    ? [[span.item, ...span.continuation].map((line) => line.trim()).join(" ")] : []);
-}
-
-/** the text between the list's structural lines, each read alone as an entry is, so a fence reaches no neighbour */
-function listChunks(content: string): string[] {
-  const lines = content.split("\n");
-  const visible = maskComments(content).split("\n");
-  const starts = visible.flatMap((line, index) => index === 0 || /^###\s|^## /u.test(line) || line.trimEnd() === "---" ? [index] : []);
-  return starts.map((start, index) => lines.slice(start, starts[index + 1]).join("\n"));
-}
-
 /**
- * target fields naming `target` that no readable entry accounts for: fields in an
- * unreadable entry, or outside the sections the entry parser reads
+ * lines outside every entry that name `target`: target items in any marker spacing, and target lines that are not list
+ * items, each read as the item it would be. a comment or fenced example names nothing.
  */
-function strayTargetLines(content: string, target: string, readLines: readonly string[]): string[] {
-  const unread = new Map<string, number>();
-  for (const line of readLines) unread.set(line, (unread.get(line) ?? 0) + 1);
-  const stray: string[] = [];
-  for (const line of listChunks(content).flatMap((chunk) => fieldsNamingTarget(chunk, target))) {
-    const remaining = unread.get(line) ?? 0;
-    if (remaining > 0) unread.set(line, remaining - 1);
-    else stray.push(line);
+function outsideTargetLines(content: string, target: string): { listed: string[]; unlisted: string[] } {
+  const listed: string[] = [];
+  const unlisted: string[] = [];
+  for (const part of splitEntryList(content, ENTRY_CONFIGS["personal/inbox"]).parts) {
+    if (part.kind !== "outside") continue;
+    const lines = maskCodeAndComments(part.bytes).split("\n").map((text) => text.replace(/\r$/u, "").trimEnd());
+    for (const [index, text] of lines.entries()) {
+      // a label whose value sits alone on the next line names what the two lines name together
+      const line = /(?:^|\s)[`_]?WU_Target:_?$/u.test(text) ? `${text} ${(lines[index + 1] ?? "").trim()}` : text;
+      const item = line.replace(/^[-*+][ \t]+/u, "- ");
+      if (item.startsWith("- ") && namedByLine(item) === target) listed.push(item);
+      else if (/^[`_]?WU_Target:/u.test(line) && namedByLine(`- ${line}`) === target) unlisted.push(line);
+    }
   }
-  return stray;
+  return { listed, unlisted };
 }
 
-/**
- * unindented lines that would name `target` as a list item but are not one, so no capture reads them, each read as the
- * item it would be. a comment left unclosed hides everything after it, and a fenced example names nothing, as the
- * store's entry parser reads them.
- */
-function unlistedTargetLines(content: string, target: string): string[] {
-  return listChunks(content).flatMap((chunk) => {
-    const visible = maskOpaque(chunk).split("\n");
-    const starts = new Set<number>();
-    let offset = 0;
-    const listed = chunk.split("\n").map((line, index) => {
-      const unlisted = /^[`_]?WU_Target:/u.test(visible[index] ?? "");
-      if (unlisted) starts.add(offset);
-      offset += line.length + (unlisted ? 3 : 1);
-      return unlisted ? `- ${line}` : line;
-    });
-    return fieldsNamingTarget(listed.join("\n"), target, starts).map((line) => line.slice(2));
-  });
+// a bare label's value may be backticked, as the descriptor list writes it
+function namedByLine(item: string): string | undefined {
+  return targetNamedByLine(item) ?? targetNamedByLine(item.replace(/:[ \t]*`([^`]+)`$/u, ": $1"));
 }
 
 /**
  * select the `USER-INBOX` captures whose target line names one work unit.
  *
  * callers that must prove no capture names the target treat a non-empty
- * `diagnostics` as unproven: an unreadable entry, or a target line the entry
- * parser never reached, may be the capture that names it.
+ * `diagnostics` as unproven: an entry the store refuses, or a target line
+ * outside every entry, may be the capture that names it.
  *
  * @param content - complete `USER-INBOX` content
  * @param target - the work unit's slug
- * @returns matching captures in file order, plus unreadable-entry and stray-line diagnostics
+ * @returns matching captures in file order, plus refused-entry and stray-line diagnostics
  */
 export function listInboxEntriesNamingTarget(content: string, target: string): InboxTargetListing {
   const entries: InboxTargetEntry[] = [];
   const diagnostics: string[] = [];
-  const readLines: string[] = [];
   for (const parse of parsePersonalInboxEntries(content)) {
     if (!parse.ok) {
       diagnostics.push(parse.reason);
       continue;
     }
     const { section, key, raw } = parse.entry;
-    if (section === "Memories") continue;
-    readLines.push(...fieldsNamingTarget(raw, target));
-    if (!targetsNamedByEntry(raw).includes(target)) continue;
+    if (section === "Memories" || !targetsNamedByEntry(raw).includes(target)) continue;
     entries.push({ title: key, section, held: managedFlagIsTrue(raw, "Hold") });
   }
-  for (const line of strayTargetLines(content, target, readLines)) {
-    diagnostics.push(`A line naming ${target} sits outside any readable inbox entry: ${line}`);
-  }
-  for (const line of unlistedTargetLines(content, target)) {
-    diagnostics.push(`A target line naming ${target} is not a list item, so no capture reads it: ${line}`);
-  }
+  const outside = outsideTargetLines(content, target);
+  for (const line of outside.listed) diagnostics.push(`A line naming ${target} sits outside any readable inbox entry: ${line}`);
+  for (const line of outside.unlisted) diagnostics.push(`A target line naming ${target} is not a list item, so no capture reads it: ${line}`);
   return { entries, diagnostics };
 }

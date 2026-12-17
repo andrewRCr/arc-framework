@@ -39,7 +39,7 @@ it.each(["\n", "\r\n"])("refuses multiline Shapes input containing %j", (newline
 it.each(["\n", "\r\n"].flatMap(newline => descriptors.slice(0, 3).map(value => ({ newline, value }))))(
   "keeps $value through personal, inbound, description and onward routes with $newline endings", async ({ newline, value }) => {
     const h = createInboxHarness();
-    await h.inbox("personal", `${entry()}\n- _Shapes:_ ${value}`.replaceAll("\n", newline));
+    await h.inbox("personal", entry().replace("\n\nProse", `\n- _Shapes:_ ${value}\n\nProse`).replaceAll("\n", newline));
     const target = await h.workUnit(), errand = await h.errand();
     let current = "personal";
     for (const destination of [target.reference.owner.name, errand.reference.owner.name, "personal"]) {
