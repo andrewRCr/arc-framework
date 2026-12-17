@@ -292,9 +292,12 @@ The test subscribes by preloading a module into the CLI's process. No handler is
 switch is added to shipped code. Each event has a channel of its own, so the timing runs (§ 1.6) subscribe to the
 projection start and the pull alone, and decoding and parsing do no work for them.
 
-**What a measured run must show.** A run passes only when it shows that each part it measures ran to completion. That a
-part did its work correctly is for the functional suites to show. This rule governs, and the list below is the evidence
-known now: where the build finds a measured part that it does not show, the build adds that part's evidence.
+**What a measured run must show.** A run passes only when it shows that each part below ran to completion, as that
+part's own result reports it: the projection start, the pull, each envelope slot and agenda surface, and the command's
+output (A7). That a part did its work correctly is for the functional suites to show, and so is a failure that a part
+reading as complete holds inside its value, such as an unavailable comparison under a slot that is `ok`. The counts
+(§ 1.1) still fail a counted case when such a failure changes the Git starts, decodes or parses its command makes; one
+that leaves them as they were is not seen, nor is one in a timed sample, which has no counts.
 
 - the start hook's projection start ended `ready` (the hook ignores the result today), with nothing to apply in every
   case but the long-idle one;
@@ -329,10 +332,10 @@ ends of its window (`unitReferences`), so a record created and removed inside th
 another session to create and remove one of those records between two of the unit's sessions, and what the note omits
 left nothing in the current records. The fixture seeds no such record.
 
-A part that reports a skip, a refusal or an unavailable note fails the run. Known ways a part ends early today: the
-start hook ignores a skipped or refused projection start; `probeStoreUserPull` can return without pulling; with no
-`origin` or no branch, the slots that compare the unit's branch with the code remote are `ok` without comparing it;
-`compileWorkUnitResume` returns before the freshness note when the sync prefix ends in a command, and the note can
+A part above that reports a skip, a refusal or an unavailable note fails the run (A7). Known ways a part ends early
+today: the start hook ignores a skipped or refused projection start; `probeStoreUserPull` can return without pulling;
+with no `origin` or no branch, the slots that compare the unit's branch with the code remote are `ok` without comparing
+it; `compileWorkUnitResume` returns before the freshness note when the sync prefix ends in a command, and the note can
 report itself unavailable; a dependency edge to a missing target carries a `dangling-dependency` warning; a list never
 saved lists as empty and as listed (`rowsInList`); and a failed probe still returns an envelope (`safeProbe`).
 
@@ -562,8 +565,10 @@ says to run the command again. The rerun opens its session on the new location.
 - **Detection:** the session records its selected location at opening: the common Git directory and the bound store
   directory, or none (`readRefRepository`). Twice it selects the location again and refuses on any difference: before it
   retains a version, the one write it makes, and at its end. It selects from the context with no repository bound, since
-  `readRefRepository` returns a bound one unchanged. A read failure that `storeDirectoryVanished` attributes to the
-  bound store is refused the same way, instead of restarting.
+  `readRefRepository` returns a bound one unchanged. The common Git directory is the one the store's location read first
+  and keeps for the command (`createStoreCheckoutLocation`), so the comparison finds a store directory placed or
+  removed, and not a common Git directory moved during the command (A8). A read failure that `storeDirectoryVanished`
+  attributes to the bound store is refused the same way, instead of restarting.
 - **The check at the end** runs once the command's results are composed, before it writes its compaction seed or its
   output; for a session that a write or a pull ends early, it runs before that write or pull reaches the live store, and
   after a pull the location is checked again (§ 2.3). It is needed because an open object reader can keep reading a
@@ -1210,3 +1215,9 @@ the bounds table's rows are keyed in code, and the fixture builder's internal sh
   counts holding. _Supersedes:_ none. _Trigger:_ 7.1 terminal. _Work:_ 6.R4. _Revalidated:_ pending → 7.1.
 - **A6** — 2026-12-17 — task: measured checks, a resumed rename, refusals' pull notices, parse retention and the listed
   tests meet their statements. _Supersedes:_ none. _Trigger:_ 7.1 terminal. _Work:_ 6.R5. _Revalidated:_ pending → 7.1.
+- **A7** — 2026-12-17 — design: a measured run shows each listed part's own result and its output, not what a part holds
+  inside. _Supersedes:_ § 1.3, its rule. _Trigger:_ 7.1 terminal. _Work:_ none. _Revalidated:_ pending → 7.1.
+- **A8** — 2026-12-17 — design: a command keeps the common Git directory it opened with and compares only its store
+  directory. _Supersedes:_ § 2.6, Detection. _Trigger:_ 7.1 terminal. _Work:_ none. _Revalidated:_ pending → 7.1.
+- **A9** — 2026-12-17 — task: pull notices on each stop, a promoted unit's rename retry, the locus case and the landing
+  fetch meet the spec. _Supersedes:_ none. _Trigger:_ 7.1 terminal. _Work:_ 6.R6. _Revalidated:_ pending → 7.1.
