@@ -204,7 +204,7 @@ case's or suite's limit and a helper's splits into two names with their own clas
     - `[x]` **3.5.d `store-ref-n*` to `store-ref-q*`**
         - The interim table gains `interim1500ms` for `store-ref-push-backoff.test.ts`'s watchdog.
 
-    - `[ ]` 3.5.e `store-ref-r*`
+    - `[x]` 3.5.e `store-ref-r*`
 
     - `[ ]` 3.5.f `store-ref-s*` to `store-ref-w*`
 
