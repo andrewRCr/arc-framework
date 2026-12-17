@@ -322,10 +322,13 @@ shards than burst files, so three shards take the rest of the suite.
 - **Workers:** about three. The Linux store jobs of `main` push run `49919888259` took about 53 minutes across six
   shards for 9,056 s of recorded store time, which puts the whole record at about 113 minutes of wall time on one
   hosted Linux runner.
-- **Fit:** three shards at about 38 minutes each, plus setup and build, come to about 43 minutes, under a third of the
-  150-minute job. Two would come to about an hour and one to about two hours, too near the limit for a source whose
-  hosted runs vary between attempts; a shard that times out writes no report, so its samples are lost. The Windows
-  and macOS shards run at 40 to 70 minutes.
+- **Fit, estimated:** three shards at about 38 minutes each, plus setup and build, come to about 43 minutes by the
+  Linux calibration. The same arithmetic, applied to the Windows and macOS shards of nightlies `50019012247`,
+  `49762407521` and `49507402249`, falls 1.3 to 1.6 times short of their measured minutes, which would put a Linux
+  shard near an hour; either way it stays well under the 150-minute job. Two shards would come to one to one and a
+  half hours and one to two hours or more, too near the limit for a source whose hosted runs vary between attempts; a
+  shard that times out writes no report, so its samples are lost. The first branch-head dispatch gives the measured
+  minutes.
 
 ---
 
