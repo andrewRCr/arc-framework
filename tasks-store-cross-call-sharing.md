@@ -853,13 +853,13 @@ pass their bounds on Linux, macOS and Windows.
           deadline and held-lock cases do not apply to a re-copy, which runs outside a sync deadline and takes no ref
           locks. The malformed blob is also read for validation, decoded once per mode.
 
-### `[ ]` **6.R6 Close the second verification pass's gaps — § 2.3, § 2.6, § 4, § Testing**
+### `[x]` **6.R6 Close the second verification pass's gaps — § 2.3, § 2.6, § 4, § Testing**
 
 - _Goal:_ Every command that a move or a failure stops after a pull prints that pull's notices, a resumed rename takes
   no promoted Errand's slug for a former name, the locus case resolves the ended sibling's review with that sibling's
   history missing, and the landing fetch fetches no submodule (A9).
 
-    - `[ ]` **6.R6.a Keep every applied pull's notices when the command stops**
+    - `[x]` **6.R6.a Keep every applied pull's notices when the command stops**
         - The handle keeps each pull applied through it (`unwrittenPulls`), and a consumer that writes a pull's notices
           as it goes marks it (`markPullNoticesWritten`). On a move or a failure, `finishStoreRead` renders the unwritten
           pulls as `pullStoreStatus` does, the agenda on stderr; 6.R5.d's two carriers are gone. Tests: the handle's
