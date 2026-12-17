@@ -342,30 +342,30 @@ are not visible to it; 3.2.a finds them, and a batch that meets a value missing 
 
 One interim class per value, each named for it, every factor 1:
 
-| Class           | Value (ms) | Where it stands today                                                          |
-| --------------- | ---------- | ------------------------------------------------------------------------------ |
-| `interim250ms`  | 250        | one unit case (`version.test.ts`)                                              |
-| `interim1s`     | 1,000      | child-process and `AbortSignal` limits in helpers and integration cases        |
-| `interim2s`     | 2,000      | case limits, child-process limits, `AbortSignal` limits                        |
-| `interim3s`     | 3,000      | one evidence-probe Git call (`store-ref-host-lease-races.test.ts`)             |
-| `interim5s`     | 5,000      | Vitest's inherited case limit; child-process and probe limits                  |
-| `interim10s`    | 10,000     | Vitest's inherited hook limit; `nestedRunLimit(10_000)`; helper defaults        |
-| `interim15s`    | 15,000     | case limits and helper constants                                               |
-| `interim20s`    | 20,000     | case limits and helper constants, `DEFAULT_READY_TIMEOUT_MS` among them          |
-| `interim29s`    | 29,000     | two `runArc` limits in `session-init.e2e.test.ts`                              |
-| `interim30s`    | 30,000     | `CALL_LIMIT`, the integration and E2E case defaults, about 770 sites            |
-| `interim35s`    | 35,000     | one case (`git-executor-cancellation-stdin.test.ts`)                           |
-| `interim40s`    | 40,000     | case limits                                                                    |
-| `interim45s`    | 45,000     | case limits                                                                    |
-| `interim60s`    | 60,000     | the E2E hook default, `startRefWriter`'s default, about 800 sites              |
-| `interim90s`    | 90,000     | case limits and helper constants                                               |
-| `interim120s`   | 120,000    | case limits, helper constants, `nestedRunLimit(120_000)`                       |
-| `interim150s`   | 150,000    | case limits and constants                                                      |
-| `interim180s`   | 180,000    | case limits and constants                                                      |
-| `interim210s`   | 210,000    | one case (`vitest-shard-store-empty.test.ts`)                                  |
-| `interim240s`   | 240,000    | two cases                                                                      |
-| `interim300s`   | 300,000    | one case (`review-fan-out-lifecycle.test.ts`)                                  |
-| `interim900s`   | 900,000    | the burst suites' limits (`BURST_TIMEOUT_MS`, `PROJECTION_BURST_TIMEOUT_MS`)    |
+| Class          | Value (ms) | Where it stands today                                                        |
+| -------------- | ---------- | ---------------------------------------------------------------------------- |
+| `interim250ms` | 250        | one unit case (`version.test.ts`)                                            |
+| `interim1s`    | 1,000      | child-process and `AbortSignal` limits in helpers and integration cases      |
+| `interim2s`    | 2,000      | case limits, child-process limits, `AbortSignal` limits                      |
+| `interim3s`    | 3,000      | one evidence-probe Git call (`store-ref-host-lease-races.test.ts`)           |
+| `interim5s`    | 5,000      | Vitest's inherited case limit; child-process and probe limits                |
+| `interim10s`   | 10,000     | Vitest's inherited hook limit; `nestedRunLimit(10_000)`; helper defaults     |
+| `interim15s`   | 15,000     | case limits and helper constants                                             |
+| `interim20s`   | 20,000     | case limits and helper constants, `DEFAULT_READY_TIMEOUT_MS` among them      |
+| `interim29s`   | 29,000     | two `runArc` limits in `session-init.e2e.test.ts`                            |
+| `interim30s`   | 30,000     | `CALL_LIMIT`, the integration and E2E case defaults, about 770 sites         |
+| `interim35s`   | 35,000     | one case (`git-executor-cancellation-stdin.test.ts`)                         |
+| `interim40s`   | 40,000     | case limits                                                                  |
+| `interim45s`   | 45,000     | case limits                                                                  |
+| `interim60s`   | 60,000     | the E2E hook default, `startRefWriter`'s default, about 800 sites            |
+| `interim90s`   | 90,000     | case limits and helper constants                                             |
+| `interim120s`  | 120,000    | case limits, helper constants, `nestedRunLimit(120_000)`                     |
+| `interim150s`  | 150,000    | case limits and constants                                                    |
+| `interim180s`  | 180,000    | case limits and constants                                                    |
+| `interim210s`  | 210,000    | one case (`vitest-shard-store-empty.test.ts`)                                |
+| `interim240s`  | 240,000    | two cases                                                                    |
+| `interim300s`  | 300,000    | one case (`review-fan-out-lifecycle.test.ts`)                                |
+| `interim900s`  | 900,000    | the burst suites' limits (`BURST_TIMEOUT_MS`, `PROJECTION_BURST_TIMEOUT_MS`) |
 
 Left out, for 3.1 to settle as limits a test checks or as product inputs a unit test passes: `7_319` and `8_413`
 (`test-timeout-metadata.test.ts`), and the sub-second and other values that appear only as `timeout` or `timeoutMs`
