@@ -816,7 +816,7 @@ pass their bounds on Linux, macOS and Windows.
   former name, a `store-moved` refusal keeps the pull's notices, a parse the session does not keep runs on each read,
   and every case the spec's testing section lists is a test (A6).
 
-    - `[ ]` **6.R5.a Require every composed part in the measured output**
+    - `[x]` **6.R5.a Require every composed part in the measured output**
         - `requireCurrentUnit` requires plain status's three slots `ok` and a ready view with no diagnostics. The agenda
           requires exactly the fixture's surfaces (`header`, `base-drift`, `current-wu-reconcile`, `missing-file`,
           `freshness-gap`) and the current unit's pending reconcile guidance. `requireCompleteStatePull` requires
