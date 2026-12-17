@@ -388,6 +388,20 @@ Everything else takes a class: a case's, suite's or hook's own limit, a helper's
 `runInNewContext` or `AbortSignal` guard, and a watchdog. Where a site reads both ways, it takes a class, since a
 scaled guard never changes what the test checks.
 
+Two refinements, settled when the conversion lanes first stopped:
+
+- A wait the code under test applies, which the test only configures, is not a limit on the test: a lock budget
+  handed to the store's lock or to `acquireAdvisoryLock` (`maxWaitMs`), an expiry window handed to a review source, a
+  deadline set through an environment variable. It keeps its value; in a rule position it passes through the unscaled
+  constructor with its reason. § 3's inventory converts limits passed positionally to test helpers, not inputs to the
+  code under test.
+- A guard the test applies to its own wait (a watchdog timer, a polling deadline, a `Promise.race` against a delay, a
+  child's self-exit backstop) takes a class, and the interim table gains an exact class for any such value in use
+  (`interim100ms`, `interim1500ms`, `interim8s`, `interim25s` among them). A bound set against another value in the
+  test so that scaling it would let a wrong result pass, as `anchored-sequence.e2e.test.ts`'s 9 s against its 12 s
+  hold, is a limit the test checks. A limit that differs by platform through a conditional keeps the conditional,
+  each branch naming its class, for the first derivation's mapping to list.
+
 Known sites, by owning batch:
 
 - **3.3, unit tier:** `test-timeout-metadata.test.ts`'s `7_319` and `8_413`, which the test reads back. The
