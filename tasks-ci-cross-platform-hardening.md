@@ -316,17 +316,13 @@ landing run.
 - _Goal:_ One helper writes a fake program that runs on Linux, macOS and Windows, and returns the `PATH` that finds
   it.
 
-    - In `__tests__/helpers/`: writes the fake, and on Windows a `<name>.cmd` beside it running a shell body through
-      Git's `sh.exe` and a Node body through `process.execPath`; returns the `PATH` value joined with
-      `path.delimiter`. Absorbs `writeWindowsWrapper` (`helpers/session-init-wrappers.ts`).
-    - A fake that hands off to a real program calls it by absolute path, never through a composed `PATH`.
-    - Before adopting it, check on Windows whether a store write's multi-line commit message reaches a faked `git`
-      through `delivery-position-suite`; a case that fails that way is the product's, captured and listed under the
-      capture, and the `.cmd` design stands.
-    - Build `test-first` (one behavior at a time):
-        - the fake runs from the returned `PATH` on each platform
-        - arguments with spaces, quotes, `%PATH%` and `&|^` reach the fake intact
-        - a delegating fake reaches the real program
+- _Outcome:_ `writeFakeProgram` (`helpers/fake-program.ts`) writes the fake and, on Windows, a `.cmd` running it
+  through Git's `sh.exe` (found from `git --exec-path`) or `process.execPath`, and returns the `PATH`;
+  `resolveRealProgram` gives a delegating fake its real program's absolute path. `session-init-wrappers.ts` uses both
+  in place of `writeWindowsWrapper`. Its five cases pass on hosted Windows and macOS (proving run `50131712467`),
+  where `session-init.e2e` keeps only a time limit `main`'s nightlies share. With a `.cmd` `git` first on `PATH`, a
+  store commit is refused (execa's line-break refusal), but no `delivery-position.test.ts` case reached a store commit
+  with the suite's fake `git` on the writer, so none failed that way and nothing is captured; Task 4.4 reads the rest.
 
 ### `[ ]` **4.4 Move the shared fake writers onto it**
 
