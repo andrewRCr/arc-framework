@@ -331,18 +331,14 @@ landing run.
 
 - **Additional Context:** `notes-ci-cross-platform-hardening.md` § Fix evidence
 
-- _Note:_ `createSpawnRawGitExec` and `NativeBatchReader` start `git` through Node's `spawn`, which never runs a
-  `.cmd`; trace each migrated fake to its launcher before counting the cases it clears.
-
-- _Note:_ `store-locus-inbox-fixture.ts` writes its fake with a `mode` on write, not `chmod`, and its fake and
-  `base-advance.ts`'s hand off to the real `git` by exporting a composed `PATH`; both move to an absolute-path
-  hand-off.
-
-    - `helpers/store/native-delivery-repository.ts`, `helpers/base-advance.ts`, `helpers/delivery-position-suite.ts`,
-      `helpers/session-init-wrappers.ts`, `helpers/candidate-lineage-suite.ts`, `helpers/delivery-native-suffix-e2e.ts`,
-      `helpers/store-locus-inbox-fixture.ts`.
-    - Their consumers that pass today run on Windows too: newly failing cases, such as the seven
-      `delivery-position.test.ts` cases the prototype saw, are traced and fixed or listed.
+- _Outcome:_ The seven helpers write their fakes through `writeFakeProgram`, `base-advance.ts` and
+  `store-locus-inbox-fixture.ts` hand off to the real `git` by absolute path, and `review-status-base-movement.test.ts`'s
+  own `gh` stub moved too. Proving runs `50151222716`, `50151232488` and `50151245803` (Windows split after
+  `50138555967` reached the shard limit) and the tenfold retry `50160953535` removed 82 entries whose cases had failed
+  every nightly; cases that pass only some nights keep theirs, and all 24 `delivery-position.test.ts` cases pass. Four
+  `candidate-lineage` cases fail as they do on `main`, before any fake ran, and moved to `per-file`. Review-fix publish's
+  Windows `evidence-unavailable` is product capture `197a67e7`. `delivery-position.e2e`'s "…after terminal rebind" still
+  fails reading its fake host's request and stays `fake-program` until traced on Windows.
 
 ### `[ ]` **4.5 Move the first list's own fakes and `PATH`s onto it**
 
