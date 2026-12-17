@@ -7,6 +7,7 @@ import { dirname, join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { createExecaGitExec } from "../../src/lib/git/process-executor.js";
+import { sanitizeGitRepositoryEnvironment } from "../../src/lib/git/repository-environment.mjs";
 
 // fixed lengths, so the result does not depend on how long a runner's temp folder is: a worktree root of exactly
 // 200 characters, which a process can still use as its working directory, holding a file 284 characters from the drive
@@ -20,9 +21,9 @@ afterEach(async () => {
   await Promise.all(bases.splice(0).map((base) => rm(base, { recursive: true, force: true })));
 });
 
-/** run Git as a person or another tool would, outside ARC's executor */
+/** run Git as a person or another tool would, outside ARC's executor and away from the caller's own repository */
 function plainGit(cwd: string, args: readonly string[]): { status: number | null; output: string } {
-  const run = spawnSync("git", args, { cwd, encoding: "utf8" });
+  const run = spawnSync("git", args, { cwd, encoding: "utf8", env: sanitizeGitRepositoryEnvironment(process.env) });
   return { status: run.status, output: `${run.stdout ?? ""}${run.stderr ?? ""}`.trim() };
 }
 
@@ -69,16 +70,19 @@ describe("worktrees past Windows' path limit", () => {
   it("removes a worktree holding an ignored copy past the limit", async () => {
     const { repo, root } = await repository({ "readme.md": "x\n", ".gitignore": "ignored/\n" });
     const checkout = root("aside");
-    const exec = createExecaGitExec();
-    await exec("git", ["worktree", "add", "--detach", checkout, "HEAD"], { cwd: repo });
+    // added outside ARC, so only the removal can set the key
+    expect(plainGit(repo, ["worktree", "add", "--detach", checkout, "HEAD"]).status).toBe(0);
+    expect(plainGit(repo, ["config", "--get", "core.longpaths"])).toEqual({ status: 1, output: "" });
     const copy = join(checkout, "ignored", "a".repeat(30), `${"n".repeat(90)}.aside`);
     await mkdir(dirname(copy), { recursive: true });
     await writeFile(copy, "withheld\n");
     expect(copy.length).toBeGreaterThan(WINDOWS_PATH_LIMIT);
 
-    await exec("git", ["worktree", "remove", checkout], { cwd: repo });
+    await createExecaGitExec()("git", ["worktree", "remove", checkout], { cwd: repo });
 
     expect(existsSync(checkout)).toBe(false);
+    expect(plainGit(repo, ["config", "--local", "--get", "core.longpaths"]))
+      .toEqual(onWindows ? { status: 0, output: "true" } : { status: 1, output: "" });
   });
 
   it.runIf(onWindows)("names core.longpaths when the repository sets it false", async () => {

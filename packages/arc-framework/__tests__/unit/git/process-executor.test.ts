@@ -430,6 +430,26 @@ describe("Windows long paths", () => {
     expect(environments[2]).toBeUndefined();
   });
 
+  it("reads and writes the key without Git's trace variables, whose output would hide an unset key", async () => {
+    vi.stubEnv("GIT_TRACE", "1");
+    vi.stubEnv("GIT_TRACE2_PERF", "1");
+    vi.stubGlobal("process", { ...process, platform: "win32" });
+    execaMock.mockRejectedValueOnce(unset)
+      .mockResolvedValueOnce({ stdout: "", stderr: "" })
+      .mockResolvedValueOnce({ stdout: "", stderr: "" });
+
+    await createExecaGitExec()("git", ["worktree", "add", "C:/root", "HEAD"]);
+
+    const environments = execaMock.mock.calls.map(([, , options]) => (options as { env?: NodeJS.ProcessEnv }).env);
+    expect(environments).toHaveLength(3);
+    for (const environment of environments.slice(0, 2)) {
+      expect(environment).toBeDefined();
+      expect(Object.keys(environment ?? {}).filter((name) => name.toUpperCase().startsWith("GIT_TRACE"))).toEqual([]);
+    }
+    // the worktree change itself keeps the tracing its caller asked for
+    expect(environments[2]).toBeUndefined();
+  });
+
   it("names the key when a repository that sets it false cannot fit a worktree change's path", async () => {
     vi.stubGlobal("process", { ...process, platform: "win32" });
     execaMock.mockResolvedValueOnce({ stdout: "false\n", stderr: "" })
