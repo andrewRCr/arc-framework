@@ -212,7 +212,7 @@ case's or suite's limit and a helper's splits into two names with their own clas
   hand the store's lock and the races whose timer firing is the expected result stay plain numbers (notes § Limits a
   test checks). The rules hold each range.
 
-### `[ ]` **3.6 Convert the other store tests — § 3**
+### `[x]` **3.6 Convert the other store tests — § 3**
 
 - _Goal:_ Every limit declared in `__tests__/integration/store/` and in the root `store-*` integration files outside
   `store-ref-*` names a class at today's value, with the rule holding them.
@@ -221,7 +221,7 @@ case's or suite's limit and a helper's splits into two names with their own clas
         - `store/projection/removal-archive.test.ts`'s per-platform case limit keeps its conditional, each branch
           naming its class.
 
-    - `[ ]` 3.6.b The root `store-*` files outside `store-ref-*`
+    - `[x]` 3.6.b The root `store-*` files outside `store-ref-*`
 
 ### `[ ]` **3.7 Convert the remaining integration tests, benchmarks and fixtures — § 3**
 
