@@ -1859,6 +1859,12 @@ at 4:03 pm CT). The 2026-12-11 term holds, since the re-check writes no launch. 
 (`main` at `8517356bc8`), made with `arc base merge`. The launch kind's name and path are read from the merged registry
 at the second merge.
 
+The second merge is `337420f130` (`main` at `9882ddf83e`, #1554, merged 2026-12-16, 4:22 pm CT), made with `arc base
+merge` on 2026-12-17; `arc check new-head --from f45e768a37` passed (11 passed, 9 not selected). The merged registry
+names the launch kind `review/launch`, at `review/launch-<key>-<uid>.json` with `writerRule: "create-only"`, keyed by
+the work item's id in the catalog. The same registration changed the review kinds' shared unreadable-record remedy to
+name a newer ARC build first.
+
 #### Task 2.1.b's re-audit (2026-12-16)
 
 - **Look:** six headless Codex reviewers (gpt-6.3-astra, xhigh), one per phase from 2 to 7, each on a push-disabled
