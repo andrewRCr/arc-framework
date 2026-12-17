@@ -19,6 +19,7 @@ repeat, the long-idle case's starts at both sizes, and hosted Linux's medians.
 
 - _Goal:_ A subscriber in the CLI's process sees every decode and parse the ref store makes, how the projection start
   ended and what a pull handed its merge. A run with no subscriber does none of that work.
+    - _Amended in:_ 6.R5 (A6)
 
     - `[x]` **1.1.a Publish decodes and parses**
         - `lib/store/diagnostics.ts` owns the five channels (`arc:store:decode`, `:metadata-parse`, `:content-parse`,
@@ -126,6 +127,7 @@ repeat, the long-idle case's starts at both sizes, and hosted Linux's medians.
 ### `[x]` **1.4 Require evidence that each measured part ran — § 1.3**
 
 - _Goal:_ A run that skipped, refused or never reached a part it claims to measure fails, whatever its counts are.
+    - _Amended in:_ 6.R5 (A6)
 
     - `[x]` **1.4.a Show the projection start and the pull**
         - `cli-run-evidence.ts` requires one projection start ended `ready` with nothing applied, or in the long-idle
@@ -287,6 +289,7 @@ follow the store's size.
 
 - _Goal:_ No command prints a report that joins two stores or two states. It exits with a recoverable refusal that says
   what moved and to run the command again, and the rerun succeeds.
+    - _Amended in:_ 6.R5 (A6)
 
     - `[x]` **2.5.a Find a changed location**
         - `LocalRefusalSchema` gains `store-moved`, recoverable, naming the store, its condition saying whether the
@@ -402,6 +405,7 @@ included, and its median on hosted Linux at the small size is within its bar.
 
 - _Goal:_ Within one session, the second read of a record, a metadata blob or an archived folder gets the first one's
   result and cannot change it, while every read still finds out when its object is gone.
+    - _Amended in:_ 6.R5 (A6)
 
 - _Note:_ `capturedGroupMetadata`, `preserveSiblingLineage` and `withdrawComposedMetadata` edit parsed metadata in
   place. They are write paths and never read through a session, so no frozen result may reach them.
@@ -480,6 +484,7 @@ included, and its median on hosted Linux at the small size is within its bar.
 
 - _Goal:_ No command walks a unit's history to learn its former names, and every consumer decides an ambiguous name
   where it decides it today.
+    - _Amended in:_ 6.R5 (A6)
 
     - `[x]` **3.5.a Build the reconciles' maps from listed records**
         - `buildTerminalAliasMap` (`lib/store/terminal-alias-map.ts`) maps each former name in the listed records'
@@ -804,6 +809,43 @@ pass their bounds on Linux, macOS and Windows.
       the comparison reports the decodes' count mismatch and their repeat in one session, and no parse count. The same
       reads through the real cache still match the row exactly.
     - Tests: `store-ref-session-counts.test.ts` (integration).
+
+### `[ ]` **6.R5 Close the verification pass's gaps — § 1.3, § 2.6, § 3.3, § 4, § Testing**
+
+- _Goal:_ A measured run fails when any part its command composes did not finish, no path reads a unit's history for a
+  former name, a `store-moved` refusal keeps the pull's notices, a parse the session does not keep runs on each read,
+  and every case the spec's testing section lists is a test (A6).
+
+    - `[ ]` **6.R5.a Require every composed part in the measured output**
+        - Plain status requires its three slots `ok` and a ready view with no refusal diagnostics; the agenda requires
+          its exact advisory surfaces, the current unit's pending reconcile edits among them; both session-start runs
+          require a complete pull.
+        - Tests: `store-cli-evidence.e2e.test.ts` (e2e).
+
+    - `[ ]` **6.R5.b Report what projection start did and refused**
+        - The start event carries the start's diagnostics and a reprojection's work, an unresolved refresh plan reports
+          the checkout left behind, and the measured check rejects a start with diagnostics.
+        - Tests: `start-diagnostics.test.ts` (integration).
+
+    - `[ ]` **6.R5.c Take a resumed rename's former name from its record**
+        - `renameOrigin` reads the primary's `aliases`, which the rename writes with the new name, in place of the
+          unit's history.
+        - Tests: `store-ref-rename-uid-cli.test.ts` (integration).
+
+    - `[ ]` **6.R5.d Keep the pull's notices when a move stops the command, and test the pull's moves whole**
+        - A `store-moved` refusal renders the notices of the pull that preceded it, in `status --project --fetch` and
+          in handoff's history pull. Handoff stops on a changed history ref and on a store moved during its pull, and
+          each rerun succeeds without another fetch.
+        - Tests: `handoff-read-session-cli.test.ts`, `status-read-session-cli.test.ts` (integration).
+
+    - `[ ]` **6.R5.e Parse on each read wherever a parse is not kept**
+        - A decode or validation outcome built from a parse the session did not keep is not kept either.
+        - Tests: `store-ref-session-frozen.test.ts` (integration).
+
+    - `[ ]` **6.R5.f Test the re-copy's skip cases and a failing blob in validation**
+        - The remote re-copy checks a routed destination's expected value and a quarter rebuilt in the second merge;
+          the malformed blob is read for validation as well.
+        - Tests: `store-ref-pull-equal-tips.test.ts`, `store-ref-session-decodes.test.ts` (integration).
 
 ### `[x]` **6.6 Fail the check with seeded regressions** — validate exit criterion at segment scope
 
