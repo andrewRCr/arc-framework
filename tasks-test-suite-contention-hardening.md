@@ -169,7 +169,7 @@ case's or suite's limit and a helper's splits into two names with their own clas
           `registerDeliveryPositionSuite` and the Candidate lineage suite register cases under more than one limit and
           stay off it; no other module registers cases.
 
-### `[ ]` **3.3 Convert the unit tests — § 3**
+### `[x]` **3.3 Convert the unit tests — § 3**
 
 - _Goal:_ Every limit declared under `__tests__/unit/` names a class at today's value, with the rule holding the tier.
 
