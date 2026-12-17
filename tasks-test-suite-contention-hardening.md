@@ -76,7 +76,7 @@ in use today.
 - _Outcome:_ The table carries every section § 2 names, the interim classes filled and the rest empty until the
   derivation writes them. The effective limit guards the round-up against floating-point noise (100 × 1.1 stays 110).
 
-### `[ ]` **2.2 Declare every project's limits through the class function — § 1.4, § 2**
+### `[x]` **2.2 Declare every project's limits through the class function — § 1.4, § 2**
 
 - _Goal:_ Every Vitest project's case and hook limits come from named classes at today's values, held by a unit test,
   since lint does not reach `vitest.config.ts`.
