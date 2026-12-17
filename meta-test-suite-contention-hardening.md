@@ -9,7 +9,7 @@
 
 - **Origin:** [internal]
 - **Design:** `spec-test-suite-contention-hardening.md`
-- **Task List:** [none]
+- **Task List:** `tasks-test-suite-contention-hardening.md`
 - **Review Rubric:** [none]
 
 - **Current Workflow:** `generate-tasks`
@@ -17,7 +17,7 @@
 - **Next Task:** [none]
 - **Blockers:** [none]
 
-- **Next Action:** generate-tasks — begin at its inbound entry check, over the spec (Class Heavy)
+- **Next Action:** Task list finalized — ready to activate
 
 - **State at Handoff:** `76174ecb9ef3dae17521bb527af2aa6714e43883`
 - **Commit at Handoff:** `6cbd97ad8e44381bb6268c4b994011312450cbed`
