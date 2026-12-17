@@ -29,7 +29,7 @@ See `notes-test-suite-contention-hardening.md` § Task generation, 2026-12-17.
   `reportArtifact` are unchanged, and `measure-full-portability` keeps the pair, which its contract test now pins
   literally.
 
-### `[ ]` **1.2 Record task locations in every nightly shard and timing job — § 5**
+### `[x]` **1.2 Record task locations in every nightly shard and timing job — § 5**
 
 - _Goal:_ Every JSON report row a nightly shard or timing job writes carries its case's `meta` and, where Vitest finds
   one, the line and column of the call in the test file that registered the case.
