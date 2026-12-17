@@ -21,6 +21,7 @@ import { HostedRequestResultSchema, HostedAwaitActionSchema, hostedAwaitAction, 
 import { HostedAwaitEnvelopeSchema, HostedAwaitExecutionEnvelopeSchema, HostedAwaitResultSchema } from
   "../../../../../src/scripts/review-gate/hosted/await.js";
 import { resolveHostedAwaitTiming } from "../../../../../src/scripts/review-gate/hosted/await-config.js";
+import { unscaledTimeLimit } from "../../../../helpers/time-limit.js";
 
 const owner = OwnerIdentitySchema.parse({ type: "work-item", name: "review-owner",
   uid: "3d3f3090-d1c1-4f4e-bb1a-60cb438480c5" });
@@ -63,7 +64,11 @@ const nativeSchemaCases = [
   ["hosted await action", HostedAwaitActionSchema, hostedAction],
   ["hosted public await", HostedAwaitEnvelopeSchema, hostedAction],
   ["hosted execution await", HostedAwaitExecutionEnvelopeSchema,
-    { ...hostedAction, timeoutMs: 1000, pollIntervalMs: 100 }],
+    { ...hostedAction,
+      // eslint-disable-next-line arc/time-limit-class -- the timeout is fixture data for the hosted execution envelope schema
+      timeoutMs: unscaledTimeLimit(1000),
+      pollIntervalMs: 100,
+    }],
   ["hosted request result", HostedRequestResultSchema, { schemaVersion: 1, mode: "review-hosted-request", state: "requested",
     nextAction: "await", requestedCoverage: handle.requestedCoverage, attemptedProviders: [handle.provider],
     handle, operationRef: hostedRef, action: hostedAction }],

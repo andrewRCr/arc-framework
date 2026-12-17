@@ -22,6 +22,7 @@ import { createMemoryRemote } from "../../../helpers/store/sync.js";
 import { ENTRY_CONFIGS } from "../../../../src/lib/store/kinds/entry-configs.js";
 import { createCountingStore } from "../../../helpers/store/counting-store.js";
 import { ReferenceBackend } from "../../../helpers/store/reference-backend.js";
+import { timeLimit } from "../../../helpers/time-limit.js";
 
 async function revision(ctx: DecomposeContext, origin = "origin") {
   const before = lifecycleSuccess(await ctx.executor.store.version());
@@ -325,7 +326,7 @@ async function measureRevision(scaled: boolean) {
 
 it("reads each birth history once and keeps revision observations flat as histories and unrelated work grow", async () => {
   expect(await measureRevision(true)).toEqual(await measureRevision(false));
-}, 30_000);
+}, timeLimit("interim30s"));
 
 it("rebinds an existing cut while the origin holds an inbound entry", async () => {
   const h = await createDecomposeTerminalFixture();

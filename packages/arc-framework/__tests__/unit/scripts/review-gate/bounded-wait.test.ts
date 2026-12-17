@@ -3,12 +3,15 @@
 import { describe, expect, it } from "vitest";
 
 import { boundedWait, type BoundedWaitClock } from "../../../../src/scripts/review-gate/bounded-wait.js";
+import { timeLimit, unscaledTimeLimit } from "../../../helpers/time-limit.js";
 
 describe("bounded wait", () => {
   it.each([0, 75])("observes a completion after the final sleep crosses the deadline by %s ms", async overshoot => {
     let now = 0;
     const result = await boundedWait({
-      timeoutMs: 2_000, pollIntervalMs: 500,
+      // eslint-disable-next-line arc/time-limit-class -- the fake clock crosses the exact deadline by the configured overshoot
+      timeoutMs: unscaledTimeLimit(2_000),
+      pollIntervalMs: 500,
       clock: { now: () => now, sleep: async milliseconds => {
         now += milliseconds;
         if (now >= 2_000) now += overshoot;
@@ -28,7 +31,9 @@ describe("bounded wait", () => {
     let now = 0;
     let observations = 0;
     const result = await boundedWait({
-      timeoutMs: 2_000, pollIntervalMs: 500,
+      // eslint-disable-next-line arc/time-limit-class -- the fake clock asserts the exact elapsed time and read count at this deadline
+      timeoutMs: unscaledTimeLimit(2_000),
+      pollIntervalMs: 500,
       clock: { now: () => now, sleep: async milliseconds => { now += milliseconds; } },
       attempt: async () => { observations += 1; return { kind: "continue" }; },
       deadline: elapsedMs => ({ state: "deadline", elapsedMs, observations }),
@@ -40,7 +45,9 @@ describe("bounded wait", () => {
     let now = 0;
     let finalReadAborted = false;
     const result = await boundedWait({
-      timeoutMs: 2_000, pollIntervalMs: 500,
+      // eslint-disable-next-line arc/time-limit-class -- the final read must abort at the elapsed time asserted by the test
+      timeoutMs: unscaledTimeLimit(2_000),
+      pollIntervalMs: 500,
       clock: { now: () => now, sleep: async milliseconds => { now += milliseconds; } },
       attempt: async ({ signal }) => {
         if (now < 2_000) return { kind: "continue" };
@@ -52,13 +59,15 @@ describe("bounded wait", () => {
       deadline: elapsedMs => ({ state: "deadline", elapsedMs, finalReadAborted }),
     });
     expect(result).toEqual({ state: "deadline", elapsedMs: 2_000, finalReadAborted: true });
-  }, 10_000);
+  }, timeLimit("interim10s"));
 
   it("propagates an unrelated timeout from the final observation", async () => {
     let now = 0;
     const failure = new DOMException("provider timed out", "TimeoutError");
     await expect(boundedWait({
-      timeoutMs: 2_000, pollIntervalMs: 500,
+      // eslint-disable-next-line arc/time-limit-class -- the final read raises its unrelated timeout at the fake-clock deadline
+      timeoutMs: unscaledTimeLimit(2_000),
+      pollIntervalMs: 500,
       clock: { now: () => now, sleep: async milliseconds => { now += milliseconds; } },
       attempt: async () => {
         if (now >= 2_000) throw failure;
@@ -80,7 +89,8 @@ describe("bounded wait", () => {
     };
 
     const result = await boundedWait({
-      timeoutMs: 2_000,
+      // eslint-disable-next-line arc/time-limit-class -- the fake clock asserts the exact deadline after the back-off sequence
+      timeoutMs: unscaledTimeLimit(2_000),
       pollIntervalMs: 500,
       clock,
       attempt: async () => ({ kind: "continue" }),
@@ -98,7 +108,8 @@ describe("bounded wait", () => {
     };
 
     const result = await boundedWait({
-      timeoutMs: 5,
+      // eslint-disable-next-line arc/time-limit-class -- the stalled observation must abort under the caller's own deadline
+      timeoutMs: unscaledTimeLimit(5),
       pollIntervalMs: 500,
       clock,
       attempt: async ({ signal }) => await new Promise((_, reject) => {
@@ -113,7 +124,8 @@ describe("bounded wait", () => {
   it("does not mistake a provider TimeoutError for its own deadline", async () => {
     const providerTimeout = new DOMException("provider timed out", "TimeoutError");
     await expect(boundedWait({
-      timeoutMs: 2_000,
+      // eslint-disable-next-line arc/time-limit-class -- the wait's configured deadline distinguishes it from the provider's timeout error
+      timeoutMs: unscaledTimeLimit(2_000),
       pollIntervalMs: 500,
       clock: { now: () => 250, sleep: async () => undefined },
       attempt: async () => { throw providerTimeout; },

@@ -263,6 +263,7 @@ export default tseslint.config(
       "__tests__/helpers/**/*.ts",
       "__tests__/e2e/*.ts",
       "__tests__/benchmarks/**/*.{ts,mjs}",
+      "__tests__/unit/**/*.ts",
     ],
     ignores: ["__tests__/e2e/*.test.ts"],
     rules: { "arc/time-limit-class": "error", "arc/time-limit-disable-reason": "error" },

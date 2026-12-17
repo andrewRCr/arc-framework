@@ -17,6 +17,7 @@ import {
 } from "../../../src/lib/git/remote-ref-reader.js";
 import type { ExecResult, GitExec } from "../../../src/lib/git/exec.js";
 import { GitProcessError } from "../../../src/lib/git/process-error.js";
+import { unscaledTimeLimit } from "../../helpers/time-limit.js";
 
 const oid = (seed: string): string => seed.padEnd(40, "0");
 const oid256 = (seed: string): string => seed.padEnd(64, "0");
@@ -104,7 +105,8 @@ describe("readRemoteHeadSnapshot", () => {
     await expect(readRemoteHeadSnapshot({
       exec,
       scope: { kind: "all-heads" },
-      timeoutMs: 1,
+      // eslint-disable-next-line arc/time-limit-class -- the reader's own expiry must be classified as a timeout
+      timeoutMs: unscaledTimeLimit(1),
     })).resolves.toEqual({ kind: "unreachable", failureReason: "timeout" });
   });
 
@@ -305,7 +307,10 @@ describe("fetchRefBounded", () => {
       return { stdout: "", stderr: "" };
     });
 
-    const result = await fetchRefBounded({ exec, branch: "feat/remote-only", timeoutMs: 2000 });
+    const result = await fetchRefBounded({ exec, branch: "feat/remote-only",
+      // eslint-disable-next-line arc/time-limit-class -- the candidate fetch configures its own abort budget
+      timeoutMs: unscaledTimeLimit(2000),
+    });
 
     expect(result).toBe(true);
   });
@@ -326,7 +331,10 @@ describe("fetchRefBounded", () => {
       throw new Error("timed out");
     });
 
-    const result = await fetchRefBounded({ exec, branch: "feat/x", timeoutMs: 2000 });
+    const result = await fetchRefBounded({ exec, branch: "feat/x",
+      // eslint-disable-next-line arc/time-limit-class -- the candidate fetch configures its own budget before reporting an unreachable ref
+      timeoutMs: unscaledTimeLimit(2000),
+    });
 
     expect(result).toBe(false);
   });
@@ -345,7 +353,10 @@ describe("fetchRefsBounded", () => {
 
     // Compared as sets: the returned order reflects completion, which the contract
     // explicitly declines to promise.
-    const result = await fetchRefsBounded({ exec, branches, timeoutMs: 2000 });
+    const result = await fetchRefsBounded({ exec, branches,
+      // eslint-disable-next-line arc/time-limit-class -- each underlying fetch receives the request's per-ref budget
+      timeoutMs: unscaledTimeLimit(2000),
+    });
     expect([...result].sort()).toEqual([...branches].sort());
     expect([...fetched].sort()).toEqual([...branches].sort());
   });
@@ -359,7 +370,8 @@ describe("fetchRefsBounded", () => {
     const result = await fetchRefsBounded({
       exec,
       branches: ["feat/a", "feat/unreachable", "feat/b"],
-      timeoutMs: 2000,
+      // eslint-disable-next-line arc/time-limit-class -- the request configures its per-ref budget while mixing reachable and unreachable refs
+      timeoutMs: unscaledTimeLimit(2000),
     });
     expect([...result].sort()).toEqual(["feat/a", "feat/b"]);
   });
@@ -383,7 +395,8 @@ describe("fetchRefsBounded", () => {
     await fetchRefsBounded({
       exec,
       branches: Array.from({ length: 12 }, (_value, index) => `feat/${index}`),
-      timeoutMs: 2000,
+      // eslint-disable-next-line arc/time-limit-class -- the request configures its fetch budget while the test observes concurrency
+      timeoutMs: unscaledTimeLimit(2000),
     });
 
     // Exact, not an upper bound: a pool that degraded to one fetch at a time would
@@ -403,7 +416,8 @@ describe("fetchRefsBounded", () => {
     const fetched = await fetchRefsBounded({
       exec,
       branches: Array.from({ length: 40 }, (_value, index) => `feat/${index}`),
-      timeoutMs: 1000,
+      // eslint-disable-next-line arc/time-limit-class -- the fake clock consumes this amount per round against the fixed aggregate deadline
+      timeoutMs: unscaledTimeLimit(1000),
       totalTimeoutMs: 3000,
       now: () => clock,
     });
@@ -420,7 +434,10 @@ describe("fetchRefsBounded", () => {
   it("runs no fetch for an empty branch list", async () => {
     const exec: GitExec = vi.fn();
 
-    await expect(fetchRefsBounded({ exec, branches: [], timeoutMs: 2000 })).resolves.toEqual([]);
+    await expect(fetchRefsBounded({ exec, branches: [],
+      // eslint-disable-next-line arc/time-limit-class -- the empty request keeps its per-ref budget while the test asserts that no fetch runs
+      timeoutMs: unscaledTimeLimit(2000),
+    })).resolves.toEqual([]);
     expect(vi.mocked(exec)).not.toHaveBeenCalled();
   });
 
@@ -442,7 +459,8 @@ describe("fetchRefsBounded", () => {
     await fetchRefsBounded({
       exec,
       branches,
-      timeoutMs: 1000,
+      // eslint-disable-next-line arc/time-limit-class -- the fake clock uses the per-ref budget paired with the round-scaled aggregate deadline
+      timeoutMs: unscaledTimeLimit(1000),
       totalTimeoutMs: roundScaledFetchBudgetMs(branches.length, 1000),
       now,
     });

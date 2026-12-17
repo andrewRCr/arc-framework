@@ -11,6 +11,7 @@ import { OwnerIdentitySchema, recordReferences } from "../../../../src/lib/store
 import { recordPut } from "../../../../src/lib/store/lifecycle-write.js";
 import { canonicalize } from "../../../../src/lib/kernel/canonical/canonical-json.js";
 import { createDefaultLocusPorts } from "../../../../src/lib/work-unit/locus-ports.js";
+import { timeLimit } from "../../../helpers/time-limit.js";
 
 it("observes additive, preview, and apply through the public store boundary", async () => {
   const h = await createDecomposeReadFixture();
@@ -120,7 +121,7 @@ async function measure(scaled: boolean) {
   return { additive: summarize(additive, owners), preview: summarize(preparation, owners), apply: summarize(counted.observations(), owners) };
 }
 
-const GROWTH_SCENARIO_TIMEOUT_MS = 30_000;
+const GROWTH_SCENARIO_TIMEOUT_MS = timeLimit("interim30s");
 
 it("keeps each successful batch's query counts flat with long histories and unrelated work", async () => {
   const baseline = await measure(false);

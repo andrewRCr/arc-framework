@@ -5,6 +5,7 @@ import type { KernelRegistry } from "../../../src/lib/kernel/index.js";
 import { foldKernelSchemaClosure, projectKernelSchemas } from "../../../src/lib/kernel/schema/generate.js";
 import { createEditorDocumentSchemaRegistry } from "../../../src/editor-document-schema-registry.js";
 import { createProductionSchemaRegistry } from "../../../src/production-schema-registry.js";
+import { timeLimit } from "../../helpers/time-limit.js";
 
 function editorDocumentIds(registry: KernelRegistry): string[] {
   return registry.ids().filter((id) => registry.meta(id)?.authored === "editor-document");
@@ -33,7 +34,7 @@ describe("production projection validity", () => {
       const surface = JSON.stringify(foldKernelSchemaClosure(complete, id), null, 2);
       expect(renumberGeneratedDefinitions(own)).toBe(renumberGeneratedDefinitions(surface));
     }
-  }, 60_000);
+  }, timeLimit("interim60s"));
 
   it.each(["input", "output"] as const)("validates and strictly compiles every %s root", (io) => {
     const registry = createProductionSchemaRegistry();
@@ -53,5 +54,5 @@ describe("production projection validity", () => {
       }
     }
     expect(failures).toEqual([]);
-  }, 60_000);
+  }, timeLimit("interim60s"));
 });

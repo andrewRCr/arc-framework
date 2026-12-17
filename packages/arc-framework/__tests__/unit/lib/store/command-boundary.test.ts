@@ -4,6 +4,7 @@ import { readdir, readFile } from "node:fs/promises";
 import { join, relative, resolve } from "node:path";
 import ts from "typescript";
 import { beforeAll, expect, it } from "vitest";
+import { timeLimit } from "../../../helpers/time-limit.js";
 
 const root = resolve(import.meta.dirname, "../../../../src");
 const expected = { runStoreConflict: ["commands/store-conflict.ts"], runStoreRemote: ["commands/store-migrate.ts", "commands/store-remote.ts"], runStoreMigrate: ["commands/store-migrate.ts"],
@@ -40,7 +41,7 @@ async function scan(directory: string): Promise<void> {
   }
 }
 
-beforeAll(async () => { await scan(root); }, 30_000);
+beforeAll(async () => { await scan(root); }, timeLimit("interim30s"));
 it.each(Object.entries(expected))("confines %s to its explicit production entry", (name, files) => {
   expect([...(callers.get(name) ?? [])].sort()).toEqual(files);
 });

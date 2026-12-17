@@ -19,6 +19,7 @@ import type { HostedTarget } from "../../../../../src/scripts/review-gate/hosted
 import { settleHostedFinding } from "../../../../../src/scripts/review-gate/hosted/settle.js";
 import { createHostedHandleFixture } from "../../../../fixtures/hosted-review.js";
 import { createGhRequiredChecksPort } from "../../../../../src/scripts/review-gate/hosts/github/checks-await.js";
+import { unscaledTimeLimit } from "../../../../helpers/time-limit.js";
 
 function resetMockDefaults() {
   vi.resetAllMocks();
@@ -248,7 +249,8 @@ describe("hosted GitHub process boundary", () => {
           createdAt: "2026-07-24T12:00:00Z",
         },
       }),
-      timeoutMs: 10,
+      // eslint-disable-next-line arc/time-limit-class -- the configured hosted-await deadline must abort the production port read
+      timeoutMs: unscaledTimeLimit(10),
       pollIntervalMs: 5,
     }, {
       observers: [adapter],

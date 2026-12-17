@@ -10,6 +10,7 @@ import {
   type RequiredChecksPort,
 } from "../../../../src/scripts/review-gate/checks-await.js";
 import type { BoundedWaitClock } from "../../../../src/scripts/review-gate/bounded-wait.js";
+import { unscaledTimeLimit } from "../../../helpers/time-limit.js";
 
 const headSha = "a".repeat(40);
 
@@ -330,7 +331,8 @@ describe("required-checks await", () => {
       repository: "owner/repo",
       pullRequest: 42,
       headSha,
-      timeoutMs: 2_000,
+      // eslint-disable-next-line arc/time-limit-class -- the fake clock places the terminal check read at this exact deadline
+      timeoutMs: unscaledTimeLimit(2_000),
       pollIntervalMs: 500,
     }, { port: port([...checks]), clock: clock() })).resolves.toMatchObject({ state, nextAction });
   });
@@ -344,7 +346,8 @@ describe("required-checks await", () => {
       repository: "owner/repo",
       pullRequest: 42,
       headSha,
-      timeoutMs: 2_000,
+      // eslint-disable-next-line arc/time-limit-class -- the fake clock asserts the exact elapsed time and number of reads at expiry
+      timeoutMs: unscaledTimeLimit(2_000),
       pollIntervalMs: 500,
     }, { port: pendingPort, clock: clock() })).resolves.toMatchObject({
       state: "pending",
@@ -367,7 +370,8 @@ describe("required-checks await", () => {
       repository: "owner/repo",
       pullRequest: 42,
       headSha,
-      timeoutMs: 100,
+      // eslint-disable-next-line arc/time-limit-class -- the await operation checks its final read against the configured deadline and polling interval
+      timeoutMs: unscaledTimeLimit(100),
       pollIntervalMs: 20,
     }, {
       port: {
@@ -388,7 +392,8 @@ describe("required-checks await", () => {
       repository: "owner/repo",
       pullRequest: 42,
       headSha,
-      timeoutMs: 30,
+      // eslint-disable-next-line arc/time-limit-class -- the configured deadline cuts off the stalled observation before the final read
+      timeoutMs: unscaledTimeLimit(30),
       pollIntervalMs: 20,
     }, {
       port: {
@@ -415,7 +420,8 @@ describe("required-checks await", () => {
       repository: "owner/repo",
       pullRequest: 42,
       headSha,
-      timeoutMs: 2_000,
+      // eslint-disable-next-line arc/time-limit-class -- the await operation receives its own deadline while the test checks early diagnostics
+      timeoutMs: unscaledTimeLimit(2_000),
       pollIntervalMs: 500,
     }, { port: diagnosticPort, clock: clock() })).resolves.toMatchObject({
       state: "pending",
@@ -436,7 +442,8 @@ describe("required-checks await", () => {
       repository: "owner/repo",
       pullRequest: 42,
       headSha,
-      timeoutMs: 2_000,
+      // eslint-disable-next-line arc/time-limit-class -- the fake clock reaches this deadline before the final head check
+      timeoutMs: unscaledTimeLimit(2_000),
       pollIntervalMs: 500,
     }, {
       port: {
@@ -456,7 +463,8 @@ describe("required-checks await", () => {
       repository: "owner/repo",
       pullRequest: 42,
       headSha,
-      timeoutMs: 2_000,
+      // eslint-disable-next-line arc/time-limit-class -- the await operation receives its own deadline while the test checks head movement
+      timeoutMs: unscaledTimeLimit(2_000),
       pollIntervalMs: 500,
     }, {
       port: { ...port([]), readHead: async () => "b".repeat(40) },
@@ -475,7 +483,8 @@ describe("required-checks await", () => {
       repository: "owner/expected",
       pullRequest: 42,
       headSha,
-      timeoutMs: 2_000,
+      // eslint-disable-next-line arc/time-limit-class -- the await operation receives its own deadline while the test checks the repository mismatch
+      timeoutMs: unscaledTimeLimit(2_000),
       pollIntervalMs: 500,
     }, {
       port: {
@@ -495,7 +504,8 @@ describe("required-checks await", () => {
       repository: "owner/repo",
       pullRequest: 42,
       headSha,
-      timeoutMs: 2_000,
+      // eslint-disable-next-line arc/time-limit-class -- the await operation receives its own deadline while the test checks the observation's elapsed time
+      timeoutMs: unscaledTimeLimit(2_000),
       pollIntervalMs: 500,
     }, {
       port: {

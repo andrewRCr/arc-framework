@@ -13,6 +13,7 @@ import {
 } from "../../../../../src/scripts/review-gate/hosted/await.js";
 import { HostedGitHubReadError } from "../../../../../src/scripts/review-gate/hosted/github.js";
 import { createHostedHandleFixture } from "../../../../fixtures/hosted-review.js";
+import { unscaledTimeLimit } from "../../../../helpers/time-limit.js";
 
 const HEAD = "a".repeat(40);
 const handle = createHostedHandleFixture({
@@ -90,7 +91,11 @@ describe("hosted review await", () => {
     { ...timing, state: "findings" as const },
   ]))("observes a $state review posted during the final sleep at the $boundary boundary", async ({ startAge, state }) => {
     const time = clock(CREATED_AT_MS + startAge);
-    const result = await awaitHostedReview({ schemaVersion: 1, handle, timeoutMs: 2_000, pollIntervalMs: 500 }, {
+    const result = await awaitHostedReview({ schemaVersion: 1, handle,
+      // eslint-disable-next-line arc/time-limit-class -- the fake clock compares this deadline with the unattended-wait attention threshold
+      timeoutMs: unscaledTimeLimit(2_000),
+      pollIntervalMs: 500,
+    }, {
       clock: time, attentionAfterMs: ATTENTION_AFTER_MS,
       observers: [observer(async (_handle, options) => {
         if (time.now() < CREATED_AT_MS + startAge + 2_000) return { kind: "pending" };
@@ -111,7 +116,8 @@ describe("hosted review await", () => {
     const result = await awaitHostedReview({
       schemaVersion: 1,
       handle: incrementalHandle,
-      timeoutMs: 2_000,
+      // eslint-disable-next-line arc/time-limit-class -- the hosted await receives its own deadline while the test checks terminal coverage evidence
+      timeoutMs: unscaledTimeLimit(2_000),
       pollIntervalMs: 500,
     }, {
       clock: clock(),
@@ -224,7 +230,8 @@ describe("hosted review await", () => {
     const result = await awaitHostedReview({
       schemaVersion: 1,
       handle,
-      timeoutMs: 2_000,
+      // eslint-disable-next-line arc/time-limit-class -- the pending result is asserted at this fake-clock deadline
+      timeoutMs: unscaledTimeLimit(2_000),
       pollIntervalMs: 500,
     }, {
       clock: clock(),
@@ -264,7 +271,8 @@ describe("hosted review await", () => {
     const result = await awaitHostedReview({
       schemaVersion: 1,
       handle,
-      timeoutMs: 2_000,
+      // eslint-disable-next-line arc/time-limit-class -- the hosted await receives its own deadline while the test checks the result state
+      timeoutMs: unscaledTimeLimit(2_000),
       pollIntervalMs: 500,
     }, {
       clock: clock(),
@@ -282,7 +290,8 @@ describe("hosted review await", () => {
     const result = await awaitHostedReview({
       schemaVersion: 1,
       handle,
-      timeoutMs: 2_000,
+      // eslint-disable-next-line arc/time-limit-class -- the hosted await receives its own deadline while the test checks a stale target
+      timeoutMs: unscaledTimeLimit(2_000),
       pollIntervalMs: 500,
     }, { clock: clock(), attentionAfterMs: ATTENTION_AFTER_MS, observers: [stale] });
 
@@ -301,7 +310,8 @@ describe("hosted review await", () => {
     const result = await awaitHostedReview({
       schemaVersion: 1,
       handle,
-      timeoutMs: 2_000,
+      // eslint-disable-next-line arc/time-limit-class -- the fake-clock deadline bounds how long failed reads can be retried before yielding pending
+      timeoutMs: unscaledTimeLimit(2_000),
       pollIntervalMs: 500,
     }, { clock: clock(), attentionAfterMs: ATTENTION_AFTER_MS, observers: [observer(observe)] });
 
@@ -322,7 +332,8 @@ describe("hosted review await", () => {
     const result = await awaitHostedReview({
       schemaVersion: 1,
       handle,
-      timeoutMs: 2_000,
+      // eslint-disable-next-line arc/time-limit-class -- the fake-clock deadline leaves room for the next poll to find the review
+      timeoutMs: unscaledTimeLimit(2_000),
       pollIntervalMs: 500,
     }, { clock: clock(), attentionAfterMs: ATTENTION_AFTER_MS, observers: [observer(observe)] });
 
@@ -337,7 +348,8 @@ describe("hosted review await", () => {
     const result = await awaitHostedReview({
       schemaVersion: 1,
       handle,
-      timeoutMs: 2_000,
+      // eslint-disable-next-line arc/time-limit-class -- the fake-clock deadline ends polling after the read failure has cleared
+      timeoutMs: unscaledTimeLimit(2_000),
       pollIntervalMs: 500,
     }, { clock: clock(), attentionAfterMs: ATTENTION_AFTER_MS, observers: [observer(observe)] });
 
@@ -355,7 +367,8 @@ describe("hosted review await", () => {
     const result = await awaitHostedReview({
       schemaVersion: 1,
       handle,
-      timeoutMs: 200,
+      // eslint-disable-next-line arc/time-limit-class -- the deadline cuts off the read after the prior failure
+      timeoutMs: unscaledTimeLimit(200),
       pollIntervalMs: 100,
     }, { clock: clock(), attentionAfterMs: ATTENTION_AFTER_MS, observers: [observer(observe)] });
 
@@ -374,7 +387,8 @@ describe("hosted review await", () => {
     const result = await awaitHostedReview({
       schemaVersion: 1,
       handle,
-      timeoutMs: 2_000,
+      // eslint-disable-next-line arc/time-limit-class -- the hosted await receives its own deadline while the test checks a rate-limited read
+      timeoutMs: unscaledTimeLimit(2_000),
       pollIntervalMs: 500,
     }, { clock: clock(), attentionAfterMs: ATTENTION_AFTER_MS, observers: [limited] });
 
@@ -391,7 +405,8 @@ describe("hosted review await", () => {
     const result = await awaitHostedReview({
       schemaVersion: 1,
       handle,
-      timeoutMs: 2_000,
+      // eslint-disable-next-line arc/time-limit-class -- the fake clock exercises the attention threshold within the configured await deadline
+      timeoutMs: unscaledTimeLimit(2_000),
       pollIntervalMs: 500,
     }, {
       clock: clock(CREATED_AT_MS + ATTENTION_AFTER_MS),
@@ -407,7 +422,11 @@ describe("hosted review await", () => {
   });
 
   it("preserves request identity across repeated bounded calls", async () => {
-    const input = { schemaVersion: 1 as const, handle, timeoutMs: 500, pollIntervalMs: 500 };
+    const input = { schemaVersion: 1 as const, handle,
+      // eslint-disable-next-line arc/time-limit-class -- the request's fixed window is used for both identity-preserving await calls
+      timeoutMs: unscaledTimeLimit(500),
+      pollIntervalMs: 500,
+    };
     const dependencies = {
       clock: clock(),
       attentionAfterMs: ATTENTION_AFTER_MS,
@@ -425,7 +444,8 @@ describe("hosted review await", () => {
     const result = await awaitHostedReview({
       schemaVersion: 1,
       handle: deliveryHandle,
-      timeoutMs: 500,
+      // eslint-disable-next-line arc/time-limit-class -- the explicit request window equals one poll interval for the delivery selector round trip
+      timeoutMs: unscaledTimeLimit(500),
       pollIntervalMs: 500,
     }, {
       clock: clock(),
@@ -456,7 +476,8 @@ describe("hosted review await", () => {
       const result = await awaitHostedReview({
         schemaVersion: 1,
         handle,
-        timeoutMs: 5,
+        // eslint-disable-next-line arc/time-limit-class -- the stalled read must abort under the configured hosted-await deadline
+        timeoutMs: unscaledTimeLimit(5),
         pollIntervalMs: 5,
       }, {
         clock: { now: () => Date.now(), sleep: async () => undefined },
@@ -477,7 +498,8 @@ describe("hosted review await", () => {
     const result = await awaitHostedReview({
       schemaVersion: 1,
       handle,
-      timeoutMs: 2_000,
+      // eslint-disable-next-line arc/time-limit-class -- the fake clock checks the attention threshold with this configured await deadline
+      timeoutMs: unscaledTimeLimit(2_000),
       pollIntervalMs: 500,
     }, {
       clock: clock(CREATED_AT_MS + ATTENTION_AFTER_MS),
@@ -497,7 +519,11 @@ describe("hosted review await", () => {
   });
 
   it("accepts a completed result from the same handle after attention was requested", async () => {
-    const input = { schemaVersion: 1 as const, handle, timeoutMs: 500, pollIntervalMs: 500 };
+    const input = { schemaVersion: 1 as const, handle,
+      // eslint-disable-next-line arc/time-limit-class -- the replay and completion use the same one-interval request window
+      timeoutMs: unscaledTimeLimit(500),
+      pollIntervalMs: 500,
+    };
     const replay = await awaitHostedReview(input, {
       clock: clock(CREATED_AT_MS + ATTENTION_AFTER_MS + 60_000),
       attentionAfterMs: ATTENTION_AFTER_MS,
@@ -519,7 +545,8 @@ describe("hosted review await", () => {
     const result = await awaitHostedReview({
       schemaVersion: 1,
       handle,
-      timeoutMs: 2_000,
+      // eslint-disable-next-line arc/time-limit-class -- the remaining unattended interval must cap this longer requested wait
+      timeoutMs: unscaledTimeLimit(2_000),
       pollIntervalMs: 500,
     }, {
       clock: clock(CREATED_AT_MS + ATTENTION_AFTER_MS - 500),
@@ -540,7 +567,8 @@ describe("hosted review await", () => {
     const result = await awaitHostedReview({
       schemaVersion: 1,
       handle,
-      timeoutMs: 2_000,
+      // eslint-disable-next-line arc/time-limit-class -- the configured window is the explicit extension the test checks
+      timeoutMs: unscaledTimeLimit(2_000),
       pollIntervalMs: 500,
       continueAfterAttention: true,
     }, {

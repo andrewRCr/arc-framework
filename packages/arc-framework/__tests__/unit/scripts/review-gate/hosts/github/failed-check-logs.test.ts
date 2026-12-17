@@ -6,6 +6,7 @@ import { createGhFailedCheckLogsPort } from
   "../../../../../../src/scripts/review-gate/hosts/github/failed-check-logs.js";
 import type { HostedProcessRunner } from
   "../../../../../../src/scripts/review-gate/hosted/gh-process.js";
+import { unscaledTimeLimit } from "../../../../../helpers/time-limit.js";
 
 const HEAD = "1234567890abcdef1234567890abcdef12345678";
 
@@ -55,7 +56,8 @@ describe("GitHub failed check logs", () => {
     };
     const port = createGhFailedCheckLogsPort(runner);
 
-    const discovery = await port.readFailedJobs("owner/repo", 42, AbortSignal.timeout(1_000));
+    // eslint-disable-next-line arc/time-limit-class -- the GitHub log port receives this signal as its read deadline
+    const discovery = await port.readFailedJobs("owner/repo", 42, AbortSignal.timeout(unscaledTimeLimit(1_000)));
 
     expect(discovery).toEqual({
       jobs: [{
@@ -75,7 +77,8 @@ describe("GitHub failed check logs", () => {
     await expect(port.readJobLog(
       "owner/repo",
       discovery.jobs[0]!,
-      AbortSignal.timeout(1_000),
+      // eslint-disable-next-line arc/time-limit-class -- the GitHub log port receives this signal as its read deadline
+      AbortSignal.timeout(unscaledTimeLimit(1_000)),
     )).resolves.toBe("failure output\n");
   });
 
@@ -113,7 +116,8 @@ describe("GitHub failed check logs", () => {
     };
     const port = createGhFailedCheckLogsPort(runner);
 
-    await expect(port.readFailedJobs("owner/repo", 42, AbortSignal.timeout(1_000))).resolves.toEqual({
+    // eslint-disable-next-line arc/time-limit-class -- the GitHub log port receives this signal as its read deadline
+    await expect(port.readFailedJobs("owner/repo", 42, AbortSignal.timeout(unscaledTimeLimit(1_000)))).resolves.toEqual({
       jobs: [],
       failures: [{
         name: "Integration Tests",
@@ -170,7 +174,8 @@ describe("GitHub failed check logs", () => {
     };
     const port = createGhFailedCheckLogsPort(runner);
 
-    await expect(port.readFailedJobs("owner/repo", 42, AbortSignal.timeout(1_000))).resolves.toEqual({
+    // eslint-disable-next-line arc/time-limit-class -- the GitHub log port receives this signal as its read deadline
+    await expect(port.readFailedJobs("owner/repo", 42, AbortSignal.timeout(unscaledTimeLimit(1_000)))).resolves.toEqual({
       jobs: [{
         name: "Integration Tests",
         runId: "91",

@@ -20,6 +20,7 @@ import { createStandardReviewReservation } from "../../../../../src/scripts/revi
 import { projectHostedReservationPolicyProgress, resolveEvidenceBoundHostedReservationPolicy,
   assertEvidenceBoundHostedReservationPolicyAdmission } from "../../../../../src/scripts/review-gate/policy/hosted-reservation-admission.js";
 import { projectHostedReservationDischarge } from "../../../../../src/scripts/review-gate/policy/hosted-reservation-discharge.js";
+import { unscaledTimeLimit } from "../../../../helpers/time-limit.js";
 
 it("retains a failed request's reservation, keeps its restart pending, and discharges its clean result in the same order", async () => {
   const h = createReviewHarness(), projectId = "123e4567-e89b-42d3-a456-426614174099";
@@ -95,7 +96,11 @@ it("retains a failed request's reservation, keeps its restart pending, and disch
   const pendingView = await view(native, restarted);
   expect(pendingView).toEqual(await view(legacy, restarted));
   expect(pendingView.discharge.discharged).toBe(false);
-  const terminal = await awaitHostedReview({ ...hostedAwaitAction(restarted), timeoutMs: 2_000, pollIntervalMs: 100 }, {
+  const terminal = await awaitHostedReview({ ...hostedAwaitAction(restarted),
+    // eslint-disable-next-line arc/time-limit-class -- the hosted await receives its own deadline while the test checks reservation discharge
+    timeoutMs: unscaledTimeLimit(2_000),
+    pollIntervalMs: 100,
+  }, {
     clock: { now: () => Date.parse(restarted.artifact.createdAt), sleep: async () => undefined }, attentionAfterMs: 60_000,
     observers: [{ id: restarted.provider, readHead: async () => restarted.target.headSha,
       observe: async () => ({ kind: "clean", reviewUrl: "https://example.invalid/review-1" }) }],

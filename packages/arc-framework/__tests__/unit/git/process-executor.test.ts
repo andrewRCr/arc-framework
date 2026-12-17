@@ -10,6 +10,7 @@ import {
   createExecaGitExecInput,
   createExecaRawGitExec,
 } from "../../../src/lib/git/process-executor.js";
+import { timeLimit } from "../../helpers/time-limit.js";
 
 beforeEach(() => {
   vi.resetAllMocks();
@@ -233,7 +234,7 @@ describe("local-only object access", () => {
 
     execaMock.mockImplementation(async (command, args, options) => {
       const actual = await vi.importActual<typeof import("execa")>("execa");
-      return actual.execa(command, args, { ...options, timeout: 2_000 });
+      return actual.execa(command, args, { ...options, timeout: timeLimit("interim2s") });
     });
 
     const result = await createExecaRawGitExec(process.cwd())([

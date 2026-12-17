@@ -19,6 +19,7 @@ import type {
 } from "../../../src/lib/git/index.js";
 import { GitProcessError } from "../../../src/lib/git/process-error.js";
 import { makeGitProcessError, scriptGitExec, scriptGitExecInput } from "../../helpers/git-exec-fake.js";
+import { unscaledTimeLimit } from "../../helpers/time-limit.js";
 
 type ResponseFn = (
   args: string[],
@@ -875,7 +876,9 @@ describe("runMaterializingWorktreeInspection", () => {
       exec,
       fetchTimeoutMs: 25,
     })).rejects.toMatchObject({
-      name: "WorktreeFetchTimeoutError", branch: "main", remoteBranch: "main", timeoutMs: 25,
+      name: "WorktreeFetchTimeoutError", branch: "main", remoteBranch: "main",
+        // eslint-disable-next-line arc/time-limit-class -- the error reports the exact fetch budget supplied by the test
+        timeoutMs: unscaledTimeLimit(25),
     });
   });
 

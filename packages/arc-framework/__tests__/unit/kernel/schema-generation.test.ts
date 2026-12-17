@@ -12,9 +12,10 @@ import {
 import { createProductionSchemaRegistry } from "../../../src/production-schema-registry.js";
 import { resolveSchemaReference } from "../../helpers/schema-reference.js";
 import { PRODUCTION_SCHEMA_IDS } from "../../helpers/production-schema-ids.js";
+import { timeLimit } from "../../helpers/time-limit.js";
 
 /** Timeout for measured repository scans on slower hosted runners. */
-const REPOSITORY_SCAN_TIMEOUT = 10_000;
+const REPOSITORY_SCAN_TIMEOUT = timeLimit("interim10s");
 
 const strict = (id: string): KernelSchemaMeta => ({ id, version: 1, migrationPosture: "strict-current" });
 

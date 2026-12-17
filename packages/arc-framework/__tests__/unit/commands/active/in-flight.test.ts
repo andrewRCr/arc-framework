@@ -17,6 +17,7 @@ import {
 } from "../../../../src/commands/active/in-flight.js";
 import { GitProcessError } from "../../../../src/lib/git/process-error.js";
 import type { ExecResult, GitExec, GitExecInput } from "../../../../src/lib/git/exec.js";
+import { unscaledTimeLimit } from "../../../helpers/time-limit.js";
 
 const LIVE_REMOTE_TIP = "deadbeef".padEnd(40, "0");
 
@@ -232,7 +233,9 @@ function makeExpansionIO(opts: {
 it("reports incomplete online discovery when a live-only candidate exhausts the fetch budget", async () => {
   const result = await runActiveInFlight({
     exec: makeExec({ localRefs: [], liveBranches: ["feat/later"], candidateFetch: "stalled" }),
-    identity: "andrew", teamMode: false, localOnly: false, expandLiveOnly: true, timeoutMs: 25,
+    identity: "andrew", teamMode: false, localOnly: false, expandLiveOnly: true,
+    // eslint-disable-next-line arc/time-limit-class -- the read's fetch budget determines when a stalled live branch is omitted
+    timeoutMs: unscaledTimeLimit(25),
   });
   expect(result).toMatchObject({
     entries: [], reachable: true, remoteEvidence: "pending-fetch",
@@ -578,7 +581,10 @@ describe("runActiveInFlight", () => {
       remoteErrandRecords: "stalled",
     });
 
-    const result = await runActiveInFlight({ exec, identity: "andrew", teamMode: false, localOnly: false, timeoutMs: 20 });
+    const result = await runActiveInFlight({ exec, identity: "andrew", teamMode: false, localOnly: false,
+      // eslint-disable-next-line arc/time-limit-class -- the read's expiry triggers the fallback to local Errand records
+      timeoutMs: unscaledTimeLimit(20),
+    });
 
     expect(result.entries).toEqual([{ kind: "errand", branch: "chore/here", slug: "here", remoteOnly: true }]);
   });

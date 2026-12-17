@@ -14,6 +14,7 @@ import { makeMetaFixture } from "../../helpers/meta-fixture.js";
 import { createClashDouble } from "../../helpers/store/clash-double.js";
 import { renderLifecycleClashWarnings } from "../../../src/lib/status/store-project-standing.js";
 import { recordKey } from "../../helpers/store/model.js";
+import { timeLimit } from "../../helpers/time-limit.js";
 
 it.each([false, true])("reports a former-name tie across live holders (completed namesake: %s)", async completed => {
   const h = createLifecycleHarness();
@@ -91,7 +92,7 @@ it("compares completed archive sequences numerically past two digits", async () 
   const latest = listed.find(entry => entry.placement.kind === "completed" && "sequence" in entry.placement && entry.placement.sequence === "100");
   expect(latest).toBeDefined();
   expect(selectStandingLifecycleEntries(listed, []).entries).toEqual([latest]);
-}, 20_000);
+}, timeLimit("interim20s"));
 
 it("omits both live holders of a clashed slug and names their identities and repair", async () => {
   const h = createLifecycleHarness();

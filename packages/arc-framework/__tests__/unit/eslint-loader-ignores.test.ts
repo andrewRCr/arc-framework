@@ -2,6 +2,7 @@
 import { ESLint } from "eslint";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
+import { timeLimit } from "../helpers/time-limit.js";
 
 const packageRoot = resolve(import.meta.dirname, "../..");
 const eslint = new ESLint({ cwd: packageRoot });
@@ -14,7 +15,7 @@ describe("loader bundle lint selection", () => {
     "__tests__/nested/control.bundled_0123456789abc.cjs",
   ])("ignores the disposable module %s", async (filename) => {
     expect(await eslint.isPathIgnored(resolve(packageRoot, filename))).toBe(true);
-  }, 10_000);
+  }, timeLimit("interim10s"));
 
   it.each([
     "src/control.js",

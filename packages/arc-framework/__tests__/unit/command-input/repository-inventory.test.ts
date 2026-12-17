@@ -15,8 +15,9 @@ import {
   commandInputRegistrations,
 } from "../../../src/command-input-registrations.js";
 import type { CommandInputDeclaration } from "../../../src/lib/command-input/declaration.js";
+import { timeLimit } from "../../helpers/time-limit.js";
 
-const REPOSITORY_SCAN_TIMEOUT = 30_000;
+const REPOSITORY_SCAN_TIMEOUT = timeLimit("interim30s");
 
 const sourceRoot = resolve(import.meta.dirname, "../../../src");
 

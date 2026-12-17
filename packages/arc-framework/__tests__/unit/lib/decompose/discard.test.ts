@@ -16,6 +16,7 @@ import { createMemoryRemote } from "../../../helpers/store/sync.js";
 import { ReferenceBackend } from "../../../helpers/store/reference-backend.js";
 import { sortByCanonicalBytes } from "../../../../src/lib/kernel/canonical/canonical-json.js";
 import { recordReferences, OwnerIdentitySchema } from "../../../../src/lib/store/identity.js";
+import { timeLimit } from "../../../helpers/time-limit.js";
 
 it("previews whole member groups and leaves existing homes and coordination edited without writing", async () => {
   const h = await createDecomposeTerminalFixture({ withHome: true, atCap: true, authorMap: map => {
@@ -223,7 +224,7 @@ async function measureDiscard(scaled: boolean) {
 
 it("keeps discard observations flat with long histories and unrelated work", async () => {
   expect(await measureDiscard(true)).toEqual(await measureDiscard(false));
-}, 30_000);
+}, timeLimit("interim30s"));
 
 it("acquires an authenticated member group after its name becomes clashed", async () => {
   const h = await createDecomposeTerminalFixture();

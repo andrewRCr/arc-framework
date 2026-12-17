@@ -3,6 +3,7 @@ import { EventEmitter } from "node:events";
 import { PassThrough, Writable } from "node:stream";
 import { describe, expect, it, vi } from "vitest";
 import { withExitState } from "../../helpers/child-exit-state.js";
+import { timeLimit } from "../../helpers/time-limit.js";
 
 const child = vi.hoisted(() => ({ current: undefined as unknown }));
 vi.mock("node:child_process", async (original) => ({
@@ -65,7 +66,10 @@ describe("native Git batch reader failures", () => {
     const pending = scope.run({ args: ["cat-file", "--batch"], cwd: "/repository", env: {}, maxBuffer: 1024,
       input: Buffer.from("HEAD\n"), signal: controller.signal }).catch((error: unknown) => error);
     try {
-      const outcome = await Promise.race([pending, new Promise<"still-open">(resolve => setTimeout(() => resolve("still-open"), 100))]);
+      const outcome = await Promise.race([
+        pending,
+        new Promise<"still-open">(resolve => setTimeout(() => resolve("still-open"), timeLimit("interim100ms"))),
+      ]);
       expect(outcome).toMatchObject({ kind: "canceled", descendantsUnconfirmed: true });
       expect(readerChild.stderr.destroyed).toBe(true);
     } finally {

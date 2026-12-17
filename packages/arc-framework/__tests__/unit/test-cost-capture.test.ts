@@ -6,6 +6,10 @@ import {
   captureTestCost,
   type ReportedCostModule,
 } from "../../src/lib/test-cost/capture.js";
+import { unscaledTimeLimit } from "../helpers/time-limit.js";
+
+// eslint-disable-next-line arc/time-limit-class -- the reported task's default timeout is fixture data for cost capture
+const FIXTURE_DEFAULT_TIMEOUT = unscaledTimeLimit(5_000);
 
 function moduleFixture(
   path: string,
@@ -41,7 +45,7 @@ function moduleFixture(
           yield {
             id: test.id,
             fullName: test.name,
-            options: { timeout: test.timeout ?? 5_000 },
+            options: { timeout: test.timeout ?? FIXTURE_DEFAULT_TIMEOUT },
             meta: () => ({
               ...(test.cliTimeout === undefined ? {} : { arcTestCostCliTimeoutMs: test.cliTimeout }),
               ...(test.cliSpawnCount === undefined ? {} : { arcTestCostCliSpawnCount: test.cliSpawnCount }),
@@ -149,7 +153,8 @@ describe("captureTestCost", () => {
         id: "cli",
         name: "cli",
         duration: 12_000,
-        timeout: 30_000,
+        // eslint-disable-next-line arc/time-limit-class -- the reported task timeout is fixture data for the asserted headroom
+        timeout: unscaledTimeLimit(30_000),
         cliTimeout: 10_000,
         cliSpawnCount: 2,
       }]),

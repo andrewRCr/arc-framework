@@ -157,6 +157,7 @@ it("leaves a disable comment for another rule alone", async () => {
 it.each([
   "__tests__/helpers/call-limit.ts", "__tests__/helpers/store/suite-tools.ts", "__tests__/e2e/true-race.ts",
   "__tests__/benchmarks/ref-host-transport.ts",
+  "__tests__/unit/version.test.ts",
 ])(
   "holds %s to both rules in the package's lint configuration", async (file) => {
     const config = await new ESLint({ cwd: packageRoot }).calculateConfigForFile(resolve(packageRoot, file)) as

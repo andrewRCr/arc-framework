@@ -12,6 +12,7 @@ import {
   checkLatestVersion,
 } from "../../src/lib/version.js";
 import type { FetchFn } from "../../src/lib/version.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 const thisDir = dirname(fileURLToPath(import.meta.url));
 const pkgRoot = resolve(thisDir, "../..");
@@ -52,7 +53,7 @@ describe("checkLatestVersion", () => {
     const result = await checkLatestVersion("@arc-framework/cli", mockFetch, 5);
 
     expect(result).toBeNull();
-  }, 250);
+  }, timeLimit("interim250ms"));
 
   it("returns version string on successful registry response", async () => {
     const mockFetch: FetchFn = async () => ({

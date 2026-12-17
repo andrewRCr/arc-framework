@@ -10,6 +10,7 @@ import { createReviewRequirement, createReviewTarget } from "../../../../src/scr
 import { bindHostedAttemptDisposition, captureConditionalNextPassAuthorization, hostedLaneAttemptId, invalidateConditionalNextPassAuthorization, laneProgressOperationId, acknowledgeHostedRequest, recordHostedAwaitAttempt, recordHostedRequestAdmission, recordHostedRequestConclusion, readHostedAwaitReplay, readHostedRequestAdmissionReplay, recordLaneAttempt, resolveHostedAwaitResult, HostedAwaitEndedError, recordLaneResponsePerformance, settleLaneAttempt, settleHostedAttemptFinding, supersedeHostedAttemptDisposition } from "../../../../src/scripts/review-gate/lane-progress.js";
 import { awaitHostedReview } from "../../../../src/scripts/review-gate/hosted/await.js";
 import { createHostedAdmission, type HostedRequestEnvelope, type HostedRequestHandle } from "../../../../src/scripts/review-gate/hosted/request.js";
+import { unscaledTimeLimit } from "../../../helpers/time-limit.js";
 
 
 const digest = (value: string) => CanonicalDigestSchema.parse(value);
@@ -849,7 +850,8 @@ describe("hosted await lane recording", () => {
       await seedAcknowledgedRequest(store, incremental);
       const observed = await resolveHostedAwaitResult(store, {
         repositoryId: "repo-1", handle: incremental, now: () => "2026-08-15T11:01:00Z",
-        observe: () => awaitHostedReview({ schemaVersion: 1, handle: incremental, timeoutMs: 100, pollIntervalMs: 100 }, {
+        // eslint-disable-next-line arc/time-limit-class -- the fixed one-interval await window yields a resumable observation
+        observe: () => awaitHostedReview({ schemaVersion: 1, handle: incremental, timeoutMs: unscaledTimeLimit(100), pollIntervalMs: 100 }, {
           attentionAfterMs: 60_000,
           clock: { now: () => Date.parse(incremental.artifact.createdAt), sleep: async () => undefined },
           observers: [{ id: "coderabbit-pr", readHead: async () => incremental.target.headSha,

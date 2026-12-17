@@ -14,6 +14,7 @@ import type { HostedReviewCoverage } from "../../../../../src/scripts/review-gat
 import { resolveReviewPolicy } from "../../../../../src/scripts/review-gate/policy/review-policy-driver.js";
 import { projectStandardReviewObligation } from
   "../../../../../src/scripts/review-gate/policy/standard-review-projection.js";
+import { unscaledTimeLimit } from "../../../../helpers/time-limit.js";
 
 const headSha = "a".repeat(40);
 const target = { repository: "owner/repo", pullRequest: 42, headSha };
@@ -95,7 +96,8 @@ describe("CodeRabbit command rate limits", () => {
       const result = await awaitHostedReview({
         schemaVersion: 1,
         handle: handle(coverage),
-        timeoutMs: 2_000,
+        // eslint-disable-next-line arc/time-limit-class -- the hosted await's configured deadline bounds the rate-limited observation
+        timeoutMs: unscaledTimeLimit(2_000),
         pollIntervalMs: 500,
       }, {
         observers: [adapter],

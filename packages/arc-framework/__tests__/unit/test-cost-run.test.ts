@@ -5,6 +5,7 @@ import { type createVitest, type TestResult, parseCLI } from "vitest/node";
 import { localVitestTierArguments } from "../../src/lib/local-vitest-runner.js";
 import type { MeasurementProjectSet } from "../../src/lib/test-cost/mode.js";
 import { runTestCostMeasurement } from "../../src/lib/test-cost/run.js";
+import { unscaledTimeLimit } from "../helpers/time-limit.js";
 
 const mode = { condition: "tier-isolated", projectSet: "unit", workerSizing: "12" } as const;
 let previousExitCode: typeof process.exitCode;
@@ -23,7 +24,10 @@ function nativeBoundary(failures: readonly Failure[] = [], project = "unit") {
     const failure = failures[index] ?? "none";
     const duration = index === 0 ? 90 : 30;
     advance("creation", 11);
-    const test = { id: "case-a", fullName: "suite > case a", options: { timeout: 5_000 }, meta: () => ({}),
+    const test = { id: "case-a", fullName: "suite > case a", options: {
+      // eslint-disable-next-line arc/time-limit-class -- the reported task timeout is fixture data for the cost runner
+      timeout: unscaledTimeLimit(5_000),
+    }, meta: () => ({}),
       result: (): TestResult => failure === "module"
         ? { state: "failed", errors: [{ name: "Error", message: "completed failure" }] }
         : failure === "empty" ? { state: "skipped", errors: undefined, note: undefined }

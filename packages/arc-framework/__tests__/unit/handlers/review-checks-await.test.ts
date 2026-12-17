@@ -3,6 +3,7 @@
 import { describe, expect, it } from "vitest";
 
 import { handleReviewChecksAwait, type ReviewChecksAwaitOptions } from "../../../src/handlers/review.js";
+import { unscaledTimeLimit } from "../../helpers/time-limit.js";
 
 const configuredTiming = async () => ({
   "review.checks_await_timeout_seconds": "900",
@@ -130,7 +131,11 @@ describe("handleReviewChecksAwait timing", () => {
 
   it("waits up to each limit for over-limit flags and names what it applied", async () => {
     const { awaited, exitCode, result } = await run({ ...target, timeoutMs: "3600000", pollIntervalMs: "120000" });
-    expect(awaited).toEqual([{ timeoutMs: 1_800_000, pollIntervalMs: 60_000 }]);
+    expect(awaited).toEqual([{
+      // eslint-disable-next-line arc/time-limit-class -- the assertion checks the exact cap applied to the CLI timeout
+      timeoutMs: unscaledTimeLimit(1_800_000),
+      pollIntervalMs: 60_000,
+    }]);
     expect(exitCode).toBeUndefined();
     expect(result).toMatchObject({ state: "green", nextAction: "complete", diagnostics: [
       { code: "await-timing-limited",

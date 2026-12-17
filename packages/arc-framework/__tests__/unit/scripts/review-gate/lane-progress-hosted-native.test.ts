@@ -16,6 +16,7 @@ import { recordHostedRequestConclusion } from "../../../../src/scripts/review-ga
 import { ReviewInFlightRecordSchema } from "../../../../src/scripts/review-gate/core/in-flight-state-schema.js";
 import { laneProgressOperationId } from "../../../../src/scripts/review-gate/lane-progress.js";
 import { bindNativeReviewPorts } from "../../../helpers/store/native-review-ports.js";
+import { unscaledTimeLimit } from "../../../helpers/time-limit.js";
 
 async function hostedReview() {
   const h = createReviewHarness(), projectId = "123e4567-e89b-42d3-a456-426614174099";
@@ -54,7 +55,11 @@ it.each(["clean", "findings"] as const)("publishes a sealed %s result at its adm
   expect(await h.publisher.list({ root: "review-gate", namespace: "operations" })).toEqual([]);
   expect(await h.publisher.list({ root: "review-gate", namespace: "in-flight" })).toHaveLength(1);
   const first = await resolveHostedAwaitResult(h.operations, { repositoryId: admission.repositoryId, handle, now: h.now,
-    observe: () => awaitHostedReview({ ...requested.action, timeoutMs: 2_000, pollIntervalMs: 100 }, {
+    observe: () => awaitHostedReview({ ...requested.action,
+      // eslint-disable-next-line arc/time-limit-class -- the hosted await receives its own deadline while the test checks native coverage
+      timeoutMs: unscaledTimeLimit(2_000),
+      pollIntervalMs: 100,
+    }, {
       clock: { now: () => Date.parse(handle.artifact.createdAt), sleep: async () => undefined }, attentionAfterMs: 60_000,
       observers: [{ id: handle.provider, readHead: async () => handle.target.headSha,
         observe: async () => verdict === "clean" ? { kind: "clean", reviewUrl: "https://example.invalid/review-1" }

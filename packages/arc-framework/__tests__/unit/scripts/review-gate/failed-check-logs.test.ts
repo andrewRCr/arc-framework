@@ -8,6 +8,7 @@ import {
   type FailedCheckLogStore,
   type FailedCheckLogsPort,
 } from "../../../../src/scripts/review-gate/failed-check-logs.js";
+import { unscaledTimeLimit } from "../../../helpers/time-limit.js";
 
 const HEAD = "1234567890abcdef1234567890abcdef12345678";
 const MOVED_HEAD = "abcdef1234567890abcdef1234567890abcdef12";
@@ -45,7 +46,10 @@ describe("failed check logs", () => {
 
     await expect(retrieveFailedCheckLogs(
       { repository: "owner/repo", pullRequest: 42, headSha: HEAD },
-      { port, store, signal: AbortSignal.timeout(1_000) },
+      { port, store,
+        // eslint-disable-next-line arc/time-limit-class -- the failed-log retrieval receives this signal as its operation deadline
+        signal: AbortSignal.timeout(unscaledTimeLimit(1_000)),
+      },
     )).resolves.toEqual({
       schemaVersion: 1,
       mode: "review-failed-check-logs",
@@ -71,7 +75,10 @@ describe("failed check logs", () => {
 
     await expect(retrieveFailedCheckLogs(
       { repository: "owner/repo", pullRequest: 42, headSha: HEAD },
-      { port, store, signal: AbortSignal.timeout(1_000) },
+      { port, store,
+        // eslint-disable-next-line arc/time-limit-class -- the failed-log retrieval receives this signal as its operation deadline
+        signal: AbortSignal.timeout(unscaledTimeLimit(1_000)),
+      },
     )).resolves.toEqual({
       schemaVersion: 1,
       mode: "review-failed-check-logs",
@@ -95,7 +102,10 @@ describe("failed check logs", () => {
 
     const result = await retrieveFailedCheckLogs(
       { repository: "owner/repo", pullRequest: 42, headSha: HEAD },
-      { port, store: materializingStore(), signal: AbortSignal.timeout(1_000) },
+      { port, store: materializingStore(),
+        // eslint-disable-next-line arc/time-limit-class -- the failed-log retrieval receives this signal as its operation deadline
+        signal: AbortSignal.timeout(unscaledTimeLimit(1_000)),
+      },
     );
 
     expect(result).toEqual({
@@ -127,7 +137,10 @@ describe("failed check logs", () => {
 
     const result = await retrieveFailedCheckLogs(
       { repository: "owner/repo", pullRequest: 42, headSha: HEAD },
-      { port, store, signal: AbortSignal.timeout(1_000) },
+      { port, store,
+        // eslint-disable-next-line arc/time-limit-class -- the failed-log retrieval receives this signal as its operation deadline
+        signal: AbortSignal.timeout(unscaledTimeLimit(1_000)),
+      },
     );
 
     expect(result).toEqual({
@@ -160,7 +173,10 @@ describe("failed check logs", () => {
 
     const result = await retrieveFailedCheckLogs(
       { repository: "owner/repo", pullRequest: 42, headSha: HEAD },
-      { port, store: materializingStore(), signal: AbortSignal.timeout(1_000) },
+      { port, store: materializingStore(),
+        // eslint-disable-next-line arc/time-limit-class -- the failed-log retrieval receives this signal as its operation deadline
+        signal: AbortSignal.timeout(unscaledTimeLimit(1_000)),
+      },
     );
 
     expect(result).toEqual({
@@ -191,7 +207,10 @@ describe("failed check logs", () => {
 
     const result = await retrieveFailedCheckLogs(
       { repository: "owner/repo", pullRequest: 42, headSha: HEAD },
-      { port, store: materializingStore(), signal: AbortSignal.timeout(1_000) },
+      { port, store: materializingStore(),
+        // eslint-disable-next-line arc/time-limit-class -- the failed-log retrieval receives this signal as its operation deadline
+        signal: AbortSignal.timeout(unscaledTimeLimit(1_000)),
+      },
     );
 
     expect(result).toEqual({
@@ -229,7 +248,10 @@ describe("failed check logs", () => {
 
     const result = await retrieveFailedCheckLogs(
       { repository: "owner/repo", pullRequest: 42, headSha: HEAD },
-      { port, store, signal: AbortSignal.timeout(1_000) },
+      { port, store,
+        // eslint-disable-next-line arc/time-limit-class -- the failed-log retrieval receives this signal as its operation deadline
+        signal: AbortSignal.timeout(unscaledTimeLimit(1_000)),
+      },
     );
 
     expect(result).toEqual({

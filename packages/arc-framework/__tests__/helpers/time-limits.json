@@ -1,5 +1,6 @@
 {
   "classes": {
+    "interim100ms": 100,
     "interim250ms": 250,
     "interim1s": 1000,
     "interim2s": 2000,

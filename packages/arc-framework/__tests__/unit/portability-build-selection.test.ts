@@ -4,6 +4,7 @@ import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { expect, it } from "vitest";
 import { makeVitestControllerFixture } from "../helpers/vitest-controller-fixture.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 it("executes the required build, runner, and repository environment suites", async () => {
   const fixture = await makeVitestControllerFixture();
@@ -42,7 +43,7 @@ it("executes the selected portability suite", () => appendFileSync(${JSON.string
     const result = await execa("npm", ["run", "-s", "test:portability"], {
       // An enclosing check's base names a commit the fixture lacks; a run given none takes every store suite.
       cwd: fixture.root, env: { CI: "1", ARC_E2E_SKIP_BUILD: "1", ARC_CHECK_BASE: undefined, ARC_CHECK_TREE: undefined },
-      reject: false, timeout: 30_000,
+      reject: false, timeout: timeLimit("interim30s"),
     });
     expect(result.exitCode, result.stderr).toBe(0);
     const selected = (await readFile(fixture.events, "utf8")).split("\n")
@@ -50,4 +51,4 @@ it("executes the selected portability suite", () => appendFileSync(${JSON.string
     expect(selected).toEqual([...required].sort());
     await expect(readFile(join(fixture.packageRoot, ".config-loads"))).rejects.toMatchObject({ code: "ENOENT" });
   } finally { await rm(fixture.root, { recursive: true, force: true }); }
-}, 60_000);
+}, timeLimit("interim60s"));

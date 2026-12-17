@@ -20,6 +20,7 @@ import { OwnerIdentitySchema, recordReferences, sameReference, type RecordRefere
 import { recordPut, readLifecycleMetaFields, readWorkUnit } from "../../../../src/lib/store/lifecycle-write.js";
 import { writeMetaNextAction, writeMetaDependsOn } from "../../../../src/lib/store/kinds/meta/writers.js";
 import { writeCutMapRecord } from "../../../../src/lib/store/kinds/cut-map/index.js";
+import { timeLimit } from "../../../helpers/time-limit.js";
 
 it("previews only the stored-map replacement for unchanged decisions without writing", async () => {
   const h = await createDecomposeTerminalFixture();
@@ -191,7 +192,7 @@ async function measureRevision(scaled: boolean) {
 
 it("reads birth histories once per preview and apply with flat observations as stored histories and unrelated work grow", async () => {
   expect(await measureRevision(true)).toEqual(await measureRevision(false));
-}, 30_000);
+}, timeLimit("interim30s"));
 
 it("moves a retained member's seed even while it holds its own cut, which must then rebind", async () => {
   const h = await createDecomposeTerminalFixture();

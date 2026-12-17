@@ -20,6 +20,7 @@ import {
   toForwardSlash,
   type AtomicCreateFileContext,
 } from "../../src/lib/fs.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 function deferred(): { promise: Promise<void>; resolve: () => void } {
   let resolve = (): void => undefined;
@@ -232,7 +233,7 @@ try {
     await publication;
     if (publicationError) throw publicationError;
     expect(await readFile(target, "utf8")).toBe('{\n  "version": 2\n}\n');
-  }, 15_000);
+  }, timeLimit("interim15s"));
 });
 
 describe("retryTransientFileSystemRefusal", () => {

@@ -3,19 +3,27 @@
 import { expect, it } from "vitest";
 
 import { TEST_COST_VITEST_TIMEOUT_META } from "../../src/lib/test-cost/metrics.js";
-import { timeLimit } from "../helpers/time-limit.js";
+import { timeLimit, unscaledTimeLimit } from "../helpers/time-limit.js";
 
 it("records the project default timeout", ({ task }) => {
   const metadata = task.meta as Readonly<Record<string, unknown>>;
   expect(metadata[TEST_COST_VITEST_TIMEOUT_META]).toBe(timeLimit("interim5s"));
 });
 
-it("records a positional timeout", ({ task }) => {
-  const metadata = task.meta as Readonly<Record<string, unknown>>;
-  expect(metadata[TEST_COST_VITEST_TIMEOUT_META]).toBe(7_319);
-}, 7_319);
+it(
+  "records a positional timeout",
+  ({ task }) => {
+    const metadata = task.meta as Readonly<Record<string, unknown>>;
+    expect(metadata[TEST_COST_VITEST_TIMEOUT_META]).toBe(7_319);
+  },
+  // eslint-disable-next-line arc/time-limit-class -- the test reads back this exact positional timeout from Vitest metadata
+  unscaledTimeLimit(7_319),
+);
 
-it("records an options-object timeout", { timeout: 8_413 }, ({ task }) => {
+it("records an options-object timeout", {
+  // eslint-disable-next-line arc/time-limit-class -- the test reads back this exact options timeout from Vitest metadata
+  timeout: unscaledTimeLimit(8_413),
+}, ({ task }) => {
   const metadata = task.meta as Readonly<Record<string, unknown>>;
   expect(metadata[TEST_COST_VITEST_TIMEOUT_META]).toBe(8_413);
 });

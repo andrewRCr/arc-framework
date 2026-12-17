@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { createGhRequiredChecksPort } from "../../../../../../src/scripts/review-gate/hosts/github/checks-await.js";
 import { HostedProcessError, type HostedProcessRunner } from "../../../../../../src/scripts/review-gate/hosted/gh-process.js";
+import { unscaledTimeLimit } from "../../../../../helpers/time-limit.js";
 
 describe("GitHub required-check port", () => {
   it("recovers a required-check head read from one HTTP 503", async () => {
@@ -29,7 +30,8 @@ describe("GitHub required-check port", () => {
     });
     const port = createGhRequiredChecksPort({ run } satisfies HostedProcessRunner);
 
-    await expect(port.readObservedChecks("owner/repo", 42, AbortSignal.timeout(1000))).resolves.toEqual([
+    // eslint-disable-next-line arc/time-limit-class -- the GitHub checks port receives this signal as its read deadline
+    await expect(port.readObservedChecks("owner/repo", 42, AbortSignal.timeout(unscaledTimeLimit(1000)))).resolves.toEqual([
       { name: "merge-ok", state: "pending" },
       { name: "E2E shard 3", state: "failed" },
     ]);
@@ -48,7 +50,8 @@ describe("GitHub required-check port", () => {
     }));
     const port = createGhRequiredChecksPort({ run } satisfies HostedProcessRunner);
 
-    await expect(port.readRequiredChecks("owner/repo", 42, AbortSignal.timeout(1000))).resolves.toEqual([
+    // eslint-disable-next-line arc/time-limit-class -- the GitHub checks port receives this signal as its read deadline
+    await expect(port.readRequiredChecks("owner/repo", 42, AbortSignal.timeout(unscaledTimeLimit(1000)))).resolves.toEqual([
       { name: "build", state: "green" },
       { name: "test", state: "pending" },
       { name: "lint", state: "failed" },
@@ -69,7 +72,8 @@ describe("GitHub required-check port", () => {
     }));
     const port = createGhRequiredChecksPort({ run } satisfies HostedProcessRunner);
 
-    await expect(port.readRequiredChecks("owner/repo", 42, AbortSignal.timeout(1000))).resolves.toEqual([
+    // eslint-disable-next-line arc/time-limit-class -- the GitHub checks port receives this signal as its read deadline
+    await expect(port.readRequiredChecks("owner/repo", 42, AbortSignal.timeout(unscaledTimeLimit(1000)))).resolves.toEqual([
       { name: "merge-ok", state: "pending" },
       { name: "lint", state: "green" },
     ]);
@@ -86,7 +90,8 @@ describe("GitHub required-check port", () => {
     }));
     const port = createGhRequiredChecksPort({ run } satisfies HostedProcessRunner);
 
-    await expect(port.readObservedChecks("owner/repo", 42, AbortSignal.timeout(1000))).resolves.toEqual([
+    // eslint-disable-next-line arc/time-limit-class -- the GitHub checks port receives this signal as its read deadline
+    await expect(port.readObservedChecks("owner/repo", 42, AbortSignal.timeout(unscaledTimeLimit(1000)))).resolves.toEqual([
       { name: "merge-ok", state: "failed" },
       { name: "merge-ok", state: "pending" },
       { name: "lint", state: "green" },
@@ -114,7 +119,8 @@ describe("GitHub required-check port", () => {
       });
     const port = createGhRequiredChecksPort({ run } satisfies HostedProcessRunner);
 
-    await expect(port.readRequiredChecks("owner/repo", 42, AbortSignal.timeout(1000))).resolves.toEqual([]);
+    // eslint-disable-next-line arc/time-limit-class -- the GitHub checks port receives this signal as its read deadline
+    await expect(port.readRequiredChecks("owner/repo", 42, AbortSignal.timeout(unscaledTimeLimit(1000)))).resolves.toEqual([]);
   });
 
   it("keeps configured required checks pending before GitHub reports them", async () => {
@@ -149,7 +155,8 @@ describe("GitHub required-check port", () => {
       });
     const port = createGhRequiredChecksPort({ run } satisfies HostedProcessRunner);
 
-    await expect(port.readRequiredChecks("owner/repo", 42, AbortSignal.timeout(1000))).resolves.toEqual([
+    // eslint-disable-next-line arc/time-limit-class -- the GitHub checks port receives this signal as its read deadline
+    await expect(port.readRequiredChecks("owner/repo", 42, AbortSignal.timeout(unscaledTimeLimit(1000)))).resolves.toEqual([
       { name: "merge-ok", state: "pending" },
     ]);
   });
@@ -178,7 +185,8 @@ describe("GitHub required-check port", () => {
       });
     const port = createGhRequiredChecksPort({ run } satisfies HostedProcessRunner);
 
-    await expect(port.readRequiredChecks("owner/repo", 42, AbortSignal.timeout(1000))).resolves.toEqual([
+    // eslint-disable-next-line arc/time-limit-class -- the GitHub checks port receives this signal as its read deadline
+    await expect(port.readRequiredChecks("owner/repo", 42, AbortSignal.timeout(unscaledTimeLimit(1000)))).resolves.toEqual([
       { name: "merge-ok", state: "pending" },
       { name: "lint", state: "pending" },
     ]);
@@ -213,7 +221,8 @@ describe("GitHub required-check port", () => {
       throw new Error(`unexpected GitHub command: ${args.join(" ")}`);
     });
     const port = createGhRequiredChecksPort({ run } satisfies HostedProcessRunner);
-    const signal = AbortSignal.timeout(1000);
+    // eslint-disable-next-line arc/time-limit-class -- the GitHub checks port receives this signal as its read deadline
+    const signal = AbortSignal.timeout(unscaledTimeLimit(1000));
 
     await expect(port.readHead("owner/repo", 42, signal)).resolves.toBe(headSha);
     await expect(port.readRequiredChecks("owner/repo", 42, signal)).resolves.toEqual([
@@ -255,7 +264,8 @@ describe("GitHub required-check port", () => {
       throw new Error(`unexpected GitHub command: ${args.join(" ")}`);
     });
     const port = createGhRequiredChecksPort({ run } satisfies HostedProcessRunner);
-    const signal = AbortSignal.timeout(1000);
+    // eslint-disable-next-line arc/time-limit-class -- the GitHub checks port receives this signal as its read deadline
+    const signal = AbortSignal.timeout(unscaledTimeLimit(1000));
 
     await expect(port.readRequiredChecks("owner/repo", 42, signal)).resolves.toEqual([
       { name: "merge-ok", state: "pending" },
@@ -310,7 +320,8 @@ describe("GitHub required-check port", () => {
     });
     const port = createGhRequiredChecksPort({ run } satisfies HostedProcessRunner);
 
-    await expect(port.readRequiredChecks("owner/repo", 42, AbortSignal.timeout(1000))).resolves.toEqual([
+    // eslint-disable-next-line arc/time-limit-class -- the GitHub checks port receives this signal as its read deadline
+    await expect(port.readRequiredChecks("owner/repo", 42, AbortSignal.timeout(unscaledTimeLimit(1000)))).resolves.toEqual([
       { name: "release-check", state: "pending" },
     ]);
   });
@@ -359,7 +370,8 @@ describe("GitHub required-check port", () => {
         contexts: ["merge-ok"],
       });
       const port = createGhRequiredChecksPort({ run } satisfies HostedProcessRunner);
-      const signal = AbortSignal.timeout(1000);
+      // eslint-disable-next-line arc/time-limit-class -- the GitHub checks port receives this signal as its read deadline
+      const signal = AbortSignal.timeout(unscaledTimeLimit(1000));
 
       await expect(port.readRequiredChecks("owner/repo", 42, signal)).resolves.toEqual([
         { name: "merge-ok", state: "pending" },
@@ -388,7 +400,8 @@ describe("GitHub required-check port", () => {
       });
       const port = createGhRequiredChecksPort({ run } satisfies HostedProcessRunner);
 
-      await expect(port.readRequiredChecks("owner/repo", 42, AbortSignal.timeout(1000))).resolves.toEqual([
+      // eslint-disable-next-line arc/time-limit-class -- the GitHub checks port receives this signal as its read deadline
+      await expect(port.readRequiredChecks("owner/repo", 42, AbortSignal.timeout(unscaledTimeLimit(1000)))).resolves.toEqual([
         { name: "merge-ok", state: "failed" },
       ]);
     });
@@ -400,7 +413,8 @@ describe("GitHub required-check port", () => {
       });
       const port = createGhRequiredChecksPort({ run } satisfies HostedProcessRunner);
 
-      await expect(port.readRequiredChecks("owner/repo", 42, AbortSignal.timeout(1000))).resolves.toEqual([
+      // eslint-disable-next-line arc/time-limit-class -- the GitHub checks port receives this signal as its read deadline
+      await expect(port.readRequiredChecks("owner/repo", 42, AbortSignal.timeout(unscaledTimeLimit(1000)))).resolves.toEqual([
         { name: "merge-ok", state: "failed" },
       ]);
       expect(run).toHaveBeenCalledWith(["api", runsEndpoint], expect.anything());
@@ -413,7 +427,8 @@ describe("GitHub required-check port", () => {
       });
       const port = createGhRequiredChecksPort({ run } satisfies HostedProcessRunner);
 
-      await expect(port.readRequiredChecks("owner/repo", 42, AbortSignal.timeout(1000))).resolves.toEqual([
+      // eslint-disable-next-line arc/time-limit-class -- the GitHub checks port receives this signal as its read deadline
+      await expect(port.readRequiredChecks("owner/repo", 42, AbortSignal.timeout(unscaledTimeLimit(1000)))).resolves.toEqual([
         { name: "external", state: "failed" },
       ]);
       expect(run).toHaveBeenCalledTimes(1);
@@ -430,7 +445,8 @@ describe("GitHub required-check port", () => {
       });
       const port = createGhRequiredChecksPort({ run } satisfies HostedProcessRunner);
 
-      await expect(port.readObservedChecks("owner/repo", 42, AbortSignal.timeout(1000))).resolves.toEqual([
+      // eslint-disable-next-line arc/time-limit-class -- the GitHub checks port receives this signal as its read deadline
+      await expect(port.readObservedChecks("owner/repo", 42, AbortSignal.timeout(unscaledTimeLimit(1000)))).resolves.toEqual([
         { name: "merge-ok", state: "pending" },
         { name: "ci-ok", state: "pending" },
         { name: "E2E shard 3", state: "failed" },
@@ -442,7 +458,8 @@ describe("GitHub required-check port", () => {
     const run = vi.fn(async () => ({ stdout: "", stderr: "authentication failed" }));
     const port = createGhRequiredChecksPort({ run } satisfies HostedProcessRunner);
 
-    await expect(port.readRequiredChecks("owner/repo", 42, AbortSignal.timeout(1000)))
+    // eslint-disable-next-line arc/time-limit-class -- the GitHub checks port receives this signal as its read deadline
+    await expect(port.readRequiredChecks("owner/repo", 42, AbortSignal.timeout(unscaledTimeLimit(1000))))
       .rejects.toThrow("required-checks: malformed JSON");
   });
 });

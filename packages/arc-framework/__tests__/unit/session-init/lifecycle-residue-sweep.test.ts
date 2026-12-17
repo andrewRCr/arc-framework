@@ -14,6 +14,7 @@ import {
   authorizeRetirementStrict,
   type RetirementAuthorizationContext,
 } from "../../../src/lib/work-unit/retirement-authorization.js";
+import { timeLimit } from "../../helpers/time-limit.js";
 
 const HEAD = "0123456789abcdef0123456789abcdef01234567";
 
@@ -313,7 +314,7 @@ describe("runLandedRetirementSweep", () => {
       const result = await Promise.race([
         sweep,
         new Promise<never>((_resolve, reject) => {
-          setTimeout(() => reject(new Error("independent proof did not start")), 100);
+          setTimeout(() => reject(new Error("independent proof did not start")), timeLimit("interim100ms"));
         }),
       ]);
       expect(secondStarted).toBe(true);

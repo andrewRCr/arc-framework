@@ -11,6 +11,7 @@ import type {
   HostedGitHubThread,
 } from "../../../../../src/scripts/review-gate/hosted/github.js";
 import { createHostedHandleFixture } from "../../../../fixtures/hosted-review.js";
+import { unscaledTimeLimit } from "../../../../helpers/time-limit.js";
 
 const headSha = "a".repeat(40);
 const target = { repository: "owner/repo", pullRequest: 42, headSha };
@@ -127,7 +128,10 @@ describe("CodeRabbit thread visibility after review submission", () => {
 
     try {
       await expect(awaitHostedReview({
-        schemaVersion: 1, handle, timeoutMs: 5_000, pollIntervalMs: 1_000,
+        schemaVersion: 1, handle,
+        // eslint-disable-next-line arc/time-limit-class -- the hosted await uses this deadline while the test checks provider generation
+        timeoutMs: unscaledTimeLimit(5_000),
+        pollIntervalMs: 1_000,
       }, {
         observers: [adapterWithThreads(readThreads)], attentionAfterMs: 15 * 60_000,
         clock: {

@@ -4,6 +4,7 @@ import {
   resolveHostedAwaitTiming,
 } from "../../../../../src/scripts/review-gate/hosted/await-config.js";
 import { createHostedHandleFixture } from "../../../../fixtures/hosted-review.js";
+import { unscaledTimeLimit } from "../../../../helpers/time-limit.js";
 
 const handle = createHostedHandleFixture({
   provider: "codex-pr",
@@ -32,7 +33,8 @@ describe("hosted await timing", () => {
       request: {
         schemaVersion: 1,
         handle,
-        timeoutMs: 120_000,
+        // eslint-disable-next-line arc/time-limit-class -- the assertion checks the timeout composed from project defaults
+        timeoutMs: unscaledTimeLimit(120_000),
         pollIntervalMs: 15_000,
       },
       attentionAfterMs: 900_000,
@@ -48,7 +50,8 @@ describe("hosted await timing", () => {
       continueAfterAttention: true,
     }, settings)).toMatchObject({
       request: {
-        timeoutMs: 90_000,
+        // eslint-disable-next-line arc/time-limit-class -- the assertion checks that the explicit timeout override is preserved
+        timeoutMs: unscaledTimeLimit(90_000),
         pollIntervalMs: 10_000,
         continueAfterAttention: true,
       },
@@ -62,7 +65,11 @@ describe("hosted await timing", () => {
       handle,
       timeoutSeconds: 10,
     }, settings)).toMatchObject({
-      request: { timeoutMs: 10_000, pollIntervalMs: 10_000 },
+      request: {
+        // eslint-disable-next-line arc/time-limit-class -- the assertion checks the exact timeout that caps the polling interval
+        timeoutMs: unscaledTimeLimit(10_000),
+        pollIntervalMs: 10_000,
+      },
     });
   });
 
@@ -94,7 +101,11 @@ describe("hosted await timing", () => {
       timeoutSeconds: 2_700,
       initialPollIntervalSeconds: 90,
     }, settings)).toEqual({
-      request: { schemaVersion: 1, handle, timeoutMs: 1_800_000, pollIntervalMs: 60_000 },
+      request: { schemaVersion: 1, handle,
+        // eslint-disable-next-line arc/time-limit-class -- the assertion checks the exact maximum timeout applied to an over-limit request
+        timeoutMs: unscaledTimeLimit(1_800_000),
+        pollIntervalMs: 60_000,
+      },
       attentionAfterMs: 900_000,
       diagnostics: [
         { code: "await-timing-limited",
@@ -107,7 +118,11 @@ describe("hosted await timing", () => {
 
   it("applies the poll-interval limit inside the configured bound", () => {
     expect(resolveHostedAwaitTiming({ schemaVersion: 1, handle, initialPollIntervalSeconds: 90 }, settings)).toMatchObject({
-      request: { timeoutMs: 120_000, pollIntervalMs: 60_000 },
+      request: {
+        // eslint-disable-next-line arc/time-limit-class -- the assertion checks that capping the poll interval preserves the configured timeout
+        timeoutMs: unscaledTimeLimit(120_000),
+        pollIntervalMs: 60_000,
+      },
       diagnostics: [{ code: "await-timing-limited", message: expect.stringContaining("initialPollIntervalSeconds") }],
     });
   });
