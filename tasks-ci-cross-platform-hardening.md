@@ -348,11 +348,10 @@ landing run.
 - **Additional Context:** `notes-ci-cross-platform-hardening.md` § Fix evidence
 
     - `[ ]` **4.5.a Sweep and batch**
-        - Every first-list file, and every helper or fixture module a first-list file imports, that writes a fake (an
-          extensionless script made executable, by `chmod` or by a `mode` on write) or joins a launched process's
-          `PATH` with `:`. Among them is `fixtures/review-fan-out-harness.ts`, which puts `productionHostBin` on `PATH`
-          with `:` around delivery admission. Cut into batches by test area, each its own commit with its entry
-          removals.
+        - The sweep of the first list's files and the helpers they import found about 34 fakes on a composed `PATH`
+          and 25 `PATH` joins with `:`, in 26 files with `fixtures/review-fan-out-harness.ts` among them. Git hooks,
+          the noexec probe and `arc` wrappers a hook finds by explicit path stay as written. Four batches by area
+          follow, each proved on its own branch.
 
     - `[ ]` **4.5.b Review-area files**
         - The 18 "could not resolve exact change-request authority" cases start here and are read again once the
@@ -362,7 +361,10 @@ landing run.
     - `[ ]` **4.5.c Delivery, integration-landing and store files**
 
     - `[ ]` **4.5.d E2E files**
-        - Includes held Errand capture `7c4b7dde`, `errand.e2e`'s fake `gh`.
+        - Five files' own `gh`, `git` and `arc` fakes use the writer and `path.delimiter`;
+          `commit-message-consumers` launches its hooks by explicit path and needed none. In proving run `50157768609`
+          `errand.e2e`'s three listed cases (held capture `7c4b7dde`) pass and leave the list. `locus-errand-roundtrip`'s
+          seven fail as on `main`, at its `codex` anchor harness (a symlink to `/bin/bash`), and moved to `per-file`.
 
     - `[ ]` **4.5.e The remaining files**
 
