@@ -298,7 +298,7 @@ landing run.
   path with a POSIX one, outside the trace, and moved to `per-file` with that failure as `text`; `apply.test.ts`'s
   other `per-file` case took its new failure as `text`.
 
-### `[ ]` **4.2 Fix `posix-root`**
+### `[x]` **4.2 Fix `posix-root`**
 
 - _Goal:_ No test hands a POSIX literal root to code that resolves or refuses it, and the entries it caused leave the
   list.
