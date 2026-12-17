@@ -120,7 +120,7 @@ async function pullRemote(context: RefBackendContext, input: PullInput, designat
       await releaseEndedRefKeepers(context, remote.name, applied, releasable);
       onMerged?.(remote.name, applied);
       if (pullChannel.hasSubscribers) {
-        // Merge callbacks and the completed result can report the same notice.
+        // merge callbacks and the completed result can report the same notice
         const reported = new Set([...notices, ...merged.notices]);
         pullChannel.publish({ remote: remote.name, incomingRefs: [...incoming.keys()],
           notices: structuredClone([...reported]), session: null } satisfies PullEvent);

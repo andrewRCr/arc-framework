@@ -202,7 +202,7 @@ async function reopeningWithRetainedHistory(h: Fixture) {
   expect((await h.remote("git", ["rev-parse", history])).stdout.trim()).toBe(historyTip);
   success(await h.a.store.write({ action: "put", reference: created.reference, expected: created.version!,
     content: makeMetaFixture(name), placement: { kind: "active" }, provenance: { verb: "reopen", lifecycleAction: "reopen" } }));
-  // The publisher advances the live ref and quarter while the receiver still advertises the old retained history.
+  // the publisher advances the live ref and quarter while the receiver still advertises the old retained history
   await h.a.git(["push", "--atomic", h.remoteName, live, archive]);
   return { ...h, live, history };
 }
@@ -226,7 +226,7 @@ async function lateHistory(h: Fixture, advance: boolean) {
   success(await h.a.store.push()); success(await h.b.store.pull());
   if (advance) success(await h.a.store.write({ action: "put", reference: item.reference, expected: item.version!,
     content: `${makeMetaFixture(name)}\nAn update from another clone.\n`, placement: { kind: "active" }, provenance }));
-  // A late history arrives separately while the state remote still holds the earlier live tip.
+  // a late history arrives separately while the state remote still holds the earlier live tip
   await h.a.git(["push", h.remoteName, `${live}:${history}`]);
   return { live, history };
 }
@@ -337,7 +337,7 @@ describe("remote re-copy", () => {
     const expected = new Map([...held, ...incoming]); expected.delete(h.history);
     await expectCopy(receiver, expected);
     expect(await stateRefs(h.a.git)).toEqual(ordinary);
-    // Clearing the temporary namespace, three merge captures, and the two keeper captures.
+    // clearing the temporary namespace, three merge captures, and the two keeper captures
     expect(captures).toBe(6);
   });
 });

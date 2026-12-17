@@ -71,7 +71,7 @@ export function createRefReadSourceBackend(ports: RefStorePorts, remote: string)
   return { ...refReadOperations(context, operations), ...refBatchedReadOperations(operations) };
 }
 
-/** Give a caller one repository-bound view for the duration of its callback. */
+/** give a caller one repository-bound view for the duration of its callback */
 export async function withRefBackendReadSession<T>(ports: RefStorePorts, read: (store: Store) => Promise<T>): Promise<T> {
   const session = await openRefBackendReadSession(ports);
   let result: T;
@@ -84,7 +84,7 @@ export async function withRefBackendReadSession<T>(ports: RefStorePorts, read: (
   return result;
 }
 
-/** Capture the ref store and let its caller own the reader's lifetime. */
+/** capture the ref store and let its caller own the reader's lifetime */
 export async function openRefBackendReadSession(ports: RefStorePorts, prior?: CommandReadSession): Promise<CommandReadSession> {
   const scope = new RefOperationScope();
   const close = () => scope.close();
@@ -101,9 +101,9 @@ export async function openRefBackendReadSession(ports: RefStorePorts, prior?: Co
     const tips = new Map([...tipsWithHistory].filter(([ref]) => !ref.startsWith("refs/arc/history/")));
     const readSession = { id: randomUUID(), tips, tipsWithHistory, memo: new RefReadSessionMemo() };
     const identity = Promise.resolve().then(() => selected.identity());
-    // A read that needs identity reports its failure. Other reads can still use the capture.
+    // a read that needs identity reports its failure. other reads can still use the capture.
     await identity.catch(() => undefined);
-    // A namespace prefix cannot name an object. Open the reader even for an empty store.
+    // a namespace prefix cannot name an object. open the reader even for an empty store.
     await readBatchObjects(selected, ["refs/arc/"]);
     const session = { ...selected, readSession, identity: () => identity };
     const operations = createRefReadCoordinator(session);

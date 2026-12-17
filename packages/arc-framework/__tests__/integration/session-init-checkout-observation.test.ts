@@ -75,7 +75,7 @@ it("starts one holder listing across in-flight, paused and materializable work",
     pausedWork: { ok: true, value: { items: paused.map(({ name }) => ({ slug: name })) } },
     materializableWorkUnits: { ok: true, value: { candidates: [{ name: released.owner.name }] } },
   });
-  // The registered worktrees are the same in both runs. Only the holder lookups have work to do now.
+  // the registered worktrees are the same in both runs. only the holder lookups have work to do now.
   expect(session.listings - baseline.listings).toBe(1);
 });
 

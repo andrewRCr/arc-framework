@@ -1,4 +1,4 @@
-/** Diagnostics for work performed by the store in this process. */
+/** diagnostics for work performed by the store in this process */
 import { channel } from "node:diagnostics_channel";
 import type { FamilyId, KindId } from "./catalog.js";
 import type { RecordReference } from "./identity.js";
@@ -33,7 +33,7 @@ export type DecodeKeyInput = {
   type: "archive-folder"; family: FamilyId; ref: string; root: string; entries: readonly RefTreeEntry[]; source: DecodeSource;
 };
 
-/** Encode the exact inputs, ignoring object property order while retaining array order and raw path bytes. */
+/** encode the exact inputs, ignoring object property order while retaining array order and raw path bytes */
 export function decodeKey(input: DecodeKeyInput): string {
   const key = input.type === "record" ? input : { ...input, entries: input.entries.map(({ rawPath, ...entry }) => ({
     ...entry, rawPath: rawPath === undefined ? undefined : Buffer.from(rawPath).toString("hex"),

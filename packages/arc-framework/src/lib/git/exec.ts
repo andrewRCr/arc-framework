@@ -107,7 +107,7 @@ export type GitExecInput = (
   args: string[],
   input: string,
   options?: Pick<GitExecOptions, "cwd" | "objectAccess" | "signal" | "diagnosticLocale" | "uninterruptible"> & {
-    /** Operation-owned process for consecutive ref transactions. */
+    /** operation-owned process for consecutive ref transactions */
     refUpdateSession?: GitRefUpdateSession;
   },
 ) => Promise<string>;

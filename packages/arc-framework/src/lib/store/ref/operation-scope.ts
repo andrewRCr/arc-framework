@@ -1,4 +1,4 @@
-/** Own native Git processes for one public ref-store operation. */
+/** own native Git processes for one public ref-store operation */
 import { GitBatchReadScope } from "../../git/batch-reader.js";
 import type { GitExec } from "../../git/exec.js";
 import { GitRefUpdateSession } from "../../git/ref-update-session.js";
@@ -10,7 +10,7 @@ import type { RefBackendContext } from "./context.js";
 interface RememberedAnswer { began: number; result: Promise<unknown> }
 type CoordinateMaintenance = <T>(operation: () => Promise<T>) => Promise<T>;
 
-/** Git processes and configuration evidence never escape their owning operation. */
+/** Git processes and configuration evidence never escape their owning operation */
 export class RefOperationScope {
   readonly batchReader = new GitBatchReadScope();
   private readonly refUpdates = new Map<string, GitRefUpdateSession>();
@@ -20,7 +20,7 @@ export class RefOperationScope {
   private readonly heldLocks = new Set<number>();
   private readonly answers = new Map<object, Map<string, RememberedAnswer>>();
 
-  /** Reuse the session associated with the transaction's physical repository. */
+  /** reuse the session associated with the transaction's physical repository */
   refUpdateSession(repository: string): GitRefUpdateSession {
     if (this.closed) throw new Error("The ref operation scope is closed");
     let session = this.refUpdates.get(repository);
@@ -59,7 +59,7 @@ export class RefOperationScope {
     };
   }
 
-  /** Apply the reader lifetime to Git calls made outside the store's own ports. */
+  /** apply the reader lifetime to Git calls made outside the store's own ports */
   bindExec(exec: GitExec, coordinateMaintenance: CoordinateMaintenance): GitExec {
     return (command, args, options) => this.invoke(args, () => exec(command, args, options), coordinateMaintenance);
   }
@@ -82,7 +82,7 @@ export class RefOperationScope {
     return changesConfiguration(args, index) ? finishOperation(operation, () => this.refreshConfiguration()) : operation();
   }
 
-  /** Drop remembered answers and close processes that retain Git configuration. */
+  /** drop remembered answers and close processes that retain Git configuration */
   private async refreshConfiguration(): Promise<void> {
     this.generation++;
     this.answers.clear();
@@ -126,12 +126,12 @@ export class RefOperationScope {
     return finishOperation(operation, () => this.refreshConfiguration());
   }
 
-  /** Release the abandoned attempt's processes before resolving a new one. */
+  /** release the abandoned attempt's processes before resolving a new one */
   async refresh(): Promise<void> {
     await awaitProcessClosures([this.batchReader.reset(), this.refreshConfiguration()]);
   }
 
-  /** Wait for all native processes before handing back the operation's result. */
+  /** wait for all native processes before handing back the operation's result */
   async close(): Promise<void> {
     this.closed = true;
     await awaitProcessClosures([this.batchReader.close(), ...this.endRefUpdates()]);
@@ -163,7 +163,7 @@ export function wrapRefCommandStore(context: RefBackendContext, store: Store): S
   return context.operationScope?.wrapStore(store) ?? store;
 }
 
-/** Reuse a supplied scope, or close an operation's own processes before returning. */
+/** reuse a supplied scope, or close an operation's own processes before returning */
 export async function withRefOperation<T>(context: RefBackendContext,
   operation: (context: RefBackendContext) => Promise<T>): Promise<T> {
   if (context.operationScope) return operation(context);

@@ -31,7 +31,7 @@ interface EndedCounts {
   renamedAbandoned?: number;
   renamedDecomposed?: number;
 }
-/** Stable coordinates for each generated owner. */
+/** stable coordinates for each generated owner */
 export interface ProjectionTimingOwner {
   readonly role: Role;
   readonly reference: WorkItemReference;
@@ -39,7 +39,7 @@ export interface ProjectionTimingOwner {
   readonly formerName?: Slug;
 }
 
-/** The optional lifecycle counts replace the baseline archive with ended units and share both stores' live counts. */
+/** the optional lifecycle counts replace the baseline archive with ended units and share both stores' live counts */
 export interface ProjectionTimingCounts {
   backlog: number;
   active: number;
@@ -49,11 +49,11 @@ export interface ProjectionTimingCounts {
   lifecycle?: { renamedBacklog: number; small: EndedCounts; large: EndedCounts };
   workload?: { slugWords: number };
   linkedCheckouts?: number;
-  /** Number of writes after the saved state, including the handoff itself. */
+  /** number of writes after the saved state, including the handoff itself */
   windowWrites?: number;
 }
 
-/** The pair used for latency measurements. Renamed backlog units are included in the backlog total. */
+/** the pair used for latency measurements. renamed backlog units are included in the backlog total. */
 export const projectionLatencyCounts: ProjectionTimingCounts = {
   backlog: 130, active: 20, archived: 1500, quarters: 8, archiveExtra: 0,
   lifecycle: {
@@ -224,7 +224,7 @@ function importGroup(stream: ImportStream, registry: RegistryTree, members: read
       const clone = clones[i];
       if (clone === undefined) throw new Error("Missing timing clone coordinates");
       const files = commit.files.map(file => ({ path: clone(file.path), mark: stream.blob(clone(file.content)) }));
-      // Write every stage on the same history ref for ended owners, so fast-import links their commits.
+      // write every stage on the same history ref for ended owners, so fast-import links their commits
       stream.commit(`refs/arc/${ended ? "history/work" : "work"}/${member.reference.owner.uid}`, files, message(reference(member)));
       if (member.quarter !== null) archived.push(...files.map(file => ({ ...file,
         path: `${String(i + 1).padStart(2, "0")}_${member.reference.owner.name}/${file.path}` })));
@@ -275,7 +275,7 @@ interface ProjectionTimingTemplate {
   cleanup: () => Promise<void>;
 }
 
-/** Build paired templates from native state. With lifecycle counts, owners describes the larger store. */
+/** build paired templates from native state. with lifecycle counts, owners describes the larger store. */
 export async function createProjectionTimingTemplates(overrides: Partial<ProjectionTimingCounts> = {}): Promise<
   ProjectionTimingTemplate & { archive: PreparedRepositoryTemplate }
 > {
@@ -284,7 +284,7 @@ export async function createProjectionTimingTemplates(overrides: Partial<Project
   return { ...small, archive };
 }
 
-/** Build only the smaller template, for a suite that measures that size alone. Owners still describes the larger store. */
+/** build only the smaller template, for a suite that measures that size alone. owners still describes the larger store. */
 export async function createSmallProjectionTimingTemplate(overrides: Partial<ProjectionTimingCounts> = {}): Promise<ProjectionTimingTemplate> {
   const { baseline, owners, counts, buildMs, cleanup } = await buildProjectionTimingTemplates(overrides, false);
   return { baseline, owners, counts, buildMs, cleanup };
@@ -306,7 +306,7 @@ async function buildProjectionTimingTemplates(overrides: Partial<ProjectionTimin
     await producer.exec("git", ["config", "arc.identity", "andrew"]);
     const deterministic = counts.lifecycle !== undefined;
     const ports = createDefaultRefStorePorts({ checkoutRoot: producer.root, backingRepository: async () => null });
-    // The init message carries the actor, which normally contains a random per-repository machine ID.
+    // the init message carries the actor, which normally contains a random per-repository machine ID
     const store = createRefStore(deterministic ? { ...ports, actor: async identity => `${identity}@projection-fixture` } : ports);
     const init = { verb: "init", lifecycleAction: "create" };
     const projectId = deterministic ? timingId("project", "identity") : randomUUID();
@@ -359,7 +359,7 @@ async function buildProjectionTimingTemplates(overrides: Partial<ProjectionTimin
   finally { await producer.cleanup(); }
 }
 
-/** Copy and relocate the fixture, optionally leaving the current unit's projection at its handoff state. */
+/** copy and relocate the fixture, optionally leaving the current unit's projection at its handoff state */
 export async function copyProjectionTimingRepository(template: PreparedRepositoryTemplate, options: { longIdle?: boolean } = {}): Promise<string> {
   if (template.shape.kind !== "plain" && template.shape.kind !== "multi-clone") {
     throw new Error("Unexpected prepared projection timing repository shape");

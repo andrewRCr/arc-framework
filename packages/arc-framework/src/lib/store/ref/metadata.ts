@@ -50,7 +50,7 @@ function parseMetadataBlob(object: BatchObject): RefMetadata | null {
   } catch { return null; }
 }
 
-/** Parsed metadata and the ID of its acquired blob, when sourced from storage. */
+/** parsed metadata and the ID of its acquired blob, when sourced from storage */
 export interface RecordMetadata { metadata: RefMetadata; metadataBlob?: string }
 
 /** Acquisition and decoding are separate facts, so callers can select the correct failure policy. */

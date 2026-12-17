@@ -1,7 +1,7 @@
-/** Former names from the listed terminal lineage records. */
+/** former names from the listed terminal lineage records */
 import type { StoreRecord } from "./read.js";
 
-/** Group each former name by distinct terminal owner names so callers can decide ambiguity. */
+/** group each former name by distinct terminal owner names so callers can decide ambiguity */
 export function buildTerminalAliasMap(records: readonly StoreRecord[]): ReadonlyMap<string, readonly string[]> {
   const aliases = new Map<string, string[]>();
   for (const record of records) {

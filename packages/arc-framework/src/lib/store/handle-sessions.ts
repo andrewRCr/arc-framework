@@ -1,4 +1,4 @@
-/** Own the snapshots and write barriers for one operational store handle. */
+/** own the snapshots and write barriers for one operational store handle */
 import type { GitExec } from "../git/exec.js";
 import type { Store } from "./contract.js";
 import type { StoreHandle } from "./create.js";
@@ -6,10 +6,10 @@ import type { StoreMovedRefusal, StoreResult } from "./refusal.js";
 import { bindStoreSyncPort, type StoreSyncPort } from "./operational-sync.js";
 import { StoreRefusalError, storeMovedRefusalFrom } from "./refusal-error.js";
 
-/** The physical selection the session opened on. */
+/** the physical selection the session opened on */
 export interface StoreReadLocation { readonly commonDir: string; readonly gitDir: string | null }
 
-/** One owned reader and its captured view. */
+/** one owned reader and its captured view */
 export interface CommandReadSession {
   readonly store: Store;
   readonly close: () => Promise<void>;
@@ -26,7 +26,7 @@ interface SessionSlot {
   operations: Set<Promise<unknown>>;
 }
 
-/** Give each read the session current when it starts, retaining that session until its reads finish. */
+/** give each read the session current when it starts, retaining that session until its reads finish */
 export function createCommandStore(live: Store, openSession?: OpenSession): StoreHandle {
   const sessions = new CommandStoreSessions(live, openSession);
   const wrapSync = (sync: StoreSyncPort): StoreSyncPort => ({

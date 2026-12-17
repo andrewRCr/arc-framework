@@ -1,4 +1,4 @@
-/** Native trees and registry entries emitted by the store for each fixture role. */
+/** native trees and registry entries emitted by the store for each fixture role */
 import { z } from "zod";
 import { setMetaBranch } from "../../../src/lib/active/meta-reader.js";
 import { ArchiveQuarterSchema, SlugSchema, type Slug } from "../../../src/lib/kernel/index.js";
@@ -32,7 +32,7 @@ export interface Prototype {
 
 export const provenance = { verb: "fixture", lifecycleAction: "seed" };
 export const projectReference = RecordReferenceSchema.parse({ kind: "project-registry/identity", owner: { type: "project", name: "project" } });
-// Only these fields receive owner-specific contributions when registry trees are combined.
+// only these fields receive owner-specific contributions when registry trees are combined
 export const timingRegistryMetadataSchema = z.looseObject({
   formats: z.record(z.string(), z.number()),
   lineage: z.record(StoredUidSchema, SlugSchema).optional(),

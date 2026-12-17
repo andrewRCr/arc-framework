@@ -25,7 +25,7 @@ export interface SessionStatusContext {
   storeSync?: StoreSyncPort;
   closeStore?: StoreHandle["close"];
   storeExec?: GitExec;
-  /** Hold the store's first read until a pull settles. */
+  /** hold the store's first read until a pull settles */
   openStoreAfter?: StoreHandle["openAfter"];
   cwd: string;
   exec: GitExec;

@@ -14,7 +14,7 @@ import { copyProjectionTimingRepository, createProjectionTimingTemplates, projec
 import { success } from "../helpers/store/suite-tools.js";
 import { removeGitBackedDirs } from "../helpers/temp-repo.js";
 
-// A hang guard only: these cases check what the fixture holds, not how fast it builds. Each builds both templates
+// a hang guard only: these cases check what the fixture holds, not how fast it builds. each builds both templates
 // and copies twenty linked checkouts, which took up to 8 minutes a case on Windows and a minute on macOS.
 const FIXTURE_TIMEOUT_MS = process.platform === "win32" ? 900_000 : 300_000;
 const reducedCounts = {

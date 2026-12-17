@@ -1,4 +1,4 @@
-/** Session entry takes its store snapshot after synchronization. */
+/** session entry takes its store snapshot after synchronization */
 import { appendFile, rename, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, it, vi } from "vitest";
@@ -57,7 +57,7 @@ async function remoteInboxFixture() {
   const ref = f.reference("personal/inbox");
   await seed(f, ref, capture);
   await f.exec("git", ["push", "origin", "refs/arc/*:refs/arc/*"]);
-  // Leave the origin's inbox ahead of this checkout.
+  // leave the origin's inbox ahead of this checkout
   await f.exec("git", ["update-ref", "-d", "refs/arc/user/test-user/personal"]);
   return f;
 }
@@ -165,7 +165,7 @@ async function cleanSessionFixture() {
 it.each([status, agenda].map(args => ({ args })))("prints the live snapshot for $args despite a later inbox edit", async ({ args }) => {
   const f = await cleanSessionFixture();
   const inbox = await seed(f, f.reference("personal/inbox"), capture);
-  // Settle any tracking state before comparing the two runs.
+  // settle any tracking state before comparing the two runs
   await readSessionCli(f.root, status);
   binding.live = true;
   const live = await readSessionCli(f.root, args).finally(() => { binding.live = false; });

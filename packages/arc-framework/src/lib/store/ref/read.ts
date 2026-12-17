@@ -263,7 +263,7 @@ function decodeArchivedListing(context: RefBackendContext, input: ListInput, sta
     ...[...state.refs].filter(([ref]) => isArchiveRef(ref)).every(([, group]) => !group.entries) ? { unreadable: true as const } : {} };
 }
 
-/** Assemble kind-scoped absence and diagnostics for captured listings. */
+/** assemble kind-scoped absence and diagnostics for captured listings */
 export function readableRefListing(input: ListInput, { records, diagnostics, hasExcluded }: DecodedRecords, asOf?: StateVersion): ListingOutcome {
   const anchor = asOf === undefined ? {} : { asOf };
   if (input.kind !== undefined && records.length === 0 && !hasExcluded && diagnostics.length === 0) return { status: "absent", ...anchor };
@@ -318,7 +318,7 @@ interface CapturedEntryScope {
   excluded: boolean;
 }
 
-/** Decode or validate entries of the requested kind, after admitting their stored paths. */
+/** decode or validate entries of the requested kind, after admitting their stored paths */
 function decodeCapturedEntry(context: RefBackendContext, scope: CapturedEntryScope, entry: RefTreeEntry,
   object: BatchObject | null | undefined): CapturedListingRecord | CapturedRefDiagnostic | null {
   const { input, owner, stored, options } = scope;

@@ -36,7 +36,7 @@ const common = { condition: z.string().trim().min(1), remedy: RemedySchema };
 const recoverable = { ...common, class: z.literal("recoverable") };
 const terminal = { ...common, class: z.literal("terminal") };
 
-/** A command can retry after selecting the store and taking a fresh capture. */
+/** a command can retry after selecting the store and taking a fresh capture */
 export const StoreMovedRefusalSchema = z.strictObject({ code: z.literal("store-moved"), ...recoverable, store: z.string().min(1) });
 export type StoreMovedRefusal = z.infer<typeof StoreMovedRefusalSchema>;
 

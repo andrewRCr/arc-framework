@@ -1,4 +1,4 @@
-/** Isolated native projection medians and wall-clock timings for the built CLI. */
+/** isolated native projection medians and wall-clock timings for the built CLI */
 import { openArchivedProjectionFile } from "../helpers/store/projection/open-file.js";
 import { projectionSaveResult } from "../../src/lib/store/projection/save.js";
 import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
@@ -385,10 +385,10 @@ describe.skipIf(process.env.ARC_STORE_BURSTS !== "1").sequential("native project
     } finally { await removeGitBackedDirs(directories.reverse()); await fixture.cleanup(); }
   }, TIMING_TIMEOUT_MS);
 
-  // The commands run after the native measurements, which keep the settled machine their bounds were set on.
+  // the commands run after the native measurements, which keep the settled machine their bounds were set on
   describe("built CLI commands", () => {
     let commandFixture: Templates;
-    // Each command's samples are kept as they finish, so the report records every command that was timed.
+    // each command's samples are kept as they finish, so the report records every command that was timed
     const commands: Record<string, CommandTiming> = {};
     const largeCommands: Record<string, CommandTiming> = {};
     beforeAll(async () => {
@@ -433,7 +433,7 @@ describe.skipIf(process.env.ARC_STORE_BURSTS !== "1").sequential("native project
           git("git", ["show", `${ref}:${path}`]),
           git("git", ["rev-parse", ref]),
         ]);
-        // Keep the seeded records readable while the handoff's historical state is unavailable.
+        // keep the seeded records readable while the handoff's historical state is unavailable
         const content = setMetaBulletFields(meta.stdout, { "State at Handoff": `\`${"f".repeat(40)}\`` });
         await plantRef(copy.root, ref, entries.map(entry => entry.path === path ? { path, content } : entry),
           { parents: [parent.stdout.trim()] });

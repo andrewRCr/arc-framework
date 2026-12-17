@@ -89,7 +89,7 @@ export async function saveCapturedManifest(context: RefBackendContext, tips: Rea
   if (!session) return persistCapturedManifest(context, tips);
   while (session.retainedVersion) {
     try { return await session.retainedVersion; }
-    catch { /* The call that started the attempt gets the failure. Waiters can retry. */ }
+    catch { /* the call that started the attempt gets the failure. waiters can retry. */ }
   }
   session.retainedVersion = checkReadSessionLocation(context).then(() => persistCapturedManifest(context, session.tips)).catch((error: unknown) => {
     session.retainedVersion = undefined;

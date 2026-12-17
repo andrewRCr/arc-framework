@@ -1,4 +1,4 @@
-/** Linked worktrees and settled projections for the command timing repository. */
+/** linked worktrees and settled projections for the command timing repository */
 import { appendFile, mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { ParsedMetaRecordSchema } from "../../../src/lib/active/meta-schema.js";
@@ -30,7 +30,7 @@ export function timingLinkedUnits(owners: readonly ProjectionTimingOwner[], coun
   return owners.filter(owner => owner.role === "active").slice(0, count);
 }
 
-/** Give both template sizes the same code history. */
+/** give both template sizes the same code history */
 export async function createTimingCheckoutRepository(): Promise<TimingCheckoutRepository> {
   const root = await createTempRepoCore({ prefix: "arc-timing-checkout-", refFormat: "files", objectFormat: "sha1" });
   const date = "2026-01-01T00:00:00Z";
@@ -39,7 +39,7 @@ export async function createTimingCheckoutRepository(): Promise<TimingCheckoutRe
   return { root, exec: anchored, cleanup: () => removeGitBackedDir(root) };
 }
 
-/** Publish the template's state while keeping local version tokens out of the remote. */
+/** publish the template's state while keeping local version tokens out of the remote */
 async function publishTimingRemote({ root, exec }: TimingCheckoutRepository, branch: string): Promise<void> {
   const remote = join(root, PREPARED_REMOTE_PATH);
   await exec("git", ["init", "--bare", "--initial-branch=main", "--object-format=sha1", remote]);
@@ -94,7 +94,7 @@ async function advanceTimingBranches(exec: GitExec, root: string, checkout: stri
   await exec("git", ["commit", "-m", "Advance integration branch"]);
 }
 
-/** Materialize after relocation so projected holder paths are rendered for the copy. */
+/** materialize after relocation so projected holder paths are rendered for the copy */
 export async function settleTimingCheckouts(root: string, longIdle = false): Promise<void> {
   const exec = makeGitExec(root);
   const { stdout } = await exec("git", ["worktree", "list", "--porcelain", "-z"]);
@@ -126,7 +126,7 @@ async function manifestTips({ exec, checkoutRoot }: RefStorePorts, version: Stat
   }));
 }
 
-/** Let the engine write old files and their matching index while the independent copy holds the earlier tips. */
+/** let the engine write old files and their matching index while the independent copy holds the earlier tips */
 async function settleAtEarlierState(ports: RefStorePorts, store: Store, checkout: string, from: StateVersion): Promise<void> {
   const to = success(await store.version());
   const older = await manifestTips(ports, from);

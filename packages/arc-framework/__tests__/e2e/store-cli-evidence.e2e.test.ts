@@ -144,7 +144,7 @@ describe.skipIf(process.platform !== "linux").sequential("store CLI evidence", (
       const home = expandStoredPath(unit.reference);
       const metadata = await makeGitExec(root)("git", ["show", `${home.ref}:${home.metadataPath}`]);
       const archive = "refs/arc/archive/2026-q4";
-      // An archive folder with active placement cannot establish the live ref's lifecycle.
+      // an archive folder with active placement cannot establish the live ref's lifecycle
       await plantRef(root, archive, [{ path: `1_${CURRENT_UNIT}/${home.metadataPath}`, content: metadata.stdout }],
         { gitDir: join(root, PREPARED_REMOTE_PATH) });
       const refs = await publishedTimingRefs(root);
@@ -196,7 +196,7 @@ describe.skipIf(process.platform !== "linux").sequential("store CLI evidence", (
     await withCopy(async (root, cwd) => {
       const unit = fixture.owners.find(owner => owner.reference.owner.name === CURRENT_UNIT);
       if (!unit) throw new Error("Missing fixture current unit");
-      // Keep the actual manifest tree intact so the current unit still resolves in locus.
+      // keep the actual manifest tree intact so the current unit still resolves in locus
       await alterSeededMeta(root, unit, { "State at Handoff": `\`${"f".repeat(40)}\`` });
       const run = await measureStoreCli(AGENDA, { cwd, channels: [], timeout: COMMAND_TIMEOUT_MS });
       const agenda = measuredJson<SessionInitAgenda>(run, "agenda");

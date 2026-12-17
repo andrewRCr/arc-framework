@@ -1,4 +1,4 @@
-/** Author repeatable store history behind the timing fixture's handoff. */
+/** author repeatable store history behind the timing fixture's handoff */
 import type { GitExec } from "../../../src/lib/git/exec.js";
 import { runHandoffWrite } from "../../../src/lib/handoff/write.js";
 import { createRefStore, recordReferences, type Mutation, type RecordReference, type RefStorePorts, type Store } from "../../../src/lib/store/index.js";
@@ -11,7 +11,7 @@ type Put = Extract<Mutation, { action: "put" }>;
 type TimingId = (kind: string, coordinate: string) => string;
 const update = { verb: "save", lifecycleAction: "update" };
 
-/** Keep the store-generated tree and receipt, substituting a derived ID in the commit's two batch fields. */
+/** keep the store-generated tree and receipt, substituting a derived ID in the commit's two batch fields */
 function withTimingBatchId(exec: GitExec, id: TimingId): GitExec {
   const batches = new Map<string, string>();
   return (command, args, options) => {

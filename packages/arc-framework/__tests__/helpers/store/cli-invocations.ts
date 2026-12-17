@@ -11,7 +11,7 @@ import { TIMING_CURRENT_UNIT, timingLinkedUnits } from "./ref-projection-timing-
 import { timingInboxSeeds } from "./ref-projection-timing-workload.js";
 
 export type TimingFixture = Awaited<ReturnType<typeof createProjectionTimingTemplates>>;
-/** What a command's output check reads from the fixture, which either template builder supplies. */
+/** what a command's output check reads from the fixture, which either template builder supplies */
 export type InvocationFixture = Pick<TimingFixture, "owners" | "counts">;
 
 export interface Invocation {

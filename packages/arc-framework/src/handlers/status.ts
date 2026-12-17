@@ -818,7 +818,7 @@ export async function composeSessionInitStatus(
   const workingMemoryPath = identity === null
     ? null
     : (await userSurfacesFor(identity)).workingMemoryPath;
-  // The store's first read waits for the pull. Probes that do not read the store run beside it.
+  // the store's first read waits for the pull. probes that do not read the store run beside it.
   if (identity !== null && stateOffBranch) context.openStoreAfter?.(getStoreUser());
   const result = await runSessionInitStatus({ identity, role, probes, workingMemoryPath, stateOffBranch });
   return { result, seedInputs: compactionSeedGitSnapshotP === null ? null : {

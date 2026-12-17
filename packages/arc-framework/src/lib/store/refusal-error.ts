@@ -18,7 +18,7 @@ export function isOffBranchStoreRefusal(error: unknown): error is StoreRefusalEr
   return error instanceof StoreRefusalError && error.offBranch;
 }
 
-/** Recover the structured move from a throwing store boundary. */
+/** recover the structured move from a throwing store boundary */
 export function storeMovedRefusalFrom(error: unknown): StoreMovedRefusal | undefined {
   if (!(error instanceof Error) || !("refusal" in error)) return undefined;
   return StoreMovedRefusalSchema.safeParse(error.refusal).data;

@@ -1,4 +1,4 @@
-/** Registered user-reference commands revalidate their acquired support. */
+/** registered user-reference commands revalidate their acquired support */
 import { expect, it, vi } from "vitest";
 import type { Store } from "../../src/lib/store/contract.js";
 import { RecordReferenceSchema } from "../../src/lib/store/identity.js";

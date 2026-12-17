@@ -1,4 +1,4 @@
-/** Recorded bounds for store CLI latency and count checks for measured runs. */
+/** recorded bounds for store CLI latency and count checks for measured runs */
 import type { KindId } from "../catalog.js";
 import type { ContentParseEvent, DecodeEvent, MetadataParseEvent } from "../diagnostics.js";
 
@@ -15,9 +15,9 @@ interface StoreLatencyCounts {
 }
 
 interface StoreLatencyRow {
-  /** Counts are exact. A timing-only row has no counts to compare. */
+  /** counts are exact. a timing-only row has no counts to compare. */
   readonly counts?: StoreLatencyCounts;
-  /** The highest median wall time the timing run accepts on each platform it runs. */
+  /** the highest median wall time the timing run accepts on each platform it runs */
   readonly medianMs?: Readonly<Partial<Record<NodeJS.Platform, number>>>;
 }
 
@@ -25,12 +25,12 @@ type RowsBySize = Readonly<Partial<Record<StoreSize, StoreLatencyRow>>>;
 type RowsByCase = Readonly<Partial<Record<StoreCase, RowsBySize>>>;
 
 export interface StoreLatencyBounds {
-  /** Rows indexed by command label, invocation case, and fixture size. */
+  /** rows indexed by command label, invocation case, and fixture size */
   readonly rows: Readonly<Record<string, RowsByCase>>;
-  /** The highest median a write's ten-file projection fan-out may take on each platform the timing run measures. */
+  /** the highest median a write's ten-file projection fan-out may take on each platform the timing run measures */
   readonly tenFileFanOutMedianMs?: Readonly<Partial<Record<NodeJS.Platform, number>>>;
   /**
-   * platforms where the timing run reports a command's median over its bound without failing. Hosted macOS runners
+   * platforms where the timing run reports a command's median over its bound without failing. hosted macOS runners
    * vary between runs by more than the third a bound adds, and the fan-out's bound still fails there.
    */
   readonly reportedMedianPlatforms?: readonly NodeJS.Platform[];
@@ -38,14 +38,14 @@ export interface StoreLatencyBounds {
 }
 
 /**
- * Each count row records exact Git starts, record decodes, metadata parses, and content parses
- * for one command, invocation case, and store size. If a command does less counted work, lower
- * its row in the same change. Every count must match and there is no waiver.
+ * each count row records exact Git starts, record decodes, metadata parses, and content parses
+ * for one command, invocation case, and store size. if a command does less counted work, lower
+ * its row in the same change. every count must match and there is no waiver.
  *
- * Each time bound is a hosted run's median on that platform plus a third, rounded up. On Linux a
+ * each time bound is a hosted run's median on that platform plus a third, rounded up. on Linux a
  * small-store bound never exceeds the command's bar: 2 s for session start and handoff, 1 s for
- * the other reads. Set a changed bound from a new hosted timing run, never from one local run.
- * The ten-file fan-out's bounds are set the same way. They are separate from the fan-out budget
+ * the other reads. set a changed bound from a new hosted timing run, never from one local run.
+ * the ten-file fan-out's bounds are set the same way. they are separate from the fan-out budget
  * a checkout's notice uses (`projectionPerformanceBounds`), which hosted Linux's median exceeds.
  */
 export const storeLatencyBounds: StoreLatencyBounds = {
@@ -186,7 +186,7 @@ export interface StoreLatencyRun extends StoreLatencyLocation {
   readonly events: readonly StoreLatencyEvent[];
 }
 
-/** The median bound for one measured location on one platform, if the table sets one. */
+/** the median bound for one measured location on one platform, if the table sets one */
 export function storeLatencyMedianBound(
   location: StoreLatencyLocation, platform: NodeJS.Platform, bounds = storeLatencyBounds,
 ): number | undefined {
@@ -198,12 +198,12 @@ export function storeLatencyMedianBoundFails(platform: NodeJS.Platform, bounds =
   return !(bounds.reportedMedianPlatforms ?? []).includes(platform);
 }
 
-/** The ten-file fan-out's median bound on one platform, if the table sets one. */
+/** the ten-file fan-out's median bound on one platform, if the table sets one */
 export function storeFanOutMedianBound(platform: NodeJS.Platform, bounds = storeLatencyBounds): number | undefined {
   return bounds.tenFileFanOutMedianMs?.[platform];
 }
 
-/** Find count rows with no corresponding invocation in the measurement plan. */
+/** find count rows with no corresponding invocation in the measurement plan */
 export function unmeasuredStoreLatencyCountRows(
   locations: readonly StoreLatencyLocation[], bounds: StoreLatencyBounds,
 ): readonly StoreLatencyLocation[] {
@@ -298,7 +298,7 @@ function sessionRepeats(events: readonly CountedEvent[]): { event: CountedEvent;
 }
 
 function decodeRecordKind(key: string): string | undefined {
-  // A record's kind is in the serialized reference. Archive-folder keys have no record reference.
+  // a record's kind is in the serialized reference. archive-folder keys have no record reference.
   let input: unknown;
   try {
     input = JSON.parse(key);
@@ -319,7 +319,7 @@ function isNotKeptKind(event: CountedEvent, kinds: readonly KindId[]): boolean {
   return kinds.some(candidate => candidate === kind);
 }
 
-/** Compare one invocation with its recorded counts. Compare measured Git starts across sizes when both have count rows. */
+/** compare one invocation with its recorded counts. compare measured Git starts across sizes when both have count rows. */
 export function compareStoreLatencyCounts(
   run: StoreLatencyRun, bounds = storeLatencyBounds, otherSizeGitStarts?: number,
 ): readonly StoreLatencyFailure[] {

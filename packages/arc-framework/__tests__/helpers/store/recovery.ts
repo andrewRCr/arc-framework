@@ -36,7 +36,7 @@ export const refusalRecoveryTable: Record<RefusalCode, readonly RecoveryCase[]> 
   "checkout-not-writable": [{ id: "checkout-not-writable", class: "recoverable", produce: "Attempt a write in a checkout without authority.", repair: "Repeat the write in the authorized checkout named by its remedy." }],
   "store-imported": [{ id: "store-imported", class: "recoverable", produce: "Write from the interim backend once the repository's store has been imported.",
     repair: "Repeat the write where no import has run; the fixture removes the imported registry ref to stand in for a current build." }],
-  // The command handle's location and pull suites exercise its refusal and the rerun.
+  // the command handle's location and pull suites exercise its refusal and the rerun
   "store-moved": [],
   "tracked-state": [{ id: "tracked-state", class: "recoverable", produce: "Compose the default store over a HEAD tree that tracks ARC state.",
     repair: "Delete the tracked state, commit the deletion, and compose the store again." }],

@@ -58,7 +58,7 @@ async function overlapListingAndVersion(ports: RefStorePorts) {
     const listing = store.list(personalList);
     await Promise.race([started, listing.then(() => { throw new Error("Listing returned before attempting to retain"); })]);
     const version = store.version();
-    // Let version reach retention while the listing is still paused at the Git boundary.
+    // let version reach retention while the listing is still paused at the Git boundary
     await setImmediate();
     resumeKeeper();
     return Promise.all([listing, version]);
@@ -307,7 +307,7 @@ describe.each(["files", "reftable"] as const)("session version retention (%s)", 
     const lock = await holdKeeperLock(f.root, format);
     const ports = withoutGitLockWait({ ...f.ports, fs: { ...f.ports.fs, lstat: async (path) => {
       const stat = await f.ports.fs.lstat(path);
-      // Release the hold once the failing transaction observes the native lock.
+      // release the hold once the failing transaction observes the native lock
       if (path === lock) await rm(lock);
       return stat;
     } } });

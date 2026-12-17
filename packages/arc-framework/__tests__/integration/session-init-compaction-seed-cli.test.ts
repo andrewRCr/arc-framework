@@ -1,4 +1,4 @@
-/** The seed is written only after the composing store snapshot has passed its final check. */
+/** the seed is written only after the composing store snapshot has passed its final check */
 import { appendFile, mkdir, readFile, rename, unlink, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { expect, it, vi } from "vitest";

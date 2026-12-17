@@ -1,4 +1,4 @@
-/** Serialized, operation-owned Git ref transactions over one native process. */
+/** serialized, operation-owned Git ref transactions over one native process */
 import { execa } from "execa";
 import { resolve } from "node:path";
 import type { Readable, Writable } from "node:stream";
@@ -15,13 +15,13 @@ interface RefUpdateInvocation {
   signal?: AbortSignal;
 }
 
-/** Own a lazily opened ref-update process and drain admitted transactions on close. */
+/** own a lazily opened ref-update process and drain admitted transactions on close */
 export class GitRefUpdateSession {
   private process?: RefUpdateProcess;
   private queue: Promise<unknown> = Promise.resolve();
   private closed = false;
 
-  /** Submit one complete start, prepare, and commit exchange. */
+  /** submit one complete start, prepare, and commit exchange */
   run(input: RefUpdateInvocation): Promise<string> {
     if (this.closed) return Promise.reject(new Error("The Git ref update session is closed"));
     const pending = this.queue.then(() => this.transact(input));
@@ -29,7 +29,7 @@ export class GitRefUpdateSession {
     return pending;
   }
 
-  /** End stdin and wait for Git to release its handles. */
+  /** end stdin and wait for Git to release its handles */
   async close(): Promise<void> {
     this.closed = true;
     const pending = this.queue.then(() => this.closeProcess());
@@ -78,7 +78,7 @@ class RefUpdateProcess {
     });
     this.stdout = child.stdout;
     this.stdin = child.stdin;
-    // Git's exit and diagnostics identify a refusal even when the write meets a closed pipe.
+    // Git's exit and diagnostics identify a refusal even when the write meets a closed pipe
     this.stdin.on("error", () => undefined);
     this.stdout.setEncoding("utf8").on("data", (text: string) => this.exchange?.receiveStdout(text));
     child.stderr.setEncoding("utf8").on("data", (text: string) => this.exchange?.receiveStderr(text));
@@ -104,7 +104,7 @@ class RefUpdateProcess {
       });
     try {
       if (this.exited) exchange.finish();
-      // Send commit with prepare so Git never holds a prepared lock while waiting on the caller.
+      // send commit with prepare so Git never holds a prepared lock while waiting on the caller
       else this.stdin.write(input.input);
       const result = await exchange.reply;
       await dispose();

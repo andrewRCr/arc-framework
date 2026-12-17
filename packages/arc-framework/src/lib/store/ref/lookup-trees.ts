@@ -55,7 +55,7 @@ async function captureSessionLookupTrees(context: RefBackendContext, session: No
 Promise<StoreResult<RefLookupCapture>> {
   let complete = false;
   try {
-    // A name-only record read can resolve without an identity.
+    // a name-only record read can resolve without an identity
     const identity = await context.identity().catch(() => null);
     const tips = selectLookupTips(session.tips, identity);
     const captured = await captureLookupTrees(context, tips, false);

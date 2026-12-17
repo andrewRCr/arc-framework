@@ -70,10 +70,10 @@ function capturedConflictUnavailable(target: RecordReference, path: string, obje
   return object ? { status: "refused", refusal } : { status: "refused", refusal, fault: "missing" };
 }
 
-/** A validated listing entry still supplies the target of its sibling conflicts. */
+/** a validated listing entry still supplies the target of its sibling conflicts */
 export type CapturedListingRecord = StoreRecord | { reference: RecordReference; excluded: true };
 
-/** Check raw sibling evidence even when a conflict record's format is newer than this build supports. */
+/** check raw sibling evidence even when a conflict record's format is newer than this build supports */
 export function attachOpenConflicts(context: Pick<RefBackendContext, "registry">, records: readonly CapturedListingRecord[],
   entries: readonly RefTreeEntry[], objects: ReadonlyMap<string, BatchObject | null>, saved = false): {
     records: StoreRecord[]; diagnostics: CapturedRefDiagnostic[]; conflictRefusals: Map<string, StoreRefusal>; hasExcluded: boolean;

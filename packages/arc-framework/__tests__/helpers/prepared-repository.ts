@@ -208,7 +208,7 @@ async function rewriteRootForms(file: string, forms: readonly [string, string][]
   await rewriteInPlace(file, forms.reduce((text, [from, to]) => text.replaceAll(from, () => to), content));
 }
 
-/** Rewrite in place: Windows refuses to recreate a hidden file, and Git hides a linked checkout's .git file there. */
+/** rewrite in place: Windows refuses to recreate a hidden file, and Git hides a linked checkout's .git file there */
 async function rewriteInPlace(file: string, text: string): Promise<void> {
   const handle = await open(file, "r+");
   try {

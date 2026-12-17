@@ -1,4 +1,4 @@
-/** Return a prepared timing copy to its prepared state between timed commands. */
+/** return a prepared timing copy to its prepared state between timed commands */
 
 import { cp, link, lstat, mkdir, mkdtemp, readFile, readdir, readlink, rm, symlink } from "node:fs/promises";
 import { tmpdir } from "node:os";

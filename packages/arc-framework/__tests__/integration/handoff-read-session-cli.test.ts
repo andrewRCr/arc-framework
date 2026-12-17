@@ -1,4 +1,4 @@
-/** Handoff status composes its envelope from one command-owned store capture. */
+/** handoff status composes its envelope from one command-owned store capture */
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, it, vi } from "vitest";
@@ -47,7 +47,7 @@ it("prints the live handoff envelope from one store capture", async () => {
 async function missingHandoffHistory() {
   const f = await readSessionFixture();
   const entering = await claimedCheckout(f, "entering");
-  // A completed unit can still have an integration session while its branch is unlanded.
+  // a completed unit can still have an integration session while its branch is unlanded
   await writeFile(join(entering.cwd, ".arc/system/arc-config.yml"), "branch.base: main\narchive.cadence: with-integration\n");
   await f.exec("git", ["commit", "-am", "Keep the integration checkout until landing"], { cwd: entering.cwd });
   const task = recordReferences["work-item/task-list"](entering.record.reference.owner);

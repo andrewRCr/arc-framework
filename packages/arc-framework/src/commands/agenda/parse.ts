@@ -5,7 +5,7 @@ import { AgendaCommandInputSchema, type AgendaCommandInput } from "./input.js";
 
 const DECISION_KEY_PATTERN = /^[^\s:+]+:[^\s:+]+(?::[^\s:+]+)?$/u;
 
-/** An actionable refusal of the agenda invocation. */
+/** an actionable refusal of the agenda invocation */
 export interface AgendaRefusal {
   code: "invalid-input" | "store-moved";
   flags: string[];

@@ -1,4 +1,4 @@
-/** Bind the measured status modes to one command-owned read session. */
+/** bind the measured status modes to one command-owned read session */
 import { createStore, createStoreHandle, type StoreHandle } from "../../lib/store/create.js";
 import type { Store } from "../../lib/store/contract.js";
 import { bindStoreSyncPort, type StoreSyncPort } from "../../lib/store/operational-sync.js";
@@ -17,13 +17,13 @@ interface StatusStoreBinding {
 
 export type StatusStoreSelection = StatusStoreBinding | { readSession: true };
 
-/** Select snapshot-based status modes after mode validation. */
+/** select snapshot-based status modes after mode validation */
 export function usesStatusReadSession(slug: string | undefined, options: StatusCliOptions): boolean {
   return slug === undefined && !options.recover
     && !options.user && !options.conflicts;
 }
 
-/** Keep one live synchronization port beside the selected reader. */
+/** keep one live synchronization port beside the selected reader */
 export function bindStatusStore(ports: StorePorts, selection?: StatusStoreSelection): StatusStoreBinding {
   if (selection && "readSession" in selection) {
     const handle = createStoreHandle(ports);
@@ -34,7 +34,7 @@ export function bindStatusStore(ports: StorePorts, selection?: StatusStoreSelect
   return { store, sync: selection?.sync ?? bindStoreSyncPort(store) };
 }
 
-/** Close after composition, preferring a remembered move to any probe result or failure. */
+/** close after composition, preferring a remembered move to any probe result or failure */
 export async function finishStoreRead<T>(context: { closeStore?: StoreHandle["close"] }, read: () => Promise<T>):
   Promise<{ result: T } | { moved: StoreMovedRefusal }> {
   const outcome = await read().then(result => ({ result }), (error: unknown) => ({ error }));
@@ -44,7 +44,7 @@ export async function finishStoreRead<T>(context: { closeStore?: StoreHandle["cl
   return outcome;
 }
 
-/** Render a status refusal even if a probe handled the store's error itself. */
+/** render a status refusal even if a probe handled the store's error itself */
 export async function finishStatusRead<T>(context: { closeStore?: StoreHandle["close"] }, opts: StatusCliOptions,
   read: () => Promise<T>): Promise<{ result: T } | null> {
   const outcome = await finishStoreRead(context, read);

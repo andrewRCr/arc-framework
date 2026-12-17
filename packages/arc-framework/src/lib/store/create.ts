@@ -31,22 +31,22 @@ export function selectStore(ports: StorePorts, environment: Readonly<Record<stri
   return selectStoreBinding(ports, environment).store;
 }
 
-/** A command's store and the lifetime of its captured reads. */
+/** a command's store and the lifetime of its captured reads */
 export interface StoreHandle {
   readonly store: Store;
-  /** End the command's reads and report a move in place of its composed results. */
+  /** end the command's reads and report a move in place of its composed results */
   readonly close: () => Promise<StoreMovedRefusal | undefined>;
-  /** Synchronize through the live store, ending any open read session before a pull. */
+  /** synchronize through the live store, ending any open read session before a pull */
   readonly sync: StoreSyncPort;
-  /** Wrap a sync port that operates on the live store. */
+  /** wrap a sync port that operates on the live store */
   readonly wrapSync: (sync: StoreSyncPort) => StoreSyncPort;
-  /** Run Git through the active read session when one is open. */
+  /** run Git through the active read session when one is open */
   readonly wrapExec: (exec: GitExec) => GitExec;
-  /** Hold the first read until a pull on the live store settles, fulfilled or rejected. */
+  /** hold the first read until a pull on the live store settles, fulfilled or rejected */
   readonly openAfter: (pull: Promise<unknown>) => void;
 }
 
-/** Compose a store whose first read opens a snapshot for the command. */
+/** compose a store whose first read opens a snapshot for the command */
 export function createStoreHandle(ports: StorePorts): StoreHandle {
   const { store, openReadSession } = selectStoreBinding(ports, process.env);
   const live = withFanOut(store, createProjectionFanOutDependencies(ports.checkoutRoot));
@@ -91,7 +91,7 @@ export function createRefStore(ports: RefStorePorts): Store {
     .then(({ createRefBackend }) => createRefBackend(ports)));
 }
 
-/** Run reads against one capture of the ref store and close its reader when the callback settles. */
+/** run reads against one capture of the ref store and close its reader when the callback settles */
 export async function withRefReadSession<T>(ports: RefStorePorts, read: (store: Store) => Promise<T>): Promise<T> {
   const { withRefBackendReadSession } = await import("./ref/backend.js");
   return withRefBackendReadSession(ports, read);

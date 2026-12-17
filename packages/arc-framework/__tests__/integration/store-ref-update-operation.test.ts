@@ -1,4 +1,4 @@
-/** Native ref transactions share a process through their operation and release it before returning. */
+/** native ref transactions share a process through their operation and release it before returning */
 
 import { chmod, mkdir, readFile, readdir, rename, rm, utimes, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";

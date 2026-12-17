@@ -1,4 +1,4 @@
-/** Retain an archive folder's decoded values and preserve ownership of its path bytes. */
+/** retain an archive folder's decoded values and preserve ownership of its path bytes */
 import type { ArchivedFolder } from "./ref/archive-read.js";
 import type { CapturedRefDiagnostic } from "./ref/capture-diagnostic.js";
 import { freezeValueLike } from "./ref/freeze-value.js";
@@ -8,7 +8,7 @@ type ArchiveOutcome = ArchivedFolder | CapturedRefDiagnostic | undefined;
 export class ArchiveFolderMemo {
   private readonly outcomes = new Map<string, ArchiveOutcome>();
 
-  /** Decode a newly acquired folder once, returning private copies of any raw path bytes. */
+  /** decode a newly acquired folder once, returning private copies of any raw path bytes */
   read(key: string, decode: () => ArchiveOutcome): ArchiveOutcome {
     if (!this.outcomes.has(key)) this.outcomes.set(key, freezeArchiveOutcome(decode()));
     return copyFolderRawPaths(this.outcomes.get(key));

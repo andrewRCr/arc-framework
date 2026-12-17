@@ -49,7 +49,7 @@ export type ProjectionStart =
   | { readonly kind: "skipped"; readonly skip: ProjectionSkip; readonly pending: readonly string[] }
   | { readonly kind: "refused"; readonly mark: RefusedMark };
 
-/** A ready start also records the refresh work performed under its lease. */
+/** a ready start also records the refresh work performed under its lease */
 export type ProjectionStartResult = Exclude<ProjectionStart, { kind: "ready" }>
   | (Extract<ProjectionStart, { kind: "ready" }> & { readonly applied: ProjectionRefreshApplied });
 

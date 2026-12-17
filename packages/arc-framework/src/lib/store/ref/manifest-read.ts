@@ -25,12 +25,12 @@ export async function readRefManifest(context: RefBackendContext, version: strin
 
 async function captureSessionManifest(context: RefBackendContext, session: NonNullable<RefBackendContext["readSession"]>,
   version: string): Promise<ReadonlyMap<string, string> | null> {
-  // The version names the opening tips even when its manifest no longer exists on disk.
+  // the version names the opening tips even when its manifest no longer exists on disk
   const own = await (session.manifestVersion ??= readObjectFormat(context)
     .then(format => buildRefManifest(session.tips, format).version)
     .catch((error: unknown) => { session.manifestVersion = undefined; throw error; }));
   if (version !== own) return captureRefManifest(context, version);
-  // A saved manifest enumerates shallower refs first as it walks its directory levels.
+  // a saved manifest enumerates shallower refs first as it walks its directory levels
   return new Map([...session.tips].filter(([ref]) => isManifestRef(ref))
     .sort(([left], [right]) => left.split("/").length - right.split("/").length));
 }

@@ -1,4 +1,4 @@
-/** The measured status commands share a store capture through their registered CLI actions. */
+/** the measured status commands share a store capture through their registered CLI actions */
 import { rename, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, it, vi } from "vitest";

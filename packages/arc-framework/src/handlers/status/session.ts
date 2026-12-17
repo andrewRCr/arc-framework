@@ -148,7 +148,7 @@ export async function handleSessionHandoffStatus(context: SessionStatusContext, 
 
 async function readHandoffStatus(context: SessionStatusContext): ReturnType<typeof runSessionHandoffStatus> {
   const { cwd, exec, identity, role, userSurfacesFor } = context;
-  // Resolve settings inside the probes so failures stay in their result slots.
+  // resolve settings inside the probes so failures stay in their result slots
   const resolvedSettingsP = resolveAllSettings({ cwd, exec });
   const probes = createHandoffProbes(context, resolvedSettingsP);
   // Do not await userSurfacesFor here: a rejection would abort the composite

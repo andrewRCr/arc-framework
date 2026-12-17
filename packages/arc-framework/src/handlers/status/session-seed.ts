@@ -1,4 +1,4 @@
-/** Prepare the seed's store evidence while the command's reader is still open. */
+/** prepare the seed's store evidence while the command's reader is still open */
 import type { SessionInitProbeResult } from "../../commands/status.js";
 import { emitCompactionSeed, type CompactionSeedGitSnapshot } from "../../lib/compaction-seed/emitter.js";
 import type { GitExec } from "../../lib/git/exec.js";
@@ -15,7 +15,7 @@ export interface SessionCompactionSeedInputs {
   liveFrameSnapshot?: Promise<DerivedLocusStateSnapshot>;
 }
 
-/** Capture the version now and defer the file write until the caller has checked the session. */
+/** capture the version now and defer the file write until the caller has checked the session */
 export async function prepareSessionCompactionSeed(
   input: SessionCompactionSeedInputs, envelope: SessionInitProbeResult,
 ): Promise<() => Promise<void>> {
@@ -28,7 +28,7 @@ export async function prepareSessionCompactionSeed(
 
 async function retainSeedVersion(input: SessionCompactionSeedInputs, envelope: SessionInitProbeResult): Promise<StateVersion | null> {
   if (envelope.identity.identity === null || !envelope.loadSet.ok) return null;
-  // A live reader pins only its locus frame. Keep the version paired with that frame.
+  // a live reader pins only its locus frame. keep the version paired with that frame.
   if (input.liveFrameSnapshot) return (await input.liveFrameSnapshot.catch(() => undefined))?.stateVersion ?? null;
   const version = await input.store.version();
   return version.status === "ok" ? version.result : null;

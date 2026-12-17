@@ -102,7 +102,7 @@ export async function mergeCapturedRefState(context: RefBackendContext, incoming
   return { status: "complete", changed: first.changed || withdrawn.changed || last.changed, notices: [...unambiguous, ...doubled] };
 }
 
-/** Merge available retained histories and report those still missing from the source. */
+/** merge available retained histories and report those still missing from the source */
 function includePendingHistories(items: Map<string, string>, incoming: ReadonlyMap<string, string>,
   pending: readonly PendingRefEnd[], merging: (ref: string) => boolean): PullNotice[] {
   const notices: PullNotice[] = [];

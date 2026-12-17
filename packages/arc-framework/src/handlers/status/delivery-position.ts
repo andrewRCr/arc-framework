@@ -1,4 +1,4 @@
-/** Read delivery position with the command's Git executor and local delivery stores. */
+/** read delivery position with the command's Git executor and local delivery stores */
 import type { SessionInitProbes } from "../../commands/status.js";
 import type { ResolvedSettingsResult } from "../../lib/config/resolved-settings.js";
 import { createRawGitExec } from "../../lib/io-context.js";
@@ -17,7 +17,7 @@ import { observeRepositoryDeliveryPosition } from "../../lib/session-init/delive
 import { readDeliveryPositionView } from "../../lib/session-init/delivery-position.js";
 import { hostedGhRunner } from "../../scripts/review-gate/hosted/gh-process.js";
 
-/** Keep fetch and maintenance in the session's Git scope when a store reader is open. */
+/** keep fetch and maintenance in the session's Git scope when a store reader is open */
 export function createSessionDeliveryPositionProbe(cwd: string, exec: GitExec,
   readSettings: () => Promise<ResolvedSettingsResult>): NonNullable<SessionInitProbes["deliveryPosition"]> {
   const deliveryPublisher = new RepositoryGitCommonStatePublisher(exec, cwd);

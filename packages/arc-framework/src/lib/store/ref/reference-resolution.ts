@@ -64,7 +64,7 @@ export async function resolveRefName(context: RefBackendContext, reference: Reco
   return trees.status === "refused" ? trees : resolveCapturedReference(context, reference, trees.result, requirePrimary);
 }
 
-/** Resolve a public point read with the archive entries that established the selected owner. */
+/** resolve a public point read with the archive entries that established the selected owner */
 export async function resolveRefReadName(context: RefBackendContext, reference: RecordReference,
   tips: ReadonlyMap<string, string>): Promise<StoreResult<{ reference: RecordReference; lookup?: RefLookupCapture }>> {
   const owner = reference.owner;

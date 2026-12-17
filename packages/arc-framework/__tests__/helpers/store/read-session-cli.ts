@@ -1,4 +1,4 @@
-/** Registered CLI fixtures and Git tracing scoped to the command action. */
+/** registered CLI fixtures and Git tracing scoped to the command action */
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { createKindRegistry } from "../../../src/lib/store/registry.js";

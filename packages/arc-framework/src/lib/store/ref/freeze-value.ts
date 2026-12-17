@@ -1,7 +1,7 @@
-/** Keep only data whose entire value can be made immutable. */
+/** keep only data whose entire value can be made immutable */
 import { types } from "node:util";
 
-/** Freeze the whole graph after checking that it consists of acyclic data. */
+/** freeze the whole graph after checking that it consists of acyclic data */
 export function freezeValueLike(value: unknown): boolean {
   const complete = new Set<object>();
   if (!collectValueObjects(value, new Set(), complete)) return false;

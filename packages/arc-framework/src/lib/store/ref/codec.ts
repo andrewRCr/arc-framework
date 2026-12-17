@@ -74,7 +74,7 @@ export function decodeRecord(context: RefBackendContext, reference: RecordRefere
   return memoizedDecode(input, object.readMemo?.records, () => decodeRecordValue(context, input));
 }
 
-/** Validate a listing entry without retaining its decoded record. */
+/** validate a listing entry without retaining its decoded record */
 export function validateRecord(context: RefBackendContext, reference: RecordReference, object: BatchObject, stored: RecordMetadata,
   path: string, placementOverride?: ReadPlacement, saved?: boolean): ListingDiagnostic | null {
   const input: RecordDecode = { reference, object, stored, path, conflicts: [], placementOverride, saved, mode: "validation" };
@@ -129,7 +129,7 @@ function decodeRecordValue(context: RefBackendContext, input: RecordDecode): Sto
   return record.success ? record.data : recordDiagnostic(path, { kind: "malformed", condition: record.error.message }, saved);
 }
 
-/** Resolve the same placement for selection and for the decoded record. */
+/** resolve the same placement for selection and for the decoded record */
 export function recordPlacement(metadata: RefMetadata, override?: ReadPlacement): ReadPlacement | undefined {
   return override ?? metadata.primary?.placement ?? metadata.placement;
 }

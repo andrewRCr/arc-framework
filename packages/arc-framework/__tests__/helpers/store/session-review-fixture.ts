@@ -1,4 +1,4 @@
-/** Claimed checkout and review fixtures for command-session reads. */
+/** claimed checkout and review fixtures for command-session reads */
 import { join } from "node:path";
 import { expect } from "vitest";
 import { writeWorktreeMarker } from "../../../src/lib/git/worktree-marker.js";
@@ -51,7 +51,7 @@ export async function prepareIntegration(f: Fixture) {
     candidateId: attestation.candidateId, candidateSubjectDigest: subject.subjectDigest,
     changeRequest: null, reservation: null, readinessBinding: canonicalDigest({ ready: true }) }, 2);
   await seed(f, recordReferences["review/integration-boundary"](owner), JSON.stringify(boundary));
-  // A stored plan for another unit requires the inspection to resolve current subjects through terminal lineage.
+  // a stored plan for another unit requires the inspection to resolve current subjects through terminal lineage
   const plan = deliveryStackPlanFixture();
   const publisher = new RepositoryGitCommonStatePublisher(f.exec, f.root);
   expect(await new RepositoryDeliveryPlanStore(publisher, DeliveryPlanV1Codec).publishCurrent(plan.planId, plan, null))

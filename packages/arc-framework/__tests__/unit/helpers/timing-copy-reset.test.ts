@@ -1,4 +1,4 @@
-/** Tests for returning a prepared timing copy to its prepared content between timed commands. */
+/** tests for returning a prepared timing copy to its prepared content between timed commands */
 
 import { mkdtemp, mkdir, readdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";

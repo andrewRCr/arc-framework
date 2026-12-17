@@ -70,7 +70,7 @@ export async function mergeRefSets(context: RefBackendContext, local: ReadonlyMa
   return { status: "complete", changed: writes.size > 0, notices, skipped, writes };
 }
 
-/** Check the logical refs left unlocked, accounting for the merge's own committed writes and deletions. */
+/** check the logical refs left unlocked, accounting for the merge's own committed writes and deletions */
 export function skippedRefsMatch(merge: CompletedRefSetMerge, captured: ReadonlyMap<string, string>): boolean {
   for (const [ref, tip] of merge.skipped) {
     const expected = merge.writes.has(ref) ? merge.writes.get(ref) : tip;

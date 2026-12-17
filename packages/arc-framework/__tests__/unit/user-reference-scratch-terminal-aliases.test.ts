@@ -1,4 +1,4 @@
-/** Terminal scratch aliases follow authenticated lineage without moving personal files. */
+/** terminal scratch aliases follow authenticated lineage without moving personal files */
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";

@@ -93,7 +93,7 @@ function inboundFigures(list: ResolvedEntryList, rows: InboxRow[], malformed: re
   return { pending, ...(backlog && pending.count ? { retriage: { text: `Re-triage ${list.selector}: ${pending.count} inbound entries, oldest ${pending.oldestDate ?? "unknown date"}.` } } : {}) };
 }
 
-/** Render a refused listing with its original store evidence when available. */
+/** render a refused listing with its original store evidence when available */
 export function refuseInboxListing(list: string, refusal: InboxRefusal): InboxResult {
   return { schemaVersion: 1, mode: "inbox", state: "refused", list, code: refusal.code, reason: refusal.condition, remedy: refusal.remedy,
     ...(refusal.provenance === undefined ? {} : { provenance: refusal.provenance }) };

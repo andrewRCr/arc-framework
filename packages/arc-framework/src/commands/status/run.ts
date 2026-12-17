@@ -171,7 +171,7 @@ export async function runSessionInitStatus(
     ? worktreeIdentitySlot.value
     : { kind: "primary" };
 
-  // The scans across other checkouts, branches, paused work, and personal references are primary-only. They follow
+  // the scans across other checkouts, branches, paused work, and personal references are primary-only. they follow
   // the published worktree identity, as the envelope's presence rules do, so a failed
   // worktreeIdentity probe runs them on its `{ kind: "primary" }` coerce rather than publishing an envelope that
   // omits slots its own identity requires.

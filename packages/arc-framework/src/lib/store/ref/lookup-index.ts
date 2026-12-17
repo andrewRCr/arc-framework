@@ -1,4 +1,4 @@
-/** Index the readable holders and refusal evidence for names in one capture. */
+/** index the readable holders and refusal evidence for names in one capture */
 import { channel } from "node:diagnostics_channel";
 import type { Slug } from "../../kernel/schema/slug.js";
 import type { StoreRefusal } from "../refusal.js";
@@ -19,7 +19,7 @@ export interface LookupNameIndex {
 const noTrees: NameTrees = new Map();
 const indexBuilds = channel("arc:store:lookup-index");
 
-/** Attach a name index to the session's acquired evidence. */
+/** attach a name index to the session's acquired evidence */
 export function withLookupNameIndex(capture: RefLookupCapture, session: string | undefined): RefLookupCapture {
   if (session === undefined) return capture;
   const bySlug = indexNameTrees(capture.trees);
@@ -45,19 +45,19 @@ function indexNameTrees(trees: NameTrees): Map<Slug, Map<string, RefLookupTree>>
         holders = new Map();
         bySlug.set(name, holders);
       }
-      // One ref can name the same slug more than once. Keep its original order relative to other holders.
+      // one ref can name the same slug more than once. keep its original order relative to other holders.
       holders.set(ref, tree);
     }
   }
   return bySlug;
 }
 
-/** Limit indexed ranking to the trees that can hold the requested name. */
+/** limit indexed ranking to the trees that can hold the requested name */
 export function nameLookupCandidates(capture: RefLookupCapture, slug: Slug): NameTrees {
   return capture.nameIndex ? capture.nameIndex.bySlug.get(slug) ?? noTrees : capture.trees;
 }
 
-/** Keep the first unreadable holder in capture order for each kind of name query. */
+/** keep the first unreadable holder in capture order for each kind of name query */
 export function unreadableNameRef(capture: RefLookupCapture, scope: NameScope): StoreRefusal | undefined {
   return capture.nameIndex ? capture.nameIndex.unreadable.get(scope) : firstUnreadableNameRef(capture.unreadable, scope);
 }

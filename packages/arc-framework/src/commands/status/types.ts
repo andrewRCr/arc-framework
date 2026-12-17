@@ -560,7 +560,7 @@ export interface SessionInitProbes {
     context: SessionRemoteContext,
     input: { workUnitId: string },
   ) => Promise<DeliveryPositionView | null>;
-  /** Inspect personal references against the transition authority. */
+  /** inspect personal references against the transition authority */
   userReferenceReconcile: (
     context: SessionRemoteContext,
   ) => Promise<UserReferenceReconcileSessionResult>;

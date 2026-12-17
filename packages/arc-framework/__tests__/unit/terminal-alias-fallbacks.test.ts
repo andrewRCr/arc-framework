@@ -39,7 +39,7 @@ async function fixture(formerNames = ["former-name"]) {
   const h = createDecomposeHarness();
   await h.seedRetiredWorkUnit(await h.seedRenamedWorkUnit("former-name", "first-terminal"));
   const store = Object.create(h.store) as Store;
-  // Exercise the listing fallback on a store whose lookup has no former terminal names.
+  // exercise the listing fallback on a store whose lookup has no former terminal names
   store.lookup = async input => input.kind === "lineage" && formerNames.includes(input.origin)
     ? refused(missingLookup(input)) : h.store.lookup(input);
   store.history = async ({ reference }) => refused(missingRecord(reference, undefined));

@@ -1,4 +1,4 @@
-/** Fail a composing test even when a probe catches a rejected store write. */
+/** fail a composing test even when a probe catches a rejected store write */
 import { afterEach } from "vitest";
 import type { StoreHandle } from "../../../src/lib/store/create.js";
 
@@ -12,7 +12,7 @@ export function failOnSessionWrites(): (handle: StoreHandle) => StoreHandle {
     const writes = attempts.splice(0);
     if (writes.length > 0) throw new Error(`The session tried to write through its store handle: ${writes.join(", ")}.`);
   });
-  // Keep the pulls that synchronize session entry or fetch saved history.
+  // keep the pulls that synchronize session entry or fetch saved history
   return handle => ({
     ...handle,
     store: {

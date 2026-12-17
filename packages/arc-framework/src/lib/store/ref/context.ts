@@ -30,7 +30,7 @@ export interface RefBackendContext extends RefStorePorts {
   batchReader?: GitBatchReadScope;
   /** Readers and remembered lookups belong to this public operation. */
   operationScope?: RefOperationScope;
-  /** The read session and its namespace, with history exposed only to reads that need it. */
+  /** the read session and its namespace, with history exposed only to reads that need it */
   readSession?: {
     id: string;
     tips: ReadonlyMap<string, string>;
@@ -38,11 +38,11 @@ export interface RefBackendContext extends RefStorePorts {
     memo: RefReadSessionMemo;
     lookupCapture?: Promise<StoreResult<RefLookupCapture>>;
     manifestVersion?: Promise<string>;
-    /** The keeper attempt, kept after success. Computing the version for a pinned read is independent. */
+    /** the keeper attempt, kept after success. computing the version for a pinned read is independent. */
     retainedVersion?: Promise<StateVersion>;
     manifests?: Map<string, Promise<ReadonlyMap<string, string> | null>>;
   };
-  /** Historical replay uses the session's reader and tips, with its own decoded values. */
+  /** historical replay uses the session's reader and tips, with its own decoded values */
   replayObjects?: true;
   /** Successful immutable evidence belongs to one repository-bound write or sync attempt. */
   writeEvidence?: { objects: Map<string, BatchObject>; trees: Map<string, ListedTree>; format?: ObjectFormat };

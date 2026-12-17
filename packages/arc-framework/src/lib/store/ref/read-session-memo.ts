@@ -1,4 +1,4 @@
-/** Decoded values owned by one ref read session. */
+/** decoded values owned by one ref read session */
 import type { ListingDiagnostic, StoreRecord } from "../read.js";
 import { ArchiveFolderMemo } from "../archive-folder-memo.js";
 import type { RefMetadata } from "./metadata.js";

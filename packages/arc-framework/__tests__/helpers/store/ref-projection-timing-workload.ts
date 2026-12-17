@@ -1,4 +1,4 @@
-/** Produce the live timing records through versioned store writes. */
+/** produce the live timing records through versioned store writes */
 import { setMetaBulletFields } from "../../../src/lib/active/meta-reader.js";
 import {
   createRefStore, OwnerIdentitySchema, recordReferences, type Mutation, type RecordReference, type RefStorePorts,
@@ -73,7 +73,7 @@ async function liveWrites(store: Store, members: readonly ProjectionTimingOwner[
   for (const { source, target, former, retired } of edges) {
     writes.push(
       await updateMeta(store, source, { "Depends On": `\`${former}\`` }),
-      // The target stays blocked on a retired unit, so resolving its former name adds a hop.
+      // the target stays blocked on a retired unit, so resolving its former name adds a hop
       await updateMeta(store, target, { "Depends On": `\`${retired}\`` }),
     );
   }
@@ -133,13 +133,13 @@ async function stateRefs(ports: RefStorePorts): Promise<Map<string, string>> {
   }));
 }
 
-/** Clone only the commits the producer wrote, keeping the original live parents. */
+/** clone only the commits the producer wrote, keeping the original live parents */
 export async function produceTimingWorkload(ports: RefStorePorts, members: readonly ProjectionTimingOwner[],
   slugWords: number, id: (kind: string, coordinate: string) => string): Promise<TimingWorkloadCommit[]> {
   const store = createRefStore({ ...ports, actor: async identity => `${identity}@projection-fixture`,
     clock: () => new Date("2026-01-01T00:00:00Z") });
   const retiredNames = retiredNamesIn(members);
-  // The new-edge check requires a live target. Author these edges before the targets retire.
+  // the new-edge check requires a live target. author these edges before the targets retire.
   success(await store.batch({ provenance, writes: retiredNames.map(name => ({
     action: "put", expected: null, placement: { kind: "backlog", commitment: "planned" },
     reference: recordReferences["work-item/meta"](OwnerIdentitySchema.parse({ type: "work-item", name })),

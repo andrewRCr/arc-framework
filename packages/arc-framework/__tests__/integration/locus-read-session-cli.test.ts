@@ -1,4 +1,4 @@
-/** A registered locus read over claimed worktrees and a real ref store. */
+/** a registered locus read over claimed worktrees and a real ref store */
 import { rename } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, it, vi } from "vitest";

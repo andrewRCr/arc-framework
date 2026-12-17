@@ -34,12 +34,12 @@ export interface GitStart {
 export interface MeasureStoreCliOptions {
   cwd: string;
   channels: readonly StoreDiagnosticChannel[];
-  /** Time limit in milliseconds for each CLI invocation. */
+  /** time limit in milliseconds for each CLI invocation */
   timeout: number;
   env?: NodeJS.ProcessEnv;
-  /** Defaults to true. Set false when measuring the checkout's first invocation. */
+  /** defaults to true. set false when measuring the checkout's first invocation. */
   warmUp?: boolean;
-  /** Defaults to true. Set false for wall-clock timing without Git tracing. */
+  /** defaults to true. set false for wall-clock timing without Git tracing. */
   traceGit?: boolean;
 }
 
@@ -93,7 +93,7 @@ function gitStarts(events: unknown[]): GitStart[] {
   return starts;
 }
 
-/** Run the built CLI in a fixture and collect the measured run's Git starts, subscribed store events and output. */
+/** run the built CLI in a fixture and collect the measured run's Git starts, subscribed store events and output */
 export async function measureStoreCli(args: readonly string[], options: MeasureStoreCliOptions): Promise<MeasuredStoreCli> {
   assertCliBuilt();
   const directory = await mkdtemp(join(tmpdir(), "arc-measure-cli-"));
@@ -101,7 +101,7 @@ export async function measureStoreCli(args: readonly string[], options: MeasureS
     if (options.warmUp !== false) await runFixtureCli(args, options, "warm-up", directory);
     const { trace, diagnostics, wallMs, stdout, stderr } = await runFixtureCli(args, options, "measured", directory);
     const [traceEvents, diagnosticEvents] = await Promise.all([trace === undefined ? [] : readJsonLines(trace), readJsonLines(diagnostics)]);
-    // The preload writes the channel name with each payload from the store's typed publishers.
+    // the preload writes the channel name with each payload from the store's typed publishers
     return { stdout, stderr, wallMs, gitStarts: gitStarts(traceEvents), events: diagnosticEvents as StoreDiagnosticEvent[] };
   } finally {
     await rm(directory, { recursive: true, force: true });
