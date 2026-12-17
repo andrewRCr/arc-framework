@@ -1,0 +1,173 @@
+findings:
+  - title: "Bare status --fetch discards applied pull notices on store-moved"
+    severity: major
+    locus: "packages/arc-framework/src/handlers/status/session.ts:238"
+    evidence: >-
+      src/handlers/status/session.ts:230-248 collects pullStoreStatus warnings but returns on movement before emitting
+      them. src/handlers/status/read-session.ts:48-54 defaults refusal warnings to []. Only
+      src/handlers/status/views.ts:118-126 passes them through. The focused probe in review-probes/refusal.mjs
+      observed the conflict notice in both project refusals and neither bare refusal.
+    rationale: >-
+      An applied remote end can leave retained alternatives outside the ordinary conflict view, as
+      src/lib/store/ref/sync-ended-conflicts.ts:35-37 explains. Rerunning against equal tips need not repeat the
+      notice. Pass the rendered warnings through finishStatusRead and exercise both modes in the refusal test.
+    fails: >-
+      none — the affected boundary is preservation of applied pull notices on movement, required by A6 and task
+      6.R5.d. The movement criterion itself specifies stopping and retry.
+
+  - title: "Session-start refusals lose the opening pull's notices with the discarded output"
+    severity: major
+    locus: "packages/arc-framework/src/handlers/status.ts:188-193 and packages/arc-framework/src/commands/agenda/index.ts:38-50"
+    evidence: >-
+      src/handlers/status/store-session.ts:100-101 and src/handlers/status.ts:282-283,404,822-823 put the opening
+      pull in the user slot. src/handlers/status/read-session.ts:38-45 discards the composed result on movement.
+      Status supplies no warnings and agenda renders only the movement remedy. review-probes/refusal.mjs observed
+      neither handler reporting the injected notice in JSON or text.
+    rationale: >-
+      A conflict retained by the opening pull can go unreported even after a successful retry.
+      __tests__/integration/handoff-read-session-cli.test.ts:197-208 demonstrates the one-time nature of this notice.
+      Preserve the opening pull's diagnostics independently of the envelope and agenda and emit them alongside the
+      refusal.
+    fails: >-
+      none — the affected boundary is preservation of applied pull notices under A6 and task 6.R5.d, including the
+      one-time notices described at src/lib/store/pull-consumption.ts:12-16.
+
+  - title: "The locus case resolves a live unit while a different UID lacks history"
+    severity: major
+    locus: "packages/arc-framework/__tests__/integration/locus-read-session-cli.test.ts:54-68"
+    evidence: >-
+      __tests__/helpers/store/session-review-fixture.ts:23-53 seeds the claimed sibling as active and Integrating
+      with its own candidate and boundary. Lines 62-74 create and abandon another owner named ended and delete that
+      UID's history. The roster assertion selects the first owner's name.
+      src/lib/locus/store-work-unit-evidence.ts:44-49,100-105 supports a completed, unlanded unit retaining an
+      integration checkout.
+    rationale: >-
+      The fixture exercises terminal lineage enumeration beside a live review. It would miss a fetch or failure
+      specific to reading the reviewed sibling's own archived records. Apply the completed placement and
+      missing-history setup at __tests__/integration/handoff-read-session-cli.test.ts:63-85 to the reviewed UID,
+      then check its candidate boundary, absence of fetches and unchanged version. SC14's runtime behavior remains
+      unestablished by this test.
+    fails: "SC12 (the SC14 scenario at review-inputs/spec-store-cross-call-sharing.md:1105-1106)"
+
+  - title: "The seed movement case triggers the locus probe before seed preparation"
+    severity: minor
+    locus: "packages/arc-framework/__tests__/integration/session-init-compaction-seed-cli.test.ts:66-92"
+    evidence: >-
+      Lines 69-80 move the layout for the first version() call and restore it.
+      src/handlers/derived-locus-state-probe.ts:48-55 invokes version() during composition, before
+      src/handlers/status.ts:189-190 prepares the seed. The handle already remembers the movement at
+      src/lib/store/handle-sessions.ts:162-175. src/handlers/status/session-seed.ts:29-34 makes a separate conditional
+      version call.
+    rationale: >-
+      An earlier remembered move suffices to pass this test even if the seed takes its version outside the checked
+      session. Keep earlier retention attempts unsuccessful without moving, then move at the seed's retention attempt.
+      Check refusal without a seed and rerun on the new layout. A successful earlier retention would be reused at
+      src/lib/store/ref/manifest.ts:90-98.
+    fails: "SC12 (review-inputs/spec-store-cross-call-sharing.md:1119-1121)"
+
+withstood:
+  - >-
+    SC7 holds across the producer and schema at src/commands/status/run.ts:169-183,277-280 and
+    src/commands/status/schema.ts:560-572. Failed checkout identification with a known user retains the slot while
+    validation suppresses the envelope. A failed worktree probe publishes no identity.
+  - >-
+    Only session reporting opts out of revalidation at src/handlers/status/store-session.ts:52-59. Explicit preview
+    keeps src/lib/user-reference-reconcile-store.ts:56-59 and apply checks again at
+    src/lib/user-reference-reconcile.ts:650.
+  - >-
+    __tests__/integration/handoff-read-session-cli.test.ts:98-170,197-208 now checks whole-command movement for
+    new state, changed held history and a moved layout, including fetch-free retries and a retained conflict notice.
+  - >-
+    __tests__/integration/store-ref-pull-equal-tips.test.ts:327-390 now exercises source deletion, a routed
+    destination and a rebuilt quarter in a remote copy. src/lib/store/ref/sync-merge.ts:73-79,103-109,128-152
+    preserves endpoint and deadline checks and tracks committed writes by logical ref.
+
+coverage: # src/ and __tests__/ paths are relative to packages/arc-framework/
+  __tests__/e2e/session-init-remote-boundary.e2e.test.ts: read in full
+  __tests__/e2e/store-session-personal-reconcile.e2e.test.ts: read in full
+  __tests__/e2e/wu-reconcile.e2e.test.ts: read in full
+  __tests__/fixtures/session-envelope/session-init-active-resume.json: read in full
+  __tests__/fixtures/session-envelope/session-init-branch-gone.json: read in full
+  __tests__/fixtures/session-envelope/session-init-orient.json: read in full
+  __tests__/helpers/store/read-only-session-handle.ts: read in full
+  __tests__/helpers/store/read-session-cli.ts: read in full
+  __tests__/helpers/store/session-review-fixture.ts: read in full
+  __tests__/integration/completed-subject-matrix.test.ts: read in full
+  __tests__/integration/handoff-read-session-cli.test.ts: read in full
+  __tests__/integration/locus-read-session-cli.test.ts: read in full
+  __tests__/integration/reconcile-revalidation-git-starts.test.ts: read in full
+  __tests__/integration/session-init-checkout-observation.test.ts: read in full
+  __tests__/integration/session-init-compaction-seed-cli.test.ts: read in full
+  __tests__/integration/session-init-read-session-cli.test.ts: read in full
+  __tests__/integration/session-init-user-reference-boundary.test.ts: read in full
+  __tests__/integration/status-read-session-cli.test.ts: read in full
+  __tests__/integration/store-ref-pull-equal-tips.test.ts: read in full
+  __tests__/integration/store-ref-session-versions.test.ts: read in full
+  __tests__/integration/user-reference-revalidation-cli.test.ts: read in full
+  __tests__/integration/user-reference-scratch-cli.test.ts: read in full
+  __tests__/unit/agenda/resume.test.ts: read in full
+  __tests__/unit/status/run-user-reference-reconcile.test.ts: read in full
+  __tests__/unit/status/run.test.ts: read in full
+  __tests__/unit/status/session-envelope-schema.test.ts: read in full
+  __tests__/unit/status/user-reference-envelope.test.ts: read in full
+  src/commands/agenda/index.ts: read in full
+  src/commands/agenda/parse.ts: read in full
+  src/commands/status/run.ts: read in full
+  src/commands/status/schema.ts: read in full
+  src/commands/status/types.ts: read in full
+  src/handlers/locus.ts: read in full
+  src/handlers/status.ts: read in full
+  src/handlers/status/delivery-position.ts: read in full
+  src/handlers/status/read-session.ts: read in full
+  src/handlers/status/session-context.ts: read in full
+  src/handlers/status/session-seed.ts: read in full
+  src/handlers/status/session.ts: read in full
+  src/handlers/status/store-session.ts: read in full
+  src/handlers/status/views.ts: read in full
+  src/lib/session-init/paused-work.ts: read in full
+  src/lib/store/ref/sync-merge.ts: read in full
+  src/lib/store/ref/sync-pull-lifecycle.ts: read in full
+  src/lib/user-reference-reconcile-store.ts: read in full
+
+summary:
+  - >-
+    Andrew, I reviewed all 45 scoped files for 8517356bc8..907047c3c7 against the supplied design, amendments,
+    criteria, orientation briefs and decision records. review-probes/refusal.mjs runs the source handlers and
+    refusal functions with an injected pull, composition and close. It establishes diagnostic loss at the handler
+    boundary without running a full CLI against a remote. git diff --check passed.
+  - >-
+    src/handlers/status.ts:188-197,822-828, src/commands/agenda/index.ts:37-51 and src/handlers/locus.ts:72-82
+    depend on src/lib/store/handle-sessions.ts:71-95,140-175 for the pull barrier, recapture and remembered
+    movement. src/lib/store/ref/session-movement.ts:33-38 permits added history and rejects a changed held tip.
+    src/lib/handoff/state-history.ts:33-51 consumes appliedPull on recapture failure. That mechanism does not
+    carry opening pull notices through a later close.
+  - >-
+    src/handlers/status/session-seed.ts:19-34 needs src/lib/store/ref/manifest.ts:87-98 to reuse successful
+    retention and retry a failed attempt. src/handlers/status/delivery-position.ts:67-69 relies on the wrapped
+    executor at src/handlers/status.ts:557 and empty refmap at src/lib/delivery/git-landing-result.ts:29.
+  - >-
+    src/lib/session-init/paused-work.ts:150-171 uses listed fields and the registry aliases grouped at
+    src/lib/store/terminal-alias-map.ts:5-16. I found no history fallback for former names here.
+    src/handlers/derived-locus-state-probe.ts:142-151 passes the sibling's store to delivery inspection,
+    which uses the review invocation's retrying store at src/lib/delivery/repository-entry.ts:85-99.
+    The same-UID locus behavior remains unverified.
+  - >-
+    src/lib/store/ref/sync-pull-lifecycle.ts:60-63,94-99 expects logical captures from
+    src/lib/store/ref/migrate-copy.ts:20-38. src/lib/store/ref/ref-transaction.ts:14-18 selects the shared
+    updater. __tests__/integration/git-ref-update-session.test.ts:61-69 checks process reuse on both ref
+    formats and .github/actions/full-portability-shard/action.yml:52-58 includes it.
+  - >-
+    .github/workflows/ci.yml:717-728,773-777 runs the E2E shards.
+    __tests__/e2e/store-cli-counts.e2e.test.ts:52-99 requires projection, applicable pull and seeded output
+    evidence at both sizes. src/lib/store/projection/latency-bounds.ts:323-351 checks exact rows,
+    cross-size Git starts and session repeats.
+  - >-
+    .github/workflows/ci.yml:1094-1098,1194-1197 and .github/workflows/full-portability.yml:85-95,137-139 run
+    timing on all three platforms. __tests__/integration/store-ref-projection-timing.test.ts:381-384,464-471
+    enforces fan-out everywhere and reports command overruns on macOS under A4. ADR-049:64 records 1,897 ms
+    beside 750 ms. A3 attributes the large-store session-start miss to the pull.
+  - >-
+    Hosted dispatch, medians and job results, both SC10 process-count reductions, Windows execution and the
+    external cohort record were unavailable here. I did not run full tests, lint or type checking.
+
+verdict: "Chunk 4 falls short of the recovery contract and SC12. Three command paths lose pull notices, and the SC14 and seed-retention cases remain unproven."
