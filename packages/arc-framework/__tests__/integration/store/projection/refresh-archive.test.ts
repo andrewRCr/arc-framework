@@ -1,7 +1,7 @@
 /** Owner placement changes refresh live and cold archived paths through guarded re-lays. */
 import { mkdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
 import { dirname, join, posix } from "node:path";
-import { afterEach, expect, it } from "vitest";
+import { afterEach, expect, it, vi } from "vitest";
 import { createAdoptionFixture, createErrandAdoptionFixture } from "../../../helpers/store/projection/adoption-fixture.js";
 import { removeGitBackedDirs } from "../../../helpers/temp-repo.js";
 import { seed, success, update, fixtureRenameProvenance } from "../../../helpers/store/suite-tools.js";
@@ -14,8 +14,21 @@ import { projectionProcessState } from "../../../../src/lib/store/projection/pro
 import { pruneRemovedProjectionFolders, sweepEmptyProjectionFoldersOnce } from "../../../../src/lib/store/projection/removal-empty-folders.js";
 import { parseStampedFile } from "../../../../src/lib/store/projection/stamp.js";
 
+const cleanup = vi.hoisted(() => ({ busy: "" }));
+vi.mock("node:fs/promises", async original => {
+  const actual = await original<typeof import("node:fs/promises")>();
+  const rmdir: typeof actual.rmdir = async (...args) => {
+    if (args[0] === cleanup.busy) throw Object.assign(new Error("Directory is busy"), { code: "EBUSY" });
+    await actual.rmdir(...args);
+  };
+  return { ...actual, rmdir };
+});
+
 const directories: string[] = [];
-afterEach(async () => { await removeGitBackedDirs(directories.splice(0)); });
+afterEach(async () => {
+  cleanup.busy = "";
+  await removeGitBackedDirs(directories.splice(0));
+});
 
 it("moves every owner file out of active when its primary archives", async () => {
   const h = await createAdoptionFixture({ placement: { kind: "active" }, ownLayout: "nested" });
@@ -102,7 +115,7 @@ it.each([
           await pruneRemovedProjectionFolders(root, disk.index, [`${h.folder}/settled.md`]);
         } else {
           await rm(join(h.projected.location.stateDir, "empty-lifecycle-folders-v1"));
-          await sweepEmptyProjectionFoldersOnce(root);
+          await sweepEmptyProjectionFoldersOnce(root, disk.index, []);
           await expect(stat(join(h.projected.location.stateDir, "empty-lifecycle-folders-v1"))).resolves.toBeDefined();
         }
       } finally {
@@ -171,7 +184,7 @@ it("keeps an empty placement root across casing in both cleanup paths", async ()
           await mkdir(alias);
         }
         await rm(join(stateDir, "empty-lifecycle-folders-v1"));
-        await sweepEmptyProjectionFoldersOnce(root);
+        await sweepEmptyProjectionFoldersOnce(root, disk.index, []);
       } finally {
         root.checkpoint = null;
       }
@@ -197,4 +210,65 @@ it("finds a renamed owner's old files in a settled completed quarter", async () 
   await expect(readFile(join(h.f.root, ".arc/completed/2025-q1/01_alpha/meta-alpha.md"))).rejects.toMatchObject({ code: "ENOENT" });
   await expect(readFile(join(h.f.root, ".arc/completed/2025-q1/01_alpha/notes-alpha.md"))).rejects.toMatchObject({ code: "ENOENT" });
   expect(parseStampedFile(await readFile(join(h.f.root, ".arc/completed/2025-q1/01_beta/notes-beta.md"), "utf8")).content).toBe(notes.content);
+});
+
+it.each(["retirement", "sweep"] as const)("stops %s cleanup when lease confirmation fails between removals", async route => {
+  const h = await createAdoptionFixture();
+  directories.push(h.f.root);
+  const command = { checkout: h.f.root, store: h.f.store };
+  await startProjection(command);
+  const { stateDir } = h.projected.location;
+  const stamp = join(stateDir, "empty-lifecycle-folders-v1");
+  const paths = [".arc/backlog/planned/cleanup-a", ".arc/backlog/planned/cleanup-b"];
+  const missing = (path: string) => stat(join(h.f.root, path)).then(() => false, (error: NodeJS.ErrnoException) => {
+    if (error.code !== "ENOENT") throw error;
+    return true;
+  });
+  try {
+    await Promise.all(paths.map(path => mkdir(join(h.f.root, path), { recursive: true })));
+    await rm(stamp);
+    const root = projectionProcessState().roots.get(h.f.root);
+    const disk = await readProjectionIndex(h.projected.location, true);
+    if (root === undefined || disk.kind !== "index") throw new Error("Missing projection state");
+    const lost = new Error("lease confirmation lost");
+    await withProjectionLock(h.projected.location, async session => {
+      root.checkpoint = async () => {
+        if ((await Promise.all(paths.map(missing))).some(Boolean)) throw lost;
+        await session.step();
+      };
+      try {
+        const run = route === "retirement" ? pruneRemovedProjectionFolders(root, disk.index, paths.map(path => `${path}/gone.md`))
+          : sweepEmptyProjectionFoldersOnce(root, disk.index, []);
+        await expect(run).rejects.toBe(lost);
+        expect((await Promise.all(paths.map(missing))).filter(Boolean)).toHaveLength(1);
+        await expect(stat(stamp)).rejects.toMatchObject({ code: "ENOENT" });
+      } finally {
+        root.checkpoint = null;
+      }
+    });
+  } finally {
+    await endProjection(command);
+  }
+});
+
+it("retries the one-time sweep after an empty folder was busy", async () => {
+  const h = await createAdoptionFixture();
+  directories.push(h.f.root);
+  const command = { checkout: h.f.root, store: h.f.store };
+  const busy = join(h.f.root, ".arc/backlog/planned/busy");
+  const normal = join(h.f.root, ".arc/backlog/planned/normal");
+  const stamp = join(h.projected.location.stateDir, "empty-lifecycle-folders-v1");
+  await mkdir(busy, { recursive: true });
+  await mkdir(normal);
+  cleanup.busy = busy;
+  await startProjection(command);
+  await endProjection(command);
+  await expect(stat(busy)).resolves.toBeDefined();
+  await expect(stat(normal)).rejects.toMatchObject({ code: "ENOENT" });
+  await expect(stat(stamp)).rejects.toMatchObject({ code: "ENOENT" });
+  cleanup.busy = "";
+  await startProjection(command);
+  await endProjection(command);
+  await expect(stat(busy)).rejects.toMatchObject({ code: "ENOENT" });
+  await expect(stat(stamp)).resolves.toBeDefined();
 });

@@ -178,6 +178,28 @@ describe("a copy whose edit the take-in refuses", () => {
     expect(await readFile(join(swapped.seeded.checkout, copy.copy), "utf8")).toContain("A late refused save.");
   });
 
+  it.each(["missing", "obstructed"] as const)("holds the edit when the parent is %s just before rename", async condition => {
+    const swapped = await swappedWithHandle();
+    await swapped.writeThroughHandle("# Cohort: one\n\nA late refused save.\n");
+    const parent = dirname(swapped.file);
+    let changeParent = false;
+    const checked = await swapped.secondCheck(async request => {
+      changeParent = true;
+      return refusing(request);
+    }, { checkpoint: async () => {
+      if (!changeParent) return;
+      changeParent = false;
+      await rename(parent, join(swapped.seeded.checkout, "former-folder"));
+      if (condition === "obstructed") await writeFile(parent, "Keep this obstruction.\n");
+    } });
+    expect(checked.settled.map(each => each.settlement.kind)).toEqual(["held-aside"]);
+    const [copy] = swapped.result.copies;
+    if (copy === undefined) throw new Error("Missing aside copy");
+    expect(await readFile(join(swapped.seeded.checkout, copy.copy), "utf8")).toContain("A late refused save.");
+    if (condition === "obstructed") await expect(readFile(parent, "utf8")).resolves.toBe("Keep this obstruction.\n");
+    else expect(await readStat(parent)).toBeNull();
+  });
+
   it("keeps a refused copy whose path was saved over aside, reported with its path, and no later sweep sends it", async () => {
     const swapped = await swappedWithHandle();
     await swapped.writeThroughHandle("# Cohort: one\n\nA malformed save.\n");

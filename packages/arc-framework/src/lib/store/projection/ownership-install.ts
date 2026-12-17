@@ -15,6 +15,7 @@ import { ownershipHandoffMark } from "./ownership-hold.js";
 import { stageRecordFile } from "./staging.js";
 import { retriedMoves } from "./aside-moves.js";
 import { markStoreRefusal } from "./refusal-mark.js";
+import { notAFileHoldMark } from "./replace-guard.js";
 import { ensureLayFolder, occupiedFolderMark } from "./lay-folder.js";
 
 /** A desired record and its new basis, kept separate from the leaving entry's rendering and copies. */
@@ -66,6 +67,7 @@ export async function installProjectionHandoff(input: OwnershipInstallation): Pr
   await root.context.hooks?.beforeRebuildLink?.(path);
   const linked = await retriedMoves({ checkpoint: root.context.checkpoint })
     .linkProjectionPath(join(root.checkout, staged.result.location), root.checkout, path);
+  if (linked.kind === "blocked") root.context.report?.({ path, copy: null, mark: notAFileHoldMark(linked.remedy) });
   if (linked.kind !== "linked") index = await commitProjectionIndex({ location: root.location, checkout: root.checkout,
     index: withProjectionEntry(index, path, { ...previous, pending: true }), checkpoint: root.context.checkpoint });
   await root.context.checkpoint?.();

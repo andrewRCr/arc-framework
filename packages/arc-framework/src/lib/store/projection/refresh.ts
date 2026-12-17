@@ -13,6 +13,7 @@ import type { ProjectionRootState } from "./process-state.js";
 import type { ProjectionConfiguration } from "./configuration.js";
 import { movedProjectionChanges, removeObsoleteProjectionPaths } from "./refresh-removals.js";
 import { sweepEmptyProjectionFoldersOnce } from "./removal-empty-folders.js";
+import { notAFileHoldMark } from "./replace-guard.js";
 import { planProjectionRefresh, type ProjectionRefreshPlan } from "./refresh-plan.js";
 import { createRecordRenderer, type RecordRenderer, type RenderedRecord } from "./record-render.js";
 import { createProjectionProtection } from "./protection.js";
@@ -74,7 +75,7 @@ export async function refreshProjectionRoot(input: ProjectionRefreshInput): Prom
   }
   const planned = changes === null || changes.status === "refused" ? await planProjectionRebuild({ ...input, source })
     : await planProjectionRefresh({ ...input, source, changes: changes.result });
-  await sweepEmptyProjectionFoldersOnce(root);
+  await sweepEmptyProjectionFoldersOnce(root, index, [...planned.paths.keys(), ...planned.removals]);
   if (planned.paths.size === 0 && planned.removals.size === 0 && index.state === version) { root.ready = true; return index; }
   return (await applyProjectionRefresh({ ...input, source }, planned)).index;
 }
@@ -103,16 +104,19 @@ export async function applyProjectionRefresh(input: ProjectionRefreshInput, plan
     index, laid, moved);
   index = prepared.index;
   if (planned.rebuild === true && !planned.unresolved) index = settleHeldMarks(index, planned.paths, root.checkout);
+  let blocked = false;
   if (prepared.files.length > 0) {
     const swapped = await swapBatch({ location: root.location, checkout: root.checkout, index, files: prepared.files, readBack: false,
       settlementPublication: "caller", writer: root.context.writer, format: root.context.format, checkpoint: root.context.checkpoint,
       takeIn: root.takeIn, hooks: root.context.hooks });
     root.context.recordBatch?.(swapped);
     index = swapped.index;
+    blocked = swapped.blocked.size > 0;
+    for (const [path, remedy] of swapped.blocked) root.context.report?.({ path, copy: null, mark: notAFileHoldMark(remedy) });
   }
   const settled = await settleMovedPaths({ root, renderer, reference, plan: planned }, index, moved, prepared.marked);
   index = settled.index;
-  const complete = !planned.unresolved && !prepared.unresolved && !settled.unresolved && projectionArrivalsInstalled(index, arrivals);
+  const complete = !blocked && !planned.unresolved && !prepared.unresolved && !settled.unresolved && projectionArrivalsInstalled(index, arrivals);
   index = { ...index, state: complete && options.advanceState !== false ? version : input.index.state };
   if (input.publication !== "caller") index = await commitProjectionIndex({ location: root.location, checkout: root.checkout,
     index, checkpoint: root.context.checkpoint });

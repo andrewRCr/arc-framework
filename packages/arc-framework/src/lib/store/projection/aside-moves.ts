@@ -7,7 +7,9 @@ import { join } from "node:path";
 import { retryTransientFileSystemRefusal } from "../../kernel/fs-retry.js";
 import type { Remedy } from "../refusal.js";
 import { projectionLinkRemedy, readProjectionLinkBoundary } from "./discovery-links.js";
-import { ensureLayFolder, occupiedFolderMark } from "./lay-folder.js";
+import { readStat } from "./change-detection.js";
+import { notAFileRemedy } from "./read-gate.js";
+import { ensureLayFolder, occupiedFolderMark, occupyingFolderFile } from "./lay-folder.js";
 
 /** The two file-system operations a swap makes, native unless a test injects its own. */
 export interface SwapFileSystem {
@@ -34,21 +36,43 @@ export interface RetriedMoves {
   readonly linkProjectionPath: (existing: string, checkout: string, path: string) => Promise<ProjectionLinkResult>;
 }
 
-type ProjectionLinkResult = { readonly kind: "linked" } | { readonly kind: "occupied" }
+export type ProjectionLinkResult = { readonly kind: "linked" } | { readonly kind: "occupied" }
   | { readonly kind: "blocked"; readonly remedy: Remedy };
 
 async function linkProjectionPath(
   existing: string, checkout: string, path: string, linkFile: SwapFileSystem["link"], checkpoint: SwapMoves["checkpoint"],
 ): Promise<ProjectionLinkResult> {
-  const boundary = await readProjectionLinkBoundary(checkout, [path]);
-  const blockingLink = boundary(path);
-  if (blockingLink !== null) return { kind: "blocked", remedy: projectionLinkRemedy(blockingLink) };
-  await checkpoint?.();
+  const beforeFolder = await readProjectionLinkBoundary(checkout, [path]);
+  const folderLink = beforeFolder(path);
+  if (folderLink !== null) return { kind: "blocked", remedy: projectionLinkRemedy(folderLink) };
   const occupying = await ensureLayFolder(checkout, path);
   if (occupying !== null) return { kind: "blocked", remedy: occupiedFolderMark(checkout, path, occupying).remedy };
   await checkpoint?.();
-  await linkFile(existing, join(checkout, path));
-  return { kind: "linked" };
+  const beforeLink = await readProjectionLinkBoundary(checkout, [path]);
+  const blockingLink = beforeLink(path);
+  if (blockingLink !== null) return { kind: "blocked", remedy: projectionLinkRemedy(blockingLink) };
+  const absolute = join(checkout, path);
+  try {
+    await linkFile(existing, absolute);
+    return { kind: "linked" };
+  } catch (error) {
+    return projectionLinkRefusal(error, checkout, path, absolute);
+  }
+}
+
+/** Distinguish a competing save from an obstructed destination when the exclusive link is refused. */
+async function projectionLinkRefusal(error: unknown, checkout: string, path: string, absolute: string): Promise<ProjectionLinkResult> {
+  const code = (error as NodeJS.ErrnoException).code;
+  if (code === "EEXIST") {
+    const type = (await readStat(absolute))?.type;
+    if (type === "symlink") return { kind: "blocked", remedy: projectionLinkRemedy(path) };
+    return type === "other" ? { kind: "blocked", remedy: notAFileRemedy(absolute) } : { kind: "occupied" };
+  }
+  if (code === "ENOTDIR") {
+    const file = await occupyingFolderFile(checkout, path);
+    if (file !== null) return { kind: "blocked", remedy: occupiedFolderMark(checkout, path, file).remedy };
+  }
+  throw error;
 }
 
 /**
@@ -67,16 +91,17 @@ export function retriedMoves(moves: SwapMoves): RetriedMoves {
     moveProjectionPathAside: (checkout, path, aside) => retry(async () => {
       const boundary = await readProjectionLinkBoundary(checkout, [path]);
       if (boundary(path) !== null) return false;
-      await renameFile(join(checkout, path), aside);
-      return true;
-    }),
-    linkProjectionPath: async (existing, checkout, path) => {
+      const source = join(checkout, path);
       try {
-        return await retry(() => linkProjectionPath(existing, checkout, path, linkFile, moves.checkpoint));
+        await renameFile(source, aside);
+        return true;
       } catch (error) {
-        if ((error as NodeJS.ErrnoException).code === "EEXIST") return { kind: "occupied" };
+        const code = (error as NodeJS.ErrnoException).code;
+        if ((code === "ENOENT" || code === "ENOTDIR") && await readStat(source) === null) return false;
         throw error;
       }
-    },
+    }),
+    linkProjectionPath: (existing, checkout, path) =>
+      retry(() => linkProjectionPath(existing, checkout, path, linkFile, moves.checkpoint)),
   };
 }
