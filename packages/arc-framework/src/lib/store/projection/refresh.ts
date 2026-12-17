@@ -43,8 +43,9 @@ export function layCurrentStateInstead(refusal: StoreRefusal): boolean {
   return refusal.code === "state-unresolvable" || refusal.code === "window-too-long";
 }
 
-/** The refresh work performed, or null when the source refused the window and the checkout stayed behind. */
-export type ProjectionRefreshApplied = "replayed" | "rebuilt" | "none" | null;
+/** the refresh work performed: a replayed window, a rebuild, pending entries laid at the saved version, or none; null when
+ * the source refused the window and the checkout stayed behind */
+export type ProjectionRefreshApplied = "replayed" | "rebuilt" | "pending" | "none" | null;
 
 /** The saved source state and index held by the caller's lease. */
 export interface ProjectionRefreshRequest {
@@ -84,7 +85,7 @@ export async function refreshProjectionRoot(input: ProjectionRefreshInput): Prom
     return index;
   }
   const refreshed = await applyProjectionRefresh({ ...input, source }, planned);
-  input.onApplied?.(planned.rebuild === true ? "rebuilt" : index.state === version ? "none" : "replayed");
+  input.onApplied?.(planned.rebuild === true ? "rebuilt" : index.state === version ? "pending" : "replayed");
   return refreshed.index;
 }
 

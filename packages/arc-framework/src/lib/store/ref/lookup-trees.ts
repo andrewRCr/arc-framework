@@ -17,6 +17,7 @@ import { revalidateLookupAcquisition, type RefLookupAcquisition } from "./lookup
 import { refObjectFault } from "./object-fault.js";
 import { missingHistoryRefs } from "./missing-history.js";
 import { withLookupNameIndex, type LookupNameIndex } from "./lookup-index.js";
+import { freezeValueLike } from "./freeze-value.js";
 
 /** Readable scan evidence plus the namespaces omitted from it. */
 export interface RefLookupCapture {
@@ -58,9 +59,12 @@ Promise<StoreResult<RefLookupCapture>> {
     const identity = await context.identity().catch(() => null);
     const tips = selectLookupTips(session.tips, identity);
     const captured = await captureLookupTrees(context, tips, false);
-    const acquired = captured.status === "ok" ? captured.result.acquisition : undefined;
+    if (captured.status !== "ok") return captured;
+    const acquired = captured.result.acquisition;
     complete = acquired !== undefined && acquired.entries.size === tips.size
-      && acquired.objects.every(query => acquired.values.get(query) != null);
+      && acquired.objects.every(query => acquired.values.get(query) != null)
+      // every later lookup in the session returns these refusals, so the capture keeps them only frozen
+      && [...captured.result.unreadable.values()].every(refusal => freezeValueLike(refusal));
     return captured;
   } finally {
     if (!complete) session.lookupCapture = undefined;

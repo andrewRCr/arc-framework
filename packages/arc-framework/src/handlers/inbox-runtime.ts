@@ -44,9 +44,11 @@ export async function openInboxRuntime(command: InboxRuntimeCommand, json: boole
   if (cwd === null) return null;
   const baseExec = createGitExec(interaction?.subprocess);
   const exec: typeof baseExec = (program, args, options) => baseExec(program, args, { cwd, ...options });
+  const storePorts = createDefaultStorePorts({ checkoutRoot: cwd, exec });
   let identity: Slug | null = null;
-  const storePorts = { ...createDefaultStorePorts({ checkoutRoot: cwd, exec }), identity: () => Promise.resolve(identity) };
-  const handle = ports.store === undefined && command.name === "inbox" ? createStoreHandle(storePorts) : undefined;
+  // only the inbox's read session takes the identity resolved here; other commands resolve it at each operation
+  const handle = ports.store === undefined && command.name === "inbox"
+    ? createStoreHandle({ ...storePorts, identity: () => Promise.resolve(identity) }) : undefined;
   const store = ports.store ?? handle?.store ?? createStore(storePorts);
   if (!store.capabilities.stateOffBranch) {
     const { refusal } = runDormantStoreCommand(command.name, store, command.name === "inbox" ? command : undefined), output = inboxOutput(ports);

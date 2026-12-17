@@ -1,9 +1,9 @@
 /** Tests for returning a prepared timing copy to its prepared content between timed commands. */
 
-import { mkdtemp, mkdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
+import { mkdtemp, mkdir, readdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { recordPreparedCopy, resetPreparedCopy, type PreparedCopyRecord } from "../../helpers/store/projection/timing-copy-reset.js";
 
 const cleanup: string[] = [];
@@ -27,7 +27,29 @@ async function exists(path: string): Promise<boolean> {
 }
 
 afterEach(async () => {
+  vi.unstubAllEnvs();
   await Promise.all(cleanup.splice(0).map(path => rm(path, { recursive: true, force: true })));
+});
+
+describe("recordPreparedCopy", () => {
+  it("removes its partial snapshot when recording fails after placing an entry", async () => {
+    const temporary = await mkdtemp(join(tmpdir(), "arc-copy-record-"));
+    cleanup.push(temporary);
+    const root = join(temporary, "copy"), snapshots = join(temporary, "snapshots");
+    await mkdir(join(root, "checkout"), { recursive: true });
+    await mkdir(snapshots);
+    await writeFile(join(root, "checkout", "first"), "first");
+    await writeFile(join(root, "checkout", "second"), "second");
+    // the snapshot is made under the system temporary directory, which each platform reads from one of these
+    for (const name of ["TMPDIR", "TEMP", "TMP"]) vi.stubEnv(name, snapshots);
+    const failure = new Error("The copy cannot be read");
+    let placed = 0;
+    await expect(recordPreparedCopy(root, { copied: () => {
+      if (++placed > 1) throw failure;
+      return false;
+    } })).rejects.toBe(failure);
+    expect(await readdir(snapshots)).toEqual([]);
+  });
 });
 
 describe("resetPreparedCopy", () => {

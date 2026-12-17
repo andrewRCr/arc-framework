@@ -17,19 +17,18 @@ export type InvocationFixture = Pick<TimingFixture, "owners" | "counts">;
 export interface Invocation {
   args: readonly string[];
   case: StoreLatencyRun["case"];
-  smallOnly?: boolean;
   sessionStart?: boolean;
   requireOutput: (run: MeasuredStoreCli, fixture: InvocationFixture, root: string) => void;
 }
 
 export const invocations: readonly Invocation[] = [
   { args: ["status", "--json"], case: "long-idle", requireOutput: run => requireCurrentUnit(run, TIMING_CURRENT_UNIT) },
-  { args: ["agenda", "session-init", "--json"], case: "caught-up", smallOnly: true, sessionStart: true,
+  { args: ["agenda", "session-init", "--json"], case: "caught-up", sessionStart: true,
     requireOutput: (run, fixture) => {
       requireBranchEvidence(run, "agenda");
       requireAgendaResume(run, TIMING_CURRENT_UNIT, fixture.owners);
     } },
-  { args: ["status", "--session-init", "--json"], case: "caught-up", smallOnly: true, sessionStart: true,
+  { args: ["status", "--session-init", "--json"], case: "caught-up", sessionStart: true,
     requireOutput: (run, fixture) => {
       requireBranchEvidence(run, "session-init");
       requireCurrentReconcile(run, TIMING_CURRENT_UNIT, fixture.owners);

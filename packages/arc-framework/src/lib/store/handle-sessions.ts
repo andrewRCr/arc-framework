@@ -64,12 +64,13 @@ class CommandStoreSessions {
   private closing?: ReturnType<StoreHandle["close"]>;
   private readonly retired: Promise<void>[] = [];
   private moved?: StoreMovedRefusal;
+  private recaptureFailure?: { readonly error: unknown };
 
   constructor(private readonly live: Store, private readonly openSession?: OpenSession) {}
 
   read<T>(operation: (store: Store) => Promise<StoreResult<T>>): Promise<StoreResult<T>> {
     if (this.closing) return Promise.reject(new Error("The store handle is closed."));
-    // Claim no session before the pull settles: the pull ends any session it finds and waits for its reads.
+    // claim no session before the pull settles: the pull ends the session it finds, whose reads finish on it
     const pending = this.pending;
     if (pending) return pending.then(() => {
       if (this.pending === pending) this.pending = undefined;
@@ -77,11 +78,11 @@ class CommandStoreSessions {
     });
     const slot = this.current;
     const opened = slot.opened ??= this.rememberThrownMove(this.barrier.then(() => {
-      this.checkForMove();
+      this.checkCanGoOn();
       return this.openSession?.();
     }));
     const result = this.refuseMoved(opened.then(session => {
-      this.checkForMove();
+      this.checkCanGoOn();
       return operation(session?.store ?? this.live);
     }));
     return trackOperation(slot, result);
@@ -128,7 +129,7 @@ class CommandStoreSessions {
 
   private async endBeforeChange(slot: SessionSlot): Promise<CommandReadSession | undefined> {
     const session = await openedSession(slot);
-    this.checkForMove();
+    this.checkCanGoOn();
     await session?.checkLocation();
     return session;
   }
@@ -137,9 +138,13 @@ class CommandStoreSessions {
     const pulled = settled(result);
     next.opened = this.rememberThrownMove(ready.then(async prior => {
       await pulled;
-      this.checkForMove();
+      this.checkCanGoOn();
       return this.openSession?.(prior);
-    }));
+    })).catch((error: unknown) => {
+      // without the capture nothing shows the state is as the ended session had it, so the command cannot go on
+      if (!this.moved) this.recaptureFailure ??= { error };
+      throw error;
+    });
     return next.opened.then(() => result);
   }
 
@@ -148,6 +153,7 @@ class CommandStoreSessions {
     const checked = this.rememberThrownMove(this.checkEnd(this.current));
     const results = await Promise.allSettled([checked, closeSlot(this.current), ...this.retired]);
     if (this.moved) return this.moved;
+    if (this.recaptureFailure) throw this.recaptureFailure.error;
     const failure = results.find(result => result.status === "rejected");
     if (failure) throw failure.reason;
   }
@@ -158,8 +164,9 @@ class CommandStoreSessions {
     await (await openedSession(slot))?.checkLocation();
   }
 
-  private checkForMove(): void {
+  private checkCanGoOn(): void {
     if (this.moved) throw new StoreRefusalError(this.moved, true);
+    if (this.recaptureFailure) throw this.recaptureFailure.error;
   }
 
   private async rememberThrownMove<T>(pending: Promise<T>): Promise<T> {

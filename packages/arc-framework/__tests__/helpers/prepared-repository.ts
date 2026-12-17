@@ -213,7 +213,7 @@ async function rewriteInPlace(file: string, text: string): Promise<void> {
   const handle = await open(file, "r+");
   try {
     await handle.truncate(0);
-    await handle.write(text, 0, "utf8");
+    await handle.writeFile(text, "utf8");
   } finally {
     await handle.close();
   }

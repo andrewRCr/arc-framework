@@ -28,7 +28,7 @@ const countCases = invocations.map(invocation => {
   const location = { command: `arc ${invocation.args.join(" ")}`, case: invocation.case };
   const small = { ...location, size: "small" } as const;
   const large = { ...location, size: "large" } as const;
-  return { invocation, small, large: invocation.smallOnly && !invocation.sessionStart ? undefined : large };
+  return { invocation, small, large };
 });
 
 async function withFixtureCopy<T>(
@@ -73,7 +73,7 @@ async function measureCase(fixture: TimingFixture, invocation: Invocation, locat
 }
 
 it.skipIf(process.platform !== "linux")("measures every store CLI count row", () => {
-  const locations = countCases.flatMap(({ small, large }) => large ? [small, large] : [small]);
+  const locations = countCases.flatMap(({ small, large }) => [small, large]);
   expect(unmeasuredStoreLatencyCountRows(locations, storeLatencyBounds), "Unmeasured count rows").toEqual([]);
 });
 
@@ -89,11 +89,11 @@ describe.skipIf(process.platform !== "linux").sequential("store CLI counts", () 
     it(`${command} (${invocation.case})`, async () => {
       if (!fixture) throw new Error("Projection fixtures did not build");
       const small = await measureCase(fixture, invocation, smallLocation);
-      const large = largeLocation ? await measureCase(fixture, invocation, largeLocation) : undefined;
+      const large = await measureCase(fixture, invocation, largeLocation);
 
-      expect.soft(compareStoreLatencyCounts(small, storeLatencyBounds, large?.gitStarts),
+      expect.soft(compareStoreLatencyCounts(small, storeLatencyBounds, large.gitStarts),
         `${command} (${invocation.case}, small)`).toEqual([]);
-      if (large) expect.soft(compareStoreLatencyCounts(large, storeLatencyBounds, small.gitStarts),
+      expect.soft(compareStoreLatencyCounts(large, storeLatencyBounds, small.gitStarts),
         `${command} (${invocation.case}, large)`).toEqual([]);
     }, invocation.case === "long-idle" ? LONG_IDLE_TEST_TIMEOUT_MS : CAUGHT_UP_TEST_TIMEOUT_MS);
   }

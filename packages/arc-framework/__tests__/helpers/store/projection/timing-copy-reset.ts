@@ -88,12 +88,18 @@ async function restoreEntry(record: PreparedCopyRecord, path: string, state: str
  */
 export async function recordPreparedCopy(root: string, options: PreparedCopyOptions): Promise<PreparedCopyRecord> {
   const snapshot = await mkdtemp(join(tmpdir(), "arc-timing-snapshot-"));
-  const entries = await readEntries(root);
-  for (const [path, state] of [...entries].sort(([left], [right]) => left < right ? -1 : 1)) {
-    if (state === DIRECTORY) await mkdir(join(snapshot, path), { recursive: true });
-    else await placeEntry(join(root, path), join(snapshot, path), state, options.copied(path));
+  try {
+    const entries = await readEntries(root);
+    for (const [path, state] of [...entries].sort(([left], [right]) => left < right ? -1 : 1)) {
+      if (state === DIRECTORY) await mkdir(join(snapshot, path), { recursive: true });
+      else await placeEntry(join(root, path), join(snapshot, path), state, options.copied(path));
+    }
+    return { root, snapshot, entries, copied: options.copied };
+  } catch (error) {
+    // the caller never receives the snapshot's path, so a failed recording removes what it placed
+    await rm(snapshot, { recursive: true, force: true });
+    throw error;
   }
-  return { root, snapshot, entries, copied: options.copied };
 }
 
 /** return the copy to its recorded state, restoring changed and removed files from the snapshot and deleting added entries */

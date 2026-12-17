@@ -8,6 +8,7 @@ import { createEngineFixture } from "../../../helpers/store/projection/engine-fi
 import { createRefusingStore } from "../../../helpers/store/projection/refusing-store.js";
 import { success } from "../../../helpers/store/suite-tools.js";
 import type { ProjectionCommandInput } from "../../../../src/lib/store/projection/engine.js";
+import { writeProjectionIndex } from "../../../../src/lib/store/projection/index-file.js";
 
 const directories: string[] = [];
 afterEach(async () => { await removeGitBackedDirs(directories.splice(0)); });
@@ -93,4 +94,14 @@ it("publishes a refused start with the store's reason and remedy", async () => {
   const { events } = await observeStart({ ...h, store: source.store });
   expect(events).toEqual([{ outcome: { kind: "refused", mark: { reason: windowFault.condition, remedy: windowFault.remedy } },
     applied: null, session: null }]);
+});
+
+it("publishes pending work when a checkout at the current version lays its pending entries", async () => {
+  const h = await createEngineFixture(directories);
+  const index = await h.disk(), entry = index.entries[h.path];
+  if (entry?.kind !== "record") throw new Error("Missing the fixture's record entry");
+  await writeProjectionIndex(h.location, { ...index, entries: { ...index.entries, [h.path]: { ...entry, pending: true } } });
+  const { events } = await observeStart(h);
+  expect((await h.disk()).entries[h.path]).toMatchObject({ pending: false });
+  expect(events).toEqual([{ outcome: { kind: "ready", version: index.state, discovered: [] }, applied: "pending", session: null }]);
 });

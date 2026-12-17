@@ -78,13 +78,20 @@ export function decodeRecord(context: RefBackendContext, reference: RecordRefere
 export function validateRecord(context: RefBackendContext, reference: RecordReference, object: BatchObject, stored: RecordMetadata,
   path: string, placementOverride?: ReadPlacement, saved?: boolean): ListingDiagnostic | null {
   const input: RecordDecode = { reference, object, stored, path, conflicts: [], placementOverride, saved, mode: "validation" };
-  return memoizedDecode(input, object.readMemo?.validations, () => {
+  let record: StoreRecord | undefined;
+  const decode = (): ListingDiagnostic | null => {
     const result = decodeRecordValue(context, input);
-    return "reference" in result ? null : result;
-  });
+    if (!("reference" in result)) return result;
+    record = result;
+    return null;
+  };
+  // the record holds its parse, kept only when value-like; a parse that is not kept runs on each read, and so does this
+  return memoizedDecode(input, object.readMemo?.validations, decode,
+    outcome => freezeValueLike(outcome) && (record === undefined || freezeValueLike(record)));
 }
 
-function memoizedDecode<T>(input: RecordDecode, outcomes: Map<string, T> | undefined, decode: () => T): T {
+function memoizedDecode<T>(input: RecordDecode, outcomes: Map<string, T> | undefined, decode: () => T,
+  keep: (result: T) => boolean = freezeValueLike): T {
   const { object, stored } = input;
   const memo = object.type === "blob" && stored.metadataBlob !== undefined ? outcomes : undefined;
   const key = memo || decodeChannel.hasSubscribers ? recordDecodeKey(input) : undefined;
@@ -94,7 +101,7 @@ function memoizedDecode<T>(input: RecordDecode, outcomes: Map<string, T> | undef
     decodeChannel.publish({ key, session: object.readSessionId ?? null } satisfies DecodeEvent);
   }
   const result = decode();
-  if (key !== undefined && memo && freezeValueLike(result)) memo.set(key, result);
+  if (key !== undefined && memo && keep(result)) memo.set(key, result);
   return result;
 }
 

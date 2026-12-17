@@ -99,3 +99,32 @@ it("keeps a successful parse with undefined fields across read modes", async () 
     { blobId: expect.stringMatching(/^[a-f0-9]{40}$/u), kind: record.reference.kind, kept: true, session: expect.any(String) },
   ]);
 });
+
+it("runs a Map-valued parser again for each listing that excludes its record by placement", async () => {
+  const f = await createRefFixture({ "work-item/meta": { parser: () => ({ success: true, data: new Map([["value", 1]]) }) } });
+  const { reference } = await seed(f, f.reference("work-item/meta"));
+  const events = observeContent();
+  await withRefReadSession(f.ports, async store => {
+    for (let listing = 0; listing < 2; listing++) {
+      expect.soft(success(await store.list({ family: "work-item", filter: { locations: ["completed"] } })))
+        .toMatchObject({ status: "absent" });
+    }
+  });
+  expect(events).toEqual(Array.from({ length: 2 }, () => ({
+    blobId: expect.stringMatching(/^[a-f0-9]{40}$/u), kind: reference.kind, kept: false, session: expect.any(String),
+  })));
+});
+
+it("freezes an unreadable namespace's refusal that the session returns to each later lookup", async () => {
+  const f = await createRefFixture();
+  const record = await seed(f, f.reference("work-item/meta"));
+  await f.plant(record.reference, "family-unreadable");
+  const slug = SlugSchema.parse(record.reference.owner.name);
+  await withRefReadSession(f.ports, async store => {
+    const first = await store.lookup({ kind: "slug", slug });
+    if (first.status !== "refused") throw new Error("Expected the unreadable namespace to refuse the lookup");
+    const { condition } = first.refusal;
+    expect.soft(() => Object.assign(first.refusal, { condition: "changed" })).toThrow(TypeError);
+    expect(await store.lookup({ kind: "slug", slug })).toMatchObject({ status: "refused", refusal: { condition } });
+  });
+});
