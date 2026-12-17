@@ -34,11 +34,9 @@ See `notes-test-suite-contention-hardening.md` § Task generation, 2026-12-17.
 - _Goal:_ Every JSON report row a nightly shard or timing job writes carries its case's `meta` and, where Vitest finds
   one, the line and column of the call in the test file that registered the case.
 
-    - `--includeTaskLocation` on the shard action's `test:full` command and the timing job's `test:file` command; no
-      reporter sets `filterMeta`, so the JSON reporter keeps writing `meta` whole.
-    - The workflow contract tests pin the flag on both commands: `duration-layout-workflow.test.ts` holds the shard
-      action's `test:full` line whole, and `review-gate-workflows.test.ts` the timing command's opening words.
-      `measure-full-portability` runs the same action, so its reports carry locations too.
+- _Outcome:_ `--includeTaskLocation` sits on the shard action's `test:full` command and the nightly timing job's
+  `test:file` command; `ci.yml`'s diagnostic timing job is unchanged. A focused run with the flag and the JSON
+  reporter wrote `location` and the whole `meta` on every row.
 
 ### `[ ]` **1.3 State the Linux leg in the technical overview and the project's test rules — § 5**
 
