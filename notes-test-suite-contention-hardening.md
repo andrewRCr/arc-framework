@@ -413,7 +413,6 @@ Known sites, by owning batch:
   - `scripts/review-gate/core/review-command-envelope-native-references.test.ts` (1)
   - `handlers/review-checks-await.test.ts` (1)
   - `git/worktree-sync.test.ts` (1)
-  - `git/process-executor.test.ts` (1)
   Two unit-tier sites are the test's own limits and take a class: `portability-build-selection.test.ts`'s 30 s child
   process and `git/process-executor.test.ts`'s 2 s real `execa` call. `version.test.ts`'s 250 ms case limit is the
   case's own; its 5 ms argument to `checkLatestVersion` is positional, which neither the rule nor the type check
