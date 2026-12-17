@@ -1,0 +1,188 @@
+findings:
+  - title: "A promotion-only alias now authorizes a same-name rename retry"
+    severity: major
+    locus: "packages/arc-framework/src/lib/store/lifecycle-rename.ts:66-70,96-98"
+    evidence: >-
+      src/lib/errand/promote-store.ts:86-94 changes the primary from work-item/record to work-item/meta on the same UID.
+      src/lib/store/ref/write-resolution.ts:177-187 and write-rename.ts:18-28 append the former Errand slug to formerSlugs.
+      The previous renameOrigin required an earlier work-item/meta name. The replacement accepts the last alias regardless
+      of its origin. The focused Linux run d90f64eb74db417e9b2a57df7d55930c failed
+      __tests__/integration/store-ref-errand-uid-cli.test.ts:440 with status renamed where rejected was required.
+      The other 25 tests passed.
+    rationale: >-
+      Promoting shared to grown leaves an alias even though the design unit has always been called grown.
+      A subsequent rename UID grown can reach branch catch-up in src/lib/work-unit/verbs/rename-store.ts:164-171,250-261,
+      which can rename chore/shared to chore/grown and replace its stored link at lines 197-203.
+      Preserve evidence of a prior design-unit rename without restoring the history walk prohibited by SC8.
+    fails: "All quality gates pass (tests, linting, type checking)"
+
+  - title: "The locus test removes a different unit's history from the one whose review it resolves"
+    severity: major
+    locus: "packages/arc-framework/__tests__/integration/locus-read-session-cli.test.ts:54-68"
+    evidence: >-
+      __tests__/helpers/store/session-review-fixture.ts:23-29,36-53 gives an active sibling a Candidate and integration
+      boundary. Lines 62-75 create a separate abandoned unit and remove its history. The test checks the active
+      sibling's integration session and the abandoned UID's missing ref. Spec Testing lines 1105-1106 require
+      the same sibling. src/lib/locus/store-work-unit-evidence.ts:44-49,100-105 and
+      __tests__/integration/handoff-read-session-cli.test.ts:63-85 establish that a completed, unlanded unit
+      can retain an integration checkout with its history missing.
+    rationale: >-
+      A fetch required specifically for the reviewed owner's archived records would escape this test.
+      Exercise a completed, unlanded integration sibling and remove that sibling's own history ref.
+      Retain the resolved-review, no-fetch and unchanged-version assertions. The current case leaves SC14
+      unverified even though it exercises the effect of an unrelated missing history.
+    fails: SC12
+
+  - title: "A Map with a null prototype is cached and remains mutable between reads"
+    severity: minor
+    locus: "packages/arc-framework/src/lib/store/ref/freeze-value.ts:26-29"
+    evidence: >-
+      review-probes/content-check.mjs exercised the source readRefContent functions with a custom parser returning
+      Object.setPrototypeOf(new Map([['x', 1]]), null). The first read emitted kept=true. After
+      Map.prototype.set.call(fields, 'x', 2), the second read returned the same Map with value 2.
+      An ordinary Map produced two kept=false events and a fresh value of 1. content-read.ts:34-49
+      retains the result based on freezeValueLike.
+    rationale: >-
+      A null prototype does not establish that a value lacks mutable internal state. Object.freeze leaves Map
+      entries mutable. Reject Maps, Sets, Dates and typed arrays by their built-in type before accepting a null
+      or Object prototype.
+    fails: >-
+      None directly. Spec §3.3 requires Map results to be reparsed and retained results to be immutable.
+      This custom parser case lies outside SC3's measured commands.
+
+  - title: "The recursive freeze walk throws on a deep plain parser result"
+    severity: minor
+    locus: "packages/arc-framework/src/lib/store/ref/freeze-value.ts:12-22"
+    evidence: >-
+      review-probes/content-check.mjs gave the projected work-item/meta parser slot a JSON.parse-based parser
+      and 20,001 bytes containing 10,000 nested arrays. readRefContent returned fields outside a session
+      and threw RangeError while freezing the same successful parse at content-read.ts:46 inside a session.
+      The input is below the limit at src/lib/store/limits.ts:4.
+    rationale: >-
+      RecordParser permits arbitrary plain data without a nesting limit. The recursive cache admission walk
+      turns a successful read into an exception. An iterative graph walk can retain the cycle and descriptor
+      checks without consuming a stack frame per nested value.
+    fails: >-
+      None directly. This custom parser case violates the value-like result and read compatibility contract
+      in §3.3 and the Proposed Design's requirement to preserve behavior outside named changes.
+
+withstood:
+  - >-
+    Live and saved listings preserve their distinct all-excluded results. Excluded records undergo format,
+    owner, schema and sibling-conflict checks. The repaired malformed-blob test now exercises validation
+    alongside point, listing and saved reads.
+  - >-
+    The A6 unkeptParse flag gates both record and validation caches, including ordinary Map results rejected
+    by the record schema and parser failures reduced to plain diagnostics.
+  - >-
+    Indexed slug ranking preserves capture order, family restrictions and unreadable-ref precedence.
+    The session bypasses the process lookup cache and drops captures missing acquired objects.
+  - >-
+    Registry aliases preserve transition versions, omit self-names and deduplicate targets by final name.
+    Exact UID queries bypass alias ambiguity. Listed transition enumeration consumes fields and rejects
+    missing fields, while Git tree and index enumeration retain byte validation.
+
+coverage:
+  read_in_full:
+    packages/arc-framework/__tests__/helpers/store: [read.ts, suite-lookup.ts]
+    packages/arc-framework/__tests__/integration:
+      - store-reconcile-transition-fields.test.ts
+      - store-ref-lineage-formats.test.ts
+      - store-ref-list-placement-diagnostics.test.ts
+      - store-ref-list-placement.test.ts
+      - store-ref-lookup-ended.test.ts
+      - store-ref-lookup-slugs.test.ts
+      - store-ref-lookup.test.ts
+      - store-ref-rename-uid-cli.test.ts
+      - store-ref-session-decodes.test.ts
+      - store-ref-session-frozen.test.ts
+      - store-ref-session-lookup.test.ts
+      - store-ref-session-parses.test.ts
+      - work-unit/git-transition-record-enumeration.test.ts
+    packages/arc-framework/__tests__/unit:
+      - lib/store/primary-aliases.test.ts
+      - lib/store/user-reference-authority.test.ts
+      - status/store-project-dependencies.test.ts
+      - terminal-alias-fallbacks.test.ts
+      - user-reference-scratch-terminal-aliases.test.ts
+      - work-unit/store-reconcile-context-aliases.test.ts
+      - work-unit/transition-record-enumeration.test.ts
+    packages/arc-framework/src/lib/store:
+      - archive-folder-memo.ts
+      - lifecycle-rename.ts
+      - read.ts
+      - terminal-alias-map.ts
+      - user-reference-authority.ts
+    packages/arc-framework/src/lib/store/ref:
+      - archive-read.ts
+      - archive-view.ts
+      - batch-read.ts
+      - changes-lifecycle.ts
+      - changes.ts
+      - codec.ts
+      - cohort-coordinates.ts
+      - conflicts-read.ts
+      - content-check.ts
+      - content-read.ts
+      - ended-owners.ts
+      - forwarding-record.ts
+      - freeze-value.ts
+      - history-snapshots.ts
+      - history.ts
+      - lookup-claims.ts
+      - lookup-index.ts
+      - lookup-trees.ts
+      - lookup.ts
+      - manifest-read.ts
+      - metadata.ts
+      - path-decode.ts
+      - project-identity.ts
+      - read-session-memo.ts
+      - read-uid.ts
+      - read.ts
+      - reference-resolution.ts
+      - retired-history.ts
+      - sync-checks.ts
+      - sync-ended-twice.ts
+      - sync-records.ts
+      - sync-terminal-ended-twice.ts
+      - write-views.ts
+    packages/arc-framework/src/lib:
+      - user-reference-scratch.ts
+      - work-unit/store-reconcile-context.ts
+      - work-unit/transition-record-enumeration.ts
+  read_in_full_at_8517356bc8_deleted_at_head:
+    - packages/arc-framework/src/lib/work-unit/terminal-reference-aliases.ts
+
+summary:
+  - >-
+    Package paths are relative to packages/arc-framework. src/lib/store/ref/backend.ts:99-109 binds the opening tips,
+    identity and memo. ref/batch-read.ts:97,169-170 attaches that memo outside historical replay.
+    ref/manifest-read.ts:8-35 and ref/manifest.ts:87-98 rely on the same opening tips.
+  - >-
+    src/lib/store/diagnostics.ts:12-24,34-47 supplies event types and key identity. ref/history-snapshots.ts:61-68
+    counts replay as a decode. __tests__/e2e/store-cli-counts.e2e.test.ts:45-67,87-98 and
+    src/lib/store/projection/latency-bounds.ts:275-350 enforce exact counts and session uniqueness.
+    The table names no exempt kinds. The negative test at __tests__/integration/store-ref-session-counts.test.ts:64-76
+    isolates decode reuse.
+  - >-
+    src/lib/store/ref/codec.ts:113-122 supplies registry aliases under src/lib/store/read.ts:40-44.
+    ref/record-version.ts:8-13 excludes them from transition versions.
+    src/lib/store/terminal-alias-map.ts:5-16 supplies src/lib/session-init/paused-work.ts:150-171 and
+    src/lib/user-reference-scratch.ts:130-160. The SC14 evidence gap crosses into chunk 4.
+    The open recovery question is how to distinguish a promotion alias from an earlier design-unit name
+    without consulting history.
+  - >-
+    .github/workflows/ci.yml:717-778,1094-1098,1195-1201 and .github/workflows/full-portability.yml:93-94,137-142
+    connect the count and timing suites to CI. __tests__/integration/store-ref-projection-timing.test.ts:381-384,463-471
+    enforces fan-out on all three platforms and applies the macOS command reporting policy.
+    ADR-049:61-72 records the Linux fan-out bound and large-store misses.
+    src/lib/store/ref/ref-transaction.ts:14-18 and src/lib/git/process-executor.ts:275-276 enable transaction reuse.
+    .github/actions/full-portability-shard/action.yml:52-57 includes the ref-update integration tests.
+  - >-
+    The focused Errand integration file failed one of 26 tests at 907047c3c7. Both isolated Node probes ran,
+    and git diff --check passed. Hosted medians and timing outcomes, both SC10 process reductions,
+    the Windows ref-update result, the remaining quality gates and the external cohort record were unavailable
+    for verification. The parser probes used custom registrations and exercised source functions in isolation.
+
+verdict: "Andrew, chunk 5 fails the test gate and SC12 coverage requirement. Two custom parser cases also violate the §3.3 sharing contract."
