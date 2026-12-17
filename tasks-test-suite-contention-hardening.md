@@ -86,12 +86,12 @@ in use today.
   mocked, so it sits in the `unit-mocks` tier; it and the metadata test failed against the literal config under a
   shifted table and passed through the class function.
 
-### `[ ]` **2.3 Write the lint rule and register it — § 4**
+### `[x]` **2.3 Write the lint rule and register it — § 4**
 
 - _Goal:_ Once a file joins the rule's scope, a declared limit in it that is a bare number fails lint, a class-function
   call or a name passes, and a limit a test checks passes only under the rule's disable comment with its reason.
 
-    - `[ ]` **2.3.a Write the rule**
+    - `[x]` **2.3.a Write the rule**
         - `eslint/time-limit-class.ts` exports `timeLimitClassRule` (`arc/time-limit-class`) and
           `timeLimitDisableReasonRule` (`arc/time-limit-disable-reason`). A limit is bare when it holds a numeric
           literal outside a `timeLimit(...)` call, followed through calls, branches and in-file names by scope analysis
