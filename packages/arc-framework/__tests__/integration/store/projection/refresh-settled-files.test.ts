@@ -16,11 +16,12 @@ import type { ProjectionLocation } from "../../../../src/lib/store/projection/lo
 import { withProjectionLock } from "../../../../src/lib/store/projection/lock.js";
 import { writeWorktreeMarker } from "../../../../src/lib/git/worktree-marker.js";
 import { boundWorkUnitSubject } from "../../../helpers/store/bound-checkout.js";
+import { timeLimit } from "../../../helpers/time-limit.js";
 
 const directories: string[] = [];
 afterEach(async () => { await removeGitBackedDirs(directories.splice(0)); });
 
-const SETTLED_TIMEOUT_MS = 120_000;
+const SETTLED_TIMEOUT_MS = timeLimit("interim120s");
 
 async function readIndex(location: ProjectionLocation): Promise<ProjectionIndex> {
   const read = await readProjectionIndex(location, true, { groups: "all" });

@@ -13,6 +13,7 @@ import { expandStoredPath } from "../../../../src/lib/store/stored-path.js";
 import { createRefusingStore } from "../../../helpers/store/projection/refusing-store.js";
 import { checkProjectionRemoval } from "../../../../src/lib/store/projection/removal-check.js";
 import { overrideEngineStore } from "../../../helpers/store/projection/engine-fixture.js";
+import { timeLimit } from "../../../helpers/time-limit.js";
 
 afterEach(() => { beginProjectionCommand(); });
 
@@ -34,7 +35,7 @@ it("holds a withheld archive edit after index loss until deletion, reopening and
   await h.openAndSave(h.path, content);
   expect(success(await h.store.read({ reference: h.primary.reference })).content).toBe(content);
   expect(await h.check()).toEqual({ kind: "removable" });
-}, 30_000);
+}, timeLimit("interim30s"));
 
 it.each(["present", "absent"] as const)("holds an unfinished archived recording with the file %s until save finishes it", async presence => {
   const h = await archiveRetirementFixture();
@@ -61,7 +62,7 @@ it.each(["present", "absent"] as const)("holds an unfinished archived recording 
   expect((await h.disk()).index.entries[h.path]).not.toHaveProperty("persisted.recording");
   expect(success(await h.store.read({ reference: h.primary.reference }))).toMatchObject({ content, version: accepted.version });
   expect(await h.check()).toEqual({ kind: "removable" });
-}, 30_000);
+}, timeLimit("interim30s"));
 
 it.each(["not-found", "state-unresolvable"] as const)("classifies an indexed archive owner read returning %s", async code => {
   const h = await archiveRetirementFixture();
@@ -75,7 +76,7 @@ it.each(["not-found", "state-unresolvable"] as const)("classifies an indexed arc
   const detail = expect.stringContaining("Restore the archive owner");
   expect(result).toMatchObject(code === "not-found"
     ? { kind: "would-refuse", remedy: { text: detail } } : { kind: "unobservable", detail });
-}, 30_000);
+}, timeLimit("interim30s"));
 
 it.each(["absent", "empty"])("allows an opened archived file left %s without changing its stored version", async state => {
   const h = await archiveRetirementFixture();
@@ -85,7 +86,7 @@ it.each(["absent", "empty"])("allows an opened archived file left %s without cha
   else { await writeFile(join(h.checkout, h.path), ""); await utimes(join(h.checkout, h.path), new Date(0), new Date(0)); }
   expect(await h.check()).toEqual({ kind: "removable" });
   expect(success(await h.store.read({ reference: h.primary.reference }))).toMatchObject({ content: before.content, version: before.version });
-}, 30_000);
+}, timeLimit("interim30s"));
 
 it("names the owner of a forced foreign archive edit and clears after restoring its stored bytes", async () => {
   const h = await archiveRetirementFixture("bob");
@@ -99,7 +100,7 @@ it("names the owner of a forced foreign archive edit and clears after restoring 
   expect(checked.remedy.text).not.toContain("Run arc edit");
   await writeFile(join(h.checkout, h.path), original);
   expect(await h.check()).toEqual({ kind: "removable" });
-}, 30_000);
+}, timeLimit("interim30s"));
 
 it("names the owner for a new file in another person's archived work unit and clears once it is removed", async () => {
   const h = await archiveRetirementFixture("bob"), path = `${h.folder}/new-note.md`, file = join(h.checkout, path);
@@ -116,7 +117,7 @@ it("names the owner for a new file in another person's archived work unit and cl
     .toMatchObject({ status: "refused", refusal: { code: "not-found" } });
   await rm(file);
   expect(await h.check()).toEqual({ kind: "removable" });
-}, 30_000);
+}, timeLimit("interim30s"));
 
 it.each(["persist", "release"] as const)("retires through %s once a line-ending-only save's opening is closed", async slot => {
   const h = await archiveRetirementFixture(), content = "First line.\nSecond line.\n";
@@ -135,7 +136,7 @@ it.each(["persist", "release"] as const)("retires through %s once a line-ending-
   expect((await projectionCommand(h.input, ["sync"])).diagnostics).not.toContain(path);
   expect(await h.check(h.checkout)).toEqual({ kind: "removable" });
   expect(await h.retire(slot)).toEqual({ kind: slot === "release" ? "released" : "persisted" });
-}, 30_000);
+}, timeLimit("interim30s"));
 
 it("holds a never-opened text companion whose line endings were changed, at every step, until they are restored", async () => {
   const h = await archiveRetirementFixture(), content = "First line.\nSecond line.\n";
@@ -154,7 +155,7 @@ it("holds a never-opened text companion whose line endings were changed, at ever
   expect((await projectionCommand(h.input, ["save"])).result).toMatchObject({ status: "ok", result: { relocked: [{ path }] } });
   expect(await h.check(h.checkout)).toEqual({ kind: "removable" });
   expect(await h.retire("persist")).toEqual({ kind: "persisted" });
-}, 30_000);
+}, timeLimit("interim30s"));
 
 it("reads a text companion the store holds with CRLF as unchanged once its recorded stat no longer matches", async () => {
   const h = await archiveRetirementFixture(), content = "First line.\r\nSecond line.\r\n";
@@ -168,7 +169,7 @@ it("reads a text companion the store holds with CRLF as unchanged once its recor
   expect((await projectionCommand(h.input, ["sync"])).diagnostics).not.toContain(path);
   expect(await h.check(h.checkout)).toEqual({ kind: "removable" });
   expect(await h.retire("persist")).toEqual({ kind: "persisted" });
-}, 30_000);
+}, timeLimit("interim30s"));
 
 it("holds a settled file edited beside an opened one, whose quarter the index marks", async () => {
   const h = await archiveRetirementFixture(), path = `${h.folder}/sibling.txt`, file = join(h.checkout, path);
@@ -178,7 +179,7 @@ it("holds a settled file edited beside an opened one, whose quarter the index ma
   await chmod(file, 0o644);
   await writeFile(file, "Corrected.\n");
   expect(await h.retire("persist")).toMatchObject({ kind: "refused", remedy: { text: expect.stringContaining(`arc edit ${path}`) } });
-}, 30_000);
+}, timeLimit("interim30s"));
 
 it.each(["forced", "malformed", "new"])("holds an unopened %s archive file from either checkout until edit and save", async kind => {
   const h = await archiveRetirementFixture();
@@ -198,7 +199,7 @@ it.each(["forced", "malformed", "new"])("holds an unopened %s archive file from 
   expect(await readFile(join(h.checkout, path), "utf8")).toBe(bytes);
   await h.openAndSave(path, repaired);
   expect(await h.check()).toEqual({ kind: "removable" });
-}, 30_000);
+}, timeLimit("interim30s"));
 
 async function checkUneditedArchiveConflictRepair(shown: "notice" | "markers") {
   const h = await archiveRetirementFixture("andrew", shown === "notice" ? "separate" : "default");
@@ -239,6 +240,7 @@ async function checkUneditedArchiveConflictRepair(shown: "notice" | "markers") {
 }
 
 it("holds an unedited archive conflict shown by notice until its named repair",
-  () => checkUneditedArchiveConflictRepair("notice"), process.platform === "win32" ? 60_000 : 30_000);
+  () => checkUneditedArchiveConflictRepair("notice"),
+  process.platform === "win32" ? timeLimit("interim60s") : timeLimit("interim30s"));
 it("holds an unedited archive conflict shown by markers until its named repair",
-  () => checkUneditedArchiveConflictRepair("markers"), 30_000);
+  () => checkUneditedArchiveConflictRepair("markers"), timeLimit("interim30s"));

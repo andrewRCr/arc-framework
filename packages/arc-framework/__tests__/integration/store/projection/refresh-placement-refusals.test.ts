@@ -9,9 +9,10 @@ import { startProjection, endProjection } from "../../../../src/lib/store/projec
 import { parseStampedFile } from "../../../../src/lib/store/projection/stamp.js";
 import { projectionProcessState } from "../../../../src/lib/store/projection/process-state.js";
 import { StoreRefusalSchema } from "../../../../src/lib/store/refusal.js";
+import { timeLimit } from "../../../helpers/time-limit.js";
 
 const directories: string[] = [];
-const REFUSAL_TIMEOUT_MS = 60_000;
+const REFUSAL_TIMEOUT_MS = timeLimit("interim60s");
 afterEach(async () => { await removeGitBackedDirs(directories.splice(0)); });
 
 it("preserves a companion through an unreadable primary and catches up after read repair alone", async () => {

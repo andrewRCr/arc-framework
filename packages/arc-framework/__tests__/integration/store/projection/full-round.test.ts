@@ -30,9 +30,10 @@ import { withFanOut } from "../../../../src/lib/store/projection/with-fan-out.js
 import { readProjectionIndex } from "../../../../src/lib/store/projection/index-file.js";
 import { locateProjection } from "../../../../src/lib/store/projection/location.js";
 import { beginProjectionCommand, projectionProcessState } from "../../../../src/lib/store/projection/process-state.js";
+import { timeLimit } from "../../../helpers/time-limit.js";
 
 const directories: string[] = [];
-const ROUND_TIMEOUT_MS = 120_000;
+const ROUND_TIMEOUT_MS = timeLimit("interim120s");
 afterEach(async () => { binding.store = null; beginProjectionCommand(); await removeGitBackedDirs(directories.splice(0)); });
 
 async function indexAt(checkout: string) {

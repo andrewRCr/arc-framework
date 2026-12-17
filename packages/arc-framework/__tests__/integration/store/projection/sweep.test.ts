@@ -20,6 +20,7 @@ import { sweepAsideFolder, type SweepInput } from "../../../../src/lib/store/pro
 import type { TakeInPort } from "../../../../src/lib/store/projection/take-in-port.js";
 import { RecordReferenceSchema } from "../../../../src/lib/store/identity.js";
 import { createProjectionLinkBoundary } from "../../../../src/lib/store/projection/discovery-links.js";
+import { timeLimit } from "../../../helpers/time-limit.js";
 
 const directories: string[] = [];
 afterEach(async () => { await removeGitBackedDirs(directories.splice(0)); });
@@ -264,7 +265,7 @@ describe("the sweep", () => {
         }
       }
       expect(replacements).toBeGreaterThan(0);
-    }, 60_000);
+    }, timeLimit("interim60s"));
 
   it("marks a file pending where the person deleted it after a whole swap, its copy linked back or, a link, deleted", async () => {
     const whole = await leftBy(null);

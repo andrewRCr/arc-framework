@@ -12,6 +12,7 @@ import { parseStampedFile } from "../../../../src/lib/store/projection/stamp.js"
 import { readProjectionStatus } from "../../../../src/lib/store/projection/status.js";
 import { sameReference } from "../../../../src/lib/store/identity.js";
 import { projectionProcessState } from "../../../../src/lib/store/projection/process-state.js";
+import { timeLimit } from "../../../helpers/time-limit.js";
 
 const directories: string[] = [];
 afterEach(async () => { await removeGitBackedDirs(directories.splice(0)); });
@@ -36,7 +37,7 @@ it("advances past a conflict created and resolved entirely after the saved ancho
   expect(parseStampedFile(await h.file()).content).toBe((await h.stored()).content);
   expect((await h.disk()).state).toBe(version);
   expect(projectionProcessState().diagnostics).toEqual([]);
-}, 60_000);
+}, timeLimit("interim60s"));
 
 it("refreshes a settled subject when its stored conflict is removed", async () => {
   const h = await createMarkerFixture({ path: ".arc/user/andrew/scratch/document.md" });

@@ -25,6 +25,7 @@ import { createProjectionEnginePorts } from "../../../../src/lib/store/projectio
 import { OwnerIdentitySchema, recordReferences } from "../../../../src/lib/store/identity.js";
 import { readProjectionIndex } from "../../../../src/lib/store/projection/index-file.js";
 import { readWorktreeMarkerGeneration, replaceWorktreeMarkerGeneration, readWorktreeMarker } from "../../../../src/lib/git/worktree-marker.js";
+import { timeLimit } from "../../../helpers/time-limit.js";
 
 const directories: string[] = [];
 afterEach(async () => {
@@ -79,7 +80,7 @@ it.each([false, true])("creates editable metadata without an unbound-marker noti
     expect(outside).not.toContain("marker is unbound");
     expect(outside).not.toContain("arc materialize fresh --here");
   }
-}, 30_000);
+}, timeLimit("interim30s"));
 
 
 it("lays a new checkout once, under the owner UID its marker is stamped with", async () => {
@@ -93,7 +94,7 @@ it("lays a new checkout once, under the owner UID its marker is stamped with", a
   expect(disk.index.projectedUnder).toMatchObject({ claimUid: subject.uid });
   expect(disk.index.tripwires.materialization).toHaveLength(1);
   expect(binding.reprojected).toEqual([]);
-}, 30_000);
+}, timeLimit("interim30s"));
 
 it.each([false, true])("fans out a refused stamp's protected meta and reprojects after marker repair, here=%s", async here => {
   const h = await fixture(), checkout = here ? h.checkout : h.spawned;
@@ -126,4 +127,4 @@ it.each([false, true])("fans out a refused stamp's protected meta and reprojects
   expect(await readProjectionIndex(location, true, { groups: "all" })).toMatchObject({ kind: "index", index: { entries: {
     ".arc/active/current/meta-fresh.md": { protected: false },
   } } });
-}, 30_000);
+}, timeLimit("interim30s"));

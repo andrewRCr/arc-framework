@@ -12,6 +12,7 @@ import { recordReferences } from "../../../../src/lib/store/identity.js";
 import { beginProjectionCommand, projectionProcessState } from "../../../../src/lib/store/projection/process-state.js";
 import { inspectArchivedProjectionFile } from "../../../../src/lib/store/projection/archive-inspection.js";
 import { readProjectionIndex } from "../../../../src/lib/store/projection/index-file.js";
+import { timeLimit } from "../../../helpers/time-limit.js";
 
 afterEach(() => { beginProjectionCommand(); });
 
@@ -38,7 +39,7 @@ it.each(["andrew", "bob"])("names a forced edit with the remedy for owner %s wit
   } else expect(report.diagnostics).toContain("Have bob apply the edit");
   expect(await readFile(h.absolute, "utf8")).toBe(edited);
   expect(success(await h.f.store.read({ reference: h.primary.reference })).content).toBe(h.primary.content);
-}, 30_000);
+}, timeLimit("interim30s"));
 
 it("names an indexed forced edit omitted from the restoration inventory", async () => {
   const h = await fixture();
@@ -54,7 +55,7 @@ it("names an indexed forced edit omitted from the restoration inventory", async 
   expect(report.diagnostics).toContain(`arc edit ${h.path} then arc save`);
   expect(await readFile(h.absolute, "utf8")).toBe(content);
   expect(success(await h.f.store.read({ reference: h.primary.reference })).content).toBe(h.primary.content);
-}, 30_000);
+}, timeLimit("interim30s"));
 
 it("skips editor and folder side files and retains the walk's symbolic-link report", async () => {
   const h = await fixture(), link = `${h.folder}/linked.md`;
@@ -69,7 +70,7 @@ it("skips editor and folder side files and retains the walk's symbolic-link repo
   expect(report.diagnostics).toContain("symbolic link");
   expect(report.diagnostics).not.toContain(`arc edit ${link}`);
   expect(await readFile(h.absolute, "utf8")).toBe(before);
-}, 30_000);
+}, timeLimit("interim30s"));
 
 it("restores Markdown emptied past the settle window without reporting a forced edit", async () => {
   const h = await fixture();
@@ -81,7 +82,7 @@ it("restores Markdown emptied past the settle window without reporting a forced 
   expect(report.diagnostics).not.toContain("edited without opening");
   expect(await readFile(h.absolute, "utf8")).toContain(h.primary.content);
   expect(success(await h.f.store.read({ reference: h.primary.reference })).content).toBe(h.primary.content);
-}, 30_000);
+}, timeLimit("interim30s"));
 
 it.each(["refused", "rejected", "missing"])("keeps %s ownership evidence unobservable before any archive remedy", async mode => {
   const h = await fixture();
@@ -107,7 +108,7 @@ it.each(["refused", "rejected", "missing"])("keeps %s ownership evidence unobser
   expect(await inspectArchivedProjectionFile(root, disk.index, h.path)).toMatchObject({ kind: "refused", mark: {
     remedy: { text: expect.stringContaining(`arc edit ${h.path}`) },
   } });
-}, 30_000);
+}, timeLimit("interim30s"));
 
 it.each(["companion", "misplaced"])("names an unindexed archived %s without adopting it", async kind => {
   const h = await fixture();
@@ -123,7 +124,7 @@ it.each(["companion", "misplaced"])("names an unindexed archived %s without adop
       .toMatchObject({ status: "refused", refusal: { code: "not-found" } });
   } else expect(report.diagnostics).toContain("Move the file into");
   expect(await readFile(join(h.f.root, path), "utf8")).toBe(text);
-}, 30_000);
+}, timeLimit("interim30s"));
 
 it("names the owner for a new file in another person's archived work unit without adopting it", async () => {
   const h = await fixture("bob"), path = `${h.folder}/correction.md`, text = "A note in another person's archived unit.\n";
@@ -136,7 +137,7 @@ it("names the owner for a new file in another person's archived work unit withou
   expect(await h.f.store.read({ reference: recordReferences["work-item/companion"](h.primary.reference.owner, "correction.md") }))
     .toMatchObject({ status: "refused", refusal: { code: "not-found" } });
   expect(await readFile(join(h.f.root, path), "utf8")).toBe(text);
-}, 30_000);
+}, timeLimit("interim30s"));
 
 it.each(["owner", "record", "inventory"])("retains the first unavailable %s observation for a new archive file", async failed => {
   const h = await fixture(), path = `${h.folder}/unadopted.md`;
@@ -165,4 +166,4 @@ it.each(["owner", "record", "inventory"])("retains the first unavailable %s obse
   } });
   expect(await h.f.store.read({ reference: recordReferences["work-item/companion"](h.primary.reference.owner, "unadopted.md") }))
     .toMatchObject({ status: "refused", refusal: { code: "not-found" } });
-}, 30_000);
+}, timeLimit("interim30s"));

@@ -48,6 +48,7 @@ import { evidenceHeldProjectionMark, projectionEntryForRecord, withheldProjectio
 import { readStat } from "../../../../src/lib/store/projection/change-detection.js";
 import { StoreRefusalSchema } from "../../../../src/lib/store/refusal.js";
 import { ArchiveQuarterSchema, SlugSchema } from "../../../../src/lib/kernel/index.js";
+import { timeLimit } from "../../../helpers/time-limit.js";
 
 const directories: string[] = [];
 afterEach(async () => { await removeGitBackedDirs(directories.splice(0)); });
@@ -106,7 +107,7 @@ it("keeps an incomplete rebuild retryable while installing unrelated records", a
   expect((await settledIndex(target)).state).toBe(version);
   expect(parseStampedFile(await readFile(notes, "utf8")).content).toBe(revised);
   expect(success(await target.h.store.version())).toBe(version);
-}, 60_000);
+}, timeLimit("interim60s"));
 
 it("materializes a fresh linked worktree's stamped own files and scratch folder without changed marks", async () => {
   const target = await fixture();
@@ -257,7 +258,7 @@ it("leaves paths under a folder a regular file occupies unlaid and pending, then
   expect(await startProjection({ checkout: target.checkout, store: target.h.store })).toMatchObject({ kind: "ready" });
   expect(parseStampedFile(await readFile(join(target.checkout, HELD.notes), "utf8")).content).toBe(target.h.record.content);
   expect((await settledIndex(target)).state).toBe(success(await target.h.store.version()));
-}, 60_000);
+}, timeLimit("interim60s"));
 
 it("holds a first start's state while a link sits at a laid path, records no stray link, and reports each link once", async () => {
   const target = await fixture();
@@ -284,7 +285,7 @@ it("holds a first start's state while a link sits at a laid path, records no str
   await endProjection(command);
   expect(parseStampedFile(await readFile(join(target.checkout, HELD.notes), "utf8")).content).toBe(target.h.record.content);
   expect((await settledIndex(target)).state).toBe(success(await target.h.store.version()));
-}, 60_000);
+}, timeLimit("interim60s"));
 
 it("rebuilds an unedited file but withholds hand edits and unknown files until their deletion", async () => {
   const target = await fixture();
@@ -480,7 +481,7 @@ it("holds files a no-index rebuild cannot place and settles them after a read-on
   expect(settled.entries[HELD.unknown]).toMatchObject({ kind: "ownerless", withheld: true, refused: withheldProjectionMark(HELD.unknown) });
   expect(parseStampedFile(await readFile(join(target.checkout, HELD.notes), "utf8")).content).toBe(target.h.record.content);
   expect(success(await target.h.store.version())).toBe(version);
-}, 60_000);
+}, timeLimit("interim60s"));
 
 it("keeps the held mark through a sync restoration over the held index and settles the file at the next start", async () => {
   const target = await fixture();
@@ -494,7 +495,7 @@ it("keeps the held mark through a sync restoration over the held index and settl
   expect(await startProjection({ checkout: target.checkout, store: target.h.store })).toMatchObject({ kind: "ready" });
   expect((await settledIndex(target)).entries[HELD.notes]).toMatchObject({ kind: "record", withheld: false });
   expect(parseStampedFile(await readFile(join(target.checkout, HELD.notes), "utf8")).content).toBe(target.h.record.content);
-}, 60_000);
+}, timeLimit("interim60s"));
 
 it("reports a link once though the command's start and its sync restoration both walk it", async () => {
   const target = await fixture();
@@ -512,7 +513,7 @@ it("reports a link once though the command's start and its sync restoration both
   expect(projectionProcessState().diagnostics.filter(each => each.path === stray)).toEqual([expect.objectContaining({
     mark: expect.objectContaining({ reason: "not-a-file" }) })]);
   await endProjection(command);
-}, 60_000);
+}, timeLimit("interim60s"));
 
 it("gives held files at unplaced paths the ordinary mark once evidence is whole, though a link blocks a laid path", async () => {
   const target = await fixture();
@@ -532,7 +533,7 @@ it("gives held files at unplaced paths the ordinary mark once evidence is whole,
   expect(settled.entries[HELD.unknown]).toMatchObject({ kind: "ownerless", withheld: true, refused: withheldProjectionMark(HELD.unknown) });
   expect(settled.state).toBeNull();
   expect(await readdir(outside)).toEqual([]);
-}, 60_000);
+}, timeLimit("interim60s"));
 
 it("gives a held file the ordinary mark when the next start's rebuild finds evidence whole", async () => {
   const target = await fixture();
@@ -545,7 +546,7 @@ it("gives a held file the ordinary mark when the next start's rebuild finds evid
   expect(settled.entries[HELD.unknown]).toMatchObject({ kind: "ownerless", withheld: true, refused: withheldProjectionMark(HELD.unknown) });
   expect(settled.state).toBe(success(await target.h.store.version()));
   expect(parseStampedFile(await readFile(join(target.checkout, HELD.arriving), "utf8")).content).toBe(personal.content);
-}, 60_000);
+}, timeLimit("interim60s"));
 
 it("leaves an ordinarily withheld file untouched when a later rebuild lays a record at its path", async () => {
   const target = await fixture();
@@ -564,7 +565,7 @@ it("leaves an ordinarily withheld file untouched when a later rebuild lays a rec
   expect(await readFile(join(target.checkout, HELD.arriving), "utf8")).toBe("Arriving personal note.\n");
   expect((await settledIndex(target)).entries[HELD.arriving]).toMatchObject({ kind: "ownerless", withheld: true,
     refused: withheldProjectionMark(HELD.arriving) });
-}, 60_000);
+}, timeLimit("interim60s"));
 
 it("keeps an ownerless withheld file unsent at subsequent command starts and releases it after deletion", async () => {
   const target = await fixture();
@@ -608,7 +609,7 @@ it("lays a record arriving at an ordinarily withheld file's path once that file 
   if (laid.kind !== "index") throw new Error("Index disappeared");
   expect(laid.index.entries[path]).toMatchObject({ kind: "record", withheld: false });
   expect(laid.index.state).toBe(version);
-}, 60_000);
+}, timeLimit("interim60s"));
 
 it("marks a deleted bound withheld file pending when write-back observes its absence", async () => {
   const target = await fixture();

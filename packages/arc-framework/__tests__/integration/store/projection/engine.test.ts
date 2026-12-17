@@ -21,6 +21,7 @@ import { acquireAdvisoryLock, releaseAdvisoryLockConfirmed, type AdvisoryLockHan
 import { ADVISORY_LEASE_DURATION_MS } from "../../../../src/lib/renewable-lease.js";
 import { removeGitBackedDirs } from "../../../helpers/temp-repo.js";
 import { inRepoStore } from "../../../helpers/store/in-repo-ports.js";
+import { timeLimit } from "../../../helpers/time-limit.js";
 
 // A state folder or lockfile create refused with `code`, as over Git metadata the command cannot write.
 const refusal = vi.hoisted(() => ({ create: null as { stateDir: string; seam: "folder" | "lock"; code: string } | null }));
@@ -324,7 +325,7 @@ async function alongside(pending: Promise<void>): Promise<void> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
     await Promise.race([pending, new Promise<never>((_resolve, reject) => {
-      timer = setTimeout(() => { reject(new Error("The state read was not issued alongside configuration")); }, 1000);
+      timer = setTimeout(() => { reject(new Error("The state read was not issued alongside configuration")); }, timeLimit("interim1s"));
     })]);
   } finally { clearTimeout(timer); }
 }

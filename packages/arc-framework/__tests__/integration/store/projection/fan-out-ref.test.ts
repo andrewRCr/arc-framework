@@ -22,6 +22,7 @@ import { withProjectionLock } from "../../../../src/lib/store/projection/lock.js
 import { createStore } from "../../../../src/lib/store/create.js";
 import { createDefaultStorePorts } from "../../../../src/lib/store/default-ports.js";
 import { SlugSchema } from "../../../../src/lib/kernel/index.js";
+import { timeLimit } from "../../../helpers/time-limit.js";
 
 afterEach(() => { beginProjectionCommand(); });
 
@@ -65,7 +66,7 @@ it("visits each native checkout once when the writer uses a filesystem alias", a
   expect(f.visits).toEqual(await Promise.all([f.h.cloneA, f.checkout].map(root => canonicalLocalPath(root))));
   expect(await readProjectionIndex(f.own.location, true, { groups: "all" }))
     .toMatchObject({ kind: "index", index: { entries: { [f.path]: { changed: true } } } });
-}, 30_000);
+}, timeLimit("interim30s"));
 
 it("refreshes both native worktree files after a createRefStore write", async () => {
   const { h, store, reference, ownFile, siblingFile } = await fixture();
@@ -74,7 +75,7 @@ it("refreshes both native worktree files after a createRefStore write", async ()
     content: "A native ref write.\n", provenance: { verb: "save", lifecycleAction: "save" } }));
   expect(await ownFile()).toContain("A native ref write.");
   expect(await siblingFile()).toContain("A native ref write.");
-}, 30_000);
+}, timeLimit("interim30s"));
 
 it("refreshes the sibling after a write through the default store a command opens", async () => {
   const { h, reference, siblingFile } = await fixture();
@@ -84,7 +85,7 @@ it("refreshes the sibling after a write through the default store a command open
   success(await store.write({ action: "put", reference: current.reference, expected: current.version,
     content: "Written through the default store.\n", provenance: { verb: "save", lifecycleAction: "save" } }));
   expect(await siblingFile()).toContain("Written through the default store.");
-}, 30_000);
+}, timeLimit("interim30s"));
 
 it("refreshes remote pull merges in both native worktrees without setting verb changed marks", async () => {
   const { h, store, reference, own, sibling, path, ownFile, siblingFile } = await fixture();
@@ -99,7 +100,7 @@ it("refreshes remote pull merges in both native worktrees without setting verb c
   expect(await siblingFile()).toContain("A remote save.");
   for (const projection of [own, sibling]) expect(await readProjectionIndex(projection.location, true, { groups: "all" }))
     .toMatchObject({ kind: "index", index: { entries: { [path]: { changed: false } } } });
-}, 30_000);
+}, timeLimit("interim30s"));
 
 it("leaves a sibling another process advances after the round reads its version at that newer state", async () => {
   let advance: (() => Promise<void>) | undefined;
@@ -128,4 +129,4 @@ it("leaves a sibling another process advances after the round reads its version 
     content: "The round's write.\n", provenance: { verb: "save", lifecycleAction: "save" } }));
   expect(newer).toBeDefined();
   expect(await readProjectionIndex(f.sibling.location, true)).toMatchObject({ kind: "index", index: { state: newer } });
-}, 30_000);
+}, timeLimit("interim30s"));

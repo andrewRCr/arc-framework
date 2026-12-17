@@ -18,9 +18,10 @@ import { parseStampedFile } from "../../../../src/lib/store/projection/stamp.js"
 import { projectionProcessState } from "../../../../src/lib/store/projection/process-state.js";
 import type { Store } from "../../../../src/lib/store/contract.js";
 import { createExecaGitExec } from "../../../../src/lib/git/process-executor.js";
+import { timeLimit } from "../../../helpers/time-limit.js";
 
 const directories: string[] = [];
-const AVAILABILITY_TIMEOUT_MS = 120_000;
+const AVAILABILITY_TIMEOUT_MS = timeLimit("interim120s");
 const copy = ".arc/active/current/cohort-group.md";
 const peerPath = ".arc/active/in-flight/design-units/beta/meta-beta.md";
 const personalPath = ".arc/user/andrew/scratch/independent.md";

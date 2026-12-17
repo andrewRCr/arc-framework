@@ -11,6 +11,7 @@ import { releaseProjectionRemoval } from "../../../../src/lib/store/projection/r
 import { persistProjectionRemoval } from "../../../../src/lib/store/projection/removal-persist.js";
 import { createProjectionEnginePorts } from "../../../../src/lib/store/projection/engine-ports.js";
 import { checkProjectionRemoval } from "../../../../src/lib/store/projection/removal-check.js";
+import { timeLimit } from "../../../helpers/time-limit.js";
 
 afterEach(() => { beginProjectionCommand(); });
 
@@ -37,7 +38,7 @@ it.each(["persist", "release"] as const)("refuses a late correction to a closed 
   expect((await projectionCommand(h.input, ["save"])).result).toMatchObject({ status: "ok" });
   expect(success(await h.store.read({ reference: h.primary.reference })).content).toBe(content);
   expect(await h.retire(operation)).toEqual({ kind: operation === "persist" ? "persisted" : "released" });
-}, 30_000);
+}, timeLimit("interim30s"));
 
 it.each(["persist", "release"] as const)("%s retains a lost-index edit until deletion and explicit reapplication", async operation => {
   const h = await archiveRetirementFixture(), file = join(h.checkout, h.path);
@@ -59,7 +60,7 @@ it.each(["persist", "release"] as const)("%s retains a lost-index edit until del
   await h.openAndSave(h.path, content);
   expect(await h.retire(operation)).toEqual({ kind: operation === "persist" ? "persisted" : "released" });
   expect(success(await h.store.read({ reference: h.primary.reference })).content).toBe(content);
-}, 30_000);
+}, timeLimit("interim30s"));
 
 it.each(["remove", "release"] as const)("passes the %s check once a withheld archived file is deleted", async disposition => {
   const h = await archiveRetirementFixture(), file = join(h.checkout, h.path);
@@ -74,7 +75,7 @@ it.each(["remove", "release"] as const)("passes the %s check once a withheld arc
   expect(await checkProjectionRemoval(h.checkout, h.context, disposition)).toEqual({ kind: "passes" });
   expect(await h.retire(disposition === "remove" ? "persist" : "release")).toEqual({ kind: disposition === "remove" ? "persisted" : "released" });
   expect(success(await h.store.read({ reference: h.primary.reference })).content).toBe(h.primary.content);
-}, 30_000);
+}, timeLimit("interim30s"));
 
 it("excludes every unopened archive input while reporting the first refusal", async () => {
   const h = await archiveRetirementFixture(), path = `${h.folder}/z-second-correction.md`;
@@ -90,7 +91,7 @@ it("excludes every unopened archive input while reporting the first refusal", as
     .toMatchObject({ status: "refused", refusal: { code: "not-found" } });
   expect(await readFile(join(h.checkout, h.path), "utf8")).toContain("A forced first correction.");
   expect(await readFile(join(h.checkout, path), "utf8")).toBe("A new second correction.\n");
-}, 30_000);
+}, timeLimit("interim30s"));
 
 const noEdit = (["persist", "release"] as const).flatMap(operation => (["absent", "empty"] as const).map(state => ({ operation, state })));
 it.each(noEdit)("$operation preserves the stored version when an opened archive is left $state", async ({ operation, state }) => {
@@ -111,7 +112,7 @@ it.each(noEdit)("$operation preserves the stored version when an opened archive 
     expect(await h.retire(operation)).toEqual({ kind: "released" });
   } else expect(result).toEqual({ kind: operation === "persist" ? "persisted" : "released" });
   expect(success(await h.store.read({ reference: h.primary.reference }))).toMatchObject({ content: before.content, version: before.version });
-}, 30_000);
+}, timeLimit("interim30s"));
 
 it("drops a deleted opened new archive entry before linked release completes", async () => {
   const h = await archiveRetirementFixture(), path = `${h.folder}/deleted-opening.md`;
@@ -128,7 +129,7 @@ it("drops a deleted opened new archive entry before linked release completes", a
   expect(observedDrop).toBe(true);
   expect(await h.store.read({ reference: recordReferences["work-item/companion"](h.primary.reference.owner, "deleted-opening.md") }))
     .toMatchObject({ status: "refused", refusal: { code: "not-found" } });
-}, 30_000);
+}, timeLimit("interim30s"));
 
 const opened = (["persist", "release"] as const).flatMap(operation => (["existing", "new"] as const).map(kind => ({ operation, kind })));
 it.each(opened)("$operation lands an opened $kind archive file without a preceding save", async ({ operation, kind }) => {
@@ -142,7 +143,7 @@ it.each(opened)("$operation lands an opened $kind archive file without a precedi
   expect(await h.retire(operation)).toEqual({ kind: operation === "persist" ? "persisted" : "released" });
   expect(success(await h.store.read({ reference })).content).toBe(content);
   if (operation === "release") await expect(readFile(join(h.checkout, path))).rejects.toMatchObject({ code: "ENOENT" });
-}, 30_000);
+}, timeLimit("interim30s"));
 
 it("holds the primary's release over a forced archive edit until edit and save there", async () => {
   const h = await archiveRetirementFixture(), checkout = h.f.root;
@@ -158,7 +159,7 @@ it("holds the primary's release over a forced archive edit until edit and save t
   expect(await h.retire("release", checkout)).toEqual({ kind: "released" });
   expect(success(await h.f.store.read({ reference: h.primary.reference })).content).toBe(content);
   expect(await readFile(join(checkout, h.path), "utf8")).toContain("A primary archive correction.");
-}, 30_000);
+}, timeLimit("interim30s"));
 
 const blocked = (["persist", "release"] as const).flatMap(operation => (["forced", "new"] as const)
   .flatMap(kind => (["primary", "target"] as const).map(caller => ({ operation, kind, caller }))));
@@ -182,4 +183,4 @@ it.each(blocked)("$operation keeps an unopened $kind file unchanged when called 
   expect(success(await h.store.read({ reference })).content).toBe(content);
   expect(await h.retire(operation)).toEqual({ kind: operation === "persist" ? "persisted" : "released" });
   if (operation === "release") await expect(readFile(join(h.checkout, path))).rejects.toMatchObject({ code: "ENOENT" });
-}, 30_000);
+}, timeLimit("interim30s"));

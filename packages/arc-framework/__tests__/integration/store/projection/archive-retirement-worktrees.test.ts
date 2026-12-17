@@ -9,6 +9,7 @@ import { beginProjectionCommand } from "../../../../src/lib/store/projection/pro
 import { recordReferences } from "../../../../src/lib/store/identity.js";
 import { createProjectionRemovalSlots } from "../../../../src/lib/store/projection/removal-slots.js";
 import { removeWorktreeCheckout } from "../../../../src/lib/git/worktree-removal.js";
+import { timeLimit } from "../../../helpers/time-limit.js";
 
 afterEach(() => { beginProjectionCommand(); });
 
@@ -44,7 +45,7 @@ it.each(["forced", "new"] as const)("reports an unopened %s archive file and ref
   expect(await h.remove()).toEqual({ kind: "removed" });
   await expect(stat(h.checkout)).rejects.toMatchObject({ code: "ENOENT" });
   expect(success(await h.f.store.read({ reference })).content).toBe(content);
-}, 30_000);
+}, timeLimit("interim30s"));
 
 it("persists an opened archived edit while physically removing its linked checkout", async () => {
   const h = await fixture();
@@ -58,4 +59,4 @@ it("persists an opened archived edit while physically removing its linked checko
   const stored = success(await h.f.store.read({ reference: h.primary.reference }));
   expect(stored.content).toBe(content);
   expect(stored.version).not.toBe(before.version);
-}, 30_000);
+}, timeLimit("interim30s"));

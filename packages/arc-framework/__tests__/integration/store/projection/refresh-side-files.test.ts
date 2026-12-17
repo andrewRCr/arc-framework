@@ -13,13 +13,14 @@ import { StoreRefusalSchema } from "../../../../src/lib/store/refusal.js";
 import type { Store } from "../../../../src/lib/store/contract.js";
 import { startProjection, endProjection } from "../../../../src/lib/store/projection/engine.js";
 import { projectionProcessState } from "../../../../src/lib/store/projection/process-state.js";
+import { timeLimit } from "../../../helpers/time-limit.js";
 
 const directories: string[] = [];
 afterEach(async () => { await removeGitBackedDirs(directories.splice(0)); });
 
 const SIDE_FILE = ".arc/user/andrew/scratch/.DS_Store";
 const LOCAL_BYTES = "Finder's own bytes.\n";
-const SIDE_FILE_TIMEOUT_MS = 120_000;
+const SIDE_FILE_TIMEOUT_MS = timeLimit("interim120s");
 
 const expired = StoreRefusalSchema.parse({ code: "state-unresolvable", class: "recoverable", historyRefs: [],
   condition: "The saved projection anchor expired.", remedy: { text: "Rebuild from current state." } });

@@ -28,6 +28,7 @@ import { persistProjectionRemoval } from "../../../../src/lib/store/projection/r
 import { SlugSchema } from "../../../../src/lib/kernel/index.js";
 import { makeMetaFixture } from "../../../helpers/meta-fixture.js";
 import { writeWorktreeMarker } from "../../../../src/lib/git/worktree-marker.js";
+import { timeLimit } from "../../../helpers/time-limit.js";
 
 const directories: string[] = [];
 afterEach(async () => { await removeGitBackedDirs(directories.splice(0)); });
@@ -95,7 +96,7 @@ it("persists an installed ownership arrival under its own lease before dropping 
   expect(parseStampedFile(await readFile(join(h.f.root, h.path), "utf8")).content).toBe(h.arrived);
   expect(projectionProcessState().roots.has(h.f.root)).toBe(false);
   await endProjection(command);
-}, 30_000);
+}, timeLimit("interim30s"));
 
 it("holds ambiguous handoff bytes during persistence and proceeds after their explicit deletion", async () => {
   const h = await reusedPathFixture(), command = { checkout: h.f.root, store: h.f.store };
@@ -113,7 +114,7 @@ it("holds ambiguous handoff bytes during persistence and proceeds after their ex
   expect(await persistProjectionRemoval(h.f.root, { store: h.f.store, identity: SlugSchema.parse("andrew") })).toEqual({ kind: "persisted" });
   expect(success(await h.f.store.version())).toBe(version);
   await endProjection(command);
-}, 30_000);
+}, timeLimit("interim30s"));
 
 it.each(SAVE_MODES)("holds a late %s save across command end and resumes after deletion", async mode => {
   const h = await reusedPathFixture();
@@ -410,7 +411,7 @@ it.each(["changed", "opened"] as const)("carries a moved record's %s mark onto a
   const arrived = index.index.entries[path];
   expect(arrived).toMatchObject({ kind: "record", [mark]: true, reference: { owner: { uid } } });
   expect(arrived?.kind === "record" ? arrived.handoff : null).toBeUndefined();
-}, 30_000);
+}, timeLimit("interim30s"));
 
 it.each(["changed", "opened"] as const)("keeps a leaving record's %s mark separate from an unmarked arrival", async mark => {
   const h = await reusedPathFixture(false), command = { checkout: h.f.root, store: h.f.store };
@@ -434,7 +435,7 @@ it.each(["changed", "opened"] as const)("keeps a leaving record's %s mark separa
   expect(arrived?.opened).toBeUndefined();
   expect(arrived?.kind === "record" ? arrived.handoff : null).toBeUndefined();
   expect(index.index.entries[".arc/backlog/planned/root/cohort-root.md"]).toMatchObject({ kind: "record", [mark]: true });
-}, 30_000);
+}, timeLimit("interim30s"));
 
 /** Run commands until the arrival at a reused path is installed and confirmed, then check it and the anchor. */
 async function expectInstalled(h: Awaited<ReturnType<typeof reusedPathFixture>>) {
@@ -463,4 +464,4 @@ it("holds an arrival at a reused path while a regular file occupies its folder, 
     entries: { [h.path]: { reference: h.first.reference, pending: true } } } });
   await rm(folder);
   await expectInstalled(h);
-}, 30_000);
+}, timeLimit("interim30s"));

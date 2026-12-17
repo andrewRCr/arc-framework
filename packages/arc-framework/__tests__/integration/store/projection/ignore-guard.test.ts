@@ -11,6 +11,7 @@ import type { GitExecInput } from "../../../../src/lib/git/exec.js";
 import type { GitDirectoryFileAccess } from "../../../../src/lib/git/directories.js";
 import { SlugSchema } from "../../../../src/lib/kernel/index.js";
 import { guardProjectionIgnores } from "../../../../src/lib/store/projection/ignore-guard.js";
+import { timeLimit } from "../../../helpers/time-limit.js";
 
 const git = createExecaGitExec();
 const execInput = createExecaGitExecInput();
@@ -195,7 +196,7 @@ it("refuses a global-only pattern in a regular nested .gitignore and permits its
   await writeLines(cwd, ".arc/user/.gitignore", ["*/"]);
   expect(await guardProjectionIgnores({ root: cwd, identity, exec: execInput, fs })).toMatchObject({ kind: "passed" });
   expect(await packed()).not.toContain(personal);
-}, 30_000);
+}, timeLimit("interim30s"));
 
 
 it("fails closed when the worktree-context query fails and permits retry", async () => {

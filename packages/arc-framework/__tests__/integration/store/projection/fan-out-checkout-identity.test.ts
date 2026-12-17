@@ -16,6 +16,7 @@ import { restoreSyncProjection } from "../../../../src/lib/store/projection/sync
 import { projectionSelectionResult } from "../../../../src/lib/store/projection/selection.js";
 import { withFanOut } from "../../../../src/lib/store/projection/with-fan-out.js";
 import { createProjectionFanOutDependencies } from "../../../../src/lib/store/projection/fan-out-binding.js";
+import { timeLimit } from "../../../helpers/time-limit.js";
 
 const directories: string[] = [];
 beforeEach(() => { beginProjectionCommand(); });
@@ -68,7 +69,7 @@ it("reuses a sibling's ignore proof when the sibling's own command spelled the c
   expect((await disk()).ignoreGuard).toEqual(proved);
   expect(projectionProcessState().diagnostics).toEqual([]);
   await endProjection(input);
-}, 60_000);
+}, timeLimit("interim60s"));
 
 it("fans out a write from a store whose root names the command's checkout another way", async () => {
   const { h, sibling, input, file } = await createFanOutFixture(directories);
@@ -80,7 +81,7 @@ it("fans out a write from a store whose root names the command's checkout anothe
   await endProjection(input);
   expect([...projectionProcessState().roots.keys()].sort()).toEqual([h.checkout, sibling.checkout].sort());
   expect(projectionProcessState().diagnostics).toEqual([]);
-}, 60_000);
+}, timeLimit("interim60s"));
 
 it.each(["persist", "release"] as const)("skips a sibling in later fan-out once its %s slot retired it under another spelling", async slot => {
   const { h, sibling, store, input, file } = await createFanOutFixture(directories);
@@ -94,7 +95,7 @@ it.each(["persist", "release"] as const)("skips a sibling in later fan-out once 
     expected: current.version, provenance: { verb: "save", lifecycleAction: "save" } })).status).toBe("ok");
   expect(await file().catch(() => "")).not.toContain("Written after the sibling retired.");
   await endProjection(input);
-}, 60_000);
+}, timeLimit("interim60s"));
 
 it("carries a spawned checkout's root across spellings and reads its command's configuration once", async () => {
   const git = gitRecorder();
@@ -112,7 +113,7 @@ it("carries a spawned checkout's root across spellings and reads its command's c
   expect(git.calls.filter(call => call.args.includes("config") && (call.cwd === h.checkout || call.cwd === command.checkout))).toEqual([]);
   expect(projectionProcessState().diagnostics).toEqual([]);
   await endProjection(command);
-}, 60_000);
+}, timeLimit("interim60s"));
 
 it("restores through the command's root when sync names the checkout another way", async () => {
   const { h, input } = await createFanOutFixture(directories);
@@ -123,7 +124,7 @@ it("restores through the command's root when sync names the checkout another way
   expect(await readFile(projected, "utf8")).toBe(laid);
   expect(projectionProcessState().diagnostics).toEqual([]);
   await endProjection(input);
-}, 60_000);
+}, timeLimit("interim60s"));
 
 it("answers the command's own selection for a caller that names the checkout another way", async () => {
   const { h, input } = await createFanOutFixture(directories, { kind: "work-item/notes", path: ".arc/active/current/notes-work-item-one.md" });
@@ -137,7 +138,7 @@ it("answers the command's own selection for a caller that names the checkout ano
     throw new Error("The command's own selection ran a subprocess.");
   } })).toEqual({ status: "ok", paths: own.result.paths });
   await endProjection(input);
-}, 60_000);
+}, timeLimit("interim60s"));
 
 it("releases a moved checkout's root when the move names its old path through a link", async () => {
   const { h, sibling, input } = await createFanOutFixture(directories);
@@ -151,4 +152,4 @@ it("releases a moved checkout's root when the move names its old path through a 
   expect(projectionProcessState().diagnostics).toEqual([expect.objectContaining({ path: from,
     mark: expect.objectContaining({ reason: expect.stringContaining("moved") }) })]);
   await endProjection(own);
-}, 60_000);
+}, timeLimit("interim60s"));

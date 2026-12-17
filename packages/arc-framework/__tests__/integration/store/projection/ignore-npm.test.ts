@@ -8,6 +8,7 @@ import { createExecaGitExecInput } from "../../../../src/lib/git/process-executo
 import { SlugSchema } from "../../../../src/lib/kernel/index.js";
 import { guardProjectionIgnores } from "../../../../src/lib/store/projection/ignore-guard.js";
 import { writeArcIgnoreBlocks } from "../../../../src/lib/template/index.js";
+import { timeLimit } from "../../../helpers/time-limit.js";
 
 const directories: string[] = [];
 afterEach(async () => { await removeGitBackedDirs(directories.splice(0)); });
@@ -53,7 +54,7 @@ it.each([
   const files = (JSON.parse(result.stdout) as { files: { path: string }[] }[]).flatMap((pack) => pack.files.map((file) => file.path));
   expect(files).toContain("public.txt");
   expect(files.some((path) => path.startsWith(".arc/user/"))).toBe(false);
-}, 30_000);
+}, timeLimit("interim30s"));
 
 it.each(["", "# only a comment\n", "*\n!private.txt\n", "**\n", "* \n"])("refuses conflicting policy %j without changing ignore files and allows repair", async (contents) => {
   const h = await fixture();

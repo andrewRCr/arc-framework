@@ -7,6 +7,7 @@ import { SWAP_PATH } from "../../../helpers/store/projection/swap-fixture.js";
 import { removeGitBackedDirs } from "../../../helpers/temp-repo.js";
 import { COHORT_REGISTRATION } from "../../../../src/lib/store/kinds/cohort/registration.js";
 import { RecordReferenceSchema } from "../../../../src/lib/store/identity.js";
+import { timeLimit } from "../../../helpers/time-limit.js";
 
 const directories: string[] = [];
 afterEach(async () => { await removeGitBackedDirs(directories.splice(0)); });
@@ -30,5 +31,5 @@ for (const mode of SAVE_MODES) {
     } finally {
       await saver.close();
     }
-  }, 90_000);
+  }, timeLimit("interim90s"));
 }

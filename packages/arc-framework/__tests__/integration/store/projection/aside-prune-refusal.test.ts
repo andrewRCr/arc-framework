@@ -7,6 +7,7 @@ import { removeGitBackedDirs } from "../../../helpers/temp-repo.js";
 import { success, update } from "../../../helpers/store/suite-tools.js";
 import { startProjection, endProjection } from "../../../../src/lib/store/projection/engine.js";
 import { parseStampedFile } from "../../../../src/lib/store/projection/stamp.js";
+import { timeLimit } from "../../../helpers/time-limit.js";
 
 const busy = vi.hoisted(() => ({ refusals: 0 }));
 vi.mock("node:fs", async original => {
@@ -45,4 +46,4 @@ it("refreshes, sweeps, and deletes spent copies while every aside folder refuses
   expect(busy.refusals).toBeGreaterThan(0);
   expect(await asideFiles(join(h.checkout, ".arc/system/.local/projection/aside"))).toEqual([]);
   expect((await h.disk()).entries[h.path]).toMatchObject({ pending: false, copies: [] });
-}, 60_000);
+}, timeLimit("interim60s"));

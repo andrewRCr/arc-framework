@@ -25,6 +25,7 @@ import { renderStampedFile } from "../../../../src/lib/store/projection/stamp.js
 import { withFanOut } from "../../../../src/lib/store/projection/with-fan-out.js";
 import { createProjectionFanOutDependencies } from "../../../../src/lib/store/projection/fan-out-binding.js";
 import { checkProjectionRemoval } from "../../../../src/lib/store/projection/removal-check.js";
+import { timeLimit } from "../../../helpers/time-limit.js";
 
 type Checkout = ProjectionCommandInput & { identity: Slug };
 
@@ -172,4 +173,4 @@ it("corrects owned and shared archive records across native worktrees, then repa
   expect((await index(correction)).index.entries[meta]).not.toHaveProperty("opened");
   expect(await checkProjectionRemoval(correction.checkout, { store: correction.store, identity: correction.identity })).toEqual({ kind: "passes" });
   expect(success(await f.store.read({ reference: h.primary.reference })).content).toBe(content);
-}, 240_000);
+}, timeLimit("interim240s"));

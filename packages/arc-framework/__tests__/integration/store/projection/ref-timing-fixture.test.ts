@@ -11,8 +11,9 @@ import { startProjection, endProjection } from "../../../../src/lib/store/projec
 import { createProjectionEnginePorts } from "../../../../src/lib/store/projection/engine-ports.js";
 import { locateProjection } from "../../../../src/lib/store/projection/location.js";
 import { readProjectionIndex } from "../../../../src/lib/store/projection/index-file.js";
+import { timeLimit } from "../../../helpers/time-limit.js";
 
-const NATIVE_FIXTURE_TIMEOUT_MS = 90_000;
+const NATIVE_FIXTURE_TIMEOUT_MS = timeLimit("interim90s");
 
 it("decodes, materializes, and writes the baseline and expanded native datasets", async () => {
   const fixture = await createProjectionTimingTemplates({ backlog: 2, active: 2, archived: 4, quarters: 2, archiveExtra: 2 });

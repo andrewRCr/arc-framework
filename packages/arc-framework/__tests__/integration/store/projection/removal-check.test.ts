@@ -48,6 +48,7 @@ import { swapBatch } from "../../../../src/lib/store/projection/swap.js";
 import { createStagedFile, nameAsideFile, parseAsideFile } from "../../../../src/lib/store/projection/aside.js";
 import { createProjectionEnginePorts } from "../../../../src/lib/store/projection/engine-ports.js";
 import { guardProjectionIgnores } from "../../../../src/lib/store/projection/ignore-guard.js";
+import { timeLimit } from "../../../helpers/time-limit.js";
 
 const directories: string[] = [];
 afterEach(async () => { await removeGitBackedDirs(directories.splice(0)); });
@@ -408,7 +409,7 @@ it("holds a file a no-index rebuild could not place under its held remedy and pa
   expect(await startProjection(repaired)).toMatchObject({ kind: "ready" });
   await endProjection(repaired);
   expect(await checkProjectionRemoval(target.checkout, target.context)).toEqual({ kind: "passes" });
-}, 60_000);
+}, timeLimit("interim60s"));
 
 it("holds unfinished accepted-input recording locally until a save-mode command finishes it", async () => {
   const { target, command, repair } = await unfinishedRecording();
