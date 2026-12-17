@@ -5,6 +5,7 @@ import { createExecaGitExec, createExecaGitExecInput } from "../../src/lib/git/p
 import { refSyncFixture } from "../helpers/store/ref-sync.js";
 import { makeMetaFixture } from "../helpers/meta-fixture.js";
 import { success } from "../helpers/store/suite-tools.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 it.each([false, true])("reads individually bounded lifecycle histories with a constrained aggregate buffer: %s", async constrained => {
   const h = await refSyncFixture();
@@ -36,7 +37,7 @@ it.each([false, true])("reads individually bounded lifecycle histories with a co
   const result = await store.pull({ history: histories });
   expect(result).toMatchObject({ status: "ok" });
   for (const item of made) expect(success(await store.read({ reference: item.reference })).placement?.kind).toBe("completed");
-}, 90_000);
+}, timeLimit("interim90s"));
 
 it("merges divergent completed histories whose separate logs fit the output ceiling", async () => {
   const h = await refSyncFixture(), provenance = { verb: "save", lifecycleAction: "save" };
@@ -78,4 +79,4 @@ it("merges divergent completed histories whose separate logs fit the output ceil
   expect(retry.pulls.every(({ status }) => status !== "failed"), JSON.stringify(retry)).toBe(true);
   expect(success(await h.b.store.read({ reference: left })).content).toBe("Left content.\n");
   expect(success(await h.b.store.read({ reference: right })).content).toBe("Right content.\n");
-}, 90_000);
+}, timeLimit("interim90s"));

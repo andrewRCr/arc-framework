@@ -8,6 +8,7 @@ import { switchFixture, personal } from "../helpers/store/remote-move.js";
 import { invokeStoreMigrate } from "../helpers/store/migrate-command.js";
 import { invokeStoreRemote } from "../helpers/store/remote-command.js";
 import { success } from "../helpers/store/suite-tools.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 it.each(["code", "backing"] as const)("re-homes mover and followed clone after restoring a %s pointer", async source => {
   const h = await switchFixture(source, "backing"); success(await h.b.store.pull());
@@ -38,4 +39,4 @@ it.each(["code", "backing"] as const)("re-homes mover and followed clone after r
     expect(success(await store.read({ reference: personal })).content).toBe("Shared state.\n");
   }
   expect(await createStoreCommandPorts(h.a.root).backingRepository()).toBe(source === "code" ? null : h.origin);
-}, 60_000);
+}, timeLimit("interim60s"));

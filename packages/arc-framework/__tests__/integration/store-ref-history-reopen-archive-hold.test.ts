@@ -7,6 +7,7 @@ import { success } from "../helpers/store/suite-tools.js";
 const provenance = { verb: "edit", lifecycleAction: "save" };
 import { ArchiveQuarterSchema } from "../../src/lib/kernel/index.js";
 import { plantRef, type PlantTreeEntry } from "../helpers/store/ref-plant.js";
+import { timeLimit } from "../helpers/time-limit.js";
 const independent = RecordReferenceSchema.parse({ kind: "project-inbox/inbox", owner: { type: "project", name: "project" } });
 type Side = Awaited<ReturnType<typeof refSyncFixture>>["a"];
 async function make(side: Side, name: string) {
@@ -64,4 +65,4 @@ it.each((["default", "separate"] as const).flatMap(layout => [false, true].map(d
     await h.b.git(["merge-base", "--is-ancestor", kept, history]);
     expect(success(await h.b.store.read({ reference: independent })).content).toBe("Independent\n");
   }
-}, 90000);
+}, timeLimit("interim90s"));

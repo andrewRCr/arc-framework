@@ -11,6 +11,7 @@ import { plantRef, type PlantTreeEntry } from "../helpers/store/ref-plant.js";
 import { invokeStoreMigrate } from "../helpers/store/migrate-command.js";
 import { invokeStoreRemote } from "../helpers/store/remote-command.js";
 import { success } from "../helpers/store/suite-tools.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 it("preserves a follow copy's local corruption refusal and completes after forward repair", async () => {
   const late = RecordReferenceSchema.parse({ ...personal, key: "late-source.md" });
@@ -128,4 +129,4 @@ it("preserves a recorded re-copy's terminal corruption refusal and retries its r
     expect((await follower.exec("git", [`--git-dir=${h.destinationDirectory}`, "grep", "-F", content, home.ref])).stdout).toContain(content);
   }
   expect((await follower.exec("git", ["for-each-ref", "--format=%(refname)", "refs/arc/tmp/migrate/move"])).stdout).toBe("");
-}, 60_000);
+}, timeLimit("interim60s"));

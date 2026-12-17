@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import { acquireAdvisoryLock, releaseAdvisoryLock, AdvisoryLockTimeoutError } from "../../src/lib/advisory-lock.js";
 import { createDefaultStorePorts, createRefLockFactory } from "../../src/lib/store/default-ports.js";
 import { createRefReadFixture } from "../helpers/store/ref-read.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 describe.each(["default", "separate"])("shared ref locks (%s layout)", (layout) => {
   it("nests full ref names under the code common Git directory and contends across worktrees", async () => {
@@ -58,4 +59,4 @@ it("releases a zero-wait ref lock past a live busy break lock and permits reacqu
     const next = await lock(ref, 0); await next();
     await expect(readFile(path)).rejects.toMatchObject({ code: "ENOENT" });
   } finally { await clear(); resume(); await pending.catch(() => undefined); await release(); }
-}, 15_000);
+}, timeLimit("interim15s"));

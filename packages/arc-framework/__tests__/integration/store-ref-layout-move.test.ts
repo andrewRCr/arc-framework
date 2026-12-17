@@ -18,6 +18,7 @@ import { productionStore } from "../helpers/store/remote-move.js";
 import type { PromptRenderer } from "../../src/lib/command-input/prompter.js";
 import { success } from "../helpers/store/suite-tools.js";
 import { plantRef, type PlantTreeEntry } from "../helpers/store/ref-plant.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 const provenance = { verb: "start", lifecycleAction: "seed" };
 
@@ -529,7 +530,7 @@ function startLayoutWorker(root: string, role: "push" | "off", stopBefore: strin
   let errors = "", announce: () => void = () => {}, fail: (error: Error) => void = () => {};
   const ready = new Promise<void>((resolve, reject) => { announce = resolve; fail = reject; });
   void ready.catch(() => {});
-  const timeout = setTimeout(() => { child.kill("SIGKILL"); fail(new Error(`Layout worker did not pause: ${errors}`)); }, 20_000);
+  const timeout = setTimeout(() => { child.kill("SIGKILL"); fail(new Error(`Layout worker did not pause: ${errors}`)); }, timeLimit("interim20s"));
   child.stderr.on("data", (data: Buffer) => { errors += data.toString(); });
   const lines = createInterface({ input: child.stdout });
   lines.on("line", (line) => { if (line === "READY") { clearTimeout(timeout); announce(); } });
@@ -551,7 +552,7 @@ it("resumes a killed move process into the separate layout", async () => {
   expect(success(await h.a.store.version())).toBe(h.version);
   expect(success(await h.source.version())).toBe(h.sourceVersion);
   expect((await h.a.exec("git", ["for-each-ref", "--format=%(refname)", "refs/arc/tmp/migrate/"])).stdout).toBe("");
-}, 30_000);
+}, timeLimit("interim30s"));
 
 it.each(["default", "separate", "local-only"] as const)("lands a second worktree's whole batch in the %s destination after a layout-lock retry", async (destination) => {
   const h = await layoutFixture();
@@ -592,7 +593,7 @@ it.each(["default", "separate", "local-only"] as const)("lands a second worktree
   expect(success(await h.a.store.read({ reference })).content).toBe("After the move.\n");
   if (destination === "default") await expect(h.a.ports.fs.lstat(h.storeDirectory)).rejects.toMatchObject({ code: "ENOENT" });
   else expect((await h.a.ports.fs.lstat(h.storeDirectory)).isDirectory()).toBe(true);
-}, 30_000);
+}, timeLimit("interim30s"));
 
 it.each(["separate", "local-only", "default"] as const)("does not publish a sync that pulled before the switch to %s", async (destination) => {
   const h = await layoutFixture();
@@ -664,7 +665,7 @@ it.each(["separate", "local-only", "default"] as const)("does not publish a sync
   PushResultSchema.parse(success(await pushing));
   expect(await old()).toBe(before);
   expect(success(await h.a.store.read({ reference: localReference })).content).toBe("Local intent.\n");
-}, 30_000);
+}, timeLimit("interim30s"));
 
 it.each(["separate", "default"] as const)("detects a rewritten remote after moving into %s and recovers after repair", async (destination) => {
   const h = await layoutFixture();
@@ -690,7 +691,7 @@ it.each(["separate", "default"] as const)("detects a rewritten remote after movi
   expect(success(await h.a.store.read({ reference })).content).toBe("Preserve the published write.\n");
   await h.remote("git", ["update-ref", ref, latest, first]);
   expect(success(await h.a.store.pull()).pulls.flatMap(({ notices }) => notices).some(({ kind }) => kind === "history-diverged")).toBe(false);
-}, 30_000);
+}, timeLimit("interim30s"));
 
 async function localState(h: Awaited<ReturnType<typeof layoutFixture>>) {
   return {

@@ -6,6 +6,7 @@ import { refSyncFixture } from "../helpers/store/ref-sync.js";
 import { invokeStoreMigrate } from "../helpers/store/migrate-command.js";
 import { invokeStoreRemote } from "../helpers/store/remote-command.js";
 import { success } from "../helpers/store/suite-tools.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 it("repairs competing publishers beside a separate store before migration, sync or settings can proceed", async () => {
   const h = await refSyncFixture("separate");
@@ -50,4 +51,4 @@ it("repairs competing publishers beside a separate store before migration, sync 
   expect(success(await h.b.store.read({ reference: { ...reference, key: "after.md" } })).content).toBe("After repair.\n");
   expect((await invokeStoreMigrate(["--to", destination, "--trial"], h.a.ports)).status).toBe("ok");
   expect(success(await h.a.store.read({ reference })).content).toBe("Keep this state.\n");
-}, 60_000);
+}, timeLimit("interim60s"));

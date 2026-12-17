@@ -7,6 +7,7 @@ import type { RefStorePorts } from "../../src/lib/store/ports.js";
 import { refSyncFixture } from "../helpers/store/ref-sync.js";
 import { makeMetaFixture } from "../helpers/meta-fixture.js";
 import { success } from "../helpers/store/suite-tools.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 afterEach(() => vi.unstubAllEnvs());
 
@@ -94,7 +95,7 @@ it.each(["pull", "push"] as const)("restarts %s with fresh readers after a move 
   reader.assertObserved();
   expect(pulled.pulls).toContainEqual(expect.objectContaining({ remote: "origin", role: "state", status: "pulled" }));
   expect(success(await h.a.store.read({ reference: incoming })).content).toBe("Incoming during the move.\n");
-}, 60_000);
+}, timeLimit("interim60s"));
 
 it("restarts a write holding its batch's ref locks while a move into the default layout deleted the store", async () => {
   const h = await separateFixture();
@@ -103,27 +104,27 @@ it("restarts a write holding its batch's ref locks while a move into the default
   success(await across(paused, createRefStore(paused.ports).write({ action: "put", reference: during, expected: null, content: "Written across the move.\n", provenance }), h.moveIn));
   expect(success(await h.a.store.read({ reference: during })).content).toBe("Written across the move.\n");
   expect(success(await h.a.store.read({ reference: h.before })).content).toBe(written);
-}, 60_000);
+}, timeLimit("interim60s"));
 
 it("restarts a read bound to the separate store a move into the default layout deleted", async () => {
   const h = await separateFixture();
   const paused = pausing(h.a.ports, bound(h.storeDirectory));
   expect(success(await across(paused, createRefStore(paused.ports).read({ reference: h.before }), h.moveIn)).content).toBe(written);
-}, 60_000);
+}, timeLimit("interim60s"));
 
 it("restarts maintenance bound to the separate store a move into the default layout deleted", async () => {
   const h = await separateFixture();
   const paused = pausing(h.a.ports, bound(h.storeDirectory));
   const maintained = success(await across(paused, createRefStore(paused.ports).maintain(), h.moveIn));
   expect(maintained.measurements).toContainEqual(expect.objectContaining({ ref: "refs/arc/user/andrew/personal" }));
-}, 60_000);
+}, timeLimit("interim60s"));
 
 it("restarts the remote view bound to the separate store a move into the default layout deleted", async () => {
   const h = await separateFixture();
   const paused = pausing(h.a.ports, ({ args }) => bound(h.storeDirectory)({ args: args ?? [] }) && args?.includes("config") === true);
   const viewed = await across(paused, runStoreRemote(paused.ports, {}), h.moveIn);
   expect(viewed).toMatchObject({ status: "ok", result: { layout: "default", remotes: expect.arrayContaining([expect.objectContaining({ name: "origin", role: "push" })]) } });
-}, 60_000);
+}, timeLimit("interim60s"));
 
 it("restarts a version whose native config read meets the separate store's removal", async () => {
   const h = await separateFixture();
@@ -140,7 +141,7 @@ it("restarts a version whose native config read meets the separate store's remov
     await h.moveIn();
   } finally { resume(); }
   expect(await operation).toEqual(await h.a.store.version());
-}, 60_000);
+}, timeLimit("interim60s"));
 
 interface ReaderTrace { event: string; sid: string; argv?: string[] }
 async function readerTrace(path: string): Promise<ReaderTrace[]> {
@@ -207,4 +208,4 @@ it.each(["pull", "push"] as const)("restarts %s after its commit observes a chan
   expect(result.pulls).toContainEqual(expect.objectContaining({ remote: "origin", role: "read" }));
   if (operation === "push") expect(result).toMatchObject({ publishes: [] });
   expect(success(await createReadSourceStore(h.a.ports, "origin").read({ reference: incoming })).content).toBe("Moved source.\n");
-}, 60_000);
+}, timeLimit("interim60s"));

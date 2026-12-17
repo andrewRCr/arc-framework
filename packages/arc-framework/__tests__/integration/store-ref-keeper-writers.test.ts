@@ -7,6 +7,7 @@ import { refSyncFixture } from "../helpers/store/ref-sync.js";
 import { invokeStoreMigrate } from "../helpers/store/migrate-command.js";
 import { invokeStoreRemote } from "../helpers/store/remote-command.js";
 import { success } from "../helpers/store/suite-tools.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 const key = "refs/arc/tmp/seen/backing";
 const record = "refs/arc/tmp/migrate/move";
@@ -160,7 +161,7 @@ it("holds a later follow's tracking write until the destination keeper lease end
   expect((await follower.git(["rev-parse", moved])).stdout).toBe(forwarding);
   expect((await h.remote("git", ["for-each-ref", "--format=%(refname) %(objectname)", "refs/arc/"])).stdout).toBe(source);
   expect((await follower.exec("git", ["for-each-ref", "--format=%(refname)", "refs/arc/tmp/migrate/"])).stdout).toBe("");
-}, 60_000);
+}, timeLimit("interim60s"));
 
 it("returns a recoverable recorded move when native Git loses a comparison-head transaction", async () => {
   const h = await switchFixture("backing", "backing");

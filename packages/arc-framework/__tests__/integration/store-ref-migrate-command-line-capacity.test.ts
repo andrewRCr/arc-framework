@@ -7,6 +7,7 @@ import { lateFollowFixture } from "../helpers/store/follow.js";
 import { invokeStoreMigrate } from "../helpers/store/migrate-command.js";
 import { invokeStoreRemote } from "../helpers/store/remote-command.js";
 import { success } from "../helpers/store/suite-tools.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 function capacityBoundary(exec: GitExec, target: string, beforeRefusal?: () => Promise<void>) {
   let blocked = true;
@@ -54,7 +55,7 @@ it.each((["code", "backing"] as const).flatMap(source => (["copy", "cleanup"] as
   expect((await h.remote("git", ["for-each-ref", "--format=%(refname)", "refs/arc/"])).stdout.trim()).toBe("refs/arc/project/moved");
   success(await h.store.pull());
   expect(success(await h.store.read({ reference: h.pending })).content).toBe("Pending local state.\n");
-}, 90_000);
+}, timeLimit("interim90s"));
 
 it.each(["code", "backing"] as const)("retains a follow cleanup capacity refusal from %s", async source => {
   const h = await lateFollowFixture(true, source), follower = h.follower;
@@ -69,7 +70,7 @@ it.each(["code", "backing"] as const)("retains a follow cleanup capacity refusal
   expect(retried.status, JSON.stringify(retried)).toBe("ok");
   expect(success(await follower.store.read({ reference: follower.unpublished })).content).toBe("Unpublished follower data.\n");
   expect((await h.remote("git", ["for-each-ref", "--format=%(refname)", "refs/arc/"])).stdout.trim()).toBe("refs/arc/project/moved");
-}, 90_000);
+}, timeLimit("interim90s"));
 
 it.each(["code", "backing"] as const)("retains the source-withdrawal capacity remedy from %s", async source => {
   const h = await switchFixture(source, "backing");
@@ -89,4 +90,4 @@ it.each(["code", "backing"] as const)("retains the source-withdrawal capacity re
     expect(retried.status, JSON.stringify(retried)).toBe("ok");
     expect((await h.remote("git", ["for-each-ref", "--format=%(refname)", "refs/arc/project/moved"])).stdout).toBe("");
   } finally { await rename(h.destinationDirectory + ".offline", h.destinationDirectory); }
-}, 90_000);
+}, timeLimit("interim90s"));

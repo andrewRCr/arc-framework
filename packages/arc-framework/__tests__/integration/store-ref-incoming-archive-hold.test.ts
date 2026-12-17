@@ -7,6 +7,7 @@ import { refSyncFixture } from "../helpers/store/ref-sync.js";
 import { plantRef, removeLooseObject, type PlantTreeEntry } from "../helpers/store/ref-plant.js";
 import { makeMetaFixture } from "../helpers/meta-fixture.js";
 import { success } from "../helpers/store/suite-tools.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 describe.each(["default", "separate"] as const)("incoming archive evidence in %s", layout => {
   it.each(["healthy", "unparseable", "misplaced", "missing"] as const)("contains pending live publication beside %s incoming archive evidence", async damage => {
@@ -87,5 +88,5 @@ describe.each(["default", "separate"] as const)("incoming archive evidence in %s
     }
     expect(success(await local.read({ reference: made.reference }))).toMatchObject({ placement: { kind: "completed" }, content: expect.stringContaining("Pending local content.") });
     expect(success(await local.read({ reference: other })).content).toBe(otherContent);
-  }, 90_000);
+  }, timeLimit("interim90s"));
 });

@@ -7,6 +7,7 @@ import { refSyncFixture } from "../helpers/store/ref-sync.js";
 import { plantRef, type PlantTreeEntry } from "../helpers/store/ref-plant.js";
 import { makeMetaFixture } from "../helpers/meta-fixture.js";
 import { success } from "../helpers/store/suite-tools.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 const provenance = { verb: "edit", lifecycleAction: "save" };
 
@@ -68,5 +69,5 @@ describe.each(["default", "separate"] as const)("incoming lineage evidence in %s
     expect((await h.b.git(["show", `${history}:${expandStoredPath(pending).path}`])).stdout.trim()).toBe("Pending local content.");
     expect((await h.remote("git", ["for-each-ref", "--format=%(refname)", live])).stdout).toBe("");
     expect(success(await h.b.store.read({ reference: independent })).content).toBe("Independent local work 1.\n");
-  }, 60_000);
+  }, timeLimit("interim60s"));
 });

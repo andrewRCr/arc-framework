@@ -8,6 +8,7 @@ import { switchFixture } from "../helpers/store/remote-move.js";
 import { invokeStoreMigrate } from "../helpers/store/migrate-command.js";
 import { invokeStoreRemote } from "../helpers/store/remote-command.js";
 import { success } from "../helpers/store/suite-tools.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 it.each([false, true])("does not withdraw a source when the destination answers (empty=%s)", async empty => {
   const h = await switchFixture(); success(await h.b.store.pull());
@@ -32,7 +33,7 @@ it.each([false, true])("does not withdraw a source when the destination answers 
   expect((await invokeStoreRemote(["backing", "push", "--json"], { cwd: h.b.root, ports })).result.status).toBe("ok");
   for (const store of [h.store, follower]) expect(success(await store.pull()).states).toEqual([]);
   expect((await h.remote("git", ["for-each-ref", "--format=%(refname)", "refs/arc/"])).stdout.trim()).toBe("refs/arc/project/moved");
-}, 60_000);
+}, timeLimit("interim60s"));
 
 it("ends read-only source cleanup without unpublishing it, then permits another move and layout setting", async () => {
   const h = await switchFixture(), hook = join(h.origin, "hooks", "pre-receive");
@@ -52,4 +53,4 @@ it("ends read-only source cleanup without unpublishing it, then permits another 
   expect((await invokeStoreRemote(["origin", "push", "--json"], { cwd: h.a.root, ports: h.ports })).result.status).toBe("ok");
   expect((await h.a.exec("git", ["for-each-ref", "--format=%(refname)", "refs/arc/user/andrew/personal"])).stdout.trim()).toBe("refs/arc/user/andrew/personal");
   await rm(hook);
-}, 60_000);
+}, timeLimit("interim60s"));

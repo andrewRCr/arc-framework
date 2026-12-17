@@ -8,6 +8,7 @@ import { expandStoredPath } from "../../src/lib/store/stored-path.js";
 import { refSyncFixture } from "../helpers/store/ref-sync.js";
 import { makeMetaFixture } from "../helpers/meta-fixture.js";
 import { success } from "../helpers/store/suite-tools.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 describe.each(["default", "separate"] as const)("missing lifecycle objects in %s", layout => {
   it.each((["item-tip", "item-parent", "quarter-tip", "held-history"] as const).flatMap(damage =>
@@ -71,5 +72,5 @@ describe.each(["default", "separate"] as const)("missing lifecycle objects in %s
     expect(success(await store.read({ reference: pending.reference }))).toMatchObject({ content,
       placement: { kind: damage === "quarter-tip" ? "completed" : "active" } });
     expect(success(await store.read({ reference: companion })).content).toBe("Own pending companion.\n");
-  }, 60_000);
+  }, timeLimit("interim60s"));
 });

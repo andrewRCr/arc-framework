@@ -7,6 +7,7 @@ import { productionStore } from "../helpers/store/remote-move.js";
 import { invokeStoreMigrate } from "../helpers/store/migrate-command.js";
 import { invokeStoreRemote } from "../helpers/store/remote-command.js";
 import { success } from "../helpers/store/suite-tools.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 it.each(["deleted", "read-only"])("ends a switched follow whose old receiver is %s", async cause => {
   const h = await lateFollowFixture(), follower = h.follower;
@@ -28,7 +29,7 @@ it.each(["deleted", "read-only"])("ends a switched follow whose old receiver is 
   expect(success(await follower.store.read({ reference: follower.unpublished })).content).toBe("Unpublished follower data.\n");
   expect((await follower.exec("git", ["for-each-ref", "--format=%(refname)", "refs/arc/tmp/migrate/move"])).stdout).toBe("");
   if (cause === "read-only") expect((await h.remote("git", ["for-each-ref", "--format=%(refname)", "refs/arc/user/beth/personal"])).stdout.trim()).toBe("refs/arc/user/beth/personal");
-}, 60_000);
+}, timeLimit("interim60s"));
 
 it("ends a follow at a deleted destination without withdrawing the mover's control", async () => {
   const h = await lateFollowFixture(), follower = h.follower;
@@ -44,7 +45,7 @@ it("ends a follow at a deleted destination without withdrawing the mover's contr
   expect((await h.remote("git", ["for-each-ref", "--format=%(refname) %(objectname)", "refs/arc/"])).stdout).toBe(source);
   expect(success(await follower.store.read({ reference: follower.unpublished })).content).toBe("Unpublished follower data.\n");
   expect((await follower.exec("git", ["for-each-ref", "--format=%(refname)", "refs/arc/tmp/migrate/move"])).stdout).toBe("");
-}, 60_000);
+}, timeLimit("interim60s"));
 
 it("ends a follow paused before its switch at a deleted destination unswitched, though a failed layout build left its directory", async () => {
   const h = await followFixture(async fixture => {
@@ -67,7 +68,7 @@ it("ends a follow paused before its switch at a deleted destination unswitched, 
   ]) } });
   expect(success(await follower.store.read({ reference: follower.unpublished })).content).toBe("Unpublished follower data.\n");
   expect((await follower.exec("git", ["for-each-ref", "--format=%(refname)", "refs/arc/tmp/migrate/move"])).stdout).toBe("");
-}, 60_000);
+}, timeLimit("interim60s"));
 
 it("finishes a follow interrupted inside its switch before ending it at a departed source", async () => {
   const h = await followFixture(), follower = h.follower;
@@ -83,4 +84,4 @@ it("finishes a follow interrupted inside its switch before ending it at a depart
   expect(success(await follower.store.pull()).states).toEqual([]);
   expect(success(await follower.store.read({ reference: follower.unpublished })).content).toBe("Unpublished follower data.\n");
   expect((await follower.exec("git", ["for-each-ref", "--format=%(refname)", "refs/arc/tmp/migrate/move"])).stdout).toBe("");
-}, 60_000);
+}, timeLimit("interim60s"));

@@ -8,6 +8,7 @@ import { expandStoredPath } from "../../src/lib/store/stored-path.js";
 import { refSyncFixture } from "../helpers/store/ref-sync.js";
 import { makeMetaFixture } from "../helpers/meta-fixture.js";
 import { success } from "../helpers/store/suite-tools.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 describe.each(["default", "separate"] as const)("an unreadable quarter tree in %s", layout => {
   it("holds an unpublished end beside a published edit until the tree is restored", async () => {
@@ -37,7 +38,7 @@ describe.each(["default", "separate"] as const)("an unreadable quarter tree in %
     const repaired = success(await h.a.store.pull()).pulls.flatMap(outcome => outcome.notices);
     expect(repaired.filter(notice => notice.kind === "namespace-corrupt")).toEqual([]);
     expect(success(await h.a.store.read({ reference })).placement).toMatchObject({ kind: "completed", quarter });
-  }, 30_000);
+  }, timeLimit("interim30s"));
 });
 
 describe.each(["default", "separate"] as const)("an unreadable incoming quarter tree in %s", layout => {
@@ -72,5 +73,5 @@ describe.each(["default", "separate"] as const)("an unreadable incoming quarter 
     const repaired = success(await store.pull()).pulls.flatMap(outcome => outcome.notices);
     expect(repaired).toContainEqual(expect.objectContaining({ kind: "end-withdrawn", item: reference.owner }));
     expect(success(await store.read({ reference })).placement).toMatchObject({ kind: "completed", quarter: published });
-  }, 30_000);
+  }, timeLimit("interim30s"));
 });

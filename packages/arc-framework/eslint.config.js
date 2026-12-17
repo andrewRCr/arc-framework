@@ -266,6 +266,7 @@ export default tseslint.config(
       "__tests__/unit/**/*.ts",
       "__tests__/integration/store-ref-[a-c]*.ts",
       "__tests__/integration/store-ref-[d-f]*.ts",
+      "__tests__/integration/store-ref-[h-m]*.ts",
     ],
     rules: { "arc/time-limit-class": "error", "arc/time-limit-disable-reason": "error" },
   },

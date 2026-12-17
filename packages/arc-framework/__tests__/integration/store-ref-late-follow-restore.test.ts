@@ -10,6 +10,7 @@ import { invokeStoreRemote } from "../helpers/store/remote-command.js";
 import { personal, provenance } from "../helpers/store/remote-move.js";
 import { success } from "../helpers/store/suite-tools.js";
 import { makeTempRoot, removeGitBackedDir } from "../helpers/temp-repo.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 let temp: string;
 let templateRoots: string[];
@@ -25,7 +26,7 @@ beforeAll(async () => {
   } finally {
     vi.unstubAllEnvs();
   }
-}, 60_000);
+}, timeLimit("interim60s"));
 
 afterAll(async () => {
   if (temp !== undefined) await removeGitBackedDir(temp);
@@ -127,7 +128,7 @@ it("can land the saved late publication in the copy", async () => {
   expect((await h.remote("git", ["grep", "-F", "Prepared late publication.", lateRef])).stdout).toContain("Prepared late publication.");
 });
 
-const pushFixtureSetupTimeout = 60_000;
+const pushFixtureSetupTimeout = timeLimit("interim60s");
 
 describe.each(["restored", "fresh"] as const)("unlanded destination push on a %s copy", fixture => {
   let h: Awaited<ReturnType<typeof lateFollowFixture>>;

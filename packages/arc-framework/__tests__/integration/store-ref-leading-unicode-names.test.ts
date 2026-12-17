@@ -5,6 +5,7 @@ import { success, testProvenance } from "../helpers/store/suite-tools.js";
 import { ConflictRecordSchema, RecordReferenceSchema } from "../../src/lib/store/index.js";
 import { createRefFixture } from "../helpers/store/ref-fixture.js";
 import { plantRef } from "../helpers/store/ref-plant.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 describe.each(["default", "separate"] as const)("literal leading Unicode names in %s", layout => {
   it.each(["read", "rewrite", "sync"] as const)("keeps distinct leading-marker names through %s", async mode => {
@@ -35,7 +36,7 @@ describe.each(["default", "separate"] as const)("literal leading Unicode names i
       expect(listing.records.map(record => record.reference.key).sort()).toEqual(
         [...references.map(reference => reference.key), ...(mode === "rewrite" ? ["sibling.svg"] : [])].sort());
     }
-  }, 60_000);
+  }, timeLimit("interim60s"));
 
   it("retains the leading codepoint in open conflict references", async () => {
     const f = await createRefFixture({}, layout), uid = "12345678-1234-4234-8234-123456789abc";

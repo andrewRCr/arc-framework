@@ -6,6 +6,7 @@ import { deletedFollowSource, missingSourceFixture } from "../helpers/store/leav
 import { invokeStoreMigrate } from "../helpers/store/migrate-command.js";
 import { invokeStoreRemote } from "../helpers/store/remote-command.js";
 import { success } from "../helpers/store/suite-tools.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 describe.each([
   { direction: "code-to-backing", source: "code", destination: "backing",
@@ -42,7 +43,7 @@ describe.each([
     expect(success(await follower.store.read({ reference: h.unpublished })).content).toBe("Local departure data.\n");
     expect((await h.a.exec("git", [`--git-dir=${h.destinationDirectory}`, "grep", "-F", "Local departure data.", "refs/arc/user/andrew/personal"])).stdout).toContain("Local departure data.");
     expect(await readFile(h.config, "utf8")).toBe(h.pointer);
-  }, 60_000);
+  }, timeLimit("interim60s"));
 });
 
 it("restarts a departure interrupted at its designation from a follower holding the old remote's forwarding record", async () => {
@@ -66,7 +67,7 @@ it("restarts a departure interrupted at its designation from a follower holding 
   expect(await tip(h.destinationDirectory)).toBe(await tip(store));
   expect(success(await follower.store.push()).states).toEqual([]);
   expect(success(await follower.store.pull({ history: [h.history] })).states).toEqual([]);
-}, 60_000);
+}, timeLimit("interim60s"));
 
 it.each(["off", "read"] as const)("leaves a backing carrying %s at the changed pointer without an explicit target", async role => {
   const h = await missingSourceFixture("backing-to-backing"), follower = h.follower;
@@ -76,4 +77,4 @@ it.each(["off", "read"] as const)("leaves a backing carrying %s at the changed p
   expect((await follower.git(["config", "remote.backing.arc-state"])).stdout).toBe("push");
   expect(success(await follower.store.push()).states).toEqual([]);
   expect(await readFile(h.config, "utf8")).toBe(h.pointer);
-}, 60_000);
+}, timeLimit("interim60s"));

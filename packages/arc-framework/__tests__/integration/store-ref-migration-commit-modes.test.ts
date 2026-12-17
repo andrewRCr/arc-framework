@@ -4,6 +4,7 @@ import { switchFixture, provenance, personal, capturePeerState } from "../helper
 import { invokeStoreMigrate } from "../helpers/store/migrate-command.js";
 import { success } from "../helpers/store/suite-tools.js";
 import { RecordReferenceSchema } from "../../src/lib/store/index.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 it("merges temporary state in the code repository while another holder retains layout serialization", async () => {
   const h = await switchFixture("backing", "code");
@@ -39,4 +40,4 @@ it("merges temporary state in the code repository while another holder retains l
     expect(success(await h.store.read({ reference: source })).content).toBe("Source state.\n");
     expect(success(await h.store.read({ reference: destination })).content).toBe("Destination state.\n");
   } finally { await release(); }
-}, 45_000);
+}, timeLimit("interim45s"));

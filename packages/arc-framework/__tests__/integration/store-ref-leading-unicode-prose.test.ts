@@ -5,6 +5,7 @@ import { createRefStore, RecordReferenceSchema, type WriteCheck } from "../../sr
 import { refSyncFixture } from "../helpers/store/ref-sync.js";
 import { makeMetaFixture } from "../helpers/meta-fixture.js";
 import { ArchiveQuarterSchema } from "../../src/lib/kernel/index.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 describe.each(["default", "separate"] as const)("literal leading Unicode prose in %s", layout => {
   it("retains the first codepoint when independent edits merge and publish", async () => {
@@ -22,7 +23,7 @@ describe.each(["default", "separate"] as const)("literal leading Unicode prose i
     expect(await h.b.store.read({ reference })).toMatchObject({ status: "ok", result: { content: "\uFEFFONE\nmiddle\nTHREE\n", conflicts: [] } });
     success(await h.b.store.push()); success(await h.a.store.pull());
     expect(await h.a.store.read({ reference })).toMatchObject({ status: "ok", result: { content: "\uFEFFONE\nmiddle\nTHREE\n", conflicts: [] } });
-  }, 60_000);
+  }, timeLimit("interim60s"));
 
   it("preserves outside prose when withdrawing only locally returned entries", async () => {
     const h = await refSyncFixture(layout);
@@ -51,7 +52,7 @@ describe.each(["default", "separate"] as const)("literal leading Unicode prose i
     const pulled = success(await h.a.store.pull());
     expect(pulled.pulls.flatMap(pull => pull.notices)).toContainEqual(expect.objectContaining({ kind: "end-withdrawn" }));
     expect(await h.a.store.read({ reference })).toMatchObject({ status: "ok", result: { content: empty + unrelated } });
-  }, 60_000);
+  }, timeLimit("interim60s"));
 
   it.each(["current", "saved", "history", "changes"] as const)("retains the first prose codepoint in %s", async mode => {
     const f = await createRefFixture({}, layout), reference = f.reference("personal/document");

@@ -9,6 +9,7 @@ import { invokeStoreMigrate } from "../helpers/store/migrate-command.js";
 import { switchFixture, projectId, identity, provenance } from "../helpers/store/remote-move.js";
 import { refCarryFixture, carriedBranch, carriedDocument } from "../helpers/store/ref-carry.js";
 import { GitProcessError } from "../../src/lib/git/process-error.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 const personal = (key: string) => RecordReferenceSchema.parse({ kind: "personal/document", key, owner: { type: "person", name: "andrew" } });
 
@@ -40,7 +41,7 @@ describe.each(["default", "separate"] as const)("local sync transport failures i
     success(await store.push());
     success(await h.a.store.pull());
     expect(success(await h.a.store.read({ reference: pending })).content).toBe("Unpublished local content.\n");
-  }, 60_000);
+  }, timeLimit("interim60s"));
 });
 
 it.each(["default", "separate"] as const)("keeps a %s carried publication's local defect out of remote classifications", async layout => {
@@ -54,7 +55,7 @@ it.each(["default", "separate"] as const)("keeps a %s carried publication's loca
   expect((await h.remote("git", ["rev-parse", carriedBranch])).stdout.trim()).toBe(h.code.tip);
   success(await h.b.store.pull());
   expect(success(await h.b.store.read({ reference: carriedDocument })).content).toBe("Carried state.\n");
-}, 60_000);
+}, timeLimit("interim60s"));
 
 it.each(["automatic", "setting"] as const)("propagates a local %s designation defect and leaves its role ungranted until repair", async entry => {
   const h = await refSyncFixture();
@@ -74,7 +75,7 @@ it.each(["automatic", "setting"] as const)("propagates a local %s designation de
   success(await store.pull());
   expect((await h.b.exec("git", ["config", "remote.origin.arc-state"])).stdout.trim()).toBe("push");
   expect(success(await store.read({ reference: personal("observed.md") })).content).toBe("Published observation.\n");
-}, 60_000);
+}, timeLimit("interim60s"));
 
 it.each((["code", "backing"] as const).flatMap(source => (["fetch", "push"] as const).map(operation => ({ source, operation }))))(
   "propagates a local migration $operation defect from $source and resumes with the original pending state", async ({ source, operation }) => {
@@ -87,7 +88,7 @@ it.each((["code", "backing"] as const).flatMap(source => (["fetch", "push"] as c
   success(await createRefStore(injected.ports).push());
   expect((await h.a.exec("git", [`--git-dir=${h.destinationDirectory}`, "grep", "-F", "Pending local state.", "refs/arc/user/andrew/personal"])).stdout)
     .toContain("Pending local state.");
-}, 60_000);
+}, timeLimit("interim60s"));
 
 it.each(["unexpected", "spawn-failure"] as const)(
   "propagates a local %s receiver listing failure during automatic designation and retries", async kind => {
@@ -120,4 +121,4 @@ it.each(["unexpected", "spawn-failure"] as const)(
   success(await store.push());
   success(await h.a.store.pull());
   expect(success(await h.a.store.read({ reference: pending })).content).toBe("Keep local listing work.\n");
-}, 60_000);
+}, timeLimit("interim60s"));

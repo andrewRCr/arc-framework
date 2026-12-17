@@ -5,6 +5,7 @@ import { expect, it, onTestFinished } from "vitest";
 import { createTempRepoCore, removeGitBackedDir } from "../helpers/temp-repo.js";
 import { createExecaGitExec } from "../../src/lib/git/process-executor.js";
 import { probeReceiverLeaseRaces } from "../benchmarks/ref-host-lease-races.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 it("admits old advertisements, waits for competitor winners and observes receiver rejection with atomic carry absence", async () => {
   const root = await createTempRepoCore();
@@ -22,7 +23,7 @@ it("admits old advertisements, waits for competitor winners and observes receive
     advertised: expect.any(String), expected: expect.any(String), competitorExit: 0, contenderTransmittedOld: true,
   } });
   expect((await exec("git", [`--git-dir=${remote}`, "for-each-ref", "--format=%(refname)"])).stdout).toBe("");
-}, 20_000);
+}, timeLimit("interim20s"));
 
 it("completes receiver races when the hook's Node executable path contains spaces", async () => {
   const root = await createTempRepoCore();
@@ -38,9 +39,9 @@ it("completes receiver races when the hook's Node executable path contains space
   const results = await probeReceiverLeaseRaces({ root, remote, evidence, atomic: true, nodeExecutable,
     git: async (_label, cwd, args, trace) => (await createExecaGitExec(undefined,
       { ...environment, GIT_TRACE_PACKET: trace ? "1" : "0" })("git", args,
-      { cwd, signal: AbortSignal.timeout(3_000), preserveOutput: true,
+      { cwd, signal: AbortSignal.timeout(timeLimit("interim3s")), preserveOutput: true,
         interaction: { ambientStdin: "closed", terminalPrompts: "forbidden", presenters: "forbidden" } })).stdout });
   expect(Object.keys(results)).toEqual(["single", "delete", "atomic"]);
   for (const race of Object.values(results)) expect(race).toMatchObject({ status: "passed", detail: { competitorExit: 0, contenderTransmittedOld: true } });
   expect((await exec("git", [`--git-dir=${remote}`, "for-each-ref", "--format=%(refname)"], { cwd: root })).stdout).toBe("");
-}, 20_000);
+}, timeLimit("interim20s"));

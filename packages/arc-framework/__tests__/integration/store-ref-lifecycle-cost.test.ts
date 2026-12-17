@@ -6,6 +6,7 @@ import { PRODUCTION_REGISTRATIONS } from "../../src/lib/store/kinds/registration
 import { makeMetaFixture } from "../helpers/meta-fixture.js";
 import { preparedRefSync, refSyncFixture } from "../helpers/store/ref-sync.js";
 import { success } from "../helpers/store/suite-tools.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 const quarters = [ArchiveQuarterSchema.parse("2026-q3"), ArchiveQuarterSchema.parse("2026-q4")];
 const provenance = { verb: "save", lifecycleAction: "save" };
@@ -77,7 +78,7 @@ describe.each([4, 8])("a no-op pull with %s held archive histories", (count) => 
     expect.soft([...enumerations.values()], JSON.stringify(cost)).toEqual([1, 1]);
     expect.soft(logs, JSON.stringify(cost)).toBeLessThanOrEqual(1);
     for (const item of h.made) expect(success(await h.b.store.read({ reference: item.reference })).placement?.kind).toBe("completed");
-  }, 120_000);
+  }, timeLimit("interim120s"));
 });
 
 it("keeps an unchanged live-only pull free of lifecycle graph walks", async () => {

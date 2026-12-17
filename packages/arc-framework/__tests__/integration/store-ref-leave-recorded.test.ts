@@ -6,6 +6,7 @@ import { switchFixture } from "../helpers/store/remote-move.js";
 import { invokeStoreMigrate } from "../helpers/store/migrate-command.js";
 import { invokeStoreRemote } from "../helpers/store/remote-command.js";
 import { success } from "../helpers/store/suite-tools.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 it("withdraws only its own forwarding record when the copied destination is deleted", async () => {
   const h = await switchFixture();
@@ -36,7 +37,7 @@ it("withdraws only its own forwarding record when the copied destination is dele
   expect((await h.remote("git", ["rev-parse", "refs/arc/project/registry^{tree}"])).stdout.trim()).toBe(tree);
   expect(await readFile(h.config, "utf8")).toBe(pointer);
   expect((await h.a.exec("git", ["for-each-ref", "--format=%(refname)", "refs/arc/tmp/migrate/move"])).stdout).toBe("");
-}, 60_000);
+}, timeLimit("interim60s"));
 
 it("keeps a failed withdrawal restartable and names the hand-ending route", async () => {
   const h = await switchFixture();
@@ -65,7 +66,7 @@ it("keeps a failed withdrawal restartable and names the hand-ending route", asyn
   } })).rejects.toThrow("Pause after withdrawal");
   expect((await h.a.exec("git", ["rev-parse", "refs/arc/tmp/migrate/move"])).stdout).toBe(move);
   expect((await invokeStoreMigrate(["--leave-source"], h.ports)).status).toBe("ok");
-}, 60_000);
+}, timeLimit("interim60s"));
 
 it("ends a pre-switch move at a deleted destination with no pointer to revert and keeps syncing with the source", async () => {
   const h = await switchFixture();
@@ -84,7 +85,7 @@ it("ends a pre-switch move at a deleted destination with no pointer to revert an
   expect((await h.remote("git", ["for-each-ref", "--format=%(refname)", "refs/arc/project/moved"])).stdout).toBe("");
   expect(success(await h.store.push()).states).toEqual([]);
   expect((await h.a.exec("git", ["config", "remote.origin.arc-state"])).stdout.trim()).toBe("push");
-}, 60_000);
+}, timeLimit("interim60s"));
 
 it("ends a pre-switch move at a deleted destination unswitched though the checkout's pointer already names that destination", async () => {
   const h = await switchFixture();
@@ -103,7 +104,7 @@ it("ends a pre-switch move at a deleted destination unswitched though the checko
   await expect(h.ports.fs.lstat(join(h.a.root, ".git", "arc", "store"))).rejects.toMatchObject({ code: "ENOENT" });
   expect((await h.remote("git", ["for-each-ref", "--format=%(refname)", "refs/arc/project/moved"])).stdout).toBe("");
   expect((await h.a.exec("git", ["for-each-ref", "--format=%(refname)", "refs/arc/tmp/migrate/move"])).stdout).toBe("");
-}, 60_000);
+}, timeLimit("interim60s"));
 
 it("finishes a begun switch from its record before ending it at a departed source", async () => {
   const h = await switchFixture();
@@ -118,4 +119,4 @@ it("finishes a begun switch from its record before ending it at a departed sourc
     layout: "separate", remotes: expect.arrayContaining([expect.objectContaining({ name: "backing", role: "push", url: h.destinationDirectory })]) } });
   expect(success(await h.store.pull()).states).toEqual([]);
   expect((await h.a.exec("git", ["for-each-ref", "--format=%(refname)", "refs/arc/tmp/migrate/move"])).stdout).toBe("");
-}, 60_000);
+}, timeLimit("interim60s"));

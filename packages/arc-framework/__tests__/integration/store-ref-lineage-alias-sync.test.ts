@@ -7,6 +7,7 @@ import { refSyncFixture } from "../helpers/store/ref-sync.js";
 import { success } from "../helpers/store/suite-tools.js";
 import { ArchiveQuarterSchema } from "../../src/lib/kernel/index.js";
 import { removeLooseObject } from "../helpers/store/ref-plant.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 const provenance = { verb: "start", lifecycleAction: "activate" };
 
@@ -107,7 +108,7 @@ it.each((["default", "separate"] as const).flatMap(layout => (["rename", "archiv
   for (const store of [h.a.store, h.b.store]) {
     expect(success(await store.lookup({ kind: "lineage", origin: "sibling-before" })).reference).toEqual(terminal);
   }
-}, 60_000);
+}, timeLimit("interim60s"));
 
 it.each(["default", "separate"] as const)("unions independently authenticated former names of one terminal generation in %s", async layout => {
   const h = await refSyncFixture(layout);
@@ -146,7 +147,7 @@ it.each(["default", "separate"] as const)("unions independently authenticated fo
   for (const store of [h.a.store, h.b.store]) for (const origin of ["shared-name", "left-name", "right-name"]) {
     expect(success(await store.lookup({ kind: "lineage", origin })).reference).toEqual(terminal);
   }
-}, 60_000);
+}, timeLimit("interim60s"));
 
 async function lineageBesideLive(layout: "default" | "separate") {
   const h = await refSyncFixture(layout);
@@ -197,7 +198,7 @@ it.each(["default", "separate"] as const)("does not treat lineage beside an arch
   expect(success(await h.a.store.read({ reference: h.lineage.reference })).content).toBe(lineage.content);
   const pushed = success(await h.a.store.push());
   expect(pushed.publishes.filter(({ status }) => status === "failed"), JSON.stringify(pushed)).toEqual([]);
-}, 60_000);
+}, timeLimit("interim60s"));
 
 it.each(["default", "separate"] as const)("settles concurrent renames of a live item beside its lineage in %s", async layout => {
   const h = await lineageBesideLive(layout);
@@ -210,7 +211,7 @@ it.each(["default", "separate"] as const)("settles concurrent renames of a live 
     const item = success(await store.read({ reference: h.made.reference }));
     expect(success(await store.lookup({ kind: "lineage", origin: h.uid })).reference.owner.name).toBe(item.reference.owner.name);
   }
-}, 60_000);
+}, timeLimit("interim60s"));
 
 it.each(["default", "separate"] as const)("withdraws one item's lineage end without touching other owners' lineage in %s", async layout => {
   const h = await refSyncFixture(layout);
@@ -250,7 +251,7 @@ it.each(["default", "separate"] as const)("withdraws one item's lineage end with
   expect(pulled.pulls.flatMap(({ notices }) => notices)).toContainEqual(expect.objectContaining({ kind: "end-withdrawn" }));
   expect(success(await h.b.store.lookup({ kind: "lineage", origin: renamed.uid })).reference.owner.name).toBe("renamed-later");
   expect(success(await h.b.store.read({ reference: clashing.lineage })).conflicts?.length ?? 0).toBeGreaterThan(0);
-}, 60_000);
+}, timeLimit("interim60s"));
 
 it.each(["default", "separate"] as const)("settles a rename against a lineage removal beside a live item in %s", async layout => {
   const h = await lineageBesideLive(layout);
@@ -267,7 +268,7 @@ it.each(["default", "separate"] as const)("settles a rename against a lineage re
     expect(success(await store.read({ reference: h.made.reference }))).toMatchObject({ reference: { owner: { name: "renamed" } }, placement: { kind: "active" } });
     expect(await store.lookup({ kind: "lineage", origin: h.uid })).toMatchObject({ status: "refused", refusal: { code: "not-found" } });
   }
-}, 60_000);
+}, timeLimit("interim60s"));
 
 it.each(["default", "separate"] as const)("keeps the transition record's lineage name beside a one-sided lineage conflict record in %s", async layout => {
   const h = await refSyncFixture(layout);
@@ -298,4 +299,4 @@ it.each(["default", "separate"] as const)("keeps the transition record's lineage
   expect(pulled.pulls.every(({ status }) => status !== "failed")).toBe(true);
   const item = success(await h.b.store.read({ reference: made.reference }));
   expect(success(await h.b.store.lookup({ kind: "lineage", origin: owner.uid })).reference.owner.name).toBe(item.reference.owner.name);
-}, 60_000);
+}, timeLimit("interim60s"));

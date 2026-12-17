@@ -6,6 +6,7 @@ import { expect, it } from "vitest";
 import { createRefSyncCheckout, refSyncFixture } from "../helpers/store/ref-sync.js";
 import { runStoreMigrate, runStoreRemote, RecordReferenceSchema } from "../../src/lib/store/index.js";
 import { success } from "../helpers/store/suite-tools.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 const moveRef = "refs/arc/tmp/migrate/move";
 const reference = RecordReferenceSchema.parse({ kind: "personal/document", owner: { type: "person", name: "andrew" }, key: "preserved.md" });
@@ -36,7 +37,7 @@ it("refuses a second worktree's mover at the migrate lock before any build", asy
   } finally { resume(); await first; }
   expect((await runStoreMigrate(second.ports)).status).toBe("ok");
   expect(success(await second.store.read({ reference })).content).toBe("Preserve this state.\n");
-}, 30_000);
+}, timeLimit("interim30s"));
 
 it.each(["create", "replace", "remove"] as const)("never overwrites or deletes a different record after it was captured: %s", async (phase) => {
   const h = await moveFixture();
@@ -62,7 +63,7 @@ it.each(["create", "replace", "remove"] as const)("never overwrites or deletes a
   expect((await runStoreMigrate(h.a.ports)).status).toBe("ok");
   expect((await h.a.exec("git", ["for-each-ref", "--format=%(refname)", moveRef])).stdout).toBe("");
   expect(success(await h.a.store.read({ reference })).content).toBe("Preserve this state.\n");
-}, 30_000);
+}, timeLimit("interim30s"));
 
 it.each(["{", '{"kind":"layout","source":"default","destination":"default"}'])("refuses a malformed move record and resumes after its repair: %s", async (content) => {
   const h = await moveFixture();

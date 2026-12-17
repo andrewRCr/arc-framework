@@ -7,6 +7,7 @@ import { acquireLifecycleRecords, applyPreparedLifecycleWrite } from "../../src/
 import { createRefFixture } from "../helpers/store/ref-fixture.js";
 import { removeLooseObject } from "../helpers/store/ref-plant.js";
 import { mutationOf, seed, success, update } from "../helpers/store/suite-tools.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 it.each((["default", "separate"] as const).flatMap(layout =>
   (["live-tree", "archive-tree"] as const).map(damage => ({ layout, damage }))))(
@@ -44,7 +45,7 @@ it.each((["default", "separate"] as const).flatMap(layout =>
   const restored = await f.ports.rawExec([...scope, "hash-object", "-t", "tree", "-w", "--stdin"], { input: bytes });
   expect(Buffer.from(restored.stdout).toString().trim()).toBe(oid);
   expect(success(await f.store.read({ reference: sibling.reference }))).toEqual(sibling);
-}, 60_000);
+}, timeLimit("interim60s"));
 
 it.each(["default", "separate"] as const)("applies a prepared lifecycle write beside another owner's unreadable ref in %s", async layout => {
   const f = await createRefFixture({}, layout), selected = await seed(f, f.reference("work-item/meta", "selected"));
@@ -62,4 +63,4 @@ it.each(["default", "separate"] as const)("applies a prepared lifecycle write be
   const restored = await f.ports.rawExec([...scope, "hash-object", "-t", "tree", "-w", "--stdin"], { input: bytes });
   expect(Buffer.from(restored.stdout).toString().trim()).toBe(oid);
   expect(success(await f.store.read({ reference: sibling.reference }))).toEqual(sibling);
-}, 60_000);
+}, timeLimit("interim60s"));
