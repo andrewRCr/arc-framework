@@ -477,8 +477,10 @@ lowerings from the list are not the script's, and their reviewed diffs name them
 - **Routing** follows the known-failures process (§ 13): to that process's open intake while it is open, to its per-file
   Errand queue once it lands, and, once its verification Errand closes, to a personal § Errand capture that
   `project-manager.ARC` ranks and whose fix runs as an Errand. The capture carries the case, its runs and logs, and its
-  passing durations against its limit, and a known-failures entry cites it, so the nightly check stays green while the
-  suspect stays visible.
+  passing durations against its limit, and a known-failures entry cites it. Until the check counts time limits and marks
+  hangs (§ 13), a time limit leaves the nightly green unlisted, and an entry whose case passes three scheduled nightlies
+  in a row turns the nightly red as cleanup until the entry leaves, so the capture is what keeps an intermittent suspect
+  visible.
 - **The reader** of the nightly suspects, once that verification Errand has closed, is the session running the inbox
   drain (`primary.ARC` by default). At each drain it runs the derivation script and reads the nightly check for new
   suspects, then writes their captures and list entries; naming the drain rather than a session keeps the duty through
@@ -541,13 +543,16 @@ is merged into this branch. This spec and build step 1 do not wait for them; ste
   chain.
 - **The known-failures list and its check.** `portability-known-failures.json` holds an array `entries`, each with
   `platform` (`windows` or `macos`), `file`, `kind` (`test`, `suite` or `file`), `name` (the JSON report's `fullName`),
-  `cause` (`per-file`, a capture's ID or a shared fix's name) and optional `text`. An error matches an entry whose
-  platform, file, kind and name are its own and whose `text`, when present, its message or a message along its cause
-  chain contains. The check (`npm run -s portability:check -- <run-id>`) reads every attempt of a nightly against the
-  list; a missing shard or record is red. It reports time limits without counting them until its verification Errand's
-  last change, which follows this change's landing; from then on an unlisted time limit is red. That same change sets
-  how the list marks a hang and matches a time limit to it; until then a suspected hang's entry is an ordinary entry,
-  whose cause is its capture's ID, or `per-file` while a queued Errand holds it.
+  `cause` (`per-file`, a capture's ID or, before that change lands, a shared fix's name) and `text`, a part of the
+  message that stays the same from run to run, which every entry carries once that change lands. An error matches an
+  entry whose platform, file, kind and name are its own and whose `text` its message or a message along its cause chain
+  contains. The check (`npm run -s portability:check -- <run-id>`) reads every attempt of a nightly against the list; a
+  missing shard or record is red. A scheduled nightly also reads its two predecessors, and a listed case that passed at
+  a single attempt in all three is red as cleanup, each such night until its entries leave. The check reports time
+  limits without counting them until its verification Errand's last change, which follows this change's landing; from
+  then on an unlisted time limit is red. That same change sets how the list marks a hang and matches a time limit to it;
+  until then a suspected hang's entry is an ordinary entry, whose cause is its capture's ID, or `per-file` while a
+  queued Errand holds it.
 - **The timing jobs** run `test:file`, write no shard record and have no list; a nightly is green only when both pass.
 - **Routing stages.** A hang goes to that change's intake while it is open, to its per-file Errand queue once it lands,
   and to a personal capture once its verification Errand closes (§ 10).
