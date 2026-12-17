@@ -279,6 +279,9 @@ describe("trusted review-gate workflows", () => {
         { name: "Log VM load", if: "${{ runner.os == 'macOS' }}", run: expect.stringContaining("vm_stat") },
       ]);
     }
+    // the nightly's rows carry each case's location for the time-limit derivation
+    const nightly = (main.steps as { id?: string; run?: string }[]).find((step) => step.id === "measure");
+    expect(nightly?.run?.split(" ")[7]).toBe("--includeTaskLocation");
     const sharded = JSON.stringify(jobValue(workflow, "portability-cross-platform"));
     expect(sharded).not.toContain("store-ref-timing.test.ts");
     const profile = (diagnostic.steps as { id?: string; env?: Record<string, string> }[])

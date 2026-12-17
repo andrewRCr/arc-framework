@@ -150,7 +150,8 @@ jobs:
       run: >-
         npm run test:file -- packages/arc-framework/__tests__/integration/store-ref-timing.test.ts
         packages/arc-framework/__tests__/integration/store-ref-projection-timing.test.ts --maxWorkers=1
-        --reporter=default --reporter=github-actions --reporter=json --outputFile=full-portability-timing-report.json
+        --includeTaskLocation --reporter=default --reporter=github-actions --reporter=json
+        --outputFile=full-portability-timing-report.json
       env:
         ARC_E2E_SKIP_BUILD: '1'
         ARC_STORE_BURSTS: '1'
