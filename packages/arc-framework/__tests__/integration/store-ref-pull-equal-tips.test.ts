@@ -251,21 +251,26 @@ it("takes the lock for a routed ref even when its endpoint tips match", async ()
   expect((await h.b.git(["for-each-ref", "--format=%(refname)", history])).stdout).toBe("");
 });
 
-it("checks an equal-tip quarter before a history merge rebuilds it", async () => {
-  const h = await refSyncFixture(), { history, created, name } = await completedItem(h);
+async function editedCompletedHistory(h: Fixture) {
+  const { history, created, name } = await completedItem(h);
   success(await h.a.store.push());
   success(await h.b.store.pull({ history: [history] }));
-  const captured = (await h.b.git(["rev-parse", archive])).stdout;
-  expect((await h.remote("git", ["rev-parse", archive])).stdout).toBe(captured);
+  const captured = (await h.b.git(["rev-parse", archive])).stdout.trim();
+  expect((await h.remote("git", ["rev-parse", archive])).stdout.trim()).toBe(captured);
   const content = `${makeMetaFixture(name)}\nAn edit to the completed item.\n`;
   success(await h.a.store.write({ action: "put", reference: created.reference, expected: created.version!,
     content, placement: { kind: "completed", quarter }, provenance }));
   await h.a.git(["push", h.remoteName, history]);
+  return { history, reference: created.reference, captured, content };
+}
+
+it("checks an equal-tip quarter before a history merge rebuilds it", async () => {
+  const h = await refSyncFixture(), { history, reference, captured, content } = await editedCompletedHistory(h);
   const { store, fetches } = countFetches(h);
   expect(success(await store.pull({ history: [history] })).pulls).toMatchObject([{ status: "pulled", notices: [] }]);
   expect(fetches()).toBe(1);
-  expect((await h.b.git(["rev-parse", `${archive}^`])).stdout).toBe(captured);
-  expect(success(await store.read({ reference: created.reference })).content).toBe(content);
+  expect((await h.b.git(["rev-parse", `${archive}^`])).stdout.trim()).toBe(captured);
+  expect(success(await store.read({ reference })).content).toBe(content);
 });
 
 function countFetches(h: Fixture) {
@@ -327,20 +332,68 @@ describe("remote re-copy", () => {
     const incoming = await stateRefs(args => h.remote("git", args));
     expect(held.get(h.history)).toBeDefined();
     expect(incoming.get(h.history)).toBe(held.get(h.history));
-    const ordinary = await stateRefs(h.a.git);
-
-    let captures = 0;
-    await expect(invokeStoreMigrate(["--to", "destination"], { ...h.a.ports, migrateStep: pauseAfterCopy, exec: (command, args, options) => {
-      if (args.includes("for-each-ref") && args.at(-1) === copyRoot) captures++;
-      return h.a.ports.exec(command, args, options);
-    } })).rejects.toThrow("Paused after remote copy");
+    await copyWithoutRestart(h);
     const expected = new Map([...held, ...incoming]); expected.delete(h.history);
     await expectCopy(receiver, expected);
-    expect(await stateRefs(h.a.git)).toEqual(ordinary);
-    // clearing the temporary namespace, three merge captures, and the two keeper captures
-    expect(captures).toBe(6);
+  });
+
+  it("keeps the routed write to an equal-tip destination", async () => {
+    const h = await refSyncFixture(), receiver = await copyReceiver(h);
+    const { live, history } = await lateHistory(h, true);
+    const held = await stateRefs(h.b.git);
+    await h.b.git(["push", join(h.a.root, "destination.git"), ...held.keys()]);
+    const incoming = await stateRefs(args => h.remote("git", args));
+    const routed = incoming.get(history);
+    if (!routed) throw new Error("Expected the incoming history tip");
+    expect(held.get(live)).toBeDefined();
+    expect(incoming.get(live)).toBe(held.get(live));
+    expect(routed).not.toBe(held.get(live));
+
+    await copyWithoutRestart(h);
+    const expected = new Map([...held, ...incoming]);
+    expected.set(live, routed);
+    expected.delete(history);
+    await expectCopy(receiver, expected);
+  });
+
+  it("keeps the quarter rebuilt after skipping its equal tip", async () => {
+    const h = await refSyncFixture(), receiver = await copyReceiver(h);
+    const { history, reference, captured, content } = await editedCompletedHistory(h);
+    const held = await stateRefs(h.b.git);
+    await h.b.git(["push", join(h.a.root, "destination.git"), ...held.keys()]);
+    const incoming = await stateRefs(args => h.remote("git", args));
+    expect(incoming.get(archive)).toBe(captured);
+    expect(held.get(history)).toBeDefined();
+    expect(incoming.get(history)).toBeDefined();
+    expect(incoming.get(history)).not.toBe(held.get(history));
+
+    await copyWithoutRestart(h);
+    expect((await receiver(["rev-parse", `${archive}^`])).stdout.trim()).toBe(captured);
+    expect((await receiver(["rev-parse", `${history}^`])).stdout.trim()).toBe(incoming.get(history));
+    const { path } = expandStoredPath(reference);
+    const archived = (await receiver(["ls-tree", "-r", "--name-only", archive])).stdout.split("\n")
+      .find(entry => entry.endsWith(`/${path}`));
+    if (!archived) throw new Error("Expected the rebuilt archive record");
+    const blob = (await receiver(["rev-parse", `${archive}:${archived}`])).stdout.trim();
+    expect((await receiver(["rev-parse", `${history}:${path}`])).stdout.trim()).toBe(blob);
+    expect((await receiver(["show", blob])).stdout).toBe(content.trimEnd());
+    const expected = new Map([...held, ...incoming]);
+    for (const ref of [archive, history]) expected.set(ref, (await receiver(["rev-parse", ref])).stdout.trim());
+    await expectCopy(receiver, expected);
   });
 });
+
+async function copyWithoutRestart(h: Fixture): Promise<void> {
+  const ordinary = await stateRefs(h.a.git);
+  let captures = 0;
+  await expect(invokeStoreMigrate(["--to", "destination"], { ...h.a.ports, migrateStep: pauseAfterCopy, exec: (command, args, options) => {
+    if (args.includes("for-each-ref") && args.at(-1) === copyRoot) captures++;
+    return h.a.ports.exec(command, args, options);
+  } })).rejects.toThrow("Paused after remote copy");
+  expect(await stateRefs(h.a.git)).toEqual(ordinary);
+  // a retry would add merge captures beyond the six used to clear, merge and retain the copy
+  expect(captures).toBe(6);
+}
 
 async function copyReceiver(h: Fixture): Promise<Fixture["a"]["git"]> {
   const destination = join(h.a.root, "destination.git");

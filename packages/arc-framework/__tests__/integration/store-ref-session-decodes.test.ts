@@ -3,6 +3,7 @@ import { withRefReadSession } from "../../src/lib/store/create.js";
 import { decodeChannel, type DecodeEvent } from "../../src/lib/store/diagnostics.js";
 import { ArchiveQuarterSchema } from "../../src/lib/kernel/index.js";
 import type { GitBatchReadScope } from "../../src/lib/git/batch-reader.js";
+import type { ListInput } from "../../src/lib/store/index.js";
 import { expandStoredPath } from "../../src/lib/store/stored-path.js";
 import { capturedEntries } from "../helpers/store/ref-fixture-plant.js";
 import { removeLooseObject } from "../helpers/store/ref-plant.js";
@@ -33,29 +34,35 @@ it("decodes repeated point reads and repeated listings once per mode", async () 
   ]);
 });
 
-it("preserves the live, listing and saved-state answers for the same malformed blob", async () => {
+it("preserves the point, listing, validation and saved-state answers for the same malformed blob", async () => {
   const f = await createRefFixture();
   const { reference } = await seed(f, f.reference("work-item/record"));
   await f.plant(reference, "malformed");
   const asOf = await f.settle();
   const live = await f.store.read({ reference });
-  const listing = await f.store.list({ family: "work-item", kind: "work-item/record" });
+  const list: ListInput = { family: "work-item", kind: "work-item/record" };
+  const excluded: ListInput = { ...list, filter: { locations: ["planned"] } };
+  const listing = await f.store.list(list);
+  const validation = await f.store.list(excluded);
   const saved = await f.store.read({ reference, asOf });
   expect(live).toMatchObject({ status: "refused", refusal: { code: "record-malformed", remedy: { text: expect.stringContaining("Repair") } } });
-  expect(listing).toMatchObject({ status: "ok", result: { records: [], diagnostics: [{ kind: "malformed" }] } });
+  expect(listing).toMatchObject({ status: "ok", result: { status: "complete", records: [], diagnostics: [{ kind: "malformed" }], missed: true } });
+  expect(validation).toEqual(listing);
   expect(saved).toMatchObject({ status: "refused", refusal: { code: "record-malformed", remedy: { text: expect.stringContaining("saved") } } });
   const events = observeDecodes();
   await withRefReadSession(f.ports, async store => {
     for (let read = 0; read < 2; read++) {
       expect(await store.read({ reference })).toEqual(live);
-      expect(await store.list({ family: "work-item", kind: "work-item/record" })).toEqual(listing);
+      expect(await store.list(list)).toEqual(listing);
+      expect(await store.list(excluded)).toEqual(validation);
       expect(await store.read({ reference, asOf })).toEqual(saved);
     }
   });
   expect(events).toEqual([
     { session: expect.any(String), key: expect.stringContaining('"mode":"point"') },
-    { session: expect.any(String), key: expect.stringContaining('"mode":"listing"') },
-    { session: expect.any(String), key: expect.stringContaining('"source":"saved"') },
+    { session: events[0]?.session, key: expect.stringContaining('"mode":"listing"') },
+    { session: events[0]?.session, key: expect.stringContaining('"mode":"validation"') },
+    { session: events[0]?.session, key: expect.stringMatching(/"mode":"point".*"source":"saved"/u) },
   ]);
 });
 
