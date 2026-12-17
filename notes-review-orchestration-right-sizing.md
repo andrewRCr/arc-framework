@@ -1884,6 +1884,34 @@ Phase 2 builds out of its listed order where a task needs a later one's record; 
   theirs.
 - **The launch verb's name.** The spec calls the launch a command and names none; the build named it
   `arc review launch`, taking the last `arc review changeset resolve` result, until Task 6.1.b makes it size itself.
+- **2.5.a before 2.5.b, both after 2.3.c.** 2.5.b's completion check needs the request-time tip that 2.5.a records with
+  the launch (`completeHostedReview` takes an admitted request), and the hosted request still derives its base from the
+  local branch until 2.5.a.
+
+#### Asks built after the facts they show (2026-12-17)
+
+Approved by the Owner, 2026-12-17, 2:39 pm CT ("yes, agreed as proposed/recommended"). Task 2.4's build stopped
+because the record is to be written at the look's ask and the act the ask approves needs it, while today's
+verification closes its task before the Candidate exists and the asks come after; a read-only lookup over Phases 2 and
+3 then found fourteen more behaviors of that kind, each needing an ask built in Task 5.1.a, 5.2.a, 6.2.b or 7.2.
+
+- **The rule** (Phase 3's preamble): in Phases 2 and 3 a behavior an ask shows is built as the fact the ask will show,
+  stored or returned by its command and tested at the command's result; the ask shows it when its own task builds the
+  ask, which lists that content. The lookup's rows, each with its fact buildable now: 3.1.a's owed-read and retired
+  look in the ask and its bounded criteria read after sources are emptied (5.2.a, 5.1.b); 3.1.b's owed code pass in the
+  publication ask (6.2.b); 3.1.c's resolve as the Errand's gate before its push (7.2); 3.2.a's fix answer and its stop
+  in the same ask; 3.2.c's withdrawal in the stop's ask and the later-findings disclosure (5.2.a, 6.2.b); 3.3's stop
+  ending a held pass in its ask; 3.4.a's no re-marking under a stop; 3.4.b's marks as the only check and the standing
+  code pass's design text (5.1.a, 5.2.a, 6.2.b). 3.6's scenarios run through today's commands; its shipped sequence
+  applies only where Task 8.1 splits the unit.
+- **Task 2.4** closes on its recorder (`54f71cb42e`). Writing the record at the shared ask, the act requiring it and
+  the unfinished read go to 5.1.a; the retry across recording, closing the verification task and publishing, and the
+  archive's refusal, go to 6.2.b.
+- **Fix 6 corrected** (from Task 2.1.b's fix check): the approved text said a refused hosted completion records no
+  effective coverage so the readers charge it to the ceiling, but the ceiling reads complete-coverage passes
+  (`ceilingPassCount` reads `completePasses`), so that would hand the pass back. 2.5.b now states the outcome: charged
+  to the ceiling once, after a reload too, credited to no coverage, bar or discharge, whose readers take the refusal
+  from its sealed observations, with no stored field beyond them.
 
 #### Task 2.1.b's re-audit (2026-12-16)
 
