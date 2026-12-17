@@ -251,7 +251,8 @@ shard, and its check job reads them against the first list and posts the summary
           and reads each run again at the end. `applyNightlyHistory` adds one `listed-case-passed` red item, carrying
           its entries, per case that passed with no errors on all three single-attempt nights, and exposes whether
           history was judged, each reason it was not, the earlier runs' IDs and the previous night's time-limit count.
-          The fake-port tests drive each reason, the budget, and the runs that never ratchet.
+          The fake-port tests drive each reason, the budget, and the runs that never ratchet. The port's listing test
+          mocks the subprocess, so it runs in its own file in the isolated `unit-mocks` tier.
 
     - `[ ]` **3.R.c Open the summary with the verdict and its counts**
         - The first line gives the verdict and, when red, whether it is cleanup only, never with another red item; the
