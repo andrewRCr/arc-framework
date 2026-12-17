@@ -38,6 +38,7 @@ import { setupMultiClone } from "../helpers/multi-clone.js";
 import { beginReviewRecordCapture } from "../helpers/review-record-capture.js";
 import { seedStore } from "../helpers/store/seed-store.js";
 import { seedWorkUnit, seededWorkUnitSubject } from "../helpers/store/seed-work-unit.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 const workUnit = SlugSchema.parse("example");
 const identity = SlugSchema.parse(frontlineActiveStandardEvidence.expected.approval.approvedBy);
@@ -230,4 +231,4 @@ it("replays a stored local review approval and makes the same Candidate ready to
   } finally {
     await capture.finish();
   }
-}, 120_000);
+}, timeLimit("interim120s"));

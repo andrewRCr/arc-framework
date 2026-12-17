@@ -6,6 +6,7 @@ import { createLifecycleHarness, lifecycleSuccess } from "../helpers/store/lifec
 import { createClashDouble } from "../helpers/store/clash-double.js";
 import { recordKey } from "../helpers/store/model.js";
 import { OwnerIdentitySchema, recordReferences } from "../../src/lib/store/identity.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 it.each([false, true])("activates while the dependency stays held at its written name, former=%s", async former => {
   const f = await repairCliFixture(), h = createLifecycleHarness();
@@ -29,4 +30,4 @@ it.each([false, true])("activates while the dependency stays held at its written
   expect(result.exitCode ?? 0, result.stdout + result.stderr).toBe(0);
   expect(lifecycleSuccess(await h.store.read({ reference: dependent.reference })).fields).toMatchObject({ state: "Active", dependsOn: [edge] });
   expect(await Promise.all([first, second].map(record => h.store.read({ reference: record.reference }).then(lifecycleSuccess)))).toEqual(before);
-}, 60_000);
+}, timeLimit("interim60s"));

@@ -16,6 +16,7 @@ import { repairCli, repairCliFixture } from "../helpers/repair-cli.js";
 import { readWorktreeLock } from "../helpers/worktree-lock.js";
 import { parseStampedFile } from "../../src/lib/store/projection/stamp.js";
 import { makeGitProcessError } from "../helpers/git-exec-fake.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 const filesystem = vi.hoisted(() => ({ write: vi.fn<typeof writeFile>(), native: null as typeof writeFile | null,
   deniedMarker: "" }));
@@ -110,7 +111,7 @@ it.each([false, true])("reports a protected retained creation after a marker wri
   await retained(f);
   if (lockFails) expect(await lockSpawnedCheckout(f.f.exec, f.path)).toEqual({ kind: "locked" });
   await repaired(f);
-}, 30_000);
+}, timeLimit("interim30s"));
 
 it("preserves a concurrently replaced marker for a different owner without locking it", async () => {
   const f = await fixture(false, true);
@@ -120,7 +121,7 @@ it("preserves a concurrently replaced marker for a different owner without locki
   expect(result.stderr).toContain("claim");
   await retained(f);
   expect(await readWorktreeLock(f.f.exec, f.path)).toBeUndefined();
-}, 30_000);
+}, timeLimit("interim30s"));
 
 it("the creation handler reports a retained foreign lock after marker write failure", async () => {
   const f = await fixture(true);
@@ -134,4 +135,4 @@ it("the creation handler reports a retained foreign lock after marker write fail
   await f.f.exec("git", ["worktree", "unlock", f.path]);
   expect(await lockSpawnedCheckout(f.f.exec, f.path)).toEqual({ kind: "locked" });
   await repaired(f);
-}, 30_000);
+}, timeLimit("interim30s"));

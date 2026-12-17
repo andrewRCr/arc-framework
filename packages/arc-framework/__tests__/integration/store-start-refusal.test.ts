@@ -4,6 +4,7 @@ import { repairCli, repairCliFixture } from "../helpers/repair-cli.js";
 import { createLifecycleHarness, lifecycleSuccess } from "../helpers/store/lifecycle-harness.js";
 import { createClashDouble } from "../helpers/store/clash-double.js";
 import { readWorktreeMarker } from "../../src/lib/git/worktree-marker.js";
+import { timeLimit } from "../helpers/time-limit.js";
 it.each(["start", "materialize", "graduation"] as const)("%s reports both clashed holders before claiming a checkout", async path => {
   const f = await repairCliFixture(), h = createLifecycleHarness();
   const primary = await h.seedMeta("example", { state: "Planning", currentWorkflow: path === "materialize" ? "draft-design" : null },
@@ -21,4 +22,4 @@ it.each(["start", "materialize", "graduation"] as const)("%s reports both clashe
   expect(await readWorktreeMarker(f.cwd)).toMatchObject({ kind: "absent" });
   expect(lifecycleSuccess(await h.store.read({ reference: primary.reference }))).toEqual(primary);
   expect(lifecycleSuccess(await h.store.read({ reference: other.reference }))).toEqual(other);
-}, 60_000);
+}, timeLimit("interim60s"));

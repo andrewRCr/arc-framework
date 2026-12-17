@@ -9,6 +9,7 @@ import { transientContent } from "../helpers/store/in-repo-substrates.js";
 import { OwnerIdentitySchema, recordReferences } from "../../src/lib/store/identity.js";
 import { buildStoreCurrentWuReconcile } from "../../src/lib/work-unit/store-current-wu-reconcile.js";
 import { workUnitMetaPath } from "../../src/lib/store/lifecycle-write.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 it.each([false, true])("activates with an edge held by a cohort or a cohort/Errand tie, tied=%s", async tied => {
   const f = await repairCliFixture(), h = createDecomposeHarness();
@@ -28,4 +29,4 @@ it.each([false, true])("activates with an edge held by a cohort or a cohort/Erra
     links: { branches: [expect.objectContaining({ ref: "feat/dependent" })] } });
   expect(lifecycleSuccess(await h.store.read({ reference: cohort.reference }))).toEqual(cohort);
   if (errand !== undefined) expect(lifecycleSuccess(await h.store.read({ reference: errand.reference }))).toEqual(errand);
-}, 60_000);
+}, timeLimit("interim60s"));

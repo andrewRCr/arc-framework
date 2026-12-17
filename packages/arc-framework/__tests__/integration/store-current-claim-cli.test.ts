@@ -12,6 +12,7 @@ import { join } from "node:path";
 import { OwnerIdentitySchema, recordReferences } from "../../src/lib/store/identity.js";
 import { recordPut } from "../../src/lib/store/lifecycle-write.js";
 import { renderMetaFile } from "../../src/lib/store/kinds/meta/writers.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 async function fixture(second: boolean, verb = "") {
   const f = await repairCliFixture(), h = createLifecycleHarness();
@@ -65,7 +66,7 @@ it.each(cases.flatMap(test => [false, true].map(second => ({ ...test, second }))
       expect(result.stdout + result.stderr).toContain(`arc rename ${record.reference.owner.uid} <new-slug>`);
     }
     for (const record of records) expect(lifecycleSuccess(await h.store.read({ reference: record.reference }))).toEqual(record);
-  }, 60_000);
+  }, timeLimit("interim60s"));
 
 it.each([false, true].flatMap(second => [false, true].map(operand => ({ second, operand }))))(
   "reconcile uses its exact checkout owner through the clash, second=$second, operand=$operand", async test => {
@@ -75,4 +76,4 @@ it.each([false, true].flatMap(second => [false, true].map(operand => ({ second, 
     expect(result.result).toMatchObject({ status: "clean", slug: "example",
       dependency: { before: [test.second ? "other-dependency" : "first-dependency"] } });
     for (const record of records) expect(lifecycleSuccess(await h.store.read({ reference: record.reference }))).toEqual(record);
-  }, 60_000);
+  }, timeLimit("interim60s"));

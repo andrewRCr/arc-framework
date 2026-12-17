@@ -10,6 +10,7 @@ import { recordReferences } from "../../src/lib/store/identity.js";
 import { CutMapStarterSchema } from "../../src/lib/decompose/cut-map-schema.js";
 import { StoredCutMapSchema } from "../../src/lib/store/kinds/cut-map/schema.js";
 import { DecomposeAdditiveReportSchema } from "../../src/lib/decompose/additive-report.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 it.each([false, true])("decomposes the live generation through its operand, former=%s", async former => {
   const f = await lifecycleReuseFixture(former, { state: "Planning", currentWorkflow: null,
@@ -32,4 +33,4 @@ it.each([false, true])("decomposes the live generation through its operand, form
   const stored = lifecycleSuccess(await f.store.read({ reference: recordReferences["work-item/cut-map"](f.live.reference.owner) }));
   expect(StoredCutMapSchema.parse(JSON.parse(stored.content)).map.machine.origin).toEqual(starter.machine.origin);
   expect(lifecycleSuccess(await f.store.read({ reference: draft.reference }))).toEqual(draft);
-}, 60_000);
+}, timeLimit("interim60s"));

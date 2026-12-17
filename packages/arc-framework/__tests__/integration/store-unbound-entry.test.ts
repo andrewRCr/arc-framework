@@ -12,6 +12,7 @@ import { readLocalReviewLiveContext } from "../../src/scripts/review-gate/hosts/
 import { resolveLocalReviewVehicle } from "../../src/scripts/review-gate/hosts/local/review-authority.js";
 import { boundWorkUnitSubject } from "../helpers/store/bound-checkout.js";
 import { ensureWorktreeMarkerIgnored, nodeWorktreeMarkerIgnoreFs, readWorktreeMarker, writeWorktreeMarker } from "../../src/lib/git/worktree-marker.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 async function fixture({ spawnedByArc = false, backlog = false, former = false, owner = "test-user", execution = false }: {
   spawnedByArc?: boolean; backlog?: boolean; former?: boolean; owner?: string; execution?: boolean;
@@ -54,7 +55,7 @@ it.each([false, true])("set-stage refuses and materialize binds the live owner, 
   expect(resumed.exitCode ?? 0, resumed.stdout + resumed.stderr).toBe(0);
   expect(lifecycleSuccess(await h.store.read({ reference: h.live.reference })).fields).toMatchObject({ currentWorkflow: "create-spec" });
   expect(lifecycleSuccess(await h.store.read({ reference: h.archived.reference }))).toEqual(h.archived);
-}, 30_000);
+}, timeLimit("interim30s"));
 
 it("start --here refuses the archived owner's bound checkout before graduating its live namesake", async () => {
   const h = await fixture({ backlog: true });
@@ -71,7 +72,7 @@ it("start --here refuses the archived owner's bound checkout before graduating i
   expect(lifecycleSuccess(await h.store.read({ reference: h.live.reference }))).toEqual(h.live);
   expect((await h.exec("git", ["rev-parse", "HEAD"], { cwd: h.path })).stdout).toBe(head);
   expect((await h.exec("git", ["branch", "--show-current"], { cwd: h.path })).stdout).toBe(branch);
-}, 30_000);
+}, timeLimit("interim30s"));
 
 it("binds a former-name marker by adding its live owner's UID while retaining the display name", async () => {
   const h = await fixture({ spawnedByArc: true, former: true });
@@ -88,7 +89,7 @@ it("binds a former-name marker by adding its live owner's UID while retaining th
   expect(locus.exitCode ?? 0, locus.stdout + locus.stderr).toBe(0);
   expect(locus.result).toMatchObject({ entering: { kind: "selected", row: { kind: "work-unit",
     subject: { kind: "work-unit", key: h.name, uid: boundWorkUnitSubject(h.live).uid }, diagnostics: [] } } });
-}, 30_000);
+}, timeLimit("interim30s"));
 
 it("binds the selected owner while another owned checkout remains unbound", async () => {
   const h = await fixture();
@@ -104,7 +105,7 @@ it("binds the selected owner while another owned checkout remains unbound", asyn
   expect(await readWorktreeMarker(h.path)).toMatchObject({ kind: "present", marker: { createdFor: boundWorkUnitSubject(h.live) } });
   expect(await readWorktreeMarker(otherPath)).toEqual(other);
   expect(lifecycleSuccess(await h.store.version())).toBe(before);
-}, 30_000);
+}, timeLimit("interim30s"));
 
 it("offers release for a foreign live holder and frees the checkout without changing records", async () => {
   const h = await fixture({ owner: "another" }), before = lifecycleSuccess(await h.store.version()), invocation = { ...h, cwd: h.path };
@@ -116,7 +117,7 @@ it("offers release for a foreign live holder and frees the checkout without chan
   expect(released.exitCode ?? 0, released.stdout + released.stderr).toBe(0);
   expect(await readWorktreeMarker(h.path)).toEqual({ kind: "absent" });
   expect(lifecycleSuccess(await h.store.version())).toBe(before);
-}, 30_000);
+}, timeLimit("interim30s"));
 
 it("task close refuses an unbound checkout and closes its task after materialize binds it", async () => {
   const h = await fixture({ execution: true }), invocation = { ...h, cwd: h.path }, before = lifecycleSuccess(await h.store.version());
@@ -131,7 +132,7 @@ it("task close refuses an unbound checkout and closes its task after materialize
   expect(closed.exitCode ?? 0, closed.stdout + closed.stderr).toBe(0);
   expect(lifecycleSuccess(await h.store.read({ reference: recordReferences["work-item/task-list"](h.live.reference.owner) })).content).toContain("`[x]` **1.1");
   expect(lifecycleSuccess(await h.store.read({ reference: h.archived.reference }))).toEqual(h.archived);
-}, 30_000);
+}, timeLimit("interim30s"));
 
 it("handoff write refuses an unbound checkout and writes after materialize binds it", async () => {
   const h = await fixture(), invocation = { ...h, cwd: h.path }, before = lifecycleSuccess(await h.store.version());
@@ -151,7 +152,7 @@ it("handoff write refuses an unbound checkout and writes after materialize binds
     sessionContext: request.sessionContext, nextAction: request.nextAction, stateAtHandoff: before,
   });
   expect(lifecycleSuccess(await h.store.read({ reference: h.archived.reference }))).toEqual(h.archived);
-}, 30_000);
+}, timeLimit("interim30s"));
 
 it.each([
   ["pause", "--reason", "Waiting"],
@@ -166,7 +167,7 @@ it.each([
   expect(result.stdout + result.stderr).toContain("arc locus release");
   expect(lifecycleSuccess(await h.store.version())).toBe(before);
   expect(await readWorktreeMarker(h.path)).toEqual(h.marker);
-}, 30_000);
+}, timeLimit("interim30s"));
 
 it("wu reconcile refuses unbound ownership and finds no current unit after unnamed release", async () => {
   const h = await fixture(), invocation = { ...h, cwd: h.path }, before = lifecycleSuccess(await h.store.version());
@@ -180,7 +181,7 @@ it("wu reconcile refuses unbound ownership and finds no current unit after unnam
   expect(empty.result).toMatchObject({ status: "conflict", reason: expect.stringContaining("does not hold exactly one matching design unit") });
   expect(lifecycleSuccess(await h.store.version())).toBe(before);
   expect(await readWorktreeMarker(h.path)).toEqual({ kind: "absent" });
-}, 30_000);
+}, timeLimit("interim30s"));
 
 it("release commit refuses unbound ownership and commits after materialize binds it", async () => {
   const h = await fixture({ execution: true }), invocation = { ...h, cwd: h.path };
@@ -198,7 +199,7 @@ it("release commit refuses unbound ownership and commits after materialize binds
   const resumed = await repairCli(invocation, argv, { store: h.store });
   expect(resumed.exitCode ?? 0, resumed.stdout + resumed.stderr).toBe(0);
   expect((await h.exec("git", ["rev-parse", "HEAD"], { cwd: h.path })).stdout).not.toBe(before);
-}, 30_000);
+}, timeLimit("interim30s"));
 
 it("delivery refuses unbound ambient ownership with its unresolved-work-unit result", async () => {
   const h = await fixture(), before = lifecycleSuccess(await h.store.version());
@@ -206,7 +207,7 @@ it("delivery refuses unbound ambient ownership with its unresolved-work-unit res
   expect(result.exitCode).toBe(1);
   expect(result.result).toMatchObject({ status: "refused", reason: "active-work-unit-unresolved" });
   expect(lifecycleSuccess(await h.store.version())).toBe(before);
-}, 30_000);
+}, timeLimit("interim30s"));
 
 it("release push refuses unbound ownership and publishes after materialize binds it", async () => {
   const h = await fixture({ execution: true }), invocation = { ...h, cwd: h.path };
@@ -225,7 +226,7 @@ it("release push refuses unbound ownership and publishes after materialize binds
   expect(resumed.exitCode ?? 0, resumed.stdout + resumed.stderr).toBe(0);
   const head = (await h.exec("git", ["rev-parse", "HEAD"], { cwd: h.path })).stdout.trim();
   expect((await h.exec("git", ["ls-remote", origin, "refs/heads/feat/example"])).stdout.trim()).toBe(`${head}\trefs/heads/feat/example`);
-}, 30_000);
+}, timeLimit("interim30s"));
 
 it("active status warns about unbound ownership and resolves after materialize binds it", async () => {
   const h = await fixture(), invocation = { ...h, cwd: h.path };
@@ -240,7 +241,7 @@ it("active status warns about unbound ownership and resolves after materialize b
   expect(resumed.exitCode ?? 0, resumed.stdout + resumed.stderr).toBe(0);
   expect(resumed.result).toMatchObject({ candidates: [{ filename: "meta-example.md" }] });
   expect(resumed.stdout).not.toContain("unbound");
-}, 30_000);
+}, timeLimit("interim30s"));
 
 it("user reference reconciliation warns only in human output and continues after binding", async () => {
   const h = await fixture(), invocation = { ...h, cwd: h.path }, before = lifecycleSuccess(await h.store.version());
@@ -257,7 +258,7 @@ it("user reference reconciliation warns only in human output and continues after
   const resumed = await repairCli(invocation, ["user", "reconcile-references"], { store: h.store });
   expect(resumed.exitCode ?? 0, resumed.stdout + resumed.stderr).toBe(0);
   expect(resumed.stdout + resumed.stderr).not.toContain("unbound");
-}, 30_000);
+}, timeLimit("interim30s"));
 
 it("local review refuses an unbound vehicle and resolves after binding", async () => {
   const h = await fixture({ execution: true }), invocation = { ...h, cwd: h.path };
@@ -274,4 +275,4 @@ it("local review refuses an unbound vehicle and resolves after binding", async (
   expect((await repairCli(invocation, ["materialize", "example", "--here"], { store: h.store })).exitCode ?? 0).toBe(0);
   expect((await read()).context.workUnit).toEqual({ identity: "example", owner: "test-user" });
   await expect(resolveLocalReviewVehicle({}, dependencies)).resolves.toMatchObject({ vehicle: { kind: "work-unit", identity: "example" } });
-}, 30_000);
+}, timeLimit("interim30s"));

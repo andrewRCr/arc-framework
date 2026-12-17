@@ -5,6 +5,7 @@ import { repairCli, repairCliFixture } from "../helpers/repair-cli.js";
 import { createDecomposeHarness } from "../helpers/store/decompose-harness.js";
 import { lifecycleSuccess } from "../helpers/store/lifecycle-harness.js";
 import { writeWorktreeOwnershipMarker } from "../../src/lib/git/worktree-marker.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 it.each([false, true])("reports a held edge with both typed holders and the repair, json=%s", async json => {
   const f = await repairCliFixture(), h = createDecomposeHarness();
@@ -28,4 +29,4 @@ it.each([false, true])("reports a held edge with both typed holders and the repa
     expect(text).toContain(`arc rename ${cohort.reference.owner.uid} <new-slug>`);
   }
   expect(lifecycleSuccess(await h.store.read({ reference: dependent.reference }))).toEqual(dependent);
-}, 60_000);
+}, timeLimit("interim60s"));

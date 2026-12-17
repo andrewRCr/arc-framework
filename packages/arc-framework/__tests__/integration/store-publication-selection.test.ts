@@ -24,6 +24,7 @@ vi.mock("../../src/handlers/lifecycle-shared.js", async importOriginal => ({
   buildExecutor: () => Promise.resolve({ executor: state.executor, settings: { "branch.base": "main" } }),
 }));
 import { handlePublish } from "../../src/handlers/lifecycle.js";
+import { timeLimit } from "../helpers/time-limit.js";
 beforeEach(() => { vi.resetAllMocks(); state.base = undefined; state.executor = undefined; });
 afterEach(() => { vi.restoreAllMocks(); });
 
@@ -91,4 +92,4 @@ it.each([true, false])("publication retains Candidate evidence and name admissio
     expect(await readBoundary()).toEqual(ready);
   }
   expect(lifecycleSuccess(await h.reference.store.read({ reference: other.reference }))).toEqual(other);
-}, 30_000);
+}, timeLimit("interim30s"));

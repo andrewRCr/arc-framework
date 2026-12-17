@@ -8,6 +8,7 @@ import { createLifecycleHarness, lifecycleSuccess } from "../helpers/store/lifec
 import { OwnerIdentitySchema, recordReferences } from "../../src/lib/store/identity.js";
 import { ArchiveQuarterSchema, SlugSchema } from "../../src/lib/kernel/index.js";
 import { readWorktreeMarker } from "../../src/lib/git/worktree-marker.js";
+import { timeLimit } from "../helpers/time-limit.js";
 const completed = { kind: "completed" as const, quarter: ArchiveQuarterSchema.parse("2026-q4") };
 const args = ["errand", "promote", "source", "--name", "reused", "--floor", "derivation", "--class", "Light", "--json"];
 async function fixture() {
@@ -31,7 +32,7 @@ it("promotion settles a stub's completed dependency in its role-change batch", a
   expect(lifecycleSuccess(await f.store.read({ reference: f.primary.reference }))).toMatchObject({
     reference: { kind: "work-item/meta", owner: { ...f.primary.reference.owner, name: "reused" } } });
   expect((await f.exec("git", ["rev-parse", "HEAD"])).stdout.trim()).toBe(f.cut);
-}, 30_000);
+}, timeLimit("interim30s"));
 it.each(["active", "paused"] as const)("promotion preserves a %s dependent's write-rule remedy and resumes after its owner repairs the edge", async kind => {
   const f = await fixture(), archived = await f.seedMeta("reused", { state: "Shipped", currentWorkflow: null }, completed);
   const dependent = await f.seedMeta("dependent", { dependsOn: kind === "active" ? ["reused"] : [] });
@@ -55,4 +56,4 @@ it.each(["active", "paused"] as const)("promotion preserves a %s dependent's wri
   lifecycleSuccess(await f.store.write({ ...recordPut(held, { content: kind === "active" ? writeMetaDependsOn(held.content, [])
     : writeMetaPause(held.content, { ...pause, waitsOn: null }) }), provenance: { verb: kind === "active" ? "write-back" : "pause", lifecycleAction: "repair" } }));
   expect(await repairCli(f, args, { store: f.store })).toMatchObject({ result: { outcome: "applied", branch: "feat/reused" } });
-}, 30_000);
+}, timeLimit("interim30s"));

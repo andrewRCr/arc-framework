@@ -8,6 +8,7 @@ import { ensureWorktreeMarkerIgnored, nodeWorktreeMarkerIgnoreFs, writeWorktreeM
 import { lifecycleReuseFixture } from "../fixtures/lifecycle-reuse.js";
 import { recordPut } from "../../src/lib/store/lifecycle-write.js";
 import { writeMetaDependsOn } from "../../src/lib/store/kinds/meta/writers.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 it.each([false, true])("reconciles the bound live generation, former operand=%s", async former => {
   const f = await lifecycleReuseFixture(former);
@@ -27,7 +28,7 @@ it.each([false, true])("reconciles the bound live generation, former operand=%s"
   expect(result.exitCode, result.stdout + result.stderr).not.toBe(1);
   expect(result.result).toMatchObject({ slug: f.name, status: "applied" });
   expect(result.result).not.toMatchObject({ status: "conflict" });
-}, 60_000);
+}, timeLimit("interim60s"));
 
 it("reconciles an ended holder's own record instead of its live namesake", async () => {
   const f = await lifecycleReuseFixture(false);
@@ -44,4 +45,4 @@ it("reconciles an ended holder's own record instead of its live namesake", async
   expect(result.exitCode ?? 0, result.stdout + result.stderr).toBe(0);
   expect(result.result).toMatchObject({ status: "clean", dependency: { before: [], after: [] } });
   for (const record of [before, f.archived, f.oldNotes]) expect(lifecycleSuccess(await f.store.read({ reference: record.reference }))).toEqual(record);
-}, 30_000);
+}, timeLimit("interim30s"));

@@ -5,6 +5,7 @@ import { repairCli, repairCliFixture } from "../helpers/repair-cli.js";
 import { createLifecycleHarness } from "../helpers/store/lifecycle-harness.js";
 import { OwnerIdentitySchema, recordReferences } from "../../src/lib/store/identity.js";
 import { ensureWorktreeMarkerIgnored, nodeWorktreeMarkerIgnoreFs, writeWorktreeMarker } from "../../src/lib/git/worktree-marker.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 it.each(["locus", "session-init"] as const)("%s carries bound marker UIDs and leaves unbound subjects UID-free", async command => {
   for (const bound of [false, true]) {
@@ -38,4 +39,4 @@ it.each(["locus", "session-init"] as const)("%s carries bound marker UIDs and le
       }
     }
   }
-}, 60_000);
+}, timeLimit("interim60s"));

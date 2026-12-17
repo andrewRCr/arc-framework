@@ -12,6 +12,7 @@ import { transientContent } from "../helpers/store/in-repo-substrates.js";
 import { ArchiveQuarterSchema, SlugSchema } from "../../src/lib/kernel/index.js";
 import { OwnerIdentitySchema, recordReferences } from "../../src/lib/store/identity.js";
 import { readWorktreeMarker, writeWorktreeMarker, ensureWorktreeMarkerIgnored, nodeWorktreeMarkerIgnoreFs } from "../../src/lib/git/worktree-marker.js";
+import { timeLimit } from "../helpers/time-limit.js";
 const completed = { kind: "completed" as const, quarter: ArchiveQuarterSchema.parse("2026-q4") };
 async function fixture() {
   const f = await repairCliFixture(), h = createLifecycleHarness();
@@ -42,7 +43,7 @@ it.each(["spawn", "here", "derived"] as const)("creates through %s on a complete
   expect(await readWorktreeMarker(path)).toMatchObject({ kind: "present", marker: { createdFor: boundWorkUnitSubject(record) } });
   expect(await readWorktreeMarker(oldPath)).toEqual(marker);
   expect(lifecycleSuccess(await h.store.read({ reference: archived.reference }))).toEqual(archived);
-}, 30_000);
+}, timeLimit("interim30s"));
 
 type Fixture = Awaited<ReturnType<typeof fixture>>;
 type HolderKind = "planning-unit" | "active-unit" | "live-cohort" | "completed-errand" | "completed-cohort" | "completed-former";
@@ -91,7 +92,7 @@ it.each(blocked)("$mode creation refuses $kind before record or marker writes", 
   expect(await readWorktreeMarker(h.cwd)).toEqual({ kind: "absent" });
   expect(lifecycleSuccess(await h.store.read({ reference: record.reference }))).toEqual(record);
   expect((await h.exec("git", ["rev-parse", "HEAD"])).stdout).toBe(head);
-}, 30_000);
+}, timeLimit("interim30s"));
 
 it.each(["named", "derived"] as const)("%s creation reports a live tie with no lifecycle pointer", async mode => {
   const h = await fixture(), unit = await holder(h, "planning-unit"), group = await holder(h, "live-cohort");
@@ -109,7 +110,7 @@ it.each(["named", "derived"] as const)("%s creation reports a live tie with no l
   expect(text).not.toMatch(/rename|already started|omit.*--new|arc materialize/iu);
   expect(lifecycleSuccess(await h.store.version())).toBe(before);
   expect(await readWorktreeMarker(h.cwd)).toEqual({ kind: "absent" });
-}, 30_000);
+}, timeLimit("interim30s"));
 
 it.each(["spawn", "here", "derived"] as const)("%s failure preserves the in-flight dependency write-rule remedy", async mode => {
   const h = await fixture(), archived = await h.seedMeta("occupied", { state: "Shipped", currentWorkflow: null }, completed);
@@ -124,7 +125,7 @@ it.each(["spawn", "here", "derived"] as const)("%s failure preserves the in-flig
   expect(await readWorktreeMarker(h.cwd)).toEqual({ kind: "absent" });
   expect(lifecycleSuccess(await h.store.read({ reference: archived.reference }))).toEqual(archived);
   expect(lifecycleSuccess(await h.store.read({ reference: dependent.reference }))).toEqual(dependent);
-}, 30_000);
+}, timeLimit("interim30s"));
 
 it.each(["spawn", "here", "derived"] as const)("%s creation settles a stub's completed dependency in its create batch", async mode => {
   const h = await fixture(), archived = await h.seedMeta("example", { state: "Shipped", currentWorkflow: null }, completed);
@@ -137,4 +138,4 @@ it.each(["spawn", "here", "derived"] as const)("%s creation settles a stub's com
   expect(created.reference.owner).not.toEqual(archived.reference.owner);
   expect(lifecycleSuccess(await h.store.read({ reference: dependent.reference }))).toMatchObject({ fields: { dependsOn: [] } });
   expect(lifecycleSuccess(await h.store.read({ reference: archived.reference }))).toEqual(archived);
-}, 30_000);
+}, timeLimit("interim30s"));

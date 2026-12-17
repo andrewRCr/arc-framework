@@ -8,6 +8,7 @@ import { lifecycleSuccess } from "../helpers/store/lifecycle-harness.js";
 import { boundWorkUnitSubject } from "../helpers/store/bound-checkout.js";
 import { createLocusPorts } from "../../src/lib/locus/lifecycle-ports.js";
 import { readWorktreeMarkerGeneration, writeWorktreeMarker, readWorktreeMarker, ensureWorktreeMarkerIgnored, nodeWorktreeMarkerIgnoreFs } from "../../src/lib/git/worktree-marker.js";
+import { timeLimit } from "../helpers/time-limit.js";
 async function fixture() {
   const h = await lifecycleReuseFixture(false, { state: "Planning", currentWorkflow: "draft-design" });
   await writeFile(join(h.cwd, ".git/info/exclude"), ".arc-checkouts/\n", { flag: "a" });
@@ -37,7 +38,7 @@ it("rename refuses an unbound holder and continues after exact marker binding", 
   expect(renamed.exitCode ?? 0, renamed.stdout + renamed.stderr).toBe(0);
   expect(lifecycleSuccess(await h.store.read({ reference: h.live.reference })).reference.owner.name).toBe("renamed");
   expect(lifecycleSuccess(await h.store.read({ reference: h.archived.reference }))).toEqual(h.archived);
-}, 30_000);
+}, timeLimit("interim30s"));
 it("start's already-started report shows the unbound checkout and recovery exits", async () => {
   const h = await fixture(), before = lifecycleSuccess(await h.store.version());
   const result = await repairCli(h, ["start", "example"], { store: h.store }), text = result.stdout + result.stderr;
@@ -46,7 +47,7 @@ it("start's already-started report shows the unbound checkout and recovery exits
   expect(text).toContain("arc materialize example --here");
   expect(text).toContain("arc locus release");
   expect(lifecycleSuccess(await h.store.version())).toBe(before);
-}, 30_000);
+}, timeLimit("interim30s"));
 it("pause writes its section before reporting unobservable work at an unbound checkout", async () => {
   const h = await fixture();
   const result = await repairCli(h, ["pause", "example", "--reason", "Awaiting review"], { store: h.store });
@@ -58,7 +59,7 @@ it("pause writes its section before reporting unobservable work at an unbound ch
   expect(text).toContain("arc materialize example --here");
   expect(text).toContain("arc locus release");
   expect(await readWorktreeMarker(h.path)).toEqual(h.marker);
-}, 30_000);
+}, timeLimit("interim30s"));
 it("handover refuses an unbound holder before changing ownership", async () => {
   const h = await fixture(), before = lifecycleSuccess(await h.store.version());
   const result = await repairCli(h, ["handover", "example", "--to", "alice"], { store: h.store });
@@ -67,7 +68,7 @@ it("handover refuses an unbound holder before changing ownership", async () => {
   expect(result.stdout + result.stderr).toContain("arc locus release");
   expect(lifecycleSuccess(await h.store.version())).toBe(before);
   expect(lifecycleSuccess(await h.store.read({ reference: h.live.reference }))).toEqual(h.live);
-}, 30_000);
+}, timeLimit("interim30s"));
 it("named release refuses an owned live unbound holder and names its recovery exits", async () => {
   const h = await fixture(), before = lifecycleSuccess(await h.store.version());
   const result = await repairCli(h, ["locus", "release", "example"], { store: h.store });
@@ -76,7 +77,7 @@ it("named release refuses an owned live unbound holder and names its recovery ex
   expect(result.stdout + result.stderr).toContain("arc locus release");
   expect(lifecycleSuccess(await h.store.version())).toBe(before);
   expect(await readWorktreeMarker(h.path)).toEqual(h.marker);
-}, 30_000);
+}, timeLimit("interim30s"));
 it("materialize's candidate report names an unbound held checkout and its exits", async () => {
   const h = await fixture(), before = lifecycleSuccess(await h.store.version());
   const result = await repairCli(h, ["materialize"], { store: h.store });
@@ -86,4 +87,4 @@ it("materialize's candidate report names an unbound held checkout and its exits"
   expect(result.stdout + result.stderr).toContain("arc materialize example --here");
   expect(result.stdout + result.stderr).toContain("arc locus release");
   expect(lifecycleSuccess(await h.store.version())).toBe(before);
-}, 30_000);
+}, timeLimit("interim30s"));

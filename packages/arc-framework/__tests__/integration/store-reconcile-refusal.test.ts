@@ -6,6 +6,7 @@ import { createLifecycleHarness, lifecycleSuccess } from "../helpers/store/lifec
 import { createClashDouble } from "../helpers/store/clash-double.js";
 import { SlugSchema } from "../../src/lib/kernel/index.js";
 import { writeWorktreeOwnershipMarker } from "../../src/lib/git/worktree-marker.js";
+import { timeLimit } from "../helpers/time-limit.js";
 it.each([false, true])("reports the clashed operand with its complete refusal, json=%s", async json => {
   const f = await repairCliFixture(), h = createLifecycleHarness();
   const primary = await h.seedMeta("example"), other = await h.seedMeta("other"), caller = await h.seedMeta("caller");
@@ -26,4 +27,4 @@ it.each([false, true])("reports the clashed operand with its complete refusal, j
     expect(text).toContain(`arc rename ${other.reference.owner.uid} <new-slug>`);
   }
   for (const record of [primary, other, caller]) expect(lifecycleSuccess(await h.store.read({ reference: record.reference }))).toEqual(record);
-}, 60_000);
+}, timeLimit("interim60s"));

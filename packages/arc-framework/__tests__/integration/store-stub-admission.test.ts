@@ -11,6 +11,7 @@ import { ArchiveQuarterSchema, SlugSchema } from "../../src/lib/kernel/index.js"
 import { recordPut } from "../../src/lib/store/lifecycle-write.js";
 import { readWorktreeMarker, writeWorktreeMarker, ensureWorktreeMarkerIgnored, nodeWorktreeMarkerIgnoreFs } from "../../src/lib/git/worktree-marker.js";
 import type { StoreRecord } from "../../src/lib/store/read.js";
+import { timeLimit } from "../helpers/time-limit.js";
 const completed = { kind: "completed" as const, quarter: ArchiveQuarterSchema.parse("2026-q4") };
 const argv = ["stub", "demo", "--commitment", "planned", "--priority", "P1", "--class", "Light"];
 async function fixture() { return { ...await repairCliFixture(), ...createLifecycleHarness() }; }
@@ -32,7 +33,7 @@ it("creates a new backlog generation beside the completed owner's lingering boun
   expect(stub).toMatchObject({ placement: { kind: "backlog", commitment: "planned" }, fields: { state: "Planning" } });
   expect(lifecycleSuccess(await h.store.read({ reference: archived.reference }))).toEqual(archived);
   expect(await readWorktreeMarker(oldPath)).toEqual(marker);
-}, 30_000);
+}, timeLimit("interim30s"));
 
 it.each(["live-unit", "live-cohort", "completed-errand", "completed-former"] as const)("refuses %s with creation's remedy before a write", async kind => {
   const h = await fixture();
@@ -60,7 +61,7 @@ it.each(["live-unit", "live-cohort", "completed-errand", "completed-former"] as 
   expect(text).not.toMatch(/rename/iu);
   expect(lifecycleSuccess(await h.store.version())).toBe(before);
   expect(lifecycleSuccess(await h.store.read({ reference: record.reference }))).toEqual(record);
-}, 30_000);
+}, timeLimit("interim30s"));
 
 it("prints the in-flight dependent edge's write-rule remedy", async () => {
   const h = await fixture(), archived = await h.seedMeta("demo", { state: "Shipped", currentWorkflow: null }, completed);
@@ -72,7 +73,7 @@ it("prints the in-flight dependent edge's write-rule remedy", async () => {
   expect(lifecycleSuccess(await h.store.version())).toBe(before);
   expect(lifecycleSuccess(await h.store.read({ reference: archived.reference }))).toEqual(archived);
   expect(lifecycleSuccess(await h.store.read({ reference: dependent.reference }))).toEqual(dependent);
-}, 30_000);
+}, timeLimit("interim30s"));
 
 it("settles a stub's completed dependency in the batch creating the reused name", async () => {
   const h = await fixture(), archived = await h.seedMeta("demo", { state: "Shipped", currentWorkflow: null }, completed);
@@ -84,7 +85,7 @@ it("settles a stub's completed dependency in the batch creating the reused name"
   expect(created.reference.owner).not.toEqual(archived.reference.owner);
   expect(lifecycleSuccess(await h.store.read({ reference: dependent.reference }))).toMatchObject({ fields: { dependsOn: [] } });
   expect(lifecycleSuccess(await h.store.read({ reference: archived.reference }))).toEqual(archived);
-}, 30_000);
+}, timeLimit("interim30s"));
 
 it("mints a narrative internal Origin from the registered command without losing its Markdown", async () => {
   const h = await fixture(), origin = "[internal] — split the `catalog` entry after **review**";
@@ -94,4 +95,4 @@ it("mints a narrative internal Origin from the registered command without losing
   const record = lifecycleSuccess(await h.store.read({ reference: selected.reference }));
   expect(record.content).toContain(`- **Origin:** ${origin}\n`);
   expect(record.fields).toMatchObject({ origin });
-}, 30_000);
+}, timeLimit("interim30s"));

@@ -20,6 +20,7 @@ import { createReferenceFixture } from "../helpers/store/reference-fixture.js";
 
 import { setupMultiClone } from "../helpers/multi-clone.js";
 import { dispatchRegisteredCli } from "../helpers/registered-cli.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 const execFileAsync = promisify(execFile);
 const REGISTRY = "refs/arc/project/registry";
@@ -214,7 +215,7 @@ describe("the tracked-state refusal", () => {
 const IDENTITY = "test-user";
 const LEGACY_RECORD = ".arc/active/record.md";
 const TRACKED_IGNORED = ".arc/active/notes.local.md";
-const RECOVERY_TIMEOUT = 90_000;
+const RECOVERY_TIMEOUT = timeLimit("interim90s");
 
 async function put(root: string, path: string, contents: string): Promise<void> {
   await mkdir(dirname(join(root, path)), { recursive: true });

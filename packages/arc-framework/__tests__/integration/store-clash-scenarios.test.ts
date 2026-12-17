@@ -8,6 +8,7 @@ import { OwnerIdentitySchema, recordReferences } from "../../src/lib/store/ident
 import { recordPut } from "../../src/lib/store/lifecycle-write.js";
 import { writeMetaTitle } from "../../src/lib/store/kinds/meta/writers.js";
 import { ArchiveQuarterSchema, SlugSchema } from "../../src/lib/kernel/index.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 async function fixture() {
   const f = await repairCliFixture(), h = createLifecycleHarness();
@@ -48,7 +49,7 @@ it.each(readers)("$verb preserves both typed holders at its first clash", async 
   expect(lifecycleSuccess(await f.store.version())).toBe(before);
   expect(lifecycleSuccess(await f.store.read({ reference: first.reference }))).toEqual(first);
   expect(lifecycleSuccess(await f.store.read({ reference: second.reference }))).toEqual(second);
-}, 60_000);
+}, timeLimit("interim60s"));
 
 it("activates unrelated work whose prose and paired reference mention a clashed name", async () => {
   const f = await fixture(), first = await f.seedMeta("example"), second = await f.seedMeta("other");
@@ -60,7 +61,7 @@ it("activates unrelated work whose prose and paired reference mention a clashed 
   expect(lifecycleSuccess(await f.store.read({ reference: dependent.reference })).fields).toMatchObject({ state: "Active", dependsOn: [] });
   expect(lifecycleSuccess(await f.store.read({ reference: notes.reference }))).toEqual(notes);
   for (const record of [first, second]) expect(lifecycleSuccess(await f.store.read({ reference: record.reference }))).toEqual(record);
-}, 60_000);
+}, timeLimit("interim60s"));
 
 it.each([false, true])("activates against the resolved generation without a false self-dependency, former=%s", async former => {
   const f = await fixture();
@@ -78,7 +79,7 @@ it.each([false, true])("activates against the resolved generation without a fals
   expect(lifecycleSuccess(await f.store.read({ reference: dependent.reference })).fields).toMatchObject({ state: "Active", dependsOn: former ? [] : [edge] });
   expect(lifecycleSuccess(await f.store.read({ reference: archived.reference }))).toEqual(completed);
   if (live !== undefined) expect(lifecycleSuccess(await f.store.read({ reference: live.reference }))).toEqual(live);
-}, 60_000);
+}, timeLimit("interim60s"));
 
 it("archives the last other member while two clashed members keep their cohort open", async () => {
   const f = await fixture();
@@ -92,4 +93,4 @@ it("archives the last other member while two clashed members keep their cohort o
   expect(lifecycleSuccess(await f.store.read({ reference: subject.reference }))).toMatchObject({ placement: { kind: "completed" }, fields: { state: "Shipped" } });
   expect(lifecycleSuccess(await f.store.read({ reference: cohort.reference })).placement).toBeUndefined();
   for (const record of [first, second]) expect(lifecycleSuccess(await f.store.read({ reference: record.reference }))).toEqual(record);
-}, 60_000);
+}, timeLimit("interim60s"));

@@ -14,6 +14,7 @@ import { createLifecycleHarness, lifecycleSuccess } from "../helpers/store/lifec
 import { dispatchRegisteredCli } from "../helpers/registered-cli.js";
 import { runDerivedLocusStateProbe } from "../../src/handlers/derived-locus-state-probe.js";
 import { deriveStoreInFlight } from "../../src/lib/git/in-flight-store.js";
+import { timeLimit } from "../helpers/time-limit.js";
 const binding = vi.hoisted(() => ({ store: null as Store | null }));
 vi.mock("../../src/lib/store/create.js", async importOriginal => {
   const original = await importOriginal<typeof import("../../src/lib/store/create.js")>();
@@ -65,7 +66,7 @@ it("active in-flight lists branchless Planning and paused work through its defau
   ]));
   const planning = result.entries.find((entry: { name?: string }) => entry.name === "planning-unit");
   expect(planning).not.toHaveProperty("branch");
-}, 30_000);
+}, timeLimit("interim30s"));
 it("status uses the default anchored-holder lookup and retains lifecycle details beside an unrelated malformed meta warning", async () => {
   const h = await fixture();
   const expected = { slug: "paused-unit", state: "active", owner: "test-user", purpose: "Read records reliably.",
@@ -77,7 +78,7 @@ it("status uses the default anchored-holder lookup and retains lifecycle details
   stored.content = "Malformed metadata bytes";
   const degraded = await invoke(h, ["status", "paused-unit", "--json"]);
   expect(degraded).toMatchObject({ ...expected, warnings: expect.arrayContaining([expect.stringContaining("broken-unit")]) });
-}, 30_000);
+}, timeLimit("interim30s"));
 
 it("errand check reports committed and checkout code overlap for paused and branchless work", async () => {
   const h = await fixture();
@@ -106,7 +107,7 @@ it("errand check reports committed and checkout code overlap for paused and bran
   ]));
   expect(result.overlaps).toHaveLength(2);
   expect(result.indeterminate ?? []).toEqual([]);
-}, 30_000);
+}, timeLimit("interim30s"));
 
 it("errand check preserves duplicate-holder uncertainty and matches code after the stray claim is released", async () => {
   const h = await fixture();
@@ -133,7 +134,7 @@ it("errand check preserves duplicate-holder uncertainty and matches code after t
   expect(repaired.overlaps).toContainEqual(expect.objectContaining({ workItem: "planning-unit", worktreePath: changed, matchedPaths: ["src/shared.ts"] }));
   expect(repaired.skipped ?? []).toEqual([]);
   expect(repaired.indeterminate ?? []).toEqual([]);
-}, 30_000);
+}, timeLimit("interim30s"));
 
 async function heldTransient(h: Awaited<ReturnType<typeof fixture>>, kind: "errand" | "groom" | "housekeep") {
   const slug = kind === "groom" ? "groom-alpha" : `held-${kind}`, claimId = "e".repeat(32), branch = `chore/${slug}`;
@@ -167,7 +168,7 @@ it.each(["errand", "groom", "housekeep"] as const)("active in-flight and errand 
   expect(overlap.overlaps).toContainEqual(expect.objectContaining({ workItem: slug, branch, worktreePath: holder, matchedPaths: ["src/transient.ts"] }));
   expect(overlap.skipped ?? []).toEqual([]);
   expect(overlap.indeterminate ?? []).toEqual([]);
-}, 30_000);
+}, timeLimit("interim30s"));
 
 it("keeps project Errands with unknown location when identity is unavailable and locates them after identity repair", async () => {
   const h = await fixture(), { slug, branch, holder } = await heldTransient(h, "errand");
@@ -183,7 +184,7 @@ it("keeps project Errands with unknown location when identity is unavailable and
   const restored = await invoke(h, ["active", "in-flight", "--json"]);
   expect(restored.entries).toContainEqual(expect.objectContaining({ slug, worktreePath: holder }));
   expect(restored.entries.find((entry: { slug?: string }) => entry.slug === slug)).not.toHaveProperty("marks");
-}, 30_000);
+}, timeLimit("interim30s"));
 
 it.each(["registered", "reversed-roster"] as const)("withholds a transient location beside an unresolved stray marker and recovers after repair (%s)", async mode => {
   const h = await fixture(), { slug, branch, holder, claimId } = await heldTransient(h, "errand");
@@ -212,4 +213,4 @@ it.each(["registered", "reversed-roster"] as const)("withholds a transient locat
   expect(repaired.entries.find((entry: { slug?: string }) => entry.slug === slug)).not.toHaveProperty("marks");
   expect(repaired.snapshot.worktrees[branch]).toBe(holder);
   expect(repaired.warnings).toEqual([]);
-}, 30_000);
+}, timeLimit("interim30s"));

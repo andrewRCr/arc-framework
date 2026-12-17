@@ -14,6 +14,7 @@ import { ensureWorktreeMarkerIgnored, nodeWorktreeMarkerIgnoreFs, readWorktreeMa
 import { recordReferences, OwnerIdentitySchema } from "../../src/lib/store/identity.js";
 import { transientContent } from "../helpers/store/in-repo-substrates.js";
 import { seedImportedUserProjection } from "../helpers/store/projection/imported-user.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 async function fixture(bound = false) {
   const h = await lifecycleReuseFixture(false, { state: "Planning", currentWorkflow: "draft-design" });
@@ -46,7 +47,7 @@ it.each(["errand", "cohort"] as const)("releases only the unbound checkout named
   expect(lifecycleSuccess(await h.store.read({ reference: h.live.reference }))).toEqual(h.live);
   const topology = await scanRegisteredWorktrees(h.exec);
   expect(topology).toMatchObject({ ok: true, worktrees: expect.arrayContaining([expect.objectContaining({ path: h.path })]) });
-}, 30_000);
+}, timeLimit("interim30s"));
 
 it("reports checkout-bound recovery actions and frees the unbound checkout through its release exit", async () => {
   const h = await fixture(), before = lifecycleSuccess(await h.store.version());
@@ -73,7 +74,7 @@ it("reports checkout-bound recovery actions and frees the unbound checkout throu
   expect((await selectStoreWorktreeCleanup(selection)).releases).toEqual([]);
   expect(lifecycleSuccess(await h.store.version())).toBe(before);
   for (const record of [h.archived, h.live, h.oldNotes]) expect(lifecycleSuccess(await h.store.read({ reference: record.reference }))).toEqual(record);
-}, 30_000);
+}, timeLimit("interim30s"));
 
 it("releases a bound missing owner without changing the completed namesake", async () => {
   const h = await fixture(true);
@@ -85,7 +86,7 @@ it("releases a bound missing owner without changing the completed namesake", asy
   expect(await readWorktreeMarker(h.path)).toEqual({ kind: "absent" });
   expect(lifecycleSuccess(await h.store.version())).toBe(before);
   expect(lifecycleSuccess(await h.store.read({ reference: h.archived.reference }))).toEqual(h.archived);
-}, 30_000);
+}, timeLimit("interim30s"));
 
 it("selects the unbound checkout through session-init's cleanup sweep", async () => {
   const h = await fixture(), topology = await scanRegisteredWorktrees(h.exec);
@@ -99,4 +100,4 @@ it("selects the unbound checkout through session-init's cleanup sweep", async ()
   } } });
   const warnings = (result.result as { sweep: { value: { warnings: string[] } } }).sweep.value.warnings;
   expect(warnings.filter(warning => warning.startsWith("Cannot select checkout"))).toEqual([]);
-}, 30_000);
+}, timeLimit("interim30s"));

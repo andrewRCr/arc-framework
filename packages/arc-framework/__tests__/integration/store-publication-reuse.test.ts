@@ -10,6 +10,7 @@ import { lifecycleSuccess } from "../helpers/store/lifecycle-harness.js";
 import { recordReferences } from "../../src/lib/store/identity.js";
 import { recordPut } from "../../src/lib/store/lifecycle-write.js";
 import { writeMetaDependsOn } from "../../src/lib/store/kinds/meta/writers.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 
 it.each([false, true])("publishes the live generation with real Candidate evidence, former=%s", async former => {
@@ -21,7 +22,7 @@ it.each([false, true])("publishes the live generation with real Candidate eviden
   expect(result.exitCode ?? 0, result.stdout + result.stderr).toBe(0);
   expect(result.result).toMatchObject({ status: "published" });
   expect(lifecycleSuccess(await f.store.read({ reference: f.live.reference })).fields).toMatchObject({ state: "Integrating" });
-}, 60_000);
+}, timeLimit("interim60s"));
 
 it.each([false, true])("reopens the live generation and withdraws its logical request, former=%s", async former => {
   const f = await lifecycleReuseFixture(former, { state: "Integrating", currentWorkflow: "integrate-work-unit", taskList: `tasks-${former ? "current" : "example"}.md` });
@@ -50,7 +51,7 @@ it.each([false, true])("reopens the live generation and withdraws its logical re
   expect(result.exitCode ?? 0, result.stdout + result.stderr).toBe(0);
   expect(lifecycleSuccess(await f.store.read({ reference: f.live.reference })).fields).toMatchObject({ state: "Active" });
   expect(JSON.parse(await readFile(state, "utf8"))).toMatchObject({ state: "CLOSED" });
-}, 60_000);
+}, timeLimit("interim60s"));
 
 it("publishes an attested Candidate while its clashed dependency remains held", async () => {
   const f = await lifecycleReuseFixture(false);
@@ -66,4 +67,4 @@ it("publishes an attested Candidate while its clashed dependency remains held", 
   expect(lifecycleSuccess(await f.store.read({ reference: f.live.reference })).fields).toMatchObject({ state: "Integrating", dependsOn: ["target"] });
   expect(lifecycleSuccess(await f.store.read({ reference: target.reference }))).toEqual(target);
   expect(lifecycleSuccess(await f.store.read({ reference: other.reference }))).toEqual(other);
-}, 60_000);
+}, timeLimit("interim60s"));

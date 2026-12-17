@@ -8,6 +8,7 @@ import { recordPut } from "../../src/lib/store/lifecycle-write.js";
 import { writeMetaPause } from "../../src/lib/store/kinds/meta/writers.js";
 import { lifecycleReuseFixture } from "../fixtures/lifecycle-reuse.js";
 import { readWorktreeMarker } from "../../src/lib/git/worktree-marker.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 const verbs = ["activate", "deactivate", "abandon", "start", "materialize", "pause", "handover", "resume",
   "set-class", "rename", "archive", "promote", "demote"] as const;
@@ -71,4 +72,4 @@ it.each(verbs.flatMap(verb => [false, true].map(former => ({ verb, former }))))(
       case "promote": case "demote": expect(after.placement).toMatchObject({ kind: "backlog", commitment: verb === "promote" ? "planned" : "provisional" }); break;
       case "rename": expect(after.aliases).toContain("example"); break;
     }
-  }, 60_000);
+  }, timeLimit("interim60s"));

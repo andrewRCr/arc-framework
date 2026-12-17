@@ -40,6 +40,7 @@ import { setupMultiClone } from "../helpers/multi-clone.js";
 import { beginReviewRecordCapture } from "../helpers/review-record-capture.js";
 import { seedStore } from "../helpers/store/seed-store.js";
 import { seedWorkUnit, seededWorkUnitSubject } from "../helpers/store/seed-work-unit.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 const workUnit = SlugSchema.parse("example");
 const olderApproval = frontlineActiveStandardEvidence.expected;
@@ -370,4 +371,4 @@ it("replays a stored hosted review approval and discharges the original admissio
   } finally {
     await capture.finish();
   }
-}, 120_000);
+}, timeLimit("interim120s"));

@@ -14,6 +14,7 @@ import { OwnerIdentitySchema, recordReferences } from "../../src/lib/store/ident
 import { META_REGISTRATION } from "../../src/lib/store/kinds/meta/registration.js";
 import { renderMetaFile } from "../../src/lib/store/kinds/meta/writers.js";
 import { recordPut } from "../../src/lib/store/lifecycle-write.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 it.each(["pause", "handover", "resume", "set-class", "teardown"] as const)("%s prints both live holders and their repair", async verb => {
   const f = await repairCliFixture(), h = createLifecycleHarness();
@@ -32,7 +33,7 @@ it.each(["pause", "handover", "resume", "set-class", "teardown"] as const)("%s p
   expect(text).toContain(`arc rename ${other.reference.owner.uid} <new-slug>`);
   expect(lifecycleSuccess(await h.store.read({ reference: primary.reference }))).toEqual(primary);
   expect(lifecycleSuccess(await h.store.read({ reference: other.reference }))).toEqual(other);
-}, 60_000);
+}, timeLimit("interim60s"));
 
 it("names both current names when a former operand ties", async () => {
   const f = await repairCliFixture(), fixture = createReferenceFixture();
@@ -54,7 +55,7 @@ it("names both current names when a former operand ties", async () => {
   expect(result.stdout + result.stderr).not.toContain("arc rename");
   expect(success(await fixture.store.read({ reference: first.reference }))).toEqual(beforeFirst);
   expect(success(await fixture.store.read({ reference: second.reference }))).toEqual(beforeSecond);
-}, 60_000);
+}, timeLimit("interim60s"));
 
 it("resumes after the cohort is renamed and keeps the name unambiguous through completion", async () => {
   const f = await repairCliFixture(), h = createLifecycleHarness();
@@ -81,7 +82,7 @@ it("resumes after the cohort is renamed and keeps the name unambiguous through c
   const current = lifecycleSuccess(await h.store.read({ reference: primary.reference }));
   lifecycleSuccess(await h.store.write({ ...recordPut(current, { placement }), provenance: testProvenance }));
   expect(lifecycleSuccess(await lookup()).reference).toEqual(primary.reference);
-}, 60_000);
+}, timeLimit("interim60s"));
 
 it("resumes after the Errand closes and retains the completed work-unit winner", async () => {
   const f = await repairCliFixture();
@@ -115,7 +116,7 @@ it("resumes after the Errand closes and retains the completed work-unit winner",
   const current = success(await fixture.store.read({ reference: primary.reference }));
   success(await fixture.store.write({ ...recordPut(current, { placement }), provenance: testProvenance }));
   expect(success(await lookup()).reference).toEqual(primary.reference);
-}, 60_000);
+}, timeLimit("interim60s"));
 
 it("reopen refuses an already-clashed subject before contacting the host", async () => {
   const f = await repairCliFixture(), h = createLifecycleHarness();
@@ -138,4 +139,4 @@ it("reopen refuses an already-clashed subject before contacting the host", async
   await expect(readFile(activity, "utf8")).rejects.toMatchObject({ code: "ENOENT" });
   expect(lifecycleSuccess(await h.store.read({ reference: primary.reference }))).toEqual(primary);
   expect(lifecycleSuccess(await h.store.read({ reference: other.reference }))).toEqual(other);
-}, 60_000);
+}, timeLimit("interim60s"));
