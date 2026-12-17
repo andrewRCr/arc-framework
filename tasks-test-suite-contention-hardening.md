@@ -188,7 +188,7 @@ case's or suite's limit and a helper's splits into two names with their own clas
   split into case and command names, the interim table gains `interim25s` for `check-gates.e2e.test.ts`'s child
   backstop, and `__tests__/e2e/**` joins the rules' scope.
 
-### `[ ]` **3.5 Convert the store suites — § 3**
+### `[x]` **3.5 Convert the store suites — § 3**
 
 - _Goal:_ Every limit declared in a `store-ref-*` integration file names a class at today's value, with the rule holding
   each range as it lands.
@@ -206,7 +206,7 @@ case's or suite's limit and a helper's splits into two names with their own clas
 
     - `[x]` 3.5.e `store-ref-r*`
 
-    - `[ ]` 3.5.f `store-ref-s*` to `store-ref-w*`
+    - `[x]` 3.5.f `store-ref-s*` to `store-ref-w*`
 
 - _Outcome:_ Every store suite's limits name classes, and none is a limit a test checks. The lock budgets the suites
   hand the store's lock and the races whose timer firing is the expected result stay plain numbers (notes § Limits a
