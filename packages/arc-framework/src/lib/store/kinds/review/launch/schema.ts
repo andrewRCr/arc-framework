@@ -1,5 +1,6 @@
 /** immutable inputs for one review launch */
 import { z } from "zod";
+import type { AdmittedHostedReviewRequest } from "../../../../git/hosted-review-starting-point.js";
 import { GitObjectIdSchema, ReviewIdentifierSchema } from "../../../../../scripts/review-gate/core/gate-contract-v2-schema.js";
 import { StandardReviewSourceIdSchema } from "../../../../../scripts/review-gate/policy/review-source-id.js";
 import { CanonicalDigestSchema } from "../../../../kernel/index.js";
@@ -14,10 +15,18 @@ const ReviewLaunchReadSkipSchema = z.strictObject({
 });
 export type ReviewLaunchReadSkip = z.infer<typeof ReviewLaunchReadSkipSchema>;
 
-const codeRead = { requestId: CanonicalDigestSchema, baseTipSha: GitObjectIdSchema, logicalPass: ReviewPassSchema };
+const codeRead = { requestId: CanonicalDigestSchema, logicalPass: ReviewPassSchema };
+const AdmittedHostedReviewRequestSchema = z.strictObject({
+  headSha: GitObjectIdSchema,
+  admittedBase: ReviewIdentifierSchema,
+  earlierStartingPoint: z.strictObject({ diffBaseSha: GitObjectIdSchema, headSha: GitObjectIdSchema }).nullable(),
+  observation: z.strictObject({
+    baseTipSha: GitObjectIdSchema, mergeBaseSha: GitObjectIdSchema, pullRequestBase: ReviewIdentifierSchema,
+  }),
+}) satisfies z.ZodType<AdmittedHostedReviewRequest>;
 const ReviewLaunchCodeReadSchema = z.discriminatedUnion("kind", [
-  z.strictObject({ ...codeRead, kind: z.literal("local"), retryGeneration: z.number().int().nonnegative() }),
-  z.strictObject({ ...codeRead, kind: z.literal("hosted"), retryGeneration: z.literal(0) }),
+  z.strictObject({ ...codeRead, kind: z.literal("local"), baseTipSha: GitObjectIdSchema, retryGeneration: z.number().int().nonnegative() }),
+  z.strictObject({ ...codeRead, kind: z.literal("hosted"), retryGeneration: z.literal(0), admission: AdmittedHostedReviewRequestSchema }),
 ]);
 export type ReviewLaunchCodeRead = z.infer<typeof ReviewLaunchCodeReadSchema>;
 

@@ -6,7 +6,8 @@ import { createHostedSealedResult, LaneProgressStateSchema, type LaneProgressSta
 import { isReviewVersionConflict, REVIEW_VERSION_RETRY_ATTEMPTS } from "./core/version-conflict.js";
 import { laneSubjectOwnerMatches, type LaneSubjectLineage } from "./core/lane-admission.js";
 import type { ReviewOperationStateStore } from "./core/ports.js";
-import { allocateFreshReviewPass, pendingReviewPassBlocker, type ReviewPassClaim } from "./core/review-pass-allocation.js";
+import { HostedPendingLocalReviewError } from "./core/hosted-request-refusal.js";
+import { allocateFreshReviewPass, type ReviewPassClaim } from "./core/review-pass-allocation.js";
 import { HostedAwaitResultSchema, type HostedAwaitResult } from "./hosted/await.js";
 import { createHostedAdmission, hostedAdmissionMatchesRequest, hostedAwaitAction, hostedLaneAttemptId, HostedRequestEnvelopeSchema, type HostedAdmission, type HostedProgressVehicle, type HostedRequestEnvelope, type HostedRequestHandle, type HostedRequestAdmissionResolution } from "./hosted/request.js";
 import { hostedAwaitLaneOutcome, laneProgressOperationId, recordLaneAttempt } from "./lane-progress.js";
@@ -339,6 +340,8 @@ export async function recordHostedRequestAdmission(
     actorIdentity: string;
     /** exact owner's occupied passes for a fresh launched look, read under the admission lock */
     readPassClaims?: () => Promise<readonly ReviewPassClaim[]>;
+    launchLogicalPass?: number;
+    confirmObservation?: () => Promise<void>;
     publishLaunch?: (admission: HostedAdmission) => Promise<void>;
     authorizeCapacity(input: {
       ownerVersion: number;
@@ -354,9 +357,22 @@ export async function recordHostedRequestAdmission(
   },
 ): Promise<HostedRequestAdmissionDecision> {
   const prepare = () => recordHostedRequestUnderAdmissionLock(store, input);
-  const lock = input.lineage.kind === "delivery-member" || input.readPassClaims === undefined
+  const lock = input.lineage.kind === "delivery-member" || (input.readPassClaims === undefined && input.confirmObservation === undefined)
     ? undefined : store.withReviewAdmissionLock;
   return lock === undefined ? prepare() : lock(prepare);
+}
+
+function assertHostedLaneAvailable(existing: LaneProgressState | null, input: HostedRequestAdmissionInput,
+  claims: readonly ReviewPassClaim[] | undefined): void {
+  if (input.lineage.kind === "delivery-member") return;
+  const local = existing?.attempts.find(attempt => attempt.outcome === "pending" && attempt.local !== undefined)?.local;
+  if (local !== undefined) throw new HostedPendingLocalReviewError(local.operationId, local.requestId);
+  const blocked = claims?.find(claim => claim.lineage.kind !== "delivery-member" && claim.pendingOperationId !== undefined);
+  if (blocked?.pendingOperationId === undefined) return;
+  if (blocked.pendingLocalRequestId !== undefined) {
+    throw new HostedPendingLocalReviewError(blocked.pendingOperationId, blocked.pendingLocalRequestId);
+  }
+  throw new Error(`Review operation ${blocked.pendingOperationId} holds the lane; finish or cancel it before requesting a new look.`);
 }
 
 async function recordHostedRequestUnderAdmissionLock(store: ReviewOperationStateStore, input: HostedRequestAdmissionInput):
@@ -378,12 +394,10 @@ Promise<HostedRequestAdmissionDecision> {
       supersessionAncestors: input.supersessionAncestors,
     });
     const claims = input.lineage.kind === "delivery-member" ? undefined : await input.readPassClaims?.();
-    if (claims !== undefined) {
-      const blocker = pendingReviewPassBlocker(claims);
-      if (blocker !== undefined) throw new Error(`Review operation ${blocker} holds the lane; finish or cancel it before requesting a new look.`);
-    }
+    assertHostedLaneAvailable(existing, input, claims);
+    await input.confirmObservation?.();
     const logicalPass = claims === undefined ? inheritedCompletedPasses + (existing?.completedPasses ?? 0) + 1
-      : allocateFreshReviewPass(claims).logicalPass;
+      : input.launchLogicalPass ?? allocateFreshReviewPass(claims).logicalPass;
     const admittedReplay = admittedHostedReplay(existing, input, logicalPass);
     if (admittedReplay !== undefined) {
       const result = replayHostedRequestResult(input.request, admittedReplay);

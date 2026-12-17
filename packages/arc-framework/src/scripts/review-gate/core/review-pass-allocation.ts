@@ -8,6 +8,8 @@ export interface ReviewPassClaim {
   logicalPass: number;
   retryGeneration: number;
   pendingOperationId?: string;
+  pendingLocalRequestId?: string;
+  hostedReservation?: string;
 }
 
 /** accounting and logical identities of one launched terminal producer */

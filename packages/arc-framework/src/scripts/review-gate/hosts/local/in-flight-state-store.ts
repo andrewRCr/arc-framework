@@ -96,7 +96,7 @@ export class NativeReviewInFlightStateStore implements ReviewInFlightPort {
     const reservations = await new HostedRequestOwnerIndex(this.input.publisher)
       .listForOwner(await this.input.projectId(), this.input.workItem);
     const claims: ReviewPassClaim[] = reservations.map(record => ({
-      lineage: record.lineage, logicalPass: record.logicalPass, retryGeneration: 0,
+      lineage: record.lineage, logicalPass: record.logicalPass, retryGeneration: 0, hostedReservation: record.fingerprint,
     }));
     for (const entry of await this.input.publisher.snapshot(location)) {
       if (!entry.name.startsWith(this.prefix)) continue;
@@ -108,6 +108,7 @@ export class NativeReviewInFlightStateStore implements ReviewInFlightPort {
       claims.push(...state.attempts.map(attempt => ({ lineage: state.lineage,
         logicalPass: attempt.logicalPass, retryGeneration: attempt.retryGeneration,
         pendingOperationId: standard ? attempt.hosted?.admission.admissionId ?? attempt.attemptId : undefined,
+        ...(standard && attempt.local !== undefined ? { pendingLocalRequestId: attempt.local.requestId } : {}),
       })));
     }
     // a completion can replace pending state while this inventory is being read

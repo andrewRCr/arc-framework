@@ -142,7 +142,8 @@ it("reports the launched hosted failure on logical pass two while zero passes ha
     logicalPass: admission.logicalPass, retryGeneration: 0 });
   await createReviewLaunch(harness.reference.store, owner, { schemaVersion: 1, id: randomUUID(), repositoryId: project,
     binding: { kind: "errand", headSha: target.headSha }, recordedAt: "2026-12-16T18:00:00Z",
-    codeRead: { kind: "hosted", requestId, baseTipSha: target.diffBaseSha, logicalPass: admission.logicalPass, retryGeneration: 0 } }, []);
+    codeRead: { kind: "hosted", requestId, admission: { headSha: target.headSha, admittedBase: target.baseRef, earlierStartingPoint: null,
+          observation: { baseTipSha: target.diffBaseSha, mergeBaseSha: target.diffBaseSha, pullRequestBase: target.baseRef } }, logicalPass: admission.logicalPass, retryGeneration: 0 } }, []);
   await recordHostedRequestConclusion(ports.inFlight, { admission, now: "2026-12-16T18:00:01Z",
     result: { schemaVersion: 1, mode: "review-hosted-request", state: "terminal-failure", nextAction: "stop",
       provider: admission.sourceId, requestedCoverage: admission.requestedCoverage,

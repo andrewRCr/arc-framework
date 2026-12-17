@@ -563,7 +563,9 @@ it("publishes a prepared hosted look only after authority passes and before pend
     publishLaunch: async (admission: typeof terms) => {
       expect(await inFlight.readReviewPassClaims()).toEqual([]);
       await recordReviewLaunch(request, f.h.native, { target: reviewTarget, codeRead: { kind: "hosted",
-        baseTipSha: reviewTarget.diffBaseSha, logicalPass: admission.logicalPass, retryGeneration: 0,
+        admission: { headSha: reviewTarget.headSha, admittedBase: reviewTarget.baseRef, earlierStartingPoint: null,
+          observation: { baseTipSha: reviewTarget.diffBaseSha, mergeBaseSha: reviewTarget.diffBaseSha,
+            pullRequestBase: reviewTarget.baseRef } }, logicalPass: admission.logicalPass, retryGeneration: 0,
         requestId: reviewLaunchRequestId({ kind: "hosted", hostedAdmissionId: admission.admissionId,
           logicalPass: admission.logicalPass, retryGeneration: 0 }) } });
     } };
@@ -575,7 +577,8 @@ it("publishes a prepared hosted look only after authority passes and before pend
   if (admitted.state !== "admitted") throw new Error("Expected the prepared hosted admission");
   const { admission } = admitted;
   const [launch] = await listReviewLaunches(f.h.reference.store, f.owner);
-  expect(launch?.value).toMatchObject({ codeRead: { kind: "hosted", baseTipSha: reviewTarget.diffBaseSha,
+  expect(launch?.value).toMatchObject({ codeRead: { kind: "hosted", admission: { headSha: reviewTarget.headSha, admittedBase: reviewTarget.baseRef, earlierStartingPoint: null,
+          observation: { baseTipSha: reviewTarget.diffBaseSha, mergeBaseSha: reviewTarget.diffBaseSha, pullRequestBase: reviewTarget.baseRef } },
     logicalPass: admission.logicalPass, retryGeneration: 0 } });
   await recordHostedRequestConclusion(inFlight, { admission, now: new Date().toISOString(),
     result: { schemaVersion: 1, mode: "review-hosted-request", provider: admission.sourceId,

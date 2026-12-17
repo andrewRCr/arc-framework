@@ -264,7 +264,8 @@ it.each([false, true])("reuses an Errand ceiling override after a minor fix with
     await createReviewLaunch(h.reference.store, selected.reference.owner, { schemaVersion: 1,
       id: randomUUID(), repositoryId: h.projectId, recordedAt: outcome.endedAt,
       binding: { kind: "errand", headSha: oldTarget.headSha },
-      codeRead: { kind: "hosted", baseTipSha: oldTarget.diffBaseSha, logicalPass: 2, retryGeneration: 0, requestId } }, []);
+      codeRead: { kind: "hosted", admission: { headSha: oldTarget.headSha, admittedBase: oldTarget.baseRef, earlierStartingPoint: null,
+          observation: { baseTipSha: oldTarget.diffBaseSha, mergeBaseSha: oldTarget.diffBaseSha, pullRequestBase: oldTarget.baseRef } }, logicalPass: 2, retryGeneration: 0, requestId } }, []);
   }
   await ports.outcomes.create(outcome);
   const approval = reviewEvidenceFixture(outcome, "fix");

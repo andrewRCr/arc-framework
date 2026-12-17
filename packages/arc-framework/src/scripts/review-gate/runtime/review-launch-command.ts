@@ -45,6 +45,12 @@ async function confirmReviewLaunchSizing(request: ReviewLaunchRequest, input: Pi
 export async function recordReviewLaunch(request: ReviewLaunchRequest, options: ReviewInvocationInput,
   admission?: CodeReadAdmission):
 Promise<z.infer<typeof ReviewLaunchEnvelopeSchema>> {
+  return (await prepareReviewLaunch(request, options, admission))();
+}
+
+/** validate the complete launch before entering any other admission writes */
+export async function prepareReviewLaunch(request: ReviewLaunchRequest, options: ReviewInvocationInput,
+  admission?: CodeReadAdmission): Promise<() => Promise<z.infer<typeof ReviewLaunchEnvelopeSchema>>> {
   const input = { ...options, ...resolveReviewInvocation(options) };
   const { target, basis } = await confirmReviewLaunchSizing(request, input);
   if (admission !== undefined && admission.target.targetId !== target.targetId) {
@@ -69,17 +75,19 @@ Promise<z.infer<typeof ReviewLaunchEnvelopeSchema>> {
       { text: "Launch the remaining reads with the current routing, or enable a code reader before preparing another look." });
   }
   if (source.basis.kind === "errand" && admission === undefined && routing.owedCodeRead === undefined) {
-    return { schemaVersion: 1, mode: "review-launch", state: "no-reads", nextAction: "none", payload: {},
-      diagnostics: [{ code: "no-review-reads", message: "No review reads ran or are owed for this Errand." }] };
+    return () => Promise.resolve({ schemaVersion: 1, mode: "review-launch", state: "no-reads", nextAction: "none", payload: {},
+      diagnostics: [{ code: "no-review-reads", message: "No review reads ran or are owed for this Errand." }] });
   }
   const launch = await composeReviewLaunch(source, { request, input, routing, target, admission });
-  await confirmReviewLaunchSizing(request, input);
-  const written = await createReviewLaunch(input.store, source.basis.owner, launch, source.observed);
   const diagnostics = routing.skippedReads.length === 2 ? [
     { code: "no-review-reads", message: "No review reads ran. The launch records the criteria marks and both skip reasons." },
   ] : [];
-  return { schemaVersion: 1, mode: "review-launch", state: "recorded", nextAction: "none", diagnostics,
-    payload: { reference: written.reference, version: written.version, launch: written.value } };
+  return async () => {
+    await confirmReviewLaunchSizing(request, input);
+    const written = await createReviewLaunch(input.store, source.basis.owner, launch, source.observed);
+    return { schemaVersion: 1, mode: "review-launch", state: "recorded", nextAction: "none", diagnostics,
+      payload: { reference: written.reference, version: written.version, launch: written.value } };
+  };
 }
 
 async function composeReviewLaunch(source: LaunchSource, { request, input, routing, target, admission }: {
@@ -89,6 +97,7 @@ async function composeReviewLaunch(source: LaunchSource, { request, input, routi
   if (owner.type !== "work-item" || owner.uid === undefined) throw new Error("Launch owner has no work-item generation.");
   const { skippedReads, owedCodeRead } = routing;
   const { codeRead, supersedes } = admission ?? {};
+  const observedTip = codeRead?.kind === "hosted" ? codeRead.admission.observation.baseTipSha : codeRead?.baseTipSha;
   const header = { id: randomUUID(), schemaVersion: 1 as const, recordedAt: new Date().toISOString(), repositoryId: target.repositoryId,
     ...(skippedReads.length === 0 ? {} : { skippedReads }),
     ...(supersedes === undefined ? {} : { supersedes }),
@@ -101,7 +110,7 @@ async function composeReviewLaunch(source: LaunchSource, { request, input, routi
     artifacts: source.basis.artifacts,
     criteria: bindReviewLaunchCriteria(source.taskList?.content ?? "", request.marks),
     ...(request.criteriaReaderUnavailable === true ? {} : {
-      criteriaRead: { ...await observeCriteriaRead(input, target, codeRead?.baseTipSha), ...fixRead },
+      criteriaRead: { ...await observeCriteriaRead(input, target, observedTip), ...fixRead },
     }),
     ...(criteriaFixWitness === undefined ? {} : { criteriaFixWitness }),
     ...(request.postPublicationFixes === undefined ? {} : { postPublicationFixes: request.postPublicationFixes }),

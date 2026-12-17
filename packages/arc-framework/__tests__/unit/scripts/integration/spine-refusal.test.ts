@@ -8,7 +8,6 @@ import {
   checkpointAmbiguousBaseRemedy,
   checkpointRebaselineRemedy,
   checkpointRemedy,
-  checkpointUnrelatedBaseRemedy,
 } from "../../../../src/scripts/integration/checkpoint.js";
 import { createRunConvergenceVerificationAction } from
   "../../../../src/scripts/review-gate/policy/integration-boundary-locus.js";
@@ -18,7 +17,7 @@ import {
   mergeRemedy,
 } from "../../../../src/scripts/integration/merge.js";
 import { MergeLockTransitionRequestSchema } from "../../../../src/scripts/review-gate/merge-lock.js";
-import { SpineRemedySchema, spineRemedy } from "../../../../src/scripts/integration/spine-refusal.js";
+import { checkpointUnrelatedBaseRemedy, SpineRemedySchema, spineRemedy } from "../../../../src/scripts/integration/spine-refusal.js";
 import {
   REVIEW_PRE_PUBLICATION_REFUSAL_CODES,
   ReviewCommandErrorEnvelopeSchema,

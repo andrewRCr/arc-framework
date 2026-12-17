@@ -64,6 +64,7 @@ import {
   attestArgv,
   attestNewRootArgv,
   spineRemedy,
+  checkpointUnrelatedBaseRemedy,
   type SpineRemedy,
 } from "./spine-refusal.js";
 import { FrontlineReviewWorkError } from "../../lib/store/kinds/review/stored-frontline.js";
@@ -750,26 +751,6 @@ function deliveryClassifierRemedy(
     case "rebaseline": return checkpointRebaselineRemedy(workUnit);
     case "rerun-checkpoint": return checkpointRemedy("delivery-terminal-blocked", workUnit);
   }
-}
-
-/**
- * The remedy for a base sharing no history with the branch, which no ARC verb performs.
- *
- * `arc base merge` reconciles append-only and declines unrelated histories, so the join is the operator's. This
- * is the remedy review status already reports for the same pair, kept identical so one condition reads one way
- * wherever it surfaces. It leads with the observation rather than the command: a branch sharing no history with
- * its base is more often a wrong base or a wrong clone than a merge waiting to happen, and the operator should
- * recognize that before running anything.
- *
- * @param baseOid - The observed base revision to join, which the caller reads from its own drift observation.
- * @returns The remedy naming the failed invariant and the one command that clears it.
- */
-export function checkpointUnrelatedBaseRemedy(baseOid: string): SpineRemedy {
-  return spineRemedy(
-    "Base movement can be proved only between revisions with a common ancestor.",
-    "Confirm the branch is on the base it belongs to, then give the two one common ancestor and re-run",
-    ["git", "merge", "--allow-unrelated-histories", baseOid],
-  );
 }
 
 export const IntegrationCheckpointResultSchema = z.union([

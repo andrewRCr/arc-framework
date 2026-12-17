@@ -1,7 +1,6 @@
 /** decide whether a hosted read leaves a starting point */
 
-import { checkpointUnrelatedBaseRemedy } from "../../scripts/integration/checkpoint.js";
-import type { SpineRemedy } from "../../scripts/integration/spine-refusal.js";
+import { checkpointUnrelatedBaseRemedy, type SpineRemedy } from "../../scripts/integration/spine-refusal.js";
 import type { PathTreatmentContext } from "../evidence-applicability/path-treatment.js";
 import { resolveSoleMergeBase, type SoleMergeBaseResult } from "./base-overlap.js";
 import type { GitExec, RawGitExec } from "./exec.js";
@@ -57,7 +56,7 @@ type AdmissionRemedy =
   | { readonly kind: "restore-admitted-base"; readonly base: string }
   | { readonly kind: "local-read-or-accepted-stop" };
 
-interface HostedReviewNotAdmitted {
+export interface HostedReviewNotAdmitted {
   readonly kind: "not-admitted";
   readonly reason: "observation-unavailable" | "ambiguous-merge-base" | "base-unrelated"
     | "base-mismatch" | "earlier-coverage-changed";

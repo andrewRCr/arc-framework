@@ -1,5 +1,6 @@
 /** Registered command-result envelopes for the public review transition protocol. */
 
+import { HostedRequestRefusalSchema } from "./hosted-request-refusal.js";
 import { z } from "zod";
 import { ReviewLaunchBasisSchema } from "./review-launch-basis.js";
 import { LocalAttestStopEnvelopeSchemas } from "./local-attest-stop-envelope.js";
@@ -673,6 +674,7 @@ export const LocalResumeEnvelopeSchema = z.union([
 ]);
 
 export const ReviewCommandErrorEnvelopeSchema = z.union([
+  HostedRequestRefusalSchema,
   ReviewAdversarialUnsupportedEnvelopeSchema,
   ...ReviewCommandModeSchema.options
     .filter((mode) => mode !== "review-pre-publication")

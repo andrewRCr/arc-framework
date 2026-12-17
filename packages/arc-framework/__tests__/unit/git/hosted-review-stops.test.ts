@@ -6,7 +6,7 @@ import {
   type HostedReviewObservation,
 } from "../../../src/lib/git/hosted-review-starting-point.js";
 import type { SoleMergeBaseResult } from "../../../src/lib/git/base-overlap.js";
-import { checkpointUnrelatedBaseRemedy } from "../../../src/scripts/integration/checkpoint.js";
+import { checkpointUnrelatedBaseRemedy } from "../../../src/scripts/integration/spine-refusal.js";
 import { scriptGitExec, scriptRawGitExec, type GitExecScriptEntry } from "../../helpers/git-exec-fake.js";
 
 const mergeBase = "1".repeat(40);

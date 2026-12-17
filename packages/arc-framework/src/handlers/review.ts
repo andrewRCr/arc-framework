@@ -25,7 +25,7 @@ import { resolveReviewOperationInvocation, retainReviewOperationReference, revie
 import { resolveNativeOwnerlessReviewPolicy } from "../scripts/review-gate/runtime/review-policy-context.js";
 import { resolveLocalReviewInvocation, resolveLocalReviewResumeInvocation, resolveLocalReviewAttestInvocation, resolveLocalReviewCancelInvocation, resolveReviewPolicyInvocation } from "../scripts/review-gate/runtime/local-review-invocation.js";
 import { resolveReduceInvocation } from "../scripts/review-gate/runtime/reduce-invocation.js";
-import { createReviewCompositionContext } from "../scripts/review-gate/runtime/composition-context.js";
+import { createReviewCompositionContext, type ReviewCompositionContext } from "../scripts/review-gate/runtime/composition-context.js";
 import { readReviewLane } from "../scripts/review-gate/runtime/lane-read-composition.js";
 import {
   advancedPrePublicationReplayRefusal, buildPrePublicationResumeCommand, decodePrePublicationContinuation,
@@ -115,6 +115,7 @@ import {
   type ReviewChunkingResolveCommandRequest,
   type ReviewChunkingResolveRequest,
 } from "../scripts/review-gate/core/review-chunking-command-schema.js";
+import type { DeliveryMemberBinding } from "../scripts/review-gate/core/delivery-member-lookup.js";
 import { DeliveryBindingLookup } from "../scripts/review-gate/core/delivery-binding-lookup.js";
 import { resolveConfiguredLanePolicy } from "../scripts/review-gate/policy/lane-policy-config.js";
 import { STANDARD_REVIEW_RUBRIC_IDENTITY } from "../scripts/review-gate/policy/standard-review.js";
@@ -222,8 +223,15 @@ import { resolveReviewHeadRef } from "../scripts/review-gate/core/review-subject
 import { readMergeLockSetting } from "../scripts/review-gate/hosts/local/merge-lock-config.js";
 import { resolveReviewChunkingCommand } from "../scripts/review-gate/policy/review-chunking-command.js";
 import { readReviewLaunchSizingBasis } from "../scripts/review-gate/runtime/review-launch-source.js";
+import { HostedPendingLocalReviewError } from "../scripts/review-gate/core/hosted-request-refusal.js";
+import { HostedRequestInputSchema, type HostedLaunchInput } from "../scripts/review-gate/runtime/hosted-request-input.js";
+import { assertHostedLaunchObservation, assertHostedLaunchPass, assertHostedLaunchRequest, hostedLaunchWriter,
+  readHostedLaunch, type HostedLaunchRead }
+  from "../scripts/review-gate/runtime/hosted-launch-admission.js";
+import { checkHostedEarlierCoverage, hostedChangeRequestObservationError, HostedRequestObservationError,
+  observeHostedRequestBase, projectHostedRequestRefusal, requireHostedRequestObservation }
+  from "../scripts/review-gate/runtime/hosted-request-observation.js";
 import {
-  HostedRequestEnvelopeSchema,
   HostedRequestResultSchema,
   hostedAdmissionMatchesRequest,
   hostedAwaitAction,
@@ -371,6 +379,7 @@ import {
   composeDeliveryMemberTarget,
   confirmLocalReviewTarget,
   deriveHostedCheckoutTarget,
+  deriveLocalReviewTarget,
   deriveLocalReviewTargetFromCoordinates,
   readLocalReviewBaseTip,
 } from "../scripts/review-gate/hosts/local/repository-target.js";
@@ -1931,9 +1940,10 @@ function emitHostedReviewError(
 ): void {
   const remedyFor = remedy === undefined ? undefined : () => remedy;
   const requestError = reviewContinuationRequestError(mode, error, phase === "request");
-  dependencies.write(
-    `${JSON.stringify(reviewCommandError(mode, requestError, phase, ReviewCommandErrorEnvelopeSchema, remedyFor, submittedRequest))}\n`,
-  );
+  const envelope = error instanceof HostedRequestObservationError || error instanceof HostedPendingLocalReviewError
+    ? projectHostedRequestRefusal(error, submittedRequest)
+    : reviewCommandError(mode, requestError, phase, ReviewCommandErrorEnvelopeSchema, remedyFor, submittedRequest);
+  dependencies.write(`${JSON.stringify(envelope)}\n`);
   dependencies.setExitCode(1);
 }
 
@@ -1964,6 +1974,63 @@ function createHostedAdapters(runner: HostedProcessRunner = hostedGhRunner): {
 }
 
 type HostedProgressVehicle = HostedRequestVehicle | HostedErrandProgressBinding;
+
+type HostedCheckout = { exec: GitExec; cwd: string; baseRef: string; repositoryId: string };
+
+async function requireHostedChangeRequest(checkout: HostedCheckout, target: HostedTarget, branch: string,
+  member: DeliveryMemberBinding | null, observeBase: boolean) {
+  const { exec, cwd, baseRef } = checkout;
+  const acceptableBaseRefs = member?.baseRef == null ? [] : [member.baseRef];
+  const changeRequest = await resolveChangeRequest(
+    { headRef: branch, headSha: target.headSha, baseRef, acceptableBaseRefs, requireRemote: true },
+    createGhChangeRequestResolutionPort(exec, cwd),
+  );
+  if (changeRequest.state === "open"
+    && changeRequest.targetRef.repository.toLowerCase() === target.repository.toLowerCase()
+    && changeRequest.candidate.number === target.pullRequest) return changeRequest;
+  const detail = changeRequest.state === "blocked" ? changeRequest.detail
+    : "Hosted review target does not identify the current open change request.";
+  if (observeBase) throw hostedChangeRequestObservationError(baseRef, detail,
+    changeRequest.state === "blocked" && changeRequest.reason === "base-mismatch");
+  throw new Error("Hosted review target does not identify the current open change request.");
+}
+
+async function currentHostedBranch({ exec, cwd }: HostedCheckout, member: DeliveryMemberBinding | null) {
+  const current = (await exec("git", ["rev-parse", "--abbrev-ref", "HEAD"], { cwd })).stdout.trim();
+  if (current === "" || current === "HEAD") throw new Error("Hosted review requires an attached originating branch.");
+  return resolveReviewHeadRef(current, member);
+}
+
+async function readHostedCheckout(checkout: HostedCheckout, target: HostedTarget, member: DeliveryMemberBinding | null,
+  observeBase: boolean) {
+  const deriveLegacyTarget = () => deriveHostedCheckoutTarget(checkout);
+  const deriveMemberTarget = () => member === null ? deriveLegacyTarget() : composeDeliveryMemberTarget({ ...checkout, member });
+  if (!observeBase) {
+    const reviewTarget = await deriveMemberTarget();
+    assertHostedCheckoutHead(reviewTarget, target);
+    const branch = await currentHostedBranch(checkout, member);
+    const changeRequest = await requireHostedChangeRequest(checkout, target, branch, member, false);
+    return { reviewTarget, deriveCheckoutTarget: deriveLegacyTarget, branch, changeRequest, admissionObservation: undefined };
+  }
+  const { baseRef, cwd, exec } = checkout;
+  const branch = await currentHostedBranch(checkout, member);
+  const changeRequest = await requireHostedChangeRequest(checkout, target, branch, member, true);
+  const readBaseTip = bindReviewBaseTip(() => readLocalReviewBaseTip(checkout));
+  const snapshot = await observeHostedRequestBase({ exec, cwd, headSha: target.headSha,
+    pullRequestBase: changeRequest.candidate.baseRefName, readBaseTip });
+  const admissionObservation = await requireHostedRequestObservation(checkout,
+    { headSha: target.headSha, admittedBase: baseRef, earlierStartingPoint: null }, snapshot);
+  const deriveCheckoutTarget = () => deriveLocalReviewTarget({ ...checkout, readObservedBaseTip: readBaseTip });
+  const reviewTarget = await deriveCheckoutTarget();
+  assertHostedCheckoutHead(reviewTarget, target);
+  return { reviewTarget, deriveCheckoutTarget, branch, changeRequest, admissionObservation };
+}
+
+function assertHostedCheckoutHead(reviewTarget: { headSha: string }, target: HostedTarget): void {
+  if (reviewTarget.headSha !== target.headSha) {
+    throw new Error("Hosted review target does not match the current local review target.");
+  }
+}
 
 async function resolveHostedProgressContext(input: ReviewInvocationOptions & {
   root: string;
@@ -1999,41 +2066,13 @@ async function resolveHostedProgressContext(input: ReviewInvocationOptions & {
     && (input.vehicle?.kind === "delivery-member" || !memberResolution.member.isFinalMember)
     ? memberResolution.member
     : null;
-  const reviewTarget = member === null
-    ? await deriveHostedCheckoutTarget({
-        exec: input.exec,
-        cwd: input.root,
-        baseRef,
-        repositoryId,
-      })
-    : await composeDeliveryMemberTarget({
-        exec: input.exec,
-        cwd: input.root,
-        baseRef,
-        repositoryId,
-        member,
-      });
-  if (reviewTarget.headSha !== input.target.headSha) {
-    throw new Error("Hosted review target does not match the current local review target.");
+  const checkout = { exec: input.exec, cwd: input.root, baseRef, repositoryId };
+  if (memberResolution.status === "unavailable") {
+    throw hostedChangeRequestObservationError(baseRef, "Hosted delivery membership could not be established.", false);
   }
-  const currentBranch = (await input.exec("git", ["rev-parse", "--abbrev-ref", "HEAD"], {
-    cwd: input.root,
-  })).stdout.trim();
-  if (currentBranch === "" || currentBranch === "HEAD") {
-    throw new Error("Hosted review requires an attached originating branch.");
-  }
-  const branch = resolveReviewHeadRef(currentBranch, member);
-  const acceptableBaseRefs = member?.baseRef === null || member === null ? [] : [member.baseRef];
-  const changeRequest = await resolveChangeRequest(
-    { headRef: branch, headSha: reviewTarget.headSha, baseRef, acceptableBaseRefs, requireRemote: true },
-    createGhChangeRequestResolutionPort(input.exec, input.root),
-  );
-  if (changeRequest.state !== "open"
-    || changeRequest.targetRef.repository.toLowerCase() !== input.target.repository.toLowerCase()
-    || changeRequest.candidate.number !== input.target.pullRequest
-    || !new Set([baseRef, ...acceptableBaseRefs]).has(changeRequest.candidate.baseRefName)) {
-    throw new Error("Hosted review target does not identify the current open change request.");
-  }
+  const observed = memberResolution.status === "unbound";
+  const { reviewTarget, deriveCheckoutTarget, branch, changeRequest, admissionObservation } =
+    await readHostedCheckout(checkout, input.target, member, observed);
   const store = createReviewCompositionContext({ ...bound, cwd: input.root, exec: input.exec }).family.ports.inFlight;
   if (input.vehicle?.kind === "errand") {
     const current = await resolveCurrentHostedReviewErrand(input.root, branch, baseRef, input.exec, bound);
@@ -2107,6 +2146,7 @@ async function resolveHostedProgressContext(input: ReviewInvocationOptions & {
       decisionSubjectDigest: reviewTarget.targetId,
       settings,
       statusTarget: changeRequest.targetRef,
+      admissionObservation,
     };
   }
 
@@ -2200,12 +2240,7 @@ async function resolveHostedProgressContext(input: ReviewInvocationOptions & {
           ? currentMemberResolution.member
           : null;
         const currentTarget = currentMember === null
-          ? await deriveHostedCheckoutTarget({
-              exec: input.exec,
-              cwd: input.root,
-              baseRef,
-              repositoryId,
-            })
+          ? await deriveCheckoutTarget()
           : await composeDeliveryMemberTarget({
               exec: input.exec,
               cwd: input.root,
@@ -2263,6 +2298,7 @@ async function resolveHostedProgressContext(input: ReviewInvocationOptions & {
     decisionSubjectDigest: input.vehicle?.kind === "delivery-member" ? reviewTarget.targetId : candidate.subjectDigest,
     settings,
     statusTarget: changeRequest.targetRef,
+    admissionObservation,
   };
 }
 
@@ -2815,6 +2851,7 @@ async function indexedOwnerPassCompleted(
 /** A prior admission owns its replay even when the current branch or Candidate has moved. */
 async function readDurableHostedRequestReplay(input: {
   invocation?: ReviewInvocationOptions;
+  launchReplay?: HostedLaunchRead;
   store: Pick<ReviewOperationStateStore, "readOperation">;
   owner: HostedRequestOwnerIndexRecord | null;
   repositoryId: string;
@@ -2835,27 +2872,32 @@ async function readDurableHostedRequestReplay(input: {
   }
   if (state.completedPasses > owner.completedPassesAtAdmission) return null;
   const matches = state.attempts.filter((attempt) => indexedAttemptMatches(attempt, owner, input.request));
+  const launch = input.launchReplay;
+  if (launch !== undefined) {
+    for (const match of matches) if (match.hosted !== undefined) assertHostedLaunchRequest(launch, match.hosted.admission);
+  }
   return projectIndexedMatches(matches, owner, input.request);
 }
 
 async function readHostedRequestContext(input: ReviewInvocationInput & {
-  index: HostedRequestOwnerIndex; repositoryId: string; request: HostedRequestEnvelope;
+  index: HostedRequestOwnerIndex; repositoryId: string; request: HostedRequestEnvelope; launchInput: HostedLaunchInput;
 }) {
   const indexed = await input.index.read(input.repositoryId, input.request);
   const selected = await resolveHostedRequestInvocation(input, input.request, indexed);
   // Natively an entry naming no owner predates the flip, and its execution state stayed behind with it.
   const owner = selected.store?.capabilities.stateOffBranch === true && indexed?.workItem === undefined ? null : indexed;
   const context = createReviewCompositionContext(selected);
-  const replay = await readDurableHostedRequestReplay({ owner, invocation: context,
+  const launchReplay = await readHostedLaunch(context, input.repositoryId, input.launchInput);
+  const replay = await readDurableHostedRequestReplay({ owner, invocation: context, launchReplay,
     store: context.family.ports.inFlight, repositoryId: input.repositoryId, request: input.request,
     root: input.cwd, exec: input.exec });
-  if (replay !== null || owner?.workItem === undefined) return { ...context, replay };
+  if (replay !== null || owner?.workItem === undefined) return { ...context, replay, launchReplay, indexed: owner };
   const fresh = await resolveHostedRequestInvocation(input, input.request, null);
   if (fresh.workItem === undefined || !sameOwner(fresh.workItem, owner.workItem)) {
     throw new ReviewContinuationReferenceError("the completed or missing reserved request belongs to another work item; "
       + "restore its originating work item or select the intended review target", "arc review hosted request");
   }
-  return { ...createReviewCompositionContext(fresh), replay };
+  return { ...createReviewCompositionContext(fresh), replay, launchReplay, indexed: owner };
 }
 
 class HostedRequestOwnerCollision extends Error {}
@@ -2869,6 +2911,7 @@ async function resumeReservedHostedRequest(input: ReviewInvocationOptions & {
   request: HostedRequestEnvelope;
   replay: Extract<HostedRequestAdmissionResolution, { state: "admitted" }>;
   adapters: readonly HostedReviewAdapter[];
+  launchReplay?: HostedLaunchRead;
 }): Promise<unknown> {
   const { root, exec, publisher, index, repositoryId, request, replay, adapters } = input;
   let current;
@@ -2885,12 +2928,19 @@ async function resumeReservedHostedRequest(input: ReviewInvocationOptions & {
     });
   } catch (error) {
     rethrowNativeRefusal(error);
+    if (error instanceof HostedRequestObservationError) throw error;
     return projectHostedRequestAdmissionResolution(request, { state: "ambiguous-delivery" });
   }
   if (current.repositoryId !== repositoryId
     || canonicalize(current.lineage) !== canonicalize(replay.admission.lineage)
     || canonicalize(current.reviewTarget) !== canonicalize(replay.admission.reviewTarget)) {
     return projectHostedRequestAdmissionResolution(request, { state: "ambiguous-delivery" });
+  }
+  checkHostedLaunchTarget(input.launchReplay, current.admissionObservation, input.launchReplay !== undefined);
+  if (input.launchReplay === undefined && current.admissionObservation !== undefined) {
+    const bound = createReviewCompositionContext({ ...input, cwd: root });
+    await checkHostedEarlierCoverage({ ...bound, cwd: root, exec, repositoryId,
+      workUnit: current.candidateRecord?.attestation.workUnit }, current.admissionObservation);
   }
   const store = current.store;
   const result = await requestHostedReview(request, {
@@ -2922,6 +2972,91 @@ async function resumeReservedHostedRequest(input: ReviewInvocationOptions & {
   return retainHostedRequestReference({ ...input, cwd: root }, result);
 }
 
+function checkHostedLaunchTarget(launch: HostedLaunchRead | undefined,
+  observation: Awaited<ReturnType<typeof readHostedCheckout>>["admissionObservation"], launched: boolean): void {
+  if (!launched) return;
+  if (observation === undefined) {
+    throw Object.assign(new Error("A delivery-member review uses its own admission."), { code: "invalid-input" });
+  }
+  if (launch !== undefined) assertHostedLaunchObservation(launch, observation);
+}
+
+type HostedLaneAdmission = Parameters<typeof recordHostedRequestAdmission>[1];
+
+async function admitHostedUnderLaneLock(input: {
+  bound: Omit<ReviewCompositionContext, "family">;
+  family: ReviewCompositionContext["family"];
+  root: string;
+  exec: GitExec;
+  context: Awaited<ReturnType<typeof resolveHostedProgressContext>>;
+  index: HostedRequestOwnerIndex;
+  indexed: HostedRequestOwnerIndexRecord | null;
+  launchInput: HostedLaunchInput;
+  launchReplay?: HostedLaunchRead;
+  admission: Pick<HostedLaneAdmission, "request" | "progressVehicle" | "supersessionAncestors" | "actorIdentity" | "authorizeCapacity">;
+}): Promise<HostedRequestAdmissionResolution> {
+  const { root, exec, context, index, indexed, bound, family, launchInput, launchReplay, admission } = input;
+  const { lineage, repositoryId, store } = context;
+  const { request } = admission;
+  const dispositionStore = family.ports.dispositions;
+  const reserve = async (logicalPass: number, completedPasses: number) => {
+    const result = await index.reserve({
+      repositoryId, workItem: hostedRequestIndexWorkItem(bound), request, lineage, logicalPass,
+      completedPassesAtAdmission: completedPasses,
+      oldAdmissionAbsent: async owner => (await readIndexedOwnerAttempts(store, owner, request)).length === 0,
+      oldPassCompleted: owner => indexedOwnerPassCompleted(store, owner),
+    });
+    if (result === "collision") throw new HostedRequestOwnerCollision();
+  };
+  let completedPasses = 0;
+  let observation = context.admissionObservation;
+  let earlierCoverage: ReturnType<typeof checkHostedEarlierCoverage> | undefined;
+  const launchAdmission = (launchInput.launch !== undefined || launchReplay !== undefined) && family.mode === "stored" ? {
+    readPassClaims: async () => {
+      const claims = await family.ports.inFlight.readReviewPassClaims();
+      assertHostedLaunchPass(launchReplay, indexed, claims);
+      return claims;
+    },
+    publishLaunch: hostedLaunchWriter({ ...bound, cwd: root, exec }, launchInput, launchReplay,
+      () => observation, admitted => reserve(admitted.logicalPass, completedPasses)),
+    launchLogicalPass: launchReplay?.logicalPass,
+  } : {};
+  try {
+    const laneLock = laneContinuationOperationId({ lane: "standard", repositoryId, headSha: request.target.headSha, lineage });
+    const admitted = await withRepositoryReviewOperationLock(exec, root, laneLock, 10_000,
+      () => recordHostedRequestAdmission(store, {
+        ...admission, repositoryId, lineage, reviewTarget: context.reviewTarget, requirement: context.requirement,
+        ...launchAdmission,
+        ...(observation === undefined ? {} : { confirmObservation: async () => {
+          observation = await (earlierCoverage ??= checkHostedEarlierCoverage({ ...bound, cwd: root, exec, family, repositoryId,
+            workUnit: context.candidateRecord?.attestation.workUnit }, context.admissionObservation));
+        } }),
+        authorizeCapacity: async capacity => {
+          await admission.authorizeCapacity(capacity);
+          completedPasses = capacity.progress?.completedPasses ?? 0;
+          // reserve before conditional capacity and pending state are written
+          if (launchAdmission.publishLaunch === undefined) await reserve(capacity.logicalPass, completedPasses);
+        },
+        confirmResponseHeadContinuation: createCandidateResponseHeadContinuationReader({
+          cwd: root, exec, dispositionStore, operationStore: store,
+        }),
+        confirmDispositionSetCurrent: (producerId, dispositionSetId) =>
+          confirmCurrentDispositionSet(dispositionStore, producerId, dispositionSetId),
+        now: new Date().toISOString(),
+      }));
+    if (admitted.state === "admitted") {
+      await index.markAdmitted({ repositoryId, request, lineage, logicalPass: admitted.admission.logicalPass });
+    }
+    return admitted;
+  } catch (error) {
+    if (error instanceof HostedRequestOwnerCollision) return { state: "ambiguous-delivery" };
+    if (error instanceof ReviewDriverAdmissionError) {
+      throw new HostedReviewAdmissionError(error, context.statusTarget, context.errandBinding !== null);
+    }
+    throw error;
+  }
+}
+
 async function executeDefaultHostedRequest(
   input: unknown,
   root: string | null,
@@ -2935,7 +3070,9 @@ async function executeDefaultHostedRequest(
   if (root === null || publisher === null) throw new Error("Hosted review requires an ARC project.");
   await requireReviewRepository(exec, root);
   const initial = resolveReviewInvocation({ ...invocation, cwd: root, exec });
-  let request = HostedRequestEnvelopeSchema.parse(input);
+  const { launch, launchId, ...action } = HostedRequestInputSchema.parse(input);
+  const launchInput = { launch, launchId };
+  let request: HostedRequestEnvelope = action;
   const index = new HostedRequestOwnerIndex(publisher);
   const repositoryId = await resolveRepositoryIdentity(publisher, undefined, initial);
   let vehicleOwner: ReviewInvocationOptions = initial;
@@ -2945,11 +3082,11 @@ async function executeDefaultHostedRequest(
     index.lockId(repositoryId, request),
     10_000,
     async () => {
-      const { family, replay, ...bound } = await readHostedRequestContext({ ...initial, cwd: root, exec,
-        index, repositoryId, request });
+      const { family, replay, launchReplay, indexed, ...bound } = await readHostedRequestContext({ ...initial, cwd: root, exec,
+        index, repositoryId, request, launchInput });
       vehicleOwner = bound;
       if (replay?.state === "admitted") {
-        return resumeReservedHostedRequest({ ...bound, root, exec, publisher, index, repositoryId, request, replay, adapters });
+        return resumeReservedHostedRequest({ ...bound, root, exec, publisher, index, repositoryId, request, replay, adapters, launchReplay });
       }
       if (replay !== null) {
         const result = projectHostedRequestAdmissionResolution(request, replay);
@@ -2971,6 +3108,8 @@ async function executeDefaultHostedRequest(
         admitCapacity: true,
         ...(request.invocation === undefined ? {} : { invocation: request.invocation }),
       });
+      const launched = launch !== undefined || launchReplay !== undefined;
+      checkHostedLaunchTarget(launchReplay, context.admissionObservation, launched);
       if (request.coverage === "incremental") throw new HostedIncrementalCoverageError(context.statusTarget);
       const { supersessionAncestors, inheritedProgress, resolveGrants } = await createHostedPassJudgmentContext({
         ...bound, cwd: root, exec, operationStore: context.store, repositoryId: context.repositoryId,
@@ -3185,6 +3324,7 @@ async function executeDefaultHostedRequest(
           resultReader,
           nextPassContext,
           chosenCoverage: "complete",
+          ...(launched ? { passNumbers: { next: logicalPass } } : {}),
           dispositionStore,
           confirmIncrementalApplicability: (predecessor, current) => confirmReviewCorrectionLeg({
             predecessor, currentTarget: current.target, currentLineage: current.admission.lineage, currentResult: current,
@@ -3202,74 +3342,10 @@ async function executeDefaultHostedRequest(
         adapters,
         deliveryMemberLookup,
         ...(context.errandBinding === null ? {} : { errandBinding: context.errandBinding }),
-        admitRequest: async (admittedRequest, progressVehicle) => {
-          const dispositionStore = family.ports.dispositions;
-          try {
-            const admitted = await withRepositoryReviewOperationLock(
-              exec,
-              root,
-              laneContinuationOperationId({
-                lane: "standard",
-                repositoryId: context.repositoryId,
-                headSha: admittedRequest.target.headSha,
-                lineage: context.lineage,
-              }),
-              10_000,
-              () => recordHostedRequestAdmission(context.store, {
-                repositoryId: context.repositoryId,
-                lineage: context.lineage,
-                supersessionAncestors,
-                request: admittedRequest,
-                ...(progressVehicle === undefined ? {} : { progressVehicle }),
-                reviewTarget: context.reviewTarget,
-                requirement: context.requirement,
-                actorIdentity,
-                authorizeCapacity: async (capacity) => {
-                  await authorizeCapacity(capacity);
-                  // Reserve after read-only validation, before conditional authority is consumed.
-                  const reservation = await index.reserve({
-                    repositoryId: context.repositoryId,
-                    workItem: hostedRequestIndexWorkItem(bound),
-                    request: admittedRequest,
-                    lineage: context.lineage,
-                    logicalPass: capacity.logicalPass,
-                    completedPassesAtAdmission: capacity.progress?.completedPasses ?? 0,
-                    oldAdmissionAbsent: async (owner) => (
-                      (await readIndexedOwnerAttempts(context.store, owner, admittedRequest)).length === 0
-                    ),
-                    oldPassCompleted: (owner) => indexedOwnerPassCompleted(context.store, owner),
-                  });
-                  if (reservation === "collision") throw new HostedRequestOwnerCollision();
-                },
-                confirmResponseHeadContinuation: createCandidateResponseHeadContinuationReader({
-                  cwd: root, exec, dispositionStore, operationStore: context.store,
-                }),
-                confirmDispositionSetCurrent: (producerId, dispositionSetId) => confirmCurrentDispositionSet(
-                  dispositionStore,
-                  producerId,
-                  dispositionSetId,
-                ),
-                now: new Date().toISOString(),
-              }),
-            );
-            if (admitted.state === "admitted") {
-              await index.markAdmitted({
-                repositoryId: context.repositoryId,
-                request: admittedRequest,
-                lineage: context.lineage,
-                logicalPass: admitted.admission.logicalPass,
-              });
-            }
-            return admitted;
-          } catch (error) {
-            if (error instanceof HostedRequestOwnerCollision) return { state: "ambiguous-delivery" };
-            // The open change request's status re-reads what the driver admits instead.
-            if (error instanceof ReviewDriverAdmissionError) {
-              throw new HostedReviewAdmissionError(error, context.statusTarget, context.errandBinding !== null);
-            }
-            throw error;
-          }
-        },
+        admitRequest: (admittedRequest, progressVehicle) => admitHostedUnderLaneLock({
+          root, exec, context, index, indexed, bound, family, launchInput, launchReplay,
+          admission: { request: admittedRequest, progressVehicle, actorIdentity, supersessionAncestors, authorizeCapacity },
+        }),
         acknowledgeRequest: async (admission, handle) => {
           await acknowledgeHostedRequest(context.store, {
             admission,
@@ -3317,7 +3393,7 @@ export async function handleReviewHostedRequest(
   await executeHostedReviewHandler({
     mode: "review-hosted-request",
     source,
-    requestSchema: HostedRequestEnvelopeSchema,
+    requestSchema: HostedRequestInputSchema,
     resultSchema: HostedRequestResultSchema,
     dependencies,
     execute: dependencies.request,

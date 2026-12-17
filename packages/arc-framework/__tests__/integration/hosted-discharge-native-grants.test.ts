@@ -83,7 +83,8 @@ async function hostedReview(launched = false) {
     await createReviewLaunch(store, owner, { schemaVersion: 1, id: randomUUID(), repositoryId: projectId,
       binding: { kind: "singleton", singleton: { workUnit: owner.name, uid: owner.uid, headSha } },
       artifacts: { design: [{ part: "spec", version: primary.version }], taskList: primary.version },
-      criteria: [], recordedAt: "2026-10-30T15:01:00Z", codeRead: { kind: "hosted", baseTipSha: baseRevision,
+      criteria: [], recordedAt: "2026-10-30T15:01:00Z", codeRead: { kind: "hosted", admission: { headSha: reviewTarget.headSha, admittedBase: reviewTarget.baseRef, earlierStartingPoint: null,
+          observation: { baseTipSha: reviewTarget.diffBaseSha, mergeBaseSha: reviewTarget.diffBaseSha, pullRequestBase: reviewTarget.baseRef } },
         logicalPass: admission.logicalPass, retryGeneration: 0, requestId: reviewLaunchRequestId({
           kind: "hosted", hostedAdmissionId: admission.admissionId, logicalPass: admission.logicalPass, retryGeneration: 0,
         }) } }, []);
