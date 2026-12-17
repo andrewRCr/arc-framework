@@ -817,35 +817,37 @@ pass their bounds on Linux, macOS and Windows.
   and every case the spec's testing section lists is a test (A6).
 
     - `[ ]` **6.R5.a Require every composed part in the measured output**
-        - Plain status requires its three slots `ok` and a ready view with no refusal diagnostics; the agenda requires
-          its exact advisory surfaces, the current unit's pending reconcile edits among them; both session-start runs
-          require a complete pull.
-        - Tests: `store-cli-evidence.e2e.test.ts` (e2e).
+        - `requireCurrentUnit` requires plain status's three slots `ok` and a ready view with no diagnostics. The agenda
+          requires exactly the fixture's surfaces (`header`, `base-drift`, `current-wu-reconcile`, `missing-file`,
+          `freshness-gap`) and the current unit's pending reconcile guidance. `requireCompleteStatePull` requires
+          session start's pull to end `noop` or `pulled`. Tests: a refused view inventory, origin's unit tip missing
+          locally, an unavailable reconcile, and a refusing read remote under both session starts.
 
     - `[ ]` **6.R5.b Report what projection start did and refused**
-        - The start event carries the start's diagnostics and a reprojection's work, an unresolved refresh plan reports
-          the checkout left behind, and the measured check rejects a start with diagnostics.
-        - Tests: `start-diagnostics.test.ts` (integration).
+        - The start event carries the command's projection diagnostics, which `requireProjectionStart` rejects. An
+          unresolved refresh plan reports `null`, and a reprojection reports `reprojected`, paired with the refresh's
+          work when both ran (`ProjectionStartApplied`). Tests: a guard refusal and its repair, an unresolved plan at
+          the saved version, and reprojection both caught up and behind.
 
     - `[ ]` **6.R5.c Take a resumed rename's former name from its record**
-        - `renameOrigin` reads the primary's `aliases`, which the rename writes with the new name, in place of the
-          unit's history.
-        - Tests: `store-ref-rename-uid-cli.test.ts` (integration).
+        - `renameOrigin` takes the last of the primary's `aliases`. Test: a resumed rename with the unit's history
+          unavailable.
 
     - `[ ]` **6.R5.d Keep the pull's notices when a move stops the command, and test the pull's moves whole**
-        - A `store-moved` refusal renders the notices of the pull that preceded it, in `status --project --fetch` and
-          in handoff's history pull. Handoff stops on a changed history ref and on a store moved during its pull, and
-          each rerun succeeds without another fetch.
-        - Tests: `handoff-read-session-cli.test.ts`, `status-read-session-cli.test.ts` (integration).
+        - `finishStatusRead` renders the fetch warnings with a `store-moved` refusal. The handle sets `appliedPull` on
+          the recapture's `store-moved` error, and `pullHistory` writes that pull's notices before refusing. Tests: the
+          warning in JSON and text, a retained conflict's notice on the handoff refusal, the held-history and location
+          moves on the whole command, and each rerun with no fetch.
 
     - `[ ]` **6.R5.e Parse on each read wherever a parse is not kept**
-        - A decode or validation outcome built from a parse the session did not keep is not kept either.
-        - Tests: `store-ref-session-frozen.test.ts` (integration).
+        - `readContentParse` reports a parse it did not keep through `ContentReadStatus`, and both decode memos keep an
+          outcome only when no such parse ran, in place of validation's record predicate. Tests: a non-value-like parser
+          failure and a Map-valued parse refused by the record schema, each parsed on every read.
 
     - `[ ]` **6.R5.f Test the re-copy's skip cases and a failing blob in validation**
-        - The remote re-copy checks a routed destination's expected value and a quarter rebuilt in the second merge;
-          the malformed blob is read for validation as well.
-        - Tests: `store-ref-pull-equal-tips.test.ts`, `store-ref-session-decodes.test.ts` (integration).
+        - Re-copy cases for a routed equal-tip destination and a quarter rebuilt after its first-merge skip. The
+          deadline and held-lock cases do not apply to a re-copy, which runs outside a sync deadline and takes no ref
+          locks. The malformed blob is also read for validation, decoded once per mode.
 
 ### `[x]` **6.6 Fail the check with seeded regressions** — validate exit criterion at segment scope
 
