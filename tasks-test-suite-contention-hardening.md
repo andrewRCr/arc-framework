@@ -152,10 +152,9 @@ case's or suite's limit and a helper's splits into two names with their own clas
           configuration.
 
     - `[ ]` **3.2.b Keep `nestedRunLimit` under the lift cap**
-        - It keeps its Windows ×3 over the class function's value until the first derivation folds it into the factor.
-        - Build `test-first` (one behavior at a time):
-            - without lift settings it returns three times its value on Windows and the value elsewhere
-            - under lift settings its result never exceeds the lift cap
+        - It keeps its Windows ×3 and takes the platform and the lift as parameters, defaulting to the running
+          platform and `TIME_LIMIT_LIFT`, the one lift the class function also applies and only a lifted-limit run's
+          own commit sets; under a lift its result never exceeds the cap.
 
     - `[ ]` **3.2.c Convert the E2E and benchmark helpers**
         - The non-test files in `__tests__/e2e/`, `helpers.ts` among them; `DEFAULT_READY_TIMEOUT_MS` (`true-race.ts`)
