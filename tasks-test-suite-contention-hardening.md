@@ -101,7 +101,7 @@ in use today.
           follow-up commit. The reason rule reads ESLint's parsed directives.
           ESLint 10 reads `--` as a separator only when whitespace follows it, so an empty reason is ` -- `.
 
-    - `[ ]` **2.3.b Register the rules and describe them**
+    - `[x]` **2.3.b Register the rules and describe them**
         - Both rules sit in the `arc` plugin in `eslint.config.js`, enabled nowhere until 3.2.a opens their `error`
           block; `eslint/README.md` describes them, the type check's part and what neither catches.
 
