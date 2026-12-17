@@ -21,6 +21,7 @@ import { dispatchRegisteredCli } from "../helpers/registered-cli.js";
 import { beginReviewRecordCapture } from "../helpers/review-record-capture.js";
 import { seedStore } from "../helpers/store/seed-store.js";
 import { seedWorkUnit, seededWorkUnitSubject } from "../helpers/store/seed-work-unit.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 vi.mock("../../src/lib/io-context.js", async importOriginal => {
   const original = await importOriginal<typeof import("../../src/lib/io-context.js")>();
@@ -104,4 +105,4 @@ it.each([undefined, "whole-target"] as const)("records a standard Owner-accepted
   expect((await readSubmissionBoundaryVersioned(cwd, workUnit, { store, owner })).boundary)
     .toMatchObject({ locus: "candidate-publish-ready", terminus });
   await capture.finish();
-}, 30_000);
+}, timeLimit("interim30s"));

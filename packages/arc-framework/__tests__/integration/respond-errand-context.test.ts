@@ -17,6 +17,7 @@ import { LocalAttestEnvelopeSchema, LocalPrepareEnvelopeSchema, ReduceEnvelopeSc
   from "../../src/scripts/review-gate/core/review-command-envelope.js";
 import { handleReviewLocalAttest, handleReviewLocalPrepare, handleReviewReduce, handleReviewRespond }
   from "../../src/handlers/review.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 const finding = { findingId: "finding-1", severity: "major", locus: "example.ts:1", evidenceUrlOrId: "source:example.ts:1" };
 
@@ -131,7 +132,7 @@ it.each(["inRepo", "native"] as const)("refuses detached and foreign branches, t
   }
   await s.git("switch", s.branch);
   await s.approve();
-}, 30_000);
+}, timeLimit("interim30s"));
 
 it.each(["inRepo", "native"] as const)("stops a commit-first response and continues after preserving and restoring the same branch (%s)", async arm => {
   const s = await scenario(arm);
@@ -153,7 +154,7 @@ it.each(["inRepo", "native"] as const)("stops a commit-first response and contin
   const performed = await s.invoke({ ...approval, verifiedFix: { applicability: "full", verificationEvidenceRefs: ["test://full"] } });
   expect(performed.exits, JSON.stringify(performed.result)).toEqual([]);
   expect(performed.result.state).toBe("errand-advanced");
-}, 30_000);
+}, timeLimit("interim30s"));
 
 it.each(["inRepo", "native"] as const)("refuses an approval when its owning branch changes before the lock, then retries (%s)", async arm => {
   const s = await scenario(arm), approval = await s.approvalRequest();
@@ -163,7 +164,7 @@ it.each(["inRepo", "native"] as const)("refuses an approval when its owning bran
   expect(await s.readRecord()).toBeNull();
   await s.git("switch", s.branch);
   await s.approve(approval);
-}, 30_000);
+}, timeLimit("interim30s"));
 
 it.each(["inRepo", "native"] as const)("repairs base-only drift on the same Errand branch before initial approval (%s)", async arm => {
   const s = await scenario(arm), approval = await s.approvalRequest();
@@ -180,7 +181,7 @@ it.each(["inRepo", "native"] as const)("repairs base-only drift on the same Erra
   expect((await s.currentTarget()).targetId).toBe(s.target.targetId);
   expect(await s.git("branch", "--show-current")).toBe(s.branch);
   await s.approve(approval);
-}, 30_000);
+}, timeLimit("interim30s"));
 
 it.each(["inRepo", "native"] as const)("preserves an approved committed fix while repairing mixed base and head drift (%s)", async arm => {
   const s = await scenario(arm), approval = await s.approve(), recorded = await s.readRecord();
@@ -206,4 +207,4 @@ it.each(["inRepo", "native"] as const)("preserves an approved committed fix whil
   const performed = await s.invoke({ ...approval, verifiedFix: { applicability: "full", verificationEvidenceRefs: ["test://full"] } });
   expect(performed.exits, JSON.stringify(performed.result)).toEqual([]);
   expect(performed.result.state).toBe("errand-advanced");
-}, 30_000);
+}, timeLimit("interim30s"));

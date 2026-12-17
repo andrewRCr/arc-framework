@@ -5,6 +5,7 @@ import { expect, it, onTestFinished } from "vitest";
 import { createReviewRepositoryHarness } from "../helpers/store/review-differential.js";
 import { recordReferences } from "../../src/lib/store/identity.js";
 import { createRespondDependencies } from "../../src/scripts/review-gate/runtime/respond-composition.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 it("replaces and stages the selected stored spec, then leaves a matching replay untouched", async () => {
   const h = await createReviewRepositoryHarness();
@@ -28,4 +29,4 @@ it("replaces and stages the selected stored spec, then leaves a matching replay 
   mayStage = false;
   expect(await dependencies.exportCandidateDesign?.("example")).toBeNull();
   expect(await h.reference.store.version()).toEqual(before);
-}, 30_000);
+}, timeLimit("interim30s"));

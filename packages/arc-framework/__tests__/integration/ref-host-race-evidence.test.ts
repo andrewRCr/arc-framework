@@ -8,6 +8,7 @@ import { GitProcessError, isGitProcessError } from "../../src/lib/git/process-er
 import { probeReceiverLeaseRaces } from "../benchmarks/ref-host-lease-races.js";
 import { alterHostFailure, hostProofFaults } from "../helpers/host-proof-faults.js";
 import type { HostGit } from "../benchmarks/ref-host-transport.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 function azureFailure(error: GitProcessError): GitProcessError {
   return new GitProcessError({ kind: error.kind, command: error.command, args: error.args,
@@ -19,7 +20,7 @@ function azureFailure(error: GitProcessError): GitProcessError {
 function nativeRaceGit(alter: (error: GitProcessError) => GitProcessError): HostGit {
   return async (label, cwd, args, trace) => {
     try { return (await createExecaGitExec(undefined, { ...process.env, LC_ALL: "C", LANG: "C", FORCE_COLOR: undefined,
-      GIT_TRACE_PACKET: trace ? "1" : "0" })("git", args, { cwd, signal: AbortSignal.timeout(5_000), preserveOutput: true,
+      GIT_TRACE_PACKET: trace ? "1" : "0" })("git", args, { cwd, signal: AbortSignal.timeout(timeLimit("interim5s")), preserveOutput: true,
       interaction: { ambientStdin: "closed", terminalPrompts: "forbidden", presenters: "forbidden" } })).stdout; }
     catch (error) {
       if (/^race-(?:single|delete|atomic)-contender$/u.test(label) && isGitProcessError(error)) throw alter(error);
@@ -48,7 +49,7 @@ it("accepts Azure's exact-subject TF401028 reason with real receiver-race eviden
     ]) });
   }
   expect((await fixture.exec("git", ["ls-remote", fixture.remote, "refs/arc/host-races/*"])).stdout).toBe("");
-}, 30_000);
+}, timeLimit("interim30s"));
 
 it.each([...hostProofFaults, "stderr-only", "token-substring"] as const)("refuses Azure-shaped proof after %s", async fault => {
   const fixture = await createRefTestRepository(); onTestFinished(fixture.cleanup);
@@ -66,7 +67,7 @@ it.each([...hostProofFaults, "stderr-only", "token-substring"] as const)("refuse
   expect(Object.keys(results)).toEqual(["single", "delete", "atomic"]);
   for (const result of Object.values(results)) expect.soft(result.status).toBe("failed");
   expect((await fixture.exec("git", ["ls-remote", fixture.remote, "refs/arc/host-races/*"])).stdout).toBe("");
-}, 30_000);
+}, timeLimit("interim30s"));
 
 it.each(hostProofFaults)("leaves each receiver race failed after %s", async fault => {
   const fixture = await createRefTestRepository(); onTestFinished(fixture.cleanup);
@@ -74,11 +75,11 @@ it.each(hostProofFaults)("leaves each receiver race failed after %s", async faul
   const results = await probeReceiverLeaseRaces({ root: fixture.root, remote: fixture.remote, evidence, atomic: true,
     git: async (label, cwd, args, trace) => {
       try { return (await createExecaGitExec(undefined, { ...process.env, LC_ALL: "C", LANG: "C", FORCE_COLOR: undefined,
-        GIT_TRACE_PACKET: trace ? "1" : "0" })("git", args, { cwd, signal: AbortSignal.timeout(5_000), preserveOutput: true,
+        GIT_TRACE_PACKET: trace ? "1" : "0" })("git", args, { cwd, signal: AbortSignal.timeout(timeLimit("interim5s")), preserveOutput: true,
         interaction: { ambientStdin: "closed", terminalPrompts: "forbidden", presenters: "forbidden" } })).stdout; }
       catch (error) { if (/^race-(?:single|delete|atomic)-contender$/u.test(label) && isGitProcessError(error)) throw alterHostFailure(error, fault); throw error; }
     } });
   expect(Object.keys(results)).toEqual(["single", "delete", "atomic"]);
   for (const result of Object.values(results)) expect.soft(result.status).toBe("failed");
   expect((await fixture.exec("git", ["ls-remote", fixture.remote, "refs/arc/host-races/*"])).stdout).toBe("");
-}, 30_000);
+}, timeLimit("interim30s"));

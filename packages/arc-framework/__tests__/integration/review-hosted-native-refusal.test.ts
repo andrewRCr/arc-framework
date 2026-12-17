@@ -3,6 +3,7 @@ import { expect, it } from "vitest";
 import { createNativeReservedHostedFixture } from "../helpers/store/native-hosted-refusal.js";
 import { refuseNativeRecordRead } from "../helpers/store/native-record-fault.js";
 import { recordReferences } from "../../src/lib/store/identity.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 it("raises the reserved resume's boundary refusal whole and requests the same admission after repair", async () => {
   const h = await createNativeReservedHostedFixture();
@@ -18,4 +19,4 @@ it("raises the reserved resume's boundary refusal whole and requests the same ad
   expect(repaired.exits, repaired.output).toEqual([]);
   expect(repaired.result, repaired.output).toMatchObject({ state: "requested", nextAction: "await",
     handle: { admission: { admissionId: h.admitted.admission.admissionId }, target: h.request.target } });
-}, 60_000);
+}, timeLimit("interim60s"));

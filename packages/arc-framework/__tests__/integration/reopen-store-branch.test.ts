@@ -19,6 +19,7 @@ vi.mock("../../src/handlers/lifecycle-shared.js", async (importOriginal) => ({
   buildExecutor: () => Promise.resolve({ executor: state.executor, settings: { "branch.base": "main" } }),
 }));
 import { handleReopen } from "../../src/handlers/lifecycle.js";
+import { timeLimit } from "../helpers/time-limit.js";
 let root: string | undefined;
 beforeEach(() => { vi.resetAllMocks(); process.exitCode = undefined; state.base = undefined; state.executor = undefined; });
 afterEach(async () => { vi.restoreAllMocks(); process.exitCode = undefined; if (root !== undefined) await cleanupTempDir(root); root = undefined; });
@@ -65,7 +66,7 @@ it.each(["merged", "mid-verb"] as const)("retains the logical work request throu
   }
   expect(host.get("chore/retained")).toBe("OPEN");
   expect(lifecycleSuccess(await h.store.read({ reference: other.reference }))).toEqual(other);
-}, 30_000);
+}, timeLimit("interim30s"));
 
 
 it("reports the missing native project identity and reopens after the identity is restored", async () => {
@@ -110,4 +111,4 @@ it("reports the missing native project identity and reopens after the identity i
   expect(process.exitCode, output.join("")).toBeUndefined();
   expect(lifecycleSuccess(await h.store.read({ reference: meta.reference })).fields).toMatchObject({ state: "Active" });
   expect(hostState).toBe("CLOSED");
-}, 30_000);
+}, timeLimit("interim30s"));

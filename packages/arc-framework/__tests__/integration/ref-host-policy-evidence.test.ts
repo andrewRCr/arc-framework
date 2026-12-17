@@ -8,6 +8,7 @@ import { GitProcessError, isGitProcessError } from "../../src/lib/git/process-er
 import { createDefaultRefStorePorts, createRefStore } from "../../src/lib/store/index.js";
 import { createRefTestRepository } from "../helpers/store/ref-plant.js";
 import { alterHostFailure, hostProofFaults } from "../helpers/host-proof-faults.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 it.each([...hostProofFaults, "unrelated-hook", "unrelated-policy-diagnostic", "receiver-policy"] as const)("requires completed subject policy evidence (%s)", async fault => {
   const fixture = await createRefTestRepository();
@@ -44,4 +45,4 @@ it.each([...hostProofFaults, "unrelated-hook", "unrelated-policy-diagnostic", "r
   expect((await fixture.exec("git", ["ls-remote", fixture.remote, "refs/heads/main"])).stdout).toContain(
     (await fixture.exec("git", ["rev-parse", "HEAD"])).stdout.trim());
   for (const [ref, tip] of owned) await fixture.exec("git", ["push", `--force-with-lease=${ref}:${tip}`, fixture.remote, `:${ref}`]);
-}, 30_000);
+}, timeLimit("interim30s"));

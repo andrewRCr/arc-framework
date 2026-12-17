@@ -13,6 +13,7 @@ import { createExecaGitExec } from "../../src/lib/git/process-executor.js";
 import { resolveCheckRequest } from "../../src/lib/checks/resolve-request.js";
 import { prepareSelectedCheckExecution } from "../../src/lib/checks/runner/execution.js";
 import { planCheckExecution } from "../../src/lib/checks/runner/planning.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 const directories: string[] = [];
 afterEach(async () => { await removeGitBackedDirs(directories.splice(0)); });
@@ -86,7 +87,7 @@ it("runs one real native baseline then exactly four native shards in the same pr
     expect(execution.planId).toMatch(/^[a-f\d-]{36}$/u);
     await expect(execution.close()).resolves.toMatchObject({ status: "closed", exit: { exitCode: 0 } });
   } finally { await execution.close(); }
-}, 90_000);
+}, timeLimit("interim90s"));
 
 async function smallExecution(mode: "group" | "group-loss" | "execute", baselineExit = 0) {
   const fixture = await selectedExecutionFixture(directories, mode);

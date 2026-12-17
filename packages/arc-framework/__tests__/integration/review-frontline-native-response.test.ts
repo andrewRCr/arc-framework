@@ -15,6 +15,7 @@ import { bindNativeReviewOperationReference } from "../../src/scripts/review-gat
 import { handleReviewRespond, handleReviewReduce, handleReviewResolve } from "../../src/handlers/review.js";
 import { responsePolicyRequestFixture } from "../fixtures/review-response-policy.js";
 import { STANDARD_REVIEW_RUBRIC_IDENTITY } from "../../src/scripts/review-gate/policy/standard-review.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 it("refuses to reduce, respond to or resolve over native frontline work on an Errand", async () => {
   const h = await createReviewRepositoryHarness();
@@ -95,4 +96,4 @@ it("refuses to reduce, respond to or resolve over native frontline work on an Er
   expect(await publisher.list({ root: "review-gate", namespace: "in-flight" })).toEqual([]);
   expect(await publisher.list({ root: "review-gate", namespace: "outcomes" })).toEqual([]);
   expect(await publisher.list({ root: "review-gate", namespace: "evidence" })).toEqual([]);
-}, 30_000);
+}, timeLimit("interim30s"));

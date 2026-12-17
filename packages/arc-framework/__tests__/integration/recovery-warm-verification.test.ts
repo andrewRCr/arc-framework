@@ -19,6 +19,7 @@ import { SessionRecoverProbeResultSchema } from "../../src/commands/status/schem
 import { emitCompactionSeed } from "../../src/lib/compaction-seed/emitter.js";
 import { resolveRecoveryStateBasis } from "../../src/lib/recover/state-basis.js";
 import { auditRecoveryState } from "../../src/lib/recover/audit.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 it("emits a valid warm recovery envelope and audits its rebuilt cursorless state", async () => {
   const h = await makeUnclosedTaskFixture({ tasks: "# Task List: demo\n\n### `[x]` **1.1 Complete**\n" });
@@ -64,4 +65,4 @@ it("emits a valid warm recovery envelope and audits its rebuilt cursorless state
       freshUncommittedFiles: [], resolveCommittedProgress: async () => ({ advanced: false, files: new Set<string>() }) }))
       .toMatchObject({ status: "ready", taskCursor: null });
   } finally { stdout.mockRestore(); binding.store = null; process.chdir(originalCwd); process.exitCode = originalExit; }
-}, 30_000);
+}, timeLimit("interim30s"));

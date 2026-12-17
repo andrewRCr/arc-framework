@@ -25,6 +25,7 @@ import type { CurrentWuReconcileHost } from "../../src/lib/work-unit/side-effect
 import { SlugSchema } from "../../src/lib/kernel/index.js";
 import { resolveNativeExtraPassJudgment } from "../../src/scripts/review-gate/runtime/native-extra-pass.js";
 import { readCandidateRecord, readCandidateRecordVersioned } from "../../src/lib/store/kinds/review/candidate/access.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 it.each([{ accepted: false, keepPr: false }, { accepted: false, keepPr: true },
   { accepted: true, keepPr: false }, { accepted: true, keepPr: true }])("requires fresh readiness after native reopen with %j", async ({ accepted, keepPr }) => {
@@ -173,4 +174,4 @@ it.each([{ accepted: false, keepPr: false }, { accepted: false, keepPr: true },
   const rerooted = await review({});
   expect(rerooted).toMatchObject({ locus: "candidate-publish-ready", terminus: null });
   expect(rerooted.reservation).not.toBeNull();
-}, 30_000);
+}, timeLimit("interim30s"));

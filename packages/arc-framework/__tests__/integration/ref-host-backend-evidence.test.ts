@@ -8,6 +8,7 @@ import { isGitProcessError } from "../../src/lib/git/process-error.js";
 import { createDefaultRefStorePorts, createRefStore } from "../../src/lib/store/index.js";
 import { probeBackend } from "../benchmarks/ref-host-backend.js";
 import { alterHostFailure, hostProofFaults } from "../helpers/host-proof-faults.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 const probes = [
   ["stale-atomic", "atomicCarryRefusal"], ["stale-single", "singleLeaseRefusal"],
@@ -20,7 +21,7 @@ it.each(probes.flatMap(([label, result]) => hostProofFaults.map(fault => ({ labe
   const evidence = join(fixture.root, "evidence"); await mkdir(evidence);
   const git = async (step: string, cwd: string, args: string[], trace = false) => {
     try { return (await createExecaGitExec(undefined, { ...process.env, LC_ALL: "C", LANG: "C", FORCE_COLOR: undefined,
-      GIT_TRACE_PACKET: trace ? "1" : "0" })("git", args, { cwd, signal: AbortSignal.timeout(5_000), preserveOutput: true,
+      GIT_TRACE_PACKET: trace ? "1" : "0" })("git", args, { cwd, signal: AbortSignal.timeout(timeLimit("interim5s")), preserveOutput: true,
       interaction: { ambientStdin: "closed", terminalPrompts: "forbidden", presenters: "forbidden" } })).stdout; }
     catch (error) { if (step === label && isGitProcessError(error)) throw alterHostFailure(error, fault); throw error; }
   };
@@ -34,4 +35,4 @@ it.each(probes.flatMap(([label, result]) => hostProofFaults.map(fault => ({ labe
   expect(report[result]?.status).toBe("unverified");
   expect(failure).toBeDefined();
   expect((await fixture.exec("git", ["ls-remote", fixture.remote, "refs/arc/*"])).stdout).toBe("");
-}, 60_000);
+}, timeLimit("interim60s"));

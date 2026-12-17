@@ -6,6 +6,7 @@ import { createNativeDeliveryReviewRepository } from "../helpers/store/native-de
 import { RepositoryGitCommonStatePublisher } from "../../src/lib/git-common-state.js";
 import { RepositoryDeliveryStateStore } from "../../src/lib/delivery/local-stores.js";
 import { createPrePublicationCompositionDependencies } from "../../src/scripts/review-gate/policy/pre-publication-composition.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 it("composes native delivery review targets without creating a lifecycle directory", async () => {
   const h = await createNativeDeliveryReviewRepository();
@@ -25,4 +26,4 @@ it("composes native delivery review targets without creating a lifecycle directo
   expect(result, JSON.stringify(result)).toMatchObject({ status: "composed", planId: h.plan.planId,
     targets: h.heads.map(head => ({ target: { kind: "delivery-member", headSha: head }, vehicle: { kind: "delivery-member", head } })) });
   await expect(access(join(h.cwd, ".arc/active"))).rejects.toMatchObject({ code: "ENOENT" });
-}, 30_000);
+}, timeLimit("interim30s"));

@@ -10,6 +10,7 @@ import { resolveCheckForecast } from "../../src/lib/checks/forecast.js";
 import { bindCapturedEnvironment } from "../../src/lib/checks/environment-inputs.js";
 import { prepareSelectedCheckExecution } from "../../src/lib/checks/runner/execution.js";
 import { planCheckExecution } from "../../src/lib/checks/runner/planning.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 const directories: string[] = [];
 afterEach(async () => { await removeGitBackedDirs(directories.splice(0)); });
@@ -49,5 +50,5 @@ it.each(["unset", "empty", "zero-byte", "recorded"] as const)(
         expect(await readFile(replay.ARC_TEST_DURATION_FILE!, "utf8")).toBe(contents);
       }
     } finally { await prepared.execution.close(); }
-  }, 30_000,
+  }, timeLimit("interim30s"),
 );

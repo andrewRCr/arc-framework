@@ -3,6 +3,7 @@ import { expect, it } from "vitest";
 import { createNativeCompletedTerminusFixture } from "../helpers/store/native-terminus-refusal.js";
 import { refuseNativeRecordRead } from "../helpers/store/native-record-fault.js";
 import { recordReferences } from "../../src/lib/store/identity.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 it("preserves the completed-owner boundary refusal and records the same terminus after repair", async () => {
   const h = await createNativeCompletedTerminusFixture();
@@ -21,4 +22,4 @@ it("preserves the completed-owner boundary refusal and records the same terminus
   expect(repaired.exits, repaired.output).toEqual([]);
   expect(repaired.result, repaired.output).toMatchObject({ state: "recorded", nextAction: "continue",
     record: { vehicle: h.request.offer.vehicle, terminus: { acceptedBy: "andrew", completedPasses: 1 } } });
-}, 60_000);
+}, timeLimit("interim60s"));

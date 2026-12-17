@@ -8,6 +8,7 @@ import { afterAll, beforeAll, expect, it, vi } from "vitest";
 import { createReachFiles, readReachDeclaration, runReachCheck } from "../../src/lib/reach-check.js";
 import { selectReachSuites, type ReachDeclaration } from "../../src/lib/vitest-reach.js";
 import { scriptGitExec } from "../helpers/git-exec-fake.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 const packageRoot = resolve(import.meta.dirname, "../..");
 const checkoutRoot = resolve(packageRoot, "../..");
@@ -48,7 +49,7 @@ afterAll(async () => { await rm(scratch, { recursive: true, force: true }); });
 async function shardScript(mode: "partition" | "run", suites: readonly string[], selected: readonly string[]) {
   const env = { ...process.env, ARC_TEST_DURATION_FILE: undefined, ARC_STORE_CHECK: undefined, ARC_CHECK_NOTICE: undefined };
   return await execa(process.execPath, ["--import", "tsx", script, mode, checkoutRoot, declarationPath,
-    JSON.stringify(suites), ...selected], { cwd: packageRoot, env, reject: false, timeout: 120_000 });
+    JSON.stringify(suites), ...selected], { cwd: packageRoot, env, reject: false, timeout: timeLimit("interim120s") });
 }
 
 async function partition(suites: readonly string[]): Promise<Array<{ shard: string; passWithNoTests: boolean; held: string[] }>> {
@@ -70,7 +71,7 @@ it("puts every selected store suite in exactly one of four shards, each holding 
   expect(held.length).toBe(suites.length);
   expect([...held].sort()).toEqual([...suites].sort());
   for (const run of runs) expect(run.held.length, run.shard).toBeGreaterThan(0);
-}, 180_000);
+}, timeLimit("interim180s"));
 
 it("passes a shard holding none of a small selection on its report, without running anything", async () => {
   const suites = everySuite().slice(0, 2);
@@ -83,7 +84,7 @@ it("passes a shard holding none of a small selection on its report, without runn
   expect(result.exitCode, result.stderr).toBe(0);
   expect(result.stdout).toContain(`store suites: shard ${empty.replace("/", " of ")} holds none of the 2 selected suites`);
   expect(result.stdout).not.toMatch(/Test Files|store-ref-/u);
-}, 180_000);
+}, timeLimit("interim180s"));
 
 it("runs no suite in any shard for a change reaching none", async () => {
   const output = vi.spyOn(process.stdout, "write").mockImplementation(() => true);
@@ -99,4 +100,4 @@ it("runs no suite in any shard for a change reaching none", async () => {
       expect(report).not.toMatch(/^selected: |\bshard\b/mu);
     }
   } finally { output.mockRestore(); }
-}, 60_000);
+}, timeLimit("interim60s"));

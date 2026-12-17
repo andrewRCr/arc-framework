@@ -8,6 +8,7 @@ import { GitProcessError, isGitProcessError } from "../../src/lib/git/process-er
 import { createDefaultRefStorePorts, createRefStore, RecordReferenceSchema } from "../../src/lib/store/index.js";
 import { createRefTestRepository } from "../helpers/store/ref-plant.js";
 import { alterHostFailure, hostProofFaults } from "../helpers/host-proof-faults.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 it.each(["permission", "permission-before-advertisement", "local-setup", ...hostProofFaults] as const)("credits only completed permission denial (%s), retaining pending content and repair", async fault => {
   const fixture = await createRefTestRepository(); onTestFinished(fixture.cleanup);
@@ -62,4 +63,4 @@ it.each(["permission", "permission-before-advertisement", "local-setup", ...host
   expect(results.readOnly?.status).toBe(fault === "permission" || fault === "permission-before-advertisement" ? "passed" : "unverified");
   const read = await ownerStore.read({ reference });
   expect(read.status === "ok" && read.result.content).toBe("Read-only identity's unpublished local edit.\r\n");
-}, 30_000);
+}, timeLimit("interim30s"));

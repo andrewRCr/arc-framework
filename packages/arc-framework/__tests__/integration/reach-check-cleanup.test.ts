@@ -5,6 +5,7 @@ import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { expect, it } from "vitest";
 import { makeVitestControllerFixture } from "../helpers/vitest-controller-fixture.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 const sourcePackage = resolve(import.meta.dirname, "../..");
 
@@ -32,7 +33,7 @@ finally { process.exit(process.exitCode || 0); }
     const run = () => execa(process.execPath, ["--import", "tsx", script], { cwd: fixture.packageRoot,
       env: { ...process.env, FORCE_COLOR: undefined, CI: "1", ARC_E2E_SKIP_BUILD: "",
         ARC_TEST_DURATION_FILE: duration },
-      reject: false, timeout: 30_000 });
+      reject: false, timeout: timeLimit("interim30s") });
     const failed = await run();
     expect(failed.exitCode).toBe(1);
     expect(failed.stderr).toMatch(/JSON|Unexpected token/u);
@@ -50,4 +51,4 @@ finally { process.exit(process.exitCode || 0); }
     expect(repairedEvents).toContain("integration-setup");
     expect(repairedEvents.filter(event => event === "closed")).toHaveLength(3);
   } finally { await rm(fixture.root, { recursive: true, force: true }); }
-}, 60_000);
+}, timeLimit("interim60s"));

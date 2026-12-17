@@ -28,6 +28,7 @@ import { bindReviewSourceReference, parseReviewSourceReference } from "../../src
 import { handleReviewLocalPrepare, handleReviewLocalAttest, handleReviewLocalResume, handleReviewReduce, handleReviewPrePublication }
   from "../../src/handlers/review.js";
 import { fixtureRenameProvenance } from "../helpers/store/suite-tools.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 it.each(["clean", "findings"] as const)("replays a %s result and approved evidence through actual defaults after pruning, rename, and slug reuse on two clones", async outcome => {
   const h = await createReviewRepositoryHarness();
@@ -190,4 +191,4 @@ it.each(["clean", "findings"] as const)("replays a %s result and approved eviden
   await secondGit("switch", "-c", branch, "--track", `origin/${branch}`);
   await secondGit("config", "arc.identity", "andrew");
   await completedReplay(h.secondNative, "renamed-example");
-}, 60_000);
+}, timeLimit("interim60s"));

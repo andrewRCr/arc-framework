@@ -27,6 +27,7 @@ import { lifecycleSuccess } from "../helpers/store/lifecycle-harness.js";
 import { createReviewDecisionPort } from "../../src/lib/store/kinds/review/decision/access.js";
 import { reviewDecisionKey } from "../../src/lib/store/kinds/review/decision/key.js";
 import { inRepoStore } from "../helpers/store/in-repo-ports.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 const projectId = "123e4567-e89b-42d3-a456-426614174099";
 async function fixture(sources = "[delegated-agent]", project = true) {
@@ -72,7 +73,7 @@ it.each(["exempt", "source-free"] as const)("resolves an ownerless native %s req
   const actual = await h.run(request);
   expect(actual).toEqual(expected);
   expect(actual.value).toMatchObject({ state: "no-op" });
-}, 30_000);
+}, timeLimit("interim30s"));
 
 async function producedContext(h: Awaited<ReturnType<typeof fixture>>, kind: "runnable-standard" | "terminal-standard" | "terminal-frontline") {
   const primary = await h.reference.seedMeta("example", { owner: "andrew", branch: null }, { kind: "active" }, {
@@ -126,7 +127,7 @@ it.each(["ceiling", "additional"] as const)("records and relays a native %s gran
   expect(relay.exits, JSON.stringify(relay.value)).toEqual([]);
   expect(lifecycleSuccess(await h.reference.store.version())).toBe(version);
   expect(await decisions.read(key)).toEqual(record);
-}, 30_000);
+}, timeLimit("interim30s"));
 
 it.each(["runnable-standard", "terminal-standard"] as const)(
   "refuses ownerless %s evidence and resolves after the owning branch is restored", async kind => {
@@ -144,7 +145,7 @@ it.each(["runnable-standard", "terminal-standard"] as const)(
     expect(resolved.value).toMatchObject({ state: kind === "runnable-standard" ? "ready" : "pass-complete" });
     expect(lifecycleSuccess(await h.reference.store.version())).toBe(version);
     if (produced.stored !== null) expect(await produced.outcomes.read(produced.outcome.attemptId)).toEqual(produced.stored);
-  }, 30_000);
+  }, timeLimit("interim30s"));
 
 it("refuses a stored frontline request submitted from either checkout", async () => {
   const h = await fixture(), produced = await producedContext(h, "terminal-frontline");
@@ -155,7 +156,7 @@ it("refuses a stored frontline request submitted from either checkout", async ()
   expect(await h.run(produced.request)).toMatchObject(refusal);
   expect(lifecycleSuccess(await h.reference.store.version())).toBe(version);
   expect(await produced.outcomes.read(produced.outcome.attemptId)).toEqual(produced.stored);
-}, 30_000);
+}, timeLimit("interim30s"));
 
 it("retains the project-identity remedy for fact-free policy and resolves after repair", async () => {
   const h = await fixture("[]", false);
@@ -166,7 +167,7 @@ it("retains the project-identity remedy for fact-free policy and resolves after 
     remedy: { argv: ["arc", "review", "resolve", "-"], stdin: request } } });
   await h.reference.seedProject(projectId);
   expect(await h.run(request)).toMatchObject({ exits: [], value: { state: "no-op" } });
-}, 30_000);
+}, timeLimit("interim30s"));
 
 it("retains an already selected generation when its slug is reused beside an unlinked checkout", async () => {
   const h = await fixture(), produced = await producedContext(h, "terminal-standard");
@@ -178,7 +179,7 @@ it("retains an already selected generation when its slug is reused beside an unl
   expect(resolved.exits, JSON.stringify(resolved.value)).toEqual([]);
   expect(resolved.value).toMatchObject({ state: "pass-complete" });
   expect(await produced.outcomes.read(produced.outcome.attemptId)).toEqual(produced.stored);
-}, 30_000);
+}, timeLimit("interim30s"));
 
 it.each([false, true].flatMap(carried => [null, "recorded-owner"].map(author => ({ carried, author }))))(
   "recomposes omitted native terminus authority with carry=$carried and author=$author", async ({ carried, author }) => {
@@ -209,4 +210,4 @@ it.each([false, true].flatMap(carried => [null, "recorded-owner"].map(author => 
     schemaVersion: 2, semanticsVersion: "review-terminus/v2", decisionKey, acceptedBy: author, completedPasses: 2 } } });
   expect(lifecycleSuccess(await h.reference.store.version())).toBe(before);
   expect(await decisions.read(decisionKey)).toEqual(recorded);
-}, 30_000);
+}, timeLimit("interim30s"));

@@ -5,6 +5,7 @@ import { probeHostPolicy } from "../benchmarks/ref-host-access.js";
 import { createExecaGitExec } from "../../src/lib/git/process-executor.js";
 import { createDefaultRefStorePorts, createRefStore } from "../../src/lib/store/index.js";
 import { createRefTestRepository } from "../helpers/store/ref-plant.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 it.each([false, true].flatMap(primaryAtomic => [false, true].map(policyAtomic => ({ primaryAtomic, policyAtomic }))))(
   "probes and cleans its policy receiver (primary atomic=$primaryAtomic, policy atomic=$policyAtomic)", async ({ primaryAtomic, policyAtomic }) => {
@@ -31,4 +32,4 @@ it.each([false, true].flatMap(primaryAtomic => [false, true].map(policyAtomic =>
   expect.soft(failure).toBeUndefined();
   expect.soft(result?.status).toBe("passed");
   expect((await fixture.exec("git", [`--git-dir=${policy}`, "for-each-ref", "--format=%(refname)", "refs/arc/"])).stdout).toBe("");
-}, 90_000);
+}, timeLimit("interim90s"));

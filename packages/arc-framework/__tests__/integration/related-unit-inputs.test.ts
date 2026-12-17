@@ -7,6 +7,7 @@ import { load } from "js-yaml";
 import { expect, it } from "vitest";
 import { CheckDeclarationSchema } from "../../src/lib/checks/declaration.js";
 import { gitExec } from "../../src/lib/io-context.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 it.each([
   { path: "packages/arc-framework/__tests__/integration/example.test.ts", outcome: "not selected" },
@@ -35,4 +36,4 @@ it.each([
     expect(result.exitCode, result.stdout + result.stderr).toBe(0);
     expect(JSON.parse(result.stdout).result.checks).toMatchObject([{ id: "test:changed", outcome }]);
   } finally { await rm(root, { recursive: true, force: true }); }
-}, 30_000);
+}, timeLimit("interim30s"));

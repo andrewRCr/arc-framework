@@ -8,12 +8,13 @@ import { promisify } from "node:util";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { CALL_LIMIT } from "../helpers/call-limit.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 const execute = promisify(execFile);
 const repositoryRoot = fileURLToPath(new URL("../../../../", import.meta.url));
 const npmExecutable = process.platform === "win32" ? "npm.cmd" : "npm";
-const PROCESS_TIMEOUT_MS = 15_000;
-const REPOSITORY_SCAN_TIMEOUT_MS = 30_000;
+const PROCESS_TIMEOUT_MS = timeLimit("interim15s");
+const REPOSITORY_SCAN_TIMEOUT_MS = timeLimit("interim30s");
 
 let temporaryRoot: string | undefined;
 
@@ -119,7 +120,7 @@ describe("one-shot TypeScript package scripts", () => {
       stderr: expect.stringContaining("--output requires a path"),
     });
     expect(await readFile(marker, "utf8")).toMatch(/^armed:\d+\n(?:armed:\d+\n)*$/u);
-  }, 2 * CALL_LIMIT);
+  }, timeLimit("interim60s"));
 
   it("shows prose formatter usage before validating help as a Markdown path", async () => {
     const result = await execute(npmExecutable, ["run", "-s", "format:prose", "--", "--help"], {

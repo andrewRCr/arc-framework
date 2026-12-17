@@ -25,6 +25,7 @@ import { createRecoverStatusProbes } from "../../src/handlers/recover-probes.js"
 import { HistoryRefSchema } from "../../src/lib/store/refusal.js";
 import { createStoreSyncPort } from "../../src/lib/store/operational-sync.js";
 import { createExecaGitExecInput } from "../../src/lib/git/process-executor.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 const before = "# Tasks\n\n### `[ ]` **1.1 Earlier**\n\n### `[ ]` **1.2 Later**\n";
 async function fixture() {
@@ -78,7 +79,7 @@ it("retains the cursor's earlier state when tasks advance during the registered 
     expect(lifecycleSuccess(await h.store.version())).not.toBe(captured);
     expect(JSON.parse(await readFile(seedPath, "utf8")).stateVersion).toBeNull();
   } finally { stdout.mockRestore(); binding.store = null; process.chdir(originalCwd); process.exitCode = originalExit; }
-}, 30_000);
+}, timeLimit("interim30s"));
 
 
 it.each([true, false])("preserves strict snapshot acquisition and named-history repair, repaired=%s", async repaired => {
@@ -104,7 +105,7 @@ it.each([true, false])("preserves strict snapshot acquisition and named-history 
   const frame = await retry.derivedLocusState!("test-user");
   expect(frame.entering).toMatchObject({ kind: "selected", row: { context: { taskCursor: resolveTaskListCursor(before) } } });
   expect(await retry.stateVersion("test-user")).toBe(lifecycleSuccess(await version()));
-}, 30_000);
+}, timeLimit("interim30s"));
 
 
 it.each([true, false])("uses the selected history port through recovery status, repaired=%s", async repaired => {
@@ -125,4 +126,4 @@ it.each([true, false])("uses the selected history port through recovery status, 
     if (repaired) expect(JSON.parse(output).derivedLocusState).toMatchObject({ ok: true });
     else expect(output).toContain("Status snapshot is unavailable");
   } finally { stdout.mockRestore(); }
-}, 30_000);
+}, timeLimit("interim30s"));

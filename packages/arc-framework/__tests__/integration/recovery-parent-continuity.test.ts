@@ -17,6 +17,7 @@ import { auditRecoveryState } from "../../src/lib/recover/audit.js";
 import type { Store } from "../../src/lib/store/contract.js";
 import { beginProjectionCommand, projectionProcessState } from "../../src/lib/store/projection/process-state.js";
 import { resolveRecoveryTaskListEvidence } from "../../src/lib/recover/task-list-evidence.js";
+import { timeLimit } from "../helpers/time-limit.js";
 const result = <T>(value: T) => ({ ok: true as const, value });
 
 it("acquires nested parent and sibling paths from a fresh Errand command and retains parent evidence in its seed", async () => {
@@ -89,7 +90,7 @@ it("acquires nested parent and sibling paths from a fresh Errand command and ret
     taskListPath: parentRow.context.taskListPath!, store: h.store, stateVersion: emitted.seed.stateVersion,
     recover: { derivedLocusState: result(state), recoveryFrame: result({ ...context.frame, parentCheckoutPath: sibling }) } }))
     .toMatchObject({ status: "unavailable", message: expect.stringContaining("No task-list record corresponds") });
-}, 30000);
+}, timeLimit("interim30s"));
 
 it("refuses an inherited replacement parent for unavailable anchors and recovers after restoring its original context", async () => {
   const cwd = await createTempRepo(); onTestFinished(() => cleanupTempDir(cwd));
@@ -162,4 +163,4 @@ it("refuses an inherited replacement parent for unavailable anchors and recovers
       freshRepoRoot: child, freshUncommittedFiles: [], resolveCommittedProgress: async () => ({ advanced: false, files: new Set<string>() }) }))
       .toMatchObject({ status: "ready" });
   }
-}, 30000);
+}, timeLimit("interim30s"));

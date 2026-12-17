@@ -15,6 +15,7 @@ import { deriveLocalReviewTarget } from "../../src/scripts/review-gate/hosts/loc
 import { readLaneProgress } from "../../src/scripts/review-gate/lane-progress.js";
 import { projectReviewPolicyAttempt, ReviewResolveEnvelopeSchema } from "../../src/scripts/review-gate/policy/review-policy-driver.js";
 import { handleReviewResolve } from "../../src/handlers/review.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 it("accepts an incremental chain through the default Candidate applicability callback without a projected meta", async () => {
   const h = await createReviewRepositoryHarness();
@@ -75,4 +76,4 @@ it("accepts an incremental chain through the default Candidate applicability cal
   expect(ReviewResolveEnvelopeSchema.parse(JSON.parse(output))).toMatchObject({ state: "pass-complete",
     payload: { pass: 2, completedPasses: 2, verifiedTerminalSignal: { coverageAdequate: true } } });
   await expect(access(join(cwd, ".arc/active/meta-example.md"))).rejects.toMatchObject({ code: "ENOENT" });
-}, 30_000);
+}, timeLimit("interim30s"));

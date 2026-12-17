@@ -11,6 +11,7 @@ import { createExecaGitExec } from "../../src/lib/git/process-executor.js";
 import { createRespondDependencies } from
   "../../src/scripts/review-gate/runtime/respond-composition.js";
 import { createReviewHarness } from "../helpers/store/review-harness.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 const roots: string[] = [];
 const exec = createExecaGitExec();
@@ -73,5 +74,5 @@ describe("reading a reviewed Candidate's lineage", () => {
     // invalid-input type the boundary already reports, it arrives as the repository precondition it is.
     await expect(dependencies.readCandidateLineage({ headSha: head } as never))
       .rejects.toMatchObject({ code: "invalid-input", reason: "ambiguous-merge-base" });
-  }, 60_000);
+  }, timeLimit("interim60s"));
 });

@@ -11,6 +11,7 @@ import { createSpawnGit, createRemoteRefsContainingHead } from "../../src/handle
 import { resolveProcessInteractionContext } from "../../src/lib/command-input/interaction-context.js";
 import { ARC_CONFIG_FIELDS, type ConfigSettings } from "../../src/lib/config/schema.js";
 import { recordReferences } from "../../src/lib/store/identity.js";
+import { timeLimit } from "../helpers/time-limit.js";
 const roots: string[] = [];
 afterEach(async () => { for (const root of roots.splice(0)) await cleanupTempDir(root); });
 async function fixture() {
@@ -46,7 +47,7 @@ it("leaves staged work and tasks open for every preview form Git accepts", async
     expect(lifecycleSuccess(await h.store.read({ reference: h.tasks.reference }))).toEqual(h.tasks);
     expect((await h.exec("git", ["diff", "--cached", "--name-only"])).stdout.trim()).toBe("work");
   }
-}, 30_000);
+}, timeLimit("interim30s"));
 it("closes after an actual commit when later options negate preview and a message operand resembles preview", async () => {
   const h = await fixture(), before = await h.head();
   expect(await runReleaseCommit({ ...h.deps, argv: ["--dry-run", "--no-dry-run", "-m", "--porcelain"] })).toEqual({ exitCode: 0 });
@@ -55,7 +56,7 @@ it("closes after an actual commit when later options negate preview and a messag
   expect(lifecycleSuccess(await h.store.read({ reference: h.tasks.reference })).links).toBeUndefined();
   const meta = lifecycleSuccess(await h.store.read({ reference: recordReferences["work-item/meta"](h.tasks.reference.owner) }));
   expect(meta.links?.taskCaptures?.["1.1"]).toEqual([expect.objectContaining({ repository: "repo", sha: after })]);
-}, 30_000);
+}, timeLimit("interim30s"));
 
 it("keeps a committed change recoverable when the final HEAD observation fails", async () => {
   const h = await fixture(), before = await h.head(); let reads = 0;
@@ -69,4 +70,4 @@ it("keeps a committed change recoverable when the final HEAD observation fails",
   expect(await runTaskClose(h.ctx)).toMatchObject({ status: "closed", captured: [after] });
   expect(await h.head()).toBe(after);
   expect(lifecycleSuccess(await h.store.read({ reference: h.tasks.reference })).content).toContain("`[x]` **1.1 Work**");
-}, 30_000);
+}, timeLimit("interim30s"));

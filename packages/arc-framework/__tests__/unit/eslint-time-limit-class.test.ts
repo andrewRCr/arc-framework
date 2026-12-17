@@ -168,6 +168,7 @@ it.each([
   "__tests__/integration/check-process.test.ts",
   "__tests__/integration/gate-qualification.test.ts",
   "__tests__/integration/local-vitest-related.test.ts",
+  "__tests__/integration/review-fan-out-lifecycle.test.ts",
 ])(
   "holds %s to both rules in the package's lint configuration", async (file) => {
     const config = await new ESLint({ cwd: packageRoot }).calculateConfigForFile(resolve(packageRoot, file)) as

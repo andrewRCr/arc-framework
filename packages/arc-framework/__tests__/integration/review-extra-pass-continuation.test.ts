@@ -31,6 +31,7 @@ import type { GitExec } from "../../src/lib/git/exec.js";
 import type { ReviewLaneJudgment } from "../../src/scripts/review-gate/policy/review-policy-driver.js";
 import type { ReviewResult } from "../../src/scripts/review-gate/core/review-result.js";
 import { useInRepoStore } from "../helpers/in-repo-store-override.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 async function subject(native: boolean) {
   const h = await createReviewRepositoryHarness(); onTestFinished(h.cleanup);
@@ -197,7 +198,7 @@ it.each([false, true])("public post-fix re-entry omits the consumed complete-pas
   expect(result, JSON.stringify(result)).toMatchObject({ locus: "candidate-review-pending", policy: { state: "ready", nextAction: "local-prepare",
     payload: { pass: 3, ceilingOverrideApplied: false } } });
   expect(await grants()).toEqual(before);
-}, 45_000);
+}, timeLimit("interim45s"));
 
 
 it.each([false, true].flatMap(native => (["whole-target", "chunked"] as const).map(fromScope => ({ native, fromScope,
@@ -255,7 +256,7 @@ it.each([false, true].flatMap(native => (["whole-target", "chunked"] as const).m
   }
   const settled = await h.prepublish({});
   expect(["candidate-convergence-verification-pending", "candidate-publish-ready"]).toContain(settled.locus);
-}, 45_000);
+}, timeLimit("interim45s"));
 
 it.each([false, true])("public additional pass admits the complete successor of a fix check converged on a deferred minor finding (native=%s)", async native => {
   const h = await subject(native);
@@ -295,4 +296,4 @@ it.each([false, true])("public additional pass admits the complete successor of 
   const successor = LocalPrepareEnvelopeSchema.parse(await h.invoke(handleReviewLocalPrepare, { ...request,
     policyJudgment: judgment, coverageAdmission: { requestedCoverage: "complete" } }));
   expect(successor, JSON.stringify(successor)).toMatchObject({ state: "ready", payload: { request: { logicalPass: 4 } } });
-}, 45_000);
+}, timeLimit("interim45s"));

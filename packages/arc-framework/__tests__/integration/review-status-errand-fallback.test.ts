@@ -25,6 +25,7 @@ import { makeGitExec } from "../helpers/integration.js";
 import { seedProjectIdentity, seedStore } from "../helpers/store/seed-store.js";
 import { createTempRepoCore, removeGitBackedDir } from "../helpers/temp-repo.js";
 import { useInRepoStoreForEach } from "../helpers/in-repo-store-override.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 const execFileAsync = promisify(execFile);
 const roots: string[] = [];
@@ -192,5 +193,5 @@ describe.each(["in-repo", "ref"] as const)("hosted Errand source fallback (%s)",
         process.chdir(priorCwd);
         if (priorPath === undefined) delete process.env.PATH; else process.env.PATH = priorPath;
       }
-    }, 60_000);
+    }, timeLimit("interim60s"));
 });

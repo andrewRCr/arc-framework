@@ -10,6 +10,7 @@ import { createReviewOutcomePort } from "../../src/lib/store/kinds/review/outcom
 import { LocalPrepareEnvelopeSchema, LocalAttestEnvelopeSchema, LocalResumeEnvelopeSchema } from "../../src/scripts/review-gate/core/review-command-envelope.js";
 import { handleReviewLocalPrepare, handleReviewLocalAttest, handleReviewLocalResume } from "../../src/handlers/review.js";
 import type { ReviewInvocationInput } from "../../src/scripts/review-gate/runtime/invocation.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 it("produces the same native target on two clones and re-enters the first outcome from a different current claim", async () => {
   const h = await createReviewRepositoryHarness();
@@ -79,4 +80,4 @@ it("produces the same native target on two clones and re-enters the first outcom
   expect(second.stored?.value.target.repositoryId).toBe(projectId);
   expect(await createReviewOutcomePort(h.reference.store, first.primary.reference.owner).read(first.prepared.payload.operationId))
     .toEqual(first.stored);
-}, 60_000);
+}, timeLimit("interim60s"));

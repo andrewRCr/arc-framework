@@ -9,6 +9,7 @@ import { createReviewDecisionPort } from "../../src/lib/store/kinds/review/decis
 import { reviewDecisionKey } from "../../src/lib/store/kinds/review/decision/key.js";
 import { readSubmissionBoundaryVersioned, writeSubmissionBoundary } from "../../src/lib/store/kinds/review/integration-boundary/access.js";
 import type { HostedProcessRunner } from "../../src/scripts/review-gate/hosted/gh-process.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 it.each([false, true])("re-checks the native hosted member before admission (outstanding member moved: %s)", async moved => {
   const h = await createNativeDeliveryReviewRepository("member-1", "codex-pr");
@@ -48,4 +49,4 @@ it.each([false, true])("re-checks the native hosted member before admission (out
     write: text => { output += text; }, setExitCode: () => {} }, undefined, { ...invocation, hostedRunner });
   expect(JSON.parse(output), output).toMatchObject(moved ? { error: { message: expect.stringMatching(
     /first outstanding delivery member|fresh discharge position/u) } } : { state: "requested" });
-}, 60_000);
+}, timeLimit("interim60s"));

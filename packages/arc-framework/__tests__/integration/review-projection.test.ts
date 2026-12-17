@@ -23,6 +23,7 @@ import {
   mkdir,
   writeFile,
 } from "../helpers/integration.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 /** Usage-error exit status. */
 const EX_USAGE = 64;
@@ -87,7 +88,7 @@ describe("review-projection.sh", () => {
   }
 
   function run(repo: string, ...args: string[]): Promise<RunScriptResult> {
-    return runScript(REVIEW_PROJECTION_SCRIPT, args, { cwd: repo, timeout: 30_000 });
+    return runScript(REVIEW_PROJECTION_SCRIPT, args, { cwd: repo, timeout: timeLimit("interim30s") });
   }
 
   function parse(stdout: string): ProjectionLine[] {

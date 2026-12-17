@@ -19,6 +19,7 @@ import { LocalPrepareEnvelopeSchema } from "../../src/scripts/review-gate/core/r
 
 import { RepositoryGitCommonStatePublisher } from "../../src/lib/git-common-state.js";
 import { createRepositoryReviewResultReader } from "../../src/scripts/review-gate/hosts/local/review-result-reader-composition.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 const projectId = "123e4567-e89b-42d3-a456-426614174099";
 async function fixture() {
@@ -71,7 +72,7 @@ it("repairs default policy resolution without injecting the Errand owner", async
     expect(result, JSON.stringify(result)).toMatchObject({ mode: "review-resolve", state: "ready",
       payload: { sourceId: "delegated-agent" } });
   } finally { process.chdir(originalCwd); await h.cleanup(); }
-}, 30_000);
+}, timeLimit("interim30s"));
 
 it("refuses local preparation without a project ID, carries its request, then prepares after repair", async () => {
   const h = await fixture(), originalCwd = process.cwd();
@@ -94,7 +95,7 @@ it("refuses local preparation without a project ID, carries its request, then pr
     const prepared = await invoke();
     expect(prepared, JSON.stringify(prepared)).toMatchObject({ mode: "review-local-prepare", state: "ready" });
   } finally { process.chdir(originalCwd); await h.cleanup(); }
-}, 30_000);
+}, timeLimit("interim30s"));
 
 it("refuses standard resolution without a project ID and resumes the selected invocation after repair", async () => {
   const h = await fixture(), originalCwd = process.cwd();
@@ -118,7 +119,7 @@ it("refuses standard resolution without a project ID and resumes the selected in
     const resolved = await invoke();
     expect(resolved, JSON.stringify(resolved)).toMatchObject({ mode: "review-resolve", state: "ready" });
   } finally { process.chdir(originalCwd); await h.cleanup(); }
-}, 30_000);
+}, timeLimit("interim30s"));
 
 it("refuses hosted await without a project ID, then replays its sealed result after repair", async () => {
   const { createHostedHandleFixture } = await import("../fixtures/hosted-review.js");
@@ -160,7 +161,7 @@ it("refuses hosted await without a project ID, then replays its sealed result af
     const awaited = await invoke();
     expect(awaited, JSON.stringify(awaited)).toMatchObject({ mode: "review-hosted-await", state: "clean" });
   } finally { process.chdir(originalCwd); await h.cleanup(); }
-}, 30_000);
+}, timeLimit("interim30s"));
 
 it("reports missing project identity through the read-only lane envelope and resumes after repair", async () => {
   const h = await fixture(), originalCwd = process.cwd();
@@ -180,7 +181,7 @@ it("reports missing project identity through the read-only lane envelope and res
     const read = await invoke();
     expect(read, JSON.stringify(read)).toMatchObject({ mode: "review-lane-read", state: "ready" });
   } finally { process.chdir(originalCwd); await h.cleanup(); }
-}, 30_000);
+}, timeLimit("interim30s"));
 
 async function installStatusHost(h: Awaited<ReturnType<typeof fixture>>) {
   const exec = h.native.exec, cwd = h.cwd;
@@ -238,7 +239,7 @@ it("preserves the project port's repair command through local preparation", asyn
     repaired = true;
     expect(await invoke()).toMatchObject({ state: "ready" });
   } finally { process.chdir(originalCwd); await h.cleanup(); }
-}, 30_000);
+}, timeLimit("interim30s"));
 
 it("reports project identity through the status failure arm and resumes after repair", async () => {
   const h = await fixture(), originalCwd = process.cwd(), originalPath = process.env.PATH;
@@ -273,7 +274,7 @@ it("reports project identity through the status failure arm and resumes after re
     if (originalPath === undefined) delete process.env.PATH; else process.env.PATH = originalPath;
     await h.cleanup();
   }
-}, 30_000);
+}, timeLimit("interim30s"));
 
 it("preserves a lazy receipt identity refusal through public reduction and resumes after repair", async () => {
   const h = await fixture(), originalCwd = process.cwd();
@@ -305,7 +306,7 @@ it("preserves a lazy receipt identity refusal through public reduction and resum
     expect(await readResult()).toMatchObject({ kind: "attested-local", originalOutcome: "clean" });
     expect(await invoke()).toMatchObject({ mode: "review-reduce", state: "advisory-complete" });
   } finally { process.chdir(originalCwd); await h.cleanup(); }
-}, 30_000);
+}, timeLimit("interim30s"));
 
 it("keeps immutable-target identity failures typed across pre-publication composition and repairs", async () => {
   const h = await fixture();
@@ -316,4 +317,4 @@ it("keeps immutable-target identity failures typed across pre-publication compos
     expect(await dependencies().deriveImmutableTarget(h.head)).toMatchObject({ status: "resolved",
       target: { repositoryId: projectId, headSha: h.head } });
   } finally { await h.cleanup(); }
-}, 30_000);
+}, timeLimit("interim30s"));

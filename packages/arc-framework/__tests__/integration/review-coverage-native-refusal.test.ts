@@ -2,6 +2,7 @@
 import { expect, it } from "vitest";
 import { createNativeIncrementalCoverageFixture } from "../helpers/store/native-coverage-refusal.js";
 import { refuseNativeListing } from "../helpers/store/native-record-fault.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 it("preserves the incremental scope outcome refusal and recomputes coverage after repair", async () => {
   const h = await createNativeIncrementalCoverageFixture();
@@ -12,4 +13,4 @@ it("preserves the incremental scope outcome refusal and recomputes coverage afte
   expect(fault.injected()).toBe(1);
   fault.repair();
   await expect(run()).resolves.toMatchObject({ discharged: false, terminalPolicyState: "coverage-required" });
-}, 60_000);
+}, timeLimit("interim60s"));

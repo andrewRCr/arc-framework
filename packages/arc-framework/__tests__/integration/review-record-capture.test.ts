@@ -4,6 +4,7 @@ import { expect, it, onTestFinished, vi } from "vitest";
 import { createExecaRawGitExec } from "../../src/lib/git/process-executor.js";
 import { createTempRepoCore, removeGitBackedDir } from "../helpers/temp-repo.js";
 import { beginReviewRecordCapture } from "../helpers/review-record-capture.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 const storeRef = "refs/arc/work/123e4567-e89b-42d3-a456-426614174099";
 const uid = "123e4567-e89b-42d3-a456-426614174099";
@@ -67,4 +68,4 @@ it("captures exact review record versions in store write order across setup and 
   expect(await Promise.all(rows.map(({ file }) => readFile(join(testDirectory, file))))).toEqual(
     writes.map(([, , , bytes]) => Buffer.from(bytes)),
   );
-}, 30_000);
+}, timeLimit("interim30s"));

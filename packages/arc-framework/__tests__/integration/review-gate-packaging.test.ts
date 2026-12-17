@@ -6,6 +6,7 @@ import { join, resolve } from "node:path";
 
 import { describe, expect, it } from "vitest";
 import { RETIRED_HOST_POLICY_ASSETS } from "../helpers/retired-host-policy-assets.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 const run = promisify(execFile);
 const root = resolve(import.meta.dirname, "../../../..");
@@ -23,7 +24,7 @@ describe("review-gate package boundary", () => {
         {
           cwd: root,
           maxBuffer: 10 * 1024 * 1024,
-          timeout: 30_000,
+          timeout: timeLimit("interim30s"),
           env: { ...process.env, HOME: isolatedHome, npm_config_cache: isolatedCache },
         },
       );

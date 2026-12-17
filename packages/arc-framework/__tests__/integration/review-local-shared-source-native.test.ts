@@ -13,6 +13,7 @@ import { createCandidateAttestation } from "../../src/lib/work-unit/candidate-at
 import type { OwnerIdentity } from "../../src/lib/store/identity.js";
 import { projectCandidateReviewBoundary } from "../../src/scripts/review-gate/policy/integration-boundary-locus.js";
 import { writeWorktreeMarker } from "../../src/lib/git/worktree-marker.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 async function fixture(shared = true) {
   const h = await createReviewRepositoryHarness();
@@ -101,7 +102,7 @@ it.each([false, true])("releases unavailable execution only when its source has 
   }
   await expect(access(root)).rejects.toMatchObject({ code: "ENOENT" });
   expect(await h.pins()).toBe("");
-}, 60_000);
+}, timeLimit("interim60s"));
 
 it.each(["cancel", "attest", "failed-attest"] as const)("retains another owner's source after %s and releases after final cancellation", async action => {
   const h = await fixture(), root = h.prepared.reviewerPayload.reviewRoot;
@@ -124,4 +125,4 @@ it.each(["cancel", "attest", "failed-attest"] as const)("retains another owner's
   expect(await h.second.outcomes.read(h.prepared.operationId)).not.toBeNull();
   await expect(access(root)).rejects.toMatchObject({ code: "ENOENT" });
   expect(await h.pins()).toBe("");
-}, 60_000);
+}, timeLimit("interim60s"));

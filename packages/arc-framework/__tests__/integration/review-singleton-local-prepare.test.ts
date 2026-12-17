@@ -19,6 +19,7 @@ import { LocalPrepareEnvelopeSchema } from "../../src/scripts/review-gate/core/r
 import { RepositoryGitCommonStatePublisher } from "../../src/lib/git-common-state.js";
 import { createRepositoryReviewResultReader } from "../../src/scripts/review-gate/hosts/local/review-result-reader-composition.js";
 import { useInRepoStore } from "../helpers/in-repo-store-override.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 const roots: string[] = [];
 afterEach(async () => { await Promise.all(roots.splice(0).map(root => removeGitBackedDir(root))); });
@@ -89,4 +90,4 @@ it("refuses conflicting routing, then records the reserved singleton requirement
     .rejects.toThrow(/reserved.*obligation/u);
   await expect(inProcessReview.prepare(cwd, request)).resolves.toMatchObject({ state: "review-complete",
     payload: { operationId: prepared.payload.operationId } });
-}, 60_000);
+}, timeLimit("interim60s"));

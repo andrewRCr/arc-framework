@@ -9,6 +9,7 @@ import { DeliveryPlanV1Codec } from "../../src/lib/delivery/plan.js";
 import { RepositoryGitCommonStatePublisher } from "../../src/lib/git-common-state.js";
 import { deliveryStackPlanForWorkUnitFixture } from "../fixtures/delivery-plan.js";
 import { deliveryStateFixture } from "../fixtures/delivery-state.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 const projectId = "123e4567-e89b-42d3-a456-426614174099";
 
@@ -51,4 +52,4 @@ it("uses a stored adopted work unit for default chunking and leaves an unlinked 
   await exec("git", ["switch", "-c", "topic/unlinked"], { cwd });
   const unbound = await run();
   expect(unbound, JSON.stringify(unbound)).toMatchObject({ state: "consider-chunks" });
-}, 30_000);
+}, timeLimit("interim30s"));

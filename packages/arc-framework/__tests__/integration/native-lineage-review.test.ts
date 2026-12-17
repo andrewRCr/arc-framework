@@ -34,6 +34,7 @@ import { IntegrationBoundaryLocusV2Schema } from "../../src/scripts/review-gate/
 import type { GitExec } from "../../src/lib/git/exec.js";
 import { FrontlineReviewWorkError } from "../../src/lib/store/kinds/review/stored-frontline.js";
 import { createReviewResponsePort } from "../../src/lib/store/kinds/review/evidence-root-selection/responses.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 async function fixture(kind: "local" | "private-frontline" | "history" | "hosted", retiredSource = false) {
   const h = await createReviewRepositoryHarness();
@@ -167,13 +168,13 @@ it.each(["local", "hosted"] as const)("continues a native %s fix through only it
         fixTarget: { ...f.outcome.hosted.target, headSha } }, responses });
     expect(await new StoredReviewResultReader({ responses, readProjectId: f.reference.projectId }).readResult(f.outcome.attemptId)).toMatchObject({ settled: true });
   }
-}, 30_000);
+}, timeLimit("interim30s"));
 
 it("stops checkpoint composition for a Candidate's named frontline response after its fix was recorded", async () => {
   const f = await fixture("private-frontline");
   await expect(createLineageReviewComposer(f.invocation)("example", f.approvedHead, f.approvedBase))
     .rejects.toBeInstanceOf(FrontlineReviewWorkError);
-}, 30_000);
+}, timeLimit("interim30s"));
 
 it("stops checkpoint composition before saving a plan whose approved request names a coderabbit-cli attempt", async () => {
   const f = await fixture("local", true);
@@ -182,7 +183,7 @@ it("stops checkpoint composition before saving a plan whose approved request nam
   await expect(createLineageReviewComposer(f.invocation)("example", f.approvedHead, f.approvedBase))
     .rejects.toBeInstanceOf(FrontlineReviewWorkError);
   expect(await f.reference.store.version()).toEqual(before);
-}, 30_000);
+}, timeLimit("interim30s"));
 
 it("composes native local settlement from its outcome and policy snapshot without an operation record", async () => {
   const f = await fixture("local");
@@ -195,7 +196,7 @@ it("composes native local settlement from its outcome and policy snapshot withou
       policyRequest: currentApprovedDispositionNode(f.record).responsePolicyRequest } }] });
   expect(result.actions).toHaveLength(1);
   expect(await f.reference.store.version()).toEqual(before);
-}, 30_000);
+}, timeLimit("interim30s"));
 
 it("composes standard Candidate settlement beside unrelated stored frontline history", async () => {
   const f = await fixture("local");
@@ -214,7 +215,7 @@ it("composes standard Candidate settlement beside unrelated stored frontline his
     actions: [{ channel: "review-response", request: { source: { kind: "attested-local" } } }] });
   expect(result.actions).toHaveLength(1);
   expect(await store.version()).toEqual(baseline);
-}, 30_000);
+}, timeLimit("interim30s"));
 
 it("keeps imported Candidate subject identity when its old tracked projections remain on the branch", async () => {
   const f = await fixture("local");
@@ -230,7 +231,7 @@ it("keeps imported Candidate subject identity when its old tracked projections r
   expect(await createPrePublicationCompositionDependencies(f.invocation).readCandidate("example"))
     .toMatchObject({ status: "current", candidateId: record.attestation.candidateId,
       subjectDigest: f.response.newTarget.subject.subjectDigest });
-}, 30_000);
+}, timeLimit("interim30s"));
 
 it("reads native lane history with a rejection, two completed looks, and one complete pass without changing facts", async () => {
   const f = await fixture("history");
@@ -271,4 +272,4 @@ it("reads native lane history with a rejection, two completed looks, and one com
   expect(await f.reference.store.version()).toEqual(before);
   for (const namespace of ["operations", "outcomes", "evidence"] as const)
     expect(await context.publisher.list({ root: "review-gate", namespace })).toEqual([]);
-}, 30_000);
+}, timeLimit("interim30s"));

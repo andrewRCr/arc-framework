@@ -11,6 +11,7 @@ import { LocalReviewOperationStateStore } from "../../src/scripts/review-gate/ho
 import { readLaneProgress } from "../../src/scripts/review-gate/lane-progress.js";
 import { createReviewOutcomePort } from "../../src/lib/store/kinds/review/outcome/access.js";
 import { deriveReviewOutcomePassCounts } from "../../src/lib/store/kinds/review/outcome/counts.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 function errandRecord() {
   const value = TransientIdentityRecordSchema.parse({ version: 3, kind: "errand", purpose: "errand",
@@ -62,7 +63,7 @@ it("compares produced pass counts and detects a missing native result", async ()
     expect(compared.native).toEqual(compared.inRepo);
     expect(compared.native).toMatchObject({ completedPasses: 1, completePasses: 1, nextLogicalPass: 2 });
   } finally { await h.cleanup(); }
-}, 30_000);
+}, timeLimit("interim30s"));
 
 it("dual-seeds the retained Errand status reader with a real identity-ref commit", async () => {
   const h = await createReviewRepositoryHarness();
@@ -75,4 +76,4 @@ it("dual-seeds the retained Errand status reader with a real identity-ref commit
     if (read.kind !== "complete") throw new Error("Expected identity-ref snapshot");
     expect(read.records.get(record.slug)).toEqual(record);
   } finally { await h.cleanup(); }
-}, 30_000);
+}, timeLimit("interim30s"));

@@ -76,6 +76,7 @@ import { readStoreRecord, seedStore } from "../helpers/store/seed-store.js";
 import { seedWorkUnit } from "../helpers/store/seed-work-unit.js";
 import { createHostedHandleFixture } from "../fixtures/hosted-review.js";
 import { frontlinePolicyBoundaryV1, frontlineResolverBoundaryV2 } from "../fixtures/stored-frontline/boundaries-and-replay.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 const WORK_UNIT = "example";
 const HEAD_REF = `feat/${WORK_UNIT}`;
@@ -489,7 +490,7 @@ describe("review status over a base advanced under the work unit", () => {
 });
 
 // Two hosted reviews, applicability decisions, convergence, and base advances share one test deadline.
-const HOSTED_REVIEW_LIFECYCLE_TIMEOUT_MS = 180_000;
+const HOSTED_REVIEW_LIFECYCLE_TIMEOUT_MS = timeLimit("interim180s");
 
 /**
  * Hosted review retained from publication through a source's selection and await, and for `codex-pr` through

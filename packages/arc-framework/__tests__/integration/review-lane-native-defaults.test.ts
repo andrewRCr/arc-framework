@@ -11,6 +11,7 @@ import { createProjectIdentityReader } from "../../src/lib/store/project-identit
 import { lifecycleSuccess } from "../helpers/store/lifecycle-harness.js";
 import { IntegrationBoundaryLocusV2Schema } from "../../src/scripts/review-gate/policy/integration-boundary-locus-v2.js";
 import { handleReviewLaneRead } from "../../src/handlers/review.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 it.each(["work-unit", "errand"] as const)("reads a native %s through the default handler after identity and vehicle repair", async vehicle => {
   const h = await createReviewRepositoryHarness();
@@ -79,4 +80,4 @@ it.each(["work-unit", "errand"] as const)("reads a native %s through the default
   await writeWorktreeMarker(cwd, marker);
   expect(await run()).toMatchObject(expected);
   expect(lifecycleSuccess(await h.reference.store.version())).toBe(version);
-}, 30_000);
+}, timeLimit("interim30s"));

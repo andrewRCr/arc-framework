@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { createTempRepo, cleanupTempDir, makeGitExec } from "../helpers/integration.js";
 import { createReviewTarget } from "../../src/scripts/review-gate/core/gate-contract-v2.js";
 import { proveReviewDeltaRange } from "../../src/scripts/review-gate/policy/review-delta-range-proof.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 let cwd: string | undefined;
 afterEach(async () => { if (cwd !== undefined) await cleanupTempDir(cwd); cwd = undefined; });
@@ -40,4 +41,4 @@ it.each(["linear", "merge"] as const)("proves only a linear descendant in real G
     headSha: await git("rev-parse", "HEAD"), headTree: await git("rev-parse", "HEAD^{tree}") });
   await expect(proveReviewDeltaRange({ predecessor, current, convergence: "converged", cwd, exec }))
     .resolves.toBe(movement === "linear");
-}, 30_000);
+}, timeLimit("interim30s"));

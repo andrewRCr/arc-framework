@@ -11,6 +11,7 @@ import type { LaneProgressState } from "../../src/scripts/review-gate/core/opera
 import { recordLaneResponsePerformance } from "../../src/scripts/review-gate/lane-progress.js";
 import { deriveNextPassFacts } from "../../src/scripts/review-gate/policy/next-pass-facts.js";
 import { deriveReviewNextPassContext } from "../../src/scripts/review-gate/policy/review-next-pass.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 const roots: string[] = [];
 afterEach(async () => { await Promise.all(roots.splice(0).map(cleanupTempDir)); });
@@ -64,4 +65,4 @@ it("measures the fix separately from the contribution and observes files added o
     target, ceiling: 4, exec: createRawGitExec(cwd) });
   expect(observed.fixRounds).toMatchObject([{ dispositionSetId: record.currentDispositionSetId,
     originatingHeadSha: reviewed.headSha, producedHeadSha: target.headSha, outsideCitedLoci: true, addedFiles: true }]);
-}, 30_000);
+}, timeLimit("interim30s"));

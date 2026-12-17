@@ -85,10 +85,11 @@ import { readRoutedObligation } from "../../src/scripts/review-gate/status-compo
 import { deliveryStackPlanWithMemberTitlesFixture } from "../fixtures/delivery-plan.js";
 
 import { cleanupTempDir, createTempRepo, makeGitExec } from "../helpers/integration.js";
+import { timeLimit, unscaledTimeLimit } from "../helpers/time-limit.js";
 
 const oid = (character: string): string => character.repeat(40);
-const materialPassesTimeoutMs = 120_000;
-const localCoverageChoicesTimeoutMs = 120_000;
+const materialPassesTimeoutMs = timeLimit("interim120s");
+const localCoverageChoicesTimeoutMs = timeLimit("interim120s");
 
 
 
@@ -386,7 +387,8 @@ async function awaitThroughObserver(handle: unknown, observation: unknown) {
   return awaitHostedReview({
     schemaVersion: 1,
     handle: parsed.handle,
-    timeoutMs: 100,
+    // eslint-disable-next-line arc/time-limit-class -- this is the hosted-await budget passed to the behavior driven by the fake clock
+    timeoutMs: unscaledTimeLimit(100),
     pollIntervalMs: 10,
   }, {
     observers: [{
@@ -1031,7 +1033,7 @@ async function writeSettlementGhFake(
   return { fakeBin, replyPath, resolvedPath };
 }
 
-describe("hosted review fan-out lifecycle", { timeout: 120_000 }, () => {
+describe("hosted review fan-out lifecycle", { timeout: timeLimit("interim120s") }, () => {
   it("uses default hosted settlement wiring for approved success and stale authority refusal", async () => {
     const harness = await createHarness();
     const status = await statusThroughHandler(harness, {
@@ -1875,7 +1877,7 @@ describe("hosted review fan-out lifecycle", { timeout: 120_000 }, () => {
         },
       },
     });
-  }, 300_000);
+  }, timeLimit("interim300s"));
 
   it("resumes member status from a renewed Candidate and historical delivery terminal", async () => {
     const harness = await createHarness();
@@ -5147,7 +5149,7 @@ describe("hosted review fan-out lifecycle", { timeout: 120_000 }, () => {
         ceilingOverride: ceiling.consequence,
       },
     });
-  }, 120_000);
+  }, timeLimit("interim120s"));
 });
 
 describe("hosted review singleton progression", () => {
