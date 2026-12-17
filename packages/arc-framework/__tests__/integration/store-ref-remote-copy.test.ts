@@ -9,6 +9,7 @@ import { plantRef } from "../helpers/store/ref-plant.js";
 import { success } from "../helpers/store/suite-tools.js";
 import { makeGitProcessError } from "../helpers/git-exec-fake.js";
 import { makeMetaFixture } from "../helpers/meta-fixture.js";
+import { timeLimit } from "../helpers/time-limit.js";
 import { ArchiveQuarterSchema, SlugSchema } from "../../src/lib/kernel/index.js";
 import { createRefStore, createKindRegistry, RecordReferenceSchema, type WriteCheck } from "../../src/lib/store/index.js";
 
@@ -64,7 +65,7 @@ it.each(["default", "separate"] as const)("copies unseen personal and history re
   expect(recorded.registryCommit).toBe(registry);
   expect((await h.a.exec("git", [`--git-dir=${h.destination}`, "log", "-1", "--format=%B", registry])).stdout).toContain("Arc-Lifecycle-Action: move-remote");
   for (const row of unseen) expect((await h.a.exec("git", ["for-each-ref", "--format=%(refname) %(objectname)", "refs/arc/tmp/migrate/copied/"])).stdout).toContain(row.split(" ")[1]);
-}, 45_000);
+}, timeLimit("interim45s"));
 
 
 it("refuses foreign registry and forwarding identities before any push, including trial, and permits repair", async () => {
@@ -96,7 +97,7 @@ it("refuses foreign registry and forwarding identities before any push, includin
   }
   await h.a.exec("git", [`--git-dir=${h.destination}`, "update-ref", "-d", "refs/arc/project/moved"]);
   await expect(invokeStoreMigrate(h.argv, h.pause)).rejects.toThrow("Paused after remote copy");
-}, 45_000);
+}, timeLimit("interim45s"));
 
 it("refuses malformed source and destination forwarding records, then copies once each is repaired", async () => {
   const h = await copyFixture(), moved = "refs/arc/project/moved";
@@ -111,7 +112,7 @@ it("refuses malformed source and destination forwarding records, then copies onc
     await h.a.exec("git", [`--git-dir=${remote}`, "update-ref", "-d", moved]);
   }
   await expect(invokeStoreMigrate(h.argv, h.pause)).rejects.toThrow("Paused after remote copy");
-}, 45_000);
+}, timeLimit("interim45s"));
 
 it("refuses an unrecorded move from a departed source before copying anything", async () => {
   const h = await copyFixture();
@@ -120,7 +121,7 @@ it("refuses an unrecorded move from a departed source before copying anything", 
   expect(result).toMatchObject({ status: "refused", refusal: { code: "moved", remedy: { text: expect.stringMatching(/arc store migrate.*follow.*--to/u) } } });
   expect((await h.a.exec("git", [`--git-dir=${h.destination}`, "for-each-ref", "--format=%(refname)"])).stdout).toBe("");
   expect((await h.a.exec("git", ["for-each-ref", "--format=%(refname)", "refs/arc/tmp/migrate/"])).stdout).toBe("");
-}, 30_000);
+}, timeLimit("interim30s"));
 
 it("refuses a destination forwarding record from outside the source's line of moves", async () => {
   const h = await copyFixture();
@@ -130,7 +131,7 @@ it("refuses a destination forwarding record from outside the source's line of mo
     remedy: { text: expect.stringContaining("--to") } } });
   expect((await h.a.exec("git", [`--git-dir=${h.destination}`, "for-each-ref", "--format=%(refname) %(objectname)"])).stdout.trim()).toBe(`refs/arc/project/moved ${moved.tip}`);
   expect((await h.a.exec("git", ["for-each-ref", "--format=%(refname)", "refs/arc/tmp/migrate/"])).stdout).toBe("");
-}, 30_000);
+}, timeLimit("interim30s"));
 
 
 it.each(["no-atomic", "hook"] as const)("leaves no first-run record after %s refusal but preserves an interrupted run's record", async receiver => {
@@ -158,7 +159,7 @@ it.each(["no-atomic", "hook"] as const)("leaves no first-run record after %s ref
   if (receiver === "no-atomic") await h.a.exec("git", [`--git-dir=${h.destination}`, "config", "receive.advertiseAtomic", "true"]);
   else await writeFile(join(h.destination, "hooks", "pre-receive"), "#!/bin/sh\nexit 0\n");
   await expect(invokeStoreMigrate([], h.pause)).rejects.toThrow("Paused after remote copy");
-}, 45_000);
+}, timeLimit("interim45s"));
 
 it("restarts a lost destination lease and records the commit that actually lands", async () => {
   const h = await copyFixture(), counter = RecordReferenceSchema.parse({ kind: "project-registry/counter", key: "race", owner: { type: "project", name: "project" } });
@@ -179,7 +180,7 @@ it("restarts a lost destination lease and records the commit that actually lands
   expect(race).toBeDefined();
   await h.a.exec("git", ["merge-base", "--is-ancestor", race ?? "", landed]);
   expect((await h.a.exec("git", [`--git-dir=${h.destination}`, "grep", "-F", '"next":2', landed])).stdout).toContain('"next":2');
-}, 45_000);
+}, timeLimit("interim45s"));
 
 it("restarts a destination lease the receiver reports lost and lands over the racing commit", async () => {
   const h = await copyFixture(), counter = RecordReferenceSchema.parse({ kind: "project-registry/counter", key: "race", owner: { type: "project", name: "project" } });
@@ -203,7 +204,7 @@ it("restarts a destination lease the receiver reports lost and lands over the ra
   expect(JSON.parse((await h.a.exec("git", ["show", "refs/arc/tmp/migrate/move:move.json"])).stdout).registryCommit).toBe(landed);
   expect(landed).not.toBe(race);
   await h.a.exec("git", [`--git-dir=${h.destination}`, "merge-base", "--is-ancestor", race, landed]);
-}, 45_000);
+}, timeLimit("interim45s"));
 
 
 it("reads a refusing receiver's leases passively within the network bound, refusing recoverably when that read fails", async () => {
@@ -227,7 +228,7 @@ it("reads a refusing receiver's leases passively within the network bound, refus
   await mkdir(join(h.a.root, ".arc", "system"), { recursive: true });
   await writeFile(join(h.a.root, ".arc", "system", "arc-config.yml"), "# Repaired receiver.\n");
   expect((await invokeStoreMigrate([], productionStore(h.a).ports)).status).toBe("ok");
-}, 45_000);
+}, timeLimit("interim45s"));
 
 it("merges onto this project's destination, reports broken rules, and makes the trial match the copy", async () => {
   const h = await copyFixture();
@@ -259,7 +260,7 @@ it("merges onto this project's destination, reports broken rules, and makes the 
   for (const text of ["Source edit.", "Destination edit."]) expect((await h.a.exec("git", [`--git-dir=${h.destination}`, "grep", "-F", text, "refs/arc/user/andrew/personal"])).stdout).toContain(text);
   const refs = (await h.a.exec("git", [`--git-dir=${h.destination}`, "for-each-ref", "--format=%(refname)", "refs/arc/"])).stdout.trim().split("\n");
   expect(refs.sort()).toEqual(trial.result.refs.filter(row => row.action !== "delete").map(row => row.ref).sort());
-}, 45_000);
+}, timeLimit("interim45s"));
 
 it("deletes only an ancestral forwarding record and retains its root commit beside the copied tips", async () => {
   const h = await copyFixture();
@@ -275,7 +276,7 @@ it("deletes only an ancestral forwarding record and retains its root commit besi
   for (const ref of ["refs/arc/tmp/migrate/copied/deleted-record", "refs/arc/tmp/migrate/deleted-record"]) {
     expect((await h.a.exec("git", ["rev-parse", ref])).stdout.trim()).toBe(moved.tip);
   }
-}, 45_000);
+}, timeLimit("interim45s"));
 
 
 it("retains a deleted forwarding root when a landed copy loses its response and then resumes", async () => {
@@ -298,7 +299,7 @@ it("retains a deleted forwarding root when a landed copy loses its response and 
   for (const ref of ["refs/arc/tmp/migrate/copied/deleted-record", "refs/arc/tmp/migrate/deleted-record"]) {
     expect((await h.a.exec("git", ["for-each-ref", "--format=%(objectname)", ref])).stdout.trim()).toBe(moved.tip);
   }
-}, 45_000);
+}, timeLimit("interim45s"));
 
 
 describe.each(["registry-less", "identity-less"] as const)("a move from a %s state remote", (shape) => {
@@ -343,4 +344,4 @@ it("ends a move whose destination is its source under another spelling after a b
   expect((await invokeStoreMigrate(["--leave-source"], h.a.ports)).status).toBe("ok");
   expect((await h.a.git(["for-each-ref", "--format=%(refname)", "refs/arc/tmp/migrate/"])).stdout).toBe("");
   expect(success(await h.a.store.pull()).states).toEqual([]);
-}, 60_000);
+}, timeLimit("interim60s"));

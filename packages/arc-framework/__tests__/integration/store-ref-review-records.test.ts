@@ -4,6 +4,7 @@ import { refSyncFixture } from "../helpers/store/ref-sync.js";
 import { bindNativeReviewPorts } from "../helpers/store/native-review-ports.js";
 import { success } from "../helpers/store/suite-tools.js";
 import { makeGitExec } from "../helpers/integration.js";
+import { timeLimit } from "../helpers/time-limit.js";
 import { localOutcome } from "../fixtures/review-outcome.js";
 import { reviewEvidenceFixture } from "../fixtures/review-evidence.js";
 import { createHostedHandleFixture } from "../fixtures/hosted-review.js";
@@ -75,4 +76,4 @@ it("writes an outcome, its approval, an approved-fix grant, and a successor, ref
       currentDispositionSetId: dispositionSet.dispositionSetId, approvedDispositionLineage: [
         { successorDispositionSetId: dispositionSet.dispositionSetId },
         { predecessorDispositionSetId: prior.value.dispositionSet.dispositionSetId }] });
-  }, 60_000);
+  }, timeLimit("interim60s"));

@@ -24,6 +24,7 @@ import { makeGitExec } from "../helpers/integration.js";
 import { expect, it, vi } from "vitest";
 import { competingReviewRoots } from "../helpers/store/competing-review-roots.js";
 import { success } from "../helpers/store/suite-tools.js";
+import { timeLimit } from "../helpers/time-limit.js";
 import { runReviewRootRepair } from "../../src/lib/store/review-root-repair.js";
 import { createReviewEvidencePort } from "../../src/lib/store/kinds/review/evidence/access.js";
 import { createReviewResponsePort } from "../../src/lib/store/kinds/review/evidence-root-selection/responses.js";
@@ -61,7 +62,7 @@ it.each(cases)("keeps $reader authority at its original manifest ($layout)", asy
   expect(await selectedId(store, f.owner, f.outcome.attemptId, reader)).toBe(f.defer.value.dispositionSet.dispositionSetId);
   expect(moved).toBe(true);
   expect(await selectedId(f.b.store, f.owner, f.outcome.attemptId, reader)).toBe(f.fix.value.dispositionSet.dispositionSetId);
-}, 120_000);
+}, timeLimit("interim120s"));
 
 it.each(cases)("refuses invalid $reader authority captured before a concurrent repair ($layout)", async ({ layout, reader }) => {
   const f = await competingReviewRoots(layout);
@@ -91,7 +92,7 @@ it.each(cases)("refuses invalid $reader authority captured before a concurrent r
     refusal: { code: "record-malformed", rule: "review.evidence-root-selection.policy" } });
   expect(repaired).toBe(true);
   expect(await selectedId(f.b.store, f.owner, f.outcome.attemptId, reader)).toBe(f.fix.value.dispositionSet.dispositionSetId);
-}, 120_000);
+}, timeLimit("interim120s"));
 
 it.each((["default", "separate"] as const).flatMap(layout =>
   (["local", "frontline"] as const).map(source => ({ layout, source }))))(
@@ -105,7 +106,7 @@ it.each((["default", "separate"] as const).flatMap(layout =>
   await f.a.git(["update-ref", `refs/arc/work/${f.owner.uid}`, f.seedState]);
   expect(await f.nativeA.responses.read(f.outcome.attemptId, "authority"))
     .toEqual({ status: "found", outcome: expect.objectContaining({ value: f.outcome }), authority: "loaded", evidence: [] });
-}, 120_000);
+}, timeLimit("interim120s"));
 
 it("refuses response and disposition reads while publication readiness binds the standard lane", async () => {
   const f = await competingReviewRoots("default", "frontline");
@@ -127,7 +128,7 @@ it("refuses response and disposition reads while publication readiness binds the
   expect(reads).toEqual(Array.from({ length: 3 }, () => ({
     status: "rejected", reason: expect.any(FrontlineReviewWorkError),
   })));
-}, 120_000);
+}, timeLimit("interim120s"));
 
 it("refuses publication when its readiness read meets competing frontline roots", async () => {
   const { b, owner, outcome } = await competingReviewRoots("default", "frontline");
@@ -176,7 +177,7 @@ it("refuses publication when its readiness read meets competing frontline roots"
   expect(success(await b.store.version())).toBe(before);
   expect(success(await b.store.read({ reference })).content).toBe(primary.content);
   expect(success(await b.store.read({ reference: boundaryRef })).content).toBe(stored.content);
-}, 120_000);
+}, timeLimit("interim120s"));
 
 it("reports competing roots while reducing a standard operation through its portable reference", async () => {
   const f = await competingReviewRoots("default", "frontline");
@@ -192,7 +193,7 @@ it("reports competing roots while reducing a standard operation through its port
   const error = new FrontlineReviewWorkError("unit");
   expect(result.json).toMatchObject({ error: { code: "corrupt-state", message: error.message },
     remedy: { invariant: error.message, text: error.remedy.text, argv: ["arc", "review", "reduce", "-"], stdin: request } });
-}, 120_000);
+}, timeLimit("interim120s"));
 
 it("reports a competing-root refusal from the stored result authority reader in the response JSON", async () => {
   const f = await competingReviewRoots("default", "frontline");
@@ -220,7 +221,7 @@ it("reports a competing-root refusal from the stored result authority reader in 
   expect(result.json).toMatchObject({ error: { code: "invalid-input", message: error.message },
     remedy: { text: error.remedy.text } });
   expect(result.exitCode).toBe(1);
-}, 120_000);
+}, timeLimit("interim120s"));
 
 it("reports the Errand remedy when withdrawal reads a snapshot with competing frontline roots", async () => {
   const f = await competingReviewRoots("default", "frontline", "Errand");
@@ -252,7 +253,7 @@ it("reports the Errand remedy when withdrawal reads a snapshot with competing fr
   expect(result.json).toMatchObject({ error: { code: "invalid-input",
     message: new FrontlineReviewWorkError().message }, remedy: new FrontlineReviewWorkError("Errand").remedy });
   expect(result.exitCode).toBe(1);
-}, 120_000);
+}, timeLimit("interim120s"));
 
 async function runReviewCommand(f: Awaited<ReturnType<typeof competingReviewRoots>>,
   command: typeof handleReviewReduce | typeof handleReviewRespond, request: unknown,

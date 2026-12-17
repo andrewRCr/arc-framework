@@ -9,6 +9,7 @@ import { plantRefPrimary } from "../helpers/store/ref-primary-plant.js";
 import { repairCliFixture, repairCli } from "../helpers/repair-cli.js";
 import { makeMetaFixture } from "../helpers/meta-fixture.js";
 import { seed, success } from "../helpers/store/suite-tools.js";
+import { timeLimit } from "../helpers/time-limit.js";
 import { recordPut } from "../../src/lib/store/lifecycle-write.js";
 import type { Store } from "../../src/lib/store/contract.js";
 import { StoreRefusalSchema, RemedySchema } from "../../src/lib/store/refusal.js";
@@ -104,7 +105,7 @@ it("distinguishes a retained promotion link from the selected work branch and ca
   expect(parseMetaRecord(success(await f.store.read({ reference: f.source })).content).branch).toBe("feat/renamed");
   expect(success(await f.store.read({ reference: f.other }))).toEqual(other);
   expect(await resolveStoreBranch(f.store, retained.ref, async () => f.repository)).toMatchObject({ status: "ready", record: { reference: other.reference } });
-}, 60_000);
+}, timeLimit("interim60s"));
 
 it.each(["detached", "unrelated"] as const)("does not authorize catch-up from a %s subject checkout", async mode => {
   const f = await remoteHolderFixture();
@@ -120,7 +121,7 @@ it.each(["detached", "unrelated"] as const)("does not authorize catch-up from a 
   expect((await f.cli.exec("git", ["branch", "--show-current"], { cwd: f.peer })).stdout).toBe(branch);
   expect((await f.cli.exec("git", ["for-each-ref", "--format=%(refname)", "refs/heads/feat/renamed"], { cwd: f.peer })).stdout).toBe("");
   expect((await f.cli.exec("git", ["ls-remote", "origin", "refs/heads/feat/renamed"])).stdout).toBe("");
-}, 60_000);
+}, timeLimit("interim60s"));
 
 it("keeps an unpublished branch unpublished while catching up its local name, link and Branch cell", async () => {
   const f = await remoteHolderFixture(false), marker = await readWorktreeMarker(f.peer);
@@ -135,7 +136,7 @@ it("keeps an unpublished branch unpublished while catching up its local name, li
   expect((await f.cli.exec("git", ["branch", "--show-current"], { cwd: f.peer })).stdout.trim()).toBe("feat/renamed");
   for (const name of ["shared", "renamed"]) expect((await f.cli.exec("git", ["ls-remote", "origin", `refs/heads/feat/${name}`])).stdout).toBe("");
   expect(await readWorktreeMarker(f.peer)).toEqual(marker);
-}, 60_000);
+}, timeLimit("interim60s"));
 
 it("rolls back a caught-up branch and upstream when its primary advances before the batch", async () => {
   const f = await remoteHolderFixture(), primary = success(await f.store.read({ reference: f.source }));
@@ -167,7 +168,7 @@ it("rolls back a caught-up branch and upstream when its primary advances before 
   expect(retry.result).toMatchObject({ status: "renamed", recordBatch: "applied" });
   expect(success(await f.store.read({ reference: f.source }))).toMatchObject({ content, links: { branches: [{ ...f.link, ref: "feat/renamed" }] } });
   expect(await readWorktreeMarker(f.peer)).toEqual(marker);
-}, 60_000);
+}, timeLimit("interim60s"));
 
 it("recovers an older nonfinal alias catch-up through its exact pending push", async () => {
   const f = await remoteHolderFixture();
@@ -202,7 +203,7 @@ it("recovers an older nonfinal alias catch-up through its exact pending push", a
   expect(success(await f.store.history({ reference: f.source }))).toEqual(history);
   expect(await readWorktreeMarker(f.peer)).toEqual(marker);
   expect(await readWorktreeMarker(f.cli.cwd)).toEqual(otherMarker);
-}, 60_000);
+}, timeLimit("interim60s"));
 
 it("catches up only the subject's remote checkout after both holders rename elsewhere", async () => {
   const f = await remoteHolderFixture();
@@ -243,7 +244,7 @@ it("catches up only the subject's remote checkout after both holders rename else
   expect(success(await f.store.read({ reference: f.source }))).toEqual(current);
   expect(success(await f.store.history({ reference: f.source }))).toEqual(afterHistory);
   expect(await readWorktreeMarker(f.peer)).toEqual(marker);
-}, 60_000);
+}, timeLimit("interim60s"));
 
 it("explains both readings of unpreserved commits and completes its retry with the old remote kept", async () => {
   const f = await fixture(false);
@@ -272,7 +273,7 @@ it("explains both readings of unpreserved commits and completes its retry with t
   expect(success(await f.store.read({ reference: f.source }))).toEqual(landed);
   expect(success(await f.store.history({ reference: f.source }))).toEqual(history);
   expect(await readWorktreeMarker(f.cli.cwd)).toEqual(marker);
-}, 60_000);
+}, timeLimit("interim60s"));
 
 it.each([false, true])("keeps the old remote after a failed-push continuation, clash=%s", async clash => {
   const f = await fixture(clash);
@@ -296,7 +297,7 @@ it.each([false, true])("keeps the old remote after a failed-push continuation, c
   expect(success(await f.store.history({ reference: f.source }))).toEqual(history);
   expect(await readWorktreeMarker(f.cli.cwd)).toEqual(marker);
   expect((await f.cli.exec("git", ["rev-parse", "HEAD"])).stdout).toBe(head);
-}, 60_000);
+}, timeLimit("interim60s"));
 
 it.each(["created", "adopted"] as const)("retains a published %s branch when its ownership lookup is unavailable", async linkedAs => {
   const f = await fixture(false, linkedAs);
@@ -316,7 +317,7 @@ it.each(["created", "adopted"] as const)("retains a published %s branch when its
   expect(result.stdout).not.toContain("--delete"); expect(result.stdout).not.toContain("manualDelete");
   for (const branch of ["shared", "renamed"]) expect((await f.cli.exec("git", ["ls-remote", "origin", `refs/heads/feat/${branch}`])).stdout).toContain(oid);
   expect(success(await f.store.read({ reference: f.source })).links?.branches).toEqual([{ ...f.link, ref: "feat/renamed" }]);
-}, 60_000);
+}, timeLimit("interim60s"));
 
 it.each([
   { linkedAs: "created", own: true, json: true }, { linkedAs: "created", own: false, json: false },
@@ -343,7 +344,7 @@ it.each([
   if (own) expect(newRemote).toContain(oid); else expect(newRemote).toBe("");
   expect(success(await f.store.read({ reference: f.source })).links?.branches).toEqual([{ ...f.link, ref: own ? "feat/renamed" : "feat/shared" }]);
   expect(success(await f.store.read({ reference: f.other }))).toEqual(other);
-}, 60_000);
+}, timeLimit("interim60s"));
 
 it("gives an adopted sole holder conditional manual deletion guidance", async () => {
   const f = await fixture(false, "adopted");
@@ -354,7 +355,7 @@ it("gives an adopted sole holder conditional manual deletion guidance", async ()
     manualDelete: { text: "Owner decision: delete it only if no longer needed.", argv: ["git", "push", "origin", "--delete", "feat/shared"] },
   }] } });
   for (const branch of ["shared", "renamed"]) expect((await f.cli.exec("git", ["ls-remote", "origin", `refs/heads/feat/${branch}`])).stdout).toContain(oid);
-}, 60_000);
+}, timeLimit("interim60s"));
 
 it("publishes a sole created holder's new name and deletes its preserved old remote on the first run", async () => {
   const f = await fixture(false);
@@ -365,7 +366,7 @@ it("publishes a sole created holder's new name and deletes its preserved old rem
   expect((await f.cli.exec("git", ["ls-remote", "origin", "refs/heads/feat/shared"])).stdout).toBe("");
   expect((await f.cli.exec("git", ["ls-remote", "origin", "refs/heads/feat/renamed"])).stdout).toContain(oid);
   expect(success(await f.store.read({ reference: f.source })).links?.branches).toEqual([{ ...f.link, ref: "feat/renamed" }]);
-}, 60_000);
+}, timeLimit("interim60s"));
 
 it("keeps the other holder's local branch and the subject's link, reporting exact catch-up", async () => {
   const f = await fixture();
@@ -385,7 +386,7 @@ it("keeps the other holder's local branch and the subject's link, reporting exac
   expect((await f.cli.exec("git", ["branch", "--show-current"])).stdout.trim()).toBe("feat/shared");
   expect(await readWorktreeMarker(f.cli.cwd)).toEqual(marker);
   expect(success(await f.store.read({ reference: f.other }))).toEqual(other);
-}, 60_000);
+}, timeLimit("interim60s"));
 
 it("moves the selected checkout's shared local branch and leaves the other checkout untouched", async () => {
   const f = await fixture();
@@ -409,7 +410,7 @@ it("moves the selected checkout's shared local branch and leaves the other check
   expect(await readWorktreeMarker(otherPath)).toEqual(marker);
   expect((await f.cli.exec("git", ["rev-parse", "HEAD"], { cwd: otherPath })).stdout).toBe(head);
   expect(success(await f.store.read({ reference: f.other }))).toEqual(other);
-}, 60_000);
+}, timeLimit("interim60s"));
 
 it("refuses a sole holder's missing local branch before mutation and retries once restored", async () => {
   const f = await fixture(false), before = success(await f.store.version()), source = success(await f.store.read({ reference: f.source }));
@@ -423,4 +424,4 @@ it("refuses a sole holder's missing local branch before mutation and retries onc
   expect(retry.exitCode ?? 0, retry.stdout + retry.stderr).toBe(0);
   expect(success(await f.store.read({ reference: f.source })).links?.branches).toEqual([{ ...f.link, ref: "feat/renamed" }]);
   expect((await f.cli.exec("git", ["for-each-ref", "--format=%(refname)", "refs/heads/feat/"])).stdout.trim()).toBe("refs/heads/feat/renamed");
-}, 60_000);
+}, timeLimit("interim60s"));

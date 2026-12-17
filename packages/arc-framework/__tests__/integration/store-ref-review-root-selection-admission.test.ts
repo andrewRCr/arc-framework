@@ -15,6 +15,7 @@ import { publishNativeReviewPerformance } from "../../src/scripts/review-gate/ru
 import { readNativeApprovedFixPassJudgment } from "../../src/scripts/review-gate/runtime/native-approved-fix-pass.js";
 import { capturedEntries } from "../helpers/store/ref-fixture-plant.js";
 import { plantRef } from "../helpers/store/ref-plant.js";
+import { timeLimit } from "../helpers/time-limit.js";
 import { expandStoredPath } from "../../src/lib/store/stored-path.js";
 import { NativeApprovedDispositionRecordStore } from "../../src/scripts/review-gate/runtime/native-disposition-store.js";
 
@@ -40,7 +41,7 @@ it.each(cases)("refuses selector $fault violations and keeps normal continuation
     content: selector.content }], provenance: caller, observations: [...f.basis.evidence, f.basis.outcome] }));
   expect(await f.nativeB.evidence.readDispositionRecord(f.outcome.attemptId))
     .toMatchObject({ currentDispositionSetId: f.fix.value.dispositionSet.dispositionSetId });
-}, 120_000);
+}, timeLimit("interim120s"));
 
 it.each((["default", "separate"] as const).flatMap(layout =>
   (["repair", "sync"] as const).map(writer => ({ layout, writer }))))(
@@ -63,7 +64,7 @@ it.each((["default", "separate"] as const).flatMap(layout =>
     content: f.selector.content }], provenance: caller, observations: [...f.basis.evidence, f.basis.outcome] }));
   expect(await f.nativeB.evidence.readDispositionRecord(f.outcome.attemptId))
     .toMatchObject({ currentDispositionSetId: f.fix.value.dispositionSet.dispositionSetId });
-}, 120_000);
+}, timeLimit("interim120s"));
 
 it.each(["default", "separate"] as const)("allows excluded exact replay while refusing an excluded performance advance (%s)", async layout => {
   const f = await repaired(layout);
@@ -76,7 +77,7 @@ it.each(["default", "separate"] as const)("allows excluded exact replay while re
   expect(await f.nativeB.evidence.read(f.defer.value.dispositionSet.dispositionSetId)).toEqual(f.defer);
   expect(await f.nativeB.evidence.readDispositionRecord(f.outcome.attemptId))
     .toMatchObject({ currentDispositionSetId: f.fix.value.dispositionSet.dispositionSetId });
-}, 120_000);
+}, timeLimit("interim120s"));
 
 it.each((["default", "separate"] as const).flatMap(layout =>
   (["publisher", "adapter"] as const).map(seam => ({ layout, seam }))))(
@@ -92,7 +93,7 @@ it.each((["default", "separate"] as const).flatMap(layout =>
   if (selected === null) throw new Error("Expected selected approval after excluded replay refusal");
   if (seam === "publisher") expect(await publishNativeReviewApproval({ ...f.nativeB, record: selected })).toEqual(f.fix);
   else expect(await adapter.appendDispositionRecord(selected)).toEqual({ dispositionRecordRef: JSON.stringify(f.fix.reference) });
-}, 120_000);
+}, timeLimit("interim120s"));
 
 async function repaired(layout: "default" | "separate") {
   const f = await competingReviewRoots(layout), now = () => "2026-11-03T10:00:00Z";
@@ -130,4 +131,4 @@ it.each(["default", "separate"] as const)("retains the missing-producer remedy b
     producedHeadSha: input.headSha, performedAt: "2026-11-03T10:02:00Z" } });
   expect(await readNativeApprovedFixPassJudgment(f.nativeB, input)).toEqual({ exhaustedPassCount: f.outcome.logicalPass,
     nextPass: f.outcome.logicalPass + 1, conditionalPassAuthorizationId: expect.any(String) });
-}, 120_000);
+}, timeLimit("interim120s"));

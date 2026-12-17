@@ -10,6 +10,7 @@ import { plantRefPrimary } from "../helpers/store/ref-primary-plant.js";
 import { repairCliFixture, repairCli } from "../helpers/repair-cli.js";
 import { makeMetaFixture } from "../helpers/meta-fixture.js";
 import { seed, success } from "../helpers/store/suite-tools.js";
+import { timeLimit } from "../helpers/time-limit.js";
 import { ensureWorktreeMarkerIgnored, nodeWorktreeMarkerIgnoreFs, readWorktreeMarker, writeWorktreeMarker, writeWorktreeOwnershipMarker } from "../../src/lib/git/worktree-marker.js";
 
 async function fixture() {
@@ -68,7 +69,7 @@ it.each([false, true])("reports checkout-scoped exits before mutation and rebind
     } });
   }
   expect(success(await f.store.version())).toBe(version);
-}, 60_000);
+}, timeLimit("interim60s"));
 
 it.each([false, true])("retains the shared multiple-marker refusal and retries after both releases, json=%s", async json => {
   const f = await fixture(), paths = [await f.checkout("one"), await f.checkout("two")];
@@ -88,7 +89,7 @@ it.each([false, true])("retains the shared multiple-marker refusal and retries a
   expect(retry.exitCode ?? 0, retry.stdout + retry.stderr).toBe(0);
   expect(success(await f.store.read({ reference: f.first })).reference.owner.name).toBe("renamed");
   expect(success(await f.store.read({ reference: f.second })).reference.owner.name).toBe("shared");
-}, 60_000);
+}, timeLimit("interim60s"));
 
 it("renames the exact UID-bound checkout while preserving its namesake's marker", async () => {
   const f = await fixture(), path = await f.checkout("selected", false), otherPath = await f.checkout("namesake", false);
@@ -104,7 +105,7 @@ it("renames the exact UID-bound checkout while preserving its namesake's marker"
   } });
   expect(await readWorktreeMarker(otherPath)).toEqual(otherMarker);
   expect(success(await f.store.read({ reference: f.second }))).toEqual(other);
-}, 60_000);
+}, timeLimit("interim60s"));
 
 it("settles the moved checkout with the replay offered after a UID-directed clash repair", async () => {
   const f = await fixture(), from = await f.checkout("shared", false), to = join(f.cli.cwd, ".arc-checkouts", "renamed");
@@ -139,4 +140,4 @@ it("settles the moved checkout with the replay offered after a UID-directed clas
   const settled = await readWorktreeMarker(to);
   expect(settled).toMatchObject({ kind: "present", marker: { createdFor: { uid: f.firstUid } } });
   expect(settled).not.toHaveProperty("marker.renameMovePending");
-}, 60_000);
+}, timeLimit("interim60s"));

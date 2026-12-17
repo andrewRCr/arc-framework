@@ -3,6 +3,7 @@ import { createRefFixture } from "../helpers/store/ref-fixture.js";
 import { capturedEntries } from "../helpers/store/ref-fixture-plant.js";
 import { plantRef } from "../helpers/store/ref-plant.js";
 import { seed, success, testProvenance } from "../helpers/store/suite-tools.js";
+import { timeLimit } from "../helpers/time-limit.js";
 import { RecordReferenceSchema } from "../../src/lib/store/index.js";
 import { ArchiveQuarterSchema } from "../../src/lib/kernel/index.js";
 import { canonicalize } from "../../src/lib/kernel/canonical/canonical-json.js";
@@ -46,7 +47,7 @@ describe.each(["default", "separate"] as const)("saved record repair routes in %
     await plantRef(f.root, home.ref, entries, { parents: [broken.tip], gitDir: f.gitDir });
     expect(success(await f.store.read({ reference })).content).toBe(record.content);
     expect(await f.store.read({ reference, asOf: saved })).toEqual(refused);
-  }, 60_000);
+  }, timeLimit("interim60s"));
 });
 
 it.each((["default", "separate"] as const).flatMap(layout => (["content", "owner-map"] as const).map(fault => ({ layout, fault }))))(
@@ -73,4 +74,4 @@ it.each((["default", "separate"] as const).flatMap(layout => (["content", "owner
   expect(success(await f.store.read({ reference })).content).toBe(content);
   expect(await f.store.read({ reference, asOf: saved })).toEqual(refused);
   expect(success(await f.store.read({ reference, asOf: await f.settle() })).content).toBe(content);
-}, 60_000);
+}, timeLimit("interim60s"));

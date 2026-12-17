@@ -2,6 +2,7 @@
 import { expect, it } from "vitest";
 import { competingReviewRoots } from "../helpers/store/competing-review-roots.js";
 import { success } from "../helpers/store/suite-tools.js";
+import { timeLimit } from "../helpers/time-limit.js";
 import { runReviewRootRepair } from "../../src/lib/store/review-root-repair.js";
 import { publishNativeReviewPerformance } from "../../src/scripts/review-gate/runtime/native-review-performance.js";
 import { outcomeLaneOperationId } from "../../src/scripts/review-gate/hosts/local/lane-outcome-composition.js";
@@ -50,4 +51,4 @@ it.each(["default", "separate"] as const)("retains late offline work, refuses st
     selectedRoot: f.fix.value.dispositionSet.dispositionSetId } }));
   expect((await f.nativeB.inFlight.readOperation(outcomeLaneOperationId(f.outcome))).state)
     .toMatchObject({ kind: "lane-progress", attempts: [{ attemptId: f.outcome.attemptId, outcome: "settled-findings" }] });
-}, 120_000);
+}, timeLimit("interim120s"));

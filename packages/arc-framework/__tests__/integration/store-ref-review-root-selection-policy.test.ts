@@ -1,6 +1,7 @@
 /** Multiple protected approvals remain an explicit unsupported policy outcome with no mutation. */
 import { expect, it } from "vitest";
 import { competingReviewRoots } from "../helpers/store/competing-review-roots.js";
+import { timeLimit } from "../helpers/time-limit.js";
 import { runReviewRootRepair } from "../../src/lib/store/review-root-repair.js";
 import { runArcWithStdin } from "../e2e/helpers.js";
 import { ReviewRootRepairResultSchema } from "../../src/lib/store/review-root-repair-schema.js";
@@ -24,4 +25,4 @@ it.each(["default", "separate"] as const)("blocks exclusion of either present em
   expect(await f.nativeB.evidence.list()).toEqual(before);
   await expect(f.nativeB.responses.read(f.outcome.attemptId, "producer-result")).rejects.toMatchObject({
     refusal: { code: "record-malformed", rule: "review.evidence.root" } });
-}, 180_000);
+}, timeLimit("interim180s"));

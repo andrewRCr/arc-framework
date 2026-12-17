@@ -9,6 +9,7 @@ import { plantRefPrimary } from "../helpers/store/ref-primary-plant.js";
 import { seed, success } from "../helpers/store/suite-tools.js";
 import { makeMetaFixture } from "../helpers/meta-fixture.js";
 import { repairCliFixture, repairCli } from "../helpers/repair-cli.js";
+import { timeLimit } from "../helpers/time-limit.js";
 import { recordPut } from "../../src/lib/store/lifecycle-write.js";
 import type { Store } from "../../src/lib/store/contract.js";
 import type { StoreRecord } from "../../src/lib/store/read.js";
@@ -62,7 +63,7 @@ describe.each(["reference", "ref"] as const)("rename target reuse over %s", back
     const own = histories[0]?.[0]?.provenance, settled = histories[1]?.[0]?.provenance;
     if (own === undefined || settled === undefined || !("batchId" in own) || !("batchId" in settled)) throw new Error("Expected atomic rename provenance");
     expect(own.batchId).toBe(settled.batchId);
-  }, 60_000);
+  }, timeLimit("interim60s"));
 
   it.each(["in-flight", "both-names"] as const)("keeps the %s dependency refusal and lands after explicit repair", async kind => {
     const f = await fixture(backend), sourceRef = f.reference("work-item/meta", "source"), targetRef = f.reference("work-item/meta", "target");
@@ -88,7 +89,7 @@ describe.each(["reference", "ref"] as const)("rename target reuse over %s", back
     expect(renamed.exitCode ?? 0, renamed.stdout + renamed.stderr).toBe(0);
     expect(success(await f.store.read({ reference: waiting.reference })).fields).toMatchObject({ dependsOn: active ? [] : [target.reference.owner.name] });
     expect(success(await f.store.read({ reference: target.reference }))).toEqual(target);
-  }, 60_000);
+  }, timeLimit("interim60s"));
 
   it("settles a stub's edge to the archived target in the rename's single batch", async () => {
     const f = await fixture(backend), sourceRef = f.reference("work-item/meta", "source"), targetRef = f.reference("work-item/meta", "target");
@@ -109,7 +110,7 @@ describe.each(["reference", "ref"] as const)("rename target reuse over %s", back
     if (own === undefined || settled === undefined || !("batchId" in own) || !("batchId" in settled)) throw new Error("Expected atomic rename provenance");
     expect(settled.batchId).toBe(own.batchId);
     expect(stubHistory.filter(entry => "batchId" in entry.provenance && entry.provenance.batchId === own.batchId)).toHaveLength(1);
-  }, 60_000);
+  }, timeLimit("interim60s"));
 
   it("reuses an archived work unit's current slug without changing that owner", async () => {
     const f = await fixture(backend), sourceRef = f.reference("work-item/meta", "source"), targetRef = f.reference("work-item/meta", "target");
@@ -124,7 +125,7 @@ describe.each(["reference", "ref"] as const)("rename target reuse over %s", back
     expect(success(await f.store.read({ reference: target.reference }))).toEqual(target);
     expect(success(await f.store.lookup({ kind: "slug", slug: SlugSchema.parse(target.reference.owner.name) })).reference).toEqual(renamed.reference);
     expect(result.result).toMatchObject({ status: "renamed", reference: renamed.reference });
-  }, 60_000);
+  }, timeLimit("interim60s"));
 });
 
 describe.each(["reference", "ref"] as const)("work-item rename participant arrival over %s", backend => {
@@ -179,7 +180,7 @@ describe.each(["reference", "ref"] as const)("work-item rename participant arriv
             edits: [{ kind: "field", field: kind === "wait" ? "waitsOn" : "dependsOn", from: sourceRef.owner.name, to: "renamed" }] },
         ]) } });
       }
-    }, 60_000);
+    }, timeLimit("interim60s"));
 
   it.each(["started-prose", "completed-prose", "plain-prose"] as const)("allows an unrelated %s arrival", async kind => {
     const f = await fixture(backend), sourceRef = f.reference("work-item/meta", "source");
@@ -205,7 +206,7 @@ describe.each(["reference", "ref"] as const)("work-item rename participant arriv
     if (arrival === undefined) throw new Error("Expected arrival");
     expect(success(await f.store.read({ reference: arrival.reference }))).toEqual(arrival);
     expect(result.result).toMatchObject({ report: { references: [] } });
-  }, 60_000);
+  }, timeLimit("interim60s"));
 });
 
 describe.each(["reference", "ref"] as const)("owned participant resolution over %s", backend => {
@@ -267,7 +268,7 @@ describe.each(["reference", "ref"] as const)("owned participant resolution over 
       expect(retried.result).toMatchObject({ report: { references: resolution === "ambiguous" ? expect.arrayContaining([
         expect.objectContaining({ record: expect.objectContaining({ name: shared.reference.owner.name }) }),
       ]) : [] } });
-    }, 60_000);
+    }, timeLimit("interim60s"));
 });
 
 function renameUid(source: StoreRecord): string {
@@ -338,7 +339,7 @@ describe.each(["reference", "ref"] as const)("self-reference participant admissi
         expect(current).toEqual({ ...namesake, version: current.version });
       }
       expect(retried.result).toMatchObject({ report: { references: [] } });
-    }, 60_000);
+    }, timeLimit("interim60s"));
 
     it.each(resolutions)("admits shared companions according to %s resolution", async resolution => {
       const f = await fixture(backend), ref = f.reference("work-item/meta", "source");
@@ -380,7 +381,7 @@ describe.each(["reference", "ref"] as const)("self-reference participant admissi
         }
         expect(result.result).toMatchObject({ report: { references: [] } });
       }
-    }, 60_000);
+    }, timeLimit("interim60s"));
 
     it("rechecks prepared shared self-reference authority before publication", async () => {
       const f = await fixture(backend), ref = f.reference("work-item/meta", "source");
@@ -412,7 +413,7 @@ describe.each(["reference", "ref"] as const)("self-reference participant admissi
         expect(current).toEqual({ ...record, version: current.version });
       }
       expect(retried.result).toMatchObject({ report: { references: [] } });
-    }, 60_000);
+    }, timeLimit("interim60s"));
   });
 });
 
@@ -446,5 +447,5 @@ describe.each(["reference", "ref"] as const)("self-reference no-op admission ove
         ? { ...arrival.reference.owner, name: "renamed" } : arrival.reference.owner);
     }
     expect(result.result).toMatchObject({ report: { references: [] } });
-  }, 60_000);
+  }, timeLimit("interim60s"));
 });

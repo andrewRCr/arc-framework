@@ -9,6 +9,7 @@ import { ArchiveQuarterSchema } from "../../src/lib/kernel/index.js";
 import { createRefReadFixture } from "../helpers/store/ref-read.js";
 import { RecordReferenceSchema } from "../../src/lib/store/identity.js";
 import { makeMetaFixture } from "../helpers/meta-fixture.js";
+import { timeLimit } from "../helpers/time-limit.js";
 import { SlugSchema } from "../../src/lib/kernel/schema/slug.js";
 import type { Store, WriteInput, RefStorePorts } from "../../src/lib/store/index.js";
 
@@ -48,7 +49,7 @@ it("compares an immediate unfiltered commit window through its object reader", a
   expect(success(await f.store.changes({ from, to }))).toMatchObject([expect.objectContaining({ reference: written.reference, content })]);
   await expectClosedReader(path);
   expect((await trace(path)).filter(({ event, argv }) => event === "start" && argv?.includes("rev-list"))).toHaveLength(0);
-}, 30_000);
+}, timeLimit("interim30s"));
 
 describe.each(["default", "separate"] as const)("operation reader (%s)", (layout) => {
   it.each([false, true])("closes lookup and read-source readers (source=%s)", async (source) => {
@@ -75,7 +76,7 @@ describe.each(["default", "separate"] as const)("operation reader (%s)", (layout
         await expectClosedReader(path);
       } finally { vi.unstubAllEnvs(); }
     }
-  }, 30_000);
+  }, timeLimit("interim30s"));
 
   it.each([false, true])("shares history and changes readers and leaves version reader-free (source=%s)", async (source) => {
     const f = await createRefReadFixture();
@@ -116,7 +117,7 @@ describe.each(["default", "separate"] as const)("operation reader (%s)", (layout
         }
       } finally { vi.unstubAllEnvs(); }
     }
-  }, 30_000);
+  }, timeLimit("interim30s"));
 
   it.each(["write", "batch"] as const)("shares one native reader across %s acquisitions and closes before returning", async (operation) => {
     const f = await createRefReadFixture();
@@ -163,7 +164,7 @@ describe.each(["default", "separate"] as const)("operation reader (%s)", (layout
     expect(await f.store.read({ reference: input.reference })).toEqual(current);
     expect(await mutate(failing, operation, input)).toMatchObject({ status: "ok" });
     expect(await f.store.read({ reference: input.reference })).toMatchObject({ status: "ok", result: { content: input.content } });
-  }, 30_000);
+  }, timeLimit("interim30s"));
 
   it("shares native tree and blob acquisition while returning the complete listing", async () => {
     const f = await createRefReadFixture();
@@ -186,7 +187,7 @@ describe.each(["default", "separate"] as const)("operation reader (%s)", (layout
       expect(readers).toHaveLength(1);
       expect(events.some(({ event, sid }) => event === "exit" && sid === readers[0]?.sid)).toBe(true);
     } finally { vi.unstubAllEnvs(); }
-  }, 30_000);
+  }, timeLimit("interim30s"));
 
   it("reuses one native process for a UID read and closes it before resolving", async () => {
     const f = await createRefReadFixture();
@@ -208,7 +209,7 @@ describe.each(["default", "separate"] as const)("operation reader (%s)", (layout
     expect(await f.store.write({ action: "put", reference: written.result.reference, expected: written.result.version!,
       content, placement: { kind: "active" }, provenance })).toMatchObject({ status: "ok" });
     expect(await f.store.read({ reference: written.result.reference })).toMatchObject({ status: "ok", result: { content } });
-  }, 30_000);
+  }, timeLimit("interim30s"));
   it.each(["read", "write", "batch", "history"] as const)("drains an active %s reader before maintenance and admits a later read afterward", async (operation) => {
     const f = await createRefReadFixture();
     if (layout === "separate") await f.exec("git", ["config", "remote.origin.arc-state", "off"]);
@@ -251,7 +252,7 @@ describe.each(["default", "separate"] as const)("operation reader (%s)", (layout
       expect(maintenanceExit).toBeGreaterThan(maintenanceStart);
       expect(events.indexOf(readers[1]!)).toBeGreaterThan(maintenanceExit);
     } finally { clearTimeout(timer); release(); vi.unstubAllEnvs(); }
-  }, 30_000);
+  }, timeLimit("interim30s"));
 
 });
 
@@ -312,7 +313,7 @@ it("closes the pull reader before a history fetch performs due store maintenance
   expect(success(await h.b.store.read({ reference: made.reference })).placement?.kind).toBe("completed");
   expect(success(await h.b.store.read({ reference: personal })).content).toBe("Retained personal bytes.\n");
   expect(success(await h.b.store.read({ reference: packed })).content).toBe("Objects for the final main fetch.\n");
-}, 60_000);
+}, timeLimit("interim60s"));
 
 function expectCommandReaders(events: TraceEvent[], checkout: string) {
   const depth = Math.min(...events.filter(({ event }) => event === "start").map(({ sid }) => sid.split("/").length));
@@ -361,7 +362,7 @@ describe.each(["migrate", "remote"] as const)("command reader (%s)", (command) =
     for (const record of records) expect(success(await h.a.store.read({ reference: record.reference })).content)
       .toBe(makeMetaFixture(record.reference.owner.name));
     expect((await h.a.ports.fs.lstat(join(h.a.root, ".git", "arc", "store"))).isDirectory()).toBe(true);
-  }, 60_000);
+  }, timeLimit("interim60s"));
 });
 
 it.each(["default", "separate"] as const)("releases command readers before moving the %s layout", async (layout) => {
@@ -397,7 +398,7 @@ it.each(["default", "separate"] as const)("releases command readers before movin
   vi.unstubAllEnvs();
   expect(success(await h.a.store.read({ reference: record.reference })).content).toBe(makeMetaFixture("moving"));
   expect((await runStoreRemote(h.a.ports, {}))).toMatchObject({ status: "ok", result: { layout: layout === "default" ? "separate" : "default" } });
-}, 60_000);
+}, timeLimit("interim60s"));
 
 async function expectCommandReadersClosed(path: string): Promise<void> {
   const events = await trace(path);

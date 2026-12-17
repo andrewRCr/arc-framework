@@ -8,6 +8,7 @@ import { invokeStoreMigrate } from "../helpers/store/migrate-command.js";
 import { invokeStoreRemote } from "../helpers/store/remote-command.js";
 import { runStoreCreationDesignation } from "../../src/lib/store/create.js";
 import { success } from "../helpers/store/suite-tools.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 it("discloses a prepared push landing after the final listing in both trial and completed reports", async () => {
   const h = await switchFixture();
@@ -33,7 +34,7 @@ it("discloses a prepared push landing after the final listing in both trial and 
   expect((await h.remote("git", ["grep", "-F", "Prepared before the switch.", "refs/arc/user/beth/personal"])).stdout).toContain("Prepared before the switch.");
   expect((await h.a.exec("git", [`--git-dir=${h.destinationDirectory}`, "for-each-ref", "--format=%(refname)", "refs/arc/user/beth/personal"])).stdout).toBe("");
   expect((await h.a.exec("git", ["for-each-ref", "--format=%(refname)", "refs/arc/tmp/migrate/move"])).stdout).toBe("");
-}, 60_000);
+}, timeLimit("interim60s"));
 
 it("retains a landed merge's advisory condition and remedy when resuming its switch", async () => {
   const h = await switchFixture();
@@ -60,7 +61,7 @@ it("retains a landed merge's advisory condition and remedy when resuming its swi
   success(await h.store.pull());
   expect(success(await h.store.read({ reference: destination })).content).toBe("Destination merge data.\n");
   expect(success(await h.store.read({ reference: source })).content).toBe("Source merge data.\n");
-}, 60_000);
+}, timeLimit("interim60s"));
 
 const reportRef = "refs/arc/tmp/migrate/copied/report";
 
@@ -99,7 +100,7 @@ it("refuses an earlier copy journal on restart and preserves every journal ref",
   await git(["update-ref", journalRef, tip, oldTip]);
   expect(await invokeStoreMigrate([], h.ports)).toMatchObject({ status: "ok", result: { move: "remote" } });
   expect((await git(journalRefs)).stdout).toBe("");
-}, 60_000);
+}, timeLimit("interim60s"));
 
 it.each(["no-target migration", "targeted migration", "remote setting", "creation designation", "recorded remote move"] as const)(
   "refuses an unreadable retained copy report during %s and keeps its landed account once readable", async entry => {
@@ -144,4 +145,4 @@ it.each(["no-target migration", "targeted migration", "remote setting", "creatio
       expect(resumed).toMatchObject({ result: { move: "remote" } });
       expect((await git(["for-each-ref", "--format=%(refname)", "refs/arc/tmp/migrate/move"])).stdout).toBe("");
     }
-  }, 60_000);
+  }, timeLimit("interim60s"));

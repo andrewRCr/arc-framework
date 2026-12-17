@@ -7,6 +7,7 @@ import { invokeStoreMigrate } from "../helpers/store/migrate-command.js";
 import { ArchiveQuarterSchema } from "../../src/lib/kernel/index.js";
 import { makeMetaFixture } from "../helpers/meta-fixture.js";
 import { success } from "../helpers/store/suite-tools.js";
+import { timeLimit } from "../helpers/time-limit.js";
 import { createStoreCommandPorts } from "../../src/commands/store-ports.js";
 import { createRefStore, HistoryRefSchema, RecordReferenceSchema } from "../../src/lib/store/index.js";
 
@@ -46,7 +47,7 @@ it.each(directions)("forwards before switching from $source to $destination and 
   expect(success(await h.store.push()).publishes).toContainEqual(expect.objectContaining({ status: "pushed" }));
   expect((await h.remote("git", ["rev-parse", "refs/arc/user/andrew/personal"])).stdout.trim()).toBe(h.sourcePersonal);
   expect((await h.a.exec("git", [`--git-dir=${h.destinationDirectory}`, "grep", "-F", "Pending local state.", "refs/arc/user/andrew/personal"])).stdout).toContain("Pending local state.");
-}, 45_000);
+}, timeLimit("interim45s"));
 
 
 it("carries a genuinely pruned history head through a layout-changing switch", async () => {
@@ -72,7 +73,7 @@ it("carries a genuinely pruned history head through a layout-changing switch", a
   } })).rejects.toThrow("Paused after remote switch");
   expect((await h.a.git(["for-each-ref", "--format=%(objectname)", `refs/arc/tmp/seen/backing/history/work/${uid}`])).stdout.trim()).toBe(kept);
   expect(success(await h.store.read({ reference: created.reference })).placement).toMatchObject({ kind: "active" });
-}, 45_000);
+}, timeLimit("interim45s"));
 
 it("resumes after forwarding without another forwarding push or copy", async () => {
   const h = await switchFixture();
@@ -87,7 +88,7 @@ it("resumes after forwarding without another forwarding push or copy", async () 
   expect((await h.remote("git", ["for-each-ref", "--format=%(refname) %(objectname)", "refs/arc/"])).stdout).toBe(source);
   expect((await h.a.exec("git", [`--git-dir=${h.destinationDirectory}`, "for-each-ref", "--format=%(refname) %(objectname)", "refs/arc/"])).stdout).toBe(copied);
   expect((await h.a.git(["config", "remote.backing.url"])).stdout.trim()).toBe(h.destinationDirectory);
-}, 45_000);
+}, timeLimit("interim45s"));
 
 it("keeps its forwarded move after a pointer-write refusal and finishes once the file is repaired", async () => {
   const h = await switchFixture(), original = await readFile(h.config, "utf8");
@@ -103,7 +104,7 @@ it("keeps its forwarded move after a pointer-write refusal and finishes once the
   expect(repaired.result.notices).toContainEqual(expect.objectContaining({ condition: expect.stringMatching(/Teammates follow.*pointer.*code/u) }));
   expect((await h.remote("git", ["rev-parse", "refs/arc/project/moved"])).stdout.trim()).toBe(forwarded);
   expect((await h.a.git(["config", "remote.backing.url"])).stdout.trim()).toBe(h.destinationDirectory);
-}, 45_000);
+}, timeLimit("interim45s"));
 
 it("keeps a second worktree's move out while the first retains its copied heads", async () => {
   const h = await switchFixture(), sibling = join(h.a.root, "sibling");
@@ -129,7 +130,7 @@ it("keeps a second worktree's move out while the first retains its copied heads"
   expect(finished.result.notices).toContainEqual(expect.objectContaining({ condition: expect.stringMatching(/Teammates follow.*pointer.*code/u) }));
   expect((await h.a.git(["rev-parse", "refs/arc-remotes/backing/user/andrew/personal"])).stdout.trim()).toBe(h.sourcePersonal);
   expect((await h.a.git(["config", "remote.backing.url"])).stdout.trim()).toBe(h.destinationDirectory);
-}, 45_000);
+}, timeLimit("interim45s"));
 
 it("restarts a second worktree's already-pulled push against the switched remote", async () => {
   const h = await switchFixture(), sibling = join(h.a.root, "sync-sibling");
@@ -175,7 +176,7 @@ it("restarts a second worktree's already-pulled push against the switched remote
   }
   expect((await invokeStoreMigrate([], h.ports)).status).toBe("ok");
   expect((await h.remote("git", ["for-each-ref", "--format=%(refname)", "refs/arc/"])).stdout.trim()).toBe("refs/arc/project/moved");
-}, 45_000);
+}, timeLimit("interim45s"));
 
 it("restarts a lost forwarding lease from a fresh source snapshot", async () => {
   const h = await switchFixture();
@@ -195,7 +196,7 @@ it("restarts a lost forwarding lease from a fresh source snapshot", async () => 
   expect(JSON.parse((await h.remote("git", ["show", "refs/arc/project/moved:moved.json"])).stdout)).toEqual({ projectId, registryCommit: recorded.registryCommit });
   await h.a.exec("git", [`--git-dir=${h.destinationDirectory}`, "merge-base", "--is-ancestor", first ?? "", recorded.registryCommit]);
   expect((await h.a.exec("git", [`--git-dir=${h.destinationDirectory}`, "grep", "-F", '"next":3', "refs/arc/project/registry"])).stdout).toContain('"next":3');
-}, 45_000);
+}, timeLimit("interim45s"));
 
 it("keeps newer comparison heads when an already-switched move resumes", async () => {
   const h = await switchFixture("backing", "backing");
@@ -208,7 +209,7 @@ it("keeps newer comparison heads when an already-switched move resumes", async (
   const resumed = await invokeStoreMigrate([], h.ports);
   expect(resumed.status, JSON.stringify(resumed)).toBe("ok");
   expect((await h.a.git(["for-each-ref", "--format=%(refname) %(objectname)", "refs/arc-remotes/backing/", "refs/arc/tmp/seen/backing/"])).stdout).toBe(before);
-}, 45_000);
+}, timeLimit("interim45s"));
 
 it("refuses a switch whose tracked pointer does not read back and finishes once it does", async () => {
   const h = await switchFixture();
@@ -219,7 +220,7 @@ it("refuses a switch whose tracked pointer does not read back and finishes once 
   const finished = await invokeStoreMigrate([], h.ports);
   expect(finished.status, JSON.stringify(finished)).toBe("ok");
   expect(await h.ports.backingRepository()).toBe(h.to);
-}, 45_000);
+}, timeLimit("interim45s"));
 
 
 it("reports an incomplete layout while a code-to-code switch has both push keys, then resumes the recorded move", async () => {

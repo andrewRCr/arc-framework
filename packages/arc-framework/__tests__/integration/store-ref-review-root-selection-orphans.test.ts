@@ -4,6 +4,7 @@ import { competingReviewRoots } from "../helpers/store/competing-review-roots.js
 import { success } from "../helpers/store/suite-tools.js";
 import { capturedEntries } from "../helpers/store/ref-fixture-plant.js";
 import { plantRef } from "../helpers/store/ref-plant.js";
+import { timeLimit } from "../helpers/time-limit.js";
 import { runReviewRootRepair } from "../../src/lib/store/review-root-repair.js";
 import { expandStoredPath } from "../../src/lib/store/stored-path.js";
 import { recordReferences, type RecordReference } from "../../src/lib/store/identity.js";
@@ -52,7 +53,7 @@ it.each(cases)("refuses $fault and resumes after exact forward restoration ($lay
   expect(await f.nativeB.evidence.readDispositionRecord(f.outcome.attemptId))
     .toMatchObject({ currentDispositionSetId: f.fix.value.dispositionSet.dispositionSetId });
   expect((await f.nativeB.responses.list()).evidence.map(record => record.value)).toEqual([f.fix.value]);
-}, 120_000);
+}, timeLimit("interim120s"));
 
 /** The owner metadata with the selector's stored format one past this build's, its bytes left valid. */
 async function newerSelectorFormat(git: (args: string[]) => Promise<{ stdout: string }>, ref: string, metadataPath: string,

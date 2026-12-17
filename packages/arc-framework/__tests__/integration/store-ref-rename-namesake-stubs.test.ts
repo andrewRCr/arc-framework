@@ -7,6 +7,7 @@ import { plantRefPrimary } from "../helpers/store/ref-primary-plant.js";
 import { seed, success } from "../helpers/store/suite-tools.js";
 import { makeMetaFixture } from "../helpers/meta-fixture.js";
 import { repairCliFixture, repairCli } from "../helpers/repair-cli.js";
+import { timeLimit } from "../helpers/time-limit.js";
 import type { StoreRecord } from "../../src/lib/store/read.js";
 
 const planned = { kind: "backlog" as const, commitment: "planned" as const };
@@ -36,4 +37,4 @@ it("rewrites the citations of two Planning stubs that share a name", async () =>
     expect(swept.fields).toMatchObject({ dependsOn: ["renamed"] });
     expect(swept.content).toContain("`spec-renamed.md`");
   }
-}, 60_000);
+}, timeLimit("interim60s"));

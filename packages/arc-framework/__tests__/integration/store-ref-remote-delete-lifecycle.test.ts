@@ -7,6 +7,7 @@ import { success } from "../helpers/store/suite-tools.js";
 import { ArchiveQuarterSchema } from "../../src/lib/kernel/index.js";
 import { HistoryRefSchema, RecordReferenceSchema } from "../../src/lib/store/index.js";
 import { abandonRemoteWork } from "../helpers/store/remote-lifecycle.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 
 it.each(["write", "archive", "abandon"] as const)("reconciles the mover's abandonment with a late source %s", async mode => {
@@ -62,4 +63,4 @@ it.each(["write", "archive", "abandon"] as const)("reconciles the mover's abando
     }
     expect(moved.result.notices).toContainEqual(expect.objectContaining({ condition: expect.stringMatching(/withdraw/iu) }));
   }
-}, 45_000);
+}, timeLimit("interim45s"));

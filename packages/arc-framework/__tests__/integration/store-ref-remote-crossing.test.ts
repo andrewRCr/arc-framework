@@ -8,6 +8,7 @@ import { createRemoteMover, switchFixture, oppositeMoveFixture, personal, proven
 import { invokeStoreMigrate } from "../helpers/store/migrate-command.js";
 import { success } from "../helpers/store/suite-tools.js";
 import { convergeFollowers } from "../helpers/store/follow.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 it("accounts an unconfirmed accepted re-copy when the destination moves onward before the original switch", async () => {
   const h = await oppositeMoveFixture();
@@ -47,7 +48,7 @@ it("accounts an unconfirmed accepted re-copy when the destination moves onward b
     .toBe("refs/arc/project/moved");
   expect((await h.remote("git", ["grep", "-F", "Shared state.", "refs/arc/user/andrew/personal"])).stdout).toContain("Shared state.");
   expect((await h.b.exec("git", [`--git-dir=${onward}`, "grep", "-F", "Shared state.", "refs/arc/user/andrew/personal"])).stdout).toContain("Shared state.");
-}, 60_000);
+}, timeLimit("interim60s"));
 
 async function competingFixture() {
   const h = await switchFixture();
@@ -85,7 +86,7 @@ it("ends the second move before switching and forwards the copy it leaves to the
   ]));
   const stores = await convergeFollowers(h.destinationDirectory, [{ root: h.a.root, ports: h.ports }, { root: h.b.root, ports }]);
   for (const store of stores) expect(success(await store.read({ reference: h.pending })).content).toBe("Pending local state.\n");
-}, 60_000);
+}, timeLimit("interim60s"));
 
 it("continues crossing copies that carry each other's move versions until one forward wins", async () => {
   const h = await oppositeMoveFixture();
@@ -110,7 +111,7 @@ it("continues crossing copies that carry each other's move versions until one fo
   for (const side of [h.a, h.b]) expect((await side.exec("git", ["for-each-ref", "--format=%(refname)", "refs/arc/tmp/migrate/"])).stdout).toBe("");
   expect((await h.a.exec("git", ["config", "remote.origin.arc-state"])).stdout.trim()).toBe("push");
   expect((await h.b.git(["remote", "get-url", "backing"])).stdout.trim()).toBe(h.origin);
-}, 60_000);
+}, timeLimit("interim60s"));
 
 it("restarts a lost copy lease and preserves the destination's later forwarding record on its source", async () => {
   const h = await oppositeMoveFixture();
@@ -130,7 +131,7 @@ it("restarts a lost copy lease and preserves the destination's later forwarding 
   for (const side of [h.a, h.b]) expect((await side.exec("git", ["for-each-ref", "--format=%(refname)", "refs/arc/tmp/migrate/"])).stdout).toBe("");
   expect((await h.a.exec("git", ["config", "remote.origin.arc-state"])).stdout.trim()).toBe("push");
   expect(await readFile(h.config, "utf8")).not.toContain("storage.backing_repository");
-}, 60_000);
+}, timeLimit("interim60s"));
 
 it("ends an opposite-direction move whose forwarding push loses to the other copy", async () => {
   const h = await oppositeMoveFixture();
@@ -148,7 +149,7 @@ it("ends an opposite-direction move whose forwarding push loses to the other cop
   expect((await h.b.git(["remote", "get-url", "backing"])).stdout.trim()).toBe(h.origin);
   expect((await h.b.exec("git", ["for-each-ref", "--format=%(refname)", "refs/arc/tmp/migrate/"])).stdout).toBe("");
   expect((await h.remote("git", ["grep", "-F", "Shared state.", "refs/arc/user/andrew/personal"])).stdout).toContain("Shared state.");
-}, 60_000);
+}, timeLimit("interim60s"));
 
 it("keeps the last landed copy lease when a later copy loses a ref lease and another move wins", async () => {
   const h = await competingFixture();
@@ -172,4 +173,4 @@ it("keeps the last landed copy lease when a later copy loses a ref lease and ano
     .toBe((await h.remote("git", ["show", "refs/arc/project/moved:moved.json"])).stdout);
   expect((await h.b.exec("git", [`--git-dir=${h.loserDestination}`, "grep", "-F", "A destination writer changed this copy.", "refs/arc/user/andrew/personal"])).stdout).toContain("A destination writer changed this copy.");
   expect((await h.b.exec("git", ["for-each-ref", "--format=%(refname)", "refs/arc/tmp/migrate/"])).stdout).toBe("");
-}, 60_000);
+}, timeLimit("interim60s"));

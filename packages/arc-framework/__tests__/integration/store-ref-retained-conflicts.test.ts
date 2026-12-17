@@ -3,6 +3,7 @@ import { retainedConflictFixture } from "../helpers/store/retained-conflicts.js"
 import { success } from "../helpers/store/suite-tools.js";
 import { PullNoticeSchema, RecordReferenceSchema, type WriteInput } from "../../src/lib/store/index.js";
 import { makeMetaFixture } from "../helpers/meta-fixture.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 const provenance = { verb: "resolve", lifecycleAction: "resolve" };
 
@@ -31,7 +32,7 @@ describe.each(["default", "separate"] as const)("retained conflict removal in th
     expect((await h.a.git(["for-each-ref", "--format=%(objectname) %(refname)", "refs/arc/"])).stdout).toBe(before);
     success(await h.a.store.batch({ writes: [put, { action: "remove", reference, expected: basis.version, resolves: [reference] }], provenance }));
     expect(success(await h.a.store.read({ reference: paired })).content).toBe(makeMetaFixture("untouched"));
-  }, 60_000);
+  }, timeLimit("interim60s"));
 
   it("reports work-item and review conflicts with executable exact inspection remedies", async () => {
     const h = await retainedConflictFixture(layout, "abandon");
@@ -44,7 +45,7 @@ describe.each(["default", "separate"] as const)("retained conflict removal in th
     const [first] = notice.conflicts;
     expect(notice).toMatchObject({ remedy: { argv: ["arc", "store", "conflict", "uid" in first!.owner ? first!.owner.uid : "", first!.kind, first!.key] } });
     expect(PullNoticeSchema.safeParse(notice).success).toBe(true);
-  }, 60_000);
+  }, timeLimit("interim60s"));
 
   it.each(["abandon", "decompose"] as const)("removes only the explicit conflict while keeping the %s retired and publishing the resolution", async (kind) => {
     const h = await retainedConflictFixture(layout, kind);
@@ -70,5 +71,5 @@ describe.each(["default", "separate"] as const)("retained conflict removal in th
     }
     success(await h.a.store.push()); success(await h.b.store.pull({ history: [h.history as `refs/arc/history/work/${string}`] }));
     expect(success(await h.b.store.history({ reference }))[0]).toMatchObject({ content: null, version: null });
-  }, 60_000);
+  }, timeLimit("interim60s"));
 });

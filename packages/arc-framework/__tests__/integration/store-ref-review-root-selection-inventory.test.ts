@@ -4,6 +4,7 @@ import { competingReviewRoots } from "../helpers/store/competing-review-roots.js
 import { success } from "../helpers/store/suite-tools.js";
 import { capturedEntries } from "../helpers/store/ref-fixture-plant.js";
 import { plantRef } from "../helpers/store/ref-plant.js";
+import { timeLimit } from "../helpers/time-limit.js";
 import { runReviewRootRepair } from "../../src/lib/store/review-root-repair.js";
 import { expandStoredPath } from "../../src/lib/store/stored-path.js";
 
@@ -31,4 +32,4 @@ it.each(["default", "separate"] as const)("refuses an extra producer selector an
     { currentDispositionSetId: f.fix.value.dispositionSet.dispositionSetId },
   ]);
   expect((await f.nativeB.responses.list()).evidence.map(record => record.value)).toEqual([f.fix.value]);
-}, 120_000);
+}, timeLimit("interim120s"));

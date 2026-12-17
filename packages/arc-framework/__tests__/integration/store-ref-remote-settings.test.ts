@@ -9,6 +9,7 @@ import { createRefStore, runStoreRemote } from "../../src/lib/store/index.js";
 import { RecordReferenceSchema } from "../../src/lib/store/index.js";
 import { success } from "../helpers/store/suite-tools.js";
 import { refCarryFixture, carriedBranch, carriedDocument } from "../helpers/store/ref-carry.js";
+import { timeLimit } from "../helpers/time-limit.js";
 import { AdvisoryLockTimeoutError } from "../../src/lib/advisory-lock.js";
 
 const provenance = { verb: "start", lifecycleAction: "seed" };
@@ -35,7 +36,7 @@ it("retains the finished move report when the following setting times out on its
   expect(success(await h.a.store.read({ reference: carriedDocument })).content).toBe("Carried state.\n");
   expect((await invokeStoreRemote(["origin", "push"], { cwd: h.a.root, ports: h.a.ports })).result)
     .toMatchObject({ status: "ok", result: { layout: "default" } });
-}, 30_000);
+}, timeLimit("interim30s"));
 
 it.each(["default", "separate"] as const)("shows roles and the actual %s layout without changing configuration or state", async (layout) => {
   const h = await refSyncFixture(layout);

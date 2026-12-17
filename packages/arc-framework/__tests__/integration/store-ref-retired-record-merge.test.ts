@@ -9,6 +9,7 @@ import { makeMetaFixture } from "../helpers/meta-fixture.js";
 import { createRefSyncCheckout, refSyncFixture } from "../helpers/store/ref-sync.js";
 import { plantRef, type PlantTreeEntry } from "../helpers/store/ref-plant.js";
 import { success, testProvenance } from "../helpers/store/suite-tools.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 describe.each(["default", "separate"] as const)("retired record merges in %s", layout => {
   it.each([
@@ -98,7 +99,7 @@ describe.each(["default", "separate"] as const)("retired record merges in %s", l
     success(await h.b.store.pull({ history: [HistoryRefSchema.parse(history)] }));
     expect(await readConflicts(h.b)).toEqual(conflicts);
     expect((await h.b.git(["show", `${history}:late-only-late-write.md`])).stdout).toBe("Created only by the late writer.");
-  }, 60_000);
+  }, timeLimit("interim60s"));
 
   it("holds an undecodable merge side and continues after its source is repaired", async () => {
     const h = await refSyncFixture(layout);

@@ -3,6 +3,7 @@ import { expect, it } from "vitest";
 import { competingReviewRoots } from "../helpers/store/competing-review-roots.js";
 import { runReviewRootRepair } from "../../src/lib/store/review-root-repair.js";
 import { success } from "../helpers/store/suite-tools.js";
+import { timeLimit } from "../helpers/time-limit.js";
 import { ReviewRootRepairBasisSchema } from "../../src/lib/store/review-root-repair-schema.js";
 import { publishNativeReviewApproval } from "../../src/scripts/review-gate/runtime/native-review-approval.js";
 import { reviewEvidenceFixture } from "../fixtures/review-evidence.js";
@@ -26,7 +27,7 @@ it.each(["default", "separate"] as const)("previews every approved branch withou
   if (preview.state !== "preview-ready") throw new Error("Expected eligible root choices");
   expect(ReviewRootRepairBasisSchema.parse(preview.basis)).toEqual(preview.basis);
   expect(await retainedStateRefs(f)).toEqual(before);
-}, 120_000);
+}, timeLimit("interim120s"));
 
 it.each(["default", "separate"] as const)("keeps a basis applicable across an unrelated owner's change (%s)", async layout => {
   const f = await competingReviewRoots(layout), now = () => "2026-11-03T10:00:00Z";
@@ -40,7 +41,7 @@ it.each(["default", "separate"] as const)("keeps a basis applicable across an un
   expect(await runReviewRootRepair({ store: f.b.store, now, request: { ...request, operation: "apply", basis: preview.basis,
     selectedRoot: f.fix.value.dispositionSet.dispositionSetId, decidedBy: "andrew", reason: "Continue the fix." } }))
     .toMatchObject({ status: "ok", result: { state: "applied" } });
-}, 120_000);
+}, timeLimit("interim120s"));
 
 it.each(["default", "separate"] as const)("detects a new root inside atomic admission and repairs after fresh preview (%s)", async layout => {
   const f = await competingReviewRoots(layout), now = () => "2026-11-03T10:00:00Z";
@@ -66,7 +67,7 @@ it.each(["default", "separate"] as const)("detects a new root inside atomic admi
   expect(fresh.basis.roots).toHaveLength(3);
   expect(await runReviewRootRepair({ store: f.b.store, now, request: { ...apply, basis: fresh.basis } }))
     .toMatchObject({ status: "ok", result: { state: "applied" } });
-}, 120_000);
+}, timeLimit("interim120s"));
 
 async function addOfflineRoot(f: Awaited<ReturnType<typeof competingReviewRoots>>): Promise<void> {
   if (f.owner.type !== "work-item" || f.owner.uid === undefined) throw new Error("Expected an exact work-item generation");
@@ -93,7 +94,7 @@ it.each(["default", "separate"] as const)("applies only the observed selector an
   expect(await f.nativeB.evidence.readDispositionRecord(f.outcome.attemptId)).toMatchObject({ currentDispositionSetId: apply.selectedRoot });
   expect(await runReviewRootRepair({ store: f.b.store, now, request: apply })).toMatchObject({ status: "refused",
     refusal: { code: "version-conflict", remedy: { text: expect.stringContaining("repair-review-roots") } } });
-}, 120_000);
+}, timeLimit("interim120s"));
 
 async function retainedStateRefs(f: Awaited<ReturnType<typeof competingReviewRoots>>): Promise<string[]> {
   const listed = await f.b.git(["for-each-ref", "--format=%(refname) %(objectname)", "refs/arc"]);
@@ -117,4 +118,4 @@ it.each(["default", "separate"] as const)("receives a valid remote selection wit
   expect(await f.nativeA.evidence.readDispositionRecord(f.outcome.attemptId))
     .toMatchObject({ currentDispositionSetId: f.fix.value.dispositionSet.dispositionSetId });
   expect(await f.nativeA.evidence.list()).toEqual(await f.nativeB.evidence.list());
-}, 120_000);
+}, timeLimit("interim120s"));

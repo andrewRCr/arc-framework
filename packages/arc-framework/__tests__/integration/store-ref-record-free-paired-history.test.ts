@@ -12,6 +12,7 @@ import { capturedEntries } from "../helpers/store/ref-fixture-plant.js";
 import { plantRef, type PlantTreeEntry } from "../helpers/store/ref-plant.js";
 import { transientContent } from "../helpers/store/in-repo-substrates.js";
 import { success } from "../helpers/store/suite-tools.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 const quarter = ArchiveQuarterSchema.parse("2026-q4"), provenance = { verb: "archive", lifecycleAction: "archive" };
 const roles = ["work-item/meta", "work-item/record", "cohort/document"] as const;
@@ -106,7 +107,7 @@ describe.each(["default", "separate"] as const)("record-free paired history in %
     else expect(listed.status).toBe("absent");
     expect(success(await h.a.store.pull({ history: [h.history] })).pulls.flatMap(outcome => outcome.notices).map(notice => notice.kind))
       .toEqual(eligible ? ["ended-twice"] : []);
-  }, 90_000);
+  }, timeLimit("interim90s"));
 
   describe.each(roles)("%s", role => {
     it.each(["fast-forward-minimal", "divergent-empty", "divergent-manifest", "divergent-minimal"] as const)(
@@ -155,7 +156,7 @@ describe.each(["default", "separate"] as const)("record-free paired history in %
         success(await h.a.store.push());
         expect(success(await h.b.store.pull({ history: [history] })).pulls.flatMap(outcome => outcome.notices)).toEqual([]);
         expect(success(await h.b.store.read({ reference: restored.reference }))).toMatchObject({ content, placement: record.placement });
-      }, 90_000);
+      }, timeLimit("interim90s"));
 
     it.each(shapes)("refreshes a %s source into a metadata-only folder with genuine paired provenance", async shape => {
       const h = await fixture(layout, role), { home, archived, history, record } = h;
@@ -197,7 +198,7 @@ describe.each(["default", "separate"] as const)("record-free paired history in %
         expect(parseStoreCommitProvenance(message, record.reference)).toMatchObject({ verb: "sync", lifecycleAction: "merge", batchId: saved.batch,
           reference: record.reference });
       }
-    }, 90_000);
+    }, timeLimit("interim90s"));
   });
 
   it("preserves valid empty-source metadata before accepting a later malformed auxiliary source", async () => {
@@ -212,7 +213,7 @@ describe.each(["default", "separate"] as const)("record-free paired history in %
     await publishHistory(h, h.history, [{ path: h.home.metadataPath, content: "Malformed metadata\n" }]);
     expect(success(await h.a.store.pull({ history: [h.history] })).pulls.flatMap(outcome => outcome.notices)).toEqual([]);
     expect(await h.a.store.read({ reference: h.record.reference })).toMatchObject({ status: "refused", refusal: { code: "not-found" } });
-  }, 90_000);
+  }, timeLimit("interim90s"));
 
   it.each(["record-without-metadata", "record-with-malformed-metadata", "foreign-metadata", "foreign-manifest"] as const)(
     "holds %s without publishing and retries a forward record-free repair", async shape => {
@@ -228,7 +229,7 @@ describe.each(["default", "separate"] as const)("record-free paired history in %
       await publishHistory(h, h.history, []);
       expect(success(await h.a.store.pull({ history: [h.history] })).pulls.flatMap(outcome => outcome.notices)).toEqual([]);
       expect(await h.a.store.read({ reference: h.record.reference })).toMatchObject({ status: "refused", refusal: { code: "not-found" } });
-    }, 90_000);
+    }, timeLimit("interim90s"));
 
   it("keeps an unseen folder batch until history includes it and does not attribute an unclaimed owner", async () => {
     const h = await fixture(layout, "work-item/meta"), oldHistory = (await h.a.git(["rev-parse", h.history])).stdout.trim();
@@ -264,6 +265,6 @@ describe.each(["default", "separate"] as const)("record-free paired history in %
     expect((await capturedEntries(h.a, h.archived.ref)).filter(entry => entry.path.startsWith(h.archived.root)).map(entry => entry.path))
       .toEqual([h.archived.metadataPath]);
     expect(await h.a.store.read({ reference: h.record.reference })).toMatchObject({ status: "refused", refusal: { code: "not-found" } });
-  }, 90_000);
+  }, timeLimit("interim90s"));
 
 });

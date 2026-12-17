@@ -7,6 +7,7 @@ import { oppositeMoveFixture, oppositeMoveIntoCodeFixture, personal, provenance 
 import { invokeStoreMigrate } from "../helpers/store/migrate-command.js";
 import { invokeStoreRemote } from "../helpers/store/remote-command.js";
 import { success } from "../helpers/store/suite-tools.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 const written = "Written while the move was paused.\n";
 
@@ -41,14 +42,14 @@ async function expectUndone({ h, during }: Awaited<ReturnType<typeof overtakenIn
 it.each(["layout.rename", "layout.designation", "layout.deleted"])("undoes a switch a move back overtook at %s", async boundary => {
   const overtaken = await overtakenInsideSwitch(boundary);
   await expectUndone(overtaken, await invokeStoreMigrate([], overtaken.h.ports));
-}, 60_000);
+}, timeLimit("interim60s"));
 
 it.each(["layout.rename", "layout.delete"])("finishes an undo interrupted at its own %s", async boundary => {
   const overtaken = await overtakenInsideSwitch("layout.designation"), { h } = overtaken;
   await expect(invokeStoreMigrate([], { ...h.ports, migrateStep: pauseAt(boundary) })).rejects.toThrow(`Paused at ${boundary}`);
   expect((await h.a.exec("git", ["for-each-ref", "--format=%(refname)", "refs/arc/tmp/migrate/move"])).stdout.trim()).toBe("refs/arc/tmp/migrate/move");
   await expectUndone(overtaken, await invokeStoreMigrate([], h.ports));
-}, 60_000);
+}, timeLimit("interim60s"));
 
 /** Refs other owners keep under `refs/arc/` in the code repository, which no move or undo of the store carries. */
 const FOREIGN_REFS = ["refs/arc/user/andrew/errands", "refs/arc/bootstrap/seed"];
@@ -81,4 +82,4 @@ it.each(["remote.switch", "layout.designation", "layout.delete"])("undoes a move
   expect(success(await h.store.read({ reference: during })).content).toBe(written);
   expect(success(await h.store.push()).states).toEqual([]);
   expect((await h.remote("git", ["grep", "-F", written.trim(), "refs/arc/user/andrew/personal"])).stdout).toContain(written.trim());
-}, 60_000);
+}, timeLimit("interim60s"));

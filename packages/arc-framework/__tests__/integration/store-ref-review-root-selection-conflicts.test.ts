@@ -11,6 +11,7 @@ import { canonicalDigest } from "../../src/lib/kernel/index.js";
 import { expandStoredPath } from "../../src/lib/store/stored-path.js";
 import { capturedEntries } from "../helpers/store/ref-fixture-plant.js";
 import { plantRef } from "../helpers/store/ref-plant.js";
+import { timeLimit } from "../helpers/time-limit.js";
 import type { Store } from "../../src/lib/store/contract.js";
 import type { BatchInput } from "../../src/lib/store/write.js";
 
@@ -77,7 +78,7 @@ it.each((["default", "separate"] as const).flatMap(layout =>
   expect(await f.nativeB.evidence.list()).toEqual(before);
   expect(await f.nativeB.evidence.readDispositionRecord(f.outcome.attemptId)).toMatchObject({ currentDispositionSetId: apply.selectedRoot });
   expect((await f.nativeB.responses.list()).evidence.map(record => record.value)).toEqual([f.fix.value]);
-}, 180_000);
+}, timeLimit("interim180s"));
 
 async function conflictingSelections(layout: "default" | "separate") {
   const f = await competingReviewRoots(layout), now = () => "2026-11-03T10:00:00Z";
@@ -143,4 +144,4 @@ it.each(["default", "separate"] as const)("refuses a conflict added after inspec
   expect(success(await f.b.store.read({ reference: f.raw.reference })).conflicts).toEqual([]);
   expect(await f.nativeB.evidence.readDispositionRecord(f.outcome.attemptId))
     .toMatchObject({ currentDispositionSetId: f.fix.value.dispositionSet.dispositionSetId });
-}, 180_000);
+}, timeLimit("interim180s"));

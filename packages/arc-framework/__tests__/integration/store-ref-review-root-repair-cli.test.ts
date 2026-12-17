@@ -4,6 +4,7 @@ import { mkdir, writeFile, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, it } from "vitest";
 import { competingReviewRoots } from "../helpers/store/competing-review-roots.js";
+import { timeLimit } from "../helpers/time-limit.js";
 import { runArcWithStdin } from "../e2e/helpers.js";
 import { canonicalDigest } from "../../src/lib/kernel/index.js";
 import { FrontlineReviewWorkError } from "../../src/lib/store/kinds/review/stored-frontline.js";
@@ -54,7 +55,7 @@ it.each(["default", "separate"] as const)("discovers, previews, and applies nati
   expect(ReviewRootRepairResultSchema.parse(JSON.parse(wrongName.stdout))).toMatchObject({ status: "refused",
     refusal: { code: "identity-mismatch", class: "recoverable" } });
   expect(await readFile(legacyPath, "utf8")).toBe("unreadable legacy approval");
-}, 180_000);
+}, timeLimit("interim180s"));
 
 it("refuses to preview a frontline producer and leaves both approved roots in the store", async () => {
   const f = await competingReviewRoots("default", "frontline");
@@ -65,4 +66,4 @@ it("refuses to preview a frontline producer and leaves both approved roots in th
   expect(ReviewRootRepairResultSchema.parse(JSON.parse(result.stdout))).toMatchObject({ status: "refused",
     refusal: { code: "record-malformed", remedy: new FrontlineReviewWorkError("unit").remedy } });
   expect(result.exitCode).toBe(1);
-}, 120_000);
+}, timeLimit("interim120s"));

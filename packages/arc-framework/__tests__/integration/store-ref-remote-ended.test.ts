@@ -6,6 +6,7 @@ import { createRemoteMover, oppositeMoveFixture, switchFixture } from "../helper
 import { invokeStoreMigrate } from "../helpers/store/migrate-command.js";
 import { convergeFollowers } from "../helpers/store/follow.js";
 import { success } from "../helpers/store/suite-tools.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 it.each(["remote.copied", "remote.forwarded", "remote.switched", "remote.delete"])("ends without remote writes when a move back overtakes a move paused at %s", async boundary => {
   const h = await oppositeMoveFixture();
@@ -28,7 +29,7 @@ it.each(["remote.copied", "remote.forwarded", "remote.switched", "remote.delete"
   ]));
   const stores = await convergeFollowers(h.origin, [{ root: h.a.root, ports: h.ports }, { root: h.b.root, ports: h.peerPorts }]);
   for (const store of stores) expect(success(await store.read({ reference: h.pending })).content).toBe("Pending local state.\n");
-}, 60_000);
+}, timeLimit("interim60s"));
 
 it("moves the state again when a move back overtakes a move paused before its copy landed", async () => {
   const h = await oppositeMoveFixture();
@@ -43,7 +44,7 @@ it("moves the state again when a move back overtakes a move paused before its co
   expect((await h.a.exec("git", ["for-each-ref", "--format=%(refname)", "refs/arc/tmp/migrate/move"])).stdout).toBe("");
   const stores = await convergeFollowers(h.destinationDirectory, [{ root: h.a.root, ports: h.ports }, { root: h.b.root, ports: h.peerPorts }]);
   for (const store of stores) expect(success(await store.read({ reference: h.pending })).content).toBe("Pending local state.\n");
-}, 60_000);
+}, timeLimit("interim60s"));
 
 it.each(["remote.copy", "remote.copied", "remote.forwarded"])("finishes a move back interrupted at %s", async boundary => {
   const h = await oppositeMoveFixture();
@@ -60,7 +61,7 @@ it.each(["remote.copy", "remote.copied", "remote.forwarded"])("finishes a move b
   expect((await h.b.exec("git", ["for-each-ref", "--format=%(refname)", "refs/arc/tmp/migrate/move"])).stdout).toBe("");
   const stores = await convergeFollowers(h.origin, [{ root: h.a.root, ports: h.ports }, { root: h.b.root, ports: h.peerPorts }]);
   for (const store of stores) expect(success(await store.read({ reference: h.pending })).content).toBe("Pending local state.\n");
-}, 60_000);
+}, timeLimit("interim60s"));
 
 it("puts the winning record where an overtaken move back deleted the earlier record", async () => {
   const h = await oppositeMoveFixture();
@@ -86,7 +87,7 @@ it("puts the winning record where an overtaken move back deleted the earlier rec
   const stores = await convergeFollowers(onward, [{ root: h.a.root, ports: h.ports }, { root: h.b.root, ports: h.peerPorts },
     winner, neverFollowed, copiedHome]);
   for (const store of stores) expect(success(await store.read({ reference: h.pending })).content).toBe("Pending local state.\n");
-}, 60_000);
+}, timeLimit("interim60s"));
 
 it("preserves a later move off a move-back destination and forwards its old source without deleting", async () => {
   const h = await oppositeMoveFixture();
@@ -110,7 +111,7 @@ it("preserves a later move off a move-back destination and forwards its old sour
   expect((await h.b.exec("git", ["for-each-ref", "--format=%(refname)", "refs/arc/tmp/migrate/move"])).stdout).toBe("");
   const stores = await convergeFollowers(onward, [{ root: h.a.root, ports: h.ports }, { root: h.b.root, ports: h.peerPorts }, winner]);
   for (const store of stores) expect(success(await store.read({ reference: h.pending })).content).toBe("Pending local state.\n");
-}, 60_000);
+}, timeLimit("interim60s"));
 
 it("ends a recorded move overtaken at its source while the next first run refuses moved", async () => {
   const h = await switchFixture();
@@ -129,7 +130,7 @@ it("ends a recorded move overtaken at its source while the next first run refuse
   expect((await h.remote("git", ["for-each-ref", "--format=%(refname) %(objectname)", "refs/arc/"])).stdout).toBe(source);
   expect((await loser.exec("git", [`--git-dir=${copy}`, "for-each-ref", "--format=%(refname) %(objectname)", "refs/arc/"])).stdout).toBe(abandoned);
   expect((await loser.exec("git", ["for-each-ref", "--format=%(refname)", "refs/arc/tmp/migrate/"])).stdout).toBe("");
-}, 60_000);
+}, timeLimit("interim60s"));
 
 it("ends a re-copy that loses its lease to a later move and reports the old refs left published", async () => {
   const h = await oppositeMoveFixture();
@@ -146,4 +147,4 @@ it("ends a re-copy that loses its lease to a later move and reports the old refs
   expect((await h.b.exec("git", [`--git-dir=${onward}`, "grep", "-F", "Shared state.", "refs/arc/user/andrew/personal"])).stdout).toContain("Shared state.");
   expect((await h.a.exec("git", ["for-each-ref", "--format=%(refname)", "refs/arc/tmp/migrate/"])).stdout).toBe("");
   if (ended.status === "ok") expect(ended.result.notices).toContainEqual(expect.objectContaining({ condition: expect.stringContaining("refs/arc/user/andrew/personal") }));
-}, 60_000);
+}, timeLimit("interim60s"));
