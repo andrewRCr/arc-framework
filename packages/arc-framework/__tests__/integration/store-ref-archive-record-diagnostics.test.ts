@@ -7,6 +7,7 @@ import { createRefFixture } from "../helpers/store/ref-fixture.js";
 import { capturedEntries } from "../helpers/store/ref-fixture-plant.js";
 import { plantRef, removeLooseObject } from "../helpers/store/ref-plant.js";
 import { seed, success, update } from "../helpers/store/suite-tools.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 it.each(["malformed", "future", "unavailable"].flatMap(damage => [
   { damage, saved: false }, { damage, saved: true },
@@ -53,4 +54,4 @@ it.each(["malformed", "future", "unavailable"].flatMap(damage => [
     if (saved) expect(await read()).toEqual(refused);
     expect(success(await f.store.read({ reference: target.reference, ...(saved ? { asOf: await f.settle() } : {}) })).content).toBe(target.content);
   }
-}, 30_000);
+}, timeLimit("interim30s"));

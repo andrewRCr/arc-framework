@@ -7,6 +7,7 @@ import { switchFixture, createRemoteMover } from "../helpers/store/remote-move.j
 import { invokeStoreMigrate } from "../helpers/store/migrate-command.js";
 import { makeMetaFixture } from "../helpers/meta-fixture.js";
 import { success } from "../helpers/store/suite-tools.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 it("recovers copied cohort history at its descendant live ref after withdrawal of a batch-closed cohort", async () => {
   const h = await switchFixture(), provenance = { verb: "archive", lifecycleAction: "archive" };
@@ -77,4 +78,4 @@ it("recovers copied cohort history at its descendant live ref after withdrawal o
   success(await h.store.pull({ history: [history] }));
   const restored = success(await h.store.read({ reference: cohort.reference }));
   expect(restored.content).toBe(document.content); expect(restored.placement).toBeUndefined();
-}, 90_000);
+}, timeLimit("interim90s"));

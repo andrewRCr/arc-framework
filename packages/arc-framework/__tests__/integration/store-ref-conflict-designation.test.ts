@@ -6,6 +6,7 @@ import { handleStoreConflict } from "../../src/commands/store-conflict.js";
 import { retainedConflictFixture } from "../helpers/store/retained-conflicts.js";
 import { removeLooseObject } from "../helpers/store/ref-plant.js";
 import { success } from "../helpers/store/suite-tools.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 it.each(["default", "separate"] as const)("shows the designation question with the retained conflict refusal in %s", async layout => {
   const h = await retainedConflictFixture(layout, "abandon"), reference = h.conflicts[0]!;
@@ -40,4 +41,4 @@ it.each(["default", "separate"] as const)("shows the designation question with t
   await h.a.git(["config", `remote.${h.remoteName}.arc-state`, "push"]);
   expect(success(await runStoreConflict(h.a.ports, { uid, kind: reference.kind, id: key })))
     .toMatchObject({ status: "present", reference });
-}, 60_000);
+}, timeLimit("interim60s"));

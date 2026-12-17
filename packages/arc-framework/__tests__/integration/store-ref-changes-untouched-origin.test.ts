@@ -4,6 +4,7 @@ import { LineageRecordSchema } from "../../src/lib/store/kinds/lineage/index.js"
 import { refSyncFixture } from "../helpers/store/ref-sync.js";
 import { makeMetaFixture } from "../helpers/meta-fixture.js";
 import { success } from "../helpers/store/suite-tools.js";
+import { timeLimit } from "../helpers/time-limit.js";
 const provenance = { verb: "edit", lifecycleAction: "save" };
 type Side = Awaited<ReturnType<typeof refSyncFixture>>["a"];
 async function make(side: Side, name: string) {
@@ -35,4 +36,4 @@ it.each((["default", "separate"] as const).flatMap(layout => [false, true].map(w
   const result = await h.b.store.changes({ from, to: success(await h.b.store.version()) });
   expect(result, JSON.stringify(result)).toMatchObject({ status: "ok" });
   expect(success(result).map(entry => entry.reference.kind)).toEqual(["project-registry/counter"]);
-}, 90000);
+}, timeLimit("interim90s"));

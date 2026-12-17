@@ -9,6 +9,7 @@ import { invokeStoreRemote } from "../helpers/store/remote-command.js";
 import { RecordReferenceSchema } from "../../src/lib/store/index.js";
 import { createRefStore } from "../../src/lib/store/create.js";
 import { success } from "../helpers/store/suite-tools.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 const record = "refs/arc/tmp/migrate/move";
 const stop = async (step: string): Promise<void> => { if (step === "backing.repointed") throw new Error("Paused after repoint"); };
@@ -43,7 +44,7 @@ it.each([
   expect((await publication.remote("git", ["grep", "-F", "Preserved publication receiver.", "refs/arc/user/andrew/personal"])).stdout)
     .toContain("Preserved publication receiver.");
   expect((await h.remote("git", ["for-each-ref", "--format=%(refname) %(objectname)", "refs/arc/"])).stdout).toBe(fetchTips);
-}, 60_000);
+}, timeLimit("interim60s"));
 
 it.each(["literal", "source push URL", "rewrite carriage return"] as const)("refuses a line break in the %s transport before contact and resumes after repair", async damage => {
   const h = await switchFixture(damage === "source push URL" ? "backing" : "code", "backing");
@@ -69,7 +70,7 @@ it.each(["literal", "source push URL", "rewrite carriage return"] as const)("ref
   success(await h.store.push());
   expect((await h.a.exec("git", [`--git-dir=${h.destinationDirectory}`, "grep", "-F", "Pending local state.", "refs/arc/user/andrew/personal"])).stdout)
     .toContain("Pending local state.");
-}, 60_000);
+}, timeLimit("interim60s"));
 
 it("refuses an ambiguous source push receiver without changing its state and continues after repair", async () => {
   const h = await switchFixture("backing", "backing");
@@ -89,7 +90,7 @@ it("refuses an ambiguous source push receiver without changing its state and con
   success(await h.store.push());
   expect((await h.a.exec("git", [`--git-dir=${h.destinationDirectory}`, "grep", "-F", "Pending local state.", "refs/arc/user/andrew/personal"])).stdout)
     .toContain("Pending local state.");
-}, 60_000);
+}, timeLimit("interim60s"));
 
 it.each(["code", "backing"] as const)("copies from %s through a raw alias without rewriting its recorded endpoint twice", async source => {
   const h = await switchFixture(source, "backing"), decoy = join(h.a.root, "double-rewritten.git");
@@ -110,7 +111,7 @@ it.each(["code", "backing"] as const)("copies from %s through a raw alias withou
   expect((await h.a.exec("git", [`--git-dir=${h.destinationDirectory}`, "grep", "-F", "One rewrite to intended receiver.", "refs/arc/user/andrew/personal"])).stdout)
     .toContain("One rewrite to intended receiver.");
   expect((await h.a.exec("git", [`--git-dir=${decoy}`, "for-each-ref", "--format=%(refname)", "refs/arc/"])).stdout).toBe("");
-}, 60_000);
+}, timeLimit("interim60s"));
 
 it.each([1, 2])("clears %i inherited push URLs before a repointed move grants publication", async count => {
   const h = await switchFixture("backing", "backing");
@@ -127,7 +128,7 @@ it.each([1, 2])("clears %i inherited push URLs before a repointed move grants pu
   expect((await h.a.exec("git", [`--git-dir=${h.destinationDirectory}`, "grep", "-F", "Fresh destination publication.", "refs/arc/user/andrew/personal"])).stdout)
     .toContain("Fresh destination publication.");
   expect((await h.remote("git", ["for-each-ref", "--format=%(refname) %(objectname)", "refs/arc/"])).stdout).toBe(before);
-}, 60_000);
+}, timeLimit("interim60s"));
 
 it.each(["push", "read"] as const)("follows onto the actual destination with role %s after clearing the source push URL", async role => {
   const h = await followFixture(undefined, "backing"), side = h.follower;
@@ -145,7 +146,7 @@ it.each(["push", "read"] as const)("follows onto the actual destination with rol
   else expect((await side.exec("git", [`--git-dir=${h.destinationDirectory}`, "grep", "-F", "Unpublished follower data.", "refs/arc/user/andrew/personal"])).stdout)
     .toContain("Unpublished follower data.");
   expect(success(await side.store.read({ reference: side.unpublished })).content).toBe("Unpublished follower data.\n");
-}, 60_000);
+}, timeLimit("interim60s"));
 
 it.each(["push", "read", "off"] as const)("repoints a direct backing setting without retaining an old push URL (%s)", async role => {
   const h = await refSyncFixture("separate"), destination = await refSyncFixture();
@@ -176,7 +177,7 @@ it.each(["read", "off"] as const)("restores a recorded follow's transports at an
   expect((await side.exec("git", [`--git-dir=${h.destinationDirectory}`, "grep", "-F", "Unpublished follower data.", "refs/arc/user/andrew/personal"])).stdout)
     .toContain("Unpublished follower data.");
   expect((await h.remote("git", ["for-each-ref", "--format=%(refname) %(objectname)", "refs/arc/"])).stdout).toBe(before);
-}, 60_000);
+}, timeLimit("interim60s"));
 
 it.each([false, true])("restores distinct recorded source transports through an inverse rewrite (repair needed=%s)", async repairNeeded => {
   const h = await switchFixture("backing", "backing"), effective = `file://${h.origin}`, alias = "arc-source:";
@@ -209,4 +210,4 @@ it.each([false, true])("restores distinct recorded source transports through an 
   expect((await h.remote("git", ["grep", "-F", "Restored source publication.", "refs/arc/user/andrew/personal"])).stdout)
     .toContain("Restored source publication.");
   expect((await h.a.exec("git", [`--git-dir=${decoy}`, "for-each-ref", "--format=%(refname)", "refs/arc/"])).stdout).toBe("");
-}, 60_000);
+}, timeLimit("interim60s"));

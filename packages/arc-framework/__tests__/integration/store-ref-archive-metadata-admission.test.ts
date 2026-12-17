@@ -4,6 +4,7 @@ import { ArchiveQuarterSchema } from "../../src/lib/kernel/index.js";
 import { RecordReferenceSchema } from "../../src/lib/store/identity.js";
 import { createRefFixture } from "../helpers/store/ref-fixture.js";
 import { mutationOf, seed, success, testProvenance, update } from "../helpers/store/suite-tools.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 const quarter = ArchiveQuarterSchema.parse("2026-q4");
 const candidates = ["metadata-00000000-0000-4000-8000-000000000000.json", "metadata-ffffffff-ffff-4fff-bfff-ffffffffffff.json"];
@@ -35,7 +36,7 @@ describe.each(["default", "separate"] as const)("archive metadata name admission
       success<unknown>(await write(allowed));
       expect(success(await f.store.read({ reference: { ...reference, key: allowed } })).content).toBe(content);
       expect(success(await f.store.read({ reference: primary.reference })).placement?.kind).toBe(phase === "create" ? "active" : "completed");
-    }, 60_000);
+    }, timeLimit("interim60s"));
   }
 
   it.each([`${candidates[0]}/evidence.txt`, `metadata-${"-".repeat(36)}.json`])("reserves root storage at %s before refs change", async key => {
@@ -47,7 +48,7 @@ describe.each(["default", "separate"] as const)("archive metadata name admission
     expect(await f.store.write(companion(key))).toMatchObject({ status: "refused", refusal: { code: "unsupported",
       condition: expect.stringMatching(/reserved.*metadata|metadata.*reserved/iu) } });
     expect(success(await f.store.version())).toBe(before);
-  }, 60_000);
+  }, timeLimit("interim60s"));
 
   it.each([`nested/${candidates[0]}`, "metadata-short.json", `metadata-${"a".repeat(35)}.json`,
     `metadata-${"a".repeat(37)}.json`, `metadata-${"A".repeat(36)}.json`, `metadata-${"g".repeat(36)}.json`])("retains admission and archive readability for %s", async key => {
@@ -58,5 +59,5 @@ describe.each(["default", "separate"] as const)("archive metadata name admission
     success(await f.store.write({ ...update(f, primary), placement: { kind: "completed", quarter } }));
     expect(success(await f.store.read({ reference })).content).toBe(content);
     expect(success(await f.store.list({ family: "work-item" }))).toMatchObject({ status: "complete", missed: false, diagnostics: [] });
-  }, 60_000);
+  }, timeLimit("interim60s"));
 });

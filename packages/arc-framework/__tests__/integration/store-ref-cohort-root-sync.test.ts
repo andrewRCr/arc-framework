@@ -7,6 +7,7 @@ import { capturedEntries } from "../helpers/store/ref-fixture-plant.js";
 import { plantRef } from "../helpers/store/ref-plant.js";
 import { makeMetaFixture } from "../helpers/meta-fixture.js";
 import { success } from "../helpers/store/suite-tools.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 const quarter = ArchiveQuarterSchema.parse("2026-q4"), provenance = { verb: "archive", lifecycleAction: "archive" };
 
@@ -56,5 +57,5 @@ describe.each(["default", "separate"] as const)("cohort root ownership during sy
     expect(success(await h.a.store.read({ reference: second.reference }))).toMatchObject({ reference: { owner: { name: "repaired" } },
       placement: { kind: "completed", quarter, sequence: "01", closeout: "a" } });
     expect(success(await h.a.store.read({ reference: first.reference }))).toEqual(kept);
-  }, 90_000);
+  }, timeLimit("interim90s"));
 });

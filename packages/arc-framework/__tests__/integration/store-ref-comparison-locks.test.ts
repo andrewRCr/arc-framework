@@ -10,6 +10,7 @@ import { createRefStore, RecordReferenceSchema } from "../../src/lib/store/index
 import { refSyncFixture } from "../helpers/store/ref-sync.js";
 import { createRefClock } from "../helpers/store/ref-clock.js";
 import { success } from "../helpers/store/suite-tools.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 const personal = (key: string) => RecordReferenceSchema.parse({ kind: "personal/document", key,
   owner: { type: "person", name: "andrew" } });
@@ -80,7 +81,7 @@ it.each(["default", "separate"] as const)("yields layout during keeper contentio
     expect(success(await h.a.store.read({ reference: personal("pending.md") })).content).toBe("pending\n");
     expect(success(await h.a.store.read({ reference: personal("during-wait.md") })).content).toBe("written while waiting\n");
   } finally { await releaseBlocker?.(); releaseBlocker = undefined; resume(); await pending.catch(() => undefined); }
-}, 30_000);
+}, timeLimit("interim30s"));
 
 
 it("bounds a deadline-free follow's comparison retry and resumes after its live keeper holder releases", async () => {

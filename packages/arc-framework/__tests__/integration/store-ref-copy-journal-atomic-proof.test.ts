@@ -8,6 +8,7 @@ import { makeMetaFixture } from "../helpers/meta-fixture.js";
 import { success } from "../helpers/store/suite-tools.js";
 import { capturedEntries } from "../helpers/store/ref-fixture-plant.js";
 import { plantRef } from "../helpers/store/ref-plant.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 it.each(["unrelated live tip", "partial atomic outcome"] as const)("retains interrupted copy evidence for %s and resumes after exact repair", async damage => {
   const h = await switchFixture(), provenance = { verb: "archive", lifecycleAction: "archive" };
@@ -60,4 +61,4 @@ it.each(["unrelated live tip", "partial atomic outcome"] as const)("retains inte
   expect((await h.a.exec("git", ["for-each-ref", "--format=%(refname)", journal])).stdout).toBe("");
   success(await h.store.pull({ history: [history] }));
   expect(success(await h.store.read({ reference: made.reference })).placement?.kind).toBe("active");
-}, 90_000);
+}, timeLimit("interim90s"));

@@ -8,6 +8,7 @@ import { createRefFixture, type RefConformanceFixture } from "../helpers/store/r
 import { capturedEntries } from "../helpers/store/ref-fixture-plant.js";
 import { plantRef } from "../helpers/store/ref-plant.js";
 import { mutationOf, seed, success, testProvenance, update } from "../helpers/store/suite-tools.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 const quarter = ArchiveQuarterSchema.parse("2026-q4");
 const scope = (f: RefConformanceFixture) => f.gitDir ? [`--git-dir=${f.gitDir}`] : [];
@@ -94,5 +95,5 @@ describe.each(["default", "separate"] as const)("completed conflict path coordin
       expected: { version: evidence.version, conflicts: [conflict] } }] }));
     expect(checked).toHaveLength(2);
     for (const result of checked) expect(result).toMatchObject({ status: "ok", result: { conflicts: [conflict] } });
-  }, 90_000);
+  }, timeLimit("interim90s"));
 });

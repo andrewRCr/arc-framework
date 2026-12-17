@@ -5,6 +5,7 @@ import { expandStoredPath } from "../../src/lib/store/stored-path.js";
 import { createRefFixture } from "../helpers/store/ref-fixture.js";
 import { removeLooseObject } from "../helpers/store/ref-plant.js";
 import { seed, success, update } from "../helpers/store/suite-tools.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 it.each(["default", "separate"] as const)("returns a live conflict's Missing history unchanged without pulling in %s", async layout => {
   const f = await createRefFixture({}, layout);
@@ -35,7 +36,7 @@ it.each(["default", "separate"] as const)("returns a live conflict's Missing his
   const restored = await f.ports.rawExec([...scope, "hash-object", "-t", "blob", "-w", "--stdin"], { input: bytes });
   expect(Buffer.from(restored.stdout).toString().trim()).toBe(oid);
   expect(success(await runStoreConflict(ports, input))).toMatchObject({ status: "present", reference: conflict });
-}, 60_000);
+}, timeLimit("interim60s"));
 
 it("preserves the point-read refusal and its separate history diagnostic listing in a batch", async () => {
   const f = await createRefFixture();

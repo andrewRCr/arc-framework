@@ -8,6 +8,7 @@ import { createRefFixture, type RefConformanceFixture } from "../helpers/store/r
 import { capturedEntries } from "../helpers/store/ref-fixture-plant.js";
 import { plantRef, removeLooseObject } from "../helpers/store/ref-plant.js";
 import { mutationOf, seed, success, testProvenance, update } from "../helpers/store/suite-tools.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 const quarter = ArchiveQuarterSchema.parse("2026-q4");
 const kinds = ["personal/document", "work-item/companion", "cohort/document", "project-inbox/inbox", "review/evidence", "lineage/transition"] as const;
@@ -118,7 +119,7 @@ describe.each(["default", "separate"] as const)("complete sibling conflict evide
     expect(success(await f.store.read({ reference: evidence.reference })).conflicts).toEqual([conflict]);
     expect(success(await f.store.read({ reference: evidence.reference, asOf: ignored })).conflicts).toEqual([]);
     expect(await f.store.read({ reference: evidence.reference, asOf: refused })).toMatchObject(structurallyUnavailable(true));
-  }, 60_000);
+  }, timeLimit("interim60s"));
 
   for (const scenario of scenarios) it.each(["directory-blob", "json-tree"] as const)(
     `refuses malformed %s beside ${scenario.kind}, completed ${scenario.completed}, and follows forward repair`, async damage => {
@@ -167,7 +168,7 @@ describe.each(["default", "separate"] as const)("complete sibling conflict evide
         expected: { version: evidence.version, conflicts: [conflict] } }] }));
       expect(checked).toHaveLength(2);
       for (const result of checked) expect(result).toMatchObject({ status: "ok", result: { conflicts: [conflict] } });
-    }, 90_000);
+    }, timeLimit("interim90s"));
 
   for (const scenario of scenarios) it.each(["blob", "tree"] as const)(`refuses unavailable %s beside ${scenario.kind}, completed ${scenario.completed}, and retries after exact restoration`, async damage => {
     let armed = false;
@@ -219,7 +220,7 @@ describe.each(["default", "separate"] as const)("complete sibling conflict evide
     success(await f.store.batch(request));
     expect(checked).toHaveLength(2);
     for (const result of checked) expect(result).toMatchObject({ status: "ok", result: { conflicts: [conflict] } });
-  }, 90_000);
+  }, timeLimit("interim90s"));
 
   it.each(kinds)("keeps genuine absent conflicts empty for %s in current, saved, checks and observations", async kind => {
     let armed = false;
@@ -237,7 +238,7 @@ describe.each(["default", "separate"] as const)("complete sibling conflict evide
       observations: [{ reference: evidence.reference, expected: { version: evidence.version, conflicts: [] } }] }));
     expect(checked).toHaveLength(2);
     for (const result of checked) expect(result).toMatchObject({ status: "ok", result: { conflicts: [] } });
-  }, 60_000);
+  }, timeLimit("interim60s"));
 
   it("keeps a known work-item subject readable beside an unavailable review conflict subtree", async () => {
     const f = await createRefFixture({}, layout), healthy = await seed(f, f.reference("work-item/companion"));
@@ -254,7 +255,7 @@ describe.each(["default", "separate"] as const)("complete sibling conflict evide
       observations: [{ reference: healthy.reference, expected: { version: healthy.version, conflicts: [] } }] })).toMatchObject({ status: "ok" });
     await f.ports.rawExec([...scope(f), "hash-object", "-w", "-t", "tree", "--stdin"], { input: bytes });
     expect(success(await f.store.read({ reference: review.reference })).conflicts).toHaveLength(1);
-  }, 60_000);
+  }, timeLimit("interim60s"));
 
   it("keeps personal identity authoritative during scoped recovery beside an unavailable unrelated tree", async () => {
     const f = await createRefFixture({}, layout), evidence = await subject(f, "personal/document");
@@ -272,7 +273,7 @@ describe.each(["default", "separate"] as const)("complete sibling conflict evide
       .toMatchObject({ status: "ok", result: { reference: evidence.reference, conflicts: [] } });
     await f.ports.rawExec([...scope(f), "hash-object", "-w", "-t", "tree", "--stdin"], { input: bytes });
     expect(success(await f.store.read({ reference: evidence.reference, asOf })).conflicts).toEqual([]);
-  }, 60_000);
+  }, timeLimit("interim60s"));
 
   it.each(scenarios)("retains establishable newer-format conflicts for $kind, completed $completed, through observation and registered checks", async scenario => {
     let armed = false;
@@ -314,7 +315,7 @@ describe.each(["default", "separate"] as const)("complete sibling conflict evide
     await plantRef(f.root, home.ref, entries, { parents: [broken.tip], gitDir: f.gitDir });
     expect(success(await f.store.read({ reference: conflict })).formatVersion).toBe(1);
     expect(success(await f.store.read({ reference: evidence.reference })).conflicts).toEqual([conflict]);
-  }, 90_000);
+  }, timeLimit("interim90s"));
 
   it.each(["newer-format", "unavailable-blob"] as const)("preserves %s sibling evidence in advisory sync before/after checks", async fault => {
     let armed = false;
@@ -356,7 +357,7 @@ describe.each(["default", "separate"] as const)("complete sibling conflict evide
     expect(notices).toEqual(fault === "newer-format" ? [] : [expect.objectContaining({ rule: "test.sync-conflict-evidence" })]);
     if (fault === "unavailable-blob") await f.ports.rawExec([...scope(f), "hash-object", "-w", "--stdin"], { input: bytes });
     expect(success(await f.store.read({ reference: evidence.reference })).conflicts).toEqual([conflict]);
-  }, 90_000);
+  }, timeLimit("interim90s"));
 
   it.each(["personal/document", "review/evidence"] as const)("refuses a newer-format sibling whose target cannot be established beside %s, then admits forward repair", async kind => {
     const f = await createRefFixture({}, layout), created = await subject(f, kind), conflict = await addConflict(f, created);
@@ -382,5 +383,5 @@ describe.each(["default", "separate"] as const)("complete sibling conflict evide
     success(await f.store.batch({ ...request, writes: [mutationOf(update(f, fresh))], observations: [{ reference: evidence.reference,
       expected: { version: evidence.version, conflicts: [conflict] } }] }));
     expect(success(await f.store.read({ reference: evidence.reference })).conflicts).toEqual([conflict]);
-  }, 60_000);
+  }, timeLimit("interim60s"));
 });

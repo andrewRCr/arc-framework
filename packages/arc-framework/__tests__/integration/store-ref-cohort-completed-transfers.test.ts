@@ -7,6 +7,7 @@ import { parseCohortDocument } from "../../src/lib/store/kinds/cohort/parser.js"
 import { createRefFixture } from "../helpers/store/ref-fixture.js";
 import { seed, success, update, mutationOf, testProvenance } from "../helpers/store/suite-tools.js";
 import type { WriteCheck } from "../../src/lib/store/write-check.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 const target = ArchiveQuarterSchema.parse("2026-q4"), prior = ArchiveQuarterSchema.parse("2026-q3");
 
@@ -61,7 +62,7 @@ describe.each(["default", "separate"] as const)("completed member closeouts in %
     if (transferred) expect((await f.ports.exec("git", [...scope, "ls-tree", "-r", "--name-only", `refs/arc/archive/${prior}`], { cwd: f.root })).stdout)
       .not.toContain(priorCohort.metadataPath);
     expect(success(await f.store.read({ reference: baseline.reference })).placement).toEqual({ kind: "completed", quarter: target, sequence: "01" });
-  }, 60_000);
+  }, timeLimit("interim60s"));
 
   it.each((["transferred member", "both transferred", "mixed members"] as const).flatMap(scenario =>
     [false, true].map(cohortFirst => ({ scenario, cohortFirst }))))(
@@ -125,5 +126,5 @@ describe.each(["default", "separate"] as const)("completed member closeouts in %
     for (const root of sourceRoots) expect(oldPaths).not.toContain(root);
     for (const record of moved) expect((await metadata(record)).endBatch).toBe(endBatches.get(record.reference.owner.name));
     expect(success(await f.store.read({ reference: baseline.reference })).placement).toEqual({ kind: "completed", quarter: target, sequence: "01" });
-  }, 60_000);
+  }, timeLimit("interim60s"));
 });

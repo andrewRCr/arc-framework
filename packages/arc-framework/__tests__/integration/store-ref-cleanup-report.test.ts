@@ -12,6 +12,7 @@ import { missingSourceFixture } from "../helpers/store/leave-source.js";
 import { makeGitProcessError } from "../helpers/git-exec-fake.js";
 import { chmod, mkdir, unlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import { timeLimit } from "../helpers/time-limit.js";
 
 it.each([false, true])("matches a completed move's registry actions in trial with existing destination %s", async existing => {
   const h = await switchFixture(), ref = "refs/arc/project/registry";
@@ -24,7 +25,7 @@ it.each([false, true])("matches a completed move's registry actions in trial wit
   const actions = (report: MigrateReport) => report.refs.filter(row => row.ref === ref).map(row => row.action).sort();
   expect(actions(moved.result)).toEqual(existing ? ["delete", "merge"] : ["copy", "delete", "merge"]);
   expect(actions(trial.result)).toEqual(actions(moved.result));
-}, 30_000);
+}, timeLimit("interim30s"));
 
 it.each(["remote", "follow"] as const)("retains the %s cleanup's landed deletions after an interruption", async kind => {
   const followed = kind === "follow" ? await lateFollowFixture() : null;
@@ -45,7 +46,7 @@ it.each(["remote", "follow"] as const)("retains the %s cleanup's landed deletion
   expect(resumed.status, JSON.stringify(resumed)).toBe("ok");
   if (resumed.status !== "ok") throw new Error("Cleanup did not resume");
   for (const ref of removed) expect(resumed.result.refs.filter(row => row.ref === ref && row.action === "delete")).toHaveLength(1);
-}, 30_000);
+}, timeLimit("interim30s"));
 
 it.each((["remote", "follow"] as const).flatMap(kind => (["after-report", "before-report", "before-journal"] as const).map(boundary => ({ kind, boundary }))))(
   "retains a late $kind re-copy advisory and remedy after $boundary interruption", async ({ kind, boundary }) => {
@@ -94,7 +95,7 @@ it.each((["remote", "follow"] as const).flatMap(kind => (["after-report", "befor
   if (resumed.status !== "ok") throw new Error("Cleanup did not resume");
   const report: MigrateReport = resumed.result;
   expect(report.notices).toContainEqual(expect.objectContaining({ condition: expect.stringContaining(advisory.condition), remedy: advisory.remedy }));
-}, 30_000);
+}, timeLimit("interim30s"));
 
 it.each((["remote", "follow", "leave-source"] as const).flatMap(kind =>
   (["report-storage", "after-report", "journal-storage", "transport-before", "transport-after", "receiver-refusal"] as const).map(failure => ({ kind, failure }))))(
@@ -168,7 +169,7 @@ it.each((["remote", "follow", "leave-source"] as const).flatMap(kind =>
   expect(report.notices.filter(notice => notice.condition.includes(advisory.condition)))
     .toEqual(failure === "report-storage" || failure === "after-report" || failure === "transport-after" ? [expect.objectContaining({ remedy: advisory.remedy })] : []);
   expect((await original.exec("git", ["for-each-ref", "--format=%(refname)", "refs/arc/tmp/migrate/pending-copy/"], { cwd: root })).stdout).toBe("");
-}, 30_000);
+}, timeLimit("interim30s"));
 
 it.each(["remote", "follow"] as const)("reconstructs %s deletions when reporting is interrupted after the receiver accepted them", async kind => {
   const followed = kind === "follow" ? await lateFollowFixture() : null;
@@ -195,4 +196,4 @@ it.each(["remote", "follow"] as const)("reconstructs %s deletions when reporting
   expect(resumed.status, JSON.stringify(resumed)).toBe("ok");
   if (resumed.status !== "ok") throw new Error("Cleanup did not resume");
   for (const ref of removed) expect(resumed.result.refs.filter(row => row.ref === ref && row.action === "delete")).toHaveLength(1);
-}, 30_000);
+}, timeLimit("interim30s"));

@@ -5,6 +5,7 @@ import { switchFixture, createRemoteMover } from "../helpers/store/remote-move.j
 import { invokeStoreMigrate } from "../helpers/store/migrate-command.js";
 import { makeMetaFixture } from "../helpers/meta-fixture.js";
 import { success } from "../helpers/store/suite-tools.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 it.each([false, true].flatMap(reopen => [false, true].map(withPredecessor => ({ reopen, withPredecessor }))))(
   "recovers an accepted archived copy (reopen=$reopen, predecessor=$withPredecessor)", async ({ reopen, withPredecessor }) => {
@@ -56,4 +57,4 @@ it.each([false, true].flatMap(reopen => [false, true].map(withPredecessor => ({ 
   expect((await h.a.git(["for-each-ref", "--format=%(refname)", "refs/arc/tmp/migrate/pending-copy/"])).stdout).toBe("");
   success(await h.store.pull({ history: [history] }));
   expect(success(await h.store.read({ reference: made.reference })).placement?.kind).toBe(reopen ? "active" : "completed");
-}, 90_000);
+}, timeLimit("interim90s"));

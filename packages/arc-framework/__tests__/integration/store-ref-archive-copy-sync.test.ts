@@ -7,6 +7,7 @@ import { refSyncFixture } from "../helpers/store/ref-sync.js";
 import { capturedEntries } from "../helpers/store/ref-fixture-plant.js";
 import { plantRef } from "../helpers/store/ref-plant.js";
 import { success } from "../helpers/store/suite-tools.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 const quarter = ArchiveQuarterSchema.parse("2026-q4"), provenance = { verb: "save", lifecycleAction: "save" };
 const reserved = "metadata-ffffffff-ffff-4fff-bfff-ffffffffffff.json";
@@ -47,5 +48,5 @@ describe.each(["default", "separate"] as const)("archive copy admission during s
     expect(success(await h.a.store.read({ reference: RecordReferenceSchema.parse({ owner: primary.reference.owner,
       kind: "work-item/companion", key: `evidence/${reserved}` }) })).content).toBe("retained evidence\n");
     expect(success(await h.a.store.list({ family: "work-item" }))).toMatchObject({ status: "complete", diagnostics: [] });
-  }, 90_000);
+  }, timeLimit("interim90s"));
 });

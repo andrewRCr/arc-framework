@@ -8,6 +8,7 @@ import { missingSourceFixture } from "../helpers/store/leave-source.js";
 import { invokeStoreMigrate } from "../helpers/store/migrate-command.js";
 import { invokeStoreRemote } from "../helpers/store/remote-command.js";
 import { success } from "../helpers/store/suite-tools.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 it("restarts a first remote copy with its target after a definitive refusal removed the record", async () => {
   const h = await switchFixture(), hook = join(h.destinationDirectory, "hooks", "pre-receive");
@@ -19,7 +20,7 @@ it("restarts a first remote copy with its target after a definitive refusal remo
   await rm(hook);
   expect((await invokeStoreMigrate(["--to", h.to], h.ports)).status).toBe("ok");
   expect((await h.a.exec("git", [`--git-dir=${h.destinationDirectory}`, "for-each-ref", "--format=%(refname)", "refs/arc/project/registry"])).stdout.trim()).toBe("refs/arc/project/registry");
-}, 60_000);
+}, timeLimit("interim60s"));
 
 it.each(["push", "lease-read"] as const)("retries the source departure after a failed %s while its fetch URL remains healthy", async failed => {
   const h = await missingSourceFixture("backing-to-code"), follower = h.follower;
@@ -47,7 +48,7 @@ it.each(["push", "lease-read"] as const)("retries the source departure after a f
   expect((await follower.exec("git", ["for-each-ref", "--format=%(refname)", "refs/arc/tmp/migrate/"])).stdout).toBe("");
   expect(success(await follower.store.push()).states).toEqual([]);
   expect((await h.a.exec("git", [`--git-dir=${h.destinationDirectory}`, "grep", "-F", "Local departure data.", "refs/arc/user/andrew/personal"])).stdout).toContain("Local departure data.");
-}, 60_000);
+}, timeLimit("interim60s"));
 
 it("retries a backing repoint through its setting after the receiver refuses its unrecorded copy", async () => {
   const h = await missingSourceFixture("backing-to-backing"), follower = h.follower;
@@ -66,7 +67,7 @@ it("retries a backing repoint through its setting after the receiver refuses its
   expect((await follower.git(["remote", "get-url", "backing"])).stdout.trim()).toBe(h.destinationDirectory);
   expect(success(await follower.store.push()).states).toEqual([]);
   expect((await h.a.exec("git", [`--git-dir=${h.destinationDirectory}`, "grep", "-F", "Local departure data.", "refs/arc/user/andrew/personal"])).stdout).toContain("Local departure data.");
-}, 60_000);
+}, timeLimit("interim60s"));
 
 
 it("retries an unrecorded follow answer after its copy push loses access without claiming a record exists", async () => {
@@ -86,7 +87,7 @@ it("retries an unrecorded follow answer after its copy push loses access without
   expect((await invokeStoreRemote(["backing", "push", "--json"], { cwd: follower.root, ports: follower.ports })).result.status).toBe("ok");
   expect((await h.a.exec("git", [`--git-dir=${h.destinationDirectory}`, "grep", "-F", "Prepared late publication.", "refs/arc/user/beth/personal"])).stdout).toContain("Prepared late publication.");
   expect((await follower.exec("git", ["for-each-ref", "--format=%(refname)", "refs/arc/tmp/migrate/"])).stdout).toBe("");
-}, 60_000);
+}, timeLimit("interim60s"));
 
 
 it("retries an unrecorded follow after repairing only its named destination push URL", async () => {
@@ -103,7 +104,7 @@ it("retries an unrecorded follow after repairing only its named destination push
   expect(retried.status, JSON.stringify(retried)).toBe("ok");
   expect((await h.a.exec("git", [`--git-dir=${h.destinationDirectory}`, "grep", "-F", "Prepared late publication.", "refs/arc/user/beth/personal"])).stdout).toContain("Prepared late publication.");
   expect((await follower.exec("git", ["for-each-ref", "--format=%(refname)", "refs/arc/tmp/migrate/pending-copy/"])).stdout).toBe("");
-}, 60_000);
+}, timeLimit("interim60s"));
 
 it("refuses a changed departure destination while retaining the original interrupted copy", async () => {
   const h = await missingSourceFixture("backing-to-code"), follower = h.follower;
@@ -126,4 +127,4 @@ it("refuses a changed departure destination while retaining the original interru
   expect((await follower.exec("git", ["for-each-ref", "--format=%(refname) %(objectname)", "refs/arc/tmp/migrate/pending-copy/"])).stdout).toBe(retained);
   await follower.exec("git", ["remote", "set-url", "origin", h.destinationDirectory]);
   expect((await invokeStoreMigrate(["--leave-source", "--to", "origin"], follower.ports)).status).toBe("ok");
-}, 60_000);
+}, timeLimit("interim60s"));

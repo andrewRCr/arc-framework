@@ -4,6 +4,7 @@ import { ArchiveQuarterSchema } from "../../src/lib/kernel/index.js";
 import { RecordReferenceSchema } from "../../src/lib/store/identity.js";
 import { createRefFixture } from "../helpers/store/ref-fixture.js";
 import { seed, success, update, mutationOf, testProvenance } from "../helpers/store/suite-tools.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 const quarter = ArchiveQuarterSchema.parse("2026-q4"), prior = ArchiveQuarterSchema.parse("2026-q3");
 
@@ -43,5 +44,5 @@ describe.each(["default", "separate"] as const)("cohort destination ownership in
     success(await attempt("cohort-repaired"));
     expect(success(await f.store.read({ reference: other.reference }))).toMatchObject({ reference: { owner: { name: "cohort-repaired" } }, placement: { kind: "completed", quarter } });
     expect(success(await f.store.read({ reference: kept.reference }))).toMatchObject({ content: kept.content, placement: kept.placement });
-  }, 90_000);
+  }, timeLimit("interim90s"));
 });

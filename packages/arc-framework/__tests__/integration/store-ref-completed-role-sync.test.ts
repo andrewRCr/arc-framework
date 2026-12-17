@@ -9,6 +9,7 @@ import { ArchiveQuarterSchema } from "../../src/lib/kernel/index.js";
 import { HistoryRefSchema, RecordReferenceSchema } from "../../src/lib/store/index.js";
 import { renderStoreCommitMessage } from "../../src/lib/store/commit-provenance.js";
 import { canonicalize } from "../../src/lib/kernel/canonical/canonical-json.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 const quarter = ArchiveQuarterSchema.parse("2026-q4"), provenance = { verb: "save", lifecycleAction: "save" };
 type Role = "work-item/meta" | "work-item/record";
@@ -91,7 +92,7 @@ it.each((["default", "separate"] as const).flatMap(layout => (["work-item/record
   expect(settled).toMatchObject({ content: update, placement: published.placement });
   expect(await root(h.b.git)).toEqual(publishedRoots);
   expect(await retainedEnds(h.b.git)).toEqual(publishedEnds);
-}, 30_000);
+}, timeLimit("interim30s"));
 
 async function retainAnotherEnd(h: RefSyncFixture, reference: ReturnType<typeof RecordReferenceSchema.parse>, history: string,
   later: ReturnType<typeof ArchiveQuarterSchema.parse>): Promise<void> {

@@ -159,6 +159,7 @@ it.each([
   "__tests__/benchmarks/ref-host-transport.ts",
   "__tests__/unit/version.test.ts",
   "__tests__/e2e/anchored-sequence.e2e.test.ts",
+  "__tests__/integration/store-ref-bursts.test.ts",
 ])(
   "holds %s to both rules in the package's lint configuration", async (file) => {
     const config = await new ESLint({ cwd: packageRoot }).calculateConfigForFile(resolve(packageRoot, file)) as

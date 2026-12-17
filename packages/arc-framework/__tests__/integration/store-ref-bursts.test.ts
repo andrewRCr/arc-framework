@@ -11,9 +11,11 @@ import { refSyncFixture, createRefSyncCheckout } from "../helpers/store/ref-sync
 import { removeGitBackedDir } from "../helpers/temp-repo.js";
 import { recoverStrandedBurstPublication } from "../helpers/store/burst-recovery.js";
 import { success } from "../helpers/store/suite-tools.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 const WRITERS = 20;
-const BURST_TIMEOUT_MS = 900_000;
+const BURST_CASE_TIMEOUT_MS = timeLimit("interim900s");
+const BURST_WRITER_TIMEOUT_MS = timeLimit("interim900s");
 const inbox = RecordReferenceSchema.parse({ kind: "personal/inbox", owner: { type: "person", name: "andrew" } });
 const provenance = { verb: "user", lifecycleAction: "save" };
 const personalRef = "refs/arc/user/andrew/personal";
@@ -70,13 +72,13 @@ describe.skipIf(process.env.ARC_STORE_BURSTS !== "1").each(["default", "separate
     success(await store.write({ action: "put", reference: inbox, expected: null, content: original, provenance }));
     const base = success(await store.read({ reference: inbox }));
     const writers = roots.map((root, writer) => startRefWriter(root, { mode: "inbox", identity: "andrew", publish: false,
-      input: { action: "put", reference: inbox, expected: base.version, content: incoming(base.content, writer), provenance } }, BURST_TIMEOUT_MS));
+      input: { action: "put", reference: inbox, expected: base.version, content: incoming(base.content, writer), provenance } }, BURST_WRITER_TIMEOUT_MS));
     await Promise.all(writers.map(({ ready }) => ready));
     writers.forEach(({ resume }) => resume());
     const reports = await Promise.all(writers.map(({ result }) => result));
     reports.forEach(assertWritten);
     assertInbox(success(await store.read({ reference: inbox })));
-  }, BURST_TIMEOUT_MS);
+  }, BURST_CASE_TIMEOUT_MS);
 
   it("converges twenty simultaneously publishing clones on every accepted inbox write", async () => {
     const f = await refSyncFixture(layout), store = nativeStore(f.cloneA);
@@ -102,7 +104,7 @@ describe.skipIf(process.env.ARC_STORE_BURSTS !== "1").each(["default", "separate
     const writers = clients.map(({ root }, writer) => {
       const base = bases[writer]!;
       return startRefWriter(root, { mode: "inbox", identity: "andrew", publish: true,
-        input: { action: "put", reference: inbox, expected: base.version, content: incoming(base.content, writer), provenance } }, BURST_TIMEOUT_MS);
+        input: { action: "put", reference: inbox, expected: base.version, content: incoming(base.content, writer), provenance } }, BURST_WRITER_TIMEOUT_MS);
     });
     await Promise.all(writers.map(({ ready }) => ready));
     writers.forEach(({ resume }) => resume());
@@ -130,5 +132,5 @@ describe.skipIf(process.env.ARC_STORE_BURSTS !== "1").each(["default", "separate
       assertInbox(success(snapshot.record));
       expect(snapshot.tip).toBe(remoteTip);
     }
-  }, BURST_TIMEOUT_MS);
+  }, BURST_CASE_TIMEOUT_MS);
 });

@@ -16,6 +16,7 @@ import { collectGitCandidateSubject } from "../../src/lib/work-unit/git-candidat
 import { handleCandidateApplicabilityResolve } from "../../src/handlers/candidate.js";
 import { resolveCandidateMutationGeneration } from "../../src/handlers/candidate-mutation-owner.js";
 import { readRespondCandidate } from "../../src/scripts/review-gate/runtime/respond-candidate-selection.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 const projectId = "45678901-2345-4345-8345-23456789abcd";
 const completed: WritePlacement = { kind: "completed", quarter: ArchiveQuarterSchema.parse("2026-q4") };
@@ -82,7 +83,7 @@ it("refuses from a free primary a Candidate no completed generation of its slug 
 
   expect(await resolveCandidateMutationGeneration(store, "example", "unowned", held[0]!)).toEqual(first);
   expect(await resolveCandidateMutationGeneration(store, "example", "unowned", held[1]!)).toEqual(second);
-}, 60_000);
+}, timeLimit("interim60s"));
 
 it("reads from a free primary the bound completed generation's Candidate beside another completed work unit's, and "
   + "never a live namesake's", async () => {
@@ -109,4 +110,4 @@ it("reads from a free primary the bound completed generation's Candidate beside 
 
   expect(await read(ended, endedRecord)).toEqual({ workUnit: "example", record: endedRecord });
   expect(await read(live, liveRecord)).toBeNull();
-}, 60_000);
+}, timeLimit("interim60s"));

@@ -8,6 +8,7 @@ import { makeMetaFixture } from "../helpers/meta-fixture.js";
 import { plantRef, removeLooseObject } from "../helpers/store/ref-plant.js";
 import { refSyncFixture } from "../helpers/store/ref-sync.js";
 import { success } from "../helpers/store/suite-tools.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 const quarter = ArchiveQuarterSchema.parse("2026-q4"), archive = `refs/arc/archive/${quarter}`;
 const cases = (["default", "separate"] as const).flatMap(layout =>
@@ -77,7 +78,7 @@ it.each(cases)("holds a missing historical $damage tree and retries exact restor
     .filter(notice => notice.kind === "namespace-corrupt")).toEqual([]);
   expect((await h.a.git(["rev-parse", h.history])).stdout.trim()).not.toBe(h.local.tip);
   expect((await h.a.git(["show", `${h.history}:extra-alpha.md`])).stdout).toBe("Original companion");
-}, 60_000);
+}, timeLimit("interim60s"));
 
 it.each(["default", "separate"] as const)("uses a readable alternate placement despite another missing historical tree (%s)", async layout => {
   const h = await retainedPlacement(layout, true), oid = h.witness.tree;
@@ -96,4 +97,4 @@ it.each(["default", "separate"] as const)("uses a readable alternate placement d
   expect(pulled.pulls.flatMap(pull => pull.notices).filter(notice => notice.kind === "namespace-corrupt")).toEqual([]);
   expect((await h.a.git(["rev-parse", h.history])).stdout.trim()).not.toBe(h.local.tip);
   expect((await h.a.git(["show", `${h.history}:extra-alpha.md`])).stdout).toBe("Original companion");
-}, 60_000);
+}, timeLimit("interim60s"));

@@ -6,6 +6,7 @@ import { createRefFixture } from "../helpers/store/ref-fixture.js";
 import { capturedEntries } from "../helpers/store/ref-fixture-plant.js";
 import { plantRef } from "../helpers/store/ref-plant.js";
 import { seed, success, update } from "../helpers/store/suite-tools.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 const quarter = ArchiveQuarterSchema.parse("2026-q4");
 const cases = [
@@ -61,7 +62,7 @@ describe.each(["default", "separate"] as const)("archive owner coordinates in %s
     await f.ports.exec("git", [...scope, "push", remote, `${repaired.tip}:${home.ref}`], { cwd: f.root });
     expect(success(await peer.pull()).pulls.flatMap(outcome => outcome.notices)).toEqual([]);
     expect(success(await peer.read({ reference: record.reference })).content).toBe(record.content);
-  }, 60_000);
+  }, timeLimit("interim60s"));
 
   it.each(["work-item/meta", "cohort/document"] as const)("keeps a valid outer sequence authoritative for %s", async kind => {
     const f = await createRefFixture({}, layout), created = await seed(f, f.reference(kind));
@@ -80,5 +81,5 @@ describe.each(["default", "separate"] as const)("archive owner coordinates in %s
       expect(success(await f.store.list({ family: kind === "cohort/document" ? "cohort" : "work-item", ...saved ? { asOf } : {} })))
         .toMatchObject({ status: "complete", missed: false, diagnostics: [] });
     }
-  }, 60_000);
+  }, timeLimit("interim60s"));
 });

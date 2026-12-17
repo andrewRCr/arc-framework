@@ -23,6 +23,7 @@ import { plantRefPrimary } from "../helpers/store/ref-primary-plant.js";
 import { z } from "zod";
 import { writeMetaCohort, writeMetaNextAction } from "../../src/lib/store/kinds/meta/writers.js";
 import { writeCohortParent } from "../../src/lib/store/kinds/cohort/index.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 const production = createKindRegistry(PRODUCTION_REGISTRATIONS);
 const arrivalCompleted = { kind: "completed" as const, quarter: ArchiveQuarterSchema.parse("2026-q4") };
@@ -127,7 +128,7 @@ describe.each(["reference", "ref"] as const)("cohort rename over %s", backend =>
       provenance: { verb: "write-back", lifecycleAction: "edit" } });
     expect(refused).toMatchObject({ status: "refused", refusal: { rule: "meta.cohort", condition: expect.stringContaining("after") } });
     expect(success(await f.store.read({ reference: current.reference }))).toEqual(current);
-  }, 60_000);
+  }, timeLimit("interim60s"));
 
   it("refuses to rename a closed cohort without changing its identity or history", async () => {
     const f = await fixture(backend), reference = f.reference("cohort/document", "closed");
@@ -143,7 +144,7 @@ describe.each(["reference", "ref"] as const)("cohort rename over %s", backend =>
     expect(success(await f.store.read({ reference: primary.reference }))).toEqual(closed);
     expect(success(await f.store.history({ reference: primary.reference }))).toEqual(history);
     expect(await f.store.lookup({ kind: "slug", slug: SlugSchema.parse("after") })).toMatchObject({ status: "refused", refusal: { code: "not-found" } });
-  }, 60_000);
+  }, timeLimit("interim60s"));
 
   it.each(["completed", "former"] as const)("names the exact %s target holder and admits a free retry", async state => {
     const f = await fixture(backend), cohortRef = f.reference("cohort/document", "before"), targetRef = f.reference("work-item/meta", "taken");
@@ -166,7 +167,7 @@ describe.each(["reference", "ref"] as const)("cohort rename over %s", backend =>
     const retry = await f.invoke(["rename", cohortRef.owner.name, "free", "--json"]);
     expect(retry.exitCode ?? 0, retry.stdout + retry.stderr).toBe(0);
     expect(success(await f.store.read({ reference: cohort.reference })).reference.owner.name).toBe("free");
-  }, 60_000);
+  }, timeLimit("interim60s"));
 
   it("takes an abandoned work item's name after its primary is removed", async () => {
     const f = await fixture(backend), cohortRef = f.reference("cohort/document", "before"), abandonedRef = f.reference("work-item/meta", "abandoned");
@@ -180,7 +181,7 @@ describe.each(["reference", "ref"] as const)("cohort rename over %s", backend =>
     expect(result.exitCode ?? 0, result.stdout + result.stderr).toBe(0);
     expect(success(await f.store.read({ reference: primary.reference })).reference.owner)
       .toEqual({ ...primary.reference.owner, name: abandonedRef.owner.name });
-  }, 60_000);
+  }, timeLimit("interim60s"));
 
   it("keeps a stored cut map intact and finishes after its renamed cohort placement is revised", async () => {
     const f = await fixture(backend), originRef = f.reference("work-item/meta", "origin"), origin = originRef.owner.name;
@@ -234,7 +235,7 @@ describe.each(["reference", "ref"] as const)("cohort rename over %s", backend =>
     expect(replacement.reference.owner).not.toEqual(group.reference.owner);
     for (const name of ["member-a", "member-b"]) expect(success(await f.store.read({ reference: RecordReferenceSchema.parse({ kind: "work-item/meta",
       owner: { type: "work-item", name } }) })).fields).toMatchObject({ cohort: "replacement" });
-  }, 60_000);
+  }, timeLimit("interim60s"));
 
   it("rewrites filename citations in open documents and complete stub groups while retaining started and closed prose", async () => {
     const f = await fixture(backend), parentRef = f.reference("cohort/document", "parent"), childRef = f.reference("cohort/document", "before");
@@ -270,7 +271,7 @@ describe.each(["reference", "ref"] as const)("cohort rename over %s", backend =>
     const event = events[0];
     if (event === undefined || !("batchId" in event)) throw new Error("Expected composed rename batch");
     for (const other of events) expect(other).toMatchObject({ batchId: event.batchId });
-  }, 60_000);
+  }, timeLimit("interim60s"));
 
   it("rewrites a sole closed subcohort and its completed member in place", async () => {
     const f = await fixture(backend), parentRef = f.reference("cohort/document", "parent"), childRef = f.reference("cohort/document", "child");
@@ -292,7 +293,7 @@ describe.each(["reference", "ref"] as const)("cohort rename over %s", backend =>
     const event = events[0];
     if (event === undefined || !("batchId" in event)) throw new Error("Expected one rename batch");
     for (const other of events) expect(other).toMatchObject({ batchId: event.batchId });
-  }, 60_000);
+  }, timeLimit("interim60s"));
 
   it("admits a concurrent edit to a record its preparation read but does not rest on", async () => {
     const f = await fixture(backend), cohortRef = f.reference("cohort/document", "before");
@@ -317,7 +318,7 @@ describe.each(["reference", "ref"] as const)("cohort rename over %s", backend =>
     expect(result.exitCode ?? 0, result.stdout + result.stderr).toBe(0);
     expect(success(await f.store.read({ reference: member.reference })).fields).toMatchObject({ cohort: "after" });
     expect(success(await f.store.read({ reference: untouched.reference })).content).toBe(content);
-  }, 60_000);
+  }, timeLimit("interim60s"));
 
   it("uses cohort-family authority when a work item shares the cohort's slug", async () => {
     const f = await fixture(backend);
@@ -358,7 +359,7 @@ describe.each(["reference", "ref"] as const)("cohort rename over %s", backend =>
     expect(afterWaiting.fields).toMatchObject({ dependsOn: [cohortRef.owner.name] });
     expect(afterWaiting.content).toContain("See `cohort-after.md`.");
     expect(success(await store.lookup({ kind: "slug", slug: SlugSchema.parse(cohortRef.owner.name) })).reference).toEqual(retained.reference);
-  }, 60_000);
+  }, timeLimit("interim60s"));
 
   it.each([false, true])("rewrites sole parent and child holdings in every member state, former=%s", async former => {
     const f = await fixture(backend), parentRef = f.reference("cohort/document", "parent"), childRef = f.reference("cohort/document", "child");
@@ -404,7 +405,7 @@ describe.each(["reference", "ref"] as const)("cohort rename over %s", backend =>
     const event = events[0];
     if (event === undefined || !("batchId" in event)) throw new Error("Expected parent rename batch");
     for (const other of events) expect(other).toMatchObject({ batchId: event.batchId });
-  }, 60_000);
+  }, timeLimit("interim60s"));
 
   it.each([false, true])("canonicalizes its former Parent and binds that unchanged evidence, concurrent=%s", async concurrent => {
     const f = await fixture(backend), parentRef = f.reference("cohort/document", "parent"), childRef = f.reference("cohort/document", "child");
@@ -441,7 +442,7 @@ describe.each(["reference", "ref"] as const)("cohort rename over %s", backend =>
       expect(success(await f.store.history({ reference: parent.reference }))).toEqual(history);
     }
     expect(success(await f.store.read({ reference: child.reference })).content).toBe(document("after", "current-parent"));
-  }, 60_000);
+  }, timeLimit("interim60s"));
 
   it("renames the selected cohort and reports a no-write rerun through its former name", async () => {
     const f = await fixture(backend), reference = f.reference("cohort/document", "before");
@@ -465,7 +466,7 @@ describe.each(["reference", "ref"] as const)("cohort rename over %s", backend =>
     expect(success(await f.store.version())).toBe(version);
     expect(success(await f.store.read({ reference: primary.reference }))).toEqual(renamed);
     expect(success(await f.store.history({ reference: primary.reference }))).toEqual(history);
-  }, 60_000);
+  }, timeLimit("interim60s"));
 });
 
 it.each([false, true])("retains a sole former-path member behind an ambiguous Parent, completed=%s", async completed => {
@@ -522,7 +523,7 @@ it.each([false, true])("retains a sole former-path member behind an ambiguous Pa
   expect(repaired.fields).toMatchObject({ cohort: `after/${childRef.owner.name}` });
   expect(repaired.placement).toEqual(member.placement);
   expect(success(await f.store.read({ reference: other }))).toEqual(keptOther);
-}, 60_000);
+}, timeLimit("interim60s"));
 
 it.each(["filename", "membership"] as const)("refuses a stale cohort %s rewrite after a new holder arrives", async kind => {
   const f = await fixture("ref");
@@ -562,7 +563,7 @@ it.each(["filename", "membership"] as const)("refuses a stale cohort %s rewrite 
   expect(success(await f.store.read({ reference: parent.reference })).reference.owner.name).toBe("after");
   expect(success(await f.store.read({ reference: member.reference }))).toEqual(member);
   expect(success(await f.store.read({ reference: other }))).toEqual(keptOther);
-}, 60_000);
+}, timeLimit("interim60s"));
 
 it("retains a sole Parent with ambiguous open and completed member paths, then executes its repairs", async () => {
   const f = await fixture("ref");
@@ -621,7 +622,7 @@ it("retains a sole Parent with ambiguous open and completed member paths, then e
     expect(repaired.placement).toEqual(member.placement);
   }
   expect(success(await f.store.read({ reference: other }))).toEqual(keptOther);
-}, 60_000);
+}, timeLimit("interim60s"));
 
 it.each([{ closed: false, former: false }, { closed: true, former: false }, { closed: true, former: true }])(
   "reports safe repairs under a two-cohort clash, closed=$closed former=$former", async ({ closed, former }) => {
@@ -696,7 +697,7 @@ it.each([{ closed: false, former: false }, { closed: true, former: false }, { cl
   expect(success(await f.store.read({ reference: completed.reference })).fields).toMatchObject({ cohort: closed ? path : `after/${childRef.owner.name}` });
   expect(success(await f.store.read({ reference: direct.reference })).fields).toMatchObject({ cohort: "after" });
   expect(success(await f.store.read({ reference: other })).reference).toEqual(other);
-}, 60_000);
+}, timeLimit("interim60s"));
 
 it.each([false, true])("reports a tied leaf's edit at the renamed cohort's own path, renamed nested=%s, and every edit lands", async nested => {
   const f = await fixture("ref");
@@ -717,7 +718,7 @@ it.each([false, true])("reports a tied leaf's edit at the renamed cohort's own p
   for (const edit of edits) expect(edit).toMatchObject({ field: "cohort", to: nested ? `${outerName}/after` : "after" });
   await applyReportedEdits(f.store, report);
   expect(success(await f.store.read({ reference: other })).reference).toEqual(other);
-}, 60_000);
+}, timeLimit("interim60s"));
 
 it("leaves unreported a completed member whose tied first segment's leaf has another Parent", async () => {
   const f = await fixture("ref");
@@ -742,7 +743,7 @@ it("leaves unreported a completed member whose tied first segment's leaf has ano
   expect(report.references.filter(row => row.record.uid === memberOwner.uid).flatMap(row => row.edits)).toEqual([]);
   await applyReportedEdits(f.store, report);
   expect(success(await f.store.read({ reference: member.reference })).fields).toMatchObject({ cohort: path });
-}, 60_000);
+}, timeLimit("interim60s"));
 
 it.each([false, true])("reports every eligible ambiguous filename citation without rewriting it, json=%s", async json => {
   const f = await fixture("ref");
@@ -791,7 +792,7 @@ it.each([false, true])("reports every eligible ambiguous filename citation witho
     expect(result.stdout).toContain("See `cohort-after.md`.");
     for (const excluded of [started, closedDocument]) expect(result.stdout).not.toContain(`Reference: ${excluded.reference.kind === "cohort/document" ? "cohort" : "work-unit"} ${excluded.reference.owner.name}`);
   }
-}, 60_000);
+}, timeLimit("interim60s"));
 
 it("names every tied target holder and retains the lookup's identity evidence", async () => {
   const f = await fixture("ref");
@@ -814,7 +815,7 @@ it("names every tied target holder and retains the lookup's identity evidence", 
     expect(result.stdout).toContain(holder.owner.uid);
   }
   expect(success(await f.store.read({ reference: primary.reference }))).toEqual(primary);
-}, 60_000);
+}, timeLimit("interim60s"));
 
 it.each([false, true])("settles a closed child's late member through a unique former Parent, clash=%s", async clash => {
   const f = await fixture("ref");
@@ -880,7 +881,7 @@ it.each([false, true])("settles a closed child's late member through a unique fo
   const parentEvent = success(await local.history({ reference: parent.reference }))[0]?.provenance;
   expect(childEvent).toMatchObject({ batchId: expect.any(String) });
   expect(parentEvent).toMatchObject({ batchId: childEvent !== undefined && "batchId" in childEvent ? childEvent.batchId : undefined });
-}, 60_000);
+}, timeLimit("interim60s"));
 
 it("refuses a completed work unit arriving at a cohort destination and retries another name", async () => {
   const f = await fixture("ref"), reference = f.reference("cohort/document", "origin");
@@ -910,7 +911,7 @@ it("refuses a completed work unit arriving at a cohort destination and retries a
   expect(retry.exitCode ?? 0, retry.stdout + retry.stderr).toBe(0);
   expect(success(await f.store.read({ reference: primary.reference })).reference.owner.name).toBe("available");
   expect(success(await f.store.read({ reference: holder.reference }))).toEqual(holder);
-}, 60_000);
+}, timeLimit("interim60s"));
 
 async function plantCohortName(f: Awaited<ReturnType<typeof fixture>>, record: StoreRecord, name: string, parent?: string) {
   const reference = RecordReferenceSchema.parse({ ...record.reference, owner: { ...record.reference.owner, name } });
@@ -962,7 +963,7 @@ it.each([false, true])("repairs simultaneous parent and child clashes without as
   expect(repaired.fields).toMatchObject({ cohort: "next-parent/next-child" });
   expect(repaired.placement).toEqual(member.placement);
   for (const record of [child, keptParent]) expect(success(await f.store.read({ reference: record.reference }))).toEqual(record);
-}, 60_000);
+}, timeLimit("interim60s"));
 
 describe.each(["reference", "ref"] as const)("cohort rename participant arrival over %s", backend => {
   it.each(["direct", "completed", "descendant", "parent", "document-reference", "stub-reference"] as const)(
@@ -1011,7 +1012,7 @@ describe.each(["reference", "ref"] as const)("cohort rename participant arrival 
       const changed = success(await f.store.history({ reference: arrival.reference }))[0]?.provenance;
       if (own === undefined || !("batchId" in own)) throw new Error("Expected rename batch");
       expect(changed).toMatchObject({ batchId: own.batchId });
-    }, 60_000);
+    }, timeLimit("interim60s"));
 
   it.each(["started-prose", "closed-prose", "plain-prose"] as const)("allows an unrelated %s arrival", async kind => {
     const f = await fixture(backend), reference = f.reference("cohort/document", "source");
@@ -1041,7 +1042,7 @@ describe.each(["reference", "ref"] as const)("cohort rename participant arrival 
     if (arrival === undefined) throw new Error("Expected arrival");
     expect(success(await f.store.read({ reference: arrival.reference }))).toEqual(arrival);
     expect(result.result).toMatchObject({ report: { references: [] } });
-  }, 60_000);
+  }, timeLimit("interim60s"));
 });
 
 it("refuses a citing stub companion arriving under a tied name, then reports its citation on retry", async () => {
@@ -1081,7 +1082,7 @@ it("refuses a citing stub companion arriving under a tied name, then reports its
   expect(filenameReport.parse(retried.result).report.references).toContainEqual({
     record: { type: "work-unit", name: stub.reference.owner.name, uid: stub.reference.owner.type === "person" ? undefined : stub.reference.owner.uid },
     edits: [{ kind: "text", document: arrival.reference, line: 3, replacement: "See `cohort-renamed.md`." }] });
-}, 60_000);
+}, timeLimit("interim60s"));
 
 describe.each(["reference", "ref"] as const)("cohort rename of a disagreeing member path over %s", backend => {
   const uidOf = (record: StoreRecord): string => {
@@ -1109,7 +1110,7 @@ describe.each(["reference", "ref"] as const)("cohort rename of a disagreeing mem
       expect(result.result).toMatchObject({ report: { references: expect.arrayContaining([{
         record: { type: "work-unit", name: memberRef.owner.name, uid: uidOf(member) },
         edits: [{ kind: "field", field: "cohort", from: path, to: consistent }] }]) } });
-    }, 60_000);
+    }, timeLimit("interim60s"));
 });
 
 describe("cohort rename over a closed subcohort's open member", () => {
@@ -1169,7 +1170,7 @@ describe("cohort rename over a closed subcohort's open member", () => {
     expect(renamedChild.placement).toEqual(child.placement);
     expect(success(await f.store.read({ reference: member.reference })).fields)
       .toMatchObject({ cohort: variant === "first segment" ? `after/${child.reference.owner.name}` : null });
-  }, 60_000);
+  }, timeLimit("interim60s"));
 
   it("retains an open subcohort's Parent with a member whose path disagrees with it", async () => {
     const { f, parent, child, member } = await stragglerFixture("open child");
@@ -1178,5 +1179,5 @@ describe("cohort rename over a closed subcohort's open member", () => {
     for (const record of [child, member]) expect(success(await f.store.read({ reference: record.reference }))).toEqual(record);
     expect(holdingReport.parse(renamed.result).report.references.map(row => row.record.uid))
       .toEqual(expect.arrayContaining([uidOf(child.reference), uidOf(member.reference)]));
-  }, 60_000);
+  }, timeLimit("interim60s"));
 });

@@ -6,6 +6,7 @@ import { ArchiveQuarterSchema } from "../../src/lib/kernel/index.js";
 import { recordReferences } from "../../src/lib/store/identity.js";
 import { createRefFixture } from "../helpers/store/ref-fixture.js";
 import { seed, success, update } from "../helpers/store/suite-tools.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 it("compares live edits while an unchanged archive tree is unavailable, then returns the same changes after repair", async () => {
   const f = await createRefFixture();
@@ -27,4 +28,4 @@ it("compares live edits while an unchanged archive tree is unavailable, then ret
     expect(changes).toMatchObject([expect.objectContaining({ reference: note.reference, content: "After.\n" })]);
   } finally { await rename(held, object); }
   expect(success(await f.store.changes({ from, to }))).toEqual(changes);
-}, 30_000);
+}, timeLimit("interim30s"));

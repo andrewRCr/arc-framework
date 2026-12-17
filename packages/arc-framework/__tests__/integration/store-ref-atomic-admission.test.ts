@@ -3,6 +3,7 @@ import { createRefStore } from "../../src/lib/store/create.js";
 import type { BrokenRule, StoreRecord, StoreResult, WriteCheck, WriteResult } from "../../src/lib/store/index.js";
 import { createRefFixture } from "../helpers/store/ref-fixture.js";
 import { seed, success, testProvenance, update } from "../helpers/store/suite-tools.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 const blocked = (): BrokenRule[] => [{ rule: "test.evidence", condition: "The evidence blocks this write.",
   remedy: { text: "Repair the evidence, then retry." } }];
@@ -117,7 +118,7 @@ describe.each(["default", "separate"] as const)("atomic native admission in %s l
     expect(success(await f.store.read({ reference: target.reference })).content).toBe("published\n");
     const counter = f.reference("project-registry/counter");
     expect(success(await f.store.read({ reference: counter })).content).toBe(f.content(counter));
-  }, 15_000);
+  }, timeLimit("interim15s"));
 
   it("rechecks read-only evidence published by a pull after capture", async () => {
     const check: WriteCheck = async ({ before }) => {
@@ -150,5 +151,5 @@ describe.each(["default", "separate"] as const)("atomic native admission in %s l
     success(await f.store.write(update(f, current, f.content(current.reference))));
     success(await store.write(update(f, target, "changed\n")));
     expect(success(await f.store.read({ reference: target.reference })).content).toBe("changed\n");
-  }, 15_000);
+  }, timeLimit("interim15s"));
 });

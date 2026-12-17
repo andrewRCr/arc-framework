@@ -6,6 +6,7 @@ import { createRefFixture } from "../helpers/store/ref-fixture.js";
 import { capturedEntries } from "../helpers/store/ref-fixture-plant.js";
 import { plantRef } from "../helpers/store/ref-plant.js";
 import { seed, success, update } from "../helpers/store/suite-tools.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 const quarter = ArchiveQuarterSchema.parse("2026-q4");
 const names = ["metadata-00000000-0000-4000-8000-000000000000.json", "metadata-ffffffff-ffff-4fff-bfff-ffffffffffff.json"];
@@ -67,5 +68,5 @@ describe.each(["default", "separate"] as const)("ambiguous archive metadata in %
     await f.ports.exec("git", [...scope, "push", remote, `${repaired.tip}:${home.ref}`]);
     expect(success(await peer.pull()).pulls.flatMap(outcome => outcome.notices)).toEqual([]);
     expect(success(await peer.read({ reference: primary.reference })).content).toBe(primary.content);
-  }, 90_000);
+  }, timeLimit("interim90s"));
 });

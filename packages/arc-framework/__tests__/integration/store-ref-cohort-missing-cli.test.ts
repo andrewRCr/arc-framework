@@ -9,6 +9,7 @@ import { refSyncFixture } from "../helpers/store/ref-sync.js";
 import { success } from "../helpers/store/suite-tools.js";
 import { repairCli, repairCliFixture } from "../helpers/repair-cli.js";
 import { makeMetaFixture } from "../helpers/meta-fixture.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 const provenance = { verb: "fixture", lifecycleAction: "create" };
 const cohortContent = (name: string, parent?: string) => `# Cohort: \`${name}\`\n\n**Purpose:** Coordinate.\n${parent === undefined ? "" : `\n**Parent:** \`${parent}\`\n`}`;
@@ -67,7 +68,7 @@ describe.each(["reference", "ref"] as const)("missing cohort CLI repair over %s"
     await seedCohort(h.store, "removed");
     success(await h.store.write(edit));
     expect(success(await h.store.read({ reference: member.reference }))).toMatchObject({ content, fields: { cohort: h.path } });
-  }, 60_000);
+  }, timeLimit("interim60s"));
 
   it.each([false, true])("rename names the member's Cohort edit and succeeds after it, nested=%s", async nested => {
     const h = await fixture(backend, nested), before = success(await h.store.version());
@@ -83,7 +84,7 @@ describe.each(["reference", "ref"] as const)("missing cohort CLI repair over %s"
     const renamed = await h.invoke(["rename", "arrived", "renamed"]);
     expect(renamed.exitCode ?? 0, renamed.stdout + renamed.stderr).toBe(0);
     expect(success(await h.store.read({ reference: h.member.reference })).reference.owner.name).toBe("renamed");
-  }, 60_000);
+  }, timeLimit("interim60s"));
 
   it.each([false, true])("archive names the member's Cohort edit and succeeds after it, nested=%s", async nested => {
     const h = await fixture(backend, nested), before = success(await h.store.version());
@@ -99,5 +100,5 @@ describe.each(["reference", "ref"] as const)("missing cohort CLI repair over %s"
     const archived = await h.invoke(["archive", "arrived"]);
     expect(archived.exitCode ?? 0, archived.stdout + archived.stderr).toBe(0);
     expect(success(await h.store.read({ reference: h.member.reference })).placement?.kind).toBe("completed");
-  }, 60_000);
+  }, timeLimit("interim60s"));
 });

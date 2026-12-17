@@ -16,6 +16,7 @@ import { runCohortRename } from "../../src/lib/store/cohort-rename.js";
 import { writeMetaCohort } from "../../src/lib/store/kinds/meta/writers.js";
 import { makeMetaFixture } from "../helpers/meta-fixture.js";
 import { ParsedMetaRecordSchema } from "../../src/lib/active/meta-schema.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 const production = createKindRegistry(PRODUCTION_REGISTRATIONS);
 const completed = { kind: "completed" as const, quarter: ArchiveQuarterSchema.parse("2026-q4") };
@@ -247,20 +248,20 @@ describe("cohort rename over a moved Parent's conflicts", () => {
   it.each(refusing)("%s: refuses with nothing written, naming exactly its exits", async (_label, { state, exits }) => {
     const named = await expectRefusal(await build(state));
     expect(Object.fromEntries(named.map(item => [item.uid, item.exits.map(exitLabel)]))).toEqual(exits);
-  }, 60_000);
+  }, timeLimit("interim60s"));
 
   it.each(refusing.flatMap(([label, { state, exits }]) => Object.entries(exits).flatMap(([recordUid, labels]) =>
     labels.map((exit, index) => [`${label}: ${exit} for ${recordUid.slice(-3)}`, state, recordUid, index] as const))))(
     "%s lets the rename land", async (_label, state, recordUid, index) => {
       await expectExitLands(() => build(state), recordUid, index);
-    }, 120_000);
+    }, timeLimit("interim120s"));
 
   it.each(landing)("%s: lands", async (_label, { state, check }) => {
     const f = await build(state);
     const renamed = await rename(f, UID.parent, TARGET);
     expect(renamed.status, JSON.stringify(renamed)).toBe("renamed");
     await check?.(f);
-  }, 60_000);
+  }, timeLimit("interim60s"));
 });
 
 describe("renaming either holder of a tied first segment over a closed subcohort whose Parent is not that holder", () => {
@@ -276,7 +277,7 @@ describe("renaming either holder of a tied first segment over a closed subcohort
       const row = renamed.report.references.find(item => item.record.uid === UID.member);
       expect(row?.edits ?? null).toEqual(leafParent === "none" ? [{ kind: "field", field: "cohort", from: "cohort-shared/cohort-child", to: "cohort-child" }] : []);
       if (leafParent !== "none") expect(renamed.advisories.join(" ")).toContain("cohort-shared/cohort-child");
-    }, 60_000);
+    }, timeLimit("interim60s"));
 });
 
 type NestedState = "closed subcohort" | "closed subcohort, disagreeing member" | "open subcohort" | "no subcohort"
@@ -322,18 +323,18 @@ describe("renaming a nested cohort, or one whose own Parent the rename re-points
   it.each(refusingNested)("%s: refuses with nothing written, naming exactly its exits", async (state, exits) => {
     const named = await expectRefusal(await buildNested(state));
     expect(Object.fromEntries(named.map(item => [item.uid, item.exits.map(exitLabel)]))).toEqual(exits);
-  }, 60_000);
+  }, timeLimit("interim60s"));
 
   it.each(refusingNested.flatMap(([state, exits]) => Object.entries(exits).flatMap(([recordUid, labels]) =>
     labels.map((exit, index) => [`${state}: ${exit} for ${recordUid.slice(-3)}`, state, recordUid, index] as const))))(
     "%s lets the rename land", async (_label, state, recordUid, index) => {
       await expectExitLands(() => buildNested(state), recordUid, index);
-    }, 120_000);
+    }, timeLimit("interim120s"));
 
   it("no subcohort: lands with the cohort still nested", async () => {
     const f = await buildNested("no subcohort");
     const renamed = await rename(f, UID.parent, TARGET);
     expect(renamed.status, JSON.stringify(renamed)).toBe("renamed");
     expect((await read(f, UID.parent)).fields).toMatchObject({ parent: "cohort-g" });
-  }, 60_000);
+  }, timeLimit("interim60s"));
 });

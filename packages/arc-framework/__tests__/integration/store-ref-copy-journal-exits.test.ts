@@ -14,6 +14,7 @@ import { success } from "../helpers/store/suite-tools.js";
 import { PRODUCTION_REGISTRATIONS } from "../../src/lib/store/kinds/registrations.js";
 import { makeGitProcessError } from "../helpers/git-exec-fake.js";
 import { join } from "node:path";
+import { timeLimit } from "../helpers/time-limit.js";
 
 const pending = "refs/arc/tmp/migrate/pending-copy/";
 const advisory = { condition: "Inspect the late combined documents.", remedy: { text: "Save their combined result." } };
@@ -22,7 +23,7 @@ let restore: Awaited<ReturnType<typeof prepareLateFollowFixture>>;
 
 beforeAll(async () => {
   restore = await prepareLateFollowFixture();
-}, 60_000);
+}, timeLimit("interim60s"));
 
 it.each((["remote", "follow"] as const).flatMap(kind =>
   (["before-report", "before-confirm", "unread-accepted", "unread-unlanded", "unlanded", "advanced", "changed", "forwarded"] as const)
@@ -119,7 +120,7 @@ it.each((["remote", "follow"] as const).flatMap(kind =>
   }
   const next = join(root, "later-home.git"); await original.exec("git", ["init", "--bare", next], { cwd: root });
   expect.soft(await invokeStoreMigrate(["--to", next], original)).toMatchObject({ status: "ok" });
-}, 30_000);
+}, timeLimit("interim30s"));
 
 it.each(["archived", "progressed", "ended twice"] as const)("restarts an unlanded first copy whose destination item was then %s and re-copies it", async activity => {
   const h = await switchFixture();
@@ -177,7 +178,7 @@ it.each(["archived", "progressed", "ended twice"] as const)("restarts an unlande
     expect.soft(await destination("ls-tree", "-r", "--name-only", "refs/arc/archive/2026-q4")).toContain(made.reference.owner.uid);
     expect.soft(await destination("ls-tree", "-r", "--name-only", "refs/arc/archive/2026-q3")).not.toContain(made.reference.owner.uid);
   }
-}, 60_000);
+}, timeLimit("interim60s"));
 
 it("resumes a departure after its move transaction landed before journal handoff", async () => {
   const h = await missingSourceFixture(), original = h.follower.ports, root = h.follower.root;
@@ -197,7 +198,7 @@ it("resumes a departure after its move transaction landed before journal handoff
   expect.soft((await original.exec("git", ["for-each-ref", "--format=%(refname)", pending, "refs/arc/tmp/migrate/move"], { cwd: root })).stdout).toBe("");
   const next = join(root, "later-departure-home.git"); await original.exec("git", ["init", "--bare", next], { cwd: root });
   expect.soft(await invokeStoreMigrate(["--to", next], original)).toMatchObject({ status: "ok" });
-}, 30_000);
+}, timeLimit("interim30s"));
 
 it("accounts a recorded follow before its pre-switch stale-source ending", async () => {
   const h = await restore(), original = h.follower.ports, root = h.follower.root;
@@ -231,4 +232,4 @@ it("accounts a recorded follow before its pre-switch stale-source ending", async
   expect.soft(await invokeStoreMigrate(["--leave-source", "--to", h.to], original)).toMatchObject({ status: "ok" });
   const next = join(root, "post-stale-home.git"); await original.exec("git", ["init", "--bare", next], { cwd: root });
   expect.soft(await invokeStoreMigrate(["--to", next], original)).toMatchObject({ status: "ok" });
-}, 30_000);
+}, timeLimit("interim30s"));

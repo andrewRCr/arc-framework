@@ -5,6 +5,7 @@ import { createRefStore, PushResultSchema } from "../../src/lib/store/index.js";
 import { GitProcessError } from "../../src/lib/git/process-error.js";
 import { refCarryFixture, carriedBranch, carriedDocument } from "../helpers/store/ref-carry.js";
 import { success } from "../helpers/store/suite-tools.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 it.each((["default", "separate"] as const).flatMap(layout => (["state", "carry", "both"] as const).map(mode => ({ layout, mode }))))(
   "retains unstarted state and settles only its independent code leg ($layout, $mode)", async ({ layout, mode }) => {
@@ -39,4 +40,4 @@ it.each((["default", "separate"] as const).flatMap(layout => (["state", "carry",
   expect(success(await store.push(input)).publishes.every(row => row.status !== "failed")).toBe(true);
   success(await h.b.store.pull());
   expect(success(await h.b.store.read({ reference: carriedDocument })).content).toBe("Carried state.\n");
-}, 90_000);
+}, timeLimit("interim90s"));

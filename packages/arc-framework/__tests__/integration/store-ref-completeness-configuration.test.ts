@@ -10,6 +10,7 @@ import { invokeStoreMigrate } from "../helpers/store/migrate-command.js";
 import { success } from "../helpers/store/suite-tools.js";
 
 import { completenessFault, type Fault } from "../helpers/store/completeness-configuration.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 type Layout = "default" | "separate";
 
@@ -54,7 +55,7 @@ it.each(layouts)("retains earlier outcomes and a native rewrite notice after %s 
   const repaired = success(await store.pull());
   expect(repaired.pulls.find(row => row.remote === h.remoteName)?.notices).toEqual([]);
   expect(success(await store.read({ reference: h.pending })).content).toBe("Retained local state.\n");
-}, 60_000);
+}, timeLimit("interim60s"));
 
 it.each(controls)("propagates $layout $kind completeness failure without losing local state and retries", async ({ layout, kind }) => {
   const h = await rewritten(layout), broken = completenessFault(h.b.ports, `refs/arc-remotes/${h.remoteName}/`, kind);
@@ -63,7 +64,7 @@ it.each(controls)("propagates $layout $kind completeness failure without losing 
   expect(observed).toBe(broken.evidence().failure);
   expect(success(await store.read({ reference: h.pending })).content).toBe("Retained local state.\n");
   expect(success(await store.pull()).pulls.find(row => row.remote === h.remoteName)?.status).not.toBe("failed");
-}, 60_000);
+}, timeLimit("interim60s"));
 
 async function candidate(layout: Layout, kind: Fault = "native") {
   const h = await refSyncFixture(layout), content = JSON.stringify({ projectId });
@@ -99,7 +100,7 @@ it.each([
     expect((await invoke()).status).toBe("ok");
     expect((await h.b.git(["config", `remote.${h.candidateName}.arc-state`])).stdout.trim()).toBe(h.role);
     expect(success(await h.b.store.read({ reference: identity })).content).toContain(projectId);
-  }, 60_000);
+  }, timeLimit("interim60s"));
 
 it.each(controls)("propagates $layout $kind designation completeness failure and retries", async ({ layout, kind }) => {
   const h = await candidate(layout, kind);
@@ -109,7 +110,7 @@ it.each(controls)("propagates $layout $kind designation completeness failure and
   expect(observed).toBe(h.broken.evidence().failure);
   expect((await h.b.git(["rev-parse", "refs/arc/project/registry"])).stdout).toBe(h.before);
   expect((await invoke()).status).toBe("ok");
-}, 60_000);
+}, timeLimit("interim60s"));
 
 it.each(layouts)("retains %s migration state after native completeness configuration failure and retries", async layout => {
   const h = await switchFixture(layout === "default" ? "code" : "backing", layout === "default" ? "backing" : "code");
@@ -125,7 +126,7 @@ it.each(layouts)("retains %s migration state after native completeness configura
   expect((await invokeStoreMigrate(["--to", h.to], broken.ports)).status).toBe("ok");
   expect(success(await h.store.read({ reference: h.pending })).content).toBe("Pending local state.\n");
   expect(success(await h.store.read({ reference: personal })).content).toBe("Shared state.\n");
-}, 60_000);
+}, timeLimit("interim60s"));
 
 it.each(controls)("propagates $layout $kind migration completeness failure and retries", async ({ layout, kind }) => {
   const h = await switchFixture(layout === "default" ? "code" : "backing", layout === "default" ? "backing" : "code");
@@ -135,4 +136,4 @@ it.each(controls)("propagates $layout $kind migration completeness failure and r
   expect(observed).toBe(broken.evidence().failure);
   expect(success(await h.store.read({ reference: h.pending })).content).toBe("Pending local state.\n");
   expect((await invokeStoreMigrate(["--to", h.to], broken.ports)).status).toBe("ok");
-}, 60_000);
+}, timeLimit("interim60s"));

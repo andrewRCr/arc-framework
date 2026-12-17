@@ -6,6 +6,7 @@ import { followFixture } from "../helpers/store/follow.js";
 import { invokeStoreMigrate } from "../helpers/store/migrate-command.js";
 import { invokeStoreRemote } from "../helpers/store/remote-command.js";
 import { success } from "../helpers/store/suite-tools.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 const written = "Written while a backing switch was pending.\n";
 const pause = async (step: string) => { if (step === "backing.repointed") throw new Error("Paused after backing repoint"); };
@@ -72,4 +73,4 @@ it.each(["move", "follow"] as const)("restores source comparison heads through a
   expect(published.publishes.some(result => result.status === "pushed" || result.status === "reconciled")).toBe(true);
   expect(published.publishes.every(result => result.status !== "failed")).toBe(true);
   expect((await h.remote("git", ["grep", "-F", written.trim(), "refs/arc/user/andrew/personal"])).stdout).toContain(written.trim());
-}, 60_000);
+}, timeLimit("interim60s"));

@@ -6,6 +6,7 @@ import { invokeStoreMigrate } from "../helpers/store/migrate-command.js";
 import { success } from "../helpers/store/suite-tools.js";
 import { makeGitProcessError, type GitFailureEvidence } from "../helpers/git-exec-fake.js";
 import { createRefStore, RecordReferenceSchema } from "../../src/lib/store/index.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 const failures: { label: string; evidence: (exitCode: number) => (GitFailureEvidence & { isMaxBuffer?: true }) | undefined }[] = [
   { label: "signaled", evidence: exitCode => ({ exitCode, signal: "SIGTERM" }) },
@@ -46,7 +47,7 @@ describe.each(["default", "separate"] as const)("configuration read completion i
     expect(success(await store.push()).publishes).toContainEqual(expect.objectContaining({ status: "pushed" }));
     expect((await h.remote("git", ["grep", "-F", "Unpublished until configuration is complete.", "refs/arc/user/andrew/personal"])).stdout)
       .toContain("Unpublished until configuration is complete.");
-  }, 60_000);
+  }, timeLimit("interim60s"));
 });
 
 it.each(failures)("holds a repoint after a $label unset-all failure and retries completed no-key evidence", async ({ evidence }) => {
@@ -68,4 +69,4 @@ it.each(failures)("holds a repoint after a $label unset-all failure and retries 
   success(await h.store.push());
   expect((await h.a.exec("git", [`--git-dir=${h.destinationDirectory}`, "grep", "-F", "Pending local state.", "refs/arc/user/andrew/personal"])).stdout)
     .toContain("Pending local state.");
-}, 60_000);
+}, timeLimit("interim60s"));

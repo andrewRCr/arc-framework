@@ -10,6 +10,7 @@ import { plantRefPrimary } from "../helpers/store/ref-primary-plant.js";
 import { repairCliFixture, repairCli } from "../helpers/repair-cli.js";
 import { makeMetaFixture } from "../helpers/meta-fixture.js";
 import { seed, success, update } from "../helpers/store/suite-tools.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 const production = createKindRegistry(PRODUCTION_REGISTRATIONS);
 const overrides = { "work-item/meta": production["work-item/meta"], "cohort/document": production["cohort/document"] };
@@ -57,7 +58,7 @@ describe.each(["reference", "ref"] as const)("registered archive holdings over %
     expect(settled.exitCode ?? 0, settled.stdout + settled.stderr).toBe(0);
     expect(settled.stdout).not.toContain("Cohort renamed remains open");
     expect(success(await f.store.read({ reference: renamed })).placement?.kind).toBe("completed");
-  }, 60_000);
+  }, timeLimit("interim60s"));
 });
 
 it.each([false, true])("archive advice repairs every child member, other-prefix UID sorts first=%s", async otherFirst => {
@@ -115,4 +116,4 @@ it.each([false, true])("archive advice repairs every child member, other-prefix 
   expect(retried.stdout).not.toContain("remains open");
   expect(success(await f.store.read({ reference: subject.reference })).placement?.kind).toBe("completed");
   expect(success(await f.store.read({ reference: child.reference })).placement?.kind).not.toBe("completed");
-}, 60_000);
+}, timeLimit("interim60s"));

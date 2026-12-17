@@ -14,6 +14,7 @@ import { plantRefPrimary } from "../helpers/store/ref-primary-plant.js";
 import { makeMetaFixture } from "../helpers/meta-fixture.js";
 import { runRenameCommand, type RenameCommandContext } from "../../src/commands/rename.js";
 import type { OwnerIdentity } from "../../src/lib/store/identity.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 /** The generation this checkout is bound to, when a test pins one; otherwise the checkout resolves as usual. */
 const checkout = vi.hoisted(() => ({ owner: undefined as OwnerIdentity | undefined }));
@@ -88,7 +89,7 @@ it("retries a failed archive publication by the archived unit's UID once a renam
   expect(settled.exitCode ?? 0, output(settled)).toBe(0);
   expect(success(await f.store.read({ reference: subject.reference })).placement).toMatchObject({ kind: "completed" });
   expect(success(await f.store.read({ reference: holder.reference })).placement).toEqual({ kind: "active" });
-}, 60_000);
+}, timeLimit("interim60s"));
 
 it("refuses an archive given a former slug that a cohort takes before admission, and archives by the unit's own slug", async () => {
   const f = await fixture();
@@ -113,7 +114,7 @@ it("refuses an archive given a former slug that a cohort takes before admission,
   expect(archived.exitCode ?? 0, output(archived)).toBe(0);
   expect(success(await f.store.read({ reference: subject.reference })).placement).toMatchObject({ kind: "completed" });
   expect(success(await f.store.read({ reference: arrival })).placement?.kind).not.toBe("completed");
-}, 60_000);
+}, timeLimit("interim60s"));
 
 it("archives by a former slug while it still selects the unit", async () => {
   const f = await fixture();
@@ -121,7 +122,7 @@ it("archives by a former slug while it still selects the unit", async () => {
   const archived = await f.invoke(["archive", "old", ...prUrl]);
   expect(archived.exitCode ?? 0, output(archived)).toBe(0);
   expect(success(await f.store.read({ reference: subject.reference })).placement).toMatchObject({ kind: "completed" });
-}, 60_000);
+}, timeLimit("interim60s"));
 
 it("settles the unit a former slug named, not a later completed namesake", async () => {
   const f = await fixture();
@@ -137,7 +138,7 @@ it("settles the unit a former slug named, not a later completed namesake", async
   const settled = await f.invoke(["archive", "old"]);
   expect(settled.exitCode ?? 0, output(settled)).toBe(0);
   expect(archive(settled)).toBe(archive(archivedFirst));
-}, 60_000);
+}, timeLimit("interim60s"));
 
 it("settles the checkout's own unit with no operand, not a live unit that formerly held its slug", async () => {
   const f = await fixture();
@@ -154,7 +155,7 @@ it("settles the checkout's own unit with no operand, not a live unit that former
   } finally { checkout.owner = undefined; }
   expect(success(await f.store.read({ reference: bound.reference })).placement).toMatchObject({ kind: "completed" });
   expect(success(await f.store.read({ reference: holder.reference })).placement).toEqual({ kind: "active" });
-}, 60_000);
+}, timeLimit("interim60s"));
 
 it("refuses --cohort with --settle-move before reading any checkout or marker", async () => {
   const untouched = new Proxy({}, { get: (_, key) => { throw new Error(`Settlement read ${String(key)}`); } }) as RenameCommandContext;
@@ -181,7 +182,7 @@ it("renames a cohort that shares a work unit's UID with --cohort, so the archive
   expect(archived.exitCode ?? 0, output(archived)).toBe(0);
   expect(success(await f.store.read({ reference: subject.reference })).placement).toMatchObject({ kind: "completed" });
   expect(success(await f.store.read({ reference: group })).placement?.kind).not.toBe("completed");
-}, 60_000);
+}, timeLimit("interim60s"));
 
 it("selects the cohort among a slug's holders with --cohort and leaves the work unit sharing it", async () => {
   const f = await fixture();
@@ -196,4 +197,4 @@ it("selects the cohort among a slug's holders with --cohort and leaves the work 
   const group = RecordReferenceSchema.parse({ ...cohort, owner: { ...cohort.owner, name: "group" } });
   expect(success(await f.store.read({ reference: group })).placement?.kind).not.toBe("completed");
   expect(success(await f.store.read({ reference: unit.reference })).reference.owner.name).toBe("shared");
-}, 60_000);
+}, timeLimit("interim60s"));
