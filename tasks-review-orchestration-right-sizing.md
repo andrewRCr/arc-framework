@@ -156,7 +156,7 @@ publication, the checkpoint and the merge, beside the Candidate checks Phase 4 r
   missing ref refuses with a fetch-and-retry remedy. Replay reads the admitted target first, confirmation compares the
   head's commit and tree, and the review commands refuse replacement refs at entry. Response approval keeps a live
   base-context check of its own, which whole-target confirmation used to supply, and the stack's hosted checkout route
-  keeps the local base.
+  keeps the local base. The e2e and integration fixtures push and fetch their base (`aa4d38dfab`).
 
 ### `[x]` **2.3 The launch record — D1.1, D1.2, D1.16**
 
@@ -234,15 +234,17 @@ publication, the checkpoint and the merge, beside the Candidate checks Phase 4 r
   `notes-review-orchestration-right-sizing.md` § Held for the re-audit.
 
     - `[ ]` **2.5.a The request's observation**
-        - Build `test-first` (one behavior at a time):
-            - the hosted admission's `reviewTarget` takes its diff base from the remote tip of the base the request is
-              admitted on, observed as Task 2.2 observes it (`resolveHostedProgressContext` in
-              `src/handlers/review.ts`, `deriveLocalReviewTarget`)
-            - the request's observation is recorded with its launch
-            - a request failing the fourth condition is not admitted, spends no pass, and names its exits
-            - a hosted request refused because a local review holds the lane names that operation and how it ends
-        - `admitHostedReview` imports `checkpointUnrelatedBaseRemedy` from `src/scripts/integration/checkpoint.ts`;
-          where wiring it into the review handlers makes an import cycle, move that remedy to a shared module.
+        - `arc review hosted request` takes its launch as local prepare does (`launch` or `launchId`, refused on a
+          delivery member; neither keeps today's route with no launch), observes the pull request and the base's
+          remote-tracking tip, and derives the admission's diff base from that tip, on a fresh request and a resumed
+          reservation alike. `admitHostedReview` runs under the lane and owner locks before anything is written; a
+          request it refuses spends no pass and writes no launch entry, reservation or attempt, and returns typed exits
+          (`hosted-request-refusal.ts`). The launch's hosted entry holds the admitted request the completion check takes
+          (head, admitted base, the earlier pair, the observed tip, merge base and pull-request base) under the look's
+          request ID. The earlier pair comes from the latest-standing-starting-point reader
+          (`src/lib/store/kinds/review/launch/starting-point.ts`), over launched local reads for now. A lane held by a
+          local review names its request and the attest and cancel exits. The unrelated-base remedy moved to
+          `src/scripts/integration/spine-refusal.ts`.
 
     - `[ ]` **2.5.b The completion's observation**
         - Build `test-first` (one behavior at a time):
@@ -298,14 +300,15 @@ publication, the checkpoint and the merge, beside the Candidate checks Phase 4 r
           linked run; otherwise each workflow's newest eligible run, a `pull_request` run in the repository, for the
           pull request and at its exact head, both in the run and its pull-request association. A push or a dispatch,
           diagnostic or not, never counts. A missing report gets one reread under the wait policy, then stays pending,
-          and a clean base-only move keeps the run.
+          and a clean base-only move keeps the run. A delivery member's review status reads its pull request's head and
+          required checks directly, as before (`aa4d38dfab`).
 
     - `[x]` **2.6.c The closed verification task**
         - Publication and the checkpoint read the singleton's terminal Verification parent from its task-list record,
           the checkpoint through the branch's link so an archived unit's is found. The publication ask projects the
           close, the existing task-close verb performs it, and publication reads the closed record and holds its
           version through the write. A full Errand, and a planned delivery without a reservation, take no verification
-          task.
+          task. The fixtures that publish carry a closed terminal Verification phase (`aa4d38dfab`).
 
 ## **Phase 3:** Closure, the accepted stop and the held pass
 
