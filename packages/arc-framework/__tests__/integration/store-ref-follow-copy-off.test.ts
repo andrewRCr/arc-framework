@@ -6,6 +6,7 @@ import { invokeStoreRemote } from "../helpers/store/remote-command.js";
 import { invokeStoreMigrate } from "../helpers/store/migrate-command.js";
 import { makeGitProcessError } from "../helpers/git-exec-fake.js";
 import { MigrateReportSchema, type RefStorePorts } from "../../src/lib/store/index.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 it.each((["code", "backing"] as const).flatMap(source => (["forwarded", "withdrawn", "unreadable"] as const)
   .flatMap(state => (["confirmed", "unknown"] as const).map(outcome => ({ source, state, outcome })))))(
@@ -46,4 +47,4 @@ it.each((["code", "backing"] as const).flatMap(source => (["forwarded", "withdra
   const next = join(f.root, "after-source-off.git"); await f.original.exec("git", ["init", "--bare", next], { cwd: f.root });
   expect.soft(await invokeStoreMigrate(["--to", next], ports)).toMatchObject({ status: "ok" });
   expect.soft(await followAccountRemoteRefs(f, next)).toContain("refs/arc/project/registry");
-}, 30_000);
+}, timeLimit("interim30s"));

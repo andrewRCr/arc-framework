@@ -12,6 +12,7 @@ import { invokeStoreMigrate } from "../helpers/store/migrate-command.js";
 import { invokeStoreRemote } from "../helpers/store/remote-command.js";
 import { makeGitProcessError } from "../helpers/git-exec-fake.js";
 import { success } from "../helpers/store/suite-tools.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 
 it("guards settings while a follow is due and always permits switching the departed remote off", async () => {
@@ -24,7 +25,7 @@ it("guards settings while a follow is due and always permits switching the depar
   expect((await invokeStoreMigrate([], follower.ports)).status).toBe("ok");
   expect(success(await follower.store.read({ reference: follower.unpublished })).content).toBe("Unpublished follower data.\n");
   expect((await h.remote("git", ["for-each-ref", "--format=%(refname)", "refs/arc/"])).stdout.trim()).toBe("refs/arc/project/moved");
-}, 60_000);
+}, timeLimit("interim60s"));
 
 it("uses the fresh record across a move back and onward, independent of candidate fetch order", async () => {
   const h = await followFixture(), follower = h.follower;
@@ -60,7 +61,7 @@ it("uses the fresh record across a move back and onward, independent of candidat
     expect(await invokeStoreMigrate([], fresh.ports)).toMatchObject({ status: "designation-needed", remote: newestFirst ? "a" : "z" });
     expect((await fresh.exec("git", ["for-each-ref", "--format=%(refname)", "refs/arc/tmp/follow/"])).stdout).toBe("");
   }
-}, 60_000);
+}, timeLimit("interim60s"));
 
 it("drops a stale forwarding tracking ref when the departed remote no longer carries a record", async () => {
   const h = await followFixture(), follower = h.follower;
@@ -70,7 +71,7 @@ it("drops a stale forwarding tracking ref when the departed remote no longer car
   expect((await follower.git(["for-each-ref", "--format=%(refname)", "refs/arc-remotes/origin/project/moved"])).stdout).toBe("");
   expect((await follower.git(["for-each-ref", "--format=%(refname) %(objectname)", "refs/arc/project/", "refs/arc/user/"])).stdout).toBe(local);
   expect((await invokeStoreMigrate([], follower.ports)).status).toBe("ok");
-}, 60_000);
+}, timeLimit("interim60s"));
 
 it("refuses a freshly malformed source record and resumes candidate selection after its repair", async () => {
   const h = await followFixture(), follower = h.follower;
@@ -82,7 +83,7 @@ it("refuses a freshly malformed source record and resumes candidate selection af
   await h.remote("git", ["update-ref", "refs/arc/project/moved", original, malformed.tip]);
   expect(await invokeStoreMigrate([], follower.ports)).toMatchObject({ status: "designation-needed", remote: "backing" });
   expect((await follower.exec("git", ["for-each-ref", "--format=%(refname)", "refs/arc/tmp/follow/"])).stdout).toBe("");
-}, 60_000);
+}, timeLimit("interim60s"));
 
 it.each([false, true])("judges a read follower by the departed project while own publication is %s", async ownPush => {
   const h = await switchFixture(), own = await refSyncFixture();
@@ -120,7 +121,7 @@ it.each([false, true])("judges a read follower by the departed project while own
     expect(success(await store.pull()).pulls).toContainEqual(expect.objectContaining({ remote: "moved-source", role: "read", status: "pulled" }));
   }
   expect(JSON.parse(success(await store.read({ reference: identity })).content)).toEqual({ projectId: ownId });
-}, 60_000);
+}, timeLimit("interim60s"));
 
 it.each(["forwarded", "foreign", "pre-move"] as const)("rejects a %s pointer candidate and accepts its repaired destination", async fault => {
   const h = await followFixture(), follower = h.follower;
@@ -167,7 +168,7 @@ it.each(["forwarded", "foreign", "pre-move"] as const)("rejects a %s pointer can
   await writeFile(follower.config, `storage.backing_repository: ${JSON.stringify(repaired)}\n`);
   expect(await invokeStoreMigrate([], follower.ports)).toMatchObject({ status: "designation-needed", remote: "backing" });
   expect((await follower.exec("git", ["for-each-ref", "--format=%(refname)", "refs/arc/tmp/follow/"])).stdout).toBe("");
-}, 60_000);
+}, timeLimit("interim60s"));
 
 it("names every accepted code remote regardless of role and asks once only one remains", async () => {
   const h = await followFixture(), follower = h.follower, duplicate = join(h.a.root, "duplicate.git");
@@ -187,7 +188,7 @@ it("names every accepted code remote regardless of role and asks once only one r
   expect(await invokeStoreMigrate([], follower.ports)).toMatchObject({ status: "designation-needed", remote: "first",
     remedy: { argv: ["arc", "store", "remote", "first", "push"] } });
   expect((await follower.exec("git", ["config", "remote.first.arc-state"])).stdout.trim()).toBe("off");
-}, 60_000);
+}, timeLimit("interim60s"));
 
 it("takes the invoking checkout's pointer as the candidate and asks without moving unpublished data", async () => {
   const h = await followFixture(), follower = h.follower;
@@ -211,7 +212,7 @@ it("takes the invoking checkout's pointer as the candidate and asks without movi
   expect(await readFile(follower.config, "utf8")).toBe(follower.pointer);
   expect(success(await follower.store.read({ reference: follower.unpublished })).content).toBe("Unpublished follower data.\n");
   expect((await follower.exec("git", ["for-each-ref", "--format=%(refname)", "refs/arc/tmp/migrate/move", "refs/arc/tmp/follow/"])).stdout).toBe("");
-}, 60_000);
+}, timeLimit("interim60s"));
 
 it("keeps transport failures recoverable and propagates local follow read failures without changing state or designation", async () => {
   const h = await followFixture(), follower = h.follower;
@@ -268,7 +269,7 @@ it("keeps transport failures recoverable and propagates local follow read failur
     await expect.soft(invokeStoreMigrate([], fault), stage).rejects.toBe(localReadFailure);
     await repaired();
   }
-}, 60_000);
+}, timeLimit("interim60s"));
 
 it("follows successive layout kinds straight to the current upstream and rejects an older fork on return", async () => {
   const h = await followFixture(), follower = h.follower;
@@ -295,7 +296,7 @@ it("follows successive layout kinds straight to the current upstream and rejects
     remedy: { text: expect.stringContaining("add the upstream") } } });
   await reader.exec("git", ["remote", "add", "returned", h.origin]);
   expect(await invokeStoreMigrate([], reader.ports)).toMatchObject({ status: "designation-needed", remote: "returned" });
-}, 60_000);
+}, timeLimit("interim60s"));
 
 it("follows one of several accepted remotes through the setting the refusal names", async () => {
   const h = await followFixture(), follower = h.follower, duplicate = join(h.a.root, "duplicate.git");
@@ -310,7 +311,7 @@ it("follows one of several accepted remotes through the setting the refusal name
   expect((await follower.exec("git", ["config", "remote.first.arc-state"])).stdout.trim()).toBe("push");
   expect((await follower.exec("git", ["config", "remote.origin.arc-state"])).stdout.trim()).toBe("off");
   expect(success(await follower.store.read({ reference: follower.unpublished })).content).toBe("Unpublished follower data.\n");
-}, 60_000);
+}, timeLimit("interim60s"));
 
 it.each(["destination", "empty"] as const)("never designates or removes a code remote named backing that points at the %s repository", async target => {
   const h = await followFixture(), follower = h.follower, empty = join(h.a.root, "empty.git");
@@ -326,4 +327,4 @@ it.each(["destination", "empty"] as const)("never designates or removes a code r
   expect((await follower.exec("git", ["remote", "get-url", "backing"])).stdout.trim()).toBe(url);
   expect((await follower.exec("git", ["config", "remote.first.arc-state"])).stdout.trim()).toBe("push");
   expect((await follower.exec("git", ["config", "remote.origin.arc-state"])).stdout.trim()).toBe("off");
-}, 60_000);
+}, timeLimit("interim60s"));

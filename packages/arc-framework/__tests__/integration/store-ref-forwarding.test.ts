@@ -5,6 +5,7 @@ import { plantRef } from "../helpers/store/ref-plant.js";
 import { success } from "../helpers/store/suite-tools.js";
 import { createRefStore, PullResultSchema, PushResultSchema, RecordReferenceSchema } from "../../src/lib/store/index.js";
 import { isGitProcessError } from "../../src/lib/git/process-error.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 const forwardingRef = "refs/arc/project/moved";
 const projectId = "34567890-1234-4234-8234-123456789abc";
@@ -31,7 +32,7 @@ it.each(["default", "separate"] as const)("reports a moved remote and preserves 
   expect(repaired.publishes).toContainEqual(expect.objectContaining({ status: "pushed" }));
   success(await h.b.store.pull());
   expect(success(await h.b.store.read({ reference })).content).toBe("Pending local state.\n");
-}, 30_000);
+}, timeLimit("interim30s"));
 
 it.each(["default", "separate"] as const)("adopts a replaced forwarding tip and prunes it without a seen keeper in the %s layout", async layout => {
   const h = await refSyncFixture(layout), reports: string[] = [];
@@ -57,7 +58,7 @@ it.each(["default", "separate"] as const)("adopts a replaced forwarding tip and 
   const pruned = PullResultSchema.parse(success(await store.pull()));
   expect(pruned.states.some(state => state.status === "moved")).toBe(false);
   expect((await h.a.git(["for-each-ref", "--format=%(refname)", `refs/arc-remotes/${h.remoteName}/project/moved`, `refs/arc/tmp/seen/${h.remoteName}/project/moved`])).stdout).toBe("");
-}, 30_000);
+}, timeLimit("interim30s"));
 
 it.each(["default", "separate"] as const)("keeps the follow remedy when the moved remote becomes unreachable in the %s layout", async layout => {
   const h = await refSyncFixture(layout);
@@ -69,7 +70,7 @@ it.each(["default", "separate"] as const)("keeps the follow remedy when the move
     remedy: expect.objectContaining({ text: expect.stringContaining("arc store migrate") }) }) }));
   await h.a.git(["remote", "set-url", h.remoteName, h.origin]);
   expect(success(await h.a.store.pull()).states).toContainEqual(expect.objectContaining({ status: "moved" }));
-}, 30_000);
+}, timeLimit("interim30s"));
 
 it("refuses a read source that carries a forwarding record without adopting its identity", async () => {
   const h = await refSyncFixture();
@@ -90,7 +91,7 @@ it("refuses a read source that carries a forwarding record without adopting its 
   expect(success(await h.a.store.version())).toBe(before);
   await h.remote("git", ["update-ref", "-d", forwardingRef]);
   expect(success(await h.a.store.pull()).pulls.some(pull => pull.status === "failed")).toBe(false);
-}, 30_000);
+}, timeLimit("interim30s"));
 
 it.each(["default", "separate"] as const)("keeps state local while forwarding content is malformed and publishes after repair in the %s layout", async layout => {
   const h = await refSyncFixture(layout);
@@ -105,7 +106,7 @@ it.each(["default", "separate"] as const)("keeps state local while forwarding co
   expect(success(await h.a.store.push()).publishes).toContainEqual(expect.objectContaining({ status: "pushed" }));
   success(await h.b.store.pull());
   expect(success(await h.b.store.read({ reference })).content).toBe("Pending local state.\n");
-}, 30_000);
+}, timeLimit("interim30s"));
 
 it("retains independent tracking notices when a forwarding record stops state application", async () => {
   const h = await refSyncFixture(), state = "refs/arc/user/andrew/personal";
@@ -121,4 +122,4 @@ it("retains independent tracking notices when a forwarding record stops state ap
   expect(result.states).toContainEqual(expect.objectContaining({ status: "moved" }));
   expect(result.pulls.flatMap(pull => pull.notices)).toContainEqual(expect.objectContaining({ kind: "history-diverged", ref: state }));
   expect(success(await h.a.store.read({ reference })).content).toBe("Shared state.\n");
-}, 30_000);
+}, timeLimit("interim30s"));

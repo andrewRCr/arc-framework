@@ -5,6 +5,7 @@ import { refSyncFixture } from "../helpers/store/ref-sync.js";
 import { success } from "../helpers/store/suite-tools.js";
 import { access } from "node:fs/promises";
 import { join } from "node:path";
+import { timeLimit } from "../helpers/time-limit.js";
 
 const identity = RecordReferenceSchema.parse({ kind: "project-registry/identity", owner: { type: "project", name: "project" } });
 const content = '{"projectId":"34567890-1234-4234-8234-123456789abc"}';
@@ -35,7 +36,7 @@ it("reconciles the current designation when automatic acquisition completes befo
     expect(result.states).toEqual([]);
     expect(result.pulls.filter(({ status }) => status === "failed")).toEqual([]);
   }
-}, 60_000);
+}, timeLimit("interim60s"));
 
 it("revalidates an explicit publisher after automatic designation completes during its preflight", async () => {
   const h = await refSyncFixture(), other = await refSyncFixture();

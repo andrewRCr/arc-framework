@@ -6,6 +6,7 @@ import { identity, personal, projectId, provenance, switchFixture } from "../hel
 import { plantRef, removeLooseObject } from "../helpers/store/ref-plant.js";
 import { refSyncFixture } from "../helpers/store/ref-sync.js";
 import { success } from "../helpers/store/suite-tools.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 it.each(["code", "backing"] as const)("reports local code-repository loss during a migration from %s and resumes after restoration", async source => {
   const h = await switchFixture(source, source === "code" ? "backing" : "code");
@@ -32,7 +33,7 @@ it.each(["code", "backing"] as const)("reports local code-repository loss during
   expect((await invokeStoreMigrate(["--to", h.to], ports)).status).toBe("ok");
   expect(success(await h.store.read({ reference: personal })).content).toBe("Shared state.\n");
   expect(success(await h.store.read({ reference: h.pending })).content).toBe("Pending local state.\n");
-}, 60_000);
+}, timeLimit("interim60s"));
 
 it.each(["automatic", "setting"] as const)("reports local loss during a %s project check without setting a role and resumes after restoration", async entry => {
   const h = await refSyncFixture();
@@ -64,4 +65,4 @@ it.each(["automatic", "setting"] as const)("reports local loss during a %s proje
   else expect(retried.status).toBe("ok");
   expect((await h.b.git(["config", "remote.origin.arc-state"])).stdout).toBe("push");
   expect(success(await h.b.store.read({ reference: identity })).content).toContain(projectId);
-}, 60_000);
+}, timeLimit("interim60s"));

@@ -9,6 +9,7 @@ import { followFixture, lateFollowFixture } from "../helpers/store/follow.js";
 import { invokeStoreMigrate } from "../helpers/store/migrate-command.js";
 import { invokeStoreRemote } from "../helpers/store/remote-command.js";
 import { success } from "../helpers/store/suite-tools.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 it("answers a follow with push, switching the layout and retaining unpublished local state", async () => {
   const h = await followFixture(), follower = h.follower;
@@ -25,7 +26,7 @@ it("answers a follow with push, switching the layout and retaining unpublished l
   expect(synced.publishes).toContainEqual(expect.objectContaining({ status: "pushed", families: ["personal"] }));
   expect((await follower.exec("git", [`--git-dir=${h.destinationDirectory}`, "grep", "-F", "Unpublished follower data.", "refs/arc/user/andrew/personal"])).stdout).toContain("Unpublished follower data.");
   expect(synced.states).not.toContainEqual(expect.objectContaining({ status: "moved" }));
-}, 60_000);
+}, timeLimit("interim60s"));
 
 it("copies a prepared late publication before switching and clears it from the departed remote", async () => {
   const h = await lateFollowFixture();
@@ -34,7 +35,7 @@ it("copies a prepared late publication before switching and clears it from the d
   expect((await h.a.exec("git", [`--git-dir=${h.destinationDirectory}`, "for-each-ref", "--format=%(refname)", "refs/arc/user/beth/personal"])).stdout.trim()).toBe("refs/arc/user/beth/personal");
   expect((await h.a.exec("git", [`--git-dir=${h.destinationDirectory}`, "grep", "-F", "Prepared late publication.", "refs/arc/user/beth/personal"])).stdout).toContain("Prepared late publication.");
   expect((await h.remote("git", ["for-each-ref", "--format=%(refname)", "refs/arc/"])).stdout.trim()).toBe("refs/arc/project/moved");
-}, 60_000);
+}, timeLimit("interim60s"));
 
 it("asks for the follow destination role on a terminal and executes the selected read answer", async () => {
   const h = await followFixture(), follower = h.follower;
@@ -59,7 +60,7 @@ it("asks for the follow destination role on a terminal and executes the selected
   expect(displayed).toContain("Recommended: push");
   expect(success(await follower.store.read({ reference: follower.unpublished })).content).toBe("Unpublished follower data.\n");
   expect((await follower.exec("git", [`--git-dir=${h.destinationDirectory}`, "for-each-ref", "--format=%(refname) %(objectname)", "refs/arc/"])).stdout).toBe(destinationBefore);
-}, 60_000);
+}, timeLimit("interim60s"));
 
 it.each([["read", "code"], ["read", "backing"], ["off", "backing"]] as const)("answers %s from %s without publishing or clearing the late source state", async (role, source) => {
   const h = await lateFollowFixture(true, source), follower = h.follower;
@@ -74,7 +75,7 @@ it.each([["read", "code"], ["read", "backing"], ["off", "backing"]] as const)("a
   expect((await follower.git(["for-each-ref", "--format=%(refname)", `refs/arc-remotes/${h.sourceName}/project/moved`])).stdout).toBe("");
   if (source === "backing") expect((await follower.git(["for-each-ref", "--format=%(refname)", "refs/arc-remotes/backing/", "refs/arc/tmp/seen/backing/"])).stdout).toBe("");
   expect(success(await follower.store.read({ reference: follower.unpublished })).content).toBe("Unpublished follower data.\n");
-}, 60_000);
+}, timeLimit("interim60s"));
 
 it("takes an explicit code remote when several candidates hold the move", async () => {
   const h = await followFixture(), follower = h.follower, duplicate = join(h.a.root, "duplicate.git");
@@ -95,7 +96,7 @@ it("takes an explicit code remote when several candidates hold the move", async 
   success(await follower.store.push());
   expect((await h.a.exec("git", [`--git-dir=${duplicate}`, "grep", "-F", "Unpublished follower data.", "refs/arc/user/andrew/personal"])).stdout).toContain("Unpublished follower data.");
   expect((await h.a.exec("git", [`--git-dir=${h.destinationDirectory}`, "for-each-ref", "--format=%(refname) %(objectname)", "refs/arc/"])).stdout).toBe(original);
-}, 60_000);
+}, timeLimit("interim60s"));
 
 it("follows a move back from backing into code and removes the separate directory's remote", async () => {
   const h = await followFixture(), follower = h.follower;
@@ -109,7 +110,7 @@ it("follows a move back from backing into code and removes the separate director
   expect(followed).toMatchObject({ status: "ok", result: { layout: "default", remotes: [expect.objectContaining({ name: "origin", role: "push", repository: "code" })] } });
   expect(success(await follower.store.pull()).states).toEqual([]);
   expect(success(await follower.store.read({ reference: follower.unpublished })).content).toBe("Unpublished follower data.\n");
-}, 60_000);
+}, timeLimit("interim60s"));
 
 it("finishes its recorded losing move before answering a due follow", async () => {
   const h = await switchFixture(), fork = join(h.b.root, "losing-copy.git");
@@ -129,7 +130,7 @@ it("finishes its recorded losing move before answering a due follow", async () =
   expect((await h.b.exec("git", ["for-each-ref", "--format=%(refname)", "refs/arc/tmp/migrate/move"])).stdout).toBe("");
   expect(await invokeStoreMigrate([], ports)).toMatchObject({ status: "designation-needed", remote: "backing" });
   expect((await invokeStoreRemote(["backing", "push", "--json"], { cwd: h.b.root, ports })).result.status).toBe("ok");
-}, 60_000);
+}, timeLimit("interim60s"));
 
 it.each(["read", "off"] as const)("clears old comparison heads before an interrupted backing follow answers %s", async role => {
   const h = await lateFollowFixture(true, "backing"), follower = h.follower;
@@ -157,4 +158,4 @@ it.each(["read", "off"] as const)("clears old comparison heads before an interru
   if (role === "read") expect(pulled.pulls).toContainEqual(expect.objectContaining({ remote: "backing", role: "read" }));
   expect(pulled.pulls.every(({ status }) => status !== "failed")).toBe(true);
   expect((await h.a.exec("git", [`--git-dir=${h.destinationDirectory}`, "for-each-ref", "--format=%(refname) %(objectname)", "refs/arc/"])).stdout).toBe(destinationBefore);
-}, 60_000);
+}, timeLimit("interim60s"));

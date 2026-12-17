@@ -13,6 +13,7 @@ import { createRefStore } from "../../src/lib/store/create.js";
 import { refSyncFixture } from "../helpers/store/ref-sync.js";
 import { createRefClock } from "../helpers/store/ref-clock.js";
 import { success } from "../helpers/store/suite-tools.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 beforeEach(() => { vi.stubEnv("FORCE_COLOR", undefined); });
 afterEach(() => { vi.unstubAllEnvs(); });
@@ -83,7 +84,7 @@ describe("registry presence reads", () => {
       clock.advance(4999);
       expect(await Promise.race([pending, delay(20).then(() => waiting)])).toBe(waiting);
       clock.advance(1);
-      const ended = await Promise.race([pending, delay(1000).then(() => waiting)]);
+      const ended = await Promise.race([pending, delay(timeLimit("interim1s")).then(() => waiting)]);
       expect(ended).not.toBe(waiting);
       if (typeof ended === "symbol") throw new Error("Presence outlived its five-second bound");
       const result = success(ended);
@@ -99,7 +100,7 @@ describe("registry presence reads", () => {
       for (const socket of sockets) socket.destroy();
       await new Promise<void>((resolve) => server.close(() => resolve()));
     }
-  }, 10_000);
+  }, timeLimit("interim10s"));
 
   it("accepts a successful registry answer while both deadline bounds are pending", async () => {
     const h = await candidate(), clock = createRefClock(new Date("2026-01-01T00:00:00Z"), 0);

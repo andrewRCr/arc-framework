@@ -10,12 +10,13 @@ import { PRODUCTION_REGISTRATIONS } from "../../src/lib/store/kinds/registration
 import { makeGitProcessError } from "../helpers/git-exec-fake.js";
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import { timeLimit } from "../helpers/time-limit.js";
 
 let restore: Awaited<ReturnType<typeof prepareLateFollowFixture>>;
 
 beforeAll(async () => {
   restore = await prepareLateFollowFixture();
-}, 60_000);
+}, timeLimit("interim60s"));
 
 const cases = (["push", "read", "off"] as const).flatMap(answer =>
   (["original", "changed", "withdrawn"] as const).flatMap(source =>
@@ -136,4 +137,4 @@ it.each(cases.map((testCase, index) => ({ ...testCase, buildFixture: index === 0
     expect.soft((await original.exec("git", ["for-each-ref", "--format=%(refname)", "refs/arc/tmp/migrate/accounted-copy/"], { cwd: root })).stdout).toContain("/tips/");
   }
   expect.soft(resumed.result.remotes).toContainEqual(expect.objectContaining({ name: "backing", role: answer, url: current }));
-}, 30_000);
+}, timeLimit("interim30s"));

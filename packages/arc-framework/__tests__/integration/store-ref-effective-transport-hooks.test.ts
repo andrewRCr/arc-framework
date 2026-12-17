@@ -5,6 +5,7 @@ import { expect, it } from "vitest";
 import { createRefStore, RecordReferenceSchema } from "../../src/lib/store/index.js";
 import { refSyncFixture } from "../helpers/store/ref-sync.js";
 import { success } from "../helpers/store/suite-tools.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 it.each(["default", "separate"] as const)("uses the authorized literal preimage and respects hook rejection (%s)", async layout => {
   const h = await refSyncFixture(layout), decoy = join(h.a.root, "decoy.git");
@@ -44,4 +45,4 @@ it.each(["default", "separate"] as const)("uses the authorized literal preimage 
   expect((await h.a.exec("git", [`--git-dir=${join(h.b.root, ".git")}`, "grep", "-F", "Intended receiver only.", "refs/arc/user/andrew/personal"])).stdout)
     .toContain("Intended receiver only.");
   expect(await tips(decoy)).toBe("");
-}, 60_000);
+}, timeLimit("interim60s"));

@@ -5,6 +5,7 @@ import { followFixture } from "../helpers/store/follow.js";
 import { invokeStoreMigrate } from "../helpers/store/migrate-command.js";
 import { plantRef } from "../helpers/store/ref-plant.js";
 import { makeGitProcessError } from "../helpers/git-exec-fake.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 it.each((["code", "backing"] as const).flatMap(source => (["pointer", "code-remote"] as const)
   .flatMap(route => (["blob", "tree"] as const).map(type => ({ source, route, type })))))(
@@ -30,7 +31,7 @@ it.each((["code", "backing"] as const).flatMap(source => (["pointer", "code-remo
   expect((await h.remote("git", ["rev-parse", "refs/arc/project/moved"])).stdout.trim()).toBe(malformed.tip);
   await h.remote("git", ["update-ref", "refs/arc/project/moved", original, malformed.tip]);
   expect(await invokeStoreMigrate([], follower.ports)).toMatchObject({ status: "designation-needed", remote: route === "pointer" ? "backing" : "candidate" });
-}, 60_000);
+}, timeLimit("interim60s"));
 
 it.each(["code", "backing"] as const)("propagates local commit-type observation failure from %s and recovers", async source => {
   const h = await followFixture(undefined, source), follower = h.follower;
@@ -41,4 +42,4 @@ it.each(["code", "backing"] as const)("propagates local commit-type observation 
   } };
   await expect(invokeStoreMigrate([], ports)).rejects.toBe(failure);
   expect(await invokeStoreMigrate([], follower.ports)).toMatchObject({ status: "designation-needed", remote: "backing" });
-}, 60_000);
+}, timeLimit("interim60s"));

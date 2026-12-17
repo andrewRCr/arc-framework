@@ -7,6 +7,7 @@ import { refSyncFixture } from "../helpers/store/ref-sync.js";
 import { plantRef, removeLooseObject } from "../helpers/store/ref-plant.js";
 import { success } from "../helpers/store/suite-tools.js";
 import { provenance } from "../helpers/store/remote-move.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 it.each(["default", "separate"] as const)("confirms a lost commit when the remote rewinds and builds on it in %s", async layout => {
   const h = await refSyncFixture(layout), ref = "refs/arc/user/andrew/personal";
@@ -39,7 +40,7 @@ it.each(["default", "separate"] as const)("confirms a lost commit when the remot
   expect(success(await h.b.store.pull()).pulls).toMatchObject([{ status: "pulled", notices: [expect.objectContaining({ kind: "history-diverged", ref })] }]);
   expect(success(await h.b.store.read({ reference })).content).toBe("Retained local edit.\n");
   expect(await h.b.store.read({ reference: late })).toMatchObject({ status: "refused", refusal: { code: "not-found" } });
-}, 60_000);
+}, timeLimit("interim60s"));
 
 it.each((["default", "separate"] as const).flatMap(layout => (["state", "code", "temporary", "detached HEAD"] as const).map(kind => ({ layout, kind }))))(
   "reports a lost $kind tip in the $layout layout and resumes after restoration", async ({ layout, kind }) => {
@@ -69,7 +70,7 @@ it.each((["default", "separate"] as const).flatMap(layout => (["state", "code", 
   expect(Buffer.from(restored.stdout).toString().trim()).toBe(tip);
   expect(success(await h.b.store.pull()).pulls).toEqual([expect.objectContaining({ status: "pulled" })]);
   expect(success(await h.b.store.read({ reference })).content).toBe("Incoming state.\n");
-}, 60_000);
+}, timeLimit("interim60s"));
 
 it.each(["default", "separate"] as const)("confirms a failed fetch's named missing parent in %s and resumes after restoration", async layout => {
   const h = await refSyncFixture(layout);
@@ -100,4 +101,4 @@ it.each(["default", "separate"] as const)("confirms a failed fetch's named missi
   expect(Buffer.from(restored.stdout).toString().trim()).toBe(missing);
   expect(success(await h.b.store.pull()).pulls).toEqual([expect.objectContaining({ status: "pulled" })]);
   expect(success(await h.b.store.read({ reference })).content).toBe("Third state.\n");
-}, 60_000);
+}, timeLimit("interim60s"));

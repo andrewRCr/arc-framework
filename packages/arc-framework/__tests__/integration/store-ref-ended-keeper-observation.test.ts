@@ -6,6 +6,7 @@ import { success } from "../helpers/store/suite-tools.js";
 import { createRefStore, RecordReferenceSchema } from "../../src/lib/store/index.js";
 import { ArchiveQuarterSchema } from "../../src/lib/kernel/index.js";
 import { HistoryRefSchema } from "../../src/lib/store/refusal.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 it.each(["default", "separate"] as const)("keeps the merged %s baseline until its applied local history is restored", async layout => {
   const h = await refSyncFixture(layout);
@@ -38,7 +39,7 @@ it.each(["default", "separate"] as const)("keeps the merged %s baseline until it
   success(await h.b.store.pull());
   expect(await tip(seen)).toBe("");
   expect(await tip(history)).toBe(removed);
-}, 60_000);
+}, timeLimit("interim60s"));
 
 describe.each(["default", "separate"] as const)("ended keeper observation in %s", layout => {
   it.each(["push", "read"] as const)("retains a newer leased fetch's keeper after old %s end proof", async role => {
@@ -173,4 +174,4 @@ it("keeps the same-S comparison after a separate backing source changes its end 
   }
   expect(success(await h.b.store.pull()).pulls.flatMap(pull => pull.notices).some(row => row.kind === "history-diverged")).toBe(false);
   expect(await tip(prefix + `work/${owner.uid}`)).toBe(unrelated.tip);
-}, 60_000);
+}, timeLimit("interim60s"));

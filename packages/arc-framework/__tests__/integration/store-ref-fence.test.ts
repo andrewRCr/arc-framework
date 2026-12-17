@@ -25,6 +25,7 @@ import { prepareIndexedProjectionSubmission } from "../../src/lib/store/projecti
 import { writeMetaCohort, writeMetaTitle } from "../../src/lib/store/kinds/meta/writers.js";
 import type { Store } from "../../src/lib/store/contract.js";
 import type { StoreRecord } from "../../src/lib/store/read.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 const registry = createKindRegistry(PRODUCTION_REGISTRATIONS);
 const cohort = (name: string) => recordReferences["cohort/document"](OwnerIdentitySchema.parse({ type: "cohort", name }));
@@ -321,7 +322,7 @@ it("runs over a copy of a repository's store, leaving the repository's store unc
     "archive subject / an unrelated write / admitted",
     "edit cohort/document:group / edit cohort/document:group / refused", "edit cohort/document:group / an unrelated write / admitted",
   ].sort());
-}, 120_000);
+}, timeLimit("interim120s"));
 
 it.each([
   { move: "nesting", from: null, to: "parent", memberPath: "child", subcohortChange: "add an open subcohort to child" },
@@ -339,7 +340,7 @@ it.each([
   expect(outcomes.get(`add a member to ${memberPath}`)).toMatchObject({ kind: "refused" });
   expect(outcomes.has(subcohortChange)).toBe(true);
   expect(outcomes.get("an unrelated write")).toEqual({ kind: "admitted" });
-}, 120_000);
+}, timeLimit("interim120s"));
 
 it("rehearses a member joining the closing cohort and a change to the archive subject's slug resolution", async () => {
   const f = await createRefFixture(registry);
@@ -391,7 +392,7 @@ it("rehearses a member joining the closing cohort and a change to the archive su
     expect(observer).toHaveBeenCalled();
   } finally { observer.mockRestore(); }
   expect(exercised).toEqual({ memberJoinedClosingCohort: true, subcohortJoinedParent: true, slugResolutionChanged: true });
-}, 120_000);
+}, timeLimit("interim120s"));
 
 it("refuses an archive whose slug gains a second live generation before admission, and archives once the clash is repaired", async () => {
   const f = await createRefFixture(registry);
@@ -409,7 +410,7 @@ it("refuses an archive whose slug gains a second live generation before admissio
   await renameWorkUnit(f.store, success(await f.store.read({ reference: arrival })), "subject-arrival");
   expect(await archiveWriter(plan, f.root).run(f.store)).toMatchObject({ status: "archived" });
   expect(success(await f.store.read({ reference: subject.reference })).placement).toMatchObject({ kind: "completed" });
-}, 60_000);
+}, timeLimit("interim60s"));
 
 it("names the prepared unit's UID when an archive submitted by a former slug is refused, so the retry archives that unit", async () => {
   const f = await createRefFixture(registry);
@@ -444,4 +445,4 @@ it("names the prepared unit's UID when an archive submitted by a former slug is 
   for (const competing of [replacement, { ...clash, owner: { ...clash.owner, name: "current-arrival" } }]) {
     expect(success(await f.store.read({ reference: RecordReferenceSchema.parse(competing) })).placement).toEqual({ kind: "active" });
   }
-}, 60_000);
+}, timeLimit("interim60s"));

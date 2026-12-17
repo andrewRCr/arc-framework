@@ -11,6 +11,7 @@ import { invokeStoreMigrate } from "../helpers/store/migrate-command.js";
 import { invokeStoreRemote } from "../helpers/store/remote-command.js";
 import { makeMetaFixture } from "../helpers/meta-fixture.js";
 import { success } from "../helpers/store/suite-tools.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 async function bindFollower(h: Awaited<ReturnType<typeof switchFixture>>) {
   await mkdir(join(h.b.root, ".arc", "system"), { recursive: true });
@@ -71,7 +72,7 @@ it.each(["write", "archive", "abandon"] as const)("follows over the mover's aban
   } else expect(success(await follower.store.read({ reference: lineage })).content).toBe(publishedLineage);
   expect((await h.remote("git", ["for-each-ref", "--format=%(refname)", "refs/arc/"])).stdout.trim()).toBe("refs/arc/project/moved");
   expect((await invokeStoreMigrate([], h.ports)).status).toBe("ok");
-}, 60_000);
+}, timeLimit("interim60s"));
 
 it.each(["mover", "follower"] as const)("keeps the %s's local reopen and deletes copied history at its next push", async side => {
   const h = await switchFixture();
@@ -96,4 +97,4 @@ it.each(["mover", "follower"] as const)("keeps the %s's local reopen and deletes
   success(await publishing.push());
   expect(success(await publishing.read({ reference: created.reference })).placement).toMatchObject({ kind: "active" });
   expect((await h.a.exec("git", [`--git-dir=${h.destinationDirectory}`, "for-each-ref", "--format=%(refname)", live, history])).stdout.trim()).toBe(live);
-}, 60_000);
+}, timeLimit("interim60s"));

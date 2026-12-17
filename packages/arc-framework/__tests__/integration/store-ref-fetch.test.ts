@@ -9,6 +9,7 @@ import { createRefStore } from "../../src/lib/store/create.js";
 import { SlugSchema } from "../../src/lib/kernel/schema/slug.js";
 import { ArchiveQuarterSchema } from "../../src/lib/kernel/index.js";
 import { HistoryRefSchema, RecordReferenceSchema, type RecordReference } from "../../src/lib/store/index.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 const meta = (name: string) => ({ action: "put" as const,
   reference: RecordReferenceSchema.parse({ kind: "work-item/meta", owner: { type: "work-item", name } }),
@@ -125,7 +126,7 @@ describe.each(["default", "separate"] as const)("state fetch in the %s layout", 
     const h = await refSyncFixture(layout);
     const execute = h.b.ports.exec;
     h.b.ports.exec = (command, args, options) => execute(command, args, {
-      ...options, signal: options?.signal ?? AbortSignal.timeout(2_000),
+      ...options, signal: options?.signal ?? AbortSignal.timeout(timeLimit("interim2s")),
     });
     await h.b.git(["config", "protocol.version", "2"]);
     const trace = join(h.b.root, "state-fetch-packets.log");
@@ -146,7 +147,7 @@ describe.each(["default", "separate"] as const)("state fetch in the %s layout", 
       expect(packets).not.toMatch(new RegExp(`fetch> have ${codeTip}`, "u"));
       expect(packets.match(/fetch> have [0-9a-f]+/gu) ?? []).toEqual([]);
     } finally { vi.unstubAllEnvs(); }
-  }, 10_000);
+  }, timeLimit("interim10s"));
 
   it("reports an unreachable remote and succeeds after its URL is repaired", async () => {
     const h = await refSyncFixture(layout), item = success(await h.a.store.write(meta("repair")));

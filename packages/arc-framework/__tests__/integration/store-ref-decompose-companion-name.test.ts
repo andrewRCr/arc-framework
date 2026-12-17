@@ -10,6 +10,7 @@ import { readLifecycleMetaFields } from "../../src/lib/store/lifecycle-write.js"
 import { acquireDecomposeOrigin } from "../../src/lib/decompose/acquire-origin.js";
 import { copyDecomposeArtifact } from "../../src/lib/decompose/scaffold-copy.js";
 import { expandStoredPath } from "../../src/lib/store/stored-path.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 describe.each(["default", "separate"] as const)("verbatim decomposition copies in %s", layout => {
   it("names the stored optional companion in the copy report", async () => {
@@ -43,7 +44,7 @@ describe.each(["default", "separate"] as const)("verbatim decomposition copies i
     expect(`${home.root}${copy.basename}`).toBe(home.path);
     expect(new TextDecoder().decode((await h.ports.rawExec([...h.gitDir ? [`--git-dir=${h.gitDir}`] : [],
       "show", `${home.ref}:${home.root}${copy.basename}`], { cwd: h.root })).stdout)).toBe(record.content);
-  }, 30_000);
+  }, timeLimit("interim30s"));
   it("copies a literal root companion without turning its basename into a conventional name", async () => {
     const h = await nativeDecomposeFixture(layout);
     const source = await h.seed(recordReferences["work-item/companion"](h.primary.reference.owner, "./readme"),

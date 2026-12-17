@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { createRefStore, RecordReferenceSchema } from "../../src/lib/store/index.js";
 import { refSyncFixture } from "../helpers/store/ref-sync.js";
 import { success } from "../helpers/store/suite-tools.js";
+import { timeLimit } from "../helpers/time-limit.js";
 const provenance = { verb: "edit", lifecycleAction: "save" };
 const independent = RecordReferenceSchema.parse({ kind: "project-inbox/inbox", owner: { type: "project", name: "project" } });
 it.each((["default", "separate"] as const).flatMap(layout => [false, true].map(damaged => ({ layout, damaged }))))("returned commit damaged=$damaged in $layout", async ({ layout, damaged }) => {
@@ -42,4 +43,4 @@ it.each((["default", "separate"] as const).flatMap(layout => [false, true].map(d
   success(await store.pull());
   expect(success(await store.read({ reference })).content).toBe("Second\n");
   expect(success(await store.read({ reference: independent })).content).toBe("Independent\n");
-}, 90000);
+}, timeLimit("interim90s"));

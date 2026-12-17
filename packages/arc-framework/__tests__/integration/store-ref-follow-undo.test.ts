@@ -8,6 +8,7 @@ import { createRemoteMover, personal, provenance } from "../helpers/store/remote
 import { invokeStoreMigrate } from "../helpers/store/migrate-command.js";
 import { invokeStoreRemote } from "../helpers/store/remote-command.js";
 import { success } from "../helpers/store/suite-tools.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 const written = "Written while the follow was paused.\n";
 
@@ -47,7 +48,7 @@ it.each(["layout.rename", "layout.designation", "layout.deleted"])("undoes a fol
   expect(success(await follower.store.read({ reference: during })).content).toBe(written);
   expect(success(await follower.store.push()).states).toEqual([]);
   expect((await h.remote("git", ["grep", "-F", written.trim(), "refs/arc/user/andrew/personal"])).stdout).toContain(written.trim());
-}, 60_000);
+}, timeLimit("interim60s"));
 
 it.each(["layout.rename", "layout.delete"])("finishes a follow's undo interrupted at its own %s", async boundary => {
   const overtaken = await overtakenInsideSwitch("layout.designation"), { follower, during } = overtaken;
@@ -56,7 +57,7 @@ it.each(["layout.rename", "layout.delete"])("finishes a follow's undo interrupte
   expect((await invokeStoreRemote(["--json"], { cwd: follower.root, ports: follower.ports })).result).toMatchObject({ status: "ok",
     result: { layout: "default", remotes: [expect.objectContaining({ name: "origin", role: "push" })] } });
   expect(success(await follower.store.read({ reference: during })).content).toBe(written);
-}, 60_000);
+}, timeLimit("interim60s"));
 
 it("returns a backing source it read when a follow answering push is overtaken between repointing backing and its role", async () => {
   const overtaken = await overtakenInsideSwitch("backing.repointed", "backing"), { h, follower, during } = overtaken;
@@ -74,7 +75,7 @@ it("returns a backing source it read when a follow answering push is overtaken b
   expect((await follower.git(["remote", "get-url", "backing"])).stdout.trim()).toBe(h.origin);
   expect((await follower.git(["config", "remote.backing.arc-state"])).stdout.trim()).toBe("read");
   expect(success(await follower.store.read({ reference: during })).content).toBe(written);
-}, 60_000);
+}, timeLimit("interim60s"));
 
 it("ends a follow paused before its switch as a stale follow, changing no designation, when a move back overtakes it", async () => {
   const { h, follower, during } = await overtakenInsideSwitch("follow.switch");
@@ -90,4 +91,4 @@ it("ends a follow paused before its switch as a stale follow, changing no design
   expect((await follower.exec("git", ["for-each-ref", "--format=%(refname)", "refs/arc-remotes/origin/project/moved", "refs/arc/tmp/migrate/"])).stdout).toBe("");
   expect((await invokeStoreRemote(["--json"], { cwd: follower.root, ports: follower.ports })).result).toEqual(designation);
   expect(success(await follower.store.read({ reference: during })).content).toBe(written);
-}, 60_000);
+}, timeLimit("interim60s"));

@@ -5,6 +5,7 @@ import { invokeStoreMigrate } from "../helpers/store/migrate-command.js";
 import { invokeStoreRemote } from "../helpers/store/remote-command.js";
 import { removeLooseObject } from "../helpers/store/ref-plant.js";
 import { success } from "../helpers/store/suite-tools.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 it.each(["code", "backing"] as const)("preserves a missing cleanup identity and its move record when following from %s", async source => {
   const h = await followFixture(undefined, source), follower = h.follower;
@@ -46,4 +47,4 @@ it.each(["code", "backing"] as const)("preserves a missing cleanup identity and 
   expect((await invokeStoreMigrate([], ports)).status).toBe("ok");
   expect((await follower.exec("git", ["for-each-ref", "--format=%(refname)", move])).stdout).toBe("");
   expect(success(await follower.store.read({ reference: follower.unpublished })).content).toBe("Unpublished follower data.\n");
-}, 60_000);
+}, timeLimit("interim60s"));

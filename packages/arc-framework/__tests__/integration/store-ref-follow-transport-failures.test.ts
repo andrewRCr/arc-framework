@@ -9,6 +9,7 @@ import { invokeStoreRemote } from "../helpers/store/remote-command.js";
 import { success } from "../helpers/store/suite-tools.js";
 import { makeGitProcessError } from "../helpers/git-exec-fake.js";
 import { isCompletedGitFailure, isGitProcessError } from "../../src/lib/git/process-error.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 const move = "refs/arc/tmp/migrate/move";
 const cases = (["code", "backing"] as const).flatMap(source =>
@@ -104,7 +105,7 @@ it.each(cases)("retains a recorded follow resume after $fault from $source", asy
   expect(await invokeStoreMigrate([], broken.ports)).toMatchObject({ status: "ok" });
   expect((await follower.exec("git", ["for-each-ref", "--format=%(refname)", move])).stdout).toBe("");
   expect(success(await follower.store.read({ reference: follower.unpublished })).content).toBe("Unpublished follower data.\n");
-}, 60_000);
+}, timeLimit("interim60s"));
 
 it.each((["pointer", "named"] as const).flatMap(candidate =>
   (["persistent", "canceled", "signaled", "untyped"] as const).map(fault => ({ candidate, fault }))))(
@@ -158,7 +159,7 @@ it.each((["pointer", "named"] as const).flatMap(candidate =>
   expect(await invokeStoreMigrate([], ports)).toMatchObject({ status: "designation-needed", remote });
   expect((await invokeStoreRemote([remote, "push", "--json"], { cwd: follower.root, ports })).result).toMatchObject({ status: "ok" });
   expect(success(await follower.store.read({ reference: follower.unpublished })).content).toBe("Unpublished follower data.\n");
-}, 60_000);
+}, timeLimit("interim60s"));
 
 it.each(cases)("refuses follow judgment after $fault from $source", async ({ source, fault }) => {
   const h = await followFixture(undefined, source), follower = h.follower, before = await remoteRefs(h);
@@ -175,7 +176,7 @@ it.each(cases)("refuses follow judgment after $fault from $source", async ({ sou
   expect((await invokeStoreRemote(["backing", "push", "--json"], { cwd: follower.root, ports: broken.ports })).result)
     .toMatchObject({ status: "ok" });
   expect(success(await follower.store.read({ reference: follower.unpublished })).content).toBe("Unpublished follower data.\n");
-}, 60_000);
+}, timeLimit("interim60s"));
 
 it.each(cases)("retains switched follow cleanup after $fault from $source", async ({ source, fault }) => {
   const h = await followFixture(undefined, source), follower = h.follower;
@@ -195,7 +196,7 @@ it.each(cases)("retains switched follow cleanup after $fault from $source", asyn
   expect(await invokeStoreMigrate([], ports)).toMatchObject({ status: "ok" });
   expect((await follower.exec("git", ["for-each-ref", "--format=%(refname)", move])).stdout).toBe("");
   expect(success(await follower.store.read({ reference: follower.unpublished })).content).toBe("Unpublished follower data.\n");
-}, 60_000);
+}, timeLimit("interim60s"));
 
 
 it.each(["code", "backing"] as const)("retains a %s follow judgment refusal until code configuration is repaired", async source => {
@@ -219,7 +220,7 @@ it.each(["code", "backing"] as const)("retains a %s follow judgment refusal unti
   expect((await invokeStoreRemote(["backing", "push", "--json"], { cwd: follower.root, ports: broken.ports })).result)
     .toMatchObject({ status: "ok" });
   expect(success(await follower.store.read({ reference: follower.unpublished })).content).toBe("Unpublished follower data.\n");
-}, 60_000);
+}, timeLimit("interim60s"));
 
 
 it.each((["code", "backing"] as const).flatMap(source => (["canceled", "signaled", "untyped"] as const)
@@ -234,4 +235,4 @@ it.each((["code", "backing"] as const).flatMap(source => (["canceled", "signaled
   expect((await follower.exec("git", ["for-each-ref", "--format=%(refname)", gathering])).stdout).toBe("");
   expect(await remoteRefs(h)).toEqual(before);
   expect(await invokeStoreMigrate([], broken.ports)).toMatchObject({ status: "designation-needed", remote: "backing" });
-}, 60_000);
+}, timeLimit("interim60s"));

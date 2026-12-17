@@ -8,6 +8,7 @@ import { invokeStoreRemote } from "../helpers/store/remote-command.js";
 import { success } from "../helpers/store/suite-tools.js";
 import { personal, provenance } from "../helpers/store/remote-move.js";
 import { RecordReferenceSchema } from "../../src/lib/store/index.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 it.each(["follow.copied", "follow.recorded", "layout.designation", "layout.delete", "follow.switched", "follow.recopied", "follow.deleted"] as const)(
   "resumes a push follow interrupted at %s without losing writes", async step => {
@@ -58,7 +59,7 @@ it.each(["follow.copied", "follow.recorded", "layout.designation", "layout.delet
     expect((await h.remote("git", ["for-each-ref", "--format=%(refname)", "refs/arc/"])).stdout.trim()).toBe("refs/arc/project/moved");
     expect((await h.a.exec("git", [`--git-dir=${h.destinationDirectory}`, "grep", "-F", "Prepared late publication.", "refs/arc/user/beth/personal"])).stdout).toContain("Prepared late publication.");
     expect((await follower.exec("git", ["for-each-ref", "--format=%(refname)", "refs/arc/tmp/migrate/move"])).stdout).toBe("");
-  }, 60_000);
+  }, timeLimit("interim60s"));
 
 it("resumes a push follow interrupted after a copy that left nothing to push", async () => {
   const h = await lateFollowFixture(), follower = h.follower;
@@ -76,7 +77,7 @@ it("resumes a push follow interrupted after a copy that left nothing to push", a
   expect(success(await follower.store.read({ reference: follower.unpublished })).content).toBe("Unpublished follower data.\n");
   expect((await h.remote("git", ["for-each-ref", "--format=%(refname)", "refs/arc/"])).stdout.trim()).toBe("refs/arc/project/moved");
   expect((await follower.exec("git", ["for-each-ref", "--format=%(refname)", "refs/arc/tmp/migrate/move"])).stdout).toBe("");
-}, 60_000);
+}, timeLimit("interim60s"));
 
 async function followBackFixture() {
   const h = await followFixture(), follower = h.follower;
@@ -114,7 +115,7 @@ describe.each([
     expect((await invokeStoreRemote(["--json"], { cwd: follower.root, ports: follower.ports })).result).toMatchObject({ status: "ok",
       result: { layout: direction === "backing to code" ? "default" : "separate", remotes: expect.arrayContaining([expect.objectContaining({ name: remote, role: answer })]) } });
     if (answer === "push") expect(success(await follower.store.pull()).states).toEqual([]);
-  }, 60_000);
+  }, timeLimit("interim60s"));
 });
 
 it("returns a finished layout move's report before the follow that became due beside it asks", async () => {
@@ -129,7 +130,7 @@ it("returns a finished layout move's report before the follow that became due be
   expect((await invokeStoreRemote(["--json"], { cwd: follower.root, ports: follower.ports })).result).toMatchObject({ status: "ok",
     result: { layout: "separate", remotes: [expect.objectContaining({ name: "origin", role: "read" })] } });
   expect(await invokeStoreMigrate([], follower.ports)).toMatchObject({ status: "designation-needed", remote: "backing" });
-}, 60_000);
+}, timeLimit("interim60s"));
 
 it("reports a follow interrupted between its role writes as unfinished rather than asking for a designation", async () => {
   const h = await followFixture(), follower = h.follower;
@@ -151,7 +152,7 @@ it("reports a follow interrupted between its role writes as unfinished rather th
   expect(finished.status, JSON.stringify(finished)).toBe("ok");
   expect((await follower.exec("git", ["config", "remote.first.arc-state"])).stdout.trim()).toBe("push");
   expect((await follower.exec("git", ["config", "remote.origin.arc-state"])).stdout.trim()).toBe("off");
-}, 60_000);
+}, timeLimit("interim60s"));
 
 
 it.each(["source", "destination"] as const)("offers a usable escape when a recorded follow cannot read its %s", async failed => {
@@ -173,4 +174,4 @@ it.each(["source", "destination"] as const)("offers a usable escape when a recor
   expect((await invokeStoreRemote(["backing", "push", "--json"], { cwd: follower.root, ports: follower.ports })).result.status).toBe("ok");
   expect(success(await follower.store.read({ reference: follower.unpublished })).content).toBe("Unpublished follower data.\n");
   expect((await h.remote("git", ["for-each-ref", "--format=%(refname)", "refs/arc/"])).stdout.trim()).toBe("refs/arc/project/moved");
-}, 60_000);
+}, timeLimit("interim60s"));

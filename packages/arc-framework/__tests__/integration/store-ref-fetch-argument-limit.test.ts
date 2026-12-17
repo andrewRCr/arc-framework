@@ -4,6 +4,7 @@ import { makeMetaFixture } from "../helpers/meta-fixture.js";
 import { success } from "../helpers/store/suite-tools.js";
 import { createRefStore, RecordReferenceSchema } from "../../src/lib/store/index.js";
 import { GitProcessError } from "../../src/lib/git/process-error.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 describe.each(["default", "separate"] as const)("fetched closure argument bounds in %s", layout => {
   it("acquires every tip through a constrained native argument boundary", async () => {
@@ -29,5 +30,5 @@ describe.each(["default", "separate"] as const)("fetched closure argument bounds
       expect(success(await store.read({ reference: item.reference })).content).toBe(makeMetaFixture(`closure-${i}`));
     }
     expect(success(await store.pull()).pulls.every(({ status }) => status !== "failed")).toBe(true);
-  }, 60_000);
+  }, timeLimit("interim60s"));
 });

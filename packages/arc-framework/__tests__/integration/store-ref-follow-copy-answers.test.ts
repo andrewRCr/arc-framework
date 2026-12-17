@@ -3,6 +3,7 @@ import { expect, it } from "vitest";
 import { followAccountFixture, interruptFollowAccount, advanceFollowAccount, followAccountRemoteRefs, followAccountAdvisory } from "../helpers/store/follow-account.js";
 import { invokeStoreRemote } from "../helpers/store/remote-command.js";
 import { MigrateReportSchema, type RefStorePorts } from "../../src/lib/store/index.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 const pending = "refs/arc/tmp/migrate/pending-copy/";
 const choices = (["read", "off"] as const).flatMap(answer => (["confirmed", "unknown"] as const).map(outcome => ({ answer, outcome })));
@@ -36,4 +37,4 @@ it.each(choices.flatMap(row => (["original", "transferred"] as const).map(bounda
   expect(await followAccountRemoteRefs(f, current)).toBe(before);
   expect(await followAccountRemoteRefs(f, f.h.origin)).toBe(source);
   expect((await f.original.exec("git", ["for-each-ref", "--format=%(refname)", pending, "refs/arc/tmp/migrate/move"], { cwd: f.root })).stdout).toBe("");
-}, 30_000);
+}, timeLimit("interim30s"));

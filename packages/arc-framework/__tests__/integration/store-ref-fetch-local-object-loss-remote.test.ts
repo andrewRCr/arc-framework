@@ -6,6 +6,7 @@ import { provenance } from "../helpers/store/remote-move.js";
 import { plantRef, removeLooseObject } from "../helpers/store/ref-plant.js";
 import { refSyncFixture, type RefSyncFixture } from "../helpers/store/ref-sync.js";
 import { success } from "../helpers/store/suite-tools.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 type LocalLoss = "none" | "parent" | "grandparent" | "code shared" | "code unvisited";
 
@@ -79,4 +80,4 @@ it.each((["default", "separate"] as const).flatMap(layout => (["none", "parent",
   expect(Buffer.from(restored.stdout).toString().trim()).toBe(remoteMissing);
   expect(success(await h.b.store.pull()).pulls).toMatchObject([{ status: "pulled" }]);
   expect(success(await h.b.store.read({ reference })).content).toBe(content);
-}, 60_000);
+}, timeLimit("interim60s"));

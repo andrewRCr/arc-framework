@@ -16,6 +16,7 @@ import { refSyncFixture } from "../helpers/store/ref-sync.js";
 import { refCarryFixture, carriedBranch, carriedDocument } from "../helpers/store/ref-carry.js";
 import { success } from "../helpers/store/suite-tools.js";
 import { CALL_LIMIT } from "../helpers/call-limit.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 const execFileAsync = promisify(execFile);
 const firstPull = fileURLToPath(new URL("../fixtures/store/ref-first-pull.ts", import.meta.url));
@@ -86,7 +87,7 @@ describe.each([false, true])("first pull with terminal %s", (terminal) => {
         expect(result.pulls).toEqual([]);
         expect((await h.b.exec("git", ["config", "--list"])).stdout).not.toContain("arc-state");
       }
-    }, 2 * CALL_LIMIT,
+    }, timeLimit("interim60s"),
   );
 });
 

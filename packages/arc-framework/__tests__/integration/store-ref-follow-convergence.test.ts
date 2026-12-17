@@ -8,6 +8,7 @@ import { switchFixture, personal, provenance } from "../helpers/store/remote-mov
 import { invokeStoreMigrate } from "../helpers/store/migrate-command.js";
 import { invokeStoreRemote } from "../helpers/store/remote-command.js";
 import { success } from "../helpers/store/suite-tools.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 it.each(["before", "after", "during-recopy"] as const)("follows %s the mover clears the old remote without diverging at the new home", async timing => {
   const h = await switchFixture();
@@ -50,4 +51,4 @@ it.each(["before", "after", "during-recopy"] as const)("follows %s the mover cle
   expect(success(await store.read({ reference: h.pending })).content).toBe("Pending local state.\n");
   expect((await h.b.git(["remote", "get-url", "backing"])).stdout.trim()).toBe(h.destinationDirectory);
   expect((await h.remote("git", ["for-each-ref", "--format=%(refname)", "refs/arc/"])).stdout.trim()).toBe("refs/arc/project/moved");
-}, 60_000);
+}, timeLimit("interim60s"));

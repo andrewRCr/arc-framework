@@ -6,6 +6,7 @@ import { createRemoteMover } from "../helpers/store/remote-move.js";
 import { invokeStoreMigrate } from "../helpers/store/migrate-command.js";
 import { invokeStoreRemote } from "../helpers/store/remote-command.js";
 import { success } from "../helpers/store/suite-tools.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 it("names copied and last-read refs before clearing a follow another move ended", async () => {
   const h = await followFixture(), follower = h.follower;
@@ -29,7 +30,7 @@ it("names copied and last-read refs before clearing a follow another move ended"
   await writeFile(follower.config, `storage.backing_repository: ${JSON.stringify(onward)}\n`);
   expect((await invokeStoreRemote(["backing", "push", "--json"], { cwd: follower.root, ports: follower.ports })).result.status).toBe("ok");
   expect(success(await follower.store.read({ reference: follower.unpublished })).content).toBe("Unpublished follower data.\n");
-}, 60_000);
+}, timeLimit("interim60s"));
 
 it("reports known source and destination refs when a withdrawn source control ends cleanup", async () => {
   const h = await lateFollowFixture(), follower = h.follower;

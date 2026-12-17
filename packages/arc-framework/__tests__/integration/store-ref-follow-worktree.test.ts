@@ -8,6 +8,7 @@ import { followFixture } from "../helpers/store/follow.js";
 import { invokeStoreMigrate } from "../helpers/store/migrate-command.js";
 import { invokeStoreRemote } from "../helpers/store/remote-command.js";
 import { success } from "../helpers/store/suite-tools.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 it("restarts a second worktree's already-pulled publisher after the follow and shares its layout and roles", async () => {
   let resume: () => void = () => {}, syncing: ReturnType<Store["push"]> | undefined;
@@ -65,4 +66,4 @@ it("restarts a second worktree's already-pulled publisher after the follow and s
     expect((await invokeStoreRemote(["--json"], { cwd: older, ports: olderPorts })).result).toEqual(first);
     expect(success(await peer.read({ reference: h.follower.unpublished })).content).toBe("Unpublished follower data.\n");
   } finally { resume(); await syncing?.catch(() => {}); }
-}, 60_000);
+}, timeLimit("interim60s"));

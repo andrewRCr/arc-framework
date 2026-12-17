@@ -7,6 +7,7 @@ import { cohortDoc } from "../helpers/store/cohort-rule-input.js";
 import { runFenceOverRepository } from "../helpers/store/fence-repository.js";
 import { createRefReadFixture } from "../helpers/store/ref-read.js";
 import { success } from "../helpers/store/suite-tools.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 afterEach(() => vi.unstubAllEnvs());
 
@@ -35,4 +36,4 @@ it.each(["sha1", "sha256"] as const)("rehearses an edit from a %s store when Git
   } finally {
     preparation.mockRestore();
   }
-}, 120_000);
+}, timeLimit("interim120s"));

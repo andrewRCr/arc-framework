@@ -19,6 +19,7 @@ import { createRefStore } from "../../src/lib/store/create.js";
 import { refSyncFixture } from "../helpers/store/ref-sync.js";
 import { success } from "../helpers/store/suite-tools.js";
 import { RecordReferenceSchema, PullResultSchema, runStoreMigrate, runStoreRemote } from "../../src/lib/store/index.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 const identity = RecordReferenceSchema.parse({ kind: "project-registry/identity", owner: { type: "project", name: "project" } });
 const localId = "34567890-1234-4234-8234-123456789abc";
@@ -84,7 +85,7 @@ describe("automatic designation project check", () => {
       clock.advance(119_999);
       expect(await Promise.race([pending, delay(20).then(() => waiting)])).toBe(waiting);
       clock.advance(1);
-      const ended = await Promise.race([pending, delay(1000).then(() => waiting)]);
+      const ended = await Promise.race([pending, delay(timeLimit("interim1s")).then(() => waiting)]);
       expect(ended).not.toBe(waiting);
       if (typeof ended === "symbol") throw new Error("The designation fetch outlived its deadline");
       if (entry === "automatic") {
@@ -104,7 +105,7 @@ describe("automatic designation project check", () => {
       await new Promise<void>((resolve) => server.close(() => resolve()));
       await pending.catch(() => undefined);
     }
-  }, 10_000);
+  }, timeLimit("interim10s"));
 
 
   it.each((["automatic", "setting"] as const).flatMap(entry => (["initial", "post-fetch"] as const).map(phase => ({ entry, phase }))))(
@@ -208,7 +209,7 @@ describe("automatic designation project check", () => {
     expect((await h.b.exec("git", ["config", "--list"])).stdout).not.toContain("remote.origin.arc-state");
     await unlink(lock);
     expect(success(await store.pull()).pulls).toMatchObject([{ status: "pulled", role: "state" }]);
-  }, 15_000);
+  }, timeLimit("interim15s"));
 
   it.each(["matching", "absent"] as const)("designates a remote whose project ID is %s", async (mode) => {
     const h = await refSyncFixture();
@@ -314,7 +315,7 @@ describe("automatic designation project check", () => {
     expect(success(await store.pull()).pulls).toMatchObject([{ role: "state", status: "pulled" }]);
     expect(missingBeforeDesignation).toBe(false);
     await partial.exec("git", ["cat-file", "-e", blob], { objectAccess: "local-only" });
-  }, 30_000);
+  }, timeLimit("interim30s"));
 
   it.each(["automatic", "setting"] as const)("names the local identity's repair when this store's own identity is malformed through the %s path", async (entry) => {
     const h = await refSyncFixture();

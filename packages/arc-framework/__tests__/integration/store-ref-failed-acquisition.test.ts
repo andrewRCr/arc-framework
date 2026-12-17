@@ -8,6 +8,7 @@ import { refSyncFixture } from "../helpers/store/ref-sync.js";
 import { personal, provenance } from "../helpers/store/remote-move.js";
 import { makeGitProcessError } from "../helpers/git-exec-fake.js";
 import { success } from "../helpers/store/suite-tools.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 it.each(["default", "separate"] as const)("returns a typed %s failed fetch while configuration stays damaged", async layout => {
   const h = await refSyncFixture(layout);
@@ -39,7 +40,7 @@ it.each(["default", "separate"] as const)("returns a typed %s failed fetch while
     expect.objectContaining({ remote: "aaa", status: "failed" }),
     expect.objectContaining({ remote: h.remoteName, status: "failed", failure: expect.any(Object) }),
   ]) } });
-}, 60_000);
+}, timeLimit("interim60s"));
 
 it.each((["default", "separate"] as const).flatMap(layout => [true, false].map(available => ({ layout, available }))))(
   "uses $layout forwarding advice only with an available failed-fetch observation ($available)", async ({ layout, available }) => {
@@ -67,7 +68,7 @@ it.each((["default", "separate"] as const).flatMap(layout => [true, false].map(a
     if (row?.status !== "failed") throw new Error("Expected failed acquisition");
     expect(row.failure.remedy.text.includes("forwarding record remains")).toBe(available);
     expect(success(await store.read({ reference: personal })).content).toBe("Published.\n");
-  }, 60_000);
+  }, timeLimit("interim60s"));
 
 it.each(["default", "separate"] as const)("requires a coherent %s observation after a successful fetch", async layout => {
   const h = await refSyncFixture(layout);
@@ -88,4 +89,4 @@ it.each(["default", "separate"] as const)("requires a coherent %s observation af
   expect((await h.b.git(["for-each-ref", "--format=%(refname)", "refs/arc/user/andrew/personal"])).stdout).toBe("");
   success(await h.b.store.pull());
   expect(success(await h.b.store.read({ reference: personal })).content).toBe("Published.\n");
-}, 60_000);
+}, timeLimit("interim60s"));

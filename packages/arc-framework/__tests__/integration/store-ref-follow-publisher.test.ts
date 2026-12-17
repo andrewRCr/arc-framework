@@ -4,6 +4,7 @@ import { writeFile } from "node:fs/promises";
 import { followFixture } from "../helpers/store/follow.js";
 import { invokeStoreRemote } from "../helpers/store/remote-command.js";
 import { success } from "../helpers/store/suite-tools.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 it.each(["push", "read", "off"] as const)("follows onto its existing destination publisher with answer %s", async role => {
   const h = await followFixture(), follower = h.follower;
@@ -24,7 +25,7 @@ it.each(["push", "read", "off"] as const)("follows onto its existing destination
   expect(pushed.publishes.every(publication => publication.status !== "failed")).toBe(true);
   if (role === "push") expect(pushed.states).toEqual([]);
   else expect(pushed.states).toContainEqual({ status: "no-remote" });
-}, 30_000);
+}, timeLimit("interim30s"));
 
 it("refuses a follow's second publisher and can follow read while keeping the existing publisher", async () => {
   const h = await followFixture(), follower = h.follower, publisher = join(follower.root, "publisher.git");

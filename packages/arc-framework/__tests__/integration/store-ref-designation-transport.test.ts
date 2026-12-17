@@ -6,6 +6,7 @@ import { refSyncFixture } from "../helpers/store/ref-sync.js";
 import { success } from "../helpers/store/suite-tools.js";
 import type { RefStorePorts } from "../../src/lib/store/ports.js";
 import { invokeStoreRemote } from "../helpers/store/remote-command.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 it("reports a failed candidate when its named transport disappears, then designates after repair", async () => {
   const h = await refSyncFixture();
@@ -37,4 +38,4 @@ it("reports a failed candidate when its named transport disappears, then designa
   expect(await designate()).toMatchObject({ status: "ok" });
   expect((await h.b.exec("git", ["config", "remote.upstream.arc-state"])).stdout.trim()).toBe("push");
   expect(success(await createRefStore(ports).read({ reference })).content).toBe(content);
-}, 60_000);
+}, timeLimit("interim60s"));
