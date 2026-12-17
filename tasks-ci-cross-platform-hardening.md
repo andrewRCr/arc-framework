@@ -305,8 +305,11 @@ landing run.
 
 - **Additional Context:** `notes-ci-cross-platform-hardening.md` § Fix evidence
 
-    - Spell each root through `path.resolve`, with no new helper; includes held Errand capture `f6d044f8`,
-      `unit/init.test.ts`'s `/project` root.
+- _Outcome:_ The 19 files the trace selects, `unit/init.test.ts`'s `/project` root (held Errand capture `f6d044f8`)
+  among them, spell each root through `path.resolve` and derive their fake keys and expected paths from it. On hosted
+  Windows (proving run `50127727125`, shared with 4.1) 107 of the fix's 110 cases passed, as did 11 `per-file` cases in
+  `lifecycle-verbs`, `start` and `init`, and their entries left the list. `reconfigure.test.ts`'s other three now fail
+  in a status fake matching POSIX-spelled `git` arguments, outside the trace, and moved to `per-file`.
 
 ### `[ ]` **4.3 Write the shared fake-program writer**
 
