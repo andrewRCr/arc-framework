@@ -1,17 +1,17 @@
-/** Bounded retry for idempotent filesystem operations facing transient access refusals. */
+/** bounded retry for idempotent filesystem operations facing transient access refusals */
 
 import { setTimeout as sleepFor } from "node:timers/promises";
 
 /**
- * Retry one safe-to-repeat filesystem operation after a short access refusal.
+ * retry one safe-to-repeat filesystem operation after a short access refusal.
  *
  * Windows may refuse a rename-over while a reader holds the target, or a mkdir
- * while a removed directory is delete-pending. The capped backoff is below one
+ * while a removed directory is delete-pending. the capped backoff is below one
  * second in total and preserves the final filesystem error on exhaustion.
  *
- * @param operation - Atomic syscall or caller-guarded operation to retry
- * @param options - Injectable delay and jitter for deterministic tests
- * @returns The first successful result
+ * @param operation - atomic syscall or caller-guarded operation to retry
+ * @param options - injectable delay and jitter for deterministic tests
+ * @returns the first successful result
  */
 export async function retryTransientFileSystemRefusal<T>(
   operation: () => Promise<T>,
