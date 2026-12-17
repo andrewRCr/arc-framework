@@ -340,45 +340,54 @@ describe.each(["ref store", "in-repo store"])("built evaluator disclosure on the
       acceptance(digest, "someone-else"));
   }, REVIEW_TIMEOUT_MS);
 
-  it.each(["a work branch commit", "the base branch advancing"] as const)(
-    "records nothing when the target moved by %s before acceptance", async (change) => {
-      const baseMoves = change === "the base branch advancing";
-      const review = await startReview(baseMoves);
-      const { root, prepared } = review;
-      const result = report(prepared, "stale-acceptance", PREFERRED_FIX);
-      const accepted = acceptance(await separationStop(review, result));
-      const { target } = prepared;
+  it("records nothing when the target moved by a work branch commit before acceptance", async () => {
+    const review = await startReview();
+    const { root, prepared } = review;
+    const result = report(prepared, "stale-acceptance", PREFERRED_FIX);
+    const accepted = acceptance(await separationStop(review, result));
+    const { target } = prepared;
 
-      if (baseMoves) {
-        const ancestor = await git(root, ["log", "-1", "--format=%H", "--", "common.txt"]);
-        await git(root, ["branch", "-f", target.baseRef, ancestor]);
-      } else {
-        await writeFile(join(root, "reviewed.txt"), "a later change\n");
-        await git(root, ["add", "reviewed.txt"]);
-        await git(root, ["commit", "-m", "advance work head"]);
-      }
-      const headSha = await git(root, ["rev-parse", "HEAD"]);
-      const diffBaseSha = await git(root, ["merge-base", target.baseRef, "HEAD"]);
-      if (baseMoves) {
-        expect(headSha).toBe(target.headSha);
-        expect(diffBaseSha).not.toBe(target.diffBaseSha);
-      } else {
-        expect(headSha).not.toBe(target.headSha);
-        expect(diffBaseSha).toBe(target.diffBaseSha);
-      }
+    await writeFile(join(root, "reviewed.txt"), "a later change\n");
+    await git(root, ["add", "reviewed.txt"]);
+    await git(root, ["commit", "-m", "advance work head"]);
+    const headSha = await git(root, ["rev-parse", "HEAD"]);
+    const diffBaseSha = await git(root, ["merge-base", target.baseRef, "HEAD"]);
+    expect(headSha).not.toBe(target.headSha);
+    expect(diffBaseSha).toBe(target.diffBaseSha);
 
-      const stale = await invoke(root, ATTEST, { ...operation(prepared), result, acceptance: accepted });
-      expect(stale).toMatchObject({
-        state: "stale-target", nextAction: "prepare-current-target",
-        payload: {
-          receiptRecorded: false, attemptedTarget: target,
-          currentTarget: { headSha, diffBaseSha, targetId: expect.any(String) },
-        },
-      });
-      expect(stale.payload).not.toHaveProperty("receiptRef");
-      expect(stale.payload).not.toHaveProperty("disclosureLine");
-      await review.expectUnchanged();
-    }, REVIEW_TIMEOUT_MS);
+    const stale = await invoke(root, ATTEST, { ...operation(prepared), result, acceptance: accepted });
+    expect(stale).toMatchObject({
+      state: "stale-target", nextAction: "prepare-current-target",
+      payload: {
+        receiptRecorded: false, attemptedTarget: target,
+        currentTarget: { headSha, diffBaseSha, targetId: expect.any(String) },
+      },
+    });
+    expect(stale.payload).not.toHaveProperty("receiptRef");
+    expect(stale.payload).not.toHaveProperty("disclosureLine");
+    await review.expectUnchanged();
+  }, REVIEW_TIMEOUT_MS);
+
+  it("records the current attestation when the remote base advances before acceptance", async () => {
+    const review = await startReview(true);
+    const { root, prepared } = review;
+    const result = report(prepared, "base-advance-acceptance", PREFERRED_FIX);
+    const accepted = acceptance(await separationStop(review, result));
+    const { target } = prepared;
+
+    const ancestor = await git(root, ["log", "-1", "--format=%H", "--", "common.txt"]);
+    const remote = await git(root, ["config", "--get", `branch.${target.baseRef}.remote`]);
+    const remoteUrl = await git(root, ["remote", "get-url", remote]);
+    const localBase = await git(root, ["rev-parse", `refs/heads/${target.baseRef}`]);
+    await git(root, ["push", remoteUrl, `${ancestor}:refs/heads/${target.baseRef}`]);
+    await git(root, ["fetch", remote, target.baseRef]);
+
+    expect(await git(root, ["rev-parse", "HEAD"])).toBe(target.headSha);
+    expect(await git(root, ["rev-parse", `refs/heads/${target.baseRef}`])).toBe(localBase);
+    const diffBaseSha = await git(root, ["merge-base", `refs/remotes/${remote}/${target.baseRef}`, "HEAD"]);
+    expect(diffBaseSha).not.toBe(target.diffBaseSha);
+    await expectRecording(root, prepared, result, FIX_NOTE, accepted);
+  }, REVIEW_TIMEOUT_MS);
 
   it("attests a fresh run by the same kind of evaluator on the pending review", async () => {
     const review = await startReview();

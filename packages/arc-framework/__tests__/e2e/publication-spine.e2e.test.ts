@@ -32,6 +32,7 @@ import {
 } from "../../src/scripts/review-gate/policy/pre-publication-procedure.js";
 import { responsePolicyRequest, reviewInFlight } from "../fixtures/review-response-policy.js";
 import { makeMetaFixture } from "../helpers/meta-fixture.js";
+import { seedReviewBaseRemote } from "../helpers/review-base-remote.js";
 import { useInRepoStoreForEach, withInRepoStore } from "../helpers/in-repo-store-override.js";
 import { readStoreRecord, seedStore } from "../helpers/store/seed-store.js";
 import { seedWorkUnit } from "../helpers/store/seed-work-unit.js";
@@ -61,7 +62,7 @@ const META_FIELDS = {
   taskList: "tasks-example.md", lastCompleted: "verification", nextAction: "verification complete",
 } as const;
 const META = makeMetaFixture("example", META_FIELDS);
-const TASKS = "# Task List: Example\n\n### `[x]` **1.1 Verification**\n";
+const TASKS = "# Task List: Example\n\n## **Phase 1:** Verification\n\n### `[x]` **1.1 Verification**\n";
 
 /** The store a case runs on: the in-repo store keeps work-unit state as tracked files a case commits, the store as
  * records its verbs write with no commit to make. */
@@ -135,6 +136,7 @@ async function createAttestableRepo(store = false): Promise<string> {
   await writeFile(join(repository, "README.md"), "# Fixture\n");
   await git(repository, ["add", "-A"]);
   await git(repository, ["commit", "-m", "base"]);
+  await seedReviewBaseRemote(repository);
   await git(repository, ["remote", "add", "origin", OFFLINE_ORIGIN]);
   await git(repository, ["checkout", "-b", "feat/example"]);
   await holdExample(repository, store);
@@ -162,6 +164,7 @@ async function createAtCapPublicationRepo(store = false): Promise<string> {
   ));
   await git(repository, ["add", ".arc", ".gitignore", ".ignore"]);
   await git(repository, ["commit", "-m", "install ARC"]);
+  await seedReviewBaseRemote(repository);
   await git(repository, ["switch", "-c", "feat/example"]);
   await holdExample(repository, store);
   if (!store) await writeFile(join(repository, ".arc", "active", "tasks-example.md"), TASKS);
@@ -590,6 +593,7 @@ describe.each(ARMS)("the settle-to-submit window over a live base on $arm", ({ s
     repository = await createAttestableRepo(store);
     await attachLiveBase(repository);
     const candidateId = await settleForPublication(repository);
+    await commitState(repository, store, "record publication readiness");
     await advanceBase({ cwd: repository, paths: movementPaths("disjoint", "example").base });
 
     const submitted = await submit(repository);
@@ -915,6 +919,7 @@ describe.each(ARMS)("attest → pre-publication → publish on $arm", ({ store }
     if (store) expect(await git(repository, ["diff", "--cached", "--name-only"])).toBe("");
     else await expectStagedBoundary(repository);
 
+    await commitState(repository, store, "record publication readiness");
     const submitted = await runArc(
       [
         "publish", "example",
@@ -936,6 +941,7 @@ describe.each(ARMS)("attest → pre-publication → publish on $arm", ({ store }
 
     // Submission advanced the boundary past its settle point; repeating reports the resume point
     // rather than re-firing the transition.
+    await commitState(repository, store, "record pending publication");
     const repeated = await runArc(
       [
         "publish", "example",
@@ -1025,6 +1031,7 @@ describe.each(ARMS)("attest → pre-publication → publish on $arm", ({ store }
     expect(readyBoundary).toMatchObject({ locus: "candidate-publish-ready", candidateId: pending.candidateId });
     expect(readyBoundary).not.toHaveProperty("postAttestContinuation");
 
+    await commitState(repository, store, "record capped review readiness");
     const beforeProjectionCommit = await git(repository, ["rev-parse", "HEAD"]);
     const published = await runArc([
       "publish", "example",
@@ -1136,6 +1143,7 @@ describe.each(ARMS)("attest → pre-publication → publish on $arm", ({ store }
       locus: { locus: "candidate-publish-ready", reservation },
     });
 
+    await commitState(repository, store, "record publication reservation");
     const submitted = await runArc(
       [
         "publish", "example",
@@ -1579,6 +1587,7 @@ describe("attest → pre-publication → publish over committed state", () => {
       repository,
       { env: OFFLINE_ENV },
     )).exitCode).toBe(0);
+    await git(repository, ["commit", "-m", "record publication readiness"]);
     const published = await runArc(["publish", "example", "--json"], repository, { env: OFFLINE_ENV });
     expect(published.exitCode, published.stdout + published.stderr).toBe(0);
 

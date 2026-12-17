@@ -7,6 +7,7 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { cleanupTempDir, createTempRepo, git, runArc, runArcWithStdin } from "./helpers.js";
+import { seedReviewBaseRemote } from "../helpers/review-base-remote.js";
 import { makeMetaFixture } from "../helpers/meta-fixture.js";
 import { useInRepoStoreForEach } from "../helpers/in-repo-store-override.js";
 import { seedWorkUnit } from "../helpers/store/seed-work-unit.js";
@@ -18,7 +19,7 @@ const META_FIELDS = {
   owner: "test-user", branch: "feat/example", workClass: "Light", priority: "P2",
   taskList: "tasks-example.md", lastCompleted: "verification", nextAction: "verification complete",
 } as const;
-const TASKS = "# Task List: Example\n\n### `[x]` **1.1 Verification**\n";
+const TASKS = "# Task List: Example\n\n## **Phase 1:** Verification\n\n### `[x]` **1.1 Verification**\n";
 
 interface Envelope {
   state: string;
@@ -63,6 +64,7 @@ async function createReviewRepo(store: boolean): Promise<string> {
   ));
   await git(root, ["add", ".arc", ".gitignore", ".ignore"]);
   await git(root, ["commit", "-m", "install ARC"]);
+  await seedReviewBaseRemote(root);
   await git(root, ["switch", "-c", "feat/example"]);
   if (store) {
     await seedWorkUnit(root, "example", { identity: "test-user", branch: "feat/example", bind: root, meta: META_FIELDS,
@@ -247,6 +249,7 @@ describe.each([
     const settled = await prePublication(root, env);
     expect(settled.exitCode, JSON.stringify(settled)).toBe(0);
     expect(JSON.parse(settled.stdout)).toMatchObject({ locus: "candidate-publish-ready" });
+    if (!store) await git(root, ["commit", "-m", "record renewed publication readiness"]);
     const submitted = await publish(root, env);
     expect(submitted.exitCode, JSON.stringify(submitted)).toBe(0);
     expect(JSON.parse(submitted.stdout)).toMatchObject({

@@ -19,6 +19,7 @@ import { SlugSchema } from "../../src/lib/kernel/index.js";
 import { IN_REPO_STORE_OVERRIDE } from "../../src/lib/store/selection.js";
 import { deliveryStackPlanForWorkUnitFixture } from "../fixtures/delivery-plan.js";
 import { cleanupTempDir, createTempRepo, git, runArc } from "./helpers.js";
+import { verificationTaskList } from "../fixtures/verification-task.js";
 import {
   advanceBase,
   arrangeBranchSide,
@@ -64,7 +65,7 @@ const META = `${makeMetaFixture(WORK_UNIT, {
   taskList: `tasks-${WORK_UNIT}.md`, lastCompleted: "verification",
   nextAction: "verification complete",
 })}\n## Completion Notes\n\nAdded one surface and its verification.\n`;
-const TASKS = "# Task List: Example\n\n### `[x]` **1.1 Verification**\n";
+const TASKS = verificationTaskList("x");
 
 /** Whether the running case is on the store, which holds the work unit's records off the branch, rather than on the
  * in-repo store, which keeps them as tracked files a case commits. */
@@ -133,7 +134,7 @@ async function installHost(
       "    esac",
     ]),
     `    printf '${listed}\\n' "$head" ;;`,
-    "  pr:checks) echo 'no required checks reported' >&2; exit 1 ;;",
+    `  pr:checks) printf '%s\\n' '[{"name":"CI","state":"SUCCESS","bucket":"pass","link":""}]' ;;`,
     `  api:repos/${REPOSITORY}) printf '%s\\n' '${settings}' ;;`,
     `  api:repos/${REPOSITORY}/pulls/${String(PULL_REQUEST)})`,
     `    if [ -n "$merged" ]; then printf '${mergedPull}\\n' "$head" "$base" "$merged";`,
@@ -287,6 +288,7 @@ async function publishedAtLanding(
     { env },
   );
   expect(reviewed.exitCode, reviewed.stdout + reviewed.stderr).toBe(0);
+  if (!store) await git(repository, ["commit", "-m", "record publication readiness"]);
   const published = await runArc(
     ["publish", WORK_UNIT, "--action", "open the PR", "--json"],
     repository,

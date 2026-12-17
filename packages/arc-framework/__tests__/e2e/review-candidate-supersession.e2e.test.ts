@@ -10,6 +10,7 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { cleanupTempDir, createTempRepo, git, runArc, runArcWithStdin } from "./helpers.js";
+import { seedReviewBaseRemote } from "../helpers/review-base-remote.js";
 import { gitExec } from "../../src/lib/io-context.js";
 import { SlugSchema } from "../../src/lib/kernel/index.js";
 import { OwnerIdentitySchema, recordReferences, type OwnerIdentity } from "../../src/lib/store/identity.js";
@@ -89,6 +90,7 @@ async function fixture(): Promise<string> {
   );
   await git(root, ["add", ".arc", ".gitignore", ".ignore"]);
   await git(root, ["commit", "-m", "install ARC"]);
+  await seedReviewBaseRemote(root);
   await git(root, ["switch", "-c", "feat/example"]);
   await seedWorkUnit(root, "example", { identity: "test-user", branch: "feat/example", bind: root,
     meta: { state: "Active", owner: "test-user", branch: "feat/example", workClass: "Light", priority: "P2",

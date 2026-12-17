@@ -8,6 +8,7 @@ import type { ReviewScopeMode } from "../../src/scripts/review-gate/core/review-
 import { git, runArc, runArcWithStdin, type RunResult } from "../e2e/helpers.js";
 import { withReviewReport } from "../fixtures/review-report-input.js";
 import { makeMetaFixture } from "./meta-fixture.js";
+import { seedReviewBaseRemote } from "./review-base-remote.js";
 import { seedWorkUnit } from "./store/seed-work-unit.js";
 
 interface ReviewTarget {
@@ -118,6 +119,7 @@ export async function seedReviewWorkUnit(root: string, withIntermediateCommit = 
   expect(initialized.exitCode, initialized.stderr || initialized.stdout).toBe(0);
   await git(root, ["add", ".arc", ".gitignore", ".ignore"]);
   await git(root, ["commit", "-m", "install ARC"]);
+  await seedReviewBaseRemote(root);
   await git(root, ["switch", "-c", "feat/review-protocol"]);
   if (withIntermediateCommit) {
     await writeFile(join(root, "common.txt"), "change later included by main\n", "utf8");

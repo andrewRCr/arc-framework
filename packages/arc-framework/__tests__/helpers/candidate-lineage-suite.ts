@@ -144,6 +144,7 @@ import { resolveArcPath } from "../../src/lib/layout/index.js";
 import { reviewInFlight } from "../fixtures/review-response-policy.js";
 import { withInRepoStore } from "./in-repo-store-override.js";
 import { readStoreRecord, removeStoreRecord, seedStore } from "./store/seed-store.js";
+import { seedReviewBaseRemote } from "./review-base-remote.js";
 import { seedWorkUnit } from "./store/seed-work-unit.js";
 
 const execFileAsync = promisify(execFile);
@@ -455,6 +456,7 @@ async function fixture(options: {
     await git(root, ["add", ".arc"]);
     await git(root, ["commit", "-m", "prepare work unit"]);
   }
+  await seedReviewBaseRemote(root);
   await git(root, ["switch", "-c", "feat/example"]);
   if (store) await holdExample(root);
   else if (options.activeArtifactsOnBase !== true) await writeActiveArtifacts();

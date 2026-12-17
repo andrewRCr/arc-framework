@@ -5,6 +5,7 @@ import { expect } from "vitest";
 
 import { cleanupTempDir, commitAll, createTempRepo, git, runArcNoTty, runArcWithStdin } from "../e2e/helpers.js";
 import { localReviewResult, type PreparedLocalReview } from "./in-process-review.js";
+import { seedReviewBaseRemote } from "./review-base-remote.js";
 import { seedWorkUnit } from "./store/seed-work-unit.js";
 
 const workUnit = "review-root";
@@ -34,6 +35,7 @@ export async function prepareReviewRoot(options: { omitClearScript?: boolean } =
     const initialized = await runArcNoTty(["init", "--yes", "--name", workUnit], author);
     expect(initialized.exitCode, initialized.stderr).toBe(0);
     await commitAll(author, "install ARC");
+    await seedReviewBaseRemote(author);
     await git(author, ["switch", "-c", branch]);
     await seedWorkUnit(author, workUnit, {
       identity: "test-user", branch, bind: author,

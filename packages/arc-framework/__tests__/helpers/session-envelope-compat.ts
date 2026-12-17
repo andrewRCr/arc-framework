@@ -20,6 +20,7 @@ import {
 import { makeMetaFixture } from "./meta-fixture.js";
 import { seedStore } from "./store/seed-store.js";
 import { integrateAttestedWorkUnit } from "./store/integrating-work-unit.js";
+import { withClosedVerificationPhase } from "../fixtures/verification-task.js";
 import { seedWorkUnit, seededWorkUnitSubject } from "./store/seed-work-unit.js";
 import { ArchiveQuarterSchema, SlugSchema } from "../../src/lib/kernel/index.js";
 import { OwnerIdentitySchema, recordReferences } from "../../src/lib/store/identity.js";
@@ -197,7 +198,7 @@ async function setupOrientFixture(state: MutableFixture): Promise<void> {
     branch: "feat/heavy-widget",
     workClass: "Heavy",
     taskList: "tasks-heavy-widget.md",
-  }, TASKS.replace("`[ ]`", "`[x]`"));
+  }, withClosedVerificationPhase(TASKS.replace("`[ ]`", "`[x]`"), 2));
   await writeFile(join(linked, "heavy-widget.txt"), "In-flight fixture work\n");
   await git(linked, ["add", "heavy-widget.txt"]);
   await git(linked, ["commit", "-m", "feat: add in-flight fixture"]);

@@ -37,6 +37,7 @@ import { deliveryStateFixture } from "../fixtures/delivery-state.js";
 import { useInRepoStoreForEach, withInRepoStore } from "../helpers/in-repo-store-override.js";
 import { createGitTraceHarness, readGitTrace, writeGhStub } from "../helpers/session-init-wrappers.js";
 import { integrateAttestedWorkUnit } from "../helpers/store/integrating-work-unit.js";
+import { withClosedVerificationPhase } from "../fixtures/verification-task.js";
 import { readStoreRecord, seedStore } from "../helpers/store/seed-store.js";
 import { seedWorkUnit, seededWorkUnitSubject } from "../helpers/store/seed-work-unit.js";
 import { runArc, createTempRepo, cleanupTempDir, removeGitBackedDir, git } from "./helpers.js";
@@ -573,7 +574,7 @@ describe("session-init E2E — sessionType across type variants", () => {
   });
 
   it("reopens substantial integration work to an exact task and recovers without stale Candidate authority", async () => {
-    const openTasks = singletonTaskListFixture("Repair lifecycle recovery");
+    const openTasks = withClosedVerificationPhase(singletonTaskListFixture("Repair lifecycle recovery"), 9);
     await seedBoundWorkUnit(tmpDir, "feat/foo", "foo", openTasks.replace("`[ ]`", "`[x]`"), {
       workClass: "Heavy",
       priority: "P1",
@@ -733,7 +734,7 @@ describe("session-init E2E — sessionType across type variants", () => {
       "### `[x]` **1.1 Complete initial work**",
       "",
     ].join("\n");
-    await seedBoundWorkUnit(tmpDir, "feat/foo", "foo", closedTasks, { nextAction: "Complete integration" });
+    await seedBoundWorkUnit(tmpDir, "feat/foo", "foo", withClosedVerificationPhase(closedTasks, 2), { nextAction: "Complete integration" });
     await writeFile(join(tmpDir, "reviewed.txt"), "attested implementation\n");
     await git(tmpDir, ["add", "reviewed.txt"]);
     await git(tmpDir, ["commit", "--no-verify", "-m", "verified fixture"]);
@@ -757,7 +758,8 @@ describe("session-init E2E — sessionType across type variants", () => {
 
     const beforeCorrection = await storedRecord(tmpDir, "foo", "review/integration-boundary");
     expect(JSON.parse(beforeCorrection.content)).toHaveProperty("locus", "publication-pending");
-    await replaceTaskList(tmpDir, "foo", `${closedTasks}\n### \`[ ]\` **1.2 Correct published behavior**\n`);
+    await replaceTaskList(tmpDir, "foo", withClosedVerificationPhase(
+      `${closedTasks}\n### \`[ ]\` **1.2 Correct published behavior**\n`, 2));
 
     const result = await runArc(["status", "--session-init", "--json"], tmpDir);
     expect(result.exitCode, result.stdout + result.stderr).toBe(0);
@@ -807,14 +809,14 @@ describe("session-init E2E — sessionType across type variants", () => {
   });
 
   it("projects integration verification while Candidate applicability awaits authority", async () => {
-    await seedBoundWorkUnit(tmpDir, "feat/foo", "foo", [
+    await seedBoundWorkUnit(tmpDir, "feat/foo", "foo", withClosedVerificationPhase([
       "# Task List: Foo",
       "",
       "## **Phase 1:** Work",
       "",
       "### `[x]` **1.1 Complete recovery**",
       "",
-    ].join("\n"), { nextAction: "Complete integration" });
+    ].join("\n"), 2), { nextAction: "Complete integration" });
     await writeFile(join(tmpDir, "reviewed.txt"), "attested implementation\n");
     await git(tmpDir, ["add", "reviewed.txt"]);
     await git(tmpDir, ["commit", "--no-verify", "-m", "integrating fixture"]);
@@ -1059,7 +1061,7 @@ describe("session-init E2E — sessionType across type variants", () => {
     const trace = await createGitTraceHarness({ nativeTrace: process.platform === "win32" });
     try {
       await seedBoundWorkUnit(tmpDir, "technical/large-candidate", "large-candidate",
-        singletonTaskListFixture("Complete verification").replace("`[ ]`", "`[x]`"),
+        withClosedVerificationPhase(singletonTaskListFixture("Complete verification").replace("`[ ]`", "`[x]`"), 2),
         { nextAction: "archive-design-unit Step 1" });
       const fixtureDir = join(tmpDir, "large-candidate");
       await mkdir(fixtureDir, { recursive: true });

@@ -4,16 +4,23 @@ import { attestStorePublication as attestPublication } from "../helpers/store/pu
 import { chmod, mkdir, readFile, writeFile } from "node:fs/promises";
 import { delimiter, join } from "node:path";
 import { lifecycleReuseFixture } from "../fixtures/lifecycle-reuse.js";
+import { verificationTaskList } from "../fixtures/verification-task.js";
 import { createClashDouble } from "../helpers/store/clash-double.js";
 import { repairCli } from "../helpers/repair-cli.js";
 import { lifecycleSuccess } from "../helpers/store/lifecycle-harness.js";
 import { recordReferences } from "../../src/lib/store/identity.js";
 import { recordPut } from "../../src/lib/store/lifecycle-write.js";
 import { writeMetaDependsOn } from "../../src/lib/store/kinds/meta/writers.js";
-
+async function publicationFixture(former: boolean) {
+  const fixture = await lifecycleReuseFixture(former, {
+    taskList: `tasks-${former ? "current" : "example"}.md`,
+  });
+  await fixture.seed(recordReferences["work-item/task-list"](fixture.live.reference.owner), verificationTaskList("x"));
+  return fixture;
+}
 
 it.each([false, true])("publishes the live generation with real Candidate evidence, former=%s", async former => {
-  const f = await lifecycleReuseFixture(former);
+  const f = await publicationFixture(former);
   await attestPublication(f);
   const result = await repairCli(f, ["publish", "example", "--json"], { store: f.store });
   expect(lifecycleSuccess(await f.store.read({ reference: f.archived.reference }))).toEqual(f.archived);
@@ -53,7 +60,7 @@ it.each([false, true])("reopens the live generation and withdraws its logical re
 }, 60_000);
 
 it("publishes an attested Candidate while its clashed dependency remains held", async () => {
-  const f = await lifecycleReuseFixture(false);
+  const f = await publicationFixture(false);
   const target = await f.seedMeta("target", { state: "Integrating", currentWorkflow: "integrate-work-unit" });
   const other = await f.seedMeta("other");
   lifecycleSuccess(await f.store.write({ ...recordPut(f.live, { content: writeMetaDependsOn(f.live.content, ["target"]) }),
