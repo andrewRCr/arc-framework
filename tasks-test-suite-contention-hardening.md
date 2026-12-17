@@ -230,7 +230,7 @@ case's or suite's limit and a helper's splits into two names with their own clas
 
     - `[x]` 3.7.a Root integration files `a*` to `c*`
 
-    - `[ ]` **3.7.b Root integration files `d*` to `g*`**
+    - `[x]` **3.7.b Root integration files `d*` to `g*`**
         - `dev-build-managed-run.test.ts`'s 10 s child limit is computed in the test and written into the generated
           code. `gate-qualification.test.ts`'s 10 s controller deadline, whose expiry the trial asserts, stays literal.
           The interim table gains `interim900ms`, `interim2500ms` and `interim8s` for the Git cancellation and
