@@ -1206,3 +1206,5 @@ the bounds table's rows are keyed in code, and the fixture builder's internal sh
   _Supersedes:_ § Non-Goals ¶1. _Trigger:_ 6.3.c must-stop. _Work:_ none. _Revalidated:_ 6.6.
 - **A4** — 2026-12-16 — design: on macOS the command time cases report their medians against their bounds without
   failing. _Supersedes:_ § 1.6 ¶1. _Trigger:_ 6.6 segment. _Work:_ 6.R3. _Revalidated:_ 6.6.
+- **A5** — 2026-12-17 — task: a test fails the decode rule on a read session without its decode cache, its parse
+  counts holding. _Supersedes:_ none. _Trigger:_ 7.1 terminal. _Work:_ 6.R4. _Revalidated:_ pending → 7.1.
