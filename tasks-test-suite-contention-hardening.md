@@ -164,9 +164,10 @@ case's or suite's limit and a helper's splits into two names with their own clas
         - The non-test files in `__tests__/e2e/` and everything in `__tests__/benchmarks/` join the rules' scope.
 
     - `[ ]` **3.2.d Record the wrapper list**
-        - Each wrapper or shared helper that registers cases under one limit, with the declaration holding it, such as
-          `caseTest` → `CASE_TIMEOUT_MS`, in the table's wrapper list. `registerStoreConformanceSuite` registers cases
-          under more than one limit and stays off it.
+        - The table's wrapper list names `caseTest` → `CASE_TIMEOUT_MS` and `registerProjectionBurstSuite` →
+          `PROJECTION_BURST_TIMEOUT_MS`, each with its module and the declaration's. `registerStoreConformanceSuite`,
+          `registerDeliveryPositionSuite` and the Candidate lineage suite register cases under more than one limit and
+          stay off it; no other module registers cases.
 
 ### `[ ]` **3.3 Convert the unit tests — § 3**
 
