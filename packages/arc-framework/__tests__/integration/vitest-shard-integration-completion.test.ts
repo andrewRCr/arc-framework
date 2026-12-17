@@ -5,6 +5,7 @@ import { expect, it } from "vitest";
 import { makeNativeWriterFixture, nativeWriterEvents } from "../helpers/native-writer-fixture.js";
 import { runVitestControllerFixture } from "../helpers/vitest-controller-fixture.js";
 import { nestedRunLimit } from "../helpers/call-limit.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 it.each(["unmatched name", "all skipped", "oversubscribed selection"] as const)(
   "keeps ordinary integration %s nonpassing and closes the native controller", async kind => {
@@ -28,5 +29,5 @@ it.each(["unmatched name", "all skipped", "oversubscribed selection"] as const)(
       expect(events.find(event => event.stage === "closing")?.owned).toBe(true);
       await expect(readFile(join(fixture.packageRoot, ".arc-build.lock"))).rejects.toMatchObject({ code: "ENOENT" });
     } finally { await rm(fixture.root, { recursive: true, force: true }); }
-  }, nestedRunLimit(60_000),
+  }, nestedRunLimit(timeLimit("interim60s")),
 );

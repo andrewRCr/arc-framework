@@ -24,6 +24,7 @@ import { runInit } from "../../src/commands/init.js";
 import { runUpdate } from "../../src/commands/update.js";
 import { claimedSkillNames } from "../../src/lib/template/claims-resolution.js";
 import { listPackageFiles } from "../../src/lib/template/package-listing.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 // --- Helpers ---
 
@@ -191,5 +192,5 @@ describe("skill generation (integration)", () => {
     // Verify canonical content restored
     const afterUpdate = await readFile(skillPath, "utf-8");
     expect(afterUpdate).toBe(originalContent);
-  }, 15_000);
+  }, timeLimit("interim15s"));
 });

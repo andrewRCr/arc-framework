@@ -17,10 +17,11 @@ import { runMaterialize } from "../../src/lib/work-unit/verbs/materialize.js";
 import { buildStoreCurrentWuReconcile } from "../../src/lib/work-unit/store-current-wu-reconcile.js";
 import { recordPut } from "../../src/lib/store/lifecycle-write.js";
 import { parseMetaRecord } from "../../src/lib/active/meta-reader.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 let root: string | undefined;
 afterEach(async () => { if (root !== undefined) await cleanupTempDir(root); root = undefined; });
-const timeout = 30_000;
+const timeout = timeLimit("interim30s");
 async function fixture() {
   root = await createTempRepo(); const exec = makeGitExec(root);
   await exec("git", ["branch", "-M", "main"]); await writeFile(join(root, "base"), "base\n");

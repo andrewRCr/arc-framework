@@ -6,6 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
+import { timeLimit } from "../../helpers/time-limit.js";
 
 const testDir = fileURLToPath(new URL(".", import.meta.url));
 const repoRoot = join(testDir, "..", "..", "..", "..", "..");
@@ -144,5 +145,5 @@ describe("validate-config.sh", () => {
     expect(result.stdout).toContain("PASS  selected custom ARC root");
     expect(result.stdout).toContain("PASS  Config validation clean");
     expect(result.stderr).toBe("");
-  }, 15_000);
+  }, timeLimit("interim15s"));
 });

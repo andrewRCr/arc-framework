@@ -9,6 +9,7 @@ import { acquireAdvisoryLock, releaseAdvisoryLock, renewAdvisoryLock } from "../
 import { makeFocusedVitestFixture } from "../helpers/focused-vitest-fixture.js";
 import { scriptGitExec } from "../helpers/git-exec-fake.js";
 import { runTestCostMeasurement } from "../../src/lib/test-cost/run.js";
+import { timeLimit, unscaledTimeLimit } from "../helpers/time-limit.js";
 
 const mode = { condition: "tier-isolated", projectSet: "unit", workerSizing: "12" } as const;
 let previousExitCode: typeof process.exitCode;
@@ -21,7 +22,10 @@ function nativeBoundary(failure: "none" | "module" | "unhandled" | "missing-timi
   const events: string[] = [];
   let retained: string | undefined;
   const advance = (stage: string, elapsed: number) => { events.push(stage); clock += elapsed; };
-  const test = { id: "case-a", fullName: "suite > case a", options: { timeout: 5_000 }, meta: () => ({}),
+  const test = { id: "case-a", fullName: "suite > case a", options: {
+    // eslint-disable-next-line arc/time-limit-class -- this fixture supplies exact Vitest timeout metadata for the retained timing row
+    timeout: unscaledTimeLimit(5_000),
+  }, meta: () => ({}),
     result: () => ({ state: failure === "module" ? "failed" : "passed" }),
     diagnostic: () => failure === "missing-timing" ? undefined : ({ duration: 30 }) };
   const module = { moduleId: "/tests/cost.test.ts", relativeModuleId: "cost.test.ts", project: { name: project },
@@ -119,5 +123,5 @@ describe("runTestCostMeasurement", () => {
       if (artifactHolder !== undefined) await releaseAdvisoryLock(artifactHolder);
       await rm(checkout.root, { recursive: true, force: true });
     }
-  }, 60_000);
+  }, timeLimit("interim60s"));
 });

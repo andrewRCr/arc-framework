@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { expect, it } from "vitest";
 import { makeFocusedVitestFixture } from "../helpers/focused-vitest-fixture.js";
 import { NESTED_CALL_LIMIT, nestedRunLimit } from "../helpers/call-limit.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 it("retains heavy setup and artifact ownership when a native mixed shard executes only unit cases", async () => {
   const fixture = await makeFocusedVitestFixture();
@@ -43,4 +44,4 @@ it("executes owned unit shard", () => {
     }
     expect(sawUnitShard).toBe(true);
   } finally { await rm(fixture.root, { recursive: true, force: true }); }
-}, nestedRunLimit(60_000));
+}, nestedRunLimit(timeLimit("interim60s")));

@@ -3,6 +3,7 @@ import { spawn, type ChildProcess } from "node:child_process";
 import { readFile } from "node:fs/promises";
 import { basename } from "node:path";
 import { CLI_PATH, assertCliBuilt } from "../../helpers/cli-spawn.js";
+import { timeLimit } from "../../helpers/time-limit.js";
 
 /** One running check CLI process and its collected output. */
 export interface RunnerCli {
@@ -38,7 +39,7 @@ export function startRunnerCli(root: string, environment: NodeJS.ProcessEnv,
 
 /** Read one adapter observation, failing early when the CLI exits before it arrives. */
 export async function waitForRunnerObservation(path: string, cli?: RunnerCli): Promise<string> {
-  const deadline = Date.now() + 10_000;
+  const deadline = Date.now() + timeLimit("interim10s");
   while (Date.now() < deadline) {
     try { return await readFile(path, "utf8"); }
     catch (cause) { if ((cause as NodeJS.ErrnoException).code !== "ENOENT") throw cause; }

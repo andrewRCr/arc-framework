@@ -5,6 +5,7 @@ import { join, resolve } from "node:path";
 import { execa } from "execa";
 import { expect, it, onTestFinished } from "vitest";
 import { cleanupTempDir, commitAll, createTempRepo } from "../helpers/integration.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 it("runs the table audit when its script is reached through a linked directory", async () => {
   const root = await createTempRepo(), links = await mkdtemp(join(tmpdir(), "arc-linked-script-"));
@@ -19,4 +20,4 @@ it("runs the table audit when its script is reached through a linked directory",
   expect(result.exitCode, result.stderr).toBe(0);
   expect(result.stdout).toMatch(/baseline [a-f0-9]{40}/u);
   expect(result.stdout).toContain("unchanged fixture.md");
-}, 15_000);
+}, timeLimit("interim15s"));

@@ -7,6 +7,7 @@ import { makeFocusedVitestFixture } from "../helpers/focused-vitest-fixture.js";
 import { NESTED_CALL_LIMIT, nestedRunLimit } from "../helpers/call-limit.js";
 import { assertRetainedTestCostRun, normalizeRetainedTestCostRuns } from "../../src/lib/test-cost/retained.js";
 import { readBuildQualification } from "../../src/lib/build-qualification.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 it("retains a heavy measurement only after owned setup, teardown, and controller closing", async () => {
   const fixture = await makeFocusedVitestFixture();
@@ -35,7 +36,7 @@ it("retains a heavy measurement only after owned setup, teardown, and controller
       mode: { projectSet: "integration", workerSizing: "1" }, requestedWorkerSizing: "1", fileCount: 1, testCount: 1 });
     await expect(access(join(fixture.packageRoot, ".arc-build.lock"))).rejects.toMatchObject({ code: "ENOENT" });
   } finally { await rm(fixture.root, { recursive: true, force: true }); }
-}, nestedRunLimit(60_000));
+}, nestedRunLimit(timeLimit("interim60s")));
 
 it("retains qualified runtime generations across default measurement output", async () => {
   const fixture = await makeFocusedVitestFixture();
@@ -59,7 +60,7 @@ it("retains qualified runtime generations across default measurement output", as
       expect(qualified.evidence.generation).toBe(generation);
     }
   } finally { await rm(fixture.root, { recursive: true, force: true }); }
-}, nestedRunLimit(60_000));
+}, nestedRunLimit(timeLimit("interim60s")));
 
 it("includes real controller closing and retains native case metadata for existing consumers", async () => {
   const fixture = await makeFocusedVitestFixture();
@@ -111,7 +112,7 @@ it("native metadata case", () => {
     await expect(access(join(fixture.packageRoot, "dist/dev-build-stamp.json"))).rejects.toMatchObject({ code: "ENOENT" });
     await expect(access(join(fixture.packageRoot, ".config-loads"))).rejects.toMatchObject({ code: "ENOENT" });
   } finally { await rm(fixture.root, { recursive: true, force: true }); }
-}, nestedRunLimit(60_000));
+}, nestedRunLimit(timeLimit("interim60s")));
 
 it("uses refined projects for ownership when full measurement pre-parsing retains only unit cases", async () => {
   const fixture = await makeFocusedVitestFixture(true);
@@ -138,7 +139,7 @@ it("uses refined projects for ownership when full measurement pre-parsing retain
     expect(events).not.toContain('"stage":"e2e:setup"');
     await expect(access(join(fixture.packageRoot, "dist/dev-build-stamp.json"))).rejects.toMatchObject({ code: "ENOENT" });
   } finally { await rm(fixture.root, { recursive: true, force: true }); }
-}, nestedRunLimit(60_000));
+}, nestedRunLimit(timeLimit("interim60s")));
 
 it("loads the package measurement configuration when its script starts at repository root", async () => {
   const fixture = await makeFocusedVitestFixture();
@@ -152,4 +153,4 @@ it("loads the package measurement configuration when its script starts at reposi
     expect(JSON.parse(await readFile(output, "utf8"))).toMatchObject({ mode: { projectSet: "integration" }, testCount: 1 });
     expect(await readFile(fixture.events, "utf8")).toContain("closing-owned:true:false");
   } finally { await rm(fixture.root, { recursive: true, force: true }); }
-}, nestedRunLimit(60_000));
+}, nestedRunLimit(timeLimit("interim60s")));

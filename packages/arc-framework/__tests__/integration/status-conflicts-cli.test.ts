@@ -14,6 +14,7 @@ import { seedStatusConflict } from "../helpers/store/status-conflicts.js";
 import { RecordReferenceSchema } from "../../src/lib/store/identity.js";
 import { formatConflictToken } from "../../src/lib/status/conflict-token.js";
 import { useInRepoStore } from "../helpers/in-repo-store-override.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 const binding = vi.hoisted(() => ({ store: null as Store | null, sync: null as StoreSyncPort | null }));
 vi.mock("../../src/handlers/status/session-context.js", async importOriginal => {
@@ -50,7 +51,7 @@ it.each([false, true])("refuses the registered conflict mode before the capabili
   expect(result.stderr).toMatch(/Error \[unsupported\]: .*git status/u);
   if (json) expect(JSON.parse(result.stdout)).toMatchObject({ status: "refused", refusal: { code: "unsupported", remedy: { text: expect.stringContaining("git status") } } });
   else expect(result.stdout).toBe("");
-}, 30_000);
+}, timeLimit("interim30s"));
 
 
 it("emits listed conflict records with tokens and string warnings as the registered JSON result", async () => {
@@ -72,7 +73,7 @@ it("emits listed conflict records with tokens and string warnings as the registe
   expect(result.conflicts).toEqual(expect.arrayContaining(records.map(record => ({ ...record, token: formatConflictToken(record.reference) }))));
   expect(result.warnings).toEqual([]);
   expect(await readdir(f.cwd, { recursive: true })).toEqual(before);
-}, 30_000);
+}, timeLimit("interim30s"));
 
 it.each(["diagnostic", "missed"] as const)("retains a %s warning beside good records in text and JSON", async omission => {
   const f = await fixture(), good = await seedStatusConflict(f, f.reference("cohort/conflict-record"));
@@ -93,7 +94,7 @@ it.each(["diagnostic", "missed"] as const)("retains a %s warning beside good rec
   expect(text.stdout).toContain(formatConflictToken(good.reference));
   expect(text.stdout).toContain("Current: current"); expect(text.stdout).toContain("Incoming: incoming");
   expect(text.stderr).toBe(`warning: ${result.warnings[0]}\n`);
-}, 30_000);
+}, timeLimit("interim30s"));
 
 
 it.each([{ token: false, flags: ["--fetch"] }, { token: true, flags: ["--no-fetch", "--fetch"] }])("pulls once before acquiring list or token records: %j", async ({ token, flags }) => {
@@ -106,7 +107,7 @@ it.each([{ token: false, flags: ["--fetch"] }, { token: true, flags: ["--no-fetc
   expect(result.exitCode).toBe(0); expect(result.stderr).toBe("");
   expect(JSON.parse(result.stdout).conflicts.map((record: { token: string }) => record.token)).toEqual([formatConflictToken(reference)]);
   expect(JSON.parse(result.stdout).warnings).toEqual([]);
-}, 30_000);
+}, timeLimit("interim30s"));
 
 it("retains a failed refresh's condition and remedy while rendering locally", async () => {
   const f = await fixture(); await seedStatusConflict(f, f.reference("cohort/conflict-record"));
@@ -115,7 +116,7 @@ it("retains a failed refresh's condition and remedy while rendering locally", as
   expect(result.exitCode).toBe(0);
   expect(JSON.parse(result.stdout).conflicts).toHaveLength(1);
   expect(JSON.parse(result.stdout).warnings).toEqual(["State is offline. Reconnect and retry."]);
-}, 30_000);
+}, timeLimit("interim30s"));
 
 it.each([[], ["--local", "--fetch"], ["--fetch", "--local"], ["--fetch", "--no-fetch"]].map(flags => ({ flags })))("keeps conflict acquisition local for $flags", async ({ flags }) => {
   const f = await fixture(), good = await seedStatusConflict(f, f.reference("cohort/conflict-record"));
@@ -123,7 +124,7 @@ it.each([[], ["--local", "--fetch"], ["--fetch", "--local"], ["--fetch", "--no-f
   const output = await f.run(["--conflicts", ...flags, "--json"]);
   expect(output.exitCode).toBe(0);
   expect(JSON.parse(output.stdout).conflicts.map((record: { token: string }) => record.token)).toEqual([formatConflictToken(good.reference)]);
-}, 30_000);
+}, timeLimit("interim30s"));
 
 it.each([false, true])("retains a failed token read's omission and repair route (json=%s)", async json => {
   const f = await fixture();
@@ -137,4 +138,4 @@ it.each([false, true])("retains a failed token read's omission and repair route 
   if (json) expect(JSON.parse(output.stdout)).toMatchObject({ status: "refused", refusal: { code: "listing-unreadable",
     condition: expect.stringContaining("Missing conflict bytes. Restore those bytes."), remedy: { text: expect.stringContaining("arc status --conflicts") } } });
   else expect(output.stdout).toBe("");
-}, 30_000);
+}, timeLimit("interim30s"));

@@ -6,7 +6,8 @@ import { makeNativeShardFixture } from "../helpers/native-shard-fixture.js";
 import { captureNativeShardFixture, runCapturedNativeShards } from "../helpers/native-shard-capture.js";
 import { qualifyNativeShardMembership } from "../helpers/native-shard-qualification.js";
 import { removeGitBackedDir } from "../helpers/temp-repo.js";
-import { NESTED_CALL_LIMIT } from "../helpers/call-limit.js";
+import { nestedRunLimit } from "../helpers/call-limit.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 it.each(["unset", "empty", "available", "empty-file"] as const)(
   "qualifies native unit projects with captured %s durations and changed/filtered membership", async state => {
@@ -38,5 +39,5 @@ it.each(["unset", "empty", "available", "empty-file"] as const)(
         }
       } finally { await captured.dispose(); }
     } finally { await removeGitBackedDir(fixture.root); }
-  }, 4 * NESTED_CALL_LIMIT,
+  }, nestedRunLimit(timeLimit("interim120s")),
 );

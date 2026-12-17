@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { expect, it } from "vitest";
 import { makeFocusedVitestFixture } from "../helpers/focused-vitest-fixture.js";
 import { NESTED_CALL_LIMIT, nestedRunLimit } from "../helpers/call-limit.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 it("reports unexecuted fixture source during supported initial coverage", async () => {
   const fixture = await makeFocusedVitestFixture();
@@ -43,4 +44,4 @@ finally { await selection.controller.close(); }
     expect(supported, supported.stderr).toMatchObject({ exitCode: 0 });
     expect(JSON.parse(await readFile(report, "utf8"))).toEqual({ sourceFiles: [unexecuted] });
   } finally { await rm(fixture.root, { recursive: true, force: true }); }
-}, nestedRunLimit(60_000));
+}, nestedRunLimit(timeLimit("interim60s")));

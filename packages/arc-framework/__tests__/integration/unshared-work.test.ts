@@ -13,8 +13,9 @@ import { readUnsharedWork } from "../../src/lib/work-unit/verbs/unshared-work.js
 import { runHandover, runPause } from "../../src/lib/work-unit/verbs/pause-handover.js";
 import { writeWorktreeOwnershipMarker } from "../../src/lib/git/worktree-marker.js";
 import type { LocusPorts } from "../../src/lib/work-unit/locus-ports.js";
+import { timeLimit } from "../helpers/time-limit.js";
 const roots: string[] = [];
-const HANDOVER_TIMEOUT_MS = 30_000;
+const HANDOVER_TIMEOUT_MS = timeLimit("interim30s");
 afterEach(async () => { await removeGitBackedDirs(roots.splice(0)); });
 async function fixture(origin = true, planning = false) {
   const root = await createTempRepoCore({ prefix: "arc-unshared-", identity: "test-user" }); roots.push(root);

@@ -12,6 +12,7 @@ import { describe, it, expect } from "vitest";
 
 import { createGhWorkUnitPrSource } from "../../src/lib/session-init/work-unit-pr-source.js";
 import { gitExec } from "../../src/lib/io-context.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 const RUN_REAL_GH = process.env["ARC_TEST_REAL_GH"] === "1";
 
@@ -32,6 +33,6 @@ describe("createGhWorkUnitPrSource (real gh)", () => {
         expect(err).toBeInstanceOf(Error);
       }
     },
-    30_000,
+    timeLimit("interim30s"),
   );
 });

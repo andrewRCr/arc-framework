@@ -4,6 +4,7 @@ import { expect, it } from "vitest";
 
 import { cleanupTempDir, git } from "../../../../../e2e/helpers.js";
 import { attestAndExpectReleased, prepareReviewRoot } from "../../../../../helpers/prepared-local-review.js";
+import { timeLimit } from "../../../../../helpers/time-limit.js";
 
 it.each(["repository", "worktree"] as const)("attest records and releases a review root containing a %s", async kind => {
   const review = await prepareReviewRoot();
@@ -20,7 +21,7 @@ it.each(["repository", "worktree"] as const)("attest records and releases a revi
   } finally {
     await cleanupTempDir(review.author);
   }
-}, 60_000);
+}, timeLimit("interim60s"));
 
 it("releases the registrations of branched worktrees inside the root and keeps every other one", async () => {
   const review = await prepareReviewRoot();
@@ -39,7 +40,7 @@ it("releases the registrations of branched worktrees inside the root and keeps e
     await cleanupTempDir(unrelated);
     await cleanupTempDir(review.author);
   }
-}, 60_000);
+}, timeLimit("interim60s"));
 
 it.skipIf(process.platform === "win32")("releases a worktree inside the root whose name starts with ..\\", async () => {
   const review = await prepareReviewRoot();
@@ -52,4 +53,4 @@ it.skipIf(process.platform === "win32")("releases a worktree inside the root who
   } finally {
     await cleanupTempDir(review.author);
   }
-}, 60_000);
+}, timeLimit("interim60s"));

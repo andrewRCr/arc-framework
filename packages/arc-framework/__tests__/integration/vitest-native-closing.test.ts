@@ -4,7 +4,8 @@ import { join } from "node:path";
 import { expect, it } from "vitest";
 import { makeVitestRuntimeFixture } from "../helpers/vitest-runtime-fixture.js";
 import { runVitestControllerFixture } from "../helpers/vitest-controller-fixture.js";
-import { NESTED_CALL_LIMIT } from "../helpers/call-limit.js";
+import { nestedRunLimit } from "../helpers/call-limit.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 it.each(["teardown", "worker"])("retains native %s failure through closing", async (fault) => {
   const fixture = await makeVitestRuntimeFixture();
@@ -39,4 +40,4 @@ it.each(["teardown", "worker"])("retains native %s failure through closing", asy
     expect(events).toContain('"owned":true');
     await expect(access(join(fixture.packageRoot, ".arc-build.lock"))).rejects.toMatchObject({ code: "ENOENT" });
   } finally { await rm(fixture.root, { recursive: true, force: true }); }
-}, 2 * NESTED_CALL_LIMIT);
+}, nestedRunLimit(timeLimit("interim60s")));

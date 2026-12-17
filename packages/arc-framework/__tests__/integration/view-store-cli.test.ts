@@ -16,6 +16,7 @@ import { conflictViewRecord } from "../helpers/store/view-conflicts.js";
 import { dispatchRegisteredCli } from "../helpers/registered-cli.js";
 import { runHandlerAt } from "../helpers/handler.js";
 import { parseMetaRecord, type MetaRenderOverrides } from "../../src/lib/active/meta-reader.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 const binding = vi.hoisted(() => ({ store: null as Store | null }));
 vi.mock("../../src/handlers/lifecycle-shared.js", async importOriginal => {
@@ -54,7 +55,7 @@ it("renders the claimed work unit's furthest record without a projected file or 
   expect(result.exitCode).toBe(0);
   expect(result.stdout).toContain("Selected record content.");
   expect(await workingTree(f.cwd)).toEqual(before);
-}, 30_000);
+}, timeLimit("interim30s"));
 
 it("reads the explicitly named Planning unit at the pause gate from an Integrating checkout", async () => {
   const f = await fixture({ state: "Integrating", currentWorkflow: "integrate-work-unit" });
@@ -72,7 +73,7 @@ it("reads the explicitly named Planning unit at the pause gate from an Integrati
   const result = await f.run(command.replace("{name}", name).split(/\s+/u));
   expect(result.exitCode, result.stderr).toBe(0);
   expect(parseMetaRecord(result.stdout).state, `pause gate for ${name}`).toBe("Planning");
-}, 30_000);
+}, timeLimit("interim30s"));
 
 it("keeps integration's paired-design presence check sensitive to a missing declared RFC", async () => {
   const f = await fixture();
@@ -116,7 +117,7 @@ it("keeps integration's paired-design presence check sensitive to a missing decl
   await rm(join(folder, "spec-layered-rfc.md"));
   await expect(readDesign("spec-layered-prd.md")).resolves.toBe(prd.content);
   await expect(readDesign("spec-layered-rfc.md")).rejects.toMatchObject({ code: "ENOENT" });
-}, 30_000);
+}, timeLimit("interim30s"));
 
 it("keeps a projected conflict's path usable and emits its notice in text and path modes", async () => {
   const f = await fixture(), current = await conflictViewRecord(f, f.spec,
@@ -132,7 +133,7 @@ it("keeps a projected conflict's path usable and emits its notice in text and pa
   const text = await f.run(["spec", "--for", "demo"]);
   expect(text.exitCode).toBe(0); expect(text.stdout).toContain("Projected content.");
   for (const conflict of current.conflicts) expect(text.stderr).toContain(`arc status --conflicts ${formatConflictToken(conflict)}`);
-}, 30_000);
+}, timeLimit("interim30s"));
 
 it("refuses a registered path request for unprojected record content with the rendering remedy", async () => {
   const f = await fixture(), result = await f.run(["spec", "--for", "demo", "--path"]);
@@ -140,11 +141,11 @@ it("refuses a registered path request for unprojected record content with the re
   expect(result.stderr).toContain("has no file in this checkout");
   expect(result.stderr).toContain("arc view spec --for demo");
   expect(result.stderr).not.toContain("without a registered checkout");
-}, 30_000);
+}, timeLimit("interim30s"));
 
 it("detects an in-place config overwrite in the working-tree snapshot", async () => {
   const { cwd } = await fixture();
   const before = await workingTree(cwd);
   await writeFile(join(cwd, ".arc/system/arc-config.yml"), "branch.base: next\n");
   expect(await workingTree(cwd)).not.toEqual(before);
-}, 30_000);
+}, timeLimit("interim30s"));

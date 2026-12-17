@@ -17,10 +17,11 @@ import { readWorktreeMarker, resolveWorktreeMarkerPath, writeWorktreeOwnershipMa
 import type { GitExec } from "../../src/lib/git/exec.js";
 
 import { beginProjectionCommand, projectionProcessState } from "../../src/lib/store/projection/process-state.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 let root: string | undefined;
 afterEach(async () => { beginProjectionCommand(); if (root !== undefined) await cleanupTempDir(root); root = undefined; });
-const TIMEOUT_MS = 30_000;
+const TIMEOUT_MS = timeLimit("interim30s");
 async function fixture() {
   const cwd = root = await createTempRepo();
   const exec = makeGitExec(cwd);

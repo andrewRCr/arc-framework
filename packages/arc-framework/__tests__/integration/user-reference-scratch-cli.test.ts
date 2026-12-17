@@ -9,6 +9,7 @@ import { createTempRepo, cleanupTempDir, makeGitExec } from "../helpers/integrat
 import { createLifecycleHarness, lifecycleSuccess } from "../helpers/store/lifecycle-harness.js";
 import { dispatchRegisteredCli } from "../helpers/registered-cli.js";
 import { createStoreSessionProbes } from "../../src/handlers/status/store-session.js";
+import { timeLimit } from "../helpers/time-limit.js";
 const binding = vi.hoisted(() => ({ store: null as Store | null }));
 vi.mock("../../src/lib/store/create.js", async (importOriginal) => {
   const original = await importOriginal<typeof import("../../src/lib/store/create.js")>();
@@ -54,7 +55,7 @@ it("plans without writes, then replaces an empty destination from CLI-parsed --a
     process.chdir(originalCwd);
     process.exitCode = originalExit;
   }
-}, 30_000);
+}, timeLimit("interim30s"));
 
 it("executes session scratch actions in the linked checkout while preserving primary scratch", async () => {
   const cwd = await createTempRepo(), linked = join(cwd, "linked");
@@ -98,7 +99,7 @@ it("executes session scratch actions in the linked checkout while preserving pri
     expect(lifecycleSuccess(await h.store.version())).toBe(stateVersion);
     expect((await exec("git", ["rev-parse", "HEAD"])).stdout).toBe(head);
   } finally { binding.store = null; stdout.mockRestore(); process.chdir(originalCwd); process.exitCode = originalExit; }
-}, 30_000);
+}, timeLimit("interim30s"));
 
 it("applies registered managed-target repairs to the Store while preserving session prose and code history", async () => {
   const { OwnerIdentitySchema, recordReferences } = await import("../../src/lib/store/identity.js");
@@ -138,4 +139,4 @@ it("applies registered managed-target repairs to the Store while preserving sess
     await expect(readFile(join(cwd, ".arc/user/andrew/INBOX.USER.md"), "utf8")).rejects.toMatchObject({ code: "ENOENT" });
     expect((await exec("git", ["rev-parse", "HEAD"])).stdout).toBe(head);
   } finally { binding.store = null; stdout.mockRestore(); process.chdir(originalCwd); process.exitCode = originalExit; }
-}, 30_000);
+}, timeLimit("interim30s"));

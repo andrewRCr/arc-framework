@@ -6,6 +6,7 @@ import { makeVitestRuntimeFixture } from "../helpers/vitest-runtime-fixture.js";
 import { runVitestControllerFixture } from "../helpers/vitest-controller-fixture.js";
 import { nestedRunLimit } from "../helpers/call-limit.js";
 import { readBuildQualification } from "../../src/lib/build-qualification.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 it("generates under direct preparation ownership and releases before the unmanaged run", async () => {
   const fixture = await makeVitestRuntimeFixture();
@@ -28,4 +29,4 @@ export async function runBuildHook(outDir: string, packageRoot: string): Promise
     expect(events.map((event) => event.stage).sort()).toEqual(["integration:setup", "integration:teardown"]);
     expect(events.every((event) => !event.owned)).toBe(true);
   } finally { await rm(fixture.root, { recursive: true, force: true }); }
-}, nestedRunLimit(30_000));
+}, nestedRunLimit(timeLimit("interim30s")));

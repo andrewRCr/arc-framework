@@ -6,6 +6,7 @@ import { makeNativeReachFixture } from "../helpers/native-reach-fixture.js";
 import { readNativeShardObservations } from "../helpers/native-shard-evidence.js";
 import { qualifyNativeShardMembership, type NativeMembershipRun } from "../helpers/native-shard-qualification.js";
 import { NESTED_CALL_LIMIT, nestedRunLimit } from "../helpers/call-limit.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 it("observes reach preflight separately from actual native execution over every project group", async () => {
   const fixture = await makeNativeReachFixture();
@@ -35,4 +36,4 @@ it("observes reach preflight separately from actual native execution over every 
     expect(new Set(members.map(member => member.project)))
       .toEqual(new Set(["integration", "integration-timing", "integration-bursts"]));
   } finally { await rm(fixture.root, { recursive: true, force: true }); }
-}, nestedRunLimit(120_000));
+}, nestedRunLimit(timeLimit("interim120s")));

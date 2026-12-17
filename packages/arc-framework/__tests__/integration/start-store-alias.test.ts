@@ -20,6 +20,7 @@ import { runHandlerAt } from "../helpers/handler.js";
 import { lockSpawnedCheckout, PROJECTION_LOCK_REASON } from "../../src/lib/git/worktree-removal.js";
 import { readWorktreeLock } from "../helpers/worktree-lock.js";
 import type { GitExec } from "../../src/lib/git/index.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 it.each(["create", "graduate"] as const)("retains store-backed %s without success ceremony when its sole lock fails", async (arm) => {
   const h = await fixture();
@@ -57,7 +58,7 @@ it.each(["create", "graduate"] as const)("retains store-backed %s without succes
   const continued = await runHandlerAt(h.root, () => handleStoreStart(StartCommandInputSchema.parse({ name }),
     { cwd: h.root, identity: "starter", executor: h.executor, io: h.io, interaction: h.interaction }));
   expect(continued.stdout + continued.stderr).toContain(`already started in checkout ${h.path}; continue work there`);
-}, 30_000);
+}, timeLimit("interim30s"));
 
 it("names a cohort when start requires a work unit", async () => {
   const h = await fixture();
@@ -72,11 +73,11 @@ it("names a cohort when start requires a work unit", async () => {
   expect(errors.join("\n")).toContain("`group` resolves to a cohort rather than a design unit");
   expect(errors.join("\n")).toContain("cohort's own commands");
   expect(await stat(h.path).catch(() => null)).toBeNull();
-}, 30_000);
+}, timeLimit("interim30s"));
 
 let root: string | undefined;
 const initialExitCode = process.exitCode;
-const START_TIMEOUT_MS = 30_000;
+const START_TIMEOUT_MS = timeLimit("interim30s");
 afterEach(async () => { vi.restoreAllMocks(); process.exitCode = initialExitCode; if (root !== undefined) await cleanupTempDir(root); root = undefined; });
 
 async function fixture(reused?: "backlog" | "active") {

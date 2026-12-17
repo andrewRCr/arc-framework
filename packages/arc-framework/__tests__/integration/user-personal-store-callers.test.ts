@@ -5,6 +5,7 @@ import { removeCurrentInboxEntry } from "../../src/commands/user/inbox-mutation.
 import { createUserIOContext } from "../../src/lib/io-context.js";
 import { personalFixture, personalReference } from "../helpers/store/personal-fixture.js";
 import { lifecycleSuccess } from "../helpers/store/lifecycle-harness.js";
+import { timeLimit } from "../helpers/time-limit.js";
 const inbox = personalReference("personal/inbox"), memory = personalReference("personal/working-memory");
 const content = "# Inbox\n\n## Work Unit\n\n### **Remove me**\n\nA capture.\n\n### **Keep me**\n\nOther prose.\n";
 it("reads and mutates the selected in-repo record when caller filesystem reads have no copy", async () => {
@@ -47,7 +48,7 @@ it("refuses persistent version contention without dropping the capture", async (
   await expect(removeCurrentInboxEntry({ cwd: h.root, io: { ...createUserIOContext(), exec: h.exec }, identity: "andrew", store: h.store, title: "Remove me" }))
     .rejects.toMatchObject({ code: "user.inbox-refused", cause: { code: "version-conflict" } });
   expect(lifecycleSuccess(await h.store.read({ reference: inbox })).content).toBe(content);
-}, 10_000);
+}, timeLimit("interim10s"));
 it("legacy reconcile reads and writes the selected Store instead of different caller filesystem bytes", async () => {
   const { mkdir, writeFile } = await import("node:fs/promises");
   const { join } = await import("node:path");
@@ -96,4 +97,4 @@ it("legacy reconcile reads and writes the selected Store instead of different ca
     expect(lifecycleSuccess(await h.store.read({ reference: personalReference("personal/session-context", "dependent") })).content).toBe(sessionBytes);
     expect(process.exitCode).toBeUndefined();
   } finally { out.mockRestore(); process.chdir(originalCwd); process.exitCode = originalExit; }
-}, 30_000);
+}, timeLimit("interim30s"));

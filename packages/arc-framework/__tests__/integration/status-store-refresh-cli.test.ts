@@ -19,6 +19,7 @@ import { createLifecycleHarness, lifecycleSuccess } from "../helpers/store/lifec
 import { dispatchRegisteredCli } from "../helpers/registered-cli.js";
 import { runHandlerAt } from "../helpers/handler.js";
 import { PullResultSchema } from "../../src/lib/store/sync.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 const binding = vi.hoisted(() => ({ store: null as Store | null, sync: null as StoreSyncPort | null }));
 vi.mock("../../src/handlers/status/session-context.js", async importOriginal => {
@@ -74,7 +75,7 @@ it("dispatches a registered slug query through the session's selected store and 
     expect(result.exitCode).toBe(0);
     expect(JSON.parse(result.stdout)).toMatchObject({ slug: "demo", state: "planning", owner: "bob" });
   } finally { binding.store = null; binding.sync = null; }
-}, 30_000);
+}, timeLimit("interim30s"));
 
 it("preserves incomplete pulls and retained-conflict notices in every registered status mode while local queries stay offline", async () => {
   const h = await fixture();
@@ -119,7 +120,7 @@ it("preserves incomplete pulls and retained-conflict notices in every registered
       expect.soft(JSON.stringify(output.warnings ?? []), mode.join(" ")).toContain("Inspect and discard the retained conflict.");
     }
   } finally { binding.store = null; binding.sync = null; }
-}, 30_000);
+}, timeLimit("interim30s"));
 
 it("returns the refreshed owner when base-distance work runs during a delayed pull", async () => {
   const h = await fixture();
@@ -135,7 +136,7 @@ it("returns the refreshed owner when base-distance work runs during a delayed pu
   expect(result.user).toMatchObject({ ok: true, value: { status: "pulled" } });
   expect(result.derivedLocusState).toMatchObject({ ok: true, value: { active: { context: { owner: "bob" } } } });
   expect(result.active).toMatchObject({ ok: true, value: { resolution: "single" } });
-}, 30_000);
+}, timeLimit("interim30s"));
 
 it("pairs the saved task cursor with its exact state when task and unrelated state change during frame acquisition", async () => {
   const h = await fixture("disabled");
@@ -164,7 +165,7 @@ it("pairs the saved task cursor with its exact state when task and unrelated sta
   expect(seed.head).toBe(head);
   expect(seed.taskCursor?.leaf.id).toBe("1.1");
   expect(resolveTaskListCursor(lifecycleSuccess(await read({ reference: tasks.reference })).content)).toEqual({ status: "no-open-task" });
-}, 30_000);
+}, timeLimit("interim30s"));
 
 it("keeps a failed pull in the user slot while deriving the local frame", async () => {
   const h = await fixture();
@@ -172,14 +173,14 @@ it("keeps a failed pull in the user slot while deriving the local frame", async 
   expect(result.user).toMatchObject({ ok: false, error: { message: "State pull failed" } });
   expect(result.derivedLocusState).toMatchObject({ ok: true, value: { active: { context: { owner: "alice" } } } });
   expect(result.active).toMatchObject({ ok: true, value: { resolution: "single" } });
-}, 30_000);
+}, timeLimit("interim30s"));
 
 it("does not pull when session remote synchronization is disabled", async () => {
   const h = await fixture("disabled");
   const result = await session(h, createStoreSyncPort({ pull: async () => { throw new Error("Disabled synchronization was invoked"); } }));
   expect(result.user).toEqual({ ok: true, value: null });
   expect(result.derivedLocusState).toMatchObject({ ok: true, value: { active: { context: { owner: "alice" } } } });
-}, 30_000);
+}, timeLimit("interim30s"));
 
 it("keeps metadata from the captured state when its owner changes between listing and record acquisition", async () => {
   const h = await fixture("disabled"), list = h.store.list.bind(h.store);
@@ -196,7 +197,7 @@ it("keeps metadata from the captured state when its owner changes between listin
   expect(changed).toBe(true);
   expect(result.derivedLocusState).toMatchObject({ ok: true, value: { active: { context: { owner: "alice" } } } });
   expect(lifecycleSuccess(await h.store.read({ reference: h.meta.reference })).content).toContain("`bob`");
-}, 30_000);
+}, timeLimit("interim30s"));
 
 it("surfaces an unavailable captured record and restores the ordinary frame after history repair", async () => {
   const h = await fixture("disabled"), read = h.store.read.bind(h.store);
@@ -210,7 +211,7 @@ it("surfaces an unavailable captured record and restores the ordinary frame afte
   broken = false;
   const repaired = await session(h, createStoreSyncPort());
   expect(repaired.derivedLocusState).toMatchObject({ ok: true, value: { active: { context: { owner: "alice" } } } });
-}, 30_000);
+}, timeLimit("interim30s"));
 
 
 it("renders registered user status with the production membership and checkout readers without a cache file", async () => {
@@ -228,4 +229,4 @@ it("renders registered user status with the production membership and checkout r
     expect(JSON.parse(result.stdout).output).toMatch(/## In Flight[\s\S]*demo/u);
     expect(await readdir(h.cwd, { recursive: true })).toEqual(before);
   } finally { binding.store = null; binding.sync = null; }
-}, 30_000);
+}, timeLimit("interim30s"));

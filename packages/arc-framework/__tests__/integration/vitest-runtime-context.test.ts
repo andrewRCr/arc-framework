@@ -8,6 +8,7 @@ import { runVitestControllerFixture } from "../helpers/vitest-controller-fixture
 import { nestedRunLimit } from "../helpers/call-limit.js";
 import { withBuildArtifactOwnership } from "../../src/lib/build-ownership.js";
 import { buildOwnedArtifacts } from "../../src/lib/build-entry.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 it.each(["undefined", "mismatched"])(
   "refuses present %s context without generating nested output", async (fault) => {
@@ -40,5 +41,5 @@ it.each(["undefined", "mismatched"])(
         expect(current.generation).toBe(generation);
       }
     } finally { await rm(fixture.root, { recursive: true, force: true }); }
-  }, nestedRunLimit(30_000),
+  }, nestedRunLimit(timeLimit("interim30s")),
 );

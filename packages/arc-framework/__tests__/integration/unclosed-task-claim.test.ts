@@ -8,6 +8,7 @@ import { ArchiveQuarterSchema } from "../../src/lib/kernel/index.js";
 import { randomUUID } from "node:crypto";
 import { OwnerIdentitySchema, recordReferences } from "../../src/lib/store/identity.js";
 import { renderMetaFile } from "../../src/lib/store/kinds/meta/writers.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 it("reads the entering owner's uncaptured commits beside a completed namesake", async () => {
   const h = await makeUnclosedTaskFixture(), primary = await h.readMeta();
@@ -25,4 +26,4 @@ it("reads the entering owner's uncaptured commits beside a completed namesake", 
     identity: "test-user", archiveCadence: "manual" });
   expect(frame.active).toMatchObject({ subject: { kind: "work-unit", key: "demo", uid: owner.uid },
     context: { unclosedTaskCommits: { status: "available", commits: [{ sha }] } } });
-}, 30_000);
+}, timeLimit("interim30s"));

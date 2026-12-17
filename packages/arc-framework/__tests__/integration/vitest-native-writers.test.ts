@@ -6,7 +6,8 @@ import {
   exposeNativeWriterLeaseHandoff, makeNativeWriterFixture, nativeWriterEvents, startNativeWriter, waitForNativeWriter,
 } from "../helpers/native-writer-fixture.js";
 import { mergeDurationArtifacts } from "../helpers/duration-artifacts.js";
-import { NESTED_CALL_LIMIT } from "../helpers/call-limit.js";
+import { nestedRunLimit } from "../helpers/call-limit.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 it.each([false, true])("holds shared-checkout writers through native closing (failure=%s)", async closingFailure => {
   const fixture = await makeNativeWriterFixture();
@@ -65,7 +66,7 @@ it.each([false, true])("holds shared-checkout writers through native closing (fa
     await Promise.allSettled([first.child, ...(second === undefined ? [] : [second.child])]);
     await rm(fixture.root, { recursive: true, force: true });
   }
-}, 3 * NESTED_CALL_LIMIT);
+}, nestedRunLimit(timeLimit("interim90s")));
 
 it("finishes a separate-copy writer during another copy's closing and merges native durations", async () => {
   const fixtures = [await makeNativeWriterFixture(), await makeNativeWriterFixture()];
@@ -147,4 +148,4 @@ it("finishes a separate-copy writer during another copy's closing and merges nat
     await Promise.allSettled([first.child, ...(second === undefined ? [] : [second.child])]);
     await Promise.all(fixtures.map(async (fixture) => await rm(fixture.root, { recursive: true, force: true })));
   }
-}, 3 * NESTED_CALL_LIMIT);
+}, nestedRunLimit(timeLimit("interim90s")));
