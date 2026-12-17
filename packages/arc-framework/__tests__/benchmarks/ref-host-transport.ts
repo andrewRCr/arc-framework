@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 import type { GitExec, GitExecInput, RawGitExec } from "../../src/lib/git/exec.js";
 import { createExecaGitExec, createExecaGitExecInput, createExecaRawGitExec, environmentForGitCwd } from "../../src/lib/git/process-executor.js";
 import { createDefaultRefStorePorts, createRefStore } from "../../src/lib/store/index.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 export interface HostCredentials { profile?: string; caFile?: string }
 export type HostGit = (label: string, cwd: string, args: string[], trace?: boolean) => Promise<string>;
@@ -44,7 +45,7 @@ export function hostTransport(remote: string, evidence: string, credentials: Hos
     const name = `${String(++sequence).padStart(4, "0")}-${label}`;
     const runner = createExecaGitExec(undefined, { ...environment, GIT_TRACE_PACKET: trace ? "1" : "0" });
     try {
-      const result = await runner("git", [...prefix, ...args], { cwd, signal: AbortSignal.timeout(120_000), preserveOutput: true,
+      const result = await runner("git", [...prefix, ...args], { cwd, signal: AbortSignal.timeout(timeLimit("interim120s")), preserveOutput: true,
         interaction: { terminalPrompts: "forbidden", presenters: "forbidden", ambientStdin: "closed" } });
       await writeFile(join(evidence, `${name}.stdout.log`), result.stdout);
       await writeFile(join(evidence, `${name}.stderr.log`), result.stderr ?? "");

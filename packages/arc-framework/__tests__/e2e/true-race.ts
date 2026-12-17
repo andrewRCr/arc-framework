@@ -24,6 +24,8 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { timeLimit } from "../helpers/time-limit.js";
+
 const HERE = dirname(fileURLToPath(import.meta.url));
 const WORKER_PATH = resolve(HERE, "race-worker.ts");
 const PACKAGE_ROOT = resolve(HERE, "../..");
@@ -38,7 +40,7 @@ export interface WorkerResult {
 /**
  * Per-worker invocation: the leading guard-specific arguments
  * `[guard, repoDir, identity, ...extra]`. The harness injects the shared
- * `barrierDir` and the per-worker `workerId` into the full argv.
+ * `barrierDir`, the per-worker `workerId`, and the barrier backstop into the full argv.
  */
 export type WorkerArgs = string[];
 
@@ -50,7 +52,9 @@ export interface RunRoundOptions {
   pollMs?: number;
 }
 
-const DEFAULT_READY_TIMEOUT_MS = 20_000;
+const DEFAULT_READY_TIMEOUT_MS = timeLimit("interim20s");
+// a worker's backstop for a reap the harness misses, above the readiness limit so a healthy round never ends there
+const BARRIER_WAIT_TIMEOUT_MS = timeLimit("interim30s");
 const DEFAULT_POLL_MS = 5;
 
 /**
@@ -79,10 +83,10 @@ export async function runRound(
   try {
     const done = new Array<boolean>(workers.length).fill(false);
     workers.forEach((args, index) => {
-      // args is [guard, repoDir, identity, ...extra]; inject the shared barrier
-      // dir and per-worker id after the identity. Slices stay string[] (no
-      // indexed access) so this type-checks under noUncheckedIndexedAccess.
-      const fullArgs = [...args.slice(0, 3), barrierDir, String(index), ...args.slice(3)];
+      // args is [guard, repoDir, identity, ...extra]; inject the shared barrier dir, the per-worker id and the barrier
+      // backstop after the identity. Slices stay string[] (no indexed access) so this type-checks under
+      // noUncheckedIndexedAccess.
+      const fullArgs = [...args.slice(0, 3), barrierDir, String(index), String(BARRIER_WAIT_TIMEOUT_MS), ...args.slice(3)];
       const { child, result } = spawnWorker(fullArgs);
       children.push(child);
       // Account on settle either way — a worker that fails during setup (a rejected

@@ -259,7 +259,12 @@ export default tseslint.config(
   },
   // files whose declared time limits name a class; a group joins when its conversion lands
   {
-    files: ["__tests__/helpers/**/*.ts"],
+    files: [
+      "__tests__/helpers/**/*.ts",
+      "__tests__/e2e/*.ts",
+      "__tests__/benchmarks/**/*.{ts,mjs}",
+    ],
+    ignores: ["__tests__/e2e/*.test.ts"],
     rules: { "arc/time-limit-class": "error", "arc/time-limit-disable-reason": "error" },
   },
   // files whose comments follow the house comment style; an area joins when its sweep lands

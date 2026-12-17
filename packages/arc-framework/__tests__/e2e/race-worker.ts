@@ -10,7 +10,7 @@
  * machine-id divergence — which an in-process Promise.all cannot.
  *
  * Invoked as:
- *   race-worker.ts <guard> <repoDir> <identity> <barrierDir> <workerId> [extra…]
+ *   race-worker.ts <guard> <repoDir> <identity> <barrierDir> <workerId> <barrierTimeoutMs> [extra…]
  *
  * Per guard, `extra` is:
  *   machine-id  (none)        — converge on one id
@@ -41,15 +41,6 @@ const FIXED_CREATED_AT = "2026-01-01T00:00:00.000Z";
 /** Poll interval while waiting for the barrier's `go` file. */
 const BARRIER_POLL_MS = 3;
 
-/**
- * Backstop wait for the barrier release. The harness reaps workers it abandons
- * (e.g. on its own readiness timeout), but if that reap is ever missed, this cap
- * lets a stranded worker self-terminate instead of spinning on `go` forever. Set
- * comfortably above the harness's readiness timeout so a healthy round is never
- * cut short here.
- */
-const BARRIER_WAIT_TIMEOUT_MS = 30_000;
-
 /** Bind the production captured-output executor to the test repository. */
 function makeExec(cwd: string): GitExec {
   const exec = createGitExec();
@@ -66,10 +57,10 @@ function delay(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-/** Block until the harness drops the `go` file, releasing every worker at once. */
-async function awaitGo(barrierDir: string): Promise<void> {
+/** wait for the harness to drop the `go` file, with a backstop for a stranded worker */
+async function awaitGo(barrierDir: string, timeoutMs: number): Promise<void> {
   const goPath = join(barrierDir, "go");
-  const deadline = Date.now() + BARRIER_WAIT_TIMEOUT_MS;
+  const deadline = Date.now() + timeoutMs;
   while (!existsSync(goPath)) {
     if (Date.now() >= deadline) {
       throw new Error("race-worker: barrier release ('go') never arrived; abandoning round");
@@ -85,12 +76,14 @@ function req(value: string | undefined, name: string): string {
 }
 
 async function main(): Promise<void> {
-  const [guard, repoDir, identity, barrierDir, workerId, ...extra] = process.argv.slice(2);
+  const [guard, repoDir, identity, barrierDir, workerId, barrierTimeoutMs, ...extra] = process.argv.slice(2);
   const g = req(guard, "guard");
   const repo = req(repoDir, "repoDir");
   const id = req(identity, "identity");
   const barrier = req(barrierDir, "barrierDir");
   const wid = req(workerId, "workerId");
+  const timeoutMs = Number(req(barrierTimeoutMs, "barrierTimeoutMs"));
+  if (!Number.isSafeInteger(timeoutMs) || timeoutMs <= 0) throw new Error("race-worker: invalid barrier timeout");
 
   const exec = makeExec(repo);
   const execInput = makeExecInput(repo);
@@ -98,7 +91,7 @@ async function main(): Promise<void> {
   // Set up complete — announce readiness, then converge on the release so the
   // contended write below is the only thing racing.
   await writeFile(join(barrier, `ready.${wid}`), "1", "utf-8");
-  await awaitGo(barrier);
+  await awaitGo(barrier, timeoutMs);
 
   switch (g) {
     case "machine-id": {
