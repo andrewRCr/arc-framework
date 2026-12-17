@@ -217,7 +217,7 @@ case's or suite's limit and a helper's splits into two names with their own clas
 - _Goal:_ Every limit declared in `__tests__/integration/store/` and in the root `store-*` integration files outside
   `store-ref-*` names a class at today's value, with the rule holding them.
 
-    - `[ ]` **3.6.a `__tests__/integration/store/**`**
+    - `[x]` **3.6.a `__tests__/integration/store/**`**
         - `store/projection/removal-archive.test.ts`'s per-platform case limit keeps its conditional, each branch
           naming its class.
 
