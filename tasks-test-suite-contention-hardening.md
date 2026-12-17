@@ -130,13 +130,9 @@ case's or suite's limit and a helper's splits into two names with their own clas
 - _Goal:_ Before any batch converts, every limit that is itself the behavior a test checks is known, so none passes
   through the class function to be scaled at the first derivation or lifted in the lifted run.
 
-    - Search `__tests__/` for limits a test asserts on, or hands to the code under test as what it checks.
-      `anchored-sequence.e2e.test.ts` (a 2 s step, a 12 s hold, a 9 s bound) and `test-timeout-metadata.test.ts`
-      (`7_319`, `8_413`) are known; unit tests of a helper's or a product function's own timeout handling are the
-      likeliest rest.
-    - Record each site with its value, its reason and the batch that owns it in
-      `notes-test-suite-contention-hardening.md` § Limits a test checks. The owning batch passes it through the
-      unscaled constructor under the rule's disable comment and its reason.
+- _Outcome:_ `notes-test-suite-contention-hardening.md` § Limits a test checks holds the rule each batch applies and
+  the known sites by owning batch: the timeouts unit tests hand the code under test or assert on (89 sites in 21
+  files), the metadata test's two, `anchored-sequence.e2e.test.ts`'s step, two in 3.7.d and the harness hooks' five.
 
 ### `[ ]` **3.2 Convert the helpers' limits — § 1.6, § 3**
 
