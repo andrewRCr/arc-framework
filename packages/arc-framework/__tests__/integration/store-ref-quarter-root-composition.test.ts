@@ -6,6 +6,7 @@ import { refSyncFixture, type RefSyncFixture } from "../helpers/store/ref-sync.j
 import { makeMetaFixture } from "../helpers/meta-fixture.js";
 import { observeRecords } from "../../src/lib/store/record-observations.js";
 import { success, fixtureRenameProvenance } from "../helpers/store/suite-tools.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 const quarter = ArchiveQuarterSchema.parse("2026-q4"), archive = `refs/arc/archive/${quarter}`;
 const provenance = { verb: "archive", lifecycleAction: "archive" };
@@ -56,7 +57,7 @@ describe.each(["default", "separate"] as const)("exclusive composed quarter root
       metadata: expect.objectContaining({ slug: "repaired", endBatch: localMetadata.find(row => row.path.endsWith(`metadata-${h.secondUid}.json`))?.metadata.endBatch }) });
     expect((await paths(receiver)).filter(path => path.startsWith("01a_cohort-third/"))).toEqual([`01a_cohort-third/metadata-${h.firstUid}.json`]);
     expect(success(await receiver.store.list({ family: "cohort" }))).toMatchObject({ status: "complete", diagnostics: [] });
-  }, 90_000);
+  }, timeLimit("interim90s"));
 });
 
 async function publishedCohorts(layout: "default" | "separate") {

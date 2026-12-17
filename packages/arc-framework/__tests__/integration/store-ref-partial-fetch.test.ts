@@ -6,6 +6,7 @@ import { createRefSyncCheckout, refSyncFixture } from "../helpers/store/ref-sync
 import { plantRef } from "../helpers/store/ref-plant.js";
 import { makeGitExec } from "../helpers/integration.js";
 import { success } from "../helpers/store/suite-tools.js";
+import { timeLimit } from "../helpers/time-limit.js";
 import { createRefStore, RecordReferenceSchema } from "../../src/lib/store/index.js";
 import { expandStoredPath } from "../../src/lib/store/stored-path.js";
 
@@ -59,7 +60,7 @@ describe("partial state fetch completeness", () => {
     expect(objects.stdout.split("\n").filter((line) => line.startsWith("?"))).toEqual([]);
     expect(success(await store.read({ reference })).content).toBe(content);
     expect(success(await store.history({ reference }))).toContainEqual(expect.objectContaining({ content: first }));
-  }, 30_000);
+  }, timeLimit("interim30s"));
 
   it("preserves a failed completeness refetch while native configuration remains damaged", async () => {
     const h = await partialFixture("0", true);
@@ -81,7 +82,7 @@ describe("partial state fetch completeness", () => {
     expect((await h.partial.git(["for-each-ref", "--format=%(refname)", expandStoredPath(reference).ref])).stdout).toBe("");
     success(await h.partial.store.pull());
     expect(success(await h.partial.store.read({ reference })).content).toBe(first);
-  }, 30_000);
+  }, timeLimit("interim30s"));
 
   it.each([
     { protocol: "0" as const, bitmaps: true }, { protocol: "0" as const, bitmaps: false },
@@ -133,7 +134,7 @@ describe("partial state fetch completeness", () => {
       expect(observations.missing).toEqual([]);
       expect(observations.refetches).toBe(0);
     }
-  }, 30_000);
+  }, timeLimit("interim30s"));
 
   it.each(["default", "separate"] as const)("skips the completeness traversal in an unfiltered %s store", async (layout) => {
     const h = await refSyncFixture(layout);
@@ -177,5 +178,5 @@ describe("partial state fetch completeness", () => {
     }));
     expect((await h.partial.git(["rev-parse", home.ref])).stdout.trim()).toBe(kept);
     expect(success(await store.read({ reference })).content).toBe(first);
-  }, 30_000);
+  }, timeLimit("interim30s"));
 });

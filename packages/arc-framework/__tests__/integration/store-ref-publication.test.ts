@@ -10,6 +10,7 @@ import { publishAcceptedWrite } from "../helpers/store/ref-publication.js";
 import { success } from "../helpers/store/suite-tools.js";
 import { makeGitProcessError } from "../helpers/git-exec-fake.js";
 import { createRefClock } from "../helpers/store/ref-clock.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 it.each(["default", "separate"] as const)("publishes the original accepted write after a timeout (%s)", async layout => {
   const f = await refSyncFixture(layout);
@@ -40,7 +41,7 @@ it.each(["default", "separate"] as const)("publishes the original accepted write
   expect(success(await f.b.store.read({ reference }))).toMatchObject({ content: "Accepted once.\n", version: accepted.version });
   expect((await f.a.git(["rev-parse", "refs/arc/user/andrew/personal"])).stdout)
     .toBe((await f.b.git(["rev-parse", "refs/arc/user/andrew/personal"])).stdout);
-}, 30_000);
+}, timeLimit("interim30s"));
 
 
 it.skipIf(process.platform !== "win32")("admits the native Windows limit and keeps an oversized invocation unstarted", async () => {
@@ -61,4 +62,4 @@ it.skipIf(process.platform !== "win32")("admits the native Windows limit and kee
   const input = "owned stdin\r\n";
   const echoed = await exec(process.execPath, ["--eval", "process.stdin.on('data',b=>process.stdout.write(b));process.stderr.write('diagnostic\\n')"], { ...options, input });
   expect(echoed).toEqual({ stdout: input, stderr: "diagnostic\n" });
-}, 30_000);
+}, timeLimit("interim30s"));

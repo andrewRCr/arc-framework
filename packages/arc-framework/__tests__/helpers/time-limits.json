@@ -3,6 +3,7 @@
     "interim100ms": 100,
     "interim250ms": 250,
     "interim1s": 1000,
+    "interim1500ms": 1500,
     "interim2s": 2000,
     "interim3s": 3000,
     "interim5s": 5000,

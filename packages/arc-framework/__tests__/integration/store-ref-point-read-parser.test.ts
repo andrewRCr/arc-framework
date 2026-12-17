@@ -4,6 +4,7 @@ import { capturedEntries } from "../helpers/store/ref-fixture-plant.js";
 import { plantRef } from "../helpers/store/ref-plant.js";
 import { readByRoute, withPointReadRoutes } from "../helpers/store/point-read-routes.js";
 import { seed, success } from "../helpers/store/suite-tools.js";
+import { timeLimit } from "../helpers/time-limit.js";
 import { ArchiveQuarterSchema } from "../../src/lib/kernel/index.js";
 import { RecordReferenceSchema, type RecordReference } from "../../src/lib/store/index.js";
 import { expandStoredPath } from "../../src/lib/store/stored-path.js";
@@ -59,5 +60,5 @@ describe.each(withPointReadRoutes([["default"], ["separate"]] as const))("readab
       provenance: { verb: "save", lifecycleAction: "save" } }));
     expect(success(await readByRoute(f, route, { reference })).fields).toEqual({ accepted: true });
     expect(success(await f.store.read({ reference, asOf: saved })).content).toBe(rejected);
-  }, 60_000);
+  }, timeLimit("interim60s"));
 });

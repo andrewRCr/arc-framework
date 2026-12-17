@@ -5,6 +5,7 @@ import { createRefStore, RecordReferenceSchema, runStoreRemote, type RefStorePor
 import { createRefReadFixture } from "../helpers/store/ref-read.js";
 import { refSyncFixture } from "../helpers/store/ref-sync.js";
 import { success } from "../helpers/store/suite-tools.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 const provenance = { verb: "edit", lifecycleAction: "save" };
 const personal = RecordReferenceSchema.parse({ kind: "personal/document", key: "operation.md", owner: { type: "person", name: "andrew" } });
@@ -78,7 +79,7 @@ describe.each(["default", "separate"] as const)("operation configuration (%s)", 
     expect(success(await h.a.store.read({ reference: personal })).content).toBe("Pending.\n");
     success(await h.b.store.pull());
     expect(success(await h.b.store.read({ reference: personal })).content).toBe("Pending.\n");
-  }, 60_000);
+  }, timeLimit("interim60s"));
 
   it("reads another process's configuration change under the next lock and serves that answer after release", async () => {
     const h = await pending(layout);
@@ -102,7 +103,7 @@ describe.each(["default", "separate"] as const)("operation configuration (%s)", 
     expect(observed.unlocked.get(designation)).toBe(1);
     success(await h.b.store.pull());
     expect(success(await h.b.store.read({ reference: personal })).content).toBe("Pending.\n");
-  }, 60_000);
+  }, timeLimit("interim60s"));
 });
 
 it("reads the separate store's configuration again after a command writes it", async () => {
@@ -118,7 +119,7 @@ it("reads the separate store's configuration again after a command writes it", a
   expect(reads.some(({ sequence }) => sequence < write!.sequence)).toBe(true);
   expect(reads.find(({ sequence }) => sequence > write!.sequence)?.output).toContain("remote.backing.arc-state\nread");
   expect((await h.a.git(["config", "remote.backing.arc-state"])).stdout).toBe("read");
-}, 60_000);
+}, timeLimit("interim60s"));
 
 it.each(["default", "separate"] as const)("forwards a zero lock wait through the scoped %s context", async (layout) => {
   const f = await createRefReadFixture();

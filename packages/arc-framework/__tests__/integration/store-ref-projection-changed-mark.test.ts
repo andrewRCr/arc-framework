@@ -20,6 +20,7 @@ import { withProjectionLock, type ProjectionLockResult } from "../../src/lib/sto
 import { createProjectionEnginePorts } from "../../src/lib/store/projection/engine-ports.js";
 import { createEngineFixture, initializeEngineCheckout } from "../helpers/store/projection/engine-fixture.js";
 import { createHistoryRefusingStore } from "../helpers/store/projection/history-refusing-store.js";
+import { timeLimit } from "../helpers/time-limit.js";
 import { createHistoryMemo } from "../../src/lib/store/projection/base-recovery.js";
 import { checkProjectionRemoval } from "../../src/lib/store/projection/removal-check.js";
 
@@ -180,7 +181,7 @@ it("keeps marks when save's clearing lock is held and clears them on the same co
   } finally { release(); await holding; }
   expect(await save(f.store, f.root)).toMatchObject({ status: "ok" });
   expect(await changed(projected.location, path)).toBe(false);
-}, 30_000);
+}, timeLimit("interim30s"));
 
 it("keeps a refused edit marked at save and clears it after the same file is repaired", async () => {
   const { f, primary, projected } = await createAdoptionFixture({ placement: { kind: "active" }, ownLayout: "nested" });

@@ -8,6 +8,7 @@ import { withOpaqueReview } from "../helpers/store/opaque-review.js";
 import { success } from "../helpers/store/suite-tools.js";
 import { makeMetaFixture } from "../helpers/meta-fixture.js";
 import { plantRef, type PlantTreeEntry } from "../helpers/store/ref-plant.js";
+import { timeLimit } from "../helpers/time-limit.js";
 import { createRefStore, PushResultSchema, RecordReferenceSchema } from "../../src/lib/store/index.js";
 import { expandStoredPath } from "../../src/lib/store/stored-path.js";
 import { ArchiveQuarterSchema } from "../../src/lib/kernel/index.js";
@@ -202,7 +203,7 @@ it("publishes independent refs beside a stranded tracking lock", async context =
   success(await h.a.store.pull());
   expect(success(await h.a.store.read({ reference: local })).content).toBe("Local.\n");
   expect(success(await h.b.store.read({ reference: personal })).content).toBe("Incoming.\n");
-}, 30_000);
+}, timeLimit("interim30s"));
 
 it("reports a valid excluded publish when a tracking failure replaces a pending-end notice", async context => {
   const h = await filesFixture();
@@ -251,4 +252,4 @@ it("reports a valid excluded publish when a tracking failure replaces a pending-
   success(await h.a.store.pull());
   expect(success(await h.a.store.read({ reference: personal })).content).toBe("Pending personal.\n");
   expect(success(await h.b.store.read({ reference: made.reference })).placement?.kind).toBe("completed");
-}, 30_000);
+}, timeLimit("interim30s"));

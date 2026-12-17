@@ -4,6 +4,7 @@ import { RecordReferenceSchema, type KindId } from "../../src/lib/store/index.js
 import { refSyncFixture } from "../helpers/store/ref-sync.js";
 import { success } from "../helpers/store/suite-tools.js";
 import { makeMetaFixture } from "../helpers/meta-fixture.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 const provenance = { verb: "user", lifecycleAction: "save" };
 const person = { type: "person", name: "andrew" } as const;
@@ -80,7 +81,7 @@ describe.each(["default", "separate"] as const)("personal storage spelling (%s)"
     expect(pulled.pulls.length).toBeGreaterThan(0);
     expect(pulled.pulls.every(result => result.status !== "failed" && result.notices.length === 0)).toBe(true);
     for (const item of content) expect(success(await h.b.store.read({ reference: item.reference }))).toMatchObject({ reference: item.reference, content: item.content });
-  }, 60_000);
+  }, timeLimit("interim60s"));
 
   it("refuses logical aliases and file/folder collisions atomically and permits corrected keys", async () => {
     const h = await refSyncFixture(layout), store = h.a.store;
@@ -103,5 +104,5 @@ describe.each(["default", "separate"] as const)("personal storage spelling (%s)"
     expect(success(await store.version())).toBe(held);
     success(await store.write({ ...put(document("scratch/other/later.md")), provenance }));
     expect(success(await store.read({ reference: document("scratch/other/later.md") })).content).toBe("New bytes.\n");
-  }, 60_000);
+  }, timeLimit("interim60s"));
 });

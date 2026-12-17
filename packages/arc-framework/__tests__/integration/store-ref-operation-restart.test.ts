@@ -6,6 +6,7 @@ import { createRefStore, RecordReferenceSchema } from "../../src/lib/store/index
 import { createRefReadFixture } from "../helpers/store/ref-read.js";
 import { makeMetaFixture } from "../helpers/meta-fixture.js";
 import { success } from "../helpers/store/suite-tools.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 afterEach(() => vi.unstubAllEnvs());
 const provenance = { verb: "test-write", lifecycleAction: "update" };
@@ -51,7 +52,7 @@ it.each(["list", "write"] as const)("releases the vanished attempt before restar
   expect(await allReadersExited(path)).toBe(true);
   expect(success(await f.store.read({ reference: seeded.reference })).content)
     .toBe(makeMetaFixture("alpha") + (operation === "write" ? "\nAfter move.\n" : ""));
-}, 30_000);
+}, timeLimit("interim30s"));
 
 it("restarts a write when an existing reader answers missing from a departed store", async () => {
   const f = await createRefReadFixture();
@@ -80,7 +81,7 @@ it("restarts a write when an existing reader answers missing from a departed sto
   expect(perReadFailed).toBe(true);
   expect(result).toMatchObject({ status: "ok" });
   expect(success(await f.store.read({ reference: seeded.reference })).content).toBe(makeMetaFixture("alpha") + "\nAfter missing.\n");
-}, 30_000);
+}, timeLimit("interim30s"));
 
 it("does not start a confirmation process for an absent record in a present store", async () => {
   const f = await createRefReadFixture();

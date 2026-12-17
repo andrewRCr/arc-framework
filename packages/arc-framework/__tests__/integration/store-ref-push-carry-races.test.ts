@@ -10,6 +10,7 @@ import { success } from "../helpers/store/suite-tools.js";
 import { createRefStore, PushInputSchema, PushResultSchema, RecordReferenceSchema } from "../../src/lib/store/index.js";
 import { GitProcessError, isCompletedGitFailure, isGitProcessError } from "../../src/lib/git/process-error.js";
 import { makeGitProcessError } from "../helpers/git-exec-fake.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 async function codeRaceFixture(mode: "leased" | "unleased", layout: "default" | "separate" = "default") {
   const h = await refCarryFixture(layout);
@@ -66,7 +67,7 @@ describe("carried branch receiver races", () => {
     expect(success(await store.read({ reference: carriedDocument })).content).toBe("State after code race.\n");
     expect((await h.remote("git", ["rev-parse", carriedBranch])).stdout.trim()).toBe(receiverTip);
     await expectRepairedCarry(race, store);
-  }, 60_000);
+  }, timeLimit("interim60s"));
 
   it.each((["default", "separate"] as const).flatMap(layout =>
     (["canceled", "signaled", "untyped"] as const).map(kind => ({ layout, kind,
@@ -90,7 +91,7 @@ describe("carried branch receiver races", () => {
     expect(observed).toBe(failure);
     expect(success(await store.read({ reference: carriedDocument })).content).toBe("State after code race.\n");
     await expectRepairedCarry(race, store);
-  }, 60_000);
+  }, timeLimit("interim60s"));
 
   it.each(([
     { point: "listing", kind: "unexpected" }, { point: "listing", kind: "spawn-failure" },
@@ -132,7 +133,7 @@ describe("carried branch receiver races", () => {
     expect((await h.remote("git", ["rev-parse", carriedBranch])).stdout.trim()).toBe(code.tip);
     success(await h.b.store.pull());
     expect(success(await h.b.store.read({ reference: carriedDocument })).content).toBe("State after code race.\n");
-  }, 60_000);
+  }, timeLimit("interim60s"));
   it("preserves cancellation warnings from the receiver listing and retries after repair", async () => {
     const { h, code, other } = await codeRaceFixture("unleased"), clock = createRefClock(new Date(0), 0);
     let armed = true;

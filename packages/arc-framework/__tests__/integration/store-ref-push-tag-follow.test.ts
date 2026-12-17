@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { refCarryFixture, carriedBranch } from "../helpers/store/ref-carry.js";
 import { success } from "../helpers/store/suite-tools.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 describe.each(["default", "separate"] as const)("explicit carried refs in %s", layout => {
   it.each([false, true])("keeps a reachable annotated tag local with push.followTags=%s", async followTags => {
@@ -13,5 +14,5 @@ describe.each(["default", "separate"] as const)("explicit carried refs in %s", l
     const after = (await h.remote("git", ["for-each-ref", "--format=%(refname)"])).stdout.trim().split("\n").filter(Boolean);
     expect(after.filter(ref => !before.includes(ref)).sort()).toEqual([carriedBranch, "refs/arc/user/andrew/personal"].sort());
     expect((await h.remote("git", ["rev-parse", carriedBranch])).stdout.trim()).toBe(h.code.tip);
-  }, 45_000);
+  }, timeLimit("interim45s"));
 });

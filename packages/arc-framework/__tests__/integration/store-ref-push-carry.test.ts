@@ -7,6 +7,7 @@ import { plantRef } from "../helpers/store/ref-plant.js";
 import { createRefClock } from "../helpers/store/ref-clock.js";
 import { success } from "../helpers/store/suite-tools.js";
 import { makeGitProcessError } from "../helpers/git-exec-fake.js";
+import { timeLimit } from "../helpers/time-limit.js";
 import { createRefStore, RecordReferenceSchema, PushResultSchema, PushInputSchema } from "../../src/lib/store/index.js";
 
 describe.each(["default", "separate"] as const)("carried code in the %s layout", (layout) => {
@@ -26,7 +27,7 @@ describe.each(["default", "separate"] as const)("carried code in the %s layout",
     const transactions = (await readFile(log, "utf8")).split("--push--\n").filter(Boolean);
     expect(transactions).toHaveLength(1);
     expect(transactions[0]?.trim().split(/\s+/u).slice(2)).toEqual([branch]);
-  }, 30_000);
+  }, timeLimit("interim30s"));
 
   it("publishes code and state together or in ordered receiver transactions", async () => {
     const h = await carryFixture(layout), log = join(h.origin, "received.log");

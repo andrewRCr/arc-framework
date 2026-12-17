@@ -3,6 +3,7 @@ import { createRefFixture } from "../helpers/store/ref-fixture.js";
 import { refSyncFixture } from "../helpers/store/ref-sync.js";
 import { makeMetaFixture } from "../helpers/meta-fixture.js";
 import { seed, success, testProvenance, update } from "../helpers/store/suite-tools.js";
+import { timeLimit } from "../helpers/time-limit.js";
 import { RecordReferenceSchema, type WriteCheck } from "../../src/lib/store/index.js";
 import { acquireStoreUserReferenceAuthority } from "../../src/lib/store/user-reference-authority.js";
 import { observeRecords } from "../../src/lib/store/record-observations.js";
@@ -89,5 +90,5 @@ describe.each(["default", "separate"] as const)("complete primary aliases in %s"
       content: makeMetaFixture("dependent"), placement: { kind: "active" }, provenance: testProvenance }));
     success(await store.write(remove));
     expect(await store.read({ reference })).toMatchObject({ status: "refused", refusal: { code: "not-found" } });
-  }, 60_000);
+  }, timeLimit("interim60s"));
 });

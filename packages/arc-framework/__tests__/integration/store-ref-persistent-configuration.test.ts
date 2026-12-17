@@ -7,6 +7,7 @@ import { completenessFault } from "../helpers/store/completeness-configuration.j
 import { refSyncFixture } from "../helpers/store/ref-sync.js";
 import { personal, provenance } from "../helpers/store/remote-move.js";
 import { success } from "../helpers/store/suite-tools.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 it.each(["default", "separate"] as const)("returns a typed %s pull failure before repairing persistent configuration", async layout => {
   const h = await refSyncFixture(layout);
@@ -44,4 +45,4 @@ it.each(["default", "separate"] as const)("returns a typed %s pull failure befor
   await h.remote("git", ["update-ref", ref, second, first]);
   expect(success(await store.pull()).pulls.find(row => row.remote === h.remoteName)?.notices).toEqual([]);
   expect(success(await store.read({ reference: personal })).content).toBe("New published.\n");
-}, 60_000);
+}, timeLimit("interim60s"));

@@ -5,6 +5,7 @@ import { expect, it, vi } from "vitest";
 import { createRefReadFixture } from "../helpers/store/ref-read.js";
 import { makeMetaFixture } from "../helpers/meta-fixture.js";
 import { success } from "../helpers/store/suite-tools.js";
+import { timeLimit } from "../helpers/time-limit.js";
 import { RecordReferenceSchema } from "../../src/lib/store/index.js";
 import { ArchiveQuarterSchema } from "../../src/lib/kernel/index.js";
 
@@ -24,7 +25,7 @@ it.each(["default", "separate"] as const)("revalidates a named archive selection
     const commands = events.filter(({ event }) => event === "start");
     expect(commands).toHaveLength(2);
   } finally { vi.unstubAllEnvs(); }
-}, 30_000);
+}, timeLimit("interim30s"));
 
 it.each(["default", "separate"] as const)("refuses a missing cached sibling directory and continues after repair (%s)", async layout => {
   const f = await createRefReadFixture();
@@ -55,4 +56,4 @@ it.each(["default", "separate"] as const)("refuses a missing cached sibling dire
   } });
   await writeFile(path, bytes);
   expect(success(await f.store.read({ reference }))).toEqual(expected);
-}, 30_000);
+}, timeLimit("interim30s"));

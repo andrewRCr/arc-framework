@@ -7,6 +7,7 @@ import { describe, expect, it } from "vitest";
 import { refCarryFixture, carriedBranch, carriedDocument, carryProvenance } from "../helpers/store/ref-carry.js";
 import { success } from "../helpers/store/suite-tools.js";
 import { createRefClock } from "../helpers/store/ref-clock.js";
+import { timeLimit } from "../helpers/time-limit.js";
 import { createRefStore, PushResultSchema, RecordReferenceSchema, type RefStorePorts } from "../../src/lib/store/index.js";
 
 async function localHook(h: Awaited<ReturnType<typeof refCarryFixture>>, script: string, ports: Partial<RefStorePorts> = {}) {
@@ -98,7 +99,7 @@ wait "$helper"
   } finally {
     for (const pid of pids) try { process.kill(pid, "SIGKILL"); } catch { /* The canceled process is gone. */ }
   }
-}, 15_000);
+}, timeLimit("interim15s"));
 
 it.each(["default", "separate"] as const)("a hook declining code preserves its text and lets state publish (%s)", async (layout) => {
   const h = await refCarryFixture(layout);

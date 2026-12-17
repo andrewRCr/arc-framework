@@ -12,6 +12,7 @@ import { configureEngineCheckout } from "../helpers/store/projection/engine-fixt
 import { boundWorkUnitSubject } from "../helpers/store/bound-checkout.js";
 import { removeGitBackedDirs } from "../helpers/temp-repo.js";
 import { success } from "../helpers/store/suite-tools.js";
+import { timeLimit } from "../helpers/time-limit.js";
 import { recordReferences, type Mutation } from "../../src/lib/store/index.js";
 import { startProjection, endProjection } from "../../src/lib/store/projection/engine.js";
 import { locateProjection } from "../../src/lib/store/projection/location.js";
@@ -28,7 +29,7 @@ import { projectionProcessState } from "../../src/lib/store/projection/process-s
 import { parseStampedFile } from "../../src/lib/store/projection/stamp.js";
 import { projectionPerformanceBounds } from "../../src/lib/store/projection/timings.js";
 
-const TIMING_TIMEOUT_MS = 900_000;
+const TIMING_TIMEOUT_MS = timeLimit("interim900s");
 const SAMPLES = 11;
 type Templates = Awaited<ReturnType<typeof createProjectionTimingTemplates>>;
 type Client = ReturnType<ProjectionTimingObserver["client"]>;

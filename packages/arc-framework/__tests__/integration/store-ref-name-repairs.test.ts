@@ -5,6 +5,7 @@ import { plantRefPrimary } from "../helpers/store/ref-primary-plant.js";
 import { makeMetaFixture } from "../helpers/meta-fixture.js";
 import { success, testProvenance } from "../helpers/store/suite-tools.js";
 import { boundWorkUnitSubject } from "../helpers/store/bound-checkout.js";
+import { timeLimit } from "../helpers/time-limit.js";
 import { createRefStore } from "../../src/lib/store/create.js";
 import { createKindRegistry } from "../../src/lib/store/registry.js";
 import { PRODUCTION_REGISTRATIONS } from "../../src/lib/store/kinds/registrations.js";
@@ -72,7 +73,7 @@ it.each(["work-item/meta", "work-item/record"] as const)("keeps UID access usabl
     success(await f.store.write({ action: "put", reference: companion.reference, expected: companion.version, content, provenance: testProvenance }));
     expect(success(await f.store.read({ reference: companion.reference })).content).toBe(content);
   }
-}, 60_000);
+}, timeLimit("interim60s"));
 
 it.each(["frame", "archive", "rename"] as const)("%s names the cohort rename when its member's cohort is clashed", async reader => {
   const f = await createRefFixture();

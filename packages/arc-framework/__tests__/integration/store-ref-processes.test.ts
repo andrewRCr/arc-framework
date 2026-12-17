@@ -4,6 +4,7 @@ import { createRefReadFixture } from "../helpers/store/ref-read.js";
 import { startRefWriter } from "../helpers/store/ref-process.js";
 import { success } from "../helpers/store/suite-tools.js";
 import { makeMetaFixture } from "../helpers/meta-fixture.js";
+import { timeLimit } from "../helpers/time-limit.js";
 import { createRefStore, OwnerIdentitySchema, RecordReferenceSchema } from "../../src/lib/store/index.js";
 import { SlugSchema } from "../../src/lib/kernel/schema/slug.js";
 import { ArchiveQuarterSchema } from "../../src/lib/kernel/index.js";
@@ -48,7 +49,7 @@ describe.each(["default", "separate"] as const)("many processes (%s)", (layout) 
           reference: expect.objectContaining({ key: `scratch/writer-${writer}-${iteration}.md` }) }));
       }
     }
-  }, 90_000);
+  }, timeLimit("interim90s"));
 
   if (layout === "default") {
     it.each(["archive", "abandon", "reopen", "reopen-and-archive"] as const)("never resurrects state left by a racing %s", async (action) => {
@@ -87,6 +88,6 @@ describe.each(["default", "separate"] as const)("many processes (%s)", (layout) 
         expect((await f.exec("git", [...f.args, "ls-tree", "--name-only", `refs/arc/archive/${quarter}`])).stdout).toBe("");
       }
       if (action === "reopen-and-archive") expect(success(await f.store.read({ reference })).placement).toMatchObject({ kind: "completed", quarter: "2027-q1" });
-    }, 30_000);
+    }, timeLimit("interim30s"));
   }
 });

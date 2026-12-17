@@ -6,6 +6,7 @@ import { expandStoredPath } from "../../src/lib/store/stored-path.js";
 import { makeMetaFixture } from "../helpers/meta-fixture.js";
 import { refSyncFixture } from "../helpers/store/ref-sync.js";
 import { success } from "../helpers/store/suite-tools.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 const quarter = ArchiveQuarterSchema.parse("2026-q4"), later = ArchiveQuarterSchema.parse("2027-q1");
 
@@ -40,7 +41,7 @@ describe.each(["default", "separate"] as const)("restored primary provenance in 
     expect(message).toContain(`Arc-Lifecycle-Action: ${provenance.lifecycleAction}`);
     if (!("uid" in restored.reference.owner)) throw new Error("A restored primary needs its stored generation");
     expect(message).toContain(`Arc-Owner: ${restored.reference.owner.uid}`);
-  }, 30_000);
+  }, timeLimit("interim30s"));
 
   it("preserves the existing physical-record priority in a mixed-owner restoring batch", async () => {
     const h = await refSyncFixture(layout);
@@ -72,5 +73,5 @@ describe.each(["default", "separate"] as const)("restored primary provenance in 
     expect(message.split("\n")[0]).toBe(`reopen ${existing.reference.owner.name}`);
     if (!("uid" in existing.reference.owner)) throw new Error("The existing record needs its stored generation");
     expect(message).toContain(`Arc-Owner: ${existing.reference.owner.uid}`);
-  }, 30_000);
+  }, timeLimit("interim30s"));
 });

@@ -6,6 +6,7 @@ import { expandStoredPath } from "../../src/lib/store/stored-path.js";
 import { makeMetaFixture } from "../helpers/meta-fixture.js";
 import { refSyncFixture } from "../helpers/store/ref-sync.js";
 import { success } from "../helpers/store/suite-tools.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 const provenance = { verb: "save", lifecycleAction: "save" };
 
@@ -58,5 +59,5 @@ describe.each(["default", "separate"] as const)("diverged pending publication in
     expect(success(await h.a.store.read({ reference: personal })).content).toBe("Pending personal.\n");
     expect(success(await h.a.store.read({ reference: inbox })).content).toBe(content);
     expect(success(await h.b.store.read({ reference: made.reference })).placement?.kind).toBe("completed");
-  }, 60_000);
+  }, timeLimit("interim60s"));
 });

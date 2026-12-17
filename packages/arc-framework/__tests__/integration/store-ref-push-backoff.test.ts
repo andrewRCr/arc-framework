@@ -3,6 +3,7 @@ import { setTimeout as delay } from "node:timers/promises";
 import { refSyncFixture } from "../helpers/store/ref-sync.js";
 import { createRefClock } from "../helpers/store/ref-clock.js";
 import { success } from "../helpers/store/suite-tools.js";
+import { timeLimit } from "../helpers/time-limit.js";
 import { createRefStore, RecordReferenceSchema, PushResultSchema } from "../../src/lib/store/index.js";
 
 const personal = (key: string) => RecordReferenceSchema.parse({ kind: "personal/document", key, owner: { type: "person", name: "andrew" } });
@@ -52,7 +53,7 @@ describe.each(["default", "separate"] as const)("push backoff in the %s layout",
     expect(success(await h.b.store.read({ reference: local })).content).toBe("from a\nduring backoff\n");
     expect(success(await h.b.store.read({ reference: claim })).content).toBe("{}");
     for (let number = 1; number <= 3; number++) expect(success(await h.b.store.read({ reference: personal(`remote-${number}.md`) })).content).toBe(`remote ${number}\n`);
-  }, 20_000);
+  }, timeLimit("interim20s"));
   it("ends between attempts when the deadline interrupts its wait and publishes saved writes on a new call", async () => {
     const h = await refSyncFixture(layout), clock = createRefClock(new Date(0), 0);
     success(await h.a.store.write({ action: "put", reference: common, expected: null, content: "common\n", provenance }));
@@ -90,7 +91,7 @@ describe.each(["default", "separate"] as const)("push backoff in the %s layout",
     const pending = store.pull();
     try {
       const waiting = Symbol("waiting");
-      const result = await Promise.race([pending, delay(1_500).then(() => waiting)]);
+      const result = await Promise.race([pending, delay(timeLimit("interim1500ms")).then(() => waiting)]);
       expect(result).not.toBe(waiting);
       expect(result).toMatchObject({ status: "ok", result: { pulls: [{ status: "failed", failure: { code: "unreachable", cause: "timeout",
         condition: expect.stringContaining(`deadline expired while waiting for`) } }] } });

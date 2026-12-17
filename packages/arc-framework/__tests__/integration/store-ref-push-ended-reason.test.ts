@@ -6,6 +6,7 @@ import { expandStoredPath } from "../../src/lib/store/stored-path.js";
 import { makeMetaFixture } from "../helpers/meta-fixture.js";
 import { refSyncFixture } from "../helpers/store/ref-sync.js";
 import { success } from "../helpers/store/suite-tools.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 const provenance = { verb: "save", lifecycleAction: "save" };
 const quarter = ArchiveQuarterSchema.parse("2026-q4"), otherQuarter = ArchiveQuarterSchema.parse("2027-q1");
@@ -76,5 +77,5 @@ describe.each(["default", "separate"] as const)("double-end publication reasons 
     expect(success(await h.b.store.read({ reference: personal })).content).toBe("Pending personal.\n");
     expect(success(await h.b.store.read({ reference: companion })).content).toBe("Pending completed bytes.\n");
     expect(success(await h.b.store.read({ reference: inbox })).content).toBe(content);
-  }, 60_000);
+  }, timeLimit("interim60s"));
 });

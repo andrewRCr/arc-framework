@@ -9,6 +9,7 @@ import { invokeStoreRemote } from "../helpers/store/remote-command.js";
 import { makeMetaFixture } from "../helpers/meta-fixture.js";
 import { success } from "../helpers/store/suite-tools.js";
 import { makeGitProcessError } from "../helpers/git-exec-fake.js";
+import { timeLimit } from "../helpers/time-limit.js";
 import { isCompletedGitFailure } from "../../src/lib/git/process-error.js";
 
 const provenance = { verb: "edit", lifecycleAction: "save" };
@@ -93,7 +94,7 @@ it.each((["default", "separate"] as const).flatMap(layout =>
     expect(retry.publishes.every(row => row.status !== "failed")).toBe(true);
     expect(await tip(h.a, h.tracking)).toBe(h.accepted);
     expect((await h.remote("git", ["rev-parse", h.ref])).stdout.trim()).toBe(h.accepted);
-  }, 60_000);
+  }, timeLimit("interim60s"));
 
 it.each((["default", "separate"] as const).flatMap(layout =>
   (["capture", "finalization"] as const).flatMap(phase =>
@@ -107,7 +108,7 @@ it.each((["default", "separate"] as const).flatMap(layout =>
     expect(success(await broken.store.read({ reference: personal })).content).toBe("accepted at old receiver\n");
     expect(success(await broken.store.push()).publishes.every(row => row.status !== "failed")).toBe(true);
     expect((await h.remote("git", ["rev-parse", h.ref])).stdout.trim()).toBe(h.accepted);
-  }, 60_000);
+  }, timeLimit("interim60s"));
 
 it("publishes to a relative URL matching a code remote's name from the separate store", async () => {
   const h = await refSyncFixture("separate"), receiver = join(h.a.root, "upstream");
@@ -128,7 +129,7 @@ it("publishes to a relative URL matching a code remote's name from the separate 
   expect((await h.a.exec("git", [`--git-dir=${receiver}`, "rev-parse", ref])).stdout.trim()).toBe(accepted);
   expect(await tip(h.a, "refs/arc-remotes/upstream/user/andrew/personal")).toBe(accepted);
   expect(success(await h.a.store.push()).publishes.every(row => row.status === "noop")).toBe(true);
-}, 60_000);
+}, timeLimit("interim60s"));
 
 it.each(["update", "delete"] as const)("preserves a normal backing replacement's common head after an old accepted %s", async operation => {
   const h = await refSyncFixture("separate"), replacement = await refSyncFixture();
@@ -176,7 +177,7 @@ it.each(["update", "delete"] as const)("preserves a normal backing replacement's
   expect.soft(resumed.pulls.flatMap(row => row.notices)).not.toContainEqual(expect.objectContaining({ kind: "history-diverged", ref }));
   expect.soft(await tip(h.a, tracking)).toBe(returned);
   expect.soft(await tip(h.a, seen)).toBe("");
-}, 60_000);
+}, timeLimit("interim60s"));
 
 it.each((["default", "separate"] as const).flatMap(layout => (["read", "off"] as const).map(role => ({ layout, role }))))(
   "acknowledges accepted refs after a stable external role-only change to $role ($layout)", async ({ layout, role }) => {
@@ -188,7 +189,7 @@ it.each((["default", "separate"] as const).flatMap(layout => (["read", "off"] as
     expect(result.publishes).toContainEqual(expect.objectContaining({ status: "pushed" }));
     expect(await tip(h.a, h.tracking)).toBe(h.accepted);
     expect((await h.remote("git", ["rev-parse", h.ref])).stdout.trim()).toBe(h.accepted);
-  }, 60_000);
+  }, timeLimit("interim60s"));
 
 it.each(["fetch", "push"] as const)("leaves comparison evidence unchanged after stable effective %s endpoint replacement", async direction => {
   const h = await pendingPersonal("separate"), replacement = await refSyncFixture();
@@ -208,7 +209,7 @@ it.each(["fetch", "push"] as const)("leaves comparison evidence unchanged after 
   expect(result.publishes).toContainEqual(expect.objectContaining({ status: "pushed" }));
   expect(await tip(h.a, h.tracking)).toBe(h.before);
   expect((await replacement.remote("git", ["for-each-ref", "--format=%(refname)", h.ref])).stdout).toBe("");
-}, 60_000);
+}, timeLimit("interim60s"));
 
 it.each(["default", "separate"] as const)("retains an accepted push after current publication transport becomes invalid (%s)", async layout => {
   const h = await pendingPersonal(layout);
@@ -234,7 +235,7 @@ it.each(["default", "separate"] as const)("retains an accepted push after curren
   expect(resumed.publishes.every(row => row.status !== "failed")).toBe(true);
   expect(await tip(h.a, h.tracking)).toBe(h.accepted);
   expect((await h.remote("git", ["rev-parse", h.ref])).stdout.trim()).toBe(h.accepted);
-}, 60_000);
+}, timeLimit("interim60s"));
 
 it("does not recreate comparison refs in the old physical store after an admitted layout move", async () => {
   const h = await pendingPersonal("default");
@@ -247,7 +248,7 @@ it("does not recreate comparison refs in the old physical store after an admitte
   expect(result.publishes).toContainEqual(expect.objectContaining({ status: "pushed" }));
   expect((await h.a.exec("git", ["for-each-ref", "--format=%(refname)", h.tracking])).stdout).toBe("");
   expect(await tip(h.a, h.tracking)).toBe(h.before);
-}, 60_000);
+}, timeLimit("interim60s"));
 
 it.each(["layout", "refs/arc/tmp/seen/backing"] as const)("names genuinely accepted refs when the new acknowledgment %s lease times out", async lock => {
   const h = await pendingPersonal("separate");
@@ -281,7 +282,7 @@ it.each(["layout", "refs/arc/tmp/seen/backing"] as const)("names genuinely accep
   expect(retry.publishes.every(row => row.status !== "failed")).toBe(true);
   expect(await tip(h.a, h.tracking)).toBe(h.accepted);
   expect((await h.remote("git", ["rev-parse", h.ref])).stdout.trim()).toBe(h.accepted);
-}, 60_000);
+}, timeLimit("interim60s"));
 
 it.each(["read", "off"] as const)("honors an admitted backing %s setting while publication capture waits for layout", async role => {
   const h = await pendingPersonal("separate");
@@ -311,4 +312,4 @@ it.each(["read", "off"] as const)("honors an admitted backing %s setting while p
   expect(restored.status, JSON.stringify(restored)).toBe("ok");
   success(await h.a.store.push());
   expect((await h.remote("git", ["rev-parse", h.ref])).stdout.trim()).toBe(h.accepted);
-}, 60_000);
+}, timeLimit("interim60s"));
