@@ -228,7 +228,7 @@ case's or suite's limit and a helper's splits into two names with their own clas
 - _Goal:_ Every limit declared anywhere else under `__tests__/` names a class at today's value, so the rule can hold
   the whole tree.
 
-    - `[ ]` 3.7.a Root integration files `a*` to `c*`
+    - `[x]` 3.7.a Root integration files `a*` to `c*`
 
     - `[ ]` **3.7.b Root integration files `d*` to `g*`**
         - `dev-build-managed-run.test.ts`'s 10 s child limit is computed in the test and written into the generated
