@@ -367,12 +367,11 @@ publication, the checkpoint and the merge, beside the Candidate checks Phase 4 r
   re-audit.
 
     - `[ ]` **2.6.a The merge gate's evidence for the head's tree**
-        - Build `test-first` (one behavior at a time):
-            - the checkpoint and publication request the merge gate at the head, which reuses a pass for identical
-              content (`checkContentKey`) or runs
-            - a passing result counts only where the tree it names is the head's tree; otherwise both refuse, with
-              committing or cleaning the checkout and running the gate again as the remedy, and pass after it
-            - a gate with no checks declared is reported as such, apart from a failed or unrun gate
+        - The checkpoint and publication run the merge gate at the head through its ordinary invocation, which reuses
+          a pass for identical content, and count a passing result only where the checkout is at the head and its tree
+          is the head's (`observeHeadMergeGate` in `src/lib/checks/head-merge-gate.ts`); otherwise they refuse, with
+          committing or cleaning the checkout and running the gate again as the remedy. A gate with no checks declared,
+          a failed gate and an unrun one are reported apart. The check runner loads only when the gate runs.
 
     - `[ ]` **2.6.b The host's checks at the published head**
         - Start from `createGhRequiredChecksPort` (`src/scripts/review-gate/hosts/github/checks-await.ts`), which
