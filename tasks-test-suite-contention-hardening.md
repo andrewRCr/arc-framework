@@ -238,7 +238,7 @@ case's or suite's limit and a helper's splits into two names with their own clas
 
     - `[x]` 3.7.c Root integration files `h*` to `m*`
 
-    - `[ ]` **3.7.d Root integration files `n*` to `r*`**
+    - `[x]` **3.7.d Root integration files `n*` to `r*`**
         - `review-fan-out-lifecycle.test.ts`'s `describe` names `interim120s`, and its 100 ms hosted-await budget
           stays literal, as does `native-hook-commit.test.ts`'s 1 s; the probe calls' 5 s guards take `interim5s` at
           each call.
