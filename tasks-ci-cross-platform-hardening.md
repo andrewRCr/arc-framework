@@ -245,7 +245,7 @@ shard, and its check job reads them against the first list and posts the summary
           `Failed to remove '…arc-prepared-copy-…'` EBUSY errors take `linked-git-file` entries. Each of the 863 errors
           on those nights contains its entry's `text`.
 
-    - `[ ]` **3.R.b Turn a listed case that passed three scheduled nightlies red**
+    - `[x]` **3.R.b Turn a listed case that passed three scheduled nightlies red**
         - In a scheduled `full-portability.yml` run on `main`, `history.ts` lists the two scheduled runs created before
           it in one call, reads each at attempt 1 inside a five-minute budget whose remaining time bounds every command,
           and reads each run again at the end. `applyNightlyHistory` adds one `listed-case-passed` red item, carrying
