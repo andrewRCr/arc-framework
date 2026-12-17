@@ -312,6 +312,21 @@ spec.
       `4004acfb1e73dd41e62da66a92f3cd99b0aec6ffa418c92d3e8df599da76a60c.md`.
 - **Stop:** `owner-accepted` after pass 1 of 2.
 
+## The Linux leg's shard count, 2026-12-17
+
+Six shards (Task 1.1). The burst project's three files each take a shard of their own, and only while there are more
+shards than burst files, so three shards take the rest of the suite.
+
+- **Input:** the Linux record nightly `50019012247` snapshotted (`full-portability-duration-input`), 3,071 files:
+  unit 409 s, e2e 5,913 s, integration 14,013 s, the store suites' 9,056 s of it included; about 20,300 s in all.
+- **Workers:** about three. The Linux store jobs of `main` push run `49919888259` took about 53 minutes across six
+  shards for 9,056 s of recorded store time, which puts the whole record at about 113 minutes of wall time on one
+  hosted Linux runner.
+- **Fit:** three shards at about 38 minutes each, plus setup and build, come to about 43 minutes, under a third of the
+  150-minute job. Two would come to about an hour and one to about two hours, too near the limit for a source whose
+  hosted runs vary between attempts; a shard that times out writes no report, so its samples are lost. The Windows
+  and macOS shards run at 40 to 70 minutes.
+
 ---
 
 ## From the draft (migrated at create-spec, 2026-12-16)
