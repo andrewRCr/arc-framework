@@ -373,7 +373,7 @@ publication, the checkpoint and the merge, beside the Candidate checks Phase 4 r
           committing or cleaning the checkout and running the gate again as the remedy. A gate with no checks declared,
           a failed gate and an unrun one are reported apart. The check runner loads only when the gate runs.
 
-    - `[ ]` **2.6.b The host's checks at the published head**
+    - `[x]` **2.6.b The host's checks at the published head**
         - The checkpoint, an Errand's merge ask, its waiter and `arc errand merge` read one observation of the head's
           checks and never take an empty set as none required. The witness: the required-check rollup where it names
           checks, with configured contexts not yet reported read as pending, and named Actions rows bound to their
