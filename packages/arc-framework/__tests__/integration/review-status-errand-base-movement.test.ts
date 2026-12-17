@@ -1,10 +1,11 @@
 /** Exact Errand review clearance across real base movement and native status composition. */
 
+import { pullRequestRun } from "../helpers/github-published-checks.js";
 import { evaluatorDisclosure } from "../fixtures/evaluator-disclosure.js";
 import { chmod, mkdir, writeFile } from "node:fs/promises";
 import { delimiter, dirname, join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { handleReviewLocalAttest, handleReviewLocalPrepare, handleReviewStatus } from "../../src/handlers/review.js";
+import { handleReviewChecksAwait, handleReviewLocalAttest, handleReviewLocalPrepare, handleReviewStatus } from "../../src/handlers/review.js";
 import { TransientIdentityRecordV3Schema, serializeTransientIdentityRecord } from "../../src/lib/errand/identity-record.js";
 import { RepositoryGitCommonStatePublisher } from "../../src/lib/git-common-state.js";
 import { createReviewRequirement, createReviewTarget } from "../../src/scripts/review-gate/core/gate-contract-v2.js";
@@ -34,6 +35,7 @@ import { IN_REPO_STORE_OVERRIDE } from "../../src/lib/store/selection.js";
 import { createReviewCompositionContext } from "../../src/scripts/review-gate/runtime/composition-context.js";
 import { reviewInFlight } from "../fixtures/review-response-policy.js";
 import { useInRepoStoreForEach } from "../helpers/in-repo-store-override.js";
+import { runHandlerAt } from "../helpers/handler.js";
 import { makeGitExec, execFileAsync } from "../helpers/integration.js";
 import { readStoreRecord, seedProjectIdentity, seedStore } from "../helpers/store/seed-store.js";
 import { createTempRepoCore, removeGitBackedDir } from "../helpers/temp-repo.js";
@@ -90,7 +92,8 @@ async function withHost<T>(bin: string, run: () => Promise<T>): Promise<T> {
   }
 }
 
-async function installHost(root: string, headSha: string, remote: string, branch: string): Promise<string> {
+async function installHost(root: string, headSha: string, remote: string, branch: string,
+  event: "pull_request" | "workflow_dispatch" | null = "pull_request"): Promise<string> {
   const bin = join(root, ".arc-fixture", "bin");
   await mkdir(bin, { recursive: true });
   const candidate = {
@@ -104,6 +107,9 @@ async function installHost(root: string, headSha: string, remote: string, branch
     reviewDecision: null, latestOpinionatedReviews: { nodes: [] },
     reviewThreads: { nodes: [], pageInfo: { hasNextPage: false, endCursor: null } },
   } } } };
+  const runs = event === null ? [] : [pullRequestRun({
+    event, head_sha: headSha, pull_requests: [{ number: pullRequest, head: { sha: headSha }, base: { repo: { id: 49 } } }],
+  })];
   const script = join(bin, "gh");
   await writeFile(script, [
     "#!/bin/sh",
@@ -116,7 +122,7 @@ async function installHost(root: string, headSha: string, remote: string, branch
     `api:repos/${repository}/branches/main) printf '%s\\n' '{}' ;;`,
     `api:repos/${repository}) printf '%s\\n' '{"allow_merge_commit":true,"allow_squash_merge":false,"allow_rebase_merge":false}' ;;`,
     `api:graphql) printf '%s\\n' '${JSON.stringify(hostReview)}' ;;`,
-    "api:--paginate) printf '%s\\n' '[[]]' ;;",
+    `api:--paginate) case "$*" in *'/actions/runs?'*) printf '%s\\n' '${JSON.stringify([{ workflow_runs: runs }])}';; *) printf '%s\\n' '[[]]';; esac ;;`,
     '*) echo "unexpected host invocation: $*" >&2; exit 1 ;;',
     "esac", "",
   ].join("\n"));
@@ -328,7 +334,16 @@ async function reviewedErrand(
     await installHost(root, reconciled, remote, branch);
     return { ...target, headSha: reconciled };
   };
-  return { root, base, target, paths, status, publish, reconcile };
+  return { root, base, target, paths, status, publish, reconcile,
+    awaitChecks: async (expectedExitCode = 0) => withHost(bin, async () => {
+      const result = await runHandlerAt(root, () => handleReviewChecksAwait({ repository, pullRequest: String(pullRequest), headSha,
+        timeoutMs: "1500", pollIntervalMs: "100" }, {
+        readTimingSettings: async () => ({ "review.checks_await_timeout_seconds": "30", "review.checks_await_initial_poll_interval_seconds": "1" }),
+      }));
+      expect(result.exitCode, result.stdout + result.stderr).toBe(expectedExitCode);
+      return JSON.parse(result.stdout) as unknown;
+    }),
+    setHostRun: (event: "pull_request" | "workflow_dispatch" | null) => installHost(root, headSha, remote, branch, event) };
 }
 
 /** Publish one base-side edit to an existing file, leaving the checkout untouched. */
@@ -665,4 +680,39 @@ describe("Errand review carry across an approved base merge", () => {
       routedObligation: { state }, currentBaseOid: later.head,
     });
   });
+});
+
+
+it.each([
+  [null, "checks-pending", "pending"],
+  ["workflow_dispatch", "checks-pending", "pending"],
+  ["pull_request", "settled", "green"],
+] as const)("projects an Errand's merge ask from %s checks", async (event, state, requiredChecks) => {
+  const fixture = await reviewedErrand("hosted", "disjoint", { config: "review.checks_await_initial_poll_interval_seconds: 1\n" });
+  await fixture.setHostRun(event);
+  await advanceBase({ cwd: fixture.root, paths: fixture.paths.base });
+  expect(await fixture.status()).toMatchObject({
+    state, requiredChecks, ...(requiredChecks === "pending" ? { requiredChecksDetail: "This head's checks have not reported." } : {}),
+  });
+});
+
+
+it.each([
+  [null, "pending"], ["workflow_dispatch", "pending"], ["pull_request", "green"],
+] as const)("waits for the Errand's own run with %s checks", async (event, state) => {
+  const fixture = await reviewedErrand("hosted", "disjoint");
+  await fixture.setHostRun(event);
+  expect(await fixture.awaitChecks()).toMatchObject({
+    state, ...(state === "pending" ? { nextAction: "await", detail: "This head's checks have not reported." }
+      : { checks: [{ witness: { repository, headSha: fixture.target.headSha, pullRequest, event: "pull_request", runId: 151 } }] }),
+  });
+});
+
+it("refuses replacement refs before accepting the Errand's own run", async () => {
+  const fixture = await reviewedErrand("hosted", "disjoint");
+  await fixture.setHostRun("pull_request");
+  await git(fixture.root, ["replace", fixture.target.headSha, fixture.base]);
+  expect(await fixture.awaitChecks(1)).toMatchObject({ state: "blocked", detail: expect.stringContaining("Remove Git replacement refs") });
+  await git(fixture.root, ["replace", "-d", fixture.target.headSha]);
+  expect(await fixture.awaitChecks()).toMatchObject({ state: "green" });
 });

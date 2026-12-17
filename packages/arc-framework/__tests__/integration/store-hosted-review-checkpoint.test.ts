@@ -135,7 +135,7 @@ async function installHostedReview(cwd: string, headSha: string, baseSha: string
   const responses = {
     "repo:view": { nameWithOwner: repository },
     "pr:list": [{ number: pullRequest, url, state: "OPEN", baseRefName: "main", headRefName: branch, headRefOid: headSha }],
-    "pr:checks": [],
+    "pr:checks": [{ name: "merge-ok", state: "SUCCESS", bucket: "pass" }],
     [`api:${pull}`]: { number: pullRequest, state: "open", merged: false, draft: false, mergeable: true,
       mergeable_state: "clean", merge_commit_sha: merge, head: { ref: branch, sha: headSha, repo: { full_name: repository } },
       base: { ref: "main", sha: baseSha, repo: { full_name: repository } } },

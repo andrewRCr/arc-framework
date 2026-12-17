@@ -220,7 +220,7 @@ async function installHost(root: string): Promise<string> {
     "    else printf '%s\\n' '[[]]'; fi ;;",
     `  api:repos/${REPOSITORY}/pulls/${String(PULL_REQUEST)}/reviews\\?*) printf '%s\\n' '[[]]' ;;`,
     `  pr:list) printf '%s\\n' '${listed}' ;;`,
-    "  pr:checks) echo 'no required checks reported' >&2; exit 1 ;;",
+    "  pr:checks) printf '%s\\n' '[{\"name\":\"merge-ok\",\"state\":\"SUCCESS\",\"bucket\":\"pass\"}]' ;;",
     `  api:repos/${REPOSITORY}/pulls/${String(PULL_REQUEST)})`,
     `    ${readBase}`,
     `    printf '${pull}\\n' "$base" ;;`,
@@ -543,6 +543,7 @@ async function retainsHostedSource(
     ? IntegrationBoundaryLocusV2Schema.parse({ ...held.boundary, reservation })
     : parseIntegrationBoundaryLocus({ ...held.boundary, reservation });
   await writeSubmissionBoundary(fixture.root, reserved, held.version, await access(fixture.root));
+  await commitState(fixture.root, "record the publication reservation");
   phase("publication");
   const published = await runHandlerAt(fixture.root, async () => {
     await handlePublish(WORK_UNIT, {

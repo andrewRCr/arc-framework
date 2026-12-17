@@ -577,7 +577,7 @@ export async function mergeErrand(
       state: "awaiting-checks",
       nextAction: "retry",
       reason: unavailable ? "checks-unavailable" : "checks-pending",
-      detail: unavailable ? checks.detail : "Required checks are still pending on the exact approved head.",
+      detail: checks.detail ?? "Required checks are still pending on the exact approved head.",
       identity: request.identity,
       approvedTarget: request.approvedTarget,
       lane: request.lane,

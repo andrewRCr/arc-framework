@@ -31,14 +31,13 @@ import {
   type ChangeRequestMergeObservation,
   type ChangeRequestResolutionPort,
 } from "../review-gate/change-request.js";
-import { observeRequiredChecks } from "../review-gate/checks-await.js";
+import { observeGhVehicleChecks } from "../review-gate/hosts/github/published-check-observation.js";
 import { evaluateReviewReadiness } from "../review-gate/readiness.js";
 import { createGhChangeRequestResolutionPort } from "../review-gate/hosts/github/change-request.js";
 import { createGhChangeRequestMergeObservationPort } from
   "../review-gate/hosts/github/merge-observation.js";
 import { resolveAcceptableDeliveryBaseRefs } from
   "../review-gate/core/delivery-member-lookup.js";
-import { createGhRequiredChecksPort } from "../review-gate/hosts/github/checks-await.js";
 import { readGhRequiredStatusPolicy } from "../review-gate/hosts/github/checks-await.js";
 import { GhMergeLockPort } from "../review-gate/hosts/github/merge-lock.js";
 import { createGhMergeMethodPolicyPort } from "../review-gate/hosts/github/merge-method.js";
@@ -402,13 +401,9 @@ export function createIntegrationMergeDependencies(options: ReviewInvocationInpu
     releaseLock: async (target) => releaseMergeLock(await lockRequest(target), lockPort),
     holdLock: async (target) => holdMergeLock(await lockRequest(target ?? await currentTarget()), lockPort),
     createLockRequest: async (target) => lockRequest(target ?? await currentTarget()),
-    observeChecks: async (target) => observeRequiredChecks({
-      repository: target.repository,
-      pullRequest: target.pullRequest,
-      headSha: target.headSha,
-    }, {
-      port: createGhRequiredChecksPort(runner),
-      signal: AbortSignal.timeout(60_000),
+    observeChecks: async (target, delivery = true) => observeGhVehicleChecks({
+      target: { repository: target.repository, pullRequest: target.pullRequest, headSha: target.headSha },
+      runner, readSettings: async () => (await settings()).settings, delivery,
     }),
     resolveMergeMethod: async (repository, stackPosition) => resolveMergeMethod(
       MergeMethodSchema.parse((await settings()).settings["merge.strategy"]),

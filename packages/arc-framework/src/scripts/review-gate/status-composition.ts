@@ -69,8 +69,7 @@ import {
 } from "./change-request.js";
 import { createGhChangeRequestResolutionPort } from "./hosts/github/change-request.js";
 import { GhDeliveryHostPort } from "../delivery/hosts/github.js";
-import { aggregateChecks } from "./checks-await.js";
-import { createGhRequiredChecksPort } from "./hosts/github/checks-await.js";
+import { observeGhVehicleChecks } from "./hosts/github/published-check-observation.js";
 import { readHostReview } from "./host-review.js";
 import { createGhHostReviewPort } from "./hosts/github/host-review.js";
 import { RepositoryDeliveryMemberLookup } from "./hosts/local/delivery-member-lookup.js";
@@ -745,6 +744,22 @@ export async function readRoutedObligation(
   }
 }
 
+async function readStatusHostChecks(cwd: string, target: ChangeRequestTargetRef, pullRequest: number,
+  subject: Awaited<ReturnType<typeof resolveReviewSubject>>, knownMember: boolean): Promise<
+    Pick<ReviewStatusObservation, "actualHeadSha" | "requiredChecks" | "requiredChecksDetail">
+  > {
+  const checks = await observeGhVehicleChecks({
+    target: { repository: target.repository, pullRequest, headSha: target.headSha },
+    runner: hostedGhRunner, readSettings: async () => (await readConfigSettings(cwd)).settings,
+    delivery: knownMember || (subject.status === "resolved" && subject.member !== null),
+  });
+  return {
+    actualHeadSha: checks.state === "stale-target" ? checks.actualHeadSha : target.headSha,
+    requiredChecks: checks.state === "stale-target" || checks.state === "target-mismatch" ? "unavailable" : checks.state,
+    ...("detail" in checks && checks.detail !== undefined ? { requiredChecksDetail: checks.detail } : {}),
+  };
+}
+
 /** Bind GitHub, publication-boundary, and Git base reads to the status reducer. */
 export function createReviewStatusPort(
   options: ReviewInvocationInput & {
@@ -851,12 +866,8 @@ export function createReviewStatusPort(
                   : { preparedNativeLanding: input.preparedNativeLanding }),
               },
             );
-        const checksPort = createGhRequiredChecksPort(hostedGhRunner);
+        const checks = await readStatusHostChecks(input.cwd, target, resolution.candidate.number, subject, matchesPrecomputedTarget);
         const signal = new AbortController().signal;
-        const checkedHead = await checksPort.readHead(target.repository, resolution.candidate.number, signal);
-        const requiredChecks = aggregateChecks(
-          await checksPort.readRequiredChecks(target.repository, resolution.candidate.number, signal),
-        );
         const hostReview = await readHostReview(
           createGhHostReviewPort(hostedGhRunner),
           target.repository,
@@ -864,8 +875,7 @@ export function createReviewStatusPort(
           signal,
         );
         return {
-          actualHeadSha: checkedHead,
-          requiredChecks,
+          ...checks,
           hostReview,
           routedObligation,
           ...base,

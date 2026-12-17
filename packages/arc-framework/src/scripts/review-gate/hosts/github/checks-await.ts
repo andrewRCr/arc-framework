@@ -1,6 +1,7 @@
 /** GitHub required-check observations for one pull request. */
 
 import { runGhRead, type HostedProcessRunner } from "../../hosted/gh-process.js";
+import { bindPublishedRequiredChecks, projectPublishedHeadRuns, readPublishedHeadRuns } from "./published-head-runs.js";
 import type { RequiredCheck, RequiredChecksPort } from "../../checks-await.js";
 import { GitObjectIdSchema } from "../../core/gate-contract-v2-schema.js";
 
@@ -264,8 +265,43 @@ function coalesceCheckRows(checks: readonly RequiredCheck[]): RequiredCheck[] {
   return result;
 }
 
+async function readCheckRows(
+  runner: HostedProcessRunner,
+  repository: string,
+  pullRequest: number,
+  signal: AbortSignal,
+  requiredOnly: boolean,
+): Promise<Array<RequiredCheck & { runId: string | null; jobId: string | null; actionsLink: boolean }>> {
+  const result = await runGhRead(runner, `gh pr checks ${repository}#${pullRequest} (${requiredOnly ? "required" : "observed"})`, [
+    "pr", "checks", String(pullRequest), "--repo", repository,
+    ...(requiredOnly ? ["--required"] : []),
+    "--json", "name,state,bucket,link",
+  ], { signal, allowFailure: true });
+  const noReportedChecks = result.stdout.trim() === ""
+    && /no (?:required )?checks reported/iu.test(result.stderr);
+  const path = requiredOnly ? "required-checks" : "observed-checks";
+  const value = noReportedChecks ? [] : parse(result.stdout, path);
+  if (!Array.isArray(value)) throw new Error(`${path}: expected an array`);
+  return value.map((item, index) => {
+    const check = record(item, `${path}[${index}]`);
+    if (typeof check.name !== "string" || check.name === "") {
+      throw new Error(`${path}[${index}].name: expected a non-empty string`);
+    }
+    const binding = githubActionsJobBinding(repository, check.link);
+    return {
+      name: check.name,
+      state: checkState(check.bucket, check.state, `${path}[${index}]`),
+      runId: binding?.runId ?? null,
+      jobId: binding?.jobId ?? null,
+      actionsLink: typeof check.link === "string" && /^https:\/\/github\.com\/[^/]+\/[^/]+\/actions\/runs\//iu.test(check.link),
+    };
+  });
+}
+
 /** Build a GitHub CLI-backed required-check port. */
-export function createGhRequiredChecksPort(runner: HostedProcessRunner): RequiredChecksPort {
+export function createGhRequiredChecksPort(runner: HostedProcessRunner, publishedHead?: string): RequiredChecksPort & {
+  readHeadRef(repository: string, pullRequest: number, signal: AbortSignal): Promise<string>;
+} {
   async function readPullRequest(
     repository: string,
     pullRequest: number,
@@ -313,38 +349,21 @@ export function createGhRequiredChecksPort(runner: HostedProcessRunner): Require
     }));
   }
 
-  async function readChecks(
-    repository: string,
-    pullRequest: number,
-    signal: AbortSignal,
-    requiredOnly: boolean,
-  ): Promise<RequiredCheck[]> {
-    const result = await runGhRead(runner, `gh pr checks ${repository}#${pullRequest} (${requiredOnly ? "required" : "observed"})`, [
-      "pr", "checks", String(pullRequest), "--repo", repository,
-      ...(requiredOnly ? ["--required"] : []),
-      "--json", "name,state,bucket,link",
-    ], { signal, allowFailure: true });
-    const noReportedChecks = result.stdout.trim() === ""
-      && /no (?:required )?checks reported/iu.test(result.stderr);
-    const path = requiredOnly ? "required-checks" : "observed-checks";
-    const value = noReportedChecks ? [] : parse(result.stdout, path);
-    if (!Array.isArray(value)) throw new Error(`${path}: expected an array`);
-    const rows = value.map((item, index) => {
-      const check = record(item, `${path}[${index}]`);
-      if (typeof check.name !== "string" || check.name === "") {
-        throw new Error(`${path}[${index}].name: expected a non-empty string`);
-      }
-      return {
-        name: check.name,
-        state: checkState(check.bucket, check.state, `${path}[${index}]`),
-        runId: githubActionsJobBinding(repository, check.link)?.runId ?? null,
-      };
-    });
-    const checks = await settleSupersededFailures(repository, pullRequest, rows, signal);
-    return requiredOnly ? coalesceCheckRows(checks) : checks;
+  async function readRequiredChecks(repository: string, pullRequest: number, signal: AbortSignal): Promise<RequiredCheck[]> {
+    const rows = await readCheckRows(runner, repository, pullRequest, signal, true);
+    const target = publishedHead === undefined ? null : { repository, pullRequest, headSha: publishedHead };
+    const observed = target !== null && rows.some(({ actionsLink }) => actionsLink)
+      ? await bindPublishedRequiredChecks({ target, rows, runs: await readPublishedHeadRuns(runner, target, signal), runner, signal })
+      : await settleSupersededFailures(repository, pullRequest, rows, signal);
+    const checks = coalesceCheckRows(observed);
+    if (checks.some(({ state }) => state !== "green")) return checks;
+    const configured = mergeConfiguredChecks(checks, await readConfiguredContexts(repository, pullRequest, signal));
+    if (target === null || configured.length > 0) return configured;
+    return projectPublishedHeadRuns(target, await readPublishedHeadRuns(runner, target, signal));
   }
 
   return {
+    ...(publishedHead === undefined ? {} : { emptyRollupRequiresReport: true as const }),
     resolveRepository: async (signal) => {
       const value = record(parse(
         (await runGhRead(runner, "gh repo view --json nameWithOwner", ["repo", "view", "--json", "nameWithOwner"], { signal })).stdout,
@@ -358,16 +377,13 @@ export function createGhRequiredChecksPort(runner: HostedProcessRunner): Require
     readHead: async (repository, pullRequest, signal) => {
       return pullRequestHeadSha(await readPullRequest(repository, pullRequest, signal, "head identity"));
     },
-    readRequiredChecks: async (repository, pullRequest, signal) => {
-      const observed = await readChecks(repository, pullRequest, signal, true);
-      if (observed.some(({ state }) => state !== "green")) return observed;
-      return mergeConfiguredChecks(
-        observed,
-        await readConfiguredContexts(repository, pullRequest, signal),
-      );
+    readHeadRef: async (repository, pullRequest, signal) => {
+      const pull = record(await readPullRequest(repository, pullRequest, signal, "head ref"), "pull-request");
+      return string(record(pull.head, "pull-request.head").ref, "pull-request.head.ref");
     },
-    readObservedChecks: async (repository, pullRequest, signal) => {
-      return readChecks(repository, pullRequest, signal, false);
-    },
+    readRequiredChecks,
+    readObservedChecks: async (repository, pullRequest, signal) => settleSupersededFailures(
+      repository, pullRequest, await readCheckRows(runner, repository, pullRequest, signal, false), signal,
+    ),
   };
 }

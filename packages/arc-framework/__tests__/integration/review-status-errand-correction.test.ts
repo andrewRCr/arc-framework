@@ -515,7 +515,7 @@ async function withErrandHost<T>(errand: { root: string; statusTarget: { headRef
   await writeFile(script, ["#!/bin/sh", 'case "$1:$2" in',
     `repo:view) printf '%s\\n' '{"nameWithOwner":"owner/repo"}' ;;`,
     `pr:list) printf '%s\\n' '${JSON.stringify(open ? [candidate] : [])}' ;;`,
-    "pr:checks) echo 'no required checks reported' >&2; exit 1 ;;",
+    "pr:checks) printf '%s\\n' '[{\"name\":\"merge-ok\",\"state\":\"SUCCESS\",\"bucket\":\"pass\"}]' ;;",
     `api:user) printf '%s\\n' '{"id":1}' ;;`,
     `api:repos/owner/repo/pulls/42) printf '%s\\n' '${JSON.stringify(pull)}' ;;`,
     `api:repos/owner/repo/branches/main) printf '%s\\n' '{}' ;;`,

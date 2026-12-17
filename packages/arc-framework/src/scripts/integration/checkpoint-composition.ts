@@ -74,8 +74,7 @@ import { lifecycleArtifactFacts, type ReviewReadinessFact } from "../review-gate
 import { createGhChangeRequestResolutionPort } from "../review-gate/hosts/github/change-request.js";
 import { createGhChangeRequestMergeObservationPort } from
   "../review-gate/hosts/github/merge-observation.js";
-import { aggregateChecks } from "../review-gate/checks-await.js";
-import { createGhRequiredChecksPort } from "../review-gate/hosts/github/checks-await.js";
+import { observeGhVehicleChecks } from "../review-gate/hosts/github/published-check-observation.js";
 import { GitObjectIdSchema } from "../review-gate/core/gate-contract-v2-schema.js";
 import { resolveAcceptableDeliveryBaseRefs } from
   "../review-gate/core/delivery-member-lookup.js";
@@ -479,6 +478,17 @@ export async function readLifecycleSummary(
     artifactFacts,
     complete: positioned && artifactFacts.length === 0,
   });
+}
+
+async function readCheckpointHostChecks(target: Parameters<typeof observeGhVehicleChecks>[0]["target"],
+  delivery: boolean, readSettings: Parameters<typeof observeGhVehicleChecks>[0]["readSettings"]) {
+  const checks = await observeGhVehicleChecks({ target, runner: hostedGhRunner, readSettings, delivery });
+  if (checks.state === "stale-target" || checks.state === "target-mismatch") {
+    throw new Error("The required-check observation belongs to a different change request or head.");
+  }
+  return { requiredChecks: checks.state,
+    ...("detail" in checks && checks.detail !== undefined ? { requiredChecksDetail: checks.detail } : {}),
+    ...(!delivery ? { checkEvidence: checks.checks } : {}) };
 }
 
 /**
@@ -1374,19 +1384,9 @@ export function createIntegrationCheckpointDependencies(options: ReviewInvocatio
       }
       const hostedReviewPending = publicationLocus.locus === "hosted-review-pending"
         && !discharge.discharged;
-      const checksPort = createGhRequiredChecksPort(hostedGhRunner);
-      const signal = new AbortController().signal;
-      const repository = await checksPort.resolveRepository(signal);
-      if (repository.toLowerCase() !== changeRequest.targetRef.repository.toLowerCase()) {
-        throw new Error("The required-check repository does not match the change request.");
-      }
-      const observedHead = await checksPort.readHead(repository, changeRequest.candidate.number, signal);
-      if (observedHead !== currentness.recognizedRevision) {
-        throw new Error("The required-check observation belongs to a different head.");
-      }
-      const checks = aggregateChecks(
-        await checksPort.readRequiredChecks(repository, changeRequest.candidate.number, signal),
-      );
+      const checks = await readCheckpointHostChecks({ repository: changeRequest.targetRef.repository,
+        pullRequest: changeRequest.candidate.number, headSha: currentness.recognizedRevision },
+      delivery.status === "ready", async () => (await settings()).settings);
       const fromRevision = value.effective.durableBaselineTarget.revision;
       return CheckpointReadyCompositionSchema.parse({
         approvedHead: currentness.recognizedRevision,
@@ -1420,7 +1420,7 @@ export function createIntegrationCheckpointDependencies(options: ReviewInvocatio
             headSha: changeRequest.targetRef.headSha,
             state: "open",
           },
-          requiredChecks: checks,
+          ...checks,
         },
       });
     },

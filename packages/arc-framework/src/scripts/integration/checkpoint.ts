@@ -31,6 +31,7 @@ import {
   type MergeMethodResolveResult,
   type MergeMethodStackPosition,
 } from "../review-gate/merge-method.js";
+import { RequiredCheckSchema } from "../review-gate/checks-await.js";
 import { RequiredCheckStatusSchema } from "../review-gate/status.js";
 import {
   ChangeRequestMergeObservationSchema,
@@ -302,6 +303,8 @@ export const CheckpointStatusSummarySchema = z.strictObject({
     state: z.literal("open"),
   }),
   requiredChecks: RequiredCheckStatusSchema,
+  requiredChecksDetail: z.string().min(1).optional(),
+  checkEvidence: z.array(RequiredCheckSchema).optional(),
 });
 
 export const CheckpointReadyCompositionSchema = z.strictObject({
@@ -1594,6 +1597,11 @@ export async function checkpointIntegration(
       || composition.requirementSummary.conclusion !== "satisfied"
     ) {
       throw new Error("ready composition does not bind the exact approved request and Candidate head");
+    }
+    if (delivery.status === "not-applicable" && composition.statusSummary.checkEvidence !== undefined
+      && composition.statusSummary.requiredChecks !== "green") {
+      return checkpointOperationRefusal(request.workUnit, composition.statusSummary.requiredChecksDetail
+        ?? `Checks on this head are ${composition.statusSummary.requiredChecks}. Retry after the pull request's checks pass.`);
     }
     const stackPosition = delivery.status === "ready" ? "top" : "non-delivery";
     const mergeMethod = await dependencies.resolveMergeMethod(

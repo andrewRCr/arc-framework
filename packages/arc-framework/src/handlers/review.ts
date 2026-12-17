@@ -1204,24 +1204,34 @@ async function parseChecksAwaitInput(
     : { success: false, detail: parsed.error.issues.map((issue) => issue.message).join("; ") };
 }
 
+async function resolveChecksAwaitPort(input: z.infer<typeof ChecksAwaitInputSchema>, interaction?: InteractionContext) {
+  const root = resolveArcRoot(process.cwd());
+  const exec = createGitExec(interaction?.subprocess);
+  if (root !== null) await requireReviewRepository(exec, root);
+  const legacy = createGhRequiredChecksPort(hostedGhRunner);
+  const member = await new RepositoryDeliveryMemberLookup({ cwd: root ?? process.cwd(), exec, readOnly: true })
+    .resolveMemberByHead(input.headSha);
+  if (member.status === "resolved" && member.member.headRef !== null) {
+    const ref = await legacy.readHeadRef(input.repository, input.pullRequest, AbortSignal.timeout(30_000));
+    if (ref === member.member.headRef) return legacy;
+  }
+  return createGhRequiredChecksPort(hostedGhRunner, input.headSha);
+}
+
 /** Await required checks on one exact pull-request head. */
 export async function handleReviewChecksAwait(
   options: ReviewChecksAwaitOptions,
   overrides: Partial<ReviewChecksAwaitHandlerDependencies> = {},
   suppliedContext?: InteractionContext,
 ): Promise<void> {
-  const port = createGhRequiredChecksPort(hostedGhRunner);
   const failedCheckLogsPort = createGhFailedCheckLogsPort(hostedGhRunner);
   const failedCheckLogStore = createLocalFailedCheckLogStore();
   const dependencies: ReviewChecksAwaitHandlerDependencies = {
     readTimingSettings: async () => (await readConfigSettings(resolveArcRoot(process.cwd()) ?? process.cwd())).settings,
-    awaitChecks: async (input) => {
-      const root = resolveArcRoot(process.cwd());
-      if (root !== null) await requireReviewRepository(createGitExec(suppliedContext?.subprocess), root);
-      return awaitRequiredChecks(input, { port,
-        clock: { now: () => Date.now(), sleep: (milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds)) },
-      });
-    },
+    awaitChecks: async (input) => awaitRequiredChecks(input, {
+      port: await resolveChecksAwaitPort(input, suppliedContext),
+      clock: { now: () => Date.now(), sleep: (milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds)) },
+    }),
     retrieveFailureLogs: (input) => retrieveFailedCheckLogs(input, {
       port: failedCheckLogsPort,
       store: failedCheckLogStore,

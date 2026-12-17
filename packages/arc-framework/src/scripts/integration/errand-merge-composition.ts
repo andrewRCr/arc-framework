@@ -267,7 +267,7 @@ export function createErrandMergeDependencies(input: {
       providerMergeId: null,
     }),
     refreshTarget: (target) => common.refreshTarget(target),
-    observeChecks: (target) => common.observeChecks(target),
+    observeChecks: (target) => common.observeChecks(target, false),
     resolveMergeMethod: async (repository) => common.resolveMergeMethod(repository, "non-delivery"),
     readFinalPlan: async (target, admissionOverride) => {
       const config = await readConfigSettings(input.cwd);

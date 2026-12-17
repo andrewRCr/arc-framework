@@ -1008,6 +1008,7 @@ const ReviewStatusBaseShape = {
   mode: z.literal("review-status"),
   target: ChangeRequestTargetRefSchema,
   requiredChecks: RequiredCheckStatusSchema,
+  requiredChecksDetail: z.string().min(1).optional(),
   hostReview: HostReviewStatusSchema,
   routedObligation: RoutedReviewObligationSchema,
   currentBaseOid: GitObjectIdSchema.nullable(),
@@ -1287,6 +1288,7 @@ export const ReviewStatusCommandResultSchema: z.ZodType<ReviewStatusCommandResul
 
 export interface ReviewStatusObservation {
   actualHeadSha: string;
+  requiredChecksDetail?: string;
   requiredChecks: RequiredCheckStatus;
   hostReview?: HostReviewStatus;
   routedObligation: RoutedReviewObligation | UnreservedReviewObligation;
@@ -1363,6 +1365,7 @@ export async function resolveReviewStatus(
     mode: "review-status" as const,
     target: request.target,
     requiredChecks: RequiredCheckStatusSchema.parse(observation.requiredChecks),
+    ...(observation.requiredChecksDetail === undefined ? {} : { requiredChecksDetail: observation.requiredChecksDetail }),
     hostReview: HostReviewStatusSchema.parse(observation.hostReview ?? {
       state: "unavailable",
       detail: "The host's review state was not read for this target.",

@@ -143,6 +143,7 @@ async function prepareMovedCandidate(fullFinal: boolean, publication: boolean | 
     expect(reviewed.exitCode, reviewed.stderr || reviewed.stdout).toBe(0);
     if (publication === "interrupted") await writeInterruptedPublicationClaim(cwd);
     else {
+      await commit("record publication readiness");
       const published = await runHandlerAt(cwd, () => handlePublish("example", {
         json: true, action: "Open the pull request",
       }));

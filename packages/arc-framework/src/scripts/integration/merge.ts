@@ -552,7 +552,7 @@ export interface IntegrationMergeDependencies {
   releaseLock(target: IntegrationMergeTarget): Promise<{ state: string }>;
   holdLock(target?: IntegrationMergeTarget): Promise<{ state: string }>;
   createLockRequest(target?: IntegrationMergeTarget): Promise<MergeLockTransitionRequest>;
-  observeChecks(target: IntegrationMergeTarget): Promise<RequiredChecksObservationResult>;
+  observeChecks(target: IntegrationMergeTarget, delivery?: boolean): Promise<RequiredChecksObservationResult>;
   resolveMergeMethod(repository: string, stackPosition: MergeMethodStackPosition): Promise<MergeMethodResolveResult>;
   readConfiguredBase(): Promise<string>;
   readFinalPlan(
@@ -704,14 +704,14 @@ export async function mergeIntegration(
       }, dependencies, target);
     }
 
-    const checks = await dependencies.observeChecks(target);
+    const checks = await dependencies.observeChecks(target, checkpoint.mergeMethod.stackPosition !== "non-delivery");
     if (checks.state === "pending") {
       return IntegrationMergeResultSchema.parse({
         ...base,
         state: "awaiting-checks",
         nextAction: "retry",
         reason: "checks-pending",
-        detail: "Required checks are still pending on the exact approved target.",
+        detail: checks.detail ?? "Required checks are still pending on the exact approved target.",
         coordinates: {
           approvedTarget: target,
           observedTarget: target,

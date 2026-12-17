@@ -121,6 +121,7 @@ export async function createNativeDeliveryReviewRepository(
     + `else if (path === 'repos/owner/repo/stacks') value = [{number:77,base:{ref:'main'},pull_requests:pulls.slice(0,-1)}];\n`
     + `else if (path?.startsWith('repos/owner/repo/git/ref/')) value = {object:{sha:require('node:child_process').execFileSync('git',['--git-dir',${JSON.stringify(h.origin)},'rev-parse','refs/'+path.slice('repos/owner/repo/git/ref/'.length)],{encoding:'utf8'}).trim()}};\n`
     + `else if (path?.startsWith('repos/owner/repo/git/commits/')) value = {tree:{sha:require('node:child_process').execFileSync('git',['--git-dir',${JSON.stringify(h.origin)},'rev-parse',path.slice('repos/owner/repo/git/commits/'.length)+'^{tree}'],{encoding:'utf8'}).trim()}};\n`
+    + `else if (path?.includes('/actions/runs?')) { const head = new URLSearchParams(path.split('?')[1]).get('head_sha'); value = [{ workflow_runs: pulls.filter(p => p.head.sha === head).map(p => ({ id: p.number + 100, workflow_id: 73, name: 'CI', event: 'pull_request', head_sha: head, repository: {id: 49, full_name:'owner/repo'}, pull_requests: [{number:p.number, head:{sha:head}, base:{repo:{id:49}}}], run_number:1, run_attempt:1, status:'completed', conclusion:'success' })) }]; }\n`
     + `else if (path?.includes('/rules/branches/')) value = [[]];\n`
     + `else if (path?.includes('/branches/')) value = {}; }\n`
     + `if (value === undefined) {console.error('Unexpected gh request', args);process.exit(1);} console.log(JSON.stringify(value));\n`);

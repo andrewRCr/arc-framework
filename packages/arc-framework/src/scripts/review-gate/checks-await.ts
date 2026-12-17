@@ -26,13 +26,22 @@ export const ChecksAwaitInputSchema = RequiredChecksObservationInputSchema.exten
 });
 export type ChecksAwaitInput = z.infer<typeof ChecksAwaitInputSchema>;
 
+const PullRequestRunWitnessSchema = RequiredChecksObservationInputSchema.extend({
+  event: z.literal("pull_request"),
+  runId: z.number().int().positive(),
+  workflowId: z.number().int().positive(),
+  attempt: z.number().int().positive(),
+});
+
 export const RequiredCheckSchema = z.strictObject({
   name: z.string().trim().min(1),
   state: z.enum(["pending", "green", "failed"]),
+  witness: PullRequestRunWitnessSchema.optional(),
 });
 export type RequiredCheck = z.infer<typeof RequiredCheckSchema>;
 
 export interface RequiredChecksPort {
+  emptyRollupRequiresReport?: true;
   resolveRepository(signal: AbortSignal): Promise<string>;
   readHead(repository: string, pullRequest: number, signal: AbortSignal): Promise<string>;
   readRequiredChecks(repository: string, pullRequest: number, signal: AbortSignal): Promise<RequiredCheck[]>;
@@ -42,6 +51,7 @@ export interface RequiredChecksPort {
 export interface RequiredChecksObservationDependencies {
   port: RequiredChecksPort;
   signal: AbortSignal;
+  waitForFirstReport?(): Promise<void>;
 }
 
 /** The status a required-check set reduces to. */
@@ -92,6 +102,7 @@ export const RequiredChecksObservationResultSchema = z.union([
     nextAction: z.literal("retry"),
     checks: z.array(RequiredCheckSchema),
     diagnosticFailures: z.array(RequiredCheckSchema),
+    detail: z.string().min(1).optional(),
   }),
   z.strictObject({ ...ChecksObservationBaseShape, state: z.literal("stale-target"), nextAction: z.literal("stop"), actualHeadSha: GitObjectIdSchema }),
   z.strictObject({ ...ChecksObservationBaseShape, state: z.literal("target-mismatch"), nextAction: z.literal("stop"), actualRepository: z.string().trim().min(1) }),
@@ -107,8 +118,20 @@ export const RequiredChecksObservationResultSchema = z.union([
 ]);
 export type RequiredChecksObservationResult = z.infer<typeof RequiredChecksObservationResultSchema>;
 
-/** Observe required checks once for one exact pull-request head. */
-export async function observeRequiredChecks(
+/** The host has named neither a required context nor the pull request's own run. */
+export const HEAD_CHECKS_NOT_REPORTED = "This head's checks have not reported.";
+
+/** Observe required checks and allow one delayed reread for an unpublished report. */
+export async function observeRequiredChecks(input: RequiredChecksObservationInput,
+  dependencies: RequiredChecksObservationDependencies): Promise<RequiredChecksObservationResult> {
+  const result = await observeRequiredChecksOnce(input, dependencies);
+  if (result.state !== "pending" || result.detail !== HEAD_CHECKS_NOT_REPORTED
+    || dependencies.waitForFirstReport === undefined) return result;
+  await dependencies.waitForFirstReport();
+  return observeRequiredChecksOnce(input, dependencies);
+}
+
+async function observeRequiredChecksOnce(
   input: RequiredChecksObservationInput,
   dependencies: RequiredChecksObservationDependencies,
 ): Promise<RequiredChecksObservationResult> {
@@ -153,7 +176,9 @@ export async function observeRequiredChecks(
     }
     const status = aggregateChecks(checks);
     if (status === "not-required") {
-      return { ...base(), state: "not-required", nextAction: "complete", checks: [] };
+      return dependencies.port.emptyRollupRequiresReport === true
+        ? { ...base(), state: "pending", nextAction: "retry", checks: [], diagnosticFailures: [], detail: HEAD_CHECKS_NOT_REPORTED }
+        : { ...base(), state: "not-required", nextAction: "complete", checks: [] };
     }
     if (status === "green") {
       return { ...base(), state: "green", nextAction: "complete", checks };
@@ -162,11 +187,10 @@ export async function observeRequiredChecks(
       return { ...base(), state: "failed", nextAction: "stop", checks };
     }
     dependencies.signal.throwIfAborted();
-    diagnosticFailures = (await dependencies.port.readObservedChecks(
-      repository,
-      input.pullRequest,
-      dependencies.signal,
-    )).filter(({ state }) => state === "failed");
+    if (dependencies.port.emptyRollupRequiresReport !== true) {
+      diagnosticFailures = (await dependencies.port.readObservedChecks(repository, input.pullRequest, dependencies.signal))
+        .filter(({ state }) => state === "failed");
+    }
     const headAfterObservedChecks = await readMovedHead();
     if (headAfterObservedChecks !== null) {
       return { ...base(), state: "stale-target", nextAction: "stop", actualHeadSha: headAfterObservedChecks };
@@ -216,6 +240,7 @@ export const ChecksAwaitResultSchema = z.union([
     checks: z.array(RequiredCheckSchema),
     diagnosticFailures: z.array(RequiredCheckSchema),
     elapsedMs: z.number().nonnegative(),
+    detail: z.string().min(1).optional(),
     failureLogs: FailedCheckLogsResultSchema.optional(),
   }),
   z.strictObject({ ...ChecksResultBaseShape, state: z.literal("stale-target"), nextAction: z.literal("stop"), actualHeadSha: GitObjectIdSchema }),
@@ -316,6 +341,7 @@ export async function awaitRequiredChecks(
   input: ChecksAwaitInput,
   dependencies: { port: RequiredChecksPort; clock: BoundedWaitClock },
 ): Promise<ChecksAwaitResult> {
+  let missingReportObserved = false;
   return boundedWait<ChecksAwaitResult>({
     timeoutMs: input.timeoutMs,
     pollIntervalMs: input.pollIntervalMs,
@@ -333,6 +359,10 @@ export async function awaitRequiredChecks(
       const observation = await observeRequiredChecks(input, { port: dependencies.port, signal });
       // The wait's own deadline cut this observation short; the final observation answers instead.
       if (observation.state === "unavailable" && signal.aborted) return { kind: "continue" };
+      if (observation.state === "pending" && observation.detail === HEAD_CHECKS_NOT_REPORTED) {
+        if (missingReportObserved) return { kind: "return", value: withAwaitTiming(observation, elapsedMs) };
+        missingReportObserved = true;
+      }
       if (observation.state === "pending" && observation.diagnosticFailures.length === 0) {
         return { kind: "continue" };
       }

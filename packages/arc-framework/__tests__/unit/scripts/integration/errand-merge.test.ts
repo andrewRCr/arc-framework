@@ -1,7 +1,12 @@
 /** Exact-effect Errand merge request and result contracts. */
 
-import { describe, expect, it } from "vitest";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { join } from "node:path";
+import { tmpdir } from "node:os";
+import { describe, expect, it, onTestFinished } from "vitest";
 
+import { publishedCheckHost, pullRequestRun } from "../../../helpers/github-published-checks.js";
+import { scriptGitExec } from "../../../helpers/git-exec-fake.js";
 import { githubMergeLag } from "../../../helpers/github-merge-lag.js";
 
 import {
@@ -16,7 +21,7 @@ import { IntegrationBindingChangedError } from
   "../../../../src/scripts/integration/merge.js";
 import { RequiredChecksObservationResultSchema } from
   "../../../../src/scripts/review-gate/checks-await.js";
-import { composeErrandFinalPlan } from "../../../../src/scripts/integration/errand-merge-composition.js";
+import { composeErrandFinalPlan, createErrandMergeDependencies } from "../../../../src/scripts/integration/errand-merge-composition.js";
 
 const oid = (character: string): string => character.repeat(40);
 const digest = (character: string): `sha256:${string}` => `sha256:${character.repeat(64)}`;
@@ -1374,4 +1379,28 @@ describe("Errand merge operation", () => {
     });
     expect(state).toEqual({ held: false, merged: false, mergeCalls: 1 });
   });
+});
+
+
+it.each([
+  [null, "awaiting-checks"], ["workflow_dispatch", "awaiting-checks"], ["pull_request", "merged"],
+] as const)("lets the Errand merge observe %s checks before landing", async (event, state) => {
+  const { value, state: effects } = dependencies();
+  const runner = publishedCheckHost({ runs: () => event === null ? [] : [pullRequestRun({ event })] });
+  const cwd = await mkdtemp(join(tmpdir(), "arc-errand-checks-"));
+  onTestFinished(() => rm(cwd, { recursive: true, force: true }));
+  await mkdir(join(cwd, ".arc/system"), { recursive: true });
+  await writeFile(join(cwd, ".arc/system/arc-config.yml"), "review.checks_await_initial_poll_interval_seconds: 1\n");
+  const composed = createErrandMergeDependencies({ cwd, exec: scriptGitExec([]).exec,
+    slug: identity.slug, identity: "andrew", hostedRunner: runner });
+  const result = await mergeErrand(request, { ...value, observeChecks: composed.observeChecks });
+  expect(result).toMatchObject({
+    state, ...(state === "awaiting-checks" ? { detail: "This head's checks have not reported.", checks: [] } : {}),
+  });
+  expect(effects.mergeCalls).toBe(state === "merged" ? 1 : 0);
+  if (state === "merged") {
+    await expect(composed.observeChecks(approvedTarget)).resolves.toMatchObject({
+      state: "green", checks: [{ witness: { event: "pull_request", runId: 151 } }],
+    });
+  }
 });
