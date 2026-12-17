@@ -1,0 +1,135 @@
+findings:
+  - title: "The standalone arc locus measurement accepts a refused identity inventory with an unchanged roster"
+    severity: major
+    locus: "packages/arc-framework/__tests__/helpers/store/cli-invocations.ts:44-45 and cli-output-evidence.ts:142-151"
+    evidence: >-
+      src/lib/locus/derived-evidence.ts:128-131 acquires the inventories. src/lib/errand/store-discovery.ts:24-52
+      returns an error on refusal. src/lib/locus/derived-reader.ts:234-236,291-300 keeps it in identityDiscovery,
+      separately from checkout roles. src/handlers/locus.ts:49-53,72-82 exits successfully and src/commands/locus.ts:27-42
+      prints only the rows. review-probes/locus-measurement.mjs exercised the source discovery, role, frame, human CLI
+      and assertion functions with injected store responses, checkout evidence, subject context and schema stand-ins.
+      Refusing work-item/record or claims/groom left all 21 rows byte-identical to the successful control and passed
+      requireLocusRoster. The latter also skipped claims/housekeep. Changing a linked role failed the control.
+    rationale: >-
+      The human invocation discards the only error before the shared assertion runs. The timing sample at
+      __tests__/integration/store-ref-projection-timing.test.ts:106-114 has no count check to catch skipped work.
+      Keep measuring the same command and surface discovery completion to its subscriber before formatting.
+      Reject a refusal or incomplete listing and test this separately from a wrong role.
+    fails: SC5
+
+  - title: "Both session-start measurements accept a refused second Errand listing even with clean locus discovery"
+    severity: major
+    locus: "packages/arc-framework/__tests__/helpers/store/cli-run-evidence.ts:63-85"
+    evidence: >-
+      After the locus inventory, src/commands/status/run.ts:344-351 and src/handlers/status/store-session.ts:61-70
+      independently acquire active Errands on linked resume. src/lib/session-init/errand-state.ts:107-129,259-274,333-341
+      turns a refused listing into a warning with exact remote evidence. The slot succeeds. src/commands/agenda/orientation.ts:66-78
+      and render.ts:21-26 publish no degradation for that value. review-probes/errand-measurement.mjs ran the source
+      acquisition, slot, agenda orientation and output checks with injected store responses and unrelated fields.
+      Refusing only the second work-item/record list left discovery clean, the status warning visible and the agenda
+      unchanged. Both checks passed. An outer slot failure stopped both controls.
+    rationale: >-
+      An assertion on derivedLocusState would still miss this independent refusal. Require a complete errandState
+      inventory in the measured status and make that result observable to the agenda measurement before its warning
+      disappears. Test with only the second listing refused.
+    fails: SC5
+
+withstood:
+  - >-
+    ADR-048:39-126 carries forward the six reuse rules and distinguishes a command's read capture from a store
+    operation's updater. It records the removed-pack, lookup, manifest, hook-path and reflog limits.
+  - >-
+    The four former-name consumers use terminal-alias-map.ts:5-16 for distinct targets. Scratch and paused work
+    keep their listing and conflict checks. The UID path bypasses alias ambiguity. ref/record-version.ts:8-13
+    leaves the transition version independent of registry aliases.
+  - >-
+    With a separate copy destination, ref/migrate-copy.ts:20-38 maps captured names back to logical refs.
+    ref/sync-merge.ts:73-79,128-152 records writes, routed deletions and rebuilt quarters under those names
+    for the recaptures at ref/sync-pull-lifecycle.ts:60-63,94-99.
+  - >-
+    src/handlers/status/session-seed.ts:19-34 obtains the version before close. src/handlers/status.ts:188-197
+    defers the seed write until close succeeds. src/lib/compaction-seed/emitter.ts:251 uses even an explicit null
+    without opening a fresh store.
+
+coverage: >-
+  Git and partition.json agree on 193 unique changed paths in 8517356bc8..907047c3c7. The coverage sections
+  of C1 through C5 account for 23, 21, 38, 45 and 64 respectively, including the deleted reader at the base.
+  I reviewed ADR-043 and ADR-048 in full and traced the contracts in the 209-edge inventory at their use sites.
+  No coverage gap remained. C1–C5 refer to the supplied reports and # numbers to finding order within each.
+  Package paths are relative to packages/arc-framework. I ran three focused source probes and git diff --check.
+  I did not run the full CLI, test tiers or hosted jobs.
+
+criteria:
+  - >-
+    SC1 — unobservable here. .github/workflows/ci.yml:1094-1099,1193-1201 selects Linux on run_portability_pair.
+    The nine small Linux bounds respect the caps. No verified-head hosted medians were available.
+  - >-
+    SC2 — holds in source. __tests__/helpers/store/measure-cli.ts:80-108 counts top-level Git starts.
+    __tests__/e2e/store-cli-counts.e2e.test.ts:41-99 checks both sizes, omitting warm-up for long idle.
+    All ten row pairs match, including 98 starts for long idle. I did not remeasure process totals.
+  - >-
+    SC3 — holds for the measured paths in source. src/lib/store/ref/backend.ts:99-109 and batch-read.ts:97,169-170
+    attach a session ID and memo outside replay. projection/latency-bounds.ts:275-351 checks distinct decode,
+    metadata, kind and check keys with no exempt kinds. The A5 regression isolates the decode cache at
+    __tests__/integration/store-ref-session-counts.test.ts:64-76.
+  - >-
+    SC4 — fails per C1 #7. ci.yml:717-778,1474-1497 wires e2e. review-probes/check-rows.mjs detected all 160
+    isolated one-count changes with the expected metric and row. A simultaneous output failure can mask that evidence.
+  - >-
+    SC5 — fails per C1 #1–6, C2 #1–3 and both seam findings. The count and timing callers share the output checks
+    at __tests__/helpers/store/cli-invocations.ts:24-49.
+  - >-
+    SC6 — unobservable here. Both timing matrices select all three platforms and enable both timing suites
+    in ci.yml:1094-1099,1193-1201 and full-portability.yml:85-96,135-142. A4 and SC15 govern macOS command medians.
+  - >-
+    SC7 — holds. src/commands/status/run.ts:169-183,277-280 gates on known identity and published primary.
+    The checkout-identity fallback retains the slot but omits required hygiene slots. schema.ts:560-572
+    and src/handlers/status.ts:195-197 stop the envelope before stdout.
+  - >-
+    SC8 — holds. The history alias reader is deleted. src/lib/store/ref/codec.ts:113-122 supplies listed registry
+    aliases. lifecycle-rename.ts:66-70,96-98 uses primary aliases. Errand recovery reads history for the promotion
+    receipt and cut commit. C5 #1 bears on eligibility for rename recovery.
+  - >-
+    SC9 — fails per C3 #1. The empty refmap at src/lib/delivery/git-landing-result.ts:29 leaves the recursive
+    fetch case exposed while the read session keeps its capture.
+  - >-
+    SC10 — unobservable here. src/lib/store/ref/operation-scope.ts:24-31, ref-transaction.ts:14-18 and
+    src/lib/git/process-executor.ts:275-279 enable reuse through the two suites' executor wrappers.
+    Neither Linux reduction against 19560820a9, parent of 95fb079e1f, was available.
+  - >-
+    SC11 — holds in the supplied design and source. Section 1.7, A3 and ADR-049:70-72,91-94 distinguish read
+    growth from the state pull assigned to state-pull-scaling. The large rows retain exact counts and separate
+    timing bounds. I could not independently verify the calibration measurements.
+  - >-
+    SC12 — fails per C3 #5, C4 #3–4 and C5 #2. The ref-update tests are included by
+    .github/actions/full-portability-shard/action.yml:52-63. I could not observe the Windows run.
+  - >-
+    A store that moves — fails per C3 #2. The state comparison at src/lib/store/ref/session-movement.ts:33-38
+    distinguishes added history from changed held tips. The common-directory comparison can still miss relocation.
+  - >-
+    The latency ADR and the sharing ADR — holds. Line 5 of ADR-049 and ADR-048 records acceptance. ADR-043:5
+    names ADR-048 as successor. review-inputs/cohort-state-storage.md:230-234 covers point and listed aliases.
+  - >-
+    SC13 — unobservable here. __tests__/integration/store-ref-projection-timing.test.ts:364-384 uses the separate
+    fan-out gate, with Linux, macOS and Windows limits of 1,897, 2,850 and 8,860 ms. The report's bounds.tenFileFanOut
+    is the notice threshold. ADR-049:64 states both 1,897 and 750 ms. Hosted calibration and results were unavailable.
+  - >-
+    SC14 — unobservable here. C4 #3 and C5 #2 leave the same-UID case untested. For a completed, unlanded sibling,
+    src/lib/locus/store-work-unit-evidence.ts:44-49,100-105 permits integration with the appropriate cadence.
+    src/lib/store/ref/lookup-trees.ts:143-159 and read.ts:397-442 can supply its archived records.
+    history-retry.ts:18-23 requires a refusal naming missing history to fetch. I could not observe the review,
+    fetch trace and stable version together for that UID.
+  - >-
+    SC15 — unobservable here. store-ref-projection-timing.test.ts:106-128,340-344,394-401,455-471 records each
+    eleven-sample median and bound, warns on macOS and throws on Linux and Windows. check-rows.mjs checked all
+    54 command thresholds at equality and 1 ms over. Hosted logs were unavailable.
+  - >-
+    All quality gates pass — fails per C5 #1. Its Linux run d90f64eb74db417e9b2a57df7d55930c failed
+    __tests__/integration/store-ref-errand-uid-cli.test.ts:440. src/lib/errand/promote-store.ts:86-94,108-113
+    identifies the Errand source in the receipt. Neither it nor the untyped alias appended at ref/write-rename.ts:26
+    identifies the role in which the last name change occurred. I did not observe lint or type checking.
+  - >-
+    Ready for integration — fails. The failed criteria stand alongside the A6 notice findings C3 #3–4 and
+    C4 #1–2 and the section 3.3 parser-result findings C5 #3–4.
+
+verdict: "Andrew, the change fails the gate on measured work, count reporting, protected refs, store movement, required tests and the Linux rename regression."
