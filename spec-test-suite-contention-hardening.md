@@ -227,9 +227,9 @@ the lint rule's disable comment with its reason. `__tests__/e2e/anchored-sequenc
   scaling or lifting it, so a helper typed to take `TimeLimit` still accepts it. The lint rule accepts it only under its
   disable comment (§ 4).
 - **The table.** A checked-in data file beside the module holds each class's Linux value, each platform's factor, the
-  hook class, the named settings (1.2), the wrapper list (§ 3), the floors (1.8), the reviewed inputs with the revision
-  that set each (8.6), and the derivation record: each run ID and attempt read with its platform, and the source
-  revision the table was derived at.
+  hook class, the named settings (1.2), the wrapper list (§ 3), the floors (1.8), the reviewed inputs each with the
+  source revision its change was made against (8.6), and the derivation record: each run ID and attempt read with its
+  platform, and the source revision the table was derived at.
 - **The lift.** The class function is the one place a lift applies: under a lift it returns ten times its value, capped
   by the lift cap. Only the lifted run's throwaway branch switches the lift on (§ 7); `main` carries no lift switch.
   Until the first derivation, `nestedRunLimit` applies the cap again after its Windows ×3, so no lifted limit exceeds
@@ -452,10 +452,11 @@ merge, so the list stays small; the script rewrites the class at each declaratio
 derivation, to the highest any of its rows needs.
 
 **8.6 Reproducibility.** Helper classes, the hook class, the floors and evidenced moves are reviewed inputs: the script
-never derives them. The table records each with the revision that set it, beside the runs read, the settings and the
-source revision. A replay takes the reviewed inputs as given, the first derivation's from the table it wrote, and
-recomputes only case classes and factors: given the prior table, the reviewed inputs, that revision and those runs, the
-script reproduces its raises and its lists while the runs' report artifacts are kept (`retention-days: 90` in
+never derives them. The table records each with the source revision the change that set it was made against, since a
+change cannot name its own commit, beside the runs read, the settings and the source revision. A replay takes the
+reviewed inputs as given, the first derivation's from the table it wrote, and recomputes only case classes and factors:
+given the prior table, the reviewed inputs, that revision and those runs, the script reproduces its raises and its
+lists while the runs' report artifacts are kept (`retention-days: 90` in
 `/.github/actions/full-portability-shard/action.yml`). Edits a session made for rows the script listed (8.5) and its
 lowerings from the list are not the script's, and their reviewed diffs name them.
 
@@ -464,8 +465,8 @@ lowerings from the list are not the script's, and their reviewed diffs name them
 
 ### 9. The near-limit list
 
-- The `task.timeout` metadata is recorded for every project's cases, not only the unit projects', so each report row
-  carries its effective limit.
+- The `task.timeout` metadata is recorded for every project's cases, not only the unit projects', so each row of a case
+  that runs carries its effective limit.
 - A nightly step after the shards and timing jobs, reading every report they wrote, lists each case whose passing time
   used more than the near-limit share of its limit, per platform, as a machine-readable file uploaded with the run and
   in the run's summary. The list prompts a re-derivation. `test-cost-budgets` carries it to sessions.
