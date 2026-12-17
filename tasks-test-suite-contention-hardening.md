@@ -92,18 +92,11 @@ in use today.
   call or a name passes, and a limit a test checks passes only under the rule's disable comment with its reason.
 
     - `[ ]` **2.3.a Write the rule**
-        - In `eslint/` beside `comment-style.ts`, with its tests beside the other custom rules' tests in
-          `__tests__/unit/eslint-*.test.ts`.
-        - Build `test-first` (one behavior at a time):
-            - it checks the limit argument of `it`, `test`, `describe` and their modifiers, and of every hook § 1.5
-              names, positional or as a `timeout` in the options object
-            - it checks any `timeout` or `timeoutMs` property or parameter default, and `AbortSignal.timeout`'s argument
-            - it accepts a call to the class function, or a name
-            - it rejects a numeric literal, arithmetic on one, and a name that resolves within the same file to either
-            - it rejects the unscaled constructor wherever it appears, so only its disable comment admits it
-        - A rule of its own beside it reports a disable comment naming the limit rule with no `--` reason, or an empty
-          one, since a directive suppresses every report of the rules it names, its own comment's included. Tested
-          through the configured lint in next-line, same-line and block form.
+        - `eslint/time-limit-class.ts` exports `timeLimitClassRule` (`arc/time-limit-class`) and
+          `timeLimitDisableReasonRule` (`arc/time-limit-disable-reason`). A limit is bare when it holds a numeric
+          literal outside a `timeLimit(...)` call, followed through calls, branches and in-file names by scope analysis;
+          only the outermost call of a registration chain counts. The reason rule reads ESLint's parsed directives.
+          ESLint 10 reads `--` as a separator only when whitespace follows it, so an empty reason is ` -- `.
 
     - `[ ]` **2.3.b Register the rules and describe them**
         - In the `arc` plugin in `eslint.config.js`. Their `error`-level block and file list arrive with the first batch
