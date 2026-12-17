@@ -1,0 +1,200 @@
+findings:
+  - title: Handoff prints history-pull notices before its final location check
+    severity: major
+    locus: packages/arc-framework/src/handlers/status/session.ts:115,145-146
+    evidence: >-
+      src/lib/handoff/restate-store.ts:25-36 passes no notice writer.
+      src/lib/handoff/state-history.ts:26,34-36 writes notices before retrying, defaulting to stderr at
+      src/lib/store/pull-consumption.ts:64-65. The focused probe in review-probes/notice-order.mjs reproduced a failed
+      read-source diagnostic reaching stderr before the final location check and subsequent store-moved refusal.
+    rationale: >-
+      A history-only pull can succeed while reporting a failed read source. If the location changes before close,
+      the command has already emitted output, contrary to § 2.6 at review-inputs/spec-store-cross-call-sharing.md:568-581.
+      Buffer the notices until the movement check finishes and render them with the final result or refusal.
+    fails: A store that moves, or a pull that moves the state
+
+  - title: A movement refusal discards the pull's one-time conflict notices
+    severity: major
+    locus: packages/arc-framework/src/handlers/status/read-session.ts:41-54
+    evidence: >-
+      src/handlers/status/views.ts:118-128 collects pullWarnings, but the movement path invokes renderStatusViewRefusal
+      without them. For handoff, src/lib/store/handle-sessions.ts:137-148 rejects on failed recapture before
+      src/lib/handoff/state-history.ts:34-36 can consume the live pull result. The state-at-recapture case in
+      review-probes/notice-order.mjs reported only store-moved. __tests__/integration/store-ref-late-writes.test.ts:27-58
+      demonstrates an applied remote abandonment removing a live ref and leaving an ended-with-conflicts notice.
+    rationale: >-
+      The ordinary conflict view omits these retained records, as src/lib/store/ref/sync-ended-conflicts.ts:35-37
+      explains. Equal or locally ahead tips bypass notice generation at src/lib/store/ref/sync-merge.ts:103-112,127,
+      so rerunning can leave the user unaware of the retained conflict. Preserve applied pull notices across recapture
+      and pass them to the refusal renderer after close.
+    fails: >-
+      none — the affected boundary is preservation of applied pull notices, explicitly required by
+      src/lib/store/pull-consumption.ts:12-16 even when a pull stops its consumer.
+
+  - title: The locus test removes a different unit's history and leaves the reviewed sibling active
+    severity: major
+    locus: packages/arc-framework/__tests__/integration/locus-read-session-cli.test.ts:54-68
+    evidence: >-
+      __tests__/helpers/store/session-review-fixture.ts:23-33,36-53 creates an active sibling with a candidate and
+      integration boundary. Lines 62-74 create and abandon a separate owner named ended, then remove only that UID's
+      history. The roster assertion selects sibling.name and checks its integration session type, which
+      src/lib/locus/subject-meta.ts:302-315 infers separately from the review boundary.
+    rationale: >-
+      The test can pass despite a regression specific to resolving an ended sibling's own review with missing history.
+      End the reviewed sibling, remove its own history, and assert its review boundary alongside the fetch trace and
+      unchanged version. The current test leaves SC14's runtime behavior unestablished.
+    fails: SC12 (the SC14 scenario required by review-inputs/spec-store-cross-call-sharing.md:1104-1106)
+
+  - title: The compaction seed movement test trips the earlier locus probe
+    severity: minor
+    locus: packages/arc-framework/__tests__/integration/session-init-compaction-seed-cli.test.ts:66-92
+    evidence: >-
+      The test moves the directory on the first store.version() and restores it immediately.
+      src/handlers/derived-locus-state-probe.ts:48-55 requests that version during envelope construction, before
+      src/handlers/status.ts:188-195 prepares the seed. src/handlers/status/session-seed.ts:29-34 can skip retention
+      entirely after an earlier load-set failure.
+    rationale: >-
+      The earlier probe's remembered refusal already stops this command. The test never establishes a successful
+      envelope followed by movement first detected during seed retention. It also restores the old layout before
+      rerunning. Exercise the seed's own retention attempt after an earlier unavailable version and rerun on the
+      newly selected layout.
+    fails: SC12 (review-inputs/spec-store-cross-call-sharing.md:1108-1109,1119-1121)
+
+  - title: Handoff tests stop at the handle for changed history and movement during the pull
+    severity: minor
+    locus: packages/arc-framework/__tests__/integration/handoff-read-session-cli.test.ts:95-115
+    evidence: >-
+      The command test adds a personal ref and reruns without tracing fetches.
+      __tests__/integration/store-ref-handle-pull.test.ts:109-155 changes an existing history tip through
+      handle.store.pull or changes location during readStateHistory. Both tests discard the result of handle.close()
+      and verify recovery through a fresh handle.
+    rationale: >-
+      src/commands/status/run.ts:650,726 converts a thrown restatement error into a probe result. A handle-level
+      refusal therefore does not establish that the whole command refuses. Exercise both cases through the command
+      and verify the refusal, exit status and successful rerun without another pull.
+    fails: SC12 (review-inputs/spec-store-cross-call-sharing.md:1106-1108)
+
+  - title: Remote re-copy omits the skipped destination and rebuilt quarter cases
+    severity: minor
+    locus: packages/arc-framework/__tests__/integration/store-ref-pull-equal-tips.test.ts:285-343
+    evidence: >-
+      The remote re-copy cases exercise steady and raced shared refs and deletion of an equal history source.
+      Lines 234-241 and 254-269 exercise an equal destination overwritten by a route and a skipped quarter rebuilt
+      by history only through store.pull.
+    rationale: >-
+      src/lib/store/ref/migrate-copy.ts:20-38 maps logical refs into a temporary namespace and captures them back.
+      The ordinary pull tests cannot catch a mistake in that mapping for destination or quarter writes at
+      src/lib/store/ref/sync-merge.ts:134-145. Exercise both cases through remote re-copy and check the copied tips,
+      unchanged ordinary refs and absence of a restart.
+    fails: SC12 (review-inputs/spec-store-cross-call-sharing.md:1141-1144)
+
+withstood:
+  - >-
+    src/commands/status/run.ts:170-183,277-280 and src/commands/status/schema.ts:560-572 agree on SC7's known-user
+    and published-primary predicate. A failed checkout-identity probe leaves the slot in the result and causes
+    envelope validation to fail before output. A failed worktree probe publishes no identity.
+  - >-
+    src/handlers/status/store-session.ts:52-59 suppresses revalidation for the session-start report. Explicit
+    reconciliation retains default revalidation at src/lib/user-reference-reconcile-store.ts:56-59 and apply-time
+    checks at src/lib/user-reference-reconcile.ts:650.
+  - >-
+    The shared merge checks skipped tips separately after each phase. A later quarter rebuild cannot invalidate
+    the earlier check. src/lib/store/ref/sync-merge.ts:73-79,103-109 accounts for committed writes and deletions
+    and checks the deadline on the skip path.
+  - >-
+    The paused-work former-name path at src/lib/session-init/paused-work.ts:150-171 consumes listed transition
+    fields and registry aliases, rejects incomplete or conflicted listings and retains the ambiguity check.
+    I found no history fallback on that path.
+  - >-
+    The delivery landing probe receives the wrapped executor at src/handlers/status.ts:557 and
+    src/handlers/status/delivery-position.ts:67-69. Its fetch at src/lib/delivery/git-landing-result.ts:29
+    explicitly clears the refmap, preventing configured destination mappings from being applied.
+
+coverage: # src/ and __tests__/ paths are relative to packages/arc-framework/ throughout this report.
+  __tests__/e2e/session-init-remote-boundary.e2e.test.ts: read in full
+  __tests__/e2e/store-session-personal-reconcile.e2e.test.ts: read in full
+  __tests__/e2e/wu-reconcile.e2e.test.ts: read in full
+  __tests__/fixtures/session-envelope/session-init-active-resume.json: read in full
+  __tests__/fixtures/session-envelope/session-init-branch-gone.json: read in full
+  __tests__/fixtures/session-envelope/session-init-orient.json: read in full
+  __tests__/helpers/store/read-only-session-handle.ts: read in full
+  __tests__/helpers/store/read-session-cli.ts: read in full
+  __tests__/helpers/store/session-review-fixture.ts: read in full
+  __tests__/integration/completed-subject-matrix.test.ts: read in full
+  __tests__/integration/handoff-read-session-cli.test.ts: read in full
+  __tests__/integration/locus-read-session-cli.test.ts: read in full
+  __tests__/integration/reconcile-revalidation-git-starts.test.ts: read in full
+  __tests__/integration/session-init-checkout-observation.test.ts: read in full
+  __tests__/integration/session-init-compaction-seed-cli.test.ts: read in full
+  __tests__/integration/session-init-read-session-cli.test.ts: read in full
+  __tests__/integration/session-init-user-reference-boundary.test.ts: read in full
+  __tests__/integration/status-read-session-cli.test.ts: read in full
+  __tests__/integration/store-ref-pull-equal-tips.test.ts: read in full
+  __tests__/integration/store-ref-session-versions.test.ts: read in full
+  __tests__/integration/user-reference-revalidation-cli.test.ts: read in full
+  __tests__/integration/user-reference-scratch-cli.test.ts: read in full
+  __tests__/unit/agenda/resume.test.ts: read in full
+  __tests__/unit/status/run-user-reference-reconcile.test.ts: read in full
+  __tests__/unit/status/run.test.ts: read in part (all changes and related cases at 390-509, 800-861, 1236-1413 and 2280-2317)
+  __tests__/unit/status/session-envelope-schema.test.ts: read in part (all changes, fixture and presence rules at 1-128, 351-423 and 963-1033)
+  __tests__/unit/status/user-reference-envelope.test.ts: read in full
+  src/commands/agenda/index.ts: read in full
+  src/commands/agenda/parse.ts: read in full
+  src/commands/status/run.ts: read in full
+  src/commands/status/schema.ts: read in full
+  src/commands/status/types.ts: read in full
+  src/handlers/locus.ts: read in full
+  src/handlers/status.ts: read in full
+  src/handlers/status/delivery-position.ts: read in full
+  src/handlers/status/read-session.ts: read in full
+  src/handlers/status/session-context.ts: read in full
+  src/handlers/status/session-seed.ts: read in full
+  src/handlers/status/session.ts: read in full
+  src/handlers/status/store-session.ts: read in full
+  src/handlers/status/views.ts: read in full
+  src/lib/session-init/paused-work.ts: read in full
+  src/lib/store/ref/sync-merge.ts: read in full
+  src/lib/store/ref/sync-pull-lifecycle.ts: read in full
+  src/lib/user-reference-reconcile-store.ts: read in full
+
+summary:
+  - >-
+    Reviewed the scoped changes from 8517356bc8 to 29f1fe6ce7 against the supplied spec, amendments, task criteria,
+    orientation briefs and three decision records. The focused probe used production functions with a fake store,
+    injected movement checks and stubbed schema validation. It establishes diagnostic ordering and loss at the
+    function boundary. It did not execute a full CLI invocation against a live remote.
+  - >-
+    src/handlers/status/read-session.ts:27-54, src/commands/agenda/index.ts:37-51 and src/handlers/locus.ts:72-82
+    rely on src/lib/store/handle-sessions.ts:71-95,109-165 to wait for the opening pull, recapture after a later
+    pull and remember movements absorbed by probes. src/lib/store/ref/session-movement.ts:33-38 permits newly
+    acquired history while rejecting changes to previously captured state. The unresolved seam is which layer
+    retains applied pull diagnostics when recapture rejects.
+  - >-
+    src/handlers/status.ts:188-197,822-827 schedules the initial user pull before store reads and defers the seed
+    write until close. Seed retention depends on the failure and reuse behavior of src/lib/store/ref/manifest.ts:87-98.
+    The alias consumer at src/lib/session-init/paused-work.ts:155-170 depends on the transition records supplying
+    the aliases grouped by src/lib/store/terminal-alias-map.ts:5-16.
+  - >-
+    src/lib/store/ref/sync-pull-lifecycle.ts:60-63,94-99 requires logical ref names from the isolated copy capture
+    at src/lib/store/ref/migrate-copy.ts:20-38 and committed writes from src/lib/store/ref/sync-merge.ts:128-152.
+    src/lib/store/ref/ref-transaction.ts:14-18 selects the operation's shared ref updater.
+    __tests__/integration/git-ref-update-session.test.ts:61-69 exercises process reuse under files and reftable,
+    and .github/actions/full-portability-shard/action.yml:52-57 includes that test in the full suite.
+  - >-
+    .github/workflows/ci.yml:717-718,773-777 runs the E2E shards. __tests__/e2e/store-cli-counts.e2e.test.ts:54-99
+    checks both sizes, projection evidence, seeded output and applicable pull evidence.
+    src/lib/store/projection/latency-bounds.ts:323-351 checks exact counts, cross-size Git starts and repeated
+    in-session work. These checks remain blocking at the larger size.
+  - >-
+    The three-platform timing jobs at .github/workflows/ci.yml:1094-1098,1194-1197 and
+    .github/workflows/full-portability.yml:85-95,137-139 invoke the timing tests.
+    __tests__/integration/store-ref-projection-timing.test.ts:381-384,464-471 fails fan-out overruns everywhere
+    and treats command overruns according to A4. ADR-049:64-72 records the 1,897 ms Linux fan-out bound beside
+    750 ms. Amendment A3 attributes the large-store session-start miss to the state pull.
+  - >-
+    The clone cannot establish the verified-head dispatch, hosted medians, timing job outcomes, either SC10
+    Linux process-count reduction, the SC12 Windows execution or the external state-storage cohort record.
+    I ran the focused notice probe and checked the diff for whitespace errors. I did not run full test,
+    lint or type-checking gates.
+
+verdict: Chunk 4 fails the movement output requirement on handoff notices, loses applied pull diagnostics, and lacks required SC12 coverage.
