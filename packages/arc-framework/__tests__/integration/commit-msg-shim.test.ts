@@ -3,17 +3,23 @@
 import { execFile, spawn } from "node:child_process";
 import { access, chmod, mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { dirname, join, resolve } from "node:path";
+import { delimiter, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 
 import { afterEach, describe, expect, it } from "vitest";
 
+import { resolveRealProgram, writeFakeProgram } from "../helpers/fake-program.js";
 import { removeGitBackedDir } from "../helpers/temp-repo.js";
 
 const execFileAsync = promisify(execFile);
 const repositoryRoot = resolve(dirname(fileURLToPath(import.meta.url)), "../../../..");
 const hookPath = join(repositoryRoot, "packages/arc-framework/arc/system/.internal/githooks/commit-msg");
+const fakeArcBody = [
+  "printf '%s\\n' \"$@\" > \"$ARC_TEST_CAPTURE\"",
+  "exit \"${ARC_TEST_EXIT:-0}\"",
+  "",
+].join("\n");
 
 interface HookFixture {
   capturePath: string;
@@ -55,12 +61,7 @@ async function createFixture(config = "hooks.commit_msg: enabled\n"): Promise<Ho
 
 async function installFakeArc(path: string): Promise<void> {
   await mkdir(dirname(path), { recursive: true });
-  await writeFile(path, [
-    "#!/bin/sh",
-    "printf '%s\\n' \"$@\" > \"$ARC_TEST_CAPTURE\"",
-    "exit \"${ARC_TEST_EXIT:-0}\"",
-    "",
-  ].join("\n"));
+  await writeFile(path, `#!/bin/sh\n${fakeArcBody}`);
   await chmod(path, 0o755);
 }
 
@@ -73,6 +74,14 @@ async function installArcWithoutCheckVerb(path: string): Promise<void> {
     "",
   ].join("\n"));
   await chmod(path, 0o755);
+}
+
+async function restrictedHookPath(): Promise<string> {
+  if (process.platform !== "win32") return ["/usr/bin", "/bin"].join(delimiter);
+  const git = resolveRealProgram("git", process.env.PATH ?? "");
+  const { stdout } = await execFileAsync(git, ["--exec-path"]);
+  const gitShellBin = resolve(stdout.trim(), "../../../usr/bin");
+  return [gitShellBin, dirname(git)].join(delimiter);
 }
 
 async function runHook(
@@ -150,9 +159,12 @@ describe("commit-msg shim CLI resolution", () => {
   it("falls back to a global CLI", async () => {
     const fixture = await createFixture();
     const bin = join(fixture.root, "global-bin");
-    await installFakeArc(join(bin, "arc"));
+    await mkdir(bin);
+    const path = await writeFakeProgram(bin, "arc", {
+      runtime: "shell", body: fakeArcBody, basePath: process.env.PATH ?? "",
+    });
 
-    const result = await runHook(fixture, { path: `${bin}:${process.env.PATH ?? ""}` });
+    const result = await runHook(fixture, { path });
 
     expect(result.exitCode).toBe(0);
     expect(await readFile(fixture.capturePath, "utf8")).toContain("commit-msg\n");
@@ -180,7 +192,7 @@ describe("commit-msg shim CLI resolution", () => {
   it("fails closed with CLI resolution remediation", async () => {
     const fixture = await createFixture();
 
-    const result = await runHook(fixture, { path: "/usr/bin:/bin" });
+    const result = await runHook(fixture, { path: await restrictedHookPath() });
 
     expect(result.exitCode).not.toBe(0);
     expect(result.stderr).toContain("node_modules/.bin/arc");

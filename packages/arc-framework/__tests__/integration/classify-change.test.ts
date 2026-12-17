@@ -10,11 +10,12 @@
  */
 
 import { describe, it, expect, afterEach } from "vitest";
-import { chmod, symlink } from "node:fs/promises";
+import { symlink } from "node:fs/promises";
 import { load } from "js-yaml";
 import { z } from "zod";
 
 import { ARC_CONTRACT_SUITES } from "../../src/lib/local-vitest-runner.js";
+import { writeFakeProgram } from "../helpers/fake-program.js";
 import { CLASSIFY_SCRIPT, runScript } from "../helpers/run-script.js";
 import {
   createTempRepo,
@@ -477,14 +478,12 @@ describe("classify-change.sh tree-hash", () => {
       "code",
     );
     const shimDir = join(repo, ".shims");
-    const sortShim = join(shimDir, "sort");
     await mkdir(shimDir, { recursive: true });
-    await writeFile(sortShim, "#!/bin/sh\nexit 99\n");
-    await chmod(sortShim, 0o755);
-
-    const hash = await treeHash(repo, ref, {
-      PATH: `${shimDir}:${process.env.PATH ?? ""}`,
+    const PATH = await writeFakeProgram(shimDir, "sort", {
+      runtime: "shell", body: "exit 99\n", basePath: process.env.PATH ?? "",
     });
+
+    const hash = await treeHash(repo, ref, { PATH });
 
     expect(hash).toMatch(/^[0-9a-f]{40}$/);
   });

@@ -8,10 +8,12 @@
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import { mkdtemp, rm, mkdir, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join, resolve, dirname, delimiter } from "node:path";
+import { join, resolve, dirname } from "node:path";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { fileURLToPath } from "node:url";
+
+import { resolveRealProgram, writeFakeProgram } from "../helpers/fake-program.js";
 
 const execFileAsync = promisify(execFile);
 
@@ -72,16 +74,19 @@ describe("validate-links.sh", () => {
     await writeFixture(root, ".arc/active/meta-example.md", "# Record\n");
     await writeFixture(root, ".arc/user/alice/private.md", "# Private\n");
     await writeFixture(root, "source.md", `${content}\n`);
-    const realGit = (await execFileAsync("bash", ["-c", "command -v git"])).stdout.trim();
-    await writeFile(join(bin, "git"), `#!/usr/bin/env bash
-if [ "$1" = rev-parse ] && [ "$2" = --show-toplevel ]; then
+    const basePath = process.env.PATH ?? "";
+    const PATH = await writeFakeProgram(bin, "git", {
+      runtime: "shell",
+      basePath,
+      body: `if [ "$1" = rev-parse ] && [ "$2" = --show-toplevel ]; then
     printf '%s\\n' 'C:/repo'
 else
     exec "$ARC_LINK_TEST_GIT" "$@"
 fi
-`, { mode: 0o755 });
+`,
+    });
     const result = await runScript(cwd, ["C:/repo/source.md"], {
-      ...process.env, PATH: `${bin}${delimiter}${process.env.PATH ?? ""}`, ARC_LINK_TEST_GIT: realGit,
+      ...process.env, PATH, ARC_LINK_TEST_GIT: resolveRealProgram("git", basePath),
     });
     expect(result.code, result.stderr).toBe(code);
     expect(result.stderr).toContain(diagnostic);
