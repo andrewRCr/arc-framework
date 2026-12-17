@@ -1,5 +1,5 @@
 /** prune empty lifecycle folders after projection retirement and once for older checkouts */
-import { lstatSync, readdirSync, rmdirSync, writeFileSync } from "node:fs";
+import { lstatSync, readdirSync, rmdirSync, writeFileSync, type BigIntStats } from "node:fs";
 import { join, posix } from "node:path";
 import { PROJECTED_LIFECYCLE_ROOTS, projectInFlightGroup } from "../../layout/index.js";
 import { loadProjectionGroups } from "./index-memory.js";
@@ -14,14 +14,16 @@ const placementRoots: readonly string[] = [
 ];
 const sweepStamp = "empty-lifecycle-folders-v1";
 
-/** check from the checkout down so no directory link is followed, including a link at `.arc` */
-function ordinaryDirectory(checkout: string, path: string): boolean {
+/** identify an ordinary directory without following any link, including one at `.arc` */
+function directoryIdentity(checkout: string, path: string): string | null | undefined {
   let at = checkout;
+  let stats: BigIntStats | undefined;
   for (const part of path.split("/")) {
     at = join(at, part);
-    if (!lstatSync(at, { throwIfNoEntry: false })?.isDirectory()) return false;
+    stats = lstatSync(at, { bigint: true, throwIfNoEntry: false });
+    if (!stats?.isDirectory()) return undefined;
   }
-  return true;
+  return stats === undefined || stats.ino === 0n ? null : `${stats.dev}:${stats.ino}`;
 }
 
 function removeEmptyFolder(path: string): boolean {
@@ -40,15 +42,26 @@ function lifecycleFolder(file: string): string | null {
     && PROJECTED_LIFECYCLE_ROOTS.some(base => folder.startsWith(`${base}/`)) ? folder : null;
 }
 
-/** retain the destinations that aside settlement may still link back into */
-function recoveryFolders(index: ProjectionIndex): ReadonlySet<string> {
+/** retain placement roots and recovery destinations even when their spelling differs from the listing */
+function protectedDirectoryIdentities(checkout: string, index: ProjectionIndex): ReadonlySet<string> | null {
   loadProjectionGroups(index, "walked");
-  const retained = new Set<string>();
+  const paths = new Set(placementRoots);
   for (const [path, entry] of Object.entries(index.entries)) {
     if (entry.kind !== "record" || entry.copies.length === 0) continue;
     for (let folder = lifecycleFolder(path); folder !== null && !placementRoots.includes(folder); folder = posix.dirname(folder)) {
-      retained.add(folder);
+      paths.add(folder);
     }
+  }
+  const retained = new Set<string>();
+  try {
+    for (const path of paths) {
+      const identity = directoryIdentity(checkout, path);
+      if (identity === null) return null;
+      if (identity !== undefined) retained.add(identity);
+    }
+  } catch {
+    // an unreadable protected directory could be an alias of a cleanup candidate
+    return null;
   }
   return retained;
 }
@@ -63,26 +76,32 @@ export async function pruneRemovedProjectionFolders(root: ProjectionRootState, i
   }
   if (folders.size === 0) return;
   await root.context.checkpoint?.();
-  const retained = recoveryFolders(index);
-  for (const folder of folders) {
-    try {
-      for (let at = folder; !placementRoots.includes(at) && !retained.has(at); at = posix.dirname(at)) {
-        if (!root.writable(`${at}/`) || !ordinaryDirectory(root.checkout, at) || !removeEmptyFolder(join(root.checkout, at))) break;
-      }
-    } catch {
-      // folder cleanup is independent of file retirement
+  const retained = protectedDirectoryIdentities(root.checkout, index);
+  if (retained === null) return;
+  for (const folder of folders) pruneAncestors(root, folder, retained);
+}
+
+function pruneAncestors(root: ProjectionRootState, folder: string, retained: ReadonlySet<string>): void {
+  try {
+    for (let at = folder; !placementRoots.includes(at); at = posix.dirname(at)) {
+      if (!root.writable(`${at}/`)) break;
+      const identity = directoryIdentity(root.checkout, at);
+      if (typeof identity !== "string" || retained.has(identity) || !removeEmptyFolder(join(root.checkout, at))) break;
     }
+  } catch {
+    // folder cleanup is independent of file retirement
   }
 }
 
 /** visit ordinary directories only, removing them from the leaves upward */
 function sweepFolders(checkout: string, path: string, retained: ReadonlySet<string>): void {
+  const identity = directoryIdentity(checkout, path);
+  if (identity === undefined) return;
   const absolute = join(checkout, path);
   for (const entry of readdirSync(absolute, { withFileTypes: true })) {
-    const child = `${path}/${entry.name}`;
-    if (entry.isDirectory() && ordinaryDirectory(checkout, child)) sweepFolders(checkout, child, retained);
+    if (entry.isDirectory()) sweepFolders(checkout, `${path}/${entry.name}`, retained);
   }
-  if (!placementRoots.includes(path) && !retained.has(path)) removeEmptyFolder(absolute);
+  if (identity !== null && !retained.has(identity)) removeEmptyFolder(absolute);
 }
 
 /** check for a per-checkout completion stamp under the projection lease before scanning the lifecycle roots */
@@ -92,10 +111,9 @@ export async function sweepEmptyProjectionFoldersOnce(root: ProjectionRootState,
   await root.context.checkpoint?.();
   try {
     if (lstatSync(stamp, { throwIfNoEntry: false }) !== undefined) return;
-    const retained = recoveryFolders(index);
-    for (const path of PROJECTED_LIFECYCLE_ROOTS) {
-      if (ordinaryDirectory(root.checkout, path)) sweepFolders(root.checkout, path, retained);
-    }
+    const retained = protectedDirectoryIdentities(root.checkout, index);
+    if (retained === null) return;
+    for (const path of PROJECTED_LIFECYCLE_ROOTS) sweepFolders(root.checkout, path, retained);
     writeFileSync(stamp, "", { flag: "wx" });
   } catch {
     // leave the sweep eligible on the next refresh if the filesystem refused it

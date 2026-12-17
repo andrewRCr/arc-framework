@@ -1,6 +1,6 @@
 /** Owner placement changes refresh live and cold archived paths through guarded re-lays. */
-import { mkdir, readFile, rm, stat, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { mkdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
+import { dirname, join, posix } from "node:path";
 import { afterEach, expect, it } from "vitest";
 import { createAdoptionFixture, createErrandAdoptionFixture } from "../../../helpers/store/projection/adoption-fixture.js";
 import { removeGitBackedDirs } from "../../../helpers/temp-repo.js";
@@ -11,7 +11,7 @@ import { startProjection, endProjection } from "../../../../src/lib/store/projec
 import { readProjectionIndex } from "../../../../src/lib/store/projection/index-file.js";
 import { withProjectionLock } from "../../../../src/lib/store/projection/lock.js";
 import { projectionProcessState } from "../../../../src/lib/store/projection/process-state.js";
-import { sweepEmptyProjectionFoldersOnce } from "../../../../src/lib/store/projection/removal-empty-folders.js";
+import { pruneRemovedProjectionFolders, sweepEmptyProjectionFoldersOnce } from "../../../../src/lib/store/projection/removal-empty-folders.js";
 import { parseStampedFile } from "../../../../src/lib/store/projection/stamp.js";
 
 const directories: string[] = [];
@@ -60,7 +60,7 @@ it.each([false, true])("retires an Errand folder only when it is empty (untracke
   expect((await stat(join(h.f.root, ".arc/active/in-flight/errands"))).isDirectory()).toBe(true);
 });
 
-it.each([false, true])("restores a late refused save to a retiring Errand's folder (sweep=%s)", async sweep => {
+it.each(["without sweep", "with sweep", "with case variant"] as const)("restores a late refused Errand save (%s)", async scenario => {
   const h = await createErrandAdoptionFixture({ own: false });
   directories.push(h.f.root);
   const command = { checkout: h.f.root, store: h.f.store };
@@ -76,19 +76,45 @@ it.each([false, true])("restores a late refused save to a retiring Errand's fold
   const entry = disk.index.entries[path];
   const copy = entry?.kind === "record" ? entry.copies[0] : undefined;
   if (copy === undefined) throw new Error("Missing retirement copy");
-  if (sweep) {
+  const folder = join(h.f.root, h.folder);
+  const upperFolder = `${posix.dirname(h.folder)}/ALPHA`;
+  const uppercase = join(h.f.root, upperFolder);
+  let aliases = false;
+  if (scenario === "with case variant") {
+    const temporary = join(dirname(folder), "rename-alpha");
+    await rename(folder, temporary);
+    await rename(temporary, uppercase);
+    aliases = await stat(folder).then(() => true, (error: NodeJS.ErrnoException) => {
+      if (error.code !== "ENOENT") throw error;
+      return false;
+    });
+    if (!aliases) await mkdir(folder);
+  }
+  if (scenario !== "without sweep") {
     const root = projectionProcessState().roots.get(h.f.root);
     if (root === undefined) throw new Error("Missing projection root");
     await rm(join(h.projected.location.stateDir, "empty-lifecycle-folders-v1"));
     await withProjectionLock(h.projected.location, async session => {
       root.checkpoint = session.step;
       try {
+        if (scenario === "with case variant") {
+          await pruneRemovedProjectionFolders(root, disk.index, [`${upperFolder}/settled.md`]);
+          if (aliases) await expect(stat(uppercase)).resolves.toBeDefined();
+          else {
+            await expect(stat(uppercase)).rejects.toMatchObject({ code: "ENOENT" });
+            await mkdir(uppercase);
+          }
+        }
         await sweepEmptyProjectionFoldersOnce(root, disk.index);
       } finally {
         root.checkpoint = null;
       }
     });
     await expect(stat(join(h.projected.location.stateDir, "empty-lifecycle-folders-v1"))).resolves.toBeDefined();
+  }
+  if (scenario === "with case variant") {
+    if (aliases) await expect(stat(uppercase)).resolves.toBeDefined();
+    else await expect(stat(uppercase)).rejects.toMatchObject({ code: "ENOENT" });
   }
   const late = "A late edit without its projection stamp.\n";
   await writeFile(join(h.f.root, copy.name), late);
