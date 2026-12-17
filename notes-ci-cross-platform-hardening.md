@@ -226,6 +226,12 @@ Each shared fix proves itself and settles its entries in the change that carries
    longer matches moves to `per-file`, or, when the product is at fault, to a capture, never fixed inside the fixture
    change.
 
+**Phase 4's standing approval** (Owner, 2026-12-17, 12:16 pm CT). Phase 4 runs as one deferred-review batch, a commit
+per task, after a merge of `main`. Its proving snapshots need no approval of their own: each fix's throwaway proving
+branch is committed, pushed, dispatched and deleted without a stop, and the work branch is pushed at Phase 4's close
+for its phase-close dispatch. Step 4's raised-limit retry still stops for approval, as do a product-at-fault capture,
+a newly failing case that is not a mechanical fix, and a gate failure with no in-scope fix. It ends with Phase 4.
+
 ### Landing run
 
 - **Which head.** Success Criterion 1 is shown twice, as spec § 1 says. Task 5.7's run settles the list and closes
