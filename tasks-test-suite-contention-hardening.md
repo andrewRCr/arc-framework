@@ -236,7 +236,7 @@ case's or suite's limit and a helper's splits into two names with their own clas
           The interim table gains `interim900ms`, `interim2500ms` and `interim8s` for the Git cancellation and
           gate-qualification watchdogs.
 
-    - `[ ]` 3.7.c Root integration files `h*` to `m*`
+    - `[x]` 3.7.c Root integration files `h*` to `m*`
 
     - `[ ]` **3.7.d Root integration files `n*` to `r*`**
         - `review-fan-out-lifecycle.test.ts`'s `describe` names `interim120s`, and its 100 ms hosted-await budget
