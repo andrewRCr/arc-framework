@@ -5018,6 +5018,15 @@
 - _Files:_ `materialization-file.ts`, `ownership-install.ts`, `swap.ts`, and the projection move and folder helpers under `lib/store/projection/`.
 - _Captured during:_ PR #1555, local fix check pass 7.
 
+### `[ ]` **Keep an interrupted projection link recoverable when its parent disappears**
+- _Created:_ `2026-12-17`
+- _Id:_ `818ef95b`
+
+- _Observation:_ Main's installation link can fail if the destination parent disappears while the link is pending. The refusal interrupts rebuild, handoff, or recovery despite the source bytes remaining available.
+- _Approach:_ Distinguish a missing destination directory from a missing staged source, retain the saved copy and journal, and choose a bounded retry or a reported pending outcome. Keep unrelated I/O failures visible.
+- _Files:_ `aside-moves.ts`, `swap.ts`, and `ownership-install.ts` under `lib/store/projection/`.
+- _Captured during:_ PR #1555, local fix check pass 7.
+
 ## Work Unit
 
 ### `[ ]` **Re-derive stub launch from ordinary lifecycle status**
