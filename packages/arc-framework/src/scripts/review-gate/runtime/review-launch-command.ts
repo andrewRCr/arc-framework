@@ -2,6 +2,9 @@
 import { randomUUID } from "node:crypto";
 import { isDeepStrictEqual } from "node:util";
 import { createReviewLaunch } from "../../../lib/store/kinds/review/launch/access.js";
+import { recordReferences, type OwnerIdentity } from "../../../lib/store/identity.js";
+import { readReviewRecord } from "../../../lib/store/kinds/review/access-shared.js";
+import { parseReviewAdversarialPass } from "../../../lib/store/kinds/review/adversarial-pass/parser.js";
 import { ReviewOwnerSelectionError } from "../../../lib/store/kinds/review/errors.js";
 import { ReviewLaunchEnvelopeSchema, type ReviewLaunchRequest } from "../core/review-launch-command-schema.js";
 import { validateReviewTarget } from "../core/gate-contract-v2.js";
@@ -30,6 +33,24 @@ async function confirmReviewLaunchSizing(request: ReviewLaunchRequest, input: Pi
   return { target, basis: launchBasis };
 }
 
+async function bindCriteriaFixRead(request: ReviewLaunchRequest, basis: Awaited<ReturnType<typeof readReviewLaunchSource>>["basis"],
+  store: ReturnType<typeof resolveReviewInvocation>["store"]): Promise<{ fixesOf: number } | undefined> {
+  const fixesOf = request.criteriaFixesOf;
+  if (fixesOf === undefined) return undefined;
+  if (basis.kind === "singleton" && request.purpose === "follow-up" && await hasCriteriaFix(store, basis.owner, fixesOf)) {
+    return { fixesOf };
+  }
+  throw new ReviewOwnerSelectionError("invalid-input", "A bounded criteria read needs a launched criteria pass with approved fixes.",
+    { text: "Name the criteria pass with approved fixes on this design unit and launch its follow-up read." });
+}
+
+async function hasCriteriaFix(store: ReturnType<typeof resolveReviewInvocation>["store"], owner: OwnerIdentity,
+  number: number): Promise<boolean> {
+  const record = await readReviewRecord(store, recordReferences["review/adversarial-pass"](owner, { activity: "criteria", number }));
+  const pass = record === null ? null : parseReviewAdversarialPass(record.content);
+  return pass !== null && "launchId" in pass && pass.dispositions.some(disposition => disposition.action === "fix");
+}
+
 /** write one immutable launch for the exact source named by the sizing result */
 export async function recordReviewLaunch(request: ReviewLaunchRequest, options: ReviewInvocationInput):
 Promise<z.infer<typeof ReviewLaunchEnvelopeSchema>> {
@@ -48,11 +69,13 @@ Promise<z.infer<typeof ReviewLaunchEnvelopeSchema>> {
   const { owner } = source.basis;
   if (owner.type !== "work-item" || owner.uid === undefined) throw new Error("Launch owner has no work-item generation.");
   const header = { id: randomUUID(), schemaVersion: 1 as const, recordedAt: new Date().toISOString(), repositoryId };
+  const criteriaRead = await bindCriteriaFixRead(request, source.basis, input.store);
   const launch = source.basis.kind === "singleton" ? {
     ...header,
     binding: { kind: "singleton" as const, singleton: { workUnit: owner.name, uid: owner.uid, headSha: target.headSha } },
     artifacts: source.basis.artifacts,
     criteria: bindReviewLaunchCriteria(source.taskList?.content ?? "", request.marks),
+    ...(criteriaRead === undefined ? {} : { criteriaRead }),
     ...(request.postPublicationFixes === undefined ? {} : { postPublicationFixes: request.postPublicationFixes }),
   } : { ...header, binding: { kind: "errand" as const, headSha: target.headSha } };
   await confirmReviewLaunchSizing(request, input);

@@ -20,10 +20,13 @@ export const ReviewLaunchPostPublicationFixesSchema = z.array(z.strictObject({
 })).min(1).refine(answers => new Set(answers.map(answer => answer.fixId)).size === answers.length,
   "Each post-publication fix must have one answer");
 
+export const CriteriaPassNumberSchema = z.number().int().positive().max(Number.MAX_SAFE_INTEGER);
+
 export const ReviewLaunchSchema = z.union([
   z.strictObject({ ...header, binding: errand }),
   z.strictObject({ ...header, binding: singleton, artifacts: ReviewLaunchArtifactsSchema,
-    criteria: z.array(ReviewLaunchCriterionSchema), postPublicationFixes: ReviewLaunchPostPublicationFixesSchema.optional() }),
+    criteria: z.array(ReviewLaunchCriterionSchema), postPublicationFixes: ReviewLaunchPostPublicationFixesSchema.optional(),
+    criteriaRead: z.strictObject({ fixesOf: CriteriaPassNumberSchema }).optional() }),
 ]);
 export type ReviewLaunch = z.infer<typeof ReviewLaunchSchema>;
 

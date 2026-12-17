@@ -8,7 +8,12 @@ import { ReviewCommandHeaderShape, reviewCommandEnvelopeVariant } from "./review
 
 export const ReviewAdversarialRecordRequestSchema = z.strictObject({
   ...ReviewAdversarialPassHeaderShape, workUnit: SlugSchema, activity: ReviewAdversarialActivitySchema,
-}).superRefine(validateReviewAdversarialPassHeader);
+  launchId: z.uuid().optional(),
+}).refine(value => value.launchId === undefined || value.activity === "criteria", {
+  path: ["launchId"], message: "only a criteria pass can name a launch",
+}).superRefine((value, context) => {
+  validateReviewAdversarialPassHeader(value, context, value.launchId === undefined);
+});
 export type ReviewAdversarialRecordRequest = z.infer<typeof ReviewAdversarialRecordRequestSchema>;
 export const ReviewAdversarialRecordEnvelopeSchema = reviewCommandEnvelopeVariant(
   "review-adversarial-record", "recorded", "none", z.strictObject({

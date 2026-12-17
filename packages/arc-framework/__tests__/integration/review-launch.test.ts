@@ -4,12 +4,17 @@ import { createReviewRepositoryHarness } from "../helpers/store/review-different
 import { recordReferences } from "../../src/lib/store/identity.js";
 import { handleReviewChunkingResolve } from "../../src/handlers/review.js";
 import { handleReviewLaunch } from "../../src/handlers/review-launch.js";
+import { handleReviewAdversarialRecord } from "../../src/handlers/review-adversarial.js";
 import { writeMetaDesign } from "../../src/lib/store/kinds/meta/writers.js";
 import { lifecycleSuccess } from "../helpers/store/lifecycle-harness.js";
 import { createReviewLaunch, listReviewLaunches, readReviewLaunch } from "../../src/lib/store/kinds/review/launch/access.js";
 import { ReviewLaunchEnvelopeSchema } from "../../src/scripts/review-gate/core/review-launch-command-schema.js";
+import { ReviewAdversarialRecordEnvelopeSchema } from "../../src/scripts/review-gate/core/adversarial-record-schema.js";
 import { ArchiveQuarterSchema } from "../../src/lib/kernel/index.js";
 import type { ReviewLaunchMark } from "../../src/lib/store/kinds/review/launch/criteria.js";
+import { adversarialPassFixture } from "../fixtures/review-adversarial-pass.js";
+import { writeWorktreeMarker } from "../../src/lib/git/worktree-marker.js";
+import { boundWorkUnitSubject } from "../helpers/store/bound-checkout.js";
 
 const project = "123e4567-e89b-42d3-a456-426614174099";
 const branch = "topic/linked";
@@ -53,17 +58,18 @@ async function launchCheckout(options: { layered?: boolean; criteria?: string; a
     }, undefined, { store: h.reference.store });
     return JSON.parse(output.join("")) as unknown;
   }
-  async function launch(sizing: unknown, purpose = "criteria-walk", suppliedMarks = marks, postPublicationFixes?: unknown) {
+  async function launch(sizing: unknown, purpose = "criteria-walk", suppliedMarks = marks, postPublicationFixes?: unknown,
+    criteriaFixesOf?: number) {
     const output: string[] = [];
     await handleReviewLaunch("-", {
       resolveRoot: () => cwd, readText: async () => JSON.stringify({
-        schemaVersion: 1, sizing, purpose, marks: suppliedMarks, postPublicationFixes,
+        schemaVersion: 1, sizing, purpose, marks: suppliedMarks, postPublicationFixes, criteriaFixesOf,
       }),
       write: value => output.push(value), setExitCode: () => {},
     }, undefined, h.native);
     return JSON.parse(output.join("")) as unknown;
   }
-  return { h, owner, spec, rfc, taskList, git, size, launch };
+  return { h, owner, meta, spec, rfc, taskList, git, size, launch };
 }
 
 it("returns the committed head and exact artifact versions for the criteria walk", async () => {
@@ -192,4 +198,100 @@ it("finds the archived design-unit generation by its branch link when launching"
   const result = await f.launch(await f.size(), "follow-up");
   expect(result).toMatchObject({ state: "recorded", payload: { reference: { kind: "review/launch", owner: f.owner } } });
   expect(await listReviewLaunches(f.h.reference.store, f.owner)).toHaveLength(1);
+}, 30_000);
+
+async function recordCriteria(f: Awaited<ReturnType<typeof launchCheckout>>, id: string,
+  overrides: Record<string, unknown> = {}): Promise<unknown> {
+  await writeWorktreeMarker(f.h.native.cwd, { spawnedByArc: false, spawningIdentity: "test-user",
+    createdAt: "2026-12-16T18:00:00Z", createdFor: boundWorkUnitSubject(f.meta) });
+  const { artifacts, codeHead, ...header } = adversarialPassFixture("criteria");
+  void artifacts; void codeHead;
+  const output: string[] = [];
+  await handleReviewAdversarialRecord("-", {
+    resolveRoot: () => f.h.native.cwd,
+    readText: async () => JSON.stringify({ ...header, workUnit: f.owner.name, launchId: id, ...overrides }),
+    write: value => output.push(value), setExitCode: () => {},
+  }, undefined, { store: f.h.reference.store, exec: f.h.native.exec });
+  return JSON.parse(output.join(""));
+}
+
+async function readCriteria(f: Awaited<ReturnType<typeof launchCheckout>>, result: unknown): Promise<unknown> {
+  expect(result).toMatchObject({ state: "recorded" });
+  const envelope = ReviewAdversarialRecordEnvelopeSchema.parse(result);
+  const saved = lifecycleSuccess(await f.h.reference.store.read({
+    reference: recordReferences["review/adversarial-pass"](f.owner, envelope.payload.key),
+  }));
+  return JSON.parse(saved.content);
+}
+
+it("records the criteria pass at its launched head after another commit", async () => {
+  const f = await launchCheckout();
+  const { payload: { launch } } = ReviewLaunchEnvelopeSchema.parse(await f.launch(await f.size()));
+  const launchedHead = await f.git("rev-parse", "HEAD");
+  await f.git("commit", "--allow-empty", "-m", "Advance past the reviewed head");
+  expect(await readCriteria(f, await recordCriteria(f, launch.id))).toMatchObject({ codeHead: launchedHead });
+}, 30_000);
+
+it("records the launched PRD, RFC and task versions after the artifacts change", async () => {
+  const f = await launchCheckout({ layered: true });
+  const { payload: { launch } } = ReviewLaunchEnvelopeSchema.parse(await f.launch(await f.size()));
+  for (const artifact of [f.spec, f.rfc, f.taskList]) {
+    if (artifact === null) throw new Error("Expected all layered artifacts");
+    lifecycleSuccess(await f.h.reference.store.write({
+      action: "put", reference: artifact.reference, expected: artifact.version,
+      content: artifact.content + "\nAdded after the review.\n", provenance: { verb: "save", lifecycleAction: "edit" },
+    }));
+  }
+  expect(await readCriteria(f, await recordCriteria(f, launch.id))).toMatchObject({
+    artifacts: { design: [
+      { part: "prd", version: f.spec.version }, { part: "rfc", version: f.rfc?.version },
+    ], taskList: f.taskList.version },
+  });
+}, 30_000);
+
+it("records different launch identities for two criteria passes at one head", async () => {
+  const f = await launchCheckout();
+  const sizing = await f.size();
+  const first = ReviewLaunchEnvelopeSchema.parse(await f.launch(sizing)).payload.launch;
+  const second = ReviewLaunchEnvelopeSchema.parse(await f.launch(sizing)).payload.launch;
+  const firstPass = ReviewAdversarialRecordEnvelopeSchema.parse(await recordCriteria(f, first.id));
+  const secondPass = ReviewAdversarialRecordEnvelopeSchema.parse(await recordCriteria(f, second.id));
+  expect(firstPass.payload.key).not.toEqual(secondPass.payload.key);
+  expect(await readCriteria(f, firstPass)).toMatchObject({ launchId: first.id });
+  expect(await readCriteria(f, secondPass)).toMatchObject({ launchId: second.id });
+}, 30_000);
+
+it("replays an approved criteria pass after interruption and refuses a changed replay", async () => {
+  const f = await launchCheckout();
+  const { payload: { launch } } = ReviewLaunchEnvelopeSchema.parse(await f.launch(await f.size()));
+  const recorded = ReviewAdversarialRecordEnvelopeSchema.parse(await recordCriteria(f, launch.id));
+  const storedVersion = await f.h.reference.store.version();
+  expect(await recordCriteria(f, launch.id)).toEqual(recorded);
+  expect(await recordCriteria(f, launch.id, { report: "A different result." })).toMatchObject({
+    error: { code: "invalid-input", message: expect.stringContaining("already recorded") },
+  });
+  expect(await f.h.reference.store.version()).toEqual(storedVersion);
+}, 30_000);
+
+it("records a bounded criteria fix read above the cap under its own key", async () => {
+  const f = await launchCheckout();
+  const sizing = await f.size();
+  const first = ReviewLaunchEnvelopeSchema.parse(await f.launch(sizing)).payload.launch;
+  const approved = ReviewAdversarialRecordEnvelopeSchema.parse(await recordCriteria(f, first.id, {
+    pass: { number: 1, cap: 1 },
+    dispositions: [{ findingId: "F1", action: "fix", account: "Correct the source." }],
+  }));
+  const boundedLaunch = await f.launch(sizing, "follow-up", marks, undefined, approved.payload.key.number);
+  expect(boundedLaunch).toMatchObject({ state: "recorded" });
+  const reread = ReviewLaunchEnvelopeSchema.parse(boundedLaunch);
+  expect(reread.payload.launch).toMatchObject({ criteriaRead: { fixesOf: approved.payload.key.number } });
+  const boundedPass = await recordCriteria(f, reread.payload.launch.id, {
+    pass: { number: 2, cap: 1 }, dispositions: [],
+  });
+  expect(boundedPass).toMatchObject({ state: "recorded" });
+  const result = ReviewAdversarialRecordEnvelopeSchema.parse(boundedPass);
+  expect(result.payload.key).not.toEqual(approved.payload.key);
+  expect(await readCriteria(f, result)).toMatchObject({
+    launchId: reread.payload.launch.id, pass: { number: 2, cap: 1 }, overCapApproval: null,
+  });
 }, 30_000);

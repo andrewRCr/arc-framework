@@ -3,11 +3,14 @@ import { storeRemedyText } from "../../../lib/store/native-refusal.js";
 import { canonicalize } from "../../../lib/kernel/index.js";
 import { readWorkUnit } from "../../../lib/store/lifecycle-write.js";
 import { resolveCurrentWorkUnit } from "../../../lib/store/current-work-unit.js";
-import { recordReferences, sameOwner, type OwnerIdentity, type RecordVersion } from "../../../lib/store/identity.js";
+import { RecordVersionSchema, recordReferences, sameOwner, type OwnerIdentity, type RecordVersion } from "../../../lib/store/identity.js";
 import type { Store } from "../../../lib/store/contract.js";
 import type { StoreResult } from "../../../lib/store/refusal.js";
+import type { StoreRecord } from "../../../lib/store/read.js";
 import { StoreRefusalError } from "../../../lib/store/refusal-error.js";
-import { ReviewAdversarialPassSchema } from "../../../lib/store/kinds/review/adversarial-pass/schema.js";
+import { ReviewAdversarialPassSchema, type ReviewAdversarialPass } from "../../../lib/store/kinds/review/adversarial-pass/schema.js";
+import { parseReviewAdversarialPass } from "../../../lib/store/kinds/review/adversarial-pass/parser.js";
+import { readReviewLaunch } from "../../../lib/store/kinds/review/launch/access.js";
 import { ReviewAdversarialRecordEnvelopeSchema } from "../core/adversarial-record-schema.js";
 import type { ReviewAdversarialRecordRequest, ReviewAdversarialRecordEnvelope } from "../core/adversarial-record-schema.js";
 import type { ReviewInvocationInput } from "./invocation.js";
@@ -38,18 +41,67 @@ export async function recordApprovedAdversarialPass(request: ReviewAdversarialRe
   }
   const code = request.activity === "verification" || request.activity === "criteria";
   if (code) await requireCheckoutHolds(input.store, options.cwd, owner, request.workUnit);
-  const key = { activity: request.activity, number: await nextPassNumber(input.store, owner, request.activity) };
-  const artifacts = await readArtifactVersions(input.store, owner, request.activity);
-  const codeHead = code ? (await options.exec("git", ["rev-parse", "HEAD"], { cwd: options.cwd })).stdout.trim() : undefined;
-  const { workUnit, ...header } = request;
+  const launch = request.launchId === undefined ? undefined : await requireCriteriaLaunch(input, owner, request.launchId);
+  const artifacts = launch?.artifacts ?? await readArtifactVersions(input.store, owner, request.activity);
+  const codeHead = launch?.binding.singleton.headSha ?? (code
+    ? (await options.exec("git", ["rev-parse", "HEAD"], { cwd: options.cwd })).stdout.trim() : undefined);
+  const { workUnit, launchId, ...header } = request;
   void workUnit;
-  const content = canonicalize(ReviewAdversarialPassSchema.parse({ ...header, artifacts,
-    ...(codeHead === undefined ? {} : { codeHead }) }));
-  const written = requireWrite(input.store, await input.store.write({ action: "put", reference: recordReferences["review/adversarial-pass"](owner, key),
-    expected: null, content, provenance: { verb: "review-adversarial-record", lifecycleAction: "create",
-      ...(codeHead === undefined ? {} : { codeHead }) } }));
+  const pass = ReviewAdversarialPassSchema.parse({ ...header, artifacts,
+    ...(codeHead === undefined ? {} : { codeHead }), ...(launchId === undefined ? {} : { launchId }) });
+  return savePass(input.store, owner, pass);
+}
+
+function passRecorded(key: PassKey, version: RecordVersion): ReviewAdversarialRecordEnvelope {
   return ReviewAdversarialRecordEnvelopeSchema.parse({ schemaVersion: 1, mode: "review-adversarial-record", diagnostics: [],
-    state: "recorded", nextAction: "none", payload: { key, version: written.version } });
+    state: "recorded", nextAction: "none", payload: { key, version } });
+}
+
+async function savePass(store: Store, owner: OwnerIdentity, pass: ReviewAdversarialPass): Promise<ReviewAdversarialRecordEnvelope> {
+  const history = await listPasses(store, owner, pass.activity);
+  const replay = replayPass(history, pass);
+  if (replay !== null) return replay;
+  const highest = history.reduce((max, { key }) => Math.max(max, key.number), 0);
+  if (highest >= Number.MAX_SAFE_INTEGER) {
+    throw new AdversarialRecordError("corrupt-state", "The adversarial pass number is exhausted. Repair the pass history before retrying.");
+  }
+  const key = { activity: pass.activity, number: highest + 1 };
+  const written = await store.write({ action: "put", reference: recordReferences["review/adversarial-pass"](owner, key),
+    expected: null, content: canonicalize(pass), provenance: { verb: "review-adversarial-record", lifecycleAction: "create",
+      ...("codeHead" in pass ? { codeHead: pass.codeHead } : {}) } });
+  if ("launchId" in pass && written.status === "refused" && written.refusal.code === "version-conflict") {
+    const concurrent = replayPass(await listPasses(store, owner, pass.activity), pass);
+    if (concurrent !== null) return concurrent;
+  }
+  return passRecorded(key, RecordVersionSchema.parse(requireWrite(store, written).version));
+}
+
+type PassKey = ReviewAdversarialRecordEnvelope["payload"]["key"];
+type PassHistoryEntry = { key: PassKey; pass: ReviewAdversarialPass; version: RecordVersion };
+
+function replayPass(history: readonly PassHistoryEntry[], pass: ReviewAdversarialPass): ReviewAdversarialRecordEnvelope | null {
+  if (!("launchId" in pass)) return null;
+  const matches = history.filter(entry => "launchId" in entry.pass && entry.pass.launchId === pass.launchId);
+  const existing = matches[0];
+  if (existing === undefined) return null;
+  if (matches.length > 1) {
+    throw new AdversarialRecordError("corrupt-state", "More than one criteria pass names this launch. Repair the pass history, then retry.");
+  }
+  if (canonicalize(existing.pass) !== canonicalize(pass)) {
+    throw new AdversarialRecordError("invalid-input", "A different criteria pass was already recorded for this launch.",
+      { text: "Replay the original approved pass, or launch a new criteria read." });
+  }
+  return passRecorded(existing.key, existing.version);
+}
+
+async function requireCriteriaLaunch(input: ReturnType<typeof resolveReviewInvocation>, owner: OwnerIdentity, id: string) {
+  const launch = (await readReviewLaunch(input.store, owner, id))?.value;
+  if (owner.type !== "work-item" || launch === undefined || !("artifacts" in launch)
+    || launch.binding.singleton.uid !== owner.uid || launch.repositoryId !== await input.projectId()) {
+    throw new AdversarialRecordError("invalid-input", "The criteria launch does not belong to this design unit generation.",
+      { text: "Supply the launch that began this design unit's criteria read, then retry." });
+  }
+  return launch;
 }
 
 // A code pass binds the checkout's HEAD, which is the work unit's code only in the checkout holding that work unit. A
@@ -110,23 +162,21 @@ async function readArtifactVersions(store: Store, owner: OwnerIdentity, activity
   return { spec, taskList: await artifactVersion(store, owner, "task-list") };
 }
 
-async function nextPassNumber(store: Store, owner: OwnerIdentity, activity: ReviewAdversarialRecordRequest["activity"]): Promise<number> {
+async function listPasses(store: Store, owner: OwnerIdentity, activity: ReviewAdversarialPass["activity"]): Promise<PassHistoryEntry[]> {
   const listing = requireRead(store, await store.list({ family: "review", kind: "review/adversarial-pass", owner }));
-  if (listing.status === "absent") return 1;
+  if (listing.status === "absent") return [];
   if (listing.status === "unreadable") throw new AdversarialRecordError("corrupt-state", `${listing.condition} ${storeRemedyText(store, listing.remedy)}`);
   if (listing.missed || listing.diagnostics.length > 0) {
     const details = listing.diagnostics.map(entry => `${entry.condition} ${storeRemedyText(store, entry.remedy)}`).join(" ");
     throw new AdversarialRecordError("corrupt-state", `Adversarial pass listing is incomplete. ${details} Restore a complete listing, then retry.`);
   }
-  let highest = 0;
-  for (const record of listing.records) {
-    const value = ReviewAdversarialPassSchema.safeParse(JSON.parse(record.content)), key = record.reference.key;
-    if (record.conflicts.length > 0 || !value.success || key === undefined || typeof key === "string"
-      || key.activity !== value.data.activity) {
-      throw new AdversarialRecordError("corrupt-state", "Repair the conflicting or malformed adversarial pass records, then retry.");
-    }
-    if (key.activity === activity) highest = Math.max(highest, key.number);
+  return listing.records.map(readPassEntry).filter(entry => entry.key.activity === activity);
+}
+
+function readPassEntry(record: StoreRecord): PassHistoryEntry {
+  const pass = parseReviewAdversarialPass(record.content), key = record.reference.key;
+  if (record.conflicts.length > 0 || pass === null || typeof key !== "object" || key.activity !== pass.activity) {
+    throw new AdversarialRecordError("corrupt-state", "Repair the conflicting or malformed adversarial pass records, then retry.");
   }
-  if (highest >= Number.MAX_SAFE_INTEGER) throw new AdversarialRecordError("corrupt-state", "The adversarial pass number is exhausted. Repair the pass history before retrying.");
-  return highest + 1;
+  return { key: { activity: pass.activity, number: key.number }, pass, version: record.version };
 }
