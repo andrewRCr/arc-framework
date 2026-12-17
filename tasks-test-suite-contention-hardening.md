@@ -23,20 +23,11 @@ See `notes-test-suite-contention-hardening.md` § Task generation, 2026-12-17.
 - _Goal:_ Every `full-portability.yml` run runs the whole suite on Linux at the same head as Windows and macOS, the
   timing suites' own job aside, and no Linux job, setup and upload included, sets the run's conclusion.
 
-    - Shard count: as many shards as the whole-suite duration input needs to fit the 150-minute job; the input is the
-      Linux record the `duration-input` job snapshots and the shard action combines. Record the count and its basis in
-      `notes-test-suite-contention-hardening.md`.
-    - `ubuntu-latest` joins the `full-portability` matrix with its `total` and excluded shards, and job-level
-      `continue-on-error` is true for Linux only.
-    - The shard action already runs with `ARC_STORE_BURSTS` and `ARC_STORE_CHECK: full` and names its report
-      `full-portability-report-${{ runner.os }}-<shard>-<attempt>`, so Linux takes it unchanged; the timing job keeps
-      Windows and macOS.
-    - `reportArtifact` (`src/lib/portability-verdict/reports.ts`) accepts only `Windows` and `macOS` names, so
-      `portability-verdict.ts` passes over the Linux reports.
-    - `duration-layout-workflow.test.ts` and `review-gate-workflows.test.ts` pin the Linux matrix entry, its
-      `continue-on-error` and its report name.
-    - `ci.yml`'s `measure-full-portability` job, which the duration contract test holds equal to this job's strategy,
-      stays the Windows and macOS pair; that equality narrows to the pair.
+- _Outcome:_ `ubuntu-latest` joins the `full-portability` matrix at six shards, three holding the burst files and three
+  the rest at about 43 minutes each, with job-level `continue-on-error` for Linux only; the basis is in
+  `notes-test-suite-contention-hardening.md` § The Linux leg's shard count. The shard action, the timing job and
+  `reportArtifact` are unchanged, and `measure-full-portability` keeps the pair, which its contract test now pins
+  literally.
 
 ### `[ ]` **1.2 Record task locations in every nightly shard and timing job — § 5**
 
