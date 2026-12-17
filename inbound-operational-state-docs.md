@@ -347,3 +347,24 @@
 
 - _Captured during:_ Errand `entry-field-bullets`, deferred at its first review pass.
 
+### `[ ]` **Decide whether a fence or comment may run across entries, and guard every join if it may**
+- _Created:_ `2026-12-17`
+- _Id:_ `62c6b7ce`
+- _Routed from:_ personal (andrew) § Errand
+
+- _Observation:_ a closed fenced example now hides fields only inside the entry that holds it, and a list's sections
+  and entries split on comments alone, as on main. So these still behave as on main: a fenced `###` heading,
+  `## ` heading, `---` rule or memory header starts an entry or section; a legacy capture's digest stops at a fenced
+  section heading; and an append to a section whose last entry's fence holds a section heading lands inside that fence.
+  A comment left open in one entry still hides the next wherever entry bytes are joined without a check: survivor
+  carry's in-place replacement, the conflict-free entry merge (`mergeEntryText`) and the linked-worktree inbox merge
+  (`mergeCrossWuFile`); only a fresh append refuses it. A comment opener inside a fenced example still opens a comment
+  for the list's structure.
+- _Approach:_ settle where fences are structure first. Either read fences across the whole list and make every join
+  (replacement, both merges, appends) refuse a result that reads any entry differently, or keep fences per entry and
+  give the joins the comment check appends already make. The fence scan grows with the square of unmatched fence
+  openers (37, 129 and 509 ms for 1,600, 3,200 and 6,400 openers), now bounded by one entry's size; a list-wide reading
+  would need a linear scan.
+- _Captured during:_ the `entry-field-grammar` Errand's third review (findings `grammar-local-3-F3`, `-F4`, `-F14`
+  and `-F16`, and the fenced-heading part of capture `6a4bf94d`), deferred by the Owner on 2026-12-17.
+
