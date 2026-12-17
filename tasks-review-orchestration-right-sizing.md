@@ -257,30 +257,14 @@ publication, the checkpoint and the merge, beside the Candidate checks Phase 4 r
   the launch that bound them, names that launch, and is written at the first ask after the read returns, or after
   publication when it returns, so an edit or commit after the read is never recorded as read.
 
-- _Note:_ What the recorder looks up today is in `notes-review-orchestration-right-sizing.md` § Held for the
-  re-audit.
-
-    - Build `test-first` (one behavior at a time):
-        - `recordApprovedAdversarialPass` (`src/scripts/review-gate/runtime/adversarial-record-command.ts`) takes the
-          head from the launch and no longer reads `HEAD`
-        - a new artifacts shape in `review/adversarial-pass` holds each design part, a PRD and RFC pair included, told
-          from today's single-spec `TaskArtifactsSchema` shape by content
-        - the record names its launch, and two criteria launches at one head stay apart
-        - it is written at the look's dispositions ask, a clean criteria read sharing that ask with the code pass's
-          findings, or where nothing is left to decide at the publication ask; the ask that writes it is where the read
-          ends, and the act the ask approves needs the record
-        - a clean criteria read returning after publication is written when it returns, under the approval that called
-          for it and before the archive, and the merge ask shows it
-        - recording the same returned read again after an interrupted ask writes one record, and a retry between writing
-          the pass, closing the verification task and publishing completes all three
-        - a read that returned and is unrecorded is unfinished: a session resuming before the ask runs it again, and a
-          commit before its ask does not retire it
-        - a bounded criteria read of fixes, whose launch names the criteria pass it reads, never needs an over-cap
-          approval (`validateReviewAdversarialPassHeader`), since fix reads are uncounted and uncapped, and its record
-          takes a store key of its own
-        - the archive refuses while a criteria read is pending or has returned unrecorded, with recording it as the
-          remedy
-        - a stack member's criteria read records as today
+- _Outcome:_ A criteria pass record names its launch and takes the head, the design parts, a layered pair included,
+  and the task list's version from it; two launches at one head stay apart, replaying the same approved result writes
+  one record, and a bounded read of approved criteria fixes names the pass it reads and records under its own key with
+  no over-cap approval (`54f71cb42e`). Older records and the recording path without a launch still work. The behaviors
+  bound to an ask moved to the tasks that build the asks, which the current sequence does not have: writing the record
+  at the look's shared ask, the act requiring it and the unfinished read to Task 5.1.a; the retry across recording,
+  the verification task's close and publication, and the archive's refusal, to Task 6.2.b (the Owner, 2026-12-17,
+  2:39 pm CT).
 
 ### `[ ]` **2.5 Hosted request and completion observations — D1.6, D1.16**
 
@@ -311,9 +295,10 @@ publication, the checkpoint and the merge, beside the Candidate checks Phase 4 r
               shape replays unchanged; the observations include the pull request's live head observed after the
               receipt, added to the completion's input here and never by reopening Task 1.4
             - readers take a completion's verdict from its sealed observations through `completeHostedReview`; a
-              refused completion records no effective coverage when its outcome is written
-              (`lane-progress-hosted-request.ts`), so the existing readers count it once toward the ceiling and never
-              as coverage, a bar or a discharge
+              refused completion is charged to the ceiling once, after a reload too, where the ceiling counts
+              complete-coverage passes today (`ceilingPassCount` reads `completePasses`), and is credited to no
+              coverage, bar or discharge, whose readers take the refusal from its sealed observations; no stored field
+              beyond those observations
             - a head move or a retarget between the check before polling and the receipt, a missing or ambiguous
               merge base at completion, and a base edit removing earlier coverage at completion each refuse the
               completion, with provider calls and pass accounting asserted
@@ -375,6 +360,10 @@ the comparison carries a clean base move and orders a read of a base deletion at
 reviewer as the two-tree difference; an accepted stop given with fixes holds through those fixes and a clean base move
 and ends on a difference; and an additional complete pass survives a fix commit and a new session. The Candidate checks
 are still in place.
+
+_Note:_ In Phases 2 and 3, a behavior an ask shows ("the ask says", "in the same ask") is built as the fact the ask
+will show, stored or returned by its command and tested at the command's result. The ask shows it when the task that
+builds that ask runs (Tasks 5.1.a, 5.2.a, 6.2.b and 7.2), which lists the content.
 
 ### `[ ]` **3.1 Comparison and closure before publication and the merge — D1.3, D1.7**
 
@@ -894,6 +883,12 @@ with the CLI carrying every step between asks.
             - a host that cannot be reached once the repository is known blocks a local review; a failure while the
               repository is being found gives a local-only target with no pull request, as today
         - Until `review-activity-contracts` ships its setting, the criteria read runs wherever a reader can.
+        - From Task 2.4, built with the shared ask:
+            - a criteria read's record is written at the look's dispositions ask, a clean criteria read sharing it with
+              the code pass's findings, or where nothing is left to decide at the publication ask; the ask that writes
+              it is where the read ends, and the act the ask approves needs the record
+            - a read that returned and is unrecorded is unfinished: a session resuming before the ask runs it again,
+              and a commit before its ask does not retire it
 
     - `[ ]` **5.1.b Which reader performs each read**
         - Build `test-first` (one behavior at a time):
@@ -1200,6 +1195,9 @@ continuation, session start follows the split, and the asks read what they show 
               approval that called for it and before the archive, and the merge ask shows it
             - an interruption before and after that write, and a checkpoint after the archive that calls for another
               read: a code read, whose re-marking launch binds the archived unit through its branch link
+            - from Task 2.4: a retry between writing the criteria pass, closing the verification task and publishing
+              completes all three, and the archive refuses while a criteria read is pending or has returned unrecorded,
+              with recording it as the remedy
 
 ### `[ ]` **6.3 Reopen, the archive and the merge's closeout — D2.10, D2.11, D2.12**
 
