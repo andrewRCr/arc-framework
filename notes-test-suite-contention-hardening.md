@@ -372,6 +372,63 @@ Left out, for 3.1 to settle as limits a test checks or as product inputs a unit 
 arguments to the code under test (0.05, 1, 5, 10, 20, 25, 30, 100, 200 and 500 ms, and 1,800,000 ms in the review
 await tests). A value among them that turns out to be a test's own limit takes a class in its batch.
 
+## Limits a test checks
+
+Task 3.1, at `d6f05b1dd6`. The rule each batch applies: a limit stays literal, through `unscaledTimeLimit` under
+`arc/time-limit-class`'s disable comment with its reason, when it is not a limit on the test itself but the behavior
+under test or data about it:
+
+- a timeout the test hands the code under test and whose expiry or value it then checks: a timed-out result, a
+  fake-clock await, the limit a result reports;
+- a timeout-keyed value in fixture data or in an expected value, such as a test-cost row's `timeout`, a harness
+  hook's `timeout` in seconds, or a `toEqual` or `toMatchObject` expectation;
+- a case limit the test asserts promptness against.
+
+Everything else takes a class: a case's, suite's or hook's own limit, a helper's or child process's limit, a
+`runInNewContext` or `AbortSignal` guard, and a watchdog. Where a site reads both ways, it takes a class, since a
+scaled guard never changes what the test checks.
+
+Known sites, by owning batch:
+
+- **3.3, unit tier:** `test-timeout-metadata.test.ts`'s `7_319` and `8_413`, which the test reads back. The
+  `timeout` and `timeoutMs` properties and `AbortSignal.timeout` arguments the following files hand to the code
+  under test or assert on, by the first two readings (sites per file):
+  - `scripts/review-gate/hosted/await.test.ts` (18)
+  - `scripts/review-gate/hosts/github/checks-await.test.ts` (16)
+  - `scripts/review-gate/checks-await.test.ts` (9)
+  - `git/remote-ref-reader.test.ts` (9)
+  - `scripts/review-gate/failed-check-logs.test.ts` (7)
+  - `scripts/review-gate/bounded-wait.test.ts` (7)
+  - `scripts/review-gate/hosted/await-config.test.ts` (5)
+  - `scripts/review-gate/hosts/github/failed-check-logs.test.ts` (4)
+  - `commands/active/in-flight.test.ts` (2)
+  - `test-cost-run.test.ts` (1)
+  - `test-cost-capture.test.ts` (1)
+  - `scripts/review-gate/policy/hosted-reservation-store.test.ts` (1)
+  - `scripts/review-gate/lane-progress-hosted-native.test.ts` (1)
+  - `scripts/review-gate/lane-progress-hosted-await.test.ts` (1)
+  - `scripts/review-gate/hosted/gh-process.test.ts` (1)
+  - `scripts/review-gate/hosted/coderabbit-rate-limit.test.ts` (1)
+  - `scripts/review-gate/hosted/coderabbit-generation.test.ts` (1)
+  - `scripts/review-gate/core/review-command-envelope-native-references.test.ts` (1)
+  - `handlers/review-checks-await.test.ts` (1)
+  - `git/worktree-sync.test.ts` (1)
+  - `git/process-executor.test.ts` (1)
+  Two unit-tier sites are the test's own limits and take a class: `portability-build-selection.test.ts`'s 30 s child
+  process and `git/process-executor.test.ts`'s 2 s real `execa` call. `version.test.ts`'s 250 ms case limit is the
+  case's own; its 5 ms argument to `checkLatestVersion` is positional, which neither the rule nor the type check
+  reaches.
+- **3.4, E2E:** `anchored-sequence.e2e.test.ts`'s 2 s step (`timeout: 2_000`); its 12 s hold and 9 s bound sit in
+  the child's script and an assertion, outside any limit position. `review-cli-surfaces.e2e.test.ts`'s 2 s run limit
+  is the test's own.
+- **3.7.d:** `native-hook-commit.test.ts`'s `timeoutMs: 1000`, under which a 2 s hook must time out, and
+  `review-fan-out-lifecycle.test.ts`'s `timeoutMs: 100` handed to `awaitHostedReview`.
+- **3.7.e:** the harness hooks' `timeout: 30`, in seconds, in `harness-hooks/claude-code.test.ts` (two) and
+  `harness-hooks/codex-cli.test.ts` (three).
+
+Not limits: the `*_LIMIT_MS` percentile thresholds in `benchmarks/session-envelope-validation.ts`, which no limit
+position reads. A batch that finds a site outside this list applies the rule and names it in its report.
+
 ## From the draft (migrated at create-spec, 2026-12-16)
 
 Supplemental context the retired draft carried; the spec holds every binding decision.
