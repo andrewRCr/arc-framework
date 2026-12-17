@@ -131,7 +131,7 @@ case's or suite's limit and a helper's splits into two names with their own clas
   through the class function to be scaled at the first derivation or lifted in the lifted run.
 
 - _Outcome:_ `notes-test-suite-contention-hardening.md` § Limits a test checks holds the rule each batch applies and
-  the known sites by owning batch: the timeouts unit tests hand the code under test or assert on (89 sites in 21
+  the known sites by owning batch: the timeouts unit tests hand the code under test or assert on (88 sites in 20
   files), the metadata test's two, `anchored-sequence.e2e.test.ts`'s step, two in 3.7.d and the harness hooks' five.
 
 ### `[ ]` **3.2 Convert the helpers' limits — § 1.6, § 3**
