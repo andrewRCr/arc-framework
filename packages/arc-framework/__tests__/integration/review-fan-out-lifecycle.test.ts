@@ -5,9 +5,10 @@ import { createFixedLocalMemberReview, type FanOutHarness, completeLocalReviewTh
 
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
-import { access, chmod, mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { access, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { delimiter, join } from "node:path";
 import { CLI_PATH } from "../helpers/cli-spawn.js";
+import { writeFakeProgram } from "../helpers/fake-program.js";
 import { useInRepoStore } from "../helpers/in-repo-store-override.js";
 import { readStoreRecord, seedProjectIdentity, seedStore } from "../helpers/store/seed-store.js";
 import { seedWorkUnit } from "../helpers/store/seed-work-unit.js";
@@ -734,7 +735,6 @@ async function installHostedRequestTestHost(
   terminalOutcome: "clean" | "findings" = "clean",
 ) {
   const fakeBin = join(harness.root, "fake-bin");
-  const fakeGh = join(fakeBin, "gh");
   const providerCalled = join(harness.root, "provider-called");
   const providerVerdict = join(harness.root, "provider-verdict");
   const firstPostedComment = join(harness.root, "provider-request-comment-41");
@@ -810,8 +810,7 @@ async function installHostedRequestTestHost(
   });
 
   await mkdir(fakeBin, { recursive: true });
-  await writeFile(fakeGh, [
-    "#!/bin/sh",
+  const body = [
     "case \"$1:$2\" in",
     "  pr:list)",
     "    case \"$8\" in",
@@ -878,8 +877,8 @@ async function installHostedRequestTestHost(
     "  *) echo \"unexpected gh invocation: $*\" >&2; exit 1 ;;",
     "esac",
     "",
-  ].join("\n"), "utf8");
-  await chmod(fakeGh, 0o755);
+  ].join("\n");
+  await writeFakeProgram(fakeBin, "gh", { runtime: "shell", basePath: process.env.PATH ?? "", body });
   await git(harness.root, ["config", "remote.origin.url", "https://github.com/owner/repository.git"]);
   await git(harness.root, [
     "config",
@@ -900,7 +899,7 @@ async function requestThroughProductionHandler(
   const previousCwd = process.cwd();
   const previousPath = process.env.PATH;
   process.chdir(harness.root);
-  process.env.PATH = `${fakeBin}:${previousPath ?? ""}`;
+  process.env.PATH = [fakeBin, previousPath ?? ""].join(delimiter);
   try {
     await handleReviewHostedRequest("-", {
       readText: async () => JSON.stringify(request),
@@ -946,7 +945,7 @@ async function awaitThroughProductionHandler(
   const previousCwd = process.cwd();
   const previousPath = process.env.PATH;
   process.chdir(harness.root);
-  process.env.PATH = `${fakeBin}:${previousPath ?? ""}`;
+  process.env.PATH = [fakeBin, previousPath ?? ""].join(delimiter);
   try {
     await handleReviewHostedAwait("-", {
       readText: async () => JSON.stringify(request),
@@ -971,7 +970,7 @@ async function settleThroughProductionHandler(
   const previousCwd = process.cwd();
   const previousPath = process.env.PATH;
   process.chdir(harness.root);
-  process.env.PATH = `${fakeBin}:${previousPath ?? ""}`;
+  process.env.PATH = [fakeBin, previousPath ?? ""].join(delimiter);
   try {
     await handleReviewHostedSettle("-", {
       readText: async () => JSON.stringify(request),
@@ -998,8 +997,7 @@ async function writeSettlementGhFake(
   const replyPath = join(harness.root, "settlement-reply");
   const resolvedPath = join(harness.root, "settlement-resolved");
   await mkdir(fakeBin, { recursive: true });
-  await writeFile(join(fakeBin, "gh"), [
-    "#!/usr/bin/env node",
+  const body = [
     "import { existsSync, writeFileSync } from 'node:fs';",
     `const replyPath = ${JSON.stringify(replyPath)};`,
     `const resolvedPath = ${JSON.stringify(resolvedPath)};`,
@@ -1026,8 +1024,8 @@ async function writeSettlementGhFake(
     "  pageInfo: { hasNextPage: false, endCursor: null } } } } } });",
     "else process.exit(1);",
     "",
-  ].join("\n"), "utf8");
-  await chmod(join(fakeBin, "gh"), 0o755);
+  ].join("\n");
+  await writeFakeProgram(fakeBin, "gh", { runtime: "node", basePath: process.env.PATH ?? "", body });
   return { fakeBin, replyPath, resolvedPath };
 }
 
@@ -2399,11 +2397,10 @@ describe("hosted review fan-out lifecycle", { timeout: 120_000 }, () => {
     const { harness, correctedTarget, local, fixedHead } = await createFixedLocalMemberReview();
     const { fakeBin } = await installHostedRequestTestHost(harness, undefined, "prior-top", fixedHead);
     await git(harness.root, ["config", "remote.origin.fetch", "+refs/heads/*:refs/remotes/origin/*"]);
-    const arc = join(fakeBin, "arc");
-    await writeFile(arc, `#!/bin/sh\nexec ${quoteShellArgument(process.execPath)} ${quoteShellArgument(CLI_PATH)} "$@"\n`);
-    await chmod(arc, 0o755);
+    const PATH = await writeFakeProgram(fakeBin, "arc", { runtime: "shell", basePath: process.env.PATH ?? "",
+      body: `exec ${quoteShellArgument(process.execPath)} ${quoteShellArgument(CLI_PATH)} "$@"\n` });
     const run = promisify(execFile);
-    const env = { ...process.env, PATH: `${fakeBin}${delimiter}${process.env.PATH ?? ""}`, FORCE_COLOR: "" };
+    const env = { ...process.env, PATH, FORCE_COLOR: "" };
     for (const route of [["--target", JSON.stringify(correctedTarget)], ["--work-unit", harness.plan.workUnitId]]) {
       const offered = await run(process.execPath, [CLI_PATH, "review", "status", ...route], { cwd: harness.root, env });
       const selection = ReviewStatusCommandResultSchema.parse(JSON.parse(offered.stdout));

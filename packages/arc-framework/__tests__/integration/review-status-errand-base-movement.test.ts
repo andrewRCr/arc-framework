@@ -1,8 +1,9 @@
 /** Exact Errand review clearance across real base movement and native status composition. */
 
 import { evaluatorDisclosure } from "../fixtures/evaluator-disclosure.js";
-import { chmod, mkdir, writeFile } from "node:fs/promises";
-import { delimiter, dirname, join } from "node:path";
+import { mkdir, writeFile } from "node:fs/promises";
+import { dirname, join } from "node:path";
+import { writeFakeProgram } from "../helpers/fake-program.js";
 import { afterEach, describe, expect, it } from "vitest";
 import { handleReviewLocalAttest, handleReviewLocalPrepare, handleReviewStatus } from "../../src/handlers/review.js";
 import { TransientIdentityRecordV3Schema, serializeTransientIdentityRecord } from "../../src/lib/errand/identity-record.js";
@@ -79,9 +80,9 @@ async function git(root: string, args: readonly string[]): Promise<string> {
   return (await execFileAsync("git", [...args], { cwd: root })).stdout.trim();
 }
 
-async function withHost<T>(bin: string, run: () => Promise<T>): Promise<T> {
+async function withHost<T>(hostPath: string, run: () => Promise<T>): Promise<T> {
   const prior = process.env.PATH;
-  process.env.PATH = `${bin}${delimiter}${prior ?? ""}`;
+  process.env.PATH = hostPath;
   try {
     return await run();
   } finally {
@@ -104,9 +105,7 @@ async function installHost(root: string, headSha: string, remote: string, branch
     reviewDecision: null, latestOpinionatedReviews: { nodes: [] },
     reviewThreads: { nodes: [], pageInfo: { hasNextPage: false, endCursor: null } },
   } } } };
-  const script = join(bin, "gh");
-  await writeFile(script, [
-    "#!/bin/sh",
+  const body = [
     `base=$(git --git-dir='${remote}' rev-parse refs/heads/main)`,
     'case "$1:$2" in',
     `repo:view) printf '%s\\n' '{"nameWithOwner":"${repository}"}' ;;`,
@@ -119,9 +118,8 @@ async function installHost(root: string, headSha: string, remote: string, branch
     "api:--paginate) printf '%s\\n' '[[]]' ;;",
     '*) echo "unexpected host invocation: $*" >&2; exit 1 ;;',
     "esac", "",
-  ].join("\n"));
-  await chmod(script, 0o755);
-  return bin;
+  ].join("\n");
+  return await writeFakeProgram(bin, "gh", { runtime: "shell", basePath: process.env.PATH ?? "", body });
 }
 
 async function recordHostedReview(root: string, base: string, head: string, outcome: ReviewOutcome, branch: string) {
@@ -288,8 +286,8 @@ async function reviewedErrand(
   const publish = await options.arrange?.(root);
   const headSha = await git(root, ["rev-parse", "HEAD"]);
   await git(root, ["push", "origin", branch]);
-  const bin = await installHost(root, headSha, remote, branch);
-  await withHost(bin, async () => {
+  const hostPath = await installHost(root, headSha, remote, branch);
+  await withHost(hostPath, async () => {
     if (carrier === "hosted") await recordHostedReview(root, base, headSha, options.outcome ?? "clean", branch);
     else await recordLocalReview(root, options.localStatus);
   });
@@ -298,7 +296,7 @@ async function reviewedErrand(
     wrap: (exec: GitExecLike) => GitExecLike = (exec) => exec,
     current: typeof target = target,
     options: { additionalPass?: string; source?: string } = {},
-  ) => withHost(bin, async () => {
+  ) => withHost(hostPath, async () => {
     const output: string[] = [];
     const exits: number[] = [];
     await handleReviewStatus({ target: JSON.stringify(current), ...options }, undefined, {

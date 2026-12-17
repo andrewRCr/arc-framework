@@ -1,7 +1,8 @@
 /** Public review commands carry a repairable project-identity refusal through their real roots. */
-import { chmod, mkdir, writeFile } from "node:fs/promises";
-import { delimiter, join } from "node:path";
+import { mkdir, writeFile } from "node:fs/promises";
+import { join } from "node:path";
 import { expect, it } from "vitest";
+import { writeFakeProgram } from "../helpers/fake-program.js";
 import { createReviewRepositoryHarness } from "../helpers/store/review-differential.js";
 import { ensureWorktreeMarkerIgnored, nodeWorktreeMarkerIgnoreFs, writeWorktreeMarker } from "../../src/lib/git/worktree-marker.js";
 import { TransientIdentityRecordSchema } from "../../src/lib/errand/identity-record.js";
@@ -198,7 +199,7 @@ async function installStatusHost(h: Awaited<ReturnType<typeof fixture>>) {
   const hostReview = { data: { repository: { pullRequest: { reviewDecision: null,
     latestOpinionatedReviews: { nodes: [] },
     reviewThreads: { nodes: [], pageInfo: { hasNextPage: false, endCursor: null } } } } } };
-  await writeFile(join(bin, "gh"), ["#!/bin/sh", 'case "$1:$2" in',
+  const body = ['case "$1:$2" in',
     `repo:view) printf '%s\\n' '{"nameWithOwner":"owner/repo"}' ;;`,
     `pr:list) printf '%s\\n' '${JSON.stringify([candidate])}' ;;`,
     "pr:checks) echo 'no required checks reported' >&2; exit 1 ;;",
@@ -207,9 +208,8 @@ async function installStatusHost(h: Awaited<ReturnType<typeof fixture>>) {
     `api:repos/owner/repo) printf '%s\\n' '{"allow_merge_commit":true,"allow_squash_merge":false,"allow_rebase_merge":false}' ;;`,
     `api:graphql) printf '%s\\n' '${JSON.stringify(hostReview)}' ;;`,
     "api:--paginate) printf '%s\\n' '[[]]' ;;",
-    '*) echo "unexpected host invocation: $*" >&2; exit 1 ;;', "esac", ""].join("\n"));
-  await chmod(join(bin, "gh"), 0o755);
-  return bin;
+    '*) echo "unexpected host invocation: $*" >&2; exit 1 ;;', "esac", ""].join("\n");
+  return await writeFakeProgram(bin, "gh", { runtime: "shell", basePath: process.env.PATH ?? "", body });
 }
 
 it("preserves the project port's repair command through local preparation", async () => {
@@ -253,7 +253,7 @@ it("reports project identity through the status failure arm and resumes after re
   };
   try {
     process.chdir(h.cwd);
-    process.env.PATH = `${await installStatusHost(h)}${delimiter}${originalPath ?? ""}`;
+    process.env.PATH = await installStatusHost(h);
     const refused = await invoke();
     expect(refused, JSON.stringify(refused)).toMatchObject({ reason: "status-unavailable",
       detail: expect.stringContaining("project-identity-unavailable"), remedy: {

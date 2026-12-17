@@ -1,8 +1,9 @@
 /** Hosted Errand fallback through public driver actions and durable attempt admission. */
 import { execFile } from "node:child_process";
-import { chmod, mkdir, readFile, writeFile } from "node:fs/promises";
-import { delimiter, join } from "node:path";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { join } from "node:path";
 import { promisify } from "node:util";
+import { writeFakeProgram } from "../helpers/fake-program.js";
 
 import { afterEach, describe, expect, it } from "vitest";
 
@@ -77,9 +78,7 @@ async function fallbackErrand(backend: "in-repo" | "ref") {
   await git(root, ["push", "origin", "main", branch]);
   const commentsPath = join(root, ".arc-fixture/comments.json");
   await writeFile(commentsPath, "[]");
-  const script = join(bin, "gh");
-  await writeFile(script, `#!/usr/bin/env node
-const fs = require("node:fs");
+  const body = `const fs = require("node:fs");
 const args = process.argv.slice(2);
 const commentsPath = ${JSON.stringify(commentsPath)};
 let response;
@@ -103,10 +102,10 @@ switch (args[0] + ":" + args[1]) {
   default: throw new Error("unexpected host invocation: " + JSON.stringify(args));
 }
 process.stdout.write(JSON.stringify(response));
-`);
-  await chmod(script, 0o755);
+`;
+  const hostPath = await writeFakeProgram(bin, "gh", { runtime: "node", basePath: process.env.PATH ?? "", body });
   const publisher = new RepositoryGitCommonStatePublisher(makeGitExec(root), root);
-  const fixture = { root, bin, commentsPath, identity, publisher, headSha,
+  const fixture = { root, hostPath, commentsPath, identity, publisher, headSha,
     target: { repository: "owner/repo", pullRequest: 42, headSha } };
   if (backend === "in-repo") return { ...fixture, repositoryId: await resolveRepositoryIdentity(publisher),
     workItem: undefined, store: reviewInFlight(root) };
@@ -141,7 +140,7 @@ describe.each(["in-repo", "ref"] as const)("hosted Errand source fallback (%s)",
     "submits the unchanged next-source action after %s without losing history or spending another pass", async outcome => {
       const fixture = await fallbackErrand(backend);
       const priorPath = process.env.PATH; const priorCwd = process.cwd();
-      process.env.PATH = `${fixture.bin}${delimiter}${priorPath ?? ""}`;
+      process.env.PATH = fixture.hostPath;
       process.chdir(fixture.root);
       try {
         const standardReview = { obligation: "required", reasons: ["sensitive-change-set"],

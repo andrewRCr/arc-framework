@@ -2,8 +2,8 @@
 
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { execFile } from "node:child_process";
-import { chmod, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
-import { join, resolve } from "node:path";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { join, resolve, sep } from "node:path";
 import { tmpdir } from "node:os";
 import { promisify } from "node:util";
 import { Ajv2020, type AnySchema } from "ajv/dist/2020.js";
@@ -12,10 +12,12 @@ import { createProductionSchemaRegistry } from "../../src/production-schema-regi
 import { projectKernelSchemaClosure } from "../../src/lib/kernel/schema/generate.js";
 import { adversarialPassFixture } from "../fixtures/review-adversarial-pass.js";
 import { runCli } from "../helpers/run-cli.js";
+import { resolveRealProgram, writeFakeProgram } from "../helpers/fake-program.js";
 import { useInRepoStore } from "../helpers/in-repo-store-override.js";
 import { seedProjectIdentity } from "../helpers/store/seed-store.js";
 import { SlugSchema } from "../../src/lib/kernel/index.js";
 import { adversarialRecordStep } from "../../src/lib/store/pre-flip-steps.js";
+import { quoteShellArgument } from "../../src/lib/release/commit-message-retry.js";
 
 const root = resolve(import.meta.dirname, "../../../..");
 const run = promisify(execFile);
@@ -227,12 +229,11 @@ describe("packaged review CLI surfaces", () => {
   });
 
   it("closes stdin and disables prompts for machine-readable change-request Git reads", async () => {
-    const realGit = (await run("which", ["git"])).stdout.trim();
+    const basePath = process.env.PATH ?? "";
+    const realGit = quoteShellArgument(resolveRealProgram("git", basePath).split(sep).join("/"));
     const bin = join(fixtureRoot, "bin");
     await mkdir(bin);
-    const fakeGit = join(bin, "git");
-    await writeFile(fakeGit, `#!/bin/sh
-if [ "$1" = "ls-remote" ]; then
+    const body = `if [ "$1" = "ls-remote" ]; then
   if [ "$GIT_TERMINAL_PROMPT" != "0" ]; then
     echo git-prompt-enabled >&2
     exit 91
@@ -244,9 +245,9 @@ if [ "$1" = "ls-remote" ]; then
   echo noninteractive-boundary-ok >&2
   exit 93
 fi
-exec "${realGit}" "$@"
-`);
-    await chmod(fakeGit, 0o755);
+exec ${realGit} "$@"
+`;
+    const PATH = await writeFakeProgram(bin, "git", { runtime: "shell", basePath, body });
     await run("git", ["config", "remote.origin.url", "https://github.com/arc-framework/example.git"], {
       cwd: fixtureRoot,
     });
@@ -261,7 +262,7 @@ exec "${realGit}" "$@"
       "a".repeat(40),
     ], {
       cwd: fixtureRoot,
-      env: { PATH: `${bin}:${process.env.PATH ?? ""}` },
+      env: { PATH },
       timeout: 2_000,
     });
 

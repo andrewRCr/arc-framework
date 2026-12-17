@@ -23,9 +23,10 @@ import type { HostedProcessRunner } from "../../src/scripts/review-gate/hosted/g
 import { readResolveNextPassContext } from "../../src/handlers/review-next-pass-context.js";
 import { createRepositoryReviewResultReader } from "../../src/scripts/review-gate/hosts/local/review-result-reader-composition.js";
 import { execFile } from "node:child_process";
-import { chmod, mkdir, writeFile } from "node:fs/promises";
-import { delimiter, join } from "node:path";
+import { mkdir, writeFile } from "node:fs/promises";
+import { join } from "node:path";
 import { promisify } from "node:util";
+import { writeFakeProgram } from "../helpers/fake-program.js";
 
 import { afterEach, describe, expect, it } from "vitest";
 
@@ -509,8 +510,7 @@ async function withErrandHost<T>(errand: { root: string; statusTarget: { headRef
   } } } };
   const comment = { node_id: "request-successor", html_url: "https://example.test/request-successor", user: { id: 1 },
     body: "@codex review", created_at: "2026-10-18T00:00:00Z", updated_at: "2026-10-18T00:00:00Z" };
-  const script = join(bin, "gh");
-  await writeFile(script, ["#!/bin/sh", 'case "$1:$2" in',
+  const body = ['case "$1:$2" in',
     `repo:view) printf '%s\\n' '{"nameWithOwner":"owner/repo"}' ;;`,
     `pr:list) printf '%s\\n' '${JSON.stringify(open ? [candidate] : [])}' ;;`,
     "pr:checks) echo 'no required checks reported' >&2; exit 1 ;;",
@@ -521,10 +521,9 @@ async function withErrandHost<T>(errand: { root: string; statusTarget: { headRef
     "api:--paginate) printf '%s\\n' '[[]]' ;;",
     "api:repos/owner/repo/pulls/42/reviews*|api:repos/owner/repo/issues/42/comments\\?*) printf '%s\\n' '[[]]' ;;",
     `api:repos/owner/repo/issues/42/comments) printf '%s\\n' '${JSON.stringify(comment)}' ;;`,
-    '*) echo "unexpected host invocation: $*" >&2; exit 1 ;;', "esac", ""].join("\n"));
-  await chmod(script, 0o755);
+    '*) echo "unexpected host invocation: $*" >&2; exit 1 ;;', "esac", ""].join("\n");
   const priorPath = process.env.PATH; const priorCwd = process.cwd();
-  process.env.PATH = `${bin}${delimiter}${priorPath ?? ""}`;
+  process.env.PATH = await writeFakeProgram(bin, "gh", { runtime: "shell", basePath: priorPath ?? "", body });
   process.chdir(root);
   try {
     return await run();
