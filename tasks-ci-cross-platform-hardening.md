@@ -354,11 +354,16 @@ landing run.
           follow, each proved on its own branch.
 
     - `[ ]` **4.5.b Review-area files**
-        - The 18 "could not resolve exact change-request authority" cases start here and are read again once the
-          batch lands; `review-fan-out-lifecycle` and `review-status-base-movement` join `PATH` with `:` in a form
-          the prototype missed.
+        - Eight files' own `git`, `gh` and `arc` fakes use the writer, and `review-fan-out-harness.ts` and
+          `review-fan-out-lifecycle` join `PATH` with `path.delimiter`. Proving run `50157745367` and the tenfold retry
+          `50168456683` took 56 entries off the list. All 21 cases `main` fails with "could not resolve exact
+          change-request authority" now pass, three of them in 4.4's runs.
 
     - `[ ]` **4.5.c Delivery, integration-landing and store files**
+        - Eight files' own fakes use the writer; their hosts reach `cat` and the real `git` by absolute path on
+          Windows. Proving run `50157756766` and the retry took 50 entries off the list. `delivery-terminal-recovery`'s
+          write denial (`chmod 0o555`), which Windows ignores, moved to `per-file`. `delivery-plan`'s
+          incomplete-lifecycle case, whose assertion now prints the result, is listed under capture `197a67e7`.
 
     - `[x]` **4.5.d E2E files**
         - Five files' own `gh`, `git` and `arc` fakes use the writer and `path.delimiter`;
@@ -367,6 +372,10 @@ landing run.
           seven fail as on `main`, at its `codex` anchor harness (a symlink to `/bin/bash`), and moved to `per-file`.
 
     - `[ ]` **4.5.e The remaining files**
+        - `classify-change`, `commit-msg-shim`, `validate-config` and `validate-links` write their fakes through
+          the writer; `commit-msg-shim` runs its hook on a `PATH` of Git's shell tools, and `validate-links` stays
+          skipped on Windows. `commit-msg-shim`'s listed case passes and leaves the list. `validate-config`'s fails
+          as on `main`, comparing a native path with a mixed-separator one, and moved to `path-spelling`.
 
 ## **Phase 5:** The remaining shared fixes and the landing run
 
