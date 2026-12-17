@@ -3,7 +3,7 @@ import {
   requireAgendaResume, requireCurrentReconcile, requireCurrentUnit, requireInboxEntries, requireLocusRoster,
   requireProjectStatus, requireRestateCandidates,
 } from "./cli-output-evidence.js";
-import { requireBranchEvidence } from "./cli-run-evidence.js";
+import { requireBranchEvidence, requireCompleteStatePull } from "./cli-run-evidence.js";
 import type { MeasuredStoreCli } from "./measure-cli.js";
 import type { createProjectionTimingTemplates } from "./ref-projection-timing.js";
 import { timingId } from "./ref-projection-timing.js";
@@ -31,6 +31,7 @@ export const invocations: readonly Invocation[] = [
   { args: ["status", "--session-init", "--json"], case: "caught-up", sessionStart: true,
     requireOutput: (run, fixture) => {
       requireBranchEvidence(run, "session-init");
+      requireCompleteStatePull(run);
       requireCurrentReconcile(run, TIMING_CURRENT_UNIT, fixture.owners);
     } },
   { args: ["status", "--session-handoff", "--json"], case: "caught-up", requireOutput: run => {

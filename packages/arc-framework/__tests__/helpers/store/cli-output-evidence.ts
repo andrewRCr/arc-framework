@@ -45,14 +45,23 @@ export function requireRestateCandidates(run: MeasuredStoreCli, current: string)
     `${part} must list the changed notes`);
 }
 
+/** require complete full-status probes and the seeded current work unit */
 export function requireCurrentUnit(run: MeasuredStoreCli, current: string): void {
   const part = "status current work unit";
-  const { mode, active } = measuredJson<StatusResult>(run, part);
-  assert(mode === "full" && active?.ok && active.value.candidates.some(candidate =>
+  const { mode, config, active, projection } = measuredJson<StatusResult>(run, part);
+  assert(mode === "full", `${part} must publish the full status envelope`);
+  assert(config?.ok, `${part} config probe must succeed; saw ${JSON.stringify(config)}`);
+  assert(active?.ok && active.value.candidates.some(candidate =>
     candidate.path === `.arc/active/current/meta-${current}.md` && candidate.state === TIMING_ACTIVE_STATE),
   `${part} must report ${current} as ${TIMING_ACTIVE_STATE}`);
+  assert(projection?.ok, `${part} projection probe must succeed; saw ${JSON.stringify(projection)}`);
+  assert(projection.value.kind === "ready", `${part} projection must be ready; saw ${projection.value.kind}`);
+  const view = projection.value.view;
+  assert(view?.diagnostics.length === 0,
+    `${part} must show a projection view without diagnostics; saw ${JSON.stringify(view)}`);
 }
 
+/** require the seeded resume, freshness, and tracked reconcile guidance */
 export function requireAgendaResume(run: MeasuredStoreCli, current: string, owners: readonly ProjectionTimingOwner[]): void {
   const part = "agenda resume";
   const agenda = measuredJson<SessionInitAgenda>(run, part);
@@ -73,6 +82,13 @@ export function requireAgendaResume(run: MeasuredStoreCli, current: string, owne
       assert(!note.includes(`work-item/notes ${name}`), `agenda freshness note must omit the change to ${name}`);
     }
   }
+
+  const guidance = `Current design unit \`${current}\` has pending tracked reconcile edits. `
+    + `Apply them in its own review increment with \`arc design-unit reconcile ${current} --apply --json\`.`;
+  const reconcile = agenda.steps.find(step => step.type === "render" && step.surface === "current-wu-reconcile");
+  const text = reconcile?.type === "render" ? reconcile.text : undefined;
+  assert(text?.startsWith(guidance),
+    `agenda current work-unit reconcile must show pending tracked edits for ${current}; saw ${text ?? "no guidance"}`);
 }
 
 export function requireProjectStatus(run: MeasuredStoreCli, owners: readonly ProjectionTimingOwner[]): void {

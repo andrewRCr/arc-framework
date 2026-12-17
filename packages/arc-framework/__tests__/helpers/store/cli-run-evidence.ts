@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import type { SessionInitAgenda } from "../../../src/commands/agenda/schema.js";
+import type { SessionInitProbeResult } from "../../../src/commands/status/types.js";
 import { measuredJson } from "./cli-output-evidence.js";
 import type { MeasuredStoreCli } from "./measure-cli.js";
 import { TIMING_STATE_REMOTE } from "./ref-projection-timing-checkouts.js";
@@ -46,16 +47,26 @@ export function requireStatePull(run: MeasuredStoreCli, refs: readonly string[])
   }
 }
 
+/** require the session-init envelope to confirm the state pull completed across its remotes */
+export function requireCompleteStatePull(run: MeasuredStoreCli): void {
+  const { user } = measuredJson<SessionInitProbeResult>(run, "state pull");
+  const status = user?.ok ? user.value?.status : undefined;
+  assert(status === "noop" || status === "pulled", `state pull must complete; saw ${status ?? "no pull result"}`);
+}
+
 export type BranchEvidenceCommand = "session-init" | "session-handoff" | "agenda";
 
+// the timing fixture leaves general session context files unseeded
+const timingAgendaSurfaces = new Set(["header", "base-drift", "current-wu-reconcile", "missing-file", "freshness-gap"]);
+
+/** require the seeded branch comparisons in the status envelope or agenda */
 export function requireBranchEvidence(run: MeasuredStoreCli, command: BranchEvidenceCommand): void {
   const part = `${command} branch comparison`;
   if (command === "agenda") {
     const agenda = measuredJson<SessionInitAgenda>(run, part);
     assert(Array.isArray(agenda.steps), `${part} must publish agenda advisories`);
-    const surfaces = agenda.steps.flatMap(step => "surface" in step ? [step.surface] : []);
-    assert(surfaces.includes("base-drift") && !surfaces.includes("degraded-slot") && !surfaces.includes("no-upstream"),
-      `${part} must show base-drift with no degraded-slot or no-upstream advisory; saw ${surfaces.join(", ")}`);
+    const surfaces = new Set(agenda.steps.flatMap(step => "surface" in step ? [step.surface] : []));
+    assert.deepEqual(surfaces, timingAgendaSurfaces, `${part} must show the seeded surfaces; saw ${[...surfaces].join(", ")}`);
     return;
   }
 

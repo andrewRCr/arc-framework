@@ -2,6 +2,7 @@ import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { SessionInitAgenda } from "../../src/commands/agenda/schema.js";
+import type { SessionInitProbeResult, StatusResult } from "../../src/commands/status/types.js";
 import { setMetaBulletFields } from "../../src/lib/active/meta-reader.js";
 import type { ProjectReadinessViewResult } from "../../src/lib/status/project-view.js";
 import { expandStoredPath } from "../../src/lib/store/stored-path.js";
@@ -11,7 +12,10 @@ import { locateProjection } from "../../src/lib/store/projection/location.js";
 import { withProjectionLock } from "../../src/lib/store/projection/lock.js";
 import { makeGitExec } from "../helpers/integration.js";
 import { PREPARED_REMOTE_PATH } from "../helpers/prepared-repository.js";
-import { measuredJson, requireAgendaResume, requireInboxEntries, requireLocusRoster, requireProjectStatus } from "../helpers/store/cli-output-evidence.js";
+import { invocations } from "../helpers/store/cli-invocations.js";
+import {
+  measuredJson, requireAgendaResume, requireCurrentUnit, requireInboxEntries, requireLocusRoster, requireProjectStatus,
+} from "../helpers/store/cli-output-evidence.js";
 import { requireBranchEvidence, requireProjectionStart, requireStatePull, type BranchEvidenceCommand } from "../helpers/store/cli-run-evidence.js";
 import { measureStoreCli } from "../helpers/store/measure-cli.js";
 import { plantRef, type PlantTreeEntry } from "../helpers/store/ref-plant.js";
@@ -36,18 +40,23 @@ const BRANCH_COMMANDS: ReadonlyArray<{ command: BranchEvidenceCommand; args: rea
 ];
 
 async function alterSeededMeta(root: string, unit: ProjectionTimingOwner, fields: Parameters<typeof setMetaBulletFields>[1]): Promise<void> {
-  const git = makeGitExec(root);
   const { ref, path } = expandStoredPath(unit.reference);
-  const [listing, oldMeta, tip] = await Promise.all([
+  const oldMeta = await makeGitExec(root)("git", ["show", `${ref}:${path}`]);
+  await replaceSeededFile(root, ref, path, setMetaBulletFields(oldMeta.stdout, fields));
+}
+
+async function replaceSeededFile(root: string, ref: string, path: string, content: string): Promise<void> {
+  const git = makeGitExec(root);
+  const [listing, tip] = await Promise.all([
     git("git", ["ls-tree", "-z", "--format=%(objectmode)%x09%(objectname)%x09%(path)", ref]),
-    git("git", ["show", `${ref}:${path}`]),
     git("git", ["rev-parse", ref]),
   ]);
   const entries = listing.stdout.split("\0").filter(Boolean).map((line): PlantTreeEntry => {
     const [mode, oid, file] = line.split("\t");
     if (!file || !oid || (mode !== "040000" && mode !== "100644")) throw new Error(`Unexpected seeded tree entry: ${line}`);
-    return file === path ? { path, content: setMetaBulletFields(oldMeta.stdout, fields) } : { path: file, oid, mode };
+    return file === path ? { path, content } : { path: file, oid, mode };
   });
+  if (!entries.some(entry => entry.path === path)) throw new Error(`Missing seeded file: ${path}`);
   await plantRef(root, ref, entries, { parents: [tip.stdout.trim()] });
 }
 
@@ -110,6 +119,22 @@ describe.skipIf(process.platform !== "linux").sequential("store CLI evidence", (
     }, true);
   }, EVIDENCE_TEST_TIMEOUT_MS);
 
+  it("rejects plain status with a refused view inventory", async () => {
+    await withCopy(async (root, cwd) => {
+      const sibling = fixture.owners.find(owner => owner.role === "active" && owner.reference.owner.name !== CURRENT_UNIT);
+      if (!sibling) throw new Error("Missing sibling fixture unit");
+      const { ref, metadataPath } = expandStoredPath(sibling.reference);
+      await replaceSeededFile(root, ref, metadataPath, "broken metadata");
+      const run = await measureStoreCli(STATUS, { cwd, channels: [], timeout: COMMAND_TIMEOUT_MS, warmUp: false });
+      const result = measuredJson<StatusResult>(run, "status");
+      expect(result.active.ok).toBe(true);
+      expect(result.projection).toMatchObject({ ok: true, value: { kind: "ready", view: { diagnostics: expect.arrayContaining([
+        expect.objectContaining({ reason: expect.stringMatching(/metadata|namespace/iu) }),
+      ]) } } });
+      expect(() => requireCurrentUnit(run, CURRENT_UNIT)).toThrow(/status.*projection view/u);
+    });
+  }, EVIDENCE_TEST_TIMEOUT_MS);
+
   it("rejects session start with state pull disabled", async () => {
     await withCopy(async (root, cwd) => {
       const refs = await publishedTimingRefs(root);
@@ -157,6 +182,30 @@ describe.skipIf(process.platform !== "linux").sequential("store CLI evidence", (
     });
   }, EVIDENCE_TEST_TIMEOUT_MS);
 
+  it.each(["status", "agenda"] as const)("rejects %s session start with an incomplete state pull", async command => {
+    await withCopy(async (root, cwd) => {
+      const invocation = invocations.find(item => item.sessionStart && item.args[0] === command);
+      if (!invocation) throw new Error(`Missing session start invocation for ${command}`);
+      const git = makeGitExec(root);
+      const remotePath = join(root, "missing-read-remote.git");
+      await git("git", ["remote", "add", "unavailable", remotePath]);
+      await git("git", ["config", "remote.unavailable.arc-state", "read"]);
+      const run = await measureStoreCli(invocation.args, { cwd, channels: ["pull"], timeout: COMMAND_TIMEOUT_MS });
+      requireStatePull(run, await publishedTimingRefs(root));
+      if (command === "status") {
+        const result = measuredJson<SessionInitProbeResult>(run, "session init");
+        expect(result.user).toMatchObject({ ok: true, value: { status: "incomplete",
+          condition: expect.stringContaining(remotePath) } });
+      } else {
+        const agenda = measuredJson<SessionInitAgenda>(run, "agenda");
+        expect(agenda.steps).toContainEqual(expect.objectContaining({ type: "note", surface: "store-sync",
+          text: expect.stringContaining(remotePath) }));
+      }
+      expect(() => invocation.requireOutput(run, fixture, root)).toThrow(command === "status"
+        ? /state pull.*incomplete/u : /branch comparison.*store-sync/u);
+    });
+  }, EVIDENCE_TEST_TIMEOUT_MS);
+
   async function expectBranchFailures(cwd: string): Promise<void> {
     for (const { command, args } of BRANCH_COMMANDS) {
       const run = await measureStoreCli(args, { cwd, channels: [], timeout: COMMAND_TIMEOUT_MS });
@@ -175,6 +224,20 @@ describe.skipIf(process.platform !== "linux").sequential("store CLI evidence", (
     await withCopy(async (_root, cwd) => {
       await makeGitExec(cwd)("git", ["switch", "--detach"]);
       await expectBranchFailures(cwd);
+    });
+  }, EVIDENCE_TEST_TIMEOUT_MS);
+
+  it("rejects agenda branch comparison when origin's unit tip is absent locally", async () => {
+    await withCopy(async (root, cwd) => {
+      const gitDir = join(root, PREPARED_REMOTE_PATH);
+      const branch = `refs/heads/feat/${CURRENT_UNIT}`;
+      const { stdout: parent } = await makeGitExec(root)("git", [`--git-dir=${gitDir}`, "rev-parse", branch]);
+      await plantRef(root, branch, [], { parents: [parent.trim()], gitDir });
+      const run = await measureStoreCli(AGENDA, { cwd, channels: [], timeout: COMMAND_TIMEOUT_MS });
+      const agenda = measuredJson<SessionInitAgenda>(run, "agenda");
+      expect(agenda.steps).toContainEqual(expect.objectContaining({ type: "render", surface: "worktree-remote-unavailable",
+        text: expect.stringContaining("origin advanced to a commit not yet present locally") }));
+      expect(() => requireBranchEvidence(run, "agenda")).toThrow(/branch comparison.*worktree-remote-unavailable/u);
     });
   }, EVIDENCE_TEST_TIMEOUT_MS);
 
@@ -203,6 +266,25 @@ describe.skipIf(process.platform !== "linux").sequential("store CLI evidence", (
       expect(agenda.steps).toContainEqual(expect.objectContaining({ type: "note", surface: "freshness-gap",
         text: expect.stringContaining("Freshness cannot be compared") }));
       expect(() => requireAgendaResume(run, CURRENT_UNIT, fixture.owners)).toThrow(/agenda freshness note.*unavailable/u);
+    });
+  }, EVIDENCE_TEST_TIMEOUT_MS);
+
+  it("rejects an agenda whose current work-unit reconcile is unavailable", async () => {
+    await withCopy(async (root, cwd) => {
+      const uid = timingId("owner", "unreadable-cohort");
+      const ref = `refs/arc/cohort/${uid}`;
+      // an unreadable cohort leaves artifact slug lookups inconclusive without hiding the current unit's cohort
+      await plantRef(root, ref, [
+        { path: `metadata-${uid}.json`, content: "broken metadata" },
+        { path: "cohort-unreadable.md", content: "# Unreadable cohort\n" },
+      ]);
+      const run = await measureStoreCli(AGENDA, { cwd, channels: [], timeout: COMMAND_TIMEOUT_MS });
+      const agenda = measuredJson<SessionInitAgenda>(run, "agenda");
+      expect(agenda.steps).toContainEqual(expect.objectContaining({ type: "render", surface: "current-wu-reconcile",
+        text: expect.stringContaining(ref) }));
+      expect(agenda.steps).toContainEqual(expect.objectContaining({ type: "note", surface: "freshness-gap",
+        text: expect.stringMatching(/^State changes since handoff /u) }));
+      expect(() => requireAgendaResume(run, CURRENT_UNIT, fixture.owners)).toThrow(/agenda.*reconcile.*pending tracked/u);
     });
   }, EVIDENCE_TEST_TIMEOUT_MS);
 
