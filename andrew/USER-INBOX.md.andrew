@@ -5079,6 +5079,18 @@
 - _Captured during:_ `review-orchestration-right-sizing` Task 2.1.b, the fix check of Task 3.6's segment range (the
   Owner approved the capture, 2026-12-17, 11:14 am CT).
 
+### `[ ]` **Read the process listing in the sync-deadline test without Node's output cap**
+- _Created:_ `2026-12-17`
+- _Id:_ `f04dbc1d`
+
+- _Observation:_ `store-ref-sync-deadline.test.ts` lists processes with `ps -A -o pid=,args=` through `execFile`, whose
+  default `maxBuffer` is 1 MiB. In a forced merge gate at `907047c3c7` its five process-listing cases failed with
+  `RangeError: stdout maxBuffer length exceeded` on a host whose listing measured 737,088 bytes, long sandboxed command
+  lines making most of it. Run alone, the file passed 7 of 7 on two runners, so the failure depends on what else the
+  host runs, not on the change under test.
+- _Approach:_ Raise the listing's `maxBuffer`, or stream it and keep only the lines the test matches.
+- _Captured during:_ `store-cross-call-sharing` verification (7.1), approved for capture 2026-12-17.
+
 ## Work Unit
 
 ### `[ ]` **Re-derive stub launch from ordinary lifecycle status**
