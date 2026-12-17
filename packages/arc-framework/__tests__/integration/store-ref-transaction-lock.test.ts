@@ -7,6 +7,7 @@ import { createRefClock } from "../helpers/store/ref-clock.js";
 import { createRefReadFixture } from "../helpers/store/ref-read.js";
 import { refSyncFixture } from "../helpers/store/ref-sync.js";
 import { success, testProvenance } from "../helpers/store/suite-tools.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 const reference = RecordReferenceSchema.parse({ kind: "personal/document", owner: { type: "person", name: "andrew" }, key: "locked.md" });
 const state = "refs/arc/user/andrew/personal";
@@ -33,7 +34,7 @@ it.each(["files", "reftable"] as const)("reports a stale native %s write lock an
   await rm(lock);
   success(await store.write(mutation));
   expect(success(await store.read({ reference })).content).toBe("After.\n");
-}, 20_000);
+}, timeLimit("interim20s"));
 
 it("preserves a failed ref read-back whose expected values could not be established", async () => {
   const h = await createRefReadFixture("files");
@@ -68,7 +69,7 @@ it("preserves a failed ref read-back whose expected values could not be establis
   expect(success(await h.store.read({ reference })).content).toBe("Before.\n");
   success(await store.write(mutation));
   expect(success(await store.read({ reference })).content).toBe("After.\n");
-}, 20_000);
+}, timeLimit("interim20s"));
 
 it("keeps a canceled transaction read-back canceled even beside a native lock", async () => {
   const h = await createRefReadFixture("files");
@@ -92,7 +93,7 @@ it("keeps a canceled transaction read-back canceled even beside a native lock", 
   await rm(lock);
   success(await store.write(mutation));
   expect(success(await store.read({ reference })).content).toBe("After.\n");
-}, 20_000);
+}, timeLimit("interim20s"));
 
 it("preserves an unrelated completed failure with and without a stale packed lock", async () => {
   const h = await createRefReadFixture("files");
@@ -119,7 +120,7 @@ it("preserves an unrelated completed failure with and without a stale packed loc
   await writeFile(hook, "#!/bin/sh\nexit 0\n");
   success(await store.write(mutation));
   expect(success(await store.read({ reference })).content).toBe("After.\n");
-}, 20_000);
+}, timeLimit("interim20s"));
 
 it("names a packed-ref deletion lock in the keeper path and retries after repair", async () => {
   const h = await createRefReadFixture("files"), clock = createRefClock(new Date("2026-01-01T00:00:00Z"), 0);
@@ -150,7 +151,7 @@ it("names a packed-ref deletion lock in the keeper path and retries after repair
   success(await store.pull());
   expect((await h.exec("git", ["for-each-ref", "--format=%(refname)", keeper])).stdout).toBe("");
   expect(success(await store.read({ reference })).content).toBe("Kept.\n");
-}, 20_000);
+}, timeLimit("interim20s"));
 
 it.each(["default", "separate"] as const)("preserves lock age through a deadline-bound %s pull and retries after repair", async layout => {
   const h = await refSyncFixture(layout), clock = createRefClock(new Date("2026-01-01T00:00:00Z"), 0);
@@ -174,7 +175,7 @@ it.each(["default", "separate"] as const)("preserves lock age through a deadline
   await rm(lock);
   success(await store.pull());
   expect(success(await store.read({ reference })).content).toBe("Incoming.\n");
-}, 20_000);
+}, timeLimit("interim20s"));
 
 it.each(["version", "list"] as const)("reports a held manifest lock from %s and succeeds after release", async operation => {
   const h = await createRefReadFixture(), clock = createRefClock(new Date("2026-01-01T00:00:00Z"), 0);
@@ -192,4 +193,4 @@ it.each(["version", "list"] as const)("reports a held manifest lock from %s and 
   await rm(lock);
   expect((await invoke()).status).toBe("ok");
   expect(success(await store.read({ reference })).content).toBe("Kept.\n");
-}, 20_000);
+}, timeLimit("interim20s"));

@@ -9,6 +9,7 @@ import { capturedEntries } from "../helpers/store/ref-fixture-plant.js";
 import { plantRef } from "../helpers/store/ref-plant.js";
 import { makeMetaFixture } from "../helpers/meta-fixture.js";
 import { success } from "../helpers/store/suite-tools.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 describe.each(["default", "separate"] as const)("historical conflict labels in %s", layout => {
   it.each(["missing", "malformed"] as const)("holds an edit/removal merge after %s metadata was repaired forward", async damage => {
@@ -56,7 +57,7 @@ describe.each(["default", "separate"] as const)("historical conflict labels in %
     expect((await h.a.git(["rev-parse", home.ref])).stdout).not.toBe(local);
     const pushed = success(await h.a.store.push());
     expect(pushed.publishes.filter(({ status }) => status === "failed"), JSON.stringify(pushed)).toEqual([]);
-  }, 60_000);
+  }, timeLimit("interim60s"));
 });
 
 describe.each(["default", "separate"] as const)("a conflict label over a missing intermediate tree in %s", layout => {
@@ -92,5 +93,5 @@ describe.each(["default", "separate"] as const)("a conflict label over a missing
     const continued = success(await store.pull());
     expect(continued.pulls.flatMap(({ notices }) => notices).filter(({ kind }) => kind === "namespace-corrupt")).toEqual([]);
     expect((await h.a.git(["rev-parse", home.ref])).stdout).not.toBe(tip);
-  }, 60_000);
+  }, timeLimit("interim60s"));
 });

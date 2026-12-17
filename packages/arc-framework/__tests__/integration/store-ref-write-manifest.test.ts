@@ -5,6 +5,7 @@ import { createRefFixture } from "../helpers/store/ref-fixture.js";
 import { retainedConflictFixture } from "../helpers/store/retained-conflicts.js";
 import { plantRef } from "../helpers/store/ref-plant.js";
 import { seed, success, update, mutationOf, testProvenance } from "../helpers/store/suite-tools.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 describe.each(["default", "separate"] as const)("write manifest anchors in %s", layout => {
   it.each(["missing", "empty"] as const)("keeps repeated ends usable with an initially %s registry", async initial => {
@@ -84,5 +85,5 @@ describe.each(["default", "separate"] as const)("write manifest anchors in %s", 
     expect((await h.a.git(["log", "-1", "--format=%B", registry])).stdout).toContain(`Arc-Batch: ${landed.batchId}`);
     expect(success(await h.a.store.history({ reference }))[0]).toMatchObject({ version: null, content: null });
     expect(await h.a.store.read({ reference: h.primary })).toMatchObject({ status: "refused", refusal: { code: "not-found" } });
-  }, 60_000);
+  }, timeLimit("interim60s"));
 });

@@ -10,6 +10,7 @@ import { plantRef, type PlantTreeEntry } from "../helpers/store/ref-plant.js";
 import { makeMetaFixture } from "../helpers/meta-fixture.js";
 import { refSyncFixture, type RefSyncFixture } from "../helpers/store/ref-sync.js";
 import { success } from "../helpers/store/suite-tools.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 type Role = "work-item/meta" | "work-item/record";
 const quarter = ArchiveQuarterSchema.parse("2026-q3"), ownQuarter = ArchiveQuarterSchema.parse("2027-q1");
@@ -48,7 +49,7 @@ it.each((["default", "separate"] as const).flatMap(layout => (["work-item/meta",
     expect(success(await store.read({ reference: ended.reference })).placement).toMatchObject({ kind: "completed", quarter: remoteQuarter });
     success(await store.pull());
     expect(success(await store.read({ reference: original.reference })).placement).toEqual(original.placement);
-  }, 60_000);
+  }, timeLimit("interim60s"));
 
 async function roleScenario(layout: "default" | "separate", previous: Role, replaceRole = true) {
     const h = await refSyncFixture(layout), ended = await start(h, "withdraw-ended"), item = await start(h, "withdraw-role", previous);
@@ -107,7 +108,7 @@ it.each(["default", "separate"] as const)("allocates a compatible %s root when a
     .toMatchObject({ endBatch: f.controls.endBatch, primary: { role: "work-item/meta" } });
   expect(success(await h.a.store.read({ reference: f.original.reference })).placement)
     .toMatchObject({ kind: "completed", quarter: later, sequence: "01" });
-}, 60_000);
+}, timeLimit("interim60s"));
 
 it.each((["default", "separate"] as const).flatMap(layout => (["occupied", "ambiguous"] as const).map(kind => ({ layout, kind }))))(
   "holds $layout $kind original coordinates atomically and resumes after forward repair", async ({ layout, kind }) => {
@@ -143,7 +144,7 @@ it.each((["default", "separate"] as const).flatMap(layout => (["occupied", "ambi
     expect(repaired).toContainEqual(expect.objectContaining({ kind: "end-withdrawn" }));
     expect(success(await h.a.store.read({ reference: f.original.reference })).content).toBe(f.original.content);
     if (kind === "occupied") expect(JSON.parse((await h.a.git(["show", `${home.ref}:07_withdraw-role/${metadataPath}`])).stdout)).toMatchObject({ endBatch: f.controls.endBatch });
-  }, 60_000);
+  }, timeLimit("interim60s"));
 
 it.each(["default", "separate"] as const)("retains ordinary %s completed-copy inverse behavior", async layout => {
   const f = await roleScenario(layout, "work-item/meta", false);

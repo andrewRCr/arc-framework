@@ -8,6 +8,7 @@ import { expandStoredPath } from "../../src/lib/store/stored-path.js";
 import { makeMetaFixture } from "../helpers/meta-fixture.js";
 import { refSyncFixture, type RefSyncFixture } from "../helpers/store/ref-sync.js";
 import { success } from "../helpers/store/suite-tools.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 const ownQuarter = ArchiveQuarterSchema.parse("2027-q1"), remoteQuarter = ArchiveQuarterSchema.parse("2026-q4");
 const entryQuarter = ArchiveQuarterSchema.parse("2026-q3");
@@ -53,7 +54,7 @@ describe.each(["default", "separate"] as const)("captured withdrawal placement i
     });
     expect(success(await h.a.store.read({ reference: made.reference })).placement)
       .toMatchObject({ kind: "completed", quarter: remoteQuarter });
-  }, 60_000);
+  }, timeLimit("interim60s"));
 
   it("uses the captured quarter for whole-record inbound alternatives after the live quarter moves", async () => {
     const h = await refSyncFixture(layout), made = await start(h, "entry-placement");
@@ -121,5 +122,5 @@ describe.each(["default", "separate"] as const)("captured withdrawal placement i
         placement: { kind: "completed", quarter: entryQuarter, sequence: "01" } }) }),
       incoming: expect.objectContaining({ value: null }),
     }));
-  }, 60_000);
+  }, timeLimit("interim60s"));
 });

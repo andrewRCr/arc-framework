@@ -9,6 +9,7 @@ import { canonicalize } from "../../src/lib/kernel/canonical/canonical-json.js";
 import { makeMetaFixture } from "../helpers/meta-fixture.js";
 import { createRefReadFixture } from "../helpers/store/ref-read.js";
 import { plantRef } from "../helpers/store/ref-plant.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 const provenance = { verb: "test-batch", lifecycleAction: "update" };
 
@@ -69,7 +70,7 @@ describe.each(["files", "reftable"] as const)("atomic ref batches (%s)", (format
     expect(results.map((result) => result.status)).toEqual(["ok", "ok"]);
     for (const reference of [f.work, f.personal]) expect(await f.store.read({ reference })).toMatchObject({ status: "ok", result: { content: "first" } });
     for (const reference of [secondPersonal, secondWork]) expect(await f.store.read({ reference })).toMatchObject({ status: "ok", result: { content: "second" } });
-  }, 15_000);
+  }, timeLimit("interim15s"));
 });
 
 describe.each(["default", "separate"] as const)("one canonical record per ref batch (%s)", (layout) => {

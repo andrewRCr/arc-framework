@@ -6,6 +6,7 @@ import { expandStoredPath } from "../../src/lib/store/stored-path.js";
 import { plantRef } from "../helpers/store/ref-plant.js";
 import { switchFixture } from "../helpers/store/remote-move.js";
 import { invokeStoreMigrate } from "../helpers/store/migrate-command.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 describe.each(["default", "separate"] as const)("final merged paths in %s", layout => {
   it.each([false, true].flatMap(incomingFile => ["stored", "logical"].map(namespace => ({ incomingFile, namespace }))))(
@@ -82,4 +83,4 @@ it.each((["code", "backing"] as const).flatMap(source => ["stored", "logical"].m
   expect((await invokeStoreMigrate(["--to", h.to], h.ports)).status).toBe("ok");
   success(await h.store.pull());
   expect(success(await h.store.read({ reference: child })).content).toBe("Destination child.\n");
-}, 60_000);
+}, timeLimit("interim60s"));

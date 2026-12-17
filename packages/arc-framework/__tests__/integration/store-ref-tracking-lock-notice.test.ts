@@ -6,6 +6,7 @@ import { createRefStore, RecordReferenceSchema } from "../../src/lib/store/index
 import { createRefClock } from "../helpers/store/ref-clock.js";
 import { refSyncFixture } from "../helpers/store/ref-sync.js";
 import { success, testProvenance } from "../helpers/store/suite-tools.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 const reference = RecordReferenceSchema.parse({ kind: "personal/document", owner: { type: "person", name: "andrew" }, key: "tracking.md" });
 const state = "refs/arc/user/andrew/personal", tracking = "refs/arc-remotes/origin/user/andrew/personal";
@@ -52,7 +53,7 @@ it.each([0, 300_000])("names a %ims-old tracking lock and permits a repaired pul
   await rm(h.lock);
   expect(success(await h.store.pull()).pulls.flatMap(({ notices }) => notices)).toEqual([]);
   expect(success(await h.store.read({ reference })).content).toBe("Incoming.\n");
-}, 20_000);
+}, timeLimit("interim20s"));
 
 it("keeps the existing tracking notice when the native lock has already gone", async () => {
   const h = await blockedTracking(300_000, false);
@@ -67,4 +68,4 @@ it("keeps the existing tracking notice when the native lock has already gone", a
   expect(success(await h.b.store.read({ reference })).content).toBe("Before.\n");
   expect(success(await h.store.pull()).pulls.flatMap(({ notices }) => notices)).toEqual([]);
   expect(success(await h.store.read({ reference })).content).toBe("Incoming.\n");
-}, 20_000);
+}, timeLimit("interim20s"));

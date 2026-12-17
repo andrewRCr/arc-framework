@@ -8,6 +8,7 @@ import { makeGitProcessError } from "../helpers/git-exec-fake.js";
 import { refSyncFixture } from "../helpers/store/ref-sync.js";
 import { removeLooseObject } from "../helpers/store/ref-plant.js";
 import { success } from "../helpers/store/suite-tools.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 const registry = "refs/arc/project/registry";
 const archive = { verb: "archive", lifecycleAction: "archive" };
@@ -61,7 +62,7 @@ it.each(["default", "separate"] as const)("restores an object lost at the lineag
   }
   expect(success(await store.pull()).pulls.flatMap(outcome => outcome.notices))
     .toContainEqual(expect.objectContaining({ kind: "end-withdrawn", item: h.subject.reference.owner }));
-}, 60_000);
+}, timeLimit("interim60s"));
 
 it.each(["unrelated", "present-object", "canceled"] as const)("preserves %s lineage log failures and permits a healthy retry", async kind => {
   const h = await competingEnds("default"), tip = (await h.a.git(["rev-parse", registry])).stdout.trim();
@@ -80,4 +81,4 @@ it.each(["unrelated", "present-object", "canceled"] as const)("preserves %s line
   fail = false;
   expect(success(await store.pull()).pulls.flatMap(outcome => outcome.notices))
     .toContainEqual(expect.objectContaining({ kind: "end-withdrawn", item: h.subject.reference.owner }));
-}, 60_000);
+}, timeLimit("interim60s"));

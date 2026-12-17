@@ -8,6 +8,7 @@ import { createRefReadFixture } from "../helpers/store/ref-read.js";
 import { refSyncFixture } from "../helpers/store/ref-sync.js";
 import { success } from "../helpers/store/suite-tools.js";
 import { makeMetaFixture } from "../helpers/meta-fixture.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 interface TraceEvent { event: string; sid: string; argv?: string[] }
 const provenance = { verb: "test-sync", lifecycleAction: "update" };
@@ -73,7 +74,7 @@ describe.each(["default", "separate"] as const)("sync operation readers (%s)", (
     expect(success(await h.b.store.read({ reference: seeded.reference })).content).toBe(makeMetaFixture("alpha"));
     if (operation === "push") expect(readOwnCommit).toBe(true);
     if (operation === "push") expect((await h.remote("git", ["for-each-ref", "--format=%(refname)", "refs/arc/user/"])).stdout).toContain("personal");
-  }, 60_000);
+  }, timeLimit("interim60s"));
 });
 
 it.each(["default", "separate"] as const)("preserves an unknown execInput option through the scoped %s context", async (layout) => {
@@ -99,4 +100,4 @@ it.each(["default", "separate"] as const)("preserves an unknown execInput option
   expect(invoked).toBe(true);
   expect(observed).toMatchObject({ futureDeadline });
   expect(success(await store.read({ reference: record.reference })).content).toBe(makeMetaFixture("alpha"));
-}, 30_000);
+}, timeLimit("interim30s"));

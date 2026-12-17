@@ -12,6 +12,7 @@ import { capturedEntries } from "../helpers/store/ref-fixture-plant.js";
 import { plantRef } from "../helpers/store/ref-plant.js";
 import { refSyncFixture, type RefSyncFixture } from "../helpers/store/ref-sync.js";
 import { success } from "../helpers/store/suite-tools.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 const provenance = { verb: "archive", lifecycleAction: "archive" };
 const declared = createKindRegistry(PRODUCTION_REGISTRATIONS);
@@ -100,5 +101,5 @@ describe.each(["default", "separate"] as const)("withdrawal selected formats in 
       current: expect.objectContaining({ value: expect.objectContaining({ content: selected.content, formatVersion: 3, version: selected.version }) }),
       incoming: expect.objectContaining({ value: expect.objectContaining({ content: malformed, formatVersion: 2, version: before.version }) }) }));
     if (state.published === "unchanged" && state.current === "unchanged") expect(conflicts).toEqual([]);
-  }, 90_000);
+  }, timeLimit("interim90s"));
 });

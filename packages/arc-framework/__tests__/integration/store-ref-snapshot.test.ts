@@ -3,6 +3,7 @@ import { isGitProcessError } from "../../src/lib/git/process-error.js";
 import { updateRefTransaction } from "../../src/lib/git/ref-transaction.js";
 import { createRefReadFixture } from "../helpers/store/ref-read.js";
 import { plantRef } from "../helpers/store/ref-plant.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 const refs = Array.from({ length: 4096 }, (_, index) =>
   `refs/arc/${index < 2048 ? "work" : "cohort"}/12345678-1234-4234-8234-${index.toString(16).padStart(12, "0")}`);
@@ -86,5 +87,5 @@ describe.each(["files", "reftable"] as const)("concurrent state snapshots (%s)",
       expect(updatesDuringRead).toBeGreaterThan(0);
       expect({ snapshots, tears }).toEqual({ snapshots: 128, tears: 0 });
     } else expect(tears).toBeGreaterThan(0);
-  }, 120_000);
+  }, timeLimit("interim120s"));
 });

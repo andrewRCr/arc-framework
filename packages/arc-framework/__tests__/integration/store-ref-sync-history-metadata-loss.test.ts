@@ -7,6 +7,7 @@ import { capturedEntries } from "../helpers/store/ref-fixture-plant.js";
 import { plantRef, removeLooseObject } from "../helpers/store/ref-plant.js";
 import { makeMetaFixture } from "../helpers/meta-fixture.js";
 import { success } from "../helpers/store/suite-tools.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 describe.each(["default", "separate"] as const)("historical label metadata loss in %s", layout => {
   it("holds an edit/removal merge for object restoration, then completes the same pull", async () => {
@@ -52,5 +53,5 @@ describe.each(["default", "separate"] as const)("historical label metadata loss 
     expect(continued.pulls.flatMap(({ notices }) => notices).filter(({ kind }) => kind === "namespace-corrupt")).toEqual([]);
     expect((await h.a.git(["rev-parse", home.ref])).stdout.trim()).not.toBe(tip);
     expect(await h.a.store.read({ reference })).toMatchObject({ status: "refused", refusal: { code: "not-found" } });
-  }, 60_000);
+  }, timeLimit("interim60s"));
 });

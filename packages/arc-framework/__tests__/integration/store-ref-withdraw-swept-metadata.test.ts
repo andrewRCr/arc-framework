@@ -7,6 +7,7 @@ import { expandStoredPath } from "../../src/lib/store/stored-path.js";
 import { refSyncFixture } from "../helpers/store/ref-sync.js";
 import { makeMetaFixture } from "../helpers/meta-fixture.js";
 import { success } from "../helpers/store/suite-tools.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 describe.each(["default", "separate"] as const)("swept metadata withdrawal in %s", layout => {
   it("retains earlier conflicts while restoring primary placement for a competing published archive", async () => {
@@ -54,5 +55,5 @@ describe.each(["default", "separate"] as const)("swept metadata withdrawal in %s
     expect(success(await h.a.store.pull()).pulls.flatMap(outcome => outcome.notices).filter(notice => notice.kind === "namespace-corrupt")).toEqual([]);
     success(await h.b.store.pull());
     expect(success(await h.b.store.read({ reference: made.reference }))).toMatchObject({ content: own.content, placement: { kind: "completed", quarter } });
-  }, 60_000);
+  }, timeLimit("interim60s"));
 });

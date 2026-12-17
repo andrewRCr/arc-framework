@@ -6,6 +6,7 @@ import { recordPut } from "../../src/lib/store/lifecycle-write.js";
 import { makeMetaFixture } from "../helpers/meta-fixture.js";
 import { refSyncFixture } from "../helpers/store/ref-sync.js";
 import { success } from "../helpers/store/suite-tools.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 type Fixture = Awaited<ReturnType<typeof terminalFixture>>;
 type Diverged = Extract<PullNotice, { kind: "history-diverged" }>;
@@ -83,7 +84,7 @@ it("offers a merge from retained local history when a publisher rewrites the liv
   const merged = (await h.a.git(["rev-parse", h.history])).stdout.trim();
   for (const tip of [retained, rewritten]) await h.a.git(["merge-base", "--is-ancestor", tip, merged]);
   expect((await h.a.git(["for-each-ref", "--format=%(refname)", h.live])).stdout).toBe("");
-}, 60_000);
+}, timeLimit("interim60s"));
 
 it.each((["default", "separate"] as const).flatMap(layout => (["before capture", "after capture"] as const).map(timing => ({ layout, timing }))))(
   "distinguishes forced history replacement $timing and repairs terminal-only ends in $layout", async ({ layout, timing }) => {
@@ -154,7 +155,7 @@ it.each((["default", "separate"] as const).flatMap(layout => (["before capture",
     for (const parent of [a, b]) await side.git(["merge-base", "--is-ancestor", parent, tip]);
     expect((await side.git(["for-each-ref", "--format=%(refname)", h.live])).stdout).toBe("");
   }
-}, 60_000);
+}, timeLimit("interim60s"));
 
 it.each(["default", "separate"] as const)("does not report sequential terminal lifetimes as concurrent in %s", async layout => {
   const h = await terminalFixture(layout);
@@ -168,4 +169,4 @@ it.each(["default", "separate"] as const)("does not report sequential terminal l
   await h.retire(h.a, false); success(await h.a.store.push());
   const result = success(await h.b.store.pull({ history: [h.history] }));
   expect(result.pulls.flatMap(({ notices }) => notices).some(({ kind }) => kind === "ended-twice")).toBe(false);
-}, 60_000);
+}, timeLimit("interim60s"));

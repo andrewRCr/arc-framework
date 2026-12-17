@@ -5,6 +5,7 @@ import { plantRef } from "../helpers/store/ref-plant.js";
 import { success } from "../helpers/store/suite-tools.js";
 import { followFixture } from "../helpers/store/follow.js";
 import { invokeStoreRemote } from "../helpers/store/remote-command.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 it.each(["tracking", "pruned keeper"] as const)("preserves a partly activated receiver's newer %s on retry", async (mode) => {
   const h = await switchFixture("upstream", "backing");
@@ -40,7 +41,7 @@ it.each(["tracking", "pruned keeper"] as const)("preserves a partly activated re
   const notices = success(await h.store.pull()).pulls.flatMap(pull => pull.notices);
   expect(notices).toContainEqual(expect.objectContaining({ kind: "history-diverged", ref, local: next.tip, remote: divergent.tip }));
   expect((await h.a.git(["rev-parse", seen])).stdout.trim()).toBe(next.tip);
-}, 60_000);
+}, timeLimit("interim60s"));
 
 it("preserves observations made after a same-name backing undo has reactivated its source", async () => {
   const h = await switchFixture("backing", "backing");

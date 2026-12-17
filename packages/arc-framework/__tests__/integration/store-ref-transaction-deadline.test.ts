@@ -9,6 +9,7 @@ import { createRefStore, RecordReferenceSchema } from "../../src/lib/store/index
 import { createRefClock } from "../helpers/store/ref-clock.js";
 import { refSyncFixture } from "../helpers/store/ref-sync.js";
 import { success, testProvenance } from "../helpers/store/suite-tools.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 const reference = RecordReferenceSchema.parse({ kind: "personal/document", owner: { type: "person", name: "andrew" }, key: "transaction.md" });
 const state = "refs/arc/user/andrew/personal";
@@ -45,7 +46,7 @@ it.each(["default", "separate"] as const)("finishes an admitted %s transaction a
   expect(success(await h.b.store.read({ reference })).content).toBe("Incoming.\n");
   success(await store.pull());
   expect(success(await h.b.store.read({ reference })).content).toBe("Incoming.\n");
-}, 40_000);
+}, timeLimit("interim40s"));
 
 it.each(["default", "separate"] as const)("lets a prepared %s transaction finish after its deadline without stranding a lock", async layout => {
   const h = await incoming(layout), clock = createRefClock(new Date("2026-01-01T00:00:00Z"), 0);
@@ -59,7 +60,7 @@ const input = readFileSync(0, "utf8");
 if (input.split("\\n").some(line => line.endsWith(" ${state}"))) {
   if (process.argv[2] === "prepared") {
     writeFileSync(${JSON.stringify(ready)}, "prepared");
-    const end = Date.now() + 15000;
+    const end = Date.now() + ${timeLimit("interim15s")};
     while (!existsSync(${JSON.stringify(released)})) {
       if (Date.now() >= end) process.exit(1);
       await delay(10);
@@ -80,7 +81,7 @@ if (input.split("\\n").some(line => line.endsWith(" ${state}"))) {
   const pending = store.pull().finally(() => { settled = true; });
   void pending.catch(() => undefined);
   try {
-    const end = Date.now() + 10_000;
+    const end = Date.now() + timeLimit("interim10s");
     while (!(await exists(ready))) {
       if (settled || Date.now() >= end) throw new Error("The transaction did not reach its prepared hook");
       await delay(10);
@@ -100,7 +101,7 @@ if (input.split("\\n").some(line => line.endsWith(" ${state}"))) {
     await writeFile(released, "release");
     await pending.catch(() => undefined);
   }
-}, 40_000);
+}, timeLimit("interim40s"));
 
 it("admits a transaction after the clock end while the deadline signal remains live", async () => {
   const h = await incoming("default"), timer = createRefClock(new Date("2026-01-01T00:00:00Z"), 0);
@@ -118,7 +119,7 @@ it("admits a transaction after the clock end while the deadline signal remains l
   expect(clockOffset).toBe(120_000);
   expect(success(await h.b.store.read({ reference })).content).toBe("Incoming.\n");
   expect(success(await h.b.store.read({ reference: local })).content).toBe("Local.\n");
-}, 40_000);
+}, timeLimit("interim40s"));
 
 it("keeps a caller's cancellation on an uninterruptible transaction and permits a retry", async () => {
   const h = await incoming("default");
@@ -136,7 +137,7 @@ it("keeps a caller's cancellation on an uninterruptible transaction and permits 
     cwd: h.b.root,
   })).toEqual({ status: "committed" });
   expect(success(await h.b.store.read({ reference })).content).toBe("Incoming.\n");
-}, 40_000);
+}, timeLimit("interim40s"));
 
 it("refuses a transaction whose deadline signal aborts before admission and retries", async () => {
   const h = await incoming("default"), clock = createRefClock(new Date("2026-01-01T00:00:00Z"), 0);
@@ -163,4 +164,4 @@ it("refuses a transaction whose deadline signal aborts before admission and retr
   success(await store.pull());
   expect(success(await h.b.store.read({ reference })).content).toBe("Incoming.\n");
   expect(success(await h.b.store.read({ reference: local })).content).toBe("Local.\n");
-}, 40_000);
+}, timeLimit("interim40s"));

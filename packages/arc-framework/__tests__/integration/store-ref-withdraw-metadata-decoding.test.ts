@@ -8,6 +8,7 @@ import { makeMetaFixture } from "../helpers/meta-fixture.js";
 import { plantRef, type PlantTreeEntry } from "../helpers/store/ref-plant.js";
 import { refSyncFixture, type RefSyncFixture } from "../helpers/store/ref-sync.js";
 import { success } from "../helpers/store/suite-tools.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 const ownQuarter = ArchiveQuarterSchema.parse("2027-q1"), remoteQuarter = ArchiveQuarterSchema.parse("2026-q4");
 const provenance = { verb: "archive", lifecycleAction: "archive" };
@@ -194,7 +195,7 @@ describe.each((["default", "separate"] as const).flatMap(layout =>
     const scope = h.a.gitDir ? [`--git-dir=${h.a.gitDir}`] : [];
     expect(Buffer.from((await h.a.ports.rawExec([...scope, "cat-file", "blob", badOid])).stdout).toString()).toBe(badBytes);
     expect(success(await h.a.store.read({ reference: b.reference })).content).toBeTruthy();
-  }, 90_000);
+  }, timeLimit("interim90s"));
 });
 
 it.each(["default", "separate"] as const)("holds malformed original metadata before restoring a metadata-free contribution in %s", async layout => {
@@ -227,4 +228,4 @@ it.each(["default", "separate"] as const)("holds malformed original metadata bef
   const oid = bad.blobs.get(home.metadataPath);
   if (!oid) throw new Error("Expected retained malformed original metadata");
   expect(Buffer.from((await h.a.ports.rawExec([...scope, "cat-file", "blob", oid])).stdout).toString()).toBe(badBytes);
-}, 90_000);
+}, timeLimit("interim90s"));

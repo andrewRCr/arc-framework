@@ -7,6 +7,7 @@ import { createRefReadFixture } from "../helpers/store/ref-read.js";
 import { holdPersonalLockInProcess } from "../helpers/store/personal-lock-holder.js";
 import { makeMetaFixture } from "../helpers/meta-fixture.js";
 import { plantRef } from "../helpers/store/ref-plant.js";
+import { timeLimit } from "../helpers/time-limit.js";
 import { canonicalize } from "../../src/lib/kernel/canonical/canonical-json.js";
 import { updateRefTransaction } from "../../src/lib/git/ref-transaction.js";
 import { writeLineageRecord } from "../../src/lib/store/kinds/lineage/index.js";
@@ -36,7 +37,7 @@ describe.each(["files", "reftable"] as const)("locked ref writes (%s)", (format)
     } finally { await release(); }
     expect(await store.write(input)).toMatchObject({ status: "ok" });
     expect(await store.read({ reference: companion })).toMatchObject({ status: "ok", result: { content: "locked write" } });
-  }, 10_000);
+  }, timeLimit("interim10s"));
   it("releases and resolves again when the owner's ref advances before lock acquisition", async () => {
     const f = await createRefReadFixture(format);
     const seeded = await f.store.write({ action: "put", reference: primary, expected: null,
@@ -156,7 +157,7 @@ describe.each(["files", "reftable"] as const)("locked ref writes (%s)", (format)
       expect(acquired.length % ordered.length).toBe(0);
       acquired.forEach((ref, index) => expect(ref).toBe(ordered[index % ordered.length]));
     }
-  }, 20_000);
+  }, timeLimit("interim20s"));
   it("reports release failure as an error while preserving the already committed record", async () => {
     const f = await createRefReadFixture(format);
     const native = createRefLockFactory(f.ports);

@@ -11,6 +11,7 @@ import { capturedEntries } from "../helpers/store/ref-fixture-plant.js";
 import { plantRef } from "../helpers/store/ref-plant.js";
 import { refSyncFixture, type RefSyncFixture } from "../helpers/store/ref-sync.js";
 import { success } from "../helpers/store/suite-tools.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 const provenance = { verb: "archive", lifecycleAction: "archive" };
 const capture = { verb: "save", lifecycleAction: "capture" };
@@ -143,7 +144,7 @@ describe.each(["default", "separate"] as const)("generic withdrawal format selec
     expect(history).toContainEqual(expect.objectContaining({ content: selected.content, version: selected.version }));
     if (state.selected === "before") expect(history).toContainEqual(expect.objectContaining({ content: before.content, version: before.version,
       provenance: expect.objectContaining({ lifecycleAction: "withdraw-end" }) }));
-  }, 90_000);
+  }, timeLimit("interim90s"));
 
   it.each(["created", "removed", "removed-recreated", "later-removed"] as const)(
     "preserves generic presence and coordinate selection for %s", async transition => {
@@ -187,7 +188,7 @@ describe.each(["default", "separate"] as const)("generic withdrawal format selec
         expect((await h.a.git(["ls-tree", "--name-only", withdrawn.commit, "--", home.path])).stdout).toBe("");
         expect(withdrawn.metadata.formats[coordinate]).toBeUndefined();
       }
-    }, 90_000,
+    }, timeLimit("interim90s"),
   );
 });
 
@@ -232,7 +233,7 @@ it.each(["default", "separate"] as const)("restores an unprotected lineage's for
   expect(success(await a.read({ reference }))).toMatchObject({ content: before.content, formatVersion: 2, version: before.version });
   expect(success(await a.history({ reference }))).toContainEqual(expect.objectContaining({ content: before.content, version: before.version,
     provenance: expect.objectContaining({ lifecycleAction: "withdraw-end" }) }));
-}, 90_000);
+}, timeLimit("interim90s"));
 
 describe.each(["default", "separate"] as const)("structural withdrawal metadata in %s", layout => {
   it.each(["whole metadata", "nested field", "published companion sibling"] as const)("restores Planning placement with %s publication evidence", async match => {
@@ -283,7 +284,7 @@ describe.each(["default", "separate"] as const)("structural withdrawal metadata 
     expect(success(await a.read({ reference }))).toMatchObject({ content: before.content, placement: before.placement, version: before.version });
     expect(success(await a.history({ reference }))).toContainEqual(expect.objectContaining({ content: before.content, version: before.version,
       provenance: expect.objectContaining({ lifecycleAction: "withdraw-end" }) }));
-  }, 90_000);
+  }, timeLimit("interim90s"));
 });
 
 it.each(["default", "separate"] as const)("restores the attached manifest with its selected anchored meta in %s", async layout => {
@@ -331,4 +332,4 @@ it.each(["default", "separate"] as const)("restores the attached manifest with i
     withdrawnCommit: withdrawn.commit, withdrawnManifest, finalManifest });
   expect(withdrawnManifest, capturedBasis).toBe(beforeManifest);
   expect(finalManifest).toBe(beforeManifest);
-}, 90_000);
+}, timeLimit("interim90s"));

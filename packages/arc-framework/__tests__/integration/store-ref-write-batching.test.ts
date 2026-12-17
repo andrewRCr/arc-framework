@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { readdir } from "node:fs/promises";
 import { join } from "node:path";
 import { createRefReadFixture } from "../helpers/store/ref-read.js";
+import { timeLimit } from "../helpers/time-limit.js";
 import { createRefStore } from "../../src/lib/store/create.js";
 import { RecordReferenceSchema } from "../../src/lib/store/identity.js";
 
@@ -29,7 +30,7 @@ describe.each(["sha1", "sha256"] as const)("bulk ref objects (%s)", (objectForma
       expect(await store.read({ reference: write.reference })).toMatchObject({ status: "ok", result: { content: write.content } });
     }
     expect(writeProcesses).toBeLessThanOrEqual(4);
-  }, 30_000);
+  }, timeLimit("interim30s"));
   });
 });
 
@@ -59,5 +60,5 @@ describe("interrupted object staging", () => {
     for (const write of writes) {
       expect(await store.read({ reference: write.reference })).toMatchObject({ status: "ok", result: { content: write.content } });
     }
-  }, 30_000);
+  }, timeLimit("interim30s"));
 });

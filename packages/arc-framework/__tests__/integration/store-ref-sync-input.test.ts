@@ -5,6 +5,7 @@ import { createRefStore, HistoryRefSchema, RecordReferenceSchema, type PullInput
 import { refSyncFixture } from "../helpers/store/ref-sync.js";
 import { makeMetaFixture } from "../helpers/meta-fixture.js";
 import { success } from "../helpers/store/suite-tools.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 describe.each(["default", "separate"] as const)("sync input in the %s layout", layout => {
   it("refuses a malformed history or carry before reaching any remote, then syncs once corrected", async () => {
@@ -40,5 +41,5 @@ describe.each(["default", "separate"] as const)("sync input in the %s layout", l
     success(await store.pull({ history: [history] }));
     expect((await h.b.git(["rev-parse", history])).stdout.trim()).toBe((await h.a.git(["rev-parse", history])).stdout.trim());
     expect(success(await store.push()).publishes.every(({ status }) => status !== "failed")).toBe(true);
-  }, 60_000);
+  }, timeLimit("interim60s"));
 });

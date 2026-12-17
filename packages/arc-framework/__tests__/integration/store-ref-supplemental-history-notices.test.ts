@@ -9,6 +9,7 @@ import { makeMetaFixture } from "../helpers/meta-fixture.js";
 import { plantRef, removeLooseObject, type PlantTreeEntry } from "../helpers/store/ref-plant.js";
 import { refSyncFixture } from "../helpers/store/ref-sync.js";
 import { success } from "../helpers/store/suite-tools.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 const provenance = { verb: "edit", lifecycleAction: "save" };
 
@@ -106,4 +107,4 @@ it.each((["default", "separate"] as const).flatMap(layout => [false, true].map(b
   await h.a.git(["push", h.remoteName, `${h.archive}:${h.archive}`]);
   expect(success(await store.pull()).pulls.flatMap(row => row.notices)).toEqual([]);
   expect(success(await store.read({ reference: h.damaged.reference })).content).toBe(makeMetaFixture("damaged"));
-}, 60_000);
+}, timeLimit("interim60s"));
