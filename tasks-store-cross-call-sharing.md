@@ -870,7 +870,7 @@ pass their bounds on Linux, macOS and Windows.
           (`MetaPromotionReceiptSchema`). Tests: the errand-uid promotion-only alias, and a promoted unit's resumed
           rename with the unit's history unavailable.
 
-    - `[ ]` **6.R6.c Resolve the ended sibling's review with its own history missing**
+    - `[x]` **6.R6.c Resolve the ended sibling's review with its own history missing**
         - `prepareEndedIntegration` completes the sibling under `with-integration` cadence, so its checkout stays
           eligible for integration, and removes its own history; the locus case resolves that sibling's integration
           review with no fetch and the version unchanged.
