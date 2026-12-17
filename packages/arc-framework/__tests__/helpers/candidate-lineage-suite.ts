@@ -16,9 +16,10 @@ import { makeInteractionContext } from "./interaction-context.js";
 import { collectCandidateSubjectTarget } from "./candidate-subject.js";
 import { makeMetaFixture } from "./meta-fixture.js";
 import { execFile } from "node:child_process";
-import { chmod, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { delimiter, join } from "node:path";
+import { join } from "node:path";
+import { writeFakeProgram } from "./fake-program.js";
 import { promisify } from "node:util";
 
 import { afterAll, afterEach, describe, expect, it as vitestIt, onTestFinished, vi } from "vitest";
@@ -958,13 +959,12 @@ function registerReviewFixCandidateLineage(it: typeof vitestIt): void {
     await git(root, ["config", `url.file://${remote}.insteadOf`, origin]);
     await git(root, ["remote", "add", "origin", origin]);
     await mkdir(bin);
-    const host = join(bin, "gh");
-    await writeFile(host, ["#!/bin/sh", 'case "$1:$2" in',
+    const body = ['case "$1:$2" in',
       `repo:view) printf '%s\\n' '{"nameWithOwner":"owner/repo"}' ;;`,
       "pr:list) printf '%s\\n' '[]' ;;",
-      '*) echo "unexpected host invocation: $*" >&2; exit 1 ;;', "esac", ""].join("\n"));
-    await chmod(host, 0o755);
-    vi.stubEnv("PATH", `${bin}${delimiter}${process.env.PATH ?? ""}`);
+      '*) echo "unexpected host invocation: $*" >&2; exit 1 ;;', "esac", ""].join("\n");
+    const PATH = await writeFakeProgram(bin, "gh", { runtime: "shell", basePath: process.env.PATH ?? "", body });
+    vi.stubEnv("PATH", PATH);
     onTestFinished(() => { vi.unstubAllEnvs(); });
   }
 

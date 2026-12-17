@@ -1,11 +1,12 @@
 /** Scratch repositories and built-CLI invocations for checkout and inbox operations. */
 import { mkdir, readFile, realpath, stat, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { join, sep } from "node:path";
 import { expect, onTestFinished } from "vitest";
 import { SlugSchema } from "../../src/lib/kernel/index.js";
 import { OwnerIdentitySchema, recordReferences } from "../../src/lib/store/identity.js";
 import { cleanupTempDir, git, runArcNoTty, runArcWithStdin, type RunResult } from "../e2e/helpers.js";
 import { createTempRepoCore } from "./temp-repo.js";
+import { resolveRealProgram, writeFakeProgram } from "./fake-program.js";
 
 export const identity = SlugSchema.parse("test-user");
 const person = OwnerIdentitySchema.parse({ type: "person", name: identity });
@@ -81,12 +82,13 @@ export async function refSnapshot(root: string): Promise<string[]> {
 export async function interruptGit(root: string, action: string[], environment: NodeJS.ProcessEnv): Promise<NodeJS.ProcessEnv> {
   const bin = join(root, ".git", "test-bin");
   await mkdir(bin);
-  await writeFile(join(bin, "git"), [
-    "#!/bin/sh",
-    'PATH="$ARC_TEST_GIT_PATH"; export PATH',
+  const basePath = process.env.PATH ?? "";
+  const realGit = resolveRealProgram("git", basePath).split(sep).join("/").replaceAll("'", `'"'"'`);
+  const body = [
     ...action,
-    'exec git "$@"',
+    `exec '${realGit}' "$@"`,
     "",
-  ].join("\n"), { mode: 0o755 });
-  return { ...environment, ARC_TEST_GIT_PATH: process.env.PATH, PATH: `${bin}:${process.env.PATH ?? ""}` };
+  ].join("\n");
+  const PATH = await writeFakeProgram(bin, "git", { runtime: "shell", basePath, body });
+  return { ...environment, PATH };
 }
