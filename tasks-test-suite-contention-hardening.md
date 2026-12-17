@@ -193,7 +193,7 @@ case's or suite's limit and a helper's splits into two names with their own clas
 - _Goal:_ Every limit declared in a `store-ref-*` integration file names a class at today's value, with the rule holding
   each range as it lands.
 
-    - `[ ]` **3.5.a `store-ref-a*` to `store-ref-c*`**
+    - `[x]` **3.5.a `store-ref-a*` to `store-ref-c*`**
         - `store-ref-bursts.test.ts`'s `BURST_TIMEOUT_MS` splits into the cases' and the writers' names.
 
     - `[ ]` 3.5.b `store-ref-d*` to `store-ref-f*`
