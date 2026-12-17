@@ -397,7 +397,13 @@ describe("blank lines between merged entries", () => {
       incoming: list(item("11111111"), item("44444444"), item("22222222")), expected: list(item("11111111"), item("22222222")) },
     { name: "an only entry's removal and its edit", base: list(item("11111111")), current: "## Inbound\n",
       incoming: list(item("11111111", "edited")), expected: list(item("11111111", "edited")) },
-  ])("keeps one blank line above each entry after $name", ({ base, current, incoming, expected }) => {
+    { name: "an append and a divider added below the last entry", base: list(item("11111111")),
+      current: list(item("11111111"), item("22222222")), incoming: `${list(item("11111111"))}\n---\n`,
+      expected: `${list(item("11111111"), item("22222222"))}\n---\n` },
+    { name: "an append and a section added below the last entry", base: list(item("11111111")),
+      current: list(item("11111111"), item("22222222")), incoming: `${list(item("11111111"))}\n## Notes\n\nText\n`,
+      expected: `${list(item("11111111"), item("22222222"))}\n## Notes\n\nText\n` },
+  ])("keeps one blank line around each entry after $name", ({ base, current, incoming, expected }) => {
     expect(mergeList(base, current, incoming).content).toBe(expected);
     expect(mergeList(base, incoming, current).content).toBe(expected);
   });

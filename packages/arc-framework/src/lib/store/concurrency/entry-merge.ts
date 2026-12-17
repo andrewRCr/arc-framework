@@ -81,8 +81,10 @@ function renderEntries(config:EntryListConfig,selected:Map<string,ListEntry>,bas
   chunks.sort((left,right)=>left.position-right.position || left.order-right.order);
   let result = "";
   let cursor = 0;
+  // an entry that ended its side's list left no blank line for the text that now follows it
+  const follow = (text:string): string => /^[ \t]*\S/u.test(text) && /\S[ \t]*\r?\n$/u.test(result) ? `${result.match(/\r?\n$/u)?.[0] ?? "\n"}${text}` : text;
   for (const chunk of chunks) {
-    result += prose.slice(cursor,chunk.position);
+    result += follow(prose.slice(cursor,chunk.position));
     const newline = chunk.bytes.match(/\r?\n/u)?.[0] ?? "\n";
     if (result.length > 0 && !result.endsWith("\n")) result += newline;
     // a side that ended its list with this entry's neighbour left no blank line for the entry to follow
@@ -90,7 +92,7 @@ function renderEntries(config:EntryListConfig,selected:Map<string,ListEntry>,bas
     result += chunk.bytes;
     cursor = chunk.position;
   }
-  return result+prose.slice(cursor);
+  return result+follow(prose.slice(cursor));
 }
 
 function placementOffsets(order:readonly string[],section:string,selected:Map<string,ListEntry>,base:EntryFrame,current:EntryFrame,incoming:EntryFrame,prose:string): number[] {
