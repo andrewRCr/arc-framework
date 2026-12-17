@@ -374,24 +374,13 @@ publication, the checkpoint and the merge, beside the Candidate checks Phase 4 r
           a failed gate and an unrun one are reported apart. The check runner loads only when the gate runs.
 
     - `[ ]` **2.6.b The host's checks at the published head**
-        - Start from `createGhRequiredChecksPort` (`src/scripts/review-gate/hosts/github/checks-await.ts`), which
-          already adds configured checks that have not reported as pending when its policy reads succeed; the
-          fallback below applies where they yield nothing.
-        - Build `test-first` (one behavior at a time):
-            - where the required-check rollup names checks, the checkpoint reads them
-            - where it is empty, the checkpoint reads the pull request's own run for the head
-            - where it is empty and no run exists, one more read under the wait policy, then the ask says the head's
-              checks have not reported, never that none are required
-            - the witness carries the repository, the pull request, the head and the event; a run dispatched with a
-              diagnostic input never counts, even at the head where the pull request's own run is missing
-            - a clean base move keeps the earlier run, as `testMergeLagsOnlyTheBase` admits today
-            - an Errand reads the checks the same way at its merge ask (`arc review status`, `status-composition.ts`),
-              in its waiter (`arc review checks await`) and in `arc errand merge`, each of which today takes an empty
-              set as `not-required` (`aggregateChecks`); tested in that order with no run, a diagnostic run alone and
-              the head's own run
-        - Settle which run the checkpoint accepts as the host's witness, the event, the pull request and the head it
-          observes, and record it in the task's outcome.
-        - Where `host-policy-evidence` has landed first, take the rollup and host-policy reads in its shape.
+        - The checkpoint, an Errand's merge ask, its waiter and `arc errand merge` read one observation of the head's
+          checks and never take an empty set as none required. The witness: the required-check rollup where it names
+          checks, with configured contexts not yet reported read as pending, and named Actions rows bound to their
+          linked run; otherwise each workflow's newest eligible run, a `pull_request` run in the repository, for the
+          pull request and at its exact head, both in the run and its pull-request association. A push or a dispatch,
+          diagnostic or not, never counts. A missing report gets one reread under the wait policy, then stays pending,
+          and a clean base-only move keeps the run.
 
     - `[ ]` **2.6.c The closed verification task**
         - Build `test-first` (one behavior at a time):
