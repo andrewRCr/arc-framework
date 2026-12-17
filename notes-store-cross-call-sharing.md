@@ -67,6 +67,8 @@ The planning and review history of this work unit.
 - [A2 — Former names and the pull inside a session (2026-12-14)](#a2--former-names-and-the-pull-inside-a-session-2026-12-14)
 - [A3 — Session start at 2,000 units (2026-12-15)](#a3--session-start-at-2000-units-2026-12-15)
 - [A4 — macOS command bounds (2026-12-16)](#a4--macos-command-bounds-2026-12-16)
+- [A7 — What a measured run shows (2026-12-17)](#a7--what-a-measured-run-shows-2026-12-17)
+- [A8 — The common Git directory under a session (2026-12-17)](#a8--the-common-git-directory-under-a-session-2026-12-17)
 
 ## Draft review, loop 1
 
