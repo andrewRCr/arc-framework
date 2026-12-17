@@ -423,7 +423,12 @@ Known sites, by owning batch:
 - **3.7.d:** `native-hook-commit.test.ts`'s `timeoutMs: 1000`, under which a 2 s hook must time out, and
   `review-fan-out-lifecycle.test.ts`'s `timeoutMs: 100` handed to `awaitHostedReview`.
 - **3.7.e:** the harness hooks' `timeout: 30`, in seconds, in `harness-hooks/claude-code.test.ts` (two) and
-  `harness-hooks/codex-cli.test.ts` (three).
+  `harness-hooks/codex-cli.test.ts` (three). Not millisecond limits at all, so they keep their literals under the
+  disable comment without the unscaled constructor.
+- **3.2.a:** the 20 ms and 100 ms `maxWaitMs` lock budgets the store fixtures hand the real lock
+  (`store/ref-fixture.ts`, `store/in-repo-fixture.ts`, `store/in-repo-remote.ts`, `store/personal-fixture.ts`,
+  `store/sync-fixture.ts`), whose refusal the contention tests assert. `maxWaitMs` is outside the rule's positions, so
+  they stay plain numbers; a sub-second class would scale them and the lifted run would lift them tenfold.
 
 Not limits: the `*_LIMIT_MS` percentile thresholds in `benchmarks/session-envelope-validation.ts`, which no limit
 position reads. A batch that finds a site outside this list applies the rule and names it in its report.
