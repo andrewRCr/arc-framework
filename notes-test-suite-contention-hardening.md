@@ -246,6 +246,29 @@ Sequencing the spec leaves open, approved at the structural pass (Owner, 10:09 a
   conversion's no-change proof compares a throwaway Linux listing of every case's limit at its base and head, while
   helper and hook limits rest on the interim table's value-for-value mapping and review.
 
+## Task-list review, loop 1
+
+- **Pass 1 of 2** (2026-12-17; `Class` `Heavy`): one fresh headless Codex pass (gpt-6.3-astra, xhigh) through the
+  host's review route on a disposable clone at `main` `6cbd97ad8e`, with the spec, task list, notes and meta copied in
+  and `ci-cross-platform-hardening`'s current spec and unmerged branch (`65aafc463d`) readable. Rubric: `task-audit` at
+  full depth with `source-grounding`, coverage against the spec, and executability under the task-list formatting
+  strategy and the task loop, with the project's review bar (a) to (c); no prior findings. About 14 minutes.
+    - 23 major, 4 minor; all 27 verified against source, none refuted. F24 (which hook phase timed out) regraded from
+      major to minor, since no decision needs the phase; F25 (reading of "family") regraded from major to minor.
+    - Shared causes: `restated-rules` (F6, F9, F10, F11, F16, F17, F18), task bodies paraphrasing a spec rule and
+      dropping a qualifier the spec states; `merged-contract` (F1, F3, F7, F8, F12), the known-failures change's code
+      narrower than § 13 expected; `conversion-reach` (F2, F13, F14), limits reaching past the named sites.
+    - Approved (Owner, 11:17 am CT, "yes - agreed as recommended"): 26 fixes, all local corrections, with Phases 4 to
+      6's behavior lists cut back to cite the spec rule each tests; F24 rejected, left to the build. One fix check, then
+      no second pass.
+    - Recurrence: the measurement mechanics drew most findings in the spec's pass, its fix check and this pass, so the
+      cut-back replaces paraphrase rather than repairing it.
+    - Kept files: prompt `5a9fc50976f0494c0ffe758df5e8ea7c3fdf1e5a14771a7c018db40e08c805c4.md`, report
+      `6e1fbe72502884dbb827b70b68aac1dc35e015d664195ef2fe844d959f44f319.md`; reviewed versions: task list
+      `2871e943c73862978934ae1c8cf5d5e2ca42a261a92291f9c59c8a5ce41e74f3.md`, spec
+      `914bfde60824e20b902ee4b1630451ca3ba02738f8b4e882fa1c7b99328dcc49.md`, notes
+      `3856d00d3137b907be32d79105ecf85e89cc0b3ac5eb18a5b0904895a4c401de.md`.
+
 ---
 
 ## From the draft (migrated at create-spec, 2026-12-16)
