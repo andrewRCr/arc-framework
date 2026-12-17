@@ -6,15 +6,17 @@ import { applyProjectionRefresh, type ProjectionRefreshInput } from "./refresh.j
 import { commitProjectionIndex } from "./index-file.js";
 import { ensureProjectionScratch } from "./scratch-folder.js";
 import { reconcileProjectionHandoffs } from "./ownership-handoff.js";
+import { reprojectCompletedErrands } from "./reprojection-errands.js";
 import { planProjectionSelection } from "./selection-plan.js";
 
 /** Retry toward fresh settings, acknowledging them only after every arrival they bring is confirmed. */
 export async function reprojectProjectionRoot(input: ProjectionRefreshInput): Promise<ProjectionIndex> {
   const { root } = input;
   const target = projectionSettings(root);
-  if (!needsProjectionReprojection(root, input.index)) return input.index;
-  let index = input.index.reprojectionPending === true ? input.index : await commitProjectionIndex({
-    location: root.location, checkout: root.checkout, index: { ...input.index, reprojectionPending: true }, checkpoint: root.context.checkpoint });
+  let index = await reprojectCompletedErrands(input);
+  if (!needsProjectionReprojection(root, index)) return index;
+  if (index.reprojectionPending !== true) index = await commitProjectionIndex({
+    location: root.location, checkout: root.checkout, index: { ...index, reprojectionPending: true }, checkpoint: root.context.checkpoint });
   index = await reconcileProjectionHandoffs(root, index);
   const source = createProjectionReadMemo(input.source);
   const plan = await planProjectionSelection({ ...input, index, source }, path => governedPath(input, path));
