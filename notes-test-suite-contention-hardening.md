@@ -332,6 +332,14 @@ shards than burst files, so three shards take the rest of the suite.
 
 ---
 
+## Known Windows timeouts in the branch's runs, 2026-12-17
+
+Owner, 4:04 pm CT, after Phase 2's platform dispatch `50142161681` failed them on both attempts: the 13
+`local-vitest-related.test.ts` cases that time out on Windows, with `EBUSY` temp-directory cleanup errors beside the
+timeout, are known failures already on `main`, whose nightly `50019012247` fails them the same way. They wait for the
+lifted-limit run (4.4, 4.5) with no change now. A later run on the branch that fails them the same way needs no stop;
+a change in how they fail does.
+
 ## Interim classes
 
 Task 2.1.a, at `fce9843b53`. A syntax scan of `__tests__/` (fixtures aside) and `vitest.config.ts` read every case,
