@@ -224,15 +224,23 @@ async function handleDeclaredRequest(options: CheckScopeOptions, interaction: In
   report(await finishRunnerRequest(control, outcome), options.json === true, reported);
 }
 
+/** Run the ordinary unforced merge gate without emitting a separate command result. */
+export async function runMergeGate(cwd: string): Promise<RunDeclaredChecksResult> {
+  const control = createCheckRunnerRequestControl();
+  const interaction = { subprocess: { terminalPrompts: "forbidden", presenters: "forbidden", ambientStdin: "closed" } } as const;
+  const outcome = await runDeclaredCliRequest({}, interaction, { kind: "gate", gate: "merge" }, control, {}, undefined, cwd);
+  return finishRunnerRequest(control, outcome);
+}
+
 async function finishRunnerRequest(control: CheckRunnerRequestControl, outcome: RunDeclaredChecksResult): Promise<RunDeclaredChecksResult> {
   const retained = await control.finish(outcome.kind === "error");
   return outcome.kind === "error" && retained.length > 0 ? { ...outcome, error: { ...outcome.error,
     message: [outcome.error.message, ...retained.map(retainedRunnerRemedy)].join("\n") } } : outcome;
 }
 
-async function runDeclaredCliRequest(options: CheckScopeOptions, interaction: InteractionContext, form: CheckForm,
+async function runDeclaredCliRequest(options: CheckScopeOptions, interaction: Pick<InteractionContext, "subprocess">, form: CheckForm,
   control: CheckRunnerRequestControl, overrides: Partial<CheckHandlerDependencies> = {},
-  onCheckResult?: (check: DeclaredCheckResult) => void): Promise<RunDeclaredChecksResult> {
+  onCheckResult?: (check: DeclaredCheckResult) => void, cwd = process.cwd()): Promise<RunDeclaredChecksResult> {
   const parsed = parseRequestOptions(options, form);
   if (!parsed.success) {
     return { kind: "error", exitCode: 2, error: { kind: "usage", code: "input.invalid", message: parsed.error.message } };
@@ -241,7 +249,7 @@ async function runDeclaredCliRequest(options: CheckScopeOptions, interaction: In
   const git = createGitExec(interaction.subprocess);
   let outcome: RunDeclaredChecksResult;
   try {
-    const root = (await git("git", ["rev-parse", "--show-toplevel"], { cwd: process.cwd() })).stdout;
+    const root = (await git("git", ["rev-parse", "--show-toplevel"], { cwd })).stdout;
     const inheritedIndex = process.env.GIT_INDEX_FILE;
     const hookSkip = isCheckHookForm(form) ? process.env.ARC_SKIP?.split(",").map(id => id.trim()).filter(Boolean) : undefined;
     const hookFixesFail = form.kind === "pre-commit"

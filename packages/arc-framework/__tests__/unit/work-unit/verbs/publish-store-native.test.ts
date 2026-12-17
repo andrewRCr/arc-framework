@@ -487,3 +487,53 @@ it("refuses a Candidate write during asynchronous authorization projection and p
     .toMatchObject({ locus: "candidate-publish-ready" });
   expect(await runPublish(h.ctx, h.params)).toMatchObject({ status: "published" });
 });
+
+it.each(["passed", "reused"] as const)("reports the merge gate's %s result when publishing", async outcome => {
+  const h = await fixture();
+  const tree = "d".repeat(40);
+  const params = { ...h.params, mergeGate: {
+    run: async () => ({ kind: "result" as const, exitCode: 0 as const, result: {
+      tree, status: "completed" as const, checks: [{ id: "verify", kind: "enforcement" as const, outcome }],
+    } }),
+    readHeadTree: async () => tree,
+    approvedHead: "a".repeat(40),
+  } };
+  expect(await runPublish(h.ctx, params)).toMatchObject({
+    status: "published", mergeGate: { state: "passed", tree, checks: [{ id: "verify", outcome }] },
+  });
+});
+
+
+it("refuses a merge-gate pass for a dirty tree and publishes after cleanup", async () => {
+  const h = await fixture();
+  const tree = "d".repeat(40);
+  let checkedTree = "e".repeat(40);
+  const params = { ...h.params, mergeGate: {
+    run: async () => ({ kind: "result" as const, exitCode: 0 as const, result: {
+      tree: checkedTree, status: "completed" as const, checks: [{ id: "verify", kind: "enforcement" as const, outcome: "passed" as const }],
+    } }),
+    readHeadTree: async () => tree, approvedHead: "a".repeat(40),
+  } };
+  expect(await runPublish(h.ctx, params)).toMatchObject({
+    status: "rejected", reason: expect.stringContaining("approved head's tree"),
+    remedy: { text: expect.stringContaining("clean the checkout") },
+  });
+  expect(lifecycleSuccess(await h.store.read({ reference: h.primary.reference })).fields).toMatchObject({ state: "Active" });
+  checkedTree = tree;
+  expect(await runPublish(h.ctx, params)).toMatchObject({ status: "published" });
+});
+
+
+it("reports a gate with no checks declared when publishing", async () => {
+  const h = await fixture();
+  const tree = "d".repeat(40);
+  const params = { ...h.params, mergeGate: {
+    run: async () => ({ kind: "result" as const, exitCode: 0 as const, result: {
+      tree, status: "none declared" as const, checks: [],
+    } }),
+    readHeadTree: async () => tree, approvedHead: "a".repeat(40),
+  } };
+  expect(await runPublish(h.ctx, params)).toMatchObject({
+    status: "published", mergeGate: { state: "none-declared", tree, checks: [] },
+  });
+});

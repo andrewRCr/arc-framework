@@ -23,6 +23,7 @@
  */
 
 import type { ReviewIntegrationBoundary } from "../../store/kinds/review/integration-boundary/schema.js";
+import { HeadMergeGateRefusal, observeHeadMergeGate, type HeadMergeGateEvidence, type HeadMergeGatePort } from "../../checks/head-merge-gate.js";
 import type { Mutation } from "../../store/write.js";
 import type { ReviewReadinessBinding } from "../../store/kinds/review/integration-boundary/readiness.js";
 import { IntegrationBoundaryLocusV2Schema, type IntegrationBoundaryLocusV2 } from "../../../scripts/review-gate/policy/integration-boundary-locus-v2.js";
@@ -177,6 +178,8 @@ export interface PublishParams {
   preparePublicationClaim?(boundary: IntegrationBoundaryLocusV2): Promise<Mutation>;
   /** Version-check and persist the exact publication claim before lifecycle mutation begins. */
   claimPublicationBoundary(boundary: ReviewIntegrationBoundary): Promise<void>;
+  /** Normal merge gate and the commit being admitted to publication. */
+  mergeGate?: HeadMergeGatePort & { approvedHead: string };
   /** Explicit authority to retain advisory-only reconcile findings while entering review. */
   allowAdvisories?: boolean;
 }
@@ -227,6 +230,7 @@ export type PublishResult =
       metaPath: string;
       reconcile: Extract<CurrentWuReconcileResult, { status: "clean" | "pending" | "applied" }>;
       boundary: ReviewIntegrationBoundary;
+      mergeGate?: HeadMergeGateEvidence;
     }
   | {
       status: "reconcile-pending";
@@ -242,6 +246,20 @@ export type PublishResult =
       metaPath: string;
       reconcile: Extract<CurrentWuReconcileResult, { status: "conflict" }>;
     };
+
+/** Observe the gate immediately before the publication mutation. */
+export async function verifyPublicationMergeGate(params: PublishParams): Promise<
+  { status: "ready"; mergeGate?: HeadMergeGateEvidence } | Extract<PublishResult, { status: "rejected" }>
+> {
+  if (params.mergeGate === undefined) return { status: "ready" };
+  try {
+    return { status: "ready", mergeGate: await observeHeadMergeGate(params.mergeGate, params.mergeGate.approvedHead) };
+  } catch (error) {
+    if (!(error instanceof HeadMergeGateRefusal)) throw error;
+    return { status: "rejected", reason: error.condition,
+      remedy: spineRemedy(error.condition, error.repair, ["arc", "publish", params.name]) };
+  }
+}
 
 /**
  * Read the work being published from the WU's own task list.
@@ -386,6 +404,8 @@ async function runRepositoryPublish(ctx: ExecuteTransitionContext & CurrentWuRec
         remedy: LAST_COMPLETED_REMEDY(name),
       };
     }
+    const gate = await verifyPublicationMergeGate(params);
+    if (gate.status === "rejected") return gate;
     const resumed = await resumeTransitionFinalization(ctx, {
       verb: "publish",
       slug: name,
@@ -441,6 +461,8 @@ async function runRepositoryPublish(ctx: ExecuteTransitionContext & CurrentWuRec
         remedy: LAST_COMPLETED_REMEDY(name),
       };
     }
+    const gate = await verifyPublicationMergeGate(params);
+    if (gate.status === "rejected") return gate;
     const resumed = await resumeTransitionFinalization(ctx, {
       verb: "publish",
       slug: name,
@@ -537,6 +559,8 @@ async function runRepositoryPublish(ctx: ExecuteTransitionContext & CurrentWuRec
     changeRequest: null,
   }, 1);
 
+  const gate = await verifyPublicationMergeGate(params);
+  if (gate.status === "rejected") return gate;
   try {
     await params.claimPublicationBoundary(publicationBoundary);
   } catch (error) {
@@ -567,5 +591,6 @@ async function runRepositoryPublish(ctx: ExecuteTransitionContext & CurrentWuRec
     metaPath,
     reconcile: applied,
     boundary: publicationBoundary,
+    ...("mergeGate" in gate ? { mergeGate: gate.mergeGate } : {}),
   };
 }

@@ -1,4 +1,6 @@
 /** Candidate attestation, publication review boundaries, and delivery withdrawal checks. */
+import { describeHeadMergeGate, readCheckedOutHeadTree } from "../lib/checks/head-merge-gate.js";
+
 
 import type { ReviewIntegrationBoundary } from "../lib/store/kinds/review/integration-boundary/schema.js";
 import * as p from "../lib/terminal.js";
@@ -665,6 +667,7 @@ async function publishCandidate(base: VerbBase, target: string, input: PublishOp
     return {
       record,
       candidateId: record.attestation.candidateId,
+      approvedHead: effective.state === "current" ? effective.recognizedTarget.revision : null,
       candidateVersion: snapshot.version,
       candidateSubjectDigest,
       candidateCurrent: effective.state === "current"
@@ -735,6 +738,10 @@ async function publishCandidate(base: VerbBase, target: string, input: PublishOp
         },
         readStandardLaneOwnerVersion, readReadinessBinding,
         ...boundaryAccess.ports,
+        ...(candidate.approvedHead !== null && boundary.reservation?.target.kind !== "delivery" ? {
+          mergeGate: { approvedHead: candidate.approvedHead, run: async () => (await import("./check/run-cli.js")).runMergeGate(base.cwd),
+            readHeadTree: (head: string) => readCheckedOutHeadTree(base.io.exec, base.cwd, head) },
+        } : {}),
         ...(input.allowAdvisories === true ? { allowAdvisories: true } : {}),
       });
       if (outcome.status === "unchanged") await boundaryAccess.persistUnchanged(outcome.boundary);
@@ -777,6 +784,7 @@ async function publishCandidate(base: VerbBase, target: string, input: PublishOp
     }
     return;
   }
+  if (result.mergeGate !== undefined && input.json !== true) p.log.info(describeHeadMergeGate(result.mergeGate));
   if (result.reconcile.status === "pending" && input.json !== true) {
     for (const advisory of result.reconcile.prepared.plan.advisories) {
       p.log.info(

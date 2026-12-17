@@ -1,4 +1,6 @@
 /** Typed integration checkpoint reduction over canonical boundary evidence. */
+import { describeHeadMergeGate, HeadMergeGateEvidenceSchema, HeadMergeGateRefusal, observeHeadMergeGate, type HeadMergeGatePort } from "../../lib/checks/head-merge-gate.js";
+
 
 import { z } from "zod";
 import { RecordVersionSchema } from "../../lib/store/identity.js";
@@ -778,6 +780,7 @@ export const IntegrationCheckpointResultSchema = z.union([
       mergeMethod: ValidatedMergeMethodSchema,
       interlockSurface: CheckpointInterlockSurfaceSchema,
       movementObservation: CheckpointMovementObservationSchema,
+      mergeGate: HeadMergeGateEvidenceSchema.optional(),
     }),
   }),
   z.strictObject({
@@ -946,6 +949,7 @@ export interface IntegrationCheckpointDependencies {
   /** Boundary format selected by the invocation backend. */
   readonly boundarySchemaVersion: 1 | 2;
   readDrift(workUnit: string): Promise<BaseDriftResult>;
+  mergeGate?: HeadMergeGatePort;
   classifyDeliveryDrift(workUnit: string, drift: BaseDriftResult): Promise<DeliveryDriftClassificationResult>;
   readMovementObservation(workUnit: string, drift: BaseDriftResult): Promise<{
     feasibility: GitMergeFeasibility;
@@ -1613,6 +1617,8 @@ export async function checkpointIntegration(
         payload: { mergeMethod },
       });
     }
+    const mergeGate = delivery.status === "not-applicable" && dependencies.mergeGate !== undefined
+      ? await observeHeadMergeGate(dependencies.mergeGate, composition.approvedHead) : undefined;
     const settlementPlan = CanonicalSettlementPlanSchema.parse(await dependencies.composeSettlementPlan({
       workUnit: request.workUnit,
       baseRevision: drift.baseOid,
@@ -1684,7 +1690,8 @@ export async function checkpointIntegration(
           kind: "requirements",
           label: "Requirements",
           clean: !composition.requirementSummary.requirements.some(outstanding),
-          evidence: requirementEvidence(composition.requirementSummary),
+          evidence: [requirementEvidence(composition.requirementSummary),
+            mergeGate === undefined ? "" : describeHeadMergeGate(mergeGate)].filter(Boolean).join(" "),
         },
         {
           kind: "required-checks",
@@ -1722,6 +1729,7 @@ export async function checkpointIntegration(
         mergeMethod,
         interlockSurface,
         movementObservation: observation,
+        mergeGate,
       },
     });
   } catch (error) {
@@ -1737,7 +1745,9 @@ export async function checkpointIntegration(
         ? checkpointAmbiguousBaseRemedy(request.workUnit)
         : error instanceof FrontlineReviewWorkError
           ? checkpointFrontlineWorkRemedy(error, request.workUnit)
-          : checkpointRemedy("composition-unavailable", request.workUnit),
+          : error instanceof HeadMergeGateRefusal
+            ? spineRemedy(error.condition, error.repair, checkpointResumeArgv(request.workUnit))
+            : checkpointRemedy("composition-unavailable", request.workUnit),
       payload: {
         detail: boundedCheckpointDetail(error instanceof Error ? error.message : String(error),
           "Checkpoint composition failed without diagnostic detail."),

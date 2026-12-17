@@ -1,4 +1,6 @@
 /** CLI adapter for typed integration procedures. */
+import { readCheckedOutHeadTree } from "../lib/checks/head-merge-gate.js";
+
 
 import { z } from "zod";
 
@@ -123,7 +125,10 @@ export async function handleIntegrationCheckpoint(
     resolveRoot: () => resolveArcRoot(),
     checkpoint: async (root, workUnit) => checkpointIntegration(
       { schemaVersion: 1, workUnit },
-      createIntegrationCheckpointDependencies(await resolveIntegrationReviewInvocation({ ...invocation, cwd: root, exec }, workUnit)),
+      {
+        ...createIntegrationCheckpointDependencies(await resolveIntegrationReviewInvocation({ ...invocation, cwd: root, exec }, workUnit)),
+        mergeGate: { run: async () => (await import("./check/run-cli.js")).runMergeGate(root), readHeadTree: head => readCheckedOutHeadTree(exec, root, head) },
+      },
     ),
     write: (text) => process.stdout.write(text),
     setExitCode: (code) => { process.exitCode = code; },
