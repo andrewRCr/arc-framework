@@ -236,14 +236,14 @@ shard, and its check job reads them against the first list and posts the summary
 - **Additional Context:** `notes-ci-cross-platform-hardening.md` § A1
 
     - `[ ]` **3.R.a Require `text` on `per-file` entries and give the first list's theirs**
-        - `readKnownFailures` refuses a `per-file` entry without `text`, and the summary's draft entry line takes `text`
-          from the first non-blank line of the error's message or else of a cause's, shows each cause's first line, and
-          says to edit `text` to a part that names what failed; the fixtures and paste expectations that assume a
-          textless `per-file` test move with it, without weakening the matcher tests. Each first-list `per-file` entry
-          takes `text` under spec § 7's rule: from the errors of the nights its case was not a time limit, part of a
-          message that names what failed, one entry per group of errors sharing such a part; an error the reports show
-          only as `Error: STACK_TRACE_ERROR` takes none, and the four renamed `view/artifact` rows take their old name's
-          errors.
+        - `readKnownFailures` refuses an entry without `text` unless it is a test's waiting on a shared fix. The
+          summary's draft entry line takes `text` from the first non-blank line of the message, or else of the first
+          cause with one, shows each cause's first line and says to edit `text` to a part that names what failed; an
+          error with no such line cannot be listed. The tests' textless fixtures took a shared-fix cause. The list's 295
+          `per-file` test entries took `text` from their counted nights' errors, the renamed `view/artifact` rows from
+          their old name's: 305 entries, since a case with two distinct errors takes two and six later
+          `Failed to remove '…arc-prepared-copy-…'` EBUSY errors take `linked-git-file` entries. Each of the 863 errors
+          on those nights contains its entry's `text`.
 
     - `[ ]` **3.R.b Turn a listed case that passed three scheduled nightlies red**
         - In a scheduled `full-portability.yml` run on `main`, the check reads its two predecessors, the scheduled runs
