@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 
 import {
   resolveSessionNotesPath,
@@ -11,7 +11,7 @@ import type {
 } from "../../../src/lib/handoff/session-notes-path.js";
 import type { DirEntry } from "../../../src/lib/git/index.js";
 
-const CWD = "/repo";
+const CWD = resolve("/repo");
 const IDENTITY = "test-user";
 const USER_DIR = join(CWD, ".arc", "user", IDENTITY);
 

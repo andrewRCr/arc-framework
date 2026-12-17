@@ -1,5 +1,6 @@
 /** Exact Candidate object materialization for review-status composition. */
 
+import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
 import type { RawGitExec } from "../../../../src/lib/git/exec.js";
@@ -10,6 +11,8 @@ import {
   selectDeliveryReviewStatusTarget,
 } from
   "../../../../src/scripts/review-gate/status-composition.js";
+
+const REPO_ROOT = resolve("/repo");
 
 /** A raw Git boundary that fails every read, so any merge observed through it comes back unavailable. */
 const unreachableRawExec: RawGitExec = () => Promise.reject(new Error("unexpected raw Git read"));
@@ -38,7 +41,7 @@ describe("review status composition", () => {
     ]);
 
     await expect(readBasePosition({
-      cwd: "/repo",
+      cwd: REPO_ROOT,
       exec,
       rawExec: unreachableRawExec,
       headSha,
@@ -72,7 +75,7 @@ describe("review status composition", () => {
     ]);
 
     await expect(readBasePosition({
-      cwd: "/repo",
+      cwd: REPO_ROOT,
       exec,
       rawExec: unreachableRawExec,
       headSha,
@@ -107,7 +110,7 @@ describe("review status composition", () => {
     ]);
 
     await expect(readBasePosition({
-      cwd: "/repo",
+      cwd: REPO_ROOT,
       exec,
       rawExec: unreachableRawExec,
       headSha,
@@ -138,7 +141,7 @@ describe("review status composition", () => {
     ]);
 
     await expect(readBasePosition({
-      cwd: "/repo",
+      cwd: REPO_ROOT,
       exec,
       rawExec: unreachableRawExec,
       headSha,
@@ -167,14 +170,14 @@ describe("review status composition", () => {
     ]);
 
     await expect(ensureCandidateHeadAvailable({
-      cwd: "/repo",
+      cwd: REPO_ROOT,
       exec,
       headSha,
     })).resolves.toBeUndefined();
     expect(calls.map(({ args, options }) => [args, options])).toEqual([
-      [["rev-parse", "--verify", `${headSha}^{commit}`], { cwd: "/repo", objectAccess: "local-only" }],
-      [["fetch", "origin", headSha], { cwd: "/repo" }],
-      [["rev-parse", "--verify", `${headSha}^{commit}`], { cwd: "/repo", objectAccess: "local-only" }],
+      [["rev-parse", "--verify", `${headSha}^{commit}`], { cwd: REPO_ROOT, objectAccess: "local-only" }],
+      [["fetch", "origin", headSha], { cwd: REPO_ROOT }],
+      [["rev-parse", "--verify", `${headSha}^{commit}`], { cwd: REPO_ROOT, objectAccess: "local-only" }],
     ]);
   });
 
@@ -188,7 +191,7 @@ describe("review status composition", () => {
     ]);
 
     await expect(ensureCandidateHeadAvailable({
-      cwd: "/repo",
+      cwd: REPO_ROOT,
       exec,
       headSha,
       remote: "upstream",

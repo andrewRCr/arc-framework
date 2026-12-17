@@ -5,6 +5,7 @@
  * validation, and version comparison using injectable I/O dependencies.
  */
 
+import { join, resolve } from "node:path";
 import { describe, it, expect } from "vitest";
 import { runHealth, buildHealthSummary } from "../../src/commands/health.js";
 import { hashContent } from "../../src/lib/manifest/index.js";
@@ -48,7 +49,7 @@ function buildIO(opts: {
 // --- Tests ---
 
 describe("runHealth", () => {
-  const CWD = "/fake/project";
+  const CWD = resolve("/fake/project");
 
   it("throws UserFacingError when manifest is missing", async () => {
     const io = buildIO({ manifest: null });
@@ -74,8 +75,8 @@ describe("runHealth", () => {
     const io = buildIO({
       manifest,
       files: {
-        [`${CWD}/.arc/system/arc-config.yml`]: FILE_CONTENT,
-        [`${CWD}/.arc/system/rules/DEV-RULES.ARC.md`]: FILE_CONTENT,
+        [join(CWD, ".arc/system/arc-config.yml")]: FILE_CONTENT,
+        [join(CWD, ".arc/system/rules/DEV-RULES.ARC.md")]: FILE_CONTENT,
       },
       arcFiles: [
         "system/arc-config.yml",
@@ -105,7 +106,7 @@ describe("runHealth", () => {
     const io = buildIO({
       manifest,
       files: {
-        [`${CWD}/.arc/system/arc-config.yml`]: "modified content\n",
+        [join(CWD, ".arc/system/arc-config.yml")]: "modified content\n",
       },
       arcFiles: ["system/arc-config.yml"],
     });
@@ -162,8 +163,8 @@ describe("runHealth", () => {
     const io = buildIO({
       manifest,
       files: {
-        [`${CWD}/.arc/system/arc-config.yml`]: FILE_CONTENT,
-        [`${CWD}/.arc/custom/my-file.md`]: "custom content\n",
+        [join(CWD, ".arc/system/arc-config.yml")]: FILE_CONTENT,
+        [join(CWD, ".arc/custom/my-file.md")]: "custom content\n",
       },
       arcFiles: ["system/arc-config.yml", "custom/my-file.md"],
     });
@@ -192,8 +193,8 @@ describe("runHealth", () => {
     const io = buildIO({
       manifest,
       files: {
-        [`${CWD}/.arc/reference/PROJECT-PRD.md`]: "custom content\n",
-        [`${CWD}/.arc/system/arc-config.yml`]: FILE_CONTENT,
+        [join(CWD, ".arc/reference/PROJECT-PRD.md")]: "custom content\n",
+        [join(CWD, ".arc/system/arc-config.yml")]: FILE_CONTENT,
       },
       arcFiles: ["reference/PROJECT-PRD.md", "system/arc-config.yml"],
     });
@@ -262,7 +263,7 @@ describe("runHealth", () => {
     const io = buildIO({
       manifest,
       files: {
-        [`${CWD}/.arc/system/arc-config.yml`]: "modified content\n",
+        [join(CWD, ".arc/system/arc-config.yml")]: "modified content\n",
       },
       arcFiles: ["system/arc-config.yml"],
     });

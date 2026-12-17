@@ -10,7 +10,7 @@
 
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
 import { mkdtemp, readFile, readdir, rm, stat, writeFile, mkdir } from "node:fs/promises";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { tmpdir } from "node:os";
 
 import {
@@ -34,9 +34,10 @@ async function createFixture(): Promise<Fixture> {
 
 describe("resolveAuditLogPath", () => {
   it("returns `.arc/user/{identity}/.internal/.audit-log.jsonl` under cwd", () => {
-    const path = resolveAuditLogPath({ cwd: "/repo", identity: "alice" });
+    const cwd = resolve("/repo");
+    const path = resolveAuditLogPath({ cwd, identity: "alice" });
 
-    expect(path).toBe("/repo/.arc/user/alice/.internal/.audit-log.jsonl");
+    expect(path).toBe(join(cwd, ".arc", "user", "alice", ".internal", ".audit-log.jsonl"));
   });
 });
 

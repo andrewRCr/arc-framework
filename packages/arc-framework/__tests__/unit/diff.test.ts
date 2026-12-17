@@ -6,6 +6,7 @@
  * I/O dependencies.
  */
 
+import { join, resolve } from "node:path";
 import { describe, it, expect } from "vitest";
 import { runDiff, buildDiffOutput } from "../../src/commands/diff.js";
 
@@ -46,7 +47,7 @@ function buildIO(opts: {
 // --- Tests ---
 
 describe("runDiff", () => {
-  const CWD = "/fake/project";
+  const CWD = resolve("/fake/project");
 
   it("throws UserFacingError when manifest is missing", async () => {
     const io = buildIO({ manifest: null });
@@ -69,7 +70,7 @@ describe("runDiff", () => {
     const io = buildIO({
       manifest,
       files: {
-        [`${CWD}/.arc/system/arc-config.yml`]: FILE_CONTENT,
+        [join(CWD, ".arc/system/arc-config.yml")]: FILE_CONTENT,
       },
     });
 
@@ -95,8 +96,8 @@ describe("runDiff", () => {
     const io = buildIO({
       manifest,
       files: {
-        [`${CWD}/.arc/system/arc-config.yml`]: MODIFIED_CONTENT,
-        [`${CWD}/.arc/system/.internal/pristine.json`]: JSON.stringify(pristineStore),
+        [join(CWD, ".arc/system/arc-config.yml")]: MODIFIED_CONTENT,
+        [join(CWD, ".arc/system/.internal/pristine.json")]: JSON.stringify(pristineStore),
       },
       diffOutput: fakeDiff,
     });
@@ -122,8 +123,8 @@ describe("runDiff", () => {
     const io = buildIO({
       manifest,
       files: {
-        [`${CWD}/.arc/system/arc-config.yml`]: MODIFIED_CONTENT,
-        [`${CWD}/.arc/system/.internal/pristine.json`]: JSON.stringify({
+        [join(CWD, ".arc/system/arc-config.yml")]: MODIFIED_CONTENT,
+        [join(CWD, ".arc/system/.internal/pristine.json")]: JSON.stringify({
           "system/arc-config.yml": FILE_CONTENT,
         }),
       },
@@ -153,8 +154,8 @@ describe("runDiff", () => {
     const io = buildIO({
       manifest,
       files: {
-        [`${CWD}/.arc/system/arc-config.yml`]: MODIFIED_CONTENT,
-        [`${CWD}/.arc/system/.internal/pristine.json`]: JSON.stringify({
+        [join(CWD, ".arc/system/arc-config.yml")]: MODIFIED_CONTENT,
+        [join(CWD, ".arc/system/.internal/pristine.json")]: JSON.stringify({
           "system/arc-config.yml": FILE_CONTENT,
         }),
       },
@@ -193,8 +194,8 @@ describe("runDiff", () => {
     const io = buildIO({
       manifest,
       files: {
-        [`${CWD}/.arc/reference/PROJECT-PRD.md`]: MODIFIED_CONTENT,
-        [`${CWD}/.arc/system/arc-config.yml`]: FILE_CONTENT,
+        [join(CWD, ".arc/reference/PROJECT-PRD.md")]: MODIFIED_CONTENT,
+        [join(CWD, ".arc/system/arc-config.yml")]: FILE_CONTENT,
       },
     });
 
@@ -239,7 +240,7 @@ describe("runDiff", () => {
     const io = buildIO({
       manifest,
       files: {
-        [`${CWD}/.arc/system/arc-config.yml`]: MODIFIED_CONTENT,
+        [join(CWD, ".arc/system/arc-config.yml")]: MODIFIED_CONTENT,
         // No pristine file
       },
     });

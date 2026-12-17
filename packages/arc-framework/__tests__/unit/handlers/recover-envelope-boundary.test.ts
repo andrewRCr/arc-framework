@@ -1,7 +1,12 @@
 /** Persisted-seed disposition coverage at the recovery handler boundary. */
 
+import { join, resolve } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useInRepoStore } from "../../helpers/in-repo-store-override.js";
+
+const REPO_ROOT = resolve("/repo");
+const SELECTED_ROOT = resolve("/selected");
+const SEED_PATH = join(SELECTED_ROOT, ".arc/user/test-user/.internal/compaction-seed.json");
 
 const mocks = vi.hoisted(() => ({
     createRecoverStatusProbes: vi.fn(),
@@ -54,7 +59,7 @@ vi.mock("../../../src/handlers/recover-probes.js", () => ({
     createRecoverStatusProbes: mocks.createRecoverStatusProbes,
 }));
 vi.mock("../../../src/handlers/shared.js", () => ({
-    requireArcProjectRoot: () => "/repo",
+    requireArcProjectRoot: () => REPO_ROOT,
 }));
 
 import { handleRecoverAudit } from "../../../src/handlers/recover.js";
@@ -76,14 +81,14 @@ beforeEach(() => {
     );
     mocks.resolveIdentity.mockResolvedValue("test-user");
     mocks.resolveUserSurfaceResolver.mockResolvedValue({
-        identityGlobalRoot: "/repo/.arc/user/test-user",
+        identityGlobalRoot: join(REPO_ROOT, ".arc/user/test-user"),
     });
     mocks.resolveRecoverySeedPath.mockResolvedValue({
         ok: true,
-        path: "/selected/.arc/user/test-user/.internal/compaction-seed.json",
+        path: SEED_PATH,
         source: "explicit",
     });
-    mocks.resolveRecoverySeedCheckout.mockResolvedValue({ ok: true, checkoutPath: "/selected" });
+    mocks.resolveRecoverySeedCheckout.mockResolvedValue({ ok: true, checkoutPath: SELECTED_ROOT });
 });
 
 afterEach(() => {
@@ -148,7 +153,7 @@ describe("recovery persisted-seed boundary", () => {
             schemaVersion: 2,
             stateVersion: null,
             emittedAt: "2026-08-29T12:00:00.000Z",
-            repoRoot: "/selected",
+            repoRoot: SELECTED_ROOT,
             branch: "feat/demo",
             head: seedHead,
             dirty: false,
@@ -159,14 +164,14 @@ describe("recovery persisted-seed boundary", () => {
             taskCursor: null,
             loadSet: { manifestVersion: 1, entries: [] },
             uncommittedFiles: [],
-            locus: { checkoutPath: "/selected", parentCheckoutPath: null },
+            locus: { checkoutPath: SELECTED_ROOT, parentCheckoutPath: null },
         };
         mocks.readFile.mockImplementation((path: string, encoding: string) => {
             if (encoding !== "utf8") throw new Error(`unexpected encoding: ${encoding}`);
-            if (path === "/selected/.arc/user/test-user/.internal/compaction-seed.json") {
+            if (path === SEED_PATH) {
                 return Promise.resolve(JSON.stringify(seed));
             }
-            if (path === "/selected/.arc/active/tasks-demo.md") {
+            if (path === join(SELECTED_ROOT, ".arc/active/tasks-demo.md")) {
                 return Promise.resolve("fresh tasks\n");
             }
             throw new Error(`unexpected read: ${path}`);
@@ -174,7 +179,7 @@ describe("recovery persisted-seed boundary", () => {
         mocks.createRecoverStatusProbes.mockReturnValue({});
         mocks.runRecoverStatus.mockResolvedValue({ loadSet: { ok: false, error: { kind: "runtime", message: "Unavailable" } } });
         mocks.gitExec.mockImplementation((_command: string, args: string[], options?: { cwd?: string }) => {
-            if (options?.cwd !== "/selected") {
+            if (options?.cwd !== SELECTED_ROOT) {
                 throw new Error(`git call escaped recovered checkout: ${options?.cwd ?? "unset"}`);
             }
             if (args[0] === "status") return Promise.resolve({ stdout: "" });

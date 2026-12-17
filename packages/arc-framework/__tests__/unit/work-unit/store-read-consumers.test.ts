@@ -4,7 +4,7 @@ import { boundWorkUnitSubject } from "../../helpers/store/bound-checkout.js";
 import { afterEach, expect, it, vi, onTestFinished } from "vitest";
 import { mkdtemp, rm, mkdir, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { writeWorktreeOwnershipMarker } from "../../../src/lib/git/worktree-marker.js";
 import { createLifecycleHarness, lifecycleSuccess } from "../../helpers/store/lifecycle-harness.js";
 import { resolveVerbTargetOrReport } from "../../../src/handlers/lifecycle.js";
@@ -24,6 +24,8 @@ import { buildExecutorContext } from "../../../src/lib/work-unit/executor-contex
 import { createUserIOContext } from "../../../src/lib/io-context.js";
 import { runGraduate } from "../../../src/commands/start.js";
 import { writeMetaCohort } from "../../../src/lib/store/kinds/meta/writers.js";
+
+const ABSENT_ROOT = resolve("/absent");
 
 const quietLocusPorts: StoreLifecycleStatusPorts = {
   findHoldingCheckout: async () => ({ kind: "none" as const }),
@@ -45,7 +47,7 @@ it("context-defaulting resolves a held store identity without a local meta", asy
 it("explicit former slug resolves to the selected work-unit identity", async () => {
   const h = createLifecycleHarness(); const old = await h.seedMeta("former");
   lifecycleSuccess(await h.store.write({ action: "put", reference: { ...old.reference, owner: { ...old.reference.owner, name: SlugSchema.parse("demo") } }, expected: old.version, content: old.content.replaceAll("former", "demo"), placement: { kind: "active" }, provenance: { verb: "rename", lifecycleAction: "rename" } }));
-  expect(await resolveVerbTargetOrReport("deactivate", "former", "/absent", false, h.store)).toBe("demo");
+  expect(await resolveVerbTargetOrReport("deactivate", "former", ABSENT_ROOT, false, h.store)).toBe("demo");
 });
 it("occupancy rejects a foreign held store unit without consulting the legacy reader", async () => {
   const h = createLifecycleHarness(); const record = await h.seedMeta("other");
@@ -59,7 +61,7 @@ it("status reads lifecycle details from the same store with bound local-locus ev
   await h.seed(recordReferences["work-item/spec"](meta.reference.owner), "# Specification: demo\n\n**Purpose:** Make store reads work. More detail.\n");
   const output = vi.spyOn(process.stdout, "write").mockReturnValue(true);
   const exec = vi.fn(async () => { throw new Error("Record projection must use the supplied locus observations"); });
-  await handleLifecycleStatus(await createTestStatusContext({ cwd: "/absent", store: h.store, exec }), "demo", { json: true }, quietLocusPorts);
+  await handleLifecycleStatus(await createTestStatusContext({ cwd: ABSENT_ROOT, store: h.store, exec }), "demo", { json: true }, quietLocusPorts);
   expect(JSON.parse(String(output.mock.calls[0]?.[0]))).toMatchObject({ slug: "demo", state: "active", owner: "alice", purpose: "Make store reads work.", integrationBoundary: null });
   expect(exec).not.toHaveBeenCalled();
 });
@@ -68,9 +70,10 @@ it("backlog stub lookup projects store-selected placement without reading local 
   await h.seed(recordReferences["cohort/document"](OwnerIdentitySchema.parse({ type: "cohort", name: "core" })), "# Cohort: core\n\n**Purpose:** Group work.\n\n**Parent:** [none]\n");
   const meta = await h.seedMeta("demo", { state: "Planning", cohort: "core" }, { kind: "backlog", commitment: "planned" });
   await h.seed(recordReferences["work-item/draft"](meta.reference.owner), "# Draft: demo\n");
-  expect(await resolveBacklogStub("/absent", "demo", h.store)).toEqual({ slug: "demo", stateDir: "planned",
-    dir: "/absent/.arc/backlog/planned/core/demo", metaPath: "/absent/.arc/backlog/planned/core/demo/meta-demo.md", draftPath: "/absent/.arc/backlog/planned/core/demo/draft-demo.md" });
-  expect(await resolveBacklogStub("/absent", "ghost", h.store)).toBeNull();
+  const stubDir = join(ABSENT_ROOT, ".arc/backlog/planned/core/demo");
+  expect(await resolveBacklogStub(ABSENT_ROOT, "demo", h.store)).toEqual({ slug: "demo", stateDir: "planned",
+    dir: stubDir, metaPath: join(stubDir, "meta-demo.md"), draftPath: join(stubDir, "draft-demo.md") });
+  expect(await resolveBacklogStub(ABSENT_ROOT, "ghost", h.store)).toBeNull();
 });
 
 it("legacy reads use the bound store and preserve foreign occupancy", async () => {
@@ -92,7 +95,7 @@ it("status still answers a valid subject when an unrelated stored meta is malfor
   broken.content = "invalid metadata bytes";
   const output = vi.spyOn(process.stdout, "write").mockReturnValue(true);
   const exec = vi.fn(async () => { throw new Error("Use the supplied locus observations"); });
-  await handleLifecycleStatus(await createTestStatusContext({ cwd: "/absent", store: h.store, exec }), "demo", { json: true }, quietLocusPorts);
+  await handleLifecycleStatus(await createTestStatusContext({ cwd: ABSENT_ROOT, store: h.store, exec }), "demo", { json: true }, quietLocusPorts);
   expect(JSON.parse(String(output.mock.calls[0]?.[0]))).toMatchObject({ slug: "demo", state: "active", warnings: [expect.stringContaining("broken")] });
   expect(exec).not.toHaveBeenCalled();
 });
@@ -105,26 +108,27 @@ it.each(["Not-A-Slug", "parent/child/grandchild", "parent//child"])("diagnoses u
   if (raw === undefined) throw Error("Missing corruption basis");
   const original = raw.content; raw.content = writeMetaCohort(original, cohort);
   const output = vi.spyOn(process.stdout, "write").mockReturnValue(true);
-  await handleLifecycleStatus(await createTestStatusContext({ cwd: "/absent", store: h.store }), "healthy", { json: true }, quietLocusPorts);
+  await handleLifecycleStatus(await createTestStatusContext({ cwd: ABSENT_ROOT, store: h.store }), "healthy", { json: true }, quietLocusPorts);
   expect(JSON.parse(String(output.mock.calls[0]?.[0]))).toMatchObject({ slug: "healthy", state: "planned",
     warnings: [expect.stringContaining("broken")] });
+  const spawnPath = resolve("/spawn");
   const exec = async (_command: string, args: string[]) => {
     if (args[0] === "rev-parse") return { stdout: "a".repeat(40) };
     if (args[0] === "symbolic-ref") return { stdout: "refs/heads/person" };
-    if (args[0] === "worktree" && args[1] === "list") return { stdout: worktreePorcelainZ(`worktree /spawn\nHEAD ${"a".repeat(40)}\ndetached\n`) };
+    if (args[0] === "worktree" && args[1] === "list") return { stdout: worktreePorcelainZ(`worktree ${spawnPath}\nHEAD ${"a".repeat(40)}\ndetached\n`) };
     if (args[0] === "worktree" && args[1] === "lock") return { stdout: "" };
     throw Error(`Unexpected Git operation: ${args.join(" ")}`);
   };
-  const ctx = buildExecutorContext({ cwd: "/absent", io: { ...createUserIOContext(), exec }, store: h.store,
-    identity: "test-user", teamMode: false, internalTemplateDir: "/templates", locusPorts: createDefaultLocusPorts() });
+  const ctx = buildExecutorContext({ cwd: ABSENT_ROOT, io: { ...createUserIOContext(), exec }, store: h.store,
+    identity: "test-user", teamMode: false, internalTemplateDir: resolve("/templates"), locusPorts: createDefaultLocusPorts() });
   let physical = 0;
-  ctx.reconcileWorkUnitWorktree = async () => { physical++; return { mutation: "spawn", branch: null, worktreePath: "/spawn" }; };
-  const params = { name: "healthy", spawningIdentity: "test-user", baseBranch: "main", locationTemplate: "/spawn", repo: "repo" };
+  ctx.reconcileWorkUnitWorktree = async () => { physical++; return { mutation: "spawn", branch: null, worktreePath: spawnPath }; };
+  const params = { name: "healthy", spawningIdentity: "test-user", baseBranch: "main", locationTemplate: spawnPath, repo: "repo" };
   expect(await runGraduate(ctx, params)).toMatchObject({ status: "rejected", reason: expect.stringContaining("broken") });
   expect(physical).toBe(0);
   expect(lifecycleSuccess(await h.store.read({ reference: healthy.reference }))).toEqual(healthy);
   raw.content = original; output.mockClear();
-  await handleLifecycleStatus(await createTestStatusContext({ cwd: "/absent", store: h.store }), "healthy", { json: true }, quietLocusPorts);
+  await handleLifecycleStatus(await createTestStatusContext({ cwd: ABSENT_ROOT, store: h.store }), "healthy", { json: true }, quietLocusPorts);
   const repaired = JSON.parse(String(output.mock.calls[0]?.[0])) as { slug: string; warnings?: string[] };
   expect(repaired.slug).toBe("healthy"); expect(repaired.warnings ?? []).toEqual([]);
   expect(await runGraduate(ctx, params)).toMatchObject({ status: "graduated" });

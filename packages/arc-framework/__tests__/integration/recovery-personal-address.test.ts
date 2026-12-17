@@ -1,6 +1,6 @@
 /** Recovery preserves personal addresses while records remain selected through Store. */
 import { expect, it } from "vitest";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { personalFixture, personalReference } from "../helpers/store/personal-fixture.js";
 import { makeGitExec } from "../helpers/integration.js";
 import { ReferenceBackend } from "../helpers/store/reference-backend.js";
@@ -27,7 +27,8 @@ it.each([false, true])("preserves the primary memory address and selected Store 
   expect(lifecycleSuccess(await store.read({ reference })).content).toContain(offBranch ? "Stored memory." : "Primary memory.");
 });
 it("preserves the current-checkout fallback when local worktree topology is unavailable", async () => {
-  expect(await resolveRecoveryWorkingMemoryPath({ cwd: "/repository", identity: SlugSchema.parse("andrew"),
+  const cwd = resolve("/repository");
+  expect(await resolveRecoveryWorkingMemoryPath({ cwd, identity: SlugSchema.parse("andrew"),
     exec: () => Promise.reject(new Error("worktree topology unavailable")) }))
-    .toBe("/repository/.arc/user/andrew/WORKING-MEMORY.md");
+    .toBe(join(cwd, ".arc", "user", "andrew", "WORKING-MEMORY.md"));
 });
