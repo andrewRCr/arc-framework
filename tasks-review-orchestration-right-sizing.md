@@ -121,7 +121,7 @@ it starts from a base holding that removal and the launch kind's registration.
 _Mode:_ `layer` through Phase 3 — closes on the head-bound records, closure and the comparison in force at
 publication, the checkpoint and the merge, beside the Candidate checks Phase 4 removes.
 
-### `[ ]` **2.1 Start from the landed removal and the registered launch kind**
+### `[x]` **2.1 Start from the landed removal and the registered launch kind**
 
 - _Goal:_ Phases 2 to 7 are built on a base holding the frontline lane's removal and the launch kind's registration,
   and every task in them names the code it will change as that code stands after the removal.
@@ -133,7 +133,7 @@ publication, the checkpoint and the merge, beside the Candidate checks Phase 4 r
         - The launch kind is `review/launch`, stored at `review/launch-<key>-<uid>.json`, keyed by the work item's id,
           machine-written, unhomed and create-only.
 
-    - `[ ]` **2.1.b Re-ground the remaining phases**
+    - `[x]` **2.1.b Re-ground the remaining phases**
         - Phase 1 ends at `dd8c2e5fbb`. Its comparison API, from `compareReviewToHead` to `completeHostedReview`, is
           called only by its own modules under `src/lib/git/`; no review command calls it yet.
         - The `task-audit` method ran at full depth over each of Phases 2 to 7. Phases 2 and 3's findings, and Phase 4
