@@ -22,7 +22,7 @@ const oid = (seed: string) => seed.repeat(40);
 async function scenario() {
   const fixture = await createLocalDeltaFixture("Light");
   const root = await fixture.resultReader.readResult(fixture.original.operationId);
-  if (root.kind === "frontline" || root.admission.lineage.kind !== "candidate") throw new Error("expected Candidate review");
+  if (root.admission.lineage.kind !== "candidate") throw new Error("expected Candidate review");
   const { obligation, reasons, rubricVersion, rubricDigest, retrigger, count } = root.requirement;
   const standardReview = { obligation, reasons, rubricVersion, rubricDigest, retrigger, count };
   expect(retrigger).toBe("incremental");

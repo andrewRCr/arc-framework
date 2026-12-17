@@ -34,7 +34,7 @@ selector. `canonicalize-provisional` resumes the matching delivery-entry route. 
 
 - **Review vocabulary:** In this workflow, "review increment" and "deferred review" name task-interlock scope.
   Any evaluator review run before Candidate preparation is working review: it binds to no Candidate target and
-  discharges neither the frontline nor standard lane. Candidate preparation starts those review lanes.
+  cannot discharge standard review. Candidate preparation starts that review.
 
 - **Co-development awareness:** The developer may be editing files or making commits alongside you.
   Treat parallel changes as expected context, not interruptions. If changes conflict with your
@@ -295,7 +295,7 @@ selector. `canonicalize-provisional` resumes the matching delivery-entry route. 
        Candidate-renewal authority action and require `status: unchanged`, then re-enter and require the
        retained hosted-review authority action. Any refusal, malformed action, other attestation result, or other
        continuation route stops. Never reconstruct or refresh a locator, and never substitute verification of the whole
-       design unit, frontline review, or generic prepublication.
+       design unit or generic prepublication.
      - **Second**: Verify completion against the pre-report checklist.
 
      **Pre-Report Checklist** (verify before generating the completion report):

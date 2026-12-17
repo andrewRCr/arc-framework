@@ -76,7 +76,6 @@ it("counts the material findings the triage gave one cause once in a look's coun
 it.each([true, false])("reports the proven chain and its range against the target: admitted=%s", async admitted => {
   const fixture = await laneWithDelta();
   const root = await fixture.resultReader.readResult(fixture.original.operationId);
-  if (root.kind === "frontline") throw new Error("expected standard review");
   const { obligation, reasons, rubricVersion, rubricDigest, retrigger, count } = root.requirement;
   const nextPassContext = await deriveReviewNextPassContext({ completePasses: 1, completedPasses: root.admission.logicalPass, predecessor: root, currentTarget: fixture.currentTarget(),
     currentLineage: root.admission.lineage, standardReview: { obligation, reasons, rubricVersion, rubricDigest, retrigger, count },

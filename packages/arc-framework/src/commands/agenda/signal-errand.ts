@@ -4,6 +4,7 @@ import { SlugSchema } from "../../lib/kernel/index.js";
 import { basename } from "node:path";
 import { resolveArcPath } from "../../lib/layout/index.js";
 import { resolveErrandNext } from "../errand-next.js";
+import { describeMalformedEntry, MALFORMED_ENTRY_REMEDY } from "../../lib/store/kinds/entry-list.js";
 import { projectErrandCaptures, resolveErrandCapture, type ErrandCapture } from "./errand-captures.js";
 import { buildAgendaArgv } from "./argv.js";
 import type { AgendaCompileInput } from "./compile-input.js";
@@ -18,33 +19,38 @@ export async function compileErrandSignal(input: AgendaCompileInput): Promise<Se
   const seed = typeof input.signals.errand === "string" ? input.signals.errand : null;
   const orientation: AgendaOrientation = { shape: "subject", subject: { kind: "errand", key: seed } };
   if (input.signals.next) return compileQueueHead(input);
-  const { entries, notes } = await readCaptures(input);
+  const { entries, notes, warning } = await readCaptures(input);
   const capture = resolveErrandCapture(seed, entries, input.entry.store?.capabilities.stateOffBranch === true);
-  const decision: AgendaStep = seed === null ? pickErrand(input, entries) : { type: "fragment", target: {
+  const decision: AgendaStep = seed === null ? pickErrand(input, entries, warning) : { type: "fragment", target: {
     kind: "workflow", path: RUN_ERRAND_WORKFLOW_PATH,
   }, args: { mode: "launch", seed, isolate: input.signals.isolate === true,
     ...(capture === undefined ? {} : { fromInbox: capture }) } };
   return createSessionInitAgenda(input, orientation, carryAgendaAnswers(input, [
     ...await compileUniversalReads(input),
-    ...orderOrientationSurfaces(compileCheckoutSessionOrientation(input, "none")), ...notes, decision,
+    ...orderOrientationSurfaces(compileCheckoutSessionOrientation(input, "none")), ...notes,
+    // an agenda ending in the picker's question shows no notes, so the picker carries the warning in its own text
+    ...(seed === null || warning === undefined ? [] : [{ type: "note", surface: "errand-inbox", text: warning } satisfies AgendaStep]), decision,
   ]));
 }
 
-async function readCaptures(input: AgendaCompileInput): Promise<{ entries: ErrandCapture[]; notes: AgendaStep[] }> {
+async function readCaptures(input: AgendaCompileInput): Promise<{ entries: ErrandCapture[]; notes: AgendaStep[]; warning?: string }> {
+  const inbox = (): string => basename(resolveArcPath({ kind: "inbox", scope: { kind: "identity", identity: SlugSchema.parse(input.entry.identity ?? "identity") } }), ".md");
   try {
     const content = await input.entry.readUserInbox(input.entry.identity ?? "");
-    return { entries: projectErrandCaptures(content, input.entry.store?.capabilities.stateOffBranch === true), notes: [] };
+    const { entries, unreadable } = projectErrandCaptures(content, input.entry.store?.capabilities.stateOffBranch === true);
+    return { entries, notes: [], ...(unreadable.length === 0 ? {} : {
+      warning: `${inbox()} has entries that cannot be read; the picker leaves them out, and the inbox refuses writes until they are corrected. `
+        + `${MALFORMED_ENTRY_REMEDY} ${unreadable.map(entry => `${describeMalformedEntry(entry)}: ${entry.reason}`).join("; ")}` }) };
   } catch (error) {
-    const inbox = basename(resolveArcPath({ kind: "inbox", scope: { kind: "identity", identity: SlugSchema.parse(input.entry.identity ?? "identity") } }), ".md");
     return { entries: [], notes: [{ type: "note", surface: "errand-inbox",
-      text: `${inbox} could not be read: ${error instanceof Error ? error.message : String(error)}` }] };
+      text: `${inbox()} could not be read: ${error instanceof Error ? error.message : String(error)}` }] };
   }
 }
 
-function pickErrand(input: AgendaCompileInput, entries: ErrandCapture[]): AgendaStep {
+function pickErrand(input: AgendaCompileInput, entries: ErrandCapture[], warning?: string): AgendaStep {
   const argv = (value: string | null): string[] => buildAgendaArgv(input.signals, input.answers,
     { signal: { signal: "errand", value } });
-  return { type: "offer", id: "errand:pick", ask: "now", text: "Select an Errand capture or describe a new concern.", choices: [
+  return { type: "offer", id: "errand:pick", ask: "now", text: `Select an Errand capture or describe a new concern.${warning === undefined ? "" : ` ${warning}`}`, choices: [
     ...entries.map((entry): OfferChoice => ({ kind: "signal", label: entry.label, signal: "errand", value: entry.key,
       recompile: argv(entry.key) })),
     { kind: "elicit", label: "Describe a new concern", signal: "errand",

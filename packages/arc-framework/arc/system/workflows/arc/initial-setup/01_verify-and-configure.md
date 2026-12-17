@@ -196,10 +196,8 @@ Install discipline:
 
 ### Optional: Choose Review Sources and Merge Guards
 
-These choices are independently selectable and default off. Configure only the lanes the project can support:
+These choices are independently selectable and default off:
 
-- **Frontline sources** — set the ordered `review.frontline_sources` list for optional pre-publication review.
-  Each developer may add local sources with `git config --add arc.frontlineSources <source-id>`.
 - **Standard-review sources** — set the ordered `review.standard_sources` list for ordinary review. Hosted
   sources require their provider and repository integration to be available. Include `delegated-agent` for fix
   checks; without it the lane stops after a pass approves material fixes. Hosted sources run complete passes first
@@ -306,8 +304,6 @@ created that key.
 
 These repository choices remain independently selectable and default off:
 
-- **Frontline sources** — review the ordered `review.frontline_sources` list and any developer-local
-  `arc.frontlineSources` additions.
 - **Standard-review sources** — review the ordered `review.standard_sources` list and confirm each provider is
   available. Include `delegated-agent` for fix checks so the lane can continue after material fixes.
 - **Draft-state merge lock** — set `merge.lock: draft` (or leave `none`) for draft-PR structural hold; use

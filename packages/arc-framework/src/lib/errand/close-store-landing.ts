@@ -1,4 +1,4 @@
-/** Capture the host's actual landing commit using local copy evidence only. */
+/** capture the host's actual landing commit using local copy evidence only */
 import { computeCopyKeys } from "../git/copy-key.js";
 import type { GitExec, RawGitExec } from "../git/exec.js";
 import { CommitShaSchema, type CommitCapture } from "../store/links.js";
@@ -6,7 +6,7 @@ import { createProjectIdentityReader, resolveProjectIdentity } from "../store/pr
 import type { ErrandRuntimeStorageOptions } from "../store/errand-runtime-transactions.js";
 import type { CloseTarget } from "./close-locus.js";
 import type { ChangeRequestLifecycleEvidence } from "./change-request-lifecycle.js";
-/** Store-specific landing evidence; unchanged-base close has no captured commit. */
+/** store-specific landing evidence; unchanged-base close has no captured commit */
 export async function readCloseLandingCommit(options: ErrandRuntimeStorageOptions & { exec: GitExec; execRaw?: RawGitExec },
   target: CloseTarget, lifecycle: ChangeRequestLifecycleEvidence | null): Promise<{ kind: "ready"; capture?: CommitCapture } | { kind: "refused"; reason: string }> {
   if (!options.store?.capabilities.stateOffBranch || target.kind === "unchanged-base") return { kind: "ready" };

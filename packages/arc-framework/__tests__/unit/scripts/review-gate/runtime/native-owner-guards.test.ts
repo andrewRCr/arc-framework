@@ -1,5 +1,5 @@
 /** Native review publication and persistence refuse a missing exact work item as a typed selection naming its repair. */
-import { expect, it, onTestFinished } from "vitest";
+import { expect, it } from "vitest";
 import { ReviewOwnerSelectionError } from "../../../../../src/lib/store/kinds/review/errors.js";
 import { isNativeTypedRefusal } from "../../../../../src/lib/store/native-refusal.js";
 import { createReviewDecisionPort } from "../../../../../src/lib/store/kinds/review/decision/access.js";
@@ -7,8 +7,6 @@ import { hostedAwaitAction } from "../../../../../src/scripts/review-gate/hosted
 import { retainReviewOperationReference } from "../../../../../src/scripts/review-gate/runtime/continuation-invocation.js";
 import { retainHostedAwaitReference, retainHostedRequestReference }
   from "../../../../../src/scripts/review-gate/runtime/hosted-invocation.js";
-import { createReviewCompositionContext } from "../../../../../src/scripts/review-gate/runtime/composition-context.js";
-import { recordNativeFrontlineSkip } from "../../../../../src/scripts/review-gate/runtime/native-frontline-window.js";
 import { persistNativeTerminusBoundary, persistNativeTerminusDecision }
   from "../../../../../src/scripts/review-gate/runtime/native-terminus-persistence.js";
 import { prepareNativeReviewTerminus } from "../../../../../src/scripts/review-gate/runtime/native-terminus-write.js";
@@ -16,9 +14,7 @@ import { selectedSourceOwner } from "../../../../../src/scripts/review-gate/runt
 import { createHostedHandleFixture } from "../../../../fixtures/hosted-review.js";
 import { boundaryV2Fixture } from "../../../../fixtures/review-boundary.js";
 import { scriptGitExec } from "../../../../helpers/git-exec-fake.js";
-import { createReviewCheckout } from "../../../../helpers/store/review-checkout.js";
 import { createReviewHarness } from "../../../../helpers/store/review-harness.js";
-import { candidateFixture } from "../../../../helpers/store/tracked-write-fixture.js";
 
 const projectId = "123e4567-e89b-42d3-a456-426614174099";
 const remedy = { text: "Run the command from the work item's checkout, or continue it from the reference its producer emitted." };
@@ -85,22 +81,4 @@ it("refuses a native terminus boundary with no exact work item, and records both
   await refusesThenRuns(bound => persistNativeTerminusBoundary({ ...input, ...(bound ? { workItem: owner } : {}) },
     boundaryV2Fixture(), null, decision), "A native review terminus needs the invocation's exact work item.");
   expect(await createReviewDecisionPort(h.store, owner).read(key)).not.toBeNull();
-});
-
-it("refuses a native Candidate frontline skip with no exact work item, and records it once bound", async () => {
-  const h = createReviewHarness();
-  await h.seedProject(projectId);
-  const primary = await h.seedMeta("example"), candidate = candidateFixture();
-  await h.seedCandidate(primary.reference.owner, candidate);
-  const checkout = await createReviewCheckout(h);
-  onTestFinished(checkout.cleanup);
-  const { family } = createReviewCompositionContext({ ...checkout, workItem: primary.reference.owner });
-  if (family.mode !== "stored" || family.ports.inFlight.nativeFacts === undefined) throw new Error("Expected native facts");
-  const facts = family.ports.inFlight.nativeFacts;
-  const lineage = { kind: "candidate" as const, candidateId: candidate.attestation.candidateId };
-  await refusesThenRuns(bound => recordNativeFrontlineSkip({ invocation: { ...checkout,
-    ...(bound ? { workItem: primary.reference.owner } : {}) }, facts, repositoryId: projectId, lineage,
-  headSha: "a".repeat(40), now: "2026-10-31T12:00:00Z" }), "A native frontline skip needs the invocation's exact work item.");
-  const listing = await facts.decisions.list();
-  expect(listing).toMatchObject({ status: "complete", records: [{ value: { lane: "frontline", choice: { kind: "lane-skip" } } }] });
 });

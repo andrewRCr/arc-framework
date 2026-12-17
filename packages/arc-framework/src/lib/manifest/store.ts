@@ -1,7 +1,7 @@
 /**
- * Manifest I/O — schema validation, reading, and writing manifest.json.
+ * manifest I/O — schema validation, reading, and writing manifest.json.
  *
- * The manifest tracks the installed framework version, adopter's init
+ * the manifest tracks the installed framework version, adopter's init
  * configuration, and per-file metadata (classification and pristine hash).
  */
 
@@ -10,7 +10,7 @@ import { MANIFEST_SCHEMA_VERSION } from "../constants.js";
 import { UserFacingError } from "../errors.js";
 import { atomicWriteJson } from "../fs.js";
 
-/** Read function signature for dependency injection. */
+/** read function signature for dependency injection */
 type ReadFileFn = (path: string) => Promise<string>;
 
 const VALID_CLASSIFICATIONS: readonly Classification[] = [
@@ -19,17 +19,17 @@ const VALID_CLASSIFICATIONS: readonly Classification[] = [
   "Scaffolded",
 ];
 
-/** Result of manifest validation. */
+/** result of manifest validation */
 export interface ValidationResult {
   valid: boolean;
   errors: string[];
 }
 
 /**
- * Validate a manifest object against the expected schema.
+ * validate a manifest object against the expected schema
  *
- * @param data - The object to validate
- * @returns Validation result with any errors found
+ * @param data - the object to validate
+ * @returns validation result with any errors found
  */
 export function validateManifest(data: unknown): ValidationResult {
   const errors: string[] = [];
@@ -72,7 +72,7 @@ export function validateManifest(data: unknown): ValidationResult {
     errors.push("Missing or invalid 'files' (expected object)");
   }
 
-  // Validate file entries if files object exists
+  // validate file entries if files object exists
   if (typeof obj.files === "object" && obj.files !== null) {
     const files = obj.files as Record<string, unknown>;
     for (const [path, entry] of Object.entries(files)) {
@@ -100,11 +100,11 @@ export function validateManifest(data: unknown): ValidationResult {
 }
 
 /**
- * Read and parse a manifest from disk, keeping only declared fields in each file entry.
+ * read and parse a manifest from disk, keeping only declared fields in each file entry
  *
- * @param path - Path to the manifest JSON file
- * @param readFile - Injectable read function for testability
- * @returns The parsed manifest, or null if the file doesn't exist
+ * @param path - path to the manifest JSON file
+ * @param readFile - injectable read function for testability
+ * @returns the parsed manifest, or null if the file doesn't exist
  * @throws Error if the file exists but contains malformed JSON
  */
 export async function readManifest(
@@ -134,7 +134,7 @@ export async function readManifest(
 
   const obj = parsed as Record<string, unknown>;
 
-  // Version gate: reject manifests from newer versions of the CLI
+  // version gate: reject manifests from newer versions of the CLI
   const rawVersion = typeof obj.schema_version === "number" ? obj.schema_version : 0;
   if (rawVersion > MANIFEST_SCHEMA_VERSION) {
     throw new UserFacingError({
@@ -145,7 +145,7 @@ export async function readManifest(
     });
   }
 
-  // Migrate from older schema versions
+  // migrate from older schema versions
   migrateManifest(obj);
 
   const result = validateManifest(obj);
@@ -166,11 +166,11 @@ export async function readManifest(
 }
 
 /**
- * Write a manifest atomically, with its files in one order however they were collected, so a write that changes no
- * entry leaves the tracked file byte-identical.
+ * write a manifest atomically, with its files in one order however they were collected, so a write that changes no
+ * entry leaves the tracked file byte-identical
  *
- * @param path - Path to the manifest JSON file
- * @param manifest - The manifest to write
+ * @param path - path to the manifest JSON file
+ * @param manifest - the manifest to write
  */
 export async function writeManifest(path: string, manifest: Manifest): Promise<void> {
   const files = Object.fromEntries(
@@ -179,14 +179,14 @@ export async function writeManifest(path: string, manifest: Manifest): Promise<v
   await atomicWriteJson(path, { ...manifest, files });
 }
 
-// --- Schema Migration ---
+// --- schema migration ---
 
-/** Migration function type: mutates the manifest object in place. */
+/** migration function type: mutates the manifest object in place */
 type MigrationFn = (obj: Record<string, unknown>) => void;
 
 /**
- * Registry of sequential migrations keyed by the version they migrate FROM.
- * Each function transforms the manifest from version N to N+1.
+ * registry of sequential migrations keyed by the version they migrate FROM.
+ * each function transforms the manifest from version N to N+1.
  */
 const migrations: Record<number, MigrationFn> = {
   // v0 → v1: Add schema_version field (pre-schema manifests)
@@ -196,8 +196,8 @@ const migrations: Record<number, MigrationFn> = {
 };
 
 /**
- * Apply all pending migrations to bring a manifest up to the current schema.
- * Mutates the object in place. Caller must ensure schema_version <= MANIFEST_SCHEMA_VERSION.
+ * apply all pending migrations to bring a manifest up to the current schema.
+ * mutates the object in place. caller must ensure schema_version <= MANIFEST_SCHEMA_VERSION.
  */
 function migrateManifest(obj: Record<string, unknown>): void {
   let version = typeof obj.schema_version === "number" ? obj.schema_version : 0;

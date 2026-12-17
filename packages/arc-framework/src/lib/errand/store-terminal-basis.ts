@@ -1,4 +1,4 @@
-/** Exact Store proof for ordinary Errand terminal and merge admission. */
+/** exact Store proof for ordinary Errand terminal and merge admission */
 import { describeRecordConflicts } from "../store/conflict-diagnostics.js";
 import type { Store } from "../store/contract.js";
 import type { StoreRecord, ListingDiagnostic } from "../store/read.js";
@@ -8,11 +8,11 @@ import type { StoreIdentityDiscovery } from "../locus/store-identities.js";
 import { deserializeTransientIdentityRecord } from "./identity-record.js";
 import type { OrdinaryErrandRecord } from "./identity-transitions.js";
 
-/** The exact record can be absent only under the legacy no-diagnostic admission rule. */
+/** the exact record can be absent only under the legacy no-diagnostic admission rule */
 export type StoreTerminalBasis = { kind: "ready"; record: OrdinaryErrandRecord | null }
   | { kind: "refused"; message: string };
 
-/** Validate acquisitions independently, then prove only the subject's current claim. */
+/** validate acquisitions independently, then prove only the subject's current claim */
 export async function readStoreTerminalBasis(input: { store: Store; discovery: StoreIdentityDiscovery;
   subject: { slug: string; claimId: string } }): Promise<StoreTerminalBasis> {
   const inventory = storeTerminalAcquisitionRefusal(input.discovery);
@@ -27,7 +27,7 @@ export async function readStoreTerminalBasis(input: { store: Store; discovery: S
   return validateSubject(read.result, found.result.reference, input.subject);
 }
 
-/** Failed or diagnostic-bearing claims cannot stand in for an empty inventory. */
+/** failed or diagnostic-bearing claims cannot stand in for an empty inventory */
 export function storeTerminalAcquisitionRefusal(discovery: StoreIdentityDiscovery): string | null {
   const { errands, claims } = discovery;
   if (errands.kind !== "complete") return `The Errands acquisition is ${errands.kind}. ${errands.kind === "error" ? errands.message : "Repair the Errand inventory, then retry."}`;
@@ -50,7 +50,7 @@ function validateSubject(saved: StoreRecord, reference: StoreRecord["reference"]
   }
   return { kind: "ready", record: decoded.record };
 }
-/** Retain actual diagnostics when the exact subject cannot be resolved. */
+/** retain actual diagnostics when the exact subject cannot be resolved */
 export function missingStoreTerminalSubject(slug: string, diagnostics: readonly ListingDiagnostic[]): StoreTerminalBasis {
   return diagnostics.length === 0 ? { kind: "ready", record: null }
     : refused(`Errand ${slug} could not be resolved beside Errand listing diagnostics. ${renderDiagnostics(diagnostics)}`);

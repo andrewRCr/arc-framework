@@ -12,6 +12,7 @@ import { recordConflictRefusal } from "../../conflict-diagnostics.js";
 import { StoreRefusalError } from "../../refusal-error.js";
 import { readWorkUnit } from "../../lifecycle-write.js";
 import { ReviewOwnerSelectionError } from "./errors.js";
+import { FrontlineReviewWorkError } from "./stored-frontline.js";
 
 /** An explicit filesystem port retains direct adapter semantics. */
 interface ReviewRecordReader { readFile(path: string): Promise<string> }
@@ -138,10 +139,11 @@ export function decodeStoredReviewRecord<T>(store: Pick<Store, "capabilities">, 
   try {
     return decode(record.content);
   } catch (error) {
+    if (error instanceof FrontlineReviewWorkError) throw error;
     const issue = error instanceof z.ZodError ? z.prettifyError(error) : error instanceof Error ? error.message : String(error);
     throw new StoreRefusalError({ code: "record-malformed", class: "recoverable", reference: record.reference, rule: "review.record-schema",
       condition: `The stored ${record.reference.kind} record does not match its schema: ${issue}`,
-      remedy: { text: "Restore a valid version of the record, then retry." } }, true);
+      remedy: { text: "If a newer ARC build wrote this record, update this checkout's ARC CLI and retry. If the record is damaged, restore a valid version and retry." } }, true);
   }
 }
 

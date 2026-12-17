@@ -33,10 +33,8 @@ function responsePerformance(records: readonly ReviewEvidence[]):
 }
 
 function sourceBinding(value: ReviewOutcome, records: readonly ReviewEvidence[]):
-  Pick<LaneAttempt, "local" | "frontline" | "hosted"> {
+  Pick<LaneAttempt, "local" | "hosted"> {
   if (value.local !== undefined) return { local: LaneAttemptSchema.shape.local.unwrap().strip().parse(value.local) };
-  if (value.frontline !== undefined) return { frontline: LaneAttemptSchema.shape.frontline.unwrap().parse({ admission: value.frontline.admission,
-    effectiveCoverage: value.effectiveCoverage }) };
   if (value.hosted === undefined) return {};
   const tail = records.at(-1);
   return { hosted: { ...value.hosted, dispositionSetId: tail?.dispositionSet.dispositionSetId ?? null,
@@ -63,12 +61,12 @@ function outcomeAttempt(value: ReviewOutcome, evidence: readonly ReviewEvidence[
 /** Compose one owner, retaining pending execution after its ordered immutable results. */
 export function composeOutcomeLane(operationId: string, pending: LaneProgressState | null,
   outcomes: readonly ReviewOutcome[], workItem: OwnerIdentity, evidence: readonly ReviewEvidence[] = []): LaneProgressState | null {
-  const selected = outcomes.filter(value => outcomeLaneOperationId(value) === operationId).sort(compareOutcomeOrder);
+  const selected = outcomes.filter(value => value.lane === "standard" && outcomeLaneOperationId(value) === operationId).sort(compareOutcomeOrder);
   const first = selected[0];
-  if (first === undefined) return pending;
-  const count = deriveReviewOutcomePassCounts({ lane: first.lane, lineage: first.lineage, outcomes: selected, evidence });
+  if (first === undefined) return pending?.lane === "standard" ? pending : null;
+  const count = deriveReviewOutcomePassCounts({ lane: "standard", lineage: first.lineage, outcomes: selected, evidence });
   return LaneProgressStateSchema.parse({ schemaVersion: 1, semanticsVersion: "review-operation/v1",
-    operationId, workItem, lane: first.lane, kind: "lane-progress", repositoryId: first.target.repositoryId,
+    operationId, workItem, lane: "standard", kind: "lane-progress", repositoryId: first.target.repositoryId,
     lineage: pending?.lineage ?? first.lineage, completedPasses: count.completedPasses,
     updatedAt: [pending?.updatedAt, ...selected.map(value => value.endedAt)].filter(value => value !== undefined).sort((a, b) => Date.parse(a) - Date.parse(b)).at(-1),
     attempts: [...selected.map(value => outcomeAttempt(value, evidence)), ...(pending?.attempts ?? [])] });

@@ -1,5 +1,6 @@
 /** Pure projection of one selector-free delivery review-fix continuation step. */
 
+import { FrontlineReviewWorkError } from "../store/kinds/review/stored-frontline.js";
 import type { DeliveryEntryInspectionResult } from "./entry-inspection.js";
 import type { DeliveryReviewFixRouteResult } from "./review-fix.js";
 import type { DeliveryRevisionedRecord } from "./ports.js";
@@ -234,7 +235,7 @@ function recordHasExactPendingDeliveryFixAuthority(record: ApprovedDispositionRe
   const member = record.deliveryMember;
   const current = currentApprovedDispositionNode(record);
   const authorization = current.fixAuthorization;
-  if (member === null || authorization === null || record.source.kind === "frontline") return false;
+  if (member === null || authorization === null) return false;
   try {
     validateFixAuthorization(authorization);
   } catch {
@@ -269,6 +270,7 @@ export function selectPendingDeliveryReviewFixAuthority(input: {
     && record.deliveryMember?.workUnitId === input.workUnitId
     && currentApprovedDispositionNode(record).fixAuthorization !== null
     && currentApprovedDispositionNode(record).deliveryMemberFixResponse === null);
+  if (pending.some(record => record.source.kind === "frontline")) throw new FrontlineReviewWorkError("unit");
   if (pending.some((record) => !recordHasExactPendingDeliveryFixAuthority(record))) {
     return { status: "refused", reason: "review-fix-response-invalid" };
   }

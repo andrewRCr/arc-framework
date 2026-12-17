@@ -55,11 +55,14 @@ predicts the resulting target. The scope is carried authority, not permission to
 finding actions are settlement evidence, not approval state. The planner does not choose a provider, compose a provider
 command, or infer authority from host state.
 
-When the response captures a conditional next pass, its envelope returns `conditionalPassAuthorizationId` and the
-same identity inside `payload.policyRequest.ceilingOverride`. Retain that policy request unchanged through response
-performance and target rerouting. At the named next-pass admission, carry the exact ceiling override as
-`policyJudgment.ceilingOverride` for local or frontline work, or as `ceilingOverride` for a hosted request. Never
-reconstruct the identity or treat it as authority for another admission; the lane owner consumes it before dispatch.
+When the response captures a conditional next pass, its envelope returns `conditionalPassAuthorizationId` and the same
+identity inside `payload.policyRequest.ceilingOverride`. Retain that policy request unchanged through response
+performance and target rerouting. At the named next-pass admission, a hosted request carries that ceiling override as
+`ceilingOverride` with its `target` replaced by the request's own target, since a fix moves the head the override names;
+its lane, counts and `conditionalPassAuthorizationId` stay as returned. A local request carries its
+`exhaustedPassCount`, `nextPass` and `conditionalPassAuthorizationId` as `policyJudgment.ceilingOverride`, since the
+local composition supplies the target and lane. Never reconstruct the identity or treat it as authority for another
+admission. The lane owner consumes it before dispatch.
 
 When the governing approver retracts that unconsumed authority, or the performed fix exceeds the approved scope,
 submit the original source plus `conditionalNextPassWithdrawal` through `arc review respond -`. Copy its exact

@@ -6,13 +6,13 @@
  * resolution shape (path / null / candidate list) used by composed entry reads.
  */
 
+import type { ReviewIntegrationBoundary } from "../../lib/store/kinds/review/integration-boundary/schema.js";
 import type { z } from "zod";
 import type { ActiveSessionInitResultSchema } from "./schema.js";
 
 import type { GitExec } from "../../lib/git/index.js";
 import type { Slug } from "../../lib/kernel/index.js";
 import type { WorkUnitPlacement } from "../../lib/layout/index.js";
-import type { PublishedIntegrationBoundaryLocus } from "../../scripts/review-gate/policy/integration-boundary-locus.js";
 import type { CandidateTargetProjector } from "../../lib/work-unit/candidate-effective-target.js";
 import type { ReviewInvocationOptions } from "../../scripts/review-gate/runtime/invocation.js";
 import type { CandidateReviewFixAuthorityReader } from
@@ -39,7 +39,7 @@ export interface MetaFileCandidate {
   filename: string;
   branch: string | null;
   candidateId?: string | null;
-  integrationBoundary?: PublishedIntegrationBoundaryLocus | null;
+  integrationBoundary?: ReviewIntegrationBoundary | null;
   /** Raw `**State:**` value verbatim — e.g. `Active`, `Integrating`, `Paused (2026-04-12)`. */
   state: string | null;
   /** Raw `**Next Task:**` value — triple-anchor format `Task X.Y — title (line ~N)`. */
@@ -74,7 +74,11 @@ export interface ActiveStatusResult {
  *
  * The composition layer owns the bound checkout and subject used for context.
  */
-export type ActiveSessionInitResult = z.infer<typeof ActiveSessionInitResultSchema>;
+export type ActiveSessionInitResult = Omit<z.infer<typeof ActiveSessionInitResultSchema>,
+  "candidates" | "integrationBoundary"> & {
+  candidates: MetaFileCandidate[];
+  integrationBoundary: ReviewIntegrationBoundary | null;
+};
 
 /** Internal semantic companion retained for conventional artifact projection. */
 export interface ActiveCandidateSemantics {

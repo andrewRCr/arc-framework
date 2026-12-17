@@ -53,7 +53,7 @@ async function composeHostedGrants<Request extends StandardGrantRequest>(input: 
   const listing = await facts.decisions.list();
   if (listing.status !== "complete") throw reviewFactListingError(listing);
   if (request.ceilingOverride === undefined && request.additionalPassAuthorization === undefined
-    && !listing.records.some(({ value }) => value.choice.kind === "extra-pass"
+    && !listing.records.some(({ value }) => value.lane === "standard" && value.choice.kind === "extra-pass"
       && value.choice.precondition.kind !== "approved-fix")) return request;
   const resolved = await resolveNativeInvocationExtraPassJudgment(input, facts, { repositoryId: input.repositoryId,
     subject: { lineage: input.lineage, headSha: input.reviewTarget.headSha, subjectDigest: input.decisionSubjectDigest },

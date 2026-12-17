@@ -1,29 +1,29 @@
 /**
- * File list resolution for the update command.
+ * file list resolution for the update command.
  *
- * Compares the old manifest's file list against the new recipe's resolved
+ * compares the old manifest's file list against the new recipe's resolved
  * file list to determine which files to keep (merge candidates), which
  * are newly added, and which have been removed from the framework.
  *
  * @module
  */
 
-/** Result of diffing old manifest files against a new recipe's file list. */
+/** result of diffing old manifest files against a new recipe's file list */
 export interface FileListDiff {
-  /** Files present in both lists — merge candidates. */
+  /** files present in both lists — merge candidates */
   keep: string[];
-  /** Files in the new list but not the old — new framework content. */
+  /** files in the new list but not the old — new framework content */
   added: string[];
-  /** Files in the old list but not the new — framework dropped them. */
+  /** files in the old list but not the new — framework dropped them */
   removed: string[];
 }
 
 /**
- * Diffs two file path lists to determine keep/added/removed sets.
+ * diffs two file path lists to determine keep/added/removed sets
  *
- * @param manifestFiles - File paths from the existing manifest
- * @param updatedFiles - File paths resolved from the new recipe
- * @returns Categorized file lists
+ * @param manifestFiles - file paths from the existing manifest
+ * @param updatedFiles - file paths resolved from the new recipe
+ * @returns categorized file lists
  */
 export function diffFileLists(
   manifestFiles: string[],

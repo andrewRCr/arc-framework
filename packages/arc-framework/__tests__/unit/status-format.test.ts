@@ -47,9 +47,7 @@ function okConfig(): Probe<ConfigStatusResult> {
         "merge.strategy": "merge",
         "merge.lock": "none",
         "platform.type": "github",
-      "review.frontline_sources": "[]",
       "review.standard_sources": "[]",
-      "review.frontline_max_passes": "2",
       "review.standard_max_passes": "2",
       "review.hosted_await_timeout_seconds": "120",
       "review.hosted_await_initial_poll_interval_seconds": "15",
@@ -281,7 +279,7 @@ describe("buildStatusSummary — full mode", () => {
   it("delegates each slot to its probe's formatter", () => {
     const summary = buildStatusSummary(makeFullResult());
     // Config formatter: "N agent-consumable settings"
-    expect(summary).toContain("38 agent-consumable settings");
+    expect(summary).toContain("36 agent-consumable settings");
     // Active formatter: "0 active work units"
     expect(summary).toContain("0 active design units");
   });

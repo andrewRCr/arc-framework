@@ -384,7 +384,6 @@ async function writeNonDefaultPrePublicationJudgments(root: string): Promise<{
     surfaceAuthority: "ordinary",
   }));
   await writeFile(lanesPath, JSON.stringify({
-    frontline: { scopeMode: "whole-target", invocation: { mode: "skip" } },
     standard: { scopeMode: "whole-target" },
   }));
   return { changeSetPath, lanesPath };
@@ -481,7 +480,6 @@ async function reachAtCapConvergence(root: string, store: boolean): Promise<{
       surfaceAuthority: "ordinary",
     },
     lanes: {
-      frontline: { scopeMode: "whole-target", invocation: { mode: "skip" } },
       standard: { scopeMode: "whole-target" },
     },
   });

@@ -1,4 +1,4 @@
-/** Production ports for exact ordinary-v3 Errand completion. */
+/** production ports for exact ordinary-v3 Errand completion */
 import { writeDebugErrorStack } from "../errors.js";
 import { describeErrandBranchOccupant, findErrandBranchOccupant } from "./branch-occupancy.js";
 import { readRuntimeErrand, transitionRuntimeErrand, type ErrandRuntimeStorageOptions } from "../store/errand-runtime-transactions.js";
@@ -54,7 +54,7 @@ export interface CloseOrdinaryErrandRuntimeOptions extends ErrandRuntimeStorageO
   readonly readFrame: () => Promise<DerivedLocusFrame>;
   readonly confirmForeignGeneration?: string;
   readonly onAuthority?: (authority: Awaited<ReturnType<typeof authorizeErrandTerminal>>) => void;
-  /** Read-only inbox readiness after authority, before checkout or ref cleanup. */
+  /** read-only inbox readiness after authority, before checkout or ref cleanup */
   readonly prepareInbox?: (parentCheckoutPath: string | null) => Promise<
     { kind: "ready" } | Extract<CloseInboxResult, { kind: "refused" | "error" }>
   >;
@@ -65,13 +65,13 @@ export interface CloseOrdinaryErrandRuntimeOptions extends ErrandRuntimeStorageO
   ) => Promise<CloseInboxResult>;
 }
 
-/** Authoritative identity read outcome for close dispatch. */
+/** authoritative identity read outcome for close dispatch */
 type CloseIdentityRuntimeRead =
   | { kind: "ready"; record: TransientIdentityRecord | null }
   | { kind: "refused"; reason: string }
   | { kind: "error"; message: string };
 
-/** Finalize an ordinary Errand from identity, completion evidence, and derived checkout authority. */
+/** finalize an ordinary Errand from identity, completion evidence, and derived checkout authority */
 export async function closeOrdinaryErrandAtRuntime(
   options: CloseOrdinaryErrandRuntimeOptions,
 ): ReturnType<typeof closeOrdinaryErrand> {
@@ -294,7 +294,7 @@ async function readCloseOccupancy(
   };
 }
 
-/** Resolve exact merged-change-request or unchanged-base completion evidence. */
+/** resolve exact merged-change-request or unchanged-base completion evidence */
 async function resolveCloseChangeRequest(
   options: CloseOrdinaryErrandRuntimeOptions,
   record: OrdinaryErrandRecord,
@@ -345,11 +345,11 @@ async function resolveCloseChangeRequest(
 }
 
 /**
- * Local tip of the errand branch when it strictly descends from the recorded change-request head.
+ * local tip of the errand branch when it strictly descends from the recorded change-request head.
  *
- * A post-leave push (a review fix) moves the change request's head past the recorded one, so the
+ * a post-leave push (a review fix) moves the change request's head past the recorded one, so the
  * merged request is still the recorded tail only when the recorded head is an ancestor of the
- * local tip — proven in local git, never taken from host data. Any other relation, an absent
+ * local tip — proven in local git, never taken from host data. any other relation, an absent
  * branch, or a read failure resolves to the recorded head unchanged.
  */
 async function resolveMovedRecordedHead(
@@ -375,7 +375,7 @@ async function configuredIdentityRemote(exec: GitExec): Promise<"origin" | null>
   }
 }
 
-/** Delete only local and remote refs still equal to the proven merged head. */
+/** delete only local and remote refs still equal to the proven merged head */
 export async function cleanupOrdinaryErrandRefs(
   exec: GitExec,
   target: CloseTarget,

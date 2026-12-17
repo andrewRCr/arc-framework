@@ -13,6 +13,7 @@ import {
   type CandidateReviewApplicabilitySelectionV1,
 } from "../../../lib/work-unit/candidate-attestation.js";
 import type { VersionedCandidateRecord } from "../../../lib/store/kinds/review/candidate/schema.js";
+import { StandardReviewSourceIdSchema } from "./review-source-id.js";
 import { ReviewContributionApplicabilitySelectorSchema } from
   "../../../lib/work-unit/review-applicability-selector.js";
 import {
@@ -41,6 +42,7 @@ export const ReviewApplicabilityDecisionProjectionSchema = ReviewContributionApp
   (projection) => projection.state === "decision-required",
   "review applicability selection requires an exact bounded residual",
 );
+type ReviewApplicabilityDecisionProjection = z.infer<typeof ReviewApplicabilityDecisionProjectionSchema>;
 
 export const ReviewApplicabilitySelectionOfferSchema = z.strictObject({
   schemaVersion: z.literal(1),
@@ -70,6 +72,16 @@ export type ReviewApplicabilitySelectionBatchOffer = z.infer<
   typeof ReviewApplicabilitySelectionBatchOfferSchema
 >;
 
+// A selection names a live review source; the stored Candidate reader keeps reading what older builds selected.
+function refuseRetiredSource(projection: ReviewApplicabilityDecisionProjection, path: (string | number)[],
+  context: z.RefinementCtx): void {
+  const source = StandardReviewSourceIdSchema.safeParse(projection.selector.sourceId);
+  if (!source.success) {
+    context.addIssue({ code: "custom", path: [...path, "selector", "sourceId"],
+      message: source.error.issues[0]?.message ?? "review source is not live" });
+  }
+}
+
 const ReviewApplicabilitySelectionCommandSchema = z.strictObject({
   kind: z.literal("review-applicability-selection"),
   offer: ReviewApplicabilitySelectionOfferSchema,
@@ -78,7 +90,7 @@ const ReviewApplicabilitySelectionCommandSchema = z.strictObject({
     selectedAt: z.iso.datetime({ offset: true }),
     choice: z.enum(["covered", "review-required"]),
   }),
-});
+}).superRefine((input, context) => { refuseRetiredSource(input.offer.projection, ["offer", "projection"], context); });
 const ReviewApplicabilitySelectionBatchCommandSchema = z.strictObject({
   kind: z.literal("review-applicability-selection-batch"),
   offer: ReviewApplicabilitySelectionBatchOfferSchema,
@@ -87,6 +99,10 @@ const ReviewApplicabilitySelectionBatchCommandSchema = z.strictObject({
     selectedAt: z.iso.datetime({ offset: true }),
     choice: z.enum(["covered", "review-required"]),
   }),
+}).superRefine((input, context) => {
+  for (const [index, projection] of input.offer.projections.entries()) {
+    refuseRetiredSource(projection, ["offer", "projections", index], context);
+  }
 });
 export const ReviewApplicabilityResolutionCommandInputSchema = z.union([
   ReviewApplicabilitySelectionCommandSchema,

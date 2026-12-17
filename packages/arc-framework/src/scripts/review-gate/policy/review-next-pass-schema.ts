@@ -12,36 +12,30 @@ export const ReviewNextPassContextSchema = z.strictObject({
 export type ReviewNextPassContext = z.infer<typeof ReviewNextPassContextSchema>;
 
 
-/** Require next-pass facts when standard review can run, and keep them off the frontline lane. */
+/** Require next-pass facts when standard review can run. */
 export function validateReviewNextPassContext(
   request: {
-    readonly lane: "frontline" | "standard";
     readonly sources: readonly string[];
     readonly standardReview: { readonly obligation: string };
     readonly nextPassContext?: ReviewNextPassContext;
   },
   context: z.RefinementCtx,
 ): void {
-  if (request.lane === "standard" && request.sources.length > 0
+  if (request.sources.length > 0
     && request.standardReview.obligation !== "exempt" && request.nextPassContext === undefined) {
     context.addIssue({ code: "custom", path: ["nextPassContext"],
       message: "standard review requires repository-derived next-pass context" });
   }
-  if (request.lane === "frontline" && request.nextPassContext !== undefined) {
-    context.addIssue({ code: "custom", path: ["nextPassContext"],
-      message: "next-pass context can be applied only to the standard lane" });
-  }
 }
 
 type NextLookRequest = {
-  readonly lane: "frontline" | "standard";
   readonly nextPassContext?: ReviewNextPassContext;
   readonly chosenCoverage?: "complete" | "incremental";
 };
 
 /** Whether the next standard look is an incremental one, which runs outside the complete-pass ceiling. */
 export function incrementalNextPass(request: NextLookRequest): boolean {
-  return request.lane === "standard" && request.nextPassContext?.incremental != null && request.chosenCoverage !== "complete";
+  return request.nextPassContext?.incremental != null && request.chosenCoverage !== "complete";
 }
 
 /**
@@ -63,7 +57,6 @@ export function withCeilingFixCheck<Request extends NextLookRequest & {
 
 /** Settle the next standard look's coverage as the ceiling counts it, or null while preparation offers the choice. */
 export function nextLookCoverage(request: NextLookRequest): "complete" | "incremental" | null {
-  if (request.lane !== "standard") return null;
   if (!incrementalNextPass(request)) return "complete";
   return request.chosenCoverage === "incremental" || request.nextPassContext?.incremental?.basis === "delta-check"
     ? "incremental" : null;

@@ -1,11 +1,10 @@
-/** Behavioral ports around live local and frontline review records. */
+/** Behavioral ports around review operations and records. */
 
 import type { ReviewReceiptV2 } from "./gate-contract-v2-schema.js";
 import type { ReviewOperationState } from "./operation-state-schema.js";
 import type { LocalReviewSource } from "./local-review-source.js";
 import type {
   ApprovedDispositionRecord,
-  FrontlineOutcomeRecord,
 } from "./advisory-records.js";
 import type { ReviewReduceEnvelope } from "./review-command-envelope.js";
 import type { ReviewResult } from "./review-result.js";
@@ -170,19 +169,6 @@ export type ApprovedDispositionRecordReader = Pick<ApprovedDispositionRecordStor
  */
 export interface ApprovedDispositionRecordIndex {
   listDispositionRecords(): Promise<readonly ApprovedDispositionRecord[]>;
-}
-
-/** Version-checked durable frontline outcome storage. */
-export interface FrontlineOutcomeStore {
-  readOutcome(operationId: string): Promise<{
-    version: number;
-    record: FrontlineOutcomeRecord | null;
-    outcomeRef: string | null;
-  }>;
-  appendOutcome(
-    record: FrontlineOutcomeRecord,
-    expectedVersion: number,
-  ): Promise<{ version: number; outcomeRef: string }>;
 }
 
 /** Source-neutral read boundary for one immutable terminal producer result. */

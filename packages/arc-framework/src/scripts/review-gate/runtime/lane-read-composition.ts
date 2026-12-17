@@ -8,7 +8,7 @@ import { RepositoryGitCommonStatePublisher } from "../../../lib/git-common-state
 import { createRawGitExec } from "../../../lib/io-context.js";
 import { createLocalReviewCandidateReader } from "./local-prepare-composition.js";
 import { readSubmissionBoundaryVersioned } from "../../../lib/store/kinds/review/integration-boundary/access.js";
-import { spineRemedy, type SpineRemedy } from "../../integration/spine-refusal.js";
+import { spineRemedy, SpineRemedySchema, type SpineRemedy } from "../../integration/spine-refusal.js";
 import { createReviewTarget } from "../core/gate-contract-v2.js";
 import type { LaneProgressState } from "../core/operation-state-schema.js";
 import type { LaneSubjectLineage } from "../core/lane-admission.js";
@@ -20,7 +20,7 @@ import { createReadOnlyRepositoryReviewResultReader } from "../hosts/local/revie
 import { countCompleteLogicalPasses, readLaneResponsePerformance } from "../lane-progress.js";
 import { deriveReviewNextPassContext } from "../policy/review-next-pass.js";
 import type { ReviewNextPassContext } from "../policy/review-next-pass-schema.js";
-import { parseReviewSourceIds } from "../hosts/local/frontline-source-preferences.js";
+import { parseReviewSourceIds } from "../policy/lane-policy-config.js";
 import { projectReviewLaneRead, type ReviewLaneReadRequest, type ReviewLaneReadEnvelope } from "../lane-read.js";
 import { createLocalReviewSubjectResolver } from "./local-review-subject.js";
 import { resolveLocalPolicyTarget, createLocalContributionConfirmation } from "./local-correction-context.js";
@@ -28,6 +28,8 @@ import { readReviewLaneHistory } from "./lane-history.js";
 import { readLocalDeltaAdmissionSurface } from "./local-reserved-obligation.js";
 import { ReviewVehicleUnresolvedError } from "../../../lib/store/kinds/review/errors.js";
 import { nativeRefusalReport } from "../../../lib/store/native-refusal.js";
+import { FrontlineReviewWorkError } from "../../../lib/store/kinds/review/stored-frontline.js";
+import { completeFrontlineReviewVehicle } from "../../../lib/store/review-refusal-vehicle.js";
 import { reviewFailureSpineRemedy } from "./project-identity-remedy.js";
 
 type LaneReadBoundary = ReviewInvocationInput & { rawGit?: RawGitExec };
@@ -38,14 +40,13 @@ async function readNextContext(input: LaneReadBoundary & {
   workUnitId?: string; sources: readonly string[]; operationStore: ReviewInFlightPort;
   dispositionStore: ApprovedDispositionRecordReader; publisher: RepositoryGitCommonStatePublisher;
 }): Promise<ReviewNextPassContext> {
-  const completePasses = input.progress.filter(owner => owner.lane === "standard")
+  const completePasses = input.progress
     .reduce((count, owner) => count + countCompleteLogicalPasses(owner.attempts), 0);
-  const terminal = input.progress.filter(owner => owner.lane === "standard").flatMap(owner => owner.attempts)
+  const terminal = input.progress.flatMap(owner => owner.attempts)
     .filter(attempt => attempt.terminalProducer).at(-1);
   if (terminal === undefined) return { completePasses, convergence: "none", responseDue: false, incremental: null };
   const resultReader = createReadOnlyRepositoryReviewResultReader(input.publisher, input.target.repositoryId, input);
   const predecessor = await resultReader.readResult(terminal.attemptId);
-  if (predecessor.kind === "frontline") throw new Error("standard lane contains a frontline producer");
   const { obligation, reasons, rubricVersion, rubricDigest, retrigger, count } = predecessor.requirement;
   const boundary = input.workUnitId === undefined ? null : (await readSubmissionBoundaryVersioned(input.cwd, input.workUnitId, { store: input.store, exec: input.exec, owner: input.workItem })).boundary;
   const standardReview = boundary?.reservation?.obligation ?? { obligation, reasons, rubricVersion, rubricDigest, retrigger, count };
@@ -57,7 +58,7 @@ async function readNextContext(input: LaneReadBoundary & {
   const confirm = createLocalContributionConfirmation({ context, repositoryId: input.target.repositoryId,
     baseRef: input.target.baseRef, policyTarget, candidate });
   return deriveReviewNextPassContext({ predecessor, completePasses,
-    completedPasses: input.progress.filter(owner => owner.lane === "standard").reduce((sum, owner) => sum + owner.completedPasses, 0), currentTarget: input.target, currentLineage: input.lineage,
+    completedPasses: input.progress.reduce((sum, owner) => sum + owner.completedPasses, 0), currentTarget: input.target, currentLineage: input.lineage,
     standardReview, resultReader, dispositionStore: input.dispositionStore, rangeProof: input,
     readResponsePerformance: result => readLaneResponsePerformance(input.operationStore, result),
     confirmApplicability: (before, current) => confirm(before, current.target, current.admission.lineage, current),
@@ -116,10 +117,18 @@ function nativeLaneReadRefusal(error: unknown, request: ReviewLaneReadRequest): 
 
 /** Read the authenticated checkout subject without publishing any review state. */
 export async function readReviewLane(request: ReviewLaneReadRequest, input: LaneReadBoundary): Promise<ReviewLaneReadEnvelope> {
+  let selected = input;
   try {
-    return await readResolvedLane(request, { ...input, ...resolveReviewInvocation(input) });
+    selected = { ...input, ...resolveReviewInvocation(input) };
+    return await readResolvedLane(request, selected);
   }
   catch (error) {
+    if (error instanceof FrontlineReviewWorkError) {
+      await completeFrontlineReviewVehicle(error, selected.store, selected.workItem);
+      return refusedLaneRead("lane-read-unavailable", error.message, SpineRemedySchema.parse({
+        invariant: error.message, text: error.remedy.text, argv: [...LANE_READ_RETRY], stdin: request,
+      }));
+    }
     const typed = nativeLaneReadRefusal(error, request);
     if (typed !== null) return typed;
     const code = error instanceof LocalReviewAuthorityError ? error.reason

@@ -304,7 +304,6 @@ function reentry(root: string, records: ReturnType<typeof operationOver>) {
         operationStore,
         sourceStore,
         dispositionStore,
-        outcomeStore: { readOutcome: vi.fn(), appendOutcome: vi.fn() },
         resultReader,
         readReceiptEntries: async () => [{
           receipt: records.receipt,

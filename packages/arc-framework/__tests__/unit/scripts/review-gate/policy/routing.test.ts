@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  FRONTLINE_ACTION_ORDER,
   REVIEW_OBLIGATION_ORDER,
   REVIEW_RETRIGGER_ORDER,
   reduceReviewRouting,
@@ -20,7 +19,7 @@ const routineFacts: ReviewRoutingFacts = {
   ownership: "self",
   surfaceAuthority: "ordinary",
   assurance: { workContext: "work-unit", workClass: "Light" },
-  activity: { selfReview: true, frontlineReview: true },
+  activity: { selfReview: true },
 };
 
 describe("review routing bases", () => {
@@ -29,7 +28,7 @@ describe("review routing bases", () => {
       ...routineFacts,
       contentKind: "source",
       assurance: { workContext: "work-unit", workClass: "Novel" },
-      activity: { selfReview: false, frontlineReview: false },
+      activity: { selfReview: false },
       arbitraryFact: true,
     });
 
@@ -37,17 +36,16 @@ describe("review routing bases", () => {
       changeSetState: "unknown",
       contentKind: "code-bearing",
       assurance: { workContext: "work-unit", workClass: "Novel" },
-      activity: { selfReview: false, frontlineReview: false },
+      activity: { selfReview: false },
     });
     expect(result.diagnostics).toEqual(["arbitraryFact", "contentKind"]);
     expect(result.decision).toEqual({
       schemaVersion: 1,
       authorSelfReview: "exempt",
-      frontlineAction: "skip",
       standardReview: "required",
       retrigger: "full-final",
       assuranceMode: "terminal-aggregate",
-      reasons: ["unknown-change-set", "self-review-inactive", "frontline-inactive"],
+      reasons: ["unknown-change-set", "self-review-inactive"],
     });
   });
 
@@ -61,7 +59,7 @@ describe("review routing bases", () => {
       ownership: "team",
       surfaceAuthority: "generated",
       assurance: { workContext: "pull-request", workClass: "Medium" },
-      activity: { selfReview: "yes", frontlineReview: 0 },
+      activity: { selfReview: "yes" },
     });
 
     expect(result.facts).toEqual({
@@ -73,11 +71,10 @@ describe("review routing bases", () => {
       ownership: "unknown",
       surfaceAuthority: "unknown",
       assurance: { workContext: "unscoped", workClass: "Heavy" },
-      activity: { selfReview: true, frontlineReview: true },
+      activity: { selfReview: true },
     });
     expect(result.decision.assuranceMode).toBe("terminal-aggregate");
     expect(result.diagnostics).toEqual([
-      "activity.frontlineReview",
       "activity.selfReview",
       "assurance.workClass",
       "assurance.workContext",
@@ -100,7 +97,7 @@ describe("review routing bases", () => {
       ownership: "self",
       surfaceAuthority: "ordinary",
       assurance: { workContext: "work-unit", workClass: "Light" },
-      activity: { selfReview: true, frontlineReview: true },
+      activity: { selfReview: true },
     }));
 
     expect(result.facts).toEqual({
@@ -111,13 +108,12 @@ describe("review routing bases", () => {
       ownership: "unknown",
       surfaceAuthority: "unknown",
       assurance: { workContext: "unscoped", workClass: "Heavy" },
-      activity: { selfReview: true, frontlineReview: true },
+      activity: { selfReview: true },
       schemaVersion: 1,
     });
     expect(result.diagnostics).toEqual([
       "$",
       "activity",
-      "activity.frontlineReview",
       "activity.selfReview",
       "assurance",
       "assurance.workClass",
@@ -140,7 +136,6 @@ describe("review routing bases", () => {
       changeDeterminacy: "atomic",
     })).toMatchObject({
       authorSelfReview: "required",
-      frontlineAction: "attempt",
       standardReview: "required",
       retrigger: "full-final",
       reasons: ["sensitive-change-set"],
@@ -150,7 +145,6 @@ describe("review routing bases", () => {
   it.each(["self", "ownerless"] as const)("routes routine documentation with %s ownership", (ownership) => {
     expect(reduceReviewRouting({ ...routineFacts, ownership })).toMatchObject({
       authorSelfReview: "recommended",
-      frontlineAction: "skip",
       standardReview: "recommended",
       retrigger: "incremental",
       reasons: ["reviewed-routine-documentation"],
@@ -164,14 +158,12 @@ describe("review routing bases", () => {
       changeDeterminacy: "atomic",
     })).toMatchObject({
       authorSelfReview: "required",
-      frontlineAction: "offer",
       standardReview: "recommended",
       retrigger: "incremental",
       reasons: ["routine-code", "atomic-determinate", "atomic-softened"],
     });
     expect(reduceReviewRouting({ ...routineFacts, contentKind: "code-bearing" })).toMatchObject({
       authorSelfReview: "required",
-      frontlineAction: "attempt",
       standardReview: "required",
       retrigger: "incremental",
       reasons: ["routine-code"],
@@ -187,7 +179,6 @@ describe("review routing bases", () => {
 
     expect(decision).toMatchObject({
       authorSelfReview: "recommended",
-      frontlineAction: "skip",
       standardReview: "required",
       retrigger: "incremental",
     });
@@ -209,7 +200,6 @@ describe("review routing bases", () => {
 
     expect(decision).toMatchObject({
       authorSelfReview: "required",
-      frontlineAction: "offer",
       standardReview: "required",
       retrigger: "full-final",
     });
@@ -223,7 +213,6 @@ describe("review routing bases", () => {
 
   it("publishes closed ascending lattices for every promotable result", () => {
     expect(REVIEW_OBLIGATION_ORDER).toEqual(["exempt", "recommended", "required"]);
-    expect(FRONTLINE_ACTION_ORDER).toEqual(["skip", "offer", "attempt"]);
     expect(REVIEW_RETRIGGER_ORDER).toEqual(["none", "incremental", "full-final"]);
   });
 
@@ -239,33 +228,20 @@ describe("review routing bases", () => {
     }).assuranceMode).toBe(assuranceMode);
   });
 
-  it("adjusts each inactive method without weakening standard review", () => {
+  it("adjusts inactive author review without weakening standard review", () => {
     const active = reduceReviewRouting({ ...routineFacts, contentKind: "code-bearing" });
     const noSelfReview = reduceReviewRouting({
       ...routineFacts,
       contentKind: "code-bearing",
-      activity: { selfReview: false, frontlineReview: true },
-    });
-    const noFrontline = reduceReviewRouting({
-      ...routineFacts,
-      contentKind: "code-bearing",
-      activity: { selfReview: true, frontlineReview: false },
+      activity: { selfReview: false },
     });
 
     expect(noSelfReview).toMatchObject({
       authorSelfReview: "exempt",
-      frontlineAction: active.frontlineAction,
       standardReview: active.standardReview,
       retrigger: active.retrigger,
     });
     expect(noSelfReview.reasons.at(-1)).toBe("self-review-inactive");
-    expect(noFrontline).toMatchObject({
-      authorSelfReview: active.authorSelfReview,
-      frontlineAction: "skip",
-      standardReview: active.standardReview,
-      retrigger: active.retrigger,
-    });
-    expect(noFrontline.reasons.at(-1)).toBe("frontline-inactive");
   });
 
   it("preserves routine documentation review inside a heavier work unit", () => {
@@ -308,14 +284,12 @@ describe("review routing bases", () => {
       schemaVersion: 1,
       policyId: "routine",
       authorSelfReview: "recommended",
-      frontlineAction: "offer",
       standardReview: "recommended",
       retrigger: "incremental",
       reasons: ["project:routine:minimums"],
     })).decision;
     expect(requiredBase).toMatchObject({
       authorSelfReview: "required",
-      frontlineAction: "attempt",
       standardReview: "required",
       retrigger: "incremental",
     });

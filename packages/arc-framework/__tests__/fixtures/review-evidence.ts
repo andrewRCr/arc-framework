@@ -1,6 +1,4 @@
 /** Approved evidence built from canonical producer-bound disposition constructors. */
-import { createFrontlineFixture } from "./frontline-review.js";
-import { BoundFrontlineResponseBindingSchema } from "../../src/scripts/review-gate/core/frontline-response-binding.js";
 import { canonicalDigest } from "../../src/lib/kernel/index.js";
 import { DeliveryReviewMemberVehicleSchema } from "../../src/lib/delivery/review-vehicle.js";
 import { createReviewTarget } from "../../src/scripts/review-gate/core/gate-contract-v2.js";
@@ -78,12 +76,11 @@ export function privateMemberEvidenceFixture(disposition: "fix" | "defer" = "def
   const candidate = { workUnit: "example", candidateId: canonicalDigest({ candidate: 1 }) };
   const member = { kind: "delivery-member", planId: "123e4567-e89b-42d3-a456-426614174000",
     deliverableId: canonicalDigest({ deliverable: 1 }), workUnitId: "example", head: "c".repeat(40) };
-  const root = createFrontlineFixture().admission.target;
+  const root = frontlineOutcome().target;
   const target = createReviewTarget({ schemaVersion: 2, semanticsVersion: "review-gate/v2", kind: "delivery-member",
     repositoryId: root.repositoryId, baseRef: root.baseRef, diffBaseSha: root.diffBaseSha, diffBaseTree: root.diffBaseTree,
     headSha: root.headSha, headTree: root.headTree });
-  const responseBinding = BoundFrontlineResponseBindingSchema.parse({ candidate: { ...candidate, target: root },
-    deliveryMember: member });
+  const responseBinding = { candidate: { ...candidate, target: root }, deliveryMember: member };
   const outcome = ReviewOutcomeSchema.parse(frontlineOutcome({ target, responseBinding, findings: [{
     findingId: "finding-1", severity: "major", locus: "src/main.ts:1", evidenceUrlOrId: "finding:1", sourceOrdinal: 1,
   }] }));

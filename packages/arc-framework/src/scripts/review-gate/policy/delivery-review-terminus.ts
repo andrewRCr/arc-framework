@@ -1,5 +1,6 @@
 /** Exact member-scoped transport for an explicit Work Unit Owner review terminus. */
 
+import type { ReviewIntegrationBoundary } from "../../../lib/store/kinds/review/integration-boundary/schema.js";
 import { z } from "zod";
 import { RecordVersionSchema } from "../../../lib/store/identity.js";
 import { CanonicalDigestSchema } from "../../../lib/kernel/schema/vocabulary.js";
@@ -14,7 +15,6 @@ import type { VersionedSubmissionBoundary } from
   "../../../lib/store/kinds/review/integration-boundary/schema.js";
 import { CompletedReviewPassCountSchema } from "../core/review-pass.js";
 import { HostedTargetSchema } from "../hosted/request.js";
-import type { PublishedIntegrationBoundaryLocus } from "./integration-boundary-locus.js";
 import {
   DeliveryReviewMemberTerminusSchema,
   OwnerAcceptedReviewTerminusJudgmentSchema,
@@ -126,7 +126,7 @@ export type DeliveryReviewTerminusAcceptanceResult = z.infer<
 >;
 
 export interface DeliveryReviewTerminusAcceptanceDependencies {
-  readBoundary(workUnitId: string): Promise<VersionedSubmissionBoundary<PublishedIntegrationBoundaryLocus>>;
+  readBoundary(workUnitId: string): Promise<VersionedSubmissionBoundary>;
   readOwnerAuthority(workUnitId: string): Promise<
     | { readonly status: "authorized"; readonly ownerIdentity: string }
     | { readonly status: "refused"; readonly reason: string }
@@ -135,7 +135,7 @@ export interface DeliveryReviewTerminusAcceptanceDependencies {
   readNativeMemberTerminus?(entry: { vehicle: DeliveryReviewMemberTerminus["vehicle"]; terminus: CanonicalDigest }):
     Promise<ResolvedDeliveryReviewMemberTerminus>;
   prepareNativeMemberTerminus?(record: DeliveryReviewMemberTerminus): Promise<PreparedNativeReviewTerminus>;
-  writeBoundary(boundary: PublishedIntegrationBoundaryLocus, expectedVersion: string, decision?: ReviewFactPut): Promise<
+  writeBoundary(boundary: ReviewIntegrationBoundary, expectedVersion: string, decision?: ReviewFactPut): Promise<
     | { readonly status: "written"; readonly path?: string }
     | { readonly status: "version-conflict" }
   >;
@@ -236,7 +236,7 @@ export async function resolveDeliveryReviewTerminusAcceptance(
   });
 }
 
-async function readExistingMemberTerminus(boundary: PublishedIntegrationBoundaryLocus, offer: DeliveryReviewTerminusOffer,
+async function readExistingMemberTerminus(boundary: ReviewIntegrationBoundary, offer: DeliveryReviewTerminusOffer,
   dependencies: DeliveryReviewTerminusAcceptanceDependencies): Promise<ResolvedDeliveryReviewMemberTerminus | undefined> {
   if (boundary.schemaVersion === 1) return boundary.deliveryReviewTermini.find(record => sameDeliveryReviewMemberVehicle(record.vehicle, offer.vehicle));
   const entry = boundary.deliveryReviewTermini.find(record => sameDeliveryReviewMemberVehicle(record.vehicle, offer.vehicle));
@@ -253,8 +253,8 @@ function publicMemberTerminus(record: ResolvedDeliveryReviewMemberTerminus): Del
     acceptedBy: record.terminus.acceptedBy, completedPasses: record.terminus.completedPasses } });
 }
 
-async function appendMemberTerminus(boundary: PublishedIntegrationBoundaryLocus, record: DeliveryReviewMemberTerminus,
-  dependencies: DeliveryReviewTerminusAcceptanceDependencies): Promise<{ boundary: PublishedIntegrationBoundaryLocus; decision?: ReviewFactPut }> {
+async function appendMemberTerminus(boundary: ReviewIntegrationBoundary, record: DeliveryReviewMemberTerminus,
+  dependencies: DeliveryReviewTerminusAcceptanceDependencies): Promise<{ boundary: ReviewIntegrationBoundary; decision?: ReviewFactPut }> {
   if (boundary.schemaVersion === 1) return { boundary: { ...boundary, deliveryReviewTermini: [...boundary.deliveryReviewTermini, record] } };
   if (dependencies.prepareNativeMemberTerminus === undefined) throw new Error("Restore native member terminus persistence and re-run review status.");
   const prepared = await dependencies.prepareNativeMemberTerminus(record);

@@ -540,9 +540,10 @@ async function selectCandidateBoundaryTarget(cwd: string, slug: string, candidat
       return null;
     }
   } catch (error) {
-    warnings.push(
-      `Candidate target for ${candidate.filename} is unavailable: ${error instanceof Error ? error.message : String(error)}`,
-    );
+    const { FrontlineReviewWorkError } = await import("../../lib/store/kinds/review/stored-frontline.js");
+    const detail = error instanceof FrontlineReviewWorkError ? error.remedy.text
+      : error instanceof Error ? error.message : String(error);
+    warnings.push(`Candidate target for ${candidate.filename} is unavailable: ${detail}`);
     return null;
   }
   return { candidateSubjectDigest, requireExactDurableBoundary, pendingCandidateFix };

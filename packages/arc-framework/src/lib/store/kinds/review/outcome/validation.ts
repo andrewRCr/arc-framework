@@ -3,9 +3,7 @@ import { z } from "zod";
 import { canonicalize } from "../../../../kernel/index.js";
 import { LaneProgressStateSchema } from "../../../../../scripts/review-gate/core/operation-state-schema.js";
 import { projectHostedFinding } from "../../../../../scripts/review-gate/hosted/await.js";
-import { laneSubjectOwnerMatches } from "../../../../../scripts/review-gate/core/lane-admission.js";
 import { validateReviewRequirement, validateReviewTarget } from "../../../../../scripts/review-gate/core/gate-contract-v2.js";
-import { validateFrontlineResult } from "./frontline.js";
 import { validateLocalOutcome } from "./local.js";
 import type { ReviewOutcome } from "./schema.js";
 
@@ -23,8 +21,9 @@ export function validateReviewOutcome(value: ReviewOutcome, context: z.Refinemen
   }
   const bindings = [value.local, value.frontline, value.hosted].filter((binding) => binding !== undefined);
   if (bindings.length !== 1) issue(context, "outcome requires exactly one source binding");
-  if (value.lane === "frontline" && value.frontline === undefined) {
-    issue(context, "frontline lane requires its admitted frontline producer");
+  const frontline = value.lane === "frontline";
+  if (frontline !== (value.frontline !== undefined) || frontline !== (value.source.kind === "frontline")) {
+    issue(context, "frontline lane, binding, and source kind must occur together");
   }
   if (value.lineage.kind === "head-bound" && value.lineage.headSha !== value.target.headSha) {
     issue(context, "outcome target must remain at its head-bound lineage head");
@@ -36,7 +35,6 @@ export function validateReviewOutcome(value: ReviewOutcome, context: z.Refinemen
     issue(context, "non-hosted outcome identity must be one path segment");
   }
   validateLocalOutcome(value, context);
-  if (value.frontline !== undefined) validateFrontline(value, context);
   validateHosted(value, context);
 }
 
@@ -80,24 +78,5 @@ function validateHostedProgress(value: ReviewOutcome, context: z.RefinementCtx):
     }
   } catch (error) {
     issue(context, error instanceof Error ? error.message : "invalid hosted producer binding");
-  }
-}
-
-function validateFrontline(value: ReviewOutcome, context: z.RefinementCtx): void {
-  const frontline = value.frontline;
-  if (frontline === undefined) return;
-  validateFrontlineResult(frontline, value.outcome, context);
-  const admission = frontline.admission;
-  const verdict = value.outcome === "clean" || value.outcome === "findings";
-  if (value.source.kind !== "frontline" || value.lane !== "frontline"
-    || value.attemptId !== admission.operationId
-    || value.logicalPass !== admission.logicalPass
-    || value.retryGeneration !== admission.retryGeneration
-    || value.source.sourceId !== admission.frontlineReview.source.sourceId
-    || canonicalize(value.target) !== canonicalize(admission.target)
-    || !laneSubjectOwnerMatches(value.lineage, admission.lineage)
-    || value.requestedCoverage !== "complete"
-    || value.effectiveCoverage !== (verdict ? "complete" : null)) {
-    issue(context, "frontline outcome must match its complete admission and coverage");
   }
 }

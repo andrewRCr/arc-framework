@@ -1,13 +1,12 @@
-/** Producer-backed fixtures for local and frontline review outcomes. */
+/** Producer-backed fixtures for local review outcomes. */
 import type { ReviewLaneJudgment } from "../../src/scripts/review-gate/policy/review-policy-driver.js";
 import { LocalReviewResultReader } from "../../src/scripts/review-gate/hosts/local/review-result-reader.js";
 import { createLocalReviewPreparationFixture } from "./local-review-preparation.js";
 import { prepareLocalReview } from "../../src/scripts/review-gate/runtime/local-prepare.js";
 import { recordLocalReceiptConclusion } from "../../src/scripts/review-gate/lane-progress.js";
-import { createReviewReceipt, createReviewTarget } from "../../src/scripts/review-gate/core/gate-contract-v2.js";
+import { createReviewReceipt } from "../../src/scripts/review-gate/core/gate-contract-v2.js";
 import type { LaneSubjectLineage } from "../../src/scripts/review-gate/core/lane-admission.js";
 import type { LocalReviewAuthority } from "../../src/scripts/review-gate/core/local-review-authority.js";
-import { DeliveryReviewMemberVehicleSchema } from "../../src/lib/delivery/review-vehicle.js";
 
 const mappingErrand = { slug: "review-errand", claimId: "claim-live" };
 
@@ -61,27 +60,6 @@ export async function createLocalMappingFixture(context: {
         ? [{ receipt, durableEvidenceRef: `git-common:review-gate/evidence/receipts-v2.json#${index + 1}` }] : []),
       readReceiptReference: async (ref) => receipts[Number(ref.split("#").at(-1)) - 1] ?? null,
     },
-    outcomeStore: { readOutcome: async () => ({ version: 0, record: null, outcomeRef: null }),
-      appendOutcome: async () => { throw new Error("Unexpected frontline result"); } },
   });
   return { ...fixture, state, receipts, conclude, prepare, resultReader };
-}
-
-export async function createFrontlineMappingFixture(repositoryId = "repo-1", result: "clean" | "findings" = "findings",
-  boundCandidateId: `sha256:${string}` = `sha256:${"8".repeat(64)}`) {
-  const { createFrontlineFixture } = await import("./frontline-review.js");
-  const target = createReviewTarget({ schemaVersion: 2, semanticsVersion: "review-gate/v2", kind: "delivery-member",
-    repositoryId, baseRef: "main", diffBaseSha: "a".repeat(40), diffBaseTree: "b".repeat(40),
-    headSha: "c".repeat(40), headTree: "d".repeat(40) });
-  const vehicle = DeliveryReviewMemberVehicleSchema.parse({ kind: "delivery-member", workUnitId: "example", planId: "123e4567-e89b-42d3-a456-426614174002",
-    deliverableId: `sha256:${"7".repeat(64)}` as const, head: target.headSha });
-  const { head: ignoredHead, ...lineage } = vehicle;
-  const { targetId: ignoredTargetId, ...coordinates } = target;
-  void ignoredHead; void ignoredTargetId;
-  const fixture = createFrontlineFixture(target, { lineage, responseBinding: {
-    candidate: { workUnit: vehicle.workUnitId, candidateId: boundCandidateId, target: createReviewTarget({
-      ...coordinates, kind: "change-set" }) }, deliveryMember: vehicle,
-  }, ...(result === "clean" ? {} : { findings: [{ findingId: "frontline-finding", severity: "minor" as const,
-    locus: "src/example.ts:2", evidenceUrlOrId: "frontline-finding", sourceOrdinal: 1 }] }) });
-  return { fixture };
 }

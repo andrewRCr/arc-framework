@@ -1,11 +1,11 @@
-/** Pure assembly of deterministic `git commit -m` message bytes. */
+/** pure assembly of deterministic `git commit -m` message bytes */
 
 import { formatDiagnosticPreview } from "../commit-check/diagnostics.js";
 
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();
 
-/** Injected byte readers used to capture `-F` sources exactly once. */
+/** injected byte readers used to capture `-F` sources exactly once */
 export interface CommitMessageFileSourceReaders {
   readFile: (path: string) => Promise<Uint8Array>;
   readFileWithIdentity?: (path: string) => Promise<{
@@ -15,7 +15,7 @@ export interface CommitMessageFileSourceReaders {
   readStdin: () => Promise<Uint8Array>;
 }
 
-/** Successful immutable capture of a file- or stdin-backed message source. */
+/** successful immutable capture of a file- or stdin-backed message source */
 export interface CapturedCommitMessageFileSource {
   kind: "captured";
   input: "file" | "stdin";
@@ -24,7 +24,7 @@ export interface CapturedCommitMessageFileSource {
   sourceIdentity?: string;
 }
 
-/** Input failure raised while capturing a file- or stdin-backed source. */
+/** input failure raised while capturing a file- or stdin-backed source */
 export interface CommitMessageFileSourceError {
   kind: "error";
   input: "file" | "stdin";
@@ -32,7 +32,7 @@ export interface CommitMessageFileSourceError {
   message: string;
 }
 
-/** Complete result of capturing one `-F` source. */
+/** complete result of capturing one `-F` source */
 export type CaptureCommitMessageFileSourceResult =
   | CapturedCommitMessageFileSource
   | CommitMessageFileSourceError;
@@ -42,11 +42,11 @@ function isTrailingWhitespace(byte: number): boolean {
 }
 
 /**
- * Apply Git's `whitespace` cleanup to raw message bytes.
+ * apply Git's `whitespace` cleanup to raw message bytes
  *
- * @param source - Raw bytes before Git's commit-message cleanup.
- * @returns Cleaned bytes with ASCII trailing whitespace removed, blank lines
- * collapsed, empty edges removed, and one terminal newline when non-empty.
+ * @param source - raw bytes before Git's commit-message cleanup
+ * @returns cleaned bytes with ASCII trailing whitespace removed, blank lines
+ * collapsed, empty edges removed, and one terminal newline when non-empty
  */
 export function cleanupCommitMessageBytes(source: Uint8Array): Uint8Array {
   const lines: number[][] = [[]];
@@ -92,7 +92,7 @@ const ORDERED_ITEM_RE = /^(\d+)([.)])[ \t]+(\S.*)?$/;
 const UNORDERED_MARKER_RE = /^[-*+][ \t]+/;
 const ORDERED_MARKER_RE = /^\d+[.)][ \t]+/;
 
-/** One classified body block awaiting serialization. */
+/** one classified body block awaiting serialization */
 type WrapSegment =
   | { kind: "blank" }
   | { kind: "verbatim"; lines: string[] }
@@ -128,7 +128,7 @@ function closesFence(line: string, opening: FenceToken): boolean {
     && candidate.length === trimmed.length;
 }
 
-/** Greedily pack words onto lines, never splitting a word and never exceeding `maxWidth` unless a single word already does. */
+/** greedily pack words onto lines, never splitting a word and never exceeding `maxWidth` unless a single word already does */
 function greedyWrapWords(words: readonly string[], maxWidth: number): string[] {
   const lines: string[] = [];
   let current = "";
@@ -147,17 +147,17 @@ function greedyWrapWords(words: readonly string[], maxWidth: number): string[] {
 }
 
 /**
- * Greedily wrap the body of already-cleaned commit-message bytes to `width`
- * columns. The subject (first line) is always emitted verbatim. Plain
+ * greedily wrap the body of already-cleaned commit-message bytes to `width`
+ * columns. the subject (first line) is always emitted verbatim. plain
  * paragraphs and flat list items are wrap-eligible: paragraphs are rejoined
  * and greedy-word-wrapped, and flat list items are wrapped with a hanging
  * indent equal to their marker-plus-space prefix width. Git trailers, fenced
  * and indented code blocks, table rows, and nested list items are preserved
- * verbatim. A single word longer than `width` is never force-split.
+ * verbatim. a single word longer than `width` is never force-split.
  *
- * @param cleaned - Bytes already in `cleanupCommitMessageBytes` canonical form.
- * @param width - Greedy wrap width, in columns, applied to wrap-eligible blocks.
- * @returns Wrapped bytes in the same canonical cleaned form.
+ * @param cleaned - bytes already in `cleanupCommitMessageBytes` canonical form
+ * @param width - greedy wrap width, in columns, applied to wrap-eligible blocks
+ * @returns wrapped bytes in the same canonical cleaned form
  */
 export function wrapCommitMessageBody(cleaned: Uint8Array, width: number): Uint8Array {
   const text = decoder.decode(cleaned);
@@ -317,11 +317,11 @@ export function wrapCommitMessageBody(cleaned: Uint8Array, width: number): Uint8
 }
 
 /**
- * Join message values as Git paragraphs and return their UTF-8 bytes.
+ * join message values as Git paragraphs and return their UTF-8 bytes
  *
- * @param values - Ordered values supplied through `-m` / `--message`.
- * @param width - Optional greedy wrap width applied to the assembled body.
- * @returns The assembled commit-message bytes.
+ * @param values - ordered values supplied through `-m` / `--message`
+ * @param width - optional greedy wrap width applied to the assembled body
+ * @returns the assembled commit-message bytes
  */
 export function assembleCommitMessageParagraphs(
   values: readonly string[],
@@ -337,13 +337,13 @@ function boundedErrorDetail(cause: unknown): string {
 }
 
 /**
- * Capture a `-F` file or stdin source exactly once and retain both its raw and
- * Git-cleaned bytes. The capture owns a copy so later caller mutation cannot
+ * capture a `-F` file or stdin source exactly once and retain both its raw and
+ * Git-cleaned bytes. the capture owns a copy so later caller mutation cannot
  * change either preflight input or transport bytes.
  *
- * @param path - Caller file path, or `-` for buffered stdin.
- * @param readers - Injected file and stdin byte readers.
- * @returns Captured bytes or a bounded input failure.
+ * @param path - caller file path, or `-` for buffered stdin
+ * @param readers - injected file and stdin byte readers
+ * @returns captured bytes or a bounded input failure
  */
 export async function captureCommitMessageFileSource(
   path: string,

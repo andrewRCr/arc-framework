@@ -1,7 +1,8 @@
 /** CLI boundary for store-backed inbox listings. */
 import type { InteractionContext } from "../lib/command-input/interaction-context.js";
-import { InboxResultSchema } from "../lib/inbox/types.js";
+import { InboxResultSchema, type InboxResult } from "../lib/inbox/types.js";
 import { listInbox } from "../lib/inbox/listing.js";
+import { describeMalformedEntry, MALFORMED_ENTRY_REMEDY } from "../lib/store/kinds/entry-list.js";
 import { openInboxRuntime, inboxOutput, type InboxHandlerPorts } from "./inbox-runtime.js";
 /** Inbox listing options. */
 export interface InboxOptions { target?: string; json?: boolean }
@@ -20,5 +21,15 @@ export async function handleInbox(list: string, options: InboxOptions, interacti
   output.exit(result.state === "refused" ? 1 : 0);
   if (options.json) output.stdout(`${JSON.stringify(result)}\n`);
   else if (result.state === "refused") output.stderr(`Error [${result.code}]: ${result.reason} ${result.remedy.text}\n`);
-  else output.stdout(result.entries.length ? `${result.entries.map((row) => `${row.id} ${row.version} ${row.title}${row.survivor === undefined ? "" : ` (survivor: ${row.survivor.home.list})`}`).join("\n")}\n${result.retriage?.text ?? ""}` : "No inbox entries.\n");
+  else {
+    output.stdout(listedText(result));
+    if (result.malformed !== undefined) output.stderr(`${result.malformed.map((entry) => `Warning [record-malformed]: ${describeMalformedEntry(entry)}: ${entry.reason}`).join("\n")}\n${MALFORMED_ENTRY_REMEDY}\n`);
+  }
+}
+
+// set-aside entries keep a list from reading as empty; the warnings name them
+function listedText(result: Exclude<InboxResult, { state: "refused" }>): string {
+  if (result.entries.length) return `${result.entries.map((row) => `${row.id} ${row.version} ${row.title}${row.survivor === undefined ? "" : ` (survivor: ${row.survivor.home.list})`}`).join("\n")}\n${result.retriage?.text ?? ""}`;
+  if (result.malformed === undefined) return "No inbox entries.\n";
+  return result.retriage === undefined ? "" : `${result.retriage.text}\n`;
 }

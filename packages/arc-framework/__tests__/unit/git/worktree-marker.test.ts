@@ -594,26 +594,6 @@ describe("writeWorktreeOwnershipMarker — created-by-arc flag gates the write",
     });
   });
 
-  it("carries one exact decomposition candidate generation without a host path", async () => {
-    const decompositionCandidate = {
-      claimId: canonicalDigest("claim"),
-      generation: 3,
-      candidateWorktree: canonicalDigest("candidate-worktree"),
-    };
-    await writeWorktreeOwnershipMarker(cwd, {
-      createdByArc: true,
-      createdFor: { kind: "branch", ref: "chore/decompose-origin" },
-      spawningIdentity: "andrew",
-      decompositionCandidate,
-      now: 0,
-    });
-    expect(await readWorktreeMarker(cwd)).toMatchObject({
-      kind: "present",
-      marker: { decompositionCandidate },
-    });
-    expect(JSON.stringify((await readWorktreeMarker(cwd)))).not.toContain(cwd);
-  });
-
   it("writes no marker for an advisory worktree ARC did not create", async () => {
     await writeWorktreeOwnershipMarker(cwd, {
       createdByArc: false,

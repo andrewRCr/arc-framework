@@ -34,7 +34,8 @@ export function createNativeLocalPassJudgmentResolver(context: LocalPassJudgment
     if (listing.status !== "complete") throw reviewFactListingError(listing);
     const requested = request.policyJudgment?.ceilingOverride !== undefined || request.policyJudgment?.additionalPassAuthorization !== undefined
       || request.deliveryAdmission?.ceilingOverride !== undefined || request.deliveryAdmission?.additionalPassAuthorization !== undefined;
-    if (!requested && !listing.records.some(({ value }) => value.choice.kind === "extra-pass" && value.choice.precondition.kind !== "approved-fix")) return request;
+    if (!requested && !listing.records.some(({ value }) => value.lane === "standard" && value.choice.kind === "extra-pass"
+      && value.choice.precondition.kind !== "approved-fix")) return request;
     const repositoryId = await facts.readProjectId();
     const owned = await readLocalPassOwner(request, context, repositoryId, requested);
     if (owned.completed) return request;

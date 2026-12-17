@@ -1,16 +1,17 @@
-/** Native response re-observation preserves a refused private member selection and resumes after repair. */
+/** A standard response re-observes its exact published member before continuing. */
 import { expect, it } from "vitest";
-import { createNativePrivateMemberFixture } from "../helpers/store/native-delivery-refusal.js";
-import { refuseNativeRecordRead } from "../helpers/store/native-record-fault.js";
+import { createNativePinnedMemberFixture } from "../helpers/store/native-delivery-refusal.js";
+import { RepositoryDeliveryStateStore } from "../../src/lib/delivery/local-stores.js";
 import { createRespondDependencies } from "../../src/scripts/review-gate/runtime/respond-composition.js";
 
-it("raises the pinned private member's native owner refusal whole and confirms its exact target after repair", async () => {
-  const h = await createNativePrivateMemberFixture();
-  const fault = await refuseNativeRecordRead(h.reference.store, h.primary.reference);
-  const dependencies = createRespondDependencies({ ...h.invocation, store: fault.store });
+it("withholds a pinned hosted member target until its published binding is restored", async () => {
+  const h = await createNativePinnedMemberFixture();
+  const states = new RepositoryDeliveryStateStore(h.publisher);
+  const dependencies = createRespondDependencies(h.invocation);
   const run = () => dependencies.confirmPinnedDeliveryMemberTarget(h.result);
-  await expect(run()).rejects.toMatchObject({ name: "StoreRefusalError", offBranch: true, refusal: fault.refusal });
-  expect(fault.injected()).toBe(1);
-  fault.repair();
-  expect(await run()).toEqual(h.selected.target);
+  expect(await run()).toEqual(h.outcome.target);
+  expect(await states.remove(h.plan.planId, h.stateRevision)).toEqual({ status: "ok", value: { removed: true } });
+  expect(await run()).toBeNull();
+  expect(await states.publish(h.plan.planId, h.state, 0)).toMatchObject({ status: "ok" });
+  expect(await run()).toEqual(h.outcome.target);
 }, 60_000);

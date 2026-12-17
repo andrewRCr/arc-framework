@@ -21,7 +21,7 @@ const kinds = Object.values(KIND_REGISTRY);
 describe("role-based storage registry", () => {
   it("names review decisions and gives immutable review facts create-only ownership", () => {
     expect(Object.keys(KIND_REGISTRY)).toContain("review/decision");
-    for (const id of ["review/outcome", "review/decision", "review/adversarial-pass"]) {
+    for (const id of ["review/outcome", "review/decision", "review/launch", "review/adversarial-pass"]) {
       expect(Object.values(KIND_REGISTRY).find((kind) => kind.id === id)?.writerRule).toBe("create-only");
     }
     expect(KIND_REGISTRY["review/evidence"].writerRule).toBe("single-writer");
@@ -138,6 +138,7 @@ describe("role-based storage registry", () => {
       "review/evidence-root-selection": "review/root-selection-<key>-<uid>.json",
       "review/outcome": "review/outcome-<key>-<uid>.json",
       "review/decision": "review/decision-<key>-<uid>.json",
+      "review/launch": "review/launch-<key>-<uid>.json",
       "review/adversarial-pass": "review/adversarial-pass-<key>-<uid>.json",
       "project-registry/identity": "identity.json",
       "project-registry/counter": "counters/<key>.json",
@@ -199,7 +200,7 @@ describe("role-based storage registry", () => {
     for (const source of sources) expect(readFileSync(source, "utf8")).not.toMatch(/(?:INBOX\.USER|WORKING-MEMORY|SESSION-NOTES|INBOX\.PROJECT|ROADMAP|STATUS\.USER)\.(?:md|json)/u);
   });
   it("records every interim family substrate explicitly", () => {
-    const unhomed: KindId[] = ["work-item/description", "work-item/inbound", "work-item/cut-map", "personal/errand-queue", "review/evidence", "review/evidence-root-selection", "review/outcome", "review/decision", "review/adversarial-pass", "project-registry/identity", "project-registry/counter", "project-machinery/prose", "constitution/prose"];
+    const unhomed: KindId[] = ["work-item/description", "work-item/inbound", "work-item/cut-map", "personal/errand-queue", "review/evidence", "review/evidence-root-selection", "review/outcome", "review/decision", "review/launch", "review/adversarial-pass", "project-registry/identity", "project-registry/counter", "project-machinery/prose", "constitution/prose"];
     for (const id of unhomed) expect(KIND_REGISTRY[id].inRepo.substrate).toBe("none");
     expect(KIND_REGISTRY["work-item/record"].inRepo.substrate).toBe("transient-identity");
     expect(KIND_REGISTRY["claims/groom"].inRepo.substrate).toBe("transient-identity");

@@ -1,14 +1,14 @@
 /**
- * Assemble the ready-mine render slice — the identity's startable planned work.
+ * assemble the ready-mine render slice — the identity's startable planned work.
  *
- * The ready slice is the second source behind the user view (alongside the
- * git-derived in-flight slice): the work that is *ready to start now*. A planned
+ * the ready slice is the second source behind the user view (alongside the
+ * Git-derived in-flight slice): the work that is *ready to start now*. a planned
  * work unit qualifies when it is **owned by the identity** and **unblocked** —
  * every listed dependency resolves shipped through the lifecycle index, per the
- * readiness model the project readiness view renders from. Missing targets do
+ * readiness model the project readiness view renders from. missing targets do
  * not satisfy an edge.
  *
- * Two resolutions happen here, the boundary between the raw planned facts and the
+ * two resolutions happen here, the boundary between the raw planned facts and the
  * view contract:
  *
  * - **Class** narrows to the display form (`Light` / `Heavy` / `Novel` /
@@ -18,7 +18,7 @@
  *   explicit value so the render core's conditional column drops for an
  *   all-default slice.
  *
- * Unlike the in-flight slice, this source is purely local (planned metas on disk)
+ * unlike the in-flight slice, this source is purely local (planned metas on disk)
  * and so is always available — it never degrades when the remote is unreachable.
  *
  * @module
@@ -30,39 +30,39 @@ import { resolveSlugQuery } from "../work-unit/lifecycle-query.js";
 
 import type { StatusViewRow } from "./render.js";
 
-/** A planned work unit's render-relevant fields, parsed from its `backlog/planned/` meta. */
+/** a planned work unit's render-relevant fields, parsed from its `backlog/planned/` meta */
 export interface PlannedWorkUnit {
-  /** Canonical WU-name — the directory / `meta-<name>.md` stem. */
+  /** canonical WU-name — the directory / `meta-<name>.md` stem */
   name: string;
-  /** `**Owner:**` from the meta; absent when unattributed. */
+  /** `**Owner:**` from the meta; absent when unattributed */
   owner?: string;
-  /** Parsed `**Depends On:**` WU-names; empty when independent (`[none]`). */
+  /** parsed `**Depends On:**` WU-names; empty when independent (`[none]`) */
   dependsOn: readonly string[];
-  /** `**Cohort:**` from the meta; absent when unset or `[none]`. */
+  /** `**Cohort:**` from the meta; absent when unset or `[none]` */
   cohort?: string;
-  /** Raw `**Class:**` weight from the meta; absent only when the field is unset. */
+  /** raw `**Class:**` weight from the meta; absent only when the field is unset */
   class?: string;
-  /** Raw `**Priority:**` level from the meta; absent when unset or `[none]`. */
+  /** raw `**Priority:**` level from the meta; absent when unset or `[none]` */
   priority?: string;
 }
 
-/** Whether a planned WU belongs to the identity's slice (its own or unattributed). */
+/** whether a planned WU belongs to the identity's slice (its own or unattributed) */
 export function isMine(owner: string | undefined, identity: string | null): boolean {
   return identity === null || owner === undefined || owner === identity;
 }
 
 /**
- * Build the ready-mine slice from parsed planned work units.
+ * build the ready-mine slice from parsed planned work units.
  *
- * Filters to the identity's unblocked planned work: owned (or unattributed) and
+ * filters to the identity's unblocked planned work: owned (or unattributed) and
  * carrying only dependencies that resolve shipped through the lifecycle index.
- * Ready rows carry no dependency cell (every dep is satisfied) and a constant
+ * ready rows carry no dependency cell (every dep is satisfied) and a constant
  * `Planning` state.
  *
- * @param planned - Parsed planned work units (one per `backlog/planned/` meta).
- * @param lifecycleIndex - Lifecycle-complete slug index for dependency classification.
- * @param identity - Owner to filter to; `null` keeps every planned WU.
- * @returns Render rows for the identity's ready planned work units.
+ * @param planned - parsed planned work units (one per `backlog/planned/` meta)
+ * @param lifecycleIndex - lifecycle-complete slug index for dependency classification
+ * @param identity - owner to filter to; `null` keeps every planned WU
+ * @returns render rows for the identity's ready planned work units
  */
 export function buildReadyMineSlice(
   planned: readonly PlannedWorkUnit[],

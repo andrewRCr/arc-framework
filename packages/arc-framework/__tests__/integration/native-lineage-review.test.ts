@@ -16,6 +16,7 @@ import { createPrePublicationCompositionDependencies } from "../../src/scripts/r
 import { createReviewTarget } from "../../src/scripts/review-gate/core/gate-contract-v2.js";
 import { DeliveryReviewMemberVehicleSchema } from "../../src/lib/delivery/review-vehicle.js";
 import { ReviewOutcomeSchema } from "../../src/lib/store/kinds/review/outcome/schema.js";
+import { frontlineCleanOutcome } from "../fixtures/stored-frontline/outcomes-and-decisions.js";
 import { createReviewOutcomePort } from "../../src/lib/store/kinds/review/outcome/access.js";
 import { createReviewEvidencePort } from "../../src/lib/store/kinds/review/evidence/access.js";
 import { composeReviewDispositionRecord } from "../../src/lib/store/kinds/review/evidence/composed-record.js";
@@ -23,8 +24,6 @@ import { approveDispositionSet, createDispositionSet } from "../../src/scripts/r
 import { currentApprovedDispositionNode } from "../../src/scripts/review-gate/core/advisory-records.js";
 import { publishNativeReviewApproval } from "../../src/scripts/review-gate/runtime/native-review-approval.js";
 import { createLineageReviewComposer } from "../../src/scripts/integration/lineage-review-composition.js";
-import { composeCandidateResponseConfirmation, confirmCandidateResponseAction } from "../../src/scripts/integration/candidate-response-confirmation.js";
-import { bindReviewSourceReferenceForInvocation } from "../../src/scripts/review-gate/runtime/source-invocation.js";
 import { createReviewCompositionContext } from "../../src/scripts/review-gate/runtime/composition-context.js";
 import { recordLaneResponsePerformance, recordLaneAttempt, captureConditionalNextPassAuthorization } from "../../src/scripts/review-gate/lane-progress.js";
 import { createCandidateResponseHeadContinuationReader } from "../../src/scripts/review-gate/runtime/candidate-response-head-continuation.js";
@@ -33,9 +32,10 @@ import { StoredReviewResultReader } from "../../src/scripts/review-gate/hosts/lo
 import { readReviewLane } from "../../src/scripts/review-gate/runtime/lane-read-composition.js";
 import { IntegrationBoundaryLocusV2Schema } from "../../src/scripts/review-gate/policy/integration-boundary-locus-v2.js";
 import type { GitExec } from "../../src/lib/git/exec.js";
+import { FrontlineReviewWorkError } from "../../src/lib/store/kinds/review/stored-frontline.js";
 import { createReviewResponsePort } from "../../src/lib/store/kinds/review/evidence-root-selection/responses.js";
 
-async function fixture(kind: "local" | "private-frontline" | "history" | "hosted") {
+async function fixture(kind: "local" | "private-frontline" | "history" | "hosted", retiredSource = false) {
   const h = await createReviewRepositoryHarness();
   onTestFinished(h.cleanup);
   const { cwd, exec } = h.native;
@@ -88,7 +88,10 @@ async function fixture(kind: "local" | "private-frontline" | "history" | "hosted
   const evidence = createReviewEvidencePort(h.reference.store, primary.reference.owner);
   const responses = createReviewResponsePort(h.reference.store, primary.reference.owner);
   await outcomes.create(outcome);
-  const approved = reviewEvidenceFixture(outcome, "fix");
+  const fixed = reviewEvidenceFixture(outcome, "fix");
+  // An older build stored the approval with its request before refusing a `coderabbit-cli` attempt on the standard lane.
+  const approved = !retiredSource || fixed.responsePolicyRequest === undefined ? fixed : { ...fixed, responsePolicyRequest: {
+    ...fixed.responsePolicyRequest, attempts: fixed.responsePolicyRequest.attempts.map(attempt => ({ ...attempt, sourceId: "coderabbit-cli" })) } };
   const { dispositionSetId: ignored, ...setInput } = approved.dispositionSet;
   void ignored;
   const dispositionSet = kind === "history" ? createDispositionSet({ ...setInput,
@@ -99,7 +102,8 @@ async function fixture(kind: "local" | "private-frontline" | "history" | "hosted
     approvedBy: "andrew", approvedAt: "2026-10-20T18:01:00Z" }), binding: kind !== "private-frontline"
       ? { kind: "candidate" as const, candidate } : { kind: "candidate-member" as const, candidate, deliveryMember: member } };
   const record = composeReviewDispositionRecord(outcome, [value], primary.reference.owner);
-  await publishNativeReviewApproval({ outcomes, evidence, record, readProjectId: h.reference.projectId,
+  if (kind === "private-frontline") await evidence.create(value);
+  else await publishNativeReviewApproval({ outcomes, evidence, record, readProjectId: h.reference.projectId,
     now: () => "2026-10-20T18:01:00Z", responses });
   await writeFile(join(cwd, "reviewed.txt"), "changed and repaired\n");
   await git("commit", "-am", "Apply approved repair");
@@ -165,40 +169,19 @@ it.each(["local", "hosted"] as const)("continues a native %s fix through only it
   }
 }, 30_000);
 
-it("confirms a private native frontline response without a Candidate file or local source state", async () => {
+it("stops checkpoint composition for a Candidate's named frontline response after its fix was recorded", async () => {
   const f = await fixture("private-frontline");
-  const input = { ...f.invocation, workUnit: "example", approvedHead: f.approvedHead,
-    approvedBase: f.approvedBase, approved: f.record };
-  const confirmed = await composeCandidateResponseConfirmation(input);
-  expect(confirmed).toMatchObject({ order: -1, action: { operationId: f.outcome.attemptId,
-    responseId: f.response.responseId, dispositionId: f.record.currentDispositionSetId } });
-  if (confirmed === null) throw new Error("expected private confirmation");
-  expect(await confirmCandidateResponseAction({ ...input, action: confirmed.action })).toEqual({ state: "confirmed" });
-  expect(await createLineageReviewComposer(f.invocation)("example", f.approvedHead, f.approvedBase))
-    .toEqual({ dispositionIds: [f.record.currentDispositionSetId], actions: [confirmed.action] });
-  const other = await f.reference.seedMeta("other");
-  const foreignRef = await bindReviewSourceReferenceForInvocation({ ...f.invocation, workItem: other.reference.owner },
-    { kind: "frontline", operationId: f.outcome.attemptId, durableRef: f.outcome.attemptId });
-  if (f.record.source.kind !== "frontline") throw new Error("expected frontline source");
-  await expect(composeCandidateResponseConfirmation({ ...input,
-    approved: { ...f.record, source: { ...f.record.source, outcomeRef: foreignRef } } })).rejects.toThrow();
-  expect(await composeCandidateResponseConfirmation(input)).toEqual(confirmed);
-  await f.git("switch", "main");
-  expect(await composeCandidateResponseConfirmation(input)).toEqual(confirmed);
-  expect(await confirmCandidateResponseAction({ ...input, action: confirmed.action })).toEqual({ state: "confirmed" });
+  await expect(createLineageReviewComposer(f.invocation)("example", f.approvedHead, f.approvedBase))
+    .rejects.toBeInstanceOf(FrontlineReviewWorkError);
 }, 30_000);
 
-it("raises a native refusal re-reading a pinned response whole at merge, and confirms it once the store reads", async () => {
-  const f = await fixture("private-frontline");
-  const input = { ...f.invocation, workUnit: "example", approvedHead: f.approvedHead,
-    approvedBase: f.approvedBase, approved: f.record };
-  const confirmed = await composeCandidateResponseConfirmation(input);
-  if (confirmed === null) throw new Error("expected private confirmation");
-  f.reference.store.state.corrupt = true;
-  await expect(confirmCandidateResponseAction({ ...input, action: confirmed.action })).rejects.toMatchObject({ offBranch: true,
-    refusal: { code: "namespace-corrupt" } });
-  f.reference.store.state.corrupt = false;
-  expect(await confirmCandidateResponseAction({ ...input, action: confirmed.action })).toEqual({ state: "confirmed" });
+it("stops checkpoint composition before saving a plan whose approved request names a coderabbit-cli attempt", async () => {
+  const f = await fixture("local", true);
+  expect(currentApprovedDispositionNode(f.record).responsePolicyRequest.attempts).toMatchObject([{ sourceId: "coderabbit-cli" }]);
+  const before = await f.reference.store.version();
+  await expect(createLineageReviewComposer(f.invocation)("example", f.approvedHead, f.approvedBase))
+    .rejects.toBeInstanceOf(FrontlineReviewWorkError);
+  expect(await f.reference.store.version()).toEqual(before);
 }, 30_000);
 
 it("composes native local settlement from its outcome and policy snapshot without an operation record", async () => {
@@ -212,6 +195,25 @@ it("composes native local settlement from its outcome and policy snapshot withou
       policyRequest: currentApprovedDispositionNode(f.record).responsePolicyRequest } }] });
   expect(result.actions).toHaveLength(1);
   expect(await f.reference.store.version()).toEqual(before);
+}, 30_000);
+
+it("composes standard Candidate settlement beside unrelated stored frontline history", async () => {
+  const f = await fixture("local");
+  const { store } = f.reference, { owner } = f.primary.reference;
+  const pinned = ReviewOutcomeSchema.parse(JSON.parse(frontlineCleanOutcome.bytes));
+  const history = ReviewOutcomeSchema.parse(frontlineOutcome({ target: pinned.target, findings: [{
+    findingId: "historical", severity: "minor", locus: "src/historical.ts:1", evidenceUrlOrId: "finding:historical",
+    sourceOrdinal: 1,
+  }] }));
+  await createReviewOutcomePort(store, owner).create(history);
+  await createReviewEvidencePort(store, owner).create(reviewEvidenceFixture(history));
+  const baseline = await store.version();
+
+  const result = await createLineageReviewComposer(f.invocation)("example", f.approvedHead, f.approvedBase);
+  expect(result).toMatchObject({ dispositionIds: [f.record.currentDispositionSetId],
+    actions: [{ channel: "review-response", request: { source: { kind: "attested-local" } } }] });
+  expect(result.actions).toHaveLength(1);
+  expect(await store.version()).toEqual(baseline);
 }, 30_000);
 
 it("keeps imported Candidate subject identity when its old tracked projections remain on the branch", async () => {

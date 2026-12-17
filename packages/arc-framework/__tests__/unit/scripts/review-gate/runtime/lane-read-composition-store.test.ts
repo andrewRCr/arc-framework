@@ -10,6 +10,8 @@ import { lifecycleSuccess } from "../../../../helpers/store/lifecycle-harness.js
 import { TransientIdentityRecordSchema } from "../../../../../src/lib/errand/identity-record.js";
 import { IntegrationBoundaryLocusV2Schema } from "../../../../../src/scripts/review-gate/policy/integration-boundary-locus-v2.js";
 import { createProjectIdentityReader } from "../../../../../src/lib/store/project-identity.js";
+import { FrontlineReviewWorkError } from "../../../../../src/lib/store/kinds/review/stored-frontline.js";
+import type { ReviewLaneReadRequest } from "../../../../../src/scripts/review-gate/lane-read-schema.js";
 import { readReviewLane } from "../../../../../src/scripts/review-gate/runtime/lane-read-composition.js";
 import type { Store } from "../../../../../src/lib/store/contract.js";
 import type { StoreRecord } from "../../../../../src/lib/store/read.js";
@@ -55,7 +57,7 @@ async function fixture(vehicle: "work-unit" | "errand", project = true, boundary
     : { kind: "work-unit", name: "example" });
   const rawGit = scriptRawGitExec([{ match: ["diff", "--numstat", "-z", "-M", "-C", "--find-copies-harder", `${base}..${head}`, "--"],
     responses: [{ stdout: new Uint8Array() }] }]).exec;
-  return { ...checkout, claimId, boundary, run: (store: Store = checkout.store) => readReviewLane({ schemaVersion: 1 },
+  return { ...checkout, claimId, boundary, run: (store: Store = checkout.store, request: ReviewLaneReadRequest = { schemaVersion: 1 }) => readReviewLane(request,
     { ...checkout, store, rawGit, projectId: createProjectIdentityReader(store) }) };
 }
 
@@ -114,4 +116,19 @@ it("refuses a stored boundary naming another work unit under its own code and re
     content: h.boundary.content.replace('"workUnit":"other"', '"workUnit":"example"'),
     provenance: { verb: "review", lifecycleAction: "edit" } }));
   expect(await h.run()).toMatchObject({ state: "ready", payload: { lineage: { kind: "candidate" } } });
+});
+
+it("preserves the member head in the retry when the lane read meets frontline work", async () => {
+  const h = await fixture("work-unit");
+  const error = new FrontlineReviewWorkError("unit");
+  const store = Object.create(h.store) as Store;
+  store.list = async input => {
+    if (input.kind === "project-registry/identity") throw error;
+    return h.store.list(input);
+  };
+  const request = { schemaVersion: 1 as const, memberHeadObjectId: "e".repeat(40) };
+  expect(await h.run(store, request)).toMatchObject({ state: "refused", payload: {
+    code: "lane-read-unavailable", detail: error.message,
+    remedy: { invariant: error.message, text: error.remedy.text, argv: ["arc", "review", "lane", "read", "-"], stdin: request },
+  } });
 });

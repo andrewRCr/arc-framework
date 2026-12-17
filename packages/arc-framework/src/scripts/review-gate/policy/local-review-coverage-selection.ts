@@ -139,7 +139,7 @@ export function selectPendingLocalReplayAttempt<Attempt extends {
 }
 
 function standardPredecessorSourceId(
-  predecessor: Exclude<ReviewResult, { kind: "frontline" }>,
+  predecessor: ReviewResult,
 ): string {
   return predecessor.kind === "hosted" ? predecessor.sourceIdentity : "delegated-agent";
 }
@@ -157,8 +157,7 @@ export async function confirmNonDeliveryIncrementalApplicability(input: {
   readonly observeTarget: () => Promise<ReviewTarget>;
 }): Promise<IncrementalPredecessorApplicability> {
   const { predecessor, currentTarget, currentLineage } = input;
-  if (predecessor.kind === "frontline"
-    || predecessor.repositoryId !== currentTarget.repositoryId
+  if (predecessor.repositoryId !== currentTarget.repositoryId
     || !laneSubjectOwnerMatches(predecessor.admission.lineage, currentLineage)
     || input.pullRequest === null
     || (currentLineage.kind === "candidate"
@@ -232,8 +231,7 @@ export async function confirmDeliveryMemberIncrementalApplicability(input: {
   readonly observeTarget: () => Promise<ReviewTarget>;
 }): Promise<IncrementalPredecessorApplicability> {
   const { predecessor, currentTarget, currentLineage } = input;
-  if (predecessor.kind === "frontline"
-    || predecessor.target.kind !== "delivery-member"
+  if (predecessor.target.kind !== "delivery-member"
     || currentTarget.kind !== "delivery-member"
     || currentLineage.kind !== "delivery-member"
     || predecessor.repositoryId !== currentTarget.repositoryId

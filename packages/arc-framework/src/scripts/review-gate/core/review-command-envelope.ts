@@ -1,10 +1,8 @@
 /** Registered command-result envelopes for the public review transition protocol. */
 
-import { isDeepStrictEqual } from "node:util";
-
 import { z } from "zod";
 import { LocalAttestStopEnvelopeSchemas } from "./local-attest-stop-envelope.js";
-import { NativeReviewOperationRefSchema, nativeReviewOperationReferenceMatches } from "./review-operation-reference.js";
+import { NativeReviewOperationRefSchema } from "./review-operation-reference.js";
 import { ReviewCommandModeSchema, ReviewCommandHeaderShape as HeaderShape,
   reviewCommandEnvelopeVariant as envelopeVariant, type ReviewCommandMode } from "./review-command-envelope-base.js";
 export { ReviewCommandModeSchema, ReviewCommandDiagnosticSchema } from "./review-command-envelope-base.js";
@@ -15,48 +13,33 @@ import { StoreRefusalSchema } from "../../../lib/store/refusal.js";
 
 import { DeliveryReviewMemberVehicleSchema } from "../../../lib/delivery/review-vehicle.js";
 import { FixNotPerformedPayloadSchema } from "./fix-not-performed-envelope.js";
-import { SlugSchema } from "../../../lib/kernel/schema/slug.js";
 import {
   SpineRemedySchema,
 } from "../../integration/spine-refusal.js";
 import {
-  FrontlineFailedRepairReasonSchema,
-  FrontlineFailedRetryReasonSchema,
-  FrontlineStaleTargetReasonSchema,
-  FrontlineTimedOutReasonSchema,
-  FrontlineUnavailableRepairReasonSchema,
-  FrontlineUnavailableRetryReasonSchema,
-} from "../policy/frontline-outcome.js";
-import { FrontlineFollowUpAdviceSchema } from "../policy/frontline-follow-up.js";
-import {
-  ReviewPolicyCommandRequestSchema,
+  ReviewPolicyResultRequestSchema,
   ReviewResolveEnvelopeSchema,
 } from "../policy/review-policy-driver.js";
-import { FrontlineSemanticRecordSchema } from "../policy/frontline-semantic.js";
-import { ReviewPassSchema } from "./review-pass.js";
 import { PrePublicationScopeMismatchSchema } from "./pre-publication-scope-mismatch.js";
 import { CandidateApplicabilityDecisionSelectionSchema } from
   "../../../lib/work-unit/candidate-applicability-resolution.js";
 import { ReviewCommandErrorCodeSchema, ReviewPrePublicationRefusalCodeSchema } from
   "./review-command-error-codes.js";
 import type { ReviewPrePublicationRefusalCode } from "./review-command-error-codes.js";
-import { ReviewRoutingProjectionSchema } from "../policy/routing-schema.js";
 import { ReviewAdversarialUnsupportedEnvelopeSchema } from "./adversarial-record-schema.js";
-import { ErrandReviewBindingSchema, ReviewReductionProjectionSchema } from "./advisory-records.js";
+import { ErrandReviewBindingSchema, StandardReviewReductionProjectionSchema } from "./advisory-records.js";
 import { NormalizedReviewFindingsSchema } from "./finding-records.js";
-import { ProposedDispositionSetSchema } from "./disposition-records.js";
+import { StandardProposedDispositionSetSchema } from "./disposition-records.js";
 import { ProvisionalPassAssessmentSchema } from "./provisional-pass-assessment.js";
 import { ApprovalPolicyBindingSchema } from "../policy/approval-policy-binding.js";
 import { FixAuthorizationSchema } from "./fix-authorization-records.js";
 import { NormalizedLocalReviewResultSchema } from "./local-review-result.js";
 import {
-  GitObjectIdSchema,
   ReviewRequestV2Schema,
   ReviewTargetSchema,
 } from "./gate-contract-v2-schema.js";
 import { LocalReviewerPayloadSchema } from "./local-review-payload.js";
 import { LocalReviewCoverageSelectionActionSchema } from "./local-review-coverage.js";
-import { FrontlineAdmissionSchema } from "./frontline-admission.js";
 import { HostedTargetSchema } from "../hosted/request.js";
 
 const IdentifierSchema = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$/u);
@@ -92,17 +75,6 @@ const CurrentOperationPayloadShape = {
   ...OperationPayloadShape,
   currentTarget: ReviewTargetSchema,
 };
-const FrontlineTerminalPayloadShape = {
-  ...OperationPayloadShape,
-  target: ReviewTargetSchema,
-  outcomeRef: DurableReferenceSchema,
-  outcomeDigest: CanonicalDigestSchema,
-};
-const ExecutableIdentitySchema = z.strictObject({
-  digest: CanonicalDigestSchema,
-  qualifiedVersion: z.string().trim().min(1),
-});
-
 const ReviewChunkingBasePayload = {
   target: ReviewTargetSchema,
 };
@@ -225,130 +197,6 @@ export const ReviewChunkingResolveEnvelopeSchema = z.union([
     "delivery-bound",
     "continue-review",
     ReviewChunkingDeliveryBoundPayloadSchema,
-  ),
-]);
-
-const FrontlineResolveBasePayload = {
-  routing: ReviewRoutingProjectionSchema,
-  frontlineReview: FrontlineSemanticRecordSchema,
-};
-const FrontlineReadyPayloadSchema = z.strictObject({
-  ...FrontlineResolveBasePayload,
-  pass: ReviewPassSchema,
-  maxPasses: ReviewPassSchema,
-  admission: FrontlineAdmissionSchema,
-  operationRef: NativeReviewOperationRefSchema.optional(),
-}).superRefine((payload, context) => {
-  if (payload.pass > payload.maxPasses) {
-    context.addIssue({
-      code: "custom",
-      message: "frontline pass exceeds the ready resolution allowance",
-      path: ["pass"],
-    });
-  }
-  if (payload.maxPasses !== payload.frontlineReview.maxPasses) {
-    context.addIssue({
-      code: "custom",
-      message: "frontline ready allowance does not match the semantic record",
-      path: ["maxPasses"],
-    });
-  }
-  if (payload.pass !== payload.admission.logicalPass
-    || payload.maxPasses !== payload.admission.maxPasses
-    || !isDeepStrictEqual(payload.routing, payload.admission.routing)
-    || !isDeepStrictEqual(payload.frontlineReview, payload.admission.frontlineReview)) {
-    context.addIssue({
-      code: "custom",
-      message: "frontline ready payload must match its durable admission",
-      path: ["admission"],
-    });
-  }
-  if (payload.operationRef !== undefined
-    && !nativeReviewOperationReferenceMatches(payload.operationRef, payload.admission.operationId)) {
-    context.addIssue({ code: "custom", path: ["operationRef"], message: "reference must match the frontline admission" });
-  }
-});
-export const FrontlineCommandResultEnvelopeSchema = z.union([
-  envelopeVariant("review-frontline-resolve", "skipped", "none", z.strictObject(FrontlineResolveBasePayload)),
-  envelopeVariant(
-    "review-frontline-resolve",
-    "offered",
-    "bind-source",
-    z.strictObject(FrontlineResolveBasePayload),
-  ),
-  envelopeVariant(
-    "review-frontline-resolve",
-    "offered",
-    "obtain-authorization",
-    z.strictObject(FrontlineResolveBasePayload),
-  ),
-  envelopeVariant(
-    "review-frontline-resolve",
-    "ready",
-    "run-frontline",
-    FrontlineReadyPayloadSchema,
-  ),
-]);
-export const FrontlineResolveEnvelopeSchema = z.union([
-  ...FrontlineCommandResultEnvelopeSchema.options,
-  envelopeVariant("review-frontline-resolve", "stale-target", "refresh-pre-publication", z.strictObject({
-    workUnit: SlugSchema, reason: z.string().trim().min(1), command: z.string().trim().min(1),
-  })),
-]);
-
-const FrontlineCompletedPayloadSchema = z.strictObject({
-  ...FrontlineTerminalPayloadShape,
-  executableIdentity: ExecutableIdentitySchema.optional(),
-});
-/** A findings run carries its recorded provider findings, so the response step needs no separate read. */
-const FrontlineFindingsPayloadSchema = z.strictObject({
-  ...FrontlineTerminalPayloadShape,
-  executableIdentity: ExecutableIdentitySchema.optional(),
-  findings: NormalizedReviewFindingsSchema.refine((findings) => findings.length > 0),
-});
-const FrontlineReasonPayload = <Reason extends z.ZodType>(reason: Reason) => z.strictObject({
-  ...FrontlineTerminalPayloadShape,
-  executableIdentity: ExecutableIdentitySchema.optional(),
-  reason,
-});
-export const FrontlineRunEnvelopeSchema = z.union([
-  envelopeVariant("review-frontline-run", "clean", "none", FrontlineCompletedPayloadSchema),
-  envelopeVariant("review-frontline-run", "findings", "respond", FrontlineFindingsPayloadSchema),
-  envelopeVariant(
-    "review-frontline-run",
-    "unavailable",
-    "operator-repair",
-    FrontlineReasonPayload(FrontlineUnavailableRetryReasonSchema),
-  ),
-  envelopeVariant(
-    "review-frontline-run",
-    "unavailable",
-    "operator-repair",
-    FrontlineReasonPayload(FrontlineUnavailableRepairReasonSchema),
-  ),
-  envelopeVariant(
-    "review-frontline-run",
-    "timed-out",
-    "operator-repair",
-    FrontlineReasonPayload(FrontlineTimedOutReasonSchema),
-  ),
-  envelopeVariant(
-    "review-frontline-run",
-    "stale-target",
-    "prepare-current-target",
-    FrontlineReasonPayload(FrontlineStaleTargetReasonSchema),
-  ),
-  envelopeVariant(
-    "review-frontline-run",
-    "failed",
-    "operator-repair",
-    FrontlineReasonPayload(FrontlineFailedRetryReasonSchema),
-  ),
-  envelopeVariant(
-    "review-frontline-run",
-    "failed",
-    "operator-repair",
-    FrontlineReasonPayload(FrontlineFailedRepairReasonSchema),
   ),
 ]);
 
@@ -489,19 +337,6 @@ const DispositionSupersessionRefusalPayloadSchema = z.strictObject({
   currentDispositionSetId: CanonicalDigestSchema.optional(),
 });
 
-/** Exact work-unit locus for authoring a Candidate-bound private-member fix. */
-export const CandidateBoundMemberFixAuthoringSchema = z.strictObject({
-  kind: z.literal("candidate"),
-  workUnit: SlugSchema,
-  head: GitObjectIdSchema,
-  ref: z.string().trim().min(1),
-  checkoutPath: z.string().trim().min(1),
-  deliverySuffixReconstruction: z.literal("after-candidate-advance"),
-});
-export type CandidateBoundMemberFixAuthoring = z.infer<
-  typeof CandidateBoundMemberFixAuthoringSchema
->;
-
 const DispositionPayloadSchema = z.strictObject({
   operationId: IdentifierSchema,
   dispositionRecordRef: DurableReferenceSchema,
@@ -509,11 +344,10 @@ const DispositionPayloadSchema = z.strictObject({
   /**
    * The request the response evaluated, at the reviewed head; after a fix advances the head, re-enter at the new head.
    */
-  policyRequest: ReviewPolicyCommandRequestSchema.optional(),
+  policyRequest: ReviewPolicyResultRequestSchema.optional(),
   policy: ReviewResolveEnvelopeSchema.optional(),
   conditionalPassAuthorizationId: CanonicalDigestSchema.optional(),
   supersession: DispositionSupersessionResultSchema.optional(),
-  frontlineFollowUp: FrontlineFollowUpAdviceSchema.optional(),
   hostedSettlementPlan: HostedSettlementPlanSchema.optional(),
 });
 const DeliveryMemberResponsePayloadSchema = z.strictObject({
@@ -552,7 +386,7 @@ export const RespondEnvelopeSchema = z.union([
     "obtain-approval",
     z.strictObject({
       operationId: IdentifierSchema,
-      proposal: ProposedDispositionSetSchema,
+      proposal: StandardProposedDispositionSetSchema,
       supersession: z.strictObject({
         predecessorDispositionSetId: CanonicalDigestSchema,
         expectedFixPaths: z.array(z.string().trim().min(1)),
@@ -571,7 +405,6 @@ export const RespondEnvelopeSchema = z.union([
       ...DispositionPayloadSchema.shape,
       fixAuthorization: FixAuthorizationSchema,
       reentryCommand: z.literal("respond-verified-fix"),
-      authoring: CandidateBoundMemberFixAuthoringSchema.optional(),
     }),
   ),
   envelopeVariant(
@@ -649,7 +482,7 @@ export const RespondEnvelopeSchema = z.union([
       recordPath: DurableReferenceSchema.optional(),
       implementationChanged: z.boolean(),
       dispositionReportText: z.string().trim().min(1),
-      policyRequest: ReviewPolicyCommandRequestSchema,
+      policyRequest: ReviewPolicyResultRequestSchema,
       conditionalPassAuthorizationId: CanonicalDigestSchema.optional(),
     }),
   ),
@@ -663,7 +496,7 @@ export const RespondEnvelopeSchema = z.union([
       recordPath: DurableReferenceSchema.optional(),
       implementationChanged: z.boolean(),
       dispositionReportText: z.string().trim().min(1),
-      policyRequest: ReviewPolicyCommandRequestSchema,
+      policyRequest: ReviewPolicyResultRequestSchema,
       conditionalPassAuthorizationId: CanonicalDigestSchema.optional(),
     }),
   ),
@@ -719,16 +552,10 @@ export const RespondEnvelopeSchema = z.union([
 const ReductionBasePayload = {
   ...CurrentOperationPayloadShape,
 };
-const ReductionResponseSourceSchema = z.discriminatedUnion("kind", [
-  z.strictObject({
-    kind: z.literal("attested-local"),
-    receiptRef: DurableReferenceSchema,
-  }),
-  z.strictObject({
-    kind: z.literal("frontline"),
-    outcomeRef: DurableReferenceSchema,
-  }),
-]);
+const ReductionResponseSourceSchema = z.strictObject({
+  kind: z.literal("attested-local"),
+  receiptRef: DurableReferenceSchema,
+});
 export const ReduceEnvelopeSchema = z.union([
   envelopeVariant(
     "review-reduce",
@@ -736,7 +563,7 @@ export const ReduceEnvelopeSchema = z.union([
     "respond",
     z.strictObject({
       ...ReductionBasePayload,
-      projection: ReviewReductionProjectionSchema,
+      projection: StandardReviewReductionProjectionSchema,
       responseSource: ReductionResponseSourceSchema,
       disclosureLine: DisclosureLineSchema.optional(),
     }),
@@ -747,7 +574,7 @@ export const ReduceEnvelopeSchema = z.union([
     "none",
     z.strictObject({
       ...ReductionBasePayload,
-      projection: ReviewReductionProjectionSchema,
+      projection: StandardReviewReductionProjectionSchema,
       disclosureLine: DisclosureLineSchema.optional(),
     }),
   ),
@@ -757,10 +584,8 @@ export const ReduceEnvelopeSchema = z.union([
     "none",
     z.strictObject({
       ...ReductionBasePayload,
-      projection: ReviewReductionProjectionSchema,
+      projection: StandardReviewReductionProjectionSchema,
       disclosureLine: DisclosureLineSchema.optional(),
-      frontlineOutcomeRef: DurableReferenceSchema.optional(),
-      frontlineFollowUp: FrontlineFollowUpAdviceSchema.optional(),
     }),
   ),
   envelopeVariant(
@@ -769,19 +594,8 @@ export const ReduceEnvelopeSchema = z.union([
     "retry",
     z.strictObject({
       ...ReductionBasePayload,
-      retryCommand: z.enum(["local-attest", "frontline-run"]),
+      retryCommand: z.literal("local-attest"),
       requestRef: DurableReferenceSchema,
-    }),
-  ),
-  envelopeVariant(
-    "review-reduce",
-    "retryable",
-    "operator-repair",
-    z.strictObject({
-      ...ReductionBasePayload,
-      retryCommand: z.literal("frontline-run"),
-      requestRef: DurableReferenceSchema,
-      retryOfOperationId: IdentifierSchema,
     }),
   ),
   envelopeVariant(
@@ -880,8 +694,7 @@ export const ReviewCommandErrorEnvelopeSchema = z.union([
   remedialErrorVariant("review-pre-publication", "candidate-unexplained-delta")
     .extend({ applicability: CandidateApplicabilityDecisionSelectionSchema.optional() }),
   // A native work-item selection refusal carries its repair on every command; respond, resolve, local prepare, hosted
-  // request, and frontline run also carry corrective continuations for uncommitted fixes, moved heads, unavailable
-  // producers, and stale admissions.
+  // request also carry corrective continuations for uncommitted fixes, moved heads, and unavailable producers.
   ...ReviewCommandModeSchema.options
     .filter((mode) => mode !== "review-pre-publication")
     .flatMap((mode) => (["invalid-input", "corrupt-state"] as const).map((code) => remedialErrorVariant(mode, code))),

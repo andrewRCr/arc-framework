@@ -1,5 +1,6 @@
 /** Repository-backed adapter for read-only delivery-entry inspection. */
 
+import type { ReviewIntegrationBoundary } from "../store/kinds/review/integration-boundary/schema.js";
 import { readWorkUnitTaskList } from "../store/lifecycle-write.js";
 import { readdir, readFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
@@ -29,8 +30,6 @@ import {
   type DeliveryCandidateRenewalInspectionResult,
   type DeliveryReopenInspectionResult,
 } from "./entry-inspection.js";
-import type { PublishedIntegrationBoundaryLocus } from
-  "../../scripts/review-gate/policy/integration-boundary-locus.js";
 import {
   RepositoryDeliveryPlanStore,
   RepositoryDeliveryStateStore,
@@ -316,7 +315,7 @@ export async function inspectRepositoryDeliveryReopen(input: RepositoryDeliveryI
  */
 export async function inspectRepositoryDeliveryCandidateRenewal(
   input: RepositoryDeliveryInspectionInput & {
-    readonly sourceBoundary: PublishedIntegrationBoundaryLocus | null;
+    readonly sourceBoundary: ReviewIntegrationBoundary | null;
   },
 ): Promise<DeliveryCandidateRenewalInspectionResult> {
   return inspectDeliveryCandidateRenewal(

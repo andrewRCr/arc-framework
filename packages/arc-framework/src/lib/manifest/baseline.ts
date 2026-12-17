@@ -1,10 +1,10 @@
 /**
- * Merge baselines for Configurable files — recovering the ones the tracked manifest can prove, and naming the rest.
+ * merge baselines for Configurable files — recovering the ones the tracked manifest can prove, and naming the rest.
  *
- * A three-way merge needs the content last installed. The pristine store holds it but is not committed, so a fresh
- * clone, another machine, or another worktree has none. The committed manifest records each file's installed hash,
+ * a three-way merge needs the content last installed. the pristine store holds it but is not committed, so a fresh
+ * clone, another machine, or another worktree has none. the committed manifest records each file's installed hash,
  * which recovers the baseline whenever either side still matches it: an unedited file is its own baseline, and an
- * update that upstream never changed is the baseline. A customized file matching neither cannot be merged without
+ * update that upstream never changed is the baseline. a customized file matching neither cannot be merged without
  * dropping upstream changes, so update and reconfigure refuse it unless the caller opts to keep it local.
  *
  * @module
@@ -18,28 +18,28 @@ import type { ReadFileFn } from "../template/index.js";
 import type { Manifest } from "../types.js";
 import { PRISTINE_FILENAME } from "../constants.js";
 
-/** Reads for baseline resolution: the file's bytes for hashing, templates, and the comparison with the update. */
+/** reads for baseline resolution: the file's bytes for hashing, templates, and the comparison with the update */
 export interface BaselineReads {
   readFile: ReadFileFn;
 }
 
-/** Baselines the manifest proves, and the customized files left with none. */
+/** baselines the manifest proves, and the customized files left with none */
 export interface MissingBaselineResolution {
-  /** Recovered baselines keyed by output path, to add to the pristine store before planning again. */
+  /** recovered baselines keyed by output path, to add to the pristine store before planning again */
   recovered: Record<string, string>;
-  /** Output paths whose upstream changes a merge would drop. */
+  /** output paths whose upstream changes a merge would drop */
   edits: string[];
 }
 
 /**
- * Check Configurable copies before installation writes and resolve missing merge baselines.
+ * check Configurable copies before installation writes and resolve missing merge baselines
  *
- * @param plan - The change plan over the stored baselines
- * @param manifest - The committed manifest, whose `pristine_hash` records each file's installed content
- * @param arcDir - Absolute path to the `.arc/` directory
- * @param reads - File reads
- * @param renderCtx - Template rendering context
- * @returns The recovered baselines and the customized files with none
+ * @param plan - the change plan over the stored baselines
+ * @param manifest - the committed manifest, whose `pristine_hash` records each file's installed content
+ * @param arcDir - absolute path to the `.arc/` directory
+ * @param reads - file reads
+ * @param renderCtx - template rendering context
+ * @returns the recovered baselines and the customized files with none
  */
 export async function resolveMissingBaselines(
   plan: FileChangePlan,
@@ -72,11 +72,11 @@ export async function resolveMissingBaselines(
 }
 
 /**
- * Build the refusal for customized files that have no merge baseline.
+ * build the refusal for customized files that have no merge baseline
  *
- * @param paths - Output paths with no baseline
- * @param command - The refusing command, named in the message
- * @returns The user-facing refusal, naming each file and both remedies
+ * @param paths - output paths with no baseline
+ * @param command - the refusing command, named in the message
+ * @returns the user-facing refusal, naming each file and both remedies
  */
 export function missingBaselineError(paths: readonly string[], command: "update" | "reconfigure"): UserFacingError {
   const files = paths.map((path) => `.arc/${path}`).join(", ");

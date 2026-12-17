@@ -16,11 +16,12 @@ export async function projectReviewLaneRead(input: Omit<Parameters<typeof derive
   readonly sources: readonly string[];
 }): Promise<ReviewLaneReadEnvelope> {
   const lineages = [input.lineage, ...(input.inheritedLineages ?? [])];
-  const progress = input.progress.filter(owner => lineages.some(lineage => laneSubjectOwnerMatches(owner.lineage, lineage)));
-  const lanes = new Map(progress.flatMap(owner => owner.attempts.map(attempt => [attempt.attemptId, owner.lane] as const)));
-  const dispositions = input.dispositions.filter(record => lanes.has(record.operationId));
+  const progress = input.progress.filter(owner => owner.lane === "standard"
+    && lineages.some(lineage => laneSubjectOwnerMatches(owner.lineage, lineage)));
+  const producers = new Set(progress.flatMap(owner => owner.attempts.map(attempt => attempt.attemptId)));
+  const dispositions = input.dispositions.filter(record => producers.has(record.operationId));
   const rejections = dispositions.flatMap(record => currentApprovedDispositionNode(record).approvedDisposition.dispositionSet
-    .findings.filter(finding => finding.disposition === "reject").map(finding => ({ lane: lanes.get(record.operationId),
+    .findings.filter(finding => finding.disposition === "reject").map(finding => ({ lane: "standard",
       findingId: finding.findingId, locus: finding.locus, reason: finding.rationale, sourceVerification: finding.sourceVerification,
       ...(finding.title === undefined ? {} : { title: finding.title }) })));
   const facts = await deriveNextPassFacts({ ...input, progress, dispositions });
@@ -30,7 +31,7 @@ export async function projectReviewLaneRead(input: Omit<Parameters<typeof derive
   // The same sources, context, ceiling, and source selection the policy driver reads: it admits no look on a lane with
   // no sources, an incremental look only from a proven scope, a complete pass at the ceiling only with an override,
   // and no look its sources refuse.
-  const { refusal } = selectReviewSources({ lane: "standard", sources: input.sources, nextPassContext: input.nextPassContext });
+  const { refusal } = selectReviewSources({ sources: input.sources, nextPassContext: input.nextPassContext });
   const nextLooks = input.sources.length === 0 ? { state: "disabled" } : { state: "enabled",
     incremental: input.nextPassContext.incremental?.basis ?? null,
     completePass: input.nextPassContext.completePasses < input.ceiling ? "admitted" : "ceiling-decision",

@@ -10,8 +10,8 @@ const CHANGE_SET_FACT_ORDER: readonly ChangeSetRoutingFact[] =
 
 /**
  * The caller's facts each core reason turns on. `unestablished` marks the reason a change set routes with when it is
- * absent or any of its facts is rejected; an empty list marks a reason only repository-owned inputs produce — method
- * activity and frontline selection — so no change-set fact can move it.
+ * absent or any of its facts is rejected. An empty list marks a repository-owned reason, such as method activity
+ * or a reason retained from stored routing, so no change-set fact can move it.
  */
 const REASON_FACTS: Record<CoreRoutingReason, readonly ChangeSetRoutingFact[] | "unestablished"> = {
   "unknown-change-set": "unestablished",

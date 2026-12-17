@@ -2,6 +2,10 @@
 
 import { z } from "zod";
 import { OwnerIdentitySchema } from "../../../lib/store/identity.js";
+import {
+  StoredFrontlineAdmissionSchema,
+  StoredFrontlineResponseBindingSchema,
+} from "../../../lib/store/kinds/review/stored-frontline.js";
 import { CanonicalDigestSchema } from "../../../lib/kernel/schema/vocabulary.js";
 
 import { canonicalDigest, canonicalize, type CanonicalDigest, type KernelRegistry } from "../../../lib/kernel/index.js";
@@ -18,11 +22,8 @@ import {
   ReviewTargetSchema,
 } from "./gate-contract-v2-schema.js";
 import { LocalAttestationBindingSchema } from "./local-carrier.js";
-import { FrontlineAdmissionSchema } from "./frontline-admission.js";
-import { PortableFrontlineAdmissionSchema } from "./portable-frontline-admission.js";
 import { validateLaneProgressState } from "./lane-progress-state-validation.js";
 import { validateLaneAttempt } from "./lane-attempt-validation.js";
-import { BoundFrontlineResponseBindingSchema } from "./frontline-response-binding.js";
 import {
   HostedCoverageEvidenceSchema,
   HostedFindingsSchema,
@@ -85,9 +86,11 @@ export const FrontlineRunStateSchema = z.strictObject({
   ]),
   policyVersion: CanonicalDigestSchema,
   sourceBindingId: CanonicalDigestSchema,
-  responseBinding: BoundFrontlineResponseBindingSchema.optional(),
+  responseBinding: StoredFrontlineResponseBindingSchema.safeExtend({
+    candidate: StoredFrontlineResponseBindingSchema.shape.candidate.extend({ target: ReviewTargetSchema }),
+    deliveryMember: DeliveryReviewMemberVehicleSchema,
+  }).optional(),
 });
-export type FrontlineRunState = z.infer<typeof FrontlineRunStateSchema>;
 
 /** Durable singleton Candidate phase closure for an accepted initial frontline skip. */
 export const FrontlinePhaseStateSchema = z.strictObject({
@@ -97,7 +100,6 @@ export const FrontlinePhaseStateSchema = z.strictObject({
   candidateId: CanonicalDigestSchema,
   closedBy: z.literal("initial-skip"),
 });
-export type FrontlinePhaseState = z.infer<typeof FrontlinePhaseStateSchema>;
 
 export const ReviewSuspensionStateSchema = z.strictObject({
   ...OperationEnvelopeShape,
@@ -701,7 +703,10 @@ function localAttemptMatchesDeliveryAdmission(local: z.infer<typeof LocalLaneAtt
 }
 
 const FrontlineLaneAttemptBindingSchema = z.strictObject({
-  admission: z.union([FrontlineAdmissionSchema, PortableFrontlineAdmissionSchema]),
+  admission: StoredFrontlineAdmissionSchema.extend({
+    lineage: LaneSubjectLineageSchema,
+    target: ReviewTargetSchema,
+  }),
   effectiveCoverage: z.literal("complete").nullable(),
 });
 

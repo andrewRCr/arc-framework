@@ -132,14 +132,14 @@ describe("parseMethodFrontmatter", () => {
     );
     const malformed = [
       "---",
-      "name: code-review-frontline",
+      "name: code-review-author",
       "description: Advisory review",
       'active: "yes"',
       "override-active: false",
       "---",
       "",
     ].join("\n");
-    expect(parseMethodFrontmatter(malformed, "code-review-frontline").errors)
+    expect(parseMethodFrontmatter(malformed, "code-review-author").errors)
       .toContain("invalid `active` (expected boolean)");
   });
 

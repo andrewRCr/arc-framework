@@ -23,7 +23,7 @@ export const HELP_GROUPS: Readonly<Record<string, readonly (readonly [string, re
   ],
   review: [
     ["Choose review work:", ["pre-publication", "resolve", "changeset", "lane", "adversarial"]],
-    ["Run and respond:", ["frontline", "hosted", "local", "respond", "reduce", "terminus"]],
+    ["Run and respond:", ["hosted", "local", "respond", "reduce", "terminus"]],
     ["Check readiness:", ["status", "readiness", "checks", "change-request", "merge-method"]],
   ],
   user: [
@@ -180,7 +180,6 @@ export const COMMAND_HELP: Readonly<Record<string, HelpPage>> = {
     ],
   },
   "review changeset resolve": { summary: COMMAND_SUMMARIES["review changeset resolve"], notes: requestNotes },
-  "review frontline run": { summary: COMMAND_SUMMARIES["review frontline run"], notes: requestNotes },
   "review hosted await": { summary: COMMAND_SUMMARIES["review hosted await"], notes: [...requestNotes, ["Timing:",
     "timeoutSeconds defaults to review.hosted_await_timeout_seconds and initialPollIntervalSeconds to "
     + "review.hosted_await_initial_poll_interval_seconds. A request above the 1800-second timeout or 60-second "
@@ -200,7 +199,6 @@ export const COMMAND_HELP: Readonly<Record<string, HelpPage>> = {
   "review lane": { summary: COMMAND_SUMMARIES["review lane"], notes: [["Related:", "arc review lane read --help"]] },
   "review lane read": { summary: COMMAND_SUMMARIES["review lane read"], notes: requestNotes },
   "review readiness": { summary: COMMAND_SUMMARIES["review readiness"], notes: requestNotes },
-  "review frontline resolve": { summary: COMMAND_SUMMARIES["review frontline resolve"], notes: requestNotes },
   "review hosted settle": { summary: COMMAND_SUMMARIES["review hosted settle"], notes: requestNotes },
   "review hosted dismiss": { summary: COMMAND_SUMMARIES["review hosted dismiss"], notes: requestNotes },
   "review local prepare": { summary: COMMAND_SUMMARIES["review local prepare"], notes: requestNotes },

@@ -1,8 +1,8 @@
 /** Current work-unit inbound pressure over operational records. */
 import { describeRecordConflicts } from "../store/conflict-diagnostics.js";
-import { inboundPendingFigures } from "../inbox/pending.js";
+import { inboundPendingFigures, setAsidePending } from "../inbox/pending.js";
 import { ParsedMetaRecordSchema } from "../active/meta-schema.js";
-import { parseEntryList } from "../store/kinds/entry-list.js";
+import { describeMalformedEntry, readEntryList } from "../store/kinds/entry-list.js";
 import { readWorkUnit } from "../store/lifecycle-write.js";
 import { OwnerIdentitySchema, recordReferences } from "../store/identity.js";
 import type { Store } from "../store/contract.js";
@@ -45,14 +45,15 @@ async function readInboundBackPressure(options: RunInboundBackPressureOptions): 
   if (read.status === "ok" && read.result.conflicts.length > 0)
     throw new Error("The design unit's inbound list has unresolved conflicts."
       + describeRecordConflicts(read.result.conflicts));
-  const parsed = parseEntryList(read.status === "ok" ? read.result.content : "", "work-item/inbound");
+  const parsed = readEntryList(read.status === "ok" ? read.result.content : "", "work-item/inbound");
   if (!parsed.success) throw new Error(parsed.error);
-  const figures = inboundPendingFigures(parsed.data.entries, options.now ?? new Date());
+  // an entry set aside is still unsettled, so it counts and ages as pending and is named for repair
+  const figures = inboundPendingFigures([...parsed.data.entries, ...parsed.data.malformed.map(setAsidePending)], options.now ?? new Date());
   const tripped = figures.count > options.countThreshold || (figures.oldestAgeDays !== null && figures.oldestAgeDays > options.ageThresholdDays);
   const name = primary.reference.owner.name;
-  const actions = options.planningUnit === undefined ? [] : parsed.data.entries.map(entry => ({
+  const actions = [...options.planningUnit === undefined ? [] : parsed.data.entries.map(entry => ({
     text: `Pending inbound for ${name} · ${entry.title}`,
-  }));
+  })), ...parsed.data.malformed.map(entry => ({ text: `Repair the inbound list of ${name}: ${describeMalformedEntry(entry)}: ${entry.reason}` }))];
   if (tripped) actions.push({ text: `Owner '${fields.owner ?? "unknown"}' should re-triage inbound work with arc inbox ${name}.` });
   return InboundBackPressureResultSchema.parse({ pendingCount: figures.count, oldestAgeDays: figures.oldestAgeDays,
     countThreshold: options.countThreshold, ageThresholdDays: options.ageThresholdDays,

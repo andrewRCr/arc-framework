@@ -98,6 +98,10 @@ function renameMovesSurface(input: AgendaCompileInput): OrientationSurface | nul
   const lines = [`**Deferred rename moves:** ${moves.length} renamed worktree path(s) lag:`];
   const choices: OfferChoice[] = [];
   for (const move of moves) {
+    if (move.actions.length === 0) {
+      lines.push(`- \`${move.from}\` → \`${move.to}\`; ${move.remedy.text} Surfaced without an action.`);
+      continue;
+    }
     lines.push(`- \`${move.from}\` → \`${move.to}\`; ${move.remedy.text}`);
     if (move.actions.length === 1) {
       choices.push(cleanupActionChoice(input, move.remedy.text, [{ ...move.actions[0], checkout: move.to }]));

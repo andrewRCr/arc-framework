@@ -175,7 +175,7 @@ export async function runRename(
       : { status: "in-place" };
     const rename = await ctx.renameCheckout(plan, move);
     if (rename.checkout.kind === "refused") {
-      return { status: "partial", reason: `checkout rename refused: ${rename.checkout.reason}`, report: emptyRenameReport() };
+      return { status: "partial", reason: `checkout rename refused: ${rename.checkout.condition ?? rename.checkout.reason}`, report: emptyRenameReport() };
     }
     const worktree = plan.shape === "spawned" ? rename.worktree ?? move : undefined;
     return {

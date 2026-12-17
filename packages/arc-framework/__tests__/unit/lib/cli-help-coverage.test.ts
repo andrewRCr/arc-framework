@@ -13,7 +13,7 @@ import { scanCommanderSource, type CommanderSourceScan } from "../../../src/lib/
 const namespaces: Readonly<Record<string, readonly (readonly [string, readonly string[]])[]>> = {
   review: [
     ["Choose review work:", ["pre-publication", "resolve", "changeset", "lane", "adversarial"]],
-    ["Run and respond:", ["frontline", "hosted", "local", "respond", "reduce", "terminus"]],
+    ["Run and respond:", ["hosted", "local", "respond", "reduce", "terminus"]],
     ["Check readiness:", ["status", "readiness", "checks", "change-request", "merge-method"]],
   ],
   user: [

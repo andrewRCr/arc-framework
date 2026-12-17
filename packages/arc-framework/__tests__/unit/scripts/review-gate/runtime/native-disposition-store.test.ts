@@ -10,7 +10,7 @@ import { RepositoryGitCommonStatePublisher } from "../../../../../src/lib/git-co
 import { NativeApprovedDispositionRecordStore } from "../../../../../src/scripts/review-gate/runtime/native-disposition-store.js";
 import { bindNativeReviewPorts } from "../../../../helpers/store/native-review-ports.js";
 
-async function nativeResponses(kind: "local" | "frontline" | "hosted") {
+async function nativeResponses(kind: "local" | "hosted") {
   const f = await createNativeReviewApprovalFixture(kind);
   const checkout = await createReviewCheckout(f.h);
   onTestFinished(checkout.cleanup);
@@ -21,7 +21,7 @@ async function nativeResponses(kind: "local" | "frontline" | "hosted") {
   return { ...f, publisher, input, responses: new NativeApprovedDispositionRecordStore(input) };
 }
 
-it.each(["local", "frontline", "hosted"] as const)("publishes a %s approval and replays its composed command record", async kind => {
+it.each(["local", "hosted"] as const)("publishes a %s approval and replays its composed command record", async kind => {
   const f = await nativeResponses(kind);
   const result = await f.responses.appendDispositionRecord(f.input.record);
   const stored = await f.input.evidence.read(f.input.record.currentDispositionSetId);
@@ -37,7 +37,7 @@ it.each(["local", "frontline", "hosted"] as const)("publishes a %s approval and 
   expect(await f.publisher.list({ root: "review-gate", namespace: "evidence" })).toEqual([]);
 });
 
-it.each(["local", "frontline", "hosted"] as const)("publishes a %s successor through one atomic native lineage advance", async kind => {
+it.each(["local", "hosted"] as const)("publishes a %s successor through one atomic native lineage advance", async kind => {
   const f = await nativeResponses(kind);
   await f.responses.appendDispositionRecord(f.input.record);
   const prior = await f.input.evidence.read(f.input.record.currentDispositionSetId);

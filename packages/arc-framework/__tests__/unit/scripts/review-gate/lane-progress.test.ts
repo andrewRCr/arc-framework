@@ -104,7 +104,7 @@ async function admitConditionalPending(
   input: {
     authorizationId: string;
     repositoryId: string;
-    lane: "standard" | "frontline";
+    lane: "standard";
     lineage: NonNullable<Parameters<typeof recordLaneAttempt>[1]["lineage"]>;
     producedHeadSha: string;
     nextPass: number;
@@ -123,12 +123,11 @@ async function admitConditionalPending(
     lineage: input.lineage,
     logicalPass: input.nextPass,
     attemptId: input.admissionId,
-    sourceId: input.lane === "frontline" ? attempt.sourceId : "delegated-agent",
+    sourceId: "delegated-agent",
     outcome: "pending",
     consumedPass: false,
     now: input.now,
-    ...(input.lane === "frontline" ? {} : { local: localPendingBinding({
-      operationId: input.admissionId, headSha: input.producedHeadSha }) }),
+    local: localPendingBinding({ operationId: input.admissionId, headSha: input.producedHeadSha }),
     conditionalPendingAdmission: {
       ...input,
       authorizationId: digest(input.authorizationId),
@@ -473,11 +472,9 @@ describe("lane progress", () => {
     expect(verdict.completedPasses).toBe(1);
   });
 
-  it("keeps one record per lane and target", () => {
+  it("keeps one standard progress record per target", () => {
     const standard = laneProgressOperationId({ lane: "standard", repositoryId: "repo-1", headSha: objectId("c") });
-    const frontline = laneProgressOperationId({ lane: "frontline", repositoryId: "repo-1", headSha: objectId("c") });
     const otherHead = laneProgressOperationId({ lane: "standard", repositoryId: "repo-1", headSha: objectId("d") });
-    expect(standard).not.toBe(frontline);
     expect(standard).not.toBe(otherHead);
     expect(laneProgressOperationId({ lane: "standard", repositoryId: "repo-1", headSha: objectId("c") }))
       .toBe(standard);

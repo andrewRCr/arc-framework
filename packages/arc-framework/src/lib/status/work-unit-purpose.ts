@@ -1,4 +1,4 @@
-/** Read a work unit's design thesis from the same source as its metadata. */
+/** read a work unit's design thesis from the same source as its metadata */
 
 import { readDesignPurpose, codeSpanEnds } from "../store/kinds/design/index.js";
 
@@ -7,18 +7,18 @@ import { dirname, join, posix, win32 } from "node:path";
 import { parseMetaRecord } from "../active/meta-reader.js";
 import type { ProjectReadinessRecord, ProjectReadinessRecordSource } from "./project-view.js";
 
-/** Caller-bound artifact I/O; ref reads never acquire missing objects. */
+/** caller-bound artifact I/O; ref reads never acquire missing objects */
 export interface WorkUnitArtifactReaders {
   fs: { readFile(path: string): Promise<string> };
   readAtRef(ref: string, path: string): Promise<GitBlobEntry | null>;
 }
 
 /**
- * Decode one regular artifact from a caller-bound local ref reader.
- * @param ref - Selected local ref.
- * @param path - Repository-relative artifact path.
- * @param readAtRef - Caller-bound tree-entry reader.
- * @returns UTF-8 content, or null for unavailable, nonregular, or undecodable entries.
+ * decode one regular artifact from a caller-bound local ref reader
+ * @param ref - selected local ref
+ * @param path - repository-relative artifact path
+ * @param readAtRef - caller-bound tree-entry reader
+ * @returns UTF-8 content, or null for unavailable, nonregular, or undecodable entries
  */
 export async function readRegularWorkUnitArtifact(
   ref: string, path: string, readAtRef: WorkUnitArtifactReaders["readAtRef"],
@@ -32,14 +32,14 @@ export async function readRegularWorkUnitArtifact(
   }
 }
 
-/** One source-bound metadata reader and its sibling-artifact reader. */
+/** one source-bound metadata reader and its sibling-artifact reader */
 export interface WorkUnitArtifactReader {
   location: { kind: "checkout"; metaPath: string } | { kind: "ref"; ref: string; metaPath: string };
   readMeta(): Promise<string | null>;
   readArtifact(name: string): Promise<string | null>;
 }
 
-/** The selected Design entry, including its complete renderable content. */
+/** the selected Design entry, including its complete renderable content */
 export interface WorkUnitDesignArtifact {
   name: string;
   content: string;
@@ -47,10 +47,10 @@ export interface WorkUnitDesignArtifact {
 }
 
 /**
- * Bind metadata and sibling reads to one checkout or local ref.
- * @param source - Selected record provenance.
- * @param readers - Caller-bound I/O adapters.
- * @returns Source-bound readers, or null when the record has no metadata path.
+ * bind metadata and sibling reads to one checkout or local ref
+ * @param source - selected record provenance
+ * @param readers - caller-bound I/O adapters
+ * @returns source-bound readers, or null when the record has no metadata path
  */
 export function createWorkUnitArtifactReader(
   source: ProjectReadinessRecordSource,
@@ -78,10 +78,10 @@ export function createWorkUnitArtifactReader(
 }
 
 /**
- * Select the first Design entry with a Purpose field, falling back to the first readable entry.
- * @param metaContent - Work-unit metadata Markdown.
- * @param readArtifact - Reader for artifacts beside this metadata.
- * @returns The selected artifact, or null when none is readable.
+ * select the first Design entry with a Purpose field, falling back to the first readable entry
+ * @param metaContent - work-unit metadata Markdown
+ * @param readArtifact - reader for artifacts beside this metadata
+ * @returns the selected artifact, or null when none is readable
  */
 export async function selectWorkUnitDesign(
   metaContent: string,
@@ -105,17 +105,17 @@ export async function selectWorkUnitDesign(
   return fallback;
 }
 
-/** Design references name movable sibling artifacts on every supported platform. */
+/** design references name movable sibling artifacts on every supported platform */
 function isSiblingArtifactName(name: string): boolean {
   return name !== "." && name !== ".."
     && posix.basename(name) === name && win32.basename(name) === name;
 }
 
 /**
- * Read a record's thesis through its own metadata and Design list.
- * @param source - Selected metadata provenance.
- * @param readers - Checkout and local-only ref readers bound by the caller.
- * @returns The selected design's thesis, or null when unavailable.
+ * read a record's thesis through its own metadata and Design list
+ * @param source - selected metadata provenance
+ * @param readers - checkout and local-only ref readers bound by the caller
+ * @returns the selected design's thesis, or null when unavailable
  */
 export async function readWorkUnitPurpose(
   source: ProjectReadinessRecordSource,
@@ -129,10 +129,10 @@ export async function readWorkUnitPurpose(
 }
 
 /**
- * Enrich selected listing records without mutating the composer's source inputs.
- * @param records - Already-selected project records.
- * @param readers - Readers bound to the listing's checkout/index and local refs.
- * @returns Records carrying their nullable design theses.
+ * enrich selected listing records without mutating the composer's source inputs
+ * @param records - already-selected project records
+ * @param readers - readers bound to the listing's checkout/index and local refs
+ * @returns records carrying their nullable design theses
  */
 export async function resolveWorkUnitPurposes(
   records: readonly ProjectReadinessRecord[],
@@ -145,17 +145,17 @@ export async function resolveWorkUnitPurposes(
 }
 
 /**
- * Extract the opening sentence of a Purpose field.
- * @param content - Design artifact Markdown.
- * @returns The thesis, or null when the field has no readable value.
+ * extract the opening sentence of a Purpose field
+ * @param content - design artifact Markdown
+ * @returns the thesis, or null when the field has no readable value
  */
 export function extractWorkUnitPurpose(content: string): string | null {
   return extractPurposeSentence(readDesignPurpose(content));
 }
 
-/** Extract the opening sentence of a decoded Purpose field, preserving code spans.
- * @param field - Nullable raw Purpose from a design record.
- * @returns The thesis, or null for an absent, empty, or placeholder value.
+/** extract the opening sentence of a decoded Purpose field, preserving code spans
+ * @param field - nullable raw Purpose from a design record
+ * @returns the thesis, or null for an absent, empty, or placeholder value
  */
 export function extractPurposeSentence(field: string | null): string | null {
   if (field === null || field === "" || field === "—") return null;

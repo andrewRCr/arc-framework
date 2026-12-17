@@ -31,6 +31,7 @@ import { publishNativeConditionalPass } from "../../../../src/scripts/review-gat
 import { publishNativeReviewPerformance } from "../../../../src/scripts/review-gate/runtime/native-review-performance.js";
 import { createFixAuthorization, consumeFixAuthorization } from "../../../../src/scripts/review-gate/core/fix-authorization.js";
 import { createReviewResponsePort } from "../../../../src/lib/store/kinds/review/evidence-root-selection/responses.js";
+import { FrontlineReviewWorkError } from "../../../../src/lib/store/kinds/review/stored-frontline.js";
 
 const projectId = "123e4567-e89b-42d3-a456-426614174099";
 const head = "a".repeat(40), branch = "chore/repair";
@@ -67,6 +68,19 @@ async function fixture(project = true, owner = "test-user") {
     currentBaseOid: base, changeRequestCandidate: { baseRefName: "main", url: "https://github.com/owner/repository/pull/42" }, ...grant,
   }) };
 }
+
+it("names the Errand when its stored frontline work stops the status read", async () => {
+  const h = await fixture();
+  const store = new Proxy(h.store, { get: (target, key, receiver) => key === "list"
+    ? async (query: Parameters<Store["list"]>[0]) => {
+      if (query.family === "review") throw new FrontlineReviewWorkError();
+      return target.list(query);
+    }
+    : Reflect.get(target, key, receiver) });
+  const stopped = await h.run({}, store).then(() => null, (error: unknown) => error);
+  expect(stopped).toBeInstanceOf(FrontlineReviewWorkError);
+  expect((stopped as FrontlineReviewWorkError).remedy.text).toContain("This Errand has frontline review work");
+});
 
 it("relays an unconsumed conditional approval for an Errand's complete hosted pass at the ceiling", async () => {
   const h = await fixture(), priorHead = "c".repeat(40);

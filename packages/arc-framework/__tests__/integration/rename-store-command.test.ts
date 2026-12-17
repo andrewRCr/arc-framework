@@ -158,16 +158,103 @@ it.each([
 
   // A replay before the move lands leaves the move pending for the follow-up to finish.
   expect(await runRenameCommand(command, { sourceSlug: "source", targetSlug: "target" })).toMatchObject({ status: "renamed" });
+  const request = { checkoutPath: f.checkout, sourceSlug: "source", targetSlug: "target" };
+  expect(await storeRenameAdapters(command).readCheckoutMove?.(request)).toEqual({ landed: false, to: f.target });
   expect(await readWorktreeMarker(f.checkout)).toMatchObject({ kind: "present", marker: { renameMovePending: pending } });
 
   // A Git shell alias executes the displayed command through Git's shell on every platform.
   await f.exec("git", ["-c", `alias.finish-rename=!${moveCommand}`, "finish-rename"]);
   const moved = { ...f.command, cwd: f.target, io: { ...f.command.io, exec: makeGitExec(f.target) } };
+  expect(await storeRenameAdapters(moved).readCheckoutMove?.({ ...request, checkoutPath: f.target })).toMatchObject({ landed: true });
   expect(await runRenameCommand(moved, { sourceSlug: "source", targetSlug: "target" })).toMatchObject({ status: "renamed" });
   const settled = await readWorktreeMarker(f.target);
   expect(settled).toMatchObject({ kind: "present", marker: { wuName: "target", createdFor: { name: "target" } } });
   expect(settled.kind === "present" ? settled.marker.renameMovePending : "absent").toBeUndefined();
 });
+
+it("refuses a replay's branch catch-up until the recorded move lands, then settles the move and catches up", async () => {
+  const f = await fixture(true);
+  roots.push(f.checkout, f.target);
+  // the checkout holds a linked branch other than the work branch the rename selects, so a replay has a catch-up due
+  await f.exec("git", ["switch", "-c", "chore/source"], { cwd: f.checkout });
+  lifecycleSuccess(await f.store.write({ action: "put", reference: f.primary.reference, expected: f.primary.version,
+    content: f.primary.content, placement: { kind: "active" }, provenance: { verb: "link", lifecycleAction: "link" },
+    links: { branches: [{ repository: "repo", ref: "chore/source", linkedAs: "created", excluded: [] },
+      { repository: "repo", ref: "feat/source", linkedAs: "created", excluded: [] }] } }));
+  const commandAt = (cwd: string) => ({ ...f.command, cwd, io: { ...f.command.io, exec: makeGitExec(cwd) } });
+  const params = { sourceSlug: "source", targetSlug: "target" };
+  expect(await runRenameCommand(commandAt(f.checkout), params)).toMatchObject({ status: "renamed" });
+  const recorded = await readWorktreeMarker(f.checkout);
+  expect(recorded).toMatchObject({ kind: "present", marker: { renameMovePending: { branch: "chore/source", to: f.target } } });
+  const history = lifecycleSuccess(await f.store.history({ reference: f.primary.reference }));
+  const held = async (checkout: string) => (await f.exec("git", ["symbolic-ref", "--short", "HEAD"], { cwd: checkout })).stdout.trim();
+
+  expect(await runRenameCommand(commandAt(f.checkout), params)).toMatchObject({ status: "rejected",
+    reason: expect.stringContaining("has not landed") });
+  expect(await held(f.checkout)).toBe("chore/source");
+  expect(await readWorktreeMarker(f.checkout)).toEqual(recorded);
+  expect(lifecycleSuccess(await f.store.history({ reference: f.primary.reference }))).toEqual(history);
+
+  await f.exec("git", ["worktree", "move", "-f", "-f", f.checkout, f.target]);
+  expect(await runRenameCommand(commandAt(f.target), params)).toMatchObject({ status: "renamed" });
+  expect(await held(f.target)).toBe("chore/target");
+  const settled = await readWorktreeMarker(f.target);
+  expect(settled).toMatchObject({ kind: "present", marker: { wuName: "target" } });
+  expect(settled).not.toHaveProperty("marker.renameMovePending");
+}, 30_000);
+
+/** a self-rename recorded from a checkout on a linked branch the rename does not select, so a replay has a catch-up due */
+async function catchUpFixture() {
+  const f = await fixture(true);
+  await f.exec("git", ["switch", "-c", "chore/source"], { cwd: f.checkout });
+  lifecycleSuccess(await f.store.write({ action: "put", reference: f.primary.reference, expected: f.primary.version,
+    content: f.primary.content, placement: { kind: "active" }, provenance: { verb: "link", lifecycleAction: "link" },
+    links: { branches: [{ repository: "repo", ref: "chore/source", linkedAs: "created", excluded: [] },
+      { repository: "repo", ref: "feat/source", linkedAs: "created", excluded: [] }] } }));
+  const commandAt = (cwd: string) => ({ ...f.command, cwd, io: { ...f.command.io, exec: makeGitExec(cwd) } });
+  const params = { sourceSlug: "source", targetSlug: "target" };
+  expect(await runRenameCommand(commandAt(f.checkout), params)).toMatchObject({ status: "renamed" });
+  const held = async (checkout: string) => (await f.exec("git", ["symbolic-ref", "--short", "HEAD"], { cwd: checkout })).stdout.trim();
+  return { f, commandAt, params, held };
+}
+
+it("names the checkout's own path in a replay's refusal, never another checkout now at the recorded source", async () => {
+  const { f, commandAt, params } = await catchUpFixture();
+  const elsewhere = `${f.root}.elsewhere`;
+  roots.push(f.checkout, f.target, elsewhere);
+  await f.exec("git", ["worktree", "move", "-f", "-f", f.checkout, elsewhere]);
+  await f.exec("git", ["worktree", "add", "-b", "other/unit", f.checkout]);
+
+  const result = await runRenameCommand(commandAt(elsewhere), params);
+  expect(result).toMatchObject({ status: "rejected", reason: expect.stringContaining("has not landed") });
+  const remedy = result.status === "rejected" ? result.remedy?.text ?? "" : "";
+  expect(remedy).toMatch(/git worktree move -f -f \S*\.elsewhere'? \S*\.target/u);
+  expect(remedy).not.toContain(".source");
+  expect((await resolveWorktreePathsByBranch(f.exec)).get("other/unit")).toBe(f.checkout);
+}, 30_000);
+
+it("settles only the move a replay read, refusing with branch, marker and record kept once the folder moved back", async () => {
+  const { f, commandAt, held } = await catchUpFixture();
+  roots.push(f.checkout, f.target);
+  await f.exec("git", ["worktree", "move", "-f", "-f", f.checkout, f.target]);
+  const recorded = await readWorktreeMarker(f.target);
+  const history = lifecycleSuccess(await f.store.history({ reference: f.primary.reference }));
+  const primary = commandAt(f.root);
+  const adapters = storeRenameAdapters(primary);
+  const read = adapters.readCheckoutMove!;
+
+  const replay = await runStoreRename({ ...primary, exec: primary.io.exec, ...adapters, readCheckoutMove: async (request) => {
+    const reading = await read(request);
+    // the person moves the folder back between the replay's reading and its settlement
+    await f.exec("git", ["worktree", "move", "-f", "-f", f.target, f.checkout]);
+    return reading;
+  } }, { operand: "source", targetSlug: "target" });
+
+  expect(replay).toMatchObject({ status: "rejected" });
+  expect(await held(f.checkout)).toBe("chore/source");
+  expect(await readWorktreeMarker(f.checkout)).toEqual(recorded);
+  expect(lifecycleSuccess(await f.store.history({ reference: f.primary.reference }))).toEqual(history);
+}, 30_000);
 
 it.each(["inside", "outside"])("settles a landed move from %s when the repo name contains the former slug", async (replayFrom) => {
   const f = await fixture(true);
@@ -202,9 +289,9 @@ it("preserves a reverse rename's pending move when it replaces the marker observ
   expect(await readWorktreeMarker(f.target))
     .toMatchObject({ marker: { renameMovePending: { to: f.target, newSlug: "target" } } });
 
-  const settle = storeRenameAdapters(moved).settleCheckoutMove!;
+  const read = storeRenameAdapters(moved).readCheckoutMove!;
   let reverseBytes: string | undefined;
-  const replay = await runStoreRename({ ...moved, exec: moved.io.exec, settleCheckoutMove: (request) => {
+  const replay = await runStoreRename({ ...moved, exec: moved.io.exec, readCheckoutMove: (request) => {
     // Complete the reverse rename after the replay reads the landed marker's bytes.
     mockReadFile.mockImplementationOnce(async (...args) => {
       const observed = await nativeFs.readFile(...args);
@@ -213,7 +300,7 @@ it("preserves a reverse rename's pending move when it replaces the marker observ
       reverseBytes = await nativeFs.readFile(path, "utf8");
       return observed;
     });
-    return settle(request);
+    return read(request);
   } }, { operand: forward.sourceSlug, targetSlug: forward.targetSlug });
 
   expect(JSON.parse(reverseBytes ?? "null")).toMatchObject({ wuName: "source",

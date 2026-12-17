@@ -224,7 +224,7 @@ describe("init", () => {
       "assess-boundary-fit", "assess-design-proportionality", "assess-draft-readiness",
       "assess-evidence-applicability", "adversarial-review",
       "route-discovered-work", "classify-review-risk", "classify-design-unit", "commit-footer", "commit-format",
-      "code-review-frontline", "code-review-standard",
+      "code-review-standard",
       "implementation-audit", "review-chunking", "code-review-author", "design-audit",
       "disposition-report",
       "issue-triage", "resolve-plan-segmentation", "resolve-planning-depth",

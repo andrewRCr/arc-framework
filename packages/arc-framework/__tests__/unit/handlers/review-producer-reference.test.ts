@@ -36,10 +36,6 @@ describe("hosted producer reference refusals", () => {
         },
         receiptIndex: { readReceiptEntries: async () => [], readReceiptReference: async () => null },
         sourceStore: { readSource: async () => null, appendSource: async () => { throw new Error("not used"); } },
-        outcomeStore: {
-          readOutcome: async () => ({ version: 0, record: null, outcomeRef: null }),
-          appendOutcome: async () => { throw new Error("not used"); },
-        },
       });
       const requirement = handle.admission.requirement;
       const request = {

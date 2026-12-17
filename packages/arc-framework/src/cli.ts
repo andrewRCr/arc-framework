@@ -2083,40 +2083,6 @@ reviewCmd
     await (await import("./handlers/review.js")).handleReviewResolve(input ?? "", {}, context);
   }));
 
-const frontlineCmd = reviewCmd
-  .command("frontline")
-  .description("Frontline pre-publication review operations");
-
-frontlineCmd
-  .command("resolve")
-  .description("Resolve explicit change-set facts and one-run intent as JSON")
-  .usage("[file | -] [--schema]")
-  .argument("[input]", "Versioned JSON request file, or - for stdin")
-  .option("--schema", "Print the registered public request schema bundle")
-  .addOption(new Option("--json").hideHelp())
-  .hook("preAction", rejectUnsupportedReviewJson)
-  .action(withInteractionContext({ machineReadable: () => true }, reviewRequestAction("review-frontline-resolve-request",
-    async (input, context) => (await import("./handlers/review.js")).handleReviewFrontlineResolve(input, {}, context))));
-
-frontlineCmd
-  .command("run")
-  .description("Execute one exact-target frontline review as JSON")
-  .usage("[file | -] [--schema]")
-  .argument("[input]", "Versioned JSON request file, or - for stdin")
-  .option("--schema", "Print the registered public request schema bundle")
-  .addOption(new Option("--json").hideHelp())
-  .hook("preAction", rejectUnsupportedReviewJson)
-  .action(withInteractionContext(
-    { machineReadable: true },
-    async (context, input: string | undefined, opts: { schema?: boolean }) => {
-      if (opts.schema === true) {
-        (await import("./handlers/review.js")).handleReviewRequestSchema("review-frontline-run-request", input);
-        return;
-      }
-      await (await import("./handlers/review.js")).handleReviewFrontlineRun(input ?? "", {}, context);
-    },
-  ));
-
 const hostedCmd = reviewCmd
   .command("hosted")
   .description("Hosted pull-request review operations");
@@ -2317,7 +2283,7 @@ reviewCmd
   .option("--change-set <file | ->", "Change-set routing facts as JSON; omitted routes as unestablished")
   .option(
     "--lanes <file | ->",
-    "Per-lane review scope, frontline invocation, and approved ceiling override as JSON",
+    "Standard-lane scope, source invocation, pass grants, and Owner-accepted stop as JSON",
   )
   .option("--resume <token>", "Replay the exact prior pre-publication judgment inputs")
   .addOption(new Option("--json").hideHelp())
@@ -2367,12 +2333,13 @@ registerProjectionHooks(program, { mint: async input => (await import("./handler
 // --- Entry ---
 
 applyArcHelp(program);
-program.parseAsync().catch((err: unknown) => {
+program.parseAsync().catch(async (err: unknown) => {
   if (err instanceof CommanderError) {
     process.exitCode = err.exitCode;
     return;
   }
-  console.error(formatUnexpectedError(err));
+  console.error(await import("./lib/store/native-refusal.js")
+    .then(({ formatUnreportedFailure }) => formatUnreportedFailure(err), () => formatUnexpectedError(err)));
   writeDebugErrorStack(err);
   process.exitCode = 1;
 });

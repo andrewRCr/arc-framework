@@ -1,11 +1,11 @@
-/** Render status warnings from the store's typed current-name clash facts. */
+/** render status warnings from the store's typed current-name clash facts */
 import { clashRepair } from "../store/clash-repair.js";
 import type { LifecycleEntry } from "../store/lifecycle-index.js";
 import type { StandingLifecycleClash } from "../store/lifecycle-standing.js";
 import { sameReference } from "../store/identity.js";
 import type { ProjectReadinessWarning } from "./project-view.js";
 
-/** Preserve status's warning policy while the shared selection remains presentation-independent. */
+/** preserve status's warning policy while the shared selection remains presentation-independent */
 export function renderLifecycleClashWarnings(clashes: readonly StandingLifecycleClash[],
   entries: readonly LifecycleEntry[]): ProjectReadinessWarning[] {
   return clashes.filter(clash => clash.kind === "current-name").map(clash => clashWarning(clash.slug,

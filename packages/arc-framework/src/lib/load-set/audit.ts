@@ -1,7 +1,7 @@
 /**
- * Recovery audit diffing for load-set manifests.
+ * recovery audit diffing for load-set manifests.
  *
- * The compaction seed embeds the init-time load-set as a baseline. Recovery
+ * the compaction seed embeds the init-time load-set as a baseline. recovery
  * re-resolves a fresh manifest and audits it here so the recovery workflow can
  * stop when session state moved mid-compaction.
  *
@@ -21,14 +21,14 @@ type AuditableLoadSetManifest = Omit<LoadSetManifest, "manifestVersion"> & {
   manifestVersion: number;
 };
 
-/** Membership changes between the seed baseline and fresh manifest. */
+/** membership changes between the seed baseline and fresh manifest */
 export const LoadSetMembershipDiffSchema = z.strictObject({
   added: z.array(LoadSetEntrySchema),
   removed: z.array(LoadSetEntrySchema),
 });
 export type LoadSetMembershipDiff = z.infer<typeof LoadSetMembershipDiffSchema>;
 
-/** Read-mode drift for a load-set member retained at the same path. */
+/** read-mode drift for a load-set member retained at the same path */
 export const LoadSetReadModeChangeSchema = z.strictObject({
   path: z.string(),
   expected: ReadModeSchema,
@@ -36,7 +36,7 @@ export const LoadSetReadModeChangeSchema = z.strictObject({
 });
 export type LoadSetReadModeChange = z.infer<typeof LoadSetReadModeChangeSchema>;
 
-/** Path drift for a retained load-set slot. */
+/** path drift for a retained load-set slot */
 export const LoadSetPathDriftSchema = z.strictObject({
   index: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER),
   expected: LoadSetEntrySchema,
@@ -44,7 +44,7 @@ export const LoadSetPathDriftSchema = z.strictObject({
 });
 export type LoadSetPathDrift = z.infer<typeof LoadSetPathDriftSchema>;
 
-/** Structured recovery-audit diff. */
+/** structured recovery-audit diff */
 export const LoadSetAuditDiffSchema = z.strictObject({
   manifestVersion: z.strictObject({
     expected: z.number().int(),
@@ -56,7 +56,7 @@ export const LoadSetAuditDiffSchema = z.strictObject({
 });
 export type LoadSetAuditDiff = z.infer<typeof LoadSetAuditDiffSchema>;
 
-/** Verdict returned to the recovery workflow. */
+/** verdict returned to the recovery workflow */
 export const LoadSetAuditVerdictSchema = z.strictObject({
   status: z.enum(["match", "diverged"]),
   diverged: z.boolean(),
@@ -72,19 +72,19 @@ export const LoadSetAuditVerdictSchema = z.strictObject({
 });
 export type LoadSetAuditVerdict = z.infer<typeof LoadSetAuditVerdictSchema>;
 
-/** Inputs for auditing a fresh load-set manifest against a seed baseline. */
+/** inputs for auditing a fresh load-set manifest against a seed baseline */
 export interface AuditLoadSetManifestOptions {
-  /** Load-set manifest embedded in the compaction seed. */
+  /** load-set manifest embedded in the compaction seed */
   baseline: AuditableLoadSetManifest;
-  /** Fresh load-set manifest resolved from the recovery probe. */
+  /** fresh load-set manifest resolved from the recovery probe */
   fresh: AuditableLoadSetManifest;
 }
 
 /**
- * Diff a freshly resolved load set against the seed baseline.
+ * diff a freshly resolved load set against the seed baseline
  *
- * @param options - Baseline and fresh manifests to compare
- * @returns Match/divergence verdict plus renderable diff categories
+ * @param options - baseline and fresh manifests to compare
+ * @returns match/divergence verdict plus renderable diff categories
  */
 export function auditLoadSetManifest(
   options: AuditLoadSetManifestOptions,

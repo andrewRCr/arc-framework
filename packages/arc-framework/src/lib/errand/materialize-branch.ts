@@ -1,10 +1,10 @@
-/** Prepare an exact retained branch generation for transient materialization. */
+/** prepare an exact retained branch generation for transient materialization */
 
 import type { GitExec } from "../git/exec.js";
 import { normalizeGitRejection } from "../git/process-error.js";
 import { uniqueRefToken } from "../git/ref-tree.js";
 
-/** Inputs for preparing a retained remote branch at its recorded local generation. */
+/** inputs for preparing a retained remote branch at its recorded local generation */
 export interface PrepareMaterializedBranchOptions {
   readonly exec: GitExec;
   readonly remote: string;
@@ -13,14 +13,14 @@ export interface PrepareMaterializedBranchOptions {
   readonly existingLocal?: "refuse" | "accept-exact";
 }
 
-/** Stable refusal classification independent of operator-facing prose. */
+/** stable refusal classification independent of operator-facing prose */
 export type MaterializedBranchRefusalCode =
   | "local-branch-exists"
   | "local-head-mismatch"
   | "remote-branch-missing"
   | "remote-head-mismatch";
 
-/** Observable outcome of exact-generation branch preparation. */
+/** observable outcome of exact-generation branch preparation */
 export type PrepareMaterializedBranchResult =
   | {
       readonly kind: "prepared";
@@ -32,14 +32,14 @@ export type PrepareMaterializedBranchResult =
   | { readonly kind: "refused"; readonly code: MaterializedBranchRefusalCode; readonly reason: string }
   | { readonly kind: "error"; readonly stage: MaterializedBranchStage; readonly message: string };
 
-/** The Git probe a preparation failure reached, named in the reported error code. */
+/** the Git probe a preparation failure reached, named in the reported error code */
 type MaterializedBranchStage = "cleanup" | "fetch" | "local-branch" | "local-head" | "remote-head";
 
 /**
- * Fetch a retained branch and create its local ref at the exact recorded head.
+ * fetch a retained branch and create its local ref at the exact recorded head
  *
- * @param options - Remote branch coordinates and the immutable retained head.
- * @returns Prepared local-ref evidence, an unsafe-state refusal, or an operational error.
+ * @param options - remote branch coordinates and the immutable retained head
+ * @returns prepared local-ref evidence, an unsafe-state refusal, or an operational error
  */
 export async function prepareMaterializedBranch(
   options: PrepareMaterializedBranchOptions,

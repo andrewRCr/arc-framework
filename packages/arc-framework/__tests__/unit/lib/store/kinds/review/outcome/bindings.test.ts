@@ -29,7 +29,6 @@ const localProducer = "local outcome must match its admitted producer and covera
 const receiptIdentities = "review receipt identities do not match its request, target, and requirement";
 const localAdmission = "local request and attestation must match the outcome admission";
 const hostedAttempt = "hosted lane attempt does not match its durable admission";
-const frontlineAdmission = "frontline outcome must match its complete admission and coverage";
 
 describe("local receipt and admission", () => {
   it.each([
@@ -74,17 +73,16 @@ describe("hosted admission and sealing", () => {
 
 describe("portable frontline admission", () => {
   it.each([
-    ["executable", "frontline.admission.frontlineReview.source.executable", "/machine/reviewer", 'Unrecognized key: "executable"'],
-    ["argv", "frontline.admission.frontlineReview.source.argv", ["--plain"], 'Unrecognized key: "argv"'],
-    ["attempt", "attemptId", digest, frontlineAdmission],
-    ["pass", "logicalPass", 2, frontlineAdmission],
-    ["generation", "retryGeneration", 1, frontlineAdmission],
-    ["source", "source.sourceId", "another-source", frontlineAdmission],
-    ["owner", "lineage.vehicleIdentity", "another-owner", frontlineAdmission],
-    ["coverage", "effectiveCoverage", null, frontlineAdmission],
-    ["ceiling", "frontline.admission.maxPasses", 3, "frontline admission must respect its admitted pass ceiling"],
-  ])("refuses mismatched %s", (_label, path, replacement, rule) => {
-    expect(refusalMessages(change(frontlineOutcome(), String(path), replacement))).toContain(rule);
+    ["attempt", "attemptId", digest],
+    ["pass", "logicalPass", 2],
+    ["generation", "retryGeneration", 1],
+    ["source", "source.sourceId", "another-source"],
+    ["owner", "lineage.vehicleIdentity", "another-owner"],
+    ["coverage", "effectiveCoverage", null],
+    ["ceiling", "frontline.admission.maxPasses", 3],
+  ])("retains stored frontline %s with a different admission value", (_label, path, replacement) => {
+    const value = change(frontlineOutcome(), String(path), replacement);
+    expect(ReviewOutcomeSchema.safeParse(value)).toEqual({ success: true, data: value });
   });
 });
 
@@ -97,10 +95,11 @@ it("requires a recorded end time", () => {
   expect(ReviewOutcomeSchema.safeParse(change(localOutcome(), "endedAt", undefined)).success).toBe(false);
 });
 
-it("refuses a frontline admission from another valid repository target", () => {
+it("retains a stored frontline admission beside a different valid repository target", () => {
   const value = frontlineOutcome();
   const target = createHostedHandleFixture({ repositoryId: "another-repository" }).admission.reviewTarget;
-  expect(ReviewOutcomeSchema.safeParse({ ...value, target }).success).toBe(false);
+  const stored = { ...value, target };
+  expect(ReviewOutcomeSchema.safeParse(stored)).toEqual({ success: true, data: stored });
 });
 
 const finding = { findingId: "finding-1", severity: "major" as const, locus: "src/main.ts:10",

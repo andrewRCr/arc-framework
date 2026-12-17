@@ -15,7 +15,7 @@ export async function recordNativeResponsePerformance(facts: NativeReviewFactPor
   const authority = await new StoredReviewResultReader(facts).readAuthority(input.attemptId);
   const { result } = authority;
   if (result.repositoryId !== input.repositoryId || result.target.headSha !== input.headSha
-    || (result.kind === "frontline" ? "frontline" : "standard") !== input.lane
+    || input.lane !== "standard"
     || !laneSubjectOwnerMatches(result.admission.lineage, input.lineage)) {
     throw new Error("Restore the performed response's exact producer and lane subject before retrying.");
   }

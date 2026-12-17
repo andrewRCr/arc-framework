@@ -1,8 +1,8 @@
 /**
- * Compaction seed emitter.
+ * compaction seed emitter.
  *
- * Composes the session-init envelope with the status handler's git snapshot to
- * emit the machine-local seed used after harness compaction. The helper absorbs
+ * composes the session-init envelope with the status handler's Git snapshot to
+ * emit the machine-local seed used after harness compaction. the helper absorbs
  * write failures into result objects so hook callers can exit 0 and never block
  * compaction.
  *
@@ -38,7 +38,7 @@ type SeedProbe<T> =
   | { ok: true; value: T }
   | { ok: false; error: unknown };
 
-/** Minimal session-init envelope surface the seed emitter consumes. */
+/** minimal session-init envelope surface the seed emitter consumes */
 export interface CompactionSeedEnvelope {
   identity: { identity: string | null };
   derivedLocusState: SeedProbe<DerivedLocusFrame>;
@@ -52,17 +52,17 @@ export interface CompactionSeedEnvelope {
   taskCursor?: SeedProbe<TaskListCursorFileResult>;
 }
 
-/** Git state captured by the status handler for seed emission. */
+/** Git state captured by the status handler for seed emission */
 export interface CompactionSeedGitSnapshot {
-  /** Locally observed branch name, or Git's literal `HEAD` for a detached checkout. */
+  /** locally observed branch name, or Git's literal `HEAD` for a detached checkout */
   branch: string;
-  /** HEAD SHA at the same status-handler snapshot used for seed emission. */
+  /** HEAD SHA at the same status-handler snapshot used for seed emission */
   head: string;
-  /** Deterministic dirty-file path set from `git status --porcelain=v1 -z`. */
+  /** deterministic dirty-file path set from `git status --porcelain=v1 -z` */
   uncommittedFiles: readonly string[];
 }
 
-/** Options for emitting the compaction seed. */
+/** options for emitting the compaction seed */
 export interface EmitCompactionSeedOptions {
   cwd: string;
   envelope: CompactionSeedEnvelope;
@@ -71,11 +71,11 @@ export interface EmitCompactionSeedOptions {
   now?: () => Date;
   exec?: GitExec;
   store?: Pick<Store, "version">;
-  /** Operational anchor paired with the supplied frame; null preserves an unavailable acquisition. */
+  /** operational anchor paired with the supplied frame; null preserves an unavailable acquisition */
   stateVersion?: StateVersion | null;
 }
 
-/** Result of a seed write attempt. */
+/** result of a seed write attempt */
 export type EmitCompactionSeedResult =
   | { status: "written"; path: string; seed: CompactionSeed }
   | { status: "skipped"; reason: "identity-missing" | "load-set-unresolved" }
@@ -86,9 +86,9 @@ export type EmitCompactionSeedResult =
   };
 
 /**
- * Resolve the seed path for an identity, rooted at the active worktree.
+ * resolve the seed path for an identity, rooted at the active worktree.
  *
- * The compaction seed is per-session state, not an identity-global surface: it
+ * the compaction seed is per-session state, not an identity-global surface: it
  * lives under the current checkout (`cwd`), so concurrent worktrees each own a
  * private seed and one session's compaction cannot clobber another's — and the
  * seed is torn down with its worktree.
@@ -122,7 +122,7 @@ function hasControlCharacter(value: string): boolean {
   return false;
 }
 
-/** Parse `git status --porcelain=v1 -z` output into a sorted path list. */
+/** parse `git status --porcelain=v1 -z` output into a sorted path list */
 export function parseUncommittedFiles(stdout: string): string[] {
   const records = stdout.split("\0").filter((record) => record.length > 0);
   const paths: string[] = [];
@@ -152,7 +152,7 @@ function normalizeUncommittedPath(path: string): string | null {
   return normalizedPath.length > 0 ? normalizedPath : null;
 }
 
-/** Emit the current compaction seed to disk, returning a non-throwing result. */
+/** emit the current compaction seed to disk, returning a non-throwing result */
 export async function emitCompactionSeed(
   options: EmitCompactionSeedOptions,
 ): Promise<EmitCompactionSeedResult> {

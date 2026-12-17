@@ -1,4 +1,4 @@
-/** Resolve package template claims and their install outputs. */
+/** resolve package template claims and their install outputs */
 
 import { resolveTemplateOutputBindings } from "../layout/index.js";
 import type { InstallClaim, InstallClaimClass, InstallClaimsTable } from "./claims-schema.js";
@@ -7,13 +7,13 @@ import { refuseAmbiguousInstallClaims } from "./recipe.js";
 
 type DecidedClaim = { kind: "decided"; claimIndex: number; claim: InstallClaim };
 
-/** The deciding claim or the reason a path has no deciding claim. */
+/** the deciding claim or the reason a path has no deciding claim */
 export type ClaimDecision =
   | DecidedClaim
   | { kind: "ambiguous"; claimIndexes: number[] }
   | { kind: "unclaimed" };
 
-/** Template installs, their source classifications, and paths without a deciding claim. */
+/** template installs, their source classifications, and paths without a deciding claim */
 export interface InstallResolution {
   installed: { templatePath: string; outputPath: string; classification: InstallClaimClass }[];
   classifications: ReadonlyMap<string, InstallClaimClass>;
@@ -21,7 +21,7 @@ export interface InstallResolution {
   ambiguous: { path: string; claimIndexes: number[] }[];
 }
 
-/** Match a literal target or a segment-local wildcard pattern against a template path. */
+/** match a literal target or a segment-local wildcard pattern against a template path */
 export function matchesClaimTarget(target: string, path: string): boolean {
   if (!target.includes("*")) return target === path;
   const targetSegments = target.split("/");
@@ -52,7 +52,7 @@ function matchesClaimSegment(pattern: string, segment: string): boolean {
   return offset <= suffixStart;
 }
 
-/** Decide which claim governs a path, giving literal targets precedence over globs. */
+/** decide which claim governs a path, giving literal targets precedence over globs */
 export function decideClaim(claims: readonly InstallClaim[], path: string): ClaimDecision {
   const literalMatches: DecidedClaim[] = [];
   const globMatches: DecidedClaim[] = [];
@@ -69,9 +69,9 @@ export function decideClaim(claims: readonly InstallClaim[], path: string): Clai
 }
 
 /**
- * Return the sorted names of claimed framework skill sources without evaluating conditions.
+ * return the sorted names of claimed framework skill sources without evaluating conditions
  *
- * @param listing - Source paths relative to the package template root.
+ * @param listing - source paths relative to the package template root
  */
 export function claimedSkillNames(table: InstallClaimsTable, listing: readonly string[]): string[] {
   const names = new Set<string>();
@@ -85,9 +85,9 @@ export function claimedSkillNames(table: InstallClaimsTable, listing: readonly s
 }
 
 /**
- * List the claimed skills for a command, refusing an ambiguous claim as install resolution does.
+ * list the claimed skills for a command, refusing an ambiguous claim as install resolution does
  *
- * @param listing - Source paths relative to the package template root.
+ * @param listing - source paths relative to the package template root
  */
 export function claimedSkillNamesForCommand(table: InstallClaimsTable, listing: readonly string[]): string[] {
   refuseAmbiguousInstallClaims(listing.flatMap((path) => {
@@ -98,10 +98,10 @@ export function claimedSkillNamesForCommand(table: InstallClaimsTable, listing: 
 }
 
 /**
- * Resolve the install set and classify all template paths that have a deciding claim.
+ * resolve the install set and classify all template paths that have a deciding claim
  *
- * @param listing - Source paths relative to the package template root.
- * @throws When an eligible path is unsafe or multiple eligible paths share an output.
+ * @param listing - source paths relative to the package template root
+ * @throws when an eligible path is unsafe or multiple eligible paths share an output
  */
 export function resolveInstallSet(
   table: InstallClaimsTable,

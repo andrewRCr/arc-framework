@@ -1,4 +1,4 @@
-/** Expected-version ordinary Errand operations over the selected operational store. */
+/** expected-version ordinary Errand operations over the selected operational store */
 import { SlugSchema, ArchiveQuarterSchema } from "../kernel/index.js";
 import type { Store } from "../store/contract.js";
 import { OwnerIdentitySchema, recordReferences, sameReference, type RecordReference } from "../store/identity.js";
@@ -13,45 +13,45 @@ import { deserializeTransientIdentityRecord, serializeTransientIdentityRecord, t
 import { ordinaryErrandTransform, type OrdinaryErrandRecord, type OrdinaryErrandTransition, type OrdinaryErrandTransform } from "./identity-transitions.js";
 import type { IdentityTransactionOutcome } from "./identity-transaction.js";
 
-/** Shared invocation ports; companions join the primary's atomic batch. */
+/** shared invocation ports; companions join the primary's atomic batch */
 export interface ErrandStoreOptions {
   store: Store;
   selectedRecord?: StoreRecord;
   identity: string;
   sync?: StoreSyncPort;
-  /** Where the pull's notices are written; standard error by default. */
+  /** where the pull's notices are written; standard error by default */
   writeNotice?: (line: string) => void;
   projectId?: () => Promise<string>;
   now?: () => string;
   provenanceVerb?: string;
   companionWrites?: readonly Mutation[];
   landingCommit?: NonNullable<Links["landingCommit"]>;
-  /** Whether the read serves `arc errand open`, which may take a slug that only completed work items hold. */
+  /** whether the read serves `arc errand open`, which may take a slug that only completed work items hold */
   opening?: boolean;
-  /** Owner UID of the Errand generation the command's plan was made against; a read that finds another live
-   * generation under the slug refuses, and so does a transition that finds any other. */
+  /** owner UID of the Errand generation the command's plan was made against; a read that finds another live
+   * generation under the slug refuses, and so does a transition that finds any other */
   plannedGeneration?: string;
 }
-/** Exact readable active record, or an actionable expected failure. */
+/** exact readable active record, or an actionable expected failure */
 export type StoreErrandRead = { kind: "ready"; record: TransientIdentityRecord | null }
   | { kind: "refused"; reason: string } | { kind: "error"; message: string };
-/** `history` fences the completed generations a new Errand reuses the slug of, so a change after the read refuses it. */
+/** `history` fences the completed generations a new Errand reuses the slug of, so a change after the read refuses it */
 type Basis = { kind: "ready"; saved: StoreRecord | null; record: OrdinaryErrandRecord | null; history?: readonly RecordObservation[] }
   | Extract<StoreErrandRead, { kind: "refused" | "error" }>;
 
-/** Read only active ordinary Errands, pulling through the invocation's sync port first.
- * @param options - Selected store and identity.
- * @param slug - Human handle or claim's current slug.
- * @param claimId - Exact generation for all operations after open.
- * @returns Valid owned Errand, absence, or refusal.
+/** read only active ordinary Errands, pulling through the invocation's sync port first
+ * @param options - selected store and identity
+ * @param slug - human handle or claim's current slug
+ * @param claimId - exact generation for all operations after open
+ * @returns valid owned Errand, absence, or refusal
  */
 export async function readStoreErrand(options: ErrandStoreOptions, slug: string, claimId?: string): Promise<StoreErrandRead> {
   const basis = await readBasis(options, slug, claimId, false, options.opening === true);
   if (basis.kind !== "ready") return basis;
-  // With no live Errand left, the caller decides what a plan for a gone generation means.
+  // with no live Errand left, the caller decides what a plan for a gone generation means
   return basis.record === null ? { kind: "ready", record: null } : plannedGenerationRefusal(options, slug, basis.saved) ?? { kind: "ready", record: basis.record };
 }
-/** Refuse when the Errand found under the slug is not the generation the command's plan named. */
+/** refuse when the Errand found under the slug is not the generation the command's plan named */
 function plannedGenerationRefusal(options: ErrandStoreOptions, slug: string, saved: StoreRecord | null): { kind: "refused"; reason: string } | null {
   if (options.plannedGeneration === undefined) return null;
   const owner = saved?.reference.owner;
@@ -59,10 +59,10 @@ function plannedGenerationRefusal(options: ErrandStoreOptions, slug: string, sav
   return { kind: "refused", reason: `Errand ${slug} is no longer the generation (UID ${options.plannedGeneration}) this command was `
     + "planned against. No writes were applied; run it again." };
 }
-/** Apply today's pure ordinary transition once against the version observed through the store.
- * @param options - Invocation and atomic companion writes.
- * @param request - Exact expected transition and authorization.
- * @returns Applied/idempotent or the existing expected-state refusal.
+/** apply today's pure ordinary transition once against the version observed through the store
+ * @param options - invocation and atomic companion writes
+ * @param request - exact expected transition and authorization
+ * @returns applied/idempotent or the existing expected-state refusal
  */
 export async function transitionStoreErrand(options: ErrandStoreOptions, request: OrdinaryErrandTransition): Promise<IdentityTransactionOutcome<OrdinaryErrandRecord | null>> {
   const slug = request.kind === "create" ? request.record.slug : request.previous.slug;
@@ -77,12 +77,12 @@ export async function transitionStoreErrand(options: ErrandStoreOptions, request
   return applyTransform(transitionOptions, slug, basis, ordinaryErrandTransform(owned), request.kind === "retire" ? request.previous : undefined,
     request.kind === "create" ? request.ownerUid : undefined);
 }
-/** Restore an exact prior generation after provisioning fails, with the same version-bound admission.
- * @param options - Selected operational store.
- * @param previous - Generation to locate.
- * @param transform - Existing rollback computation.
- * @param retire - Retain this generation at completed when rolling back a fresh claim.
- * @returns Rollback's transaction outcome.
+/** restore an exact prior generation after provisioning fails, with the same version-bound admission
+ * @param options - selected operational store
+ * @param previous - generation to locate
+ * @param transform - existing rollback computation
+ * @param retire - retain this generation at completed when rolling back a fresh claim
+ * @returns rollback's transaction outcome
  */
 export async function transformStoreErrand(options: ErrandStoreOptions, previous: OrdinaryErrandRecord,
   transform: OrdinaryErrandTransform, retire = false): Promise<IdentityTransactionOutcome<OrdinaryErrandRecord | null>> {
@@ -111,7 +111,7 @@ async function readBasis(options: ErrandStoreOptions, slug: string, claimId?: st
     && (reference.kind === "work-item/meta" || reference.kind === "work-item/record")) return openOverHistory(options, slug, [reference]);
   return decodeBasis(read.result, slug, options.identity, completed);
 }
-/** Completed work items under the slug are history an opening Errand may take, unless one still has conflicts. */
+/** completed work items under the slug are history an opening Errand may take, unless one still has conflicts */
 async function openOverHistory(options: ErrandStoreOptions, slug: string, named: readonly RecordReference[]): Promise<Basis> {
   const history = await readSlugHistory(options.store, slug, named);
   if (history.status === "refused") return { kind: "refused", reason: formatRefusal(history.refusal) };
@@ -178,7 +178,7 @@ function formatRefusal(refusal: { code: string; condition: string; remedy: { tex
   return `${refusal.code}: ${refusal.condition} ${refusal.remedy.text}`;
 }
 
-/** Read the owner generation already named by a planned Errand description write. */
+/** read the owner generation already named by a planned Errand description write */
 export function plannedErrandOwnerUid(slug: string, writes: readonly Mutation[] | undefined): string | undefined {
   const owner = writes?.find(write => write.action === "put" && write.reference.kind === "work-item/description"
     && write.reference.owner.type === "work-item" && write.reference.owner.name === slug)?.reference.owner;

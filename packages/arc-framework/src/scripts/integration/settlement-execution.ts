@@ -3,15 +3,20 @@
 import { z } from "zod";
 
 import type { HostedSettleEnvelope, HostedSettleResult } from "../review-gate/hosted/settle.js";
-import type {
-  ReviewResponseSettlementAction,
-  ReviewResponseSettlementRequest,
+import {
+  ReviewResponseSettlementActionSchema,
+  type ReviewResponseSettlementAction,
+  type ReviewResponseSettlementRequest,
 } from "../review-gate/core/response-plan-schema.js";
 import {
   CanonicalSettlementPlanSchema,
+  HostedSettlementActionSchema,
   type CanonicalSettlementPlan,
-  type CandidateResponseConfirmationAction,
 } from "./settlement-plan.js";
+
+const ExecutableSettlementPlanSchema = CanonicalSettlementPlanSchema.safeExtend({
+  actions: z.array(z.discriminatedUnion("channel", [HostedSettlementActionSchema, ReviewResponseSettlementActionSchema])),
+});
 
 export const SettlementInvalidationReasonSchema = z.enum([
   "missing",
@@ -46,9 +51,6 @@ export interface ReviewResponseSettlementReplay {
 export interface SettlementExecutionDependencies {
   settleHosted(request: HostedSettleEnvelope): Promise<HostedSettleResult>;
   settleReviewResponse(input: ReviewResponseSettlementReplay): Promise<{ state: string }>;
-  confirmCandidateResponse(
-    action: CandidateResponseConfirmationAction,
-  ): Promise<{ state: "confirmed" } | { state: "invalidated"; reason: SettlementInvalidationReason }>;
 }
 
 /**
@@ -79,21 +81,18 @@ export async function executeSettlementPlan(
   input: CanonicalSettlementPlan,
   dependencies: SettlementExecutionDependencies,
 ): Promise<SettlementExecutionResult> {
-  const plan = CanonicalSettlementPlanSchema.parse(input);
+  const plan = ExecutableSettlementPlanSchema.parse(input);
   let completedActions = 0;
   for (const action of plan.actions) {
     let reason: SettlementInvalidationReason | null;
     if (action.channel === "hosted") {
       reason = hostedInvalidation(await dependencies.settleHosted(action.request));
-    } else if (action.channel === "review-response") {
+    } else {
       const result = await dependencies.settleReviewResponse({
         request: action.request,
         fixTarget: action.fixTarget,
       });
       reason = reviewResponseInvalidation(result.state);
-    } else {
-      const result = await dependencies.confirmCandidateResponse(action);
-      reason = result.state === "confirmed" ? null : result.reason;
     }
     if (reason !== null) {
       return { state: "invalidated", reason, dispositionId: action.dispositionId, completedActions };

@@ -147,12 +147,6 @@ interface WorktreeMarkerBase {
   husk?: WorktreeHuskStamp;
   /** Exact deferred directory move for a renamed spawned worktree. */
   renameMovePending?: WorktreeRenameMovePending;
-  /** Exact decomposition-candidate claim generation occupying this worktree. */
-  decompositionCandidate?: {
-    claimId: string;
-    generation: number;
-    candidateWorktree: string;
-  };
 }
 
 /** Machine-local marker recording that ARC created a worktree. */
@@ -256,17 +250,6 @@ export function isWorktreeMarker(value: unknown): value is WorktreeMarker {
   const huskValid = marker.husk === undefined || isWorktreeHuskStamp(marker.husk);
   const renameMoveValid = marker.renameMovePending === undefined
     || isWorktreeRenameMovePending(marker.renameMovePending);
-  const candidate = marker.decompositionCandidate;
-  const decompositionCandidateValid = candidate === undefined
-    || (typeof candidate === "object"
-      && candidate !== null
-      && Object.keys(candidate).sort().join("\0")
-        === ["candidateWorktree", "claimId", "generation"].join("\0")
-      && isCanonicalDigest((candidate as Record<string, unknown>).claimId)
-      && typeof (candidate as Record<string, unknown>).generation === "number"
-      && Number.isInteger((candidate as Record<string, unknown>).generation)
-      && ((candidate as Record<string, unknown>).generation as number) > 0
-      && isCanonicalDigest((candidate as Record<string, unknown>).candidateWorktree));
   const parentValid = marker.parentCheckoutPath === undefined
     || LocusAbsolutePathSchema.safeParse(marker.parentCheckoutPath).success;
   const partial = isPartialErrandWorktreeSubject(marker.createdFor);
@@ -275,8 +258,7 @@ export function isWorktreeMarker(value: unknown): value is WorktreeMarker {
     || ((isTransientWorktreeSubject(marker.createdFor) || partial
       || (isWorktreeMarkerSubject(marker.createdFor) && marker.createdFor.kind === "work-unit"))
       && marker.husk === undefined
-      && marker.renameMovePending === undefined
-      && marker.decompositionCandidate === undefined);
+      && marker.renameMovePending === undefined);
   const transientOnlyFieldsValid = isTransientWorktreeSubject(marker.createdFor) || partial
     ? true
     : marker.parentCheckoutPath === undefined;
@@ -288,7 +270,6 @@ export function isWorktreeMarker(value: unknown): value is WorktreeMarker {
     && provisioningIsConsistent(marker.createdFor, marker.provisioning)
     && huskValid
     && renameMoveValid
-    && decompositionCandidateValid
     && parentValid
     && originValid
     && primaryOccupancyValid
@@ -547,8 +528,6 @@ export interface WriteWorktreeOwnershipMarkerOptions {
   spawningIdentity: string;
   /** Marker creation time in epoch millis; defaults to `Date.now()`. Injectable for tests. */
   now?: number;
-  /** Exact decomposition candidate generation, present only for candidate worktrees. */
-  decompositionCandidate?: WorktreeMarkerBase["decompositionCandidate"];
 }
 
 /**
@@ -576,9 +555,6 @@ export async function writeWorktreeOwnershipMarker(
     ...ownership,
     spawningIdentity: options.spawningIdentity,
     createdAt: new Date(options.now ?? Date.now()).toISOString(),
-    ...(options.decompositionCandidate === undefined
-      ? {}
-      : { decompositionCandidate: options.decompositionCandidate }),
   });
 }
 

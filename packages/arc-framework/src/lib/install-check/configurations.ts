@@ -1,4 +1,4 @@
-/** Derive the install answers needed to exercise package conditions. */
+/** derive the install answers needed to exercise package conditions */
 
 import type { InitPromptResult } from "../../prompts/init-prompts.js";
 import { needsRendering } from "../classification.js";
@@ -14,22 +14,22 @@ type LocatedPredicate = { path: string; predicate: Predicate };
 const KEY_REMEDY =
   "Condition on a key set by a select or confirm prompt, or add such a prompt and the matching CLI answer.";
 
-/** Names used to render the base install and detect project-dependent heading anchors. */
+/** names used to render the base install and detect project-dependent heading anchors */
 export const PROJECT_NAME_SAMPLES = ["closure(sample)", "closure-alternate"] as const;
 
-/** Init prompt answers, including any additional answers declared in the table. */
+/** init prompt answers, including any additional answers declared in the table */
 export type InstallConfigurationAnswers = InitPromptResult & Record<string, PromptAnswer>;
 
-/** A matrix of init answers or the predicate defects that prevent deriving it. */
+/** a matrix of init answers or the predicate defects that prevent deriving it */
 export interface InstallConfigurationResult {
   configurations: InstallConfigurationAnswers[];
   diagnostics: InstallCheckDiagnostic[];
 }
 
 /**
- * Derive install answers from claim conditions and rendered template directives.
- * @param listing - Tracked file paths relative to the package's template root.
- * @param readContent - Return the contents of a listed source.
+ * derive install answers from claim conditions and rendered template directives
+ * @param listing - tracked file paths relative to the package's template root
+ * @param readContent - return the contents of a listed source
  */
 export function deriveInstallConfigurations(
   listing: readonly string[],

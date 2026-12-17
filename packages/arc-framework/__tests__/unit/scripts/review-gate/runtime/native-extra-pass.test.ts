@@ -6,7 +6,6 @@ import { reviewDecisionKey } from "../../../../../src/lib/store/kinds/review/dec
 import { createReviewDecisionPort } from "../../../../../src/lib/store/kinds/review/decision/access.js";
 import { createReviewOutcomePort } from "../../../../../src/lib/store/kinds/review/outcome/access.js";
 import { createReviewEvidencePort } from "../../../../../src/lib/store/kinds/review/evidence/access.js";
-import { recordNativeFrontlineSkip } from "../../../../../src/scripts/review-gate/runtime/native-frontline-window.js";
 import { canonicalDigest } from "../../../../../src/lib/kernel/index.js";
 import { scriptGitExec } from "../../../../helpers/git-exec-fake.js";
 import { resolveNativeExtraPassJudgment, resolveNativeInvocationExtraPassJudgment } from "../../../../../src/scripts/review-gate/runtime/native-extra-pass.js";
@@ -29,19 +28,17 @@ async function fixture() {
     completedPasses: 2, actor: "test-user", now: "2026-10-20T12:00:00Z" } };
 }
 
-it.each(["ceiling", "skip"] as const)("records a %s under the active identity derived from user.name", async kind => {
+it("records a standard ceiling grant under the active identity derived from user.name", async () => {
   const h = await fixture();
   const git = scriptGitExec([
     { match: ["config", "--null", "--get", "arc.identity"], responses: [{ failure: { exitCode: 1 } }] },
     { match: ["config", "--get", "user.name"], responses: [{ stdout: "Derived User\n" }] },
   ]);
   const invocation = { cwd: "/selected", exec: git.exec, store: h.store, workItem: h.owner };
-  if (kind === "ceiling") await resolveNativeInvocationExtraPassJudgment(invocation, h.input.facts,
+  await resolveNativeInvocationExtraPassJudgment(invocation, h.input.facts,
     { ...h.input, judgment: { ceilingOverride: { exhaustedPassCount: 2, nextPass: 3 } } });
-  else await recordNativeFrontlineSkip({ invocation, facts: h.input.facts, repositoryId: h.input.repositoryId,
-    lineage: h.input.subject.lineage, headSha: h.input.subject.headSha, now: h.input.now });
   expect(await h.input.facts.decisions.list()).toMatchObject({ status: "complete", records: [{ value: {
-    decidedBy: "derived-user", choice: { kind: kind === "ceiling" ? "extra-pass" : "lane-skip" } } }] });
+    decidedBy: "derived-user", choice: { kind: "extra-pass" } } }] });
 });
 
 it("records one ceiling decision and carries its pass across later heads of the same Candidate", async () => {
@@ -123,29 +120,26 @@ it("leaves a withdrawn ceiling decision outside the resolved judgment", async ()
   expect(await h.store.version()).toEqual(before);
 });
 
-it.each(["frontline", "errand", "delivery-member"] as const)("keeps a %s ceiling grant on its decided target", async kind => {
+it.each(["errand", "delivery-member"] as const)("keeps a %s ceiling grant on its decided target", async kind => {
   const h = await fixture(), headSha = h.input.subject.headSha;
   const lineage = LaneSubjectLineageSchema.parse(kind === "errand"
     ? { kind: "head-bound", vehicleKind: "errand", vehicleIdentity: "claim-1", headSha }
-    : kind === "delivery-member" ? { kind, planId: "123e4567-e89b-42d3-a456-426614174000",
-      deliverableId: canonicalDigest({ member: 1 }), workUnitId: "example" } : h.input.subject.lineage);
+    : { kind, planId: "123e4567-e89b-42d3-a456-426614174000",
+      deliverableId: canonicalDigest({ member: 1 }), workUnitId: "example" });
   const target = createReviewTarget({ schemaVersion: 2, semanticsVersion: "review-gate/v2",
     kind: kind === "delivery-member" ? "delivery-member" : "change-set", repositoryId: h.input.repositoryId,
     baseRef: "main", diffBaseSha: "c".repeat(40), diffBaseTree: "d".repeat(40), headSha, headTree: "e".repeat(40) });
-  const input = { ...h.input, lane: kind === "frontline" ? "frontline" as const : "standard" as const,
-    subject: { lineage, headSha, subjectDigest: kind === "frontline" ? h.input.subject.subjectDigest : target.targetId } };
+  const input = { ...h.input, subject: { lineage, headSha, subjectDigest: target.targetId } };
   const first = await resolveNativeExtraPassJudgment({ ...input, judgment: { ceilingOverride: { exhaustedPassCount: 2, nextPass: 3 } } });
   expect(first.judgment?.ceilingOverride?.decisionKey).toMatch(/^sha256:/u);
   expect(await resolveNativeExtraPassJudgment(input)).toEqual(first);
   expect(await resolveNativeExtraPassJudgment({ ...input, subject: { ...input.subject,
     lineage: lineage.kind === "head-bound" ? { ...lineage, headSha: "b".repeat(40) } : lineage,
     headSha: "b".repeat(40) } })).toEqual({});
-  if (kind !== "frontline") {
-    const { targetId, ...coordinates } = target;
-    void targetId;
-    const moved = createReviewTarget({ ...coordinates, diffBaseSha: "e".repeat(40), diffBaseTree: "f".repeat(40) });
-    expect(await resolveNativeExtraPassJudgment({ ...input, subject: { ...input.subject, subjectDigest: moved.targetId } })).toEqual(first);
-  }
+  const { targetId, ...coordinates } = target;
+  void targetId;
+  const moved = createReviewTarget({ ...coordinates, diffBaseSha: "e".repeat(40), diffBaseTree: "f".repeat(40) });
+  expect(await resolveNativeExtraPassJudgment({ ...input, subject: { ...input.subject, subjectDigest: moved.targetId } })).toEqual(first);
 });
 
 function fullGrant(kind: "ceiling" | "additional", target: { repository: string; pullRequest: number | null; headSha: string }) {
@@ -226,8 +220,12 @@ it.each(["kind", "lane", "candidate", "repository", "pr", "withdrawal", "superse
     if (invalid === "kind") {
       const other = await resolveNativeExtraPassJudgment({ ...h.input, ...fullGrant("additional", h.input.policyTarget) });
       input.judgment.ceilingOverride = { ...ceiling, decisionKey: other.judgment?.additionalPassAuthorization?.decisionKey };
-    } else if (invalid === "lane") input = { ...input, lane: "frontline" as typeof input.lane };
-    else if (invalid === "candidate") input = { ...input, subject: { ...input.subject,
+    } else if (invalid === "lane") {
+      const record = await h.input.facts.decisions.read(ceiling.decisionKey);
+      if (record === null) throw new Error("Expected grant");
+      const stored = await h.input.facts.decisions.create({ ...record.value, lane: "frontline" });
+      input.judgment.ceilingOverride = { ...ceiling, decisionKey: reviewDecisionKey(stored.value) };
+    } else if (invalid === "candidate") input = { ...input, subject: { ...input.subject,
       lineage: { kind: "candidate", candidateId: canonicalDigest({ other: true }) } } };
     else if (invalid === "repository") input.policyTarget = { ...input.policyTarget, repository: "Owner/Other" };
     else if (invalid === "pr") input.policyTarget = { ...input.policyTarget, pullRequest: 42 };
@@ -274,13 +272,12 @@ it.each(["ceiling", "additional"] as const)("binds a targetless %s grant at use 
     choice: { precondition: { targetBinding: { kind: "call-target" } } }, decidedBy: h.input.actor, decidedAt: h.input.now } }] });
 });
 
-it.each(["ceiling", "frontline", "additional", "additional-new-head"] as const)("continues a completed %s grant without renewing it", async kind => {
+it.each(["ceiling", "additional", "additional-new-head"] as const)("continues a completed %s grant without renewing it", async kind => {
   const h = await fixture();
-  const lane: "frontline" | "standard" = kind === "frontline" ? "frontline" : "standard";
   const additional = kind.startsWith("additional");
   const judgment = additional ? { additionalPassAuthorization: { headSha: h.input.subject.headSha,
     precedingProducerId: "producer-1", completedPasses: 2, nextPass: 3 } } : { ceilingOverride: { exhaustedPassCount: 2, nextPass: 3 } };
-  const input = { ...h.input, lane, completedPasses: 3, judgment,
+  const input = { ...h.input, completedPasses: 3, judgment,
     ...(kind === "additional-new-head" ? { subject: { ...h.input.subject, headSha: "b".repeat(40) },
       policyTarget: { ...h.input.policyTarget, headSha: "b".repeat(40) } } : {}) };
   const before = await h.store.version();

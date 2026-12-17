@@ -24,7 +24,7 @@ export async function publishNativeConditionalPass(input: NativeConditionalPassC
   const authority = await new StoredReviewResultReader(input).readAuthority(capture.producerId);
   const { result } = authority;
   if (capture.repositoryId !== result.repositoryId || capture.headSha !== result.target.headSha
-    || capture.lane !== (result.kind === "frontline" ? "frontline" : "standard")
+    || capture.lane !== "standard"
     || canonicalize(capture.lineage) !== canonicalize(result.admission.lineage)
     || !conditionalPassFollowsProducer(capture, result.admission.logicalPass)) {
     throw new Error("Conditional pass capture does not match its terminal producer; restore its original admission and retry.");

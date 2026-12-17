@@ -55,7 +55,7 @@ async function inspectMember(member: QueueReference, queue: StoreRecord | null, 
   const conflict = await entryConflictReason(source.result.saved, member.id, context);
   if (conflict !== null) return { kind: "skipped", reason: conflict };
   const rows = rowsInList(source.result);
-  if (rows.status === "refused") return { kind: "left-out", reason: rows.refusal.condition };
+  if (rows.status === "refused") return { kind: "left-out", reason: rows.refusal.condition, remedy: rows.refusal.remedy.text };
   const home = await openErrandHolding(member.id, listCoordinate(source.result), context);
   if (home.status === "refused") return { kind: "left-out", reason: home.refusal.condition };
   if (home.result.held !== null) return { kind: "left-out", reason: `Open Errand ${home.result.held.slug} holds this entry; resume it in its checkout.` };

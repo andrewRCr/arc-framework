@@ -6,7 +6,8 @@ import { handleIntegrationMerge } from "../../src/handlers/integration.js";
 import { IntegrationMergeResultSchema } from "../../src/scripts/integration/merge.js";
 import { integrationCheckpointLocation, persistIntegrationCheckpointComposition,
   type IntegrationCheckpointCompositionInput } from "../../src/scripts/integration/checkpoint-store.js";
-import { composeCanonicalSettlementPlan } from "../../src/scripts/integration/settlement-plan.js";
+import { CanonicalSettlementPlanSchema, composeCanonicalSettlementPlan } from "../../src/scripts/integration/settlement-plan.js";
+import { frontlineSettlementCheckpoint } from "../fixtures/stored-frontline/checkpoints.js";
 import { SlugSchema, canonicalDigest } from "../../src/lib/kernel/index.js";
 import { createReviewRepositoryHarness } from "../helpers/store/review-differential.js";
 import { lifecycleSuccess } from "../helpers/store/lifecycle-harness.js";
@@ -31,7 +32,8 @@ async function placeUnbound(cwd: string, uid: string, composition: IntegrationCh
   return handle;
 }
 
-async function landed(archived = false, binding: boolean | "workspace" = true, checkpointWorktree: "primary" | "linked" = "primary") {
+async function landed(archived = false, binding: boolean | "workspace" = true, checkpointWorktree: "primary" | "linked" = "primary",
+  settlementPlan = composeCanonicalSettlementPlan([])) {
   const h = await createReviewRepositoryHarness();
   onTestFinished(h.cleanup);
   const { cwd, exec } = h.native;
@@ -65,7 +67,7 @@ async function landed(archived = false, binding: boolean | "workspace" = true, c
     workUnit: "example", approvedHead: head, lifecycleVersion: meta.version,
     ...(binding === true ? { nativeOwnership: { projectId, workItemUid: uid } } : {}),
     target: { repository: "owner/repo", pullRequest: 42, baseRef: "main", headRef: branch, headSha: head },
-    settlementPlan: composeCanonicalSettlementPlan([]), mergeMethod: { schemaVersion: 1, mode: "review-merge-method-resolve",
+    settlementPlan, mergeMethod: { schemaVersion: 1, mode: "review-merge-method-resolve",
       repository: "owner/repo", stackPosition: "non-delivery", state: "validated", nextAction: "use-method",
       method: "merge", allowedMethods: ["merge"], policyFingerprint: canonicalDigest({ policy: 1 }) },
   };
@@ -105,6 +107,16 @@ async function landed(archived = false, binding: boolean | "workspace" = true, c
   };
   return { h, git, projectId, head, mergeCommit, links, meta, checkpoint, host, run, uid };
 }
+
+it("records the landing link for a host-merged checkpoint with saved frontline actions", async () => {
+  const plan = CanonicalSettlementPlanSchema.parse(frontlineSettlementCheckpoint.expected.settlementPlan);
+  const { h, mergeCommit, meta, links, projectId, host, run } = await landed(false, true, "primary", plan);
+  await host(mergeCommit);
+  expect(await run()).toMatchObject({ state: "merged",
+    payload: { providerMergeId: mergeCommit, landingLink: { state: "written" } } });
+  expect(lifecycleSuccess(await h.reference.store.read({ reference: meta.reference })).links).toEqual({ ...links,
+    landingCommit: { repository: projectId, sha: mergeCommit } });
+}, 30_000);
 
 it("reports a completed landing without a link writer on exact checkpoint replay", async () => {
   useInRepoStore();

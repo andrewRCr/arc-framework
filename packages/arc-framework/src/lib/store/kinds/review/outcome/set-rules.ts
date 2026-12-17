@@ -1,5 +1,4 @@
 /** Whole-set constraints for one subject owner's review lane. */
-import { frontlineRetryContract } from "../../../../../scripts/review-gate/core/frontline-retry-contract.js";
 import { localReviewRetryActorContract } from "../../../../../scripts/review-gate/core/conditional-retry-contract.js";
 import { canonicalize } from "../../../../kernel/index.js";
 import { brokenRule } from "../../rule-support.js";
@@ -62,11 +61,9 @@ function checkHostedAdmissions(outcomes: readonly ReviewOutcome[]): BrokenRule[]
 
 function authorizedRetryContract(value: ReviewOutcome): string {
   const local = value.local;
-  const frontline = value.frontline?.admission;
   return canonicalize({ grouping: retryGroup(value),
     local: local === undefined ? null : { vehicle: local.vehicle, rubricIdentity: local.rubricIdentity ?? null,
-      deliveryAdmission: local.deliveryAdmission ?? null, actors: localReviewRetryActorContract(local) },
-    frontline: frontline === undefined ? null : frontlineRetryContract(frontline) });
+      deliveryAdmission: local.deliveryAdmission ?? null, actors: localReviewRetryActorContract(local) } });
 }
 
 function checkAuthorizedRetries(outcomes: readonly ReviewOutcome[]): BrokenRule[] {

@@ -90,33 +90,6 @@
     "policyVersion": "sha256:e026c640b59086b8fe67b5f020aee4ece3e880ec95977bcf94431aff2c51eb23",
     "requirementId": "sha256:af4907f969edb5372fa2ce9c20cbbc48018cf79ef0f90779bd91cbf2eb9cfa0b"
   },
-  "frontline-outcome": {
-    "schemaVersion": 1,
-    "semanticsVersion": "frontline-review/v1",
-    "source": {
-      "sourceId": "review-cli",
-      "kind": "command",
-      "executable": "reviewer",
-      "argv": []
-    },
-    "target": {
-      "schemaVersion": 2,
-      "semanticsVersion": "review-gate/v2",
-      "kind": "change-set",
-      "repositoryId": "example/repo",
-      "baseRef": "main",
-      "diffBaseSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-      "diffBaseTree": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
-      "headSha": "cccccccccccccccccccccccccccccccccccccccc",
-      "headTree": "dddddddddddddddddddddddddddddddddddddddd",
-      "targetId": "sha256:943a9bcb6db301bbd4b709fddcb55db6aadaf535f286d0dc085e5311e1e35926"
-    },
-    "pass": 1,
-    "maxPasses": 2,
-    "outcome": "clean",
-    "findings": [],
-    "reason": null
-  },
   "reservation": {
     "schemaVersion": 1,
     "semanticsVersion": "standard-review-reservation/v1",
@@ -215,13 +188,11 @@
     "projectAugmentation": null
   },
   "activity": {
-    "selfReview": false,
-    "frontlineReview": true
+    "selfReview": false
   },
   "routing": {
     "schemaVersion": 1,
     "authorSelfReview": "exempt",
-    "frontlineAction": "attempt",
     "standardReview": "required",
     "retrigger": "full-final",
     "assuranceMode": "terminal-aggregate",

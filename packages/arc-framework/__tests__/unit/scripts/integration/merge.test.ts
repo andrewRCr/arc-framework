@@ -29,6 +29,13 @@ import { MergeLockTransitionRequestSchema } from "../../../../src/scripts/review
 import { composeCanonicalSettlementPlan } from "../../../../src/scripts/integration/settlement-plan.js";
 import { ProjectIdentityError } from "../../../../src/lib/store/project-identity.js";
 import { StoreRefusalSchema } from "../../../../src/lib/store/refusal.js";
+import { FrontlineReviewWorkError } from "../../../../src/lib/store/kinds/review/stored-frontline.js";
+import { frontlineSettlementCheckpoint } from "../../../fixtures/stored-frontline/checkpoints.js";
+import { responsePolicyRequestFixture } from "../../../fixtures/review-response-policy.js";
+import { approveDispositionState, createDispositionSet, proposeDispositionSet } from
+  "../../../../src/scripts/review-gate/core/dispositions.js";
+import { composeReviewResponseSettlementAction } from "../../../../src/scripts/review-gate/core/response-plan.js";
+import { bindReviewSourceReference } from "../../../../src/scripts/review-gate/core/review-source-reference.js";
 
 const oid = (character: string): string => character.repeat(40);
 const digest = (character: string): `sha256:${string}` => `sha256:${character.repeat(64)}`;
@@ -272,6 +279,17 @@ describe("integration merge lifecycle binding", () => {
 
 
 describe("integration merge", () => {
+  it("keeps the frontline remedy and checkpoint when settlement refuses", async () => {
+    const { value, state } = dependencies();
+    const error = new FrontlineReviewWorkError("unit");
+    value.executeSettlement = async () => { throw error; };
+    await expect(mergeIntegration(request, value)).resolves.toMatchObject({
+      state: "blocked", reason: "operation-failed", nextAction: "stop",
+      remedy: { text: error.remedy.text, argv: ["arc", "integrate", "merge", "example", "--checkpoint", checkpointHandle] },
+    });
+    expect(state).toEqual({ held: true, merged: false });
+  });
+
   it("merges only the checkpointed head", async () => {
     const { value, state } = dependencies();
 
@@ -1095,6 +1113,64 @@ async function nativeLandingMerge(completed = false, readProjectId?: () => Promi
   value.mergePinned = async target => { state.merged = true; return { state: "merged", target, providerMergeId: oid("d") }; };
   return { ...h, meta, projectId, links, value, state, production, uid };
 }
+
+it.each(["review-response", "candidate-response-confirmation", "frontline ceiling override", "coderabbit-cli attempt",
+  "forced coderabbit-cli source"] as const)(
+  "refuses a saved %s before starting the preceding standard settlement", async channel => {
+    let reviewOwnerReads = 0;
+    const fixture = IntegrationCheckpointCompositionRecordSchema.parse(frontlineSettlementCheckpoint.expected);
+    const h = await nativeLandingMerge(false, async () => {
+      reviewOwnerReads += 1;
+      return frontlineSettlementCheckpoint.expected.nativeOwnership.projectId;
+    });
+    const response = fixture.settlementPlan.actions.find(action => action.channel === "review-response");
+    const owner = h.meta.reference.owner;
+    if (response === undefined || owner.type !== "work-item") throw new Error("Missing saved settlement or its owner");
+    const set = response.request.dispositions.dispositionSet;
+    const standardAction = (producerId: string, retired?: typeof channel) => {
+      const fixtureRequest = responsePolicyRequestFixture({ headSha: response.originTarget.headSha, reviewOperationId: producerId });
+      const policyRequest = retired === "coderabbit-cli attempt" ? { ...fixtureRequest,
+        attempts: fixtureRequest.attempts.map(attempt => ({ ...attempt, sourceId: "coderabbit-cli" })) }
+        : retired === "forced coderabbit-cli source" ? { ...fixtureRequest, invocation: { mode: "force" as const, sourceId: "coderabbit-cli" } }
+          : fixtureRequest;
+      const dispositions = approveDispositionState({
+        proposed: proposeDispositionSet(createDispositionSet({ schemaVersion: set.schemaVersion, semanticsVersion: set.semanticsVersion,
+          targetId: set.targetId, resultDigest: set.resultDigest, policyVersion: set.policyVersion, producerId,
+          proposedBy: set.proposedBy, proposedVerification: set.proposedVerification, findings: set.findings,
+          rubricVersion: policyRequest.standardReview.rubricVersion, rubricDigest: policyRequest.standardReview.rubricDigest })),
+        approvedBy: "aaron", approvedAt: response.request.dispositions.approval.approvedAt,
+      });
+      return composeReviewResponseSettlementAction({ originTarget: response.originTarget, fixTarget: response.fixTarget,
+        request: { schemaVersion: 1, dispositions,
+          source: { kind: "attested-local", receiptRef: bindReviewSourceReference({ kind: "attested-local",
+            operationId: producerId, durableRef: `${producerId}-receipt`, repositoryId: h.projectId, workItem: owner }) },
+          policyRequest: retired !== "frontline ceiling override" ? policyRequest : { ...policyRequest, ceilingOverride: {
+            target: policyRequest.target, lane: "frontline", exhaustedPassCount: 1, nextPass: 2 } } },
+      });
+    };
+    const standard = standardAction("standard-producer");
+    // A standard response whose saved request names the frontline lane or its source still carries frontline work.
+    const retired = channel === "review-response" || channel === "candidate-response-confirmation"
+      ? fixture.settlementPlan.actions.find(action => action.channel === channel) : standardAction("retired-producer", channel);
+    if (retired === undefined) throw new Error("Missing saved settlement");
+    const settlementPlan = composeCanonicalSettlementPlan([retired, standard]);
+    if (channel === "review-response" || channel === "candidate-response-confirmation") {
+      expect(settlementPlan.actions).toEqual([standard, retired]);
+    }
+    const root = await mkdtemp(join(tmpdir(), "arc-merge-checkpoint-"));
+    onTestFinished(() => rm(root, { recursive: true, force: true }));
+    const location = { kind: "workspace", root, workUnit: "example" } as const;
+    const handle = await persistIntegrationCheckpointComposition(location, { ...fixture, settlementPlan });
+    h.value.readCheckpoint = (_workUnit, saved) => readIntegrationCheckpointComposition(location, saved);
+    h.value.executeSettlement = h.production.executeSettlement;
+
+    const result = await mergeIntegration({ ...request, checkpointHandle: handle }, h.value);
+    const error = new FrontlineReviewWorkError("unit");
+    expect.soft(result).toMatchObject({ state: "blocked", reason: "operation-failed", detail: error.message,
+      remedy: { text: error.remedy.text, argv: ["arc", "integrate", "merge", "example", "--checkpoint", handle] } });
+    expect(reviewOwnerReads).toBe(0);
+  },
+);
 
 it.each([false, true])("retains project repair argv through merge ownership and landing-link refusals (already merged: %s)", async merged => {
   let repaired = false;

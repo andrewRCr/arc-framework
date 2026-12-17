@@ -12,9 +12,6 @@ import {
 export const ReviewObligationSchema = z.enum(["exempt", "recommended", "required"]);
 export type ReviewObligation = z.infer<typeof ReviewObligationSchema>;
 
-export const FrontlineActionSchema = z.enum(["skip", "offer", "attempt"]);
-export type FrontlineAction = z.infer<typeof FrontlineActionSchema>;
-
 export const ReviewRetriggerSchema = z.enum(["none", "incremental", "full-final"]);
 export type ReviewRetrigger = z.infer<typeof ReviewRetriggerSchema>;
 
@@ -56,7 +53,6 @@ export const ProjectRoutingReasonSchema = z.string().regex(
 );
 export type ProjectRoutingReason = z.infer<typeof ProjectRoutingReasonSchema>;
 export const ReviewRoutingReasonSchema = z.union([CoreRoutingReasonSchema, ProjectRoutingReasonSchema]);
-export type ReviewRoutingReason = z.infer<typeof ReviewRoutingReasonSchema>;
 
 export const ChangeSetStateSchema = z.enum(["known", "unknown"]);
 export type ChangeSetState = z.infer<typeof ChangeSetStateSchema>;
@@ -114,7 +110,6 @@ export type LocalReviewRoutingInput = z.infer<typeof LocalReviewRoutingInputSche
 export const ReviewRoutingDecisionSchema = z.strictObject({
   schemaVersion: z.literal(1),
   authorSelfReview: ReviewObligationSchema,
-  frontlineAction: FrontlineActionSchema,
   standardReview: ReviewObligationSchema,
   retrigger: ReviewRetriggerSchema,
   assuranceMode: AssuranceModeSchema,
@@ -126,12 +121,6 @@ export const ReviewRoutingDecisionSchema = z.strictObject({
   message: "standard-review obligation and retrigger treatment are incongruent",
 });
 export type ReviewRoutingDecision = z.infer<typeof ReviewRoutingDecisionSchema>;
-
-export const ReviewRoutingProjectionSchema = z.strictObject({
-  facts: ReviewRoutingFactsSchema,
-  decision: ReviewRoutingDecisionSchema,
-});
-export type ReviewRoutingProjection = z.infer<typeof ReviewRoutingProjectionSchema>;
 
 /** Register topology-neutral routing records with a caller-owned registry. */
 export function registerReviewRoutingSchemas(registry: KernelRegistry): KernelRegistry {

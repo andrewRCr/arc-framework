@@ -1,4 +1,4 @@
-/** Public result contract for exact-generation Errand promotion. */
+/** public result contract for exact-generation Errand promotion */
 
 import { z } from "zod";
 
@@ -79,10 +79,10 @@ export const ErrandPromotionResultSchema = z.union([
 export type ErrandPromotionResult = z.infer<typeof ErrandPromotionResultSchema>;
 
 /**
- * Validate one complete promotion result at its producer boundary.
+ * validate one complete promotion result at its producer boundary
  *
- * @param value - Candidate promotion result
- * @returns The strict public promotion result
+ * @param value - candidate promotion result
+ * @returns the strict public promotion result
  */
 export function createErrandPromotionResult(
   value: z.input<typeof ErrandPromotionResultSchema>,

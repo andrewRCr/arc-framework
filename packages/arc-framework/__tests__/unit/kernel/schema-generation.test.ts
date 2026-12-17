@@ -48,15 +48,6 @@ describe("kernel schema projection", () => {
       .toEqual(["critical", "major", "minor"]);
     expect(firstBundle.schemas["review-routing-facts"]?.properties?.activity)
       .toEqual({ $ref: "urn:arc:schema:review-method-activity" });
-    const frontlinePayload = resolveSchemaReference(firstBundle,
-      firstBundle.schemas["review-frontline-resolve-envelope"]?.anyOf?.[0]?.properties?.payload);
-    const routing = resolveSchemaReference(firstBundle, frontlinePayload.properties?.routing);
-    expect(JSON.stringify(routing)).toContain('"$ref":"urn:arc:schema:review-routing-facts"');
-    const frontlineReview = resolveSchemaReference(firstBundle, frontlinePayload.properties?.frontlineReview);
-    expect(frontlineReview.type).toBe("object");
-    expect(frontlineReview.required).toEqual([
-      "schemaVersion", "semanticsVersion", "action", "reasons", "source", "maxPasses", "promptText",
-    ]);
     const localPreparePayload = resolveSchemaReference(firstBundle,
       firstBundle.schemas["review-local-prepare-envelope"]?.anyOf
         ?.find((variant) => resolveSchemaReference(firstBundle, variant.properties?.state).const === "ready")?.properties?.payload);

@@ -10,7 +10,12 @@ import { SlugSchema } from "../../../src/lib/kernel/index.js";
 import type { OrphanBranchReport } from "../../../src/lib/session-init/orphan-branch-sweep.js";
 import { missingRegistrationActions } from "../../../src/lib/session-init/missing-worktree-folders.js";
 import { PROJECTION_LOCK_REASON } from "../../../src/lib/git/worktree-removal.js";
-import { projectRenameMoveRemedy } from "../../../src/lib/session-init/lifecycle-residue-sweep.js";
+import {
+  projectRenameMoveRemedy,
+  type RenameMoveRemedy,
+  type RenameMoveReplay,
+  type RenameMoveResidue,
+} from "../../../src/lib/session-init/lifecycle-residue-sweep.js";
 import { projectSuccessorReadiness } from "../../../src/lib/work-unit/retirement-lifecycle-result.js";
 import { deriveCurrentHuskAdvisory } from "../../../src/lib/session-init/current-husk-advisory.js";
 import { compileCleanupOrientation } from "../../../src/commands/agenda/cleanup.js";
@@ -134,8 +139,12 @@ function renameMove(from: string) {
     renameMovePending: { oldSlug: "old-name", newSlug: "new-name", branch: worktree.branch, head: worktree.head, from,
       to: "/repo/new path$(literal)'suffix" },
   } }, [worktree]);
-  if (move === null) throw new Error("Expected a rename move fixture");
+  if (move === null || !isMoveThenSettle(move)) throw new Error("Expected a rename move fixture");
   return move;
+}
+
+function isMoveThenSettle(move: RenameMoveResidue): move is Extract<RenameMoveResidue, { actions: [RenameMoveRemedy, RenameMoveReplay] }> {
+  return move.actions.length === 2;
 }
 
 describe("agenda deferred rename moves", () => {
@@ -335,6 +344,22 @@ describe("agenda cleanup guidance that names its own boundary", () => {
     const failed = orderOrientationSurfaces(compileCleanupOrientation(await sweepInput({}, false, [], { orphanWarnings: [warning] })));
     expect(failed).toEqual([{ type: "render", surface: "branch-orphans", text: expect.stringContaining(`- Orphan sweep warning: ${warning}`) }]);
     expect(orderOrientationSurfaces(compileCleanupOrientation(await sweepInput({}, false, [])))).toEqual([]);
+  });
+
+  it("lists a move whose checkout left its recorded branch with the repair and no offer", async () => {
+    const to = "/repo/new-name";
+    const worktree = { path: to, head: "a".repeat(40), branch: "feat/other", detached: false, primary: false, folderPresent: true };
+    const move = projectRenameMoveRemedy(worktree, { kind: "present", marker: { spawnedByArc: true, wuName: "new-name",
+      createdFor: { kind: "work-unit", name: "new-name" }, spawningIdentity: "andrew", createdAt: "2026-11-01T00:00:00Z",
+      renameMovePending: { oldSlug: "old-name", newSlug: "new-name", branch: "feat/new-name", head: worktree.head,
+        from: "/repo/old-name", to },
+    } }, [worktree]);
+    if (move === null) throw new Error("Expected a listed rename fixture");
+    expect(orderOrientationSurfaces(compileCleanupOrientation(await sweepInput({ renameMoves: [move] })))).toEqual([{
+      type: "render", surface: "rename-moves", text: "**Deferred rename moves:** 1 renamed worktree path(s) lag:\n"
+        + "- `/repo/old-name` → `/repo/new-name`; The checkout at '/repo/new-name' holds branch 'feat/other', not the "
+        + "recorded branch 'feat/new-name'; switch it back with git switch 'feat/new-name' to settle the move. "
+        + "Surfaced without an action." }]);
   });
 
   it("offers only the settlement for a checkout that already moved", async () => {

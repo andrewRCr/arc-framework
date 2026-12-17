@@ -8,7 +8,7 @@ import { bindReviewSourceReference } from "../../../../../src/scripts/review-gat
 import { parseReviewSourceReferenceForInvocation } from "../../../../../src/scripts/review-gate/runtime/source-invocation.js";
 import { inRepoStore } from "../../../../helpers/store/in-repo-ports.js";
 
-it.each(["attested-local", "frontline", "hosted"] as const)("reads a native %s source under its selected owner without Git", async kind => {
+it.each(["attested-local", "hosted"] as const)("reads a native %s source under its selected owner without Git", async kind => {
   const h = createReviewHarness();
   const repositoryId = "123e4567-e89b-42d3-a456-426614174099";
   await h.seedProject(repositoryId);

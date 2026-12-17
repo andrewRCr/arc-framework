@@ -1,8 +1,8 @@
 /**
- * Pure load-set projection for session context recovery.
+ * pure load-set projection for session context recovery.
  *
- * The projection consumes already-resolved session pointers and emits the
- * ordered context set ARC would load for that state. It performs no filesystem
+ * the projection consumes already-resolved session pointers and emits the
+ * ordered context set ARC would load for that state. it performs no filesystem
  * or git reads, keeping the status envelope and compaction seed schema on one
  * shared context-load contract.
  *
@@ -22,41 +22,41 @@ import {
   type LoadSetManifest,
 } from "./types.js";
 
-/** Session type resolved by the active-work probe. */
+/** session type resolved by the active-work probe */
 export type LoadSetSessionType = "planning" | "execution" | "prepublication" | "integration";
 
-/** Planning-stage workflow basename resolved from `Current Workflow`. */
+/** planning-stage workflow basename resolved from `Current Workflow` */
 export type LoadSetPlanningStage = "draft-design" | "create-spec" | "generate-tasks";
 
-/** Deterministic work substage derived from canonical lifecycle facts. */
+/** deterministic work substage derived from canonical lifecycle facts */
 export type LoadSetWorkUnitStage = "task-work" | "verification-closeout" | "delivery-correction";
 
-/** Already-resolved pointers needed to project the session load set. */
+/** already-resolved pointers needed to project the session load set */
 export interface LoadSetProjectionInput {
-  /** ARC identity, or `null` when identity is absent. */
+  /** ARC identity, or `null` when identity is absent */
   identity: string | null;
-  /** Physical coordinates resolved once by the checkout-aware metadata reader. */
+  /** physical coordinates resolved once by the checkout-aware metadata reader */
   workUnit?: { slug: string; placement: WorkUnitPlacement };
-  /** Whether session context lives in the meta rather than a workspace seed. */
+  /** whether session context lives in the meta rather than a workspace seed */
   stateOffBranch?: boolean;
   /**
-   * Exact identity-global working-memory path selected by the user-surface owner.
-   * When omitted, defaults to the active-checkout-relative semantic projection.
+   * exact identity-global working-memory path selected by the user-surface owner.
+   * when omitted, defaults to the active-checkout-relative semantic projection.
    */
   workingMemoryPath?: string | null;
-  /** Active WU slug, or `null` between units / unresolved. */
+  /** active WU slug, or `null` between units / unresolved */
   activeWorkUnit: string | null;
-  /** Active meta path relative to the repo root, or `null` when none resolved. */
+  /** active meta path relative to the repo root, or `null` when none resolved */
   metaPath: string | null;
-  /** Current session type, or `null` when unresolved / orphaned. */
+  /** current session type, or `null` when unresolved / orphaned */
   sessionType: LoadSetSessionType | null;
-  /** Planning lifecycle stage; used only when `sessionType === "planning"`. */
+  /** planning lifecycle stage; used only when `sessionType === "planning"` */
   planningStage: LoadSetPlanningStage | null;
-  /** Derived task or verification substage inside execution or integration. */
+  /** derived task or verification substage inside execution or integration */
   workUnitStage?: LoadSetWorkUnitStage | null;
-  /** Active task-list path relative to the repo root, or `null` when none applies. */
+  /** active task-list path relative to the repo root, or `null` when none applies */
   taskListPath: string | null;
-  /** Active cohort coordination doc path, or `null` when none resolved. */
+  /** active cohort coordination doc path, or `null` when none resolved */
   cohortDocPath: string | null;
 }
 
@@ -93,16 +93,16 @@ const ARC_CONTEXT_ENTRIES: readonly LoadSetEntry[] = [
   },
 ];
 
-/** The fixed ARC context every session reads before its own work, in read order. */
+/** the fixed ARC context every session reads before its own work, in read order */
 export function arcContextEntries(): LoadSetEntry[] {
   return ARC_CONTEXT_ENTRIES.map(cloneEntry);
 }
 
 /**
- * Resolve the ordered session load set from already-known state.
+ * resolve the ordered session load set from already-known state
  *
- * @param input - Resolved session pointers from status/seed state.
- * @returns Ordered load-set manifest; entry order is read order.
+ * @param input - resolved session pointers from status/seed state
+ * @returns ordered load-set manifest; entry order is read order
  */
 export function resolveLoadSetManifest(input: LoadSetProjectionInput): LoadSetManifest {
   const entries: LoadSetEntry[] = ARC_CONTEXT_ENTRIES.map(cloneEntry);
@@ -184,7 +184,7 @@ function safePathSegment(segment: string): string {
   return segment;
 }
 
-/** Assert that a path is safe to include in a load-set manifest. */
+/** assert that a path is safe to include in a load-set manifest */
 export function assertLoadSetPath(path: string): void {
   const segments = path.split("/");
   if (
@@ -205,7 +205,7 @@ export function assertLoadSetPath(path: string): void {
   }
 }
 
-/** Assert a resolver-produced identity-global path is safe to include in a load-set manifest. */
+/** assert a resolver-produced identity-global path is safe to include in a load-set manifest */
 export function assertIdentityGlobalLoadSetPath(path: string): void {
   if (!LoadSetPathSchema.safeParse(path).success) {
     throw new Error(`Identity-global load-set path must be canonical: ${path}`);

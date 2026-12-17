@@ -1,13 +1,13 @@
 /**
- * The errand branch nature-type vocabulary.
+ * the errand branch nature-type vocabulary.
  *
- * An errand branch is a projection of its identity record, so the prefix no
- * longer carries errand-ness — it is free to reflect the work's nature. The
+ * an errand branch is a projection of its identity record, so the prefix no
+ * longer carries errand-ness — it is free to reflect the work's nature. the
  * admissible set is the `branch-format` method's type set **minus `feat`**: a
  * feature is spec-worthy, which makes it a work unit, never an errand. `chore`
  * is the default, preserving the pre-nature-typed behavior.
  *
- * The set is hard-coded here as the policy layer; reading a project's
+ * the set is hard-coded here as the policy layer; reading a project's
  * `branch-format` override through a config-resolver is a forward-compat seam
  * (no code-readable projection of method overrides exists yet) — see the
  * customization-architecture work for the eventual projection.
@@ -17,41 +17,41 @@
 
 import { isSlugSafe } from "../kernel/index.js";
 
-/** Branch nature-types an errand may carry — the `branch-format` set minus `feat`. */
+/** branch nature-types an errand may carry — the `branch-format` set minus `feat` */
 export const ERRAND_BRANCH_TYPES = ["fix", "chore", "refactor", "hotfix"] as const;
 
-/** One admissible errand branch nature-type. */
+/** one admissible errand branch nature-type */
 export type ErrandBranchType = (typeof ERRAND_BRANCH_TYPES)[number];
 
-/** The default nature-type, applied when `open` is given no `--type`. */
+/** the default nature-type, applied when `open` is given no `--type` */
 export const DEFAULT_ERRAND_BRANCH_TYPE: ErrandBranchType = "chore";
 
-/** Whether a string is an admissible errand branch nature-type. */
+/** whether a string is an admissible errand branch nature-type */
 export function isErrandBranchType(value: string): value is ErrandBranchType {
   return (ERRAND_BRANCH_TYPES as readonly string[]).includes(value);
 }
 
-/** Eight lowercase hex characters after the slug, which keep two same-slug errands' branches apart. */
+/** eight lowercase hex characters after the slug, which keep two same-slug errands' branches apart */
 const BRANCH_SUFFIX = /^[0-9a-f]{8}$/u;
 
 /**
- * Name an errand's branch from its type and slug, using the owner UID prefix when supplied.
+ * name an errand's branch from its type and slug, using the owner UID prefix when supplied
  *
- * @param type - The branch nature-type.
- * @param slug - The errand's slug.
- * @param ownerUid - The UID of the stored Errand generation, when state lives off the branch.
- * @returns `<type>/<slug>`, or `<type>/<slug>-<suffix>`.
+ * @param type - the branch nature-type
+ * @param slug - the errand's slug
+ * @param ownerUid - the UID of the stored Errand generation, when state lives off the branch
+ * @returns `<type>/<slug>`, or `<type>/<slug>-<suffix>`
  */
 export function errandBranch(type: ErrandBranchType, slug: string, ownerUid?: string): string {
   return ownerUid === undefined ? `${type}/${slug}` : `${type}/${slug}-${ownerUid.slice(0, 8)}`;
 }
 
 /**
- * The nature-type an errand branch names for its slug, as `<type>/<slug>` or `<type>/<slug>-<suffix>`.
+ * the nature-type an errand branch names for its slug, as `<type>/<slug>` or `<type>/<slug>-<suffix>`
  *
- * @param branch - The branch an errand record names.
- * @param slug - The errand's slug.
- * @returns The admitted type, or null when the branch takes neither form.
+ * @param branch - the branch an errand record names
+ * @param slug - the errand's slug
+ * @returns the admitted type, or null when the branch takes neither form
  */
 export function errandBranchType(branch: string, slug: string): ErrandBranchType | null {
   const separator = branch.indexOf("/");
@@ -63,10 +63,10 @@ export function errandBranchType(branch: string, slug: string): ErrandBranchType
 }
 
 /**
- * The slug a suffixed errand branch carries, read from the branch alone.
+ * the slug a suffixed errand branch carries, read from the branch alone
  *
- * @param branch - A branch that may take the form `<type>/<slug>-<suffix>`.
- * @returns The slug before the suffix, or null when the branch is not a suffixed errand branch.
+ * @param branch - a branch that may take the form `<type>/<slug>-<suffix>`
+ * @returns the slug before the suffix, or null when the branch is not a suffixed errand branch
  */
 export function suffixedErrandBranchSlug(branch: string): string | null {
   const separator = branch.indexOf("/");

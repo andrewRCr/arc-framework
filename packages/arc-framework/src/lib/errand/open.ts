@@ -1,4 +1,4 @@
-/** Ordinary v3 Errand open composition. */
+/** ordinary v3 Errand open composition */
 
 import { z } from "zod";
 
@@ -36,7 +36,7 @@ import type { ErrandErrorCode, ErrandRefusalReason } from "./result-common.js";
 import { DEFAULT_ERRAND_BRANCH_TYPE, errandBranch, errandBranchType, type ErrandBranchType } from "./branch-type.js";
 import type { SpawnLock } from "../git/worktree-removal.js";
 
-/** Accepted slug format and retry guidance shared by core and CLI input refusals. */
+/** accepted slug format and retry guidance shared by core and CLI input refusals */
 export const ERRAND_SLUG_INPUT_REMEDY = "Choose a valid, non-empty slug of lowercase alphanumeric segments joined by hyphens "
   + "and retry `arc errand open`.";
 
@@ -59,18 +59,18 @@ export type ResumeAuthorizationResult =
   | { kind: "refused"; reason: string }
   | { kind: "error"; message: string };
 
-/** Whether a failed open left state that requires its prepared branch to remain available. */
+/** whether a failed open left state that requires its prepared branch to remain available */
 export type OpenRollbackDisposition = "not-required" | "complete" | "retained-or-unknown";
 
-/** Internal execution result carrying recovery evidence separately from the public mutation result. */
+/** internal execution result carrying recovery evidence separately from the public mutation result */
 export interface OpenOrdinaryErrandExecution {
   readonly result: ErrandOperationResult;
   readonly rollbackDisposition: OpenRollbackDisposition;
-  /** The lock the checkout it spawned carries; absent when it opened in the primary or spawned none. */
+  /** the lock the checkout it spawned carries; absent when it opened in the primary or spawned none */
   readonly spawnLock?: { readonly checkoutPath: string; readonly lock: SpawnLock };
 }
 
-/** Injected authority and local-provisioning boundaries for ordinary Errand open. */
+/** injected authority and local-provisioning boundaries for ordinary Errand open */
 export interface OpenOrdinaryErrandDependencies {
   mintClaimId?: () => string;
   readFrame(): Promise<DerivedLocusFrame>;
@@ -92,12 +92,12 @@ export interface OpenOrdinaryErrandDependencies {
   provision(options: Omit<ProvisionTransientLocusOptions, "dependencies">): Promise<ProvisionTransientLocusResult>;
 }
 
-/** Complete ordinary Errand open request, independent of CLI rendering. */
+/** complete ordinary Errand open request, independent of CLI rendering */
 export interface OpenOrdinaryErrandOptions {
   slug: string;
-  /** Planned owner UID for a new Errand where state lives off the branch. */
+  /** planned owner UID for a new Errand where state lives off the branch */
   ownerUid?: string;
-  /** Select a new branch's nature; omission on re-entry preserves the recorded branch. */
+  /** select a new branch's nature; omission on re-entry preserves the recorded branch */
   type?: ErrandBranchType;
   intent?: string;
   inbox?: ErrandInboxOrigin | null;
@@ -107,12 +107,12 @@ export interface OpenOrdinaryErrandOptions {
   identityName: string;
   locationTemplate: string;
   repo: string;
-  /** Placement posture; callers may require a fresh isolated checkout. */
+  /** placement posture; callers may require a fresh isolated checkout */
   isolation?: "prefer-primary" | "require-isolation";
   dependencies: OpenOrdinaryErrandDependencies;
 }
 
-/** Claim, allocate, and provision one ordinary Errand without displacing a WU checkout. */
+/** claim, allocate, and provision one ordinary Errand without displacing a WU checkout */
 export async function openOrdinaryErrand(
   options: OpenOrdinaryErrandOptions,
 ): Promise<ErrandOperationResult> {
@@ -262,7 +262,7 @@ export async function openOrdinaryErrand(
     subject,
   });
   if (proposal.kind === "refused") {
-    // Allocation refuses before any local effect, so the claim is the only thing this invocation owns.
+    // allocation refuses before any local effect, so the claim is the only thing this invocation owns
     return rollbackAfterRefusal(
       options, record, previousRecord, claimKind, proposal.reason, { kind: "identity-only" },
     );
@@ -294,7 +294,7 @@ export async function openOrdinaryErrand(
       establishedAt: options.createdAt,
     });
   } catch (error) {
-    // A throw carries no evidence, so what provisioning owns is unknown rather than nothing.
+    // a throw carries no evidence, so what provisioning owns is unknown rather than nothing
     return rollbackAfterFailure(
       options, record, previousRecord, claimKind, "locus.errand-open.provision", error, null,
     );
@@ -337,9 +337,9 @@ export async function openOrdinaryErrand(
 }
 
 /**
- * Run ordinary Errand open while retaining the internal rollback disposition for composing callers.
- * @param options - Claim, allocation, and provisioning inputs.
- * @returns The public mutation result plus internal rollback evidence.
+ * run ordinary Errand open while retaining the internal rollback disposition for composing callers
+ * @param options - claim, allocation, and provisioning inputs
+ * @returns the public mutation result plus internal rollback evidence
  */
 export async function openOrdinaryErrandWithDisposition(
   options: OpenOrdinaryErrandOptions,
@@ -436,7 +436,7 @@ function resumeContinuityRefusal(prefix: string, recordedValue: string | null, r
   const budget = MAX_LOCUS_OPAQUE_CHARS - prefix.length - remedy.length;
   if (context.length <= budget) return `${prefix}${context}${remedy}`;
   const marker = " (truncated)";
-  // JSON escaping uses at most six characters per UTF-16 code unit, plus the enclosing quotes.
+  // JSON escaping uses at most six characters per UTF-16 code unit, plus the enclosing quotes
   const previewLength = Math.floor((budget - marker.length - 2) / 6);
   return `${prefix}${JSON.stringify(recordedValue.slice(0, previewLength))}${marker}${remedy}`;
 }
@@ -486,11 +486,11 @@ async function rollbackAfterFailure(
 }
 
 /**
- * Retire the claim this invocation applied, but only when provisioning owns nothing durable.
+ * retire the claim this invocation applied, but only when provisioning owns nothing durable.
  *
- * Rollback is authorized by the provisioning evidence, not by the fact that provisioning did not
+ * rollback is authorized by the provisioning evidence, not by the fact that provisioning did not
  * succeed: a marker or an unestablished local state outlives the failure, and retiring
- * the identity under it would leave that residue naming a generation which no longer exists. Only
+ * the identity under it would leave that residue naming a generation which no longer exists. only
  * `identity-only` proves nothing durable was written; absent evidence is unknown, not absent.
  */
 async function rollbackIdentity(
@@ -526,7 +526,7 @@ async function rollbackIdentity(
 }
 
 /**
- * Describe what provisioning owns that rollback cannot undo, or null when it owns nothing. A marker that could not be
+ * describe what provisioning owns that rollback cannot undo, or null when it owns nothing. a marker that could not be
  * parsed is named as such, its checkout never having held the branch; residue with neither names the retained checkout.
  */
 function durableResidue(evidence: ProvisioningEvidence | null, branch: string): string | null {

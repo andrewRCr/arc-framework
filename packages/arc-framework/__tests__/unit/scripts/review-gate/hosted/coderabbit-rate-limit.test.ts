@@ -115,7 +115,6 @@ describe("CodeRabbit command rate limits", () => {
         standardReview: projectStandardReviewObligation({
           schemaVersion: 1,
           authorSelfReview: "required",
-          frontlineAction: "attempt",
           standardReview: "required",
           retrigger: "incremental",
           assuranceMode: "none",

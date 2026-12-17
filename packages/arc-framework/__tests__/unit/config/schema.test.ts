@@ -90,7 +90,6 @@ describe("ARC config field catalog", () => {
       "hooks.subject_max_length": 10,
       "hooks.body_max_lines": 1,
       "hooks.body_max_line_length": 1,
-      "review.frontline_max_passes": 1,
       "review.standard_max_passes": 1,
       "review.hosted_await_attention_after_minutes": 1,
       "inbox.remind_after_days": 1,
@@ -176,27 +175,7 @@ describe("ARC config field catalog", () => {
     }
   });
 
-  it("owns the exact frontline and standard review-source authoring domains", () => {
-    const frontline = field("review.frontline_sources").schema;
-    for (const value of [
-      "",
-      "[]",
-      "project-reviewer",
-      "[coderabbit-cli, project-reviewer]",
-      "[,project-reviewer,,]",
-    ]) {
-      assertSchemaAccepts(frontline, value);
-    }
-    for (const value of [
-      "[project-reviewer",
-      "project reviewer",
-      "[coderabbit-pr]",
-      "[codex-pr]",
-      "[delegated-agent]",
-    ]) {
-      assertSchemaRefuses(frontline, value);
-    }
-
+  it("owns the exact standard review-source authoring domain", () => {
     const standard = field("review.standard_sources").schema;
     for (const value of [
       "[]",
@@ -239,7 +218,6 @@ describe("ARC config field catalog", () => {
       "inbound.retriage_after_days",
       "pause.review_after_days",
       "integration.stale_after_days",
-      "review.frontline_max_passes",
       "review.standard_max_passes",
       "review.hosted_await_timeout_seconds",
       "review.hosted_await_initial_poll_interval_seconds",
@@ -294,9 +272,7 @@ describe("ARC config field catalog", () => {
       ["hooks.body_max_lines", "100"],
       ["hooks.body_max_line_length", "100"],
       ["platform.type", "github"],
-      ["review.frontline_sources", "[]"],
       ["review.standard_sources", "[]"],
-      ["review.frontline_max_passes", "2"],
       ["review.standard_max_passes", "2"],
       ["review.hosted_await_timeout_seconds", "120"],
       ["review.hosted_await_initial_poll_interval_seconds", "15"],
