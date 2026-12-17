@@ -1,4 +1,5 @@
-import { timeLimit } from "./time-limit.js";
+import type { TimeLimitLift } from "../../src/lib/test-cost/time-limit.js";
+import { TIME_LIMIT_LIFT, timeLimit } from "./time-limit.js";
 
 /**
  * The time limit test helpers give one child-process call, such as an `arc` run.
@@ -19,12 +20,16 @@ export const CALL_LIMIT = timeLimit("interim30s");
 const WINDOWS_NESTED_RUN_FACTOR = 3;
 
 /**
- * Scale a limit that bounds a nested test run, or a case or setup that makes nested runs, for the platform.
- * @param limit - The limit on Linux and macOS
- * @returns The limit on this platform
+ * scale a limit that bounds a nested test run, or a case or setup that makes nested runs, for the platform, held under
+ * a lift's cap
+ * @param limit - the limit on Linux and macOS
+ * @param lift - a lifted run's lift, whose cap applies after the Windows allowance
+ * @returns the limit on the platform
  */
-export function nestedRunLimit(limit: number): number {
-  return process.platform === "win32" ? limit * WINDOWS_NESTED_RUN_FACTOR : limit;
+export function nestedRunLimit(limit: number, platform: string = process.platform,
+  lift: TimeLimitLift | undefined = TIME_LIMIT_LIFT): number {
+  const scaled = platform === "win32" ? limit * WINDOWS_NESTED_RUN_FACTOR : limit;
+  return lift === undefined ? scaled : Math.min(scaled, lift.cap);
 }
 
 /** The time limit for one nested test run: a test controller, a test-cost measurement, or a CI preparation step. */
