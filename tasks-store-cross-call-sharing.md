@@ -833,7 +833,7 @@ pass their bounds on Linux, macOS and Windows.
         - `renameOrigin` takes the last of the primary's `aliases`. Test: a resumed rename with the unit's history
           unavailable.
 
-    - `[ ]` **6.R5.d Keep the pull's notices when a move stops the command, and test the pull's moves whole**
+    - `[x]` **6.R5.d Keep the pull's notices when a move stops the command, and test the pull's moves whole**
         - `finishStatusRead` renders the fetch warnings with a `store-moved` refusal. The handle sets `appliedPull` on
           the recapture's `store-moved` error, and `pullHistory` writes that pull's notices before refusing. Tests: the
           warning in JSON and text, a retained conflict's notice on the handoff refusal, the held-history and location
