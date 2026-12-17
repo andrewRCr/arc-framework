@@ -267,14 +267,10 @@ case's or suite's limit and a helper's splits into two names with their own clas
 - _Goal:_ The conversion is shown to change no case's effective limit, by the limit each collected case carries on
   Linux at the phase's base and at its head.
 
-    - A throwaway script, kept off the branch, collects every case through Vitest's Node API without running it and
-      reads each `TestCase`'s `options.timeout`, since `vitest list --json` carries no limit. It runs at both commits
-      in the same environment, `ARC_STORE_BURSTS=1` included.
-    - It compares by project, file and full name, counting each occurrence, since a file can repeat a name. A case
-      only at the head must be one the phase added, such as 3.2.b's tests; any other difference, or a collection error,
-      fails the check and is corrected in a revision parent of this phase.
-    - Helper and hook limits rest on the interim table's value-for-value mapping and on each batch's review.
-    - Request `arc check segment`.
+- _Outcome:_ Against the phase's base `d6f05b1dd6`, a Linux listing at its head `7b2d5f9c23` with
+  `ARC_STORE_BURSTS=1` collected 41,911 cases with no collection error, and no case's limit changed. The 19 cases
+  found only at the head are the phase's own: 3.2.b's two `nestedRunLimit` tests and 17 cases pinning the rules' scope.
+  The rule holds every test file and `typecheck:test` passes (3.8); `arc check segment` passed, the unit tier included.
 
 ## **Phase 4:** Reading the runs and the lifted-limit run
 
