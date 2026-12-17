@@ -54,6 +54,27 @@ it.each([
 });
 
 it.each([
+  "beforeAll(setup, LIMIT);",
+  "afterEach(cleanup.bind(null), LIMIT);",
+  'it("case", body, LIMIT);',
+  'it("case", withRepo(async () => {}), LIMIT);',
+  'test("case", async function named() {}, LIMIT);',
+  'it.each`a | b`("case", () => {}, LIMIT);',
+  'describe.each`a`("suite", () => {}, LIMIT);',
+])("checks the limit of a registration whose body is not an inline function: %s", async (template) => {
+  expect(await reported(template.replace("LIMIT", "30_000"))).toEqual([bare()]);
+  expect(await reported(template.replace("LIMIT", 'timeLimit("interim30s")'))).toEqual([]);
+});
+
+it("takes no positional limit from a case given its options first", async () => {
+  expect(await reported([
+    "const body = async () => { expect(value).toBe(30_000); };",
+    'it("case", { timeout: CASE_LIMIT }, body);',
+    'it("case", { retry: 2 }, withRepo(async () => { await wait(5_000); }));',
+  ].join("\n"))).toEqual([]);
+});
+
+it.each([
   "const options = { timeout: LIMIT };",
   "const options = { timeoutMs: LIMIT };",
   "function wait(timeout = LIMIT) { return timeout; }",

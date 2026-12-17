@@ -3,9 +3,10 @@ import type { Rule, Scope, SourceCode } from "eslint";
 import type { CallExpression, Comment, Node } from "estree";
 
 const ruleId = "arc/time-limit-class";
-const registrations = new Set([
-  "it", "test", "describe", "beforeEach", "afterEach", "aroundEach", "onTestFinished", "onTestFailed",
-  "beforeAll", "afterAll", "aroundAll",
+// a case or suite takes its limit after its name and body; a hook takes it after its body
+const caseRegistrations = new Set(["it", "test", "describe"]);
+const hookRegistrations = new Set([
+  "beforeEach", "afterEach", "aroundEach", "onTestFinished", "onTestFailed", "beforeAll", "afterAll", "aroundAll",
 ]);
 const limitNames = new Set(["timeout", "timeoutMs"]);
 const typeWrappers = new Set(["TSAsExpression", "TSSatisfiesExpression", "TSNonNullExpression", "TSTypeAssertion"]);
@@ -27,28 +28,34 @@ function isNamedCall(node: Node, name: string): boolean {
   return callee.type === "Identifier" && callee.name === name;
 }
 
-function registrationRoot(node: Node): boolean {
+function registrationRoot(node: Node): string | undefined {
   const callee = unwrap(node);
   if (callee.type === "MemberExpression") return registrationRoot(callee.object);
   if (callee.type === "CallExpression") return registrationRoot(callee.callee);
-  return callee.type === "Identifier" && registrations.has(callee.name);
+  if (callee.type === "TaggedTemplateExpression") return registrationRoot(callee.tag);
+  return callee.type === "Identifier" ? callee.name : undefined;
 }
 
 function isInsideCalleeChain(node: Rule.Node): boolean {
   const parent = node.parent;
   if (parent === null) return false;
   if (parent.type === "CallExpression") return parent.callee === node;
-  if ((parent.type === "MemberExpression" && parent.object === node) || wrappedExpression(parent) === node) {
+  if ((parent.type === "MemberExpression" && parent.object === node) || wrappedExpression(parent) === node
+    || (parent.type === "TaggedTemplateExpression" && parent.tag === node)) {
     return isInsideCalleeChain(parent);
   }
   return false;
 }
 
 function registrationLimits(node: CallExpression & Rule.Node): Node[] {
-  const callback = node.arguments.findIndex((argument) =>
-    argument.type === "ArrowFunctionExpression" || argument.type === "FunctionExpression");
-  if (callback === -1 || !registrationRoot(node.callee) || isInsideCalleeChain(node)) return [];
-  return node.arguments.slice(callback + 1).filter((argument) => argument.type !== "ObjectExpression");
+  const root = registrationRoot(node.callee);
+  if (root === undefined || isInsideCalleeChain(node)) return [];
+  let position: number;
+  if (hookRegistrations.has(root)) position = 1;
+  else if (caseRegistrations.has(root) && node.arguments[1]?.type !== "ObjectExpression") position = 2;
+  else return [];
+  const limit = node.arguments[position];
+  return limit === undefined || limit.type === "ObjectExpression" || limit.type === "SpreadElement" ? [] : [limit];
 }
 
 function isLimitKey(key: Node, computed: boolean): boolean {
@@ -96,9 +103,12 @@ function pushChildren(node: Node, keys: SourceCode.VisitorKeys, pending: Node[])
   }
 }
 
+const functionTypes = new Set(["ArrowFunctionExpression", "FunctionExpression", "FunctionDeclaration"]);
+
 function hasInspectableChildren(node: Node): boolean {
-  // member implementations and type syntax cannot establish a numeric value here
-  return node.type !== "MemberExpression" && !node.type.startsWith("TS") && !isNamedCall(node, "timeLimit");
+  // member implementations, function bodies and type syntax cannot establish a numeric value here
+  return node.type !== "MemberExpression" && !functionTypes.has(node.type) && !node.type.startsWith("TS")
+    && !isNamedCall(node, "timeLimit");
 }
 
 function isBareLimit(limit: Node, initializers: Map<Node, Node[]>, keys: SourceCode.VisitorKeys): boolean {
