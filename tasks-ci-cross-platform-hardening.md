@@ -292,8 +292,11 @@ landing run.
 
 - **Additional Context:** `notes-ci-cross-platform-hardening.md` § Fix evidence
 
-    - Spell keys and lookups through `fixturePath` (`__tests__/helpers/fixture-path.ts`) in each file the trace
-      selects, `readiness.test.ts` the largest.
+- _Outcome:_ The fakes in the 11 files the trace selects key and look up paths through `fixturePath`. On hosted Windows
+  (proving run `50127727125`, shared with 4.2) 184 of the fix's 199 cases passed, as did one `per-file` case in
+  `manifest/apply.test.ts`, and their entries left the list. The other 15 now fail on an assertion comparing a native
+  path with a POSIX one, outside the trace, and moved to `per-file` with that failure as `text`; `apply.test.ts`'s
+  other `per-file` case took its new failure as `text`.
 
 ### `[ ]` **4.2 Fix `posix-root`**
 
