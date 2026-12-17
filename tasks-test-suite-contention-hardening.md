@@ -134,7 +134,7 @@ case's or suite's limit and a helper's splits into two names with their own clas
   the known sites by owning batch: the timeouts unit tests hand the code under test or assert on (88 sites in 20
   files), the metadata test's two, `anchored-sequence.e2e.test.ts`'s step, two in 3.7.d and the harness hooks' five.
 
-### `[ ]` **3.2 Convert the helpers' limits — § 1.6, § 3**
+### `[x]` **3.2 Convert the helpers' limits — § 1.6, § 3**
 
 - _Goal:_ Every limit a test helper applies — a constant, a parameter default, a limit in a worker process or in
   generated child code, or a watchdog timer — comes from the class function at today's effective value, and the wrapper
@@ -163,7 +163,7 @@ case's or suite's limit and a helper's splits into two names with their own clas
           `probeReceiverLeaseRaces` run on their callers' Git executors), so they needed no change.
         - The non-test files in `__tests__/e2e/` and everything in `__tests__/benchmarks/` join the rules' scope.
 
-    - `[ ]` **3.2.d Record the wrapper list**
+    - `[x]` **3.2.d Record the wrapper list**
         - The table's wrapper list names `caseTest` → `CASE_TIMEOUT_MS` and `registerProjectionBurstSuite` →
           `PROJECTION_BURST_TIMEOUT_MS`, each with its module and the declaration's. `registerStoreConformanceSuite`,
           `registerDeliveryPositionSuite` and the Candidate lineage suite register cases under more than one limit and
