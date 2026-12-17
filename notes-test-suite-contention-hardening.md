@@ -332,6 +332,12 @@ shards than burst files, so three shards take the rest of the suite.
 
 ---
 
+## Branch-head dispatches
+
+| Run           | Head         | Date       | Notes                                    |
+| ------------- | ------------ | ---------- | ---------------------------------------- |
+| `50179838413` | `7b2d5f9c23` | 2026-12-17 | The Linux leg's first run; Phases 1 to 3 |
+
 ## Known Windows timeouts in the branch's runs, 2026-12-17
 
 Owner, 4:04 pm CT, after Phase 2's platform dispatch `50142161681` failed them on both attempts: the 13
