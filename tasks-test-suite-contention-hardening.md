@@ -63,30 +63,18 @@ in use today.
   whole-millisecond `TimeLimit`, and under the interim table every class returns the value it stands for on every
   platform.
 
-- _Shape:_ a module under `__tests__/helpers/` exporting the class names as a closed union, `TimeLimit`, the class
-  function and the unscaled constructor, and a checked-in JSON table beside it with a section for each part § 2 names:
-  classes, factors, hook class, named settings, wrapper list, floors, reviewed inputs and the derivation record. The
-  union is the `keyof` of the table's classes (`resolveJsonModule` is on), so a class the script adds joins it. The
-  effective-limit arithmetic sits in `src/lib/`, which test helpers already import, so the derivation script computes
-  the same value.
-
     - `[ ]` **2.1.a List today's distinct limit values**
-        - Every value § 3's inventory covers across `__tests__/` and `vitest.config.ts`, Vitest's inherited 5 s case
-          and 10 s hook limits and `nestedRunLimit`'s base values included; one interim class per value, named for it,
-          and every factor 1.
-        - The list goes into `notes-test-suite-contention-hardening.md` § Interim classes; a batch that finds a value
-          missing from it adds a class.
+        - Twenty-two values, 250 ms to 900 s, each an interim class in `notes-test-suite-contention-hardening.md`
+          § Interim classes, with the checked limits and the product inputs unit tests pass left to 3.1.
 
     - `[ ]` **2.1.b Write the module and the interim table**
-        - The lift is a step the class function applies only when given lift settings. The exported function passes
-          none, so `main` carries no switch; the lifted run's throwaway commit (4.5) supplies them.
-        - Build `test-first` (one behavior at a time):
-            - the class function returns the class's Linux value times the running platform's factor, rounded up to a
-              whole millisecond, as a `TimeLimit`
-            - a platform the table gives no factor takes Linux's
-            - under lift settings it returns ten times its value, capped by the lift cap
-            - the unscaled constructor brands its literal unchanged, under any table or lift
-            - each interim class returns the value it is named for, on every platform
+        - `__tests__/helpers/time-limit.ts` exports `timeLimit` (the class function), `unscaledTimeLimit`, the
+          `TimeLimit` brand and the `TimeLimitClass` union over `time-limits.json`'s classes; `effectiveTimeLimit` in
+          `src/lib/test-cost/time-limit.ts` holds the arithmetic and takes the lift as an optional argument, which
+          `timeLimit` never passes.
+
+- _Outcome:_ The table carries every section § 2 names, the interim classes filled and the rest empty until the
+  derivation writes them. The effective limit guards the round-up against floating-point noise (100 × 1.1 stays 110).
 
 ### `[ ]` **2.2 Declare every project's limits through the class function — § 1.4, § 2**
 
