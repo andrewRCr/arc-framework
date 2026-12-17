@@ -1,4 +1,4 @@
-/** Deterministic registry projection and self-contained schema discovery. */
+/** deterministic registry projection and self-contained schema discovery */
 
 import { visitJsonSchemas } from "./visit.js";
 
@@ -11,10 +11,10 @@ import {
 } from "./registry.js";
 
 /**
- * Project one explicit side, defaulting to the fresh built-in kernel vocabulary.
- * @param io - Side of each contract to project
- * @param registry - Registered roots to compose
- * @returns The selected side's deterministic bundle
+ * project one explicit side, defaulting to the fresh built-in kernel vocabulary
+ * @param io - side of each contract to project
+ * @param registry - registered roots to compose
+ * @returns the selected side's deterministic bundle
  */
 export function projectKernelSchemas(
   io: "input" | "output", registry: KernelRegistry = createKernelRegistry(),
@@ -29,7 +29,7 @@ interface FoldContext {
 }
 
 function copySchema<T>(value: T): T {
-  // A JSON round trip breaks Zod's shared object identities before reference rewriting.
+  // a JSON round trip breaks Zod's shared object identities before reference rewriting
   return JSON.parse(JSON.stringify(value)) as T;
 }
 
@@ -67,10 +67,10 @@ function rewriteReferences(value: unknown, context: FoldContext): void {
 }
 
 /**
- * Fold one root from a projected side into a self-contained document.
- * @param bundle - Projected documents on one explicit side
- * @param id - Registered root identity
- * @returns A document retaining its root identity and only reachable dependencies
+ * fold one root from a projected side into a self-contained document
+ * @param bundle - projected documents on one explicit side
+ * @param id - registered root identity
+ * @returns a document retaining its root identity and only reachable dependencies
  */
 export function foldKernelSchemaClosure(bundle: KernelJSONSchemaBundle, id: string): KernelJSONSchema {
   const source = bundle.schemas[id];
@@ -86,10 +86,10 @@ export function foldKernelSchemaClosure(bundle: KernelJSONSchemaBundle, id: stri
 }
 
 /**
- * Project a registered root on its declared side into one self-contained document.
- * @param registry - Registry containing the selected root and its dependencies
- * @param rootId - Stable registered schema identity
- * @returns The input document for an authored root, otherwise its output document
+ * project a registered root on its declared side into one self-contained document
+ * @param registry - registry containing the selected root and its dependencies
+ * @param rootId - stable registered schema identity
+ * @returns the input document for an authored root, otherwise its output document
  */
 export function projectKernelSchemaClosure(registry: KernelRegistry, rootId: string): KernelJSONSchema {
   const meta = registry.meta(rootId);
@@ -97,21 +97,21 @@ export function projectKernelSchemaClosure(registry: KernelRegistry, rootId: str
   return foldKernelSchemaClosure(projectKernelSchemas(meta.authored === undefined ? "output" : "input", registry), rootId);
 }
 
-/** Serialize a schema bundle with stable indentation and one terminal newline. */
+/** serialize a schema bundle with stable indentation and one terminal newline */
 export function serializeKernelSchemaBundle(bundle: KernelJSONSchemaBundle): string {
   return `${JSON.stringify(bundle, null, 2)}\n`;
 }
 
-/** Discovery result for one registered contract. */
+/** discovery result for one registered contract */
 export type KernelSchemaLookup =
   | { readonly status: "found"; readonly meta: KernelSchemaMeta; readonly schema: KernelJSONSchema }
   | { readonly status: "unknown" };
 
 /**
- * Look up one registered contract and its canonical document.
- * @param registry - Production or subsystem registry to query
- * @param id - Requested registered identity
- * @returns Metadata and document, or an unknown-identity result
+ * look up one registered contract and its canonical document
+ * @param registry - production or subsystem registry to query
+ * @param id - requested registered identity
+ * @returns metadata and document, or an unknown-identity result
  */
 export function lookupKernelSchema(registry: KernelRegistry, id: string): KernelSchemaLookup {
   const meta = registry.meta(id);
