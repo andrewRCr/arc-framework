@@ -257,29 +257,9 @@ export default tseslint.config(
     files: ["src/lib/store/ref/**/*.ts"],
     rules: { "arc/ref-completed-failure": "error" },
   },
-  // files whose declared time limits name a class; a group joins when its conversion lands
+  // every time limit a test declares names a class
   {
-    files: [
-      "__tests__/helpers/**/*.ts",
-      "__tests__/e2e/**/*.ts",
-      "__tests__/benchmarks/**/*.{ts,mjs}",
-      "__tests__/unit/**/*.ts",
-      "__tests__/integration/store-ref-[a-c]*.ts",
-      "__tests__/integration/store-ref-[d-f]*.ts",
-      "__tests__/integration/store-ref-[h-m]*.ts",
-      "__tests__/integration/store-ref-[n-q]*.ts",
-      "__tests__/integration/store-ref-r*.ts",
-      "__tests__/integration/store-ref-[s-w]*.ts",
-      "__tests__/integration/store/**/*.ts",
-      "__tests__/integration/store-*.ts",
-      "__tests__/integration/[a-c]*.ts",
-      "__tests__/integration/[d-g]*.ts",
-      "__tests__/integration/[h-m]*.ts",
-      "__tests__/integration/[n-r]*.ts",
-      "__tests__/integration/[s-z]*.ts",
-      "__tests__/integration/*/**/*.ts",
-      "__tests__/fixtures/**/*.ts",
-    ],
+    files: ["__tests__/**/*.{ts,mjs}"],
     rules: { "arc/time-limit-class": "error", "arc/time-limit-disable-reason": "error" },
   },
   // files whose comments follow the house comment style; an area joins when its sweep lands

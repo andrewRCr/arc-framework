@@ -15,6 +15,7 @@ import { createTempRepoCore, removeGitBackedDir } from "../helpers/temp-repo.js"
 import { emitsMachineReadablePayload, usesPseudoTty } from "../helpers/cli-transport.js";
 import { recordCliInvocationForCurrentTest } from "../helpers/test-cost-timeout.js";
 import { CALL_LIMIT } from "../helpers/call-limit.js";
+import type { TimeLimit } from "../helpers/time-limit.js";
 
 export { commitAll } from "../helpers/temp-repo.js";
 
@@ -35,7 +36,7 @@ function builtCliEnvironment(overrides?: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
 
 interface PseudoTerminalOptions {
   cwd: string;
-  timeout: number;
+  timeout: TimeLimit;
   env: NodeJS.ProcessEnv;
 }
 
@@ -201,7 +202,7 @@ export async function git(cwd: string, args: string[]): Promise<string> {
 export async function runArc(
   args: string[],
   cwd: string,
-  options?: { timeout?: number; env?: NodeJS.ProcessEnv },
+  options?: { timeout?: TimeLimit; env?: NodeJS.ProcessEnv },
 ): Promise<RunResult> {
   assertCliBuilt();
   // JSON contracts need a clean stdout channel. On Linux, `script` allocates a
@@ -251,7 +252,7 @@ export async function runArc(
 export async function runArcAnchored(
   args: string[],
   cwd: string,
-  options?: { timeout?: number; env?: NodeJS.ProcessEnv },
+  options?: { timeout?: TimeLimit; env?: NodeJS.ProcessEnv },
 ): Promise<RunResult> {
   assertCliBuilt();
   const timeout = options?.timeout ?? CALL_LIMIT;
@@ -276,7 +277,7 @@ export async function runArcAnchored(
 export async function runArcAnchoredSequence(
   argsList: readonly AnchoredSequenceEntry[],
   cwd: string,
-  options?: { timeout?: number; env?: NodeJS.ProcessEnv; anchorShellPath?: string },
+  options?: { timeout?: TimeLimit; env?: NodeJS.ProcessEnv; anchorShellPath?: string },
 ): Promise<AnchoredSequenceResult> {
   assertCliBuilt();
   const timeout = options?.timeout ?? CALL_LIMIT;
@@ -344,7 +345,7 @@ export async function runArcAnchoredSequence(
 export async function runArcNoTty(
   args: string[],
   cwd: string,
-  options?: { timeout?: number; env?: NodeJS.ProcessEnv },
+  options?: { timeout?: TimeLimit; env?: NodeJS.ProcessEnv },
 ): Promise<RunResult> {
   assertCliBuilt();
   const timeout = options?.timeout ?? CALL_LIMIT;
@@ -376,7 +377,7 @@ export async function runArcNoTty(
 export async function runArcWithStdoutPipe(
   args: string[],
   cwd: string,
-  options?: { timeout?: number; env?: NodeJS.ProcessEnv },
+  options?: { timeout?: TimeLimit; env?: NodeJS.ProcessEnv },
 ): Promise<RunResult> {
   assertCliBuilt();
   const timeout = options?.timeout ?? CALL_LIMIT;
@@ -414,7 +415,7 @@ export function runArcWithStdin(
   args: string[],
   cwd: string,
   stdin: string,
-  options?: { timeout?: number; env?: NodeJS.ProcessEnv },
+  options?: { timeout?: TimeLimit; env?: NodeJS.ProcessEnv },
 ): Promise<RunResult> {
   assertCliBuilt();
   const timeout = options?.timeout ?? CALL_LIMIT;

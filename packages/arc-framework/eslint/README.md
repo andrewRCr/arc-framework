@@ -49,7 +49,7 @@ test type check rejects a bare number passed to it. A limit a test checks goes t
 rule reports anywhere, under the rule's disable comment with its reason after `--`. `arc/time-limit-disable-reason`
 reports such a comment with no reason, since a directive suppresses every report of the rules it names. A number
 exported from one module and used as a limit in another, and an inline watchdog timer, pass both checks. Both rules run
-only on the files `eslint.config.js` lists for them.
+on every test file under `__tests__/`.
 
 `npm run -s comment-style:check -- <base>`, run from the repository root, checks that a sweep restyles comments and
 nothing else. It compares the working tree with the merge base of `<base>` and HEAD. Code tokens must match, read from

@@ -7,6 +7,7 @@ import type { CheckExecutionClosure, PreparedCheckExecution } from "../../../src
 import type { MachineCheckRunnerConfiguration } from "../../../src/lib/checks/runner/machine-config.js";
 import type { NativeDurationInput, NativeShardObservation } from "../native-shard-evidence.js";
 import type { NativeMembershipRun } from "../native-shard-qualification.js";
+import type { TimeLimit } from "../time-limit.js";
 
 export type GateArm = "routed-unsharded" | "distributed" | "native-local";
 export interface GateTrial {
@@ -17,7 +18,7 @@ export interface GateTrial {
   nativeChecks: readonly string[]; requiredPassedChecks: readonly string[]; observerConfig: string;
   runnerConfiguration?: MachineCheckRunnerConfiguration;
   provider?: { status: readonly [string, ...string[]]; history: readonly [string, ...string[]] };
-  outputDirectory: string; timeoutMs: number;
+  outputDirectory: string; timeoutMs: TimeLimit;
 }
 export interface CapturedGateCheck {
   checkId?: string; planId: string; logicalRequest: unknown; source: PreparedCheckExecution["source"];

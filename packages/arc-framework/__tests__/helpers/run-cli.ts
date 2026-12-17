@@ -17,7 +17,7 @@ import { spawn } from "node:child_process";
 
 import { CLI_PATH, assertCliBuilt } from "./cli-spawn.js";
 import { recordCliInvocationForCurrentTest } from "./test-cost-timeout.js";
-import { timeLimit } from "./time-limit.js";
+import { timeLimit, type TimeLimit } from "./time-limit.js";
 
 /** Default subprocess timeout in milliseconds. */
 const DEFAULT_TIMEOUT_MS = timeLimit("interim10s");
@@ -32,7 +32,7 @@ export interface RunCliOptions {
    */
   env?: NodeJS.ProcessEnv;
   /** Timeout in milliseconds. Default: {@link DEFAULT_TIMEOUT_MS}. */
-  timeout?: number;
+  timeout?: TimeLimit;
 }
 
 /** Result of a `runCli` invocation. */

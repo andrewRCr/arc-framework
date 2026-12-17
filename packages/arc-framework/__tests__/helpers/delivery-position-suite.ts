@@ -144,7 +144,7 @@ import { IN_REPO_STORE_OVERRIDE } from "../../src/lib/store/selection.js";
 import { runArc as runBuiltArc, runArcWithStdin as runBuiltArcWithStdin } from "../e2e/helpers.js";
 import { localReviewResult } from "./in-process-review.js";
 import { continuation, envelope, localPrepareRequest } from "./review-protocol.js";
-import { timeLimit } from "./time-limit.js";
+import { timeLimit, type TimeLimit } from "./time-limit.js";
 import {
   copyPreparedRepository,
   PREPARED_REMOTE_PATH,
@@ -261,7 +261,7 @@ const E2E_CASES = new Set([
 ]);
 
 interface HandlerInvocationOptions {
-  timeout?: number;
+  timeout?: TimeLimit;
   env?: Record<string, string>;
 }
 

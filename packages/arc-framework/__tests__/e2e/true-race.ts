@@ -24,7 +24,7 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { timeLimit } from "../helpers/time-limit.js";
+import { timeLimit, type TimeLimit } from "../helpers/time-limit.js";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const WORKER_PATH = resolve(HERE, "race-worker.ts");
@@ -47,7 +47,7 @@ export type WorkerArgs = string[];
 /** Tuning for {@link runRound}; every field has a safe default. */
 export interface RunRoundOptions {
   /** Bounded wait (ms) for all workers to reach the barrier before releasing. */
-  readyTimeoutMs?: number;
+  readyTimeoutMs?: TimeLimit;
   /** Poll interval (ms) while waiting on readiness. */
   pollMs?: number;
 }

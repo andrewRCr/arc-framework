@@ -145,12 +145,12 @@ import { reviewInFlight } from "../fixtures/review-response-policy.js";
 import { withInRepoStore } from "./in-repo-store-override.js";
 import { readStoreRecord, removeStoreRecord, seedStore } from "./store/seed-store.js";
 import { seedWorkUnit } from "./store/seed-work-unit.js";
-import { timeLimit } from "./time-limit.js";
+import { timeLimit, type TimeLimit } from "./time-limit.js";
 
 const execFileAsync = promisify(execFile);
 
 interface HandlerInvocationOptions {
-  timeout?: number;
+  timeout?: TimeLimit;
   env?: Record<string, string>;
 }
 

@@ -17,7 +17,7 @@
 import { spawn } from "node:child_process";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { timeLimit } from "./time-limit.js";
+import { timeLimit, type TimeLimit } from "./time-limit.js";
 
 /** Absolute path to the repo-root `scripts/` directory. */
 export const SCRIPTS_DIR = resolve(
@@ -44,7 +44,7 @@ export interface RunScriptOptions {
    */
   env?: NodeJS.ProcessEnv;
   /** Timeout in milliseconds. Default: {@link DEFAULT_TIMEOUT_MS}. */
-  timeout?: number;
+  timeout?: TimeLimit;
   /** Optional bytes supplied to the script's standard input. */
   stdin?: string | Buffer;
 }

@@ -12,7 +12,7 @@ import { assembleCommitMessageParagraphs } from "../../src/lib/release/commit-me
 import { useInRepoStoreForEach } from "../helpers/in-repo-store-override.js";
 import { cleanupTempDir, createTempRepo } from "./helpers.js";
 import { runCli } from "../helpers/run-cli.js";
-import { timeLimit } from "../helpers/time-limit.js";
+import { timeLimit, unscaledTimeLimit, type TimeLimit } from "../helpers/time-limit.js";
 
 const execFileAsync = promisify(execFile);
 
@@ -74,7 +74,7 @@ interface ShellResult {
 async function runShell(
   script: string,
   env: NodeJS.ProcessEnv = {},
-  timeoutMs: number = timeLimit("interim10s"),
+  timeoutMs: TimeLimit = timeLimit("interim10s"),
 ): Promise<ShellResult> {
   return new Promise((resolveResult, rejectResult) => {
     const child = spawn("/bin/sh", ["-c", script], {
@@ -389,7 +389,8 @@ describe("release commit hook ordering", () => {
 });
 
 it.runIf(process.platform !== "win32")("terminates a blocked shell helper", async () => {
-  await expect(runShell("sh -c 'while :; do :; done' & wait", {}, 20)).rejects.toThrow(
+  // eslint-disable-next-line arc/time-limit-class -- the case asserts runShell's own expiry at this limit
+  await expect(runShell("sh -c 'while :; do :; done' & wait", {}, unscaledTimeLimit(20))).rejects.toThrow(
     "runShell timed out after 20ms",
   );
 });

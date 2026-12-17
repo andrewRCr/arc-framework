@@ -6,11 +6,12 @@ import { onTestFinished } from "vitest";
 import { ProjectionProcessJobSchema, ProjectionProcessMessageSchema, type ProjectionProcessJob,
   type ProjectionProcessCommand, type ProjectionProcessMessage, type ProjectionProcessReply,
   type ProjectionHook } from "../../fixtures/store/projection-process-protocol.js";
+import type { TimeLimit } from "../time-limit.js";
 
 type HookArrival = Extract<ProjectionProcessMessage, { kind: "hook" }>;
 type Command = ProjectionProcessCommand extends infer T ? T extends ProjectionProcessCommand ? Omit<T, "id"> : never : never;
 
-export function startProjectionWriter(input: ProjectionProcessJob, timeoutMs: number) {
+export function startProjectionWriter(input: ProjectionProcessJob, timeoutMs: TimeLimit) {
   const job = ProjectionProcessJobSchema.parse(input), env = { ...process.env };
   delete env.FORCE_COLOR;
   const child = spawn(process.execPath, ["--import", "tsx",

@@ -7,7 +7,7 @@ import { environmentForGitCwd } from "../../../src/lib/git/process-executor.js";
 import { CLI_PATH } from "../../helpers/cli-spawn.js";
 import type { HookManagerTools } from "../../helpers/hook-manager-tools.js";
 import { cleanupTempDir, createTempRepo, git, runArc } from "../../e2e/helpers.js";
-import { timeLimit } from "../../helpers/time-limit.js";
+import { timeLimit, type TimeLimit } from "../../helpers/time-limit.js";
 
 /** Supported repository integrations exercised through native installers. */
 export type NativeHookManager = "husky" | "lefthook" | "pre-commit" | "core.hooksPath";
@@ -78,7 +78,7 @@ export async function createHookManagerRepository(
  * @returns Git's completed exit code and captured hook diagnostics
  * @throws The native process error when Git times out, is signaled, or cannot start
  */
-export async function commitThroughManager(root: string, message = VALID_MESSAGE, environment: NodeJS.ProcessEnv = {}, commitArguments: string[] = [], options: { timeoutMs?: number } = {}): Promise<{ exitCode: number; output: string }> {
+export async function commitThroughManager(root: string, message = VALID_MESSAGE, environment: NodeJS.ProcessEnv = {}, commitArguments: string[] = [], options: { timeoutMs?: TimeLimit } = {}): Promise<{ exitCode: number; output: string }> {
   const result = await execa("git", ["commit", "-m", message, ...commitArguments], {
     cwd: root, reject: false, timeout: options.timeoutMs ?? timeLimit("interim30s"), env: { ...environmentForGitCwd(root), FORCE_COLOR: undefined, NO_COLOR: "1", LEFTHOOK: undefined, HUSKY: "1", PRE_COMMIT_HOME: join(root, ".git/test-pre-commit-cache"), ...environment },
   });
