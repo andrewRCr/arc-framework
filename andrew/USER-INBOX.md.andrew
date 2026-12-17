@@ -5251,3 +5251,21 @@
 
 - _Captured during:_ Errand `windows-path-limit`, its author check (Owner, 4:06 pm CT 2026-12-16).
 
+### `[ ]` **Fail a measured run on any failure its composed output holds**
+- _WU_Target:_ `TBD`
+- _Shapes:_ `the latency check's evidence rule for measured runs`
+- _Created:_ `2026-12-17`
+- _Id:_ `e8345cfb`
+
+- _Observation:_ The store latency check's measured runs show each listed part's own result and the command's output,
+  so a part that fails inside a slot or surface reading as complete still passes: an unavailable base comparison under
+  a `baseDistance` that reads `diverged`, a rejected tracking update inside the user pull's result, a refused identity
+  inventory under `arc locus`. A verification pass found eleven such cases after an earlier pass's seven fixes. The
+  counts catch only a failure that changes the Git starts, decodes or parses, and a timed sample has no counts.
+  `store-cross-call-sharing` narrowed its rule to the listed parts (its amendment A7) and left this out as new design.
+- _Approach:_ A structural check over each measured command's output that fails the run on any `ok: false`, any status
+  meaning unavailable, refused or failed, any non-empty diagnostics, and any stderr outside an allow-list kept with the
+  fixture. It still cannot see a failure the human-readable `arc locus` output never prints, which needs that command's
+  JSON or a probe of its own.
+- _Captured during:_ `store-cross-call-sharing` verification (7.1), approved for capture 2026-12-17.
+
