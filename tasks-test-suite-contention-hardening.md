@@ -140,7 +140,7 @@ case's or suite's limit and a helper's splits into two names with their own clas
   generated child code, or a watchdog timer — comes from the class function at today's effective value, and the wrapper
   list names each wrapper that registers cases under one limit.
 
-    - `[ ]` **3.2.a Convert the shared helpers' constants, defaults and watchdogs**
+    - `[x]` **3.2.a Convert the shared helpers' constants, defaults and watchdogs**
         - Nineteen helper files name classes at today's values: the shared constants and defaults, `startRefWriter`'s
           default with its parameter still `number`, the rule's 26 reports, `hook-manager-tools.ts`'s 180 s lock wait,
           and the watchdogs (the Git daemon's 5 s, the compiler shutdown's 3 s, the native writer fixture's 10 s and
