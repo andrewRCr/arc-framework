@@ -25,7 +25,7 @@ import { describe, it, expect } from "vitest";
 
 import { cleanupTempDir, createTempRepo, removeGitBackedDir } from "./helpers.js";
 import { runRound, type WorkerResult } from "./true-race.js";
-import { CALL_LIMIT } from "../helpers/call-limit.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 const execFileAsync = promisify(execFile);
 
@@ -42,7 +42,7 @@ const ERRANDS_REF = `refs/arc/user/${IDENTITY}/errands`;
  * Per-it budget: each round's cold-started `tsx` racers get one child-process call's limit, plus one for setup, since
  * the racers carry no limit of their own.
  */
-const SMOKE_TIMEOUT_MS = (ROUNDS + 1) * CALL_LIMIT;
+const SMOKE_TIMEOUT_MS = timeLimit("interim180s");
 
 /** Assert every worker in a round exited cleanly, surfacing stderr on failure. */
 function expectAllOk(results: WorkerResult[], round: number): void {

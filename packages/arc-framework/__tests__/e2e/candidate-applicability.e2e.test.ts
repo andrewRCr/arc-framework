@@ -18,6 +18,7 @@ import { makeMetaFixture } from "../helpers/meta-fixture.js";
 import { useInRepoStoreForEach } from "../helpers/in-repo-store-override.js";
 import { readStoreRecord } from "../helpers/store/seed-store.js";
 import { seedWorkUnit } from "../helpers/store/seed-work-unit.js";
+import { timeLimit } from "../helpers/time-limit.js";
 import { CandidateManagedRecordV1Schema } from "../../src/lib/work-unit/candidate-attestation.js";
 import {
   cleanupTempDir,
@@ -233,7 +234,7 @@ describe("arc candidate applicability resolve", () => {
     });
     expect(await readFile(candidatePath, "utf8")).toBe(candidateBefore);
     expect(await git(root, ["diff", "--cached", "--name-only", "--", candidatePath])).toBe("");
-  }, 60_000);
+  }, timeLimit("interim60s"));
 });
 
 describe("arc candidate applicability resolve on the store", () => {
@@ -347,5 +348,5 @@ describe("arc candidate applicability resolve on the store", () => {
       reason: "active-work-unit-mismatch",
     });
     expect((await readCandidate()).version).toBe(selected.version);
-  }, 60_000);
+  }, timeLimit("interim60s"));
 });

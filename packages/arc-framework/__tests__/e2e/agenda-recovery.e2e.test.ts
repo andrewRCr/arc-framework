@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { assertSessionInitAgenda } from "../../src/commands/agenda/schema.js";
 import { seedWorkUnit } from "../helpers/store/seed-work-unit.js";
+import { timeLimit } from "../helpers/time-limit.js";
 import { cleanupTempDir, createTempRepo, git, runArcNoTty } from "./helpers.js";
 
 describe("agenda branch-gone recovery command", () => {
@@ -70,5 +71,5 @@ describe("agenda branch-gone recovery command", () => {
     expect(await git(repository, ["rev-parse", "--symbolic-full-name", "@{-1}"])).toBe(previous);
     expect(await git(repository, ["for-each-ref", "--format=%(refname) %(objectname)", "refs/heads", "refs/remotes"])).toBe(before);
     expect(await git(repository, ["status", "--porcelain"])).toBe("");
-  }, 120_000);
+  }, timeLimit("interim120s"));
 });

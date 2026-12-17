@@ -13,6 +13,7 @@ import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, it, expect, afterEach } from "vitest";
 import { runArc, createTempRepo, cleanupTempDir, commitAll } from "./helpers.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 async function runHealthCheck(cwd: string): Promise<string> {
   const result = await runArc(["health"], cwd);
@@ -90,5 +91,5 @@ describe("lifecycle", () => {
     // the pristine to match the customized version.
     const postOutput = await runHealthCheck(tmpDir);
     expect(postOutput).toMatch(/\d+ modified/);
-  }, 60_000);
+  }, timeLimit("interim60s"));
 });

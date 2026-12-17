@@ -10,6 +10,7 @@ import { seedStore } from "../helpers/store/seed-store.js";
 import { holdPersonalLockInProcess } from "../helpers/store/personal-lock-holder.js";
 import { expectExit, fixtureStore, markerPath, personalRecords, SESSION_COMMAND_TIMEOUT_MS,
   sessionIdentity, sessionRepo, stored } from "../helpers/store-session-personal-fixture.js";
+import { timeLimit } from "../helpers/time-limit.js";
 import { RecordReferenceSchema } from "../../src/lib/store/identity.js";
 import { SlugSchema } from "../../src/lib/kernel/index.js";
 import { writeMetaSessionContext } from "../../src/lib/store/kinds/meta/writers.js";
@@ -111,7 +112,7 @@ it("refuses changed supporting prose before writing and reconciles only managed 
       const timer = setTimeout(() => {
         watcher.close();
         reject(new Error("Reconcile did not reach the held notes lock"));
-      }, 20_000);
+      }, timeLimit("interim20s"));
       void cli.then(result => {
         clearTimeout(timer);
         watcher.close();

@@ -12,6 +12,7 @@ import { collectCandidateSubjectTarget } from "../helpers/candidate-subject.js";
 import { makeMetaFixture } from "../helpers/meta-fixture.js";
 import { useInRepoStoreForEach } from "../helpers/in-repo-store-override.js";
 import { seedWorkUnit } from "../helpers/store/seed-work-unit.js";
+import { timeLimit } from "../helpers/time-limit.js";
 import { writeSubmissionBoundary } from "../../src/lib/work-unit/submission-boundary-store.js";
 import { createGitExec } from "../../src/lib/io-context.js";
 import { DELIVERY_DESIGN_INVENTORY_INPUT_SCHEMA_ID } from "../../src/lib/delivery/design-inventory.js";
@@ -40,7 +41,7 @@ import {
 import { deliveryStateFixture } from "../fixtures/delivery-state.js";
 
 const DIGEST = `sha256:${"1".repeat(64)}`;
-const SUBPROCESS_HEAVY_TIMEOUT = 60_000;
+const SUBPROCESS_HEAVY_TIMEOUT = timeLimit("interim60s");
 
 describe("arc delivery", () => {
   let repository: string;

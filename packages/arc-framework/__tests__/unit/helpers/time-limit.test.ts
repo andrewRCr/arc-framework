@@ -38,10 +38,10 @@ it("brands an unscaled limit unchanged", () => {
 
 const interim: Readonly<Record<string, number>> = {
   interim100ms: 100, interim250ms: 250, interim1s: 1_000, interim2s: 2_000, interim3s: 3_000, interim5s: 5_000,
-  interim10s: 10_000, interim15s: 15_000, interim20s: 20_000, interim29s: 29_000, interim30s: 30_000,
-  interim35s: 35_000, interim40s: 40_000, interim45s: 45_000, interim60s: 60_000, interim90s: 90_000,
-  interim120s: 120_000, interim150s: 150_000, interim180s: 180_000, interim210s: 210_000, interim240s: 240_000,
-  interim300s: 300_000, interim900s: 900_000,
+  interim10s: 10_000, interim15s: 15_000, interim20s: 20_000, interim25s: 25_000, interim29s: 29_000,
+  interim30s: 30_000, interim35s: 35_000, interim40s: 40_000, interim45s: 45_000, interim60s: 60_000,
+  interim90s: 90_000, interim120s: 120_000, interim150s: 150_000, interim180s: 180_000, interim210s: 210_000,
+  interim240s: 240_000, interim300s: 300_000, interim900s: 900_000,
 };
 
 it("keeps every interim class at the value it is named for on every platform", () => {

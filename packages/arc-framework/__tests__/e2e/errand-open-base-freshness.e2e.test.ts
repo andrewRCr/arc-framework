@@ -11,6 +11,7 @@ import { SlugSchema } from "../../src/lib/kernel/index.js";
 import { OwnerIdentitySchema, recordReferences } from "../../src/lib/store/identity.js";
 import { readStoreRecord } from "../helpers/store/seed-store.js";
 import { seedWorkUnit } from "../helpers/store/seed-work-unit.js";
+import { timeLimit } from "../helpers/time-limit.js";
 import { cleanupTempDir, createTempRepo, git, runArc, runArcAnchoredSequence } from "./helpers.js";
 
 const execFileAsync = promisify(execFile);
@@ -218,7 +219,7 @@ describe("warm Errand base freshness", () => {
       { args: ["errand", "leave", "retained-head", "--state", "paused", "--json"], reuseResolvedCwd: true },
       { command: [process.execPath, "-e", "const fs=require('node:fs');const p=process.argv[1];fs.writeFileSync(p,fs.readFileSync(p,'utf8').replace('session.init_pull.base: prompt','session.init_pull.base: always'));", join(parent, ".arc", "system", "arc-config.yml")], cwd: parent },
       { args: ["errand", "open", "retained-head", "--json"], cwd: parent },
-    ], parent, { timeout: 60_000 });
+    ], parent, { timeout: timeLimit("interim60s") });
     expect(sequence.exitCode, sequence.stdout + sequence.stderr).toBe(0);
     const resumed = sequence.results.at(-1) as OpenResult;
     expect(resumed).toMatchObject({ outcome: "applied", allocation: { kind: "spawned" } });

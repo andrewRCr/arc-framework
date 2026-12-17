@@ -1,4 +1,5 @@
 import { literalClaims } from "../helpers/claims-table.js";
+import { timeLimit } from "../helpers/time-limit.js";
 import { execFile } from "node:child_process";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -11,7 +12,7 @@ const execFileAsync = promisify(execFile);
 const tsxLoader = import.meta.resolve("tsx");
 const repositoryRoot = resolve(dirname(fileURLToPath(import.meta.url)), "../../../..");
 const entrypoint = join(repositoryRoot, "packages/arc-framework/src/scripts/format-prose.ts");
-const CASE_TIMEOUT_MS = 60_000;
+const CASE_TIMEOUT_MS = timeLimit("interim60s");
 const original = Array.from({ length: 30 }, () => "word").join(" ") + "\n";
 const wrapped = Array.from({ length: 24 }, () => "word").join(" ") + "\n"
   + Array.from({ length: 6 }, () => "word").join(" ") + "\n";

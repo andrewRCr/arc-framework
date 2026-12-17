@@ -6,6 +6,7 @@ import { assertSessionInitAgenda, type SessionInitAgenda } from "../../src/comma
 import { useInRepoStore } from "../helpers/in-repo-store-override.js";
 import { makeMetaFixture } from "../helpers/meta-fixture.js";
 import { seedWorkUnit } from "../helpers/store/seed-work-unit.js";
+import { timeLimit } from "../helpers/time-limit.js";
 import { cleanupTempDir, createTempRepo, git, runArcNoTty } from "./helpers.js";
 
 const stub = { state: "Planning", owner: "agenda", branch: "plan/demo", workClass: "Light", currentWorkflow: "draft-design" } as const;
@@ -58,7 +59,7 @@ describe("agenda Plan entry", () => {
       expect(agenda.steps.at(-1)).toMatchObject({ type: "offer", id: `plan-stub:${mode === "bare" ? "" : "missing"}`,
         choices: pickerChoices });
     }
-  }, 120_000);
+  }, timeLimit("interim120s"));
 
   // Two stubs of one slug exist only as backlog directories: on the store a second `demo` work unit's write refuses.
   // The directory lookup's uniqueness refusal leaves with the in-repo implementation; the store's ambiguous lookup, a
@@ -76,5 +77,5 @@ describe("agenda Plan entry", () => {
     }, ["--plan", "demo"]);
     expect(agenda.steps.at(-1)).toMatchObject({ type: "offer", id: "plan-stub:demo", choices: pickerChoices,
       text: expect.stringContaining("Ambiguous backlog stub") });
-  }, 120_000);
+  }, timeLimit("interim120s"));
 });

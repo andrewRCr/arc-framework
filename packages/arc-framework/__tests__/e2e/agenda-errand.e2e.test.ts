@@ -10,6 +10,7 @@ import { createDefaultStorePorts } from "../../src/lib/store/default-ports.js";
 import { OwnerIdentitySchema, recordReferences } from "../../src/lib/store/identity.js";
 import { seedStore } from "../helpers/store/seed-store.js";
 import { success } from "../helpers/store/suite-tools.js";
+import { timeLimit } from "../helpers/time-limit.js";
 import { cleanupTempDir, createTempRepo, git, runArcNoTty } from "./helpers.js";
 
 const person = OwnerIdentitySchema.parse({ type: "person", name: "agenda" });
@@ -77,5 +78,5 @@ describe("agenda Errand entry", () => {
     expect(await git(repository, ["show-ref"])).toBe(refs);
     expect(await git(repository, ["worktree", "list", "--porcelain"])).toBe(worktrees);
     expect(await git(repository, ["status", "--porcelain"])).toBe("");
-  }, 120_000);
+  }, timeLimit("interim120s"));
 });

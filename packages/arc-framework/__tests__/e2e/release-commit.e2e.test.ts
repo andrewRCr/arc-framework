@@ -12,6 +12,7 @@ import { assembleCommitMessageParagraphs } from "../../src/lib/release/commit-me
 import { useInRepoStoreForEach } from "../helpers/in-repo-store-override.js";
 import { cleanupTempDir, createTempRepo } from "./helpers.js";
 import { runCli } from "../helpers/run-cli.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 const execFileAsync = promisify(execFile);
 
@@ -73,7 +74,7 @@ interface ShellResult {
 async function runShell(
   script: string,
   env: NodeJS.ProcessEnv = {},
-  timeoutMs = 10_000,
+  timeoutMs: number = timeLimit("interim10s"),
 ): Promise<ShellResult> {
   return new Promise((resolveResult, rejectResult) => {
     const child = spawn("/bin/sh", ["-c", script], {
@@ -303,7 +304,7 @@ describe("release commit hook ordering", () => {
     expect(await gitOutput(["ls-remote", "origin", "refs/heads/main"])).toBe(
       `${headAfter}\trefs/heads/main`,
     );
-  }, 20_000);
+  }, timeLimit("interim20s"));
 
   it.runIf(process.platform !== "win32")(
     "leaves explicitly selected -F - stdin available when interaction is forbidden",

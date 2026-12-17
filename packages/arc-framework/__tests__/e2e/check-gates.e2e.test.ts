@@ -7,6 +7,7 @@ import { join } from "node:path";
 import { startRunnerCli, waitForRunnerObservation } from "../fixtures/checks/runner-cli.js";
 import { createDeclaredCheckRepository } from "../fixtures/checks/repository.js";
 import { removeGitBackedDirs } from "../helpers/temp-repo.js";
+import { timeLimit } from "../helpers/time-limit.js";
 import { runArc } from "./helpers.js";
 const repositories: string[] = [];
 const git = promisify(execFile);
@@ -113,7 +114,7 @@ writeFileSync("slow-started", "ready");
 const wait = setInterval(() => {
   if (existsSync("finish-slow")) clearInterval(wait);
 }, 10);
-setTimeout(() => process.exit(3), 25_000).unref();
+setTimeout(() => process.exit(3), ${timeLimit("interim25s")}).unref();
 `];
   const root = await createDeclaredCheckRepository({
     build: { command: build, gate: "merge" },
@@ -123,7 +124,7 @@ setTimeout(() => process.exit(3), 25_000).unref();
   const cli = startRunnerCli(root, {}, ["check", "gate", "merge", "--all", "--force"]);
   try {
     await waitForRunnerObservation(join(root, "slow-started"), cli);
-    await expect.poll(() => cli.diagnostics, { timeout: 10_000 }).toContain("Retry: arc check run build --all");
+    await expect.poll(() => cli.diagnostics, { timeout: timeLimit("interim10s") }).toContain("Retry: arc check run build --all");
     expect(cli.diagnostics).toContain("Build artifact lock refused: EROFS");
     expect(cli.diagnostics).not.toContain("Checks:");
     expect(cli.closed).toBe(false);

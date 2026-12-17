@@ -16,6 +16,7 @@ import { describe, it, expect, beforeEach, afterEach } from "vitest";
 import { assertEditorDocumentsProvisioned } from "./editor-document-helpers.js";
 import { runArc, createTempRepo, cleanupTempDir, git } from "./helpers.js";
 import { CLI_PATH } from "../helpers/cli-spawn.js";
+import { timeLimit } from "../helpers/time-limit.js";
 import { expectPersonalFileSet } from "./personal-file-set.js";
 
 const execFileAsync = promisify(execFile);
@@ -183,7 +184,7 @@ describe("init", () => {
     const env: NodeJS.ProcessEnv = { ...process.env, PATH: [binDir, process.env.PATH].join(delimiter), NO_COLOR: "1" };
     delete env.FORCE_COLOR;
     const committed = execFileAsync("git", ["commit", "-m", "docs(readme): add project link", "-m",
-      "Context: standalone (documentation)"], { cwd: tmpDir, env, timeout: 30_000 });
+      "Context: standalone (documentation)"], { cwd: tmpDir, env, timeout: timeLimit("interim30s") });
 
     if (link === "broken") {
       await expect(committed).rejects.toMatchObject({ code: 1, stderr: expect.stringContaining("broken link -> missing.txt") });
@@ -193,7 +194,7 @@ describe("init", () => {
       expect(await git(tmpDir, ["show", "HEAD:README.md"])).toBe("# Project\n\n[Target](target.txt)");
       expect(await git(tmpDir, ["diff", "--cached", "--name-only"])).toBe("");
     }
-  }, 60_000);
+  }, timeLimit("interim60s"));
 
   it("init with --pm-mode arc-in-git records the mode", async () => {
     const result = await runArc(
@@ -293,7 +294,7 @@ describe("init", () => {
     await writeFile(join(tmpDir, ".markdownlint-cli2.jsonc"), buildLintConfig());
 
     try {
-      await execFileAsync(MARKDOWNLINT_BIN, [], { cwd: tmpDir, timeout: 30_000 });
+      await execFileAsync(MARKDOWNLINT_BIN, [], { cwd: tmpDir, timeout: timeLimit("interim30s") });
     } catch (err: unknown) {
       const e = err as { stdout?: string; stderr?: string; code?: number | string };
       const output = (e.stdout ?? "") + (e.stderr ?? "");

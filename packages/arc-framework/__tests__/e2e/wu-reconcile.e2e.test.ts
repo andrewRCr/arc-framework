@@ -8,6 +8,7 @@ import { cleanupTempDir, createTempRepo, git, runArc } from "./helpers.js";
 import { useInRepoStoreForEach } from "../helpers/in-repo-store-override.js";
 import { readStoreRecord } from "../helpers/store/seed-store.js";
 import { seedWorkUnit } from "../helpers/store/seed-work-unit.js";
+import { timeLimit } from "../helpers/time-limit.js";
 import { SlugSchema } from "../../src/lib/kernel/index.js";
 import { RecordReferenceSchema } from "../../src/lib/store/identity.js";
 
@@ -545,7 +546,7 @@ describe("arc wu reconcile on the store", () => {
     expect(await f.read()).toMatchObject({ fields: { dependsOn: ["successor"] } });
     expect(await git(f.repo, ["diff", "--cached", "--name-only"])).toBe("");
     expect(await git(f.repo, ["status", "--porcelain"])).toBe("");
-  }, 30_000);
+  }, timeLimit("interim30s"));
 
   it("surfaces a pending session reconcile without writing", async () => {
     const f = await storeFixture();
@@ -559,7 +560,7 @@ describe("arc wu reconcile on the store", () => {
     });
     expect(await f.read()).toEqual(before);
     expect(await git(f.repo, ["status", "--porcelain"])).toBe("");
-  }, 30_000);
+  }, timeLimit("interim30s"));
 
   it("refuses to write a work unit the checkout does not hold", async () => {
     const f = await storeFixture();
@@ -578,7 +579,7 @@ describe("arc wu reconcile on the store", () => {
     expect(await f.read()).toEqual(before);
     expect(await f.read(successor)).toEqual(successorBefore);
     expect(await git(f.repo, ["diff", "--cached", "--name-only"])).toBe("");
-  }, 30_000);
+  }, timeLimit("interim30s"));
 
   it("keeps a clean reconcile silent without minting a locus record", async () => {
     const f = await storeFixture({ dependsOn: [] });
@@ -603,7 +604,7 @@ describe("arc wu reconcile on the store", () => {
     await expect(readdir(lociRoot)).rejects.toMatchObject({ code: "ENOENT" });
     expect(await f.read()).toEqual(before);
     expect(await git(f.repo, ["rev-parse", "HEAD"])).toBe(beforeHead);
-  }, 30_000);
+  }, timeLimit("interim30s"));
 
   it("rewrites a reference in the work unit's spec record through the shared command", async () => {
     const f = await storeFixture({ dependsOn: [],
@@ -635,7 +636,7 @@ describe("arc wu reconcile on the store", () => {
     expect(JSON.parse(applied.stdout)).toMatchObject({ status: "applied", stagedPaths: [] });
     expect(await f.read(spec)).toMatchObject({ content: "See `spec-successor.md`; origin remains narrative context.\n" });
     expect(await git(f.repo, ["diff", "--cached", "--name-only"])).toBe("");
-  }, 30_000);
+  }, timeLimit("interim30s"));
 
   it("keeps advisory-only apply pending and visible in human output", async () => {
     const f = await storeFixture({ dependsOn: [],
@@ -661,5 +662,5 @@ describe("arc wu reconcile on the store", () => {
     expect(human.exitCode).toBe(0);
     expect(human.stdout + human.stderr).toMatch(/Pending reconcile[\s\S]*1 advisory finding/u);
     expect(await f.read(notes)).toEqual(before);
-  }, 30_000);
+  }, timeLimit("interim30s"));
 });

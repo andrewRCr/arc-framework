@@ -4,6 +4,7 @@ import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { createHookManagerRepository, executionReceipt } from "../fixtures/checks/hook-manager.js";
 import { cleanupTempDir, git, runArcNoTty } from "./helpers.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 const roots: string[] = [];
 afterEach(async () => { await Promise.all(roots.splice(0).map(cleanupTempDir)); });
@@ -49,4 +50,4 @@ it("concludes a clean merge and enforces failing checks on the new head", async 
   expect(checked.exitCode, checked.stdout + checked.stderr).toBe(1);
   expect(JSON.parse(checked.stdout).result.checks).toMatchObject([{ id: "content", kind: "enforcement", outcome: "failed" }]);
   expect(await executionReceipt(root)).toBe("executed\n");
-}, 60_000);
+}, timeLimit("interim60s"));

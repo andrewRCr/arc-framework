@@ -18,6 +18,7 @@ import { useInRepoStoreForEach } from "../helpers/in-repo-store-override.js";
 import { makeMetaFixture } from "../helpers/meta-fixture.js";
 import { readStoreRecord, removeStoreRecord, seedStore } from "../helpers/store/seed-store.js";
 import { seedWorkUnit } from "../helpers/store/seed-work-unit.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 import {
   cleanupTempDir,
@@ -238,7 +239,7 @@ describe("arc view", () => {
 
   it("does not hang when stdin is piped", async () => {
     const result = await runArcWithStdin(["view", "tasks"], cwd, "ignored input\n", {
-      timeout: 5_000,
+      timeout: timeLimit("interim5s"),
     });
 
     expect(result.exitCode).toBe(0);
@@ -615,7 +616,7 @@ describe("arc view over the in-repo store", () => {
     } finally {
       await git(cwd, ["worktree", "remove", "--force", checkout]).catch(() => undefined);
     }
-  }, 30_000);
+  }, timeLimit("interim30s"));
 });
 
 async function installFakeEditor(cwd: string): Promise<{ command: string; logPath: string }> {

@@ -16,6 +16,7 @@ import { makeGitExecInput } from "../helpers/integration.js";
 import { seedStore } from "../helpers/store/seed-store.js";
 import { seedWorkUnit } from "../helpers/store/seed-work-unit.js";
 import { success } from "../helpers/store/suite-tools.js";
+import { timeLimit } from "../helpers/time-limit.js";
 import { cleanupTempDir, createTempRepo, git, removeGitBackedDir, runArcNoTty } from "./helpers.js";
 
 interface GitTraceEvent { event: string; sid: string; argv?: string[]; code?: number }
@@ -126,7 +127,7 @@ it("inspects stored work through each entry signal while preserving inspected st
     if (signals.includes("--start")) expect(output.steps.at(-1)).toEqual({ type: "gate", kind: "launch", autoProceed: false });
     expect(await state(), `Inspection changed state for ${JSON.stringify(signals)}`).toEqual(before);
   }
-}, 60_000);
+}, timeLimit("interim60s"));
 
 // The Errand identity ref, title-keyed queue marks, and the temporary-ref family fetched from them are the in-repo
 // implementation's; on the store an inspection fetches into no temporary ref.
@@ -180,4 +181,4 @@ it("creates and deletes the transient-discovery temporary refs while preserving 
       `No successful deletion of ${ref}`).toBe(true);
   }
   expect(await git(repository, ["for-each-ref", "--format=%(refname)", prefix])).toBe("");
-}, 60_000);
+}, timeLimit("interim60s"));

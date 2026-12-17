@@ -12,6 +12,7 @@ import { SlugSchema } from "../../src/lib/kernel/index.js";
 import { OwnerIdentitySchema, recordReferences } from "../../src/lib/store/identity.js";
 import { initializedRepository } from "../helpers/initialized-repository.js";
 import { readStoreRecord } from "../helpers/store/seed-store.js";
+import { timeLimit } from "../helpers/time-limit.js";
 import { cleanupTempDir, git, runArc, runArcAnchoredSequence } from "./helpers.js";
 
 const execFileAsync = promisify(execFile);
@@ -67,7 +68,7 @@ it.each(["close", "abandon"])("%s leaves unrelated missing detached and branched
     const result = await runArcAnchoredSequence([
       ["errand", "open", slug, "--json"],
       ["errand", operation, slug, "--json"],
-    ], repository, { timeout: 60_000 });
+    ], repository, { timeout: timeLimit("interim60s") });
 
     expect(result.exitCode, result.stderr || result.stdout).toBe(0);
     expect(result.results).toMatchObject([
@@ -87,7 +88,7 @@ it.each(["close", "abandon"])("%s leaves unrelated missing detached and branched
     await cleanupTempDir(detached);
     await cleanupTempDir(branched);
   }
-}, 90_000);
+}, timeLimit("interim90s"));
 
 it("refuses a locked missing branch holder, then closes after its registration is intentionally retired", async () => {
   const repository = await initializedRepository("initialized-and-committed");
@@ -103,7 +104,7 @@ it("refuses a locked missing branch holder, then closes after its registration i
       { command: ["git", "worktree", "lock", "--reason", "portable storage", missing] },
       { command: [process.execPath, "-e", "require('node:fs').rmSync(process.argv[1],{recursive:true})", missing] },
       ["errand", "close", slug, "--json"],
-    ], repository, { timeout: 60_000 });
+    ], repository, { timeout: timeLimit("interim60s") });
     expect(result.exitCode, result.stdout + result.stderr).toBe(1);
     expect(result.results.at(-1)).toMatchObject({ outcome: "refused", operation: "errand-close" });
     expect(result.stdout).toContain(missing);
@@ -115,7 +116,7 @@ it("refuses a locked missing branch holder, then closes after its registration i
     await git(repository, ["worktree", "prune"]);
     const retried = await runArcAnchoredSequence([
       ["errand", "close", slug, "--confirm-foreign-generation", `errand-v1/${slug}/${record.claimId}`, "--json"],
-    ], repository, { timeout: 60_000 });
+    ], repository, { timeout: timeLimit("interim60s") });
     expect(retried.exitCode, retried.stdout + retried.stderr).toBe(0);
     expect(retried.results.at(-1)).toMatchObject({ outcome: "applied", operation: "errand-close" });
     expect(await git(repository, ["branch", "--list", branch])).toBe("");
@@ -125,4 +126,4 @@ it("refuses a locked missing branch holder, then closes after its registration i
     await cleanupTempDir(remote);
     await cleanupTempDir(missing);
   }
-}, 90_000);
+}, timeLimit("interim90s"));

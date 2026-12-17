@@ -4,6 +4,7 @@ import { createNativeDeliveryReviewRepository } from "../helpers/store/native-de
 import { TRANSITION_RECORD_NAMESPACE } from "../../src/lib/work-unit/transition-record-store.js";
 import { seedStore } from "../helpers/store/seed-store.js";
 import { seedWorkUnit } from "../helpers/store/seed-work-unit.js";
+import { timeLimit } from "../helpers/time-limit.js";
 import { SlugSchema } from "../../src/lib/kernel/index.js";
 import { projectIdentityRecord } from "../../src/lib/store/project-identity.js";
 import { RepositoryDeliveryStateStore } from "../../src/lib/delivery/local-stores.js";
@@ -45,4 +46,4 @@ it("rewrites an equivalent published member through the built CLI", async () => 
     rewrittenMember: await remoteTransitions(member.ref),
     checkout: await h.git("ls-files", "--cached", "--others", "--", TRANSITION_RECORD_NAMESPACE),
   }).toEqual({ protectedBase: "", originalMember: "", rewrittenMember: "", checkout: "" });
-}, 60_000);
+}, timeLimit("interim60s"));

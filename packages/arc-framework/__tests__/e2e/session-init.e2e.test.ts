@@ -44,6 +44,7 @@ import { runArc, createTempRepo, cleanupTempDir, removeGitBackedDir, git } from 
 import {
   copyPreparedRepository, prepareRepositoryTemplate, type PreparedRepositoryTemplate,
 } from "../helpers/prepared-repository.js";
+import { timeLimit, unscaledTimeLimit } from "../helpers/time-limit.js";
 
 const execFileAsync = promisify(execFile);
 
@@ -1068,7 +1069,7 @@ describe("session-init E2E — sessionType across type variants", () => {
         await writeFile(join(fixtureDir, name), `candidate entry ${String(index)}\n`);
       }));
       await git(tmpDir, ["add", "-A"]);
-      const attested = await runArc(["attest", "large-candidate", "--json"], tmpDir, { timeout: 29_000 });
+      const attested = await runArc(["attest", "large-candidate", "--json"], tmpDir, { timeout: timeLimit("interim29s") });
       expect(attested.exitCode, attested.stdout + attested.stderr).toBe(0);
       await git(tmpDir, ["commit", "-m", "integrate large candidate fixture"]);
       await integrateAttestedWorkUnit(tmpDir, "large-candidate", {
@@ -1079,7 +1080,11 @@ describe("session-init E2E — sessionType across type variants", () => {
       const result = await runArc(
         ["status", "--session-init", "--write-compaction-seed", "--json"],
         tmpDir,
-        { timeout: 29_000, env: trace.env },
+        {
+          // eslint-disable-next-line arc/time-limit-class -- the test asserts compaction seed generation completes within the hook deadline
+          timeout: unscaledTimeLimit(29_000),
+          env: trace.env,
+        },
       );
 
       expect(result.timedOut).toBeUndefined();
@@ -1117,7 +1122,7 @@ describe("session-init E2E — sessionType across type variants", () => {
     } finally {
       await cleanupTempDir(trace.binDir);
     }
-  }, 90_000);
+  }, timeLimit("interim90s"));
 });
 
 describe("session-init E2E — request-scoped remote acquisition", () => {

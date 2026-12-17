@@ -2,8 +2,9 @@
 import { readFile, readdir, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { expect, it } from "vitest";
-import { NESTED_CALL_LIMIT } from "../helpers/call-limit.js";
+import { nestedRunLimit } from "../helpers/call-limit.js";
 import { runVitestControllerFixture } from "../helpers/vitest-controller-fixture.js";
+import { timeLimit } from "../helpers/time-limit.js";
 import { cleanupTempDir, createTempRepo } from "./helpers.js";
 
 it.each(["repo creation", "arc init"])("cleans up after %s fails", async (stage) => {
@@ -38,4 +39,4 @@ it.each(["repo creation", "arc init"])("cleans up after %s fails", async (stage)
   } finally {
     await cleanupTempDir(scratch);
   }
-}, 2 * NESTED_CALL_LIMIT);
+}, nestedRunLimit(timeLimit("interim60s")));

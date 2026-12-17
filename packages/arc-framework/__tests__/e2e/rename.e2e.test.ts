@@ -27,6 +27,7 @@ import {
 import { projectCandidateReviewBoundary } from "../../src/scripts/review-gate/policy/integration-boundary-locus.js";
 import { readStoreRecord } from "../helpers/store/seed-store.js";
 import { seededWorkUnitSubject, seedWorkUnit } from "../helpers/store/seed-work-unit.js";
+import { timeLimit } from "../helpers/time-limit.js";
 import { readWorktreeMarker, writeWorktreeMarker } from "../../src/lib/git/worktree-marker.js";
 import { SlugSchema } from "../../src/lib/kernel/index.js";
 
@@ -328,7 +329,7 @@ describe("arc rename", () => {
     await git(fixture.repo, ["switch", "chore/rename-old-name-to-new-name"]);
     await expectTrackedSweep(fixture.repo, oldArtifactDir, newArtifactDir, "old-name", "new-name");
     await git(fixture.repo, ["switch", "main"]);
-  }, 30_000);
+  }, timeLimit("interim30s"));
 
   it("renames an in-place work unit, its notes workspace, and its published branch", async () => {
     const fixture = await createFixture();
@@ -354,7 +355,7 @@ describe("arc rename", () => {
     );
     expect(await hasUserWorkspace(fixture.repo, "old-name")).toBe(false);
     expect(await hasUserWorkspace(fixture.repo, "new-name")).toBe(true);
-  }, 30_000);
+  }, timeLimit("interim30s"));
 
   it("refuses Candidate publication state before mutating any rename surface", async () => {
     const fixture = await createFixture();
@@ -378,7 +379,7 @@ describe("arc rename", () => {
     expect(await exists(join(fixture.repo, ".arc", "active", "meta-new-name.md"))).toBe(false);
     expect(await git(fixture.repo, ["ls-remote", "--heads", "origin", "feat/old-name"])).not.toBe("");
     expect(await git(fixture.repo, ["ls-remote", "--heads", "origin", "feat/new-name"])).toBe("");
-  }, 30_000);
+  }, timeLimit("interim30s"));
 
   it("refuses a public-attestation Candidate record even when no boundary remains", async () => {
     const fixture = await createFixture();
@@ -410,7 +411,7 @@ describe("arc rename", () => {
     expect(await exists(join(fixture.repo, ".arc", "active", "meta-new-name.md"))).toBe(false);
     expect(await git(fixture.repo, ["ls-remote", "--heads", "origin", "feat/old-name"])).not.toBe("");
     expect(await git(fixture.repo, ["ls-remote", "--heads", "origin", "feat/new-name"])).toBe("");
-  }, 30_000);
+  }, timeLimit("interim30s"));
 
   it("refuses rename when explicit candidate expansion cannot reach origin", async () => {
     const fixture = await createFixture();
@@ -433,7 +434,7 @@ describe("arc rename", () => {
     expect(renamed.stdout + renamed.stderr).toContain("Could not completely expand remote design-unit candidates");
     expect(await exists(join(fixture.repo, oldArtifactDir))).toBe(true);
     expect(await exists(join(fixture.repo, newArtifactDir))).toBe(false);
-  }, 30_000);
+  }, timeLimit("interim30s"));
 
   it("self-renames every identity leg while deferring the live worktree directory move", async () => {
     const fixture = await createFixture();
@@ -443,7 +444,7 @@ describe("arc rename", () => {
     await resetEditorDocumentsProvisioning(fixture.repo);
     const started = await runArcNoTty([
       "start", "old-name", "--new",
-    ], fixture.repo, { timeout: 20_000 });
+    ], fixture.repo, { timeout: timeLimit("interim20s") });
     expect(started.exitCode).toBe(0);
     await assertEditorDocumentsProvisioned(oldWorktree);
     await seedTrackedSweep(oldWorktree, join(".arc", "active"), "old-name");
@@ -451,7 +452,7 @@ describe("arc rename", () => {
     await git(oldWorktree, ["commit", "-m", "chore(test): seed rename surfaces"]);
     await git(oldWorktree, ["push", "-u", "origin", "plan/old-name"]);
 
-    const renamed = await runArcNoTty(["rename", "old-name", "new-name"], oldWorktree, { timeout: 20_000 });
+    const renamed = await runArcNoTty(["rename", "old-name", "new-name"], oldWorktree, { timeout: timeLimit("interim20s") });
 
     expect(renamed.exitCode).toBe(0);
     expect(renamed.stdout).toContain("spawned");
@@ -502,7 +503,7 @@ describe("arc rename", () => {
       "utf8",
     )) as { renameMovePending?: unknown };
     expect(movedMarker.renameMovePending).toBeUndefined();
-  }, 30_000);
+  }, timeLimit("interim30s"));
 
   it("refuses rename from a foreign worktree marker without projecting a move action", async () => {
     const fixture = await createFixture();
@@ -511,7 +512,7 @@ describe("arc rename", () => {
     cleanupPaths.push(fixture.remote, fixture.repo, oldWorktree, newWorktree);
     const started = await runArcNoTty([
       "start", "old-name", "--new",
-    ], fixture.repo, { timeout: 20_000 });
+    ], fixture.repo, { timeout: timeLimit("interim20s") });
     expect(started.exitCode).toBe(0);
     const markerPath = join(oldWorktree, ".arc", "system", ".internal", "worktree-marker.json");
     const marker = JSON.parse(await readFile(markerPath, "utf8")) as {
@@ -522,7 +523,7 @@ describe("arc rename", () => {
     marker.createdFor = { kind: "work-unit", name: "foreign-owner" };
     await writeFile(markerPath, JSON.stringify(marker), "utf8");
 
-    const renamed = await runArcNoTty(["rename", "old-name", "new-name"], oldWorktree, { timeout: 20_000 });
+    const renamed = await runArcNoTty(["rename", "old-name", "new-name"], oldWorktree, { timeout: timeLimit("interim20s") });
 
     expect(renamed.exitCode).toBe(1);
     expect(renamed.stdout + renamed.stderr).toContain("role-conflict");
@@ -531,7 +532,7 @@ describe("arc rename", () => {
     expect(await exists(newWorktree)).toBe(false);
     const foreignMarker = JSON.parse(await readFile(markerPath, "utf8")) as { renameMovePending?: unknown };
     expect(foreignMarker.renameMovePending).toBeUndefined();
-  }, 30_000);
+  }, timeLimit("interim30s"));
 
   it("resumes after a stale remote lease without repeating completed identity legs", async () => {
     const fixture = await createFixture();
@@ -540,7 +541,7 @@ describe("arc rename", () => {
     cleanupPaths.push(fixture.remote, fixture.repo, oldWorktree, newWorktree);
     const started = await runArcNoTty([
       "start", "old-name", "--new",
-    ], fixture.repo, { timeout: 20_000 });
+    ], fixture.repo, { timeout: timeLimit("interim20s") });
     expect(started.exitCode).toBe(0);
     const hook = join(fixture.remote, "hooks", "post-receive");
     await writeFile(hook, [
@@ -555,19 +556,19 @@ describe("arc rename", () => {
     ].join("\n"), "utf8");
     await chmod(hook, 0o755);
 
-    const interrupted = await runArcNoTty(["rename", "old-name", "new-name"], oldWorktree, { timeout: 20_000 });
+    const interrupted = await runArcNoTty(["rename", "old-name", "new-name"], oldWorktree, { timeout: timeLimit("interim20s") });
 
     expect(interrupted.exitCode).toBe(1);
     expect(interrupted.stdout + interrupted.stderr).toContain("old remote head moved");
     expect(await exists(oldWorktree)).toBe(true);
     expect(await git(oldWorktree, ["branch", "--show-current"])).toBe("plan/new-name");
 
-    const resumed = await runArcNoTty(["rename", "old-name", "new-name"], oldWorktree, { timeout: 20_000 });
+    const resumed = await runArcNoTty(["rename", "old-name", "new-name"], oldWorktree, { timeout: timeLimit("interim20s") });
     expect(resumed.exitCode, resumed.stdout + resumed.stderr).toBe(0);
     expect(await exists(oldWorktree)).toBe(true);
     expect(await exists(newWorktree)).toBe(false);
     expect(await git(oldWorktree, ["ls-remote", "--heads", "origin", "plan/old-name"])).toBe("");
-  }, 45_000);
+  }, timeLimit("interim45s"));
 });
 
 describe("arc rename on the store", () => {
@@ -639,7 +640,7 @@ describe("arc rename on the store", () => {
     expect(await git(fixture.repo, ["rev-parse", "HEAD"])).toBe(head);
     expect(await git(fixture.repo, ["branch", "--show-current"])).toBe("main");
     expect(await git(fixture.repo, ["status", "--porcelain"])).toBe("");
-  }, 30_000);
+  }, timeLimit("interim30s"));
 
   it("renames an in-place work unit, its checkout's ownership, and its published branch", async () => {
     const fixture = await storeFixture();
@@ -660,7 +661,7 @@ describe("arc rename on the store", () => {
     const marker = JSON.parse(await readFile(join(fixture.repo, ".arc", "system", ".internal", "worktree-marker.json"), "utf8")) as {
       wuName: string; createdFor: { name: string } };
     expect(marker).toMatchObject({ wuName: "new-name", createdFor: { name: "new-name" } });
-  }, 30_000);
+  }, timeLimit("interim30s"));
 
   it.each([false, true])("refuses a rename to the work unit's own name, changing nothing, json=%s", async json => {
     const fixture = await storeFixture();
@@ -676,7 +677,7 @@ describe("arc rename on the store", () => {
     expect(await h.record()).toEqual(before);
     expect(await git(fixture.repo, ["branch", "--show-current"])).toBe("feat/old-name");
     expect(await git(fixture.repo, ["ls-remote", "--heads", "origin"])).toBe(remote);
-  }, 30_000);
+  }, timeLimit("interim30s"));
 
   it("refuses a work unit whose Candidate the store holds before renaming its branch", async () => {
     const fixture = await storeFixture();
@@ -693,7 +694,7 @@ describe("arc rename on the store", () => {
     expect(await git(fixture.repo, ["ls-remote", "--heads", "origin", "feat/old-name"])).not.toBe("");
     expect(await git(fixture.repo, ["ls-remote", "--heads", "origin", "feat/new-name"])).toBe("");
     await expectStoredName(h, "old-name");
-  }, 30_000);
+  }, timeLimit("interim30s"));
 
   it("self-renames from its spawned checkout, deferring the checkout's move until it runs from outside", async () => {
     const fixture = await storeFixture();
@@ -701,7 +702,7 @@ describe("arc rename on the store", () => {
     const newWorktree = `${fixture.repo}.new-name`;
     const markerPath = (checkout: string) => join(checkout, ".arc", "system", ".internal", "worktree-marker.json");
 
-    const renamed = await runArcNoTty(["rename", "old-name", "new-name"], h.checkout, { timeout: 20_000 });
+    const renamed = await runArcNoTty(["rename", "old-name", "new-name"], h.checkout, { timeout: timeLimit("interim20s") });
 
     expect(renamed.exitCode, renamed.stdout + renamed.stderr).toBe(0);
     expect(renamed.stdout).toContain("spawned");
@@ -725,12 +726,12 @@ describe("arc rename on the store", () => {
     expect(await git(fixture.repo, ["ls-remote", "--heads", "origin", "feat/new-name"])).not.toBe("");
 
     await execFileAsync("git", ["worktree", "move", "-f", "-f", h.checkout, newWorktree], { cwd: fixture.repo });
-    const replay = await runArcNoTty(["rename", "old-name", "new-name"], newWorktree, { timeout: 20_000 });
+    const replay = await runArcNoTty(["rename", "old-name", "new-name"], newWorktree, { timeout: timeLimit("interim20s") });
 
     expect(replay.exitCode, replay.stdout + replay.stderr).toBe(0);
     const moved = JSON.parse(await readFile(markerPath(newWorktree), "utf8")) as { renameMovePending?: unknown };
     expect(moved.renameMovePending).toBeUndefined();
-  }, 45_000);
+  }, timeLimit("interim45s"));
 
   it("settles a deferred self-rename by following the session-init cleanup choice", async () => {
     const fixture = await storeFixture();
@@ -766,7 +767,7 @@ describe("arc rename on the store", () => {
     const moved = await readWorktreeMarker(`${fixture.repo}.new-name`);
     if (moved.kind !== "present") throw new Error("Expected the ownership marker at the destination");
     expect(moved.marker.renameMovePending).toBeUndefined();
-  }, 45_000);
+  }, timeLimit("interim45s"));
 
   it("refuses a stale cleanup replay and lets the current move settle", async () => {
     const fixture = await storeFixture();
@@ -800,7 +801,7 @@ describe("arc rename on the store", () => {
     const settled = await readWorktreeMarker(later);
     expect(settled).toMatchObject({ kind: "present", marker: { wuName: "later-name" } });
     expect(settled).not.toHaveProperty("marker.renameMovePending");
-  }, 45_000);
+  }, timeLimit("interim45s"));
 
   it("keeps a landed move listed while its checkout is on another branch, and settles it once it is back", async () => {
     const fixture = await storeFixture();
@@ -840,7 +841,7 @@ describe("arc rename on the store", () => {
     const settled = await readWorktreeMarker(moved);
     expect(settled).toMatchObject({ kind: "present", marker: { wuName: "new-name" } });
     expect(settled).not.toHaveProperty("marker.renameMovePending");
-  }, 60_000);
+  }, timeLimit("interim60s"));
 
   it("resumes after a stale remote lease and keeps the old remote branch a peer moved", async () => {
     const fixture = await storeFixture();
@@ -851,18 +852,18 @@ describe("arc rename on the store", () => {
       "    touch arc-rename-fired", "    git update-ref refs/heads/feat/old-name refs/heads/main", "  fi", "done", ""].join("\n"), "utf8");
     await chmod(hook, 0o755);
 
-    const interrupted = await runArcNoTty(["rename", "old-name", "new-name"], h.checkout, { timeout: 20_000 });
+    const interrupted = await runArcNoTty(["rename", "old-name", "new-name"], h.checkout, { timeout: timeLimit("interim20s") });
 
     expect(interrupted.exitCode).toBe(1);
     expect(interrupted.stdout + interrupted.stderr).toContain("Old remote head moved");
     expect(await git(h.checkout, ["branch", "--show-current"])).toBe("feat/new-name");
 
-    const resumed = await runArcNoTty(["rename", "old-name", "new-name"], h.checkout, { timeout: 20_000 });
+    const resumed = await runArcNoTty(["rename", "old-name", "new-name"], h.checkout, { timeout: timeLimit("interim20s") });
 
     expect(resumed.exitCode, resumed.stdout + resumed.stderr).toBe(0);
     expect(unwrapPresentationOutput(resumed.stdout)).toContain("kept feat/old-name");
     const main = await git(fixture.repo, ["rev-parse", "main"]);
     expect(await git(fixture.repo, ["ls-remote", "--heads", "origin", "feat/old-name"])).toBe(`${main}\trefs/heads/feat/old-name`);
     expect(await git(fixture.repo, ["ls-remote", "--heads", "origin", "feat/new-name"])).not.toBe("");
-  }, 45_000);
+  }, timeLimit("interim45s"));
 });

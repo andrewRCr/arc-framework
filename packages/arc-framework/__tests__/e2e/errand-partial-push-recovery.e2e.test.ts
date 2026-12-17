@@ -11,6 +11,7 @@ import { SlugSchema } from "../../src/lib/kernel/index.js";
 import { OwnerIdentitySchema, recordReferences } from "../../src/lib/store/identity.js";
 import { initializedRepository } from "../helpers/initialized-repository.js";
 import { readStoreRecord, seedStore } from "../helpers/store/seed-store.js";
+import { timeLimit } from "../helpers/time-limit.js";
 import { cleanupTempDir, git, runArc, runArcAnchored } from "./helpers.js";
 
 const execFileAsync = promisify(execFile);
@@ -95,4 +96,4 @@ it("retains an unpublished partial Errand through a red baseline gate and closes
     settlement: { kind: "capture", disposition: "removed" } });
   expect(await readWorktreeMarker(cwd)).toEqual({ kind: "absent" });
   expect(await inbox()).not.toContain(title);
-}, 60_000);
+}, timeLimit("interim60s"));

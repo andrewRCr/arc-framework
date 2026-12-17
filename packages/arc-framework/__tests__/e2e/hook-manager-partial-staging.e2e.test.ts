@@ -5,6 +5,7 @@ import { execa } from "execa";
 import { join } from "node:path";
 import { commitThroughManager, createHookManagerRepository, executionReceipt } from "../fixtures/checks/hook-manager.js";
 import { removeGitBackedDirs } from "../helpers/temp-repo.js";
+import { timeLimit } from "../helpers/time-limit.js";
 import { git } from "./helpers.js";
 const roots: string[] = [];
 afterEach(async () => { await removeGitBackedDirs(roots.splice(0)); });
@@ -29,7 +30,7 @@ it.each(["husky", "core.hooksPath"] as const)("refuses and repairs partially sta
   expect(repaired.exitCode, repaired.output).toBe(0);
   expect(await git(root, ["show", "HEAD:src/0.txt"])).toBe("staged\nunstaged");
   expect(await executionReceipt(root)).toBe("executed\n");
-}, 60_000);
+}, timeLimit("interim60s"));
 
 it("commits only the staged content after setting the unstaged changes aside, then reapplies them all", async () => {
   const root = await createHookManagerRepository("core.hooksPath", inject("arcHookManagerTools"));
@@ -61,7 +62,7 @@ it("commits only the staged content after setting the unstaged changes aside, th
   expect(await git(root, ["diff", "--cached", "--name-only"])).toBe("");
   expect(await git(root, ["stash", "list"])).toBe("");
   expect(await executionReceipt(root)).toBe("executed\n");
-}, 60_000);
+}, timeLimit("interim60s"));
 
 it("keeps commit-message validation active when a person skips the declared check", async () => {
   const root = await createHookManagerRepository("core.hooksPath", inject("arcHookManagerTools"));
@@ -75,7 +76,7 @@ it("keeps commit-message validation active when a person skips the declared chec
   expect(result.output).toContain("ignored unknown checks: unknown");
   expect(await git(root, ["rev-parse", "HEAD"])).toBe(head);
   expect(await executionReceipt(root)).toBe("");
-}, 60_000);
+}, timeLimit("interim60s"));
 
 it.each(["lefthook", "pre-commit"] as const)("checks staged bytes inside its %s set-aside window", async manager => {
   const root = await createHookManagerRepository(manager, inject("arcHookManagerTools"));
@@ -93,4 +94,4 @@ it.each(["lefthook", "pre-commit"] as const)("checks staged bytes inside its %s 
   expect(await readFile(join(root, "src/1.txt"), "utf8")).toBe("another unstaged input\n");
   expect(await readFile(join(root, "src/untracked.txt"), "utf8")).toBe("untracked input\n");
   expect(await executionReceipt(root)).toBe("executed\n");
-}, 60_000);
+}, timeLimit("interim60s"));

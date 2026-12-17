@@ -5,9 +5,10 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { cleanupTempDir, createTempRepo, git, runArcNoTty } from "./helpers.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 type SetupCommand = "init" | "join";
-const CASE_TIMEOUT_MS = 60_000;
+const CASE_TIMEOUT_MS = timeLimit("interim60s");
 
 function args(command: SetupCommand, reconfigure = false): string[] {
   if (command === "init") {

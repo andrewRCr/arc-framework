@@ -23,6 +23,7 @@ import { OwnerIdentitySchema, recordReferences } from "../../src/lib/store/ident
 import { IN_REPO_STORE_OVERRIDE } from "../../src/lib/store/selection.js";
 import { useInRepoStoreForEach } from "../helpers/in-repo-store-override.js";
 import { readStoreRecord } from "../helpers/store/seed-store.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 const execFileAsync = promisify(execFile);
 const IDENTITY = SlugSchema.parse("test-user");
@@ -159,7 +160,7 @@ describe("ordinary Errand promotion", () => {
         { command: ["git", "push", "-u", "origin", "HEAD"], reuseResolvedCwd: true },
         { args: ["errand", "leave", slug, "--state", "awaiting-merge", "--json"], reuseResolvedCwd: true },
       ], repository, {
-        timeout: 90_000,
+        timeout: timeLimit("interim90s"),
         anchorShellPath: harness.executable,
         env: { PATH: `${hostHarness.directory}:${process.env.PATH ?? ""}` },
       });
@@ -178,7 +179,7 @@ describe("ordinary Errand promotion", () => {
       await git(repository, ["branch", "-D", branch]);
       await resetEditorDocumentsProvisioning(repository);
       const materialization = await runArcAnchoredSequence([["errand", "materialize", slug, "--json"]], repository, {
-        timeout: 90_000, anchorShellPath: harness.executable,
+        timeout: timeLimit("interim90s"), anchorShellPath: harness.executable,
         env: { PATH: `${hostHarness.directory}:${process.env.PATH ?? ""}` },
       });
       expect(materialization.exitCode, materialization.stderr || materialization.stdout).toBe(0);
@@ -240,7 +241,7 @@ describe("ordinary Errand promotion", () => {
         },
         { args: ["errand", "leave", slug, "--state", "awaiting-merge", "--json"], reuseResolvedCwd: true },
       ], repository, {
-        timeout: 90_000,
+        timeout: timeLimit("interim90s"),
         anchorShellPath: harness.executable,
         env: { PATH: `${hostHarness.directory}:${process.env.PATH ?? ""}` },
       });
@@ -287,7 +288,7 @@ describe("ordinary Errand promotion", () => {
         { args: ["errand", "leave", slug, "--state", "awaiting-merge", "--json"], reuseResolvedCwd: true },
         { args: ["errand", "open", slug, "--json"], cwd: repository },
       ], repository, {
-        timeout: 90_000,
+        timeout: timeLimit("interim90s"),
         anchorShellPath: harness.executable,
         env: { PATH: `${hostHarness.directory}:${process.env.PATH ?? ""}` },
       });
@@ -336,7 +337,7 @@ describe("ordinary Errand promotion", () => {
             "--json"],
           cwdFromPreviousJson: "allocation.checkoutPath",
         },
-      ], repository, { timeout: 60_000, anchorShellPath: harness.executable });
+      ], repository, { timeout: timeLimit("interim60s"), anchorShellPath: harness.executable });
 
       expect(sequence.exitCode, sequence.stderr || sequence.stdout).toBe(0);
       expect(sequence.results[0]).toMatchObject({
@@ -410,7 +411,7 @@ describe("ordinary Errand promotion over the in-repo store", () => {
             "--json"],
           reuseResolvedCwd: true,
         },
-      ], repository, { timeout: 60_000, anchorShellPath: harness.executable });
+      ], repository, { timeout: timeLimit("interim60s"), anchorShellPath: harness.executable });
 
       expect(sequence.exitCode, sequence.stderr || sequence.stdout).toBe(0);
       expect(sequence.results[1]).toMatchObject({
@@ -476,7 +477,7 @@ describe("ordinary Errand promotion over the in-repo store", () => {
             "--json"],
           reuseResolvedCwd: true,
         },
-      ], repository, { timeout: 60_000, anchorShellPath: harness.executable });
+      ], repository, { timeout: timeLimit("interim60s"), anchorShellPath: harness.executable });
 
       expect(sequence.exitCode).toBe(1);
       expect(sequence.results.at(-1)).toMatchObject({

@@ -2,6 +2,7 @@
 import { expect, it } from "vitest";
 import { deletedFollowSource } from "../helpers/store/leave-source.js";
 import { success } from "../helpers/store/suite-tools.js";
+import { timeLimit } from "../helpers/time-limit.js";
 import { runArcNoTty } from "./helpers.js";
 
 it("repoints backing push through the CLI and carries an end published after the move's copy", async () => {
@@ -15,4 +16,4 @@ it("repoints backing push through the CLI and carries an end published after the
   expect(await follower.store.read({ reference: h.created.reference })).toMatchObject({ status: "refused", refusal: { code: "not-found" } });
   expect(success(await follower.store.pull({ history: [h.history] })).states).toEqual([]);
   expect((await follower.exec("git", ["for-each-ref", "--format=%(refname)", "refs/arc/tmp/migrate/move"])).stdout).toBe("");
-}, 60_000);
+}, timeLimit("interim60s"));

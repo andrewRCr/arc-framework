@@ -10,6 +10,7 @@ import { preparedAdapterScript } from "../fixtures/checks/prepared-execution.js"
 import { createRunnerMachineHome, registerRunnerFixtureSources } from "../fixtures/checks/runner-machine.js";
 import { runArc } from "./helpers.js";
 import { removeGitBackedDir, removeGitBackedDirs } from "../helpers/temp-repo.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 const directories: string[] = [];
 const example = fileURLToPath(new URL("../../examples/check-runner/local.mjs", import.meta.url));
@@ -64,7 +65,7 @@ it("reports pre-context recovery after disconnect and permits an explicit fresh 
   expect(fresh.source.root).not.toBe(preparation.source.root);
   await expect(access(fresh.source.root)).rejects.toMatchObject({ code: "ENOENT" });
   await expect(access(preparation.source.root)).resolves.toBeUndefined();
-}, 30_000);
+}, timeLimit("interim30s"));
 
 it("keeps settled cleanup warnings advisory on live success and cache hits", async () => {
   const machine = await createRunnerMachineHome(directories, [process.execPath]);
@@ -98,7 +99,7 @@ it("keeps settled cleanup warnings advisory on live success and cache hits", asy
   expect(check).toMatchObject({ outcome: "reused" });
   expect(check.notice).toBeUndefined();
   await expect(access(artifact)).rejects.toMatchObject({ code: "ENOENT" });
-}, 30_000);
+}, timeLimit("interim30s"));
 
 it.runIf(process.platform === "linux")("preserves native failure with recovery and settles retained descendants before a fresh retry", async () => {
   const frontend = fileURLToPath(new URL("../fixtures/checks/runner-disconnect.mjs", import.meta.url));
@@ -123,7 +124,7 @@ setInterval(()=>{if(fs.existsSync(${JSON.stringify(childMarker)})){process.stdou
     planId: string; contextId: string; source: { root: string; manifest: string };
   };
   const settle = () => expect.poll(async () => JSON.parse((await execFileAsync(process.execPath,
-    [example, "--settle", attempt.planId, "--state-root", state], { timeout: 5000 })).stdout), { timeout: 5000 })
+    [example, "--settle", attempt.planId, "--state-root", state], { timeout: timeLimit("interim5s") })).stdout), { timeout: timeLimit("interim5s") })
     .toMatchObject({ planId: attempt.planId, status: "settled" });
   try {
     expect(result.exitCode, result.stdout + result.stderr).toBe(1);
@@ -155,7 +156,7 @@ setInterval(()=>{if(fs.existsSync(${JSON.stringify(childMarker)})){process.stdou
     await settle();
     await registerRunnerFixtureSources(directories, join(machine.home, "source"));
   }
-}, 30_000);
+}, timeLimit("interim30s"));
 
 it.runIf(process.platform === "linux")("reports retained context recovery when cache-hit release closes abnormally", async () => {
   const proxy = fileURLToPath(new URL("../fixtures/checks/runner-proxy.mjs", import.meta.url));
@@ -188,4 +189,4 @@ it.runIf(process.platform === "linux")("reports retained context recovery when c
   expect(repaired.exitCode, repaired.stdout + repaired.stderr).toBe(0);
   expect(JSON.parse(repaired.stdout).result.checks[0]).toMatchObject({ outcome: "reused" });
   expect(await readFile(receipt, "utf8")).toBe("run\n");
-}, 30_000);
+}, timeLimit("interim30s"));

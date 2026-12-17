@@ -16,6 +16,7 @@ import { useInRepoStoreForEach, withInRepoStore } from "../helpers/in-repo-store
 import {
   copyPreparedRepository, prepareRepositoryTemplate, type PreparedRepositoryTemplate,
 } from "../helpers/prepared-repository.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 async function commitFixture(repo: string, message: string): Promise<void> {
   await git(repo, ["add", "-A"]);
@@ -166,7 +167,7 @@ describe("arc teardown with stale active lifecycle", () => {
     expect(removed.exitCode, removed.stdout + removed.stderr).toBe(0);
     await expect(access(worktree)).rejects.toThrow();
     expect(await git(repo, ["worktree", "list"])).not.toContain(worktree);
-  }, 30_000);
+  }, timeLimit("interim30s"));
 
   it("preserves a moved leased remote tip and completes cleanup after repair", async () => {
     repo = await createTempRepo();
@@ -199,7 +200,7 @@ describe("arc teardown with stale active lifecycle", () => {
     expect(await git(repo, ["ls-remote", "--heads", "origin", "refs/heads/feat/demo"])).toBe("");
     expect(await git(repo, ["branch", "--list", "feat/demo"])).toBe("");
     await expect(access(worktree)).rejects.toThrow();
-  }, 30_000);
+  }, timeLimit("interim30s"));
 
   it("reaps stale metadata after Git converts its clean checkout to CRLF", async () => {
     repo = await createTempRepo();

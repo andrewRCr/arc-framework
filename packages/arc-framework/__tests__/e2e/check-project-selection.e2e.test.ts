@@ -9,6 +9,7 @@ import { createDeclaredCheckRepository } from "../fixtures/checks/repository.js"
 import { createRunnerMachineHome } from "../fixtures/checks/runner-machine.js";
 import { removeGitBackedDirs } from "../helpers/temp-repo.js";
 import { useInRepoStoreForEach } from "../helpers/in-repo-store-override.js";
+import { timeLimit } from "../helpers/time-limit.js";
 import { runArc } from "./helpers.js";
 
 const git = promisify(execFile);
@@ -37,7 +38,7 @@ describe("archived planning edits over the in-repo store", () => {
     const checks: Array<{ id: string; outcome: string }> = JSON.parse(result.stdout).result.checks;
     expect(checks.filter(check => check.outcome !== "not selected").map(check => check.id))
       .toEqual(form === "increment" ? ["lint:md:staged"] : ["lint:md:staged", "lint:md"]);
-  }, 60_000);
+  }, timeLimit("interim60s"));
 });
 
 
@@ -67,7 +68,7 @@ it("selects the local E2E tier for a declaration-only change", async () => {
     expect(checks).toHaveLength(1);
     expect(checks[0].batches.flat()).toContain(path);
   } finally { vi.unstubAllEnvs(); }
-}, 60_000);
+}, timeLimit("interim60s"));
 
 it.each([
   { change: "shipped workflow prose", path: "packages/arc-framework/arc/system/workflows/arc/example.md",
@@ -80,7 +81,7 @@ it.each([
   { change: "supplemental analysis", path: ".arc/reference/supplemental/analysis/analysis-example.md",
     outcome: "not selected" },
   { change: "source code", path: "src/a.ts", outcome: "not selected" },
-])("selects the content integration tier for $change: $outcome", selectsContentTier, 60_000);
+])("selects the content integration tier for $change: $outcome", selectsContentTier, timeLimit("interim60s"));
 
 describe("tracked backlog planning over the in-repo store", () => {
   // A tracked backlog artifact is the in-repo store's: the store keeps backlog planning state off the branch and
@@ -89,7 +90,7 @@ describe("tracked backlog planning over the in-repo store", () => {
 
   it.each([{ change: "a backlog planning artifact", path: ".arc/backlog/planned/example/draft-example.md",
     outcome: "not selected", tracksState: true }])("selects the content integration tier for $change: $outcome", selectsContentTier,
-  60_000);
+  timeLimit("interim60s"));
 });
 
 /** Commit a declaration and one changed path, then forecast the content integration tier over the change. */

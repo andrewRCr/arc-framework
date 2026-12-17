@@ -8,6 +8,7 @@ import { runArc, cleanupTempDir, git, unwrapPresentationOutput } from "./helpers
 import { initializedRepository as initializedRepositoryCore } from "../helpers/initialized-repository.js";
 import { seededWorkUnitSubject, seedWorkUnit } from "../helpers/store/seed-work-unit.js";
 import { useInRepoStore } from "../helpers/in-repo-store-override.js";
+import { timeLimit } from "../helpers/time-limit.js";
 import { PROJECTION_LOCK_REASON } from "../../src/lib/git/worktree-removal.js";
 import { writeWorktreeMarker } from "../../src/lib/git/worktree-marker.js";
 import { ArchiveQuarterSchema } from "../../src/lib/kernel/index.js";
@@ -192,7 +193,7 @@ describe("arc teardown (CLI surface)", () => {
       await expect(stat(worktree)).rejects.toMatchObject({ code: "ENOENT" });
       expect(output).toMatch(/session.*deleted directory|shell.*deleted directory/iu);
     }
-  }, 30_000);
+  }, timeLimit("interim30s"));
 
   it("previews the stamped husk sweep and requires confirmation before removing it", async () => {
     tmpDir = await initializedRepository("initialized");
@@ -219,7 +220,7 @@ describe("arc teardown (CLI surface)", () => {
     const repaired = await runArc(["teardown", "--yes"], tmpDir);
     expect(repaired.exitCode, repaired.stdout + repaired.stderr).toBe(0);
     await expect(stat(worktree)).rejects.toMatchObject({ code: "ENOENT" });
-  }, 30_000);
+  }, timeLimit("interim30s"));
 
   it("fails a sweep on an unobservable removal check and completes after repair", async () => {
     tmpDir = await initializedRepository("initialized");
@@ -238,7 +239,7 @@ describe("arc teardown (CLI surface)", () => {
     const repaired = await runArc(["teardown", "--yes"], tmpDir);
     expect(repaired.exitCode, repaired.stdout + repaired.stderr).toBe(0);
     await expect(stat(worktree)).rejects.toMatchObject({ code: "ENOENT" });
-  }, 30_000);
+  }, timeLimit("interim30s"));
 
   it("sweeps stamped husks from outside and leaves live and unstamped checkouts alone", async () => {
     tmpDir = await initializedRepository("initialized");

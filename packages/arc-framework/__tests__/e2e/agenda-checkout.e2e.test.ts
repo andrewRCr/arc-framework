@@ -4,6 +4,7 @@ import { readFile } from "node:fs/promises";
 import { afterEach, describe, expect, it } from "vitest";
 import { assertSessionInitAgenda } from "../../src/commands/agenda/schema.js";
 import { seedWorkUnit } from "../helpers/store/seed-work-unit.js";
+import { timeLimit } from "../helpers/time-limit.js";
 import { cleanupTempDir, createTempRepo, git, runArcNoTty } from "./helpers.js";
 
 describe("agenda checkout-only entry", () => {
@@ -61,5 +62,5 @@ describe("agenda checkout-only entry", () => {
       assertSessionInitAgenda(control);
       expect(control.steps).toContainEqual(expect.objectContaining({ type: "read", path: ".arc/active/current/meta-demo.md" }));
     }
-  }, 120_000);
+  }, timeLimit("interim120s"));
 });

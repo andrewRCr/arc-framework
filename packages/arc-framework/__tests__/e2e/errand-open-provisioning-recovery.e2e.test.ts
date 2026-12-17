@@ -11,10 +11,11 @@ import { SlugSchema } from "../../src/lib/kernel/index.js";
 import { OwnerIdentitySchema, recordReferences } from "../../src/lib/store/identity.js";
 import { useInRepoStore } from "../helpers/in-repo-store-override.js";
 import { readStoreRecord } from "../helpers/store/seed-store.js";
+import { timeLimit } from "../helpers/time-limit.js";
 import { cleanupTempDir, createTempRepo, runArc, runArcAnchored } from "./helpers.js";
 
 const execFileAsync = promisify(execFile);
-const RECOVERY_TIMEOUT_MS = 90_000;
+const RECOVERY_TIMEOUT_MS = timeLimit("interim90s");
 
 function shellQuote(value: string): string {
   return `'${value.replaceAll("'", "'\\''")}'`;

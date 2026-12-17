@@ -4,8 +4,9 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { assertSessionInitAgenda } from "../../src/commands/agenda/schema.js";
 import { cleanupTempDir, createTempRepo, git, runArcNoTty } from "./helpers.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
-const COLD_START_TIMEOUT_MS = 120_000;
+const COLD_START_TIMEOUT_MS = timeLimit("interim120s");
 
 describe("agenda cold-start", () => {
   let repository: string | undefined;

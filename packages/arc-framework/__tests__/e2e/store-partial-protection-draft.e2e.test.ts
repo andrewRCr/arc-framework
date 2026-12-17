@@ -8,9 +8,10 @@ import { SlugSchema } from "../../src/lib/kernel/index.js";
 import { OwnerIdentitySchema, recordReferences } from "../../src/lib/store/identity.js";
 import { parseStampedFile } from "../../src/lib/store/projection/stamp.js";
 import { readStoreRecord } from "../helpers/store/seed-store.js";
+import { timeLimit } from "../helpers/time-limit.js";
 import { cleanupTempDir, commitAll, createTempRepo, git, runArcNoTty } from "./helpers.js";
 
-const SEQUENCE_TIMEOUT_MS = 90_000;
+const SEQUENCE_TIMEOUT_MS = timeLimit("interim90s");
 
 async function runSuccessfully(cwd: string, ...args: string[]): Promise<string> {
   const result = await runArcNoTty(args, cwd, { env: { FORCE_COLOR: undefined } });

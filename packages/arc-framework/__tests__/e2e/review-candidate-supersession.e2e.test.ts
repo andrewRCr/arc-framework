@@ -19,6 +19,7 @@ import { createReviewCompositionContext } from "../../src/scripts/review-gate/ru
 import { responsePolicyRequest } from "../fixtures/review-response-policy.js";
 import { readStoreRecord } from "../helpers/store/seed-store.js";
 import { seedWorkUnit } from "../helpers/store/seed-work-unit.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 const OFFLINE_ORIGIN = "https://arc-fixture.invalid/arc-framework/example.git";
 const OFFLINE_ENV = { GIT_TERMINAL_PROMPT: "0" };
@@ -322,7 +323,7 @@ describe("Candidate review usage across supersession", () => {
       locus: "candidate-review-pending",
       policy: { state: "ready", payload: { lane: "standard", pass: 2 } },
     });
-  }, 120_000);
+  }, timeLimit("interim120s"));
 
   it("keeps two settled standard passes on a superseding root", async () => {
     root = await fixture();
@@ -397,5 +398,5 @@ describe("Candidate review usage across supersession", () => {
         payload: { consequence: { exhaustedPassCount: 2, nextPass: 3 } },
       },
     });
-  }, 120_000);
+  }, timeLimit("interim120s"));
 });

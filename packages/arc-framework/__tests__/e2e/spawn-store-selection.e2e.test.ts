@@ -3,6 +3,7 @@
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { IN_REPO_STORE_OVERRIDE } from "../../src/lib/store/selection.js";
 import { runCli } from "../helpers/run-cli.js";
+import { timeLimit } from "../helpers/time-limit.js";
 import { cleanupTempDir, createTempRepo, git, runArc, runArcNoTty, runArcWithStdin, runArcWithStdoutPipe } from "./helpers.js";
 
 interface Spawned { readonly stdout: string; readonly stderr: string; readonly exitCode: number }
@@ -25,7 +26,7 @@ beforeAll(async () => {
   expect(init.exitCode, JSON.stringify(init)).toBe(0);
   await git(root, ["add", "-A"]);
   await git(root, ["-c", "core.hooksPath=/dev/null", "commit", "-m", "initialize"]);
-}, 60_000);
+}, timeLimit("interim60s"));
 afterAll(async () => { if (root !== "") await cleanupTempDir(root); });
 
 it("leaves the in-repo store override unset in the end-to-end worker", () => {

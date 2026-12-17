@@ -14,6 +14,7 @@ import { adversarialPassFixture } from "../fixtures/review-adversarial-pass.js";
 import { runCli } from "../helpers/run-cli.js";
 import { useInRepoStore } from "../helpers/in-repo-store-override.js";
 import { seedProjectIdentity } from "../helpers/store/seed-store.js";
+import { timeLimit } from "../helpers/time-limit.js";
 import { SlugSchema } from "../../src/lib/kernel/index.js";
 import { adversarialRecordStep } from "../../src/lib/store/pre-flip-steps.js";
 
@@ -262,7 +263,7 @@ exec "${realGit}" "$@"
     ], {
       cwd: fixtureRoot,
       env: { PATH: `${bin}:${process.env.PATH ?? ""}` },
-      timeout: 2_000,
+      timeout: timeLimit("interim2s"),
     });
 
     expect(result.exitCode).toBe(0);

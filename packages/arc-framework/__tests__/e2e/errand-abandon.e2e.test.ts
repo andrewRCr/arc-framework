@@ -10,10 +10,12 @@ import { expect, it } from "vitest";
 import { SlugSchema } from "../../src/lib/kernel/index.js";
 import { OwnerIdentitySchema, recordReferences } from "../../src/lib/store/identity.js";
 import { readStoreRecord, seedStore } from "../helpers/store/seed-store.js";
+import { timeLimit } from "../helpers/time-limit.js";
 import { cleanupTempDir, createTempRepo, runArc, runArcAnchoredSequence } from "./helpers.js";
 
 const execFileAsync = promisify(execFile);
-const ABANDON_TIMEOUT_MS = 60_000;
+const ABANDON_CASE_TIMEOUT_MS = timeLimit("interim60s");
+const ABANDON_COMMAND_TIMEOUT_MS = timeLimit("interim60s");
 const IDENTITY = SlugSchema.parse("test-user");
 const INBOX = recordReferences["personal/inbox"](OwnerIdentitySchema.parse({ type: "person", name: "test-user" }));
 
@@ -48,7 +50,7 @@ it("abandons from its own checkout, retains the capture, and retires the identit
       ["errand", "open", "discard-own", "--isolate", "--from-inbox", "personal:0a1b2c3d", "--json"],
       { args: ["errand", "abandon", "discard-own", "--json"], cwdFromPreviousJson: "allocation.checkoutPath" },
       { args: ["status", "--session-init", "--json"], cwd: primary },
-    ], primary, { timeout: ABANDON_TIMEOUT_MS });
+    ], primary, { timeout: ABANDON_COMMAND_TIMEOUT_MS });
     const opened = result.results[0] as { allocation?: { checkoutPath?: unknown } };
     spawned = typeof opened?.allocation?.checkoutPath === "string" ? opened.allocation.checkoutPath : null;
     expect(result.exitCode, result.stdout + result.stderr).toBe(0);
@@ -83,4 +85,4 @@ it("abandons from its own checkout, retains the capture, and retires the identit
     await cleanupTempDir(primary);
     await cleanupTempDir(remote);
   }
-}, ABANDON_TIMEOUT_MS);
+}, ABANDON_CASE_TIMEOUT_MS);

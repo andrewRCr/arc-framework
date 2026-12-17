@@ -8,6 +8,7 @@ import { promisify } from "node:util";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 
 import { assertCliBuilt, CLI_BUNDLE_PATH, CLI_PATH } from "../helpers/cli-spawn.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 const execFileAsync = promisify(execFile);
 const packageRoot = resolve(import.meta.dirname, "../..");
@@ -25,7 +26,7 @@ async function cachedFiles(dir: string): Promise<string[]> {
 }
 
 async function version(entry: string, env: NodeJS.ProcessEnv): Promise<string> {
-  const { stdout } = await execFileAsync(process.execPath, [entry, "--version"], { env, timeout: 30_000 });
+  const { stdout } = await execFileAsync(process.execPath, [entry, "--version"], { env, timeout: timeLimit("interim30s") });
   return stdout.trim();
 }
 

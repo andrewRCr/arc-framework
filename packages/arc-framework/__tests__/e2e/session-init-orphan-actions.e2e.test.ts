@@ -10,6 +10,7 @@ import { createDefaultStorePorts } from "../../src/lib/store/default-ports.js";
 import { RecordReferenceSchema } from "../../src/lib/store/identity.js";
 import { readProjectIdentityBinding } from "../../src/lib/store/project-identity.js";
 import { seedStore } from "../helpers/store/seed-store.js";
+import { timeLimit } from "../helpers/time-limit.js";
 import { cleanupTempDir, createTempRepo, git, runArc } from "./helpers.js";
 
 const roots: string[] = [];
@@ -76,7 +77,7 @@ describe("session orphan cleanup actions", () => {
     await git(root, argv.slice(1));
     expect(await git(root, ["for-each-ref", `refs/heads/${branch}`])).toBe("");
     expect(await git(root, ["show", "main:merge-only.txt"])).toBe("Merge resolution work");
-  }, 60_000);
+  }, timeLimit("interim60s"));
 
   it("deletes a rebased orphan by executing its offered argv", async () => {
     const root = await createTempRepo();
@@ -126,5 +127,5 @@ describe("session orphan cleanup actions", () => {
     if (argv === undefined || argv[0] !== "git") throw new Error("missing Git cleanup action");
     await git(root, argv.slice(1));
     expect(await git(root, ["for-each-ref", `refs/heads/${branch}`])).toBe("");
-  }, 60_000);
+  }, timeLimit("interim60s"));
 });

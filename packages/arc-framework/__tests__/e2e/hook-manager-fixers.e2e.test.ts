@@ -4,6 +4,7 @@ import { readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { commitThroughManager, createHookManagerRepository, executionReceipt } from "../fixtures/checks/hook-manager.js";
 import { removeGitBackedDirs } from "../helpers/temp-repo.js";
+import { timeLimit } from "../helpers/time-limit.js";
 import { git, runArc } from "./helpers.js";
 
 const roots: string[] = [];
@@ -36,7 +37,7 @@ it.each(["staged", "all tracked"])("restages fixer output through a native %s co
   expect(await git(root, ["show", ":src/0.txt"])).toBe("formatted");
   expect(await executionReceipt(root)).toBe("format\nvalidate:formatted:formatted\n");
   expect(await passes(root)).toHaveLength(1);
-}, 60_000);
+}, timeLimit("interim60s"));
 
 it("leaves a fixer's outside rewrite unstaged and its divergent pass unrecorded", async () => {
   const root = await prepare();
@@ -50,7 +51,7 @@ it("leaves a fixer's outside rewrite unstaged and its divergent pass unrecorded"
   expect(await git(root, ["show", "HEAD:src/1.txt"])).toBe("base");
   expect(await readFile(join(root, "src/1.txt"), "utf8")).toBe("outside rewrite\n");
   expect(await passes(root)).toEqual([]);
-}, 60_000);
+}, timeLimit("interim60s"));
 
 it.each(["lefthook", "pre-commit"] as const)("preserves changes overlapping a fixer inside %s", async manager => {
   const root = await createHookManagerRepository(manager, inject("arcHookManagerTools"));
@@ -79,7 +80,7 @@ it.each(["lefthook", "pre-commit"] as const)("preserves changes overlapping a fi
   expect(await git(root, ["show", "HEAD:src/0.txt"])).toBe("formatted person's set-aside edit");
   expect(await readFile(join(root, "src/1.txt"), "utf8")).toBe("unrelated unstaged edit\n");
   expect(await readFile(join(root, "src/untracked.txt"), "utf8")).toBe("untracked edit\n");
-}, 60_000);
+}, timeLimit("interim60s"));
 
 it("records fixer output rather than reusing it for later unfixed content", async () => {
   const root = await prepare();
@@ -92,7 +93,7 @@ it("records fixer output rather than reusing it for later unfixed content", asyn
   expect(second.exitCode, second.output).toBe(0);
   expect(await executionReceipt(root)).toBe("format\nformat\n");
   expect(await git(root, ["show", "HEAD:src/0.txt"])).toBe("formatted");
-}, 60_000);
+}, timeLimit("interim60s"));
 
 it("invalidates a later fixer's earlier pass and exposes the restaged index at its turn", async () => {
   const root = await prepare();
@@ -110,7 +111,7 @@ it("invalidates a later fixer's earlier pass and exposes the restaged index at i
   const observed = JSON.parse(receipts[2] ?? "{}");
   expect(observed).toMatchObject({ index: "formatted", content: "formatted" });
   expect(observed.tree).toBe(observed.turn);
-}, 60_000);
+}, timeLimit("interim60s"));
 
 it("fails rewrites by declaration and reruns after the rewrite is discarded", async () => {
   const root = await prepare({ commit_fixes: "fail" });
@@ -131,7 +132,7 @@ it("fails rewrites by declaration and reruns after the rewrite is discarded", as
   const repaired = await commitThroughManager(root);
   expect(repaired.exitCode, repaired.output).toBe(0);
   expect(await passes(root)).toHaveLength(1);
-}, 60_000);
+}, timeLimit("interim60s"));
 
 it.each(["pre-commit environment", "lefthook detection", "path-limited index"])(
   "treats restage as fail for %s and resumes after whole-file staging", async boundary => {
@@ -151,7 +152,7 @@ it.each(["pre-commit environment", "lefthook detection", "path-limited index"])(
     const repaired = await commitThroughManager(root, undefined, environment);
     expect(repaired.exitCode, repaired.output).toBe(0);
     expect(await git(root, ["show", "HEAD:src/0.txt"])).toBe("formatted");
-  }, 60_000);
+  }, timeLimit("interim60s"));
 
 it("fails the hook when restaging cannot acquire its index and resumes after repair", async () => {
   const root = await prepare();
@@ -173,4 +174,4 @@ it("fails the hook when restaging cannot acquire its index and resumes after rep
   const repaired = await commitThroughManager(root);
   expect(repaired.exitCode, repaired.output).toBe(0);
   expect(await git(root, ["show", "HEAD:src/0.txt"])).toBe("formatted");
-}, 60_000);
+}, timeLimit("interim60s"));

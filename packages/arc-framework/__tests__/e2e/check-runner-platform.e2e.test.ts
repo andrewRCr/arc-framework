@@ -6,6 +6,7 @@ import { createDeclaredCheckRepository } from "../fixtures/checks/repository.js"
 import { preparedAdapterScript } from "../fixtures/checks/prepared-execution.js";
 import { createRunnerMachineHome, registerRunnerFixtureSources } from "../fixtures/checks/runner-machine.js";
 import { removeGitBackedDirs } from "../helpers/temp-repo.js";
+import { timeLimit } from "../helpers/time-limit.js";
 import { runArc } from "./helpers.js";
 
 const directories: string[] = [];
@@ -59,7 +60,7 @@ it.each([7, 256, 0x80000000, 0xc0000005, 0xffffffff])("retains the platform's na
   expect(repaired.exitCode, repaired.stdout + repaired.stderr).toBe(0);
   expect(JSON.parse(repaired.stdout).result.checks[0]).toMatchObject({ outcome: "passed" });
   expect(JSON.parse(repaired.stdout).result.checks[0].invocations).toHaveLength(3);
-}, 45_000);
+}, timeLimit("interim45s"));
 
 it.each([undefined, 137])("retains native status 137 interpretation with declared no-evidence %s", async noEvidenceExit => {
   const { machine, root } = await platformCheck(137, noEvidenceExit);
@@ -71,4 +72,4 @@ it.each([undefined, 137])("retains native status 137 interpretation with declare
   for (const detail of check.invocations) expect(detail.outcome).toMatchObject({ exitCode: 137,
     kind: noEvidenceExit === undefined ? "unavailable" : "no-evidence" });
   await expect(access(join(machine.home, "closed"))).resolves.toBeUndefined();
-}, 30_000);
+}, timeLimit("interim30s"));

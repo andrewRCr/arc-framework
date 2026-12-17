@@ -8,9 +8,10 @@ import { makeMetaFixture } from "../helpers/meta-fixture.js";
 import { identity, interruptGit, invoke, refSnapshot, repository } from "../helpers/store-locus-inbox-fixture.js";
 import { readStoreRecord } from "../helpers/store/seed-store.js";
 import { seededWorkUnitSubject, seedWorkUnit } from "../helpers/store/seed-work-unit.js";
+import { timeLimit } from "../helpers/time-limit.js";
 import { cleanupTempDir, git } from "./helpers.js";
 
-const SEQUENCE_TIMEOUT_MS = 120_000;
+const SEQUENCE_TIMEOUT_MS = timeLimit("interim120s");
 const slug = "field-survey";
 const pause = { pausedBy: identity, since: "2026-01-01T00:00:00.000Z", reason: "Awaiting a survey",
   waitsOn: null, resumeNotes: null, open: false };

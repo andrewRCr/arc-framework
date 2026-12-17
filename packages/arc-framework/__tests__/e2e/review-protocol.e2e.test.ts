@@ -34,6 +34,7 @@ import {
   type LocalPreparePayload,
   type ReductionFindingsPayload,
 } from "../helpers/review-protocol.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 const roots: string[] = [];
 
@@ -304,7 +305,7 @@ describe("built review protocol", () => {
       schemaVersion: 1,
       ...continuation(prepared),
     })).resolves.toMatchObject({ state: "settled", nextAction: "none" });
-  }, 60_000);
+  }, timeLimit("interim60s"));
 
   it("serializes concurrent expiry sweeps and physically releases the source", async () => {
     const root = await fixture();

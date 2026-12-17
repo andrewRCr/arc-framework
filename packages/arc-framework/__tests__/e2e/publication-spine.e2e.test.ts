@@ -43,6 +43,7 @@ import { parseMetaRecord } from "../../src/lib/active/meta-reader.js";
 import {
   copyPreparedRepository, prepareRepositoryTemplate, type PreparedRepositoryTemplate,
 } from "../helpers/prepared-repository.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 const execFileAsync = promisify(execFile);
 
@@ -748,7 +749,7 @@ describe.each(ARMS)("attest → pre-publication → publish on $arm", ({ store }
       locus: "candidate-convergence-verification-pending",
       nextAction: { kind: "run-convergence-verification" },
     });
-  }, 120_000);
+  }, timeLimit("interim120s"));
 
   it.each(["defer", "reject"] as const)(
     "converges a settled material %s at the unchanged head without another pass", async (disposition) => {
@@ -828,7 +829,7 @@ describe.each(ARMS)("attest → pre-publication → publish on $arm", ({ store }
       expect(replay.exitCode, JSON.stringify(replay)).toBe(0);
       expect(JSON.parse(replay.stdout)).toMatchObject({ locus: "candidate-publish-ready", policy: null });
       expect((await reviewAccounting(repository, store)).completedPasses).toBe(1);
-  }, 120_000);
+  }, timeLimit("interim120s"));
 
   it("offers the findings response before approval and after the approved fix commit", async () => {
     repository = await createAtCapPublicationRepo(store);
@@ -867,7 +868,7 @@ describe.each(ARMS)("attest → pre-publication → publish on $arm", ({ store }
       locus: "candidate-fix-pending",
       nextAction: { command: "arc review respond -", responseSource: source },
     });
-  }, 120_000);
+  }, timeLimit("interim120s"));
 
   it("settles the boundary at pre-publication and submits on the first call", async () => {
     repository = await createAttestableRepo(store);
@@ -1059,7 +1060,7 @@ describe.each(ARMS)("attest → pre-publication → publish on $arm", ({ store }
     expect(committedReplay.exitCode, JSON.stringify(committedReplay)).toBe(0);
     expect(JSON.parse(committedReplay.stdout)).toMatchObject({ locus: "publication-pending" });
     expect(await reviewAccounting(repository, store)).toEqual(accountingAtCap);
-  }, 120_000);
+  }, timeLimit("interim120s"));
 
   it("reroutes changed reviewable content before spending another capped review", async () => {
     const copied = await copyConvergenceRepository(store);
@@ -1093,7 +1094,7 @@ describe.each(ARMS)("attest → pre-publication → publish on $arm", ({ store }
       candidateId: pending.candidateId,
       postAttestContinuation: { reviewedHead: pending.reviewedHead },
     });
-  }, 120_000);
+  }, timeLimit("interim120s"));
 
   it("preserves advanced review authority when an unchanged Candidate is re-attested", async () => {
     repository = await createAttestableRepo(store);
@@ -1333,7 +1334,7 @@ describe("attest → pre-publication → publish over committed state", () => {
       "postAttestContinuation",
     );
     expect(await reviewAccounting(repository)).toEqual(accountingAtCap);
-  }, 120_000);
+  }, timeLimit("interim120s"));
 
   it("submits over a boundary an operational-only commit advanced the head past", async () => {
     repository = await createAttestableRepo();

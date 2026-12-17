@@ -9,10 +9,11 @@ import { expect, it } from "vitest";
 
 import { renderMetaFile } from "../../src/lib/active/meta-reader.js";
 import { useInRepoStore } from "../helpers/in-repo-store-override.js";
+import { timeLimit } from "../helpers/time-limit.js";
 import { cleanupTempDir, createTempRepo, git, runArc, runArcAnchored } from "./helpers.js";
 
 const execFileAsync = promisify(execFile);
-const DISCOVERY_TIMEOUT_MS = 90_000;
+const DISCOVERY_TIMEOUT_MS = timeLimit("interim90s");
 
 async function commitFixture(cwd: string, message: string): Promise<void> {
   await git(cwd, ["add", "-A"]);

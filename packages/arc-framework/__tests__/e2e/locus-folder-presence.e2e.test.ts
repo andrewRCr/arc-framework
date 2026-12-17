@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { validateLocusEnvelope } from "../../src/commands/locus.js";
 import { cleanupTempDir, createTempRepo, git, runArc } from "./helpers.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 let root: string | undefined;
 afterEach(async () => { if (root !== undefined) await cleanupTempDir(root); root = undefined; });
@@ -25,5 +26,5 @@ describe("registered folder presence", () => {
     expect(frame.roster.map(({ checkout }) => ({ path: checkout.path, folderPresent: checkout.folderPresent }))).toEqual([
       { path: root, folderPresent: true }, { path: deleted, folderPresent: false },
     ]);
-  }, 30_000);
+  }, timeLimit("interim30s"));
 });

@@ -7,6 +7,7 @@ import { createShardedCheckFixture } from "../helpers/sharded-check-fixture.js";
 import { createDeclaredCheckRepository } from "../fixtures/checks/repository.js";
 import { LOCAL_RUNNER_EXAMPLE } from "../fixtures/checks/runner.js";
 import { removeGitBackedDirs } from "../helpers/temp-repo.js";
+import { timeLimit } from "../helpers/time-limit.js";
 import { createExecaGitExec } from "../../src/lib/git/process-executor.js";
 import { runArc } from "./helpers.js";
 
@@ -73,7 +74,7 @@ it.runIf(process.platform === "linux").each(["files", "project"] as const)(
     expect(probes.length).toBeGreaterThanOrEqual(2);
     expect(new Set(probes.map(row => JSON.stringify(row.args))))
       .toEqual(new Set(commands.map((row: { args: string[] }) => JSON.stringify(row.args))));
-  }, 30_000,
+  }, timeLimit("interim30s"),
 );
 
 it("refuses a reserved shard binding before preparation and executes after declaration repair", async () => {

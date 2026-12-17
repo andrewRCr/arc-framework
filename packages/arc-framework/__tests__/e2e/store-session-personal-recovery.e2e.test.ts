@@ -11,6 +11,7 @@ import { seedWorkUnit, seededWorkUnitSubject } from "../helpers/store/seed-work-
 import { seedStore } from "../helpers/store/seed-store.js";
 import { codeRefs, expectExit, fixtureStore, markerPath, personalRecords,
   SESSION_COMMAND_TIMEOUT_MS, sessionIdentity, sessionRepo, stored } from "../helpers/store-session-personal-fixture.js";
+import { timeLimit } from "../helpers/time-limit.js";
 import { SessionInitAgendaSchema } from "../../src/commands/agenda/schema.js";
 import { SessionInitProbeResultSchema, SessionRecoverProbeResultSchema } from "../../src/commands/status/schema.js";
 import { CompactionSeedSchema } from "../../src/lib/compaction-seed/schema.js";
@@ -186,7 +187,7 @@ it("rewrites the seed when compaction finishes, so a close made before then is t
     input: `${JSON.stringify({ hook_event_name: "SessionStart", source: "compact", session_id: "e2e-session" })}\n`,
     env: { ...process.env, ARC_DISABLE_UPDATE_CHECKS: "1", NO_COLOR: "1", CLAUDE_PROJECT_DIR: f.root,
       ARC_HOOK_ARC_COMMAND: `"${process.execPath}" "${CLI_PATH}"`, ARC_HOOK_SEED_TIMEOUT_MS: "" },
-    timeout: SESSION_COMMAND_TIMEOUT_MS,
+    timeout: timeLimit("interim90s"),
   });
   expect(hook.status, hook.stderr).toBe(0);
   expect(JSON.parse(hook.stdout)).toMatchObject({ hookSpecificOutput: {

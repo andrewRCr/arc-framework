@@ -5,6 +5,7 @@ import { describe, expect, it, onTestFinished } from "vitest";
 import { SlugSchema } from "../../src/lib/kernel/index.js";
 import { OwnerIdentitySchema, recordReferences } from "../../src/lib/store/identity.js";
 import { readStoreRecord } from "../helpers/store/seed-store.js";
+import { timeLimit } from "../helpers/time-limit.js";
 import { cleanupTempDir, createTempRepo, git, runArc, runArcAnchoredSequence } from "./helpers.js";
 
 describe("ordinary Errand branch types", () => {
@@ -33,7 +34,7 @@ describe("ordinary Errand branch types", () => {
       { command: ["git", "push", "origin", "HEAD"], cwdFromPreviousJson: "allocation.checkoutPath" },
       { args: ["errand", "leave", slug, "--state", "paused", "--json"], reuseResolvedCwd: true },
       { args: ["errand", "open", slug, "--json"], cwd },
-    ], cwd, { timeout: 90_000 });
+    ], cwd, { timeout: timeLimit("interim90s") });
     expect(sequence.exitCode, sequence.stderr || sequence.stdout).toBe(0);
     expect(sequence.results).toHaveLength(3);
     const [opened, left, resumed] = sequence.results;
@@ -49,5 +50,5 @@ describe("ordinary Errand branch types", () => {
     const record = await readStoreRecord(cwd, SlugSchema.parse("test-user"),
       recordReferences["work-item/record"](OwnerIdentitySchema.parse({ type: "work-item", name: slug })));
     expect(JSON.parse(record.content)).toMatchObject({ branch, claimId: identity.claimId, state: "open" });
-  }, 120_000);
+  }, timeLimit("interim120s"));
 });

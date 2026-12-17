@@ -10,6 +10,7 @@ import { cleanupTempDir, createTempRepo, git, runArc, runArcWithStdin } from "./
 import { makeMetaFixture } from "../helpers/meta-fixture.js";
 import { useInRepoStoreForEach } from "../helpers/in-repo-store-override.js";
 import { seedWorkUnit } from "../helpers/store/seed-work-unit.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 const OFFLINE_ORIGIN = "https://arc-fixture.example/arc-framework/example.git";
 const OFFLINE_ENV = { GIT_TERMINAL_PROMPT: "0" };
@@ -253,5 +254,5 @@ describe.each([
       status: "published",
       boundary: { locus: "publication-pending" },
     });
-  }, 120_000);
+  }, timeLimit("interim120s"));
 });

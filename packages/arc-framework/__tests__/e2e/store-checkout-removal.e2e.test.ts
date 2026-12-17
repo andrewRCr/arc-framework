@@ -15,13 +15,15 @@ import { CLI_PATH } from "../helpers/cli-spawn.js";
 import { primaryReference } from "../helpers/store-errand-fixture.js";
 import { readStoreRecord } from "../helpers/store/seed-store.js";
 import { seededWorkUnitSubject, seedWorkUnit } from "../helpers/store/seed-work-unit.js";
+import { timeLimit } from "../helpers/time-limit.js";
 import { CutMapMachineSchema } from "../../src/lib/decompose/cut-map-machine.js";
 import { DecomposeFinishAppliedSchema, DecomposeRetirementPreviewSchema } from "../../src/lib/decompose/finish-report.js";
 import { readWorktreeMarker, writeWorktreeMarker } from "../../src/lib/git/worktree-marker.js";
 import { ArchiveQuarterSchema, SlugSchema } from "../../src/lib/kernel/index.js";
 
 const execFileAsync = promisify(execFile);
-const SEQUENCE_TIMEOUT_MS = 90_000;
+const CHECKOUT_CASE_TIMEOUT_MS = timeLimit("interim90s");
+const CHECKOUT_COMMAND_TIMEOUT_MS = timeLimit("interim90s");
 
 async function git(cwd: string, args: string[]): Promise<string> {
   return (await execFileAsync("git", args, { cwd })).stdout.trim();
@@ -78,7 +80,7 @@ describe("commands that remove the checkout they run in (ref store)", () => {
     expect(await git(repo, ["branch", "--list", "feat/mono"])).toBe("");
     expect(await git(repo, ["ls-remote", "--heads", "origin", "feat/mono"])).toBe("");
     await expect(readStoreRecord(repo, SlugSchema.parse("test-user"), meta.reference)).rejects.toThrow(/not-found/u);
-  }, SEQUENCE_TIMEOUT_MS);
+  }, CHECKOUT_CASE_TIMEOUT_MS);
 
   it("reaps a shipped work unit's branch during remove-mode self-teardown", async () => {
     await git(repo, ["checkout", "-b", "feat/demo"]);
@@ -112,7 +114,7 @@ describe("commands that remove the checkout they run in (ref store)", () => {
     } else {
       await expect(access(worktree)).rejects.toMatchObject({ code: "ENOENT" });
     }
-  }, SEQUENCE_TIMEOUT_MS);
+  }, CHECKOUT_CASE_TIMEOUT_MS);
 
   it("finishes decomposition from the origin's linked checkout and reaps its created branch", async () => {
     const branch = "plan/demo";
@@ -147,7 +149,7 @@ describe("commands that remove the checkout they run in (ref store)", () => {
     await expect(readStoreRecord(repo, SlugSchema.parse("test-user"), meta.reference)).rejects.toThrow(/not-found/u);
     expect(await git(repo, ["branch", "--list", branch])).toBe("");
     await expect(access(worktree)).rejects.toMatchObject({ code: "ENOENT" });
-  }, SEQUENCE_TIMEOUT_MS);
+  }, CHECKOUT_CASE_TIMEOUT_MS);
 
   it("records the initiating checkout's actor when errand abandon removes that checkout", async () => {
     const slug = "retire-actor";
@@ -157,7 +159,7 @@ describe("commands that remove the checkout they run in (ref store)", () => {
       { command: ["git", "config", "--worktree", "arc.identity", "test-user"], cwdFromPreviousJson: "allocation.checkoutPath" },
       { command: ["git", "config", "--worktree", "arc.identity", "primary-user"], cwd: repo },
       { args: ["errand", "abandon", slug, "--json"], reuseResolvedCwd: true },
-    ], repo, { timeout: SEQUENCE_TIMEOUT_MS });
+    ], repo, { timeout: CHECKOUT_COMMAND_TIMEOUT_MS });
     expect(sequence.exitCode, sequence.stdout + sequence.stderr).toBe(0);
     const [opened, ended] = sequence.results as [{ allocation: { checkoutPath: string } }, unknown];
     expect(ended).toMatchObject({ outcome: "applied", checkoutPath: opened.allocation.checkoutPath });
@@ -166,14 +168,14 @@ describe("commands that remove the checkout they run in (ref store)", () => {
     const message = await git(repo, ["log", "-1", "--format=%B", "refs/arc/project/registry"]);
     expect(message).toMatch(/^errand-abandon /u);
     expect(/^Arc-Actor: ([^@\n]+)@/mu.exec(message)?.[1]).toBe("test-user");
-  }, SEQUENCE_TIMEOUT_MS);
+  }, CHECKOUT_CASE_TIMEOUT_MS);
 
   it("cleans up the isolated checkout after leave refuses an unpublished Errand", async ({ onTestFinished }) => {
     const slug = "unpublished";
     const sequence = await runArcAnchoredSequence([
       ["errand", "open", slug, "--isolate", "--json"],
       { args: ["errand", "leave", slug, "--state", "paused", "--json"], cwdFromPreviousJson: "allocation.checkoutPath" },
-    ], repo, { timeout: SEQUENCE_TIMEOUT_MS });
+    ], repo, { timeout: CHECKOUT_COMMAND_TIMEOUT_MS });
     const [opened, left] = sequence.results;
     expect(opened, sequence.stdout + sequence.stderr).toMatchObject({
       outcome: "applied", allocation: { kind: "spawned", checkoutPath: expect.any(String) },
@@ -190,7 +192,7 @@ describe("commands that remove the checkout they run in (ref store)", () => {
     expect(sequence.exitCode, sequence.stdout + sequence.stderr).toBe(1);
     expect(left).toMatchObject({ operation: "errand-leave", outcome: "refused", reason: "preservation-unproven" });
     await access(checkoutPath);
-  }, SEQUENCE_TIMEOUT_MS);
+  }, CHECKOUT_CASE_TIMEOUT_MS);
 
   // Pausing keeps the Errand's branch, so its work is published first.
   const errandExits = [
@@ -218,7 +220,7 @@ describe("commands that remove the checkout they run in (ref store)", () => {
         ? [{ command: ["git", "push", "origin", "HEAD"], cwdFromPreviousJson: "allocation.checkoutPath" },
           { ...terminal, reuseResolvedCwd: true as const }]
         : [{ ...terminal, cwdFromPreviousJson: "allocation.checkoutPath" }],
-    ], repo, { timeout: SEQUENCE_TIMEOUT_MS });
+    ], repo, { timeout: CHECKOUT_COMMAND_TIMEOUT_MS });
     const [opened, ended] = sequence.results as [
       { allocation?: { checkoutPath?: string }; identity?: { branch?: string } } | undefined, unknown];
     const checkout = opened?.allocation?.checkoutPath, branch = opened?.identity?.branch;
@@ -244,5 +246,5 @@ describe("commands that remove the checkout they run in (ref store)", () => {
       await removeGitBackedDir(checkout!);
       expect(existsSync(checkout!)).toBe(false);
     }
-  }, SEQUENCE_TIMEOUT_MS);
+  }, CHECKOUT_CASE_TIMEOUT_MS);
 });

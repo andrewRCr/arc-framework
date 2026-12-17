@@ -18,10 +18,10 @@ import { promisify } from "node:util";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 
 import { assertCliBuilt, CLI_PATH } from "../helpers/cli-spawn.js";
-import { CALL_LIMIT } from "../helpers/call-limit.js";
 import { cleanupTempDir, createTempRepo, git, runArc } from "./helpers.js";
 import { makeNativeBuildFixture } from "../helpers/native-build-fixture.js";
 import { copyLiveDependencies } from "../helpers/copy-live-dependencies.js";
+import { timeLimit } from "../helpers/time-limit.js";
 import { buildOwnedArtifacts } from "../../src/lib/build-entry.js";
 import { withBuildArtifactOwnership } from "../../src/lib/build-ownership.js";
 import { DEV_BUILD_RERUN_ENV } from "../../src/lib/dev-check.js";
@@ -71,7 +71,7 @@ async function runStale(bundlePath: string, args: string[], cwd: string, env: No
     const { stdout, stderr } = await execFileAsync(process.execPath, [bundlePath, ...args], {
       cwd,
       // A stale run may rebuild the bundle before it runs the command.
-      timeout: 2 * CALL_LIMIT,
+      timeout: timeLimit("interim60s"),
       // CI forbids test-time builds, which the guard's rebuild would refuse.
       env: { ...process.env, NO_COLOR: "1", ARC_E2E_SKIP_BUILD: undefined, ...env },
     });
@@ -126,7 +126,7 @@ describe("stale-build guard", () => {
     expect(fresh.stderr).not.toContain("rebuilding");
     expect({ stdout: stale.stdout, exitCode: stale.exitCode })
       .toEqual({ stdout: fresh.stdout, exitCode: fresh.exitCode });
-  }, 6 * CALL_LIMIT);
+  }, timeLimit("interim180s"));
 
   it("refuses an ordinary command when its stale bundle cannot be rebuilt", async () => {
     const bundle = await contentStaleBundle("\nexport const unbuildable = ;\n");
@@ -137,7 +137,7 @@ describe("stale-build guard", () => {
     expect(result.exitCode).toBe(1);
     expect(result.stderr).toContain("error: arc could not rebuild the dev build (the build exited with code 1).");
     expect(result.stderr).toContain("Refusing `arc status` against stale dist; run `npm run build:fast`, then retry.");
-  }, 5 * CALL_LIMIT);
+  }, timeLimit("interim150s"));
 
   it("refuses a stale re-run without rebuilding again", async () => {
     const bundle = await staleBundle();
@@ -150,7 +150,7 @@ describe("stale-build guard", () => {
     expect(result.stderr).not.toContain("rebuilding");
     expect(result.stderr).toContain("Refusing `arc status` against stale dist");
     expect(result.stderr).toContain("run `npm run build:fast`, then retry.");
-  }, 3 * CALL_LIMIT);
+  }, timeLimit("interim90s"));
 
   it("lets the compaction-seed write proceed and still names the stale build", async () => {
     const bundle = await staleBundle();

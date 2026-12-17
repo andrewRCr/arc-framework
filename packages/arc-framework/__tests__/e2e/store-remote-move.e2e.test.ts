@@ -4,6 +4,7 @@ import { expect, it } from "vitest";
 import { refSyncFixture } from "../helpers/store/ref-sync.js";
 import { plantRef } from "../helpers/store/ref-plant.js";
 import { success } from "../helpers/store/suite-tools.js";
+import { timeLimit } from "../helpers/time-limit.js";
 import { RecordReferenceSchema } from "../../src/lib/store/index.js";
 import { runArcNoTty } from "./helpers.js";
 
@@ -28,4 +29,4 @@ it("replaces an ancestral forwarding record with a real remote copy", async () =
   expect(landed).not.toBe(registryCommit);
   expect(JSON.parse((await h.a.exec("git", [`--git-dir=${destination}`, "show", `${landed}:identity.json`])).stdout)).toEqual({ projectId });
   expect((await h.a.exec("git", ["rev-parse", "refs/arc/tmp/migrate/deleted-record"])).stdout.trim()).toBe(moved.tip);
-}, 45_000);
+}, timeLimit("interim45s"));

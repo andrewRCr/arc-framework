@@ -7,6 +7,7 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { cleanupTempDir, runArcAnchoredSequence } from "./helpers.js";
+import { timeLimit, unscaledTimeLimit } from "../helpers/time-limit.js";
 
 describe("anchored command sequences", () => {
   const roots: string[] = [];
@@ -23,12 +24,15 @@ describe("anchored command sequences", () => {
     const started = Date.now();
 
     const result = await runArcAnchoredSequence([{ command: [process.execPath, "-e", holder] }], tmpdir(),
-      { timeout: 2_000 });
+      {
+        // eslint-disable-next-line arc/time-limit-class -- the step must time out while its child still holds the output open
+        timeout: unscaledTimeLimit(2_000),
+      });
 
     expect(result.timedOut).toBe(true);
     expect(`${result.stdout}${result.stderr}`).toContain("holder started");
     expect(Date.now() - started).toBeLessThan(9_000);
-  }, 30_000);
+  }, timeLimit("interim30s"));
 
   it("preserves interior exit lines and valid JSON beside malformed transcript noise", async () => {
     const cwd = await mkdtemp(join(tmpdir(), "arc-anchored-sequence-"));

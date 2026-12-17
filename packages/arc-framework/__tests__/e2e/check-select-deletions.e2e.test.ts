@@ -6,6 +6,7 @@ import { readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { createDeclaredCheckRepository } from "../fixtures/checks/repository.js";
 import { removeGitBackedDirs } from "../helpers/temp-repo.js";
+import { timeLimit } from "../helpers/time-limit.js";
 import { runArc } from "./helpers.js";
 
 const git = promisify(execFile);
@@ -69,7 +70,7 @@ it("runs once with no paths when a deletion is the only change", async () => {
   await rm(join(root, "docs/b.md"));
   expect(await runChanged(root)).toMatchObject([{ id: "content", outcome: "passed" }]);
   expect(await invocations(root)).toEqual([[]]);
-}, 60_000);
+}, timeLimit("interim60s"));
 
 it("passes only the live paths when a deletion comes with a change", async () => {
   const root = await docsRepository(true);
@@ -77,14 +78,14 @@ it("passes only the live paths when a deletion comes with a change", async () =>
   await writeFile(join(root, "docs/c.md"), "changed\n");
   expect(await runChanged(root)).toMatchObject([{ id: "content", outcome: "passed" }]);
   expect(await invocations(root)).toEqual([["docs/c.md"]]);
-}, 60_000);
+}, timeLimit("interim60s"));
 
 it("is not selected by a deletion alone when it does not select deletions", async () => {
   const root = await docsRepository(false);
   await rm(join(root, "docs/b.md"));
   expect(await runChanged(root)).toMatchObject([{ id: "content", outcome: "not selected", reason: "no files to check" }]);
   await expect(readFile(join(root, "receipt.json"), "utf8")).rejects.toThrow();
-}, 60_000);
+}, timeLimit("interim60s"));
 
 it("runs once with no paths for a range's own deletion beside a change a base merge brought in", async () => {
   const root = await docsRepository(true);
@@ -97,7 +98,7 @@ it("runs once with no paths for a range's own deletion beside a change a base me
   await mergePublishedBase(root);
   expect(await runRange(root, base)).toMatchObject([{ id: "content", outcome: "passed", mergedIn: ["docs/c.md"] }]);
   expect(await invocations(root)).toEqual([[]]);
-}, 60_000);
+}, timeLimit("interim60s"));
 
 it("is not selected by a deletion only a base merge brought in", async () => {
   const root = await docsRepository(true);
@@ -109,4 +110,4 @@ it("is not selected by a deletion only a base merge brought in", async () => {
   expect(await runRange(root, base)).toMatchObject([{ id: "content", outcome: "not selected",
     reason: "every changed file was merged in unchanged", mergedIn: ["docs/b.md"] }]);
   await expect(readFile(join(root, "receipt.json"), "utf8")).rejects.toThrow();
-}, 60_000);
+}, timeLimit("interim60s"));

@@ -9,6 +9,7 @@ import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { CONFIG_COMPATIBILITY_CASES } from "../fixtures/config/cases.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 const testDir = fileURLToPath(new URL(".", import.meta.url));
 const packageRoot = join(testDir, "..", "..");
@@ -207,7 +208,7 @@ describe("configuration compatibility corpus — process boundaries", () => {
       }
       expectCleanStderr(direct.stderr);
       expectCleanStderr(launcher.stderr);
-    }, 15_000);
+    }, timeLimit("interim15s"));
   }
 
   it("validates a corpus config selected through a custom ARC_DIR", () => {
@@ -234,5 +235,5 @@ describe("configuration compatibility corpus — process boundaries", () => {
     expect(result.stdout).toContain("PASS  commit.format: any");
     expect(result.stdout).toContain("PASS  Config validation clean");
     expect(result.stderr).toBe("");
-  }, 15_000);
+  }, timeLimit("interim15s"));
 });

@@ -8,6 +8,7 @@ import { MARKDOWN_SELECTION } from "../../src/lib/markdown/selection.js";
 import { createStore } from "../../src/lib/store/create.js";
 import { createDefaultStorePorts } from "../../src/lib/store/default-store-ports.js";
 import { createTempRepoCore, removeGitBackedDirs } from "../helpers/temp-repo.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 const roots: string[] = [];
 const repository = resolve(import.meta.dirname, "../../../..");
@@ -57,4 +58,4 @@ it("runs the actual fixer CLI over a literal subset after an all-or-nothing refu
   expect(full.exitCode, full.stderr).toBe(0);
   expect(await readFile(join(root, "other.md"), "utf8")).not.toBe(original);
   expect(await readFile(join(root, "ignored.md"), "utf8")).toBe(original);
-}, 30_000);
+}, timeLimit("interim30s"));

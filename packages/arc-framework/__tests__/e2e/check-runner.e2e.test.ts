@@ -6,6 +6,7 @@ import { fileURLToPath } from "node:url";
 import { createDeclaredCheckRepository } from "../fixtures/checks/repository.js";
 import { createRunnerMachineHome, registerRunnerFixtureSources } from "../fixtures/checks/runner-machine.js";
 import { removeGitBackedDirs } from "../helpers/temp-repo.js";
+import { timeLimit } from "../helpers/time-limit.js";
 import { runArc } from "./helpers.js";
 
 const directories: string[] = [];
@@ -36,7 +37,7 @@ it.runIf(process.platform === "linux").each(["bad-close", "wrong-source", "missi
   expect(JSON.parse(repaired.stdout).result.checks[0]).toMatchObject({ outcome: "passed", record: { status: "recorded" } });
   const reused = await runArc(["check", "run", "example", "--json"], root, { env: machine.environment });
   expect(JSON.parse(reused.stdout).result.checks[0]).toMatchObject({ outcome: "reused" });
-}, 30_000);
+}, timeLimit("interim30s"));
 
 it.runIf(process.platform === "linux")("keeps caller install-gap interpretation on native execution only", async () => {
   const machine = await createRunnerMachineHome(directories, [process.execPath, example]);
@@ -59,7 +60,7 @@ it.runIf(process.platform === "linux")("keeps caller install-gap interpretation 
   expect(check).toMatchObject({ outcome: "failed", output: expect.stringContaining(name) });
   expect(check.reason ?? "").not.toContain("npm ci");
   expect(check).not.toHaveProperty("record");
-}, 30_000);
+}, timeLimit("interim30s"));
 
 it.runIf(process.platform === "linux")("keeps local version-drift advice off routed failures", async () => {
   const machine = await createRunnerMachineHome(directories, [process.execPath, example]);
@@ -85,7 +86,7 @@ it.runIf(process.platform === "linux")("keeps local version-drift advice off rou
   expect(check).toMatchObject({ outcome: "failed", output: "lint failed\n" });
   expect(check.reason ?? "").not.toContain("npm ci");
   expect(check).not.toHaveProperty("record");
-}, 30_000);
+}, timeLimit("interim30s"));
 
 it.runIf(process.platform === "linux")("keeps valid routed success when disposable reports and pass storage are unavailable", async () => {
   const machine = await createRunnerMachineHome(directories, [process.execPath, example, "--known-node-runtime"]);
@@ -108,7 +109,7 @@ it.runIf(process.platform === "linux")("keeps valid routed success when disposab
   expect(JSON.parse(repaired.stdout).result.checks[0]).toMatchObject({ outcome: "passed", record: { status: "recorded" } });
   const reused = await runArc(["check", "run", "example", "--json"], root, { env: machine.environment });
   expect(JSON.parse(reused.stdout).result.checks[0]).toMatchObject({ outcome: "reused" });
-}, 30_000);
+}, timeLimit("interim30s"));
 
 it.runIf(process.platform === "linux")("retains a completed native failure and incomplete detail after transport loss", async () => {
   const proxy = fileURLToPath(new URL("../fixtures/checks/runner-proxy.mjs", import.meta.url));
@@ -136,7 +137,7 @@ it.runIf(process.platform === "linux")("retains a completed native failure and i
   const repaired = await runArc(["check", "run", "example", "--json"], root, { env: machine.environment });
   expect(repaired.exitCode, repaired.stdout + repaired.stderr).toBe(0);
   expect(JSON.parse(repaired.stdout).result.checks[0]).toMatchObject({ outcome: "passed", output: "repaired", record: { status: "recorded" } });
-}, 30_000);
+}, timeLimit("interim30s"));
 
 it.runIf(process.platform === "linux")("keeps routed not-run evidence ahead of declared no-evidence status and recovers", async () => {
   const machine = await createRunnerMachineHome(directories, [process.execPath, example]);
@@ -171,7 +172,7 @@ fs.appendFileSync(process.env.EXECUTIONS, 'run\\n');
 process.stdout.write(JSON.stringify({cwd:process.cwd(),value:fs.readFileSync('src/a.ts','utf8'),args:process.argv.slice(2)}));`);
   const run = async () => {
     const result = await runArc(["check", "run", "example", "--json"], root,
-      { env: { ...machine.environment, EXECUTIONS: executions, PROBES: probes }, timeout: 30_000 });
+      { env: { ...machine.environment, EXECUTIONS: executions, PROBES: probes }, timeout: timeLimit("interim30s") });
     expect(result.exitCode, result.stdout + result.stderr).toBe(0);
     return JSON.parse(result.stdout).result.checks[0] as { outcome: string; output: string };
   };
@@ -186,7 +187,7 @@ process.stdout.write(JSON.stringify({cwd:process.cwd(),value:fs.readFileSync('sr
   const preparedRoots = (await readFile(probes, "utf8")).trim().split("\n");
   expect(new Set(preparedRoots).size).toBe(3);
   expect(preparedRoots.every(cwd => cwd !== root)).toBe(true);
-}, 60_000);
+}, timeLimit("interim60s"));
 
 it.each(["no machine runner", "no project opt-in"])("retains native cwd with %s", async condition => {
   const machine = await createRunnerMachineHome(directories, [join("/", "missing-adapter")]);
@@ -232,7 +233,7 @@ it.runIf(process.platform === "linux")("executes every fixed portable batch once
 fs.appendFileSync(process.env.RECEIPT, JSON.stringify({cwd:process.cwd(),args:process.argv.slice(2)})+'\\n');
 process.stdout.write('batch\\n');`);
   const result = await runArc(["check", "run", "example", "--json"], root,
-    { env: { ...machine.environment, RECEIPT: receipt }, timeout: 30_000 });
+    { env: { ...machine.environment, RECEIPT: receipt }, timeout: timeLimit("interim30s") });
   expect(result.exitCode, result.stdout + result.stderr).toBe(0);
   expect(JSON.parse(result.stdout).result.checks[0]).toMatchObject({ outcome: "passed" });
   const batches = (await readFile(receipt, "utf8")).trim().split("\n").map(line => JSON.parse(line) as { cwd: string; args: string[] });
@@ -240,7 +241,7 @@ process.stdout.write('batch\\n');`);
   expect(batches.flatMap(batch => batch.args)).toEqual(paths);
   expect(new Set(batches.map(batch => batch.cwd)).size).toBe(1);
   expect(batches[0]?.cwd).not.toBe(root);
-}, 30_000);
+}, timeLimit("interim30s"));
 
 it.runIf(process.platform === "linux")("reports a protocol refusal without replacement execution and permits repaired retry", async () => {
   const fault = fileURLToPath(new URL("../fixtures/checks/runner-bad-protocol.mjs", import.meta.url));
@@ -269,7 +270,7 @@ it.runIf(process.platform === "linux")("reports a protocol refusal without repla
   expect(repaired.exitCode, repaired.stdout + repaired.stderr).toBe(0);
   expect(JSON.parse(repaired.stdout).result.checks[0]).toMatchObject({ outcome: "passed", output: "repaired" });
   expect(await readFile(executed, "utf8")).toBe("run\n");
-}, 30_000);
+}, timeLimit("interim30s"));
 
 it.runIf(process.platform === "linux").each(["missing executable", "missing explicit file", "invalid machine config"])(
   "reports %s with repair guidance and permits a fresh retry", async fault => {
@@ -315,7 +316,7 @@ it.runIf(process.platform === "linux").each(["missing executable", "missing expl
     const repaired = await runArc(["check", "run", "example", "--json"], root, { env: environment });
     expect(repaired.exitCode, repaired.stdout + repaired.stderr).toBe(0);
     expect(JSON.parse(repaired.stdout).result.checks[0]).toMatchObject({ outcome: "passed", output: "repaired" });
-  }, 30_000,
+  }, timeLimit("interim30s"),
 );
 
 it("forecasts configured reuse as requiring preparation without probes or explicit-file capture", async () => {
@@ -358,4 +359,4 @@ it("forecasts configured reuse as requiring preparation without probes or explic
   expect(text.stdout).toMatch(/reuse.*requires.*preparation/iu);
   expect(preview.stdout).not.toContain("secret bytes");
   expect(await readFile(probeReceipt, "utf8")).toBe(probesBefore);
-}, 30_000);
+}, timeLimit("interim30s"));

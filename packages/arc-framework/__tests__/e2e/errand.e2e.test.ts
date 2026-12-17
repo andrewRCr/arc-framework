@@ -47,6 +47,7 @@ import { useInRepoStoreForEach } from "../helpers/in-repo-store-override.js";
 import { readStoreRecord, seedStore } from "../helpers/store/seed-store.js";
 import { fixtureStore, stored } from "../helpers/store-session-personal-fixture.js";
 import { seedWorkUnit } from "../helpers/store/seed-work-unit.js";
+import { timeLimit } from "../helpers/time-limit.js";
 import { assertEditorDocumentsProvisioned, resetEditorDocumentsProvisioning } from "./editor-document-helpers.js";
 
 const execFileAsync = promisify(execFile);
@@ -473,7 +474,7 @@ describe("arc review respond for an Errand", () => {
 
     const opened = await runArcAnchored([
       "errand", "open", "repair-review-state", "--json",
-    ], repository, { timeout: 60_000 });
+    ], repository, { timeout: timeLimit("interim60s") });
     expect(opened.exitCode, opened.stderr || opened.stdout).toBe(0);
     // In process, the review takes the Errand's stored work item, which the command line selects from its checkout.
     const invocation = { workItem: (await readErrand(repository, "repair-review-state")).owner };
@@ -537,7 +538,7 @@ describe("arc review respond for an Errand", () => {
       .resolves.toMatchObject({ state: "errand-advanced", nextAction: "continue-review" });
     await expect(invokeReview(repository, ["review", "respond", "-"], withReviewReport(verifiedRequest)))
       .resolves.toMatchObject({ state: "errand-current", nextAction: "continue-review" });
-  }, 60_000);
+  }, timeLimit("interim60s"));
 
   it("settles the Errand through an incremental correction pass after its verified fix", async () => {
     const { repository, prepared, source, invocation } = await errandWithReviewedFinding();
@@ -621,7 +622,7 @@ describe("arc review respond for an Errand", () => {
       pullRequest: 42,
       currentBaseOid: (await git(repository, ["rev-parse", "main"])).trim(),
     })).resolves.toMatchObject({ state: "settled" });
-  }, 60_000);
+  }, timeLimit("interim60s"));
 });
 
 describe("arc errand JSON topology failures", () => {
@@ -1051,7 +1052,7 @@ describe("arc errand close", () => {
       const result = await runArcAnchoredSequence([
         ["errand", "open", slug, "--json"],
         ["errand", "close", slug, "--json"],
-      ], tmpDir, { timeout: 60_000 });
+      ], tmpDir, { timeout: timeLimit("interim60s") });
 
       expect(result.exitCode, result.stdout + result.stderr).toBe(0);
       expect(result.results).toHaveLength(2);
@@ -1080,7 +1081,7 @@ describe("arc errand close", () => {
         ["errand", "open", slug, "--json"],
         { command: ["git", "commit", "--allow-empty", "--no-verify", "-m", "tracked errand change"] },
         ["errand", "close", slug, "--json"],
-      ], tmpDir, { timeout: 60_000 });
+      ], tmpDir, { timeout: timeLimit("interim60s") });
 
       expect(result.exitCode).toBe(1);
       expect(result.results.at(-1)).toMatchObject({
@@ -1233,7 +1234,7 @@ describe("arc errand close", () => {
         recordMergedBranch(host.branchFile),
         { command: ["git", "switch", "main"] },
         ["errand", "close", slug, "--json"],
-      ], tmpDir, { env: host.env, timeout: 60_000 });
+      ], tmpDir, { env: host.env, timeout: timeLimit("interim60s") });
 
       expect(result.exitCode, result.stdout + result.stderr).toBe(1);
       expect(result.results).toHaveLength(2);
@@ -1257,7 +1258,7 @@ describe("arc errand close", () => {
         ["errand", "open", slug, "--json"],
         recordMergedBranch(host.branchFile),
         ["errand", "close", slug, "--json"],
-      ], tmpDir, { env: host.env, timeout: 60_000 });
+      ], tmpDir, { env: host.env, timeout: timeLimit("interim60s") });
 
       expect(result.exitCode, result.stdout + result.stderr).toBe(0);
       expect(result.results).toHaveLength(2);
@@ -1290,7 +1291,7 @@ describe("arc errand close", () => {
           ],
         },
         ["errand", "close", slug, "--json"],
-      ], tmpDir, { env: host.env, timeout: 60_000 });
+      ], tmpDir, { env: host.env, timeout: timeLimit("interim60s") });
 
       expect(result.exitCode).toBe(1);
       expect(result.results.at(-1)).toMatchObject({
@@ -1322,7 +1323,7 @@ describe("arc errand close", () => {
         ["errand", "open", slug, "--json"],
         { ...recordMergedBranch(host.branchFile), cwdFromPreviousJson: "allocation.checkoutPath" },
         { args: ["errand", "close", slug, "--json"], reuseResolvedCwd: true },
-      ], tmpDir, { env: host.env, timeout: 60_000 });
+      ], tmpDir, { env: host.env, timeout: timeLimit("interim60s") });
 
       expect(result.exitCode, result.stdout + result.stderr).toBe(0);
       expect(result.results).toHaveLength(2);
@@ -1394,7 +1395,7 @@ describe("arc errand close", () => {
       try {
         // The store suffixes the Errand's branch, so the wrapper is armed with the branch the open reports.
         const opened = await runArcAnchoredSequence([["errand", "open", slug, "--json"]], tmpDir,
-          { env: host.env, timeout: 60_000 });
+          { env: host.env, timeout: timeLimit("interim60s") });
         expect(opened.exitCode, opened.stdout + opened.stderr).toBe(0);
         const branch = openedBranch(opened.results[0]);
         await writeFile(host.branchFile, branch, "utf-8");
@@ -1418,7 +1419,7 @@ describe("arc errand close", () => {
             ARC_TEST_ERRAND_BRANCH: branch,
             ARC_TEST_REAL_GIT: realGit,
           },
-          timeout: 60_000,
+          timeout: timeLimit("interim60s"),
         });
 
         expect(result.exitCode, result.stdout + result.stderr).toBe(0);
@@ -1473,7 +1474,7 @@ describe("arc errand close", () => {
       try {
         // The store suffixes the Errand's branch, so the wrapper is armed with the branch the open reports.
         const opened = await runArcAnchoredSequence([["errand", "open", slug, "--json"]], tmpDir,
-          { env: host.env, timeout: 60_000 });
+          { env: host.env, timeout: timeLimit("interim60s") });
         expect(opened.exitCode, opened.stdout + opened.stderr).toBe(0);
         const branch = openedBranch(opened.results[0]);
         await writeFile(host.branchFile, branch, "utf-8");
@@ -1498,7 +1499,7 @@ describe("arc errand close", () => {
             ARC_TEST_LINKED_DIR: linkedDir,
             ARC_TEST_REAL_GIT: realGit,
           },
-          timeout: 60_000,
+          timeout: timeLimit("interim60s"),
         });
 
         expect(result.exitCode, result.stdout + result.stderr).toBe(0);
@@ -1535,7 +1536,7 @@ describe("arc errand close", () => {
       try {
         const opened = await runArcAnchoredSequence([
           ["errand", "open", slug, "--from-inbox", "personal:0a1b2c3d", "--json"],
-        ], tmpDir, { env: host.env, timeout: 60_000 });
+        ], tmpDir, { env: host.env, timeout: timeLimit("interim60s") });
         expect(opened.exitCode, opened.stdout + opened.stderr).toBe(0);
         const branch = openedBranch(opened.results[0]);
         await writeFile(host.branchFile, branch, "utf-8");
@@ -1544,7 +1545,7 @@ describe("arc errand close", () => {
           { command: ["git", "switch", "main"] },
           { command: ["git", "worktree", "add", linkedDir, branch] },
           ["errand", "close", slug, "--json"],
-        ], tmpDir, { env: host.env, timeout: 60_000 });
+        ], tmpDir, { env: host.env, timeout: timeLimit("interim60s") });
 
         expect(result.exitCode, result.stdout + result.stderr).toBe(1);
         expect(result.results.at(-1)).toMatchObject({
@@ -1582,7 +1583,7 @@ describe("arc errand close", () => {
         { command: ["git", "switch", "main"] },
         { command: [process.execPath, "-e", `require("node:fs").writeFileSync(${JSON.stringify(markerPath)}, "{")`] },
         ["errand", "close", slug, "--json"],
-      ], tmpDir, { env: host.env, timeout: 60_000 });
+      ], tmpDir, { env: host.env, timeout: timeLimit("interim60s") });
 
       expect(result.exitCode, result.stdout + result.stderr).toBe(1);
       expect(result.results.at(-1)).toMatchObject({
@@ -1978,14 +1979,14 @@ describe("arc errand promote", () => {
     remoteDir = await createBareRemote(tmpDir, "promotion");
     await resetEditorDocumentsProvisioning(tmpDir);
 
-    const opened = await runArcAnchoredSequence([["errand", "open", slug, "--json"]], tmpDir, { timeout: 60_000 });
+    const opened = await runArcAnchoredSequence([["errand", "open", slug, "--json"]], tmpDir, { timeout: timeLimit("interim60s") });
     expect(opened.exitCode, opened.stdout + opened.stderr).toBe(0);
     const errand = await readErrand(tmpDir, slug);
     const store = fixtureStore(tmpDir, IDENTITY);
     const from = stored(await store.version());
     const promoted = await runArcAnchored(
       ["errand", "promote", slug, "--name", "growth", "--type", "feat", "--floor", "scale", "--json"],
-      tmpDir, { timeout: 60_000 },
+      tmpDir, { timeout: timeLimit("interim60s") },
     );
     const to = stored(await store.version());
 
@@ -2056,7 +2057,7 @@ describe("arc errand promote over the in-repo store", () => {
     const prepared = await runArcAnchoredSequence([
       ["errand", "open", slug, "--json"],
       { args: promote, cwdFromPreviousJson: "allocation.checkoutPath" },
-    ], tmpDir, { timeout: 60_000 });
+    ], tmpDir, { timeout: timeLimit("interim60s") });
 
     expect(prepared.exitCode, prepared.stdout + prepared.stderr).toBe(0);
     await assertEditorDocumentsProvisioned(tmpDir);
@@ -2086,7 +2087,7 @@ describe("arc errand promote over the in-repo store", () => {
     await git(first.checkoutPath, ["add", first.metaPath]);
     await git(first.checkoutPath, ["commit", "--no-verify", "-m", "commit promotion receipt"]);
 
-    const replay = await runArcAnchored(promote, first.checkoutPath, { timeout: 60_000 });
+    const replay = await runArcAnchored(promote, first.checkoutPath, { timeout: timeLimit("interim60s") });
     expect(replay.exitCode, replay.stdout + replay.stderr).toBe(0);
     const settled = JSON.parse(replay.stdout);
     expect(settled).toMatchObject({

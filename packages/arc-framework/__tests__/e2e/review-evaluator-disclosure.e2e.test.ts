@@ -23,9 +23,10 @@ import {
   type LocalPreparePayload,
   type ReductionFindingsPayload,
 } from "../helpers/review-protocol.js";
+import { timeLimit } from "../helpers/time-limit.js";
 import { cleanupTempDir, createTempRepo, git, runArcWithStdin } from "./helpers.js";
 
-const REVIEW_TIMEOUT_MS = 60_000;
+const REVIEW_TIMEOUT_MS = timeLimit("interim60s");
 const ACCEPTED_AT = "2026-12-10T18:00:00Z";
 const ATTEST = ["review", "local", "attest", "-"];
 const FIX_NOTE = "Keep the retry loop around the read.";

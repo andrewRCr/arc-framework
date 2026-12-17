@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { createShardedCheckFixture, readShardedCheckRequests } from "../helpers/sharded-check-fixture.js";
 import { registerRunnerFixtureSources } from "../fixtures/checks/runner-machine.js";
 import { removeGitBackedDirs } from "../helpers/temp-repo.js";
+import { timeLimit } from "../helpers/time-limit.js";
 import { runArc } from "./helpers.js";
 
 const directories: string[] = [];
@@ -38,7 +39,7 @@ it.each(["execute", "group"] as const)("executes every pair through %s even afte
   if (preparation?.method !== "check/prepare") throw new Error("Expected a prepare request");
   await expect(access(preparation.params.source.root)).rejects.toThrow();
   await expect(access(join(machine.home, "closed"))).resolves.toBeUndefined();
-}, 30_000);
+}, timeLimit("interim30s"));
 
 it.each([undefined, false])("keeps opted-out routed declarations unsharded (%s)", async routed => {
   const fixture = await createShardedCheckFixture(directories, { mode: "group",

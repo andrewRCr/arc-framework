@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { assertSessionInitAgenda } from "../../src/commands/agenda/schema.js";
 import { makeMetaFixture } from "../helpers/meta-fixture.js";
 import { seedWorkUnit } from "../helpers/store/seed-work-unit.js";
+import { timeLimit } from "../helpers/time-limit.js";
 import { cleanupTempDir, createTempRepo, git, runArcNoTty } from "./helpers.js";
 
 const meta = { state: "Planning", owner: "agenda", branch: null, workClass: "Light", currentWorkflow: null,
@@ -50,5 +51,5 @@ describe("agenda Start entry", () => {
     expect(await git(repository, ["rev-parse", "HEAD"])).toBe(head);
     expect(await git(repository, ["show-ref"])).toBe(refs);
     expect(await git(repository, ["status", "--porcelain"])).toBe("");
-  }, 120_000);
+  }, timeLimit("interim120s"));
 });

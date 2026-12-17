@@ -6,6 +6,7 @@ import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { createDeclaredCheckRepository } from "../fixtures/checks/repository.js";
 import { removeGitBackedDirs } from "../helpers/temp-repo.js";
+import { timeLimit } from "../helpers/time-limit.js";
 import { runArc } from "./helpers.js";
 
 const git = promisify(execFile);
@@ -38,7 +39,7 @@ it("runs once with no arguments, however many inputs changed", async () => {
   expect(result.exitCode, result.stderr).toBe(0);
   expect(JSON.parse(result.stdout).result.checks).toMatchObject([{ id: "content", outcome: "passed" }]);
   expect(await invocations(root)).toEqual([[]]);
-}, 60_000);
+}, timeLimit("interim60s"));
 
 it("is not selected when none of its inputs changed, even when named", async () => {
   const root = await contentCheckRepository();
@@ -47,7 +48,7 @@ it("is not selected when none of its inputs changed, even when named", async () 
   expect(JSON.parse(result.stdout).result.checks)
     .toMatchObject([{ id: "content", outcome: "not selected", reason: "inputs unchanged" }]);
   await expect(readFile(join(root, "receipt.json"), "utf8")).rejects.toThrow();
-}, 60_000);
+}, timeLimit("interim60s"));
 
 it("is selected by a deleted input alone", async () => {
   const root = await contentCheckRepository();
@@ -57,4 +58,4 @@ it("is selected by a deleted input alone", async () => {
   expect(result.exitCode, result.stderr).toBe(0);
   expect(JSON.parse(result.stdout).result.checks).toMatchObject([{ id: "content", outcome: "passed" }]);
   expect(await invocations(root)).toEqual([[]]);
-}, 60_000);
+}, timeLimit("interim60s"));

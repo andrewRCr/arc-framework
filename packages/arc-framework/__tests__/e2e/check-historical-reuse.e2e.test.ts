@@ -4,6 +4,7 @@ import { copyFile, mkdir, rm, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { createDeclaredCheckRepository } from "../fixtures/checks/repository.js";
 import { removeGitBackedDirs } from "../helpers/temp-repo.js";
+import { timeLimit } from "../helpers/time-limit.js";
 import { git, runArc } from "./helpers.js";
 
 const roots: string[] = [];
@@ -70,4 +71,4 @@ it("reruns package sync when equal checked trees have different historical count
   await git(root, ["read-tree", tree]);
   await selectParent(unrelated);
   expect(JSON.parse((await run()).stdout).result.checks[0].outcome).toBe("reused");
-}, 60_000);
+}, timeLimit("interim60s"));

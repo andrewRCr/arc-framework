@@ -4,6 +4,7 @@ import { execFileSync } from "node:child_process";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { cleanupTempDir, createTempRepo, git, runArcNoTty } from "./helpers.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 interface CapturedConflict {
   notice: { remedy: { argv: string[] } };
@@ -36,7 +37,7 @@ it("discards a retained alternative using the quick reference's discard invocati
   const result = await runArcNoTty([...argv, "--json"], cwd);
   expect(result.exitCode, JSON.stringify(result)).toBe(0);
   expect(JSON.parse(result.stdout).result.status).toBe("discarded");
-}, 60_000);
+}, timeLimit("interim60s"));
 
 it.each(["default", "separate"] as const)("executes the exact inspection and explicit discard remedy in the %s layout", async (layout) => {
   const { cwd, captured, gitArgs, argv } = await fixture(layout);
@@ -68,7 +69,7 @@ it.each(["default", "separate"] as const)("executes the exact inspection and exp
   expect(await git(cwd, [...gitArgs, "rev-parse", "refs/arc/project/registry"])).toBe(advancedRegistry);
   expect(await git(cwd, [...gitArgs, "for-each-ref", "--format=%(refname)", `refs/arc/work/${captured.reference.owner.uid}`])).toBe("");
   expect(await git(cwd, [...gitArgs, "ls-tree", "-r", "--name-only", captured.history])).not.toContain(`conflicts/${captured.reference.key}.json`);
-}, 60_000);
+}, timeLimit("interim60s"));
 
 it("rejects non-work-item conflict kinds and lists the namespace in ordinary help", async () => {
   const { cwd, captured } = await fixture("default");
@@ -79,4 +80,4 @@ it("rejects non-work-item conflict kinds and lists the namespace in ordinary hel
   expect((await runArcNoTty(["--help"], cwd)).stdout).toMatch(/^\s+store(?:\s|$)/mu);
   expect((await runArcNoTty(["store", "--help"], cwd)).stdout).toContain("conflict");
   expect((await runArcNoTty(["store", "conflict", "--help"], cwd)).stdout).toContain("--discard");
-}, 60_000);
+}, timeLimit("interim60s"));

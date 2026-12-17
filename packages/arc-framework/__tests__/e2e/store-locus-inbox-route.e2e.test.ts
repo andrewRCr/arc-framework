@@ -13,9 +13,10 @@ import { readStoreRecord, seedStore } from "../helpers/store/seed-store.js";
 import { seededWorkUnitSubject, seedWorkUnit } from "../helpers/store/seed-work-unit.js";
 import { identity, interruptGit, invoke, personalInbox, personalRef, projectInbox, projectInboxRef, refSnapshot,
   repository, stateDirectory, stateGit } from "../helpers/store-locus-inbox-fixture.js";
+import { timeLimit } from "../helpers/time-limit.js";
 import { git } from "./helpers.js";
 
-const SEQUENCE_TIMEOUT_MS = 150_000;
+const SEQUENCE_TIMEOUT_MS = timeLimit("interim150s");
 const capture = "### **Survey concern**\n\nOriginal field notes\n";
 const routeArgs = (id: string, version: string, source: string, destination: string, section?: string) =>
   ["route", id, "--from", source, "--expected-version", version, "--to", destination,
