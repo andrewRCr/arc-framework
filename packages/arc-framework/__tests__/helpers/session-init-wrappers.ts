@@ -3,17 +3,14 @@ import { chmod, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
 
+import { resolveRealProgram, writeFakeProgram } from "./fake-program.js";
+
 interface GitTraceHarness {
   binDir: string;
   logPath: string;
   batchInputPath: string;
   env: Record<string, string>;
   nativeTrace?: true;
-}
-
-async function writeWindowsWrapper(dir: string, name: string, body: string): Promise<void> {
-  await writeFile(join(dir, `${name}.cjs`), body);
-  await writeFile(join(dir, `${name}.cmd`), `@"${process.execPath}" "%~dp0${name}.cjs" %*\r\n`);
 }
 
 /** Trace Git reads and inject the requested refusal without changing the real Git repository. */
@@ -24,8 +21,11 @@ export async function createGitTraceHarness(options: { nativeTrace?: boolean } =
   if (options.nativeTrace) {
     return { binDir, logPath, batchInputPath, nativeTrace: true, env: { GIT_TRACE2_EVENT: logPath } };
   }
+  const realPath = process.env.PATH ?? "";
+  let path = `${binDir}${delimiter}${realPath}`;
   if (process.platform === "win32") {
-    await writeWindowsWrapper(binDir, "git", String.raw`
+    const realGit = resolveRealProgram("git", realPath);
+    path = await writeFakeProgram(binDir, "git", { runtime: "node", basePath: realPath, body: String.raw`
 const { appendFileSync, readFileSync, writeFileSync } = require("node:fs");
 const { spawnSync } = require("node:child_process");
 const args = process.argv.slice(2);
@@ -55,14 +55,14 @@ if (process.env.ARC_GIT_TRACE_REJECT_CODE_WRITES === "1"
 }
 const input = batch ? readFileSync(0) : undefined;
 if (batch) writeFileSync(process.env.ARC_GIT_TRACE_BATCH_INPUT, input);
-const result = spawnSync("git", args, {
+const result = spawnSync(${JSON.stringify(realGit)}, args, {
   env: { ...process.env, PATH: process.env.ARC_GIT_REAL_PATH },
   stdio: [batch ? "pipe" : "inherit", "inherit", "inherit"],
   input,
 });
 if (result.error) throw result.error;
 process.exit(result.status ?? 1);
-`);
+` });
   } else {
     const wrapperPath = join(binDir, "git");
     await writeFile(wrapperPath, [
@@ -94,9 +94,8 @@ process.exit(result.status ?? 1);
     ].join("\n"));
     await chmod(wrapperPath, 0o755);
   }
-  const realPath = process.env.PATH ?? "";
   return { binDir, logPath, batchInputPath, env: {
-    PATH: `${binDir}${delimiter}${realPath}`,
+    PATH: path,
     ARC_GIT_REAL_PATH: realPath,
     ARC_GIT_TRACE_LOG: logPath,
     ARC_GIT_TRACE_BATCH_INPUT: batchInputPath,
@@ -120,15 +119,17 @@ export async function readGitTrace(harness: GitTraceHarness): Promise<string[][]
 
 /** Install a logged GitHub CLI stub, optionally serving an open PR and its draft transition. */
 export async function writeGhStub(binDir: string, logPath: string, allowPr: boolean): Promise<Record<string, string>> {
+  const basePath = process.env.PATH ?? "";
+  let path = `${binDir}${delimiter}${basePath}`;
   if (process.platform === "win32") {
-    await writeWindowsWrapper(binDir, "gh", String.raw`
+    path = await writeFakeProgram(binDir, "gh", { runtime: "node", basePath, body: String.raw`
 const { appendFileSync } = require("node:fs");
 const args = process.argv.slice(2);
 appendFileSync(process.env.ARC_TEST_GH_LOG, args.join(" ") + "\n");
 if (${String(allowPr)} && args[0] === "pr" && args[1] === "view") {
   console.log(JSON.stringify({ state: "OPEN", isDraft: false }));
 } else if (!(${String(allowPr)} && args[0] === "pr" && args[1] === "ready")) process.exit(2);
-`);
+` });
   } else {
     const script = join(binDir, "gh");
     await writeFile(script, [
@@ -145,5 +146,5 @@ if (${String(allowPr)} && args[0] === "pr" && args[1] === "view") {
     ].join("\n"));
     await chmod(script, 0o755);
   }
-  return { ARC_TEST_GH_LOG: logPath, PATH: `${binDir}${delimiter}${process.env.PATH ?? ""}` };
+  return { ARC_TEST_GH_LOG: logPath, PATH: path };
 }
