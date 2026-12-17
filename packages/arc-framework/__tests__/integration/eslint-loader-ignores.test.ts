@@ -6,6 +6,7 @@ import { mkdtemp, mkdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterEach, expect, it } from "vitest";
+import { timeLimit } from "../helpers/time-limit.js";
 
 const packageRoot = resolve(import.meta.dirname, "../..");
 const roots: string[] = [];
@@ -39,4 +40,4 @@ it.each(["esm", "cjs"] as const)("keeps %s loader output out of directory lint b
     expect(loaded.mod.marker).toBe(1);
     expect((await eslint.lintFiles(["src/"])).map(({ filePath }) => filePath).sort()).toEqual(expectedFiles);
   }
-}, 10_000);
+}, timeLimit("interim10s"));

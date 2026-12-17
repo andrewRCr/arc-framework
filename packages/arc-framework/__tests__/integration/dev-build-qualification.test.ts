@@ -7,6 +7,7 @@ import { withBuildArtifactOwnership } from "../../src/lib/build-ownership.js";
 import { DEV_BUILD_STAMP_NAME } from "../../src/lib/build-evidence.js";
 import { checkDevBuildStaleness, createDevCheckDeps, hashSourceInputs } from "../../src/lib/dev-check.js";
 import { makeNativeBuildFixture } from "../helpers/native-build-fixture.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 it.each(["absent"])("refuses %s qualification despite newer output and permits repaired freshness", async (fault) => {
   const { root, packageRoot } = await makeNativeBuildFixture();
@@ -27,4 +28,4 @@ it.each(["absent"])("refuses %s qualification despite newer output and permits r
       expect(await readFile(cli, "utf8")).toContain("new-native-runtime");
     });
   } finally { await rm(root, { recursive: true, force: true }); }
-}, 30_000);
+}, timeLimit("interim30s"));

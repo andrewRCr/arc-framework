@@ -10,6 +10,7 @@ import { LOCAL_RUNNER_EXAMPLE } from "../fixtures/checks/runner.js";
 import { runGateChild } from "../helpers/gate-qualification/run.js";
 import { qualifyGatePair, summarizeGateSamples } from "../helpers/gate-qualification/summary.js";
 import type { GateArm, GateSample, GateTrial } from "../helpers/gate-qualification/model.js";
+import { timeLimit, unscaledTimeLimit } from "../helpers/time-limit.js";
 
 const localIt = it.runIf(process.platform === "linux");
 
@@ -49,7 +50,7 @@ if(process.env.FAIL_NATIVE==='1')process.exit(7);
     expected: { head, tree, base: head }, gate: "merge", scope: { kind: "all" }, environment: { FAIL_NATIVE: null },
     nativeChecks: [], requiredPassedChecks: ["local", "indexed", "routed"], observerConfig: "unused-no-native-tests",
     runnerConfiguration: { file: join(scratch, "machine.yml"), argv: [process.execPath, LOCAL_RUNNER_EXAMPLE, "--state-root", join(scratch, "runner-state")] },
-    outputDirectory: join(scratch, id), timeoutMs: 60_000 });
+    outputDirectory: join(scratch, id), timeoutMs: timeLimit("interim60s") });
   return { original, scratch, checkout, declaration, tree, trial };
 }
 
@@ -92,7 +93,7 @@ localIt("runs complete forced gate children from the actual unchanged declaratio
     expect(events.filter(event => event.kind === "local")).toHaveLength(3);
     expect(events.filter(event => event.kind === "indexed")).toHaveLength(3);
   } finally { await Promise.all([rm(f.original, { recursive: true, force: true }), rm(f.scratch, { recursive: true, force: true })]); }
-}, 120_000);
+}, timeLimit("interim120s"));
 
 localIt("retains a real failed gate and excludes unsuccessful or coverage-unqualified samples from timing statistics", async () => {
   const f = await fixture();
@@ -116,7 +117,7 @@ localIt("retains a real failed gate and excludes unsuccessful or coverage-unqual
     expect(summary.batches.every(batch => batch.qualifiedMakespanMs === null)).toBe(true);
     expect(summary.batches.reduce((sum, batch) => sum + batch.completed, 0)).toBe(1);
   } finally { await Promise.all([rm(f.original, { recursive: true, force: true }), rm(f.scratch, { recursive: true, force: true })]); }
-}, 120_000);
+}, timeLimit("interim120s"));
 
 
 localIt("refuses stale evidence directories and accepts an explicit fresh retry", async () => {
@@ -138,7 +139,7 @@ localIt("refuses stale evidence directories and accepts an explicit fresh retry"
     expect(mismatched.report).toBeUndefined();
     expect(mismatched.rejectedReport).toMatchObject({ id: "wrong trial" });
   } finally { await Promise.all([rm(f.original, { recursive: true, force: true }), rm(f.scratch, { recursive: true, force: true })]); }
-}, 120_000);
+}, timeLimit("interim120s"));
 
 async function nativeFixture() {
   const f = await fixture();
@@ -200,7 +201,7 @@ localIt("accepts a real matched-profile native baseline/matrix while reusable ad
     expect(distributed.report!.captures[0]!.runtime).toBeNull();
     expect(distributed.report!.telemetry.missingPlanIds).toEqual([]);
   } finally { await Promise.all([rm(f.original, { recursive: true, force: true }), rm(f.scratch, { recursive: true, force: true })]); }
-}, 120_000);
+}, timeLimit("interim120s"));
 
 it("records native context refused by the fixture provider's required mode without executing checks", async () => {
   const f = await nativeFixture();
@@ -213,7 +214,7 @@ it("records native context refused by the fixture provider's required mode witho
     expect(summarizeGateSamples([sample]).nativeContext).toHaveLength(1);
     expect(sample.processExit.exitCode).not.toBe(0);
   } finally { await Promise.all([rm(f.original, { recursive: true, force: true }), rm(f.scratch, { recursive: true, force: true })]); }
-}, 120_000);
+}, timeLimit("interim120s"));
 
 interface StalledPreparation { planId: string; source: { root: string; manifest: string }; pid: number; birth: string }
 
@@ -226,7 +227,7 @@ async function stopStalledProvider(preparation: StalledPreparation | undefined, 
         const fields = (await io.readStat(preparation.pid)).split(")").at(-1)!.trim().split(/\s+/u);
         if (fields[19] === preparation.birth && Number(fields[2]) === preparation.pid) io.killGroup(preparation.pid);
       } catch (cause) { if (!["ENOENT", "ESRCH"].includes((cause as NodeJS.ErrnoException).code ?? "")) throw cause; }
-      const stoppedBy = performance.now() + 5_000;
+      const stoppedBy = performance.now() + timeLimit("interim5s");
       for (;;) {
         try {
           const fields = (await io.readStat(preparation.pid)).split(")").at(-1)!.trim().split(/\s+/u);
@@ -285,7 +286,8 @@ lines.on('line',line=>{const request=JSON.parse(line);if(request.method==='check
 `);
   const trial = f.trial("routed-unsharded", "stalled");
   trial.runnerConfiguration = { file: join(f.scratch, "stalled-machine.yml"), argv: [process.execPath, adapter] };
-  trial.timeoutMs = 10_000;
+  // eslint-disable-next-line arc/time-limit-class -- the trial must hit the controller deadline while preparation is stalled
+  trial.timeoutMs = unscaledTimeLimit(10_000);
   let preparation: StalledPreparation | undefined;
   let sample: GateSample | undefined;
   const running = runGateChild(trial);
@@ -294,7 +296,7 @@ lines.on('line',line=>{const request=JSON.parse(line);if(request.method==='check
     catch { return undefined; }
   };
   try {
-    const deadline = performance.now() + 8_000;
+    const deadline = performance.now() + timeLimit("interim8s");
     while (preparation === undefined && performance.now() < deadline) {
       try { preparation = JSON.parse(await readFile(observed, "utf8")); }
       catch { await new Promise(resolve => setTimeout(resolve, 20)); }
@@ -321,4 +323,4 @@ lines.on('line',line=>{const request=JSON.parse(line);if(request.method==='check
     await stopStalledProvider(preparation);
     await Promise.all([rm(f.original, { recursive: true, force: true }), rm(f.scratch, { recursive: true, force: true })]);
   }
-}, 60_000);
+}, timeLimit("interim60s"));

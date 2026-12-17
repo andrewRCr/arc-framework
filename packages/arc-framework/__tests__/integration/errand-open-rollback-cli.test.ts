@@ -8,6 +8,7 @@ import { recordReferences } from "../../src/lib/store/identity.js";
 import { SlugSchema } from "../../src/lib/kernel/index.js";
 import { readWorktreeMarker } from "../../src/lib/git/worktree-marker.js";
 import { readRoutingReceipts } from "../../src/lib/inbox/receipts.js";
+import { timeLimit } from "../helpers/time-limit.js";
 it("returns the capture and retires the failed claim after actual Git provisioning fails, then opens after ref-lock repair", async () => {
   const f = await repairCliFixture(), slug = "rollback-cli";
   const listed = await repairCli(f, ["errand", "queue", "--json"]);
@@ -79,4 +80,4 @@ it("returns the capture and retires the failed claim after actual Git provisioni
   if (activeOwner.type !== "work-item" || activeOwner.uid === undefined) throw new Error("Expected the active Errand owner's UID");
   expect((await f.exec("git", ["branch", "--show-current"])).stdout.trim()).toBe(`chore/${slug}-${activeOwner.uid.slice(0, 8)}`);
   expect((await f.exec("git", ["rev-parse", "HEAD"])).stdout).toBe(f.head);
-}, 30000);
+}, timeLimit("interim30s"));

@@ -19,6 +19,7 @@ import { PROJECTION_INDEX_FILE } from "../../src/lib/store/projection/index-file
 import { closeOrdinaryErrandAtRuntime } from "../../src/lib/errand/close-runtime.js";
 import { runDerivedLocusStateProbe } from "../../src/handlers/derived-locus-state-probe.js";
 import { createProjectionRemovalSlots } from "../../src/lib/store/projection/removal-slots.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 const binding = vi.hoisted(() => ({ store: null as Store | null }));
 vi.mock("../../src/lib/store/create.js", async importOriginal => {
@@ -99,7 +100,7 @@ it.each([false, true])("closes a partial Errand with its original capture digest
     result: { outcome: "applied", settlement: { disposition: edited ? "retained" : "removed" } },
   });
   expect(await list()).toMatchObject(edited ? [{ raw: expect.stringContaining("Edited capture") }] : []);
-}, 60_000);
+}, timeLimit("interim60s"));
 
 it.each([
   { protection: "full", action: "close" },
@@ -144,7 +145,7 @@ it.each([
   expect(JSON.parse(await readFile(join(h.location.stateDir, PROJECTION_INDEX_FILE), "utf8"))).toMatchObject({
     format: PROJECTION_INDEX_FORMAT, groups: { ".arc/user/test-user": { unsettled: false } },
   });
-}, 60_000);
+}, timeLimit("interim60s"));
 
 it("keeps the primary Errand claim when projection release throws and closes after repair", async () => {
   const h = await fixture();
@@ -173,7 +174,7 @@ it("keeps the primary Errand claim when projection release throws and closes aft
   expect(await readWorktreeMarker(h.root)).toEqual({ kind: "absent" });
   expect((await h.exec("git", ["branch", "--show-current"])).stdout).toBe("main");
   expect(await readFile(join(h.root, h.path), "utf8")).toContain("Original personal prose.");
-}, 60_000);
+}, timeLimit("interim60s"));
 
 it("retains failed setup's personal bytes and resumes the same claim after explicit recovery", async () => {
   const h = await fixture();
@@ -222,7 +223,7 @@ if (!fs.existsSync(${JSON.stringify(repaired)})) {
     result: { subject: { claimId: claim.claimId }, allocation: { checkoutPath: spawned } } });
   expect(JSON.parse(await readFile(marker, "utf8"))).toMatchObject({ provisioning: "ready" });
   expect(await readFile(recovered, "utf8")).toBe("Saved during failed setup.\n");
-}, 60_000);
+}, timeLimit("interim60s"));
 
 it("removes a failed setup's clean checkout, branch and marker, and rolls back its claim", async () => {
   const h = await fixture();
@@ -251,4 +252,4 @@ process.exitCode = 1;
   expect(await readWorktreeMarker(h.root)).toEqual({ kind: "absent" });
   const claim = lifecycleSuccess(await h.store.lookup({ kind: "slug", slug: SlugSchema.parse("clean-setup") }));
   expect(lifecycleSuccess(await h.store.read({ reference: claim.reference }))).toMatchObject({ placement: { kind: "completed" } });
-}, 60_000);
+}, timeLimit("interim60s"));

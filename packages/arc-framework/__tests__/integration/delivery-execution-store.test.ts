@@ -5,6 +5,7 @@ import { runHandlerAt } from "../helpers/handler.js";
 import { makeInteractionContext } from "../helpers/interaction-context.js";
 import { createReviewHarness } from "../helpers/store/review-harness.js";
 import { handleDeliveryExecution } from "../../src/handlers/delivery-execution.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 it("binds the plan's work unit, carries a Store refusal during reconciliation, and re-enters its ordinary absence route after repair", async () => {
   const fixture = await positionFixture("registered-current");
@@ -22,4 +23,4 @@ it("binds the plan's work unit, carries a Store refusal during reconciliation, a
   harness.store.state.corrupt = false;
   const repaired = await read();
   expect(JSON.parse(repaired.stdout), repaired.stdout).toMatchObject({ status: "blocked", reason: "observation-unavailable" });
-}, 30_000);
+}, timeLimit("interim30s"));

@@ -7,6 +7,7 @@ import type { Store } from "../../src/lib/store/contract.js";
 import { createLifecycleHarness } from "../helpers/store/lifecycle-harness.js";
 import { createTempRepo, cleanupTempDir, makeGitExec } from "../helpers/integration.js";
 import { dispatchRegisteredCli } from "../helpers/registered-cli.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 const binding = vi.hoisted(() => ({ store: null as Store | null, remaining: 0 }));
 vi.mock("../../src/lib/store/create.js", async importOriginal => {
@@ -44,7 +45,7 @@ it("writes and removes Zed settings through the selected reference Store without
     expect((await editor(cwd, h.store, ["vscode", "--remove"])).exitCode).toBe(0);
     await expect(access(join(cwd, ".vscode/settings.json"))).rejects.toMatchObject({ code: "ENOENT" });
   } finally { await cleanupTempDir(cwd); }
-}, 30_000);
+}, timeLimit("interim30s"));
 
 it("installs and removes the same checkout-root settings when invoked from a subdirectory", async () => {
   const cwd = await createTempRepo();
@@ -64,7 +65,7 @@ it("installs and removes the same checkout-root settings when invoked from a sub
     expect((await editor(nested, h.store, ["zed", "--remove"], 2)).exitCode).toBe(0);
     expect(JSON.parse(await readFile(path, "utf8"))).toEqual({ theme: "Custom" });
   } finally { await cleanupTempDir(cwd); }
-}, 30_000);
+}, timeLimit("interim30s"));
 
 it("reports an invalid settings file without writing and succeeds once the same file is repaired", async () => {
   const cwd = await createTempRepo();
@@ -86,4 +87,4 @@ it("reports an invalid settings file without writing and succeeds once the same 
     expect(repaired).toContain('// Keep mine.\n "theme" : "Custom"');
     expect(parse(repaired)).toMatchObject({ "files.readonlyFromPermissions": true });
   } finally { await cleanupTempDir(cwd); }
-}, 30_000);
+}, timeLimit("interim30s"));

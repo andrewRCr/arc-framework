@@ -5,6 +5,7 @@ import { load } from "js-yaml";
 import { afterEach, describe, expect, it } from "vitest";
 import { createTempRepo, cleanupTempDir, execFileAsync } from "../helpers/integration.js";
 import { runScript } from "../helpers/run-script.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 const repositoryRoot = resolve(import.meta.dirname, "../../../..");
 const prosePath = "packages/arc-framework/arc/system/workflows/arc/design-unit-lifecycle/decompose-design-unit.md";
@@ -33,7 +34,7 @@ function selected(job: Job, event: string, outputs: Record<string, string>): boo
     inputs: {},
     github: { event_name: event },
     needs: { classify: { result: "success", outputs }, setup: { result: "success" }, build: { result: "success" } },
-  }, { timeout: 1000 }));
+  }, { timeout: timeLimit("interim1s") }));
 }
 
 afterEach(async () => {

@@ -4,11 +4,12 @@ import { join } from "node:path";
 import { afterEach, expect, it } from "vitest";
 import { makeFocusedVitestFixture, runFocusedTestFixture } from "../helpers/focused-vitest-fixture.js";
 import { nestedRunLimit } from "../helpers/call-limit.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 const roots: string[] = [];
 afterEach(async () => {
   await Promise.all(roots.splice(0).map(root => rm(root, { recursive: true, force: true })));
-}, process.platform === "win32" ? nestedRunLimit(10_000) : undefined);
+}, process.platform === "win32" ? nestedRunLimit(timeLimit("interim10s")) : undefined);
 const operand = "packages/arc-framework/__tests__/unit/named.test.mjs";
 
 it("runs only the literal named case through the real root npm separator in package cwd", async () => {
@@ -35,7 +36,7 @@ it("other case", () => { throw new Error("unselected case executed"); });
   expect(result.stderr).toContain("ROOT-FOCUSED-CASE-STDERR");
   expect(result.stdout).toContain("1 passed");
   expect(await readFile(fixture.events, "utf8")).toContain("config:true:true:test");
-}, nestedRunLimit(30_000));
+}, nestedRunLimit(timeLimit("interim30s")));
 
 it("keeps configured mock isolation and lets explicit no-isolate override it", async () => {
   const fixture = await makeFocusedVitestFixture(); roots.push(fixture.root);
@@ -55,7 +56,7 @@ it("starts with an isolated global", () => {
   const overridden = await runFocusedTestFixture(fixture.root, [...args, "--no-isolate"]);
   expect(overridden.code).toBe(1);
   expect(overridden.stderr).toContain("to be undefined");
-}, nestedRunLimit(30_000));
+}, nestedRunLimit(timeLimit("interim30s")));
 
 it("uses explicit thread pools, two workers, and parallel files over configured defaults", async () => {
   const fixture = await makeFocusedVitestFixture(); roots.push(fixture.root);
@@ -73,13 +74,13 @@ it("runs concurrently in native threads", async ({ task }) => {
     await new Promise(resolve => setTimeout(resolve, 10));
   }
   expect(existsSync(${JSON.stringify(join(directory, `${other}.ready`))})).toBe(true);
-}, 15_000);
+}, ${timeLimit("interim15s")});
 `);
   const result = await runFocusedTestFixture(fixture.root, ["packages/arc-framework/__tests__/unit/parallel",
     "--pool", "threads", "--maxWorkers", "2", "--fileParallelism"], { VITEST_MAX_WORKERS: undefined });
   expect(result, result.stderr).toMatchObject({ code: 0 });
   expect(result.stdout).toContain("2 passed");
-}, nestedRunLimit(30_000));
+}, nestedRunLimit(timeLimit("interim30s")));
 
 it("serializes native files when explicitly disabling file parallelism", async () => {
   const fixture = await makeFocusedVitestFixture(); roots.push(fixture.root);
@@ -100,4 +101,4 @@ it("holds exclusive file execution", async () => {
     "--maxWorkers", "2", "--no-file-parallelism"]);
   expect(result, result.stderr).toMatchObject({ code: 0 });
   expect(result.stdout).toContain("2 passed");
-}, nestedRunLimit(30_000));
+}, nestedRunLimit(timeLimit("interim30s")));

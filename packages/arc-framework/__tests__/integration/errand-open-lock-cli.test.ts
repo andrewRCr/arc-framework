@@ -14,8 +14,9 @@ import { readWorktreeMarker } from "../../src/lib/git/worktree-marker.js";
 import { makeGitProcessError } from "../helpers/git-exec-fake.js";
 import { makeInteractionContext } from "../helpers/interaction-context.js";
 import { runHandlerAt } from "../helpers/handler.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
-const TIMEOUT_MS = 30_000;
+const TIMEOUT_MS = timeLimit("interim30s");
 
 async function fixture(postCreate = "") {
   const f = await repairCliFixture();

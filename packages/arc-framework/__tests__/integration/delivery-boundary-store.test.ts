@@ -17,6 +17,7 @@ import { renderDeliveryPlanSection } from "../../src/lib/delivery/task-list-rend
 import { createStandardReviewReservation, projectPublicationBoundary } from "../../src/scripts/review-gate/policy/integration-boundary-locus.js";
 import { writeSubmissionBoundary, readSubmissionBoundaryVersioned } from "../../src/lib/store/kinds/review/integration-boundary/access.js";
 import { canonicalDigest } from "../../src/lib/kernel/index.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 it("continues a native delivery publication through its stored boundary without projected records", async ({ onTestFinished }) => {
   const repositories = await createReviewRepositoryHarness();
@@ -50,4 +51,4 @@ it("continues a native delivery publication through its stored boundary without 
   expect((await readSubmissionBoundaryVersioned(checkout.cwd, "example", { store: h.store, owner: primary.reference.owner })).boundary)
     .toEqual(boundary);
   await expect(access(join(checkout.cwd, ".arc/system/.internal/candidates/example.boundary.json"))).rejects.toMatchObject({ code: "ENOENT" });
-}, 30_000);
+}, timeLimit("interim30s"));

@@ -18,6 +18,7 @@ import { parseEntryList } from "../../src/lib/store/kinds/entry-list.js";
 import { createTempRepo, cleanupTempDir, makeGitExec } from "../helpers/integration.js";
 import { createLifecycleHarness, lifecycleSuccess } from "../helpers/store/lifecycle-harness.js";
 import { dispatchRegisteredCli } from "../helpers/registered-cli.js";
+import { timeLimit } from "../helpers/time-limit.js";
 const binding = vi.hoisted(() => ({ store: null as Store | null }));
 vi.mock("../../src/lib/store/create.js", async importOriginal => {
   const original = await importOriginal<typeof import("../../src/lib/store/create.js")>();
@@ -112,7 +113,7 @@ it("refuses dirty removal, leaves after preservation repair, and rematerializes 
   expect(reopened.record.reference.owner).toEqual(initial.record.reference.owner);
   expect(reopened.identity).toMatchObject({ state: "open", claimId: initial.identity.claimId });
   expect(await readWorktreeMarker(holder)).toMatchObject({ kind: "present", marker: { spawnedByArc: true, createdFor: { kind: "errand", slug, claimId: initial.identity.claimId } } });
-}, 60_000);
+}, timeLimit("interim60s"));
 
 it("retains real Errand code committed during persistence, then leaves after preserving the new head remotely", async () => {
   const h = await fixture(), slug = "changed-during-persist";
@@ -148,7 +149,7 @@ it("retains real Errand code committed during persistence, then leaves after pre
   expect(await exists(holder)).toBe(false);
   expect((await h.exec("git", ["worktree", "list", "--porcelain"])).stdout).not.toContain(toForwardSlash(holder));
   expect((await h.exec("git", ["show", `${head}:late-code.txt`])).stdout.trim()).toBe(code.trim());
-}, 60_000);
+}, timeLimit("interim60s"));
 
 it.each(["text", "inbox"] as const)("keeps a %s description unchanged through failed resume, no-selector resume and open recovery", async origin => {
   const h = await fixture(), slug = `resume-${origin}`;
@@ -183,4 +184,4 @@ it.each(["text", "inbox"] as const)("keeps a %s description unchanged through fa
   expect(await invoke(h, h.cwd, ["errand", "open", slug, "--isolate", "--json"])).toMatchObject({ result: { outcome: "applied" } });
   expect(lifecycleSuccess(await h.store.read({ reference }))).toEqual(description);
   expect((await saved(h, slug)).identity.claimId).toBe(initial.identity.claimId);
-}, 60_000);
+}, timeLimit("interim60s"));

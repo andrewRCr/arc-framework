@@ -3,6 +3,7 @@ import { expect, it } from "vitest";
 import { createNativePublishedDeliveryFixture, invokeNativeDelivery } from "../helpers/store/native-delivery-refusal.js";
 import { RepositoryDeliveryStateStore } from "../../src/lib/delivery/local-stores.js";
 import { RepositoryGitCommonStatePublisher } from "../../src/lib/git-common-state.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 it("rewrites an equivalent published member and records the observed coordinates", async () => {
   const h = await createNativePublishedDeliveryFixture();
@@ -26,4 +27,4 @@ it("rewrites an equivalent published member and records the observed coordinates
   expect(stored).toMatchObject({ status: "ok", value: { value: {
     activeOperation: null, members: expect.arrayContaining([requested.members[0]]),
   } } });
-}, 60_000);
+}, timeLimit("interim60s"));

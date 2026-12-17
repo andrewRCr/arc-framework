@@ -5,6 +5,7 @@ import { sameOwner } from "../../src/lib/store/identity.js";
 import { LifecycleReferenceBackend } from "../helpers/store/lifecycle-harness.js";
 import { createNativePublishedDeliveryFixture, seedNativeClosedDeliveryTasks, carryNativeDeliveryStatus,
   invokeNativeDelivery } from "../helpers/store/native-delivery-refusal.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 it("returns the native refusal and resumes after repair without escaping the awaited command", async () => {
   const h = await createNativePublishedDeliveryFixture();
@@ -31,4 +32,4 @@ it("returns the native refusal and resumes after repair without escaping the awa
   expect(repaired.exits, repaired.output).toEqual([]);
   expect(repaired.result, repaired.output).toMatchObject({ status: "review-status-required", nextAction: "review-hosted-request" });
   await new Promise<void>(resolve => setImmediate(resolve));
-}, 60_000);
+}, timeLimit("interim60s"));

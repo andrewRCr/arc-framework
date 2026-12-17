@@ -9,6 +9,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { pushRefs } from "../../src/lib/git/push.js";
 import { makeGitExec, makeGitExecInput } from "../helpers/integration.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 const roots: string[] = [];
 afterEach(async () => {
@@ -167,7 +168,7 @@ describe("leased porcelain pushes", () => {
       for (const socket of sockets) socket.destroy();
       await new Promise<void>((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
     }
-  }, 10_000);
+  }, timeLimit("interim10s"));
 
 
   it("does not overwrite an existing ref through a lease requiring absence", async () => {

@@ -8,6 +8,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { readGitDirectories } from "../../src/lib/git/directories.js";
 import { resolveGitCommonDir, resolveCheckoutGitDir } from "../../src/lib/git/exec.js";
 import { makeGitExec } from "../helpers/integration.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 const roots: string[] = [];
 const files = { lstat, realpath, readFile: (path: string) => readFile(path, "utf8") };
@@ -42,7 +43,7 @@ describe("Git directory marker compatibility", () => {
       expect((await exec("git", ["-C", checkout, "config", "arc.marker-witness"])).stdout.trim()).toBe("physical-common");
       expect((await readGitDirectories(checkout, files)).commonDir).toBe(await resolveGitCommonDir(exec, checkout));
       expect((await readGitDirectories(checkout, files)).commonDir).toBe(common);
-    }, 10_000,
+    }, timeLimit("interim10s"),
   );
 
   it.skipIf(process.platform === "win32").each(["directory", "gitfile"])(
@@ -64,7 +65,7 @@ describe("Git directory marker compatibility", () => {
       const expected = await resolveGitCommonDir(exec, checkout);
       expect((await readGitDirectories(checkout, files)).commonDir).toBe(expected);
       expect(expected).toBe(join(root, ".git"));
-    }, 10_000,
+    }, timeLimit("interim10s"),
   );
 
   it("agrees with Git for a real main checkout and linked worktree", async () => {
@@ -79,5 +80,5 @@ describe("Git directory marker compatibility", () => {
       const expected = { gitDir: await resolveCheckoutGitDir(exec, checkout), commonDir: await resolveGitCommonDir(exec, checkout) };
       expect(await readGitDirectories(checkout, files)).toEqual(expected);
     }
-  }, 10_000);
+  }, timeLimit("interim10s"));
 });

@@ -8,6 +8,7 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import { makeGitExec, makeGitExecInput } from "../helpers/integration.js";
 import { updateRefTransaction, type RefTransactionPorts } from "../../src/lib/git/ref-transaction.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 const roots: string[] = [];
 afterEach(async () => {
@@ -144,7 +145,7 @@ describe.each(["files", "reftable"])("Git ref transactions (%s)", (format) => {
       child.stdin.end();
       await closed;
     }
-  }, 10_000);
+  }, timeLimit("interim10s"));
 
   it("keeps a directory-collision error instead of mistaking a descendant for the requested ref", async () => {
     const { ports, first, second } = await repository(format);

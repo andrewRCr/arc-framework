@@ -7,6 +7,7 @@ import { DEV_BUILD_RERUN_ENV } from "../../src/lib/dev-check.js";
 import { makeVitestRuntimeFixture } from "../helpers/vitest-runtime-fixture.js";
 import { runVitestControllerFixture } from "../helpers/vitest-controller-fixture.js";
 import { nestedRunLimit } from "../helpers/call-limit.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 it("pins inherited CLI children, and a tokenless re-run child refuses source drift", async () => {
   const fixture = await makeVitestRuntimeFixture();
@@ -26,7 +27,7 @@ const packageRoot = join(import.meta.dirname, "..");
 function invoke(env) {
   try {
     return { code: 0, stdout: execFileSync(process.execPath, [join(packageRoot, "dist/cli.js")],
-      { cwd: packageRoot, env, timeout: 10_000, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }), stderr: "" };
+      { cwd: packageRoot, env, timeout: ${timeLimit("interim10s")}, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }), stderr: "" };
   } catch (error) { return { code: error.status, stdout: error.stdout, stderr: error.stderr }; }
 }
 it("uses the controller lease after source changes", () => {
@@ -51,4 +52,4 @@ it("uses the controller lease after source changes", () => {
     expect(outcomes).toMatchObject({ inherited: { code: 0, stdout: "new-native-runtime\n", stderr: "" },
       ordinary: { code: 1, stderr: expect.stringContaining("arc dev build is stale") } });
   } finally { await rm(fixture.root, { recursive: true, force: true }); }
-}, nestedRunLimit(60_000));
+}, nestedRunLimit(timeLimit("interim60s")));

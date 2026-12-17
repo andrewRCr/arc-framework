@@ -4,9 +4,10 @@ import { repairCli, repairCliFixture } from "../helpers/repair-cli.js";
 import { createDefaultStorePorts } from "../../src/lib/store/default-store-ports.js";
 import { StoreImportedError } from "../../src/lib/store/store-imported.js";
 import { inRepoStore } from "../helpers/store/in-repo-ports.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 const REGISTRY = "refs/arc/project/registry";
-const TIMEOUT_MS = 60_000;
+const TIMEOUT_MS = timeLimit("interim60s");
 
 it("refuses every Errand lifecycle command from a build keeping state in the checkout, and none past the cutover", async () => {
   const f = await repairCliFixture();

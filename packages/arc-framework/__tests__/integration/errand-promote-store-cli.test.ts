@@ -16,6 +16,7 @@ import { ErrandPromotionResultSchema } from "../../src/lib/errand/promotion-resu
 import { makeGitExec } from "../helpers/integration.js";
 import { readWorktreeLock } from "../helpers/worktree-lock.js";
 import { PROJECTION_LOCK_REASON } from "../../src/lib/git/worktree-removal.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 async function openedFixture(slug: string, isolate = false) {
   let f = await repairCliFixture();
@@ -55,7 +56,7 @@ it.each([false, true])("promotion binds the promoted owner in its marker, isolat
   expect(await repairCli(f, promoteArgs(f.slug, name))).toMatchObject({ result: {
     outcome: "idempotent", metaPath: `.arc/active/current/meta-${name}.md`,
   } });
-}, 30_000);
+}, timeLimit("interim30s"));
 
 it("keeps an isolated Errand's projection lock on its checkout through promotion to a work unit", async () => {
   const f = await openedFixture("lock-promotion", true);
@@ -63,7 +64,7 @@ it("keeps an isolated Errand's projection lock on its checkout through promotion
   const result = await repairCli(f, promoteArgs(f.slug, "locked-promotion"));
   expect(result).toMatchObject({ result: { outcome: "applied", checkoutPath: f.cwd } });
   expect(await readWorktreeLock(f.exec, f.cwd)).toBe(PROJECTION_LOCK_REASON);
-}, 30_000);
+}, timeLimit("interim30s"));
 
 it("refuses registered promotion by a foreign owner without changing state and lets the source owner retry", async () => {
   const f = await openedFixture("cli-owner"), name = "grown-owner", before = success(await f.store.version());
@@ -79,7 +80,7 @@ it("refuses registered promotion by a foreign owner without changing state and l
   expect((await f.exec("git", ["branch", "--list", `feat/${name}`])).stdout.trim()).toBe("");
   await f.exec("git", ["config", "arc.identity", "test-user"]);
   expect(await repairCli(f, promoteArgs(f.slug, name))).toMatchObject({ result: { outcome: "applied", checkoutPath: f.cwd } });
-}, 30_000);
+}, timeLimit("interim30s"));
 
 async function foreignCaller(f: Awaited<ReturnType<typeof openedFixture>>) {
   const cwd = join(f.cwd, ".arc-checkouts", "foreign-caller");
@@ -112,7 +113,7 @@ it("checks confirmed foreign promotion against the selected checkout before muta
   await releaseMarker(caller.cwd);
   expect(await repairCli(caller, argv)).toMatchObject({ result: { outcome: "applied", checkoutPath: f.cwd, branch: `feat/${name}` } });
   expect((await f.exec("git", ["rev-parse", "HEAD"])).stdout.trim()).toBe(f.cut);
-}, 30_000);
+}, timeLimit("interim30s"));
 it("recovers from another checkout with its own converted holder and refuses duplicate holders until repair", async () => {
   const f = await openedFixture("cli-foreign-recovery"), name = "grown-foreign-recovery", caller = await foreignCaller(f);
   expect(await repairCli(f, promoteArgs(f.slug, name))).toMatchObject({ result: { outcome: "applied" } });
@@ -129,7 +130,7 @@ it("recovers from another checkout with its own converted holder and refuses dup
   expect(await repairCli(caller, promoteArgs(f.slug, name))).toMatchObject({ result: { outcome: "idempotent", checkoutPath: f.cwd } });
   expect(success(await f.store.version())).toBe(before);
   expect(await readWorktreeMarker(f.cwd)).toEqual(converted);
-}, 30_000);
+}, timeLimit("interim30s"));
 
 it.each(["derivation", "scale"] as const)("promotes through registered %s options after preserving a conflicting branch", async floor => {
   const f = await openedFixture(`cli-promote-${floor}`), name = `grown-${floor}`;
@@ -166,7 +167,7 @@ it.each(["derivation", "scale"] as const)("promotes through registered %s option
   expect(inFlight).toMatchObject({ result: { entries: [expect.objectContaining({ kind: "work-unit", name, branch: `feat/${name}`, worktreePath: f.cwd })] } });
   const result = inFlight.result as { warnings: { branch?: string }[] };
   expect(result.warnings.filter(warning => [f.primary.links?.branches?.[0]?.ref, `feat/${name}`].includes(warning.branch))).toEqual([]);
-}, 30_000);
+}, timeLimit("interim30s"));
 
 it("recovers a registered promotion's recorded cut after a real ref lock and repaired branch conflict", async () => {
   const f = await openedFixture("cli-promote-recovery"), name = "grown-recovery";
@@ -216,7 +217,7 @@ it("recovers a registered promotion's recorded cut after a real ref lock and rep
   expect((await f.exec("git", ["rev-parse", `refs/heads/${f.branch}`])).stdout.trim()).toBe(moved);
   expect((await f.exec("git", ["rev-parse", "refs/heads/preserved-recovery-conflict"])).stdout.trim()).toBe(f.head.trim());
   expect(await readWorktreeMarker(f.cwd)).toMatchObject({ kind: "present", marker: { spawnedByArc: false, createdFor: { kind: "work-unit", name, uid: f.uid } } });
-}, 30_000);
+}, timeLimit("interim30s"));
 
 it("promotion recovery selects its own converted checkout beside an archived namesake", async () => {
   const f = await openedFixture("owner-recovery"), name = "grown-owner-recovery", caller = await foreignCaller(f);
@@ -237,7 +238,7 @@ it("promotion recovery selects its own converted checkout beside an archived nam
   expect(success(await f.store.read({ reference: archived.reference }))).toEqual(archived);
   expect(await readWorktreeMarker(oldPath)).toEqual(oldMarker);
   expect(await readWorktreeMarker(f.cwd)).toEqual(ownMarker);
-}, 30_000);
+}, timeLimit("interim30s"));
 
 it("promotion refuses a live target with a creation remedy and succeeds under a different name", async () => {
   const f = await openedFixture("target-admission"), name = "occupied-target";
@@ -256,7 +257,7 @@ it("promotion refuses a live target with a creation remedy and succeeds under a 
   expect((await f.exec("git", ["branch", "--show-current"])).stdout.trim()).toBe(f.branch);
   expect((await f.exec("git", ["branch", "--list", `feat/${name}`])).stdout.trim()).toBe("");
   expect(await repairCli(f, promoteArgs(f.slug, "free-target"))).toMatchObject({ result: { outcome: "applied", branch: "feat/free-target" } });
-}, 30_000);
+}, timeLimit("interim30s"));
 
 it("promotion reuses a completed name beside its archived bound checkout", async () => {
   const f = await openedFixture("reuse-promotion"), name = "reused-promotion";
@@ -275,7 +276,7 @@ it("promotion reuses a completed name beside its archived bound checkout", async
   expect(await readWorktreeMarker(path)).toEqual(oldMarker);
   expect(await readWorktreeMarker(f.cwd)).toMatchObject({ kind: "present", marker: { createdFor: { kind: "work-unit", name, uid: f.uid } } });
   expect((await f.exec("git", ["rev-parse", "HEAD"])).stdout.trim()).toBe(f.cut);
-}, 30_000);
+}, timeLimit("interim30s"));
 
 it("default-named promotion admits the source Errand's own owner", async () => {
   const f = await openedFixture("default-admission");
@@ -284,7 +285,7 @@ it("default-named promotion admits the source Errand's own owner", async () => {
   expect(success(await f.store.read({ reference: f.primary.reference }))).toMatchObject({
     reference: { kind: "work-item/meta", owner: { name: f.slug, uid: f.uid } }, fields: { state: "Planning", workClass: "Light" } });
   expect(await readWorktreeMarker(f.cwd)).toMatchObject({ kind: "present", marker: { createdFor: { kind: "work-unit", name: f.slug, uid: f.uid } } });
-}, 30_000);
+}, timeLimit("interim30s"));
 
 it("keeps final-path failure in promotion's recoverable occupancy step and succeeds after repair", async () => {
   const f = await openedFixture("layout-promotion"), name = "grown-layout";
@@ -320,4 +321,4 @@ it("keeps final-path failure in promotion's recoverable occupancy step and succe
   await writeFile(config, original);
   expect(await promoteOrdinaryErrandAtRuntime(options)).toMatchObject({ outcome: "idempotent", metaPath: `.arc/active/current/meta-${name}.md` });
   expect(success(await f.store.read({ reference: f.primary.reference }))).toEqual(promoted);
-}, 30_000);
+}, timeLimit("interim30s"));

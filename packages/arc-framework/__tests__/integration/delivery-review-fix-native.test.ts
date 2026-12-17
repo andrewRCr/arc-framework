@@ -23,6 +23,7 @@ import { writeWorktreeMarker } from "../../src/lib/git/worktree-marker.js";
 import { runDerivedLocusStateProbe } from "../../src/handlers/derived-locus-state-probe.js";
 import { renderDeliveryPlanSection } from "../../src/lib/delivery/task-list-render.js";
 import { recordReferences } from "../../src/lib/store/identity.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 it.each(["none", "state", "boundary"] as const)("recovers and replays native delivery acknowledgment interrupted at %s", async interruption => {
   const h = await createReviewRepositoryHarness();
@@ -151,4 +152,4 @@ it.each(["none", "state", "boundary"] as const)("recovers and replays native del
   expect((await readSubmissionBoundaryVersioned(cwd, name, { store: h.reference.store, owner: primary.reference.owner })).boundary).toEqual(boundary);
   expect(await git("rev-parse", "HEAD")).toBe(head);
   expect(await git("diff", "--cached", "--name-only")).toBe("");
-}, 30_000);
+}, timeLimit("interim30s"));

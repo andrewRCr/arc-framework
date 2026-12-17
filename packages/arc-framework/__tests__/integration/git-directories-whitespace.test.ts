@@ -7,6 +7,7 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { readGitDirectories } from "../../src/lib/git/directories.js";
 import { gitExec } from "../../src/lib/io-context.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 const run = promisify(execFile);
 const roots: string[] = [];
@@ -42,5 +43,5 @@ describe("Git marker whitespace at the native boundary", () => {
     expect(discovered).toEqual({ gitDir: privateDir, commonDir });
     expect(discovered.gitDir).toBe(await native("--absolute-git-dir"));
     expect(discovered.commonDir).toBe(await native("--git-common-dir"));
-  }, 10_000);
+  }, timeLimit("interim10s"));
 });

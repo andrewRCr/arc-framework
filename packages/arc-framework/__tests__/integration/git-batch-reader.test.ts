@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import { GitBatchReadScope, type GitBatchReadInvocation } from "../../src/lib/git/batch-reader.js";
 import { createExecaRawGitExec, sanitizeGitRepositoryEnvironment } from "../../src/lib/git/process-executor.js";
 import { createRefReadFixture } from "../helpers/store/ref-read.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 const bytes = (text: string) => Buffer.from(text);
 const text = (output: Uint8Array) => new TextDecoder().decode(output);
@@ -55,7 +56,7 @@ describe("native Git batch reader", () => {
         input: bytes("HEAD\n"), objectAccess: "local-only", batchReader: scope,
       })).stdout)).toContain(" commit ");
     } finally { await scope.close(); }
-  }, 10_000);
+  }, timeLimit("interim10s"));
   it("retains native failure diagnostics and permits another repository request", async () => {
     const f = await createRefReadFixture();
     const raw = createExecaRawGitExec(f.root), scope = new GitBatchReadScope();
@@ -108,5 +109,5 @@ describe("native Git batch reader", () => {
       expect(completed).toEqual([0, 1, 2, 3, 4]);
       expect(outputs).toEqual(expected);
     } finally { await scope.close(); }
-  }, 30_000);
+  }, timeLimit("interim30s"));
 });

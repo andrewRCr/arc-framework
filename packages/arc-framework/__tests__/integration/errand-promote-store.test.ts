@@ -9,6 +9,7 @@ import { OwnerIdentitySchema, recordReferences } from "../../src/lib/store/ident
 import { createStorePromotionSteps } from "../../src/lib/errand/promote-store.js";
 import { promoteOrdinaryErrand } from "../../src/lib/errand/promote.js";
 import { parseMetaRecord } from "../../src/lib/active/meta-reader.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 let root: string | undefined;
 afterEach(async () => { if (root !== undefined) await cleanupTempDir(root); root = undefined; });
@@ -60,4 +61,4 @@ it.each([false, true])("recovers the original role-write cut after source moveme
   expect((await git("git", ["rev-parse", "HEAD"])).stdout.trim()).toBe(cut);
   expect((await git("git", ["rev-parse", "refs/heads/chore/errand-source"])).stdout.trim()).toBe(moved);
   expect(lifecycleSuccess(await h.store.read({ reference: primary.reference }))).toEqual(meta);
-}, 30_000);
+}, timeLimit("interim30s"));

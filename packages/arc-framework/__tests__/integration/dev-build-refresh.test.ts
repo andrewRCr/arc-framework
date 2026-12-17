@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { expect, it } from "vitest";
 import { checkDevBuildStaleness, createDevCheckDeps, refreshDevBuildAfterAction } from "../../src/lib/dev-check.js";
 import { makeNativeBuildFixture } from "../helpers/native-build-fixture.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 it("refreshes beside live output and proves the resulting runtime identity", async () => {
   const { root, packageRoot } = await makeNativeBuildFixture();
@@ -23,7 +24,7 @@ export async function runBuildHook(outDir: string, packageRoot: string): Promise
     expect(checkDevBuildStaleness(createDevCheckDeps(cli))).toEqual({ kind: "fresh" });
     expect((await readdir(packageRoot)).filter((file) => file.startsWith(".arc-dev-build-"))).toEqual([]);
   } finally { await rm(root, { recursive: true, force: true }); }
-}, 30_000);
+}, timeLimit("interim30s"));
 
 it("retains the prior entry after failed compilation and supports repaired refresh", async () => {
   const { root, packageRoot } = await makeNativeBuildFixture();
@@ -37,4 +38,4 @@ it("retains the prior entry after failed compilation and supports repaired refre
     await expect(refreshDevBuildAfterAction(cli)).resolves.toEqual({ kind: "refreshed" });
     expect(await readFile(cli, "utf8")).toContain("repaired-runtime");
   } finally { await rm(root, { recursive: true, force: true }); }
-}, 30_000);
+}, timeLimit("interim30s"));

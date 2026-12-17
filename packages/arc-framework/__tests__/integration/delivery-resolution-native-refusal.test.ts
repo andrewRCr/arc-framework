@@ -2,6 +2,7 @@
 import { expect, it } from "vitest";
 import { createNativePublishedDeliveryFixture, invokeNativeDelivery, createNativePendingResponseFixture, createNativeCorrectedAuthoringFixture, prepareNativeDeliveryGates } from "../helpers/store/native-delivery-refusal.js";
 import { refuseNativeListing } from "../helpers/store/native-record-fault.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 it.each(["authoring rematerialize", "authoring rebind", "review-fix publish", "originating top", "rematerialize lifecycle", "eligibility lifecycle"] as const)("preserves %s active-owner refusal and resumes after repair", async phase => {
   const corrected = phase === "authoring rebind" || phase === "review-fix publish" ? await createNativeCorrectedAuthoringFixture() : null;
@@ -44,7 +45,7 @@ it.each(["authoring rematerialize", "authoring rebind", "review-fix publish", "o
     : phase === "authoring rebind" ? "verification-required" : phase === "review-fix publish" ? "published"
       : phase === "eligibility lifecycle" ? "prepared" : "rematerialized";
   expect(repaired.result, repaired.output).toMatchObject({ status: expectedStatus });
-}, 60_000);
+}, timeLimit("interim60s"));
 
 it("preserves the store's refusal of rename history in delivery entry and resumes after repair", async () => {
   const h = await createNativePendingResponseFixture();
@@ -58,4 +59,4 @@ it("preserves the store's refusal of rename history in delivery entry and resume
   const repaired = await run();
   expect(repaired.exits, repaired.output).toEqual([]);
   expect(repaired.result, repaired.output).toMatchObject({ status: "authoring-required" });
-}, 60_000);
+}, timeLimit("interim60s"));

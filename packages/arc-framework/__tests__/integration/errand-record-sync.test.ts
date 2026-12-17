@@ -30,6 +30,7 @@ import {
 import type { OrdinaryErrandRecord } from "../../src/lib/errand/identity-transitions.js";
 import type { GitExec } from "../../src/lib/git/exec.js";
 import { makeGitProcessError } from "../helpers/git-exec-fake.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 const IDENTITY = "andrew";
 const REF = errandsRef(IDENTITY);
@@ -268,7 +269,7 @@ describe("errand-ref reconcile-push", () => {
     expect(await remoteSlugs(repoA)).toEqual(["alpha"]);
     expect((await execFileAsync("git", ["rev-parse", REF], { cwd: remoteDir })).stdout.trim())
       .toBe((await ioA.exec("git", ["rev-parse", REF])).stdout.trim());
-  }, 30_000);
+  }, timeLimit("interim30s"));
 
   it.each(["shallow", "interrupted", "malformed"] as const)(
     "refuses %s history evidence without restoring a remote deletion and recovers after a full fetch",
@@ -311,7 +312,7 @@ describe("errand-ref reconcile-push", () => {
       expect(await remoteSlugs(repoA)).toEqual([]);
       expect((await execFileAsync("git", ["rev-parse", REF], { cwd: remoteDir })).stdout.trim())
         .toBe((await ioA.exec("git", ["rev-parse", REF])).stdout.trim());
-    }, 30_000,
+    }, timeLimit("interim30s"),
   );
 
   it("folds a CAS rejection in the reconcile local-commit leg into a failed outcome rather than throwing", async () => {

@@ -18,9 +18,10 @@ import {
   adjacentFieldSeams,
 } from "../fixtures/delivery-field-runs.js";
 import { execFileAsync } from "../helpers/integration.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 const RUNS = [SEVEN_MEMBER_FIELD_RUN, ROLLING_FIELD_RUN] as const;
-const FIELD_RUN_TIMEOUT_MS = 20_000;
+const FIELD_RUN_TIMEOUT_MS = timeLimit("interim20s");
 
 describe("recorded delivery field runs", () => {
   let repository: string;

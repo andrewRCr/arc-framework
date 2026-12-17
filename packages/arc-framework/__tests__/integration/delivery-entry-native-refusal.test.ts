@@ -3,6 +3,7 @@ import { expect, it } from "vitest";
 import { carryNativeDeliveryStatus, seedNativeClosedDeliveryTasks, createNativeCandidateCorrectionFixture, createNativePendingResponseFixture } from "../helpers/store/native-delivery-refusal.js";
 import { refuseNativeListing, refuseNativeRecordRead } from "../helpers/store/native-record-fault.js";
 import { inspectRepositoryDeliveryEntry } from "../../src/lib/delivery/repository-entry.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 it("raises the pending response task-list reread refusal whole and routes the same request after repair", async () => {
   const h = await createNativePendingResponseFixture();
@@ -16,7 +17,7 @@ it("raises the pending response task-list reread refusal whole and routes the sa
     planId: h.plan.planId, stateRevision: h.stateRevision, selectedDeliverableId: h.vehicle.deliverableId,
     derivedFrom: { kind: "pending-review-response", reviewedHead: h.vehicle.head,
       dispositionSetId: h.value.dispositionSet.dispositionSetId } });
-}, 60_000);
+}, timeLimit("interim60s"));
 
 it("raises pending Candidate authority's listing refusal whole and recognizes the approved fix after repair", async () => {
   const h = await createNativeCandidateCorrectionFixture();
@@ -31,7 +32,7 @@ it("raises pending Candidate authority's listing refusal whole and recognizes th
   fault.repair();
   expect(await run()).toMatchObject({ status: "current", candidateId: h.candidate.attestation.candidateId,
     pendingReviewTarget: h.outcome.target, pendingFixRootHeadSha: h.correctionHead });
-}, 60_000);
+}, timeLimit("interim60s"));
 
 it("retains terminal-delta owner-read diagnostics and re-enters its real correction route after repair", async () => {
   const h = await createNativeCandidateCorrectionFixture();
@@ -51,4 +52,4 @@ it("retains terminal-delta owner-read diagnostics and re-enters its real correct
   fault.repair();
   expect(await run()).toMatchObject({ status: "correction-route-ambiguous", nextAction: "stop",
     planId: h.plan.planId, terminalDelta: { kind: "carries-non-lifecycle", nonLifecyclePaths: ["member-2.ts"] } });
-}, 60_000);
+}, timeLimit("interim60s"));

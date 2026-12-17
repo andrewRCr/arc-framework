@@ -5,6 +5,7 @@ import { success } from "../helpers/store/suite-tools.js";
 import { SlugSchema } from "../../src/lib/kernel/index.js";
 import { readWorktreeMarker } from "../../src/lib/git/worktree-marker.js";
 import { addBareRemote } from "../helpers/integration.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 it.each(["personal", "project"])("opens, resumes and abandons an Errand named %s through registered options", async slug => {
   const f = await repairCliFixture(), capture = (await cliRows(f, "project"))[0];
@@ -34,4 +35,4 @@ it.each(["personal", "project"])("opens, resumes and abandons an Errand named %s
   expect(await cliRows(f, owner.uid)).toEqual([]);
   expect(await readWorktreeMarker(f.cwd)).toEqual({ kind: "absent" });
   expect((await f.exec("git", ["rev-parse", "HEAD"])).stdout).toBe(f.head);
-}, 30_000);
+}, timeLimit("interim30s"));
