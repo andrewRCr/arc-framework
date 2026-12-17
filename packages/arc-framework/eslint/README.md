@@ -41,6 +41,16 @@ skipped. The rule runs only on the files `eslint.config.js` lists as following t
 there and switches on ESLint's `capitalized-comments` for them. To scan other files, name the rule on the command line
 from this directory: `npx eslint --rule '{"arc/comment-final-period": "error"}' <paths>`.
 
+`arc/time-limit-class` holds every limit a test declares to a named class: a case's, suite's or hook's own limit, any
+`timeout` or `timeoutMs` property or parameter default, and the argument of `AbortSignal.timeout`. A limit passes as a
+call to `timeLimit` or a name, and fails when it holds a numeric literal outside such a call, following names declared
+in the same file. Tests are linted without type information, so a helper's limit parameter is typed `TimeLimit` and the
+test type check rejects a bare number passed to it. A limit a test checks goes through `unscaledTimeLimit`, which the
+rule reports anywhere, under the rule's disable comment with its reason after `--`. `arc/time-limit-disable-reason`
+reports such a comment with no reason, since a directive suppresses every report of the rules it names. A number
+exported from one module and used as a limit in another, and an inline watchdog timer, pass both checks. Both rules run
+only on the files `eslint.config.js` lists for them.
+
 `npm run -s comment-style:check -- <base>`, run from the repository root, checks that a sweep restyles comments and
 nothing else. It compares the working tree with the merge base of `<base>` and HEAD. Code tokens must match, read from
 the parsed syntax tree so text inside a template or regular expression stays code, and so must the places a line break

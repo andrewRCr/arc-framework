@@ -6,6 +6,7 @@ import tseslint from "typescript-eslint";
 import { composeArchitectureBans, TYPESCRIPT_SCOPE } from "./eslint/architecture-config.ts";
 import { ARCHITECTURE_RULES, createArchitectureImportsRule } from "./eslint/architecture-imports.ts";
 import { commentFinalPeriodRule } from "./eslint/comment-style.ts";
+import { timeLimitClassRule, timeLimitDisableReasonRule } from "./eslint/time-limit-class.ts";
 import { moduleDocCommentRule } from "./eslint/module-doc-comment.ts";
 import { refCompletedFailureRule } from "./eslint/ref-completed-failure.ts";
 import { projectionRemovalBindingRule } from "./eslint/projection-removal-binding.ts";
@@ -181,6 +182,8 @@ export default tseslint.config(
           "module-doc-comment": moduleDocCommentRule,
           "ref-completed-failure": refCompletedFailureRule,
           "projection-removal-binding": projectionRemovalBindingRule,
+          "time-limit-class": timeLimitClassRule,
+          "time-limit-disable-reason": timeLimitDisableReasonRule,
         },
       },
     },
