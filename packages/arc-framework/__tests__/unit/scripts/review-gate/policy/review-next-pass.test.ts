@@ -326,6 +326,14 @@ it("binds a correction predecessor to the finished logical attempt rather than t
     .toBeNull();
 });
 
+it("keeps the fix-check predecessor at a sparse logical pass independently of its completed count", async () => {
+  const predecessor = findingsHostedResult(["major"]);
+  const request = input({ ...predecessor, admission: { ...predecessor.admission, logicalPass: 3 } });
+  const launched = { ...request, completedPasses: 1, predecessorLogicalPass: 3 };
+  expect((await deriveReviewNextPassContext(launched)).incremental?.basis).toBe("fix-check");
+  expect((await deriveReviewNextPassContext({ ...launched, predecessorLogicalPass: 2 })).incremental).toBeNull();
+});
+
 it("admits repeated material fix checks at the ceiling with the complete correction history", async () => {
   const original = findingsHostedResult(["major"]);
   let predecessor: ReviewResult = { ...original, admission: { ...original.admission,

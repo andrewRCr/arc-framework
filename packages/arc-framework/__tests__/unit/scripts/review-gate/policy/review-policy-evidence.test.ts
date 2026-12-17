@@ -671,15 +671,18 @@ describe("evidence-bound review policy", () => {
     }, evidence)).resolves.toMatchObject({ state: "ready", payload: { pass: 2 } });
   });
 
-  it.each([false, true])("drops a spent override before a post-fix check (native=%s)", async native => {
+  it.each([[false, 3], [true, 3], [true, 7]] as const)(
+    "drops a spent override before a post-fix check (native=%s, logical pass=%s)", async (native, logicalPass) => {
     const original = findingsHostedResult(["major"]);
-    const result = { ...original, admission: { ...original.admission, logicalPass: 3 } };
+    const result = { ...original, admission: { ...original.admission, logicalPass } };
     const record = approvedRecord(result, [{ sourceVerification: "verified", verifiedSeverity: "major", disposition: "fix" }]);
     const request = { ...findingsRequest(result), completedPasses: 3,
-      ceilingOverride: { target: policyTarget, lane: "standard" as const, exhaustedPassCount: 2, nextPass: 3 } };
+      ceilingOverride: { target: policyTarget, lane: "standard" as const, exhaustedPassCount: 2, nextPass: logicalPass } };
     const evidence = { ...dependencies(result, record), sources: ["codex-pr", "delegated-agent"],
       selectionSources: ["delegated-agent"], maxPasses: 2,
       ...(native ? { stateOffBranch: true as const } : {}),
+      ...(logicalPass === 3 ? {} : { passNumbers: { next: logicalPass + 1, terminal: logicalPass },
+        completedTerminalPasses: 3 }),
       readResponsePerformance: async () => performedFix(result, record),
       nextPassContext: { completePasses: 3, convergence: "unconverged" as const, responseDue: false,
         incremental: { basis: "fix-check" as const, scope: { schemaVersion: 1 as const,
@@ -687,7 +690,8 @@ describe("evidence-bound review policy", () => {
           basisHeadSha: result.target.headSha, headSha: result.target.headSha,
           requiredFindings: [{ producerId: result.producerId, findingId: "finding-1", locus: "src/example.ts:7" }] } } } };
     await expect(resolveEvidenceBoundReviewPolicyContinuation(request, { terminalResponsePerformed: true }, evidence))
-      .resolves.toMatchObject({ state: "ready", nextAction: "local-prepare", payload: { pass: 4, ceilingOverrideApplied: false } });
+      .resolves.toMatchObject({ state: "ready", nextAction: "local-prepare",
+        payload: { pass: logicalPass + 1, ceilingOverrideApplied: false } });
     await expect(resolveEvidenceBoundReviewPolicyContinuation(request, { terminalResponsePerformed: true },
       { ...evidence, chosenCoverage: "complete" as const }))
       .resolves.toMatchObject({ state: "approval-required", nextAction: "obtain-ceiling-override" });

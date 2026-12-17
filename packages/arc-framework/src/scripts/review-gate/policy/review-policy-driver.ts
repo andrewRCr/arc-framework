@@ -351,6 +351,12 @@ export const ReviewPolicyRequestSchema = z.strictObject({
   stateOffBranch: z.literal(true).optional(),
   /** Repository-proven: the invoking checkout is the subject's own Errand; never a command input. */
   errandVehicle: z.literal(true).optional(),
+  /** attempt identities derived from the owning review inventory */
+  passNumbers: z.strictObject({
+    next: ReviewPassSchema,
+    current: ReviewPassSchema.optional(),
+    terminal: ReviewPassSchema.optional(),
+  }).optional(),
 }).superRefine((request, context) => {
   validatePolicyCommandInput(request, context);
   validateVerifiedTerminalSignal(request, context);
@@ -678,6 +684,7 @@ export function resolveReviewPolicy(input: unknown): ReviewResolveEnvelope {
       target: request.target,
       completedPasses: request.completedPasses,
       authorization: request.additionalPassAuthorization,
+      nextLogicalPass: request.passNumbers?.next,
       terminal: lastAttempt,
       signal: request.verifiedTerminalSignal,
       successor: request,
@@ -709,7 +716,7 @@ export function resolveReviewPolicy(input: unknown): ReviewResolveEnvelope {
         lane: request.lane,
         scope,
         sourceId: lastAttempt.sourceId,
-        pass: request.completedPasses + 1,
+        pass: request.passNumbers?.current ?? request.completedPasses + 1,
         completedPasses: request.completedPasses,
         consumedPass: false,
         attemptedSources: request.attempts,
@@ -735,7 +742,7 @@ export function resolveReviewPolicy(input: unknown): ReviewResolveEnvelope {
   }
   if (lastAttempt !== undefined
     && (lastAttempt.outcome === "clean" || lastAttempt.outcome === "findings")) {
-    const pass = request.completedPasses;
+    const pass = request.passNumbers?.terminal ?? request.completedPasses;
     const signal = request.verifiedTerminalSignal;
     if (signal === undefined) {
       throw new Error("terminal attempt requires a verified terminal signal");
@@ -814,7 +821,7 @@ export function resolveReviewPolicy(input: unknown): ReviewResolveEnvelope {
           target: request.target,
           lane: request.lane,
           exhaustedPassCount: request.completedPasses,
-          nextPass: request.completedPasses + 1,
+          nextPass: nextLookPass(request),
         },
       },
     }, [{
@@ -935,7 +942,7 @@ export function resolveReviewPolicy(input: unknown): ReviewResolveEnvelope {
       lane: request.lane,
       scope,
       sourceId,
-      pass: request.completedPasses + 1,
+      pass: nextLookPass(request),
       maxPasses: request.maxPasses,
       ...(coverage === null ? {} : { coverage }),
       consumedPass: false,
@@ -948,6 +955,10 @@ export function resolveReviewPolicy(input: unknown): ReviewResolveEnvelope {
 
 function ceilingPassCount(request: ReviewPolicyRequest): number {
   return request.nextPassContext?.completePasses ?? 0;
+}
+
+function nextLookPass(request: ReviewPolicyRequest): number {
+  return request.passNumbers?.next ?? request.completedPasses + 1;
 }
 
 function resolveInvalidOverrideReason(
@@ -965,7 +976,8 @@ function resolveInvalidOverrideReason(
     && (scope !== "chunked" || lastAttempt.chunkSeriesComplete === true);
   const overrideBasePasses = request.completedPasses - (terminalPassRecorded ? 1 : 0);
   if (override.exhaustedPassCount !== overrideBasePasses) return "pass-count-mismatch";
-  if (override.nextPass !== overrideBasePasses + 1) return "next-pass-mismatch";
+  const expectedPass = terminalPassRecorded ? request.passNumbers?.terminal : request.passNumbers?.next;
+  if (override.nextPass !== (expectedPass ?? overrideBasePasses + 1)) return "next-pass-mismatch";
   const terminalComplete = terminalPassRecorded
     && request.verifiedTerminalSignal?.effectiveCoverage === "complete";
   if (ceilingPassCount(request) - (terminalComplete ? 1 : 0) < request.maxPasses) return "ceiling-not-exhausted";

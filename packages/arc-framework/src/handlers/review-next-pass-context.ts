@@ -41,7 +41,7 @@ export async function readResolveNextPassContext(input: ReviewInvocationOptions 
   readonly confirmApplicability?: (predecessor: ReviewResult, current: ReviewResult) => Promise<IncrementalPredecessorApplicability>;
   readonly root: string;
   readonly exec: GitExec;
-  readonly operationStore: Pick<ReviewOperationStateStore, "readOperation">;
+  readonly operationStore: Pick<ReviewOperationStateStore, "readOperation" | "nativeFacts">;
   readonly resultReader: ReviewResultReader;
   readonly dispositionStore: ApprovedDispositionRecordReader;
 }): Promise<ReviewNextPassContext> {
@@ -81,8 +81,10 @@ export async function readResolveNextPassContext(input: ReviewInvocationOptions 
   const earlier = ownerEarlier ?? inheritedTerminal;
   const predecessor = terminalResult ?? (earlier === undefined
     ? null : await resultReader.readResult(earlier.attemptId));
-  return deriveReviewNextPassContext({ predecessor, completedPasses: request.completedPasses,
-    completePasses: countCompleteLogicalPasses(owner?.attempts ?? []) + (inherited?.inheritedCompletePasses ?? 0),
+  const launched = predecessor === null || lineage.kind === "delivery-member" ? undefined
+    : await operationStore.nativeFacts?.readLaunchedPassProgress?.(predecessor.producerId);
+  return deriveReviewNextPassContext({ predecessor, completedPasses: request.completedPasses, predecessorLogicalPass: launched?.terminal,
+    completePasses: launched?.completePasses ?? countCompleteLogicalPasses(owner?.attempts ?? []) + (inherited?.inheritedCompletePasses ?? 0),
     currentTarget: target, currentLineage: lineage,
     standardReview: request.standardReview, resultReader, dispositionStore, rangeProof: { cwd: root, exec },
     deltaAdmission: { sources: input.configuredSources, surface: live.context.errand !== null

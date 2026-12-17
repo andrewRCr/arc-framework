@@ -1,6 +1,7 @@
 /** Resolve immutable hosted terminal evidence with ordinary authority from the selected native owner. */
 import { reviewFactListingError } from "../../../lib/store/kinds/review/fact-access.js";
 import type { LaneSubjectLineage } from "../core/lane-admission.js";
+import type { LaunchedReviewPassProgress } from "../core/review-pass-allocation.js";
 import type { ReviewOperationStateStore } from "../core/ports.js";
 import type { ReviewTarget } from "../core/gate-contract-v2-schema.js";
 import type { ReviewScopeMode } from "../core/review-primitives.js";
@@ -31,25 +32,29 @@ export async function resolveHostedTerminalPolicy(input: {
   sources: readonly string[];
   standardReview: ReviewPolicyCommandRequest["standardReview"];
   maxPasses: () => Promise<number>;
-  nextPassContext: () => Promise<ReviewNextPassContext>;
+  nextPassContext: (launched?: LaunchedReviewPassProgress) => Promise<ReviewNextPassContext>;
   evidence: Omit<EvidenceBoundReviewPolicyDependencies, "sources" | "maxPasses" | "nextPassContext" | "confirmTarget">;
 }) {
   const { terminal } = input;
   if (input.changeRequest === null) throw new Error("Terminal review policy requires exact change-request coordinates.");
   const target = { ...input.changeRequest, headSha: terminal.producerTarget.headSha };
-  const nextPassContext = await input.nextPassContext();
+  const launched = input.lineage?.kind === "delivery-member" ? undefined
+    : await input.operationStore.nativeFacts?.readLaunchedPassProgress?.(terminal.attemptId);
+  const nextPassContext = await input.nextPassContext(launched);
+  const passNumbers = launched === undefined ? undefined : { next: launched.next, terminal: launched.terminal };
   const request: ReviewPolicyCommandRequest = { schemaVersion: 1, target, lane: "standard", frontlineActive: false,
     standardReview: input.standardReview,
-    completedPasses: terminal.logicalPass, attempts: [projectReviewPolicyAttempt(terminal)],
+    completedPasses: launched?.completedPasses ?? terminal.logicalPass, attempts: [projectReviewPolicyAttempt(terminal)],
     ...(terminal.scopeMode === undefined ? {} : { scopeSelection: { mode: terminal.scopeMode, target } }) };
-  return resolveEvidenceBoundReviewPolicy(await readNativeTerminalGrants(input, request), {
-    ...input.evidence, sources: input.sources, maxPasses: await input.maxPasses(), nextPassContext,
+  return resolveEvidenceBoundReviewPolicy(await readNativeTerminalGrants(input, request, launched), {
+    ...input.evidence, sources: input.sources, maxPasses: await input.maxPasses(), nextPassContext, passNumbers,
+    completedTerminalPasses: launched?.completedPasses,
     confirmTarget: () => Promise.resolve(terminal.producerTarget),
   });
 }
 
 async function readNativeTerminalGrants(input: Parameters<typeof resolveHostedTerminalPolicy>[0],
-  request: ReviewPolicyCommandRequest): Promise<ReviewPolicyCommandRequest> {
+  request: ReviewPolicyCommandRequest, launched?: LaunchedReviewPassProgress): Promise<ReviewPolicyCommandRequest> {
   if (input.operationStore.stateOffBranch !== true) return request;
   const facts = input.operationStore.nativeFacts;
   if (facts === undefined) throw new Error("Restore the selected native review facts and retry reservation discharge.");
@@ -61,7 +66,8 @@ async function readNativeTerminalGrants(input: Parameters<typeof resolveHostedTe
   const resolved = await resolveNativeExtraPassJudgment({ facts, repositoryId: input.repositoryId,
     subject: { lineage: input.lineage, headSha: input.currentTarget.headSha,
       subjectDigest: input.lineage.kind === "candidate" ? null : input.currentTarget.targetId },
-    lane: "standard", completedPasses: input.terminal.logicalPass, policyTarget: request.target });
+    lane: "standard", completedPasses: request.completedPasses, policyTarget: request.target,
+    nextLogicalPass: launched?.next, terminalLogicalPass: launched?.terminal });
   const sameHead = input.currentTarget.headSha === input.terminal.producerTarget.headSha;
   const judgment = sameHead ? resolved.judgment : { ceilingOverride: resolved.judgment?.ceilingOverride };
   return projectNativePolicyGrants(request, { ...resolved, judgment }, false);

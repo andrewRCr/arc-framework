@@ -79,6 +79,7 @@ const CurrentOperationPayloadShape = {
 const ReviewChunkingBasePayload = {
   target: ReviewTargetSchema,
   launchBasis: ReviewLaunchBasisSchema.optional(),
+  selectedScope: z.enum(["whole-target", "chunked"]).optional(),
 };
 const ReviewChunkingMeasuredPayload = {
   ...ReviewChunkingBasePayload,

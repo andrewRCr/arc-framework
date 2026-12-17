@@ -1,4 +1,6 @@
 /** Native working-state persistence isolated from repository-backed operation records. */
+import { countLaunchedProducerPasses } from "../../../../lib/store/kinds/review/launch/access.js";
+import type { ReviewLaunch } from "../../../../lib/store/kinds/review/launch/schema.js";
 import { reviewFactListingError } from "../../../../lib/store/kinds/review/fact-access.js";
 import { rethrowNativeRefusal } from "../../../../lib/store/native-refusal.js";
 import type { GitCommonStatePublisher } from "../../../../lib/git-common-state.js";
@@ -13,9 +15,12 @@ import { composeOutcomeLane, outcomeLaneOperationId } from "./lane-outcome-compo
 import type { ReviewEvidence } from "../../../../lib/store/kinds/review/evidence/schema.js";
 import type { ReviewOutcome } from "../../../../lib/store/kinds/review/outcome/schema.js";
 import { pruneEndedReviewExecution, assertReviewPassStillOpen } from "./in-flight-outcomes.js";
+import { allocateFreshReviewPass, type ReviewPassClaim } from "../../core/review-pass-allocation.js";
+import { HostedRequestOwnerIndex } from "./hosted-request-owner-index.js";
 
-interface InFlightContext { publisher: GitCommonStatePublisher; workItem: OwnerIdentity; outcomes: ReviewOutcomePort;
-  projectId: () => Promise<string>; evidence: ReviewEvidencePort; decisions: ReviewDecisionPort; responses: ReviewResponsePort }
+interface InFlightContext { withReviewAdmissionLock?: ReviewInFlightPort["withReviewAdmissionLock"];
+  publisher: GitCommonStatePublisher; workItem: OwnerIdentity; outcomes: ReviewOutcomePort;
+  projectId: () => Promise<string>; readLaunches?: () => Promise<readonly ReviewLaunch[]>; evidence: ReviewEvidencePort; decisions: ReviewDecisionPort; responses: ReviewResponsePort }
 const location = { root: "review-gate", namespace: "in-flight" } as const;
 
 function recordPrefix(uid: string): string { return `operation-${canonicalDigest({ uid }).slice(7)}-`; }
@@ -41,12 +46,14 @@ export class NativeReviewInFlightStateStore implements ReviewInFlightPort {
   readonly stateOffBranch = true;
   readonly outcomeWriter: ReviewOutcomePort;
   readonly nativeFacts: NativeReviewFactPorts;
+  readonly withReviewAdmissionLock: ReviewInFlightPort["withReviewAdmissionLock"];
   private readonly prefix: string;
   private readonly uid: string;
   constructor(private readonly input: InFlightContext) {
     this.outcomeWriter = input.outcomes;
+    this.withReviewAdmissionLock = input.withReviewAdmissionLock;
     this.nativeFacts = { outcomes: input.outcomes, evidence: input.evidence, decisions: input.decisions,
-      responses: input.responses, readProjectId: input.projectId };
+      responses: input.responses, readProjectId: input.projectId, readLaunchedPassProgress: producerId => this.readLaunchedPassProgress(producerId) };
     if (input.workItem.type !== "work-item" || input.workItem.uid === undefined) {
       throw new LocalOperationStateStoreError("work-item-uid-required");
     }
@@ -82,6 +89,40 @@ export class NativeReviewInFlightStateStore implements ReviewInFlightPort {
     if (listing.status !== "complete") throw listing.refusal === undefined ? new LocalOperationStateStoreError(listing.reason)
       : reviewFactListingError(listing);
     return listing.records.map(record => record.value);
+  }
+
+  /** read the work item's occupied pass numbers from durable and pending review facts */
+  async readReviewPassClaims(): Promise<readonly ReviewPassClaim[]> {
+    const reservations = await new HostedRequestOwnerIndex(this.input.publisher)
+      .listForOwner(await this.input.projectId(), this.input.workItem);
+    const claims: ReviewPassClaim[] = reservations.map(record => ({
+      lineage: record.lineage, logicalPass: record.logicalPass, retryGeneration: 0,
+    }));
+    for (const entry of await this.input.publisher.snapshot(location)) {
+      if (!entry.name.startsWith(this.prefix)) continue;
+      if (entry.kind !== "file") throw malformedNativeInFlightRecord(entry.name, "expected a file");
+      const { state } = await this.parse(entry.content, entry.name);
+      if (state.kind === "frontline-run") claims.push(state);
+      if (state.kind !== "lane-progress") continue;
+      const standard = state.lane === "standard";
+      claims.push(...state.attempts.map(attempt => ({ lineage: state.lineage,
+        logicalPass: attempt.logicalPass, retryGeneration: attempt.retryGeneration,
+        pendingOperationId: standard ? attempt.hosted?.admission.admissionId ?? attempt.attemptId : undefined,
+      })));
+    }
+    // a completion can replace pending state while this inventory is being read
+    const outcomes = await this.outcomes();
+    const ended = new Set(outcomes.map(outcome => outcome.hosted?.admission.admissionId ?? outcome.attemptId));
+    return [...claims.filter(claim => claim.pendingOperationId === undefined || !ended.has(claim.pendingOperationId)), ...outcomes];
+  }
+
+  private async readLaunchedPassProgress(producerId?: string) {
+    const launches = await this.input.readLaunches?.();
+    if (launches === undefined || launches.length === 0) return undefined;
+    const counts = countLaunchedProducerPasses(launches, await this.outcomes(), producerId);
+    if (counts === undefined) return undefined;
+    const { logicalPass: next } = allocateFreshReviewPass(await this.readReviewPassClaims());
+    return { ...counts, next };
   }
 
   private async responses() {

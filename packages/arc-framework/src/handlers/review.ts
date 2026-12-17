@@ -36,6 +36,8 @@ import {
 import { reviewDiscoverableCommandInputSchema } from "./review-request-schema.js";
 import { confirmReviewCorrectionLeg } from "../scripts/review-gate/policy/review-next-pass.js";
 
+import { readOwedReviewSources } from "../scripts/review-gate/runtime/review-launch-routing.js";
+import { allocateFreshReviewPass } from "../scripts/review-gate/core/review-pass-allocation.js";
 import { readResolveNextPassContext, readHostedErrandNextPassContext } from "./review-next-pass-context.js";
 import { createNativeMemberTerminusBindings } from "../scripts/review-gate/runtime/native-member-terminus.js";
 import { persistNativeTerminusBoundary, persistNativeTerminusDecision } from "../scripts/review-gate/runtime/native-terminus-persistence.js";
@@ -1483,15 +1485,24 @@ async function resolveBoundReviewPolicy(
   bound: Awaited<ReturnType<typeof resolveReviewPolicyInvocation>>,
 ): Promise<unknown> {
   const { settings } = await readConfigSettings(root);
-  const { sources, maxPasses } = resolveConfiguredLanePolicy({
+  const { sources: configuredSources, maxPasses } = resolveConfiguredLanePolicy({
     lane: request.lane,
     settings,
   });
   if (bound.store.capabilities.stateOffBranch && bound.workItem === undefined) {
-    return resolveNativeOwnerlessReviewPolicy(request, { sources, maxPasses });
+    return resolveNativeOwnerlessReviewPolicy(request, { sources: configuredSources, maxPasses });
   }
   const { publisher, family } = createReviewCompositionContext({ ...bound, cwd: root, exec });
   const operationStore = family.ports.inFlight;
+  const owedSources = request.target.pullRequest === null || family.mode !== "stored" || bound.workItem === undefined
+    ? undefined : await readOwedReviewSources({ ...bound, owner: bound.workItem, repositoryId: await bound.projectId(),
+      outcomes: family.ports.outcomes });
+  const sources = owedSources ?? configuredSources;
+  const terminal = request.attempts.at(-1);
+  const producerId = terminal !== undefined && "reviewOperationId" in terminal ? terminal.reviewOperationId : undefined;
+  const launched = await operationStore.nativeFacts?.readLaunchedPassProgress?.(producerId);
+  const next = launched?.next ?? (owedSources === undefined || family.mode !== "stored" ? undefined
+    : allocateFreshReviewPass(await family.ports.inFlight.readReviewPassClaims()).logicalPass);
   const dispositionStore = family.ports.dispositions;
   const readResponsePerformance = (predecessor: ReviewResult) =>
     readLaneResponsePerformance(operationStore, predecessor);
@@ -1501,6 +1512,8 @@ async function resolveBoundReviewPolicy(
   const dependencies: EvidenceBoundReviewPolicyDependencies = {
     sources,
     maxPasses,
+    ...(next === undefined ? {} : { passNumbers: { next, terminal: launched?.terminal } }),
+    completedTerminalPasses: launched?.completedPasses,
     ...(operationStore.stateOffBranch === true ? { stateOffBranch: true } : {}),
     ...(errandVehicle ? { errandVehicle: true } : {}),
     resultReader,

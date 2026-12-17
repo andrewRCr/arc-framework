@@ -1,7 +1,7 @@
 /** Keyed owner lookup for a hosted request before current checkout context is consulted. */
 
 import { z } from "zod";
-import type { OwnerIdentity } from "../../../../lib/store/identity.js";
+import { sameOwner, type OwnerIdentity } from "../../../../lib/store/identity.js";
 import { NativeReviewOperationReferenceSchema } from "../../core/review-operation-reference.js";
 import { CanonicalDigestSchema } from "../../../../lib/kernel/schema/vocabulary.js";
 
@@ -26,6 +26,9 @@ const IndexRecordSchema = z.strictObject({
 
 export type HostedRequestOwnerIndexRecord = z.infer<typeof IndexRecordSchema>;
 
+const indexLocation = { root: "review-gate", namespace: "identity" } as const;
+const indexPrefix = "hosted-request-owner-";
+
 function fingerprint(repositoryId: string, request: HostedRequestEnvelope): CanonicalDigest {
   const parsed = HostedRequestEnvelopeSchema.parse(request);
   return canonicalDigest({
@@ -40,7 +43,7 @@ function fingerprint(repositoryId: string, request: HostedRequestEnvelope): Cano
 }
 
 function name(digest: string): string {
-  return `hosted-request-owner-${digest.slice("sha256:".length)}.json`;
+  return `${indexPrefix}${digest.slice("sha256:".length)}.json`;
 }
 
 function expectedOperationId(
@@ -63,9 +66,26 @@ export class HostedRequestOwnerIndex {
     return `hosted-request-owner/${fingerprint(repositoryId, request)}`;
   }
 
+  /** read reservations for an exact work-item generation before looking at pending attempts */
+  async listForOwner(repositoryId: string, owner: OwnerIdentity): Promise<readonly HostedRequestOwnerIndexRecord[]> {
+    const reservations: HostedRequestOwnerIndexRecord[] = [];
+    for (const entry of await this.publisher.snapshot(indexLocation)) {
+      if (!entry.name.startsWith(indexPrefix)) continue;
+      if (entry.kind !== "file") throw new Error(`Restore hosted owner index entry '${entry.name}', then retry.`);
+      const record = IndexRecordSchema.safeParse(tryDecodeIndex(entry.content));
+      if (!record.success || name(record.data.fingerprint) !== entry.name) {
+        throw new Error(`Restore hosted owner index entry '${entry.name}', then retry.`);
+      }
+      if (record.data.repositoryId === repositoryId && record.data.workItem !== undefined && sameOwner(record.data.workItem, owner)) {
+        reservations.push(record.data);
+      }
+    }
+    return reservations;
+  }
+
   async read(repositoryId: string, request: HostedRequestEnvelope): Promise<HostedRequestOwnerIndexRecord | null> {
     const digest = fingerprint(repositoryId, request);
-    const raw = await this.publisher.read({ root: "review-gate", namespace: "identity" }, name(digest));
+    const raw = await this.publisher.read(indexLocation, name(digest));
     if (raw === null) return null;
     const record = IndexRecordSchema.parse(JSON.parse(raw) as unknown);
     if (record.fingerprint !== digest
@@ -99,7 +119,7 @@ export class HostedRequestOwnerIndex {
       completedPassesAtAdmission: input.completedPassesAtAdmission,
       phase: "reserved",
     });
-    return this.publisher.update({ root: "review-gate", namespace: "identity" }, name(digest), async (raw) => {
+    return this.publisher.update(indexLocation, name(digest), async (raw) => {
       if (raw === null) {
         return { kind: "write", content: `${JSON.stringify(record)}\n`, result: "reserved" as const };
       }
@@ -139,7 +159,7 @@ export class HostedRequestOwnerIndex {
   }): Promise<void> {
     const digest = fingerprint(input.repositoryId, input.request);
     const operationId = expectedOperationId(input.repositoryId, input.request, input.lineage);
-    await this.publisher.update({ root: "review-gate", namespace: "identity" }, name(digest), (raw) => {
+    await this.publisher.update(indexLocation, name(digest), (raw) => {
       if (raw === null) throw new Error("Hosted request admission has no reserved owner index.");
       const existing = IndexRecordSchema.parse(JSON.parse(raw) as unknown);
       if (existing.fingerprint !== digest
@@ -157,5 +177,13 @@ export class HostedRequestOwnerIndex {
             result: undefined,
           };
     });
+  }
+}
+
+function tryDecodeIndex(content: string): unknown {
+  try {
+    return JSON.parse(content) as unknown;
+  } catch {
+    return null;
   }
 }

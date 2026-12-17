@@ -1,4 +1,7 @@
 /** Default status and delivery admission bind native authority selected by production vehicle lookup. */
+import { randomUUID } from "node:crypto";
+import { createReviewLaunch } from "../../src/lib/store/kinds/review/launch/access.js";
+import { reviewOutcomeLaunchRequestId } from "../../src/lib/store/kinds/review/launch/request-id.js";
 import { expect, it } from "vitest";
 import { createNativeDeliveryReviewRepository } from "../helpers/store/native-delivery-repository.js";
 import { lifecycleSuccess } from "../helpers/store/lifecycle-harness.js";
@@ -26,7 +29,7 @@ import { ReviewResolveEnvelopeSchema } from "../../src/scripts/review-gate/polic
 import { deriveLocalReviewTarget } from "../../src/scripts/review-gate/hosts/local/repository-target.js";
 import { projectStandardReviewObligation } from "../../src/scripts/review-gate/policy/standard-review-projection.js";
 import { resolveReviewRouting } from "../../src/scripts/review-gate/policy/routing.js";
-import { hostedOutcome } from "../fixtures/review-outcome.js";
+import { hostedOutcome, localOutcome } from "../fixtures/review-outcome.js";
 import { reviewEvidenceFixture } from "../fixtures/review-evidence.js";
 import { ReviewOutcomeSchema } from "../../src/lib/store/kinds/review/outcome/schema.js";
 import { createReviewCompositionContext } from "../../src/scripts/review-gate/runtime/composition-context.js";
@@ -229,7 +232,8 @@ it("records a native Errand judgment and relays its key through default status w
   expect(lifecycleSuccess(await h.reference.store.version())).toBe(version);
 }, 60_000);
 
-it("reuses a recorded ceiling override for complete hosted offers after a native Errand's minor fix", async () => {
+it.each([false, true])("reuses an Errand ceiling override after a minor fix with launched history %s", async launched => {
+  const nextPass = launched ? 3 : 2;
   const h = await fixture(true, 0, "codex-pr", 1);
   const branch = h.branches[0]!, claimId = "1".repeat(32);
   await h.git("switch", branch);
@@ -245,11 +249,23 @@ it("reuses a recorded ceiling override for complete hosted offers after a native
     ownership: "self", surfaceAuthority: "ordinary", assurance: { workContext: "errand", workClass: "none" },
     activity: { selfReview: true } }).decision);
   const outcome = ReviewOutcomeSchema.parse(hostedOutcome({ repositoryId: h.projectId, provider: "codex-pr",
-    target: h.policyTarget, reviewTarget: oldTarget, standardReview,
+    target: h.policyTarget, reviewTarget: oldTarget, standardReview, logicalPass: launched ? 2 : 1,
     vehicle: { kind: "errand", key: "repair", claimId, branch, sources: ["codex-pr"], standardReview },
     outcome: "findings", findings: [{ findingId: "minor-one", severity: "minor", sourceOrdinal: 1,
       origin: "review-body", reviewId: "minor-review", fingerprint: "minor-one", settlement: "not-applicable",
       locus: "member-1.ts:1", url: "https://example.invalid/minor-review", body: "Correct the reviewed value." }] }));
+  if (launched) {
+    await ports.outcomes.create(ReviewOutcomeSchema.parse(localOutcome({
+      target: oldTarget, lineage: outcome.lineage, vehicle: { kind: "errand", identity: "repair", claimId },
+      outcome: "terminal-failure",
+    })));
+    const requestId = reviewOutcomeLaunchRequestId(outcome);
+    if (requestId === null) throw new Error("Expected the launched hosted request");
+    await createReviewLaunch(h.reference.store, selected.reference.owner, { schemaVersion: 1,
+      id: randomUUID(), repositoryId: h.projectId, recordedAt: outcome.endedAt,
+      binding: { kind: "errand", headSha: oldTarget.headSha },
+      codeRead: { kind: "hosted", baseTipSha: oldTarget.diffBaseSha, logicalPass: 2, retryGeneration: 0, requestId } }, []);
+  }
   await ports.outcomes.create(outcome);
   const approval = reviewEvidenceFixture(outcome, "fix");
   const authorization = createFixAuthorization({ oldTarget, dispositionState: { schemaVersion: 2,
@@ -280,13 +296,13 @@ it("reuses a recorded ceiling override for complete hosted offers after a native
   };
   const refused = await resolve();
   expect(refused).toMatchObject({ state: "approval-required", nextAction: "obtain-ceiling-override",
-    payload: { consequence: { exhaustedPassCount: 1, nextPass: 2 } } });
+    payload: { consequence: { exhaustedPassCount: 1, nextPass } } });
   expect(await h.status()).toMatchObject({ state: "approval-required" });
   expect(await ports.decisions.list()).toMatchObject({ status: "complete", records: [] });
   if (refused.state !== "approval-required") throw new Error(JSON.stringify(refused));
   const recorded = await resolve(refused.payload.consequence);
   expect(recorded).toMatchObject({ state: "ready", nextAction: "hosted-request",
-    payload: { pass: 2, coverage: "complete", ceilingOverrideApplied: true } });
+    payload: { pass: nextPass, coverage: "complete", ceilingOverrideApplied: true } });
   const listing = await ports.decisions.list();
   if (listing.status !== "complete") throw new Error(listing.reason);
   expect(listing.records).toHaveLength(1);
@@ -296,10 +312,10 @@ it("reuses a recorded ceiling override for complete hosted offers after a native
     headSha: newTarget.headSha }, choice: { kind: "extra-pass", passCount: 1, precondition: { kind: "ceiling" } } });
   const rerun = await resolve();
   expect(rerun).toMatchObject({ state: "ready", nextAction: "hosted-request",
-    payload: { sourceId: "codex-pr", pass: 2, coverage: "complete", ceilingOverrideApplied: true } });
+    payload: { sourceId: "codex-pr", pass: nextPass, coverage: "complete", ceilingOverrideApplied: true } });
   expect(await h.status()).toMatchObject({ state: "review-required", nextAction: "review-hosted-request",
     action: { target, provider: "codex-pr", coverage: "complete", ceilingOverride: {
-      target, lane: "standard", exhaustedPassCount: 1, nextPass: 2, decisionKey: key } } });
+      target, lane: "standard", exhaustedPassCount: 1, nextPass, decisionKey: key } } });
   expect(lifecycleSuccess(await h.reference.store.version())).toBe(before);
   expect(await ports.decisions.list()).toEqual(listing);
 }, 60_000);

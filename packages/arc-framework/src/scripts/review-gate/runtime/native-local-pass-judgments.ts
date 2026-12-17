@@ -43,9 +43,13 @@ export function createNativeLocalPassJudgmentResolver(context: LocalPassJudgment
     const settings = (await readConfigSettings(context.input.cwd)).settings;
     const policyTarget = request.deliveryAdmission?.target
       ?? await resolveLocalPolicyTarget(context.input, bound.repositoryId, bound.target, settings["branch.base"]);
+    const latest = owned.owner?.attempts.filter(attempt => attempt.terminalProducer).at(-1);
+    const launched = owned.lineage.kind === "delivery-member" ? undefined
+      : await facts.readLaunchedPassProgress?.(latest?.attemptId);
     const value = { repositoryId: bound.repositoryId, subject: { lineage: bound.lineage, headSha: bound.target.headSha,
       subjectDigest: bound.lineage.kind === "candidate" ? null : bound.target.targetId }, policyTarget,
-      completedPasses: bound.completedPasses, lane: "standard" as const,
+      completedPasses: launched?.completedPasses ?? bound.completedPasses,
+      nextLogicalPass: launched?.next, terminalLogicalPass: launched?.terminal, lane: "standard" as const,
       judgment: request.policyJudgment, ceilingOverride: request.deliveryAdmission?.ceilingOverride,
       additionalPassAuthorization: request.deliveryAdmission?.additionalPassAuthorization };
     const needsSubject = requestedExtraPasses({ ...value, facts }).some(choice => choice.decisionKey === undefined);

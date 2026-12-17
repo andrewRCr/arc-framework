@@ -6,6 +6,8 @@ import { observeRecords } from "../../../record-observations.js";
 import { unwrapReviewRecordResult } from "../access-shared.js";
 import { createReviewFactAccess, reviewFactListingError } from "../fact-access.js";
 import type { StoredReviewFact } from "../../../../../scripts/review-gate/core/ports.js";
+import { reviewOutcomeLaunchRequestId } from "./request-id.js";
+import type { ReviewOutcome } from "../outcome/schema.js";
 import { ReviewLaunchSchema, type ReviewLaunch } from "./schema.js";
 
 function launchAccess(store: Store, owner: OwnerIdentity) {
@@ -42,4 +44,28 @@ export async function createReviewLaunch(store: Store, owner: OwnerIdentity, val
     observations: observeRecords(observed), provenance: { verb: "review-launch", lifecycleAction: "create", codeHead },
   }));
   return { reference, version: RecordVersionSchema.parse(result.writes[0]?.version), value: launch };
+}
+
+/** return the admitted request IDs of current intents in an owner's complete launch history */
+export function reviewLaunchRequestIds(launches: readonly ReviewLaunch[]): ReadonlySet<string> {
+  const superseded = new Set(launches.map(launch => launch.supersedes));
+  return new Set(launches.flatMap(launch => launch.codeRead === undefined || superseded.has(launch.id)
+    ? [] : [launch.codeRead.requestId]));
+}
+
+/** count launched standard producers through the selected producer's own logical pass */
+export function countLaunchedProducerPasses(launches: readonly ReviewLaunch[], outcomes: readonly ReviewOutcome[],
+  producerId?: string) {
+  const requests = reviewLaunchRequestIds(launches);
+  const completed = outcomes.filter(outcome => outcome.lane === "standard"
+    && (outcome.outcome === "clean" || outcome.outcome === "findings")
+    && requests.has(reviewOutcomeLaunchRequestId(outcome) ?? ""));
+  const ordered = completed.sort((left, right) => Date.parse(left.endedAt) - Date.parse(right.endedAt)
+    || left.logicalPass - right.logicalPass);
+  const producer = producerId === undefined ? ordered.at(-1) : ordered.find(outcome => outcome.attemptId === producerId);
+  if (producer === undefined) return undefined;
+  const throughProducer = ordered.slice(0, ordered.indexOf(producer) + 1);
+  const complete = throughProducer.filter(outcome => outcome.effectiveCoverage === "complete");
+  return { terminal: producer.logicalPass, completedPasses: new Set(throughProducer.map(outcome => outcome.logicalPass)).size,
+    completePasses: new Set(complete.map(outcome => outcome.logicalPass)).size, lastComplete: complete.at(-1)?.logicalPass };
 }

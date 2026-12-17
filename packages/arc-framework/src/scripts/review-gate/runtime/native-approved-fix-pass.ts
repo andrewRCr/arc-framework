@@ -1,5 +1,6 @@
 /** Read native approved-fix grants for additional review passes. */
 
+import { readConditionalAdmissions } from "./native-conditional-admission.js";
 import { reviewDecisionKey } from "../../../lib/store/kinds/review/decision/key.js";
 import type { ReviewDecision } from "../../../lib/store/kinds/review/decision/schema.js";
 import { reviewFactListingError } from "../../../lib/store/kinds/review/fact-access.js";
@@ -7,13 +8,6 @@ import { laneSubjectOwnerMatches, type LaneSubjectLineage } from "../core/lane-a
 import type { NativeReviewFactPorts } from "../core/ports.js";
 import type { ConfirmResponseHeadContinuation } from "../core/response-head-continuation.js";
 import type { ReviewLaneJudgment } from "../policy/review-policy-driver.js";
-
-async function approvedFixPassConsumed(facts: NativeReviewFactPorts, key: string): Promise<boolean> {
-  const outcomes = await facts.outcomes.list();
-  if (outcomes.status !== "complete") throw reviewFactListingError(outcomes);
-  return outcomes.records.some(({ value }) => value.admittedBy === key
-    && (value.outcome === "clean" || value.outcome === "findings"));
-}
 
 type ExtraPassChoice = Extract<ReviewDecision["choice"], { kind: "extra-pass" }>;
 type ApprovedFixChoice = ExtraPassChoice & { precondition: Extract<ExtraPassChoice["precondition"], { kind: "approved-fix" }> };
@@ -55,13 +49,16 @@ export async function readNativeApprovedFixPassJudgment(facts: NativeReviewFactP
     if (listing.records.some(({ value: other }) => other.choice.kind === "withdrawal" && other.choice.decisionKey === key)) continue;
     const performance = await selectedFixPerformance(facts, precondition);
     if (performance === undefined) continue;
-    if (await approvedFixPassConsumed(facts, key)) continue;
+    const admissions = await readConditionalAdmissions(facts, key);
+    if (admissions.some(value => value.outcome === "clean" || value.outcome === "findings")) continue;
+    const launched = input.lineage.kind === "delivery-member" ? undefined
+      : await facts.readLaunchedPassProgress?.(precondition.producerId);
     const fromHeadSha = performance.producedHeadSha;
     if (fromHeadSha === input.headSha || await input.confirmResponseHeadContinuation?.({
       repositoryId: input.repositoryId, lineage: input.lineage, producerId: precondition.producerId,
       dispositionSetId: precondition.dispositionSetId, originatingHeadSha: precondition.originatingHeadSha,
       fromHeadSha, toHeadSha: input.headSha })) return {
-        exhaustedPassCount: value.choice.passCount, nextPass: value.choice.passCount + 1,
+        exhaustedPassCount: value.choice.passCount, nextPass: admissions[0]?.logicalPass ?? launched?.next ?? value.choice.passCount + 1,
         conditionalPassAuthorizationId: key,
       };
   }

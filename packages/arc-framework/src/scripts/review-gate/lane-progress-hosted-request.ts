@@ -6,6 +6,7 @@ import { createHostedSealedResult, LaneProgressStateSchema, type LaneProgressSta
 import { isReviewVersionConflict, REVIEW_VERSION_RETRY_ATTEMPTS } from "./core/version-conflict.js";
 import { laneSubjectOwnerMatches, type LaneSubjectLineage } from "./core/lane-admission.js";
 import type { ReviewOperationStateStore } from "./core/ports.js";
+import { allocateFreshReviewPass, pendingReviewPassBlocker, type ReviewPassClaim } from "./core/review-pass-allocation.js";
 import { HostedAwaitResultSchema, type HostedAwaitResult } from "./hosted/await.js";
 import { createHostedAdmission, hostedAdmissionMatchesRequest, hostedAwaitAction, hostedLaneAttemptId, HostedRequestEnvelopeSchema, type HostedAdmission, type HostedProgressVehicle, type HostedRequestEnvelope, type HostedRequestHandle, type HostedRequestAdmissionResolution } from "./hosted/request.js";
 import { hostedAwaitLaneOutcome, laneProgressOperationId, recordLaneAttempt } from "./lane-progress.js";
@@ -336,6 +337,9 @@ export async function recordHostedRequestAdmission(
     reviewTarget: NonNullable<LaneAttempt["hosted"]>["reviewTarget"];
     requirement: NonNullable<LaneAttempt["hosted"]>["requirement"];
     actorIdentity: string;
+    /** exact owner's occupied passes for a fresh launched look, read under the admission lock */
+    readPassClaims?: () => Promise<readonly ReviewPassClaim[]>;
+    publishLaunch?: (admission: HostedAdmission) => Promise<void>;
     authorizeCapacity(input: {
       ownerVersion: number;
       progress: LaneProgressState | null;
@@ -349,6 +353,14 @@ export async function recordHostedRequestAdmission(
     now: string;
   },
 ): Promise<HostedRequestAdmissionDecision> {
+  const prepare = () => recordHostedRequestUnderAdmissionLock(store, input);
+  const lock = input.lineage.kind === "delivery-member" || input.readPassClaims === undefined
+    ? undefined : store.withReviewAdmissionLock;
+  return lock === undefined ? prepare() : lock(prepare);
+}
+
+async function recordHostedRequestUnderAdmissionLock(store: ReviewOperationStateStore, input: HostedRequestAdmissionInput):
+Promise<HostedRequestAdmissionDecision> {
   const operationId = laneProgressOperationId({
     lane: "standard",
     repositoryId: input.repositoryId,
@@ -365,7 +377,13 @@ export async function recordHostedRequestAdmission(
       headSha: input.request.target.headSha,
       supersessionAncestors: input.supersessionAncestors,
     });
-    const logicalPass = inheritedCompletedPasses + (existing?.completedPasses ?? 0) + 1;
+    const claims = input.lineage.kind === "delivery-member" ? undefined : await input.readPassClaims?.();
+    if (claims !== undefined) {
+      const blocker = pendingReviewPassBlocker(claims);
+      if (blocker !== undefined) throw new Error(`Review operation ${blocker} holds the lane; finish or cancel it before requesting a new look.`);
+    }
+    const logicalPass = claims === undefined ? inheritedCompletedPasses + (existing?.completedPasses ?? 0) + 1
+      : allocateFreshReviewPass(claims).logicalPass;
     const admittedReplay = admittedHostedReplay(existing, input, logicalPass);
     if (admittedReplay !== undefined) {
       const result = replayHostedRequestResult(input.request, admittedReplay);
@@ -389,6 +407,7 @@ export async function recordHostedRequestAdmission(
       progress: existing,
       logicalPass,
     });
+    if (claims !== undefined) await input.publishLaunch?.(admission);
     if (await publishHostedPendingAdmission(store, input, operationId, existing, admission, version)) {
       return { state: "admitted", admission };
     }

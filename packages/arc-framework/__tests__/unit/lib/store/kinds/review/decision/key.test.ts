@@ -46,7 +46,7 @@ describe("review decision identities", () => {
         predecessorHeadSha: first.target.headSha, basisHeadSha: first.target.headSha, headSha: first.target.headSha,
         requiredFindings: [] } } }));
     const counts = deriveReviewOutcomePassCounts({ lane: "standard", lineage: first.lineage, outcomes: [first, second] });
-    expect(counts).toMatchObject({ completedPasses: 2, completePasses: 1, nextLogicalPass: 3 });
+    expect(counts).toMatchObject({ completedPasses: 2, completePasses: 1 });
     const fix = approvedFixDecision(second);
     for (const decision of [extraPassDecision(), extraPassDecision("additional"), fix]) {
       const parsed = ReviewDecisionSchema.parse(decision);

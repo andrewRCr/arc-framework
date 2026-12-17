@@ -447,20 +447,25 @@ describe("Candidate hosted reservation admission", () => {
       .rejects.toThrow(/verified, completed predecessor \(unavailable\/stop\)/u);
   });
 
-  it.each(["minor", "major"] as const)("admits an additional Candidate pass after exact clean or settled %s "
-    + "predecessor evidence", async (severity) => {
+  it.each([["minor", 1], ["major", 1], ["minor", 4]] as const)(
+    "admits an additional Candidate pass after exact clean or settled %s predecessor at logical pass %s",
+    async (severity, logicalPass) => {
     for (const outcome of ["clean", "settled-findings"] as const) {
-      const predecessor = candidatePredecessor({ outcome, severity });
+      const fixture = candidatePredecessor({ outcome, severity });
+      const predecessor = { ...fixture, attempt: { ...fixture.attempt, logicalPass },
+        result: { ...fixture.result, admission: { ...fixture.result.admission, logicalPass } } };
       const target = { repository: "owner/repo", pullRequest: 42, headSha: CURRENT_HEAD };
+      const next = logicalPass + 1;
       const input = {
         reservation,
-        discharge: { discharged: false, detail: "Another review requested.", nextSource: "coderabbit-pr" },
+        discharge: { discharged: false, detail: "Another review requested.", nextSource: "coderabbit-pr",
+          ...(logicalPass === 1 ? {} : { completedPasses: 1, passNumbers: { terminal: logicalPass, next } }) },
         progress: { completedPasses: 1, attempts: [predecessor.attempt] },
         target, provider: "coderabbit-pr", coverage: "complete" as const,
-        maxPasses: 1, logicalPass: 2,
+        maxPasses: 1, logicalPass: next,
         additionalPassAuthorization: {
           target, lane: "standard" as const, precedingProducerId: predecessor.attempt.attemptId,
-          completedPasses: 1, nextPass: 2,
+          completedPasses: 1, nextPass: next,
         },
       };
       const dependencies = {
@@ -480,13 +485,11 @@ describe("Candidate hosted reservation admission", () => {
           sourceId: "coderabbit-pr",
           outcome: "rate-limited",
           vehicle: { ...deliveryVehicle, head: CURRENT_HEAD },
-          logicalPass: 2,
+          logicalPass: next,
         });
         await expect(assertEvidenceBoundCandidateHostedReservationPolicyAdmission({
           ...input,
-          discharge: {
-            discharged: false, detail: "Preferred source is unavailable.", nextSource: "codex-pr",
-          },
+          discharge: { ...input.discharge, detail: "Preferred source is unavailable.", nextSource: "codex-pr" },
           progress: { completedPasses: 1, attempts: [predecessor.attempt, fallback] },
           provider: "codex-pr",
         }, dependencies)).resolves.toBeUndefined();

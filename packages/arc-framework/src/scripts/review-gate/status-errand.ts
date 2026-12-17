@@ -354,7 +354,7 @@ async function resolveErrandLaneAtHead(input: {
   readonly cwd: string;
   readonly exec: GitExec;
   readonly publisher: RepositoryGitCommonStatePublisher;
-  readonly store: Pick<ReviewOperationStateStore, "readOperation">;
+  readonly store: Pick<ReviewOperationStateStore, "readOperation" | "nativeFacts">;
   readonly resultReader: ReviewResultReader;
   readonly errand: OrdinaryErrand;
   readonly policyTarget: ErrandPolicyTarget;
@@ -375,8 +375,10 @@ async function resolveErrandLaneAtHead(input: {
   });
   const requirement = result.requirement;
   const dispositionStore = input.dispositionStore;
+  const launched = await store.nativeFacts?.readLaunchedPassProgress?.(result.producerId);
+  const completedPasses = launched?.completedPasses ?? input.completedPasses;
   const nextPassContext = await deriveReviewNextPassContext({
-    completePasses: input.completePasses, completedPasses: input.completedPasses,
+    completePasses: launched?.completePasses ?? input.completePasses, completedPasses, predecessorLogicalPass: launched?.terminal,
     predecessor: result, currentTarget: result.target, currentLineage: result.admission.lineage,
     rangeProof: { cwd: input.cwd, exec: input.exec },
     deltaAdmission: { sources: configured.sources, surface: "open-pr-errand" },
@@ -400,7 +402,7 @@ async function resolveErrandLaneAtHead(input: {
       retrigger: requirement.retrigger,
       count: requirement.count,
     },
-    completedPasses: input.completedPasses,
+    completedPasses,
     attempts: [projectReviewPolicyAttempt(terminal)],
     ...errandPolicyGrants(input, nextPassContext.incremental !== null),
     ...(result.admission.scopeMode === "whole-target" ? {} : {
@@ -411,6 +413,8 @@ async function resolveErrandLaneAtHead(input: {
     selectionSources: configured.sources,
     maxPasses: configured.maxPasses,
     nextPassContext,
+    passNumbers: launched === undefined ? undefined : { next: launched.next, terminal: launched.terminal },
+    completedTerminalPasses: launched?.completedPasses,
     resultReader: input.resultReader,
     dispositionStore,
     readResponsePerformance: (producer) => readLaneResponsePerformance(store, producer),
@@ -602,7 +606,7 @@ async function nextErrandPassObligation(input: {
   readonly cwd: string;
   readonly exec: GitExec;
   readonly publisher: RepositoryGitCommonStatePublisher;
-  readonly store: Pick<ReviewOperationStateStore, "readOperation">;
+  readonly store: Pick<ReviewOperationStateStore, "readOperation" | "nativeFacts">;
   readonly resultReader: ReviewResultReader;
   readonly errand: ErrandClaim;
   readonly policyTarget: ErrandPolicyTarget;
@@ -617,14 +621,17 @@ async function nextErrandPassObligation(input: {
   readonly statusTarget: ExactErrandStatusTarget;
   readonly automaticGrants?: NativeAutomaticGrants;
 }): Promise<RoutedReviewObligation> {
-  const { store, configured, completedPasses } = input;
+  const { store, configured } = input;
+  const launched = await store.nativeFacts?.readLaunchedPassProgress?.(input.result.producerId);
+  const completedPasses = launched?.completedPasses ?? input.completedPasses;
+  const completePasses = launched?.completePasses ?? input.completePasses;
   const dispositionStore = input.dispositionStore;
   const currentTarget = input.currentBase === null ? null : createReviewTarget({
     schemaVersion: 2, semanticsVersion: "review-gate/v2", kind: "change-set",
     repositoryId: input.result.repositoryId, ...input.currentBase,
   });
   const nextPassContext = await deriveReviewNextPassContext({
-    completePasses: input.completePasses, completedPasses: input.completedPasses,
+    completePasses, completedPasses, predecessorLogicalPass: launched?.terminal,
     predecessor: input.result, currentTarget, currentLineage: input.result.admission.lineage,
     rangeProof: { cwd: input.cwd, exec: input.exec },
     deltaAdmission: { sources: configured.sources, surface: "open-pr-errand" },
@@ -642,7 +649,8 @@ async function nextErrandPassObligation(input: {
     ...errandPolicyGrants(input, chosenCoverage !== "complete" && nextPassContext.incremental !== null),
   }, { terminalResponsePerformed: false }, {
     sources: configured.sources,
-    maxPasses: configured.maxPasses, nextPassContext, chosenCoverage, resultReader: input.resultReader,
+    maxPasses: configured.maxPasses, nextPassContext, chosenCoverage,
+    passNumbers: launched === undefined ? undefined : { next: launched.next }, resultReader: input.resultReader,
     dispositionStore,
     readResponsePerformance: (producer) => readLaneResponsePerformance(store, producer),
     confirmTarget: (current) => Promise.resolve(current),
@@ -652,7 +660,7 @@ async function nextErrandPassObligation(input: {
   const refusal = projectReviewDriverRefusal({ policy, route: { kind: "target", target: input.statusTarget },
     allowOwnerStop: true });
   if (refusal !== null) return refusal;
-  const count = `${input.completePasses} of ${configured.maxPasses} configured complete standard-review passes`;
+  const count = `${completePasses} of ${configured.maxPasses} configured complete standard-review passes`;
   if (policy.state === "approval-required") {
     return { state: "approval-required", scope: "errand",
       detail: `This Errand claim has used ${count}; another complete pass needs an exact one-pass Owner override.`,
@@ -668,7 +676,7 @@ async function nextErrandPassObligation(input: {
     return !("action" in obligation) || !await headMovedPastSettledReview(input, nextPassContext.convergence)
       ? obligation
       : errandContinuationObligation({ detail, reviewedHeadSha: input.result.target.headSha,
-        completePasses: input.completePasses, maxPasses: configured.maxPasses, hostedAction: obligation.action });
+        completePasses, maxPasses: configured.maxPasses, hostedAction: obligation.action });
   }
   return policy.state === "ready" && policy.nextAction === "local-prepare"
     ? errandLocalReviewObligation(detail)

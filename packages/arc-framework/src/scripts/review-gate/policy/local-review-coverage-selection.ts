@@ -409,6 +409,7 @@ export function resolveLocalReviewCoverageSelection(input: {
   readonly standardReview: StandardReviewObligationProjection;
   readonly nextPassContext: ReviewNextPassContext;
   readonly facts: NextPassFacts;
+  readonly completedPasses?: number;
   readonly predecessorOperationId?: string;
   readonly coverageAdmission?: LocalReviewCoverageAdmission;
 }): LocalReviewCoverageSelectionResolution {
@@ -435,7 +436,7 @@ export function resolveLocalReviewCoverageSelection(input: {
     { requestedCoverage: "complete" },
   ];
   const completedPasses = input.policy.state === "coverage-required"
-    ? input.policy.payload.completedPasses : input.policy.payload.pass - 1;
+    ? input.policy.payload.completedPasses : input.completedPasses ?? input.policy.payload.pass - 1;
   const action = LocalReviewCoverageSelectionActionSchema.parse({
     schemaVersion: 1, kind: "local-review-coverage-selection", sourceId: input.sourceId,
     target: input.target, pass: input.policy.payload.pass, completedPasses, consumedPass: true, choices,

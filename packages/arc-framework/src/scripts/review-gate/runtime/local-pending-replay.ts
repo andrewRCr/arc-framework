@@ -15,6 +15,7 @@ import {
 } from "../lane-progress.js";
 import type { LocalPrepareDependencies, LocalPrepareRequest } from "./local-prepare.js";
 import { LocalPrepareCommandError } from "./local-prepare-error.js";
+import { reviewAttemptLaunchRequestId } from "../../../lib/store/kinds/review/launch/request-id.js";
 
 type PendingAttempt = NonNullable<Awaited<ReturnType<typeof readLaneProgressOwner>>>["attempts"][number];
 
@@ -29,10 +30,15 @@ export interface StablePendingReplayContext {
 }
 
 function requestedReplayPass(request: LocalPrepareRequest): number | undefined {
-  return request.policyJudgment?.additionalPassAuthorization?.nextPass
+  return request.launchReplay?.codeRead.logicalPass ?? request.policyJudgment?.additionalPassAuthorization?.nextPass
     ?? request.deliveryAdmission?.additionalPassAuthorization?.nextPass
     ?? request.policyJudgment?.ceilingOverride?.nextPass
     ?? request.deliveryAdmission?.ceilingOverride?.nextPass;
+}
+
+/** restrict launch re-entry to the named request, even when another attempt holds identical terms */
+export function matchesLocalLaunchReplay(request: LocalPrepareRequest, attempt: PendingAttempt): boolean {
+  return request.launchReplay === undefined || request.launchReplay.codeRead.requestId === reviewAttemptLaunchRequestId(attempt);
 }
 
 /**
@@ -47,7 +53,7 @@ export function completedReplayAttemptMatches(
   input: Pick<StablePendingReplayContext, "request" | "target" | "scopeMode" | "coverageAdmission">,
 ): boolean {
   const requestedPass = requestedReplayPass(input.request);
-  if (!attempt.terminalProducer || attempt.local === undefined) return false;
+  if (!attempt.terminalProducer || attempt.local === undefined || !matchesLocalLaunchReplay(input.request, attempt)) return false;
   if (requestedPass !== undefined && attempt.logicalPass !== requestedPass) return false;
   if (input.request.deliveryAdmission === undefined && attempt.outcome === "settled-findings") return false;
   if (input.request.deliveryAdmission !== undefined
@@ -196,7 +202,7 @@ export async function resolveStableLocalReplay<T>(
   return dependencies.withLaneOperationLock(lock, () => dependencies.withLocalReviewLock(async () => {
     const { state: owner, version: ownerVersion } = await readLaneProgressOwnerVersioned(dependencies.operationStore, lock);
     const pending = owner?.attempts.filter((attempt) => attempt.outcome === "pending"
-      && attempt.local !== undefined) ?? [];
+      && attempt.local !== undefined && matchesLocalLaunchReplay(request, attempt)) ?? [];
     if (pending.length === 0) {
       if (subject.member !== null) return null;
       const target = completedLocalReplayTarget({ request, attempts: owner?.attempts ?? [], headSha, member: subject.member });

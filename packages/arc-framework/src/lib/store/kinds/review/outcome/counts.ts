@@ -15,7 +15,6 @@ export interface ReviewOutcomePassCounts {
   completePasses: number;
   inheritedCompletedPasses: number;
   inheritedCompletePasses: number;
-  nextLogicalPass: number;
 }
 
 /** Identify live results that cannot carry from a replaced Candidate. */
@@ -49,5 +48,5 @@ export function deriveReviewOutcomePassCounts(input: {
   const completedPasses = current.completedPasses + inheritedCompletedPasses;
   return { completedPasses,
     completePasses: current.completePasses + inheritedCompletePasses,
-    inheritedCompletedPasses, inheritedCompletePasses, nextLogicalPass: completedPasses + 1 };
+    inheritedCompletedPasses, inheritedCompletePasses };
 }

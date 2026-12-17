@@ -1,20 +1,32 @@
 import { expect, it, onTestFinished } from "vitest";
 import { createHash } from "node:crypto";
+import { mkdir, writeFile } from "node:fs/promises";
+import { join } from "node:path";
 import { createReviewRepositoryHarness } from "../helpers/store/review-differential.js";
 import { recordReferences } from "../../src/lib/store/identity.js";
-import { handleReviewChunkingResolve } from "../../src/handlers/review.js";
+import { createReviewDecisionPort } from "../../src/lib/store/kinds/review/decision/access.js";
+import { deriveLocalReviewTarget } from "../../src/scripts/review-gate/hosts/local/repository-target.js";
+import { responsePolicyRequestFixture } from "../fixtures/review-response-policy.js";
+import { handleReviewChunkingResolve, handleReviewResolve } from "../../src/handlers/review.js";
 import { handleReviewLaunch } from "../../src/handlers/review-launch.js";
 import { handleReviewAdversarialRecord } from "../../src/handlers/review-adversarial.js";
 import { writeMetaDesign } from "../../src/lib/store/kinds/meta/writers.js";
 import { lifecycleSuccess } from "../helpers/store/lifecycle-harness.js";
 import { createReviewLaunch, listReviewLaunches, readReviewLaunch } from "../../src/lib/store/kinds/review/launch/access.js";
-import { ReviewLaunchEnvelopeSchema } from "../../src/scripts/review-gate/core/review-launch-command-schema.js";
+import { RecordedReviewLaunchEnvelopeSchema as ReviewLaunchEnvelopeSchema, ReviewLaunchRequestSchema } from "../../src/scripts/review-gate/core/review-launch-command-schema.js";
 import { ReviewAdversarialRecordEnvelopeSchema } from "../../src/scripts/review-gate/core/adversarial-record-schema.js";
 import { ArchiveQuarterSchema } from "../../src/lib/kernel/index.js";
 import type { ReviewLaunchMark } from "../../src/lib/store/kinds/review/launch/criteria.js";
 import { adversarialPassFixture } from "../fixtures/review-adversarial-pass.js";
 import { writeWorktreeMarker } from "../../src/lib/git/worktree-marker.js";
 import { boundWorkUnitSubject } from "../helpers/store/bound-checkout.js";
+import { createHostedHandleFixture } from "../fixtures/hosted-review.js";
+import { createReviewCompositionContext } from "../../src/scripts/review-gate/runtime/composition-context.js";
+import { ReviewChunkingResolveEnvelopeSchema } from "../../src/scripts/review-gate/core/review-command-envelope.js";
+import { recordHostedRequestAdmission, recordHostedRequestConclusion } from "../../src/scripts/review-gate/lane-progress.js";
+import { recordReviewLaunch } from "../../src/scripts/review-gate/runtime/review-launch-command.js";
+import { reviewLaunchRequestId, reviewOutcomeLaunchRequestId } from "../../src/lib/store/kinds/review/launch/request-id.js";
+import { TransientIdentityRecordSchema } from "../../src/lib/errand/identity-record.js";
 
 const project = "123e4567-e89b-42d3-a456-426614174099";
 const branch = "topic/linked";
@@ -47,23 +59,24 @@ async function launchCheckout(options: { layered?: boolean; criteria?: string; a
   }));
   const taskList = await h.reference.seed(recordReferences["work-item/task-list"](owner),
     `# Task List\n\n- **Design:** ${design.join(", ")}\n\n${options.criteria ?? criteria}`);
-  async function size() {
+  async function size(scopeMode?: "whole-target" | "chunked") {
     const headSha = await git("rev-parse", "HEAD");
     const output: string[] = [];
+    const target = { kind: "change-set", baseRef: "main", diffBaseSha: base, headSha };
     await handleReviewChunkingResolve("-", {
       resolveRoot: () => cwd,
       readText: async () => JSON.stringify({ schemaVersion: 1, forLaunch: true,
-        target: { kind: "change-set", baseRef: "main", diffBaseSha: base, headSha } }),
+        target, ...(scopeMode === undefined ? {} : { scopeSelection: { mode: scopeMode, target } }) }),
       write: value => output.push(value), setExitCode: () => {},
     }, undefined, { store: h.reference.store });
     return JSON.parse(output.join("")) as unknown;
   }
   async function launch(sizing: unknown, purpose = "criteria-walk", suppliedMarks = marks, postPublicationFixes?: unknown,
-    criteriaFixesOf?: number) {
+    criteriaFixesOf?: number, options: { criteriaFixWitness?: unknown; criteriaReaderUnavailable?: true; localCodeReaderUnavailable?: true; codeSource?: "codex-pr" } = {}) {
     const output: string[] = [];
     await handleReviewLaunch("-", {
       resolveRoot: () => cwd, readText: async () => JSON.stringify({
-        schemaVersion: 1, sizing, purpose, marks: suppliedMarks, postPublicationFixes, criteriaFixesOf,
+        schemaVersion: 1, sizing, purpose, marks: suppliedMarks, postPublicationFixes, criteriaFixesOf, ...options,
       }),
       write: value => output.push(value), setExitCode: () => {},
     }, undefined, h.native);
@@ -119,6 +132,21 @@ it("binds both declared parts of a layered design in one launch", async () => {
     payload: { launch: { artifacts: { design: [
       { part: "prd", version: f.spec.version }, { part: "rfc", version: f.rfc?.version },
     ], taskList: f.taskList.version } } },
+  });
+}, 30_000);
+
+it("pins the observed base tip and merge base for a criteria read with code review off", async () => {
+  const f = await launchCheckout();
+  const root = f.h.native.cwd;
+  await mkdir(join(root, ".arc/system"), { recursive: true });
+  await writeFile(join(root, ".arc/system/arc-config.yml"), "review.standard_sources: []\n");
+  const base = await f.git("rev-parse", "HEAD^");
+  const tree = await f.git("rev-parse", base + "^{tree}");
+  const tip = await f.git("commit-tree", tree, "-p", base, "-m", "Advance the remote base");
+  await f.git("update-ref", "refs/remotes/origin/main", tip);
+  expect(await f.launch(await f.size())).toMatchObject({
+    state: "recorded",
+    payload: { launch: { criteriaRead: { baseTipSha: tip, diffBaseSha: base } } },
   });
 }, 30_000);
 
@@ -273,6 +301,13 @@ it("replays an approved criteria pass after interruption and refuses a changed r
   expect(await f.h.reference.store.version()).toEqual(storedVersion);
 }, 30_000);
 
+it("still requires over-cap approval for an ordinary criteria read with a base observation", async () => {
+  const f = await launchCheckout();
+  const { payload: { launch } } = ReviewLaunchEnvelopeSchema.parse(await f.launch(await f.size()));
+  expect(JSON.stringify(await recordCriteria(f, launch.id, { pass: { number: 2, cap: 1 } })))
+    .toMatch(/over-cap/iu);
+}, 30_000);
+
 it("records a bounded criteria fix read above the cap under its own key", async () => {
   const f = await launchCheckout();
   const sizing = await f.size();
@@ -294,4 +329,260 @@ it("records a bounded criteria fix read above the cap under its own key", async 
   expect(await readCriteria(f, result)).toMatchObject({
     launchId: reread.payload.launch.id, pass: { number: 2, cap: 1 }, overCapApproval: null,
   });
+}, 30_000);
+
+it("witnesses approved criteria fixes against the recorded diff base after base takes the read head", async () => {
+  const f = await launchCheckout();
+  const readHead = await f.git("rev-parse", "HEAD");
+  const diffBaseSha = await f.git("rev-parse", "HEAD^");
+  const first = ReviewLaunchEnvelopeSchema.parse(await f.launch(await f.size())).payload.launch;
+  const approved = ReviewAdversarialRecordEnvelopeSchema.parse(await recordCriteria(f, first.id, {
+    dispositions: [{ findingId: "F1", action: "fix", account: "Correct the source." }],
+  }));
+  const pass = approved.payload.key.number;
+  await f.git("update-ref", "refs/remotes/origin/main", readHead);
+  await f.git("commit", "--allow-empty", "-m", "Perform the approved fix");
+  const fixHead = await f.git("rev-parse", "HEAD");
+  expect(await f.launch(await f.size(), "follow-up", marks, undefined, pass, { criteriaFixWitness: { pass, findingIds: ["F1"] } }))
+    .toMatchObject({ state: "recorded", payload: { launch: {
+      binding: { singleton: { headSha: fixHead } },
+      criteriaRead: { fixesOf: pass, diffBaseSha: readHead },
+      criteriaFixWitness: { pass, findingIds: ["F1"], readHeadSha: readHead, diffBaseSha },
+    } } });
+}, 30_000);
+
+it("retains the first criteria fix witness after an unrelated commit and a resumed launch", async () => {
+  const f = await launchCheckout();
+  const first = ReviewLaunchEnvelopeSchema.parse(await f.launch(await f.size())).payload.launch;
+  const approved = ReviewAdversarialRecordEnvelopeSchema.parse(await recordCriteria(f, first.id, {
+    dispositions: [{ findingId: "F1", action: "fix", account: "Correct the source." }],
+  }));
+  const pass = approved.payload.key.number;
+  const witness = { criteriaFixWitness: { pass, findingIds: ["F1"] } };
+  await f.git("commit", "--allow-empty", "-m", "Perform the approved fix");
+  const fixed = ReviewLaunchEnvelopeSchema.parse(await f.launch(await f.size(), "follow-up", marks, undefined, pass, witness));
+  await f.git("commit", "--allow-empty", "-m", "Add unrelated work");
+  const sizing = await f.size();
+  expect(JSON.stringify(await f.launch(sizing, "follow-up", marks, undefined, pass, witness)))
+    .toContain("already witnessed");
+  expect(await f.launch(sizing, "follow-up", marks, undefined, pass)).toMatchObject({
+    state: "recorded", payload: { launch: { criteriaRead: { fixesOf: pass } } },
+  });
+  const history = await listReviewLaunches(f.h.reference.store, f.owner);
+  expect(history.filter(({ value }) => "criteriaFixWitness" in value && value.criteriaFixWitness !== undefined)
+    .map(({ value }) => value.id)).toEqual([fixed.payload.launch.id]);
+}, 30_000);
+
+it("keeps the criteria fix witness when its bounded reader cannot run", async () => {
+  const f = await launchCheckout();
+  const readHeadSha = await f.git("rev-parse", "HEAD");
+  const first = ReviewLaunchEnvelopeSchema.parse(await f.launch(await f.size())).payload.launch;
+  const approved = ReviewAdversarialRecordEnvelopeSchema.parse(await recordCriteria(f, first.id, {
+    dispositions: [{ findingId: "F1", action: "fix", account: "Correct the source." }],
+  }));
+  const pass = approved.payload.key.number;
+  await f.git("commit", "--allow-empty", "-m", "Perform the approved fix");
+  const headSha = await f.git("rev-parse", "HEAD");
+  const result = ReviewLaunchEnvelopeSchema.parse(await f.launch(await f.size(), "follow-up", marks, undefined, pass, {
+    criteriaReaderUnavailable: true, criteriaFixWitness: { pass, findingIds: ["F1"] },
+  }));
+  const history = await listReviewLaunches(f.h.reference.store, f.owner);
+  expect(history.find(record => record.value.id === result.payload.launch.id)?.value).toMatchObject({
+    binding: { singleton: { headSha } },
+    skippedReads: expect.arrayContaining([{ read: "criteria", reason: "no-reader" }]),
+    criteriaFixWitness: { pass, findingIds: ["F1"], readHeadSha },
+  });
+  expect(result.payload.launch).not.toHaveProperty("criteriaRead");
+}, 30_000);
+
+it("records why each read was skipped while retaining the head and marks", async () => {
+  const f = await launchCheckout();
+  const root = f.h.native.cwd;
+  await mkdir(join(root, ".arc/system"), { recursive: true });
+  await writeFile(join(root, ".arc/system/arc-config.yml"), "review.standard_sources: []\n");
+  const result = ReviewLaunchEnvelopeSchema.parse(await f.launch(await f.size(), "criteria-walk", marks, undefined,
+    undefined, { criteriaReaderUnavailable: true }));
+  expect(result).toMatchObject({
+    diagnostics: [expect.objectContaining({ code: "no-review-reads" })],
+    payload: { launch: {
+      binding: { singleton: { headSha: await f.git("rev-parse", "HEAD") } }, criteria: marks,
+      skippedReads: [{ read: "criteria", reason: "no-reader" }, { read: "code", reason: "review-off" }],
+    } },
+  });
+  expect(result.payload.launch).not.toHaveProperty("criteriaRead");
+}, 30_000);
+
+it("keeps the routed pull-request sources in the owed entry after configuration is emptied", async () => {
+  const f = await launchCheckout();
+  const directory = join(f.h.native.cwd, ".arc/system");
+  await mkdir(directory, { recursive: true });
+  const config = join(directory, "arc-config.yml");
+  const sources = ["codex-pr", "coderabbit-pr", "delegated-agent"];
+  await writeFile(config, `review.standard_sources: [${sources.join(", ")}]\n`);
+  const result = await f.launch(await f.size());
+  expect(result).toMatchObject({ state: "recorded", payload: { launch: { owedCodeRead: { sources } } } });
+  const { payload: { launch } } = ReviewLaunchEnvelopeSchema.parse(result);
+  await writeFile(config, "review.standard_sources: []\n");
+  expect((await readReviewLaunch(f.h.reference.store, f.owner, launch.id))?.value)
+    .toMatchObject({ owedCodeRead: { sources } });
+}, 30_000);
+
+async function retainedHostedReview() {
+  const f = await launchCheckout();
+  const { cwd } = f.h.native;
+  const directory = join(cwd, ".arc/system");
+  await mkdir(directory, { recursive: true });
+  const config = join(directory, "arc-config.yml");
+  await writeFile(config, "branch.base: main\nreview.standard_sources: [coderabbit-pr, codex-pr]\n");
+  const launch = ReviewLaunchEnvelopeSchema.parse(await f.launch(await f.size())).payload.launch;
+  expect(launch.owedCodeRead).toEqual({ sources: ["coderabbit-pr", "codex-pr"] });
+  await writeFile(config, "branch.base: main\nreview.standard_sources: []\n");
+  await f.git("add", ".arc/system/arc-config.yml");
+  await f.git("commit", "-m", "Turn off new code review routes");
+  const headSha = await f.git("rev-parse", "HEAD");
+  const request = { ...responsePolicyRequestFixture({ headSha, pullRequest: 42 }), completedPasses: 0, attempts: [] };
+  const resolve = async () => {
+    const output: string[] = [];
+    await handleReviewResolve("-", { resolveRoot: () => cwd, readText: async () => JSON.stringify(request),
+      write: value => output.push(value), setExitCode: () => {} }, undefined, f.h.native);
+    return JSON.parse(output.join("")) as unknown;
+  };
+  return { ...f, resolve };
+}
+
+it("resolves a pull-request review on its owed source order after sources are turned off", async () => {
+  const { resolve } = await retainedHostedReview();
+  expect(await resolve()).toMatchObject({ state: "ready", nextAction: "hosted-request",
+    payload: { sourceId: "coderabbit-pr", pass: 1 } });
+}, 30_000);
+
+it("honors an accepted stop for a retained hosted route after sources are turned off", async () => {
+  const { h, owner, resolve } = await retainedHostedReview();
+  const target = await deriveLocalReviewTarget({ ...h.native, repositoryId: project, baseRef: "main" });
+  await createReviewDecisionPort(h.reference.store, owner).create({ schemaVersion: 1,
+    subject: { lineage: { kind: "head-bound", vehicleKind: "review-target", vehicleIdentity: target.targetId,
+      headSha: target.headSha }, headSha: target.headSha, subjectDigest: target.targetId },
+    lane: "standard", choice: { kind: "terminus" }, decidedBy: "andrew", decidedAt: new Date().toISOString(),
+    basis: { passCount: 0 },
+  });
+  expect(await resolve()).toMatchObject({ state: "owner-accepted", nextAction: "none" });
+}, 30_000);
+
+it("owes a hosted read after explicitly choosing whole-target on a change that trips sizing", async () => {
+  const f = await launchCheckout();
+  const { cwd } = f.h.native;
+  const directory = join(cwd, ".arc/system");
+  await mkdir(directory, { recursive: true });
+  await writeFile(join(directory, "arc-config.yml"),
+    "review.standard_sources: [codex-pr, delegated-agent]\nchangeset.advisory_threshold_lines: 1\n");
+  await writeFile(join(cwd, "source.ts"), "export const changed = true;\n");
+  await f.git("add", "source.ts");
+  await f.git("commit", "-m", "Change reviewable source");
+  const sizing = await f.size("whole-target");
+  expect(sizing).toMatchObject({ state: "scope-selected" });
+  expect(await f.launch(sizing)).toMatchObject({ state: "recorded", payload: { launch: {
+    owedCodeRead: { sources: ["codex-pr", "delegated-agent"] },
+  } } });
+}, 30_000);
+
+it("owes a whole-target read on the pull request when the local reader is unavailable", async () => {
+  const f = await launchCheckout();
+  const directory = join(f.h.native.cwd, ".arc/system");
+  await mkdir(directory, { recursive: true });
+  await writeFile(join(directory, "arc-config.yml"), "review.standard_sources: [delegated-agent, codex-pr, coderabbit-pr]\n");
+  expect(await f.launch(await f.size(), "criteria-walk", marks, undefined, undefined, { localCodeReaderUnavailable: true }))
+    .toMatchObject({ state: "recorded", payload: { launch: {
+      owedCodeRead: { sources: ["codex-pr", "coderabbit-pr"] },
+    } } });
+}, 30_000);
+
+it("records the ordered source suffix when a hosted source is chosen explicitly", async () => {
+  const f = await launchCheckout();
+  const directory = join(f.h.native.cwd, ".arc/system");
+  await mkdir(directory, { recursive: true });
+  await writeFile(join(directory, "arc-config.yml"), "review.standard_sources: [delegated-agent, codex-pr, coderabbit-pr]\n");
+  expect(await f.launch(await f.size(), "criteria-walk", marks, undefined, undefined, { codeSource: "codex-pr" }))
+    .toMatchObject({ state: "recorded", payload: { launch: {
+      owedCodeRead: { sources: ["codex-pr", "coderabbit-pr"] },
+    } } });
+}, 30_000);
+
+it.each(["[]", "[delegated-agent]"])("reports an Errand with no admitted read without publishing a launch (%s)", async sources => {
+  const h = await createReviewRepositoryHarness();
+  onTestFinished(h.cleanup);
+  const { cwd, exec } = h.native;
+  const git = async (...args: string[]) => (await exec("git", args, { cwd })).stdout.trim();
+  const base = await git("rev-parse", "HEAD");
+  const errandBranch = "chore/repair";
+  const claimId = "1".repeat(32);
+  await git("switch", "-c", errandBranch);
+  await git("commit", "--allow-empty", "-m", "Implement repair");
+  const headSha = await git("rev-parse", "HEAD");
+  await h.reference.seedProject(project);
+  const errand = TransientIdentityRecordSchema.parse({ version: 3, kind: "errand", purpose: "errand", slug: "repair",
+    claimId, intent: "Repair one issue", owner: "andrew", origin: "description", originEntry: null, branch: errandBranch,
+    state: "open", savedHead: null, changeRequest: null, createdAt: "2026-12-16T18:00:00Z", updatedAt: "2026-12-16T18:00:00Z" });
+  if (errand.kind !== "errand") throw new Error("Expected the Errand");
+  const { reference: { owner } } = await h.reference.seedErrand(errand);
+  await writeWorktreeMarker(cwd, { spawnedByArc: false, spawningIdentity: "andrew",
+    createdAt: errand.createdAt, provisioning: "ready", createdFor: { kind: "errand", slug: errand.slug, claimId } });
+  await mkdir(join(cwd, ".arc/system"), { recursive: true });
+  await writeFile(join(cwd, ".arc/system/arc-config.yml"), `review.standard_sources: ${sources}\n`);
+  const invoke = async (handler: typeof handleReviewLaunch | typeof handleReviewChunkingResolve, input: unknown) => {
+    const output: string[] = [];
+    const boundary = { resolveRoot: () => cwd, readText: async () => JSON.stringify(input),
+      write: (value: string) => output.push(value), setExitCode: () => {} };
+    await handler("-", boundary, undefined, h.native);
+    return JSON.parse(output.join("")) as unknown;
+  };
+  const sizing = await invoke(handleReviewChunkingResolve, { schemaVersion: 1, forLaunch: true,
+    target: { kind: "change-set", baseRef: "main", diffBaseSha: base, headSha } });
+  expect(sizing).toMatchObject({ payload: { launchBasis: { kind: "errand", owner } } });
+  const launched = await invoke(handleReviewLaunch, { schemaVersion: 1, sizing, purpose: "follow-up", marks: [] });
+  expect(launched, JSON.stringify(launched))
+    .toMatchObject({ state: "no-reads", diagnostics: [expect.objectContaining({ code: "no-review-reads" })] });
+  expect(await listReviewLaunches(h.reference.store, owner)).toEqual([]);
+}, 30_000);
+
+it("publishes a prepared hosted look only after authority passes and before pending admission", async () => {
+  const f = await launchCheckout();
+  const directory = join(f.h.native.cwd, ".arc/system");
+  await mkdir(directory, { recursive: true });
+  await writeFile(join(directory, "arc-config.yml"), "review.standard_sources: [codex-pr]\n");
+  const sizing = ReviewChunkingResolveEnvelopeSchema.parse(await f.size());
+  const request = ReviewLaunchRequestSchema.parse({ schemaVersion: 1, sizing, purpose: "criteria-walk", marks });
+  const reviewTarget = sizing.payload.target;
+  const { admission: terms } = createHostedHandleFixture({ repositoryId: project, reviewTarget, provider: "codex-pr",
+    target: { repository: "owner/repository", pullRequest: 42, headSha: reviewTarget.headSha } });
+  const { family } = createReviewCompositionContext({ ...f.h.native, workItem: f.owner });
+  if (family.mode !== "stored") throw new Error("Expected the native launch owner");
+  const { inFlight, outcomes } = family.ports;
+  const prepared = { repositoryId: project, lineage: terms.lineage, reviewTarget, requirement: terms.requirement,
+    request: { schemaVersion: 1 as const, target: terms.target, coverage: terms.requestedCoverage, provider: terms.sourceId },
+    actorIdentity: terms.actorIdentity, readPassClaims: () => inFlight.readReviewPassClaims(), now: new Date().toISOString(),
+    publishLaunch: async (admission: typeof terms) => {
+      expect(await inFlight.readReviewPassClaims()).toEqual([]);
+      await recordReviewLaunch(request, f.h.native, { target: reviewTarget, codeRead: { kind: "hosted",
+        baseTipSha: reviewTarget.diffBaseSha, logicalPass: admission.logicalPass, retryGeneration: 0,
+        requestId: reviewLaunchRequestId({ kind: "hosted", hostedAdmissionId: admission.admissionId,
+          logicalPass: admission.logicalPass, retryGeneration: 0 }) } });
+    } };
+  await expect(recordHostedRequestAdmission(inFlight, { ...prepared,
+    authorizeCapacity: async () => { throw new Error("The prepared request was refused"); } }))
+    .rejects.toThrow("The prepared request was refused");
+  expect(await listReviewLaunches(f.h.reference.store, f.owner)).toEqual([]);
+  const admitted = await recordHostedRequestAdmission(inFlight, { ...prepared, authorizeCapacity: async () => {} });
+  if (admitted.state !== "admitted") throw new Error("Expected the prepared hosted admission");
+  const { admission } = admitted;
+  const [launch] = await listReviewLaunches(f.h.reference.store, f.owner);
+  expect(launch?.value).toMatchObject({ codeRead: { kind: "hosted", baseTipSha: reviewTarget.diffBaseSha,
+    logicalPass: admission.logicalPass, retryGeneration: 0 } });
+  await recordHostedRequestConclusion(inFlight, { admission, now: new Date().toISOString(),
+    result: { schemaVersion: 1, mode: "review-hosted-request", provider: admission.sourceId,
+      requestedCoverage: admission.requestedCoverage, attemptedProviders: [admission.sourceId],
+      state: "terminal-failure", nextAction: "stop", reason: "The provider rejected the request." } });
+  const ended = await outcomes.list();
+  if (ended.status !== "complete") throw new Error(ended.reason);
+  expect(ended.records.map(record => reviewOutcomeLaunchRequestId(record.value)))
+    .toEqual([launch?.value.codeRead?.requestId]);
 }, 30_000);

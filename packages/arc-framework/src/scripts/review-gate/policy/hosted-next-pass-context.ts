@@ -1,6 +1,7 @@
 /** Derive hosted next-look context from exact target coordinates and lane projections. */
 import type { CandidateManagedRecordV1 } from "../../../lib/work-unit/candidate-attestation.js";
 import type { GitExec } from "../../../lib/git/exec.js";
+import type { NativeReviewFactPorts } from "../core/ports.js";
 import type { LaneSubjectLineage } from "../core/lane-admission.js";
 import type { LaneProgressProjection } from "../lane-progress.js";
 import type { ReviewResult } from "../core/review-result.js";
@@ -19,6 +20,7 @@ export async function deriveHostedNextPassContext(input: {
   readonly progress?: readonly LaneProgressProjection[];
   readonly predecessorId?: string;
   readonly completedPasses?: number;
+  readonly readLaunchedPassProgress?: NativeReviewFactPorts["readLaunchedPassProgress"];
   readonly standardReview: StandardReviewObligationProjection;
   readonly configuredSources: readonly string[];
   readonly evidence: Pick<EvidenceBoundReviewPolicyDependencies,
@@ -39,8 +41,11 @@ export async function deriveHostedNextPassContext(input: {
   const confirmCurrent = input.confirmCurrentApplicability;
   const lineage = input.lineage ?? predecessor?.admission.lineage ?? { kind: "head-bound" as const,
     vehicleKind: "review-target" as const, vehicleIdentity: input.target.targetId, headSha: input.target.headSha };
-  const { completePasses, completedPasses } = await input.readPassCounts(lineage);
-  return deriveReviewNextPassContext({ predecessor, completePasses, completedPasses: input.completedPasses ?? completedPasses, currentTarget: input.target, currentLineage: lineage,
+  const launched = producerId === undefined || lineage.kind === "delivery-member" ? undefined
+    : await input.readLaunchedPassProgress?.(producerId);
+  const { completePasses, completedPasses } = launched ?? await input.readPassCounts(lineage);
+  return deriveReviewNextPassContext({ predecessor, completePasses, completedPasses: launched?.completedPasses ?? input.completedPasses ?? completedPasses,
+    predecessorLogicalPass: launched?.terminal, currentTarget: input.target, currentLineage: lineage,
     standardReview: input.standardReview, resultReader: input.evidence.resultReader,
     rangeProof: { cwd: input.cwd, exec: input.exec },
     deltaAdmission: { sources: input.configuredSources, surface: "ordinary" },

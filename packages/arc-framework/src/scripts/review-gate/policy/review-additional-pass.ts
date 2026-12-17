@@ -81,6 +81,7 @@ export function isConvergedFixCheckCompleteSuccessor(request: FixCheckSuccessorR
 export function invalidAdditionalPassReason(input: {
   target: z.infer<typeof ReviewPolicyTargetSchema>;
   completedPasses: number;
+  nextLogicalPass?: number;
   authorization?: ReviewAdditionalPassAuthorization;
   terminal?: { outcome: string; reviewOperationId?: string };
   signal?: { coverageAdequate: boolean; materialFix: boolean };
@@ -91,7 +92,7 @@ export function invalidAdditionalPassReason(input: {
   if (authorization === undefined) return null;
   if (!sameReviewTarget(authorization.target, input.target)) return "target-mismatch";
   if (authorization.completedPasses !== input.completedPasses) return "pass-count-mismatch";
-  if (authorization.nextPass !== input.completedPasses + 1) return "next-pass-mismatch";
+  if (authorization.nextPass !== (input.nextLogicalPass ?? input.completedPasses + 1)) return "next-pass-mismatch";
   if ((input.terminal?.outcome !== "clean" && input.terminal?.outcome !== "findings")
     || input.terminal.reviewOperationId !== authorization.precedingProducerId) {
     return "preceding-producer-mismatch";

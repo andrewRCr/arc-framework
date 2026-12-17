@@ -370,6 +370,7 @@ async function readRespondPolicyNextPassContext(context: {
   configured: { sources: readonly string[] };
   currentSettings: Awaited<ReturnType<typeof readConfigSettings>>["settings"];
   readObservedBaseTip: () => Promise<string>;
+  launched?: Awaited<ReturnType<NonNullable<RespondCommandDependencies["readLaunchedPassProgress"]>>>;
 }) {
   const { input, request, confirmedProducerTarget, prepare, policyDependencies, configured, currentSettings } = context;
   const terminal = request.attempts.at(-1);
@@ -381,7 +382,8 @@ async function readRespondPolicyNextPassContext(context: {
   const { completePasses } = await readStandardPassCounts({ ...input, store: prepare.operationStore, reviewRecordStore: input.store, workItem: input.workItem,
     repositoryId: confirmedProducerTarget.repositoryId, headSha: confirmedProducerTarget.headSha,
     lineage, candidate: selected?.record });
-  return deriveReviewNextPassContext({ predecessor, completePasses, completedPasses: request.completedPasses,
+  return deriveReviewNextPassContext({ predecessor, completePasses: context.launched?.completePasses ?? completePasses,
+    completedPasses: request.completedPasses, predecessorLogicalPass: context.launched?.terminal,
     currentTarget: confirmedProducerTarget,
     currentLineage: lineage,
     standardReview: request.standardReview, resultReader: policyDependencies.resultReader,
@@ -449,10 +451,17 @@ async function resolveRespondPolicy(context: RespondPolicyContext,
       return Promise.resolve(confirmedProducerTarget);
     },
   };
+  const terminal = request.attempts.at(-1);
+  const producerId = terminal !== undefined && "reviewOperationId" in terminal ? terminal.reviewOperationId : undefined;
+  const launched = producerId === undefined ? undefined
+    : await prepare.operationStore.nativeFacts?.readLaunchedPassProgress?.(producerId);
   const nextPassContext = await readRespondPolicyNextPassContext({ input, request, confirmedProducerTarget,
-    prepare, policyDependencies, configured, currentSettings, readObservedBaseTip: context.readObservedBaseTip });
+    prepare, policyDependencies, configured, currentSettings, readObservedBaseTip: context.readObservedBaseTip, launched });
   return resolveEvidenceBoundReviewPolicyContinuation(request, { terminalResponsePerformed: false },
-    { ...policyDependencies, selectionSources: configured.sources, nextPassContext });
+    { ...policyDependencies, selectionSources: configured.sources,
+      nextPassContext,
+      ...(launched === undefined ? {} : { completedTerminalPasses: launched.completedPasses,
+        passNumbers: { next: launched.next, terminal: launched.terminal } }) });
 }
 
 async function readRespondProvisionalPassFacts(context: RespondPolicyContext,
@@ -474,10 +483,12 @@ async function readRespondProvisionalPassFacts(context: RespondPolicyContext,
     resolveSupersessionAncestors: createLocalReviewCandidateReader(input).readSupersessionAncestors,
     repositoryId: result.repositoryId, headSha: result.target.headSha, lineage: result.admission.lineage,
     workUnitId: selected?.workUnit });
-  const counts = await readStandardPassCounts({ ...input, store: prepare.operationStore, reviewRecordStore: input.store, workItem: input.workItem,
+  const launched = result.admission.lineage.kind === "delivery-member" ? undefined
+    : await prepare.operationStore.nativeFacts?.readLaunchedPassProgress?.(result.producerId);
+  const counts = launched ?? await readStandardPassCounts({ ...input, store: prepare.operationStore, reviewRecordStore: input.store, workItem: input.workItem,
     repositoryId: result.repositoryId, headSha: result.target.headSha, lineage: result.admission.lineage, candidate: selected?.record });
   const { obligation, reasons, rubricVersion, rubricDigest, retrigger, count } = result.requirement;
-  const nextPassContext = await deriveReviewNextPassContext({ ...counts, predecessor: result,
+  const nextPassContext = await deriveReviewNextPassContext({ ...counts, predecessor: result, predecessorLogicalPass: launched?.terminal,
     currentTarget: result.target, currentLineage: result.admission.lineage,
     standardReview: { obligation, reasons, rubricVersion, rubricDigest, retrigger, count }, resultReader, dispositionStore,
     readResponsePerformance, confirmApplicability });
@@ -488,7 +499,8 @@ async function readRespondProvisionalPassFacts(context: RespondPolicyContext,
   const routeSources = boundary?.reservation?.sources ?? configuredSources;
   const basis = await resolveIncrementalCoverageBasis(result, { resultReader, confirmApplicability,
     readResponseEvidence: predecessor => readIncrementalPredecessorResponseEvidence(predecessor, dispositionStore, readResponsePerformance) });
-  return { facts, chainAdequate: basis.status === "adequate",
+  return { facts, nextLogicalPass: launched?.next, lastCompleteLogicalPass: launched?.lastComplete,
+    chainAdequate: basis.status === "adequate",
     delegatedAgentSelectable: (configuredSources.length === 0 || configuredSources.includes("delegated-agent"))
       && (routeSources.length === 0 || routeSources.includes("delegated-agent")) };
 }
@@ -551,6 +563,8 @@ function createBoundRespondDependencies(input: ReviewInvocationInput & ReviewInv
     ...(prepare.operationStore.stateOffBranch === true ? { stateOffBranch: true as const,
       ...(family.mode === "stored" ? { extraPassFacts: { decisions: family.ports.decisions, readProjectId: input.projectId } } : {}),
     } : {}),
+    readLaunchedPassProgress: result => result.admission.lineage.kind === "delivery-member" ? Promise.resolve(undefined)
+      : prepare.operationStore.nativeFacts?.readLaunchedPassProgress?.(result.producerId) ?? Promise.resolve(undefined),
     parseSourceReference: async (value, kind) => {
       const owner = await selectedSourceOwner(input);
       if (owner === undefined) return parseReviewSourceReferenceForOwner(value, kind);

@@ -1,4 +1,6 @@
 /** Project terminal hosted failures from the unfiltered standard lane owner. */
+import { listReviewLaunches, reviewLaunchRequestIds } from "../../lib/store/kinds/review/launch/access.js";
+import { reviewAttemptLaunchRequestId } from "../../lib/store/kinds/review/launch/request-id.js";
 import { readRepositoryCandidateSupersessionChain } from "../../lib/store/kinds/review/candidate/history.js";
 import type { CandidateManagedRecordV1 } from "../../lib/work-unit/candidate-attestation.js";
 import { spineRemedy } from "../integration/spine-refusal.js";
@@ -27,14 +29,9 @@ export async function readReviewStatusPassFailure(input: ReviewInvocationInput &
   const coordinates = { ...input, lane: "standard" as const };
   const owner = await readLaneProgressOwner(input.operationStore, coordinates);
   if (owner === null || owner.attempts.length === 0) return null;
-  const candidate = input.candidate;
-  const ancestors = input.lineage.kind === "candidate" && candidate !== undefined
-    ? await readRepositoryCandidateSupersessionChain({ ...input, workUnit: candidate.attestation.workUnit, record: candidate })
-    : [];
-  const inherited = await readCandidateInheritedLaneProgress(input.operationStore, { ...coordinates, ancestors });
-  const logicalPass = owner.completedPasses + inherited.inheritedCompletedPasses + 1;
-  const failed = findHostedPassFailure(owner.attempts, logicalPass, input.headSha);
+  const failed = await selectStatusPassFailure(input, owner);
   if (failed === undefined) return null;
+  const { logicalPass } = failed;
   const failure = failed.hosted?.requestFailureReason;
   const detail = `Review source '${failed.sourceId}' ended logical pass ${logicalPass} at this head with ${failed.outcome} `
     + `(attempt ${failed.attemptId})${failure == null ? "." : `: ${failure}.`}`;
@@ -42,6 +39,25 @@ export async function readReviewStatusPassFailure(input: ReviewInvocationInput &
   return { state: "blocked", reason: "source-attempt-terminal", detail, remedy: spineRemedy(detail,
     "A new head starts the next attempt. Push a fix commit or a base merge, then re-run status"
       + updatedTarget, reviewStatusRouteArgv(input.route)) };
+}
+
+async function selectStatusPassFailure(input: Parameters<typeof readReviewStatusPassFailure>[0],
+  owner: NonNullable<Awaited<ReturnType<typeof readLaneProgressOwner>>>) {
+  if (input.lineage.kind !== "delivery-member" && input.store?.capabilities.stateOffBranch === true && input.workItem !== undefined) {
+    const launches = await listReviewLaunches(input.store, input.workItem);
+    const ids = reviewLaunchRequestIds(launches.map(record => record.value));
+    if (ids.size > 0) {
+      const latest = owner.attempts.filter(attempt => attempt.headSha === input.headSha
+        && ids.has(reviewAttemptLaunchRequestId(attempt) ?? "")).at(-1);
+      return latest?.hosted !== undefined && latest.outcome === "terminal-failure" ? latest : undefined;
+    }
+  }
+  const candidate = input.candidate;
+  const ancestors = input.lineage.kind === "candidate" && candidate !== undefined
+    ? await readRepositoryCandidateSupersessionChain({ ...input, workUnit: candidate.attestation.workUnit, record: candidate })
+    : [];
+  const inherited = await readCandidateInheritedLaneProgress(input.operationStore, { ...input, lane: "standard", ancestors });
+  return findHostedPassFailure(owner.attempts, owner.completedPasses + inherited.inheritedCompletedPasses + 1, input.headSha);
 }
 
 /** Bind a published singleton's status to the Candidate owner used for request admission. */

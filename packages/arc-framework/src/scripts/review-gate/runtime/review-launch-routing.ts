@@ -1,0 +1,69 @@
+/** describe the skips and pull-request debt at a launch */
+import { listReviewLaunches } from "../../../lib/store/kinds/review/launch/access.js";
+import { reviewOutcomeLaunchRequestId } from "../../../lib/store/kinds/review/launch/request-id.js";
+import { reviewFactListingError } from "../../../lib/store/kinds/review/fact-access.js";
+import type { Store } from "../../../lib/store/contract.js";
+import type { OwnerIdentity } from "../../../lib/store/identity.js";
+import type { ReviewOutcomePort } from "../core/ports.js";
+import { readConfigSettings } from "../../../lib/config/status-reader.js";
+import { ReviewOwnerSelectionError } from "../../../lib/store/kinds/review/errors.js";
+import type { ReviewLaunchReadSkip } from "../../../lib/store/kinds/review/launch/schema.js";
+import type { ReviewLaunchBasis } from "../core/review-launch-basis.js";
+import type { ReviewLaunchRequest } from "../core/review-launch-command-schema.js";
+import { resolveConfiguredLanePolicy } from "../policy/lane-policy-config.js";
+import { StandardReviewSourceIdSchema } from "../policy/review-source-id.js";
+import { REVIEW_SOURCE_CAPABILITIES } from "../policy/review-source-eligibility.js";
+import type { z } from "zod";
+
+type LaunchRouting = { skippedReads: ReviewLaunchReadSkip[];
+  owedCodeRead?: { sources: z.infer<typeof StandardReviewSourceIdSchema>[] } };
+
+/** record availability separately for the independently routed criteria and code reads */
+export async function readReviewLaunchRouting(cwd: string, basis: ReviewLaunchBasis,
+  request: ReviewLaunchRequest): Promise<LaunchRouting> {
+  const settings = (await readConfigSettings(cwd)).settings;
+  const { sources } = resolveConfiguredLanePolicy({ lane: "standard", settings });
+  const skips: ReviewLaunchReadSkip[] = [];
+  if (basis.kind === "singleton" && request.criteriaReaderUnavailable === true) skips.push({ read: "criteria", reason: "no-reader" });
+  if (sources.length === 0) skips.push({ read: "code", reason: "review-off" });
+  const scope = request.sizing.payload.selectedScope;
+  const eligible = selectedLaunchSources(sources, request.codeSource).flatMap(source => {
+    const parsed = StandardReviewSourceIdSchema.safeParse(source);
+    if (!parsed.success) return [];
+    const capability = REVIEW_SOURCE_CAPABILITIES[parsed.data];
+    if (capability === undefined || (scope !== undefined && !capability.scopes.includes(scope))) return [];
+    return request.localCodeReaderUnavailable === true && capability.nextAction === "local-prepare" ? [] : [parsed.data];
+  });
+  if (sources.length > 0 && eligible.length === 0) skips.push({ read: "code", reason: "no-reader" });
+  const first = eligible[0];
+  const permitsWhole = scope === "whole-target" || (scope === undefined
+    && request.sizing.state !== "consider-chunks" && request.sizing.state !== "scope-selected");
+  return { skippedReads: skips, ...(first !== undefined && permitsWhole && REVIEW_SOURCE_CAPABILITIES[first]?.requiresPullRequest === true
+    ? { owedCodeRead: { sources: eligible } } : {}) };
+}
+
+function selectedLaunchSources(sources: readonly string[], source: string | undefined): readonly string[] {
+  if (source === undefined) return sources;
+  const start = sources.indexOf(source);
+  if (start < 0) throw new ReviewOwnerSelectionError("invalid-input", `The selected code reader '${source}' is not configured.`,
+    { text: "Select a configured source or launch using the configured source order." });
+  return sources.slice(start);
+}
+
+/** recover the ordered sources of a pull-request review that still has no launched complete result */
+export async function readOwedReviewSources(input: {
+  store: Store; owner: OwnerIdentity; repositoryId: string; outcomes: ReviewOutcomePort;
+}): Promise<readonly string[] | undefined> {
+  const launches = (await listReviewLaunches(input.store, input.owner)).map(record => record.value)
+    .filter(value => value.repositoryId === input.repositoryId);
+  const owed = launches.filter(launch => launch.owedCodeRead !== undefined).at(-1);
+  if (owed?.owedCodeRead === undefined) return undefined;
+  const sources = owed.owedCodeRead.sources;
+  const laterRequests = new Set<string>(launches.slice(launches.indexOf(owed) + 1).flatMap(launch => launch.codeRead === undefined ? [] : [launch.codeRead.requestId]));
+  const outcomes = await input.outcomes.list();
+  if (outcomes.status !== "complete") throw reviewFactListingError(outcomes);
+  const completed = outcomes.records.some(({ value }) => value.lane === "standard" && value.effectiveCoverage === "complete"
+    && sources.some(source => source === value.source.sourceId) && laterRequests.has(reviewOutcomeLaunchRequestId(value) ?? "")
+    && (value.outcome === "clean" || value.outcome === "findings"));
+  return completed ? undefined : sources;
+}

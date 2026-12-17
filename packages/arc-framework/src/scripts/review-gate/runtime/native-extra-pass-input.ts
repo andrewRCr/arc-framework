@@ -45,7 +45,7 @@ function ceilingRequest(input: NativeExtraPassInput): RequestedExtraPass | undef
     return;
   }
   if ((value.exhaustedPassCount !== input.completedPasses && value.exhaustedPassCount + 1 !== input.completedPasses)
-    || value.nextPass !== value.exhaustedPassCount + 1) refuseExtraPass("Bind the ceiling judgment to the current completed logical count and its next pass.");
+    || value.nextPass !== projectedCeilingPass(input, value.exhaustedPassCount)) refuseExtraPass("Bind the ceiling judgment to the current completed logical count and its next pass.");
   return { choice: { kind: "extra-pass", passCount: value.exhaustedPassCount,
     precondition: { kind: "ceiling", targetBinding: binding(full) } }, ...(key === undefined ? {} : { decisionKey: key }) };
 }
@@ -60,7 +60,7 @@ function additionalRequest(input: NativeExtraPassInput): RequestedExtraPass | un
   const key = referenceKey(full, targetless), value = full ?? targetless;
   if (value === undefined) return;
   const headSha = full?.target.headSha ?? targetless?.headSha;
-  if (input.lane !== "standard" || value.nextPass !== value.completedPasses + 1) {
+  if (input.lane !== "standard" || value.nextPass !== (input.nextLogicalPass ?? value.completedPasses + 1)) {
     refuseExtraPass("Bind the additional judgment to the current standard-lane head, logical count and next pass.");
   }
   // A replayed call cannot renew an additional pass that recorded progress has already consumed.
@@ -77,4 +77,10 @@ function additionalRequest(input: NativeExtraPassInput): RequestedExtraPass | un
 export function requestedExtraPasses(input: NativeExtraPassInput): RequestedExtraPass[] {
   const parsed = { ...input, judgment: input.judgment === undefined ? undefined : ReviewLaneJudgmentSchema.parse(input.judgment) };
   return [ceilingRequest(parsed), additionalRequest(parsed)].filter((value): value is RequestedExtraPass => value !== undefined);
+}
+/** resolve the admitted terminal ordinal for a spent ceiling grant, or the next allocation for a live one */
+export function projectedCeilingPass(input: Pick<NativeExtraPassInput, "completedPasses" | "nextLogicalPass" | "terminalLogicalPass">,
+  exhaustedPassCount: number): number {
+  const logicalPass = exhaustedPassCount < input.completedPasses ? input.terminalLogicalPass : input.nextLogicalPass;
+  return logicalPass ?? exhaustedPassCount + 1;
 }

@@ -1,5 +1,6 @@
 /** Record Errand status judgments before early returns and retain their projection's origin. */
 import { reviewFactListingError } from "../../../lib/store/kinds/review/fact-access.js";
+import type { LaunchedReviewPassProgress } from "../core/review-pass-allocation.js";
 import type { ReviewInFlightPort } from "../core/ports.js";
 import { readLaneProgress } from "../lane-progress.js";
 import { createReviewTarget } from "../core/gate-contract-v2.js";
@@ -24,8 +25,9 @@ export async function readErrandStatusPassGrants(input: ReviewInvocationInput & 
   const progress = await readLaneProgress(input.operationStore, { lane: "standard", repositoryId: input.repositoryId,
     headSha: input.target.headSha, lineage: { kind: "head-bound", vehicleKind: "errand", vehicleIdentity: input.claimId,
       headSha: input.target.headSha } });
-  const resolved = await resolveNativeErrandPassGrants({ ...input,
-    completedPasses: progress.status === "recorded" ? progress.completedPasses : 0,
+  const launched = await input.operationStore.nativeFacts?.readLaunchedPassProgress?.();
+  const resolved = await resolveNativeErrandPassGrants({ ...input, launched,
+    completedPasses: launched?.completedPasses ?? (progress.status === "recorded" ? progress.completedPasses : 0),
     policyTarget: { repository: input.target.repository, pullRequest: input.pullRequest, headSha: input.target.headSha },
     currentBaseRef: input.changeRequestCandidate?.baseRefName });
   // Ordinary normalization leaves conditional authority to its separate admission validator.
@@ -45,6 +47,7 @@ export function errandPolicyGrants(input: ErrandGrantFields & { automaticGrants?
 /** Use the checked claim's actual head, base, logical count and policy binding for every status-carried judgment. */
 async function resolveNativeErrandPassGrants(input: ReviewInvocationInput & ErrandGrantFields & {
   operationStore: ReviewInFlightPort; repositoryId: string; claimId: string; completedPasses: number;
+  launched?: LaunchedReviewPassProgress;
   policyTarget: { repository: string; pullRequest: number; headSha: string };
   currentBaseOid?: string; currentBaseRef?: string;
 }): Promise<ErrandGrantFields & { automaticGrants?: NativeAutomaticGrants }> {
@@ -63,7 +66,8 @@ async function resolveNativeErrandPassGrants(input: ReviewInvocationInput & Erra
   const resolved = await resolveNativeInvocationExtraPassJudgment(input, facts, { repositoryId: input.repositoryId,
     subject: { lineage: { kind: "head-bound", vehicleKind: "errand", vehicleIdentity: input.claimId, headSha: target.headSha },
       headSha: target.headSha, subjectDigest: target.targetId }, lane: "standard", completedPasses: input.completedPasses,
-    policyTarget: input.policyTarget, ceilingOverride: input.ceilingOverride, additionalPassAuthorization: input.additionalPassAuthorization });
+    policyTarget: input.policyTarget, nextLogicalPass: input.launched?.next, terminalLogicalPass: input.launched?.terminal,
+    ceilingOverride: input.ceilingOverride, additionalPassAuthorization: input.additionalPassAuthorization });
   const ceiling = resolved.judgment?.ceilingOverride, additional = resolved.judgment?.additionalPassAuthorization;
   return { ...(ceiling === undefined ? {} : { ceilingOverride: { ...ceiling, target: input.policyTarget, lane: "standard" } }),
     ...(additional === undefined ? {} : { additionalPassAuthorization: { target: { ...input.policyTarget, headSha: additional.headSha },

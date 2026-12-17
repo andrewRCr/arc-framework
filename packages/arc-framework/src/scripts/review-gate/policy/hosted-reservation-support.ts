@@ -22,7 +22,7 @@ import {
 } from "../lane-progress.js";
 import type { StandardReviewReservationV1 } from "./integration-boundary-locus.js";
 import type { EarlierHostedAttemptApplicabilityRead } from "./earlier-review-applicability.js";
-import type { ReviewResolveEnvelope, ReviewPolicyCommandRequest } from "./review-policy-driver.js";
+import type { ReviewResolveEnvelope, ReviewPolicyCommandRequest, ReviewPolicyRequest } from "./review-policy-driver.js";
 import type { ReviewContributionApplicabilityResult } from
   "./review-contribution-applicability.js";
 import type { HostedFindingsResponsePlan } from "../core/response-plan-schema.js";
@@ -487,6 +487,7 @@ export interface HostedReservationDischarge {
   /** Existing admitted source choice carried into a native request continuation. */
   invocation?: HostedRequestEnvelope["invocation"];
   completedPasses?: number;
+  passNumbers?: ReviewPolicyRequest["passNumbers"];
   requestCoverage?: HostedReviewCoverage;
   correctionScope?: IncrementalReviewScope;
   coverageSelectionAction?: ReviewCoverageSelectionAction;

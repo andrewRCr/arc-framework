@@ -63,7 +63,6 @@ import { SeverityGatingPolicySchema } from "../core/severity-gating-policy.js";
 import type { LaneSubjectLineage } from "../core/lane-admission.js";
 import {
   computeConditionalPassAuthorizationId,
-  conditionalPassFollowsProducer,
   type LaneResponsePerformance,
 } from "../core/operation-state-schema.js";
 import {
@@ -75,6 +74,7 @@ import type {
   ReviewResultReader,
 } from "../core/ports.js";
 import { FrontlineReviewWorkError } from "../../../lib/store/kinds/review/stored-frontline.js";
+import type { LaunchedReviewPassProgress } from "../core/review-pass-allocation.js";
 import type { ReviewResult } from "../core/review-result.js";
 import type { DesignExportResult } from "../../../lib/work-unit/design-export.js";
 import {
@@ -339,6 +339,7 @@ export interface RespondCommandDependencies {
     => BoundReviewSourceReference | Promise<BoundReviewSourceReference>;
   withOperationLock<T>(operationId: string, action: () => Promise<T>): Promise<T>;
   resultReader: ReviewResultReader;
+  readLaunchedPassProgress?(result: ReviewResult): Promise<LaunchedReviewPassProgress | undefined>;
   dispositionStore: ApprovedDispositionRecordStore;
   confirmTarget(target: ReviewTarget): Promise<LocalTargetConfirmation>;
   confirmCorrectionTarget(
@@ -531,6 +532,7 @@ interface ResolvedResponseSource {
   /** Producer claim corroborated after acquiring this response's operation lock. */
   errand?: ErrandReviewBinding;
   result: ReviewResult;
+  launchedProgress?: LaunchedReviewPassProgress;
   operationId: string;
   repositoryId: string;
   target: ReviewTarget;
@@ -576,7 +578,7 @@ function approvalPolicyBinding(source: ResolvedResponseSource): ApprovalPolicyBi
     headSha: source.target.headSha,
     ...approvedPolicyVehicle(source),
     scopeMode: source.result.admission.scopeMode,
-    completedPasses: source.result.admission.logicalPass,
+    completedPasses: source.launchedProgress?.completedPasses ?? source.result.admission.logicalPass,
     finalAttempt: { outcome: "findings", reviewOperationId: source.operationId },
   };
 }
@@ -614,11 +616,13 @@ function validateConditionalNextPassAuthorization(
     throw new RespondCommandError("invalid-input", "conditional next-pass authorizer is not the active local identity");
   }
   const producerPass = source.result.admission.logicalPass;
-  if (!conditionalPassFollowsProducer(authorization, producerPass)) {
+  const exhausted = source.launchedProgress?.completedPasses ?? producerPass;
+  const nextPass = source.launchedProgress?.next ?? producerPass + 1;
+  if (authorization.exhaustedPassCount !== exhausted || authorization.nextPass !== nextPass) {
     throw new RespondCommandError(
       "invalid-input",
-      `conditional next-pass authorization must exhaust the producer's logical pass ${producerPass} and name pass `
-        + `${producerPass + 1}; set exhaustedPassCount and nextPass to those values in the authorization and the `
+      `conditional next-pass authorization must exhaust the producer's ${source.launchedProgress === undefined ? "logical pass" : "completed count"} ${exhausted} and name pass `
+        + `${nextPass}; set exhaustedPassCount and nextPass to those values in the authorization and the `
         + "ceiling override, then retry the same approval",
     );
   }
@@ -1685,7 +1689,6 @@ export async function respondToReviewCommand(
       error instanceof Error ? error.message : "review response source cannot be validated",
     );
   }
-  const unreferenced = await withoutResponseDecisionReferences(request, source, dependencies);
   return dependencies.withOperationLock(
     laneContinuationOperationId({
       lane: "standard",
@@ -1693,7 +1696,11 @@ export async function respondToReviewCommand(
       headSha: source.target.headSha,
       lineage: source.result.admission.lineage,
     }),
-    () => respondToResolvedReviewCommand(unreferenced, source, dependencies),
+    async () => {
+      source.launchedProgress = await dependencies.readLaunchedPassProgress?.(source.result);
+      const unreferenced = await withoutResponseDecisionReferences(request, source, dependencies);
+      return respondToResolvedReviewCommand(unreferenced, source, dependencies);
+    },
   );
 }
 
@@ -1712,7 +1719,9 @@ async function withoutResponseDecisionReferences(request: z.infer<typeof Respond
     if (dependencies.extraPassFacts === undefined) throw new Error("Restore the selected native review decisions, then retry the response.");
     await validateNativeExtraPassReferences({ facts: dependencies.extraPassFacts, repositoryId: source.repositoryId,
       subject: { lineage: source.result.admission.lineage, headSha: source.target.headSha, subjectDigest: null },
-      lane: policy.lane, completedPasses: policy.completedPasses, policyTarget: policy.target,
+      lane: policy.lane, completedPasses: source.launchedProgress?.completedPasses ?? policy.completedPasses,
+      nextLogicalPass: source.launchedProgress?.next, terminalLogicalPass: source.launchedProgress?.terminal,
+      policyTarget: policy.target,
       ...(ceiling === undefined ? {} : { ceilingOverride: ceiling }),
       ...(additional === undefined ? {} : { additionalPassAuthorization: additional }) });
   }
@@ -2205,7 +2214,7 @@ async function settleNewApprovedResponse(
         dispositionSetId: dispositions.dispositionSet.dispositionSetId,
         originatingHeadSha: source.target.headSha,
         exhaustedPassCount: conditionalAuthorization.exhaustedPassCount,
-        nextPass: conditionalAuthorization.nextPass,
+        nextPass: conditionalAuthorization.exhaustedPassCount + 1,
       });
   const responsePolicyRequest = expectedConditionalAuthorizationId === undefined
     ? request.policyRequest

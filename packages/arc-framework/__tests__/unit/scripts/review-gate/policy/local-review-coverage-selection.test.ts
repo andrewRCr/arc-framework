@@ -737,6 +737,20 @@ describe("local review coverage selection", () => {
     });
   });
 
+  it("keeps the completed count on a coverage choice for a sparse logical pass", async () => {
+    const predecessor = fixedLocalResult();
+    const currentTarget = target(objectId("c"));
+    const policy = readyPolicy(currentTarget.headSha);
+    if (policy.state !== "ready") throw new Error("expected ready policy");
+    await expect(resolveWithEvidence({
+      policy: { ...policy, payload: { ...policy.payload, pass: 7 } },
+      target: currentTarget, sourceId: "delegated-agent", lineage, standardReview,
+      predecessorOperationId: predecessor.producerId, completedPasses: 1,
+    }, dependencies(predecessor))).resolves.toMatchObject({
+      state: "coverage-required", action: { pass: 7, completedPasses: 1 },
+    });
+  });
+
   it("accepts only the exact offered correction admission", async () => {
     const predecessor = fixedLocalResult();
     const currentTarget = target(objectId("c"));

@@ -13,6 +13,8 @@ export interface ProvisionalStandardPassFacts {
   readonly facts: NextPassFacts;
   readonly chainAdequate: boolean;
   readonly delegatedAgentSelectable: boolean;
+  readonly nextLogicalPass?: number;
+  readonly lastCompleteLogicalPass?: number;
 }
 
 /** Both looks a minor-only fix admits, the complete pass first below the ceiling and after the fix check at it. */
@@ -118,9 +120,8 @@ function limitNote(pass: number, limit: number): string {
   return pass < limit ? "" : pass === limit ? " (limit reached)" : " (over limit)";
 }
 
-function standardPosition(result: ReviewResult, facts: NextPassFacts, ceiling: number): string {
-  const pass = facts.completePasses;
-  const note = limitNote(pass, ceiling);
+function standardPosition(result: ReviewResult, facts: NextPassFacts, ceiling: number, pass: number): string {
+  const note = limitNote(facts.completePasses, ceiling);
   if (result.admission.effectiveCoverage === "complete") return `pass ${pass}${note}`;
   if (result.admission.effectiveCoverage === null) return `unproven coverage since pass ${pass}${note}`;
   return `fix check, round ${fixCheckRound(result, facts)} since pass ${pass}${note}`;
@@ -157,11 +158,12 @@ export function projectProvisionalPassAssessment(input: {
     ? "No confirmed findings."
     : `${confirmedFindingCount} confirmed finding${confirmedFindingCount === 1 ? "" : "s"}, `
       + `highest ${severitySymbol[maxConfirmedSeverity]} ${maxConfirmedSeverity}.`;
-  const nextPass = `standard complete pass ${ceilingPassCount + 1}`;
-  const nextFixCheck = `fix check, round ${fixCheckRound(input.result, input.standardFacts.facts) + 1} since pass ${ceilingPassCount}`;
+  const lastComplete = input.standardFacts.lastCompleteLogicalPass ?? ceilingPassCount;
+  const nextPass = `standard complete pass ${input.standardFacts.nextLogicalPass ?? ceilingPassCount + 1}`;
+  const nextFixCheck = `fix check, round ${fixCheckRound(input.result, input.standardFacts.facts) + 1} since pass ${lastComplete}`;
   const belowCeiling = capPosition === "below-ceiling";
   const consequenceText = fixConsequenceText(fixConsequence, belowCeiling, nextPass, nextFixCheck);
-  const position = standardPosition(input.result, input.standardFacts.facts, input.configuredMaxPasses);
+  const position = standardPosition(input.result, input.standardFacts.facts, input.configuredMaxPasses, lastComplete);
   const reviewText = `Standard code review — ${position}, ${sourceText(input.result)}`;
   return ProvisionalPassAssessmentSchema.parse({
     status: "provisional",

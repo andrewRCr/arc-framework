@@ -104,6 +104,40 @@ describe("resolveReviewPolicy", () => {
     });
   });
 
+  it("offers the allocated next look while retaining the completed count at the ceiling", () => {
+    const prior = {
+      schemaVersion: 1 as const,
+      target: { ...target, pullRequest: null },
+      lane: "standard" as const,
+      standardReview,
+      sources: ["delegated-agent"],
+      completedPasses: 1,
+      attempts: [{
+        sourceId: "delegated-agent", outcome: "findings" as const, reviewOperationId: "local/redo",
+      }],
+      verifiedTerminalSignal: {
+        reviewOperationId: "local/redo", confirmedFindingCount: 1,
+        maxConfirmedSeverity: "major" as const, materialFix: true, effectiveCoverage: "complete" as const, coverageAdequate: true,
+      },
+    };
+    const passNumbers = { next: 3, terminal: 2 };
+    expect(resolveReviewPolicy(withReviewNextPassContext({ ...prior, maxPasses: 2, passNumbers })))
+      .toMatchObject({ state: "findings", payload: { pass: 2, completedPasses: 1 } });
+    expect(resolveReviewPolicy(withReviewNextPassContext({ ...prior, maxPasses: 2, passNumbers, terminalResponseSettled: true })))
+      .toMatchObject({ state: "ready", payload: { pass: 3 } });
+    expect(resolveReviewPolicy(withReviewNextPassContext({ ...prior, maxPasses: 1, passNumbers, terminalResponseSettled: true })))
+      .toMatchObject({ state: "approval-required", payload: { consequence: { exhaustedPassCount: 1, nextPass: 3 } } });
+  });
+
+  it("applies a ceiling grant at the allocated logical pass after a sparse ending", () => {
+    const policy = resolveReviewPolicy(withReviewNextPassContext({
+      schemaVersion: 1, target, lane: "standard", standardReview, sources: ["delegated-agent"],
+      completedPasses: 1, maxPasses: 1, attempts: [], passNumbers: { next: 3 },
+      ceilingOverride: { target, lane: "standard", exhaustedPassCount: 1, nextPass: 3 },
+    }));
+    expect(policy).toMatchObject({ state: "ready", payload: { pass: 3, ceilingOverrideApplied: true } });
+  });
+
   it("requires one immutable producer reference for a terminal attempt", () => {
     assertSchemaRefuses(ReviewPolicyCommandRequestSchema, {
       schemaVersion: 1,

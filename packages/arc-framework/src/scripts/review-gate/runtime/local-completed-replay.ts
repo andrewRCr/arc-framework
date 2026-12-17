@@ -3,8 +3,10 @@ import { canonicalize } from "../../../lib/kernel/index.js";
 import { validateReviewReceipt } from "../core/gate-contract-v2.js";
 import { LocalPrepareEnvelopeSchema } from "../core/review-command-envelope.js";
 import type { LaneProgressState } from "../core/operation-state-schema.js";
+import { reviewOutcomeLaunchRequestId } from "../../../lib/store/kinds/review/launch/request-id.js";
+import { reviewFactListingError } from "../../../lib/store/kinds/review/fact-access.js";
 import type { ReviewOutcomePort } from "../core/ports.js";
-import type { LocalPrepareDependencies } from "./local-prepare.js";
+import type { LocalPrepareDependencies, LocalPrepareRequest } from "./local-prepare.js";
 import type { StablePendingReplayContext } from "./local-pending-replay.js";
 import { LocalPrepareCommandError } from "./local-prepare-error.js";
 import { confirmReservedLocalReplay } from "./local-reserved-obligation.js";
@@ -44,4 +46,31 @@ export async function replayCompletedNativeLocalAdmission(input: StablePendingRe
     state: "review-complete", nextAction: "reduce", payload: { operationId: outcome.attemptId,
       persistedVersion: input.persistedVersion, target: outcome.target,
       operationRef: replay.operationRef } });
+}
+
+/** resolve an exact launch's immutable result before attempting to reopen execution or observe a new base */
+export async function replayEndedLocalLaunch(request: LocalPrepareRequest,
+  dependencies: LocalPrepareDependencies): Promise<z.infer<typeof LocalPrepareEnvelopeSchema> | null> {
+  if (request.launchReplay === undefined || dependencies.outcomes === undefined) return null;
+  const listing = await dependencies.outcomes.list();
+  if (listing.status !== "complete") throw reviewFactListingError(listing);
+  const { codeRead } = request.launchReplay;
+  const matches = listing.records.filter(record => reviewOutcomeLaunchRequestId(record.value) === codeRead.requestId);
+  if (matches.length > 1) throw new LocalPrepareCommandError("multiple outcomes match this local launch request");
+  const stored = matches[0];
+  if (stored === undefined) return null;
+  const { value } = stored;
+  if (value.local?.receipt === undefined || value.requirement === undefined
+    || (value.outcome !== "clean" && value.outcome !== "findings")) {
+    throw new LocalPrepareCommandError(`this launch's local request ${value.attemptId} already ended with ${value.outcome}; `
+      + "name the failed launch in retryOfLaunchId with a new launch to retry its terms, or launch a fresh review");
+  }
+  validateReviewReceipt(value.target, value.requirement, value.local.request, value.local.receipt);
+  const replay = bindEndedLocalReview(stored, value.local, dependencies,
+    () => new LocalPrepareCommandError("local review source reference mismatch"));
+  await replay.readRetainedSource();
+  const { version } = await dependencies.operationStore.readOperation(value.attemptId);
+  return LocalPrepareEnvelopeSchema.parse({ schemaVersion: 1, mode: "review-local-prepare", diagnostics: [],
+    state: "review-complete", nextAction: "reduce", payload: { operationId: value.attemptId,
+      persistedVersion: version, target: value.target, operationRef: replay.operationRef } });
 }

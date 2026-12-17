@@ -371,6 +371,8 @@ export async function resolveEvidenceBoundSingletonHostedReservationPolicy(
     sources: input.reservation.sources,
     maxPasses: input.maxPasses,
     ...dependencies,
+    passNumbers: input.discharge.passNumbers,
+    completedTerminalPasses: input.discharge.passNumbers?.terminal === undefined ? undefined : input.discharge.completedPasses,
     selectionSources: input.reservation.sources,
     nextPassContext: input.discharge.nextPassContext ?? dependencies.nextPassContext,
     chosenCoverage: input.chosenCoverage,
@@ -559,13 +561,15 @@ export function assertCandidateHostedReservationPolicyAdmission(input: {
   if (attempts.length !== attemptsBySource.size) {
     throw new Error("Hosted Candidate request progress names a source outside the reservation.");
   }
+  const passNumbers = input.discharge.passNumbers;
   const admission = assertStandardReviewExecutionAdmission({
     chosenCoverage: "complete",
     nextPassContext: input.nextPassContext,
     target: input.target,
     frontlineActive: false,
     standardReview: input.reservation.obligation,
-    completedPasses: (input.progress?.completedPasses ?? 0) + (input.inheritedCompletedPasses ?? 0),
+    completedPasses: candidateHostedCompletedPasses(input),
+    ...(passNumbers === undefined ? {} : { passNumbers }),
     attempts,
     sources: input.reservation.sources,
     maxPasses: input.maxPasses,
@@ -583,6 +587,11 @@ export function assertCandidateHostedReservationPolicyAdmission(input: {
   if (admission.payload.pass !== input.logicalPass) {
     throw new Error("Hosted review capacity changed before durable admission.");
   }
+}
+
+function candidateHostedCompletedPasses(input: Parameters<typeof assertCandidateHostedReservationPolicyAdmission>[0]): number {
+  return (input.discharge.passNumbers === undefined ? undefined : input.discharge.completedPasses)
+    ?? ((input.progress?.completedPasses ?? 0) + (input.inheritedCompletedPasses ?? 0));
 }
 
 /**
@@ -614,9 +623,10 @@ async function verifyCandidateAdditionalPassPredecessor(
     && (attempt.outcome === "clean" || attempt.outcome === "findings"
       || attempt.outcome === "settled-findings")
   ));
+  const passNumbers = input.discharge.passNumbers;
   if (predecessor === undefined
     || predecessor.attemptId !== authorization.precedingProducerId
-    || predecessor.logicalPass !== completedPasses) {
+    || predecessor.logicalPass !== (passNumbers?.terminal ?? completedPasses)) {
     throw new Error("Additional review pass lacks its exact latest completed terminal producer.");
   }
   const predecessorRequest = {
@@ -636,6 +646,7 @@ async function verifyCandidateAdditionalPassPredecessor(
     throw new Error("Additional review requires repository-derived complete-pass counts. Re-read the exact lane and retry.");
   }
   const nextPassContext = await deriveReviewNextPassContextFromAttempts({ attempts: predecessorRequest.attempts, completePasses, completedPasses,
+    predecessorLogicalPass: passNumbers?.terminal,
     currentTarget: producer.target, currentLineage: producer.admission.lineage,
     standardReview: input.reservation.obligation, resultReader: dependencies.resultReader,
     dispositionStore: dependencies.dispositionStore,
@@ -648,6 +659,8 @@ async function verifyCandidateAdditionalPassPredecessor(
     ...dependencies,
     selectionSources: input.reservation.sources,
     nextPassContext,
+    passNumbers,
+    completedTerminalPasses: passNumbers?.terminal === undefined ? undefined : completedPasses,
   };
   const terminalPolicy = await resolveEvidenceBoundReviewPolicyContinuation(
     predecessorRequest, predecessorResponse, predecessorDependencies,
@@ -663,7 +676,7 @@ async function verifyCandidateAdditionalPassPredecessor(
     additionalPassAuthorization: authorization,
   }, predecessorResponse, predecessorDependencies);
   if (predecessorPolicy.state !== "ready"
-    || predecessorPolicy.payload.pass !== completedPasses + 1) {
+    || predecessorPolicy.payload.pass !== (passNumbers?.next ?? completedPasses + 1)) {
     throw new Error(
       `Additional review pass lacks a verified, completed predecessor `
       + `(${predecessorPolicy.state}/${predecessorPolicy.nextAction}).`,
@@ -685,7 +698,7 @@ function candidateContinuationRequest(
           target: input.target,
           lane: "standard" as const,
           exhaustedPassCount: completedPasses,
-          nextPass: completedPasses + 1,
+          nextPass: input.discharge.passNumbers?.next ?? completedPasses + 1,
         }
       : undefined);
   return {
@@ -733,7 +746,7 @@ export async function assertEvidenceBoundCandidateHostedReservationPolicyAdmissi
   if (attempts.length !== attemptsBySource.size) {
     throw new Error("Hosted Candidate request progress names a source outside the reservation.");
   }
-  const completedPasses = (input.progress?.completedPasses ?? 0) + (input.inheritedCompletedPasses ?? 0);
+  const completedPasses = candidateHostedCompletedPasses(input);
   const verifiedSettledPredecessor = await verifyCandidateAdditionalPassPredecessor(
     input, completed, attempts, completedPasses, dependencies,
   );
@@ -749,6 +762,8 @@ export async function assertEvidenceBoundCandidateHostedReservationPolicyAdmissi
     ...dependencies,
     selectionSources: input.reservation.sources,
     nextPassContext: input.discharge.nextPassContext ?? dependencies.nextPassContext,
+    passNumbers: input.discharge.passNumbers,
+    completedTerminalPasses: input.discharge.passNumbers?.terminal === undefined ? undefined : completedPasses,
     chosenCoverage: "complete",
   });
   assertHostedPolicyResolution({ status: "resolved", policy }, input.provider);

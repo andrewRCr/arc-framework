@@ -1,4 +1,5 @@
 /** Select invocation-bound durable review ports while retaining repository adapters. */
+import { listReviewLaunches } from "../../../lib/store/kinds/review/launch/access.js";
 import type { GitCommonStatePublisher } from "../../../lib/git-common-state.js";
 import { createProjectIdentityReader } from "../../../lib/store/project-identity.js";
 import { NativeReviewInFlightStateStore } from "../hosts/local/in-flight-state-store.js";
@@ -20,7 +21,7 @@ export interface RepositoryReviewFamilyPorts {
 
 /** Portable record access and the invocation's separately selected working-state adapter. */
 export interface StoredReviewFamilyPorts {
-  inFlight: ReviewInFlightPort;
+  inFlight: ReviewInFlightPort & Pick<NativeReviewInFlightStateStore, "readReviewPassClaims">;
   outcomes: ReviewOutcomePort;
   evidence: ReviewEvidencePort;
   decisions: ReviewDecisionPort;
@@ -30,7 +31,8 @@ export interface StoredReviewFamilyPorts {
 
 /** Select one backend arm without opening a second store or choosing another work item. */
 export function bindReviewFamilyPorts<T extends RepositoryReviewFamilyPorts>(input: {
-  store?: Store; owner?: OwnerIdentity; publisher: GitCommonStatePublisher; projectId?: () => Promise<string>; repository: T;
+  store?: Store; owner?: OwnerIdentity; withReviewAdmissionLock?: ReviewInFlightPort["withReviewAdmissionLock"];
+  publisher: GitCommonStatePublisher; projectId?: () => Promise<string>; repository: T;
 }): { mode: "in-repo"; ports: T } | { mode: "stored"; ports: StoredReviewFamilyPorts } {
   if (input.store?.capabilities.stateOffBranch !== true) return { mode: "in-repo", ports: input.repository };
   const owner = requireReviewWorkItem(input.owner, "Binding stored review ports");
@@ -38,7 +40,10 @@ export function bindReviewFamilyPorts<T extends RepositoryReviewFamilyPorts>(inp
   const outcomes = createReviewOutcomePort(input.store, owner);
   const decisions = createReviewDecisionPort(input.store, owner);
   const responses = createReviewResponsePort(input.store, owner);
-  const inFlight = new NativeReviewInFlightStateStore({ publisher: input.publisher, workItem: owner,
+  const store = input.store;
+  const inFlight = new NativeReviewInFlightStateStore({
+    withReviewAdmissionLock: input.withReviewAdmissionLock,
+    readLaunches: async () => (await listReviewLaunches(store, owner)).map(record => record.value), publisher: input.publisher, workItem: owner,
     outcomes, evidence, decisions, responses, projectId: input.projectId ?? createProjectIdentityReader(input.store) });
   return { mode: "stored", ports: { inFlight, outcomes, evidence, decisions, responses, dispositions: evidence } };
 }

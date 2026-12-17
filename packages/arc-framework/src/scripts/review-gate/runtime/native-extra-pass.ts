@@ -6,7 +6,7 @@ import { ReviewDecisionSchema, type ReviewDecision } from "../../../lib/store/ki
 import { reviewDecisionKey } from "../../../lib/store/kinds/review/decision/key.js";
 import { liveExtraPasses, withdrawnExtraPassKeys } from "./native-extra-pass-reach.js";
 import type { ReviewLaneJudgment } from "../policy/review-policy-driver.js";
-import { requestedExtraPasses, refuseExtraPass, type ExtraPassChoice, type RequestedExtraPass } from "./native-extra-pass-input.js";
+import { requestedExtraPasses, refuseExtraPass, projectedCeilingPass, type ExtraPassChoice, type RequestedExtraPass } from "./native-extra-pass-input.js";
 import type { ReviewPolicyRequest, ReviewCeilingOverride, ReviewAdditionalPassAuthorization } from "../policy/review-policy-driver.js";
 import type { NativeReviewFactPorts } from "../core/ports.js";
 import { canonicalize } from "../../../lib/kernel/index.js";
@@ -17,6 +17,8 @@ export interface NativeExtraPassInput {
   subject: ReviewDecision["subject"];
   lane: ReviewDecision["lane"];
   completedPasses: number;
+  nextLogicalPass?: number;
+  terminalLogicalPass?: number;
   policyTarget: ReviewPolicyRequest["target"];
   ceilingOverride?: ReviewCeilingOverride;
   additionalPassAuthorization?: ReviewAdditionalPassAuthorization;
@@ -48,11 +50,11 @@ export async function resolveNativeExtraPassJudgment(input: NativeExtraPassInput
   const judgment = { ...routing,
     ...(carriedCeiling?.conditionalPassAuthorizationId === undefined ? {} : { ceilingOverride: carriedCeiling }),
     ...(ceiling?.choice.kind !== "extra-pass" ? {} : {
-    ceilingOverride: { exhaustedPassCount: ceiling.choice.passCount, nextPass: ceiling.choice.passCount + 1, decisionKey: reviewDecisionKey(ceiling) },
+    ceilingOverride: { exhaustedPassCount: ceiling.choice.passCount, nextPass: projectedCeilingPass(input, ceiling.choice.passCount), decisionKey: reviewDecisionKey(ceiling) },
   }), ...(additional?.choice.kind !== "extra-pass" || additional.choice.precondition.kind !== "additional"
     || additional.subject.headSha === null ? {} : { additionalPassAuthorization: {
       headSha: additional.subject.headSha, precedingProducerId: additional.choice.precondition.precedingProducerId,
-      completedPasses: additional.choice.passCount, nextPass: additional.choice.passCount + 1, decisionKey: reviewDecisionKey(additional),
+      completedPasses: additional.choice.passCount, nextPass: input.nextLogicalPass ?? additional.choice.passCount + 1, decisionKey: reviewDecisionKey(additional),
     } }) };
   return Object.keys(judgment).length === 0 ? {} : { judgment };
 }

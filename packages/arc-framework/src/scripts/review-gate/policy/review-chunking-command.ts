@@ -101,7 +101,10 @@ export async function resolveReviewChunkingCommand(
     mode: "review-chunking-resolve" as const,
     diagnostics,
   };
-  const targetPayload = { target, ...(parsed.launchBasis === undefined ? {} : { launchBasis: parsed.launchBasis }) };
+  const targetPayload = { target, ...(parsed.launchBasis === undefined ? {} : {
+    launchBasis: parsed.launchBasis,
+    ...(parsed.scopeSelection === undefined ? {} : { selectedScope: parsed.scopeSelection.mode }),
+  }) };
   if (policy.disposition === "disabled") {
     return ReviewChunkingResolveEnvelopeSchema.parse({
       ...base,

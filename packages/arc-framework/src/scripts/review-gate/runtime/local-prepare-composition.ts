@@ -1,6 +1,7 @@
 /** Production adapters for the local review prepare command. */
 import { validateLocalDeliveryAdmission } from "./local-prepare-delivery-admission.js";
 import { createNativeLocalPassJudgmentResolver } from "./native-local-pass-judgments.js";
+import { createLocalLaunchAdmissionPort } from "./local-launch-admission.js";
 import { bindJudgment } from "../policy/review-execution-admission.js";
 import { requireNativeReviewDecisionReferences } from "../policy/review-grant-references.js";
 import { readLocalReviewReceipts } from "./local-outcome-receipts.js";
@@ -162,6 +163,8 @@ async function validateLocalPolicyAdmission(
       const evidenceDependencies = {
         sources: policy.sources.length === 0 ? ["delegated-agent"] : policy.sources,
         maxPasses: policy.maxPasses,
+        passNumbers: request.passNumbers,
+        completedTerminalPasses: request.passNumbers?.terminal === undefined ? undefined : request.completedPasses,
         resultReader: context.resultReader,
         dispositionStore: context.dispositionStore,
         readResponsePerformance: (predecessor: ReviewResult) => readLaneResponsePerformance(
@@ -173,7 +176,7 @@ async function validateLocalPolicyAdmission(
         confirmTarget: (attemptedTarget: ReviewTarget) => Promise.resolve(attemptedTarget),
       };
       const nextPassContext = await deriveReviewNextPassContextFromAttempts({
-        attempts: policyRequest.attempts, predecessorOperationId, completedPasses: request.completedPasses, completePasses: request.completePasses,
+        attempts: policyRequest.attempts, predecessorOperationId, predecessorLogicalPass: request.predecessorLogicalPass, completedPasses: request.completedPasses, completePasses: request.completePasses,
         currentTarget: target, currentLineage: lineage, standardReview, rangeProof: context.input,
         deltaAdmission: { sources: evidenceDependencies.sources,
           surface: await readLocalDeltaAdmissionSurface({ ...context.input, lineage, workUnitId,
@@ -198,6 +201,7 @@ async function validateLocalPolicyAdmission(
         exec: context.input.rawGit ?? createRawGitExec(context.input.cwd) });
       const coverage = resolveLocalReviewCoverageSelection({
         policy: unresolved, target, sourceId: "delegated-agent", standardReview, nextPassContext, facts,
+        completedPasses: request.completedPasses,
         ...(predecessorOperationId === undefined ? {} : { predecessorOperationId }),
         ...(coverageAdmission === undefined ? {} : { coverageAdmission }),
       });
@@ -286,6 +290,9 @@ function createBoundLocalPrepareDependencies(input: LocalReviewInvocationInput &
     laneSourceId: "delegated-agent",
     operationStore,
     ...(family.mode === "stored" ? { outcomes: family.ports.outcomes } : {}),
+    ...(family.mode !== "stored" || input.workItem === undefined ? {} : {
+      launches: createLocalLaunchAdmissionPort({ ...input, workItem: input.workItem }, () => family.ports.inFlight.readReviewPassClaims()),
+    }),
     sourceStore,
     now: () => new Date().toISOString(),
     withLaneOperationLock: (coordinates, action) => withRepositoryReviewOperationLock(

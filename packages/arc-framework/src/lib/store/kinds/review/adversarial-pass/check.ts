@@ -30,7 +30,7 @@ async function checkCriteriaSource(input: WriteCheckInput, value: Extract<Review
     return [brokenRule("review.adversarial-pass.launch", "The pass does not match its owning criteria launch.",
       "Use the launch and the exact inputs that began this design unit's criteria read.")];
   }
-  if (launch.criteriaRead === undefined && requiresAdversarialOverCapApproval(value)) {
+  if (launch.criteriaRead?.fixesOf === undefined && requiresAdversarialOverCapApproval(value)) {
     return [brokenRule("review.adversarial-pass.cap", "A criteria pass over the cap requires its own approval.",
       "Supply the approval for the over-cap read or record the pass within the cap.")];
   }

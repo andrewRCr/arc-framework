@@ -43,9 +43,11 @@ async function checkApprovedFixProducer(input: WriteCheckInput, value: ReviewDec
   const producer = history.entries.find(({ value: outcome }) => outcome.attemptId === precondition.producerId
     && outcome.target.repositoryId === precondition.repositoryId && outcome.lane === value.lane
     && laneSubjectOwnerMatches(outcome.lineage, value.subject.lineage)
-    && outcome.logicalPass === precondition.exhaustedPassCount && outcome.target.headSha === precondition.originatingHeadSha
+    && outcome.target.headSha === precondition.originatingHeadSha
+    && (outcome.lineage.kind !== "delivery-member" && outcome.lane !== "frontline"
+      || outcome.logicalPass === precondition.exhaustedPassCount)
     && (outcome.outcome === "clean" || outcome.outcome === "findings"));
   return producer === undefined ? [brokenRule("review.decision.approved-fix-producer",
-    `Approved-fix producer ${precondition.producerId} is not a stored finished outcome with this lane, lineage, head, and logical pass.`,
+    `Approved-fix producer ${precondition.producerId} does not match a stored finished outcome for this decision.`,
     "Restore the original producer outcome or correct the authorization binding before retrying.")] : [];
 }

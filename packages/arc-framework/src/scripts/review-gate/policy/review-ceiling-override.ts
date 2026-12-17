@@ -39,9 +39,12 @@ export const StandardReviewCeilingOverrideSchema = z.strictObject({
 
 /** Remove a finished pass's ceiling authority when composing a fresh successor, preserving unspent grants. */
 export function omitSpentReviewCeilingOverride<Request extends {
-  completedPasses: number; ceilingOverride?: { nextPass: number };
-}>(request: Request): Request {
-  return request.ceilingOverride !== undefined && request.ceilingOverride.nextPass <= request.completedPasses
+  completedPasses: number; ceilingOverride?: { nextPass: number; exhaustedPassCount: number };
+}>(request: Request, launchedCount?: number): Request {
+  const grant = request.ceilingOverride;
+  const spent = grant !== undefined && (launchedCount === undefined ? grant.nextPass <= request.completedPasses
+    : grant.exhaustedPassCount < launchedCount);
+  return spent
     ? { ...request, ceilingOverride: undefined } : request;
 }
 

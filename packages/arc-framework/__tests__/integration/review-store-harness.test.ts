@@ -42,7 +42,7 @@ it("compares produced pass counts and detects a missing native result", async ()
           headSha: state.target.headSha, lineage: state.lineage });
         if (progress.status !== "recorded") throw new Error("Expected produced lane");
         return { completedPasses: progress.completedPasses, completePasses: progress.completePasses,
-          inheritedCompletedPasses: 0, inheritedCompletePasses: 0, nextLogicalPass: progress.completedPasses + 1 };
+          inheritedCompletedPasses: 0, inheritedCompletePasses: 0 };
       },
       native: async (input: ReviewInvocationInput) => {
         if (input.store === undefined) throw new Error("Expected native Store");
@@ -60,7 +60,7 @@ it("compares produced pass counts and detects a missing native result", async ()
     await native.conclude(await native.prepare(), "clean");
     const compared = await compareReviewImplementations(h, observations);
     expect(compared.native).toEqual(compared.inRepo);
-    expect(compared.native).toMatchObject({ completedPasses: 1, completePasses: 1, nextLogicalPass: 2 });
+    expect(compared.native).toMatchObject({ completedPasses: 1, completePasses: 1 });
   } finally { await h.cleanup(); }
 }, 30_000);
 

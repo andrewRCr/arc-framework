@@ -1,15 +1,36 @@
 /** immutable inputs for one review launch */
 import { z } from "zod";
-import { ReviewIdentifierSchema } from "../../../../../scripts/review-gate/core/gate-contract-v2-schema.js";
+import { GitObjectIdSchema, ReviewIdentifierSchema } from "../../../../../scripts/review-gate/core/gate-contract-v2-schema.js";
+import { StandardReviewSourceIdSchema } from "../../../../../scripts/review-gate/policy/review-source-id.js";
+import { CanonicalDigestSchema } from "../../../../kernel/index.js";
+import { ReviewPassSchema } from "../../../../../scripts/review-gate/core/review-pass.js";
 import { ReviewLaunchArtifactsSchema } from "./artifacts.js";
 import { ReviewLaunchBindingSchema } from "./binding.js";
 import { ReviewLaunchCriterionSchema } from "./criteria.js";
+
+const ReviewLaunchReadSkipSchema = z.strictObject({
+  read: z.enum(["criteria", "code"]),
+  reason: z.enum(["review-off", "no-reader"]),
+});
+export type ReviewLaunchReadSkip = z.infer<typeof ReviewLaunchReadSkipSchema>;
+
+const codeRead = { requestId: CanonicalDigestSchema, baseTipSha: GitObjectIdSchema, logicalPass: ReviewPassSchema };
+const ReviewLaunchCodeReadSchema = z.discriminatedUnion("kind", [
+  z.strictObject({ ...codeRead, kind: z.literal("local"), retryGeneration: z.number().int().nonnegative() }),
+  z.strictObject({ ...codeRead, kind: z.literal("hosted"), retryGeneration: z.literal(0) }),
+]);
+export type ReviewLaunchCodeRead = z.infer<typeof ReviewLaunchCodeReadSchema>;
 
 const header = {
   schemaVersion: z.literal(1),
   id: z.uuid(),
   repositoryId: ReviewIdentifierSchema,
   recordedAt: z.iso.datetime({ offset: true }),
+  skippedReads: z.array(ReviewLaunchReadSkipSchema).min(1).refine(entries =>
+    new Set(entries.map(entry => entry.read)).size === entries.length, "Each skipped read can have one reason").optional(),
+  owedCodeRead: z.strictObject({ sources: z.array(StandardReviewSourceIdSchema).min(1) }).optional(),
+  codeRead: ReviewLaunchCodeReadSchema.optional(),
+  supersedes: z.uuid().optional(),
 };
 const [errand, singleton] = ReviewLaunchBindingSchema.options;
 
@@ -22,11 +43,24 @@ export const ReviewLaunchPostPublicationFixesSchema = z.array(z.strictObject({
 
 export const CriteriaPassNumberSchema = z.number().int().positive().max(Number.MAX_SAFE_INTEGER);
 
+const criteriaObservation = { baseTipSha: GitObjectIdSchema, diffBaseSha: GitObjectIdSchema };
+const CriteriaReadSchema = z.strictObject({ ...criteriaObservation, fixesOf: CriteriaPassNumberSchema.optional() });
+const criteriaFixSelection = {
+  pass: CriteriaPassNumberSchema,
+  findingIds: z.array(z.string().trim().min(1)).min(1).refine(ids => new Set(ids).size === ids.length,
+    "Each approved criteria fix can be named once"),
+};
+export const CriteriaFixSelectionSchema = z.strictObject(criteriaFixSelection);
+const CriteriaFixWitnessSchema = z.strictObject({
+  ...criteriaFixSelection, ...criteriaObservation, readHeadSha: GitObjectIdSchema,
+});
+export type CriteriaFixWitness = z.infer<typeof CriteriaFixWitnessSchema>;
+
 export const ReviewLaunchSchema = z.union([
   z.strictObject({ ...header, binding: errand }),
   z.strictObject({ ...header, binding: singleton, artifacts: ReviewLaunchArtifactsSchema,
     criteria: z.array(ReviewLaunchCriterionSchema), postPublicationFixes: ReviewLaunchPostPublicationFixesSchema.optional(),
-    criteriaRead: z.strictObject({ fixesOf: CriteriaPassNumberSchema }).optional() }),
+    criteriaRead: CriteriaReadSchema.optional(), criteriaFixWitness: CriteriaFixWitnessSchema.optional() }),
 ]);
 export type ReviewLaunch = z.infer<typeof ReviewLaunchSchema>;
 

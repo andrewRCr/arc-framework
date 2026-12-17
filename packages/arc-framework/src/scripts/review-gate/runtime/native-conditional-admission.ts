@@ -72,13 +72,16 @@ async function observeNativeAdmission(store: Partial<ReviewOperationStateSnapsho
   return { snapshot, owner: current.state };
 }
 
-async function assertNativeConsumedRetry(facts: NativeReviewFactPorts, view: { snapshot: CompleteSnapshot; owner: LaneProgressState },
-  input: ConditionalPendingAdmission, next: LaneProgressState): Promise<void> {
+/** read all durable admissions cited by one approved-fix decision, in retry order */
+export async function readConditionalAdmissions(facts: NativeReviewFactPorts, authorizationId: string) {
   const listing = await facts.outcomes.list();
   if (listing.status !== "complete") throw reviewFactListingError(listing);
-  const admitted = listing.records.map(record => record.value).filter(outcome => outcome.admittedBy === input.authorizationId)
+  return listing.records.map(record => record.value).filter(outcome => outcome.admittedBy === authorizationId)
     .sort((a, b) => a.retryGeneration - b.retryGeneration);
-  const original = admitted[0];
+}
+
+function assertNativeConsumedRetry(original: Awaited<ReturnType<typeof readConditionalAdmissions>>[number] | undefined,
+  view: { snapshot: CompleteSnapshot; owner: LaneProgressState }, input: ConditionalPendingAdmission, next: LaneProgressState): void {
   if (original === undefined) return;
   const { replacement } = requireConsumedReviewRetryAttempts(view.owner, original.attemptId, input, next);
   if (original.local === undefined) return;
@@ -95,8 +98,12 @@ export async function bindNativeConditionalAdmission(facts: NativeReviewFactPort
   store: ReviewOperationStateStore & Partial<ReviewOperationStateSnapshotIndex>, input: ConditionalPendingAdmission,
   ownerVersion: number, next: LaneProgressState): Promise<LaneProgressState> {
   const bound = await readBoundConditionalPass(facts, input);
+  const attempts = await readConditionalAdmissions(facts, input.authorizationId);
+  const projected = input.lineage.kind === "delivery-member" ? undefined
+    : await facts.readLaunchedPassProgress?.(bound.precondition.producerId);
+  const authorizedPass = attempts[0]?.logicalPass ?? projected?.next ?? bound.passCount + 1;
   assertNamedAdmission({ lane: bound.decision.value.lane, repositoryId: bound.precondition.repositoryId,
-    lineage: bound.decision.value.subject.lineage, nextPass: bound.passCount + 1 }, input, next);
+    lineage: bound.decision.value.subject.lineage, nextPass: authorizedPass }, input, next);
   await assertProducedHead(input, bound.performance, bound.precondition);
   const pending = next.attempts.find(attempt => attempt.attemptId === input.admissionId && attempt.outcome === "pending"
     && attempt.logicalPass === input.nextPass && attempt.headSha === input.producedHeadSha);
@@ -106,7 +113,7 @@ export async function bindNativeConditionalAdmission(facts: NativeReviewFactPort
   if (view.owner.attempts.some(attempt => attempt.logicalPass === input.nextPass && attempt.terminalProducer)) {
     throw new Error("The conditional pass is already complete; obtain a new approved pass for further review.");
   }
-  await assertNativeConsumedRetry(facts, view, input, next);
+  assertNativeConsumedRetry(attempts[0], view, input, next);
   return LaneProgressStateSchema.parse({ ...next, attempts: next.attempts.map(attempt =>
     attempt.attemptId === input.admissionId ? { ...attempt, admittedBy: input.authorizationId } : attempt) });
 }

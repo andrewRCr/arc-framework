@@ -1,4 +1,9 @@
 /** Native hosted discharge releases or reopens a clean terminal review by the extra-pass grants its owner stored. */
+import { randomUUID } from "node:crypto";
+import { createReviewLaunch } from "../../src/lib/store/kinds/review/launch/access.js";
+import { reviewLaunchRequestId } from "../../src/lib/store/kinds/review/launch/request-id.js";
+import { ReviewOutcomeSchema } from "../../src/lib/store/kinds/review/outcome/schema.js";
+import { localOutcome } from "../fixtures/review-outcome.js";
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, it, onTestFinished } from "vitest";
@@ -17,11 +22,12 @@ import { createHostedReservationDischargeReader } from "../../src/scripts/review
 import { STANDARD_REVIEW_RUBRIC_IDENTITY } from "../../src/scripts/review-gate/policy/standard-review.js";
 import { resolveNativeExtraPassJudgment } from "../../src/scripts/review-gate/runtime/native-extra-pass.js";
 import { readNativeDecisionSubject } from "../../src/scripts/review-gate/runtime/native-policy-grants.js";
+import { composeNativePublishedStatusGrants } from "../../src/scripts/review-gate/runtime/native-published-status-grants.js";
 import { handleReviewHostedAwait } from "../../src/handlers/review.js";
 import type { HostedProcessRunner } from "../../src/scripts/review-gate/hosted/gh-process.js";
 
 // Admit and acknowledge one hosted request for a work unit's Candidate, configured to one standard pass.
-async function hostedReview() {
+async function hostedReview(launched = false) {
   const h = await createReviewRepositoryHarness();
   onTestFinished(h.cleanup);
   const { cwd, exec } = h.native, store = h.reference.store;
@@ -63,10 +69,25 @@ async function hostedReview() {
   const requirement = createReviewRequirement({ target: reviewTarget, projection: obligation,
     acceptableSources: [{ sourceKind: "hosted", qualifier: "codex-pr" }], initialAdmission: "automatic" });
   if (requirement === null) throw new Error("Expected a review requirement");
+  if (launched) await ports.outcomes.create(ReviewOutcomeSchema.parse(localOutcome({
+    target: reviewTarget, lineage, outcome: "terminal-failure",
+  })));
   const admitted = await recordHostedRequestAdmission(ports.inFlight, { repositoryId: projectId, lineage,
     request: { schemaVersion: 1, target, provider: "codex-pr", coverage: "complete" }, reviewTarget, requirement,
+    ...(launched ? { readPassClaims: () => ports.inFlight.readReviewPassClaims() } : {}),
     actorIdentity: "test-reviewer", authorizeCapacity: async () => undefined, now: "2026-10-30T15:01:00.000Z" });
   if (admitted.state !== "admitted") throw new Error(JSON.stringify(admitted));
+  if (launched) {
+    if (owner.type !== "work-item" || owner.uid === undefined) throw new Error("Expected the native owner generation");
+    const { admission } = admitted;
+    await createReviewLaunch(store, owner, { schemaVersion: 1, id: randomUUID(), repositoryId: projectId,
+      binding: { kind: "singleton", singleton: { workUnit: owner.name, uid: owner.uid, headSha } },
+      artifacts: { design: [{ part: "spec", version: primary.version }], taskList: primary.version },
+      criteria: [], recordedAt: "2026-10-30T15:01:00Z", codeRead: { kind: "hosted", baseTipSha: baseRevision,
+        logicalPass: admission.logicalPass, retryGeneration: 0, requestId: reviewLaunchRequestId({
+          kind: "hosted", hostedAdmissionId: admission.admissionId, logicalPass: admission.logicalPass, retryGeneration: 0,
+        }) } }, []);
+  }
   const handle = { schemaVersion: 1 as const, provider: "codex-pr" as const, requestedCoverage: "complete" as const,
     effectiveCoverage: "complete" as const, target, admission: admitted.admission,
     artifact: { kind: "issue-comment" as const, id: "request-1", url: "https://example.test/request-1",
@@ -83,8 +104,10 @@ async function hostedReview() {
   const grant = (extra: Pick<Parameters<typeof resolveNativeExtraPassJudgment>[0], "additionalPassAuthorization">) =>
     resolveNativeExtraPassJudgment({ facts: { decisions: createReviewDecisionPort(store, owner), readProjectId: h.reference.projectId },
       repositoryId: projectId, subject, lane: "standard", policyTarget: target,
-      completedPasses: 1, actor: "andrew", now: "2026-10-30T15:03:00Z", ...extra });
-  return { h, ports, projectId, branch, baseRevision, headSha, target, handle, discharge, grant, git, observe, reviewTarget };
+      completedPasses: 1, ...(launched ? { nextLogicalPass: 3 } : {}), actor: "andrew", now: "2026-10-30T15:03:00Z", ...extra });
+  const statusGrants = () => composeNativePublishedStatusGrants({ ...h.native, workItem: owner, target, baseRevision,
+    record: candidate, candidateSubjectDigest: subject.subjectDigest ?? undefined });
+  return { h, ports, projectId, branch, baseRevision, headSha, target, handle, discharge, grant, git, observe, reviewTarget, statusGrants };
 }
 
 it("discharges a clean terminal pass at the ceiling, then admits another pass once its owner stores an additional-pass "
@@ -144,3 +167,17 @@ it("refuses an extra-pass subject the Candidate does not attest, naming arc atte
     await git("reset", "--hard", headSha);
     await expect(observe(reviewTarget)).resolves.toMatchObject({ headSha });
   }, 40_000);
+
+it("discharges an exact hosted producer at logical two and keeps an additional grant at completed count one", async () => {
+  const { ports, projectId, target, handle, discharge, grant, statusGrants } = await hostedReview(true);
+  expect(handle.admission.logicalPass).toBe(2);
+  await recordHostedAwaitAttempt(ports.inFlight, { repositoryId: projectId, now: "2026-10-30T15:02:00.000Z",
+    result: { schemaVersion: 1, mode: "review-hosted-await", handle, state: "clean", nextAction: "complete",
+      reviewUrl: "https://example.test/clean-2" } });
+  expect(await discharge()).toMatchObject({ discharged: true, nextSource: null });
+  await grant({ additionalPassAuthorization: { target, lane: "standard", precedingProducerId: hostedLaneAttemptId(handle),
+    completedPasses: 1, nextPass: 3 } });
+  expect(await statusGrants()).toMatchObject({ additionalPassAuthorization: { completedPasses: 1, nextPass: 3 } });
+  expect(await discharge()).toMatchObject({ discharged: false, nextSource: "codex-pr", terminalPolicyState: "ready",
+    completedPasses: 1, terminalAttempt: { reviewOperationId: hostedLaneAttemptId(handle) } });
+}, 40_000);

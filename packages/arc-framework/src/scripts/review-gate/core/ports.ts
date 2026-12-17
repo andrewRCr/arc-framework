@@ -7,6 +7,7 @@ import type {
   ApprovedDispositionRecord,
 } from "./advisory-records.js";
 import type { ReviewReduceEnvelope } from "./review-command-envelope.js";
+import type { LaunchedReviewPassProgress } from "./review-pass-allocation.js";
 import type { ReviewResult } from "./review-result.js";
 import type { RecordReference, RecordVersion } from "../../../lib/store/identity.js";
 import type { Mutation } from "../../../lib/store/write.js";
@@ -75,6 +76,7 @@ export interface NativeReviewFactPorts {
   decisions: ReviewDecisionPort;
   responses: ReviewResponsePort;
   readProjectId(): Promise<string>;
+  readLaunchedPassProgress?: (producerId?: string) => Promise<LaunchedReviewPassProgress | undefined>;
 }
 
 /** Numeric working-state CAS and completeness-preserving operation observations. */
@@ -115,6 +117,7 @@ export interface ReviewOperationStateStore {
   readonly nativeFacts?: NativeReviewFactPorts;
   /** Fact placement carried from the invocation's selected backend for recovery guidance. */
   readonly stateOffBranch?: boolean;
+  readonly withReviewAdmissionLock?: <T>(action: () => Promise<T>) => Promise<T>;
   /** Actual clone-local source locator, when retained after the execution ends. */
   readLocalSourceReference?(operationId: string): Promise<string | null>;
   readOperation(operationId: string): Promise<{

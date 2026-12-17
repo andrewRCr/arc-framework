@@ -1,4 +1,6 @@
 /** Discharge evidence for a hosted-review reservation carried across publication. */
+import { latestCompletedLaneAttempt } from "./review-next-pass.js";
+import type { NativeReviewFactPorts } from "../core/ports.js";
 import { createHostedTerminalDischargeProjection } from "./hosted-terminal-discharge.js";
 import { resolveHostedTerminalPolicy, type HostedTerminalProducer } from "../runtime/hosted-terminal-policy.js";
 import { bindNativeReviewOperationReference } from "../core/review-operation-reference.js";
@@ -146,6 +148,7 @@ export async function projectHostedReservationDischarge(input: {
     baseRevision?: string;
     vehicle?: DeliveryReviewMemberVehicle;
   } | null;
+  readLaunchedPassProgress?: NativeReviewFactPorts["readLaunchedPassProgress"];
   readLaneProgress: (headSha: string) => Promise<LaneProgressProjection>;
   readEarlierAttemptApplicability?: (
     sourceId: string,
@@ -191,8 +194,11 @@ export async function projectHostedReservationDischarge(input: {
   const allAttempts = [...attemptsByHead.values()].flat();
   const currentAttemptHistory = attemptsByHead.get(target.headSha) ?? [];
   const currentAttempts = currentAttemptHistory;
-  const completedPasses = Math.max(0, ...completedPassesByHead.values());
-  const activeLogicalPass = completedPasses + 1;
+  const producer = latestCompletedLaneAttempt(allAttempts);
+  const launched = producer === undefined || target.vehicle !== undefined ? undefined
+    : await input.readLaunchedPassProgress?.(producer.attemptId);
+  const completedPasses = launched?.completedPasses ?? Math.max(0, ...completedPassesByHead.values());
+  const activeLogicalPass = launched?.next ?? completedPasses + 1;
   const activeCurrentAttempts = currentAttemptHistory.filter((attempt) => (
     attempt.logicalPass === activeLogicalPass
   ));
@@ -208,7 +214,8 @@ export async function projectHostedReservationDischarge(input: {
   const requestAttempts: HostedReservationRequestAttempt[] = [];
   let retainedTerminalLogicalPass = 0;
   const requestContext = () => ({
-    requestAttempts, completedPasses: Math.max(completedPasses, retainedTerminalLogicalPass),
+    requestAttempts, completedPasses: launched?.completedPasses ?? Math.max(completedPasses, retainedTerminalLogicalPass),
+    ...(launched === undefined ? {} : { passNumbers: { next: launched.next, terminal: launched.terminal } }),
     ...(requestInvocation === undefined ? {} : { invocation: requestInvocation }),
     ...(requestCoverage === null ? {} : { requestCoverage }),
   });
@@ -689,8 +696,9 @@ export function createHostedReservationDischargeReader(options: ReviewInvocation
     const resolveTerminalPolicy = (terminal: HostedTerminalProducer) => resolveHostedTerminalPolicy({
       terminal, operationStore: store, repositoryId: currentRepositoryId, lineage, currentTarget, changeRequest,
       sources: reservation.sources, standardReview: reservation.obligation, maxPasses,
-      nextPassContext: () => deriveHostedNextPassContext({ ...nextPassInputs,
-        predecessorId: terminal.attemptId, completedPasses: terminal.logicalPass, target: terminal.producerTarget }),
+      nextPassContext: launched => deriveHostedNextPassContext({ ...nextPassInputs,
+        predecessorId: terminal.attemptId, completedPasses: launched?.completedPasses ?? terminal.logicalPass,
+        target: terminal.producerTarget }),
       evidence: { resultReader, dispositionStore: dispositions, readResponsePerformance,
         confirmIncrementalApplicability },
     });
@@ -726,6 +734,7 @@ export function createHostedReservationDischargeReader(options: ReviewInvocation
       });
     };
     const nextPassInputs = {
+      readLaunchedPassProgress: store.nativeFacts?.readLaunchedPassProgress,
       readPassCounts: (currentLineage: LaneSubjectLineage) => readStandardPassCounts({ ...input, store,
         reviewRecordStore: input.store, workItem: input.workItem,
         repositoryId: currentRepositoryId, headSha: approvedHead, lineage: currentLineage, candidate }),
@@ -760,6 +769,7 @@ export function createHostedReservationDischargeReader(options: ReviewInvocation
             ...(vehicle === undefined ? {} : { vehicle }),
           },
       readLaneProgress: readProgress,
+      readLaunchedPassProgress: store.nativeFacts?.readLaunchedPassProgress,
       ...currentFindingReferences(input, currentRepositoryId, approvedHead, lineage),
       resolveTerminalPolicy: (attempt) => {
         const producerTarget = attempt.local?.target ?? attempt.hosted?.reviewTarget;

@@ -32,6 +32,7 @@ export interface ReviewNextPassInput extends Omit<ReviewCorrectionLegInput, "pre
   };
   readonly completePasses: number;
   readonly completedPasses: number;
+  readonly predecessorLogicalPass?: number;
   readonly predecessor: ReviewResult | null;
   readonly currentTarget: PerformedResponseProofInput["currentTarget"] | null;
   readonly standardReview: StandardReviewObligationProjection;
@@ -90,7 +91,7 @@ export async function confirmReviewCorrectionLeg(input: ReviewCorrectionLegInput
 function samePolicy(predecessor: ReviewResult, input: ReviewNextPassInput,
   currentTarget: PerformedResponseProofInput["currentTarget"]): boolean {
   const { obligation, reasons, rubricVersion, rubricDigest, retrigger, count } = predecessor.requirement;
-  return predecessor.admission.logicalPass === input.completedPasses
+  return predecessor.admission.logicalPass === (input.predecessorLogicalPass ?? input.completedPasses)
     && predecessor.repositoryId === currentTarget.repositoryId
     && laneSubjectOwnerMatches(predecessor.admission.lineage, input.currentLineage)
     && canonicalize({ obligation, reasons: [...reasons].sort(), rubricVersion, rubricDigest, retrigger, count })

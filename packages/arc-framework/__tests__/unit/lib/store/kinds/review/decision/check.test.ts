@@ -83,18 +83,28 @@ describe("decision write check", () => {
     ]));
     expect(await check(value, [outcomeRecord(producer)])).toEqual([]);
   });
-  it.each(["repository", "lane", "lineage", "pass", "head", "producer-key"] as const)(
+  it("binds a findings redo at logical pass two after one completed pass", async () => {
+    const failed = ReviewOutcomeSchema.parse(localOutcome({ outcome: "terminal-failure" }));
+    const producer = ReviewOutcomeSchema.parse(localOutcome({ logicalPass: 2, outcome: "findings", findings: [{
+      findingId: "finding-1", severity: "major", locus: "src/main.ts:1", evidenceUrlOrId: "finding:1", sourceOrdinal: 1,
+    }] }));
+    const proposed = approvedFixDecision(producer);
+    if (proposed.choice.kind !== "extra-pass" || proposed.choice.precondition.kind !== "approved-fix") throw new Error("expected approved fix");
+    const decision = ReviewDecisionSchema.parse({ ...proposed, choice: { ...proposed.choice, passCount: 1,
+      precondition: { ...proposed.choice.precondition, exhaustedPassCount: 1 } } });
+    expect(await check(decision, [outcomeRecord(failed), outcomeRecord(producer)])).toEqual([]);
+  });
+  it.each(["repository", "lane", "lineage", "head", "producer-key"] as const)(
     "refuses an approved-fix grant with a mismatched %s", async (changed) => {
       const producer = ReviewOutcomeSchema.parse(hostedOutcome());
       const base = approvedFixDecision(producer);
       if (base.choice.kind !== "extra-pass" || base.choice.precondition.kind !== "approved-fix") throw new Error("expected approved fix");
       const origin = changed === "head" ? "e".repeat(40) : producer.target.headSha;
-      const count = changed === "pass" ? 2 : 1;
       const value = ReviewDecisionSchema.parse({ ...base, lane: changed === "lane" ? "frontline" : base.lane,
         subject: { ...base.subject, headSha: origin, lineage: changed === "lineage"
           ? { kind: "candidate", candidateId: `sha256:${"e".repeat(64)}` } : base.subject.lineage },
-        choice: { ...base.choice, passCount: count, precondition: { ...base.choice.precondition,
-          exhaustedPassCount: count, originatingHeadSha: origin,
+        choice: { ...base.choice, precondition: { ...base.choice.precondition,
+          originatingHeadSha: origin,
           repositoryId: changed === "repository" ? "another-project" : producer.target.repositoryId,
           producerId: changed === "producer-key" ? reviewOutcomeKey(producer) : producer.attemptId } } });
       expect(await check(value, [outcomeRecord(producer)])).toEqual(expect.arrayContaining([

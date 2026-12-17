@@ -1,0 +1,62 @@
+/** bind a bounded criteria read and a performed fix to their approved criteria pass */
+import type { Store } from "../../../lib/store/contract.js";
+import { recordReferences, type OwnerIdentity } from "../../../lib/store/identity.js";
+import { readReviewRecord } from "../../../lib/store/kinds/review/access-shared.js";
+import { parseReviewAdversarialPass } from "../../../lib/store/kinds/review/adversarial-pass/parser.js";
+import { ReviewOwnerSelectionError } from "../../../lib/store/kinds/review/errors.js";
+import { readReviewLaunch } from "../../../lib/store/kinds/review/launch/access.js";
+import type { CriteriaFixWitness } from "../../../lib/store/kinds/review/launch/schema.js";
+import type { ReviewTarget } from "../core/gate-contract-v2-schema.js";
+import type { ReviewLaunchBasis } from "../core/review-launch-basis.js";
+import type { ReviewLaunchRequest } from "../core/review-launch-command-schema.js";
+import { deriveLocalReviewTargetFromCoordinates } from "../hosts/local/repository-target.js";
+import type { ReviewInvocationInput } from "./invocation.js";
+
+async function readApprovedCriteriaFixes(store: Store, owner: OwnerIdentity, number: number) {
+  const reference = recordReferences["review/adversarial-pass"](owner, { activity: "criteria", number });
+  const record = await readReviewRecord(store, reference);
+  const pass = record === null ? null : parseReviewAdversarialPass(record.content);
+  if (pass === null || !("launchId" in pass)) return null;
+  const findingIds = pass.dispositions.filter(disposition => disposition.action === "fix").map(disposition => disposition.findingId);
+  return findingIds.length === 0 ? null : { pass, findingIds };
+}
+
+/** resolve the bounded read's source independently of whether this launch witnesses its fixes */
+export async function bindCriteriaFixRead(request: ReviewLaunchRequest, basis: ReviewLaunchBasis,
+  store: Store): Promise<{ fixesOf: number } | undefined> {
+  const fixesOf = request.criteriaFixesOf;
+  if (fixesOf === undefined) return undefined;
+  if (basis.kind === "singleton" && request.purpose === "follow-up" && await readApprovedCriteriaFixes(store, basis.owner, fixesOf)) {
+    return { fixesOf };
+  }
+  throw new ReviewOwnerSelectionError("invalid-input", "A bounded criteria read needs a launched criteria pass with approved fixes.",
+    { text: "Name the criteria pass with approved fixes on this design unit and launch its follow-up read." });
+}
+
+function invalidCriteriaFix(condition: string): ReviewOwnerSelectionError {
+  return new ReviewOwnerSelectionError("invalid-input", condition,
+    { text: "Use the approved criteria pass and its fix IDs at the exact head where those fixes were performed." });
+}
+
+/** bind approved findings to the fixed head using the original read's comparison coordinates */
+export async function bindCriteriaFixWitness(request: ReviewLaunchRequest, basis: ReviewLaunchBasis,
+  input: ReviewInvocationInput & { store: Store }, target: ReviewTarget): Promise<CriteriaFixWitness | undefined> {
+  const selection = request.criteriaFixWitness;
+  if (selection === undefined) return undefined;
+  if (basis.kind !== "singleton" || request.purpose !== "follow-up") {
+    throw invalidCriteriaFix("A criteria fix witness requires a design unit follow-up launch.");
+  }
+  const approved = await readApprovedCriteriaFixes(input.store, basis.owner, selection.pass);
+  if (approved === null || selection.findingIds.some(id => !approved.findingIds.includes(id))) {
+    throw invalidCriteriaFix("The named criteria pass did not approve those fixes.");
+  }
+  const source = (await readReviewLaunch(input.store, basis.owner, approved.pass.launchId))?.value;
+  const read = source !== undefined && "criteriaRead" in source ? source.criteriaRead : undefined;
+  const { codeHead } = approved.pass;
+  if (read === undefined || source?.repositoryId !== target.repositoryId || codeHead === target.headSha) {
+    throw invalidCriteriaFix("The approved criteria pass must bind a recorded read at the head before the fixes.");
+  }
+  await deriveLocalReviewTargetFromCoordinates({ ...input, repositoryId: target.repositoryId,
+    coordinates: { kind: "change-set", baseRef: target.baseRef, diffBaseSha: read.diffBaseSha, headSha: target.headSha } });
+  return { ...selection, readHeadSha: codeHead, baseTipSha: read.baseTipSha, diffBaseSha: read.diffBaseSha };
+}
