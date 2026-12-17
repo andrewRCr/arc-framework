@@ -1841,6 +1841,9 @@ Three entries waited in this unit's inbound list (`review-orchestration-right-si
   review, as per the protocol, with atomic commits as you go". Each task commits and closes on completion (`arc release
   commit --close=<id>`); the range stops early only on a stop condition (a design question, a gate failure with no
   in-scope fix, a blocking dependency, or scope well past the task's).
+- **The review boundaries replace that range** (the Owner, 2026-12-17, 7:50 am CT): "replace my 2:27 pm deferred
+  review over Phases 1–7 with one review after 3.6 and one after 7.6". Tasks still commit and close as they finish;
+  the range stops for review after Task 3.6 and after Task 7.6, and earlier only on a stop condition.
 - **Push and platform dispatch at each phase close** (the Owner, 2:35 pm CT, "yes, that's fine"): push the branch and
   dispatch the phase's `portability_files` run without stopping, and report the result at the next report.
 - **Builds are delegated** under the project's execution relaxation ("use /delegate wherever applicable"); every
@@ -1870,6 +1873,13 @@ at the second merge.
   source by the author; the rest are unverified leads until disposed.
 - **Trend:** the task list's two review passes ended at the cap with findings in new places (pass 2: 11 major); this
   pass finds many more in new places against the merged code. Working memory `d7a97cf9` and `c61e28de` apply.
+- **How far the findings fold now** (the Owner, 2026-12-17, 7:50 am CT, answering the 4:32 pm CT ask): enter
+  `amend-design`'s gate now for the two design findings (Task 5.5's cancel mark; Tasks 6.2 to 6.4's criteria record
+  owed after archive). Dispose Phases 2 and 3's findings for the Owner's approval, and in that set also every Phase 4
+  to 7 finding that changes what Phases 2 and 3 store or how they identify and order it: launch fields, launch order
+  and its publication link, pass numbering, per-fix answers, the singleton's performance record shape. Re-check
+  Phases 4 to 7's other findings against the code as each phase starts, with no new full-depth audit. This departs
+  from Task 2.1.b's text, which folds all six phases at once.
 
 ## From the draft
 
