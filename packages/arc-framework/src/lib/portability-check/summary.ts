@@ -1,10 +1,13 @@
 /** render the evidence and verdict for a whole-suite portability run */
-import { KNOWN_FAILURES_FILE, type KnownFailureEntry } from "../portability-known-failures.js";
-import type { PortabilityResult } from "./rule.js";
+import { KNOWN_FAILURES_FILE, SHARED_FIX_CAUSES, type KnownFailureEntry } from "../portability-known-failures.js";
+import type { PortabilityCheckResult, PortabilityResult } from "./rule.js";
 
 type TaskLocation = PortabilityResult["timeLimits"][number]["task"];
 type TaskIdentity = Pick<KnownFailureEntry, "platform" | "file" | "kind" | "name">;
 type RedItem = PortabilityResult["redItems"][number];
+type Cleanup = Extract<RedItem, { reason: "listed-case-passed" }>;
+type SummaryInput = PortabilityResult & Partial<Pick<PortabilityCheckResult, "history">>;
+type CauseGroup = "per-file" | "captures" | "shared fixes";
 
 function firstLine(message: string): string {
   return message.split(/[\r\n]/u, 1)[0] ?? "";
@@ -84,10 +87,8 @@ function formatRedItem(item: RedItem): string[] {
     case "duplicate-test-name":
       return ["- Rename one of the tasks sharing this listed test name:", ...item.tasks.map(task => `  - ${taskLabel(task)}`)];
     case "listed-case-passed":
-      return [
-        `- ${identityLabel(item.case)} passed in this run and in scheduled nightlies ${item.predecessorIds.join(" and ")}.`,
-        ...item.entries.map(entry => `      ${JSON.stringify(entry)}`),
-      ];
+      return [`- ${identityLabel(item.case)} passed in this run and in scheduled nightlies`
+        + ` ${item.predecessorIds.join(" and ")}; remove its entries listed above.`];
     case "run-error": {
       const { platform, shard, attempt } = item.location;
       const label = `${platform} (shard ${shard}, attempt ${attempt}) · run error (${item.source})`;
@@ -150,10 +151,78 @@ function formatLaterErrors(cases: PortabilityResult["timeLimits"]): string[] {
   ]);
 }
 
+function causeGroup(cause: string): CauseGroup {
+  if (cause === "per-file") return "per-file";
+  return (SHARED_FIX_CAUSES as readonly string[]).includes(cause) ? "shared fixes" : "captures";
+}
+
+/** each failed case in its shard's last attempt, with the entry covering its first error and whether all are covered */
+function lastAttemptCases(result: PortabilityResult): Iterable<{ entry: KnownFailureEntry | undefined; covered: boolean }> {
+  const cases = new Map<string, { entry: KnownFailureEntry | undefined; covered: boolean }>();
+  for (const item of result.errors) {
+    if (!("task" in item)) continue;
+    const { platform, shard, attempt, taskId } = item.task;
+    if (result.lastAttempts[platform === "windows" ? "Windows" : "macOS"].get(shard) !== attempt) continue;
+    const key = JSON.stringify([platform, shard, taskId]);
+    const covered = item.outcome === "covered";
+    const known = cases.get(key);
+    if (known === undefined) cases.set(key, { entry: covered ? item.entry : undefined, covered });
+    else known.covered &&= covered;
+  }
+  return cases.values();
+}
+
+/** each failed case whose errors are all covered, once, under the cause of the entry covering its first error */
+function excusedCases(result: PortabilityResult): Record<CauseGroup, number> {
+  const counts: Record<CauseGroup, number> = { "per-file": 0, captures: 0, "shared fixes": 0 };
+  for (const { entry, covered } of lastAttemptCases(result)) {
+    if (covered && entry !== undefined) counts[causeGroup(entry.cause)]++;
+  }
+  return counts;
+}
+
+function clip(text: string, limit = 160): string {
+  return text.length <= limit ? text : `${text.slice(0, limit - 1)}…`;
+}
+
+function verdictPart(result: PortabilityResult, cleanup: readonly Cleanup[]): string {
+  const cleanupOnly = result.verdict === "red" && cleanup.length > 0 && cleanup.length === result.redItems.length;
+  return cleanupOnly ? "red, cleanup only" : result.verdict;
+}
+
+function excusedPart(result: PortabilityResult): string {
+  const counts = excusedCases(result);
+  const sharedRemain = result.entries.some(({ entry }) => causeGroup(entry.cause) === "shared fixes");
+  const groups: CauseGroup[] = ["per-file", "captures", ...(sharedRemain ? ["shared fixes" as const] : [])];
+  const total = groups.reduce((sum, group) => sum + counts[group], 0);
+  return `excused ${total} failed ${total === 1 ? "case" : "cases"} (${groups.map(group => `${group} ${counts[group]}`).join(", ")})`;
+}
+
+function timeLimitPart(result: SummaryInput): string {
+  const previous = result.history?.previousTimeLimitCount;
+  const beside = previous === undefined ? "previous scheduled nightly not read" : `previous scheduled nightly ${previous}`;
+  return `time limits ${result.timeLimits.length} (${beside})`;
+}
+
+function historyPart(history: SummaryInput["history"]): string[] {
+  if (history?.scheduledNightly !== true) return [];
+  if (history.judged) return ["history judged"];
+  const reasons = history.reasons.map(reason => clip(reason)).join("; ");
+  return [reasons === "" ? "history not judged" : `history not judged: ${reasons}`];
+}
+
+function removalLines(cleanup: readonly Cleanup[]): string[] {
+  if (cleanup.length === 0) return [];
+  return ["", `Remove from ${KNOWN_FAILURES_FILE}, each case having passed in this run and in the two scheduled`
+    + " nightlies before it:", "", ...cleanup.flatMap(item => item.entries.map(entry => `    ${JSON.stringify(entry)}`))];
+}
+
 /** format a whole-suite portability verdict for Markdown and the job log */
-export function formatSummary(result: PortabilityResult): string {
-  const { id, head, checkoutHead, verdict } = result;
-  const lines = [`# Run ${id} at ${head} — ${verdict}`];
+export function formatSummary(result: SummaryInput): string {
+  const { id, head, checkoutHead } = result;
+  const cleanup = result.redItems.filter((item): item is Cleanup => item.reason === "listed-case-passed");
+  const first = [verdictPart(result, cleanup), excusedPart(result), timeLimitPart(result), ...historyPart(result.history)];
+  const lines = [`# Run ${id} at ${head} — ${first.join(" · ")}`, ...removalLines(cleanup)];
   if (checkoutHead !== head) lines.push("", `Replay of run head ${head} from checkout HEAD ${checkoutHead}`);
   const timeLimits = result.timeLimits.map(({ task, firstError }) => `- ${taskLabel(task)} — ${firstLine(firstError.message)}`);
   const red = result.redItems.flatMap(item => formatRedItem(item));

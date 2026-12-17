@@ -299,7 +299,8 @@ describe("portability check", () => {
   it("puts the verdict summary in the log output", () => {
     const { output } = runPortabilityCheck([id], fakePort({}, { checkoutHead: () => checkoutHead }));
     expect(output.split("\n").slice(0, 5)).toEqual([
-      `# Run ${id} at ${head} — green`, "",
+      `# Run ${id} at ${head} — green · excused 0 failed cases (per-file 0, captures 0) · time limits 0`
+        + " (previous scheduled nightly not read) · history not judged: fewer than two earlier scheduled nightlies", "",
       `Replay of run head ${head} from checkout HEAD ${checkoutHead}`, "", "## Totals",
     ]);
     expect(output).toContain("- Recorded errors: 0 (0 covered by an entry, 0 in time-limit cases, 0 red)");
@@ -450,10 +451,15 @@ describe("scheduled nightly cleanup", () => {
     expect(port.knownFailuresAt.mock.calls).toEqual([[head]]);
     const cli = runPortabilityCheck([id], port);
     expect(cli.exitCode).toBe(1);
-    expect(cli.output).toContain(
-      `- windows · ${file} · test "${name}" passed in this run and in scheduled nightlies ${previousId} and ${olderId}.\n` +
-      [entry, secondEntry].map(value => `      ${JSON.stringify(value)}`).join("\n"),
-    );
+    const lines = cli.output.split("\n");
+    expect(lines[0]).toMatch(otherRed ? / — red · excused / : / — red, cleanup only · excused /);
+    expect(lines[0]).toContain("· history judged");
+    expect(lines.slice(1, 6)).toEqual([
+      "", "Remove from portability-known-failures.json, each case having passed in this run and in the two scheduled"
+        + " nightlies before it:", "", ...[entry, secondEntry].map(value => `    ${JSON.stringify(value)}`),
+    ]);
+    expect(lines).toContain(`- windows · ${file} · test "${name}" passed in this run and in scheduled nightlies`
+      + ` ${previousId} and ${olderId}; remove its entries listed above.`);
   });
 
   it("reads the newest predecessor first, then rechecks both after reading their records", () => {
@@ -560,7 +566,10 @@ describe("scheduled nightly cleanup", () => {
     port.run.mockClear();
     const result = portabilityCheck(id, port, () => time);
     expect(result.verdict).toBe(red ? "red" : "green");
-    expect(formatSummary(result)).toBe(baseline.output);
+    const [first, ...rest] = formatSummary(result).split("\n");
+    expect(rest).toEqual(baseline.output.split("\n").slice(1));
+    expect(first).toBe(baseline.output.split("\n")[0]?.replace(/history not judged: .*$/u,
+      "history not judged: history read outran its budget"));
     expect(result.history).toMatchObject({ judged: false, reasons: [expect.stringContaining("outran its budget")] });
     expect(port.run.mock.calls).toEqual([[id], [id], [previousId, 1]]);
     expect(port.jobs.mock.calls.map(([runId]) => runId)).toEqual([id, id]);

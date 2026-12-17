@@ -65,7 +65,8 @@ type ErrorOutcome = TaskErrorOutcome | RunErrorOutcome;
 type RedItem = Extract<ErrorOutcome, { outcome: "red" }> | DuplicateTestName | InputProblem | ListedCasePassed;
 
 /** the run details and all findings needed to summarize its verdict */
-export interface PortabilityResult extends Pick<PortabilityInput, "id" | "head" | "checkoutHead" | "latestAttempt" | "coverage" | "problems"> {
+export interface PortabilityResult
+  extends Pick<PortabilityInput, "id" | "head" | "checkoutHead" | "latestAttempt" | "lastAttempts" | "coverage" | "problems"> {
   readonly verdict: "green" | "red";
   readonly errors: readonly ErrorOutcome[];
   readonly timeLimits: readonly TimeLimitCase[];
@@ -201,7 +202,7 @@ function recordShard(shard: ShardLocation, record: PortabilityRecord, findings: 
 
 /** judge every gathered record and describe each known failure's current status */
 export function decidePortability(input: PortabilityInput): PortabilityResult {
-  const { id, head, checkoutHead, latestAttempt, coverage, problems } = input;
+  const { id, head, checkoutHead, latestAttempt, lastAttempts, coverage, problems } = input;
   const findings: Findings = {
     errors: [], timeLimits: [], statuses: new Map(),
     redItems: problems.map(problem => ({ reason: "input-problem", problem })),
@@ -212,7 +213,7 @@ export function decidePortability(input: PortabilityInput): PortabilityResult {
     recordShard({ platform: platforms[os], shard, attempt }, record, findings, byTask, lastAttempt);
   }
   const { errors, timeLimits, redItems, statuses } = findings;
-  return { id, head, checkoutHead, latestAttempt, coverage, problems,
+  return { id, head, checkoutHead, latestAttempt, lastAttempts, coverage, problems,
     verdict: redItems.length === 0 ? "green" : "red", errors, timeLimits, redItems,
     entries: input.knownFailures.map(entry => entryResult(entry, statuses)) };
 }

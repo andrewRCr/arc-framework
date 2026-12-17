@@ -58,11 +58,30 @@ describe("portability summary", () => {
         ...(red ? [testTask("new", "reads a branch", [error("Branch is missing")])] : [])],
       entries: [known],
     });
-    expect(output.split("\n")).toContain(`# Run 101 at ${"a".repeat(40)} — ${red ? "red" : "green"}`);
+    expect(output.split("\n")).toContain(`# Run 101 at ${"a".repeat(40)} — ${red ? "red" : "green"}`
+      + " · excused 1 failed case (per-file 1, captures 0) · time limits 1 (previous scheduled nightly not read)");
     expect(output).toContain(
       `- Recorded errors: ${red ? 4 : 3} (1 covered by an entry, 2 in time-limit cases, ${red ? 1 : 0} red)\n` +
       "- Time-limit cases: 1\n- Entries: 1 (1 matched, 0 passed, 0 unmatched, 0 gone, 0 no status)",
     );
+  });
+
+  it("counts each fully covered failed case once under its first error's cause", () => {
+    const capture = { ...known, name: "reads a capture", cause: "1a2b3c4d", text: "Capture failed" } as const;
+    const shared = { platform: "windows", file, kind: "test", name: "reads a shared fix", cause: "posix-root" } as const;
+    const partial = { ...known, name: "reads partly", text: "Known part" } as const;
+    const synthetic = { ...shared, name: "fails silently" } as const;
+    const output = summary({
+      windows: [fileTask(), testTask("known", known.name, [error("Permission denied"), error("Permission denied again")]),
+        testTask("capture", capture.name, [error("Capture failed")]),
+        testTask("shared", shared.name, [error("Anything at all")]),
+        testTask("partial", partial.name, [error("Known part"), error("Unknown part")]),
+        testTask("silent", synthetic.name),
+        testTask("limit", "opens a worktree", [limit])],
+      entries: [synthetic, known, capture, shared, partial],
+    });
+    expect(output.split("\n")[0]).toBe(`# Run 101 at ${"a".repeat(40)} — red · excused 4 failed cases`
+      + " (per-file 1, captures 1, shared fixes 2) · time limits 1 (previous scheduled nightly not read)");
   });
 
   it("names every time-limit case, including two suites with the same hook error", () => {
