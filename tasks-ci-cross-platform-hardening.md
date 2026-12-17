@@ -226,7 +226,7 @@ shard, and its check job reads them against the first list and posts the summary
 - _Outcome:_ The ADR and the rule sentence state the three clauses the Goal names and amendment A1's fourth, a listed
   failure that has passed three scheduled nightlies in a row.
 
-### `[ ]` **3.R Ratchet the list and require `text` on per-file entries — D9 (A1)**
+### `[x]` **3.R Ratchet the list and require `text` on per-file entries — D9 (A1)**
 
 - _Goal:_ Under amendment A1, a scheduled nightly turns red, as cleanup, once a listed case has passed in it and in the
   two scheduled nightlies before it; the summary's first line gives the verdict, the failed cases excused by cause, the
@@ -254,7 +254,7 @@ shard, and its check job reads them against the first list and posts the summary
           The fake-port tests drive each reason, the budget, and the runs that never ratchet. The port's listing test
           mocks the subprocess, so it runs in its own file in the isolated `unit-mocks` tier.
 
-    - `[ ]` **3.R.c Open the summary with the verdict and its counts**
+    - `[x]` **3.R.c Open the summary with the verdict and its counts**
         - The summary's first line gives the verdict, `red, cleanup only` when every red item is a cleanup; the failed
           cases excused, each counted once under the cause of the entry covering its first error in its shard's last
           attempt (`per-file`, captures, and shared fixes while any remain); the time-limit cases beside the previous
