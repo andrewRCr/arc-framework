@@ -173,40 +173,53 @@ case's or suite's limit and a helper's splits into two names with their own clas
 
 - _Goal:_ Every limit declared under `__tests__/unit/` names a class at today's value, with the rule holding the tier.
 
-    - `__tests__/unit/**` joins the rule's scope; most of the tier's limits a test checks (3.1) are expected here.
+- _Outcome:_ Thirty-nine unit files name classes. The tier's 91 limits a test checks, mostly deadlines handed to the
+  review gate's ports and awaits, and the class function's own tests, stay literal through the unscaled constructor
+  with their reasons. The interim table gains `interim100ms` for two watchdogs, and `__tests__/unit/**` joins the
+  rules' scope.
 
 ### `[ ]` **3.4 Convert the E2E tests — § 3**
 
 - _Goal:_ Every limit declared under `__tests__/e2e/` names a class at today's value, with the rule holding the tier.
 
-    - `anchored-sequence.e2e.test.ts`'s step, hold and bound stay literal as limits it checks; `runShell` in
-      `release-commit.e2e.test.ts` takes a class.
-    - `__tests__/e2e/**` joins the rule's scope.
+- _Outcome:_ Eighty-five E2E files name classes; `runShell` takes `interim10s`. `anchored-sequence.e2e.test.ts`'s
+  2 s step and `session-init.e2e.test.ts`'s 29 s seed-write bound, set against the session-start hook's deadline, stay
+  literal; the hold and the 9 s bound were never in a limit position. `SEQUENCE_TIMEOUT_MS` and `ABANDON_TIMEOUT_MS`
+  split into case and command names, the interim table gains `interim25s` for `check-gates.e2e.test.ts`'s child
+  backstop, and `__tests__/e2e/**` joins the rules' scope.
 
 ### `[ ]` **3.5 Convert the store suites — § 3**
 
 - _Goal:_ Every limit declared in a `store-ref-*` integration file names a class at today's value, with the rule holding
   each range as it lands.
 
-    - `[ ]` 3.5.a `store-ref-a*` to `store-ref-c*`
+    - `[ ]` **3.5.a `store-ref-a*` to `store-ref-c*`**
+        - `store-ref-bursts.test.ts`'s `BURST_TIMEOUT_MS` splits into the cases' and the writers' names.
 
     - `[ ]` 3.5.b `store-ref-d*` to `store-ref-f*`
 
     - `[ ]` **3.5.c `store-ref-h*` to `store-ref-m*`**
-        - `store-ref-host-lease-races.test.ts`'s 3 s `AbortSignal.timeout` takes a class at its call.
+        - `store-ref-host-lease-races.test.ts`'s 3 s `AbortSignal.timeout` takes `interim3s` at its call.
 
-    - `[ ]` 3.5.d `store-ref-n*` to `store-ref-q*`
+    - `[ ]` **3.5.d `store-ref-n*` to `store-ref-q*`**
+        - The interim table gains `interim1500ms` for `store-ref-push-backoff.test.ts`'s watchdog.
 
     - `[ ]` 3.5.e `store-ref-r*`
 
     - `[ ]` 3.5.f `store-ref-s*` to `store-ref-w*`
+
+- _Outcome:_ Every store suite's limits name classes, and none is a limit a test checks. The lock budgets the suites
+  hand the store's lock and the races whose timer firing is the expected result stay plain numbers (notes § Limits a
+  test checks). The rules hold each range.
 
 ### `[ ]` **3.6 Convert the other store tests — § 3**
 
 - _Goal:_ Every limit declared in `__tests__/integration/store/` and in the root `store-*` integration files outside
   `store-ref-*` names a class at today's value, with the rule holding them.
 
-    - `[ ]` 3.6.a `__tests__/integration/store/**`
+    - `[ ]` **3.6.a `__tests__/integration/store/**`**
+        - `store/projection/removal-archive.test.ts`'s per-platform case limit keeps its conditional, each branch
+          naming its class.
 
     - `[ ]` 3.6.b The root `store-*` files outside `store-ref-*`
 
@@ -218,18 +231,23 @@ case's or suite's limit and a helper's splits into two names with their own clas
     - `[ ]` 3.7.a Root integration files `a*` to `c*`
 
     - `[ ]` **3.7.b Root integration files `d*` to `g*`**
-        - `dev-build-managed-run.test.ts`'s 10 s harness limit, in the code it generates for its child, takes a class
-          the test passes in.
+        - `dev-build-managed-run.test.ts`'s 10 s child limit is computed in the test and written into the generated
+          code. `gate-qualification.test.ts`'s 10 s controller deadline, whose expiry the trial asserts, stays literal.
+          The interim table gains `interim900ms`, `interim2500ms` and `interim8s` for the Git cancellation and
+          gate-qualification watchdogs.
 
     - `[ ]` 3.7.c Root integration files `h*` to `m*`
 
     - `[ ]` **3.7.d Root integration files `n*` to `r*`**
-        - `review-fan-out-lifecycle.test.ts`'s 120 s `describe` limit takes a class; the 5 s probe calls in
-          `ref-host-backend-evidence.test.ts` and `ref-host-race-evidence.test.ts` take one each at their calls.
+        - `review-fan-out-lifecycle.test.ts`'s `describe` names `interim120s`, and its 100 ms hosted-await budget
+          stays literal, as does `native-hook-commit.test.ts`'s 1 s; the probe calls' 5 s guards take `interim5s` at
+          each call.
 
     - `[ ]` **3.7.e The rest of the integration tier, the benchmarks and the fixtures**
-        - Root integration files `s*` to `w*` outside `store*`, `integration/harness-hooks/`, `integration/scripts/`,
-          `__tests__/benchmarks/` and `__tests__/fixtures/`.
+        - The root files `s*` onward outside `store*`, every integration subdirectory but `store/`, and the fixtures.
+          The harness hooks' `timeout: 30`, in seconds, keeps its literal under the disable comment;
+          `test-cost-run.test.ts`'s Vitest metadata stays literal; `fixtures/checks/hook-manager.ts` names classes.
+          The benchmarks converted with the E2E helpers (3.2.c).
 
 ### `[ ]` **3.8 Type every helper's limit parameter as `TimeLimit` and apply the rule to all tests — § 4**
 
