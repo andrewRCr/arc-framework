@@ -359,7 +359,7 @@ landing run.
           `50168456683` took 56 entries off the list. All 21 cases `main` fails with "could not resolve exact
           change-request authority" now pass, three of them in 4.4's runs.
 
-    - `[ ]` **4.5.c Delivery, integration-landing and store files**
+    - `[x]` **4.5.c Delivery, integration-landing and store files**
         - Eight files' own fakes use the writer; their hosts reach `cat` and the real `git` by absolute path on
           Windows. Proving run `50157756766` and the retry took 50 entries off the list. `delivery-terminal-recovery`'s
           write denial (`chmod 0o555`), which Windows ignores, moved to `per-file`. `delivery-plan`'s
