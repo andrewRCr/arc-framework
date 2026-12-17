@@ -131,7 +131,7 @@ publication, the checkpoint and the merge, beside the Candidate checks Phase 4 r
   lane policy config (`resolveConfiguredLanePolicy`) and the pre-publication request. The launch kind's name and path
   are the ones its registration chose.
 
-    - `[ ]` **2.1.a Merge `main` holding both**
+    - `[x]` **2.1.a Merge `main` holding both**
         - Merged `main` twice by `arc base merge`, as the Owner chose (notes § Execution): `f45e768a37` takes the
           removal (`main` at `8517356bc8`, after #1548), and `337420f130` takes the launch kind's registration (`main`
           at `9882ddf83e`, #1554). `arc check new-head` passed on each merged head.
