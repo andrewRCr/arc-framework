@@ -810,7 +810,7 @@ pass their bounds on Linux, macOS and Windows.
       reads through the real cache still match the row exactly.
     - Tests: `store-ref-session-counts.test.ts` (integration).
 
-### `[ ]` **6.R5 Close the verification pass's gaps — § 1.3, § 2.6, § 3.3, § 4, § Testing**
+### `[x]` **6.R5 Close the verification pass's gaps — § 1.3, § 2.6, § 3.3, § 4, § Testing**
 
 - _Goal:_ A measured run fails when any part its command composes did not finish, no path reads a unit's history for a
   former name, a `store-moved` refusal keeps the pull's notices, a parse the session does not keep runs on each read,
@@ -844,7 +844,7 @@ pass their bounds on Linux, macOS and Windows.
           outcome only when no such parse ran, in place of validation's record predicate. Tests: a non-value-like parser
           failure and a Map-valued parse refused by the record schema, each parsed on every read.
 
-    - `[ ]` **6.R5.f Test the re-copy's skip cases and a failing blob in validation**
+    - `[x]` **6.R5.f Test the re-copy's skip cases and a failing blob in validation**
         - Re-copy cases for a routed equal-tip destination and a quarter rebuilt after its first-merge skip. The
           deadline and held-lock cases do not apply to a re-copy, which runs outside a sync deadline and takes no ref
           locks. The malformed blob is also read for validation, decoded once per mode.
