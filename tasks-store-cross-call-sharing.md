@@ -823,7 +823,7 @@ pass their bounds on Linux, macOS and Windows.
           session start's pull to end `noop` or `pulled`. Tests: a refused view inventory, origin's unit tip missing
           locally, an unavailable reconcile, and a refusing read remote under both session starts.
 
-    - `[ ]` **6.R5.b Report what projection start did and refused**
+    - `[x]` **6.R5.b Report what projection start did and refused**
         - The start event carries the command's projection diagnostics, which `requireProjectionStart` rejects. An
           unresolved refresh plan reports `null`, and a reprojection reports `reprojected`, paired with the refresh's
           work when both ran (`ProjectionStartApplied`). Tests: a guard refusal and its repair, an unresolved plan at
