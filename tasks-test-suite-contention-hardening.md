@@ -198,7 +198,7 @@ case's or suite's limit and a helper's splits into two names with their own clas
 
     - `[x]` 3.5.b `store-ref-d*` to `store-ref-f*`
 
-    - `[ ]` **3.5.c `store-ref-h*` to `store-ref-m*`**
+    - `[x]` **3.5.c `store-ref-h*` to `store-ref-m*`**
         - `store-ref-host-lease-races.test.ts`'s 3 s `AbortSignal.timeout` takes `interim3s` at its call.
 
     - `[ ]` **3.5.d `store-ref-n*` to `store-ref-q*`**
