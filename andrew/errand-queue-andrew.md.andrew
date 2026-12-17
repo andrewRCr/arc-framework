@@ -2,11 +2,6 @@
 
 ## Queue
 
-### **Settle a stamped rename move at its destination without deriving the move again**
-- _Inbox:_ `personal`
-- _Rank:_ `aB`
-- _Id:_ `fbf4bdf4`
-
 ### **Offer the exact retry for a husk whose projection release did not finish**
 - _Inbox:_ `personal`
 - _Rank:_ `aC`
