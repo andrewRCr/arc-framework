@@ -262,7 +262,7 @@ case's or suite's limit and a helper's splits into two names with their own clas
   inputs go through the unscaled constructor. The rules hold `__tests__/**/*.{ts,mjs}`, and `eslint/README.md`
   states it. The race worker's argv-parsed backstop and the test-cost recorder, which applies no limit, stay `number`.
 
-### `[ ]` **3.9 Show every effective limit unchanged** — validate exit criterion at segment scope
+### `[x]` **3.9 Show every effective limit unchanged** — validate exit criterion at segment scope
 
 - _Goal:_ The conversion is shown to change no case's effective limit, by the limit each collected case carries on
   Linux at the phase's base and at its head.
