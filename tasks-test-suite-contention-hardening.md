@@ -18,7 +18,7 @@ _Design decisions:_ The branch-head dispatches (4.1) begin the evening this phas
 alongside Phases 2 and 3, five in all. The first is the leg's first real run, so a defect it shows reopens this phase.
 See `notes-test-suite-contention-hardening.md` § Task generation, 2026-12-17.
 
-### `[ ]` **1.1 Add the Linux leg to the nightly's shard matrix — § 5**
+### `[x]` **1.1 Add the Linux leg to the nightly's shard matrix — § 5**
 
 - _Goal:_ Every `full-portability.yml` run runs the whole suite on Linux at the same head as Windows and macOS, the
   timing suites' own job aside, and no Linux job, setup and upload included, sets the run's conclusion.
