@@ -57,6 +57,6 @@ export async function removeObsoleteProjectionPaths(input: {
   const swapped = await swapBatch({ location: root.location, checkout: root.checkout, index, files, readBack: false,
     writer: root.context.writer, format: root.context.format, checkpoint: root.context.checkpoint, takeIn, hooks: root.context.hooks });
   root.context.recordBatch?.(swapped);
-  await pruneRemovedProjectionFolders(root, swapped.removals);
+  await pruneRemovedProjectionFolders(root, swapped.index, swapped.removals);
   return swapped.index;
 }

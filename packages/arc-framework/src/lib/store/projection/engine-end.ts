@@ -13,6 +13,7 @@ import { loadProjectionGroups } from "./index-memory.js";
 import { reconcileProjectionHandoffs } from "./ownership-handoff.js";
 import { hasProjectionEndWork } from "./end-work.js";
 import { recordProjectionTiming, reportProjectionTripwires } from "./timings.js";
+import { pruneRemovedProjectionFolders } from "./removal-empty-folders.js";
 
 /** Settle only this command's copies and collect unreferenced kept content under the same lease. */
 export async function finishProjectionRoot(root: ProjectionRootState): Promise<void> {
@@ -34,6 +35,7 @@ export async function finishProjectionRoot(root: ProjectionRootState): Promise<v
         blockedByLink,
         copies: root.copies, removals: root.removals, format: root.context.format, takeIn: root.takeIn,
         writer: root.context.writer, checkpoint: root.context.checkpoint });
+      await pruneRemovedProjectionFolders(root, checked.index, root.removals);
       for (const copy of checked.settled) reportProjectionCopy(copy.path, copy.copy, copy.settlement);
       await reconcileProjectionHandoffs(root, checked.index);
       const settled = await readProjectionIndex(root.location, true);

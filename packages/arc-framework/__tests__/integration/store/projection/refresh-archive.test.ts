@@ -8,6 +8,10 @@ import { seed, success, update, fixtureRenameProvenance } from "../../../helpers
 import { RecordReferenceSchema, recordReferences } from "../../../../src/lib/store/identity.js";
 import { ArchiveQuarterSchema } from "../../../../src/lib/kernel/index.js";
 import { startProjection, endProjection } from "../../../../src/lib/store/projection/engine.js";
+import { readProjectionIndex } from "../../../../src/lib/store/projection/index-file.js";
+import { withProjectionLock } from "../../../../src/lib/store/projection/lock.js";
+import { projectionProcessState } from "../../../../src/lib/store/projection/process-state.js";
+import { sweepEmptyProjectionFoldersOnce } from "../../../../src/lib/store/projection/removal-empty-folders.js";
 import { parseStampedFile } from "../../../../src/lib/store/projection/stamp.js";
 
 const directories: string[] = [];
@@ -29,6 +33,7 @@ it("moves every owner file out of active when its primary archives", async () =>
   expect(await startProjection({ checkout: h.f.root, store: h.f.store })).toMatchObject({ kind: "ready" });
   await expect(readFile(join(h.f.root, ".arc/active/current/meta-alpha.md"))).rejects.toMatchObject({ code: "ENOENT" });
   await expect(readFile(join(h.f.root, ".arc/active/current/notes-alpha.md"))).rejects.toMatchObject({ code: "ENOENT" });
+  await endProjection({ checkout: h.f.root, store: h.f.store });
   await expect(stat(join(h.f.root, h.folder))).rejects.toMatchObject({ code: "ENOENT" });
   expect(parseStampedFile(await readFile(join(h.f.root, ".arc/completed/2026-q4/01_alpha/notes-alpha.md"), "utf8")).content).toBe(notes.content);
 });
@@ -53,6 +58,45 @@ it.each([false, true])("retires an Errand folder only when it is empty (untracke
   if (keepFile) await expect(readFile(privateFile, "utf8")).resolves.toBe("An untracked local file.\n");
   else await expect(stat(folder)).rejects.toMatchObject({ code: "ENOENT" });
   expect((await stat(join(h.f.root, ".arc/active/in-flight/errands"))).isDirectory()).toBe(true);
+});
+
+it.each([false, true])("restores a late refused save to a retiring Errand's folder (sweep=%s)", async sweep => {
+  const h = await createErrandAdoptionFixture({ own: false });
+  directories.push(h.f.root);
+  const command = { checkout: h.f.root, store: h.f.store };
+  const path = `${h.folder}/errand-alpha.md`;
+  await startProjection(command);
+  await endProjection(command);
+  success(await h.f.store.write({ ...update(h.f, h.primary, h.primary.content),
+    placement: { kind: "completed", quarter: ArchiveQuarterSchema.parse("2026-q4") },
+    provenance: { verb: "errand-close", lifecycleAction: "close" } }));
+  expect(await startProjection(command)).toMatchObject({ kind: "ready" });
+  const disk = await readProjectionIndex(h.projected.location, true, { groups: "all" });
+  if (disk.kind !== "index") throw new Error("Missing projection index");
+  const entry = disk.index.entries[path];
+  const copy = entry?.kind === "record" ? entry.copies[0] : undefined;
+  if (copy === undefined) throw new Error("Missing retirement copy");
+  if (sweep) {
+    const root = projectionProcessState().roots.get(h.f.root);
+    if (root === undefined) throw new Error("Missing projection root");
+    await rm(join(h.projected.location.stateDir, "empty-lifecycle-folders-v1"));
+    await withProjectionLock(h.projected.location, async session => {
+      root.checkpoint = session.step;
+      try {
+        await sweepEmptyProjectionFoldersOnce(root, disk.index);
+      } finally {
+        root.checkpoint = null;
+      }
+    });
+    await expect(stat(join(h.projected.location.stateDir, "empty-lifecycle-folders-v1"))).resolves.toBeDefined();
+  }
+  const late = "A late edit without its projection stamp.\n";
+  await writeFile(join(h.f.root, copy.name), late);
+
+  await endProjection(command);
+
+  await expect(readFile(join(h.f.root, path), "utf8")).resolves.toBe(late);
+  expect(success(await h.f.store.read({ reference: h.description.reference })).content).toBe(h.description.content);
 });
 
 it("sweeps existing empty lifecycle folders once on the next refresh", async () => {
