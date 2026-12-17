@@ -267,10 +267,15 @@ shard, and its check job reads them against the first list and posts the summary
 - _Goal:_ A whole-suite pair run at the branch head shows the record, the check job and the first list working
   together on hosted Windows and macOS.
 
-- _Note:_ Its red errors inform the fixes; suite errors and a file's later errors join the list from the landing
-  run's record (Task 5.7), not from this run.
-
 - **Additional Context:** `notes-ci-cross-platform-hardening.md` § Phase 3 audit
+
+- _Outcome:_ Run `50097737815` at `65aafc463d`, attempt 1, read records from all 14 Windows and 9 macOS shards. Its
+  check job matched 1,104 of the list's 1,134 entries and posted the summary, whose first line reads red, excuses 1,077
+  failed cases (per-file 269, captures 33, shared fixes 775), and counts 245 time-limit cases, the previous scheduled
+  nightly not read. Its 14 red errors fall in 11 cases. Ten of those cases also failed on `main` in the list's
+  nightlies, in a form § 7 leaves to the landing run: a pass on the latest night, a time limit, a suite error, a later
+  error, or another message. The eleventh, macOS `store-ref-processes` "(separate) … 1 surfaces", passed on all three
+  nights and here missed its retry bound. The run stands in for Phase 3's named-file dispatch.
 
 ## **Phase 4:** Shared fixes for keyed fakes, roots and fake programs
 
