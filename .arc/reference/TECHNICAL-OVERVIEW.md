@@ -183,9 +183,10 @@ _CI & configuration:_
   content the integration suite reads still runs that suite, which runs at merge rather than at push. With
   `merge.lock: draft`, work-unit PRs open locked (draft) and release only at the lifecycle-ready exact-head interlock.
   `.github/CODEOWNERS` names the code owner of every path. Planning and backlog grooming save state to the ARC store.
-- **Runners**: every Linux job runs on GitHub-hosted `ubuntu-latest`, and the scheduled portability pair adds
-  `windows-latest` and `macos-latest`. The repository is public, so no job routes to a self-hosted runner while fork
-  pull requests run CI. The repository variable `ARC_CI_VITEST_MAX_WORKERS` retunes Vitest's worker count without a
+- **Runners**: every Linux job runs on GitHub-hosted `ubuntu-latest`, and the scheduled portability pair and the
+  nightly whole-suite run add `windows-latest` and `macos-latest`. The nightly also runs the whole suite on Linux, as a
+  duration source that sets no conclusion. The repository is public, so no job routes to a self-hosted runner while
+  fork pull requests run CI. The repository variable `ARC_CI_VITEST_MAX_WORKERS` retunes Vitest's worker count without a
   code change.
 - **Configuration**: `.markdownlint-cli2.jsonc` for lint rules, `.gitattributes` for line ending normalization,
   `tsconfig.json` for TypeScript, `tsup.config.ts` for build, `vitest.config.ts` for tests
