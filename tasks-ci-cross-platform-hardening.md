@@ -347,7 +347,7 @@ landing run.
 
 - **Additional Context:** `notes-ci-cross-platform-hardening.md` § Fix evidence
 
-    - `[ ]` **4.5.a Sweep and batch**
+    - `[x]` **4.5.a Sweep and batch**
         - The sweep of the first list's files and the helpers they import found about 34 fakes on a composed `PATH`
           and 25 `PATH` joins with `:`, in 26 files with `fixtures/review-fan-out-harness.ts` among them. Git hooks,
           the noexec probe and `arc` wrappers a hook finds by explicit path stay as written. Four batches by area
