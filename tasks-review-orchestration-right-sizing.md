@@ -158,7 +158,7 @@ publication, the checkpoint and the merge, beside the Candidate checks Phase 4 r
   base-context check of its own, which whole-target confirmation used to supply, and the stack's hosted checkout route
   keeps the local base.
 
-### `[ ]` **2.3 The launch record — D1.1, D1.2, D1.16**
+### `[x]` **2.3 The launch record — D1.1, D1.2, D1.16**
 
 - _Goal:_ One create-only launch record binds the head, the design parts, the task list's version and each success
   criterion's identity and mark, and names every look it admits and every read it skips with the reason, so nothing
@@ -184,7 +184,7 @@ publication, the checkpoint and the merge, beside the Candidate checks Phase 4 r
           refuses an incomplete owner listing and orders launches by recorded instant, then key. The looks a launch
           names are Task 2.3.c's.
 
-    - `[ ]` **2.3.c Admitted, skipped and owed reads**
+    - `[x]` **2.3.c Admitted, skipped and owed reads**
         - One allocator (`src/scripts/review-gate/core/review-pass-allocation.ts`, over the owner's claim inventory in
           `src/lib/store/kinds/review/launch/access.ts`) numbers a fresh look above every stored attempt of the owner,
           across lanes, lineages and earlier Candidate IDs, pending local attempts and hosted claims, at retry
