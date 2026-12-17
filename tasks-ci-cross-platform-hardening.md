@@ -363,7 +363,7 @@ landing run.
     - `[ ]` **4.5.d E2E files**
         - Five files' own `gh`, `git` and `arc` fakes use the writer and `path.delimiter`;
           `commit-message-consumers` launches its hooks by explicit path and needed none. In proving run `50157768609`
-          `errand.e2e`'s three listed cases (held capture `7c4b7dde`) pass and leave the list. `locus-errand-roundtrip`'s
+          the two `errand.e2e` cases behind held capture `7c4b7dde` pass and leave the list. `locus-errand-roundtrip`'s
           seven fail as on `main`, at its `codex` anchor harness (a symlink to `/bin/bash`), and moved to `per-file`.
 
     - `[ ]` **4.5.e The remaining files**
