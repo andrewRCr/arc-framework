@@ -160,12 +160,19 @@ publication, the checkpoint and the merge, beside the Candidate checks Phase 4 r
           derivation (`deriveFromCheckout`, `src/scripts/review-gate/hosts/local/repository-target.ts`) and in both
           singleton pre-publication target builders, where `resolvePrePublicationDiffBase` resolves `refs/heads/<base>`
           today (`pre-publication-composition.ts`); a pinned member's commits are unchanged
+        - the Candidate correction proof (`candidate-correction-proof.ts`), which a singleton keeps through Phase 3,
+          reads the tip the current look's admission observed for its merge-base check and for the subjects it
+          collects and compares, never `refs/heads/<base>`; tested with a correction whose local base branch lags
         - the tip is one fresh read of the configured remote's base ref, passed through the operation; a failed read is
           unavailable, never the local branch `refreshBase` falls back to
         - a new admission takes the observed tip; attestation and replay keep the target they were admitted on, and
           the pending replay retires a look only on a head or tree change, never on a base-only one
           (`retireStalePendingAdmission` in `local-pending-replay.ts` compares target IDs and records `stale-target`
           today)
+        - pending and completed replay read the admitted target before any fresh observation of the tip, where
+          `retireStalePendingAdmission` and the pass judgments (`native-local-pass-judgments.ts`) derive one first
+          today, so a tip that cannot be read at an unchanged head never stops a replay; tested through
+          `prepareLocalReview`
         - `confirmLocalReviewTarget` compares `headSha` and `headTree` alone, and a base move during the read leaves it
           confirmed
         - a head that moved during the read is a stale target, as now, and the read runs again
@@ -194,8 +201,10 @@ publication, the checkpoint and the merge, beside the Candidate checks Phase 4 r
             - an Errand's launch binds the head alone, and a stack member's records are unchanged
             - the binding survives an approval round trip, from the launch through the producer, the evidence writer and
               its readers (`reviewEvidenceBindingForRecord` returns `null` for a binding it does not know)
-            - a singleton's fix performance carries the complete fix response an Errand's does, validated as an
-              Errand's is (`validateFixAuthority` in `src/lib/store/kinds/review/evidence/performance.ts`)
+            - the binding's fix performance carries the complete fix response an Errand's does, validated as an
+              Errand's is (`validateFixAuthority` in `src/lib/store/kinds/review/evidence/performance.ts`); through
+              Phase 3 a singleton's fixes still take the Candidate response path (`persistCandidateResponse`), whose
+              performance names a Candidate response, and Task 4.1.c switches those writes to this binding
             - a singleton's looks keep the Candidate's lane lineage through Phase 3 (`resolveLineage` in
               `local-review-subject.ts`); the records Phases 2 and 3 add name the unit as their owner and reach each
               Candidate lineage of it, and Task 4.1.c moves the lane to the unit's head-bound lineage
@@ -218,9 +227,9 @@ publication, the checkpoint and the merge, beside the Candidate checks Phase 4 r
             - a later launch takes its head from a sizing at that head and holds the marks as they stand; a moved head
               refuses it with sizing again as the remedy, and re-marking is owed only where D1.13 calls for it; a
               criteria-only fix given with a stop is Task 3.2.a's case
-            - launches are ordered by the time each records, ties by record key; a launch equal to the latest one apart
-              from its time is an interrupted write's replay and is reused, and the publication record, not the
-              launch, names the launches it covers (Tasks 4.1.c and 6.2.a)
+            - launches are ordered by the time each records, ties by record key, and each launch command writes a
+              launch of its own; a launch holds no link to publication, since one recording a fix's answer after
+              publication is post-publication by that answer (D2.11)
             - a head holding a fix made after publication whose answer no launch or stop holds yet gets a launch that
               records it, even where the comparison carries and nothing is read or re-marked
             - the launch's writer finds its owner by the branch's link, an archived unit included
@@ -281,8 +290,9 @@ publication, the checkpoint and the merge, beside the Candidate checks Phase 4 r
               there leaves no entry, and its refusal names its exits (Task 2.5.a)
             - a request the launch names with no owner reservation, no pending attempt and no ended outcome was never
               admitted: an admitting command (local prepare, the hosted request), never a read, admits it under that
-              launch where its observation is unchanged, and otherwise launches anew, which supersedes it unadmitted;
-              closure does not wait on it; an ended local read is known by its durable outcome
+              launch where the base tip and head the launch recorded are still those observed, which the request ID
+              cannot show since it holds the merge base and not the tip, and otherwise launches anew, which supersedes
+              it unadmitted; closure does not wait on it; an ended local read is known by its durable outcome
               (`pruneEndedReviewExecution`), and each write is tested with an interruption after it, the outcome's
               included (`HostedRequestOwnerIndex.reserve`, `recordHostedRequestAdmission`)
 
@@ -346,8 +356,9 @@ publication, the checkpoint and the merge, beside the Candidate checks Phase 4 r
               shape replays unchanged; the observations include the pull request's live head observed after the
               receipt, added to the completion's input here and never by reopening Task 1.4
             - readers take a completion's verdict from its sealed observations through `completeHostedReview`; a
-              refused completion gets no coverage, bar or discharge credit in `deriveVerifiedTerminalSignal`,
-              `projectHostedReservationDischarge` and the completed-pass counts
+              refused completion records no effective coverage when its outcome is written
+              (`lane-progress-hosted-request.ts`), so the existing readers count it once toward the ceiling and never
+              as coverage, a bar or a discharge
             - a head move or a retarget between the check before polling and the receipt, a missing or ambiguous
               merge base at completion, and a base edit removing earlier coverage at completion each refuse the
               completion, with provider calls and pass accounting asserted
@@ -456,8 +467,9 @@ are still in place.
             - a concluded look's findings can be disposed and its approved fixes performed after the head moved, where
               the respond path refuses a stale target today (`confirmResponseTarget`); the fix binds the new head and
               never claims the old look saw it
-            - an approved response counts as performed on its performance record, not on the host-thread settlement
-              the merge runs after its approval
+            - an approved response counts as performed on its performance record where it approved a fix, and at its
+              approval where it approved none; the host-thread settlement it names is carried to the merge, which runs
+              it after the approval, and closure does not wait on it
             - a retained earlier attempt does not settle a lane by itself (`projectHostedReservationDischarge`)
             - closure at an act is what is owed before that act: a code pass on the pull request is owed at the merge
               and not at publication
@@ -566,11 +578,16 @@ are still in place.
             - a comparison that could not run is a retry
             - a finding an opted-in hosted reviewer posts on the pull request after the stop does not end it and is not
               taken in as a finding; the ended request's await is not reopened
-            - a stop accepted while a look is pending at its head ends that look, and the driver reads an ending
-              recorded at or after the stop (its `endedAt` against the stop's `decidedAt`) as the stop's and not as a
-              failure, so closure no longer waits on it, `projectHostedReservationDischarge` no longer holds the lane on
-              it, and the driver reads the stop before it returns `no-op` on an emptied source list; tested with the
-              source list emptied and across a resume
+            - a stop accepted while a look is pending at its head retires that exact attempt under the lane lock with
+              today's `stale-target` ending, through a call of its own, since `retireStalePendingAdmission` retires
+              nothing at an unchanged target; a result recorded before the retirement stands, so an attested failure
+              still blocks, and one returning after it is refused, as attest refuses a receiptless `stale-target`
+              attempt today
+            - the driver does not block on a `stale-target` ending at the current target, which only a stop's
+              retirement writes there (`isBlockingReviewOutcome`, `lastEligibleAttempt`), so closure no longer waits on
+              the look, `projectHostedReservationDischarge` no longer holds the lane on it, and the driver reads the
+              stop before it returns `no-op` on an emptied source list; tested with the source list emptied, across a
+              resume, and with the read's result recorded just before and just after the retirement
 
     - `[ ]` **3.2.c What it covers**
         - Build `test-first` (one behavior at a time):
@@ -681,8 +698,8 @@ are still in place.
       3.1.d gives it; an accepted stop given with a fix through a clean base move and then a move that removes accepted
       content; and an additional complete pass across a fix commit and a new session.
 
-    - Request `arc check segment` on the segment's range from Phase 2's start, since the push at Phase 2's close
-      narrows its default to Phase 3, and record its result.
+    - Request `arc check segment` and record its result beside the push checks Phase 2's commits took at the push that
+      closed Phase 2 (`arc check pre-push`), since that push narrows the segment check to Phase 3's commits.
 
     - Record this phase's closing commit in the task's outcome as chunk 1A's build. Where chunk 2's review later splits
       the unit (Task 8.1), a singleton and a full Errand run the shipped sequence end to end on that commit, and chunk
@@ -707,7 +724,7 @@ Errand's close clears the unit's in-flight review state. The landing through the
   Candidate proof was, while a stack member keeps every one of them.
 
 - _Note:_ At this phase's entry, re-check its findings from Task 2.1.b's re-audit against the code
-  (`notes-review-orchestration-right-sizing.md` § Task 2.1.b's re-audit).
+  (`notes-review-orchestration-right-sizing.md` § Task 2.1.b's re-audit and the sections after it).
 
 - _Rationale:_ Each behavior removed here takes the tests asserting it in the same commit, rewritten against the
   head-bound records or deleted with it, so the commit gate passes at every step.
@@ -749,8 +766,9 @@ Errand's close clears the unit's in-flight review state. The landing through the
               boundary alone
             - a head move or a racing evidence write still invalidates the publication claim
             - a singleton's looks move here from the Candidate's lane lineage to the unit's head-bound lineage
-              (`resolveLineage` in `local-review-subject.ts`), with the boundary's new version; the launch, the stop,
-              the hold and the confirmation already name the unit (Task 2.3.a)
+              (`resolveLineage` in `local-review-subject.ts`), with the boundary's new version, and its fixes' writes
+              move from the Candidate response path to the singleton binding; the launch, the stop, the hold and the
+              confirmation already name the unit (Task 2.3.a)
             - a Shipped singleton's refresh of a stale publication (`e107a84629`) runs on the new version, tested
               apart from a unit with a private delivery plan, which keeps its Candidate path
 
@@ -917,7 +935,7 @@ with the CLI carrying every step between asks.
   request is admitted, else only an accepted stop; and a review under way when the source list is emptied holds.
 
 - _Note:_ At this phase's entry, re-check its findings from Task 2.1.b's re-audit against the code
-  (`notes-review-orchestration-right-sizing.md` § Task 2.1.b's re-audit).
+  (`notes-review-orchestration-right-sizing.md` § Task 2.1.b's re-audit and the sections after it).
 
 - _Note:_ Holds a proposed answer to check against the code before building on it:
   `notes-review-orchestration-right-sizing.md` § Proposed answers.
@@ -1165,7 +1183,7 @@ continuation, session start follows the split, and the asks read what they show 
   supplying judgments only.
 
 - _Note:_ At this phase's entry, re-check its findings from Task 2.1.b's re-audit against the code
-  (`notes-review-orchestration-right-sizing.md` § Task 2.1.b's re-audit).
+  (`notes-review-orchestration-right-sizing.md` § Task 2.1.b's re-audit and the sections after it).
 
     - `[ ]` **6.1.a One vocabulary for the head-bound vehicles**
         - Build `test-first` (one behavior at a time):
@@ -1385,7 +1403,7 @@ under 39,000 bytes.
   dispatch table, while `prepare-design-unit` keeps only the private-delivery-plan route until the rebuild.
 
 - _Note:_ At this phase's entry, re-check its findings from Task 2.1.b's re-audit against the code
-  (`notes-review-orchestration-right-sizing.md` § Task 2.1.b's re-audit).
+  (`notes-review-orchestration-right-sizing.md` § Task 2.1.b's re-audit and the sections after it).
 
 - _Note:_ Holds a proposed answer to check against the code before building on it:
   `notes-review-orchestration-right-sizing.md` § Proposed answers.
