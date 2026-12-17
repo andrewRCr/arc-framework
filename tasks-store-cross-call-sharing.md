@@ -795,7 +795,7 @@ pass their bounds on Linux, macOS and Windows.
           hosted macOS runs took the commands up to 1.8 times the medians their bounds were set from. Its negative
           consequences say a slower command on macOS shows only in the timing run's log.
 
-### `[ ]` **6.R4 Fail the decode rule on a session without its decode cache — § 1.1, § 3.3**
+### `[x]` **6.R4 Fail the decode rule on a session without its decode cache — § 1.1, § 3.3**
 
 - _Goal:_ A test in the tree shows the count check failing a read session that decodes a key twice, while the same
   run's parse counts still match their row, as the spec's testing section lists (A5).
