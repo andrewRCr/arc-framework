@@ -875,7 +875,7 @@ pass their bounds on Linux, macOS and Windows.
           eligible for integration, and removes its own history; the locus case resolves that sibling's integration
           review with no fetch and the version unchanged.
 
-    - `[ ]` **6.R6.d Fetch the landed commit without its submodules**
+    - `[x]` **6.R6.d Fetch the landed commit without its submodules**
         - `observeGitDeliveryLandingResult` fetches with `--no-recurse-submodules`. Test: with a populated submodule and
           recursion configured, the landing fetch is the only fetch.
 
