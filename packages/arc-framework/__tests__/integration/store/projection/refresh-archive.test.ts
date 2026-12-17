@@ -1,8 +1,8 @@
 /** Owner placement changes refresh live and cold archived paths through guarded re-lays. */
-import { readFile, rm } from "node:fs/promises";
+import { mkdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { afterEach, expect, it } from "vitest";
-import { createAdoptionFixture } from "../../../helpers/store/projection/adoption-fixture.js";
+import { createAdoptionFixture, createErrandAdoptionFixture } from "../../../helpers/store/projection/adoption-fixture.js";
 import { removeGitBackedDirs } from "../../../helpers/temp-repo.js";
 import { seed, success, update, fixtureRenameProvenance } from "../../../helpers/store/suite-tools.js";
 import { RecordReferenceSchema, recordReferences } from "../../../../src/lib/store/identity.js";
@@ -29,7 +29,51 @@ it("moves every owner file out of active when its primary archives", async () =>
   expect(await startProjection({ checkout: h.f.root, store: h.f.store })).toMatchObject({ kind: "ready" });
   await expect(readFile(join(h.f.root, ".arc/active/current/meta-alpha.md"))).rejects.toMatchObject({ code: "ENOENT" });
   await expect(readFile(join(h.f.root, ".arc/active/current/notes-alpha.md"))).rejects.toMatchObject({ code: "ENOENT" });
+  await expect(stat(join(h.f.root, h.folder))).rejects.toMatchObject({ code: "ENOENT" });
   expect(parseStampedFile(await readFile(join(h.f.root, ".arc/completed/2026-q4/01_alpha/notes-alpha.md"), "utf8")).content).toBe(notes.content);
+});
+
+it.each([false, true])("retires an Errand folder only when it is empty (untracked file=%s)", async keepFile => {
+  const h = await createErrandAdoptionFixture({ own: false });
+  directories.push(h.f.root);
+  const command = { checkout: h.f.root, store: h.f.store };
+  const folder = join(h.f.root, h.folder);
+  const privateFile = join(folder, "local.txt");
+  await startProjection(command);
+  await endProjection(command);
+  if (keepFile) await writeFile(privateFile, "An untracked local file.\n");
+
+  success(await h.f.store.write({ ...update(h.f, h.primary, h.primary.content),
+    placement: { kind: "completed", quarter: ArchiveQuarterSchema.parse("2026-q4") },
+    provenance: { verb: "errand-close", lifecycleAction: "close" } }));
+  expect(await startProjection(command)).toMatchObject({ kind: "ready" });
+  await endProjection(command);
+
+  await expect(readFile(join(folder, "errand-alpha.md"))).rejects.toMatchObject({ code: "ENOENT" });
+  if (keepFile) await expect(readFile(privateFile, "utf8")).resolves.toBe("An untracked local file.\n");
+  else await expect(stat(folder)).rejects.toMatchObject({ code: "ENOENT" });
+  expect((await stat(join(h.f.root, ".arc/active/in-flight/errands"))).isDirectory()).toBe(true);
+});
+
+it("sweeps existing empty lifecycle folders once on the next refresh", async () => {
+  const h = await createAdoptionFixture();
+  directories.push(h.f.root);
+  const command = { checkout: h.f.root, store: h.f.store };
+  const group = join(h.f.root, ".arc/active/in-flight/errands");
+  const stale = join(group, "stale"), retained = join(group, "retained"), later = join(group, "later");
+  await mkdir(join(stale, "nested"), { recursive: true });
+  await mkdir(retained, { recursive: true });
+  await writeFile(join(retained, "local.txt"), "Keep these bytes.\n");
+
+  expect(await startProjection(command)).toMatchObject({ kind: "ready" });
+  await endProjection(command);
+  await expect(stat(stale)).rejects.toMatchObject({ code: "ENOENT" });
+  await expect(readFile(join(retained, "local.txt"), "utf8")).resolves.toBe("Keep these bytes.\n");
+
+  await mkdir(later);
+  expect(await startProjection(command)).toMatchObject({ kind: "ready" });
+  await endProjection(command);
+  expect((await stat(later)).isDirectory()).toBe(true);
 });
 
 it("finds a renamed owner's old files in a settled completed quarter", async () => {

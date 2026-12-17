@@ -9,6 +9,7 @@ import { guardReplacement, reportGuardHold } from "./replace-guard.js";
 import { swapBatch, type SwapFile } from "./swap.js";
 import { readProjectionLinkBoundary } from "./discovery-links.js";
 import type { TakeInPort } from "./take-in-port.js";
+import { pruneRemovedProjectionFolders } from "./removal-empty-folders.js";
 
 /**
  * An obsolete path's changed or opened mark follows the same logical record to the new path a pass lays, keyed by that
@@ -56,5 +57,6 @@ export async function removeObsoleteProjectionPaths(input: {
   const swapped = await swapBatch({ location: root.location, checkout: root.checkout, index, files, readBack: false,
     writer: root.context.writer, format: root.context.format, checkpoint: root.context.checkpoint, takeIn, hooks: root.context.hooks });
   root.context.recordBatch?.(swapped);
+  await pruneRemovedProjectionFolders(root, swapped.removals);
   return swapped.index;
 }

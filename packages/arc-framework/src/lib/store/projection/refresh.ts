@@ -12,6 +12,7 @@ import type { ProjectionIndex, RecordEntry } from "./index-schema.js";
 import type { ProjectionRootState } from "./process-state.js";
 import type { ProjectionConfiguration } from "./configuration.js";
 import { movedProjectionChanges, removeObsoleteProjectionPaths } from "./refresh-removals.js";
+import { sweepEmptyProjectionFoldersOnce } from "./removal-empty-folders.js";
 import { planProjectionRefresh, type ProjectionRefreshPlan } from "./refresh-plan.js";
 import { createRecordRenderer, type RecordRenderer, type RenderedRecord } from "./record-render.js";
 import { createProjectionProtection } from "./protection.js";
@@ -73,6 +74,7 @@ export async function refreshProjectionRoot(input: ProjectionRefreshInput): Prom
   }
   const planned = changes === null || changes.status === "refused" ? await planProjectionRebuild({ ...input, source })
     : await planProjectionRefresh({ ...input, source, changes: changes.result });
+  await sweepEmptyProjectionFoldersOnce(root);
   if (planned.paths.size === 0 && planned.removals.size === 0 && index.state === version) { root.ready = true; return index; }
   return (await applyProjectionRefresh({ ...input, source }, planned)).index;
 }
