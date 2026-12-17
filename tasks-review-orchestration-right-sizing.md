@@ -132,8 +132,11 @@ publication, the checkpoint and the merge, beside the Candidate checks Phase 4 r
   are the ones its registration chose.
 
     - `[ ]` **2.1.a Merge `main` holding both**
-        - Merge `main` once it holds `frontline-lane-removal` and the launch kind's registration, never by rebase.
-        - Run `arc check new-head --from <pre-merge head>` on the merged head.
+        - Merged `main` twice by `arc base merge`, as the Owner chose (notes § Execution): `f45e768a37` takes the
+          removal (`main` at `8517356bc8`, after #1548), and `337420f130` takes the launch kind's registration (`main`
+          at `9882ddf83e`, #1554). `arc check new-head` passed on each merged head.
+        - The launch kind is `review/launch`, stored at `review/launch-<key>-<uid>.json`, keyed by the work item's id,
+          machine-written, unhomed and create-only.
 
     - `[ ]` **2.1.b Re-ground the remaining phases**
         - Record the commit holding Phase 1 and the comparison API it exports, and trace that API's callers on the
