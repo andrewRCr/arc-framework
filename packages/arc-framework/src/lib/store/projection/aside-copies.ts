@@ -9,6 +9,7 @@ import { nameAsideFile, parseAsideFile, type AsideWriterInput } from "./aside.js
 import { retriedMoves, type SwapMoves } from "./aside-moves.js";
 import { gitBlobId, type ObjectFormat } from "./blob-id.js";
 import { readStat, sameProjectionFile } from "./change-detection.js";
+import { readProjectionLinkBoundary } from "./discovery-links.js";
 import type { AsideCopyRecord, RecordEntry } from "./index-schema.js";
 import { gateRead, SYSTEM_READ_GATE, type ReadGateDependencies, type ReadGateVerdict } from "./read-gate.js";
 import { unshownConflicts } from "./held-conflicts.js";
@@ -221,12 +222,16 @@ export async function putBack(
   const at = { copy: join(checkout, copy.name), path: join(checkout, path) };
   const holding = await readPathHolding(at.path, input.format);
   const aside: CopySettlement = { kind: "held-aside", entry: sent.entry, path, copy: copy.name, held: sent.answer };
-  if (hasPathMovedOn(copy, holding)) return aside;
+  if (holding.kind === "not-a-file" || hasPathMovedOn(copy, holding)) return aside;
   const refused = "mark" in sent.result ? sent.result.mark : sent.entry.refused;
   const marked: RecordEntry = {
     ...restoreCopyRendering(sent.entry, copy, sent.result.openConflicts), pending: true, refused, copies: sent.entry.copies,
   };
-  if (holding.kind !== "file") {
+  if (holding.kind === "absent") {
+    await input.checkpoint?.();
+    const boundary = await readProjectionLinkBoundary(checkout, [path]);
+    if (boundary(path) !== null) return aside;
+    await mkdir(dirname(at.path), { recursive: true });
     if (!await moves.linkOnto(at.copy, at.path)) return aside;
     return { kind: "returned", entry: marked, held: sent.answer, how: "linked-back", replacement: null };
   }

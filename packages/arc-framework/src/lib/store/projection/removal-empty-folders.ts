@@ -1,8 +1,7 @@
 /** prune empty lifecycle folders after projection retirement and once for older checkouts */
-import { lstatSync, readdirSync, rmdirSync, writeFileSync, type BigIntStats } from "node:fs";
+import { lstatSync, readdirSync, rmdirSync, writeFileSync } from "node:fs";
 import { join, posix } from "node:path";
 import { PROJECTED_LIFECYCLE_ROOTS, projectInFlightGroup } from "../../layout/index.js";
-import { loadProjectionGroups } from "./index-memory.js";
 import type { ProjectionIndex } from "./index-schema.js";
 import type { ProjectionRootState } from "./process-state.js";
 
@@ -14,16 +13,14 @@ const placementRoots: readonly string[] = [
 ];
 const sweepStamp = "empty-lifecycle-folders-v1";
 
-/** identify an ordinary directory without following any link, including one at `.arc` */
-function directoryIdentity(checkout: string, path: string): string | null | undefined {
+/** check from the checkout down so no directory link is followed, including a link at `.arc` */
+function ordinaryDirectory(checkout: string, path: string): boolean {
   let at = checkout;
-  let stats: BigIntStats | undefined;
   for (const part of path.split("/")) {
     at = join(at, part);
-    stats = lstatSync(at, { bigint: true, throwIfNoEntry: false });
-    if (!stats?.isDirectory()) return undefined;
+    if (!lstatSync(at, { throwIfNoEntry: false })?.isDirectory()) return false;
   }
-  return stats === undefined || stats.ino === 0n ? null : `${stats.dev}:${stats.ino}`;
+  return true;
 }
 
 function removeEmptyFolder(path: string): boolean {
@@ -42,31 +39,7 @@ function lifecycleFolder(file: string): string | null {
     && PROJECTED_LIFECYCLE_ROOTS.some(base => folder.startsWith(`${base}/`)) ? folder : null;
 }
 
-/** retain placement roots and recovery destinations even when their spelling differs from the listing */
-function protectedDirectoryIdentities(checkout: string, index: ProjectionIndex): ReadonlySet<string> | null {
-  loadProjectionGroups(index, "walked");
-  const paths = new Set(placementRoots);
-  for (const [path, entry] of Object.entries(index.entries)) {
-    if (entry.kind !== "record" || entry.copies.length === 0) continue;
-    for (let folder = lifecycleFolder(path); folder !== null && !placementRoots.includes(folder); folder = posix.dirname(folder)) {
-      paths.add(folder);
-    }
-  }
-  const retained = new Set<string>();
-  try {
-    for (const path of paths) {
-      const identity = directoryIdentity(checkout, path);
-      if (identity === null) return null;
-      if (identity !== undefined) retained.add(identity);
-    }
-  } catch {
-    // an unreadable protected directory could be an alias of a cleanup candidate
-    return null;
-  }
-  return retained;
-}
-
-/** retire the empty parents of settled removals, keeping destinations needed by other outstanding copies */
+/** retire the empty parents of settled removals up to the enclosing placement root */
 export async function pruneRemovedProjectionFolders(root: ProjectionRootState, index: ProjectionIndex,
   paths: readonly string[]): Promise<void> {
   const folders = new Set<string>();
@@ -76,17 +49,13 @@ export async function pruneRemovedProjectionFolders(root: ProjectionRootState, i
   }
   if (folders.size === 0) return;
   await root.context.checkpoint?.();
-  const retained = protectedDirectoryIdentities(root.checkout, index);
-  if (retained === null) return;
-  for (const folder of folders) pruneAncestors(root, folder, retained);
+  for (const folder of folders) pruneAncestors(root, folder);
 }
 
-function pruneAncestors(root: ProjectionRootState, folder: string, retained: ReadonlySet<string>): void {
+function pruneAncestors(root: ProjectionRootState, folder: string): void {
   try {
     for (let at = folder; !placementRoots.includes(at); at = posix.dirname(at)) {
-      if (!root.writable(`${at}/`)) break;
-      const identity = directoryIdentity(root.checkout, at);
-      if (typeof identity !== "string" || retained.has(identity) || !removeEmptyFolder(join(root.checkout, at))) break;
+      if (!root.writable(`${at}/`) || !ordinaryDirectory(root.checkout, at) || !removeEmptyFolder(join(root.checkout, at))) break;
     }
   } catch {
     // folder cleanup is independent of file retirement
@@ -94,26 +63,23 @@ function pruneAncestors(root: ProjectionRootState, folder: string, retained: Rea
 }
 
 /** visit ordinary directories only, removing them from the leaves upward */
-function sweepFolders(checkout: string, path: string, retained: ReadonlySet<string>): void {
-  const identity = directoryIdentity(checkout, path);
-  if (identity === undefined) return;
+function sweepFolders(checkout: string, path: string): void {
+  if (!ordinaryDirectory(checkout, path)) return;
   const absolute = join(checkout, path);
   for (const entry of readdirSync(absolute, { withFileTypes: true })) {
-    if (entry.isDirectory()) sweepFolders(checkout, `${path}/${entry.name}`, retained);
+    if (entry.isDirectory()) sweepFolders(checkout, `${path}/${entry.name}`);
   }
-  if (identity !== null && !retained.has(identity)) removeEmptyFolder(absolute);
+  if (!placementRoots.includes(path)) removeEmptyFolder(absolute);
 }
 
 /** check for a per-checkout completion stamp under the projection lease before scanning the lifecycle roots */
-export async function sweepEmptyProjectionFoldersOnce(root: ProjectionRootState, index: ProjectionIndex): Promise<void> {
+export async function sweepEmptyProjectionFoldersOnce(root: ProjectionRootState): Promise<void> {
   const stamp = join(root.location.stateDir, sweepStamp);
   if (!PROJECTED_LIFECYCLE_ROOTS.every(path => root.writable(`${path}/`))) return;
   await root.context.checkpoint?.();
   try {
     if (lstatSync(stamp, { throwIfNoEntry: false }) !== undefined) return;
-    const retained = protectedDirectoryIdentities(root.checkout, index);
-    if (retained === null) return;
-    for (const path of PROJECTED_LIFECYCLE_ROOTS) sweepFolders(root.checkout, path, retained);
+    for (const path of PROJECTED_LIFECYCLE_ROOTS) sweepFolders(root.checkout, path);
     writeFileSync(stamp, "", { flag: "wx" });
   } catch {
     // leave the sweep eligible on the next refresh if the filesystem refused it

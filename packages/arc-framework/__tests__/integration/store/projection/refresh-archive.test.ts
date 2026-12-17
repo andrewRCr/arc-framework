@@ -60,7 +60,9 @@ it.each([false, true])("retires an Errand folder only when it is empty (untracke
   expect((await stat(join(h.f.root, ".arc/active/in-flight/errands"))).isDirectory()).toBe(true);
 });
 
-it.each(["without sweep", "with sweep", "with case variant"] as const)("restores a late refused Errand save (%s)", async scenario => {
+it.each([
+  "without sweep", "with sweep", "with case variant", "after replacing before prune", "after replacing before sweep",
+] as const)("restores a late refused Errand save (%s)", async scenario => {
   const h = await createErrandAdoptionFixture({ own: false });
   directories.push(h.f.root);
   const command = { checkout: h.f.root, store: h.f.store };
@@ -79,42 +81,35 @@ it.each(["without sweep", "with sweep", "with case variant"] as const)("restores
   const folder = join(h.f.root, h.folder);
   const upperFolder = `${posix.dirname(h.folder)}/ALPHA`;
   const uppercase = join(h.f.root, upperFolder);
-  let aliases = false;
   if (scenario === "with case variant") {
     const temporary = join(dirname(folder), "rename-alpha");
     await rename(folder, temporary);
     await rename(temporary, uppercase);
-    aliases = await stat(folder).then(() => true, (error: NodeJS.ErrnoException) => {
-      if (error.code !== "ENOENT") throw error;
-      return false;
-    });
-    if (!aliases) await mkdir(folder);
+  } else if (scenario.startsWith("after replacing")) {
+    await rename(folder, join(h.f.root, "former-alpha"));
+    await mkdir(folder);
   }
   if (scenario !== "without sweep") {
     const root = projectionProcessState().roots.get(h.f.root);
     if (root === undefined) throw new Error("Missing projection root");
-    await rm(join(h.projected.location.stateDir, "empty-lifecycle-folders-v1"));
     await withProjectionLock(h.projected.location, async session => {
       root.checkpoint = session.step;
       try {
         if (scenario === "with case variant") {
           await pruneRemovedProjectionFolders(root, disk.index, [`${upperFolder}/settled.md`]);
-          if (aliases) await expect(stat(uppercase)).resolves.toBeDefined();
-          else {
-            await expect(stat(uppercase)).rejects.toMatchObject({ code: "ENOENT" });
-            await mkdir(uppercase);
-          }
+          await expect(stat(uppercase)).rejects.toMatchObject({ code: "ENOENT" });
+        } else if (scenario === "after replacing before prune") {
+          await pruneRemovedProjectionFolders(root, disk.index, [`${h.folder}/settled.md`]);
+        } else {
+          await rm(join(h.projected.location.stateDir, "empty-lifecycle-folders-v1"));
+          await sweepEmptyProjectionFoldersOnce(root);
+          await expect(stat(join(h.projected.location.stateDir, "empty-lifecycle-folders-v1"))).resolves.toBeDefined();
         }
-        await sweepEmptyProjectionFoldersOnce(root, disk.index);
       } finally {
         root.checkpoint = null;
       }
     });
-    await expect(stat(join(h.projected.location.stateDir, "empty-lifecycle-folders-v1"))).resolves.toBeDefined();
-  }
-  if (scenario === "with case variant") {
-    if (aliases) await expect(stat(uppercase)).resolves.toBeDefined();
-    else await expect(stat(uppercase)).rejects.toMatchObject({ code: "ENOENT" });
+    await expect(stat(folder)).rejects.toMatchObject({ code: "ENOENT" });
   }
   const late = "A late edit without its projection stamp.\n";
   await writeFile(join(h.f.root, copy.name), late);

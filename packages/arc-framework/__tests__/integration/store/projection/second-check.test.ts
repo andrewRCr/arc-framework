@@ -1,6 +1,6 @@
 /** The second check over swapped files: each aside copy checked again at the command's end, and settled. */
-import { link, open, readFile, rename, rm, symlink, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { link, open, readFile, rename, rm, rmdir, symlink, writeFile } from "node:fs/promises";
+import { dirname, join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { createEditorHandles } from "../../../helpers/store/projection/editor-handles.js";
 import {
@@ -120,6 +120,18 @@ describe("a copy whose edit the take-in refuses", () => {
     const [made] = swapped.result.copies;
     if (made === undefined) throw new Error("expected the swap's aside copy");
     expect(await readStat(join(swapped.seeded.checkout, made.copy))).toBeNull();
+  });
+
+  it("restores a refused copy when its parent disappears just before put-back", async () => {
+    const swapped = await swappedWithHandle();
+    await swapped.writeThroughHandle("# Cohort: one\n\nA late refused save.\n");
+    const checked = await swapped.secondCheck(async request => {
+      await rm(swapped.file);
+      await rmdir(dirname(swapped.file));
+      return refusing(request);
+    });
+    expect(checked.settled.map(each => each.settlement)).toMatchObject([{ kind: "returned", how: "linked-back" }]);
+    expect(await readFile(swapped.file, "utf8")).toContain("A late refused save.");
   });
 
   it("keeps a refused copy whose path was saved over aside, reported with its path, and no later sweep sends it", async () => {

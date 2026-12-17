@@ -74,7 +74,7 @@ export async function refreshProjectionRoot(input: ProjectionRefreshInput): Prom
   }
   const planned = changes === null || changes.status === "refused" ? await planProjectionRebuild({ ...input, source })
     : await planProjectionRefresh({ ...input, source, changes: changes.result });
-  await sweepEmptyProjectionFoldersOnce(root, index);
+  await sweepEmptyProjectionFoldersOnce(root);
   if (planned.paths.size === 0 && planned.removals.size === 0 && index.state === version) { root.ready = true; return index; }
   return (await applyProjectionRefresh({ ...input, source }, planned)).index;
 }
