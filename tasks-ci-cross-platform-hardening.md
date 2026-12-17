@@ -324,7 +324,7 @@ landing run.
   store commit is refused (execa's line-break refusal), but no `delivery-position.test.ts` case reached a store commit
   with the suite's fake `git` on the writer, so none failed that way and nothing is captured; Task 4.4 reads the rest.
 
-### `[ ]` **4.4 Move the shared fake writers onto it**
+### `[x]` **4.4 Move the shared fake writers onto it**
 
 - _Goal:_ Every shared helper that writes a fake program writes it through the shared writer, and the tests using
   those helpers show on Windows what their fakes, now running, change.
