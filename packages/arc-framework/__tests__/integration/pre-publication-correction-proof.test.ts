@@ -15,8 +15,8 @@ import { resolveReviewRouting } from "../../src/scripts/review-gate/policy/routi
 import { deriveLocalReviewTargetFromCoordinates } from "../../src/scripts/review-gate/hosts/local/repository-target.js";
 import { createHostedReservationDischargeReader } from "../../src/scripts/review-gate/policy/hosted-reservation-discharge.js";
 import { SlugSchema } from "../../src/lib/kernel/schema/slug.js";
-import { chmod, mkdir, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { mkdir, writeFile } from "node:fs/promises";
+import { join, sep } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import type { GitExec } from "../../src/lib/git/exec.js";
 import { readSubmissionBoundaryVersioned, writeSubmissionBoundary } from "../../src/lib/work-unit/submission-boundary-store.js";
@@ -25,7 +25,9 @@ import { handleReviewHostedRequest, handleReviewHostedAwait, handleReviewLocalPr
 import { createRespondDependencies } from "../../src/scripts/review-gate/runtime/respond-composition.js";
 import { createLocalPrepareDependencies } from "../../src/scripts/review-gate/runtime/local-prepare-composition.js";
 import { prepareLocalReview } from "../../src/scripts/review-gate/runtime/local-prepare.js";
+import { quoteShellArgument } from "../../src/lib/release/commit-message-retry.js";
 import { responsePolicyRequestFixture } from "../fixtures/review-response-policy.js";
+import { resolveRealProgram, writeFakeProgram } from "../helpers/fake-program.js";
 import { inProcessReview, localReviewResult, type PreparedLocalReview } from "../helpers/in-process-review.js";
 import { makeMetaFixture } from "../helpers/meta-fixture.js";
 import { RepositoryGitCommonStatePublisher } from "../../src/lib/git-common-state.js";
@@ -274,22 +276,26 @@ async function singletonHost(cwd: string, git: (...args: string[]) => Promise<st
   const requestTime = "2026-10-18T06:00:00Z";
   const requestArtifact = { node_id: "closing-request", html_url: "https://example.test/closing-request",
     user: { id: 123 }, body: "@codex review", created_at: requestTime, updated_at: requestTime };
-  const script = join(bin, "gh");
-  await writeFile(script, ["#!/bin/sh", 'head=$(git rev-parse HEAD)', 'base=$(git rev-parse main)',
+  const basePath = process.env.PATH ?? "";
+  const shellPath = (file: string) => quoteShellArgument(file.split(sep).join("/"));
+  const realGit = shellPath(resolveRealProgram("git", basePath));
+  const result = shellPath(join(bin, "result.json"));
+  const cat = process.platform === "win32" ? "/usr/bin/cat" : "cat";
+  const body = [`head=$(${realGit} rev-parse HEAD)`, `base=$(${realGit} rev-parse main)`,
     'case "$1:$2" in',
     `repo:view) printf '%s\n' '{"nameWithOwner":"owner/repo"}' ;;`,
     `api:user) printf '%s\n' '{"id":123}' ;;`,
     `pr:list) printf '[{"number":42,"url":"https://example.test/pull/42","state":"OPEN","baseRefName":"main","headRefName":"feat/example","headRefOid":"%s"}]\n' "$head" ;;`,
     `api:repos/owner/repo/pulls/42) printf '{"number":42,"state":"open","merged":false,"draft":false,"head":{"ref":"feat/example","sha":"%s","repo":{"full_name":"owner/repo"}},"base":{"ref":"main","sha":"%s","repo":{"full_name":"owner/repo"}}}\n' "$head" "$base" ;;`,
     `api:repos/owner/repo/issues/42/comments) printf '%s\n' '${JSON.stringify(requestArtifact)}' ;;`,
-    `api:repos/owner/repo/issues/42/comments\\?*) if test -f '${join(bin, "result.json")}'; then cat '${join(bin, "result.json")}'; else printf '%s\n' '[[]]'; fi ;;`,
+    `api:repos/owner/repo/issues/42/comments\\?*) if test -f ${result}; then ${cat} ${result}; else printf '%s\n' '[[]]'; fi ;;`,
     `api:repos/owner/repo/pulls/42/reviews\\?*) printf '%s\n' '[[]]' ;;`,
     `api:graphql) printf '%s\n' '{"data":{"repository":{"pullRequest":{"reviewThreads":{"nodes":[],"pageInfo":{"hasNextPage":false,"endCursor":null}}}}}}' ;;`,
-    '*) echo "unexpected host invocation: $*" >&2; exit 1 ;;', "esac", ""].join("\n"));
-  await chmod(script, 0o755);
+    '*) echo "unexpected host invocation: $*" >&2; exit 1 ;;', "esac", ""].join("\n");
+  const PATH = await writeFakeProgram(bin, "gh", { runtime: "shell", basePath, body });
   const withHost = async <T>(action: () => Promise<T>): Promise<T> => {
     const previous = process.env.PATH;
-    process.env.PATH = `${bin}:${previous ?? ""}`;
+    process.env.PATH = PATH;
     try { return await action(); } finally { if (previous === undefined) delete process.env.PATH; else process.env.PATH = previous; }
   };
   return { bin, withHost };

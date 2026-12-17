@@ -3,7 +3,7 @@ import { withReviewReport } from "../fixtures/review-report-input.js";
 /** Real-CLI coverage for publication readiness, ordering recovery, and submission. */
 
 import { execFile } from "node:child_process";
-import { chmod, mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { promisify } from "node:util";
 
@@ -31,6 +31,7 @@ import {
   recordCandidateVerifiedResponse,
 } from "../../src/scripts/review-gate/policy/pre-publication-procedure.js";
 import { responsePolicyRequest, reviewInFlight } from "../fixtures/review-response-policy.js";
+import { writeFakeProgram } from "../helpers/fake-program.js";
 import { makeMetaFixture } from "../helpers/meta-fixture.js";
 import { useInRepoStoreForEach, withInRepoStore } from "../helpers/in-repo-store-override.js";
 import { readStoreRecord, seedStore } from "../helpers/store/seed-store.js";
@@ -181,10 +182,10 @@ async function attachOriginWithoutPr(repository: string): Promise<Record<string,
   await git(repository, ["remote", "add", "origin", originUrl]);
   await git(repository, ["config", `url.file://${remote}.insteadOf`, originUrl]);
   await mkdir(bin);
-  const gh = join(bin, "gh");
-  await writeFile(gh, "#!/bin/sh\nprintf '[]\\n'\n");
-  await chmod(gh, 0o755);
-  return { PATH: `${bin}:${process.env.PATH ?? ""}` };
+  const PATH = await writeFakeProgram(bin, "gh", {
+    runtime: "shell", body: "printf '[]\\n'\n", basePath: process.env.PATH ?? "",
+  });
+  return { PATH };
 }
 
 interface ReviewEnvelope {

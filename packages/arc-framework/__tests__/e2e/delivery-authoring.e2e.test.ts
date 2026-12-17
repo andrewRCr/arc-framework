@@ -1,14 +1,15 @@
 /** Built-CLI coverage for the typed delivery authoring write verbs. */
 
-import { chmod, mkdir, mkdtemp, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { delimiter, join } from "node:path";
+import { join } from "node:path";
 
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { renderDeliveryPlanSection } from "../../src/lib/delivery/task-list-render.js";
 import { DeliveryStateV1Schema } from "../../src/lib/delivery/schema.js";
 import { deliveryStackPlanFixture } from "../fixtures/delivery-plan.js";
+import { writeFakeProgram } from "../helpers/fake-program.js";
 import { seedWorkUnit } from "../helpers/store/seed-work-unit.js";
 import { cleanupTempDir, createTempRepo, git, runArc, runArcWithStdin } from "./helpers.js";
 
@@ -134,7 +135,6 @@ describe("delivery authoring write verbs", () => {
 
     const fakeBin = await mkdtemp(join(tmpdir(), "arc-delivery-authoring-fake-bin-"));
     auxiliaryRoots.push(fakeBin);
-    const fakeGh = join(fakeBin, "gh");
     const request = (number: number, headRef: string, headSha: string, baseRef: string) => JSON.stringify({
       number,
       state: "open",
@@ -152,8 +152,7 @@ describe("delivery authoring write verbs", () => {
         JSON.parse(request(402, "delivery/second", secondHead, "delivery/first")) as unknown,
       ],
     }]);
-    await writeFile(fakeGh, [
-      "#!/bin/sh",
+    const body = [
       "case \"$2\" in",
       "  repos/owner/repo/git/ref/heads/main)",
       `    printf '%s\\n' '${JSON.stringify({ object: { sha: targetHead } })}' ;;`,
@@ -168,8 +167,8 @@ describe("delivery authoring write verbs", () => {
       "  *) echo \"unexpected gh invocation: $*\" >&2; exit 1 ;;",
       "esac",
       "",
-    ].join("\n"));
-    await chmod(fakeGh, 0o755);
+    ].join("\n");
+    const PATH = await writeFakeProgram(fakeBin, "gh", { runtime: "shell", body, basePath: process.env.PATH ?? "" });
 
     const located = await runArcWithStdin(
       ["delivery", "authoring", "locate", "-"],
@@ -195,7 +194,7 @@ describe("delivery authoring write verbs", () => {
       derivedFrom: { kind: "open-task", taskId: "1.1", leafTaskId: "1.1.R.a" },
       requiredAncestorHeads: [firstHead],
       requiredFindingPaths: [],
-      env: { PATH: `${fakeBin}${delimiter}${process.env.PATH ?? ""}` },
+      env: { PATH },
     };
   }
 

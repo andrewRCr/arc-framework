@@ -9,6 +9,7 @@ import { createCandidateAttestation, type CandidateManagedRecordV1 } from
   "../../src/lib/work-unit/candidate-attestation.js";
 import { writeCandidateRecord } from "../../src/lib/work-unit/candidate-record-store.js";
 import { collectCandidateSubjectTarget } from "../helpers/candidate-subject.js";
+import { writeFakeProgram } from "../helpers/fake-program.js";
 import { makeMetaFixture } from "../helpers/meta-fixture.js";
 import { useInRepoStoreForEach } from "../helpers/in-repo-store-override.js";
 import { seedWorkUnit } from "../helpers/store/seed-work-unit.js";
@@ -328,10 +329,8 @@ describe("arc delivery over the in-repo store", () => {
     })}\n`);
 
     const fakeBin = join(repository, "fake-closeout-bin");
-    const fakeGh = join(fakeBin, "gh");
     await mkdir(fakeBin);
-    await writeFile(fakeGh, [
-      "#!/bin/sh",
+    const body = [
       "case \"$2\" in",
       "  repos/owner/repo/pulls/401)",
       `    printf '%s\\n' '${JSON.stringify({
@@ -347,9 +346,9 @@ describe("arc delivery over the in-repo store", () => {
       "  *) echo \"unexpected gh invocation: $*\" >&2; exit 1 ;;",
       "esac",
       "",
-    ].join("\n"));
-    await chmod(fakeGh, 0o755);
-    const env = { PATH: `${fakeBin}:${process.env.PATH ?? ""}` };
+    ].join("\n");
+    const PATH = await writeFakeProgram(fakeBin, "gh", { runtime: "shell", body, basePath: process.env.PATH ?? "" });
+    const env = { PATH };
 
     const closed = await runArc([
       "delivery", "closeout", "delivery-closeout.json",
@@ -405,7 +404,7 @@ describe("arc delivery over the in-repo store", () => {
       "delivery", "eligibility", "prepare", "-",
     ], repository, `${JSON.stringify(request)}\n`);
     expect(incomplete.exitCode, incomplete.stderr).toBe(1);
-    expect(JSON.parse(incomplete.stdout)).toMatchObject({
+    expect(JSON.parse(incomplete.stdout), incomplete.stdout).toMatchObject({
       command: "delivery eligibility prepare",
       status: "refused",
       reason: "lifecycle-paths-moved",
@@ -595,11 +594,10 @@ describe("arc delivery over the in-repo store", () => {
       },
     });
     const fakeBin = join(repository, "fake-bin");
-    const fakeGh = join(fakeBin, "gh");
     const counter = join(repository, "fake-gh-counter");
     await mkdir(fakeBin);
-    await writeFile(fakeGh, [
-      "#!/bin/sh",
+    const sed = process.platform === "win32" ? "/usr/bin/sed" : "sed";
+    const body = [
       "if [ \"${ARC_FAKE_FAIL_HOST_ACCESS:-0}\" = \"1\" ]; then echo 'unexpected host access' >&2; exit 97; fi",
       "if [ \"${ARC_FAKE_GH_MODE:-registered}\" = \"degrade\" ]; then",
       "  case \"$*\" in *unstack*) printf '{}\\n'; exit 0;; esac",
@@ -647,7 +645,7 @@ describe("arc delivery over the in-repo store", () => {
         "    ;;",
       ]),
       `  repos/owner/repo/pulls/${terminal.changeRequest!.changeRequestId})`,
-      `    if [ "\${ARC_FAKE_GH_MODE:-registered}" = "settled" ]; then printf '%s\\n' '${settledTerminalRequestResponse}'; elif [ -n "\${ARC_FAKE_TERMINAL_HEAD:-}" ]; then printf '%s\\n' '${terminalRequestResponse}' | sed "s/${terminal.coordinates!.head}/$ARC_FAKE_TERMINAL_HEAD/"; else printf '%s\\n' '${terminalRequestResponse}'; fi`,
+      `    if [ "\${ARC_FAKE_GH_MODE:-registered}" = "settled" ]; then printf '%s\\n' '${settledTerminalRequestResponse}'; elif [ -n "\${ARC_FAKE_TERMINAL_HEAD:-}" ]; then printf '%s\\n' '${terminalRequestResponse}' | ${sed} "s/${terminal.coordinates!.head}/$ARC_FAKE_TERMINAL_HEAD/"; else printf '%s\\n' '${terminalRequestResponse}'; fi`,
       "    ;;",
       `  repos/owner/repo/pulls/${nativeMembers.at(-1)!.changeRequestId}/merge-async)`,
       `    printf '%s\\n' '${mergeResponse}'`,
@@ -658,9 +656,9 @@ describe("arc delivery over the in-repo store", () => {
       "  *) echo \"unexpected gh invocation: $*\" >&2; exit 1 ;;",
       "esac",
       "",
-    ].join("\n"));
-    await chmod(fakeGh, 0o755);
-    const env = { PATH: `${fakeBin}:${process.env.PATH ?? ""}` };
+    ].join("\n");
+    const PATH = await writeFakeProgram(fakeBin, "gh", { runtime: "shell", body, basePath: process.env.PATH ?? "" });
+    const env = { PATH };
     const request = {
       planId: plan.planId,
       repository: "owner/repo",

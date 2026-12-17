@@ -23,6 +23,7 @@ import { resolveCandidateRecordRelativePath } from "../../src/lib/work-unit/cand
 import { resolveSubmissionBoundaryPath } from "../../src/lib/work-unit/submission-boundary-store.js";
 import { parseIntegrationBoundaryLocus } from "../../src/scripts/review-gate/policy/integration-boundary-locus.js";
 import { deliveryStackPlanFixture } from "../fixtures/delivery-plan.js";
+import { writeFakeProgram } from "../helpers/fake-program.js";
 import { expectPinnedObservation } from "../helpers/pinned-observation.js";
 import { useInRepoStoreForEach } from "../helpers/in-repo-store-override.js";
 import { readStoreRecord } from "../helpers/store/seed-store.js";
@@ -396,14 +397,7 @@ describe("delivery terminal recovery", () => {
       configPath,
       (await readFile(configPath, "utf8")).replace("branch.base: main", "branch.base: missing-base"),
     );
-    const fakeGhPath = join(repository, "fake-bin", "gh");
-    await writeFile(
-      fakeGhPath,
-      (await readFile(fakeGhPath, "utf8")).replaceAll(
-        '"ref":"main","repo"',
-        '"ref":"missing-base","repo"',
-      ),
-    );
+    await fixture.replaceHostText('"ref":"main","repo"', '"ref":"missing-base","repo"');
 
     const result = await runArcWithStdin(
       ["delivery", "reconcile", "-"], repository, request, { env: fixture.env },
@@ -484,11 +478,7 @@ describe("delivery terminal recovery", () => {
     const recordHead = await git(repository, ["rev-parse", "HEAD"]);
     const recordTree = await git(repository, ["rev-parse", "HEAD^{tree}"]);
     await git(repository, ["push", "origin", `${recordHead}:refs/heads/member-2`]);
-    const fakeGhPath = join(repository, "fake-bin", "gh");
-    await writeFile(
-      fakeGhPath,
-      (await readFile(fakeGhPath, "utf8")).replaceAll(fixture.terminalHead, recordHead),
-    );
+    await fixture.replaceHostText(fixture.terminalHead, recordHead);
     const rawStateEnvelope = JSON.parse(await readFile(fixture.statePath, "utf8")) as {
       revision: number;
       value: unknown;
@@ -942,6 +932,7 @@ async function installFixture(input: {
   readonly tree: string;
   readonly statePath: string;
   readonly mutationMarker: string;
+  readonly replaceHostText: (before: string, after: string) => Promise<void>;
   readonly env: Record<string, string>;
 }> {
   const plan = deliveryStackPlanFixture();
@@ -1023,7 +1014,6 @@ async function installFixture(input: {
   })}\n`);
 
   const fakeBin = join(repository, "fake-bin");
-  const fakeGh = join(fakeBin, "gh");
   const mutationMarker = join(repository, "top-remedy-mutated");
   const reopenMarker = join(repository, "top-remedy-reopened");
   const request = (
@@ -1048,8 +1038,7 @@ async function installFixture(input: {
     merge_commit_sha: merged ? mergeCommitSha ?? nativeMergeHead : null,
   });
   await mkdir(fakeBin);
-  await writeFile(fakeGh, [
-    "#!/bin/sh",
+  let body = [
     "case \"$2\" in",
     "  view)",
     "    case \"$*\" in",
@@ -1091,8 +1080,14 @@ async function installFixture(input: {
     "  *) echo \"unexpected gh invocation: $*\" >&2; exit 1 ;;",
     "esac",
     "",
-  ].join("\n"));
-  await chmod(fakeGh, 0o755);
+  ].join("\n");
+  const basePath = process.env.PATH ?? "";
+  const writeHost = () => writeFakeProgram(fakeBin, "gh", { runtime: "shell", basePath, body });
+  const PATH = await writeHost();
+  const replaceHostText = async (before: string, after: string): Promise<void> => {
+    body = body.replaceAll(before, after);
+    await writeHost();
+  };
   return {
     planId: plan.planId,
     targetHead,
@@ -1103,8 +1098,9 @@ async function installFixture(input: {
     tree,
     statePath,
     mutationMarker,
+    replaceHostText,
     env: {
-      PATH: `${fakeBin}:${process.env.PATH ?? ""}`,
+      PATH,
       ARC_FAKE_GH_MARKER: mutationMarker,
       ARC_FAKE_GH_REOPEN_MARKER: reopenMarker,
     },
@@ -1286,8 +1282,7 @@ async function installTerminalRebindFixture(input: {
   const currentTree = await git(repository, ["rev-parse", "HEAD^{tree}"]);
   if (input.reviewFix === true || input.settledRecord === true) {
     await git(repository, ["push", "origin", `${currentHead}:refs/heads/member-2`]);
-    const fakeGh = join(repository, "fake-bin", "gh");
-    await writeFile(fakeGh, (await readFile(fakeGh, "utf8")).replaceAll(candidateHead, currentHead));
+    await fixture.replaceHostText(candidateHead, currentHead);
   }
   const localBase = await git(repository, ["rev-parse", "refs/heads/main"]);
   const authoritativeBase = await git(repository, ["rev-parse", "refs/remotes/origin/main"]);
