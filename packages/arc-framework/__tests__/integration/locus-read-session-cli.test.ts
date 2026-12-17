@@ -7,7 +7,7 @@ import { moveReadStore } from "../helpers/store/move-read-store.js";
 import { readGitTrace, readSessionCli, readSessionFixture, tipListings } from "../helpers/store/read-session-cli.js";
 import { success } from "../helpers/store/suite-tools.js";
 
-import { claimedCheckout, prepareIntegration, removeLocalHistory } from "../helpers/store/session-review-fixture.js";
+import { claimedCheckout, prepareEndedIntegration } from "../helpers/store/session-review-fixture.js";
 
 const binding = vi.hoisted(() => ({ live: false, wrap: undefined as ((handle: StoreHandle) => StoreHandle) | undefined }));
 vi.mock("../../src/lib/store/create.js", async importOriginal => {
@@ -51,16 +51,20 @@ it("resolves identity once and reads one capture for the locus command", async (
   expect(tipListings(events)).toHaveLength(1);
 });
 
-it("resolves a sibling's review without fetching missing history or moving the store version", async () => {
-  const f = await readSessionFixture(), sibling = await prepareIntegration(f);
+it("resolves a completed sibling's review without fetching its missing history or moving the store version", async () => {
+  const f = await readSessionFixture();
+  const { sibling, history, version } = await prepareEndedIntegration(f);
   const args = ["locus", "--json"];
-  const history = await removeLocalHistory(f);
-  const version = await f.settle();
   const traceFile = join(f.root, "locus-history.json");
   const output = await readSessionCli(f.root, args, { traceFile });
-  expect(output.exitCode, output.stderr).toBe(0);
+  expect(output.exitCode, output.stderr || output.stdout).toBe(0);
   expect(JSON.parse(output.stdout), output.stdout).toMatchObject({ ok: true, roster: expect.arrayContaining([
-    expect.objectContaining({ subject: expect.objectContaining({ kind: "work-unit", key: sibling.name }), context: expect.objectContaining({ kind: "resolved", sessionType: "integration" }) }),
+    expect.objectContaining({
+      kind: "work-unit", lifecycleLocation: "completed",
+      subject: expect.objectContaining({ kind: "work-unit", key: sibling.name }),
+      context: expect.objectContaining({ kind: "resolved", sessionType: "integration",
+        integrationBoundary: expect.objectContaining({ workUnit: sibling.name }) }),
+    }),
   ]) });
   const events = await readGitTrace(traceFile);
   expect.soft(events.filter(({ event, argv }) => event === "start" && argv?.includes("fetch"))).toEqual([]);
