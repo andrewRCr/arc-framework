@@ -125,7 +125,7 @@ case's or suite's limit and a helper's splits into two names with their own clas
 `SEQUENCE_TIMEOUT_MS` (`store-checkout-removal.e2e.test.ts`) and any other the batch finds. Helper parameters stay
 `number` until 3.8, once every caller passes a `TimeLimit`.
 
-### `[ ]` **3.1 Inventory the limits a test checks — § 1.9, § 3**
+### `[x]` **3.1 Inventory the limits a test checks — § 1.9, § 3**
 
 - _Goal:_ Before any batch converts, every limit that is itself the behavior a test checks is known, so none passes
   through the class function to be scaled at the first derivation or lifted in the lifted run.
