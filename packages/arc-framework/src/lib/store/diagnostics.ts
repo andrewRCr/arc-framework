@@ -3,8 +3,8 @@ import { channel } from "node:diagnostics_channel";
 import type { FamilyId, KindId } from "./catalog.js";
 import type { RecordReference } from "./identity.js";
 import type { ReadPlacement } from "./placement.js";
-import type { ProjectionStart } from "./projection/engine.js";
-import type { ProjectionRefreshApplied } from "./projection/refresh.js";
+import type { ProjectionStart, ProjectionStartApplied } from "./projection/engine.js";
+import type { WriteBackDiagnostic } from "./projection/write-back.js";
 import type { PullNotice } from "./sync.js";
 import type { RefTreeEntry } from "./ref/batch-read.js";
 import type { RefMetadata } from "./ref/metadata.js";
@@ -21,7 +21,13 @@ export interface MetadataParseEvent { blobId: string; session: Session }
 export type ContentCheck = "project-identity" | "conflict-target" | "claim-id" | "published-terminal-lineage"
   | "terminal-ended-twice" | "forwarding-record" | `sync-record:${KindId}`;
 export type ContentParseEvent = { blobId: string; session: Session; kept: boolean } & ({ kind: KindId } | { check: ContentCheck });
-export interface ProjectionStartEvent { outcome: ProjectionStart; applied: ProjectionRefreshApplied; session: Session }
+/** a command's projection start outcome, applied work, and diagnostics recorded before the action */
+export interface ProjectionStartEvent {
+  outcome: ProjectionStart;
+  applied: ProjectionStartApplied;
+  diagnostics: readonly WriteBackDiagnostic[];
+  session: Session;
+}
 export interface PullEvent { remote: string; incomingRefs: readonly string[]; notices: readonly PullNotice[]; session: Session }
 
 type DecodeSource = "live" | "saved";

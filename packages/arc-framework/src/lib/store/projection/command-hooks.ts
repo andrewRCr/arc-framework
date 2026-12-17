@@ -14,6 +14,7 @@ import type { GitExec } from "../../git/exec.js";
 import { isGitProcessError } from "../../git/process-error.js";
 import { canonicalCheckout } from "./checkout-identity.js";
 import { createProjectionReporter } from "./report.js";
+import { projectionProcessState } from "./process-state.js";
 import { bindSpawnMaterialization } from "./spawn-materialization.js";
 
 /** A command's store and checkout as the root hook binds them, with the tracked-state predicate over its `HEAD`. */
@@ -48,11 +49,12 @@ export function registerProjectionHooks(program: Command, options: ProjectionHoo
       ...(trackedState === null ? {} : { trackedState }) };
     const started = await startProjection(input);
     if (projectionStartChannel.hasSubscribers) {
+      const diagnostics = [...projectionProcessState().diagnostics];
       if (started.kind === "ready") {
         const { applied, ...outcome } = started;
-        projectionStartChannel.publish({ outcome, applied, session: null } satisfies ProjectionStartEvent);
+        projectionStartChannel.publish({ outcome, applied, diagnostics, session: null } satisfies ProjectionStartEvent);
       } else {
-        projectionStartChannel.publish({ outcome: started, applied: null, session: null } satisfies ProjectionStartEvent);
+        projectionStartChannel.publish({ outcome: started, applied: null, diagnostics, session: null } satisfies ProjectionStartEvent);
       }
     }
     bindSpawnMaterialization(input);

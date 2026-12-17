@@ -49,9 +49,13 @@ export type ProjectionStart =
   | { readonly kind: "skipped"; readonly skip: ProjectionSkip; readonly pending: readonly string[] }
   | { readonly kind: "refused"; readonly mark: RefusedMark };
 
-/** a ready start also records the refresh work performed under its lease */
+/** the work applied under the start lease, with reprojection before any refresh that also ran */
+export type ProjectionStartApplied = ProjectionRefreshApplied | "reprojected"
+  | readonly ["reprojected", Exclude<ProjectionRefreshApplied, "none">];
+
+/** a ready start also records the projection work performed under its lease */
 export type ProjectionStartResult = Exclude<ProjectionStart, { kind: "ready" }>
-  | (Extract<ProjectionStart, { kind: "ready" }> & { readonly applied: ProjectionRefreshApplied });
+  | (Extract<ProjectionStart, { kind: "ready" }> & { readonly applied: ProjectionStartApplied });
 
 /** Take in pending edits before the command runs, preserving its ordinary execution when projection is unavailable. */
 export async function startProjection(command: ProjectionCommandInput): Promise<ProjectionStartResult> {

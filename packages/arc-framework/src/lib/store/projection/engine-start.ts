@@ -8,7 +8,7 @@ import { sweepAsideFolder, writableUnder, type SweepResult } from "./sweep.js";
 import { launchProjectionStart, projectionStartEligible, type ProjectionWalkObservation } from "./start-observations.js";
 import { writeBackProjectionFiles } from "./engine-files.js";
 import { projectionProcessState, type ProjectionRootState } from "./process-state.js";
-import type { ProjectionCommandInput, ProjectionStartResult } from "./engine.js";
+import type { ProjectionCommandInput, ProjectionStartApplied, ProjectionStartResult } from "./engine.js";
 import type { ProjectionEnginePorts } from "./engine-ports.js";
 import type { ProjectionLocation } from "./location.js";
 import type { ProjectionLockSession } from "./lock.js";
@@ -106,13 +106,19 @@ function reusableStartStats(input: { original: ProjectionIndex; beforeSweep: Pro
 }
 
 async function updateProjection(root: ProjectionRootState, input: ProjectionRefreshRequest): Promise<
-  { index: ProjectionIndex; viewReprojectionAttempted: boolean; applied: ProjectionRefreshApplied }
+  { index: ProjectionIndex; viewReprojectionAttempted: boolean; applied: ProjectionStartApplied }
 > {
   const viewReprojectionAttempted = root.reproject !== undefined && !isDeepStrictEqual(input.index.projectedUnder.view, root.view);
   const index = await root.reproject?.(input) ?? input.index;
-  let applied: ProjectionRefreshApplied = "none";
-  const refreshed = await root.refresh?.({ ...input, index, publication: "caller", onApplied: value => { applied = value; } }) ?? index;
+  let refreshApplied: ProjectionRefreshApplied = "none";
+  const refreshed = await root.refresh?.({ ...input, index, publication: "caller",
+    onApplied: value => { refreshApplied = value; } }) ?? index;
+  const applied = index === input.index ? refreshApplied : withReprojection(refreshApplied);
   return { index: refreshed, viewReprojectionAttempted, applied };
+}
+
+function withReprojection(applied: ProjectionRefreshApplied): ProjectionStartApplied {
+  return applied === "none" ? "reprojected" : ["reprojected", applied];
 }
 
 async function resolveNewlyProjectedSubject(root: ProjectionRootState,

@@ -4,15 +4,19 @@ import { measuredJson } from "./cli-output-evidence.js";
 import type { MeasuredStoreCli } from "./measure-cli.js";
 import { TIMING_STATE_REMOTE } from "./ref-projection-timing-checkouts.js";
 
-export function requireProjectionStart(run: MeasuredStoreCli, longIdle = false): void {
+/** require one clean projection start with exactly the work the measured case expects */
+export function requireProjectionStart(run: Pick<MeasuredStoreCli, "events">, longIdle = false): void {
   const starts = run.events.filter(event => event.channel === "projection-start");
   const start = starts[0]?.payload;
   if (starts.length !== 1 || start?.outcome.kind !== "ready") {
     throw new Error(`projection start must end ready once; saw ${starts.map(event => event.payload.outcome.kind).join(", ") || "no event"}`);
   }
+  if (start.diagnostics.length > 0) {
+    throw new Error(`projection start reported diagnostics ${JSON.stringify(start.diagnostics)}`);
+  }
   const applied = longIdle ? "replayed" : "none";
   if (start.applied !== applied) {
-    throw new Error(`projection start must report ${applied}; saw ${start.applied}`);
+    throw new Error(`projection start must report ${applied}; saw ${JSON.stringify(start.applied)}`);
   }
 }
 
