@@ -290,6 +290,7 @@ follow the store's size.
 - _Goal:_ No command prints a report that joins two stores or two states. It exits with a recoverable refusal that says
   what moved and to run the command again, and the rerun succeeds.
     - _Amended in:_ 6.R5 (A6)
+    - _Amended in:_ 6.R6 (A9)
 
     - `[x]` **2.5.a Find a changed location**
         - `LocalRefusalSchema` gains `store-moved`, recoverable, naming the store, its condition saying whether the
@@ -332,6 +333,7 @@ follow the store's size.
 
 - _Goal:_ Reading a delivery position in the middle of session start neither changes what the session's reader resolves
   nor runs Git's maintenance under an open reader.
+    - _Amended in:_ 6.R6 (A9)
 
     - `[x]` **2.7.a Fetch the landed commit with no ref mapping**
         - `observeGitDeliveryLandingResult` fetches with `--refmap=`, so delivery position and delivery execution, which
@@ -508,6 +510,7 @@ included, and its median on hosted Linux at the small size is within its bar.
     - `[x]` **3.5.R Move the locus and seed cases off the former-name pull — § 2.3, § Testing**
         - _Goal:_ With the history walk gone, `arc locus` is shown resolving a sibling's review without its history, and
           session start's seed is shown stopping on a move without a pull it no longer makes (A2).
+            - _Amended in:_ 6.R6 (A9)
         - The locus case now shows the sibling's review resolving with its history missing, no fetch and the version
           unchanged (SC14); the compaction seed's two pull-movement cases retired with the fixture's fetch hook.
         - Tests: `locus-read-session-cli.test.ts`, `session-init-compaction-seed-cli.test.ts` (integration).
@@ -815,6 +818,7 @@ pass their bounds on Linux, macOS and Windows.
 - _Goal:_ A measured run fails when any part its command composes did not finish, no path reads a unit's history for a
   former name, a `store-moved` refusal keeps the pull's notices, a parse the session does not keep runs on each read,
   and every case the spec's testing section lists is a test (A6).
+    - _Amended in:_ 6.R6 (A9)
 
     - `[x]` **6.R5.a Require every composed part in the measured output**
         - `requireCurrentUnit` requires plain status's three slots `ok` and a ready view with no diagnostics. The agenda
@@ -848,6 +852,31 @@ pass their bounds on Linux, macOS and Windows.
         - Re-copy cases for a routed equal-tip destination and a quarter rebuilt after its first-merge skip. The
           deadline and held-lock cases do not apply to a re-copy, which runs outside a sync deadline and takes no ref
           locks. The malformed blob is also read for validation, decoded once per mode.
+
+### `[ ]` **6.R6 Close the second verification pass's gaps — § 2.3, § 2.6, § 4, § Testing**
+
+- _Goal:_ Every command that a move or a failure stops after a pull prints that pull's notices, a resumed rename takes
+  no promoted Errand's slug for a former name, the locus case resolves the ended sibling's review with that sibling's
+  history missing, and the landing fetch fetches no submodule (A9).
+
+    - `[ ]` **6.R6.a Keep every applied pull's notices when the command stops**
+        - The handle keeps each pull applied through it, and finishing the read returns their notices with any move or
+          failure. `arc status` in every mode, both session starts, the agenda and handoff print them before refusing.
+          Tests: bare `arc status --fetch`, session start and the agenda stopped by a move after their opening pull, a
+          failed recapture, and the store pull.
+
+    - `[ ]` **6.R6.b Pass over a promotion's alias in a resumed rename**
+        - `renameOrigin` drops the first alias when it is the slug the meta's promotion receipt names, then takes the
+          last alias left or the current name. Tests: `store-ref-errand-uid-cli.test.ts`'s promotion-only alias, and a
+          promoted unit renamed whose rename resumes.
+
+    - `[ ]` **6.R6.c Resolve the ended sibling's review with its own history missing**
+        - The locus case reads a completed, unlanded sibling with an integration checkout and removes that sibling's
+          history; it starts no fetch and leaves the version as it was. Test: `locus-read-session-cli.test.ts`.
+
+    - `[ ]` **6.R6.d Fetch the landed commit without its submodules**
+        - `observeGitDeliveryLandingResult` passes `--no-recurse-submodules`. Test: with `fetch.recurseSubmodules` set,
+          the landing fetch starts no submodule fetch.
 
 ### `[x]` **6.6 Fail the check with seeded regressions** — validate exit criterion at segment scope
 
