@@ -17,10 +17,10 @@
 - **Next Task:** [none]
 - **Blockers:** [none]
 
-- **Next Action:** process-task-loop — begin Task 1.1 - `tasks-test-suite-contention-hardening.md`
+- **Next Action:** Start Task 1.1 — Add the Linux leg to the nightly's shard matrix
 
-- **State at Handoff:** `76174ecb9ef3dae17521bb527af2aa6714e43883`
-- **Commit at Handoff:** `6cbd97ad8e44381bb6268c4b994011312450cbed`
+- **State at Handoff:** `136d09221d383e3418884b2d7aedb717af15264d`
+- **Commit at Handoff:** `9882ddf83e91e4a062a3d5f392d01f78f1adde66`
 
 - **PR URL:** [none]
 - **Completed:** [none]
@@ -41,9 +41,9 @@
 
 ### Additional Context
 
-- The spec's § 13 states `ci-cross-platform-hardening`'s contracts as its spec read on 2026-12-16 (shard record,
-  `TestTimeLimitError`, the list's entry rules, the check, hang marking deferred to its verification Errand's last
-  change). At task generation, re-read that unit's current spec, or its merged code once its pull request lands, before
-  binding tasks to them; build steps 2 to 4 wait for that merge.
+- `store-cross-call-sharing` (Active, unmerged) changes about 98 test-side files, among them new store helpers under
+  `__tests__/helpers/store/` such as `measure-cli.ts` and `cli-invocations.ts`. The base merge that brings it converts
+  its limits in that merge: its bare limits fail lint once the rule holds their files, and its helpers' limit
+  parameters take `TimeLimit`, which lint does not see and the type check enforces only after Task 3.8.
 
 ---
