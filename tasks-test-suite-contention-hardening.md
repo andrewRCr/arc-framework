@@ -81,13 +81,10 @@ in use today.
 - _Goal:_ Every Vitest project's case and hook limits come from named classes at today's values, held by a unit test,
   since lint does not reach `vitest.config.ts`.
 
-    - `integrationTest` (shared by `integration`, `integration-timing` and `integration-bursts`) and `e2e` keep their
-      30 s case limits, and `e2e` its 60 s hook limit; `unit` and `unit-mocks` declare the 5 s and 10 s they inherit
-      today, and the integration projects the 10 s hook limit they inherit.
-    - Build `test-first` (one behavior at a time):
-        - each project's `testTimeout` and `hookTimeout` equal its named class through the class function
-        - `test-timeout-metadata.test.ts`'s inherited-default case compares the recorded limit with the unit project's
-          default class through the class function, not with 5,000 ms
+- _Outcome:_ `vitest.config.ts` names every project's case and hook classes, the unit projects' and the integration
+  projects' inherited limits included. `vitest-project-time-limits.test.ts` loads the config with its temp-root probe
+  mocked, so it sits in the `unit-mocks` tier; it and the metadata test failed against the literal config under a
+  shifted table and passed through the class function.
 
 ### `[ ]` **2.3 Write the lint rule and register it — § 4**
 
