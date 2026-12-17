@@ -235,7 +235,7 @@ shard, and its check job reads them against the first list and posts the summary
 
 - **Additional Context:** `notes-ci-cross-platform-hardening.md` § A1
 
-    - `[ ]` **3.R.a Require `text` on `per-file` entries and give the first list's theirs**
+    - `[x]` **3.R.a Require `text` on `per-file` entries and give the first list's theirs**
         - `readKnownFailures` refuses an entry without `text` unless it is a test's waiting on a shared fix. The
           summary's draft entry line takes `text` from the first non-blank line of the message, or else of the first
           cause with one, shows each cause's first line and says to edit `text` to a part that names what failed; an
