@@ -795,6 +795,16 @@ pass their bounds on Linux, macOS and Windows.
           hosted macOS runs took the commands up to 1.8 times the medians their bounds were set from. Its negative
           consequences say a slower command on macOS shows only in the timing run's log.
 
+### `[ ]` **6.R4 Fail the decode rule on a session without its decode cache — § 1.1, § 3.3**
+
+- _Goal:_ A test in the tree shows the count check failing a read session that decodes a key twice, while the same
+  run's parse counts still match their row, as the spec's testing section lists (A5).
+
+    - `store-ref-session-counts.test.ts` seeds a session whose record cache keeps nothing and reads one work item twice:
+      the comparison reports the decodes' count mismatch and their repeat in one session, and no parse count. The same
+      reads through the real cache still match the row exactly.
+    - Tests: `store-ref-session-counts.test.ts` (integration).
+
 ### `[x]` **6.6 Fail the check with seeded regressions** — validate exit criterion at segment scope
 
 - _Goal:_ The finished check is shown to fail for each kind of regression it exists for, and to pass on the build that
