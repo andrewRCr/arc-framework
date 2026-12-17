@@ -126,11 +126,6 @@ publication, the checkpoint and the merge, beside the Candidate checks Phase 4 r
 - _Goal:_ Phases 2 to 7 are built on a base holding the frontline lane's removal and the launch kind's registration,
   and every task in them names the code it will change as that code stands after the removal.
 
-- _Context:_ `frontline-lane-removal` rewrites files these phases change, among them
-  `src/scripts/review-gate/core/conditional-retry-contract.ts`, `src/lib/store/kinds/review/outcome/set-rules.ts`, the
-  lane policy config (`resolveConfiguredLanePolicy`) and the pre-publication request. The launch kind's name and path
-  are the ones its registration chose.
-
     - `[x]` **2.1.a Merge `main` holding both**
         - Merged `main` twice by `arc base merge`, as the Owner chose (notes § Execution): `f45e768a37` takes the
           removal (`main` at `8517356bc8`, after #1548), and `337420f130` takes the launch kind's registration (`main`
@@ -139,13 +134,16 @@ publication, the checkpoint and the merge, beside the Candidate checks Phase 4 r
           machine-written, unhomed and create-only.
 
     - `[ ]` **2.1.b Re-ground the remaining phases**
-        - Record the commit holding Phase 1 and the comparison API it exports, and trace that API's callers on the
-          merged head.
-        - Run the `task-audit` method at full depth over each of Phases 2 to 7 against the merged code, and fold the
-          corrections into their tasks, with the detail held in `notes-review-orchestration-right-sizing.md` § Held for
-          the re-audit.
-        - Check each proposed answer that notes' § Proposed answers maps to Phases 2 to 7 against the merged code.
-        - Route a correction that changes the design through `amend-design`.
+        - Phase 1 ends at `dd8c2e5fbb`. Its comparison API, from `compareReviewToHead` to `completeHostedReview`, is
+          called only by its own modules under `src/lib/git/`; no review command calls it yet.
+        - The `task-audit` method ran at full depth over each of Phases 2 to 7. Phases 2 and 3's findings, and Phase 4
+          to 7's that change what those phases store or how they identify and order it, were folded into their tasks;
+          a fix check over the folds cut seven of them back to the design and repaired four. Phases 4 to 7 re-check
+          their other findings at entry (`notes-review-orchestration-right-sizing.md` § Task 2.1.b's re-audit and the
+          sections after it).
+        - Every proposed answer mapped to Phases 2 to 7 was checked; the interrupted launch's was refined.
+        - Two findings went through `amend-design`: A1, a design change built in Task 5.R, and the archived owner's
+          corrections, folded as derivation gaps.
 
 ### `[ ]` **2.2 Admission from the observed remote tip, confirmation by the head — D1.4**
 
