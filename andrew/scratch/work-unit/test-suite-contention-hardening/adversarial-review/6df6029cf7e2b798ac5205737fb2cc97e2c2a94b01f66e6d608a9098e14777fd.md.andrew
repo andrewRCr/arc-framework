@@ -1,0 +1,262 @@
+```yaml
+findings:
+  - title: "Extra branch dispatches do not bring the lifted selection up to date"
+    severity: major
+    locus: "Tasks 4.4, 5.5.b and notes § Task generation"
+    evidence: >-
+      Task 4.4 selects from the current § 6 window. Task 5.5.b can increase its count and wait for extra
+      dispatches before reading the then-current nights, but keeps the old lifted run. The checked-in
+      .github/workflows/full-portability.yml schedules a run every day. Spec §§ 5–7 tie first Linux sampling
+      and lift selection to the nights-read setting and the reports read. The notes still describe five
+      Linux-sampling dispatches plus the locating dispatch.
+    rationale: >-
+      The repair changes the number of branch runs without handing off the selection window. A newly
+      included night can contribute a Windows-only timeout that never passed and never took the lift, even
+      if the eventual default stays at five. Stop and reconcile changed inputs before deriving. The window
+      can turn over each day during the intervening tasks. A reread costs another selection comparison,
+      each extra branch run costs one evening, and newly eligible cases cost another targeted lift.
+    fails: "Closure and propagation and completeness, F6"
+
+  - title: "A reasonless ESLint directive can suppress its own diagnostic"
+    severity: major
+    locus: "Tasks 2.3.a and 3.8, spec §§ 1.9 and 4"
+    evidence: >-
+      Task 2.3.a puts the new reason diagnostic in the same rule that users disable.
+      ESLint applies inline directives after collecting rule messages in
+      node_modules/eslint/lib/linter/linter.js. The installed-ESLint probe
+      review-probes/probes/lint-disable.mjs emitted no diagnostic for a report at a reasonless
+      block-disable comment or at a reasonless same-line disable. A blanket block directive
+      suppressed both the unscaled-constructor diagnostic and the diagnostic on the comment.
+    rationale: >-
+      The fix adds a check without a suppression boundary. A rule-level test of a reasonless
+      next-line comment can pass while configured lint still accepts an unreasoned exception.
+      Require configured-lint coverage of the supported comment forms and enforce the reason
+      independently of the directive's ability to suppress the limit rule.
+    fails: "Closure and new failure, F23"
+
+  - title: "The metadata repair drops the specification's coverage of unexecuted rows"
+    severity: major
+    locus: "Task 6.1 and spec § 9"
+    evidence: >-
+      Task 6.1 now requires metadata only for a running case and tests only that population.
+      Spec § 9 still requires each report row to carry its effective limit.
+      __tests__/helpers/unit-setup.ts:20–23 writes the value in beforeEach.
+      Vitest's runSuite marks children skipped on failed beforeAll in
+      @vitest/runner/dist/chunk-artifact.js:3134–3141, and its JSON reporter maps all
+      collected tests in vitest/dist/chunks/index.UpGiHP7g.js:3554–3584. The installed-Vitest
+      probe review-probes/probes/vitest-coverage.mjs collected effective limits for skipped and
+      setup-blocked cases, then observed empty meta on both JSON rows.
+    rationale: >-
+      The task narrows the acceptance population without propagating the change to the governing
+      contract. Sharing the current hook meets the revised task and leaves skipped or blocked rows
+      without metadata. Make the task exercise the contract at the report boundary, or align the
+      specification and consumers with a deliberately narrower coverage promise.
+    fails: "Closure, propagation and completeness, and new failure, F21"
+
+  - title: "The verifier still invokes the working-tree writer without a read-only boundary"
+    severity: major
+    locus: "Task 6.6 and spec § 8.1"
+    evidence: >-
+      Task 6.6 now says the script leaves the working tree unchanged, then tells the executor
+      where to put a raise it writes. Spec § 8.1 defines the command as a working-tree writer.
+      Tasks 5.1.b and 6.3 add no preview path. The task-list formatting strategy's Verification
+      family makes the segment verifier an evidence sink.
+    rationale: >-
+      A fresh passing sample can trigger a valid raise against the very head just verified.
+      The new postcondition detects the mutation after it has happened. Use a preview or an isolated
+      replay of the same calculation so the verifier can report a needed raise before a revision
+      parent changes the measured head.
+    fails: "Closure and new failure, F4"
+
+  - title: "Attempt 1 does not establish that a named run is the intended run"
+    severity: major
+    locus: "Tasks 4.1, 4.3.a, 4.5.b, 5.5.a and 5.3"
+    evidence: >-
+      Task 4.3.a now requires completion and attempt 1, but tests no check of the named run's
+      workflow or expected head. Task 4.1 accepts present Linux reports without tying that
+      acceptance to attempt 1. Task 5.5.a records the locating run ID without checking that
+      GitHub ran the head to be edited, as spec § 8.5 requires. The shipped API schema in
+      src/scripts/portability-verdict.ts:16–30 exposes path, event, head_sha, status and run_attempt.
+      The neighboring gatherPortability at 65aafc463d in
+      src/lib/portability-check/gather.ts:70–88,103–115 checks workflow identity and re-reads run
+      metadata around evidence collection.
+    rationale: >-
+      The fix pins an attempt without binding each dispatch to its role and revision. A completed
+      attempt-1 dispatch from a stale branch or a different workflow can supply valid-looking
+      reports, and a partial read can be mistaken for a finished job with no report. Stop and
+      re-read when the identity or evidence snapshot cannot be established. Expect a stop on
+      stale refs, incomplete evidence or overlapping reruns, at the cost of another metadata
+      and artifact read, or a new dispatch if the intended head never ran.
+    fails: "Closure and propagation and completeness, F9"
+
+  - title: "The lifted writer and reader have no shared job identity"
+    severity: major
+    locus: "Tasks 4.3 shape, 4.4, 4.5.a–b and 5.5.b"
+    evidence: >-
+      Task 4.5.a puts every lifted job at --shard=1/1. At 65aafc463d
+      .github/actions/full-portability-shard/action.yml:55–75 names archives by runner.os,
+      shard index and attempt. PortabilityRecordWriter stores the platform and the requested
+      shard in src/lib/portability-record.ts:180–203,224–232, and readShardRecords keys those
+      records by platform, shard index and attempt in src/lib/portability-check/records.ts:90–115.
+      Task 4.3 now uses parsePortabilityRecord and says it matches lifted archives itself,
+      but neither task defines how separate jobs on one platform are identified. The same
+      record writer uses package-relative paths, while the Vitest JSON reporter writes
+      file.filepath and portability-verdict/reports.ts:78–82 normalizes that path.
+    rationale: >-
+      Changing the parser removes the Windows and macOS restriction but leaves the join
+      between the planned job, its archive, record and report implicit. Two same-platform
+      jobs would have the same identity under the existing convention, and joining raw report
+      paths would drop matches. Set and test a stable job key shared by writer and reader,
+      including isolated retries, and join report and record rows on a common file identity.
+    fails: "Closure, grounding, and propagation and completeness, F7"
+
+  - title: "A job can run the right names in the wrong files"
+    severity: major
+    locus: "Tasks 4.4 and 4.5.b, spec § 7"
+    evidence: >-
+      Task 4.4 now budgets multiple occurrences of a selected name and repeated suite hooks.
+      The planned selections and reconciliation are by platform, file and full name.
+      Vitest's interpretTaskModes checks one name pattern against getTaskFullName for each
+      selected file in @vitest/runner/dist/chunk-artifact.js:924–930,963–988,1006–1008.
+      getTaskFullName includes ancestor suite names but no file component. The installed-Vitest
+      probe review-probes/probes/vitest-selection.mjs selected a shared name in both files
+      when only the first file was meant to run it. Task 4.4 names no collection preflight.
+    rationale: >-
+      The repair budgets matches without requiring that the filters select the intended
+      file and case pairs. Counting a cross-file match can keep the budget sound while
+      admitting a passing or listed case that § 7 excludes. The same name in a single
+      file can also match two occurrences that together exceed the budget, and another
+      job with that filter runs both again. Check the collected selection before dispatch
+      and stop if the selected group cannot fit, including on retry.
+    fails: "Closure and propagation and completeness, F11"
+
+  - title: "The import check can certify a binding that moves before the write"
+    severity: major
+    locus: "Task 5.2, spec §§ 8.2 and 8.5"
+    evidence: >-
+      Task 5.2 adds the binding file to the locating-run comparison and tests an ambiguous
+      name and a changed file. The live example is LIFECYCLE_TIMEOUT_MS, imported and used by
+      __tests__/e2e/store-lifecycle-placement.e2e.test.ts from
+      __tests__/helpers/store-lifecycle-fixture.ts. Spec § 8.1 writes to the working tree,
+      and § 8.5 names only the registering file and wrapper in its changed-source rule.
+      Neither specifies revalidation if the checkout moves after the comparison, or
+      handling when the locating revision or part of a binding chain cannot be established.
+    rationale: >-
+      The repair extends the file list without closing the read-to-write gap. A changed
+      imported binding or incomplete Git history can make a previously resolved edit
+      unsound even if the registering file did not move. Apply the fail-closed rule to
+      the complete binding chain and to checkout movement at write time. Expect this only
+      when a checkout changes during the read or historical objects are unavailable, at
+      the cost of fetching or re-reading and, if necessary, another locating dispatch.
+    fails: "Closure and propagation and completeness, F14"
+
+  - title: "The first derivation has no explicit source for its reviewed inputs"
+    severity: major
+    locus: "Tasks 5.3–5.5 and spec §§ 2, 8.3 and 8.6"
+    evidence: >-
+      The revised spec and task 5.3 give each reviewed input a viable source revision.
+      Task 5.4 now tests replay using the table the first derivation wrote. The same task
+      tells the script to apply § 8.3, including recording floors and choosing helper classes.
+      Spec § 8.6 says the script never derives helper classes, the hook class or floors.
+      Task 5.5.b runs the script and proposes settings but does not identify how those
+      reviewed inputs are supplied before that run.
+    rationale: >-
+      The replay fixture can start from the output table, hiding the missing input handoff
+      on the real first run. One implementer would have the script choose and write the
+      inputs as derived values, while another would require them before it will start.
+      Assign how the first-run inputs are prepared and supplied, and verify the first
+      invocation separately from replay of its reviewed result.
+    fails: "Closure and propagation and completeness, F5"
+
+  - title: "Rounding a hook override can bypass the headroom established by the lift"
+    severity: major
+    locus: "Task 5.4 and spec §§ 1.5, 8.3 and 8.6"
+    evidence: >-
+      The added behavior in 5.4 assigns every explicit hook override the no-sample rule,
+      rounding today's value up to a class. Spec § 1.5 treats the hook class and evidenced
+      higher overrides as reviewed choices and uses a successful lifted suite hook to
+      bound the effective hook class. __tests__/integration/ci-build-transfer.test.ts:13–26
+      supplies its own setup timeout and Windows-only teardown timeout. Vitest's hook
+      registration takes the explicit timeout before the project's hookTimeout in
+      @vitest/runner/dist/chunk-artifact.js:668–698.
+    rationale: >-
+      The repair applies the case no-sample rule to a different timer. If an explicitly
+      timed hook finishes under the lift, the common hook class can satisfy the observed
+      bound while the hook keeps using a smaller rounded override. Require a reviewed
+      rule for whether each override inherits the common class or keeps an evidenced
+      limit, and test the effective hook limit after removing nestedRunLimit.
+    fails: "Closure and new failure, F17"
+
+  - title: "The duplicate-name stop ends before the verification dispatches"
+    severity: major
+    locus: "Tasks 4.6, 5.5.c, 5.6 and 6.6, spec Success Criterion 1"
+    evidence: >-
+      Task 4.6 now pauses before listing a repeated full name and 5.5.c invokes that
+      route. Task 5.6 still accepts an evidenced move or a suspected-hang listing for
+      any time limit newly seen in its dispatch without carrying over the stop. The
+      segment's criterion only says the suspect is listed. At 65aafc463d
+      src/lib/portability-check/rule.ts:175–195 emits duplicate-test-name when an entry
+      has multiple collected matches in the last attempt, even without an unmatched
+      error. Spec Success Criterion 1 forbids excusing these timeouts.
+    rationale: >-
+      The eligibility rule is attached to one detection path and needs to govern every
+      entry. A repeated name first encountered during verification reaches
+      conflicting instructions. Carry the stop to every listing decision and preserve
+      the capture. The stop applies when a newly observed suspect has an ambiguous
+      name at the target head, costing a collection read and another dispatch if
+      reviewed corrective work changes the head.
+    fails: "Closure and propagation and completeness, F12"
+
+  - title: "The near-limit job cannot report a whole absent archive from its file list"
+    severity: major
+    locus: "Task 6.2, spec §§ 5 and 9"
+    evidence: >-
+      Task 6.2 now writes JSON and lists missing reports as unread. Its inputs only
+      mention downloading archives and reading the reports present. At 65aafc463d
+      .github/actions/full-portability-shard/action.yml:66–75 uploads the generated files
+      and errors when neither exists. The timing job does the same with its one report
+      in .github/workflows/full-portability.yml:170–177. An absent archive leaves no
+      directory for the new publisher to inspect. The existing check's missingArchives
+      in src/lib/portability-check/records.ts:82–87 detects absence by comparing against
+      an independently known set of shard jobs. Vitest's JSON reporter writes a report
+      file directly in vitest/dist/chunks/index.UpGiHP7g.js:3620–3628.
+    rationale: >-
+      The new partial-run promise lacks a source for the expected report set. An empty
+      Linux leg and a run with no expected Linux report are indistinguishable to an
+      archive-only reader. Compare expected jobs with downloaded archives and test a
+      whole missing archive as well as a record-only archive. Handle unreadable Linux
+      JSON as unread evidence too, so the publisher cannot make a Linux failure set
+      the nightly conclusion.
+    fails: "Closure and propagation and completeness, F22"
+
+  - title: "The first routing task leaves later nightly suspects without an execution handoff"
+    severity: major
+    locus: "Tasks 5.5.c, 5.6 and 6.3, spec §§ 1.5, 8.7 and 10"
+    evidence: >-
+      Task 5.5.c routes the first derivation's suspects and too-slow cases. Task 6.3
+      assigns running the script at drains, but adds no completion evidence for
+      § 10's handoff to the drain reader, which also reads the nightly check, routes
+      new suspects and writes captures and valid entries until test-cost-budgets
+      takes over. At 65aafc463d src/lib/portability-check/rule.ts:147–166 reports a
+      time limit and can keep the verdict green. This includes the Windows and macOS
+      hook stops that § 1.5 sends to the suspect route, while the script's § 6
+      timeout rule lists hook limits for review.
+    rationale: >-
+      The repair assigns initial routing but leaves later detection and follow-through
+      disconnected. A successful deployment can print the lists while a new hook
+      timeout stays green and receives neither a capture nor a list entry. Give the
+      build a checkable handoff for the stated drain duty and its end condition,
+      including reading the check alongside the script.
+    fails: "Closure and propagation and completeness, F19"
+
+withstood:
+  - "The throwaway commit now owns both the check-job wiring and the workflow contract-test changes. The current workflow needs full-portability and the test:arc-contracts selection includes review-gate-workflows."
+  - "The conversion verifier now distinguishes deliberate additions from missing base cases and compares occurrences with multiplicity. Vitest's collection API exposes the effective timeout without running the test body."
+  - "The merge task reopens both the unscaled inventory and TimeLimit typing, and the first-derivation task preserves shortened mock deadlines. This reaches the two call-limit mocks on the neighboring branch and the generic process options on its new helpers."
+  - "The new scope seed postpones the error-level lint configuration to the first real file batch. The task and segmentation scanners accept the current formatting with six segments and no segmentation diagnostics."
+  - "Helper timeout attribution keeps the case and run for manual identification when the record does not identify the particular limit. The repaired phase-wide binding split also covers the projection burst and checkout-removal constants."
+  - "The reviewed-input revision now has a non-circular identity, and replay assertions for first-derivation mode and list output are staged alongside their producers."
+  - "A caught product deadline has an explicit in-build action that preserves twenty publishers on Linux and macOS. The family ranking now uses a reproducible filename rule and records its evidence and cut."
+
+verdict: "Andrew, this independent fold fix check compared the kept and current task list, specification and notes at 6cbd97ad8e and checked the unmerged dependency at 65aafc463d. Session file loaded as supplied was .arc/active/current/meta-test-suite-contention-hardening.md. Report saved under review-probes/fix-check-report.md."
+```
