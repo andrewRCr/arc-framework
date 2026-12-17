@@ -42,23 +42,29 @@ jobs:
         if-no-files-found: error
         overwrite: true
 
+  # Linux runs the same shards as a duration source for the time-limit derivation; Linux pass and fail stay ci.yml's,
+  # so no Linux job sets this run's conclusion. Three of its six shards hold the burst suites, one file each, and three
+  # take the rest, about 40 minutes each by Linux's recorded durations.
   full-portability:
     name: Full portability (${{ matrix.os }}, ${{ matrix.shard }}/${{ matrix.total }})
     needs: duration-input
     timeout-minutes: 150
+    continue-on-error: ${{ matrix.os == 'ubuntu-latest' }}
     permissions:
       contents: read
       actions: write
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, macos-latest]
+        os: [windows-latest, macos-latest, ubuntu-latest]
         shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]
         include:
         - os: windows-latest
           total: 14
         - os: macos-latest
           total: 9
+        - os: ubuntu-latest
+          total: 6
         exclude:
         - os: macos-latest
           shard: 10
@@ -69,6 +75,22 @@ jobs:
         - os: macos-latest
           shard: 13
         - os: macos-latest
+          shard: 14
+        - os: ubuntu-latest
+          shard: 7
+        - os: ubuntu-latest
+          shard: 8
+        - os: ubuntu-latest
+          shard: 9
+        - os: ubuntu-latest
+          shard: 10
+        - os: ubuntu-latest
+          shard: 11
+        - os: ubuntu-latest
+          shard: 12
+        - os: ubuntu-latest
+          shard: 13
+        - os: ubuntu-latest
           shard: 14
     runs-on: ${{ matrix.os }}
     steps:

@@ -299,6 +299,10 @@ describe("trusted review-gate workflows", () => {
       concurrency: { group: "full-portability-${{ github.ref }}", "cancel-in-progress": false },
     });
     expect(Object.keys((load(full) as { on: Record<string, unknown> }).on)).toEqual(["schedule", "workflow_dispatch"]);
+    // the Linux leg is a duration source only: none of its jobs, setup and upload included, sets the run's conclusion
+    const shards = jobValue(full, "full-portability");
+    expect((shards.strategy as { matrix: { os: string[] } }).matrix.os).toContain("ubuntu-latest");
+    expect(shards["continue-on-error"]).toBe("${{ matrix.os == 'ubuntu-latest' }}");
     expect(ci).toContain("group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}");
   });
 

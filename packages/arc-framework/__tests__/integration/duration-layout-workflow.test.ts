@@ -11,7 +11,7 @@ const step = z.object({ id: z.string().optional(), name: z.string().optional(), 
   uses: z.string().optional(), run: z.string().optional(), env: z.record(z.string(), z.string()).optional(),
   with: z.record(z.string(), z.unknown()).optional() });
 const job = z.object({ name: z.string().optional(), if: z.string().optional(), needs: z.union([z.string(), z.array(z.string())]).optional(),
-  "timeout-minutes": z.number().optional(),
+  "timeout-minutes": z.number().optional(), "continue-on-error": z.union([z.boolean(), z.string()]).optional(),
   strategy: z.object({ matrix: z.record(z.string(), z.unknown()), "fail-fast": z.boolean().optional() }).optional(),
   steps: z.array(step) });
 const workflowJobs = z.object({ jobs: z.record(z.string(), job) });
@@ -196,17 +196,26 @@ it("runs full shards with shared durations and uploads each shard's JSON even af
   }).parse(load(
     await readFile(new URL("../../../../.github/actions/full-portability-shard/action.yml", import.meta.url), "utf8")));
   const shard = full.jobs["full-portability"];
-  expect(shard?.strategy?.matrix).toEqual({
+  const pair = {
     os: ["windows-latest", "macos-latest"],
     shard: Array.from({ length: 14 }, (_, index) => index + 1),
     include: [{ os: "windows-latest", total: 14 }, { os: "macos-latest", total: 9 }],
     exclude: [10, 11, 12, 13, 14].map((index) => ({ os: "macos-latest", shard: index })),
+  };
+  // the nightly adds a Linux leg whose jobs never set the run's conclusion; the diagnostic measurement keeps the pair
+  expect(shard?.strategy?.matrix).toEqual({
+    os: [...pair.os, "ubuntu-latest"],
+    shard: pair.shard,
+    include: [...pair.include, { os: "ubuntu-latest", total: 6 }],
+    exclude: [...pair.exclude, ...[7, 8, 9, 10, 11, 12, 13, 14].map((index) => ({ os: "ubuntu-latest", shard: index }))],
   });
+  expect(shard?.["continue-on-error"]).toBe("${{ matrix.os == 'ubuntu-latest' }}");
   expect(shard?.needs).toBe("duration-input");
   const ci = await workflow();
   const measure = ci.jobs["measure-full-portability"];
   expect(shard?.strategy?.["fail-fast"]).toBe(false);
-  expect(measure?.strategy).toEqual(shard?.strategy);
+  expect(measure?.strategy).toEqual({ "fail-fast": false, matrix: pair });
+  expect(measure).not.toHaveProperty("continue-on-error");
   for (const bounded of [shard, measure, full.jobs["full-portability-timing"], ci.jobs["portability-timing"]]) {
     expect(bounded?.["timeout-minutes"], bounded?.name).toBe(150);
   }
