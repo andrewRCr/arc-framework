@@ -179,30 +179,16 @@ publication, the checkpoint and the merge, beside the Candidate checks Phase 4 r
           common directory's wire shape keeps its fields.
 
     - `[ ]` **2.3.b The launch binds the head and the criteria**
-        - Build `test-first` (one behavior at a time):
-            - the sizing that precedes the criteria walk names the head, and the launch takes it from the last such
-              result, never from the session
-            - the walk's launch refuses where the checkout's head moved since that sizing, with re-marking as the
-              remedy
-            - it binds the design parts it hands out, both halves of a layered design included, and the task list's
-              version
-            - each criterion's identity is its locus, heading path and ordinal, and the SHA-256 of its text without
-              the bullet and checkbox, computed here
-            - each criterion's mark, evidence pointer and named deviation, or none, are recorded beside its identity,
-              since the digest leaves out the checkbox and `[x]` marks a planned result and a deviation alike
-            - a launch at a head holding a fix made after publication records whether that fix changes a shipped
-              outcome or adds a deferral, as its ask answered
-            - marks re-made at a new head with unchanged text leave a new launch
-            - a later launch takes its head from a sizing at that head and holds the marks as they stand; a moved head
-              refuses it with sizing again as the remedy, and re-marking is owed only where D1.13 calls for it; a
-              criteria-only fix given with a stop is Task 3.2.a's case
-            - launches are ordered by the time each records, ties by record key, and each launch command writes a
-              launch of its own; a launch holds no link to publication, since one recording a fix's answer after
-              publication is post-publication by that answer (D2.11)
-            - a head holding a fix made after publication whose answer no launch or stop holds yet gets a launch that
-              records it, even where the comparison carries and nothing is read or re-marked
-            - the launch's writer finds its owner by the branch's link, an archived unit included
-              (`readReviewWorkUnitByRef`), never through the active-unit lookup
+        - `arc review launch [input]` takes the last `arc review changeset resolve` result (with `forLaunch: true` it
+          returns a launch basis: the vehicle, the owner's generation, the branch and, on a singleton, the artifact
+          versions), a purpose (`criteria-walk` or `follow-up`), the marks and any after-publication fix answers, and
+          refuses where the checkout's head or branch moved since, with sizing again or re-marking as the remedy.
+        - The `review/launch` record (format 1, a fresh UUID key) holds the binding, the design parts, a layered pair
+          included, the task list's version, each criterion's identity (locus, heading path, ordinal and the SHA-256
+          of its text) with its mark, evidence pointer and named deviation, and the fix answers, with no publication
+          link. Its writer finds the owner by the branch's link, an archived unit included; `listReviewLaunches`
+          refuses an incomplete owner listing and orders launches by recorded instant, then key. The looks a launch
+          names are Task 2.3.c's.
 
     - `[ ]` **2.3.c Admitted, skipped and owed reads**
         - List every site that converts between a look's logical pass and the completed-pass count: `nextLogicalPass`
