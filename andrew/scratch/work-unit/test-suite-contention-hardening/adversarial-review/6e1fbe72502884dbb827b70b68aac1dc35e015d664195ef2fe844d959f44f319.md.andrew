@@ -1,0 +1,407 @@
+```yaml
+findings:
+  - title: "The lifted workflow breaks a mandatory check on its own commit"
+    severity: major
+    locus: "4.4 and 4.5.a, tasks lines 372–390"
+    evidence: >-
+      At 65aafc463d, __tests__/integration/review-gate-workflows.test.ts:252–322 requires full-portability-timing
+      with its two original files and check-full-portability needing full-portability. The latter job also has that
+      literal needs in .github/workflows/full-portability.yml. src/lib/local-vitest-runner.ts:19–23,435–436 includes
+      this test in test:arc-contracts, a commit check on all workflow edits in .arc/system/arc-checks.yml.
+    rationale: >-
+      The throwaway commit replaces both test jobs without addressing their consumers. Removing the matrix can leave
+      a dangling needs, and replacing timing breaks the gate even if the workflow parses. Handle the dependent job
+      and contract tests in the same isolated commit. Preserve the ordinary contracts on the implementation branch.
+    fails: >-
+      Executability and propagation at the commit gate, spec §7.
+
+  - title: "The equality verifier compares different test inventories"
+    severity: major
+    locus: "3.2.b and 3.9, tasks lines 145–147, 183–187 and 281–284"
+    evidence: >-
+      3.2.b adds test-first coverage of nestedRunLimit and its lift cap within the phase.
+      __tests__/helpers/call-limit.ts:24–29 has no lift today and no unit test references nestedRunLimit.
+      __tests__/unit/git/object-id.test.ts:6 registers two cases with the same title. review-probes/evidence.mjs
+      confirms that Vitest emits two such tasks.
+    rationale: >-
+      The verifier assumes identical populations. Additions fail equality, while intersecting names or using one
+      value per key can hide loss or a changed duplicate. Put new coverage before the baseline or account for
+      additions explicitly. Compare all prior occurrences with multiplicity and fail on collection errors or
+      unexplained changes.
+    fails: >-
+      Ordering and checkability of the Phase 3 exit criterion, spec §3.
+
+  - title: "The merge reopens both helper typing and the exception inventory"
+    severity: major
+    locus: "4.2.a and 5.5.b, tasks lines 317–325 and 512–517"
+    evidence: >-
+      At 65aafc463d, __tests__/helpers/execa-with-time-limit.ts:7–13 and exec-file-with-time-limit.ts:7–15 accept
+      library options with numeric timeout. integration/helpers/store-process-time-limits.test.ts:20–46 forwards
+      number parameters to the writers. execa-time-limits.test.ts:17–18,40–59 mocks nestedRunLimit at 2 s to check a
+      4 s bound with output held for 6 s. helpers/ci-build-fixture.ts:62 consumes that mock.
+    rationale: >-
+      Bare-limit conversion misses wider options, number forwarders fail against branded writers and removing
+      nestedRunLimit can disconnect the mock. Repeat 3.1 and 3.8 on merge, including negative type checks, and
+      migrate mocks with their consumers in 5.5. Verify the deliberate short deadlines still control the tests.
+    fails: >-
+      Codebase drift, dependency propagation and typecheck:test executability under spec §§1.9, 3–4 and 13.
+
+  - title: "The verifier can write new limits into its own increment"
+    severity: major
+    locus: "4.3, 5.1.b, 6.3 and 6.6, tasks lines 333–336, 441–445 and 595–602"
+    evidence: >-
+      Spec §8.1 defines a working-tree writer. 6.6 runs it over a fresh dispatch. A new passing duration can require
+      a raise even with zero timeouts. strategy-task-list-formatting.md:430–435 and process-task-loop.md:125–132 make
+      the verifier an evidence sink.
+    rationale: >-
+      The verifier lacks a read-only boundary. A successful scenario can leave a new table and declarations untested
+      by the dispatch. Use a preview or isolated run of the same calculation, check the tree stays unchanged and put
+      needed corrections in a separate revision before repeating the scenario.
+    fails: >-
+      Verifier executability and missing acceptance criteria under spec §§8.1 and 8.4.
+
+  - title: "First replay depends on later work and an undefined revision identity"
+    severity: major
+    locus: "5.3–5.5 and 6.3, tasks lines 474–517 and 563–576"
+    evidence: >-
+      5.3 requires each reviewed input's setting revision and first-derivation replay. 5.4 introduces that mode,
+      5.5.b sets the inputs and table together in one reviewed diff, and 6.3 builds the lowering list.
+      process-task-loop.md item 5 only has the new commit ID once the commit lands.
+    rationale: >-
+      A table cannot contain the Git ID of the commit that first writes it. Define a non-circular identity for the
+      reviewed input revision, separate from the source revision, and how inputs enter the first run. Stage replay
+      assertions with their producers, ending with a table, declaration and list comparison accounting for manual
+      edits.
+    fails: >-
+      Masked design decision, ordering and reproducibility under spec §§2, 8.6, 12 and Success Criterion 4.
+
+  - title: "The planned five runs are never reconciled with the reviewed window"
+    severity: major
+    locus: "4.1, 4.3.a, 4.4 and 5.5.b, tasks lines 297–306, 342–344, 373–375 and 513–516"
+    evidence: >-
+      The notes' Task generation section lines 236–237 calls five provisional. Spec §5 requires as many branch
+      dispatches as nights read. 4.4 selects against the supplied count and current nights. Several increments later
+      5.5.b reads the window and proposes the setting. full-portability.yml schedules another run daily.
+    rationale: >-
+      The window has no handoff. Seven approved nights could leave only five branch runs and two nights never
+      considered for lifting. Record the selection, reconcile before deriving and reread on drift. Account for daily
+      turnover, one evening per missing dispatch and any additional lift work.
+    fails: >-
+      Ordering, input completeness and review bar (c) under spec §§1.2, 5–7 and 8.3.
+
+  - title: "The proposed reader cannot consume all the records its callers require"
+    severity: major
+    locus: "4.3 shape and 4.3.a–c, 4.5.a, tasks lines 333–363 and 386–390"
+    evidence: >-
+      At 65aafc463d, src/lib/portability-check/records.ts:28–43,87–115 accepts only Windows and macOS shards.
+      portability-record.ts:180–193 emits null without --shard, which that reader rejects. The report parser in
+      portability-verdict/reports.ts:5–18,78–82 omits duration, location and meta and retains a package prefix absent
+      from the record. isTimeLimit and matches are private to portability-check/rule.ts:114–123.
+    rationale: >-
+      The verdict interface is narrower than the derivation needs. Specify Linux and lifted archive identities,
+      preserve raw fields, normalize paths, and expose first-error matching without widening the verdict. Test a
+      Linux timeout, a named job without normal sharding and a match only on a later error.
+    fails: >-
+      Source grounding, interface contracts and test strategy, spec §§5–7 and 13.
+
+  - title: "The record cannot establish every selected hook phase"
+    severity: major
+    locus: "4.3.c, 4.5.b and 5.4, tasks lines 356–363, 392–400 and 500"
+    evidence: >-
+      At 65aafc463d, src/lib/portability-record.ts:34–42,158–176 stores suite or file state and errors, with no hook
+      identity or phase results. In node_modules/@vitest/runner/dist/chunk-artifact.js:2405,2608–2633,3134–3180 both
+      ordinary phases can emit the same Hook timed out message, and teardown runs even after setup fails.
+      __tests__/integration/markdown-file-lint.test.ts registers both at file scope.
+    rationale: >-
+      Aggregate errors do not identify each phase. Only inconclusive cases get a retry. Require separate file and
+      suite handling, preserve passing child samples on teardown failure, and stop on missing phase evidence. Specify
+      how to obtain it on the throwaway branch, how often another read or instrumented run is expected and its cost.
+    fails: >-
+      Interface contracts, missing acceptance criteria and spec §§1.5, 7 and 8.3.
+
+  - title: "Recognizing a helper timeout does not identify the limit to review"
+    severity: major
+    locus: "4.3.c, 5.1.c and 6.3, tasks lines 356–363, 449 and 573–574"
+    evidence: >-
+      At 65aafc463d, __tests__/helpers/exec-file-with-time-limit.ts:22–26 throws TestTimeLimitError with the command
+      and stderr but no deadline. src/lib/portability-record.ts:16–26,132–155 keeps names, messages and causes.
+      __tests__/integration/ci-build-transfer.test.ts invokes multiple helpers with separate limits.
+    rationale: >-
+      The tasks go from a timer category to listing the specific limit reached. A record can prove the category
+      alone. Test an ambiguous helper failure and require the list to preserve the case and run for manual
+      identification when the actual declaration cannot be proved. Do not infer a class from error text or change
+      the dependency's error contract.
+    fails: >-
+      Interface contract and missing failure behavior under spec §§1.6, 6, 8.4 and 13.
+
+  - title: "A named run can be sampled before it finishes or across attempts"
+    severity: major
+    locus: "4.3.a, 4.5.b, 5.3 and 5.5.a, tasks lines 338–346, 396–400, 479–485 and 508–514"
+    evidence: >-
+      Only a night is explicitly completed and pinned to attempt 1 in 4.3.a. At 65aafc463d,
+      src/lib/portability-check/records.ts:87–115 reads archives through latestAttempt. The separate
+      gather.ts:51–56,71–85,103–116 checks job completion, carried jobs and attempt changes. The task reuses the
+      record reader.
+    rationale: >-
+      A rerun can yield partial inputs and a different replay. Define named attempt selection and require completed,
+      matching workflow, head and attempt evidence. Distinguish an absent report on a finished job from an unstable
+      read. Test a rerun during download and a stale dispatch. Stop and reread on uncertainty with expected frequency
+      and cost.
+    fails: >-
+      Unexposed assumptions and run identity under spec §§6, 7, 8.5–8.6 and review bar (c).
+
+  - title: "The planner does not say which platform's passes disqualify a lift"
+    severity: major
+    locus: "4.3.b and 4.4, tasks lines 348–354 and 367–375"
+    evidence: >-
+      4.3.b groups by file and full name. 4.4 excludes a case passing in any report read without a platform
+      qualifier on that exclusion. Spec §7 identifies local-vitest-related.test.ts as the likely Windows target
+      despite macOS passes. Its cases use nestedRunLimit(30_000), tripled on Windows by
+      __tests__/helpers/call-limit.ts:24–26.
+    rationale: >-
+      A global eligibility check drops precisely those Windows cases. Compute eligibility and matching per platform
+      before packing and test Windows timeouts with macOS passes and a Linux skip. Preserve cross-platform samples
+      for the subsequent fit.
+    fails: >-
+      Scope ambiguity and test strategy under spec §§6–7.
+
+  - title: "The lifted job budget can omit hooks and duplicate executions"
+    severity: major
+    locus: "4.4 and 4.5.b, tasks lines 373–377 and 396–398"
+    evidence: >-
+      4.4 counts each selected suite hook. Spec §7 charges every suite hook the files run.
+      __tests__/integration/markdown-file-lint.test.ts has both beforeAll and afterAll. Vitest's interpretTaskModes
+      and getTaskFullName in @vitest/runner/dist/chunk-artifact.js:964,1006–1008 apply one pattern to every matching
+      task. __tests__/unit/git/object-id.test.ts:6 has two indistinguishable matches.
+    rationale: >-
+      Selection by name can run multiple occurrences. Splitting repeats hooks, including ones never selected for
+      lifting. Check actual selection against collection and charge all matching occurrences and executed suite hooks
+      per job. Regroup or stop when an indivisible selection cannot fit, including on retry.
+    fails: >-
+      Unexposed assumptions and job-plan completeness under spec §7.
+
+  - title: "Mandatory suspected-hang entries include ineligible duplicate names"
+    severity: major
+    locus: "4.6 and 5.6, tasks lines 404–411 and 524–526"
+    evidence: >-
+      __tests__/unit/git/object-id.test.ts:6 uses it.each with a constant title. At 65aafc463d,
+      src/lib/portability-check/rule.ts:175–195 counts all occurrences of a listed test and emits duplicate-test-name
+      even if its text matches. Spec Success Criterion 1 explicitly disallows this exception.
+    rationale: >-
+      A group can be fitted yet be ineligible for listing. Check uniqueness against complete collection. Preserve the
+      capture and floor and stop for resolution if no valid exception or justified move exists. State how often this
+      stop is expected and the cost of review and rerun.
+    fails: >-
+      Interface contract and missing failure path for spec §§7, 10, 13 and Success Criteria 1 and 7.
+
+  - title: "Other shared constants still couple fitted cases to reviewed helper limits"
+    severity: major
+    locus: "3.2.a, 3.4, 3.5.a and 5.2, tasks lines 174–181, 208–223 and 462–472"
+    evidence: >-
+      __tests__/helpers/store/projection-burst-fixture.ts:20,50–51 gives PROJECTION_BURST_TIMEOUT_MS to
+      startProjectionWriter, and projection-bursts-suite.ts:75–163 uses it for cases. The same overlap occurs in
+      e2e/store-checkout-removal.e2e.test.ts:150–176 and e2e/store-session-personal-recovery.e2e.test.ts:170–201.
+      Only BURST_TIMEOUT_MS is assigned a split.
+    rationale: >-
+      The inventory lacks a general split by use. A shared binding passes lint, branding and equal-value comparison,
+      yet rewriting a case can move a helper that must stay fixed. Sweep imported and local bindings by role and
+      test that raising a case leaves the helper unchanged.
+    fails: >-
+      Propagation, conversion scope and spec §§1.6, 3 and 8.2.
+
+  - title: "Indirect limits can be edited without proving which declaration still applies"
+    severity: major
+    locus: "5.2 and 5.5.a–b, tasks lines 462–472 and 508–517"
+    evidence: >-
+      __tests__/e2e/store-lifecycle-placement.e2e.test.ts:55,85 and six further calls use LIFECYCLE_TIMEOUT_MS from
+      helpers/store-lifecycle-fixture.ts:17. The name is legal in 2.3.a. Its definition is outside the registering
+      file and wrapper list. 5.2 checks file and wrapper changes and joins older rows by name.
+    rationale: >-
+      A binding can change while both checked sources stay identical, or one name can match distinct calls. Require
+      unique resolution through the actual bindings and unchanged source at write time. Otherwise list and reread,
+      including missing history or checkout movement. Test ambiguity and state the expected frequency and read cost
+      as in §8.2.
+    fails: >-
+      Source grounding, fail-closed mapping and propagation under spec §§8.2 and 8.5 and review bar (c).
+
+  - title: "The metadata setup has consumers outside vitest.config.ts"
+    severity: major
+    locus: "6.1, tasks lines 540–548"
+    evidence: >-
+      __tests__/integration/store-ref-timing-isolation.test.ts:16–25 copies the real config and stubs only the index
+      guard. helpers/copy-live-dependencies.ts follows imports and misses setupFiles strings.
+      integration/native-vitest-config.test.ts:18–23 copies unit setup explicitly.
+      integration/check-store-environment.test.ts:108–118 requires integration setup paths to widen store reach in
+      __tests__/reach/store-suites.json.
+    rationale: >-
+      A new path-loaded setup file can be absent from nested runs and miss the reach declaration, failing integration
+      checks or leaving store changes untested. Assign the fixture copies or stubs and reach update to 6.1, and
+      exercise the existing native and reach tests with the new configuration.
+    fails: >-
+      Source-grounding propagation sweep and test strategy for spec §9.
+
+  - title: "The fit consumes a class ladder that no task constructs"
+    severity: major
+    locus: "2.1.a, 5.1.a–b and 5.4, tasks lines 86–91, 428–445 and 493–501"
+    evidence: >-
+      2.1.a creates one class per current value. 5.1.a selects the smallest fitting class and adds one under the
+      ceiling. Neither constructs §1.1's fixed-ratio sequence starting at the smallest current limit.
+      __tests__/e2e/true-race.ts:53 and race-worker.ts:51 require 20 s readiness to expire before 30 s barrier wait.
+    rationale: >-
+      The ratio can be recorded but unused. Independent rounding can collapse both helpers onto one class. The
+      consistency veto cannot construct a usable first table. Specify and test ladder construction and extension from
+      the inventory and reviewed ratio, including which literals count, ordered rounding and the effective ceiling on
+      every platform.
+    fails: >-
+      Masked design decision and coverage of spec §§1.1–1.2, 1.6–1.7 and 8.3.
+
+  - title: "Explicit hook overrides have no first-derivation rule"
+    severity: major
+    locus: "3.7.a–b, 5.4 and 5.5.b, tasks lines 246–253 and 493–517"
+    evidence: >-
+      __tests__/integration/ci-build-transfer.test.ts:13–26 sets beforeAll to nestedRunLimit(120_000) and afterAll to
+      a Windows-only nestedRunLimit(10_000). 5.4 sets only project hookTimeout.
+      @vitest/runner/dist/chunk-artifact.js:668–698 uses an explicit override ahead of the default.
+      Spec §8.6 leaves hook choices to review.
+    rationale: >-
+      Changing a default cannot migrate these hooks. Keeping their interim values, dropping them or fitting them as
+      cases gives different bounds. Require a reviewed decision per override, using the common class or an evidenced
+      higher one, and test effective setup and teardown after removing nestedRunLimit.
+    fails: >-
+      Scope and acceptance for spec §§1.5, 8.3 and 8.6.
+
+  - title: "A timeout can disappear when recommending a shared lowering"
+    severity: major
+    locus: "5.1.c and 6.3, tasks lines 449–455 and 568–576"
+    evidence: >-
+      __tests__/helpers/store/suite-tools.ts:22–30 gives all caseTest children one CASE_TIMEOUT_MS. A Linux suite
+      hook can time out with no failing test row. 5.1.c excludes only its case and 6.3 omits cases, while spec
+      §§1.3–1.5 require all inheritors to fit and a Linux hook to exclude its entire file.
+    rationale: >-
+      Filtering cases first can recommend lowering from a fast sibling alone. Propagate exclusions to affected
+      declarations, defaults and factors. Test a blocked file, a timed-out sibling and an unclassified failure.
+      Recheck reviewed class and factor reductions together against all affected samples and floors.
+    fails: >-
+      Propagation, test strategy and missing acceptance criteria for spec §§1.3–1.5, 1.8 and 8.4.
+
+  - title: "The routing task omits suspects found outside the lifted run"
+    severity: major
+    locus: "4.6, 5.1.c and 6.3, tasks lines 402–411, 447–455 and 573–576"
+    evidence: >-
+      4.6 covers only unresolved lifted cases and hooks. 5.1.c flags intermittent hangs and lists hooks for review.
+      6.3 prints them. At 65aafc463d, src/lib/portability-check/rule.ts:147–166 reports time limits without making
+      them red. A case passing on other nights can skip the lift and pass both later dispatches.
+    rationale: >-
+      Detection leaves the follow-up unassigned. Require the first read and ongoing handoff, including the nightly
+      check at drain, routing new suspects and post-landing Windows or macOS hook stops to the current queue or
+      capture with evidence and valid entries, and the stated end of this duty. Assign §1.7's capture of cases too
+      slow to fit.
+    fails: >-
+      Coverage and ownership of spec §§1.5, 1.7, 6 and 10.
+
+  - title: "Returned product-deadline failures have no conditional handling step"
+    severity: major
+    locus: "4.2.b, 4.5.b and 5.6, tasks lines 322–325, 392–400 and 519–527"
+    evidence: >-
+      The neighboring spec §9 sends load-induced product deadlines back even with an ordinary failure message.
+      src/lib/store/ref/sync-deadline.ts:9,26–30 imposes a separate 120 s limit.
+      __tests__/integration/store-ref-bursts.test.ts:15,65,88 uses 20 writers. The plan rereads the route and hands
+      assertion failures on but specifies no return path.
+    rationale: >-
+      The conditional exception inside Non-Goals is lost. Changing a test timeout cannot move the deadline. Assign
+      triage, a revision to adjust concurrency only on a confirmed affected platform while open, preservation of
+      twenty publishers on Linux and macOS, and the stated capture after close.
+    fails: >-
+      Scope and coverage of spec Non-Goals lines 95–101 and §13 lines 560–561.
+
+  - title: "The conversion batches do not define the families to rank"
+    severity: major
+    locus: "7.1–7.3, tasks lines 617–621 and 628–638"
+    evidence: >-
+      3.5 defines alphabet ranges. __tests__/reach/store-suites.json defines the store-ref-* population, including
+      separate-conformance-records, reads and sync parts. Files such as
+      store-ref-projection-admission-address.test.ts and store-ref-projection-bursts-default.test.ts also share
+      several possible prefix lengths.
+    rationale: >-
+      Alphabet ranges, first filename components and narrower fixture groups can yield different winners. Require a
+      reproducible file-to-family mapping, coverage without overlap, the nights and aggregation used, and the
+      treatment of missing and lifted samples before the cut. Verify the profiles against those groups.
+    fails: >-
+      Scope ambiguity and checkability of Goal 5 and spec §11.
+
+  - title: "A beforeEach metadata test cannot prove coverage of every report row"
+    severity: major
+    locus: "6.1, tasks lines 542–548"
+    evidence: >-
+      __tests__/helpers/unit-setup.ts:20–23 writes metadata in beforeEach.
+      @vitest/runner/dist/chunk-artifact.js:2907–2948,3076–3086,3134–3141 skips it for unexecuted cases.
+      vitest/dist/chunks/index.UpGiHP7g.js:3554–3584 maps all cases. review-probes/evidence.mjs found both skipped
+      and setup-blocked tasks with timeout 5000 and empty meta.
+    rationale: >-
+      The goal covers all rows, but the proposed assertion observes only a running case. Simply sharing today's setup
+      passes it. Require a collection or reporting path that covers unexecuted cases and inspect JSON for skips and
+      failed setup as well as inherited and explicit limits. Keep unit process guards confined to unit projects.
+    fails: >-
+      Test strategy gaps and spec §§6 and 9.
+
+  - title: "The near-limit publication has no machine-readable or partial-run contract"
+    severity: major
+    locus: "6.2 and 6.6, tasks lines 550–561 and 595–602"
+    evidence: >-
+      Spec §9 requires a machine-readable upload. 6.2 tests individual rows and 6.6 checks presence. At 65aafc463d,
+      .github/actions/full-portability-shard/action.yml uploads identically named report and record files per archive
+      under always(). A shard can have only a record. full-portability.yml uploads timing reports separately.
+    rationale: >-
+      A text file satisfies the tasks. Flattening downloads can overwrite shards, and a missing Linux report can turn
+      the dependent job red. Require a parseable per-platform artifact and matching summary. Test multiple shards,
+      failed jobs with passes, timing and missing Linux output, proving Linux never sets the verdict.
+    fails: >-
+      Interface contracts and missing failure-path coverage for spec §§5 and 9.
+
+  - title: "The unscaled exception passes without a reason"
+    severity: major
+    locus: "2.3.a–b and 3.8, tasks lines 119–136 and 268–274"
+    evidence: >-
+      The behavior tests end at rejecting the constructor. eslint.config.js has no rule requiring directive
+      descriptions. review-probes/evidence.mjs exercised the installed ESLint with and without a -- justification.
+      Both suppressed the diagnostic with zero errors, one with an empty justification.
+    rationale: >-
+      Ordinary suppression cannot enforce 2.3's goal. Independently check the exception and its nonempty reason, and
+      exercise configured lint with valid, absent and reasonless directives.
+    fails: >-
+      Test strategy and enforcement of spec §§1.9, 4 and Success Criterion 2.
+
+  - title: "The initial lint scope needs a valid seed"
+    severity: minor
+    locus: "2.3.b and 3.2.a, tasks lines 133–136 and 181"
+    evidence: >-
+      The first batch joins in 3.2.a. eslint.config.js uses a populated installCommentStyle array. In
+      review-probes/evidence.mjs the installed ESLint rejected files: [] when calculating a configuration, as
+      required by @eslint/config-array/dist/esm/index.js:141–151.
+    rationale: >-
+      The starting list is unspecified and an empty list fails. Specify a clean seed file such as the rule test,
+      or register the plugin first and add its error-level override with the first batch. This keeps lint usable
+      between leaves.
+    fails: >-
+      Unexposed assumption and intermediate gate executability.
+
+  - title: "Simple subtasks use the detailed-subtask format"
+    severity: minor
+    locus: "3.5.b, 3.5.d–f, 3.6.a–b and 3.7.a,c"
+    evidence: >-
+      strategy-task-list-formatting.md lines 142–152 specifies plain titles for one-line subtasks. These ranges have
+      bold titles and no detail bullets.
+    rationale: >-
+      The plan applies the detailed format uniformly. Remove the emphasis for the simple lines. This affects
+      presentation only and changes no implementation task.
+    fails: >-
+      Subtask formatting. The structure scanner accepts the markers.
+
+withstood:
+  - "The repository's task-list scanners accepted eight phases, 37 parents and 33 subtasks with six contiguous segments and no segmentation diagnostics. The terminal verification pointer and four segment verifier suffixes are in the required positions."
+  - "The timing command accepts --includeTaskLocation through src/lib/focused-test-options.ts. Vitest 4.1.12 falls back to the global option in inline projects and its JSON reporter emits location and unfiltered meta."
+  - "The timing jobs stay outside the Linux matrix. The shard action already sets ARC_STORE_BURSTS and ARC_STORE_CHECK, and the dependency's verdict matcher excludes Linux. Narrowing the ci.yml strategy comparison as 1.1 specifies preserves the existing pair."
+  - "4.2 correctly waits for the dependency to merge. Its current schema permits textless shared-fix tests, but the neighboring spec §2 removes those before landing. The planned reread is appropriate."
+
+verdict: "Andrew, the task list is not yet complete or executable as written. Runner independent, full artifact scope at 6cbd97ad8e. Only session file loaded was .arc/active/current/meta-test-suite-contention-hardening.md."
+```
