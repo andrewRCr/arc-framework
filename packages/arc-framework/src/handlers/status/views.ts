@@ -115,18 +115,17 @@ export async function handleProjectStatus(context: SessionStatusContext, opts: S
 
 async function handleStoreProjectStatus(context: SessionStatusContext & { store: Store }, opts: StatusCliOptions, resolved: ResolvedSettingsResult): Promise<void> {
   const { cwd, store } = context;
-  const pullWarnings = opts.fetch === true && !opts.local ? await pullStoreStatus({ sync: context.storeSync }) : [];
-  const refusalWarnings = pullWarnings.map(warning => warning.rendered);
   const completed = await finishStatusRead(context, opts, async () => {
+    const pullWarnings = opts.fetch === true && !opts.local ? await pullStoreStatus({ sync: context.storeSync }) : [];
     const input = await readStoreProjectViewInput({ cwd, store,
       reviewAfterDays: positive(resolved.settings["pause.review_after_days"], 14) });
-    if (input.status === "refused") return input;
+    if (input.status === "refused") return { ...input, warnings: pullWarnings.map(warning => warning.rendered) };
     return { status: "ok" as const, result: composeProjectReadinessViewResult({ ...input.result,
       sourceWarnings: [...pullWarnings, ...input.result.sourceWarnings] }) };
-  }, refusalWarnings);
+  });
   if (completed === null) return;
   const { result: view } = completed;
-  if (view.status === "refused") { renderStatusViewRefusal(view.refusal, opts, refusalWarnings); return; }
+  if (view.status === "refused") { renderStatusViewRefusal(view.refusal, opts, view.warnings); return; }
   const { result } = view;
   if (opts.json) process.stdout.write(`${JSON.stringify(result)}\n`);
   else {

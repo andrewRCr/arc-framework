@@ -227,17 +227,19 @@ export async function handleCompositeStatus(context: SessionStatusContext, opts:
   const { cwd, exec, identity, role } = context;
   const store = context.store ?? openDefaultStore(cwd, exec);
   const json = Boolean(opts.json);
-  const warnings = context.store?.capabilities.stateOffBranch === true && opts.fetch === true && !opts.local
-    ? await pullStoreStatus({ sync: context.storeSync }) : [];
   const probes: StatusProbes = {
     config: () => runConfigStatus({ cwd }),
     active: () => runActiveStatus({ cwd, exec, store: context.store }),
     projection: () => readProjectionStatus({ store, checkout: cwd, ports: () => ({ ...createProjectionEnginePorts(cwd), exec }),
       view: () => readProjectionViewStatus({ store, checkout: cwd, exec }) }),
   };
-  const completed = await finishStatusRead(context, opts, () => runStatus({ identity, role, probes }));
+  const completed = await finishStatusRead(context, opts, async () => {
+    const warnings = context.store?.capabilities.stateOffBranch === true && opts.fetch === true && !opts.local
+      ? await pullStoreStatus({ sync: context.storeSync }) : [];
+    return { result: await runStatus({ identity, role, probes }), warnings };
+  });
   if (completed === null) return;
-  const { result } = completed;
+  const { result, warnings } = completed.result;
 
   if (json) {
     process.stdout.write(`${JSON.stringify({ ...result, ...(warnings.length ? { warnings } : {}) })}\n`);

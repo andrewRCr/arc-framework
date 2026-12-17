@@ -5,6 +5,7 @@ import type { StoreHandle } from "./create.js";
 import type { StoreMovedRefusal, StoreResult } from "./refusal.js";
 import { bindStoreSyncPort, type PullResult, type StoreSyncPort } from "./operational-sync.js";
 import { projectPull } from "./operational-sync-bindings.js";
+import { pullNoticesWritten } from "./pull-consumption.js";
 import { StoreRefusalError, storeMovedRefusalFrom } from "./refusal-error.js";
 
 /** the physical selection the session opened on */
@@ -53,6 +54,7 @@ export function createCommandStore(live: Store, openSession?: OpenSession): Stor
       push: () => { throw new Error("The store handle cannot push."); },
     },
     close: () => sessions.close(),
+    unwrittenPulls: () => sessions.unwrittenPulls(),
     sync: wrapSync(bindStoreSyncPort(live)),
     wrapSync,
     wrapExec: exec => sessions.wrapExec(exec),
@@ -66,6 +68,7 @@ class CommandStoreSessions {
   private pending?: Promise<void>;
   private closing?: ReturnType<StoreHandle["close"]>;
   private readonly retired: Promise<void>[] = [];
+  private readonly pulls: PullResult[] = [];
   private moved?: StoreMovedRefusal;
   private recaptureFailure?: { readonly error: unknown };
 
@@ -119,8 +122,13 @@ class CommandStoreSessions {
     this.current = next;
 
     const ready = this.barrier.then(() => this.endBeforeChange(ended));
-    const result = ready.then(operation);
-    const completed = pull && ended.opened ? this.recaptureAfterPull(next, ready, result, pull) : result;
+    const result = ready.then(async () => {
+      const value = await operation();
+      const applied = pull?.(value);
+      if (applied !== undefined) this.pulls.push(applied);
+      return value;
+    });
+    const completed = pull && ended.opened ? this.recaptureAfterPull(next, ready, result) : result;
     const observed = this.rememberThrownMove(completed);
     this.barrier = settled(observed);
     return observed;
@@ -130,6 +138,10 @@ class CommandStoreSessions {
     return this.closing ??= this.finish();
   }
 
+  unwrittenPulls(): readonly PullResult[] {
+    return this.pulls.filter(pull => !pullNoticesWritten(pull));
+  }
+
   private async endBeforeChange(slot: SessionSlot): Promise<CommandReadSession | undefined> {
     const session = await openedSession(slot);
     this.checkCanGoOn();
@@ -137,20 +149,12 @@ class CommandStoreSessions {
     return session;
   }
 
-  private recaptureAfterPull<T>(next: SessionSlot, ready: Promise<CommandReadSession | undefined>, result: Promise<T>,
-    pull: AppliedPull<T>): Promise<T> {
-    const pulled = result.then(result => ({ result }), () => undefined);
+  private recaptureAfterPull<T>(next: SessionSlot, ready: Promise<CommandReadSession | undefined>, result: Promise<T>): Promise<T> {
+    const pulled = settled(result);
     next.opened = this.rememberThrownMove(ready.then(async prior => {
-      const applied = await pulled;
+      await pulled;
       this.checkCanGoOn();
-      try { return await this.openSession?.(prior); }
-      catch (error) {
-        if (applied && error instanceof Error && storeMovedRefusalFrom(error)) {
-          const appliedPull = pull(applied.result);
-          if (appliedPull !== undefined) Object.assign(error, { appliedPull });
-        }
-        throw error;
-      }
+      return this.openSession?.(prior);
     })).catch((error: unknown) => {
       // without the capture nothing shows the state is as the ended session had it, so the command cannot go on
       if (!this.moved) this.recaptureFailure ??= { error };

@@ -6,7 +6,7 @@ import type { StoreConflictInput, StoreConflictResult, StoreCreationDesignationR
   StoreRemoteInput, StoreRemoteResult } from "./commands.js";
 import type { StorePorts, RefStorePorts } from "./ports.js";
 import { createCommandStore, type CommandReadSession } from "./handle-sessions.js";
-import type { StoreSyncPort } from "./operational-sync.js";
+import type { PullResult, StoreSyncPort } from "./operational-sync.js";
 import type { StoreMovedRefusal } from "./refusal.js";
 import { withFanOut } from "./projection/with-fan-out.js";
 import { createProjectionFanOutDependencies } from "./projection/fan-out-binding.js";
@@ -34,6 +34,8 @@ export function selectStore(ports: StorePorts, environment: Readonly<Record<stri
 /** a command's store and the lifetime of its captured reads */
 export interface StoreHandle {
   readonly store: Store;
+  /** pulls whose notices still need to be written if the command stops */
+  readonly unwrittenPulls: () => readonly PullResult[];
   /** end the command's reads and report a move in place of its composed results */
   readonly close: () => Promise<StoreMovedRefusal | undefined>;
   /** synchronize through the live store, ending any open read session before a pull */

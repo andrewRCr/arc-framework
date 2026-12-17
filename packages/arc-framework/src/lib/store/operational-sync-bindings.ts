@@ -8,6 +8,7 @@ import { StoreRefusalError } from "./refusal-error.js";
 
 interface Issue { condition: string; remedy: Remedy }
 type ReportedState = Exclude<SyncState, { status: "no-remote" }>;
+const projectedPulls = new WeakMap<StorePullResult, PullResult>();
 
 /** Pull through the exact selected store, forwarding only the history names the caller supplied. */
 export async function pullSelectedStore(store: Pick<Store, "pull">, refs?: readonly string[]): Promise<PullResult> {
@@ -27,6 +28,14 @@ export async function maintainSelectedStore(store: Store): Promise<MaintainResul
 
 /** Project pull outcomes and states; an unfinished move remains advisory beside the pull. */
 export function projectPull(result: StorePullResult): PullResult {
+  const existing = projectedPulls.get(result);
+  if (existing !== undefined) return existing;
+  const projected = projectPullResult(result);
+  projectedPulls.set(result, projected);
+  return projected;
+}
+
+function projectPullResult(result: StorePullResult): PullResult {
   const notices = result.pulls.flatMap(pull => pull.notices);
   const advisories = result.states.flatMap(state => state.status === "move-unfinished"
     ? [{ condition: state.condition, remedy: state.remedy }] : []);

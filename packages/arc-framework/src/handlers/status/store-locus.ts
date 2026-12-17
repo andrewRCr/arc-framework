@@ -7,7 +7,7 @@ import { resolveIdentity } from "../../lib/git/identity.js";
 import { deriveStoreInFlight } from "../../lib/git/in-flight-store.js";
 import { renderInFlightWarning } from "../../lib/git/in-flight-derivation.js";
 import { createLocusPorts } from "../../lib/locus/lifecycle-ports.js";
-import { createStoreSyncPort, pullResultNotices, type StoreSyncPort } from "../../lib/store/operational-sync.js";
+import { createStoreSyncPort, pullResultNotices, type PullResult, type StoreSyncPort } from "../../lib/store/operational-sync.js";
 import { describeStorePull } from "../../lib/session-init/store-user-pull.js";
 import { renderExplained, renderPullNotice } from "../../lib/store/pull-consumption.js";
 import type { ProjectReadinessWarning } from "../../lib/status/project-view.js";
@@ -20,7 +20,11 @@ export interface StoreLifecycleStatusPorts {
 }
 /** Refresh Store state before acquiring the lifecycle and checkout facts to render. */
 export async function pullStoreStatus(ports: { sync?: StoreSyncPort } = {}): Promise<ProjectReadinessWarning[]> {
-  const pull = await (ports.sync ?? createStoreSyncPort()).pull();
+  return renderStorePullWarnings(await (ports.sync ?? createStoreSyncPort()).pull());
+}
+
+/** render an incomplete pull's summary and the notices and advisories it raised */
+export function renderStorePullWarnings(pull: PullResult): ProjectReadinessWarning[] {
   const warnings: ProjectReadinessWarning[] = [];
   if (pull.status !== "pulled" && pull.status !== "noop" && pull.status !== "no-remote") {
     const orientation = describeStorePull(pull);

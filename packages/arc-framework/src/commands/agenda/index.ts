@@ -6,6 +6,7 @@ import { createAgendaReadPort } from "./compile-input.js";
 import { composeSessionInitStatus } from "../../handlers/status.js";
 import { createSessionStatusContext, readUserInboxFromStore } from "../../handlers/status/session-context.js";
 import { finishStoreRead } from "../../handlers/status/read-session.js";
+import { writeWarningLines } from "../../handlers/status/refusal.js";
 import { requireArcProjectRoot } from "../../handlers/shared.js";
 import { createGitExec, createRawGitExec } from "../../lib/io-context.js";
 import type { RawGitExec } from "../../lib/git/exec.js";
@@ -45,6 +46,7 @@ export async function handleAgenda(
   });
   if ("moved" in outcome) {
     const { condition, remedy } = outcome.moved;
+    writeWarningLines(outcome.warnings);
     renderRefusal({ code: "store-moved", flags: [], row: null, remedy: `${condition} ${remedy.text}` }, options.json === true);
     return;
   }

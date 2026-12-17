@@ -2,14 +2,20 @@
 import { expect, it } from "vitest";
 import { createCommandStore, type CommandReadSession } from "../../../../src/lib/store/handle-sessions.js";
 import type { Store } from "../../../../src/lib/store/index.js";
+import { consumePull, pullHistoryForRetry } from "../../../../src/lib/store/pull-consumption.js";
+import type { StoreMovedRefusal } from "../../../../src/lib/store/refusal.js";
+import { StoreRefusalError } from "../../../../src/lib/store/refusal-error.js";
+import type { PullNotice } from "../../../../src/lib/store/sync.js";
 import { makeGitProcessError } from "../../../helpers/git-exec-fake.js";
 import { createLifecycleHarness, lifecycleSuccess } from "../../../helpers/store/lifecycle-harness.js";
 
 const tipListing = makeGitProcessError({ command: "git", args: ["for-each-ref", "refs/arc/"], exitCode: 128,
   stderr: "fatal: unable to read refs" });
+const moved: StoreMovedRefusal = { code: "store-moved", class: "recoverable", store: "/repository/.git",
+  condition: "The store state moved while the command was running.", remedy: { text: "Run the command again." } };
 
-/** a session over the live store whose capture after a pull fails when `recapture` says so, as a failed tip listing does */
-async function commandStore(options: { recapture: "fails" | "matches"; pull?: Store["pull"] }) {
+/** a session over the live store with controlled outcomes at the capture boundary */
+async function commandStore(options: { recapture: "fails" | "matches" | "moves"; pull?: Store["pull"] }) {
   const h = createLifecycleHarness();
   const meta = await h.seedMeta("current");
   const live: Store = { capabilities: h.store.capabilities, read: input => h.store.read(input),
@@ -19,6 +25,7 @@ async function commandStore(options: { recapture: "fails" | "matches"; pull?: St
     pull: options.pull ?? (input => h.store.pull(input)) };
   const openSession = async (prior?: CommandReadSession): Promise<CommandReadSession> => {
     if (prior && options.recapture === "fails") throw tipListing;
+    if (prior && options.recapture === "moves") throw new StoreRefusalError(moved, true);
     return { store: live, close: async () => {}, checkLocation: async () => {}, wrapExec: exec => exec,
       location: { commonDir: "/repository/.git", gitDir: null }, tipsWithHistory: new Map() };
   };
@@ -46,4 +53,52 @@ it("goes on after a failed pull whose capture shows the ended session's state", 
   expect(lifecycleSuccess(await f.handle.store.read({ reference: f.meta.reference })).content).toBe(f.meta.content);
   lifecycleSuccess(await f.handle.store.write(f.rewrite));
   await expect(f.handle.close()).resolves.toBeUndefined();
+});
+
+const trackedRef = "refs/remotes/origin/arc/project/registry";
+const notice: PullNotice = { kind: "tracking-update-failed", ref: trackedRef,
+  condition: `Could not update ${trackedRef}.`, remedy: { text: "Pull again." } };
+const appliedPull: Store["pull"] = async () => ({ status: "ok", result: { states: [],
+  pulls: [{ status: "pulled", role: "state", remote: "origin", families: ["project-registry"], notices: [notice] }] } });
+const renderedNotice = `${notice.condition} ${notice.remedy.text}`;
+
+it("keeps the notice of a pull before the first read", async () => {
+  const { handle } = await commandStore({ recapture: "matches", pull: appliedPull });
+  await expect(handle.sync.pull()).resolves.toMatchObject({ status: "pulled" });
+  await expect(handle.close()).resolves.toBeUndefined();
+  expect(handle.unwrittenPulls().flatMap(pull => consumePull(pull).notices)).toEqual([renderedNotice]);
+});
+
+it("keeps the notice of a sync pull when recapture finds a move", async () => {
+  const { handle, meta } = await commandStore({ recapture: "moves", pull: appliedPull });
+  lifecycleSuccess(await handle.store.read({ reference: meta.reference }));
+  await expect(handle.sync.pull()).rejects.toBeInstanceOf(StoreRefusalError);
+  await expect(handle.close()).resolves.toEqual(moved);
+  expect(handle.unwrittenPulls().flatMap(pull => consumePull(pull).notices)).toEqual([renderedNotice]);
+});
+
+it("keeps the notice of a pull when recapture fails without a move", async () => {
+  const { handle, meta } = await commandStore({ recapture: "fails", pull: appliedPull });
+  lifecycleSuccess(await handle.store.read({ reference: meta.reference }));
+  await expect(handle.sync.pull()).rejects.toBe(tipListing);
+  await expect(handle.close()).rejects.toBe(tipListing);
+  expect(handle.unwrittenPulls().flatMap(pull => consumePull(pull).notices)).toEqual([renderedNotice]);
+});
+
+it("keeps the notice of a store pull returned as a move refusal", async () => {
+  const { handle, meta } = await commandStore({ recapture: "moves", pull: appliedPull });
+  lifecycleSuccess(await handle.store.read({ reference: meta.reference }));
+  await expect(handle.store.pull()).resolves.toEqual({ status: "refused", refusal: moved });
+  await expect(handle.close()).resolves.toEqual(moved);
+  expect(handle.unwrittenPulls().flatMap(pull => consumePull(pull).notices)).toEqual([renderedNotice]);
+});
+
+it("leaves out the notice already written by a history retry on the handle's store", async () => {
+  const { handle, meta } = await commandStore({ recapture: "matches", pull: appliedPull });
+  lifecycleSuccess(await handle.store.read({ reference: meta.reference }));
+  const written: string[] = [];
+  await expect(pullHistoryForRetry(handle.store, [], line => written.push(line))).resolves.toBe(true);
+  await expect(handle.close()).resolves.toBeUndefined();
+  const unwritten = handle.unwrittenPulls().flatMap(pull => consumePull(pull).notices);
+  expect([...written, ...unwritten]).toEqual([renderedNotice]);
 });

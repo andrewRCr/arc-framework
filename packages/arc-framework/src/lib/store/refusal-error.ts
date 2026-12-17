@@ -1,12 +1,8 @@
 /** A store refusal carried whole through code that reports failure by throwing. */
 import { StoreMovedRefusalSchema, type StoreMovedRefusal, type StoreRefusal } from "./refusal.js";
-import type { PullResult } from "./operational-sync.js";
 
 /** Throw a refusal with its class, code, and remedy intact; its message is the condition and remedy text. */
 export class StoreRefusalError extends Error {
-  /** the applied pull whose recapture found this move */
-  declare appliedPull?: PullResult;
-
   /**
    * @param refusal - The store's refusal, unchanged
    * @param offBranch - Whether a store keeping state off the branch refused; an in-repo refusal reports as before
