@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { fixturePath } from "../../helpers/fixture-path.js";
 
 import { parseMetaRecord, renderMetaFile } from "../../../src/lib/active/meta-reader.js";
 import { WorkUnitArtifactKindSchema } from "../../../src/lib/layout/index.js";
@@ -18,12 +19,12 @@ describe("rename reference planning and application", () => {
       ["sub/a+b.md", "sub/a+b.md"],
     ];
     const path = ".arc/active/draft-waiting.md";
-    const files = new Map([[path, "Read `draft-source.md` and `draft-renamed-source.md`; `spec-source-prd.md`; "
+    const files = new Map([[fixturePath(path), "Read `draft-source.md` and `draft-renamed-source.md`; `spec-source-prd.md`; "
       + "`notes-source.md`; `cohort-source.md`; `sub/a+b.md`; plain draft-source.md.\n"]]);
     const context: RenameReferenceSweepContext = {
       listFiles: async () => ["active/draft-waiting.md"],
-      readFile: async candidate => files.get(candidate) ?? "",
-      writeFile: async (candidate, content) => { files.set(candidate, content); },
+      readFile: async candidate => files.get(fixturePath(candidate)) ?? "",
+      writeFile: async (candidate, content) => { files.set(fixturePath(candidate), content); },
     };
     const result = await planRenameReferences({ arcRoot: ".arc", sourceSlug: "source", targetSlug: "renamed-source",
       artifactRenames: new Map(reversed ? [...entries].reverse() : entries) }, context);
@@ -57,12 +58,12 @@ describe("rename reference planning and application", () => {
       "Body.",
       "",
     ].join("\n") : "\nBody.\n";
-    const files = new Map([[path, `${title}\n${body}`]]);
+    const files = new Map([[fixturePath(path), `${title}\n${body}`]]);
 
     const context: RenameReferenceSweepContext = {
       listFiles: async () => [`active/${prefix}-sample.md`],
-      readFile: async (candidate) => files.get(candidate) ?? "",
-      writeFile: async (candidate, content) => { files.set(candidate, content); },
+      readFile: async (candidate) => files.get(fixturePath(candidate)) ?? "",
+      writeFile: async (candidate, content) => { files.set(fixturePath(candidate), content); },
     };
     const result = await planRenameReferences({
       arcRoot: ".arc",
@@ -77,14 +78,14 @@ describe("rename reference planning and application", () => {
   it("rewrites the exact basename-bound plan resume anchor with the self title", async () => {
     const path = ".arc/backlog/planned/sample/draft-sample.md";
     const files = new Map([[
-      path,
+      fixturePath(path),
       "# Draft: sample\n\n> Resume with `--plan sample`; plain --plan sample stays prose.\n",
     ]]);
 
     const context: RenameReferenceSweepContext = {
       listFiles: async () => ["backlog/planned/sample/draft-sample.md"],
-      readFile: async (candidate) => files.get(candidate) ?? "",
-      writeFile: async (candidate, content) => { files.set(candidate, content); },
+      readFile: async (candidate) => files.get(fixturePath(candidate)) ?? "",
+      writeFile: async (candidate, content) => { files.set(fixturePath(candidate), content); },
     };
     const result = await planRenameReferences({
       arcRoot: ".arc",
@@ -101,14 +102,14 @@ describe("rename reference planning and application", () => {
   it("rewrites every exact basename-bound plan resume anchor", async () => {
     const path = ".arc/backlog/planned/sample/draft-sample.md";
     const files = new Map([[
-      path,
+      fixturePath(path),
       "# Draft: sample\n\n`--plan sample`\n\nResume later with `--plan sample`.\n",
     ]]);
 
     const context: RenameReferenceSweepContext = {
       listFiles: async () => ["backlog/planned/sample/draft-sample.md"],
-      readFile: async (candidate) => files.get(candidate) ?? "",
-      writeFile: async (candidate, content) => { files.set(candidate, content); },
+      readFile: async (candidate) => files.get(fixturePath(candidate)) ?? "",
+      writeFile: async (candidate, content) => { files.set(fixturePath(candidate), content); },
     };
     const result = await planRenameReferences({
       arcRoot: ".arc",
@@ -130,12 +131,12 @@ describe("rename reference planning and application", () => {
     ["unsupported title", "draft-sample.md", "# Draft: Sample\n"],
   ])("leaves %s content byte-identical", async (_label, basename, content) => {
     const path = `.arc/active/${basename}`;
-    const files = new Map([[path, content]]);
+    const files = new Map([[fixturePath(path), content]]);
     let wrote = false;
 
     const context: RenameReferenceSweepContext = {
       listFiles: async () => [`active/${basename}`],
-      readFile: async (candidate) => files.get(candidate) ?? "",
+      readFile: async (candidate) => files.get(fixturePath(candidate)) ?? "",
       writeFile: async () => { wrote = true; },
     };
     const result = await planRenameReferences({
@@ -157,14 +158,14 @@ describe("rename reference planning and application", () => {
 
   it("is idempotent after the self-title and plan anchor have been rewritten", async () => {
     const path = ".arc/active/draft-sample.md";
-    const files = new Map([[path, "# Draft: sample\n\n`--plan sample`\n"]]);
+    const files = new Map([[fixturePath(path), "# Draft: sample\n\n`--plan sample`\n"]]);
     let writes = 0;
     const ctx = {
       listFiles: async () => ["active/draft-sample.md"],
-      readFile: async (candidate: string) => files.get(candidate) ?? "",
+      readFile: async (candidate: string) => files.get(fixturePath(candidate)) ?? "",
       writeFile: async (candidate: string, content: string) => {
         writes += 1;
-        files.set(candidate, content);
+        files.set(fixturePath(candidate), content);
       },
     };
     const params = {
@@ -188,10 +189,10 @@ describe("rename reference planning and application", () => {
       cohort: "sample",
     });
     const files = new Map<string, string>([
-      ["/repo/.arc/active/meta-sibling.md", meta],
-      ["/repo/.arc/backlog/planned/group/spec-sibling.md", "See `notes-sample.md`; sample prose; `cohort-sample.md`.\n"],
-      ["/repo/.arc/backlog/planned/group/cohort-group.md", "## Members\n\n### `sample`\n"],
-      ["/repo/.arc/completed/meta-history.md", "`meta-sample.md`\n"],
+      [fixturePath("/repo/.arc/active/meta-sibling.md"), meta],
+      [fixturePath("/repo/.arc/backlog/planned/group/spec-sibling.md"), "See `notes-sample.md`; sample prose; `cohort-sample.md`.\n"],
+      [fixturePath("/repo/.arc/backlog/planned/group/cohort-group.md"), "## Members\n\n### `sample`\n"],
+      [fixturePath("/repo/.arc/completed/meta-history.md"), "`meta-sample.md`\n"],
     ]);
     const written = new Map<string, string>();
 
@@ -202,8 +203,8 @@ describe("rename reference planning and application", () => {
         "backlog/planned/group/cohort-group.md",
         "completed/meta-history.md",
       ],
-      readFile: async (path) => files.get(path) ?? "",
-      writeFile: async (path, content) => { written.set(path, content); },
+      readFile: async (path) => files.get(fixturePath(path)) ?? "",
+      writeFile: async (path, content) => { written.set(fixturePath(path), content); },
     };
     const result = await planRenameReferences({
       arcRoot: "/repo/.arc",
@@ -281,15 +282,15 @@ describe("rename reference planning and application", () => {
       dependsOn: ["sample"],
     });
     const files = new Map([
-      [".arc/active/meta-shared.md", content],
-      [".arc/active/meta-divergent.md", content],
+      [fixturePath(".arc/active/meta-shared.md"), content],
+      [fixturePath(".arc/active/meta-divergent.md"), content],
     ]);
 
     const context: RenameReferenceSweepContext = {
       listFiles: async () => ["active/meta-divergent.md", "active/meta-shared.md"],
-      readFile: async (path) => files.get(path) ?? "",
+      readFile: async (path) => files.get(fixturePath(path)) ?? "",
       writeFile: async (path, updated) => {
-        files.set(path, updated);
+        files.set(fixturePath(path), updated);
       },
     };
     const result = await planRenameReferences({

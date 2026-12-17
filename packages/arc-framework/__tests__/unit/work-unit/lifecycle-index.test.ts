@@ -1,4 +1,5 @@
 import { describe, it, expect } from "vitest";
+import { fixturePath } from "../../helpers/fixture-path.js";
 
 import {
   buildLifecycleIndex,
@@ -17,12 +18,13 @@ import {
  * meta). Every `readdir` call is recorded in `reads` for scan-count assertions.
  */
 function buildMemFs(
-  files: Record<string, string>,
+  contents: Record<string, string>,
   unreadable: string[] = [],
 ): LifecycleIndexFs & { reads: string[] } {
   const reads: string[] = [];
-  const allPaths = [...Object.keys(files), ...unreadable];
-  const unreadableSet = new Set(unreadable);
+  const files = Object.fromEntries(Object.entries(contents).map(([path, content]) => [fixturePath(path), content]));
+  const unreadableSet = new Set(unreadable.map(fixturePath));
+  const allPaths = [...Object.keys(files), ...unreadableSet];
 
   const enoent = (p: string): Error => {
     const err = new Error(`ENOENT: ${p}`) as Error & { code?: string };
@@ -33,13 +35,15 @@ function buildMemFs(
   return {
     reads,
     readFile: async (p) => {
-      if (unreadableSet.has(p)) throw new Error(`EIO: ${p}`);
-      if (p in files) return files[p]!;
+      const key = fixturePath(p);
+      if (unreadableSet.has(key)) throw new Error(`EIO: ${p}`);
+      if (key in files) return files[key]!;
       throw enoent(p);
     },
     readdir: async (dir) => {
       reads.push(dir);
-      const prefix = dir.endsWith("/") ? dir : `${dir}/`;
+      const key = fixturePath(dir);
+      const prefix = key.endsWith("/") ? key : `${key}/`;
       const children = new Map<string, boolean>();
       for (const p of allPaths) {
         if (!p.startsWith(prefix)) continue;
@@ -176,7 +180,7 @@ describe("buildLifecycleIndex — one source per slug", () => {
     const reads: string[] = [];
     const fs: LifecycleIndexFs = {
       readdir: async (dir) => {
-        if (dir !== A("active")) throw new Error(`ENOENT: ${dir}`);
+        if (fixturePath(dir) !== A("active")) throw new Error(`ENOENT: ${dir}`);
         return [
           { name: "meta-pipe.md", isDirectory: () => false, isFile: () => false },
           { name: "meta-good.md", isDirectory: () => false, isFile: () => true },
@@ -184,7 +188,7 @@ describe("buildLifecycleIndex — one source per slug", () => {
       },
       readFile: async (path) => {
         reads.push(path);
-        if (path === A("active/meta-pipe.md")) return new Promise<string>(() => {});
+        if (fixturePath(path) === A("active/meta-pipe.md")) return new Promise<string>(() => {});
         return meta("Active");
       },
     };

@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { fixturePath } from "../../../helpers/fixture-path.js";
 import { assertSchemaAccepts, assertSchemaRefuses } from "../../../helpers/schema-assertion.js";
 import { createReviewHarness } from "../../../helpers/store/review-harness.js";
 import { lifecycleSuccess } from "../../../helpers/store/lifecycle-harness.js";
@@ -44,9 +45,13 @@ interface FakeFsOptions {
   missingRoot?: boolean;
 }
 
-function buildFs(files: Record<string, string>, options: FakeFsOptions = {}): ReviewReadinessFs {
-  const directories = new Set<string>(options.missingRoot === true ? [] : [ROOT]);
-  for (const path of [...Object.keys(files), ...Object.keys(options.kinds ?? {})]) {
+function buildFs(contents: Record<string, string>, options: FakeFsOptions = {}): ReviewReadinessFs {
+  const files = Object.fromEntries(Object.entries(contents).map(([path, content]) => [fixturePath(path), content]));
+  const kinds = Object.fromEntries(Object.entries(options.kinds ?? {}).map(([path, kind]) => [fixturePath(path), kind]));
+  const unreadable = new Set(options.unreadable?.map(fixturePath));
+  const unreadableDirectories = new Set(options.unreadableDirectories?.map(fixturePath));
+  const directories = new Set<string>(options.missingRoot === true ? [] : [fixturePath(ROOT)]);
+  for (const path of [...Object.keys(files), ...Object.keys(kinds)]) {
     const segments = path.split("/");
     while (segments.length > 2) {
       segments.pop();
@@ -54,8 +59,9 @@ function buildFs(files: Record<string, string>, options: FakeFsOptions = {}): Re
     }
   }
   return {
-    stat: async (path) => {
-      const kind = options.kinds?.[path];
+    stat: async (requested) => {
+      const path = fixturePath(requested);
+      const kind = kinds[path];
       if (kind === "symlink") {
         if (path in files) return fileInfo("file");
         if (directories.has(path)) return fileInfo("directory");
@@ -63,24 +69,26 @@ function buildFs(files: Record<string, string>, options: FakeFsOptions = {}): Re
       if (kind !== undefined) return fileInfo(kind);
       if (path in files) return fileInfo("file");
       if (directories.has(path)) return fileInfo("directory");
-      throw Object.assign(new Error(`ENOENT: ${path}`), { code: "ENOENT" });
+      throw Object.assign(new Error(`ENOENT: ${requested}`), { code: "ENOENT" });
     },
-    readFile: async (path) => {
-      if (options.unreadable?.includes(path) === true) {
-        throw Object.assign(new Error(`EACCES: ${path}`), { code: "EACCES" });
+    readFile: async (requested) => {
+      const path = fixturePath(requested);
+      if (unreadable.has(path)) {
+        throw Object.assign(new Error(`EACCES: ${requested}`), { code: "EACCES" });
       }
       const content = files[path];
-      if (content === undefined) throw Object.assign(new Error(`ENOENT: ${path}`), { code: "ENOENT" });
+      if (content === undefined) throw Object.assign(new Error(`ENOENT: ${requested}`), { code: "ENOENT" });
       return content;
     },
-    readdir: async (path) => {
-      if (options.unreadableDirectories?.includes(path) === true) {
-        throw Object.assign(new Error(`EACCES: ${path}`), { code: "EACCES" });
+    readdir: async (requested) => {
+      const path = fixturePath(requested);
+      if (unreadableDirectories.has(path)) {
+        throw Object.assign(new Error(`EACCES: ${requested}`), { code: "EACCES" });
       }
-      if (!directories.has(path)) throw Object.assign(new Error(`ENOENT: ${path}`), { code: "ENOENT" });
+      if (!directories.has(path)) throw Object.assign(new Error(`ENOENT: ${requested}`), { code: "ENOENT" });
       const prefix = path === "/" ? "/" : `${path}/`;
       const names = new Set<string>();
-      for (const candidate of [...Object.keys(files), ...Object.keys(options.kinds ?? {}), ...directories]) {
+      for (const candidate of [...Object.keys(files), ...Object.keys(kinds), ...directories]) {
         if (!candidate.startsWith(prefix)) continue;
         const name = candidate.slice(prefix.length).split("/")[0];
         if (name !== undefined && name !== "") names.add(name);

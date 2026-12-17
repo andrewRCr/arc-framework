@@ -1,4 +1,5 @@
 import { describe, it, expect } from "vitest";
+import { fixturePath } from "../../helpers/fixture-path.js";
 
 import { computeArchiveDestination, isShippedWorkUnit, readArchivedWorkUnitMetaFromRef, readCompletedEvidenceFromRef, readShippedWorkUnits, readShippedWorkUnitRecordsFromRef, readShippedWorkUnitsFromRef, type CompletedIndexFs } from "../../../src/lib/work-unit/completed-index.js";
 import { branchToWorkUnitSlug } from "../../../src/lib/work-unit/work-unit-slug.js";
@@ -39,10 +40,11 @@ function buildTreeExec(input: {
  * plain throw so the scanner's skip-on-error path is exercised.
  */
 function buildReaddirFs(dirs: Record<string, string[]>): CompletedIndexFs {
+  const entries = Object.fromEntries(Object.entries(dirs).map(([path, children]) => [fixturePath(path), children]));
   return {
     readdir: async (path) => {
-      const norm = path.replace(/\/$/u, "");
-      const entry = dirs[norm];
+      const norm = fixturePath(path).replace(/\/$/u, "");
+      const entry = entries[norm];
       if (entry === undefined) {
         const err = new Error(`ENOENT: ${path}`) as Error & { code?: string };
         err.code = "ENOENT";

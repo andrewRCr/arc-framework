@@ -1,4 +1,5 @@
 import { literalClaims } from "../../helpers/claims-table.js";
+import { fixturePath } from "../../helpers/fixture-path.js";
 import { resolveInstallSet } from "../../../src/lib/template/claims-resolution.js";
 import { join } from "node:path";
 import { describe, test, expect, vi } from "vitest";
@@ -39,20 +40,22 @@ function emptyPlan(): FileChangePlan {
 
 /** Mock IO that stores written files and returns configured reads. */
 function mockIO(fileSystem: Record<string, string> = {}): ApplyIO {
+  const files = Object.entries(fileSystem).map(([path, content]) => [fixturePath(path), content] as const);
   const written: Record<string, string> = {};
   return {
     readFile: vi.fn(async (path: string) => {
       // Check written files first (for template reads), then filesystem
-      if (path in written) return written[path]!;
-      for (const [key, val] of Object.entries(fileSystem)) {
-        if (path.endsWith(key)) return val;
+      const key = fixturePath(path);
+      if (key in written) return written[key]!;
+      for (const [suffix, content] of files) {
+        if (key.endsWith(suffix)) return content;
       }
       const err = new Error(`ENOENT: ${path}`) as NodeJS.ErrnoException;
       err.code = "ENOENT";
       throw err;
     }),
     writeFile: vi.fn(async (path: string, content: string) => {
-      written[path] = content;
+      written[fixturePath(path)] = content;
     }),
     mkdir: vi.fn(async () => undefined),
   };
@@ -99,7 +102,7 @@ describe("applyChangePlan", () => {
     });
     const readFile = io.readFile;
     io.readFile = async (requested) => {
-      if (requested === path) throw Object.assign(new Error("permission denied"), { code: "EACCES" });
+      if (fixturePath(requested) === fixturePath(path)) throw Object.assign(new Error("permission denied"), { code: "EACCES" });
       return readFile(requested);
     };
 
@@ -248,10 +251,10 @@ describe("applyChangePlan", () => {
       });
       (io.readFile as ReturnType<typeof vi.fn>).mockImplementation(
         async (path: string) => {
-          if (path === "/project/.arc/reference/README.md") {
+          if (fixturePath(path) === "/project/.arc/reference/README.md") {
             return "adopter modified this file";
           }
-          if (path.endsWith("reference/README.md")) {
+          if (fixturePath(path).endsWith("reference/README.md")) {
             return "new framework content";
           }
           throw new Error("not found");
@@ -289,10 +292,10 @@ describe("applyChangePlan", () => {
       });
       (io.readFile as ReturnType<typeof vi.fn>).mockImplementation(
         async (path: string) => {
-          if (path === "/project/.arc/reference/README.md") {
+          if (fixturePath(path) === "/project/.arc/reference/README.md") {
             return "framework content";
           }
-          if (path.endsWith("reference/README.md")) {
+          if (fixturePath(path).endsWith("reference/README.md")) {
             return "framework content";
           }
           throw new Error("not found");
@@ -325,12 +328,12 @@ describe("applyChangePlan", () => {
       });
       (io.readFile as ReturnType<typeof vi.fn>).mockImplementation(
         async (path: string) => {
-          if (path === "/project/.arc/reference/README.md") {
+          if (fixturePath(path) === "/project/.arc/reference/README.md") {
             const err = new Error("ENOENT") as NodeJS.ErrnoException;
             err.code = "ENOENT";
             throw err;
           }
-          if (path.endsWith("reference/README.md")) {
+          if (fixturePath(path).endsWith("reference/README.md")) {
             return "new content";
           }
           throw new Error("not found");
@@ -364,10 +367,10 @@ describe("applyChangePlan", () => {
       });
       (io.readFile as ReturnType<typeof vi.fn>).mockImplementation(
         async (path: string) => {
-          if (path === "/project/.arc/reference/README.md") {
+          if (fixturePath(path) === "/project/.arc/reference/README.md") {
             return "old content on disk";
           }
-          if (path.endsWith("reference/README.md")) {
+          if (fixturePath(path).endsWith("reference/README.md")) {
             return "new framework content";
           }
           throw new Error("not found");
@@ -406,10 +409,10 @@ describe("applyChangePlan", () => {
       });
       (io.readFile as ReturnType<typeof vi.fn>).mockImplementation(
         async (path: string) => {
-          if (path === "/project/.arc/reference/README.md") {
+          if (fixturePath(path) === "/project/.arc/reference/README.md") {
             return "adopter modified content";
           }
-          if (path.endsWith("reference/README.md")) {
+          if (fixturePath(path).endsWith("reference/README.md")) {
             return "new framework content";
           }
           throw new Error("not found");
@@ -471,10 +474,10 @@ describe("applyChangePlan", () => {
       });
       (io.readFile as ReturnType<typeof vi.fn>).mockImplementation(
         async (path: string) => {
-          if (path === "/project/.arc/system/arc-config.yml") {
+          if (fixturePath(path) === "/project/.arc/system/arc-config.yml") {
             return "old config content";
           }
-          if (path.endsWith("system/arc-config.yml")) {
+          if (fixturePath(path).endsWith("system/arc-config.yml")) {
             return "new config content";
           }
           throw new Error("not found");
@@ -511,10 +514,10 @@ describe("applyChangePlan", () => {
       });
       (io.readFile as ReturnType<typeof vi.fn>).mockImplementation(
         async (path: string) => {
-          if (path === "/project/.arc/system/arc-config.yml") {
+          if (fixturePath(path) === "/project/.arc/system/arc-config.yml") {
             return current;
           }
-          if (path.endsWith("system/arc-config.yml")) {
+          if (fixturePath(path).endsWith("system/arc-config.yml")) {
             return "config content";
           }
           throw new Error("not found");
@@ -549,8 +552,8 @@ describe("applyChangePlan", () => {
       });
       (io.readFile as ReturnType<typeof vi.fn>).mockImplementation(
         async (path: string) => {
-          if (path === "/project/.arc/system/arc-config.yml") return current;
-          if (path.endsWith("system/arc-config.yml")) return "new config content";
+          if (fixturePath(path) === "/project/.arc/system/arc-config.yml") return current;
+          if (fixturePath(path).endsWith("system/arc-config.yml")) return "new config content";
           throw new Error("not found");
         },
       );
@@ -581,12 +584,12 @@ describe("applyChangePlan", () => {
       });
       (io.readFile as ReturnType<typeof vi.fn>).mockImplementation(
         async (path: string) => {
-          if (path === "/project/.arc/system/arc-config.yml") {
+          if (fixturePath(path) === "/project/.arc/system/arc-config.yml") {
             const err = new Error("ENOENT") as NodeJS.ErrnoException;
             err.code = "ENOENT";
             throw err;
           }
-          if (path.endsWith("system/arc-config.yml")) {
+          if (fixturePath(path).endsWith("system/arc-config.yml")) {
             return "new content";
           }
           throw new Error("not found");

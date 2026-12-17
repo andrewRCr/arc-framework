@@ -1,6 +1,7 @@
 /** Private task-local failed-check log storage behavior. */
 
 import { describe, expect, it } from "vitest";
+import { fixturePath } from "../../../../../helpers/fixture-path.js";
 
 import { createLocalFailedCheckLogStore } from
   "../../../../../../src/scripts/review-gate/hosts/local/failed-check-logs.js";
@@ -12,13 +13,13 @@ describe("local failed check log store", () => {
     const store = createLocalFailedCheckLogStore({
       temporaryRoot: () => "/safe/tmp",
       makeTemporaryDirectory: async (prefix) => {
-        if (prefix !== "/safe/tmp/arc-failed-check-logs-") {
+        if (fixturePath(prefix) !== "/safe/tmp/arc-failed-check-logs-") {
           throw new Error(`unsafe temporary prefix: ${prefix}`);
         }
         return `${prefix}abc123`;
       },
       writePrivateFile: async (path, contents) => {
-        if (path !== "/safe/tmp/arc-failed-check-logs-abc123/job-92.log") {
+        if (fixturePath(path) !== "/safe/tmp/arc-failed-check-logs-abc123/job-92.log") {
           throw new Error(`unsafe log path: ${path}`);
         }
         if (contents !== "failure output\n") throw new Error("wrong log contents");

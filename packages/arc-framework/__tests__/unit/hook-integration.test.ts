@@ -6,22 +6,24 @@
  */
 
 import { describe, it, expect } from "vitest";
+import { fixturePath } from "../helpers/fixture-path.js";
 import yaml from "js-yaml";
 import { integrateHooks } from "../../src/lib/hook-integration.js";
 import type { HookManagerResult } from "../../src/lib/hook-manager.js";
 
 /** Collects all writes for assertion. */
-function makeIO(files: Record<string, string> = {}) {
+function makeIO(contents: Record<string, string> = {}) {
+  const files = Object.fromEntries(Object.entries(contents).map(([path, content]) => [fixturePath(path), content]));
   const written: Record<string, string> = {};
   return {
     written,
     readFile: async (path: string): Promise<string> => {
-      const content = files[path];
+      const content = files[fixturePath(path)];
       if (content !== undefined) return content;
       throw new Error(`ENOENT: no such file or directory, open '${path}'`);
     },
     writeFile: async (path: string, content: string) => {
-      written[path] = content;
+      written[fixturePath(path)] = content;
     },
   };
 }

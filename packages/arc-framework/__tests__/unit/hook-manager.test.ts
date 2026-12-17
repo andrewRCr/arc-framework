@@ -6,6 +6,7 @@
  */
 
 import { describe, it, expect, vi } from "vitest";
+import { fixturePath } from "../helpers/fixture-path.js";
 import { detectHookManager, hasEffectiveHook } from "../../src/lib/hook-manager.js";
 import type { EffectiveHookIO, HookManagerResult } from "../../src/lib/hook-manager.js";
 
@@ -14,20 +15,22 @@ import type { EffectiveHookIO, HookManagerResult } from "../../src/lib/hook-mana
  * set and rejects for all others (simulating file existence checks).
  */
 function mockAccess(existingPaths: Set<string>): (path: string) => Promise<void> {
+  const keys = new Set([...existingPaths].map(fixturePath));
   return async (path: string) => {
-    if (existingPaths.has(path)) return;
+    if (keys.has(fixturePath(path))) return;
     throw Object.assign(new Error(`ENOENT: no such file or directory, access '${path}'`), { code: "ENOENT" });
   };
 }
 
-function mockEffectiveHookIO(files: Record<string, string>): EffectiveHookIO {
+function mockEffectiveHookIO(contents: Record<string, string>): EffectiveHookIO {
+  const files = Object.fromEntries(Object.entries(contents).map(([path, content]) => [fixturePath(path), content]));
   return {
     access: async (path) => {
-      if (path in files) return;
+      if (fixturePath(path) in files) return;
       throw Object.assign(new Error(`ENOENT: ${path}`), { code: "ENOENT" });
     },
     readFile: async (path) => {
-      const content = files[path];
+      const content = files[fixturePath(path)];
       if (content !== undefined) return content;
       throw Object.assign(new Error(`ENOENT: ${path}`), { code: "ENOENT" });
     },
@@ -305,10 +308,11 @@ describe("hasEffectiveHook", () => {
       "/fake/repo/.git/hooks/prepare-commit-msg": "echo format\n",
     });
     io.access = async (path, mode) => {
-      if (path === "/fake/repo/.git/hooks/prepare-commit-msg" && mode !== undefined) {
+      const key = fixturePath(path);
+      if (key === "/fake/repo/.git/hooks/prepare-commit-msg" && mode !== undefined) {
         throw Object.assign(new Error(`EACCES: ${path}`), { code: "EACCES" });
       }
-      if (path === "/fake/repo/.git/hooks/prepare-commit-msg") return;
+      if (key === "/fake/repo/.git/hooks/prepare-commit-msg") return;
       throw Object.assign(new Error(`ENOENT: ${path}`), { code: "ENOENT" });
     };
 
