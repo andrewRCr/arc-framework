@@ -1,7 +1,7 @@
 /** Native command wrappers for session-init's process-boundary fixtures. */
-import { chmod, mkdtemp, readFile, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { delimiter, join } from "node:path";
+import { join } from "node:path";
 
 import { resolveRealProgram, writeFakeProgram } from "./fake-program.js";
 
@@ -21,11 +21,11 @@ export async function createGitTraceHarness(options: { nativeTrace?: boolean } =
   if (options.nativeTrace) {
     return { binDir, logPath, batchInputPath, nativeTrace: true, env: { GIT_TRACE2_EVENT: logPath } };
   }
-  const realPath = process.env.PATH ?? "";
-  let path = `${binDir}${delimiter}${realPath}`;
+  const basePath = process.env.PATH ?? "";
+  const realGit = resolveRealProgram("git", basePath);
+  let PATH: string;
   if (process.platform === "win32") {
-    const realGit = resolveRealProgram("git", realPath);
-    path = await writeFakeProgram(binDir, "git", { runtime: "node", basePath: realPath, body: String.raw`
+    PATH = await writeFakeProgram(binDir, "git", { runtime: "node", basePath, body: String.raw`
 const { appendFileSync, readFileSync, writeFileSync } = require("node:fs");
 const { spawnSync } = require("node:child_process");
 const args = process.argv.slice(2);
@@ -64,10 +64,9 @@ if (result.error) throw result.error;
 process.exit(result.status ?? 1);
 ` });
   } else {
-    const wrapperPath = join(binDir, "git");
-    await writeFile(wrapperPath, [
-      "#!/bin/sh",
-      // Append each record in one write: concurrent probes must not interleave its fields.
+    const shellGit = `'${realGit.replaceAll("'", `'"'"'`)}'`;
+    const body = [
+      // append each record in one write so concurrent probes cannot interleave its fields
       "__arc_record=$(printf '%s\\t' \"$PWD\" \"$@\")",
       "printf '%s\\n' \"$__arc_record\" >> \"$ARC_GIT_TRACE_LOG\"",
       "case \"$ARC_GIT_TRACE_HISTORY:$*\" in",
@@ -87,16 +86,16 @@ process.exit(result.status ?? 1);
       "case \" $* \" in",
       "  *\" cat-file --batch-check\"*)",
       "    /bin/cat > \"$ARC_GIT_TRACE_BATCH_INPUT\"",
-      "    PATH=\"$ARC_GIT_REAL_PATH\" exec git \"$@\" < \"$ARC_GIT_TRACE_BATCH_INPUT\" ;;",
+      `    PATH="$ARC_GIT_REAL_PATH" exec ${shellGit} "$@" < "$ARC_GIT_TRACE_BATCH_INPUT" ;;`,
       "esac",
-      "PATH=\"$ARC_GIT_REAL_PATH\" exec git \"$@\"",
+      `PATH="$ARC_GIT_REAL_PATH" exec ${shellGit} "$@"`,
       "",
-    ].join("\n"));
-    await chmod(wrapperPath, 0o755);
+    ].join("\n");
+    PATH = await writeFakeProgram(binDir, "git", { runtime: "shell", basePath, body });
   }
   return { binDir, logPath, batchInputPath, env: {
-    PATH: path,
-    ARC_GIT_REAL_PATH: realPath,
+    PATH,
+    ARC_GIT_REAL_PATH: basePath,
     ARC_GIT_TRACE_LOG: logPath,
     ARC_GIT_TRACE_BATCH_INPUT: batchInputPath,
   } };
@@ -120,9 +119,9 @@ export async function readGitTrace(harness: GitTraceHarness): Promise<string[][]
 /** Install a logged GitHub CLI stub, optionally serving an open PR and its draft transition. */
 export async function writeGhStub(binDir: string, logPath: string, allowPr: boolean): Promise<Record<string, string>> {
   const basePath = process.env.PATH ?? "";
-  let path = `${binDir}${delimiter}${basePath}`;
+  let PATH: string;
   if (process.platform === "win32") {
-    path = await writeFakeProgram(binDir, "gh", { runtime: "node", basePath, body: String.raw`
+    PATH = await writeFakeProgram(binDir, "gh", { runtime: "node", basePath, body: String.raw`
 const { appendFileSync } = require("node:fs");
 const args = process.argv.slice(2);
 appendFileSync(process.env.ARC_TEST_GH_LOG, args.join(" ") + "\n");
@@ -131,9 +130,7 @@ if (${String(allowPr)} && args[0] === "pr" && args[1] === "view") {
 } else if (!(${String(allowPr)} && args[0] === "pr" && args[1] === "ready")) process.exit(2);
 ` });
   } else {
-    const script = join(binDir, "gh");
-    await writeFile(script, [
-      "#!/bin/sh",
+    const body = [
       "printf '%s\\n' \"$*\" >> \"$ARC_TEST_GH_LOG\"",
       ...(allowPr ? [
         "if [ \"$1\" = pr ] && [ \"$2\" = view ]; then",
@@ -143,8 +140,8 @@ if (${String(allowPr)} && args[0] === "pr" && args[1] === "view") {
       ] : []),
       "exit 2",
       "",
-    ].join("\n"));
-    await chmod(script, 0o755);
+    ].join("\n");
+    PATH = await writeFakeProgram(binDir, "gh", { runtime: "shell", basePath, body });
   }
-  return { ARC_TEST_GH_LOG: logPath, PATH: path };
+  return { ARC_TEST_GH_LOG: logPath, PATH };
 }

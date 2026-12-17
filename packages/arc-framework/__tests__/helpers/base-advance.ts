@@ -18,12 +18,13 @@
  */
 
 import { execFile } from "node:child_process";
-import { chmod, mkdir, writeFile } from "node:fs/promises";
-import { delimiter, join } from "node:path";
+import { mkdir, writeFile } from "node:fs/promises";
+import { delimiter, join, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 
 import type { GitExec } from "../../src/lib/git/exec.js";
+import { resolveRealProgram, writeFakeProgram } from "./fake-program.js";
 
 const execFileAsync = promisify(execFile);
 
@@ -531,15 +532,12 @@ export async function writeUnavailableBaseReadShim(options: {
   const base = options.base ?? DEFAULT_BASE;
   const armVariable = "ARC_TEST_BASE_READ_UNAVAILABLE";
   await mkdir(options.dir, { recursive: true });
-  // Resolve the real binary by re-exporting a PATH the shim directory is absent from, so the
-  // `exec` below cannot recurse into this script.
-  const realPath = (process.env["PATH"] ?? "")
+  const basePath = (process.env["PATH"] ?? "")
     .split(delimiter)
     .filter((entry) => entry !== options.dir)
     .join(delimiter);
-  const shim = join(options.dir, "git");
-  await writeFile(shim, [
-    "#!/bin/sh",
+  const realGit = shellQuote(resolveRealProgram("git", basePath).split(sep).join("/"));
+  const body = [
     `if [ "\${${armVariable}:-0}" = "1" ] && [ "$1" = "fetch" ]; then`,
     "  for argument in \"$@\"; do",
     "    case \"$argument\" in",
@@ -551,13 +549,12 @@ export async function writeUnavailableBaseReadShim(options: {
     "    esac",
     "  done",
     "fi",
-    `export PATH=${shellQuote(realPath)}`,
-    "exec git \"$@\"",
+    `exec ${realGit} "$@"`,
     "",
-  ].join("\n"));
-  await chmod(shim, 0o755);
+  ].join("\n");
+  const PATH = await writeFakeProgram(options.dir, "git", { runtime: "shell", basePath, body });
   return {
-    env: { PATH: `${options.dir}${delimiter}${realPath}` },
+    env: { PATH },
     armVariable,
   };
 }

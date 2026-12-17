@@ -12,9 +12,9 @@ import {
   setMetaState,
 } from "../../src/lib/active/meta-reader.js";
 import { execFile } from "node:child_process";
-import { chmod, mkdir, mkdtemp, readFile, rename, unlink, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rename, unlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { delimiter, join, resolve } from "node:path";
+import { delimiter, join, resolve, sep } from "node:path";
 import { promisify } from "node:util";
 
 import { afterAll, afterEach, describe, expect, it as vitestIt } from "vitest";
@@ -143,6 +143,7 @@ import { useInRepoStore } from "../helpers/in-repo-store-override.js";
 import { IN_REPO_STORE_OVERRIDE } from "../../src/lib/store/selection.js";
 import { runArc as runBuiltArc, runArcWithStdin as runBuiltArcWithStdin } from "../e2e/helpers.js";
 import { CALL_LIMIT } from "./call-limit.js";
+import { resolveRealProgram, writeFakeProgram } from "./fake-program.js";
 import { localReviewResult } from "./in-process-review.js";
 import { continuation, envelope, localPrepareRequest } from "./review-protocol.js";
 import {
@@ -393,14 +394,11 @@ function initializedTemplate(): Promise<PreparedRepositoryTemplate> {
     const initialized = await runArc(["init", "--yes", "--name", "delivery-position"], repository);
     expect(initialized.exitCode, initialized.stderr).toBe(0);
     const localArcBin = join(repository, "node_modules", ".bin");
-    const localArc = join(localArcBin, "arc");
     await mkdir(localArcBin, { recursive: true });
-    await writeFile(localArc, [
-      "#!/bin/sh",
+    await writeFakeProgram(localArcBin, "arc", { runtime: "shell", basePath: process.env.PATH ?? "", body: [
       `exec ${quoteShellArgument(process.execPath)} ${quoteShellArgument(CLI_PATH)} "$@"`,
       "",
-    ].join("\n"));
-    await chmod(localArc, 0o755);
+    ].join("\n") });
     await writeFile(join(repository, ".git", "info", "exclude"), ".arc-fixture/\n", { flag: "a" });
     await git(repository, ["add", "-A"]);
     await git(repository, ["commit", "-m", "init"]);
@@ -421,7 +419,7 @@ afterAll(async () => {
 });
 
 function quoteShellArgument(value: string): string {
-  return `'${value.replaceAll("'", `'"'"'`)}'`;
+  return `'${value.split(sep).join("/").replaceAll("'", `'"'"'`)}'`;
 }
 
 afterEach(async () => {
@@ -718,7 +716,6 @@ export async function positionFixture(
 
   const fakeBin = await mkdtemp(join(tmpdir(), "arc-delivery-position-fake-bin-"));
   roots.push(fakeBin);
-  const fakeGh = join(fakeBin, "gh");
   const request = (
     number: number,
     headRef: string,
@@ -767,10 +764,19 @@ export async function positionFixture(
     headRefName: "member-3",
     headRefOid: "%s",
   }]);
-  await writeFile(fakeGh, [
-    "#!/bin/sh",
+  const basePath = (process.env.PATH ?? "")
+    .split(delimiter)
+    .filter((entry) => !entry.replaceAll("\\", "/").endsWith("/node_modules/.bin"))
+    .join(delimiter);
+  const realGit = quoteShellArgument(resolveRealProgram("git", basePath));
+  const ghBody = [
     "if [ -n \"${ARC_FAKE_GH_LOG:-}\" ]; then printf '%s\\n' \"$*\" >> \"$ARC_FAKE_GH_LOG\"; fi",
-    "remote_head() { git ls-remote origin \"refs/heads/$1\" | cut -f1; }",
+    `git() { ${realGit} "$@"; }`,
+    "remote_head() {",
+    "  git ls-remote origin \"refs/heads/$1\" | while IFS=\"$(printf '\\t')\" read -r oid ref; do",
+    "    printf '%s\\n' \"$oid\"",
+    "  done",
+    "}",
     "if [ \"$1\" = \"stack\" ]; then",
     "  case \"$2\" in",
     "    --version) printf '%s\\n' 'gh stack test'; exit 0 ;;",
@@ -936,15 +942,9 @@ export async function positionFixture(
     "  *) echo \"unexpected gh invocation: $*\" >&2; exit 1 ;;",
     "esac",
     "",
-  ].join("\n"));
-  await chmod(fakeGh, 0o755);
-  const fixturePath = (process.env.PATH ?? "")
-    .split(delimiter)
-    .filter((entry) => !entry.replaceAll("\\", "/").endsWith("/node_modules/.bin"))
-    .join(delimiter);
-  const fakeGit = join(fakeBin, "git");
-  await writeFile(fakeGit, [
-    "#!/bin/sh",
+  ].join("\n");
+  await writeFakeProgram(fakeBin, "gh", { runtime: "shell", basePath, body: ghBody });
+  const gitBody = [
     "if [ \"${ARC_FAKE_SMALL_REVIEW_NUMSTAT:-0}\" = \"1\" ]; then",
     "  for argument in \"$@\"; do",
     "    if [ \"$argument\" = \"--numstat\" ]; then",
@@ -953,17 +953,16 @@ export async function positionFixture(
     "    fi",
     "  done",
     "fi",
-    `export PATH=${quoteShellArgument(fixturePath)}`,
-    "exec git \"$@\"",
+    `exec ${realGit} "$@"`,
     "",
-  ].join("\n"));
-  await chmod(fakeGit, 0o755);
+  ].join("\n");
+  const PATH = await writeFakeProgram(fakeBin, "git", { runtime: "shell", basePath, body: gitBody });
   return {
     repository,
     plan,
     states,
     selectedFirstHead,
-    env: { PATH: `${fakeBin}${delimiter}${fixturePath}` },
+    env: { PATH },
     request: JSON.stringify({ planId: plan.planId, repository: "owner/repo", remote: "origin" }),
   };
 }

@@ -1,7 +1,7 @@
 /** A real two-member delivery with checked native review records and an executable host boundary. */
-import { chmod, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { delimiter, join } from "node:path";
+import { join } from "node:path";
 import { expect, onTestFinished, vi } from "vitest";
 import { createReviewRepositoryHarness } from "./review-differential.js";
 import { deliveryStackPlanForWorkUnitFixture } from "../../fixtures/delivery-plan.js";
@@ -19,6 +19,7 @@ import { writeSubmissionBoundary } from "../../../src/lib/store/kinds/review/int
 import { createStandardReviewReservation, projectPublicationBoundary } from "../../../src/scripts/review-gate/policy/integration-boundary-locus.js";
 import { writeWorktreeMarker } from "../../../src/lib/git/worktree-marker.js";
 import { stageUnrelatedTransitionRecord } from "../delivery-transition-record.js";
+import { resolveRealProgram, writeFakeProgram } from "../fake-program.js";
 import type { IntegrationBoundaryLocusV2 } from "../../../src/scripts/review-gate/policy/integration-boundary-locus-v2.js";
 
 type ReviewRepositoryHarness = Awaited<ReturnType<typeof createReviewRepositoryHarness>>;
@@ -110,8 +111,10 @@ export async function createNativeDeliveryReviewRepository(
     base: { ref: i === 0 ? "main" : firstBranch, repo: { full_name: "owner/repo" } } }));
   const pullsPath = join(bin, "pulls.json");
   await writeFile(pullsPath, JSON.stringify(pulls));
-  await writeFile(join(bin, "gh"), `#!/usr/bin/env node\nconst args = process.argv.slice(2);\nconst pulls = JSON.parse(require("node:fs").readFileSync(${JSON.stringify(pullsPath)}, "utf8"));\n`
-    + `for (const p of pulls) p.head.sha = require('node:child_process').execFileSync('git',['--git-dir',${JSON.stringify(h.origin)},'rev-parse','refs/heads/'+p.head.ref],{encoding:'utf8'}).trim();\n`
+  const basePath = process.env.PATH ?? "";
+  const body = `const args = process.argv.slice(2);\nconst pulls = JSON.parse(require("node:fs").readFileSync(${JSON.stringify(pullsPath)}, "utf8"));\n`
+    + `const git = ${JSON.stringify(resolveRealProgram("git", basePath))};\n`
+    + `for (const p of pulls) p.head.sha = require('node:child_process').execFileSync(git,['--git-dir',${JSON.stringify(h.origin)},'rev-parse','refs/heads/'+p.head.ref],{encoding:'utf8'}).trim();\n`
     + `let value;\nif (args[0] === 'pr' && args[1] === 'list') value = pulls.filter(p => p.head.ref === args[args.indexOf('--head') + 1]).map(p => ({number:p.number,url:'https://github.com/owner/repo/pull/'+p.number,state:p.merged?'MERGED':p.state.toUpperCase(),baseRefName:p.base.ref,headRefName:p.head.ref,headRefOid:p.head.sha}));\n`
     + `else if (args[0] === 'pr' && args[1] === 'checks') value = [];\n`
     + `else if (args[0] === 'repo' && args[1] === 'view') value = {nameWithOwner:'owner/repo'};\n`
@@ -119,13 +122,13 @@ export async function createNativeDeliveryReviewRepository(
     + `else { const path = args.find(a => a.startsWith('repos/')); const match = /^repos\\/owner\\/repo\\/pulls\\/(\\d+)$/.exec(path ?? '');\n`
     + `if (match) value = pulls.find(p => p.number === Number(match[1]));\n`
     + `else if (path === 'repos/owner/repo/stacks') value = [{number:77,base:{ref:'main'},pull_requests:pulls.slice(0,-1)}];\n`
-    + `else if (path?.startsWith('repos/owner/repo/git/ref/')) value = {object:{sha:require('node:child_process').execFileSync('git',['--git-dir',${JSON.stringify(h.origin)},'rev-parse','refs/'+path.slice('repos/owner/repo/git/ref/'.length)],{encoding:'utf8'}).trim()}};\n`
-    + `else if (path?.startsWith('repos/owner/repo/git/commits/')) value = {tree:{sha:require('node:child_process').execFileSync('git',['--git-dir',${JSON.stringify(h.origin)},'rev-parse',path.slice('repos/owner/repo/git/commits/'.length)+'^{tree}'],{encoding:'utf8'}).trim()}};\n`
+    + `else if (path?.startsWith('repos/owner/repo/git/ref/')) value = {object:{sha:require('node:child_process').execFileSync(git,['--git-dir',${JSON.stringify(h.origin)},'rev-parse','refs/'+path.slice('repos/owner/repo/git/ref/'.length)],{encoding:'utf8'}).trim()}};\n`
+    + `else if (path?.startsWith('repos/owner/repo/git/commits/')) value = {tree:{sha:require('node:child_process').execFileSync(git,['--git-dir',${JSON.stringify(h.origin)},'rev-parse',path.slice('repos/owner/repo/git/commits/'.length)+'^{tree}'],{encoding:'utf8'}).trim()}};\n`
     + `else if (path?.includes('/rules/branches/')) value = [[]];\n`
     + `else if (path?.includes('/branches/')) value = {}; }\n`
-    + `if (value === undefined) {console.error('Unexpected gh request', args);process.exit(1);} console.log(JSON.stringify(value));\n`);
-  await chmod(join(bin, "gh"), 0o755);
-  vi.stubEnv("PATH", `${bin}${delimiter}${process.env.PATH ?? ""}`);
+    + `if (value === undefined) {console.error('Unexpected gh request', args);process.exit(1);} console.log(JSON.stringify(value));\n`;
+  const PATH = await writeFakeProgram(bin, "gh", { runtime: "node", basePath, body });
+  vi.stubEnv("PATH", PATH);
   await git("config", `url.${h.origin}.insteadOf`, "https://github.com/owner/repo.git");
   await git("remote", "set-url", "origin", "https://github.com/owner/repo.git");
   const updatePull = async (index: number, changes: { merged?: boolean; baseRef?: string }) => {
