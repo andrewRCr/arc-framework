@@ -12,6 +12,10 @@ export const SHARED_FIX_CAUSES = [
 
 const CAPTURE_ID = /^[0-9a-f]{8}$/u;
 
+function isSharedFix(cause: string): boolean {
+  return (SHARED_FIX_CAUSES as readonly string[]).includes(cause);
+}
+
 const fileSchema = z.string().refine((file) => !file.includes("\\") && !/^[A-Za-z]:/u.test(file)
   && file.split("/").every((segment) => segment !== "" && segment !== "." && segment !== ".."),
 { message: "must be package-relative with / separators" });
@@ -25,8 +29,8 @@ const entrySchema = z.strictObject({
   text: z.string().min(1).optional(),
 }).refine(({ kind, name }) => kind === "file" ? name === "" : name !== "",
   { message: "a file's name is empty and a test's or suite's is not", path: ["name"] })
-  .refine(({ kind, cause, text }) => text !== undefined || (kind === "test" && !CAPTURE_ID.test(cause)),
-    { message: "text is required for a capture's entry and for a suite's or file's", path: ["text"] });
+  .refine(({ kind, cause, text }) => text !== undefined || (kind === "test" && isSharedFix(cause)),
+    { message: "text is required on every entry but a test's waiting on a shared fix", path: ["text"] });
 
 /** one known failure on one platform */
 export type KnownFailureEntry = z.infer<typeof entrySchema>;

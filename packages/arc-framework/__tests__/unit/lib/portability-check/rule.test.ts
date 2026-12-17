@@ -7,7 +7,7 @@ import { parsePortabilityRecord, type PortabilityError,
   type PortabilityTask } from "../../../../src/lib/portability-record.js";
 
 const file = "__tests__/unit/example.test.ts";
-const listed = { platform: "windows", file, kind: "test", name: "known failure", cause: "per-file" } as const;
+const listed = { platform: "windows", file, kind: "test", name: "known failure", cause: "posix-root" } as const;
 const subject = { ...listed, name: "subject" };
 
 function error(message: string, name = "Error", causes: PortabilityError["causes"] = []): PortabilityError {

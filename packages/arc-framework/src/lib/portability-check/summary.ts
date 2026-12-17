@@ -55,28 +55,29 @@ function errorLines(label: string, message: string, fallback: string): string[] 
   return [`- ${label} — ${first || fallback}`, ...rest.map(line => `  ${line}`)];
 }
 
-function formatUnlisted(item: Extract<RedItem, { reason: "unlisted-error" }>,
-  entries: PortabilityResult["entries"]): string[] {
+function firstNonBlankLine(message: string): string | undefined {
+  return message.split(/\r\n|[\r\n]/u).map(line => line.trim()).find(line => line !== "");
+}
+
+function formatUnlisted(item: Extract<RedItem, { reason: "unlisted-error" }>): string[] {
   const { task, error, synthetic } = item;
   const { platform, file, kind, name } = task;
   const fallback = synthetic ? "Failed without a recorded error." : "Error has no first message line.";
-  const lines = errorLines(taskLabel(task), error.message, fallback);
-  const needsText = kind !== "test" || entries.some(({ entry }) =>
-    entry.platform === platform && entry.file === file && entry.kind === kind && entry.name === name);
+  const causeLines = error.causes.flatMap(cause => {
+    const line = firstNonBlankLine(cause.message);
+    return line === undefined ? [] : [`  Caused by: ${line}`];
+  });
+  const lines = [...errorLines(taskLabel(task), error.message, fallback), ...causeLines];
   if (kind !== "file" && name === "") return [...lines, "  Give the task a name before listing it."];
-  const text = firstLine(error.message);
-  if (needsText && text === "") {
-    const reason = error.message === "" ? "Fix the task failure. No entry covers an empty message."
-      : 'Use a stable, non-empty part of the message as "text" when listing this error.';
-    return [...lines, `  ${reason}`];
-  }
-  const entry: KnownFailureEntry = { platform, file, kind, name, cause: "per-file", ...(needsText ? { text } : {}) };
-  const instruction = needsText ? 'Trim "text" to the part that stays the same from run to run.' : "";
-  return [...lines, `  Add to ${KNOWN_FAILURES_FILE}.`, ...(instruction ? [`  ${instruction}`] : []),
-    "", `      ${JSON.stringify(entry)}`];
+  const text = firstNonBlankLine(error.message)
+    ?? error.causes.map(cause => firstNonBlankLine(cause.message)).find(line => line !== undefined);
+  if (text === undefined) return [...lines, "  Fix the task failure. An error with no message line cannot be listed."];
+  const entry: KnownFailureEntry = { platform, file, kind, name, cause: "per-file", text };
+  return [...lines, `  Add to ${KNOWN_FAILURES_FILE}, editing "text" to a part that stays the same from run to run`
+    + " and names what failed, or keeping the whole line when no part does.", "", `      ${JSON.stringify(entry)}`];
 }
 
-function formatRedItem(item: RedItem, entries: PortabilityResult["entries"]): string[] {
+function formatRedItem(item: RedItem): string[] {
   switch (item.reason) {
     case "input-problem":
       return [`- Fix input evidence: ${item.problem}`];
@@ -88,7 +89,7 @@ function formatRedItem(item: RedItem, entries: PortabilityResult["entries"]): st
       return [...errorLines(label, item.error.message, "Error has no first message line."), "  Fix the run error at its source."];
     }
     case "unlisted-error":
-      return formatUnlisted(item, entries);
+      return formatUnlisted(item);
   }
 }
 
@@ -150,7 +151,7 @@ export function formatSummary(result: PortabilityResult): string {
   const lines = [`# Run ${id} at ${head} — ${verdict}`];
   if (checkoutHead !== head) lines.push("", `Replay of run head ${head} from checkout HEAD ${checkoutHead}`);
   const timeLimits = result.timeLimits.map(({ task, firstError }) => `- ${taskLabel(task)} — ${firstLine(firstError.message)}`);
-  const red = result.redItems.flatMap(item => formatRedItem(item, result.entries));
+  const red = result.redItems.flatMap(item => formatRedItem(item));
   return [
     ...lines,
     ...formatTotals(result),

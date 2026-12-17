@@ -100,7 +100,7 @@ describe("portability check", () => {
   it("gathers the list from the run's head even when the checkout has another list", () => {
     const entry: KnownFailureEntry = {
       platform: "windows", file: "__tests__/unit/example.test.ts", kind: "test",
-      name: "opens a record", cause: "per-file",
+      name: "opens a record", cause: "per-file", text: "Permission denied",
     };
     const port = fakePort({}, {
       checkoutHead: () => checkoutHead,
@@ -160,7 +160,8 @@ describe("portability check", () => {
 
   it("uses the verdict rule for the headline and exit code even with complete shard coverage", () => {
     const file = "__tests__/unit/example.test.ts";
-    const entry: KnownFailureEntry = { platform: "windows", file, kind: "test", name: "reads a record", cause: "per-file" };
+    const entry: KnownFailureEntry = { platform: "windows", file, kind: "test", name: "reads a record", cause: "per-file",
+      text: "Permission denied" };
     const failing = shardRecord("Windows", 1, 1, { tasks: [
       { id: "file", parentId: null, file, kind: "file", name: "", state: "failed", errors: [] },
       { id: "test", parentId: "file", file, kind: "test", name: entry.name, state: "failed",

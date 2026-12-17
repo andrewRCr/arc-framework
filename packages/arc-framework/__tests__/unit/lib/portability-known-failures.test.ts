@@ -11,9 +11,8 @@ function list(...entries: readonly object[]): string {
   return `{\n  "entries": [\n${entries.map((entry) => `    ${JSON.stringify(entry)}`).join(",\n")}\n  ]\n}\n`;
 }
 
-const failingTest = {
-  platform: "windows", file: "__tests__/unit/a.test.ts", kind: "test", name: "suite case", cause: "per-file",
-};
+const task = { platform: "windows", file: "__tests__/unit/a.test.ts", kind: "test", name: "suite case" };
+const failingTest = { ...task, cause: "per-file", text: "Permission denied" };
 
 describe("readKnownFailures", () => {
   it("accepts the repository's list", async () => {
@@ -30,6 +29,11 @@ describe("readKnownFailures", () => {
       { ...failingTest, file: "__tests__/unit/b.test.ts", kind: "suite", name: "suite", text: "EBUSY" },
       { ...failingTest, file: "__tests__/unit/b.test.ts" },
     ];
+    expect(readKnownFailures(list(...entries))).toEqual({ ok: true, entries });
+  });
+
+  it("accepts a test's entry without text while it waits on a shared fix", () => {
+    const entries = [{ ...task, cause: "posix-root" }];
     expect(readKnownFailures(list(...entries))).toEqual({ ok: true, entries });
   });
 
@@ -73,11 +77,12 @@ describe("readKnownFailures", () => {
   });
 
   it.each<[string, object]>([
+    ["a per-file test's entry", { cause: "per-file" }],
     ["a capture's entry", { cause: "1a2b3c4d" }],
-    ["a suite's entry", { kind: "suite", name: "suite" }],
-    ["a file's entry", { kind: "file", name: "" }],
+    ["a suite's entry waiting on a shared fix", { kind: "suite", name: "suite", cause: "posix-root" }],
+    ["a file's entry waiting on a shared fix", { kind: "file", name: "", cause: "posix-root" }],
   ])("refuses %s without text", (_label, change) => {
-    expect(readKnownFailures(list({ ...failingTest, ...change }))).toEqual({ ok: false,
+    expect(readKnownFailures(list({ ...task, ...change }))).toEqual({ ok: false,
       problems: [expect.stringMatching(/^entry 1: .*text/u)] });
   });
 
@@ -87,7 +92,7 @@ describe("readKnownFailures", () => {
     ["kind", { kind: "test" }, { kind: "suite", text: "x" }],
     ["name", { name: "suite case b" }, { name: "suite case a" }],
     ["text", { text: "b" }, { text: "a" }],
-    ["text, an entry without one last", { text: "a" }, {}],
+    ["text, an entry without one last", { cause: "posix-root", text: "a" }, { cause: "posix-root", text: undefined }],
   ])("refuses entries out of order by %s", (_label, first, second) => {
     expect(readKnownFailures(list({ ...failingTest, ...first }, { ...failingTest, ...second }))).toEqual({ ok: false,
       problems: expect.arrayContaining([expect.stringMatching(/^entry 2: .*order/u)]) });
@@ -100,7 +105,8 @@ describe("readKnownFailures", () => {
   });
 
   it("refuses an entry without text beside another entry on the same test", () => {
-    expect(readKnownFailures(list(failingTest, { ...failingTest, text: "spawn ENOENT" }))).toEqual({ ok: false,
+    const waiting = { ...task, cause: "posix-root" };
+    expect(readKnownFailures(list(waiting, { ...waiting, text: "spawn ENOENT" }))).toEqual({ ok: false,
       problems: [expect.stringMatching(/^entry 1: .*text/u)] });
   });
 });

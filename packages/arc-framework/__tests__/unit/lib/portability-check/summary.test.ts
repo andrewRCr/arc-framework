@@ -8,7 +8,8 @@ import { parsePortabilityRecord, type PortabilityError, type PortabilityTask,
   type PortabilityRunError } from "../../../../src/lib/portability-record.js";
 
 const file = "__tests__/unit/example.test.ts";
-const known = { platform: "windows", file, kind: "test", name: "opens the repository", cause: "per-file" } as const;
+const known = { platform: "windows", file, kind: "test", name: "opens the repository", cause: "per-file",
+  text: "Permission denied" } as const;
 
 function error(message: string): PortabilityError {
   return { name: "Error", message, causes: [] };
@@ -99,15 +100,29 @@ describe("portability summary", () => {
       `{"platform":"windows","file":"${file}","kind":"file","name":"","cause":"per-file","text":"Cannot remove fixture 23"}`,
       `{"platform":"windows","file":"${file}","kind":"suite","name":"worktree hooks","cause":"per-file","text":"Cannot write metadata"}`,
       `{"platform":"windows","file":"${file}","kind":"test","name":"opens the repository","cause":"per-file","text":"Repository is locked"}`,
-      `{"platform":"windows","file":"${file}","kind":"test","name":"reads a \\"record\\"","cause":"per-file"}`,
+      `{"platform":"windows","file":"${file}","kind":"test","name":"reads a \\"record\\"","cause":"per-file","text":"Record is missing"}`,
     ]);
     expect(readKnownFailures(`{"entries":[${[
       ...entries.slice(0, 2), JSON.stringify(existing), ...entries.slice(2),
     ].join(",")}]}`)).toMatchObject({ ok: true });
     expect(output).toContain("Add to portability-known-failures.json");
-    expect(output).toContain('Trim "text" to the part that stays the same from run to run.');
+    expect(output).toContain('editing "text" to a part that stays the same from run to run and names what failed');
     expect(output).toContain("Some cleanup details");
     expect(output).toContain("More details");
+  });
+
+  it("takes text from the first non-blank line, or a cause's when the message has none, and shows each cause", () => {
+    const blank: PortabilityError = { name: "Error", message: "\n  \n", causes: [
+      { name: "Error", message: "" }, { name: "TypeError", message: "\nspawn git ENOENT\nmore" }] };
+    const output = summary({ windows: [fileTask(),
+      testTask("outer", "reads the outer line", [error("\n  Branch is missing  \nDetails")]),
+      testTask("inner", "reads a cause", [blank])] });
+    const entries = output.split("\n").filter(line => line.startsWith("      {")).map(line => JSON.parse(line) as object);
+    expect(entries).toEqual([
+      expect.objectContaining({ name: "reads the outer line", text: "Branch is missing" }),
+      expect.objectContaining({ name: "reads a cause", text: "spawn git ENOENT" }),
+    ]);
+    expect(output).toContain("  Caused by: spawn git ENOENT");
   });
 
   it("names what to fix for red items that cannot be listed", () => {
@@ -130,7 +145,7 @@ describe("portability summary", () => {
       `  - windows · ${file} · test "opens the repository" (shard 1, attempt 1, task second)`,
       `- windows · ${file} · suite "worktree hooks" (shard 1, attempt 1, task empty-hook) — Failed without a recorded error.`,
       `- macos · ${file} · file (shard 1, attempt 1, task file) — Failed without a recorded error.`,
-      "  Fix the task failure. No entry covers an empty message.",
+      "  Fix the task failure. An error with no message line cannot be listed.",
       "- windows (shard 1, attempt 1) · run error (unhandled) — Worker connection closed",
       "  Fix the run error at its source.",
       "- Failed tasks without a recorded error: 2 (0 covered by an entry, 2 red)",
@@ -149,9 +164,9 @@ describe("portability summary", () => {
     });
     expect(output).toContain("- Entries: 5 (1 matched, 1 passed, 1 unmatched, 1 gone, 1 no status)");
     expect(output.split("## Entry statuses\n\n")[1]).toBe([
-      `- Passed · windows · ${file} · test "passed case"`,
+      `- Passed · windows · ${file} · test "passed case" · text "Permission denied"`,
       `- Unmatched · windows · ${file} · test "timed case" · text "Read failed"`,
-      `- Gone · windows · ${file} · test "gone case"`,
+      `- Gone · windows · ${file} · test "gone case" · text "Permission denied"`,
     ].join("\n"));
   });
 
