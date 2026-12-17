@@ -251,7 +251,7 @@ publication, the checkpoint and the merge, beside the Candidate checks Phase 4 r
               (`pruneEndedReviewExecution`), and each write is tested with an interruption after it, the outcome's
               included (`HostedRequestOwnerIndex.reserve`, `recordHostedRequestAdmission`)
 
-### `[ ]` **2.4 Criteria pass records bound to their launch — D1.2, D1.16**
+### `[x]` **2.4 Criteria pass records bound to their launch — D1.2, D1.16**
 
 - _Goal:_ A criteria read's pass record takes its head, design parts, task-list version and criteria identities from
   the launch that bound them, names that launch, and is written at the first ask after the read returns, or after
