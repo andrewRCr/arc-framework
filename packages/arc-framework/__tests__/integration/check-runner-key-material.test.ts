@@ -12,6 +12,7 @@ import { prepareSelectedCheckExecution } from "../../src/lib/checks/runner/execu
 import { composePreparedCheckKey } from "../../src/lib/checks/runner/key.js";
 import { planCheckExecution } from "../../src/lib/checks/runner/planning.js";
 import { resolveCheckRequest } from "../../src/lib/checks/resolve-request.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 const directories: string[] = [];
 afterEach(async () => { await removeGitBackedDirs(directories.splice(0)); });
@@ -80,4 +81,4 @@ it.runIf(process.platform === "linux")("keys known execution independently of at
   await writeFile(join(fixture.root, "moved.secret"), "changed explicit bytes");
   expect(await key(true, "moved.secret")).not.toBe(first);
   expect(await key(true, "input.secret", "changed scalar")).not.toBe(first);
-}, 30_000);
+}, timeLimit("interim30s"));

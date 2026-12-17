@@ -6,6 +6,7 @@ import { createRunnerCheckRepository } from "../fixtures/checks/runner.js";
 import { removeGitBackedDirs } from "../helpers/temp-repo.js";
 import { CheckDeclarationSchema } from "../../src/lib/checks/declaration.js";
 import { prepareSelectedCheckExecution } from "../../src/lib/checks/runner/execution.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 const directories: string[] = [];
 afterEach(async () => { await removeGitBackedDirs(directories.splice(0)); });
@@ -39,5 +40,5 @@ it.runIf(process.platform === "linux").each(["unset", "empty", "file"] as const)
       }
       await expect(prepared.execution.close()).resolves.toMatchObject({ status: "closed" });
     } finally { await prepared.execution.close(); }
-  }, 30_000,
+  }, timeLimit("interim30s"),
 );

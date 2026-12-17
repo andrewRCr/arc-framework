@@ -12,6 +12,7 @@ import { selectChangedInputs } from "../../src/lib/checks/matching.js";
 import { selectRequestChecks } from "../../src/lib/checks/gates.js";
 import { CheckPlumbingSchema, validateCheckPlumbing } from "../../src/lib/ci-check-plumbing.js";
 import { REFERENCE_RECORD_GLOBS } from "../../src/lib/change-facts.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 it("accepts the actual workflow and map against every merge-gate declaration entry", async () => {
   const root = resolve(import.meta.dirname, "../../../..");
@@ -57,7 +58,7 @@ it("publishes a forecast whose checked tree exists in another clean checkout", a
     await expect(gitExec("git", ["cat-file", "-e", `${forecast.result.tree}^{tree}`], { cwd: consumer }))
       .resolves.toMatchObject({ stdout: "" });
   } finally { await Promise.all([root, runnerTemp].map(path => rm(path, { recursive: true, force: true }))); }
-}, 30_000);
+}, timeLimit("interim30s"));
 
 it.each([
   [".arc/system/methods/test-sequencing.md", false],

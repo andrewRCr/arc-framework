@@ -3,10 +3,11 @@ import { readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { readBuildQualification } from "../../src/lib/build-qualification.js";
-import { NESTED_CALL_LIMIT, nestedRunLimit } from "../helpers/call-limit.js";
+import { nestedRunLimit } from "../helpers/call-limit.js";
 import { ciBuildSteps, downloadCiBuild, runCiPreflight, runCiProducer } from "../helpers/ci-build-fixture.js";
 import { makeVitestRuntimeFixture } from "../helpers/vitest-runtime-fixture.js";
 import { runVitestControllerFixture } from "../helpers/vitest-controller-fixture.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 let producer: Awaited<ReturnType<typeof makeVitestRuntimeFixture>>;
 let generation: string;
@@ -18,12 +19,12 @@ beforeAll(async () => {
   expect(qualification.status).toBe("qualified");
   if (qualification.status !== "qualified") throw new Error(qualification.reason);
   generation = qualification.evidence.generation;
-}, nestedRunLimit(120_000));
+}, nestedRunLimit(timeLimit("interim120s")));
 afterAll(async () => {
   // A setup that timed out before making the fixture leaves it unset.
   const fixture = producer as typeof producer | undefined;
   if (fixture !== undefined) await rm(fixture.root, { recursive: true, force: true });
-}, process.platform === "win32" ? nestedRunLimit(10_000) : undefined);
+}, process.platform === "win32" ? nestedRunLimit(timeLimit("interim10s")) : undefined);
 
 it.each(["lint-typecheck", "integration", "e2e", "portability"])(
   "qualifies transferred output and its preflight contract for %s", async (job) => {
@@ -47,7 +48,7 @@ it.each(["lint-typecheck", "integration", "e2e", "portability"])(
         status: "qualified", evidence: { generation, qualification: { declarations: true } },
       });
     } finally { await rm(consumer.root, { recursive: true, force: true }); }
-  }, 60_000,
+  }, timeLimit("interim60s"),
 );
 
 it.each(["integration"])(
@@ -89,7 +90,7 @@ it.each(["integration"])(
       await expect(readFile(join(consumer.packageRoot, ".arc-build.lock")))
         .rejects.toMatchObject({ code: "ENOENT" });
     } finally { await rm(consumer.root, { recursive: true, force: true }); }
-  }, 5 * NESTED_CALL_LIMIT,
+  }, nestedRunLimit(timeLimit("interim150s")),
 );
 
 it.each([["portability-cross-platform", "test"], ["portability-timing", "measure"]])(
@@ -111,4 +112,4 @@ it.each([["portability-cross-platform", "test"], ["portability-timing", "measure
   });
   expect((await runVitestControllerFixture(producer.packageRoot, ["full"],
     { CI: "1", ARC_E2E_SKIP_BUILD: "1" })).code).toBe(0);
-}, 3 * NESTED_CALL_LIMIT);
+}, nestedRunLimit(timeLimit("interim90s")));

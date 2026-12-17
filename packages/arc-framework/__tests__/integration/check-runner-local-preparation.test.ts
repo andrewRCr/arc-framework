@@ -10,6 +10,7 @@ import { selectedExecutionFixture } from "../fixtures/checks/prepared-execution.
 import { createRunnerCheckRepository } from "../fixtures/checks/runner.js";
 import { removeGitBackedDirs } from "../helpers/temp-repo.js";
 import { prepareSelectedCheckExecution } from "../../src/lib/checks/runner/execution.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 const exampleURL = new URL("../../examples/check-runner/local.mjs", import.meta.url);
 const example = fileURLToPath(exampleURL);
@@ -44,7 +45,7 @@ localIt.each(["cancel", "lost frontend"] as const)("settles or retains preparati
   }, fixture.io);
   let probePid: number | undefined;
   try {
-    await expect.poll(() => readFile(probeFile, "utf8").catch(() => ""), { timeout: 5000 }).toMatch(/^\d+$/u);
+    await expect.poll(() => readFile(probeFile, "utf8").catch(() => ""), { timeout: timeLimit("interim5s") }).toMatch(/^\d+$/u);
     probePid = Number(await readFile(probeFile, "utf8"));
     expect(attempt.retained?.contextId).toBeUndefined();
     expect(attempt.retained?.recovery).toContain(`--inspect ${attempt.planId}`);
@@ -68,9 +69,9 @@ localIt.each(["cancel", "lost frontend"] as const)("settles or retains preparati
     await writeFile(gate, "settle");
     const result = await attempt;
     if (result.status === "ready") await result.execution.close();
-    if (probePid !== undefined) await expect.poll(() => alive(probePid!), { timeout: 5000 }).toBe(false);
+    if (probePid !== undefined) await expect.poll(() => alive(probePid!), { timeout: timeLimit("interim5s") }).toBe(false);
   }
-}, 15000);
+}, timeLimit("interim15s"));
 
 localIt("refuses a state root others can write, prepares after repair and settles an unrecorded plan", async () => {
   const fixture = await createRunnerCheckRepository(directories);

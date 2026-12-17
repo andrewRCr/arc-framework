@@ -12,6 +12,7 @@ import { runCheckProcess } from "../../src/lib/checks/process.js";
 import { gitExec, gitExecInput } from "../../src/lib/io-context.js";
 import { createReachFiles, readReachDeclaration, selectReachCheck } from "../../src/lib/reach-check.js";
 import { selectReachSuites } from "../../src/lib/vitest-reach.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 const checkoutRoot = resolve(import.meta.dirname, "../../../..");
 const declarationPath = "packages/arc-framework/__tests__/reach/store-suites.json";
@@ -80,7 +81,7 @@ it("reuses identical populations while executing newly enabled timing and burst 
   }
   expect(outcomes[1]?.output).toBe(outcomes[0]?.output);
   expect(outcomes[3]?.output).toBe(outcomes[2]?.output);
-}, 60_000);
+}, timeLimit("interim60s"));
 
 it("keys real declared passes to their ask while reusing each unchanged form", async () => {
   const harness = await storeCheckHarness(), outcomes: DeclaredCheckResult[] = [];
@@ -92,7 +93,7 @@ it("keys real declared passes to their ask while reusing each unchanged form", a
     expect(every).not.toContain(file);
     expect(full).toContain(file);
   }
-}, 60_000);
+}, timeLimit("interim60s"));
 
 it("declares routed store selector values and a captured native duration file", async () => {
   const actual = CheckDeclarationSchema.parse(load(await readFile(join(checkoutRoot, ".arc/system/arc-checks.yml"), "utf8")));

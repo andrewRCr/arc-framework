@@ -8,10 +8,11 @@ import { buildStoreCurrentWuReconcile } from "../../src/lib/work-unit/store-curr
 import { createDefaultRefStorePorts, createRefStore, OwnerIdentitySchema, recordReferences, type Store } from "../../src/lib/store/index.js";
 import { SlugSchema } from "../../src/lib/kernel/index.js";
 import { renderMetaFile } from "../../src/lib/store/kinds/meta/writers.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 let root: string | undefined;
 afterEach(async () => { if (root !== undefined) await cleanupTempDir(root); root = undefined; });
-const ACTIVATION_TIMEOUT_MS = 30_000;
+const ACTIVATION_TIMEOUT_MS = timeLimit("interim30s");
 const identity = SlugSchema.parse("test-user");
 const draftContent = "# Draft: example\n";
 const concurrentDraft = "# Draft: example\n\nEdited elsewhere.\n";

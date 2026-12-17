@@ -6,6 +6,7 @@ import { expect, it } from "vitest";
 import { DEV_BUILD_STAMP_NAME, parseBuildEvidence } from "../../src/lib/build-evidence.js";
 import { makeNativeBuildFixture } from "../helpers/native-build-fixture.js";
 import { withBuildArtifactOwnership } from "../../src/lib/build-ownership.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 
 it.each([
@@ -28,7 +29,7 @@ it.each([
       expect(second?.generation).not.toBe(first?.generation);
     }
   } finally { await rm(root, { recursive: true, force: true }); }
-}, 30_000);
+}, timeLimit("interim30s"));
 
 it("allows another checkout's public build to complete while the first owns artifacts", async () => {
   const first = await makeNativeBuildFixture();
@@ -50,7 +51,7 @@ it("allows another checkout's public build to complete while the first owns arti
     await rm(first.root, { recursive: true, force: true });
     await rm(second.root, { recursive: true, force: true });
   }
-}, 30_000);
+}, timeLimit("interim30s"));
 
 function startFastCommand(cwd: string): { done: Promise<void>; waiting: Promise<void> } {
   let reportWaiting: (() => void) | undefined;
@@ -85,4 +86,4 @@ it("queues a public build behind same-checkout controller ownership", async () =
     await done?.catch(() => undefined);
     await rm(root, { recursive: true, force: true });
   }
-}, 30_000);
+}, timeLimit("interim30s"));

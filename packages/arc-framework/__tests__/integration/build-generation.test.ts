@@ -5,6 +5,7 @@ import { expect, it } from "vitest";
 import { withBuildArtifactOwnership } from "../../src/lib/build-ownership.js";
 import { generateOwnedBuildStaging } from "../../src/lib/build-entry.js";
 import { makeNativeBuildFixture } from "../helpers/native-build-fixture.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 it("generates fast runtime into staging while retaining the live entry", async () => {
   const { root, packageRoot } = await makeNativeBuildFixture();
@@ -22,7 +23,7 @@ it("generates fast runtime into staging while retaining the live entry", async (
       expect(await readFile(join(packageRoot, ".config-loads"), "utf8")).toBe("loaded\n");
     });
   } finally { await rm(root, { recursive: true, force: true }); }
-}, 30_000);
+}, timeLimit("interim30s"));
 
 it("completes full declarations before returning the unpublished generation", async () => {
   const { root, packageRoot } = await makeNativeBuildFixture();
@@ -33,7 +34,7 @@ it("completes full declarations before returning the unpublished generation", as
       expect(await readFile(join(packageRoot, "dist/cli.js"), "utf8")).toContain("previous-live-runtime");
     });
   } finally { await rm(root, { recursive: true, force: true }); }
-}, 60_000);
+}, timeLimit("interim60s"));
 
 it("refuses a failed full declaration build and retains the prior live runtime", async () => {
   const { root, packageRoot } = await makeNativeBuildFixture();
@@ -56,4 +57,4 @@ it("refuses a failed full declaration build and retains the prior live runtime",
       expect((await readdir(packageRoot)).filter((name) => name.startsWith(".arc-dev-build-"))).toEqual([]);
     });
   } finally { await rm(root, { recursive: true, force: true }); }
-}, 60_000);
+}, timeLimit("interim60s"));

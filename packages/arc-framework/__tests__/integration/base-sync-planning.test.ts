@@ -7,6 +7,7 @@ import { createTempRepo, cleanupTempDir, makeGitExec } from "../helpers/integrat
 import { createLifecycleHarness } from "../helpers/store/lifecycle-harness.js";
 import { writeWorktreeOwnershipMarker } from "../../src/lib/git/worktree-marker.js";
 import { runPlanningBaseSync } from "../../src/handlers/base-sync-planning.js";
+import { timeLimit } from "../helpers/time-limit.js";
 let cwd: string | undefined;
 afterEach(async () => { if (cwd !== undefined) await cleanupTempDir(cwd); cwd = undefined; });
 
@@ -38,4 +39,4 @@ it("refuses detached work concealed by a replacement graft and syncs after a bra
   expect(await runPlanningBaseSync(ctx)).toMatchObject({ status: "unchanged" });
   expect(synchronized).toBe(true);
   expect((await exec("git", ["rev-parse", "preserved-work"])).stdout.trim()).toBe(head);
-}, 30_000);
+}, timeLimit("interim30s"));

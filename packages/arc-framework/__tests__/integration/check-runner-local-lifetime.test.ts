@@ -12,6 +12,7 @@ import { removeGitBackedDirs } from "../helpers/temp-repo.js";
 import { prepareSelectedCheckExecution } from "../../src/lib/checks/runner/execution.js";
 import { startCheckRunnerProcess, type CheckRunnerProcess } from "../../src/lib/checks/runner/session-process.js";
 import { captureCheckExecutionInputs } from "../../src/lib/checks/runner/execution-inputs.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 const example = fileURLToPath(new URL("../../examples/check-runner/local.mjs", import.meta.url));
 const execFileAsync = promisify(execFile);
@@ -27,7 +28,7 @@ async function alive(pid: number): Promise<boolean> {
 async function bounded<T>(promise: Promise<T>): Promise<T> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   try { return await Promise.race([promise, new Promise<never>((_, reject) => {
-    timer = setTimeout(() => { reject(new Error("Local example did not settle its owned work")); }, 5000);
+    timer = setTimeout(() => { reject(new Error("Local example did not settle its owned work")); }, timeLimit("interim5s"));
   })]); } finally { clearTimeout(timer); }
 }
 
@@ -58,11 +59,11 @@ localIt.each(["cancel", "EOF", "provider-settle", "cancel-after-failure"] as con
   void request.then(() => { settled = true; });
   let childPid: number | undefined;
   try {
-    await expect.poll(() => readFile(childFile, "utf8").catch(() => ""), { timeout: 5000 }).toMatch(/^\d+$/u);
+    await expect.poll(() => readFile(childFile, "utf8").catch(() => ""), { timeout: timeLimit("interim5s") }).toMatch(/^\d+$/u);
     childPid = Number(await readFile(childFile, "utf8"));
     const parentPid = Number(await readFile(parentFile, "utf8"));
-    await expect.poll(() => alive(parentPid), { timeout: 5000 }).toBe(false);
-    if (interruption === "cancel-after-failure") await expect.poll(() => execution.observedOutcomes.get("check"), { timeout: 5000 })
+    await expect.poll(() => alive(parentPid), { timeout: timeLimit("interim5s") }).toBe(false);
+    if (interruption === "cancel-after-failure") await expect.poll(() => execution.observedOutcomes.get("check"), { timeout: timeLimit("interim5s") })
       .toEqual({ status: "completed", exitCode: 7 });
     expect(await alive(childPid)).toBe(true);
     expect(settled).toBe(false);
@@ -91,9 +92,9 @@ localIt.each(["cancel", "EOF", "provider-settle", "cancel-after-failure"] as con
     await writeFile(gate, "settle");
     await bounded(request);
     await execution.close();
-    if (childPid !== undefined) await expect.poll(() => alive(childPid!), { timeout: 5000 }).toBe(false);
+    if (childPid !== undefined) await expect.poll(() => alive(childPid!), { timeout: timeLimit("interim5s") }).toBe(false);
   }
-}, 15000);
+}, timeLimit("interim15s"));
 
 localIt("launches no preparation child when the recovery output pipe refuses delivery", async () => {
   const fixture = await selectedExecutionFixture(directories);

@@ -13,6 +13,7 @@ import { addSourceGitMetadata } from "../../src/lib/checks/runner/source-git.js"
 import { nodeSourcePresentationIO } from "../../src/lib/checks/runner/source-io.js";
 import { verifySourcePresentation } from "../../src/lib/checks/runner/source-verify.js";
 import { readCheckHead } from "../../src/lib/checks/head.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 const git = createExecaGitExec();
 const io = { git, gitRaw: createExecaRawGitExec(), source: nodeSourcePresentationIO };
@@ -25,7 +26,7 @@ async function commit(root: string, name: string): Promise<string> {
   return (await git("git", ["rev-parse", "HEAD"], { cwd: root })).stdout;
 }
 
-const LINK_CAPTURE_TIMEOUT = 60_000;
+const LINK_CAPTURE_TIMEOUT = timeLimit("interim60s");
 const sourceModes = ["worktree", "index", "commit"] as const;
 const linkSpellings = ["flat", "forward-slash", "backslash"] as const;
 

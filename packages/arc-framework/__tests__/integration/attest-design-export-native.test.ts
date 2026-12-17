@@ -23,6 +23,7 @@ import { prepareSubmissionBoundaryPut, readSubmissionBoundaryVersioned } from
 import { parseIntegrationBoundaryLocus, createRunConvergenceVerificationAction } from
   "../../src/scripts/review-gate/policy/integration-boundary-locus.js";
 import { IntegrationBoundaryLocusV2Schema } from "../../src/scripts/review-gate/policy/integration-boundary-locus-v2.js";
+import { timeLimit } from "../helpers/time-limit.js";
 import { frontlinePolicyBoundaryV1, frontlineResolverBoundaryV1, frontlineResolverBoundaryV2, frontlineRespondBoundaryV1,
   frontlineRespondBoundaryV2 } from
   "../fixtures/stored-frontline/boundaries-and-replay.js";
@@ -123,7 +124,7 @@ it.each(savedActionLocations.flatMap(location => savedFrontlineBoundaries.map(([
     expect.soft(await h.store.version()).toEqual(before);
     expect.soft(await readFile(join(h.cwd, h.path), "utf8")).toBe("# Local review copy\n");
     expect((await h.exec("git", ["diff", "--cached", "--name-only"], { cwd: h.cwd })).stdout).toBe("");
-  }, 30_000);
+  }, timeLimit("interim30s"));
 
 // A version-one boundary whose saved policy still owes the frontline lane an approval; its action is the plain resume.
 const owingFrontlinePolicyV1 = { expected: { ...frontlinePolicyBoundaryV1.expected, policy: {
@@ -141,7 +142,7 @@ it("refuses a carried version-one policy that still owes the frontline lane befo
   expect.soft(await h.store.version()).toEqual(before);
   expect.soft(await readFile(join(h.cwd, h.path), "utf8")).toBe("# Local review copy\n");
   expect((await h.exec("git", ["diff", "--cached", "--name-only"], { cwd: h.cwd })).stdout).toBe("");
-}, 30_000);
+}, timeLimit("interim30s"));
 
 it("passes a carried version-one policy whose frontline lane was skipped", () => {
   const skipped = parseIntegrationBoundaryLocus(frontlinePolicyBoundaryV1.expected);
@@ -152,7 +153,7 @@ it.each(savedFrontlineBoundaries)("attests when the saved frontline %s belongs t
   const h = await attestWithSavedAction(saved, "direct action", true);
   expect(await h.attest()).toMatchObject({ status: "unchanged", designExport: { path: h.path, overwritten: true } });
   expect((await h.readBoundary()).boundary).toMatchObject({ locus: "candidate-review-pending", nextAction: { kind: "run-self-review" } });
-}, 30_000);
+}, timeLimit("interim30s"));
 
 it.each([true, false])("reports replacement of a differing review copy on initial and unchanged attestation, json=%s", async json => {
   const h = await fixture(), path = ".arc/specs/example/spec-example.md";
@@ -168,7 +169,7 @@ it.each([true, false])("reports replacement of a differing review copy on initia
   const matching = await h.attest(json);
   if (json) expect(AttestResultSchema.parse(matching)).not.toHaveProperty("designExport");
   else expect(matching).not.toContain("Replaced design review copy:");
-}, 30_000);
+}, timeLimit("interim30s"));
 
 it.each([true, false])("reports an exported replacement when the Candidate batch refuses, json=%s", async json => {
   const h = await fixture(), path = ".arc/specs/example/spec-example.md", store = h.reference.store;
@@ -197,7 +198,7 @@ it.each([true, false])("reports an exported replacement when the Candidate batch
   expect((await h.exec("git", ["diff", "--cached", "--name-status", "HEAD", "--", path], { cwd: h.cwd })).stdout)
     .toBe(`A\t${path}`);
   expect(await store.read({ reference: recordReferences["review/candidate"](h.primary.reference.owner) })).toMatchObject({ status: "ok" });
-}, 30_000);
+}, timeLimit("interim30s"));
 
 it.each(["branch", "bound"] as const)("attests the exact completed %s generation while a live work unit reuses its slug", async generation => {
   const h = await fixture({ generation, tracking: "none" });
@@ -212,7 +213,7 @@ it.each(["branch", "bound"] as const)("attests the exact completed %s generation
     expect(await store.read({ reference: recordReferences[kind](live.reference.owner) })).toMatchObject({ status: "refused", refusal: { code: "not-found" } });
     expect(await store.read({ reference: recordReferences[kind](h.primary.reference.owner) })).toMatchObject({ status: "ok" });
   }
-}, 30_000);
+}, timeLimit("interim30s"));
 
 it("refuses a task reopened after admission without partial attestation, then attests after closure", async () => {
   const h = await fixture({ tracking: "none" }), store = h.reference.store;
@@ -237,7 +238,7 @@ it("refuses a task reopened after admission without partial attestation, then at
   lifecycleSuccess(await store.write({ ...recordPut(reopened, { content: task.content }), provenance: { verb: "close-task", lifecycleAction: "edit" } }));
   process.exitCode = 0;
   expect(await h.attest()).toMatchObject({ status: "unchanged" });
-}, 30_000);
+}, timeLimit("interim30s"));
 
 it("stages the stored spec before the Candidate write and preserves its subject digest", async () => {
   const h = await fixture(), path = ".arc/specs/example/spec-example.md";
@@ -255,7 +256,7 @@ it("stages the stored spec before the Candidate write and preserves its subject 
   expect(await readFile(join(h.cwd, path), "utf8")).toBe("# Stored specification\n");
   expect((await collectCandidateSubjectTarget({ cwd: h.cwd, name: "example", baseBranch: "main", exec: h.exec }))
     .subject.subjectDigest).toBe(before.subject.subjectDigest);
-}, 30_000);
+}, timeLimit("interim30s"));
 
 it.each(["refused", "disabled"] as const)("exports no copy when attestation is %s", async mode => {
   const h = await fixture(mode === "refused" ? { complete: false } : { tracking: "none" });
@@ -263,7 +264,7 @@ it.each(["refused", "disabled"] as const)("exports no copy when attestation is %
   expect(result).toMatchObject({ status: mode === "refused" ? "rejected" : "attested" });
   await expect(readFile(join(h.cwd, ".arc/specs/example/spec-example.md"), "utf8")).rejects.toMatchObject({ code: "ENOENT" });
   expect((await h.exec("git", ["diff", "--cached", "--name-only"], { cwd: h.cwd })).stdout).toBe("");
-}, 30_000);
+}, timeLimit("interim30s"));
 
 it("stages an already matching untracked copy at attestation", async () => {
   const h = await fixture(), path = ".arc/specs/example/spec-example.md";
@@ -271,7 +272,7 @@ it("stages an already matching untracked copy at attestation", async () => {
   await writeFile(join(h.cwd, path), "# Stored specification\n");
   expect(await h.attest()).toMatchObject({ status: "attested" });
   expect((await h.exec("git", ["show", `:${path}`], { cwd: h.cwd })).stdout).toBe("# Stored specification");
-}, 30_000);
+}, timeLimit("interim30s"));
 
 it("cleans up a staged review re-export and resumes after the host observes the cleanup push", async () => {
   const h = await fixture({ generation: "branch" }), path = ".arc/specs/example/spec-example.md";
@@ -312,7 +313,7 @@ it("cleans up a staged review re-export and resumes after the host observes the 
   expect(landed).toMatchObject({ state: "open", candidate: { headRefOid: cleanupHead } });
   if (landed.state !== "open") throw new Error("The cleanup push has not resolved as open");
   expect(await git("ls-tree", "--name-only", landed.candidate.headRefOid, "--", path)).toBe("");
-}, 30_000);
+}, timeLimit("interim30s"));
 
 it.each(["review/integration-boundary", "review/candidate", "work-item/spec", "work-item/task-list"] as const)(
   "refuses through attestation's typed refusal when the %s read refuses, and attests once repaired", async kind => {
@@ -331,7 +332,7 @@ it.each(["review/integration-boundary", "review/candidate", "work-item/spec", "w
     held = false;
     process.exitCode = 0;
     expect(await h.attest()).toMatchObject({ status: "attested" });
-  }, 30_000);
+  }, timeLimit("interim30s"));
 
 it.each([undefined, "bound"] as const)("retains a task conflict's complete native refusal during repeated attestation, generation=%s", async generation => {
   const h = await fixture({ generation, tracking: "none" });
@@ -351,4 +352,4 @@ it.each([undefined, "bound"] as const)("retains a task conflict's complete nativ
   expect(lifecycleSuccess(await store.version())).toBe(version);
   held = false; process.exitCode = 0;
   expect(await h.attest()).toMatchObject({ status: "unchanged" });
-}, 30_000);
+}, timeLimit("interim30s"));

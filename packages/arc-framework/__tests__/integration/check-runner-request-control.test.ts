@@ -6,6 +6,7 @@ import { createCheckRunnerRequestControl } from "../../src/lib/checks/runner/req
 import { selectedExecutionFixture, preparedAdapterScript } from "../fixtures/checks/prepared-execution.js";
 import { waitForRunnerObservation } from "../fixtures/checks/runner-cli.js";
 import { removeGitBackedDirs } from "../helpers/temp-repo.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 const directories: string[] = [];
 afterEach(async () => {
@@ -58,7 +59,7 @@ it("cancels and awaits all owned preparations on an exceptional request exit", a
     for (const result of await Promise.all([capturing, attached])) if (result.status === "ready") await result.execution.close();
     await finishing;
   }
-}, 30_000);
+}, timeLimit("interim30s"));
 
 it("names a plan that already closed uncertain when a third interrupt exits without waiting", async () => {
   const fixture = await selectedExecutionFixture(directories);
@@ -89,4 +90,4 @@ it("names a plan that already closed uncertain when a third interrupt exits with
   expect(raised).toEqual(["SIGINT"]);
   expect(process.listeners("SIGINT")).not.toContain(interrupt);
   await expect(control.finish(false)).resolves.toMatchObject([{ planId: attempt.planId }]);
-}, 30_000);
+}, timeLimit("interim30s"));

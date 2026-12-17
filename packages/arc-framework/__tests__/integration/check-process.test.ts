@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { afterEach, expect, it, vi } from "vitest";
 import { runCheckProcess } from "../../src/lib/checks/process.js";
 import { bindCapturedEnvironment, captureEnvironmentInputs } from "../../src/lib/checks/environment-inputs.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 const roots: string[] = [];
 afterEach(async () => {
@@ -145,4 +146,4 @@ it.runIf(process.platform !== "win32")("refuses a writer-less FIFO input promptl
   const repaired = await captureEnvironmentInputs({ INPUT: "file" }, root, { environment: { INPUT: "repaired" } });
   try { expect(repaired.bindings.INPUT).toMatchObject({ state: "file", bytes: 6 }); }
   finally { await repaired.dispose(); }
-}, 2000);
+}, timeLimit("interim2s"));

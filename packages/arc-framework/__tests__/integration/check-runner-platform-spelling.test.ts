@@ -6,6 +6,7 @@ import { selectedExecutionFixture } from "../fixtures/checks/prepared-execution.
 import { removeGitBackedDirs } from "../helpers/temp-repo.js";
 import { resolveCheckRequest } from "../../src/lib/checks/resolve-request.js";
 import { prepareSelectedCheckExecution } from "../../src/lib/checks/runner/execution.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 const directories: string[] = [];
 afterEach(async () => { await removeGitBackedDirs(directories.splice(0)); });
@@ -51,4 +52,4 @@ it.each([{ code: "input.txt", stored: "INPUT.TXT" }, { code: "é.txt", stored: "
       expect(result.outcomes.get(invocation.id)).toEqual({ status: "completed", exitCode: 0 });
       expect(JSON.parse(output)).toEqual({ paths: [stored], bytes: ["captured source\r\n"] });
     } finally { await execution.close(); }
-  }, 30_000);
+  }, timeLimit("interim30s"));

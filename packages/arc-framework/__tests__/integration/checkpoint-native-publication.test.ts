@@ -8,6 +8,7 @@ import { reviewDecisionKey } from "../../src/lib/store/kinds/review/decision/key
 import { readSubmissionBoundaryVersioned, writeSubmissionBoundary } from "../../src/lib/store/kinds/review/integration-boundary/access.js";
 import { projectPublicationBoundary } from "../../src/scripts/review-gate/policy/integration-boundary-locus.js";
 import { canonicalDigest } from "../../src/lib/kernel/index.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 it("composes checkpoint readiness with a stored native terminus decision key", async () => {
   const h = await createNativeDeliveryReviewRepository();
@@ -30,4 +31,4 @@ it("composes checkpoint readiness with a stored native terminus decision key", a
     lifecycle: await dependencies.readLifecycle("example"), delivery: { status: "not-applicable" } });
   expect(composed).toMatchObject({ approvedHead: h.heads[1], requirementSummary: { conclusion: "satisfied" },
     statusSummary: { changeRequest: { pullRequest: 42, headSha: h.heads[1] } } });
-}, 60_000);
+}, timeLimit("interim60s"));

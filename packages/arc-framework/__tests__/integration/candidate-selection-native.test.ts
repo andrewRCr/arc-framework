@@ -15,6 +15,7 @@ import { writeWorktreeMarker } from "../../src/lib/git/worktree-marker.js";
 import { ArchiveQuarterSchema } from "../../src/lib/kernel/index.js";
 import type { Store } from "../../src/lib/store/index.js";
 import { lackingEndedHistory } from "../helpers/store/ended-history.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 async function selection(archived = false, options: { liveNamesake?: boolean; bound?: boolean } = {}) {
   const h = await createReviewRepositoryHarness();
@@ -85,7 +86,7 @@ it("records and replays an applicability selection without changing the Git inde
   await invoke();
   expect(await readCandidateRecordVersioned(cwd, "example", { store: h.reference.store, owner: primary.reference.owner })).toEqual(selected);
   expect(await git("diff", "--cached", "--name-only")).toBe("");
-}, 30_000);
+}, timeLimit("interim30s"));
 
 it("records a selection on an archived work unit after pulling the history this clone lacks", async () => {
   const { h, cwd, primary, invoke } = await selection(true);
@@ -93,7 +94,7 @@ it("records a selection on an archived work unit after pulling the history this 
   const selected = await readCandidateRecordVersioned(cwd, "example", { store: h.reference.store, owner: primary.reference.owner });
   expect(selected.record === null ? [] : candidateReviewApplicabilitySelections(selected.record))
     .toMatchObject([{ choice: "covered", selectedBy: "test-user" }]);
-}, 30_000);
+}, timeLimit("interim30s"));
 
 it("records an unbound selection on the archived generation its checkout's marker names, beside a live namesake",
   async () => {
@@ -102,4 +103,4 @@ it("records an unbound selection on the archived generation its checkout's marke
     const selected = await readCandidateRecordVersioned(cwd, "example", { store: h.reference.store, owner: primary.reference.owner });
     expect(selected.record === null ? [] : candidateReviewApplicabilitySelections(selected.record))
       .toMatchObject([{ choice: "covered", selectedBy: "test-user" }]);
-  }, 30_000);
+  }, timeLimit("interim30s"));

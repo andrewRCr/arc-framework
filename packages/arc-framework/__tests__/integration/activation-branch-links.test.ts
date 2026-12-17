@@ -11,10 +11,11 @@ import type { GitExec } from "../../src/lib/git/exec.js";
 import { recordPut } from "../../src/lib/store/lifecycle-write.js";
 import { writeMetaDependsOn } from "../../src/lib/store/kinds/meta/writers.js";
 import { parseMetaRecord, setMetaBulletFields } from "../../src/lib/active/meta-reader.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 let root: string | undefined;
 afterEach(async () => { if (root !== undefined) await cleanupTempDir(root); root = undefined; });
-const ACTIVATION_TIMEOUT_MS = 30_000;
+const ACTIVATION_TIMEOUT_MS = timeLimit("interim30s");
 
 it.each([null, "main", "person"])("activates from %s while retaining a different own branch link", async (branch) => {
   root = await createTempRepo(); const exec = makeGitExec(root);

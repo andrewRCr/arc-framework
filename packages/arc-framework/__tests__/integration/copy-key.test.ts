@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { computeCopyKeys } from "../../src/lib/git/copy-key.js";
 import { createExecaRawGitExec } from "../../src/lib/git/process-executor.js";
 import { cleanupTempDir, createTempRepo, execFileAsync } from "../helpers/integration.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 let cwd: string;
 const directories: string[] = [];
@@ -188,5 +189,5 @@ describe("copy-key pinned producer", () => {
     expect(result.get(sha)?.copyKey).toBeUndefined();
     const after = await raw(["rev-list", "--objects", "--missing=print", sha], { objectAccess: "local-only" });
     expect(after.stdout).toEqual(before.stdout);
-  }, 30000);
+  }, timeLimit("interim30s"));
 });

@@ -18,6 +18,7 @@ import { LineageRecordSchema, writeLineageRecord } from "../../src/lib/store/kin
 import { readWorktreeMarkerGeneration, removeWorktreeMarkerGeneration } from "../../src/lib/git/worktree-marker.js";
 import { RecoverAuditReportSchema } from "../../src/lib/recover/report.js";
 import { SessionInitProbeResultSchema, SessionRecoverProbeResultSchema } from "../../src/commands/status/schema.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 async function invoke(h: Awaited<ReturnType<typeof completedSubjectFixture>>, argv: readonly string[]) {
   const previousCwd = process.cwd(), previousExit = process.exitCode;
@@ -119,7 +120,7 @@ it.each((["manual", "with-integration"] as const).flatMap(cadence => scenarios.m
       const code = "work-unit-record-missing";
       expect(reader.entering).toMatchObject({ row: { diagnostics: expect.arrayContaining([expect.objectContaining({ code })]) } });
     }
-  }, 30000);
+  }, timeLimit("interim30s"));
 
 function cleanupCommands(value: unknown): string[][] {
   if (Array.isArray(value)) return value.flatMap(cleanupCommands);

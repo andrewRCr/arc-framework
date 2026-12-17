@@ -7,10 +7,11 @@ import { createLifecycleHarness, lifecycleSuccess } from "../helpers/store/lifec
 import { ActivateCommandInputSchema } from "../../src/handlers/lifecycle.js";
 import { runActivate, type ActivateContext } from "../../src/lib/work-unit/verbs/activate-deactivate.js";
 import { buildStoreCurrentWuReconcile } from "../../src/lib/work-unit/store-current-wu-reconcile.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 let root: string | undefined;
 afterEach(async () => { if (root !== undefined) await cleanupTempDir(root); root = undefined; });
-const ACTIVATION_TIMEOUT_MS = 30_000;
+const ACTIVATION_TIMEOUT_MS = timeLimit("interim30s");
 
 it("refuses a detached merge absent from base, then adopts the branch preserving that merge", async () => {
   root = await createTempRepo(); const exec = makeGitExec(root);

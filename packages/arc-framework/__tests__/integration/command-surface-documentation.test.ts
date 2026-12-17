@@ -19,8 +19,9 @@ import { createStoreSyncPort } from "../../src/lib/store/operational-sync.js";
 import { guidanceMarkdownFiles } from "../helpers/guidance-markdown.js";
 import { ReviewCommandModeSchema } from "../../src/scripts/review-gate/core/review-command-envelope.js";
 import { reviewRequestRetryArgv } from "../../src/scripts/review-gate/runtime/project-identity-remedy.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
-const REPOSITORY_SCAN_TIMEOUT_MS = 30_000;
+const REPOSITORY_SCAN_TIMEOUT_MS = timeLimit("interim30s");
 
 const root = resolve(import.meta.dirname, "../../../..");
 const sourceRoot = resolve(root, "packages/arc-framework/src");

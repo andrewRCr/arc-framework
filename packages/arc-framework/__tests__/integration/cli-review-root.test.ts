@@ -6,6 +6,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { cleanupTempDir, git, runArcNoTty, type RunResult } from "../e2e/helpers.js";
 import { initializedRepository } from "../helpers/initialized-repository.js";
 import { prepareReviewRoot, type ReviewRootFixture } from "../helpers/prepared-local-review.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 const confirmingGit = ["rev-parse", "--git-common-dir"];
 const schema = ["review", "local", "attest", "--schema"];
@@ -71,7 +72,7 @@ describe("CLI commands in a local review root", () => {
     const seed = await runArcNoTty(["status", "--session-init", "--write-compaction-seed", "--json", "--skip-projection"], author);
     expect(seed.exitCode, seed.stderr).toBe(0);
     await expect(access(authorSeed)).resolves.toBeUndefined();
-  }, 60_000);
+  }, timeLimit("interim60s"));
 
   afterAll(async () => { if (review !== undefined) await cleanupTempDir(review.author); });
 
@@ -115,4 +116,4 @@ it("adds exactly one Git start in an initialized checkout with a lookalike path"
     await cleanupTempDir(ordinary);
     await cleanupTempDir(directory);
   }
-}, 60_000);
+}, timeLimit("interim60s"));

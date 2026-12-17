@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import { createExecaGitExec } from "../../src/lib/git/process-executor.js";
 import { collectGitCandidateSubject } from "../../src/lib/work-unit/git-candidate-subject.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 const roots: string[] = [];
 const exec = createExecaGitExec();
@@ -72,7 +73,7 @@ describe("Git Candidate subject modes", () => {
     await git(root, "commit", "-m", "update sibling");
     expect((await collectSubject({ cwd: root, name: "example", baseBranch: "main", revision: await git(root, "rev-parse", "HEAD"), exec }))
       .subject.subjectDigest).toBe(staged.subject.subjectDigest);
-  }, 30_000);
+  }, timeLimit("interim30s"));
   it.each(["add", "rewrite", "delete"] as const)("keeps the subject unchanged when an exported spec is %s", async (operation) => {
     const root = await initRepository("arc-candidate-export-");
     await writeAt(root, "src/example.ts", "base\n");
@@ -96,7 +97,7 @@ describe("Git Candidate subject modes", () => {
       cwd: root, name: "example", baseBranch: "main", revision: await git(root, "rev-parse", "HEAD"), exec,
     });
     expect(committed.subject.subjectDigest).toBe(before.subject.subjectDigest);
-  }, 30_000);
+  }, timeLimit("interim30s"));
 
   it.each(["staged", "committed"] as const)("keeps a %s deletion reviewable when the review copy repeats its content", async (state) => {
     const root = await initRepository("arc-candidate-deleted-design-");
@@ -121,7 +122,7 @@ describe("Git Candidate subject modes", () => {
 
     expect(target.subject.entries.find((entry) => entry.path === deleted))
       .toMatchObject({ mode: "absent", treatment: "reviewable" });
-  }, 30_000);
+  }, timeLimit("interim30s"));
 
   it("keeps the subject unchanged when a re-export makes the review copy repeat a deleted file", async () => {
     const root = await initRepository("arc-candidate-reexport-");
@@ -144,7 +145,7 @@ describe("Git Candidate subject modes", () => {
 
     expect(staged.subject.subjectDigest).toBe(before.subject.subjectDigest);
     expect(subjectPaths(staged)).toContain(deleted);
-  }, 30_000);
+  }, timeLimit("interim30s"));
 
   it("changes the reviewable subject when staged executable mode changes over identical bytes", async () => {
     const root = await mkdtemp(join(tmpdir(), "arc-candidate-mode-"));

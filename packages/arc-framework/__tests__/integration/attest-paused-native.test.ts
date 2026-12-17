@@ -11,6 +11,7 @@ import { createUserIOContext } from "../../src/lib/io-context.js";
 import { AttestCommandInputSchema, attestCandidateWithReviewBoundary } from "../../src/handlers/lifecycle-delivery-review.js";
 import { writeMetaPause } from "../../src/lib/store/kinds/meta/writers.js";
 import { runResumePaused } from "../../src/lib/work-unit/verbs/pause-handover.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 afterEach(() => { vi.restoreAllMocks(); process.exitCode = 0; });
 
@@ -56,4 +57,4 @@ it("refuses a paused work unit naming arc resume without writing, then attests a
   expect(await runResumePaused({ store: h.reference.store, cwd, exec, baseBranch: "main" }, { name: "example" }))
     .toMatchObject({ status: "resumed" });
   expect(await attest()).toMatchObject({ status: "attested" });
-}, 30_000);
+}, timeLimit("interim30s"));

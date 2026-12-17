@@ -7,10 +7,11 @@ import { computeDefaultCaptureSet } from "../../src/lib/git/default-capture-set.
 import { createLifecycleHarness } from "../helpers/store/lifecycle-harness.js";
 import { createExecaRawGitExec } from "../../src/lib/git/process-executor.js";
 import { activationCaptureReport, planActivationBranch } from "../../src/lib/work-unit/verbs/activation-branch-plan.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 let root: string | undefined;
 afterEach(async () => { if (root !== undefined) await cleanupTempDir(root); root = undefined; });
-const MERGE_REPORT_TIMEOUT_MS = 30_000;
+const MERGE_REPORT_TIMEOUT_MS = timeLimit("interim30s");
 
 describe("activation report merge", () => {
   it.each([false, true])("preserves the old remote tip when deleting its branch (concurrent push: %s)", async (advanced) => {
