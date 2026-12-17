@@ -311,7 +311,7 @@ landing run.
   `lifecycle-verbs`, `start` and `init`, and their entries left the list. `reconfigure.test.ts`'s other three now fail
   in a status fake matching POSIX-spelled `git` arguments, outside the trace, and moved to `per-file`.
 
-### `[ ]` **4.3 Write the shared fake-program writer**
+### `[x]` **4.3 Write the shared fake-program writer**
 
 - _Goal:_ One helper writes a fake program that runs on Linux, macOS and Windows, and returns the `PATH` that finds
   it.
