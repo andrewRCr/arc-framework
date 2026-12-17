@@ -1339,8 +1339,9 @@ of Phases 2 to 7 against the merged code.
 | `code-review` § Stop line and § Errand stop             | Shipped text       | 7.3.a          |
 
 Task 2.1.b checked Phases 2 to 7's answers against the merged code (2026-12-17). It refined "A launch interrupted before
-its local attempt exists": the request ID holds the target, so a moved tip changes it. Only an admitting command admits
-the named request, and only on an unchanged observation; otherwise a new launch supersedes it, never admitted.
+its local attempt exists": only an admitting command admits the named request, and only where the base tip and head the
+launch recorded are unchanged; otherwise a new launch supersedes it, never admitted. The request ID cannot show that,
+since its target holds the merge base and not the tip.
 
 #### Coordination outside the task list
 
@@ -1878,9 +1879,9 @@ name a newer ARC build first.
   folder under `audit/phase-<n>.report.md`.
 - **Returned:** about 165 findings, all but a few graded `major` and tagged "fix before starting" despite the brief's
   weighing rule; one `critical` design finding (Task 5.5: a cancel's mark beside a receiptless failure cannot tell an
-  older build's failed attempt from a finished cancel). Every proposed answer was reported supported or not contradicted.
-  Phase 2's G1 (the deleted `assertLocalReviewTargetBase`, `2c2d5ff917`) and G2's stale-target retirement checked at
-  source by the author; the rest are unverified leads until disposed.
+  older build's failed attempt from a finished cancel). Every proposed answer was reported supported or not
+  contradicted. Phase 2's G1 (the deleted `assertLocalReviewTargetBase`, `2c2d5ff917`) and G2's stale-target retirement
+  checked at source by the author; the rest are unverified leads until disposed.
 - **Trend:** the task list's two review passes ended at the cap with findings in new places (pass 2: 11 major); this
   pass finds many more in new places against the merged code. Working memory `d7a97cf9` and `c61e28de` apply.
 - **How far the findings fold now** (the Owner, 2026-12-17, 7:50 am CT, answering the 4:32 pm CT ask): enter
@@ -1947,22 +1948,23 @@ source on `337420f130`.
   one another; no review command calls them yet (traced by the author).
 - **Choice 1, how a look is retired** (P4 O3, P3 A2): today's `stale-target` ending at a moved head, which blocks
   nothing at the new head (`isBlockingReviewOutcome` and the driver read only the current target's attempts), and at a
-  stop's own head an ending at or after the stop's `decidedAt` read as the stop's. Set aside: moving D2.8's mark into
-  3.1.a, which would change D1.16's mark row, open A1's older-build window in Phase 3 and widen A1. Folded into 3.1.a
-  and 3.2.b.
+  stop's own head the stop's own retirement of the pending attempt (revised by the fix check, below). Set aside: moving
+  D2.8's mark into 3.1.a, which would change D1.16's mark row, open A1's older-build window in Phase 3 and widen A1.
+  Folded into 3.1.a and 3.2.b.
 - **Choice 2, a singleton's lane lineage** (P2 O1; `resolveLineage` gives a work unit the Candidate's lineage): keep it
   through Phase 3, with the new records naming the unit; 4.1.c moves it with the boundary's new version. Set aside:
   moving it in 2.3.a, where the Candidate boundary's readiness, which binds Candidate evidence, could fail until 4.1.c.
-- **Fixes, each folded into its task:** 2.2's sites (P2 G1, G2, P3 G8, G9; verified); launch order by recorded time,
-  replay reuse, publication link on the publication record (P2 I1, P6 I3); launch after prechecks and a named request
+- **Fixes, each folded into its task:** 2.2's sites (P2 G1, G2, P3 G8, G9; verified); launch order by recorded time (P2
+  I1; the replay reuse and publication link were cut by the fix check); launch after prechecks and a named request
   admitted only on an unchanged observation (P2 M1, O4, S2; verified); launch request ID from stored facts (P2 I3;
   verified); numbering across every lineage of the owner (P2 O2, P4 A1, P3 A1; verified); the approved-fix check and key
   against the allocated pass, no field added (P2 G4, R1; verified); a singleton's fix performance (P2 I2, P4 I2, P5 I4;
-  verified); the refused hosted completion's credit (P2 I5, I6, P5 I7; verified); a bounded criteria fix read never over
-  the cap (P5 U1; verified); a launch for a post-publication fix's answer (P5 A3); the stop and hold reaching every head
-  (P3 C2, D2; verified); disposal after the head moved (P3 G10; verified); performed meaning the performance record (P3
-  O3); the archived owner, from the gate's answer (P6 G2, D2, P2 A3, P3 T3); a passing gate result (P2 T3); the segment
-  range (P3 M1; verified, `automaticBase` prefers `@{upstream}`).
+  revised by the fix check); the refused hosted completion's credit (P2 I5, I6, P5 I7; revised by the fix check); a
+  bounded criteria fix read never over the cap (P5 U1; verified); a launch for a post-publication fix's answer (P5 A3);
+  the stop and hold reaching every head (P3 C2, D2; verified); disposal after the head moved (P3 G10; verified);
+  performed meaning the performance record (P3 O3; revised by the fix check); the archived owner, from the gate's answer
+  (P6 G2, D2, P2 A3, P3 T3); a passing gate result (P2 T3); the segment range (P3 M1; replaced by the fix check's Choice
+  B).
 - **Covered by the task as written:** P2 T1, O3, A2, R3; P3 G1, S2, M2; P3 O2 (4.1.c); P6 U2.
 - **Left to the build**, case · likelihood · loss if the build misses it. Each builder is given its phase's report.
     - Base and target: P2 U1, a tip missing locally or a non-default remote · low · 2.2's failed-read test fails
@@ -1998,6 +2000,43 @@ source on `337420f130`.
   with the frontline lane. The design holds; Task 2.2 names the sites that remain.
 - **Trend** (working memory `c61e28de`): the task list's third look drew many major findings in new places, so only the
   fixes above were folded and no further audit of Phases 2 and 3 runs. A narrow fix check reads the edited tasks.
+
+#### Task 2.1.b's fix check (2026-12-17)
+
+One fix check over the folds above, the change from the task list as reviewed to the task list as settled, by a headless
+reviewer (gpt-6.2-sol, xhigh effort) on a disposable clone at `337420f130`, 585 s. It returned eleven major findings
+and the verdict that the folds left failures; each was verified at source by the author. Seven traced to text the folds
+added, so the text was cut back rather than repaired. Approved by the Owner, 2026-12-17, 11:14 am CT ("ok, agreed on
+all, yes"), with no second fix check and the segment-range friction captured to the inbox.
+
+- **Choice A, a stop given while a look is pending at its own head** (revises Choice 1 there): the folded rule read an
+  ending at or after the stop's `decidedAt` as the stop's, which would hide a failed run attested after the stop; D2.8
+  keeps that blocking. Now the stop retires the exact attempt under the lane lock with `stale-target`, through a call of
+  its own (`retireStalePendingAdmission` retires nothing at an unchanged target), and the driver stops blocking on a
+  `stale-target` at the current target (`isBlockingReviewOutcome` blocks it, `lastEligibleAttempt` takes the current
+  target's last attempt). Attest already refuses a complete result on a receiptless `stale-target` attempt. Set aside:
+  D2.8's mark in Phase 3, a design change widening A1. Task 3.2.b.
+- **Choice B, the segment check:** `arc check segment` takes no range (`arc check run --range [base]` does), so after
+  Phase 2's push it covers Phase 3's commits; Phase 2's took `arc check pre-push` at that push, and 3.6 records both.
+  Set aside: an added `arc check run --range` from Phase 2's start.
+- **Fixed:** the Candidate correction proof reads the admission's observed tip for its merge base and the subjects it
+  compares (2.2); replay reads the admitted target before a fresh tip read (2.2); "an unchanged observation" is the
+  launch's recorded base tip and head, since the request ID holds the merge base (2.3.c, and § Proposed answers);
+  through Phase 3 a singleton's fixes keep the Candidate response path and 4.1.c switches them (2.3.a, 4.1.c); a refused
+  hosted completion records no effective coverage when written, so readers stay as they are (2.5.b); a response with no
+  fix is performed at its approval (3.1.a). The correction proof and the response path are what keeping the Candidate's
+  lineage through Phase 3 costs (Choice 2).
+- **Cut:** launches equal but for their time are no longer one replayed launch, since D1.2 lets several criteria
+  launches share a head; the publication record names no launches, which would have added a stored field D1.16's table
+  lacks, since a launch recording a fix's after-publication answer is post-publication by that answer.
+- **Left to the build**, case · likelihood · loss: an interrupted criteria launch left with no record · low · an orphan
+  launch until the read's rerun, which D1.2 prescribes, replaces it. A stop and a read recorded at the same instant ·
+  very low · the starting point decided by key order. Withdrawal then republication counting an earlier
+  after-publication answer · low · one needless alignment check (Phase 6's entry).
+- **Deferred to Phase 6's entry:** a fix after the archive. `lifecycle-record.ts` sets `complete` only with no artifact
+  fact, and `checkpoint.ts` and `merge.ts` both block on it, so `missing-completion-notes` would refuse before the merge
+  ask offers the erratum or new unit; Task 7.1.b still asks for the alignment check without the archived branch. Phase
+  6's and 7's builders get the report.
 
 ## From the draft
 
