@@ -38,7 +38,7 @@ See `notes-test-suite-contention-hardening.md` § Task generation, 2026-12-17.
   `test:file` command; `ci.yml`'s diagnostic timing job is unchanged. A focused run with the flag and the JSON
   reporter wrote `location` and the whole `meta` on every row.
 
-### `[ ]` **1.3 State the Linux leg in the technical overview and the project's test rules — § 5**
+### `[x]` **1.3 State the Linux leg in the technical overview and the project's test rules — § 5**
 
 - _Goal:_ The runner and test-execution documents say the nightly also runs Linux, as a duration source that sets no
   conclusion.
