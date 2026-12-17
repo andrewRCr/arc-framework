@@ -1886,6 +1886,46 @@ name a newer ARC build first.
   and its publication link, pass numbering, per-fix answers, the singleton's performance record shape. Re-check
   Phases 4 to 7's other findings against the code as each phase starts, with no new full-depth audit. This departs
   from Task 2.1.b's text, which folds all six phases at once.
+- **The gate's answers** (approved by the Owner, 2026-12-17, 10:08 am CT: "yes, agreed"). Phase 5's G1 is a design
+  amendment, recorded as A1 below. Phase 6's G2 and D2 are derivation gaps on the task arm (gate step 2), with no row:
+  no criteria pass record is owed after the archive, since the criteria read runs before publication (D2.2) and D1.2
+  requires its record before the archive; what follows the archive is D1.13's re-marking, witnessed by a launch that
+  D1.2 owns "as the vehicle's other review records are", and those reach an archived owner through the branch link
+  (`readReviewWorkUnitByRef`), which the archive keeps (it clears the meta's Branch field only). D2.11 already sends a
+  post-archive fix to an erratum or the merge ask's choice; the checkpoint's `lifecycle-incomplete` refusal comes first
+  (`checkpoint.ts`), so that ask is never reached. Their corrections join the Phases 2 and 3 disposition set: Task 2.3's
+  launch writer finds its owner by the branch link, archived units included; Task 2.4's archive refuses while a
+  criteria read is pending or unrecorded; Task 6.2.b's read after the archive is a code read whose re-marking launch
+  binds to the archived unit; Tasks 6.3.b and 6.3.c send a post-archive fix's outcome answer to the merge ask's choice
+  instead of blocking readiness before it.
+
+#### A1 — a cancel's mark decides a receiptless failure beside it (2026-12-17)
+
+- **Finding:** Task 2.1.b's re-audit, Phase 5 G1 (critical), checked at source by the author. A cancel
+  (`cancelLocalReviewCommand`) and a failed attestation (`attestLocalReviewWithinLocalReviewLock`) write the same
+  record: `terminal-failure`, `consumedPass: false`, no receipt, and the `local` value admission stored
+  (`recordLocalPendingAttempt`). Nothing in it tells the writers apart, so the mark rule reads both as cancelled, and
+  the build could not produce D1.16's one-window bullet.
+- **Superseded text** (D1.16, the one-window bullet): "The older attester reads no decision
+  (`attestLocalReviewWithinLocalReviewLock`), so it writes its own outcome, a failure where it holds no receipt, and
+  the look ends as that build attested it and not as cancelled. Where that is a failure, the head stays closed to
+  another source and a stop until it moves, as a failed run's is today."
+- **Gate:** design arm (step 4, a settled statement changes); depth `low`, a determinate correction with no new
+  mechanism. Taken: the mark decides. Set aside: distinguishable evidence. The outcome cannot gain a field, since an
+  older build's sweep stops on one it does not know, and a third write after the outcome still leaves a cancel
+  interrupted after its outcome write ambiguous: it narrows the window without closing it, at the cost of a write and
+  its recovery. The cost taken: in that window an older build's failed run blocks neither another source nor a stop at
+  that head; a failed run says nothing about the change, and the cancel was the decision made first.
+- **Written:** D1.16's bullet revised in place; swept to match, D2.8's cancel bullet and § Testing's "Records from an
+  older build"; criterion 29 appended to the spec's Success Criteria and to the task list's; the row under
+  § Amendments; Task 5.R after Task 5.5. Task 5.5's Goal and SC13 are unchanged: "an attestation after a cancel's mark
+  is refused" holds for this build's attester, as it did before A1, and 5.R covers the older one. Unaffected, checked:
+  § Recovery's row for an attestation after a cancel's mark, and § Open Questions' "A cancel's two steps".
+- **Capture checks:** spec-review's common reader checks, coherence and grounding over that footprint, no findings;
+  `attestLocalReviewWithinLocalReviewLock`, `recordLaneAttempt` and `readLocalReviewReceipts` exist as cited, and a
+  cancel re-run leaves an outcome with a receipt unwritten (`cancelLocalReviewCommand`). Task-audit at grounding-only
+  depth over 5.R, no findings. The independent pass is omitted at depth `low`, so no pass folded anything and no
+  post-settle reread is owed.
 
 ## From the draft
 
