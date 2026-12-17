@@ -1338,6 +1338,10 @@ of Phases 2 to 7 against the merged code.
 | The ask after an amendment at a fixed head              | D1.2, D2.2         | 5.2.a          |
 | `code-review` § Stop line and § Errand stop             | Shipped text       | 7.3.a          |
 
+Task 2.1.b checked Phases 2 to 7's answers against the merged code (2026-12-17). It refined "A launch interrupted before
+its local attempt exists": the request ID holds the target, so a moved tip changes it. Only an admitting command admits
+the named request, and only on an unchanged observation; otherwise a new launch supersedes it, never admitted.
+
 #### Coordination outside the task list
 
 Routing across units is planning work and stays out of the task list.
@@ -1926,6 +1930,74 @@ name a newer ARC build first.
   cancel re-run leaves an outcome with a receipt unwritten (`cancelLocalReviewCommand`). Task-audit at grounding-only
   depth over 5.R, no findings. The independent pass is omitted at depth `low`, so no pass folded anything and no
   post-settle reread is owed.
+
+#### Task 2.1.b's dispositions for Phases 2 and 3 (2026-12-17)
+
+Approved by the Owner, 2026-12-17, 10:49 am CT ("ok, agreed"), as recommended. The set covers Phases 2 and 3's
+findings and the Phase 4 to 7 findings that change what those phases store or how they identify and order it. Every fix
+is a derivation gap or a change of how (gate steps 1 and 2): no amendment row, no spec edit, no stored field beyond
+D1.16's table, and no register row added or widened. IDs name the report, then the reviewer's own ID (P2 G1 is Phase
+2's G1); the reports are in the unit's run folder under `audit/`. "Verified" means the author read the deciding claim at
+source on `337420f130`.
+
+- **Phase 1's handoff.** Phase 1 ends at `dd8c2e5fbb`. Its comparison API is `compareReviewToHead`,
+  `buildReviewDifferenceInput`, `buildLocalCompleteReviewInput`, `checkReplacementRefs`, `resolveReviewMergeBase`,
+  `deriveLocalReadStartingPoint`, `deriveAcceptedStopStartingPoint`, `applyAcceptedStopFix`,
+  `compareAcceptedStopToHead`, `admitHostedReview` and `completeHostedReview`. On the merged head its modules call only
+  one another; no review command calls them yet (traced by the author).
+- **Choice 1, how a look is retired** (P4 O3, P3 A2): today's `stale-target` ending at a moved head, which blocks
+  nothing at the new head (`isBlockingReviewOutcome` and the driver read only the current target's attempts), and at a
+  stop's own head an ending at or after the stop's `decidedAt` read as the stop's. Set aside: moving D2.8's mark into
+  3.1.a, which would change D1.16's mark row, open A1's older-build window in Phase 3 and widen A1. Folded into 3.1.a
+  and 3.2.b.
+- **Choice 2, a singleton's lane lineage** (P2 O1; `resolveLineage` gives a work unit the Candidate's lineage): keep it
+  through Phase 3, with the new records naming the unit; 4.1.c moves it with the boundary's new version. Set aside:
+  moving it in 2.3.a, where the Candidate boundary's readiness, which binds Candidate evidence, could fail until 4.1.c.
+- **Fixes, each folded into its task:** 2.2's sites (P2 G1, G2, P3 G8, G9; verified); launch order by recorded time,
+  replay reuse, publication link on the publication record (P2 I1, P6 I3); launch after prechecks and a named request
+  admitted only on an unchanged observation (P2 M1, O4, S2; verified); launch request ID from stored facts (P2 I3;
+  verified); numbering across every lineage of the owner (P2 O2, P4 A1, P3 A1; verified); the approved-fix check and key
+  against the allocated pass, no field added (P2 G4, R1; verified); a singleton's fix performance (P2 I2, P4 I2, P5 I4;
+  verified); the refused hosted completion's credit (P2 I5, I6, P5 I7; verified); a bounded criteria fix read never over
+  the cap (P5 U1; verified); a launch for a post-publication fix's answer (P5 A3); the stop and hold reaching every head
+  (P3 C2, D2; verified); disposal after the head moved (P3 G10; verified); performed meaning the performance record (P3
+  O3); the archived owner, from the gate's answer (P6 G2, D2, P2 A3, P3 T3); a passing gate result (P2 T3); the segment
+  range (P3 M1; verified, `automaticBase` prefers `@{upstream}`).
+- **Covered by the task as written:** P2 T1, O3, A2, R3; P3 G1, S2, M2; P3 O2 (4.1.c); P6 U2.
+- **Left to the build**, case · likelihood · loss if the build misses it. Each builder is given its phase's report.
+    - Base and target: P2 U1, a tip missing locally or a non-default remote · low · 2.2's failed-read test fails
+      first. P2 S1, a stack route re-sourcing from HEAD · low · stack tests catch it. P3 S3, a retained ancestor
+      proving a head ahead · low · 3.5.a's refusals. P3 I2, projected-path context omitted · medium · a needless read
+      after a regenerated spec. P3 I1, read input dropped on replay · low · 3.1.d's input test. P3 I3, conflict-only
+      paths in chunk metrics · low · 3.1.d's sizing bullet.
+    - Allocation and lanes: P2 G3, a redo caught as a retry · medium · 2.3.c's redo test. P2 I4, two request IDs past
+      the lane lock · low · 2.3.c's concurrency test. P2 G5, an owed pull-request pass refused after emptying · low ·
+      2.3.c's emptied-list test. P3 G4, emptied sources failing before the no-op · low · 3.1.a's emptied-list case.
+    - Hosted: P2 G6, the original not replayed after a newer success · medium · 2.5.c's replay test. P3 G7, a late
+      review on a retired head · low · 3.3's bullet. P3 A2's rest, replay racing retirement · low · 2.5.c's tests.
+    - Criteria and launch: P2 I1's rest, the sizing handoff · low · 6.1.b owns it. P2 I7, recording twice · medium ·
+      2.4's one-record test. P2 T2, digest vectors · low · 2.3.b. P3 I7, a superseded criterion with unchanged text ·
+      low · 3.4.b. P3 T3's rest, a marks-only witness · low · 3.4.a.
+    - Binding: P2 I2's rest, a binding lost on reconstruction · low · 2.3.a's round trip. P2 O1's rest, binding tests
+      before a launch exists · low · seeded fixtures.
+    - Closure and acts: P3 G2, the Errand merge's own clearance · medium · 3.1.c's compare-again tests. P3 G3, a
+      carried producer as a current attempt · low · 3.1.b. P3 G5, three stale-receipt paths · low · 3.3. P3 G6,
+      next-pass checks refusing an ordered read · medium · 3.1.d's base-deletion test. P3 S1, no act discriminator on
+      resolve · low · 3.1.c. P3 I4, a merge result not resumable · low · 3.1.b. P3 O1, tests before their writers ·
+      low · seeded fixtures and 3.6. P3 T1, one refusal hiding another · low · 3.6. P3 C1, a filter erasing the
+      retired-work refusal · low · stack and saved-plan tests.
+    - Stop and hold: P3 D1, the command's shape · low · 3.2.a. P3 D2's rest, a fresh hold after a stop released one at
+      the same head and count deduplicates · very low · that hold is lost. P3 I5, a stop adopting an unlinked head ·
+      low · 3.2.b. P3 I6, a hold filtered with grants · low · 3.3. P3 T2, a stop changing gates · low · 3.2.c.
+    - Others: P3 I8, conflict exits · low · 3.5.b. P2 A1, which run counts · low · 2.6.b settles it. P2 C1, a refused
+      evaluator result left admitted · low · 5.2.a. P2 R2 and P3's three minors: wording.
+    - Left to their phase's entry: P4 T2 (4.2.c), P5 I3 (one witness per approval), P5 I9 (5.5).
+- **Read and ruled out of this set:** P4 D1, O2, S1, I3; P5 G2, I1, D3; P6 G1, D1, I1; P7 G4. Phase 4 to 7's other
+  findings were read by title and are re-checked as each phase starts.
+- **A stale citation:** D1.4 says `assertLocalReviewTargetBase` requires the local base branch; `2c2d5ff917` deleted it
+  with the frontline lane. The design holds; Task 2.2 names the sites that remain.
+- **Trend** (working memory `c61e28de`): the task list's third look drew many major findings in new places, so only the
+  fixes above were folded and no further audit of Phases 2 and 3 runs. A narrow fix check reads the edited tasks.
 
 ## From the draft
 
