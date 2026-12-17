@@ -45,7 +45,7 @@ export async function createAdoptionFixture(input: {
 }
 
 /** Project an active Errand through its exact ready claim and its description's real address. */
-export async function createErrandAdoptionFixture(input: { completed?: boolean; own?: boolean; unindexed?: boolean } = {}) {
+export async function createErrandAdoptionFixture(input: { completed?: boolean; own?: boolean; unindexed?: boolean; legacyCompleted?: boolean } = {}) {
   const registry = createKindRegistry(PRODUCTION_REGISTRATIONS), f = await createRefFixture(registry);
   f.identity("andrew");
   const claimId = "a".repeat(32), slug = SlugSchema.parse("alpha");
@@ -61,10 +61,11 @@ export async function createErrandAdoptionFixture(input: { completed?: boolean; 
       createdFor: { kind: "errand", slug, claimId }, provisioning: "ready" });
   }
   const placement = input.completed
-    ? { kind: "completed" as const, quarter: ArchiveQuarterSchema.parse("2026-q4") }
+    ? { kind: "completed" as const, quarter: ArchiveQuarterSchema.parse("2026-q4"), closeOrder: "2026-11-01T000000000Z" }
     : { kind: "active" as const, scope: { kind: "project" as const, location: input.own === false
       ? { kind: "another" as const, item: "errand" as const } : { kind: "own" as const, claim: slug, layoutActive: "nested" as const } } };
-  const path = resolveArcPath({ kind: "errand-description", slug, placement });
+  const canonicalPath = resolveArcPath({ kind: "errand-description", slug, placement });
+  const path = input.completed && input.legacyCompleted ? `.arc/completed/2026-q4/errand-${slug}.md` : canonicalPath;
   const folder = path.slice(0, path.lastIndexOf("/"));
   const projected = await seedProjection({ store: f.store, checkout: f.root,
     files: input.unindexed ? [] : [{ reference: description.reference, path }] });
@@ -72,5 +73,5 @@ export async function createErrandAdoptionFixture(input: { completed?: boolean; 
     await mkdir(join(f.root, folder), { recursive: true });
     await writeFile(join(f.root, path), description.content);
   }
-  return { f, primary, description, folder, projected };
+  return { f, primary, description, folder, path, canonicalPath, projected };
 }

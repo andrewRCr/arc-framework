@@ -5,6 +5,7 @@ import type { StoreRecord } from "../read.js";
 import type { AdoptionReference } from "./adoption-target.js";
 import type { ProjectionSelectionContext } from "./selection-context.js";
 import { readArchivedOwners } from "./archived-owners.js";
+import { completedErrandAddress } from "./errand-layout.js";
 import { markStoreRefusal } from "./refusal-mark.js";
 
 type ErrandAddress = Extract<ArcLayoutAddress, { kind: "errand-description" }>;
@@ -30,8 +31,8 @@ function matchesErrand(record: StoreRecord, path: string, address: ErrandAddress
   if (record.reference.kind !== "work-item/record" || record.reference.owner.name !== address.slug) return false;
   const parsed = ErrandReadPlacementSchema.safeParse(record.placement);
   if (!parsed.success || parsed.data.kind !== address.placement.kind) return false;
-  const placement = parsed.data.kind === "completed" ? parsed.data : address.placement;
-  return resolveArcPath({ kind: "errand-description", slug: address.slug, placement }) === path;
+  const canonical = parsed.data.kind === "completed" ? completedErrandAddress(record) : address;
+  return canonical !== null && resolveArcPath(canonical) === path;
 }
 
 function bindDescription(record: StoreRecord): AdoptionReference {

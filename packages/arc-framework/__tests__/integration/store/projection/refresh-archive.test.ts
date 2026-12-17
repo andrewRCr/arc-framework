@@ -1,18 +1,22 @@
 /** Owner placement changes refresh live and cold archived paths through guarded re-lays. */
-import { mkdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
+import { chmod, mkdir, readdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
 import { dirname, join, posix } from "node:path";
 import { afterEach, expect, it, vi } from "vitest";
 import { createAdoptionFixture, createErrandAdoptionFixture } from "../../../helpers/store/projection/adoption-fixture.js";
+import { seedProjection } from "../../../helpers/store/projection/seeded-projection.js";
 import { removeGitBackedDirs } from "../../../helpers/temp-repo.js";
 import { seed, success, update, fixtureRenameProvenance } from "../../../helpers/store/suite-tools.js";
-import { RecordReferenceSchema, recordReferences } from "../../../../src/lib/store/identity.js";
+import { OwnerIdentitySchema, RecordReferenceSchema, recordReferences } from "../../../../src/lib/store/identity.js";
 import { ArchiveQuarterSchema } from "../../../../src/lib/kernel/index.js";
 import { startProjection, endProjection } from "../../../../src/lib/store/projection/engine.js";
-import { readProjectionIndex } from "../../../../src/lib/store/projection/index-file.js";
+import { commitProjectionIndex, readProjectionIndex } from "../../../../src/lib/store/projection/index-file.js";
 import { withProjectionLock } from "../../../../src/lib/store/projection/lock.js";
 import { projectionProcessState } from "../../../../src/lib/store/projection/process-state.js";
 import { pruneRemovedProjectionFolders, sweepEmptyProjectionFoldersOnce } from "../../../../src/lib/store/projection/removal-empty-folders.js";
-import { parseStampedFile } from "../../../../src/lib/store/projection/stamp.js";
+import { parseStampedFile, renderStampedFile } from "../../../../src/lib/store/projection/stamp.js";
+
+import { projectionEditResult } from "../../../../src/lib/store/projection/edit.js";
+import { withProjectionEntry } from "../../../../src/lib/store/projection/index-memory.js";
 
 const cleanup = vi.hoisted(() => ({ busy: "" }));
 vi.mock("node:fs/promises", async original => {
@@ -271,4 +275,100 @@ it("retries the one-time sweep after an empty folder was busy", async () => {
   await endProjection(command);
   await expect(stat(busy)).rejects.toMatchObject({ code: "ENOENT" });
   await expect(stat(stamp)).resolves.toBeDefined();
+});
+
+it("lays closed Errands in close order below the same quarter's archived units", async () => {
+  const quarter = ArchiveQuarterSchema.parse("2026-q4");
+  const h = await createAdoptionFixture({ placement: { kind: "completed", quarter } });
+  directories.push(h.f.root);
+  const example = await createErrandAdoptionFixture({ completed: true });
+  directories.push(example.f.root);
+  const unit = Object.keys(h.projected.index.entries)[0]!;
+  const indexed = [{ reference: h.primary.reference, path: unit }];
+  for (const [slug, claim, updatedAt] of [
+    ["z-first", "b", "2026-12-17T10:15:00.000Z"],
+    ["a-second", "c", "2026-12-17T11:15:00.000Z"],
+  ] as const) {
+    const primary = await seed(h.f, recordReferences["work-item/record"](OwnerIdentitySchema.parse({ type: "work-item", name: slug })),
+      JSON.stringify({ ...JSON.parse(example.primary.content), slug, branch: `chore/${slug}`, claimId: claim.repeat(32), updatedAt }),
+      { kind: "completed", quarter });
+    const description = await seed(h.f, recordReferences["work-item/description"](primary.reference.owner), `## Description\n\n${slug}\n`);
+    indexed.push({ reference: description.reference, path: `.arc/completed/2026-q4/errand-${slug}.md` });
+  }
+  const archive = join(h.f.root, ".arc/completed/2026-q4");
+  await rm(join(h.f.root, unit));
+  await seedProjection({ store: h.f.store, checkout: h.f.root, files: indexed });
+  const before = await readFile(join(h.f.root, unit), "utf8");
+  const version = success(await h.f.store.version());
+  const command = { checkout: h.f.root, store: h.f.store };
+  expect(await startProjection(command)).toMatchObject({ kind: "ready" });
+  await endProjection(command);
+
+  expect((await readdir(archive)).sort()).toEqual(["01_alpha", "errands"]);
+  expect((await readdir(join(archive, "errands"))).sort()).toEqual([
+    "2026-12-17T101500000Z_errand-z-first.md", "2026-12-17T111500000Z_errand-a-second.md",
+  ]);
+  await expect(readFile(join(h.f.root, unit), "utf8")).resolves.toBe(before);
+  expect(success(await h.f.store.version())).toBe(version);
+});
+
+it("saves an opened correction at the flat path before moving the description, then refuses unbound old-path bytes", async () => {
+  const h = await createErrandAdoptionFixture({ completed: true, legacyCompleted: true });
+  directories.push(h.f.root);
+  const entry = h.projected.index.entries[h.path];
+  if (entry?.kind !== "record") throw new Error("Missing legacy path basis");
+  await commitProjectionIndex({ checkout: h.f.root, location: h.projected.location,
+    index: withProjectionEntry(h.projected.index, h.path, { ...entry, opened: true }) });
+  const old = join(h.f.root, h.path), current = join(h.f.root, h.canonicalPath);
+  const saved = "## Description\n\nKeep the correction from the old path.\n";
+  await chmod(old, 0o644);
+  await writeFile(old, renderStampedFile({ content: saved, stamp: entry.base.blob }));
+  const command = { checkout: h.f.root, store: h.f.store };
+  expect(await startProjection(command)).toMatchObject({ kind: "ready" });
+  await endProjection(command);
+
+  expect(parseStampedFile(await readFile(current, "utf8")).content).toBe(saved);
+  expect(success(await h.f.store.read({ reference: h.description.reference })).content).toBe(saved);
+  expect(success(await h.f.store.read({ reference: h.primary.reference })).content).toBe(h.primary.content);
+  await expect(stat(old)).rejects.toMatchObject({ code: "ENOENT" });
+  expect(await readProjectionIndex(h.projected.location, true, { groups: "all" })).toMatchObject({
+    kind: "index", index: { entries: { [h.canonicalPath]: { opened: true } } },
+  });
+
+  await expect(readFile(join(h.projected.location.stateDir, "completed-errands-by-close-v1"), "utf8")).resolves
+    .toContain(".arc/completed/2026-q4");
+  const header = JSON.parse(await readFile(join(h.projected.location.stateDir, "index"), "utf8"));
+  expect(header).not.toHaveProperty("completedErrandsGrouped");
+
+  const stray = "## Description\n\nKeep these unbound bytes local.\n";
+  await writeFile(old, stray);
+  expect(await startProjection(command)).toMatchObject({ kind: "ready" });
+  try {
+    expect(await projectionEditResult(h.f.store, h.f.root, old)).toMatchObject({ status: "refused", refusal: {
+      condition: expect.stringContaining("former flat location"),
+      remedy: { text: expect.stringContaining("quarter's errands folder") },
+    } });
+  } finally {
+    await endProjection(command);
+  }
+  await expect(readFile(old, "utf8")).resolves.toBe(stray);
+  expect(success(await h.f.store.read({ reference: h.description.reference })).content).toBe(saved);
+});
+
+it("rechecks the migration after an older index replaces an acknowledged archive partition", async () => {
+  const h = await createErrandAdoptionFixture({ completed: true, legacyCompleted: true });
+  directories.push(h.f.root);
+  const old = join(h.f.root, h.path), current = join(h.f.root, h.canonicalPath);
+  const command = { checkout: h.f.root, store: h.f.store };
+  expect(await startProjection(command)).toMatchObject({ kind: "ready" });
+  await endProjection(command);
+  await expect(stat(current)).resolves.toBeDefined();
+  await expect(stat(old)).rejects.toMatchObject({ code: "ENOENT" });
+
+  await rm(current);
+  await seedProjection({ store: h.f.store, checkout: h.f.root, files: [{ reference: h.description.reference, path: h.path }] });
+  expect(await startProjection(command)).toMatchObject({ kind: "ready" });
+  await endProjection(command);
+  await expect(stat(old)).rejects.toMatchObject({ code: "ENOENT" });
+  expect(parseStampedFile(await readFile(current, "utf8")).content).toBe(h.description.content);
 });

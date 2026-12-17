@@ -43,8 +43,8 @@ it.each(["active", "completed"] as const)("adopts an older archive despite a new
 });
 
 it.each([{ completed: true }, { own: false }, {}])("adopts an unindexed Errand description at %j beside an independent edit", async input => {
-  const { f, description, folder, projected } = await createErrandAdoptionFixture({ ...input, unindexed: true });
-  const path = `${folder}/errand-alpha.md`, content = "## Description\n\nA preserved correction.\n";
+  const { f, description, path, projected } = await createErrandAdoptionFixture({ ...input, unindexed: true });
+  const content = "## Description\n\nA preserved correction.\n";
   await writeFile(join(f.root, path), content);
   const scratch = ".arc/user/andrew/scratch/independent.txt";
   await mkdir(join(f.root, ".arc/user/andrew/scratch"), { recursive: true });
@@ -61,9 +61,9 @@ it.each([{ completed: true }, { own: false }, {}])("adopts an unindexed Errand d
 });
 
 it("keeps a misplaced completed Errand repair local and adopts the same bytes after moving it", async () => {
-  const { f, description, folder, projected } = await createErrandAdoptionFixture({ completed: true, unindexed: true });
-  const correct = `${folder}/errand-alpha.md`, wrong = ".arc/completed/2026-q3/errand-alpha.md";
-  await mkdir(join(f.root, ".arc/completed/2026-q3"), { recursive: true });
+  const { f, description, folder, path: correct, projected } = await createErrandAdoptionFixture({ completed: true, unindexed: true });
+  const wrong = correct.replace("/2026-q4/", "/2026-q3/");
+  await mkdir(join(f.root, ".arc/completed/2026-q3/errands"), { recursive: true });
   const content = "## Description\n\nCorrection waiting for its proper quarter.\n";
   await writeFile(join(f.root, correct), content);
   await rename(join(f.root, correct), join(f.root, wrong));
@@ -87,12 +87,12 @@ it("keeps a misplaced completed Errand repair local and adopts the same bytes af
 });
 
 it("refuses ambiguous completed Errand generations while saving independent input", async () => {
-  const { f, primary, folder, projected } = await createErrandAdoptionFixture({ completed: true, unindexed: true });
+  const { f, primary, path, projected } = await createErrandAdoptionFixture({ completed: true, unindexed: true });
   success(await f.store.write({ action: "put", expected: null, provenance: testProvenance,
     reference: recordReferences["work-item/record"](OwnerIdentitySchema.parse({ type: "work-item", name: "alpha" })),
     content: primary.content.replace("a".repeat(32), "b".repeat(32)),
     placement: { kind: "completed", quarter: ArchiveQuarterSchema.parse("2026-q4") } }));
-  const path = `${folder}/errand-alpha.md`, content = "## Description\n\nPreserve this ambiguous correction.\n";
+  const content = "## Description\n\nPreserve this ambiguous correction.\n";
   await writeFile(join(f.root, path), content);
   await mkdir(join(f.root, ".arc/user/andrew/scratch"), { recursive: true });
   await writeFile(join(f.root, ".arc/user/andrew/scratch/independent.txt"), "Independent input\n");
