@@ -860,23 +860,24 @@ pass their bounds on Linux, macOS and Windows.
   history missing, and the landing fetch fetches no submodule (A9).
 
     - `[ ]` **6.R6.a Keep every applied pull's notices when the command stops**
-        - The handle keeps each pull applied through it, and finishing the read returns their notices with any move or
-          failure. `arc status` in every mode, both session starts, the agenda and handoff print them before refusing.
-          Tests: bare `arc status --fetch`, session start and the agenda stopped by a move after their opening pull, a
-          failed recapture, and the store pull.
+        - The handle keeps each pull applied through it (`unwrittenPulls`), and a consumer that writes a pull's notices
+          as it goes marks it (`markPullNoticesWritten`). On a move or a failure, `finishStoreRead` renders the unwritten
+          pulls as `pullStoreStatus` does, the agenda on stderr; 6.R5.d's two carriers are gone. Tests: the handle's
+          retention paths, and each stopping command's notice written once.
 
     - `[ ]` **6.R6.b Pass over a promotion's alias in a resumed rename**
-        - `renameOrigin` drops the first alias when it is the slug the meta's promotion receipt names, then takes the
-          last alias left or the current name. Tests: `store-ref-errand-uid-cli.test.ts`'s promotion-only alias, and a
-          promoted unit renamed whose rename resumes.
+        - `renameOrigin` leaves out the first alias when it is the slug of the meta's promotion receipt
+          (`MetaPromotionReceiptSchema`). Tests: the errand-uid promotion-only alias, and a promoted unit's resumed
+          rename with the unit's history unavailable.
 
     - `[ ]` **6.R6.c Resolve the ended sibling's review with its own history missing**
-        - The locus case reads a completed, unlanded sibling with an integration checkout and removes that sibling's
-          history; it starts no fetch and leaves the version as it was. Test: `locus-read-session-cli.test.ts`.
+        - `prepareEndedIntegration` completes the sibling under `with-integration` cadence, so its checkout stays
+          eligible for integration, and removes its own history; the locus case resolves that sibling's integration
+          review with no fetch and the version unchanged.
 
     - `[ ]` **6.R6.d Fetch the landed commit without its submodules**
-        - `observeGitDeliveryLandingResult` passes `--no-recurse-submodules`. Test: with `fetch.recurseSubmodules` set,
-          the landing fetch starts no submodule fetch.
+        - `observeGitDeliveryLandingResult` fetches with `--no-recurse-submodules`. Test: with a populated submodule and
+          recursion configured, the landing fetch is the only fetch.
 
 ### `[x]` **6.6 Fail the check with seeded regressions** — validate exit criterion at segment scope
 
