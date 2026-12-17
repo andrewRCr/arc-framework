@@ -99,10 +99,8 @@ in use today.
           ESLint 10 reads `--` as a separator only when whitespace follows it, so an empty reason is ` -- `.
 
     - `[ ]` **2.3.b Register the rules and describe them**
-        - In the `arc` plugin in `eslint.config.js`. Their `error`-level block and file list arrive with the first batch
-          (3.2.a), since ESLint refuses an empty `files`; each later batch extends the list, as `installCommentStyle`
-          does for the comment-style sweep.
-        - Their entry in `eslint/README.md`.
+        - Both rules sit in the `arc` plugin in `eslint.config.js`, enabled nowhere until 3.2.a opens their `error`
+          block; `eslint/README.md` describes them, the type check's part and what neither catches.
 
 ## **Phase 3:** Converting every declared limit
 
