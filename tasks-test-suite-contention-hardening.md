@@ -223,7 +223,7 @@ case's or suite's limit and a helper's splits into two names with their own clas
 
     - `[x]` 3.6.b The root `store-*` files outside `store-ref-*`
 
-### `[ ]` **3.7 Convert the remaining integration tests, benchmarks and fixtures — § 3**
+### `[x]` **3.7 Convert the remaining integration tests, benchmarks and fixtures — § 3**
 
 - _Goal:_ Every limit declared anywhere else under `__tests__/` names a class at today's value, so the rule can hold
   the whole tree.
@@ -243,7 +243,7 @@ case's or suite's limit and a helper's splits into two names with their own clas
           stays literal, as does `native-hook-commit.test.ts`'s 1 s; the probe calls' 5 s guards take `interim5s` at
           each call.
 
-    - `[ ]` **3.7.e The rest of the integration tier, the benchmarks and the fixtures**
+    - `[x]` **3.7.e The rest of the integration tier, the benchmarks and the fixtures**
         - The root files `s*` onward outside `store*`, every integration subdirectory but `store/`, and the fixtures.
           The harness hooks' `timeout: 30`, in seconds, keeps its literal under the disable comment;
           `test-cost-run.test.ts`'s Vitest metadata stays literal; `fixtures/checks/hook-manager.ts` names classes.
