@@ -357,7 +357,7 @@ publication, the checkpoint and the merge, beside the Candidate checks Phase 4 r
             - status, the response, the next policy action, the ceiling and the additional-pass grant each read it so
               (Task 2.3.c's inventory)
 
-### `[ ]` **2.6 What witnesses verification at a head — D1.2**
+### `[x]` **2.6 What witnesses verification at a head — D1.2**
 
 - _Goal:_ The checkpoint, publication and an Errand's merge read verification from what already exists at the head — the
   merge gate's evidence for the head's tree, the pull request's own checks for the head, and the closed verification
@@ -379,7 +379,7 @@ publication, the checkpoint and the merge, beside the Candidate checks Phase 4 r
           diagnostic or not, never counts. A missing report gets one reread under the wait policy, then stays pending,
           and a clean base-only move keeps the run.
 
-    - `[ ]` **2.6.c The closed verification task**
+    - `[x]` **2.6.c The closed verification task**
         - Publication and the checkpoint read the singleton's terminal Verification parent from its task-list record,
           the checkpoint through the branch's link so an archived unit's is found. The publication ask projects the
           close, the existing task-close verb performs it, and publication reads the closed record and holds its
