@@ -3,7 +3,7 @@ import { posix } from "node:path";
 import { toForwardSlash } from "../fs.js";
 import { SlugSchema } from "../kernel/index.js";
 import { parseMetaRecord } from "../active/meta-reader.js";
-import { ParsedMetaRecordSchema, MetaPauseSchema } from "../active/meta-schema.js";
+import { ParsedMetaRecordSchema, MetaPauseSchema, MetaPromotionReceiptSchema } from "../active/meta-schema.js";
 import { recordReferences, OwnerIdentitySchema, RecordReferenceSchema, sameReference, sameOwner } from "./identity.js";
 import { readLifecycleEntries } from "./lifecycle-view.js";
 import { requireCompleteInventory } from "./lifecycle-storage.js";
@@ -66,7 +66,7 @@ export async function readStoreRenameSubject(store: RenamePlanView, request: { p
   const resuming = primary.reference.owner.name === target;
   const publication = await checkRenamePublication(store, primary, resuming, fields.candidateId);
   if (publication.status === "refused") return publication;
-  const originName = resuming ? renameOrigin(primary) : primary.reference.owner.name;
+  const originName = resuming ? renameOrigin(primary, fields.promotionReceipt) : primary.reference.owner.name;
   if (resuming && originName === target) return malformed(primary, "Rename needs distinct source and target names.");
   const dependents = view.result.entries.filter((entry) => entry.fields.state === "Integrating" && entry.fields.dependsOn.includes(originName));
   const evidence = [...publication.result];
@@ -93,9 +93,12 @@ async function checkRenamePublication(store: Pick<Store, "read" | "capabilities"
   );
   return candidate.refusal.code === "not-found" ? { status: "ok", result: [{ reference, expected: null }] } : candidate;
 }
-// the rename that set the current name recorded the one before it last among the record's former names
-function renameOrigin(primary: StoreRecord): string {
-  return primary.aliases?.at(-1) ?? primary.reference.owner.name;
+function renameOrigin(primary: StoreRecord, promotionReceipt: string | null): string {
+  const aliases = primary.aliases ?? [];
+  const receipt = MetaPromotionReceiptSchema.safeParse(promotionReceipt);
+  // promotion records the Errand's former slug before any work-unit rename
+  const renameAliases = receipt.success && aliases[0] === receipt.data.split("/")[1] ? aliases.slice(1) : aliases;
+  return renameAliases.at(-1) ?? primary.reference.owner.name;
 }
 /** Prepare a rename from a store view alone: the subject's admission, then its complete batch.
  * @param view - The store reads preparation makes.
