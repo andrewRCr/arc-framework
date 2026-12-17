@@ -1,0 +1,126 @@
+findings:
+  - title: "Both session-start timing cases accept a base-drift advisory that reports unavailable analysis"
+    severity: major
+    locus: packages/arc-framework/__tests__/integration/store-ref-projection-timing.test.ts:106-114
+    evidence: >-
+      src/lib/git/base-overlap.ts:176-195,232-239 stops after a failed first diff,
+      and base-integration-evidence.ts:37-49 returns unavailable for a failed history scan.
+      base-distance.ts:211-223,372-400 still returns diverged, reconcile and exact remote evidence.
+      base-drift-register.ts:34-39,116-119 describes the failure. The agenda keeps the base-drift surface
+      (src/commands/agenda/checkout.ts:60-61). __tests__/helpers/store/cli-run-evidence.ts:63-85 accepts the surface
+      name or the outer states. It also accepts baseBranchSync with local-base-absent and exact evidence
+      (src/lib/git/base-branch-sync.ts:328-340). review-probes/session-base.mjs ran the source analyzers and timing
+      checks with injected Git results and stubbed unrelated CLI fields. All 11 samples passed for both commands
+      after either diff failed or the log failed. Local base absence passed status and failed agenda.
+    rationale: >-
+      Spec §1.2 and §1.3 require the full base comparison and reject unavailable work. The second diff can be skipped
+      entirely, and a failed final diff even leaves the Git start count unchanged. Require available overlap, the
+      seeded history scan and clean baseBranchSync in status. Verify the corresponding base-drift text in agenda.
+      The ordinary single-parent base commit can be unclassified, so allow that expected limitation. Cover both commands
+      with negative cases through the shared output checks.
+    fails: SC5
+
+  - title: "The large project timing case accepts output that explicitly reports omitted archive records"
+    severity: major
+    locus: packages/arc-framework/__tests__/integration/store-ref-projection-timing.test.ts:113 via __tests__/helpers/store/cli-output-evidence.ts:94-124
+    evidence: >-
+      src/lib/store/ref/read.ts:255-270 retains per-record diagnostics with missed=true on a complete listing.
+      src/lib/status/store-project-input.ts:25-43 and store-project-diagnostics.ts:11-15 turn these into
+      listing-diagnostic warnings saying the view omits the record. project-view.ts:1090-1096,1149 returns them
+      with the remaining facts. The warning check rejects only dangling-dependency and store-read-failed.
+      The fact check excludes completed facts. review-probes/project-omission.mjs used the large fixture coordinates,
+      a stubbed inventory and the source composer and timing checks. With timing-archive-0000 unreadable, 1,649 facts
+      and the omission warning passed all 11 samples. A missing live unit or store-read-failed failed the check.
+    rationale: >-
+      The large fixture adds 1,500 archived units. Omitting their records can reduce the work measured without changing
+      any live dependency or depth. Section 1.3 requires a reported skip to fail. Reject listing-diagnostic in the shared
+      project evidence and test an omitted archive record with all live rows intact.
+    fails: SC5
+
+  - title: "Session-init and handoff timings accept refused reads inside a successful derivedLocusState slot"
+    severity: major
+    locus: packages/arc-framework/__tests__/integration/store-ref-projection-timing.test.ts:113 via __tests__/helpers/store/cli-run-evidence.ts:73-85
+    evidence: >-
+      src/lib/errand/store-discovery.ts:34-52 returns an error and skips claims/housekeep when claims/groom is refused.
+      src/lib/locus/store-identities.ts:82-88 publishes this error in identityDiscovery.
+      src/lib/locus/derived-reader.ts:266-277,291-300 also records subject-context-unavailable on a failed sibling
+      read without losing the current unit. At src/handlers/derived-locus-state-probe.ts:171,
+      src/lib/locus/entering-unclosed-task-commits.ts:7-21 preserves a refused task observation inside the active
+      context. The gate accepts the outer ok slot. review-probes/session-roster.mjs used the source frame assembly
+      and timing checks with stubbed checkout data and unrelated CLI fields. Each fault passed all 11 samples of
+      both status commands. A failed outer slot stopped each on sample one.
+    rationale: >-
+      A valid envelope can explicitly report that part of the measured store work was refused or unavailable.
+      The current unit can still supply all required reconcile and restate output. Check both derived frames for failed
+      or incomplete identity reads, unresolved seeded siblings and refused task observations. Allow ordinary absent
+      claims and the absence of an open task. Test these cases independently of an outer slot failure.
+    fails: SC5
+
+withstood:
+  - >-
+    Both fixture sizes have 150 live units and the same branch divergence, 20 linked checkouts, dependency edges and
+    inbox seeds. The long-idle case rewinds one checkout by 250 writes, skips warm-up and checks both replay endpoints.
+  - >-
+    review-probes/repaired-evidence.mjs confirmed that the repaired checks reject failed full-status slots, view and
+    start diagnostics, a rebuild in place of replay, missing or held pull refs, incomplete pulls, unexpected agenda
+    surfaces, unavailable freshness and absent reconcile guidance.
+  - >-
+    The Linux e2e comparison checks counts in both directions, equal Git starts across sizes and repeated work within
+    sessions. The table includes long-idle rows and lists no exceptions for discarded parse results.
+  - >-
+    Both jobs select the three platforms. The command suite takes the sixth of 11 sorted samples and reports macOS
+    overages under A4 and SC15. Fan-out checks all ten files in each of 20 destinations and fails over bound on every
+    platform. ADR-049:61-68 distinguishes the 1,897 ms Linux gate from the 750 ms notice threshold.
+
+coverage:
+  .arc/reference/adr/adr-049-check-store-latency-and-work-counts.md: read in full
+  .arc/system/rules/DEV-RULES.PROJECT.md: read in full
+  .github/workflows/ci.yml: read in full
+  .github/workflows/full-portability.yml: read in full
+  packages/arc-framework/__tests__/helpers/prepared-repository.ts: read in full
+  packages/arc-framework/__tests__/helpers/store/projection/timing-bound.ts: read in full
+  packages/arc-framework/__tests__/helpers/store/projection/timing-copy-reset.ts: read in full
+  packages/arc-framework/__tests__/helpers/store/ref-projection-timing-checkouts.ts: read in full
+  packages/arc-framework/__tests__/helpers/store/ref-projection-timing-prototypes.ts: read in full
+  packages/arc-framework/__tests__/helpers/store/ref-projection-timing-windows.ts: read in full
+  packages/arc-framework/__tests__/helpers/store/ref-projection-timing-workload.ts: read in full
+  packages/arc-framework/__tests__/helpers/store/ref-projection-timing.ts: read in full
+  packages/arc-framework/__tests__/integration/review-gate-workflows.test.ts: read in full
+  packages/arc-framework/__tests__/integration/store-ref-projection-checkouts-fixture.test.ts: read in full
+  packages/arc-framework/__tests__/integration/store-ref-projection-lifecycle-fixture.test.ts: read in full
+  packages/arc-framework/__tests__/integration/store-ref-projection-timing.test.ts: read in full
+  packages/arc-framework/__tests__/integration/store-ref-projection-windows-fixture.test.ts: read in full
+  packages/arc-framework/__tests__/integration/store-ref-projection-workload-fixture.test.ts: read in full
+  packages/arc-framework/__tests__/unit/helpers/projection-timing-bound.test.ts: read in full
+  packages/arc-framework/__tests__/unit/helpers/timing-copy-reset.test.ts: read in full
+  packages/arc-framework/__tests__/unit/scripts/portability-verdict.test.ts: read in full
+
+summary:
+  - >-
+    Andrew, I reviewed chunk 2 of 8517356bc8..907047c3c7. Package paths are relative to packages/arc-framework.
+    The probes exercised source functions with injected inputs. I did not run the built CLI or full test tiers.
+  - >-
+    __tests__/helpers/store/ref-projection-timing.ts:57-67,319-346 supplies both stores to
+    __tests__/integration/store-ref-projection-timing.test.ts:394-401 and __tests__/e2e/store-cli-counts.e2e.test.ts:52-67.
+    ref-projection-timing-checkouts.ts:34-72,98-148 relies on src/lib/git/process-executor.ts:121, git/exec.ts:76,
+    git/ref-transaction.ts:37-56 and store/projection/engine.ts:61-89 for Git setup, conditional ref moves and settlement.
+    __tests__/integration/store-ref-projection-workload-fixture.test.ts:142-148 uses the default revalidation in
+    src/lib/user-reference-reconcile-store.ts:24-60.
+  - >-
+    All three findings cross into chunk 1. __tests__/helpers/store/cli-invocations.ts:24-49 supplies the output checks to
+    __tests__/integration/store-ref-projection-timing.test.ts:106-114 and __tests__/e2e/store-cli-counts.e2e.test.ts:60-67.
+    measure-cli.ts:56-108 isolates measured events. cli-run-evidence.ts:9-55 consumes src/lib/store/diagnostics.ts:24-31,
+    projection/command-hooks.ts:50-59 and __tests__/helpers/store/timing-evidence-fixture.ts:16-28.
+  - >-
+    .github/workflows/ci.yml:717-778,1474-1497 and vitest.config.ts:141-144 route the e2e check.
+    ci.yml:1094-1121,1193-1221 and .github/workflows/full-portability.yml:85-150 select the timing suites.
+    src/lib/store/projection/latency-bounds.ts:51-168,190-204,323-351 supplies both sizes' counts and platform limits.
+    The timing report's bounds.tenFileFanOut comes from the notice table. The test reads the gate separately at
+    __tests__/integration/store-ref-projection-timing.test.ts:364-384.
+  - >-
+    __tests__/integration/store-ref-update-operation.test.ts:148-172,269-297 checks process reuse. Windows can run the
+    ref-update tests via .github/workflows/ci.yml:1030-1054 or .github/actions/full-portability-shard/action.yml:52-63.
+    I could not observe the hosted head, timing runs or calibration for SC1, SC6, SC11, SC13 and SC15, the two Linux
+    parent comparisons for SC10, the SC12 Windows run or the full quality gates.
+
+verdict: "Chunk 2 fails SC5 because the timing suite accepts samples that report incomplete base, archive or checkout reads."
