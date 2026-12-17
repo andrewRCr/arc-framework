@@ -366,7 +366,7 @@ publication, the checkpoint and the merge, beside the Candidate checks Phase 4 r
 - _Note:_ The detail of the gate's pass reuse is in `notes-review-orchestration-right-sizing.md` § Held for the
   re-audit.
 
-    - `[ ]` **2.6.a The merge gate's evidence for the head's tree**
+    - `[x]` **2.6.a The merge gate's evidence for the head's tree**
         - The checkpoint and publication run the merge gate at the head through its ordinary invocation, which reuses
           a pass for identical content, and count a passing result only where the checkout is at the head and its tree
           is the head's (`observeHeadMergeGate` in `src/lib/checks/head-merge-gate.ts`); otherwise they refuse, with
