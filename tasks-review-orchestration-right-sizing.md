@@ -150,34 +150,13 @@ publication, the checkpoint and the merge, beside the Candidate checks Phase 4 r
 - _Goal:_ A local look's target takes its diff base from the remote base tip the admitting command observed, and
   confirming a read checks only the head's commit and tree, so a base move during a read never voids it.
 
-- _Note:_ The callers this change reaches are listed in `notes-review-orchestration-right-sizing.md` § Held for the
-  re-audit.
-
-    - Build `test-first` (one behavior at a time):
-        - admission takes the diff base as the head's merge base with the observed remote tip, in the checkout's
-          derivation (`deriveFromCheckout`, `src/scripts/review-gate/hosts/local/repository-target.ts`) and in both
-          singleton pre-publication target builders, where `resolvePrePublicationDiffBase` resolves `refs/heads/<base>`
-          today (`pre-publication-composition.ts`); a pinned member's commits are unchanged
-        - the Candidate correction proof (`candidate-correction-proof.ts`), which a singleton keeps through Phase 3,
-          reads the tip the current look's admission observed for its merge-base check and for the subjects it
-          collects and compares, never `refs/heads/<base>`; tested with a correction whose local base branch lags
-        - the tip is one fresh read of the configured remote's base ref, passed through the operation; a failed read is
-          unavailable, never the local branch `refreshBase` falls back to
-        - a new admission takes the observed tip; attestation and replay keep the target they were admitted on, and
-          the pending replay retires a look only on a head or tree change, never on a base-only one
-          (`retireStalePendingAdmission` in `local-pending-replay.ts` compares target IDs and records `stale-target`
-          today)
-        - pending and completed replay read the admitted target before any fresh observation of the tip, where
-          `retireStalePendingAdmission` and the pass judgments (`native-local-pass-judgments.ts`) derive one first
-          today, so a tip that cannot be read at an unchanged head never stops a replay; tested through
-          `prepareLocalReview`
-        - `confirmLocalReviewTarget` compares `headSha` and `headTree` alone, and a base move during the read leaves it
-          confirmed
-        - a head that moved during the read is a stale target, as now, and the read runs again
-        - the review commands refuse a clone holding a replacement ref, loose or packed, or a set
-          `GIT_REPLACE_REF_BASE`, at entry before any coordinate derivation or replay returns, and run once it is
-          removed or unset (Task 1.1.b)
-        - the local base branch lagging the remote is decided on the observed tip through admission
+- _Outcome:_ A local look reads the configured remote's base tip once per command from its remote-tracking ref
+  (`readLocalReviewBaseTip`: `branch.<base>.remote`, else `origin`), with no fetch on the admission path, and passes it
+  to checkout derivation, both pre-publication builders, the pass judgments and the Candidate correction proof; a
+  missing ref refuses with a fetch-and-retry remedy. Replay reads the admitted target first, confirmation compares the
+  head's commit and tree, and the review commands refuse replacement refs at entry. Response approval keeps a live
+  base-context check of its own, which whole-target confirmation used to supply, and the stack's hosted checkout route
+  keeps the local base.
 
 ### `[ ]` **2.3 The launch record — D1.1, D1.2, D1.16**
 
