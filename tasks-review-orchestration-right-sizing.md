@@ -171,20 +171,12 @@ publication, the checkpoint and the merge, beside the Candidate checks Phase 4 r
   `notes-review-orchestration-right-sizing.md` § Proposed answers.
 
     - `[ ]` **2.3.a A singleton's binding**
-        - Build `test-first` (one behavior at a time):
-            - `ReviewEvidenceBindingSchema` (`src/lib/store/kinds/review/evidence/schema.ts`) gains a binding of the
-              design unit and the head beside `candidate`, `errand`, `delivery-member` and `candidate-member`
-            - a reader tells the vehicles apart by the binding and never by a missing field
-            - an Errand's launch binds the head alone, and a stack member's records are unchanged
-            - the binding survives an approval round trip, from the launch through the producer, the evidence writer and
-              its readers (`reviewEvidenceBindingForRecord` returns `null` for a binding it does not know)
-            - the binding's fix performance carries the complete fix response an Errand's does, validated as an
-              Errand's is (`validateFixAuthority` in `src/lib/store/kinds/review/evidence/performance.ts`); through
-              Phase 3 a singleton's fixes still take the Candidate response path (`persistCandidateResponse`), whose
-              performance names a Candidate response, and Task 4.1.c switches those writes to this binding
-            - a singleton's looks keep the Candidate's lane lineage through Phase 3 (`resolveLineage` in
-              `local-review-subject.ts`); the records Phases 2 and 3 add name the unit as their owner and reach each
-              Candidate lineage of it, and Task 4.1.c moves the lane to the unit's head-bound lineage
+        - `ReviewEvidenceBindingSchema` gains a singleton binding naming the unit, its storage generation and the head
+          (`src/lib/store/kinds/review/launch/binding.ts`), shared with the launch, which binds an Errand's head alone.
+          Approval and its readers carry it through the native writer, and admission checks its producer's head,
+          vehicle and generation. A performed singleton fix carries the complete fix response, checked as an Errand's
+          is. Through Phase 3 a singleton's looks keep the Candidate's lane lineage and response path, and the Git
+          common directory's wire shape keeps its fields.
 
     - `[ ]` **2.3.b The launch binds the head and the criteria**
         - Build `test-first` (one behavior at a time):
