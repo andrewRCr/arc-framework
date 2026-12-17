@@ -1078,6 +1078,21 @@ with the CLI carrying every step between asks.
           naming a held pass ends it there, the adapter failing later requests on the pull request included; otherwise
           the failure blocks at that head as today (`resolveReviewPolicy`)
 
+### `[ ]` **5.R A cancel's mark decides a look that ended with no receipt — D1.16, D2.8**
+
+- _Goal:_ A cancel's mark decides a look that ended with no receipt, whichever build wrote its outcome, and a look with
+  a recorded receipt ends as attested (A1), so an older build's attester writing between Task 5.5's mark and outcome
+  leaves the look cancelled rather than failed.
+
+    - Build `test-first` (one behavior at a time):
+        - an older build's failed attestation written between a cancel's mark and its outcome, as today's attester
+          writes it (`recordLaneAttempt`, reading no mark), reads as cancelled on a singleton and an Errand: it blocks
+          neither another source nor an accepted stop at that head, and running the cancel again finishes the look
+          without a second outcome
+        - an older build's complete attestation written between the two writes, with its receipt
+          (`readLocalReviewReceipts`), ends the look as attested, and running the cancel again leaves it unchanged
+        - a failure with no receipt and no mark beside it still blocks another source and a stop at that head
+
 ## **Phase 6:** The landing carried by the CLI
 
 _Purpose:_ Move dispatch, publication and the landing's bookkeeping into the CLI, so every result names its
@@ -1593,6 +1608,9 @@ under 39,000 bytes.
   stop rechecks what a command checks before it acts; each listed recheck is dropped, or kept as the host's or Owner's.
 
 - `[ ]` No landing forces a run of a check whose inputs already passed.
+
+- `[ ]` A cancel's mark decides a look that ended with no receipt, whichever build wrote its outcome, and a look with
+  a recorded receipt ends as attested (A1).
 
 - `[ ]` All quality gates pass (tests, linting, type checking)
 
