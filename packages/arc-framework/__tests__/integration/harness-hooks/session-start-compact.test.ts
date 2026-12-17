@@ -8,6 +8,7 @@ import { expect, it } from "vitest";
 import { cleanupTempDir, runArcNoTty } from "../../e2e/helpers.js";
 import { CLI_PATH } from "../../helpers/cli-spawn.js";
 import { attestAndExpectReleased, prepareReviewRoot, reviewHookPath } from "../../helpers/prepared-local-review.js";
+import { timeLimit } from "../../helpers/time-limit.js";
 
 it("Claude Code injects the audit after the built CLI refuses the boundary seed", async () => {
   const traceDirectory = await mkdtemp(join(tmpdir(), "arc-claude-review-trace-"));
@@ -44,4 +45,4 @@ it("Claude Code injects the audit after the built CLI refuses the boundary seed"
     await cleanupTempDir(review.author);
     await rm(traceDirectory, { recursive: true, force: true });
   }
-}, 60_000);
+}, timeLimit("interim60s"));

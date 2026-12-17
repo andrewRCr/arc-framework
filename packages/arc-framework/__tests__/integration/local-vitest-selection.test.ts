@@ -4,6 +4,7 @@ import { readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { afterEach, expect, it } from "vitest";
 import { makeFocusedVitestFixture } from "../helpers/focused-vitest-fixture.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 const roots: string[] = [];
 afterEach(async () => { await Promise.all(roots.splice(0).map(async (root) => await rm(root, { recursive: true, force: true }))); });
@@ -17,7 +18,7 @@ async function makeFixture() {
 }
 async function executePackage(root: string, args: string[]) {
   return await execa("npm", ["run", "-s", "test:unit", "-w", "packages/arc-framework", "--", ...args],
-    { cwd: root, reject: false, timeout: 30_000 });
+    { cwd: root, reject: false, timeout: timeLimit("interim30s") });
 }
 
 it("selects the requested case through a real package npm file:line filter", async () => {
@@ -27,7 +28,7 @@ it("selects the requested case through a real package npm file:line filter", asy
   expect(result.stdout).toContain("LINE-CASE-RAN");
   expect(result.stdout).not.toContain("FIRST-CASE-RAN");
   expect(result.stdout).toContain("1 passed");
-}, 30_000);
+}, timeLimit("interim30s"));
 
 it("preserves native rejection when location support is explicitly disabled", async () => {
   const fixture = await makeFixture();
@@ -35,7 +36,7 @@ it("preserves native rejection when location support is explicitly disabled", as
   expect(result.exitCode).toBe(1);
   expect(result.stderr).toContain("includeTaskLocation");
   expect(await readFile(fixture.events, "utf8")).not.toContain("unit-setup");
-}, 30_000);
+}, timeLimit("interim30s"));
 
 it("retains repeated CLI excludes and configured exclusions through native sharding", async () => {
   const fixture = await makeFixture();
@@ -53,7 +54,7 @@ it("retains repeated CLI excludes and configured exclusions through native shard
   }
   const combined = outputs.join("\n");
   for (const file of ["named.test.mjs", "native-line.test.mjs"]) expect(combined.split(`RETAINED:${file}`)).toHaveLength(2);
-}, 60_000);
+}, timeLimit("interim60s"));
 
 it("preserves native excessive-shard diagnostics instead of reporting empty completion", async () => {
   const fixture = await makeFixture();
@@ -61,7 +62,7 @@ it("preserves native excessive-shard diagnostics instead of reporting empty comp
   expect(result.exitCode).toBe(1);
   expect(result.stderr).toContain("Resolved 1 test files for --shard=2/2");
   expect(result.stderr).not.toContain("No test cases completed");
-}, 30_000);
+}, timeLimit("interim30s"));
 
 it("rejects an empty executed native shard despite native empty-success permission", async () => {
   const fixture = await makeFixture();
@@ -69,4 +70,4 @@ it("rejects an empty executed native shard despite native empty-success permissi
   expect(result.exitCode).toBe(1);
   expect(result.stderr).toContain("No test cases completed");
   expect(result.stdout).not.toContain("LINE-CASE-RAN");
-}, 30_000);
+}, timeLimit("interim30s"));

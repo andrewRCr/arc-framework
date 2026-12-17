@@ -45,6 +45,7 @@ import { getFrameworkVersion } from "../../src/lib/version.js";
 import { openPersonalIdentityStore } from "../../src/lib/personal-identity-setup.js";
 import { personalReference } from "../helpers/store/personal-fixture.js";
 import { lifecycleSuccess } from "../helpers/store/lifecycle-harness.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 // Init and join seed each identity's working memory and inbox as store records.
 const PERSONAL_SEEDS = [["personal/working-memory", "WORKING-MEMORY.md"], ["personal/inbox", "INBOX.USER.md"]] as const;
@@ -362,7 +363,7 @@ describe("init integration (fresh mode, pm.mode=none, tools=[claude])", () => {
     const hookSection = stdout.match(/--- Hook Status ---([\s\S]*?)--- Strategy Index ---/)?.[1];
     expect(hookSection).toBeDefined();
     expect(hookSection).not.toMatch(/^(?:ERROR|WARN).*commit-msg/m);
-  }, 15_000);
+  }, timeLimit("interim15s"));
 
   // --- Pristine Store ---
 

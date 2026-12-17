@@ -12,6 +12,7 @@ import { runHandlerAt } from "../helpers/handler.js";
 import { makeInteractionContext } from "../helpers/interaction-context.js";
 import { createTempRepoCore, removeGitBackedDirs } from "../helpers/temp-repo.js";
 import { copyLiveTree } from "../helpers/copy-live-tree.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 const repository = resolve(import.meta.dirname, "../../../..");
 const markdownSelectionIds = ["lint:md:selection", "lint:md:underwrap:selection", "lint:arc:links:selection"] as const;
@@ -94,4 +95,4 @@ it("reports every admitted changed finding and never reads the rest of the suppl
     expect(check.output).toContain(id === "lint:md:selection" ? "MD012"
       : id === "lint:md:underwrap:selection" ? "ARC001" : "missing-target.md");
   }
-}, 60_000);
+}, timeLimit("interim60s"));

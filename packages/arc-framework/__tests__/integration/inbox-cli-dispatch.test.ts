@@ -46,6 +46,7 @@ import { seedImportedUserProjection } from "../helpers/store/projection/imported
 import { withInRepoStore } from "../helpers/in-repo-store-override.js";
 import { readStoreErrand, transitionStoreErrand } from "../../src/lib/errand/store-runtime.js";
 import { TransientIdentityRecordV3Schema } from "../../src/lib/errand/identity-record.js";
+import { timeLimit } from "../helpers/time-limit.js";
 it("inserts a capture from a CLI-owned stdin route, then moves it by CLI-parsed ID/version", async () => {
   const cwd = await createTempRepo();
   onTestFinished(() => cleanupTempDir(cwd));
@@ -87,7 +88,7 @@ it("inserts a capture from a CLI-owned stdin route, then moves it by CLI-parsed 
     process.chdir(originalCwd);
     process.exitCode = originalExit;
   }
-}, 30000);
+}, timeLimit("interim30s"));
 async function lifecycleFixture(protection: "full" | "partial") {
   const cwd = await createTempRepo();
   onTestFinished(() => cleanupTempDir(cwd));
@@ -177,7 +178,7 @@ it("opens a full Errand from the project queue, then abandons it back through re
   expect(returned).toMatchObject({ entries: [{ id: "12345678", fields: { Created: "2026-01-01" } }] });
   if (returned.state !== "refused")
     expect(returned.entries[0]?.survivor).toBeUndefined();
-}, 30000);
+}, timeLimit("interim30s"));
 it("opens a partial Errand with a version binding and closes only that project entry after a real push", async () => {
   const h = await lifecycleFixture("partial");
   await addBareRemote(h.cwd);
@@ -196,7 +197,7 @@ it("opens a partial Errand with a version binding and closes only that project e
   expect((await h.exec("git", ["branch", "--show-current"])).stdout.trim()).toBe("main");
   expect((await h.exec("git", ["rev-parse", "HEAD"])).stdout).toBe(h.before);
   expect(await invokeRegistered(h, ["errand", "close", "cli-partial", "--json"])).toMatchObject({ result: { outcome: "idempotent", settlement: { disposition: "absent" } } });
-}, 30000);
+}, timeLimit("interim30s"));
 it("mints a text description and links a project capture beside it from registered options", async () => {
   const h = await lifecycleFixture("full");
   expect(await invokeRegistered(h, ["errand", "open", "cli-linked", "--intent", "Free typed text", "--json"])).toMatchObject({ result: { outcome: "applied", identity: { origin: "description", originEntry: null } } });
@@ -210,7 +211,7 @@ it("mints a text description and links a project capture beside it from register
   expect((await h.exec("git", ["branch", "--show-current"])).stdout.trim()).toBe(`chore/cli-linked-${owner.uid.slice(0, 8)}`);
   expect((await h.exec("git", ["rev-parse", "HEAD"])).stdout).toBe(h.before);
   expect(await readWorktreeMarker(h.cwd)).toMatchObject({ kind: "present", marker: { createdFor: { kind: "errand", slug: "cli-linked" } } });
-}, 30000);
+}, timeLimit("interim30s"));
 it("refuses a link whose planned Errand generation was replaced under its slug before the link applied", async () => {
   const h = await lifecycleFixture("full"), store = h.h.context.store, slug = SlugSchema.parse("cli-relinked");
   const options = { store, identity: "test-user" };
@@ -234,7 +235,7 @@ it("refuses a link whose planned Errand generation was replaced under its slug b
   expect(success(await store.version())).toEqual(version);
   expect(success(await store.lookup({ kind: "slug", slug })).reference.owner).not.toMatchObject({ uid: planned.uid });
   expect(await readOrdinary(store, slug)).toMatchObject({ origin: "description", originEntry: null });
-}, 30000);
+}, timeLimit("interim30s"));
 it("refuses an open whose planned Errand generation was replaced under its slug, then resumes the replacement on a fresh plan", async () => {
   const h = await lifecycleFixture("full"), store = h.h.context.store, slug = SlugSchema.parse("cli-reopened");
   await addBareRemote(h.cwd); await h.exec("git", ["push", "-u", "origin", "main"]);
@@ -260,7 +261,7 @@ it("refuses an open whose planned Errand generation was replaced under its slug,
   expect(await readWorktreeMarker(h.cwd)).toEqual(marker);
   const retried = await invokeRegistered(h, ["errand", "open", slug, "--json"]);
   expect(retried, JSON.stringify(retried.result)).toMatchObject({ result: { outcome: "applied", identity: { claimId: replaced.claimId } } });
-}, 30000);
+}, timeLimit("interim30s"));
 it.each([false, true])("closes a partial Errand using a marker recorded before ID stamping (edited=%s)", async edited => {
   const h = await lifecycleFixture("partial");
   await addBareRemote(h.cwd); await h.exec("git", ["push", "-u", "origin", "main"]);
@@ -287,7 +288,7 @@ it.each([false, true])("closes a partial Errand using a marker recorded before I
   expect(await listInbox({ list: "personal" }, h.h.context)).toMatchObject({ entries: edited ? [{ raw: expect.stringContaining("Edited capture") }] : [] });
   expect(await readWorktreeMarker(h.cwd)).toEqual({ kind: "absent" });
   expect((await h.exec("git", ["rev-parse", "HEAD"])).stdout).toBe(h.before);
-}, 30000);
+}, timeLimit("interim30s"));
 it("closes an unchanged full Errand without removing a later inbox entry of the same ID", async () => {
   const h = await lifecycleFixture("full");
   await addBareRemote(h.cwd);
@@ -306,7 +307,7 @@ it("closes an unchanged full Errand without removing a later inbox entry of the 
   expect((await h.exec("git", ["rev-parse", "HEAD"])).stdout).toBe(h.before);
   const ref = success(await h.h.context.store.lookup({ kind: "slug", slug: SlugSchema.parse("cli-close") }));
   expect(success(await h.h.context.store.read({ reference: ref.reference }))).toMatchObject({ placement: { kind: "completed" } });
-}, 30000);
+}, timeLimit("interim30s"));
 
 it.each(["full", "partial"] as const)("preserves the queue remedy and resumable evidence during %s close refusal, then retries", async protection => {
   const h = await lifecycleFixture(protection), slug = "queue-refusal";
@@ -335,4 +336,4 @@ it.each(["full", "partial"] as const)("preserves the queue remedy and resumable 
   const retried = await invokeRegistered(h, ["errand", "close", slug, "--json"]);
   expect(retried, JSON.stringify(retried.result)).toMatchObject({ result: { outcome: "applied" } });
   expect(await readWorktreeMarker(h.cwd)).toEqual({ kind: "absent" });
-}, 30000);
+}, timeLimit("interim30s"));

@@ -19,6 +19,7 @@ import { resolveNativeExtraPassJudgment } from "../../src/scripts/review-gate/ru
 import { readNativeDecisionSubject } from "../../src/scripts/review-gate/runtime/native-policy-grants.js";
 import { handleReviewHostedAwait } from "../../src/handlers/review.js";
 import type { HostedProcessRunner } from "../../src/scripts/review-gate/hosted/gh-process.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 // Admit and acknowledge one hosted request for a work unit's Candidate, configured to one standard pass.
 async function hostedReview() {
@@ -100,7 +101,7 @@ it("discharges a clean terminal pass at the ceiling, then admits another pass on
   expect(await discharge()).toMatchObject({ discharged: false, nextSource: "codex-pr", terminalPolicyState: "ready",
     detail: "The recorded extra-pass judgment admits another review.", requestCoverage: "complete", completedPasses: 1,
     terminalAttempt: { sourceId: "codex-pr", outcome: "clean", reviewOperationId: hostedLaneAttemptId(handle) } });
-}, 40_000);
+}, timeLimit("interim40s"));
 
 it("follows the pending await a native discharge emits, from a checkout naming no work item, to its clean verdict",
   async () => {
@@ -128,7 +129,7 @@ it("follows the pending await a native discharge emits, from a checkout naming n
       write: text => { output += text; }, setExitCode: () => undefined }, undefined, { ...h.native, hostedRunner });
     expect(JSON.parse(output)).toMatchObject({ state: "clean", nextAction: "complete" });
     expect(await discharge()).toMatchObject({ discharged: true, nextSource: null });
-  }, 40_000);
+  }, timeLimit("interim40s"));
 
 it("refuses an extra-pass subject the Candidate does not attest, naming arc attest, and observes it at the attested head",
   async () => {
@@ -143,4 +144,4 @@ it("refuses an extra-pass subject the Candidate does not attest, naming arc atte
         + "then retry the extra-pass judgment.");
     await git("reset", "--hard", headSha);
     await expect(observe(reviewTarget)).resolves.toMatchObject({ headSha });
-  }, 40_000);
+  }, timeLimit("interim40s"));

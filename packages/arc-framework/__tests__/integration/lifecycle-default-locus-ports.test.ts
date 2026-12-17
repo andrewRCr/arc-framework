@@ -34,6 +34,7 @@ import { OwnerIdentitySchema, recordReferences } from "../../src/lib/store/ident
 import { ArchiveQuarterSchema, SlugSchema } from "../../src/lib/kernel/index.js";
 import { seedImportedUserProjection } from "../helpers/store/projection/imported-user.js";
 import { ensureWorktreeMarkerIgnored, nodeWorktreeMarkerIgnoreFs, readWorktreeMarker, readWorktreeMarkerGeneration, removeWorktreeMarkerGeneration, resolveWorktreeMarkerPath, writeWorktreeMarker } from "../../src/lib/git/worktree-marker.js";
+import { timeLimit } from "../helpers/time-limit.js";
 async function fixture(completed = false, phase: "Active" | "Planning" | "Integrating" = "Active") {
   const cwd = await createTempRepo();
   onTestFinished(() => cleanupTempDir(cwd));
@@ -92,7 +93,7 @@ it("rename finds the detached anchored holder and changes its marker while prese
   expect(await stat(h.holder)).toBeTruthy();
   expect((await h.exec("git", ["rev-parse", "HEAD"], { cwd: h.holder })).stdout).toBe(h.head);
   expect((await h.exec("git", ["worktree", "list", "--porcelain"])).stdout).toContain(toForwardSlash(h.holder));
-}, 30000);
+}, timeLimit("interim30s"));
 it("teardown finds a completed work unit's anchored holder and releases only its marker", async () => {
   const h = await fixture(true);
   const result = await invoke(h, ["teardown", "held-unit"]);
@@ -101,7 +102,7 @@ it("teardown finds a completed work unit's anchored holder and releases only its
   expect(await stat(h.holder)).toBeTruthy();
   expect((await h.exec("git", ["rev-parse", "HEAD"], { cwd: h.holder })).stdout).toBe(h.head);
   expect(lifecycleSuccess(await h.store.read({ reference: h.saved.reference }))).toMatchObject({ placement: { kind: "completed" } });
-}, 30000);
+}, timeLimit("interim30s"));
 it.each(["marker", "roster"] as const)("handover refuses an unreadable %s observation and succeeds after its repair", async (kind) => {
   const h = await fixture();
   observation.markerError = kind === "marker" ? "fixture marker read denied" : "";
@@ -124,7 +125,7 @@ it.each(["marker", "roster"] as const)("handover refuses an unreadable %s observ
     observation.markerError = "";
     observation.incomplete = false;
   }
-}, 30000);
+}, timeLimit("interim30s"));
 
 async function removeFixtureMarker(checkout: string) {
   const marker = await readWorktreeMarkerGeneration(checkout);
@@ -151,7 +152,7 @@ it("teardown refuses both anchored holders and proceeds after the stray marker i
     expect(await stat(checkout)).toBeTruthy();
     expect((await h.exec("git", ["rev-parse", "HEAD"], { cwd: checkout })).stdout).toBe(h.head);
   }
-}, 30000);
+}, timeLimit("interim30s"));
 it("graduation refuses its own crashed marker, then completes after registered CLI locus release", async () => {
   const h = await fixture();
   const stub = await h.seedMeta("crashed-unit", { state: "Planning", owner: "test-user", currentWorkflow: "draft-design" }, { kind: "backlog", commitment: "planned" });
@@ -172,7 +173,7 @@ it("graduation refuses its own crashed marker, then completes after registered C
   expect(lifecycleSuccess(await h.store.read({ reference: stub.reference }))).toMatchObject({ placement: { kind: "active" }, fields: { state: "Planning", owner: "test-user" } });
   expect(await readWorktreeMarker(h.cwd)).toMatchObject({ kind: "present", marker: { spawnedByArc: false, createdFor: { kind: "work-unit", name: "crashed-unit" } } });
   expect((await h.exec("git", ["rev-parse", "HEAD"])).stdout).toBe(h.head);
-}, 30000);
+}, timeLimit("interim30s"));
 it("start --new on started Planning reports an unreadable holder with its repair", async () => {
   const h = await fixture(false, "Planning");
   observation.markerError = "fixture Planning holder read denied";
@@ -185,7 +186,7 @@ it("start --new on started Planning reports an unreadable holder with its repair
     expect(lifecycleSuccess(await h.store.read({ reference: h.saved.reference }))).toEqual(h.saved);
     expect((await h.exec("git", ["rev-parse", "HEAD"])).stdout).toBe(h.head);
   } finally { observation.markerError = ""; }
-}, 30000);
+}, timeLimit("interim30s"));
 it("start --new refuses a spawn residue's name in another checkout before creating any record", async () => {
   const h = await fixture();
   await writeWorktreeMarker(h.holder, { spawnedByArc: true, createdFor: { kind: "work-unit", name: "residue-unit" }, spawningIdentity: "test-user", createdAt: new Date(0).toISOString() });
@@ -199,7 +200,7 @@ it("start --new refuses a spawn residue's name in another checkout before creati
   expect(await h.store.lookup({ kind: "slug", slug: SlugSchema.parse("residue-unit") })).toMatchObject({ status: "refused", refusal: { code: "not-found" } });
   expect(await readWorktreeMarker(h.holder)).toMatchObject({ kind: "present", marker: { createdFor: { name: "residue-unit" } } });
   expect((await h.exec("git", ["rev-parse", "HEAD"])).stdout).toBe(h.head);
-}, 30000);
+}, timeLimit("interim30s"));
 
 it("the bound spawn guard reports an Integrating holder's integration then teardown repair", async () => {
   const h = await fixture(false, "Integrating");
@@ -211,4 +212,4 @@ it("the bound spawn guard reports an Integrating holder's integration then teard
   expect(lifecycleSuccess(await h.store.version())).toBe(before);
   expect(await readWorktreeMarker(h.holder)).toMatchObject({ kind: "present", marker: { createdFor: { name: "held-unit" } } });
   expect((await h.exec("git", ["rev-parse", "HEAD"], { cwd: h.holder })).stdout).toBe(h.head);
-}, 30000);
+}, timeLimit("interim30s"));

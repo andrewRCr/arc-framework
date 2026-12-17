@@ -8,6 +8,7 @@ import { expect, it } from "vitest";
 import { cleanupTempDir, runArcNoTty } from "../../e2e/helpers.js";
 import { CLI_PATH } from "../../helpers/cli-spawn.js";
 import { attestAndExpectReleased, prepareReviewRoot, reviewHookPath, type ReviewRootFixture } from "../../helpers/prepared-local-review.js";
+import { timeLimit } from "../../helpers/time-limit.js";
 
 const session = "019f2efb-d813-7900-ae5b-519a9cbaea26";
 const arcCommand = `"${process.execPath}" "${CLI_PATH}"`;
@@ -72,7 +73,7 @@ it.each([false, true])("Codex falls back and injects once with clear script miss
   } finally {
     await cleanupTempDir(review.author);
   }
-}, 60_000);
+}, timeLimit("interim60s"));
 
 it.skipIf(process.platform === "win32" || process.getuid?.() === 0)("Codex stays silent when the primary checkout cannot write a marker", async () => {
   const review = await prepareReviewRoot();
@@ -97,4 +98,4 @@ it.skipIf(process.platform === "win32" || process.getuid?.() === 0)("Codex stays
   } finally {
     await cleanupTempDir(review.author);
   }
-}, 60_000);
+}, timeLimit("interim60s"));

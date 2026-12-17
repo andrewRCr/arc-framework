@@ -14,6 +14,7 @@ import { createLifecycleHarness, lifecycleSuccess } from "../helpers/store/lifec
 import { personalReference } from "../helpers/store/personal-fixture.js";
 import { createStoreSyncPort } from "../../src/lib/store/operational-sync.js";
 import { dispatchRegisteredCli } from "../helpers/registered-cli.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 const unreachable = { status: "unreachable", condition: "State remote offline.",
   remedy: { text: "Reconnect the state remote, then retry join." } } as const;
@@ -52,7 +53,7 @@ it("stops setup on an unreachable state remote and completes it after repair", a
       expect(await h.store.read({ reference: personalReference(kind, undefined, "alice") })).toMatchObject({ status: "ok" });
     }
   } finally { out.mockRestore(); binding.ports = null; process.chdir(originalCwd); process.exitCode = originalExit; }
-}, 30_000);
+}, timeLimit("interim30s"));
 
 it.each(["code", "state"])("cancels designation and checks the new pull after selecting %s", async role => {
   const cwd = await createTempRepo(); onTestFinished(() => cleanupTempDir(cwd));
@@ -137,7 +138,7 @@ it.each(["code", "state"])("cancels designation and checks the new pull after se
     if (outTty) Object.defineProperty(process.stdout, "isTTY", outTty); else Reflect.deleteProperty(process.stdout, "isTTY");
     vi.unstubAllEnvs();
   }
-}, 30000);
+}, timeLimit("interim30s"));
 
 it("completes setup when the chosen designation exits non-zero, reporting the failed designation", async () => {
   const cwd = await createTempRepo(); onTestFinished(() => cleanupTempDir(cwd));
@@ -177,4 +178,4 @@ it("completes setup when the chosen designation exits non-zero, reporting the fa
     if (outTty) Object.defineProperty(process.stdout, "isTTY", outTty); else Reflect.deleteProperty(process.stdout, "isTTY");
     vi.unstubAllEnvs();
   }
-}, 30_000);
+}, timeLimit("interim30s"));

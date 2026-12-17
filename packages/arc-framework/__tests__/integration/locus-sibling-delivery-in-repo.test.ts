@@ -19,6 +19,7 @@ import { deliveryStateFixture } from "../fixtures/delivery-state.js";
 import { makeGitExec } from "../helpers/integration.js";
 import { setupWorktreeSiblings } from "../helpers/multi-clone.js";
 import { useInRepoStoreForEach } from "../helpers/in-repo-store-override.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 // A sibling checkout's tracked delivery state is the in-repo implementation's.
 useInRepoStoreForEach();
@@ -64,4 +65,4 @@ it("resolves an Integrating sibling's bound delivery from its own records while 
   const row = frame.roster.find(entry => !entry.checkout.primary);
   expect(row, JSON.stringify(frame)).toMatchObject({ kind: "work-unit", subject: { kind: "work-unit", key: WORK_UNIT },
     diagnostics: [], context: { kind: "resolved", sessionType: "integration" } });
-}, 60_000);
+}, timeLimit("interim60s"));

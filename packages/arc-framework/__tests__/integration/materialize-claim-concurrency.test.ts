@@ -11,6 +11,7 @@ import { writeMetaPause } from "../../src/lib/store/kinds/meta/writers.js";
 import { recordPut } from "../../src/lib/store/lifecycle-write.js";
 import { SlugSchema } from "../../src/lib/kernel/index.js";
 import { runLocusRelease } from "../../src/lib/locus/release.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 it("admits one of two concurrent claims and permits the loser after release", async () => {
   const cwd = await createTempRepo(), exec = makeGitExec(cwd), h = createLifecycleHarness();
@@ -38,4 +39,4 @@ it("admits one of two concurrent claims and permits the loser after release", as
   ok(await h.store.write({ ...recordPut(primary, { content: writeMetaPause(primary.content, { pausedBy: SlugSchema.parse("alice"), since: "2026-10-19T00:00:00Z", reason: "handover", waitsOn: null, resumeNotes: null, open: false }) }), provenance: { verb: "pause", lifecycleAction: "pause" } }));
   expect(await runLocusRelease({ cwd, exec, store: h.store, identity: "alice", baseBranch: "main" }, "same")).toMatchObject({ status: "released" });
   expect(await runMaterialize(contexts[loser]!, input)).toMatchObject({ status: "materialized", worktreePath: roots[loser] });
-}, 30_000);
+}, timeLimit("interim30s"));

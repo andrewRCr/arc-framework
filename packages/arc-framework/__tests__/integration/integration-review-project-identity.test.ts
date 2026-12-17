@@ -12,6 +12,7 @@ import { integrationCheckpointLocation, persistIntegrationCheckpointComposition 
 import { composeCanonicalSettlementPlan } from "../../src/scripts/integration/settlement-plan.js";
 import * as settlement from "../../src/scripts/integration/settlement-execution.js";
 import { SlugSchema, canonicalDigest } from "../../src/lib/kernel/index.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 const projectId = "123e4567-e89b-42d3-a456-426614174099";
 async function fixture() {
@@ -84,7 +85,7 @@ it("isolates host call logs in clones that share a temporary root and removes th
   expect(await readFile(secondCalls, "utf8")).toBe("repo view\n");
   await second.cleanup();
   await expect(readFile(secondCalls, "utf8")).rejects.toMatchObject({ code: "ENOENT" });
-}, 30_000);
+}, timeLimit("interim30s"));
 
 it.each(["checkpoint", "merge"] as const)("preserves %s project repair and returns its ordinary verdict after restoration", async command => {
   const h = await fixture(), originalCwd = process.cwd(), originalPath = process.env.PATH;
@@ -140,4 +141,4 @@ it.each(["checkpoint", "merge"] as const)("preserves %s project repair and retur
     process.chdir(originalCwd);
     if (originalPath === undefined) delete process.env.PATH; else process.env.PATH = originalPath;
   }
-}, 30_000);
+}, timeLimit("interim30s"));

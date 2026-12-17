@@ -30,6 +30,7 @@ import { composeReviewDispositionRecord } from "../../src/lib/store/kinds/review
 import { createRepositoryReviewResultReader } from "../../src/scripts/review-gate/hosts/local/review-result-reader-composition.js";
 import { resolveReviewSourceInvocation } from "../../src/scripts/review-gate/runtime/source-invocation.js";
 import { bindReviewSourceReference, parseReviewSourceReference } from "../../src/scripts/review-gate/core/review-source-reference.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 // A native work unit on its own checkout, its Candidate stored and no boundary recorded.
 async function nativeCandidateCheckout(workflow?: "prepare-work-unit" | "integrate-work-unit") {
@@ -198,4 +199,4 @@ it("recovers a stored pending fix after execution pruning and keeps its source o
   lifecycleSuccess(await h.reference.store.write({ action: "put", reference: current.reference, expected: null,
     content: current.content, placement: current.placement, links: current.links, provenance: { verb: "restore", lifecycleAction: "create" } }));
   expect(await projectedBoundary()).toEqual(projectCandidateFixResumeBoundary(coordinates, 2));
-}, 40_000);
+}, timeLimit("interim40s"));

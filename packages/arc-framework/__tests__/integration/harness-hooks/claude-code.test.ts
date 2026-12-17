@@ -6,6 +6,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { afterAll, describe, expect, it } from "vitest";
+import { timeLimit } from "../../helpers/time-limit.js";
 
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -113,6 +114,7 @@ describe("Claude Code compaction recovery hook recipe", () => {
           args: [
             "${CLAUDE_PROJECT_DIR}/.arc/system/.internal/harness-hooks/common/pre-compact-seed.mjs",
           ],
+          // eslint-disable-next-line arc/time-limit-class -- the harness setting records seconds
           timeout: 30,
         },
       ],
@@ -143,6 +145,7 @@ describe("Claude Code compaction recovery hook recipe", () => {
       args: [
         "${CLAUDE_PROJECT_DIR}/.arc/system/.internal/harness-hooks/common/session-start-compact.mjs",
       ],
+      // eslint-disable-next-line arc/time-limit-class -- the harness setting records seconds
       timeout: 30,
     });
 
@@ -271,7 +274,7 @@ describe("Claude Code compaction recovery hook recipe", () => {
         expect(outcome.context).toBe(written.context);
       }
       expect(outcomes[2]!.elapsedMs).toBeLessThan(15_000);
-    }, 30_000);
+    }, timeLimit("interim30s"));
 
     it("stops every process the seed command started once the budget expires", async () => {
       const lateDir = mkdtempSync(join(tmpdir(), "arc-claude-late-"));
@@ -288,7 +291,7 @@ describe("Claude Code compaction recovery hook recipe", () => {
       } finally {
         rmSync(lateDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
       }
-    }, 30_000);
+    }, timeLimit("interim30s"));
 
     it("does not seed a subagent's compaction", () => {
       const { context, invoked } = runCompact("written", "a79117b04f216c536");

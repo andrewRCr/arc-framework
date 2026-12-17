@@ -27,6 +27,7 @@ import { ParsedMetaRecordSchema } from "../../src/lib/active/meta-schema.js";
 
 import { seedProjection } from "../helpers/store/projection/seeded-projection.js";
 import { SlugSchema } from "../../src/lib/kernel/index.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 async function fixture() {
   const cwd = await createTempRepo();
@@ -76,7 +77,7 @@ it("refuses a dirty spawned checkout and removes it once clean", async () => {
   expect(await invoke(h.context)).toMatchObject({ exitCode: undefined, result: { status: "released", spawned: true } });
   expect(await stat(h.holder).catch(() => null)).toBeNull();
   expect((await h.exec("git", ["worktree", "list", "--porcelain"])).stdout).not.toContain(toForwardSlash(h.holder));
-}, 30_000);
+}, timeLimit("interim30s"));
 
 it.each([false, true])("retains a checkout resumed during awaited projection work and releases after pausing again (spawned=%s)", async spawned => {
   const h = await fixture(), ctx = { ...h.context, baseBranch: "main" };
@@ -98,7 +99,7 @@ it.each([false, true])("retains a checkout resumed during awaited projection wor
   expect(await h.store.read({ reference: primary.reference })).toEqual({ status: "ok", result: paused });
   expect(await readWorktreeMarker(h.holder)).toEqual({ kind: "absent" });
   expect(await stat(h.holder).catch(() => null)).toEqual(spawned ? null : expect.anything());
-}, 30_000);
+}, timeLimit("interim30s"));
 
 it("preserves a new live marker generation installed while spawned projection persistence awaits", async () => {
   const h = await fixture();
@@ -110,7 +111,7 @@ it("preserves a new live marker generation installed while spawned projection pe
   expect((await stat(h.holder)).isDirectory()).toBe(true);
   expect(await runPause({ ...h.context, baseBranch: "main" }, { name: "replacement", identity: "andrew", reason: "Now release" })).toMatchObject({ status: "paused" });
   expect((await invoke(h.context, "replacement")).result).toMatchObject({ status: "released" });
-}, 30_000);
+}, timeLimit("interim30s"));
 
 it("serializes registered release behind rename and releases the same paused owner through its former name", async () => {
   const h = await fixture(), ctx = { ...h.context, baseBranch: "main" };
@@ -143,7 +144,7 @@ it("serializes registered release behind rename and releases the same paused own
   expect(ParsedMetaRecordSchema.parse(current.fields).pause).toEqual(ParsedMetaRecordSchema.parse(paused.fields).pause);
   expect(current.placement).toEqual(primary.placement);
   expect(await stat(h.holder).catch(() => null)).toBeNull();
-}, 30_000);
+}, timeLimit("interim30s"));
 
 it("preserves detached commits until a branch holds them and then removes only the checkout", async () => {
   const h = await fixture();
@@ -158,7 +159,7 @@ it("preserves detached commits until a branch holds them and then removes only t
   expect((await invoke(h.context)).result).toMatchObject({ status: "released", spawned: true });
   expect(await stat(h.holder).catch(() => null)).toBeNull();
   expect((await h.exec("git", ["rev-parse", "preserved"])).stdout).toBe(head);
-}, 30_000);
+}, timeLimit("interim30s"));
 
 it("retains detached commits created during projection persistence and releases after a branch preserves them", async () => {
   const h = await fixture();
@@ -181,7 +182,7 @@ it("retains detached commits created during projection persistence and releases 
   expect((await invoke(h.context)).result).toMatchObject({ status: "released", spawned: true });
   expect(await stat(h.holder).catch(() => null)).toBeNull();
   expect((await h.exec("git", ["rev-parse", "preserved-during-persist"])).stdout).toBe(head);
-}, 30_000);
+}, timeLimit("interim30s"));
 
 it("passes projection slots through the handler and retains a dirty anchored checkout", async () => {
   const h = await fixture();
@@ -194,4 +195,4 @@ it("passes projection slots through the handler and retains a dirty anchored che
   expect((await invoke({ ...h.context, projectionRemovalSlots: passingProjectionRemovalSlots })).result).toMatchObject({ status: "released", spawned: false });
   expect(await readWorktreeMarker(h.holder)).toEqual({ kind: "absent" });
   expect(await readFile(join(h.holder, "dirty"), "utf8")).toBe("retained edit\n");
-}, 30_000);
+}, timeLimit("interim30s"));

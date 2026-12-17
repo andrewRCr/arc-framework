@@ -7,6 +7,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { afterAll, beforeAll, expect, it } from "vitest";
+import { timeLimit } from "../helpers/time-limit.js";
 
 const execute = promisify(execFile);
 const repositoryRoot = fileURLToPath(new URL("../../../../", import.meta.url));
@@ -68,7 +69,7 @@ beforeAll(async () => {
     await execute(npm, ["pack", "--pack-destination", root, "--ignore-scripts"],
       { cwd: directory, env: environment });
   }
-}, 30_000);
+}, timeLimit("interim30s"));
 
 afterAll(async () => {
   await new Promise<void>((resolve, reject) => registry.close((error) => error ? reject(error) : resolve()));
@@ -120,5 +121,5 @@ it.each(["install", "ci", "audit fix"])(
     expect(await readFile(join(directory, ".prepared"), "utf8")).toBe("ran");
     await absent("lefthook.yml");
     await absent(".unreviewed-ran");
-  }, 30_000,
+  }, timeLimit("interim30s"),
 );

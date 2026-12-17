@@ -7,6 +7,7 @@ import { resolveReviewStatus } from "../../src/scripts/review-gate/status.js";
 import { createReviewStatusPort } from "../../src/scripts/review-gate/status-composition.js";
 import { createLocalPrepareDependencies } from "../../src/scripts/review-gate/runtime/local-prepare-composition.js";
 import type { GitExec } from "../../src/lib/git/exec.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 it("rejects a moved native boundary during delivery admission and succeeds after a stable retry", async () => {
   const h = await createNativeDeliveryReviewRepository();
@@ -34,4 +35,4 @@ it("rejects a moved native boundary during delivery admission and succeeds after
     "Local delivery-member review authority changed during admission validation.");
   expect(moveBoundary).toBe(false);
   expect(await dependencies.validateDeliveryAdmission(status.action)).toEqual(obligation);
-}, 60_000);
+}, timeLimit("interim60s"));

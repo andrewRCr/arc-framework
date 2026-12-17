@@ -8,6 +8,7 @@ import { runInit } from "../../src/commands/init.js";
 import { runJoin, runJoinReconfigure } from "../../src/commands/join.js";
 import { runReconfigure } from "../../src/commands/reconfigure.js";
 import { runUpdate } from "../../src/commands/update.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 const directories: string[] = [];
 afterEach(async () => { for (const cwd of directories.splice(0)) await cleanupTempDir(cwd); });
@@ -46,4 +47,4 @@ it.each(["init", "join", "join-reconfigure", "reconfigure", "update"])("%s refus
   await run();
   expect(await readFile(gitignore, "utf8")).toContain(".arc/user/*/");
   expect(await readFile(ignore, "utf8")).toContain("!.arc/user/*/");
-}, 30_000);
+}, timeLimit("interim30s"));

@@ -8,6 +8,7 @@ import { load } from "js-yaml";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { resolveIndexedMarkdownCheckerPaths } from "../../src/lib/markdown/checker-alignment.js";
 import { main } from "../../src/scripts/lint-markdown-underwrap.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 const git = promisify(execFile);
 const repositoryRoot = fileURLToPath(new URL("../../../../", import.meta.url));
@@ -15,7 +16,7 @@ const entryPaths = ["packages/arc-framework/src/scripts/lint-markdown-underwrap.
 const unrelatedImplementation = "packages/arc-framework/src/lib/store/read.ts";
 const good = `${"This well-wrapped prose explains the behavior in enough detail to reach the minimum width."}\nShort ending.\n`;
 const bad = "Short first line.\nThe next word would fit.\n";
-const repeatedIndexChecksTimeoutMs = 60_000;
+const repeatedIndexChecksTimeoutMs = timeLimit("interim60s");
 let sourcePaths: readonly string[];
 let root: string;
 let messages: string[];
@@ -352,7 +353,7 @@ describe("changed indexed Markdown under-wrap check", () => {
         })).rejects.toThrow();
       }
     }
-  }, 60_000);
+  }, timeLimit("interim60s"));
 
   it("selects only changed Markdown inputs even when a global package input changes", async () => {
     await write("guide.md", `${good}\nAn added paragraph.\n`);

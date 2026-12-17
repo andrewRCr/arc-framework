@@ -14,6 +14,7 @@ vi.mock("../../src/lib/store/create.js", async (importOriginal) => {
 import { createTempRepo, cleanupTempDir, makeGitExec } from "../helpers/integration.js";
 import { createLifecycleHarness, lifecycleSuccess } from "../helpers/store/lifecycle-harness.js";
 import { writeWorktreeMarker } from "../../src/lib/git/worktree-marker.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 it.each(["graduate", "materialize"] as const)("%s --here refuses a partial Errand before changing HEAD or records", async verb => {
   const cwd = await createTempRepo();
@@ -52,4 +53,4 @@ it.each(["graduate", "materialize"] as const)("%s --here refuses a partial Erran
   }
   expect((await exec("git", ["rev-parse", "HEAD"])).stdout).toBe(head);
   expect(lifecycleSuccess(await h.store.read({ reference: record.reference }))).toEqual(record);
-}, 30_000);
+}, timeLimit("interim30s"));

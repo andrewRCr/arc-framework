@@ -4,6 +4,7 @@ import { readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { afterEach, expect, it } from "vitest";
 import { makeFocusedVitestFixture } from "../helpers/focused-vitest-fixture.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 const roots: string[] = [];
 afterEach(async () => { await Promise.all(roots.splice(0).map(async (root) => await rm(root, { recursive: true, force: true }))); });
@@ -21,11 +22,11 @@ it.each(["test:unit", "test:changed", "test:portability:macos"])(
     }
     const operand = command === "test:changed" ? "__tests__/unit/rename.test.mjs" : "rename.test.mjs";
     const result = await execa("npm", ["run", "-s", command, "--", operand],
-      { cwd: fixture.root, reject: false, timeout: 30_000, maxBuffer: 16 * 1024 * 1024 });
+      { cwd: fixture.root, reject: false, timeout: timeLimit("interim30s"), maxBuffer: 16 * 1024 * 1024 });
     expect(result.exitCode).toBe(1);
     expect(result.stderr).toContain("No test cases completed");
     expect(await readFile(fixture.events, "utf8")).toContain("closed");
-  }, 60_000,
+  }, timeLimit("interim60s"),
 );
 
 it.each(["test:unit"])("retains literal native root options for %s", async (command) => {
@@ -36,8 +37,8 @@ it("selected -- literal value", () => { console.log("NATIVE-TIER-CASE-RAN"); });
 it("unselected case", () => { throw new Error("name filter was lost"); });
 `);
   const result = await execa("npm", ["run", "-s", command, "--", "__tests__/unit/named.test.mjs", "-t", "selected -- literal value"],
-    { cwd: fixture.root, reject: false, timeout: 30_000 });
+    { cwd: fixture.root, reject: false, timeout: timeLimit("interim30s") });
   expect(result, result.stderr).toMatchObject({ exitCode: 0 });
   expect(result.stdout).toContain("NATIVE-TIER-CASE-RAN");
   expect(result.stdout).toContain("1 passed");
-}, 30_000);
+}, timeLimit("interim30s"));

@@ -14,6 +14,7 @@ import { createTempRepo, cleanupTempDir, makeGitExec } from "../helpers/integrat
 import { createLifecycleHarness } from "../helpers/store/lifecycle-harness.js";
 import { personalReference } from "../helpers/store/personal-fixture.js";
 import { dispatchRegisteredCli } from "../helpers/registered-cli.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 it("joins with CLI-selected identity, invokes the bound pull and reports designation without guessing", async () => {
   const cwd = await createTempRepo(); onTestFinished(() => cleanupTempDir(cwd));
@@ -44,4 +45,4 @@ it("joins with CLI-selected identity, invokes the bound pull and reports designa
     expect(output).toContain("arc store remote upstream push");
     expect(process.exitCode).toBeUndefined();
   } finally { pull.mockRestore(); out.mockRestore(); binding.store = null; process.chdir(originalCwd); process.exitCode = originalExit; }
-}, 30_000);
+}, timeLimit("interim30s"));

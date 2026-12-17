@@ -16,6 +16,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 import { describe, expect, it } from "vitest";
+import { timeLimit } from "../../helpers/time-limit.js";
 
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -455,6 +456,7 @@ describe("Codex CLI compaction recovery hook recipe", () => {
       hooks: [
         {
           type: "command",
+          // eslint-disable-next-line arc/time-limit-class -- the harness setting records seconds
           timeout: 30,
           statusMessage: "Writing ARC compaction seed",
         },
@@ -509,7 +511,7 @@ describe("Codex CLI compaction recovery hook recipe", () => {
         seedPath: ".arc/user/andrew/.internal/compaction-seed.json",
       });
     });
-  }, 30_000);
+  }, timeLimit("interim30s"));
 
   it("routes recovery through PostToolUse injection with a UserPromptSubmit backstop", () => {
     const fragment = readJson<CodexHooksFragment>(hooksPath);
@@ -520,7 +522,11 @@ describe("Codex CLI compaction recovery hook recipe", () => {
     const [postToolUseGroup] = fragment.hooks.PostToolUse;
     expect(postToolUseGroup?.matcher).toBeUndefined();
     const postToolUseHook = postToolUseGroup?.hooks[0];
-    expect(postToolUseHook).toMatchObject({ type: "command", timeout: 30 });
+    expect(postToolUseHook).toMatchObject({
+      type: "command",
+      // eslint-disable-next-line arc/time-limit-class -- the harness setting records seconds
+      timeout: 30,
+    });
     expect(postToolUseHook?.command).toContain(
       ".arc/system/.internal/harness-hooks/common/post-tool-use-recover.mjs",
     );
@@ -531,7 +537,11 @@ describe("Codex CLI compaction recovery hook recipe", () => {
     expect(fragment.hooks.UserPromptSubmit).toHaveLength(1);
     expect(fragment.hooks.UserPromptSubmit[0]?.matcher).toBeUndefined();
     const userPromptHook = fragment.hooks.UserPromptSubmit[0]?.hooks[0];
-    expect(userPromptHook).toMatchObject({ type: "command", timeout: 30 });
+    expect(userPromptHook).toMatchObject({
+      type: "command",
+      // eslint-disable-next-line arc/time-limit-class -- the harness setting records seconds
+      timeout: 30,
+    });
     expect(userPromptHook?.command).toContain(".arc/system/.internal/harness-hooks/common/user-prompt-recover.mjs");
     expect(userPromptHook?.commandWindows).toContain(
       ".arc\\system\\.internal\\harness-hooks\\common\\user-prompt-recover.mjs",
@@ -673,7 +683,7 @@ describe("Codex CLI compaction recovery hook recipe", () => {
         rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
       }
     },
-    15_000,
+    timeLimit("interim15s"),
   );
 
   it("repairs and retries when a stale seed command exits successfully", () => {

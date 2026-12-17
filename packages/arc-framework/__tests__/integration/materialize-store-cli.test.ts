@@ -9,6 +9,7 @@ import { ensureWorktreeMarkerIgnored, nodeWorktreeMarkerIgnoreFs, readWorktreeMa
   writeWorktreeMarker } from "../../src/lib/git/worktree-marker.js";
 import { recordPut } from "../../src/lib/store/lifecycle-write.js";
 import { createProjectIdentityReader } from "../../src/lib/store/project-identity.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 it("reclaims released local work with the operands required by the quick reference", async () => {
   const f = await repairCliFixture();
@@ -29,7 +30,7 @@ it("reclaims released local work with the operands required by the quick referen
   const result = await repairCli(f, [...argv, "--here"]);
   expect(result.exitCode, result.stdout + result.stderr).toBeUndefined();
   expect(await readWorktreeMarker(f.cwd)).toMatchObject({ kind: "present", marker: { createdFor: { name: slug } } });
-}, 30_000);
+}, timeLimit("interim30s"));
 
 it("refuses a corrupt current marker, then materializes after its repair while preserving Store records and local code", async () => {
   const f = await repairCliFixture();
@@ -67,7 +68,7 @@ it("refuses a corrupt current marker, then materializes after its repair while p
   expect(await readFile(dirty, "utf8")).toBe("Keep this personal edit\n");
   expect(success(await f.h.context.store.version())).toBe(version);
   expect(success(await f.h.context.store.read({ reference: primary.reference }))).toEqual(primary);
-}, 30_000);
+}, timeLimit("interim30s"));
 
 it("refuses linked in-place materialization before fetching into an occupied checkout and succeeds after release", async () => {
   const f = await repairCliFixture();
@@ -105,4 +106,4 @@ it("refuses linked in-place materialization before fetching into an occupied che
   expect(repaired, repaired.stdout + repaired.stderr).toMatchObject({ exitCode: undefined });
   expect((await f.exec("git", ["branch", "--show-current"])).stdout.trim()).toBe(branch);
   expect(success(await store.read({ reference: primary.reference }))).toEqual(linked);
-}, 30_000);
+}, timeLimit("interim30s"));

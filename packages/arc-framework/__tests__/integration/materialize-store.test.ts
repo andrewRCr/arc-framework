@@ -17,9 +17,10 @@ import { handleStoreMaterialize } from "../../src/handlers/materialize-store.js"
 import { readConfigSettings } from "../../src/lib/config/status-reader.js";
 import { runHandlerAt } from "../helpers/handler.js";
 import type { WorktreeMarker } from "../../src/lib/git/worktree-marker.js";
+import { timeLimit } from "../helpers/time-limit.js";
 let root: string | undefined;
 afterEach(async () => { if (root !== undefined) await cleanupTempDir(root); root = undefined; });
-const timeout = 30_000;
+const timeout = timeLimit("interim30s");
 async function fixture(link = true) {
   root = await createTempRepo(); const exec = makeGitExec(root);
   await exec("git", ["branch", "-M", "main"]); await writeFile(join(root, "base"), "base\n");

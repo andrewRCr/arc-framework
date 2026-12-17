@@ -7,10 +7,11 @@ import { createLifecycleHarness } from "../helpers/store/lifecycle-harness.js";
 import { reconcileWorkUnitWorktree, nodeReconcileWorkUnitWorktreeFs } from "../../src/lib/work-unit/mutators/reconcile-work-unit-worktree.js";
 import { createLinkedWorktree } from "../../src/lib/git/linked-worktree.js";
 import { clearMissingWorktreeRegistrations, PROJECTION_LOCK_REASON } from "../../src/lib/git/worktree-removal.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 let root: string | undefined;
 afterEach(async () => { if (root !== undefined) await cleanupTempDir(root); root = undefined; });
-const SPAWN_TIMEOUT_MS = 30_000;
+const SPAWN_TIMEOUT_MS = timeLimit("interim30s");
 async function fixture(lock?: string) {
   root = await createTempRepo(); const exec = makeGitExec(root);
   await exec("git", ["branch", "-M", "main"]); await writeFile(join(root, "base"), "base\n");

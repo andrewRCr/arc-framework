@@ -28,6 +28,7 @@ import { ReviewInFlightRecordSchema } from "../../src/scripts/review-gate/core/i
 import { laneProgressOperationId } from "../../src/scripts/review-gate/lane-progress.js";
 import { nativeReviewInFlightRecordName } from "../../src/scripts/review-gate/hosts/local/in-flight-state-store.js";
 import { RepositoryGitCommonStatePublisher } from "../../src/lib/git-common-state.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 const projectId = "123e4567-e89b-42d3-a456-426614174099";
 afterEach(() => { vi.restoreAllMocks(); process.exitCode = 0; });
@@ -84,7 +85,7 @@ it("refuses re-root with the project port's remedy and attests the corrected nat
   expect(await h.attest(true)).toMatchObject({ status: "attested", operation: "re-root", locus: { schemaVersion: 2 } });
   const saved = await readCandidateRecordVersioned(h.cwd, "example", { store: h.reference.store, owner: h.primary.reference.owner });
   expect(saved.record?.attestation.supersedes).toBe(h.initial.locus.candidateId);
-}, 30_000);
+}, timeLimit("interim30s"));
 
 async function seedHostedBoundary(h: Awaited<ReturnType<typeof fixture>>) {
   const head = (await h.exec("git", ["rev-parse", "HEAD"], { cwd: h.cwd })).stdout.trim();
@@ -111,7 +112,7 @@ it("repairs publication identity and retains an unchanged native hosted boundary
   expect(await h.publish()).toMatchObject({ status: "unchanged", boundary });
   expect(await readSubmissionBoundaryVersioned(h.cwd, "example", { store: h.reference.store, owner: h.primary.reference.owner })).toEqual(before);
   expect((await h.exec("git", ["status", "--porcelain"], { cwd: h.cwd })).stdout.trim()).toBe("");
-}, 30_000);
+}, timeLimit("interim30s"));
 
 it.each(["review/candidate", "review/integration-boundary"] as const)(
   "refuses publication through its typed refusal when the %s read refuses, and publishes once repaired", async kind => {
@@ -130,7 +131,7 @@ it.each(["review/candidate", "review/integration-boundary"] as const)(
     held = false;
     process.exitCode = 0;
     expect(await h.publish()).toMatchObject({ status: "unchanged", boundary });
-  }, 30_000);
+  }, timeLimit("interim30s"));
 
 // Prepare a local review of the attested head from inside the checkout, then commit a correction past it.
 async function startLiveReview(h: Awaited<ReturnType<typeof fixture>>) {
@@ -180,7 +181,7 @@ it("re-roots beside a persisted live frontline attempt", async () => {
   await h.exec("git", ["commit", "-am", "Correct example"], { cwd: h.cwd });
   const result = await h.attest(true);
   expect(result, JSON.stringify(result)).toMatchObject({ status: "attested", operation: "re-root" });
-}, 30_000);
+}, timeLimit("interim30s"));
 
 it("names the native Candidate version during live-review recovery and re-roots after that review ends", async () => {
   const h = await fixture(), originalCwd = process.cwd();
@@ -199,7 +200,7 @@ it("names the native Candidate version during live-review recovery and re-roots 
     await h.exec("git", ["merge", "saved-correction"], { cwd: h.cwd });
     expect(await h.attest(true)).toMatchObject({ status: "attested", operation: "re-root", locus: { schemaVersion: 2 } });
   } finally { process.chdir(originalCwd); }
-}, 30_000);
+}, timeLimit("interim30s"));
 
 it("re-roots a Shipped work unit and prepares its review after pulling the history this clone lacks", async () => {
   const h = await fixture(), originalCwd = process.cwd();
@@ -223,7 +224,7 @@ it("re-roots a Shipped work unit and prepares its review after pulling the histo
       write: (text: string) => { output += text; }, setExitCode: () => {} }, undefined, { store: lacking() });
   } finally { process.chdir(originalCwd); }
   expect(LocalPrepareEnvelopeSchema.parse(JSON.parse(output)), output).toHaveProperty("state", "ready");
-}, 30_000);
+}, timeLimit("interim30s"));
 
 it("refuses live-review recovery through the store's refusal of the Candidate history, and names the version once it reads",
   async () => {
@@ -242,7 +243,7 @@ it("refuses live-review recovery through the store's refusal of the Candidate hi
       process.exitCode = 0;
       expect(await h.attest(true)).toMatchObject({ status: "refused", reason: "re-root-live-review", recordRevision: before.version });
     } finally { process.chdir(originalCwd); }
-  }, 30_000);
+  }, timeLimit("interim30s"));
 
 it("refuses attestation with the owner refusal when the stored boundary names another work unit, and attests once repaired",
   async () => {
@@ -261,4 +262,4 @@ it("refuses attestation with the owner refusal when the stored boundary names an
     lifecycleSuccess(await h.reference.store.write({ action: "put", reference, expected: foreign.version, content: stored.content,
       provenance: testProvenance }));
     expect(await h.attest()).toMatchObject({ status: "unchanged" });
-  }, 30_000);
+  }, timeLimit("interim30s"));

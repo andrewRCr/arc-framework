@@ -52,6 +52,7 @@ import {
   type TransientIdentityRecord,
 } from "../../src/lib/errand/identity-record.js";
 import { transactTransientIdentities } from "../../src/lib/errand/identity-transaction.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 const execFileAsync = promisify(execFile);
 
@@ -253,7 +254,7 @@ describe("errand-ref cross-clone sync regression", () => {
     } finally {
       await harness.cleanup();
     }
-  }, 30_000);
+  }, timeLimit("interim30s"));
 
   it.each([
     { json: true, mode: "JSON" },
@@ -344,7 +345,7 @@ describe("errand-ref cross-clone sync regression", () => {
       process.exitCode = originalExitCode;
       await harness.cleanup();
     }
-  }, 30_000);
+  }, timeLimit("interim30s"));
 
   it("degrades gracefully when the remote is unavailable", async () => {
     const harness = await setupMultiClone();

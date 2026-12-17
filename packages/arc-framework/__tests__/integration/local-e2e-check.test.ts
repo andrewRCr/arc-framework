@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { expect, it } from "vitest";
 import { makeFocusedVitestFixture } from "../helpers/focused-vitest-fixture.js";
 import { gitExec } from "../../src/lib/io-context.js";
+import { timeLimit } from "../helpers/time-limit.js";
 
 /** A committed checkout with three configured E2E specifications, two announcing their run, and a support file. */
 async function e2eCheckout(): Promise<Awaited<ReturnType<typeof makeFocusedVitestFixture>> & { base: string }> {
@@ -30,7 +31,7 @@ async function e2eCheckout(): Promise<Awaited<ReturnType<typeof makeFocusedVites
 async function runCheck(root: string, base: string, paths: string[]) {
   return await execa(process.execPath, ["--import", "tsx", "scripts/run-local-e2e.mjs",
     ...paths.map((path) => `packages/arc-framework/__tests__/e2e/${path}`)], {
-    cwd: root, reject: false, timeout: 30_000,
+    cwd: root, reject: false, timeout: timeLimit("interim30s"),
     env: { FORCE_COLOR: undefined, VITEST_MAX_WORKERS: undefined, ARC_E2E_SKIP_BUILD: undefined, ARC_CHECK_BASE: base },
   });
 }
@@ -46,7 +47,7 @@ it("runs only the named E2E specification when every supplied path is one", asyn
   } finally {
     await rm(fixture.root, { recursive: true, force: true });
   }
-}, 30_000);
+}, timeLimit("interim30s"));
 
 it("runs the complete E2E suite when a supplied path is a support file", async () => {
   const fixture = await e2eCheckout();
@@ -59,7 +60,7 @@ it("runs the complete E2E suite when a supplied path is a support file", async (
   } finally {
     await rm(fixture.root, { recursive: true, force: true });
   }
-}, 30_000);
+}, timeLimit("interim30s"));
 
 it("runs the complete E2E suite when a deletion alone selected the check, which then supplies no path", async () => {
   const fixture = await e2eCheckout();
@@ -72,7 +73,7 @@ it("runs the complete E2E suite when a deletion alone selected the check, which 
   } finally {
     await rm(fixture.root, { recursive: true, force: true });
   }
-}, 30_000);
+}, timeLimit("interim30s"));
 
 it("runs the complete E2E suite when a support file was deleted, though the check supplies only a test", async () => {
   const fixture = await e2eCheckout();
@@ -86,4 +87,4 @@ it("runs the complete E2E suite when a support file was deleted, though the chec
   } finally {
     await rm(fixture.root, { recursive: true, force: true });
   }
-}, 30_000);
+}, timeLimit("interim30s"));
