@@ -170,7 +170,7 @@ publication, the checkpoint and the merge, beside the Candidate checks Phase 4 r
 - _Note:_ Holds a proposed answer to check against the code before building on it:
   `notes-review-orchestration-right-sizing.md` § Proposed answers.
 
-    - `[ ]` **2.3.a A singleton's binding**
+    - `[x]` **2.3.a A singleton's binding**
         - `ReviewEvidenceBindingSchema` gains a singleton binding naming the unit, its storage generation and the head
           (`src/lib/store/kinds/review/launch/binding.ts`), shared with the launch, which binds an Errand's head alone.
           Approval and its readers carry it through the native writer, and admission checks its producer's head,
