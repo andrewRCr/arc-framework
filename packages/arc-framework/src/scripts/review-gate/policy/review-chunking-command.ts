@@ -101,12 +101,13 @@ export async function resolveReviewChunkingCommand(
     mode: "review-chunking-resolve" as const,
     diagnostics,
   };
+  const targetPayload = { target, ...(parsed.launchBasis === undefined ? {} : { launchBasis: parsed.launchBasis }) };
   if (policy.disposition === "disabled") {
     return ReviewChunkingResolveEnvelopeSchema.parse({
       ...base,
       state: "disabled",
       nextAction: "none",
-      payload: { target },
+      payload: targetPayload,
     });
   }
   if (policy.disposition === "below-threshold") {
@@ -114,11 +115,11 @@ export async function resolveReviewChunkingCommand(
       ...base,
       state: "below-threshold",
       nextAction: "continue-review",
-      payload: { target, metrics: policy.metrics, thresholds: policy.thresholds },
+      payload: { ...targetPayload, metrics: policy.metrics, thresholds: policy.thresholds },
     });
   }
   const measuredPayload = {
-    target,
+    ...targetPayload,
     metrics: policy.metrics,
     thresholds: policy.thresholds,
     tripped: policy.tripped,

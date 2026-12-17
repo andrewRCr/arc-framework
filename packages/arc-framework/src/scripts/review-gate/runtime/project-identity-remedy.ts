@@ -12,6 +12,7 @@ const COMMAND_PATHS: Record<Exclude<ReviewCommandMode, "review-pre-publication">
   "review-adversarial-record": ["adversarial", "record"],
   "review-resolve": ["resolve"],
   "review-chunking-resolve": ["changeset", "resolve"],
+  "review-launch": ["launch"],
   "review-local-prepare": ["local", "prepare"],
   "review-local-attest": ["local", "attest"],
   "review-local-cancel": ["local", "cancel"],

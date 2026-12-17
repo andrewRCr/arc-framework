@@ -3,6 +3,7 @@ import { z } from "zod";
 import { lookupKernelSchema } from "../lib/kernel/schema/generate.js";
 import {
   REVIEW_ADVERSARIAL_RECORD_REQUEST_SCHEMA_ID,
+  REVIEW_LAUNCH_REQUEST_SCHEMA_ID,
   REVIEW_HOSTED_AWAIT_REQUEST_SCHEMA_ID,
   REVIEW_HOSTED_DISMISS_REQUEST_SCHEMA_ID,
   REVIEW_HOSTED_REQUEST_REQUEST_SCHEMA_ID,
@@ -33,6 +34,7 @@ export function reviewDiscoverableCommandInputSchema() {
 
 export type ReviewPublicRequestSchemaId =
   | typeof REVIEW_ADVERSARIAL_RECORD_REQUEST_SCHEMA_ID
+  | typeof REVIEW_LAUNCH_REQUEST_SCHEMA_ID
   | typeof REVIEW_CHUNKING_RESOLVE_REQUEST_SCHEMA_ID
   | typeof REVIEW_RESOLVE_REQUEST_SCHEMA_ID
   | typeof REVIEW_HOSTED_AWAIT_REQUEST_SCHEMA_ID

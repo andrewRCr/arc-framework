@@ -219,6 +219,7 @@ import { resolveAcceptableDeliveryBaseRefs } from
 import { resolveReviewHeadRef } from "../scripts/review-gate/core/review-subject.js";
 import { readMergeLockSetting } from "../scripts/review-gate/hosts/local/merge-lock-config.js";
 import { resolveReviewChunkingCommand } from "../scripts/review-gate/policy/review-chunking-command.js";
+import { readReviewLaunchSizingBasis } from "../scripts/review-gate/runtime/review-launch-source.js";
 import {
   HostedRequestEnvelopeSchema,
   HostedRequestResultSchema,
@@ -432,6 +433,7 @@ const REVIEW_JSON_COMMAND_PATHS = [] as const;
 /** Schema-discoverable request boundaries; every review request root is registered. */
 export const REVIEW_PUBLIC_REQUEST_SCHEMA_PATHS = [
   "review changeset resolve",
+  "review launch",
   "review resolve",
   "review hosted await",
   "review reduce",
@@ -2271,14 +2273,17 @@ function defaultReviewChunkingResolveDependencies(context: InteractionContext, i
     deriveRequest: async (request, root) => {
       await requireReviewRepository(exec, root);
       const publisher = new RepositoryGitCommonStatePublisher(exec, root);
-      const repositoryId = await resolveRepositoryIdentity(publisher, undefined, invocationFor(root));
+      const bound = invocationFor(root);
+      const repositoryId = await resolveRepositoryIdentity(publisher, undefined, bound);
       const derive = (coordinates: ReviewChunkingResolveRequest["target"]) =>
         deriveLocalReviewTargetFromCoordinates({ exec, cwd: root, repositoryId, coordinates });
+      const target = await deriveReviewChunkingSubject({ exec, raw: createRawGitExec(root), cwd: root, repositoryId, request });
+      const launchBasis = request.forLaunch === true
+        ? await readReviewLaunchSizingBasis({ ...bound, cwd: root, exec }, target) : undefined;
       return ReviewChunkingResolveCommandRequestSchema.parse({
         schemaVersion: request.schemaVersion,
-        target: await deriveReviewChunkingSubject({
-          exec, raw: createRawGitExec(root), cwd: root, repositoryId, request,
-        }),
+        target,
+        ...(launchBasis === undefined ? {} : { launchBasis }),
         ...(request.scopeSelection === undefined
           ? {}
           : {

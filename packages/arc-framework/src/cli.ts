@@ -2036,6 +2036,16 @@ reviewCmd
     await (await import("./handlers/review.js")).handleReviewChecksAwait(options, {}, context);
   }));
 
+reviewCmd.command("launch")
+  .description("Record the bound inputs of one review launch as JSON")
+  .usage("[file | -] [--schema]")
+  .argument("[input]", "Versioned JSON request file, or - for stdin")
+  .option("--schema", "Print the registered public request schema bundle")
+  .addOption(new Option("--json").hideHelp())
+  .hook("preAction", rejectUnsupportedReviewJson)
+  .action(withInteractionContext({ machineReadable: () => true }, reviewRequestAction("review-launch-request",
+    async (input, context) => (await import("./handlers/review-launch.js")).handleReviewLaunch(input, {}, context))));
+
 reviewCmd.command("adversarial").description("Record approved adversarial passes").command("record")
   .description("Record one approved adversarial pass as JSON")
   .usage("[file | -] [--schema]")

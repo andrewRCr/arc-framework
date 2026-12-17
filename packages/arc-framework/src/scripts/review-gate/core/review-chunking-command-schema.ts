@@ -5,6 +5,7 @@ import { z } from "zod";
 import type { KernelRegistry } from "../../../lib/kernel/index.js";
 import { ReviewTargetSchema } from "./gate-contract-v2-schema.js";
 import { ReviewTargetCoordinatesSchema } from "./review-target-coordinates.js";
+import { ReviewLaunchBasisSchema } from "./review-launch-basis.js";
 
 export const REVIEW_CHUNKING_RESOLVE_REQUEST_SCHEMA_ID = "review-chunking-resolve-request";
 
@@ -12,6 +13,7 @@ export const REVIEW_CHUNKING_RESOLVE_REQUEST_SCHEMA_ID = "review-chunking-resolv
 export const ReviewChunkingResolveRequestSchema = z.strictObject({
   schemaVersion: z.literal(1),
   target: ReviewTargetCoordinatesSchema,
+  forLaunch: z.literal(true).optional().describe("Capture the linked owner and artifact versions for review launch."),
   localSubject: z.enum(["index", "worktree"]).optional().describe(
     "Snapshot local content for sizing; target.headSha must be current HEAD. The returned target pins the snapshot.",
   ),
@@ -19,13 +21,15 @@ export const ReviewChunkingResolveRequestSchema = z.strictObject({
     mode: z.enum(["whole-target", "chunked"]),
     target: ReviewTargetCoordinatesSchema,
   }).readonly().optional(),
-});
+}).refine(request => request.forLaunch !== true || request.localSubject === undefined,
+  "Launch sizing requires the committed head without an index or worktree snapshot.");
 export type ReviewChunkingResolveRequest = z.infer<typeof ReviewChunkingResolveRequestSchema>;
 
 /** Trusted internal request after the public boundary has derived canonical targets. */
 export const ReviewChunkingResolveCommandRequestSchema = z.strictObject({
   schemaVersion: z.literal(1),
   target: ReviewTargetSchema,
+  launchBasis: ReviewLaunchBasisSchema.optional(),
   scopeSelection: z.strictObject({
     mode: z.enum(["whole-target", "chunked"]),
     target: ReviewTargetSchema,

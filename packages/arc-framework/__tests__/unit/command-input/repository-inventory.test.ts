@@ -229,7 +229,7 @@ describe("repository command-input inventory", () => {
   it("routes review resolve-family JSON commands under a constant machine-mode policy", () => {
     for (const path of [
       "review resolve", "review merge-method resolve", "review checks await",
-      "review readiness", "review changeset resolve",
+      "review readiness", "review changeset resolve", "review launch",
     ]) {
       const command = snapshot.source.commands.find((entry) => entry.path === path);
       expect(command?.action?.interactionContext, path).toBe(true);

@@ -2,6 +2,7 @@
 import type { RegisteredKind } from "../registry.js";
 import { IN_REPO_REGISTRATIONS } from "./in-repo-registrations.js";
 import { REVIEW_OUTCOME_REGISTRATION } from "./review/outcome/registration.js";
+import { REVIEW_LAUNCH_REGISTRATION } from "./review/launch/registration.js";
 import { REVIEW_DECISION_REGISTRATION } from "./review/decision/registration.js";
 import { REVIEW_EVIDENCE_REGISTRATION } from "./review/evidence/registration.js";
 import { REVIEW_EVIDENCE_ROOT_SELECTION_REGISTRATION } from "./review/evidence-root-selection/registration.js";
@@ -15,5 +16,6 @@ export { RECORD_LINK_KINDS } from "./in-repo-registrations.js";
 export const PRODUCTION_REGISTRATIONS: readonly RegisteredKind[] = [
   ...IN_REPO_REGISTRATIONS,
   REVIEW_EVIDENCE_ROOT_SELECTION_REGISTRATION,
+  REVIEW_LAUNCH_REGISTRATION,
   REVIEW_OUTCOME_REGISTRATION, REVIEW_DECISION_REGISTRATION, REVIEW_EVIDENCE_REGISTRATION, REVIEW_ADVERSARIAL_PASS_REGISTRATION, REVIEW_CANDIDATE_REGISTRATION, REVIEW_INTEGRATION_BOUNDARY_REGISTRATION,
 ];

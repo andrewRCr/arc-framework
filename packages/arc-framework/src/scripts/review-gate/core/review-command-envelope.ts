@@ -1,6 +1,7 @@
 /** Registered command-result envelopes for the public review transition protocol. */
 
 import { z } from "zod";
+import { ReviewLaunchBasisSchema } from "./review-launch-basis.js";
 import { LocalAttestStopEnvelopeSchemas } from "./local-attest-stop-envelope.js";
 import { NativeReviewOperationRefSchema } from "./review-operation-reference.js";
 import { ReviewCommandModeSchema, ReviewCommandHeaderShape as HeaderShape,
@@ -77,6 +78,7 @@ const CurrentOperationPayloadShape = {
 };
 const ReviewChunkingBasePayload = {
   target: ReviewTargetSchema,
+  launchBasis: ReviewLaunchBasisSchema.optional(),
 };
 const ReviewChunkingMeasuredPayload = {
   ...ReviewChunkingBasePayload,

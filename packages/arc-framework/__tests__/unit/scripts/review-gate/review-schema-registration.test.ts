@@ -70,6 +70,7 @@ const reviewIdentities = [
   "review-chunking-resolve-envelope",
   "review-adversarial-record-request",
   "review-chunking-resolve-request",
+  "review-launch-request",
   "review-change-request-resolve-result",
   "review-checks-await-result",
   "review-hosted-await-envelope",
