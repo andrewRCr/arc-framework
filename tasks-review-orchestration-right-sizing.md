@@ -363,9 +363,6 @@ publication, the checkpoint and the merge, beside the Candidate checks Phase 4 r
   merge gate's evidence for the head's tree, the pull request's own checks for the head, and the closed verification
   task — and refuse rather than cite an earlier run or treat an empty check rollup as none required.
 
-- _Note:_ The detail of the gate's pass reuse is in `notes-review-orchestration-right-sizing.md` § Held for the
-  re-audit.
-
     - `[x]` **2.6.a The merge gate's evidence for the head's tree**
         - The checkpoint and publication run the merge gate at the head through its ordinary invocation, which reuses
           a pass for identical content, and count a passing result only where the checkout is at the head and its tree
@@ -383,11 +380,11 @@ publication, the checkpoint and the merge, beside the Candidate checks Phase 4 r
           and a clean base-only move keeps the run.
 
     - `[ ]` **2.6.c The closed verification task**
-        - Build `test-first` (one behavior at a time):
-            - publication and the checkpoint read a singleton's verification task from its task-list record: open,
-              missing and closed, and the checkpoint after the archive reads the archived unit's
-            - the publication ask projects the close it approves, and publication requires the task closed
-            - a full Errand has no verification task, and nothing asks for one
+        - Publication and the checkpoint read the singleton's terminal Verification parent from its task-list record,
+          the checkpoint through the branch's link so an archived unit's is found. The publication ask projects the
+          close, the existing task-close verb performs it, and publication reads the closed record and holds its
+          version through the write. A full Errand, and a planned delivery without a reservation, take no verification
+          task.
 
 ## **Phase 3:** Closure, the accepted stop and the held pass
 
