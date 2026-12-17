@@ -1,0 +1,81 @@
+findings:
+  - title: "Plain status accepts a failed projection probe or refused inventory when the active unit still resolves"
+    severity: major
+    locus: "packages/arc-framework/__tests__/helpers/store/cli-output-evidence.ts:48-54 (requireCurrentUnit)"
+    evidence: "Both status cases use this check (cli-invocations.ts:25,40). It reads only mode and active. src/commands/status/run.ts:93-112 isolates config, active and projection with safeProbe, and src/handlers/status/session.ts:232-244 prints the result. A refused inventory can even return projection.ok=true with view.diagnostics (src/lib/store/projection/view-selection.ts:119-124 and view-status.ts:30-38). The probe accepted failed config and projection slots and a ready view carrying a refusal. It rejected a failed active slot."
+    rationale: "The start hook precedes the separate view reads that the spec identifies at lines 165-168. The timed path has no counts to catch a shortcut. Require successful config and projection slots, a ready view and no refusal diagnostics. Test a failure isolated to the view probe."
+    fails: SC5
+
+  - title: "Agenda accepts an unavailable upstream comparison alongside the seeded base drift"
+    severity: major
+    locus: "packages/arc-framework/__tests__/helpers/store/cli-run-evidence.ts:49-55 (requireBranchEvidence)"
+    evidence: "If origin advances only the unit branch to a commit absent locally, src/lib/git/worktree-sync.ts:229-237 returns remote-unavailable with pending-fetch before comparing HEAD. The base can still be local (src/lib/git/base-distance.ts:176-199). src/commands/agenda/checkout.ts:49-51,58-61 renders worktree-remote-unavailable and base-drift together. The slot is ok, so render.ts:22-25 emits no degraded-slot. The probe used the analyzer and surface builders and both agenda guards accepted this combination. The no-upstream control failed."
+    rationale: "The timed command can accept a sample that explicitly says the worktree comparison could not run. Reject worktree-remote-unavailable and test an origin where only the unit branch tip is missing locally."
+    fails: SC5
+
+  - title: "Agenda can pass after its current-unit reconciliation returns unavailable"
+    severity: major
+    locus: "packages/arc-framework/__tests__/helpers/store/cli-output-evidence.ts:56-76 (requireAgendaResume)"
+    evidence: "src/lib/work-unit/store-reconcile-context.ts:39-42,167-179 propagates a refused lineage listing. src/lib/session-init/current-wu-reconcile.ts:59,128-130 returns an unavailable value before planning the seeded edits. This is an ok slot. src/commands/agenda/orientation.ts:94-102 renders the refusal under current-wu-reconcile and render.ts:22-25 emits no degraded-slot. The isolated refusal passed both agenda guards with the seeded freshness and base evidence."
+    rationale: "A lineage read can fail while the separate current-unit and cohort freshness reads succeed. The timing sample can then omit the expensive alias and reference work. Require the fixture's pending tracked-edit guidance for the intended unit and test a refusal confined to reconciliation."
+    fails: SC5
+
+  - title: "A refused refresh of a pending file can be reported as nothing to apply"
+    severity: major
+    locus: "packages/arc-framework/src/lib/store/projection/refresh.ts:80-85 (refreshProjectionRoot)"
+    evidence: "At the current version a pending file enters the plan (refresh-plan.ts:40-44). A refused listing for another work item marks the plan unresolved (refresh-owners.ts:32-35,116-125). With the primary missing, desired-paths.ts:79-81 and placement-evidence.ts:10-15 remove its uncertain path from both plan sets. The empty-plan return ignores planned.unresolved. The isolated planner and refresh reported the refusal, left the entry pending and returned applied=none, which requireProjectionStart accepted."
+    rationale: "The ready/none event says the checkout was settled when the read refusal prevented refresh. Report an incomplete result for unresolved plans before the empty-plan return and test an otherwise current checkout with a refused pending owner."
+    fails: SC5
+
+  - title: "The projection-start event drops work applied by layout reprojection"
+    severity: minor
+    locus: "packages/arc-framework/src/lib/store/projection/engine-start.ts:108-115 (updateProjection)"
+    evidence: "settings.ts:13-14 triggers a layout pass for changed settings or reprojectionPending. reprojection.ts:15-28 applies the plan without advancing the version, then clears the retry flag if complete. updateProjection records only the subsequent refresh. With settled entries at the same version, refresh.ts:73,82-85 reports none. The isolated retry probe simulated one applied path and confirmed that the resulting none classification passed."
+    rationale: "A retry after warm-up can lay a pending file before the ordinary refresh sees it. The run then passes the no-work guard in cli-run-evidence.ts:7-17 despite applying files. Include reprojection in the start classification and test a pending entry together with the retry flag."
+    fails: SC5
+
+withstood:
+  - "All ten cases have exact rows at both sizes and equal Git starts per pair. The CLI harness separates warm-up from measurement, counts top-level trace starts and omits warm-up for long idle. The comparator reports both directions of drift with the location, metric, actual count and row."
+  - "The repeat check is independent of totals. The A5 test disables only the record decode cache and checks that the real repeated read fails the decode rule while the parse counts hold. Replay work contributes to totals outside session repeat detection."
+  - "The pull check rejects missing, extra and duplicate non-history refs and notices, including a lifecycle hold. Long idle requires a replay and both seeded index endpoints. The negative tests also distinguish a rebuild from a replay."
+  - "Both timing matrices include Linux, macOS and Windows. The command cases follow A4 and SC15 on macOS. Fan-out has a separate blocking bound on each platform, and ADR-049 records 1,897 ms beside the 750 ms Linux bar."
+
+coverage:
+  - packages/arc-framework/__tests__/e2e/store-cli-counts.e2e.test.ts: read in full
+  - packages/arc-framework/__tests__/e2e/store-cli-evidence.e2e.test.ts: read in full
+  - packages/arc-framework/__tests__/e2e/store-cli-measurement.e2e.test.ts: read in full
+  - packages/arc-framework/__tests__/helpers/store/cli-invocations.ts: read in full
+  - packages/arc-framework/__tests__/helpers/store/cli-output-evidence.ts: read in full
+  - packages/arc-framework/__tests__/helpers/store/cli-run-evidence.ts: read in full
+  - packages/arc-framework/__tests__/helpers/store/measure-cli-preload.mjs: read in full
+  - packages/arc-framework/__tests__/helpers/store/measure-cli.ts: read in full
+  - packages/arc-framework/__tests__/helpers/store/timing-evidence-fixture.ts: read in full
+  - packages/arc-framework/__tests__/integration/store-ref-pull-diagnostics.test.ts: read in full
+  - packages/arc-framework/__tests__/integration/store-ref-read-events.test.ts: read in full
+  - packages/arc-framework/__tests__/integration/store-ref-session-counts.test.ts: read in full
+  - packages/arc-framework/__tests__/integration/store/projection/start-diagnostics.test.ts: read in full
+  - packages/arc-framework/__tests__/integration/store/projection/status.test.ts: read in full
+  - packages/arc-framework/__tests__/unit/lib/store/diagnostics.test.ts: read in full
+  - packages/arc-framework/__tests__/unit/lib/store/projection/latency-bounds.test.ts: read in full
+  - packages/arc-framework/src/lib/store/diagnostics.ts: read in full
+  - packages/arc-framework/src/lib/store/projection/command-hooks.ts: read in full
+  - packages/arc-framework/src/lib/store/projection/engine-start.ts: read in full
+  - packages/arc-framework/src/lib/store/projection/engine.ts: read in full
+  - packages/arc-framework/src/lib/store/projection/latency-bounds.ts: read in full
+  - packages/arc-framework/src/lib/store/projection/refresh.ts: read in full
+  - packages/arc-framework/src/lib/store/ref/pull.ts: read in full
+
+summary: |
+  Reviewed 8517356bc8..29f1fe6ce7. Package-relative paths start at packages/arc-framework/.
+
+  The governing completion rule is in review-inputs/spec-store-cross-call-sharing.md:296-301,333-338,365-367. The same output checks feed __tests__/e2e/store-cli-counts.e2e.test.ts:61-67 and __tests__/integration/store-ref-projection-timing.test.ts:106-114. Timing subscribes only to projection start and pull, so count mismatches cannot rescue a skipped timed sample.
+
+  __tests__/helpers/store/ref-projection-timing.ts:57-67 fixes the two populations and 250-write window. timing-evidence-fixture.ts:16-45 takes expected refs and endpoints from the template. src/lib/store/ref/fetch.ts:34-42 defines the ref patterns, sync-pull-lifecycle.ts:55-69 identifies holds, and pull.ts:109-126 publishes incoming refs and notices at merge completion.
+
+  src/lib/store/ref/backend.ts:102 creates the session ID and memo. batch-read.ts:97,169-170 attaches them outside replay. codec.ts:93-104, metadata.ts:30-48, content-read.ts:31-50 and history-snapshots.ts:60-69 supply events consumed by src/lib/store/projection/latency-bounds.ts:275-351.
+
+  vitest.config.ts:143 and .github/workflows/ci.yml:717-778 select e2e. The timing jobs at ci.yml:1085-1099,1193-1200 and full-portability.yml:85-95,135-142 use the policy in __tests__/integration/store-ref-projection-timing.test.ts:381-384,462-471. The ref-update process is shared via src/lib/store/ref/ref-transaction.ts:14-18 and operation-scope.ts:24-30. Windows full shards include integration tests via .github/actions/full-portability-shard/action.yml:54-58.
+
+  I ran node review-probes/evidence.mjs against isolated source functions with supplied inputs and stubbed I/O. I did not run the built CLI, Vitest or quality gates. Hosted medians, repeated Linux counts, SC10's parent comparison and SC12's Windows results were unobserved. I could not independently verify the 2,000-unit measurements behind A3 and the large rows.
+
+verdict: "Andrew, chunk 1 does not satisfy SC5. The shared checks accept incomplete status and agenda runs, and projection start can report nothing to apply after refused or completed work."
