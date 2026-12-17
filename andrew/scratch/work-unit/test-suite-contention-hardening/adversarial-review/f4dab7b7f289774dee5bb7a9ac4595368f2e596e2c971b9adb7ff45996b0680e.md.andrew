@@ -1,0 +1,53 @@
+# Pass 1 account
+
+The report in `review-probes/prior/pass1-findings.md` lists its findings without identifiers. The dispositions label
+them F1 to F27 in a different order. Each row gives the label, the finding's position in the report (1 is the first
+finding listed), its title as reported, and the approved action.
+
+| Label | Report position | Title as reported | Action |
+|---|---|---|---|
+| F1 | 1 | The lifted workflow breaks a mandatory check on its own commit | fix |
+| F2 | 2 | The equality verifier compares different test inventories | fix |
+| F3 | 3 | The merge reopens both helper typing and the exception inventory | fix |
+| F4 | 4 | The verifier can write new limits into its own increment | fix |
+| F5 | 5 | First replay depends on later work and an undefined revision identity | fix |
+| F6 | 6 | The planned five runs are never reconciled with the reviewed window | fix |
+| F7 | 7 | The proposed reader cannot consume all the records its callers require | fix |
+| F8 | 9 | Recognizing a helper timeout does not identify the limit to review | fix |
+| F9 | 10 | A named run can be sampled before it finishes or across attempts | fix |
+| F10 | 11 | The planner does not say which platform's passes disqualify a lift | fix |
+| F11 | 12 | The lifted job budget can omit hooks and duplicate executions | fix |
+| F12 | 13 | Mandatory suspected-hang entries include ineligible duplicate names | fix |
+| F13 | 14 | Other shared constants still couple fitted cases to reviewed helper limits | fix |
+| F14 | 15 | Indirect limits can be edited without proving which declaration still applies | fix |
+| F15 | 16 | The metadata setup has consumers outside vitest.config.ts | fix |
+| F16 | 17 | The fit consumes a class ladder that no task constructs | fix |
+| F17 | 18 | Explicit hook overrides have no first-derivation rule | fix |
+| F18 | 19 | A timeout can disappear when recommending a shared lowering | fix |
+| F19 | 20 | The routing task omits suspects found outside the lifted run | fix |
+| F20 | 21 | Returned product-deadline failures have no conditional handling step | fix |
+| F21 | 23 | A beforeEach metadata test cannot prove coverage of every report row | fix |
+| F22 | 24 | The near-limit publication has no machine-readable or partial-run contract | fix |
+| F23 | 25 | The unscaled exception passes without a reason | fix |
+| F24 | 8 | The record cannot establish every selected hook phase | reject |
+| F25 | 22 | The conversion batches do not define the families to rank | fix |
+| F26 | 26 | The initial lint scope needs a valid seed | fix |
+| F27 | 27 | Simple subtasks use the detailed-subtask format | fix |
+
+## Corrections made while grounding the fixes
+
+- Specification § 2, the table bullet, and § 8.6, Reproducibility: a reviewed input is recorded with the source
+  revision its change was made against, since a change cannot name its own commit (previously "the revision that set
+  it"). Two paragraphs reflowed.
+- Task list, Success Criteria, third item: "reviewed inputs with their revisions" (previously "with the revisions that
+  set them").
+
+## Other changes approved since the reviewed versions
+
+- Task list, 4.3.a to 4.3.c, 5.1.a to 5.1.c, 5.2, 5.3, 5.4 and 6.3: each test-first behavior line cites the
+  specification rule it tests by section instead of restating the rule; facts the specification does not hold stay as
+  bullets.
+- Notes, new section "Measurement-task audits", and a `_Design decisions:_` line pointing to it in the preambles of
+  Phases 4, 5 and 6: before each measurement task starts, the task audit runs on it against the code as it then stands,
+  focused on whether the derived numbers come out right.
+- Notes, new section "Task-list review, loop 1": the record of this review.
