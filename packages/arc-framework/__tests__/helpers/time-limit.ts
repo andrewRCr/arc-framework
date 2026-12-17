@@ -1,9 +1,15 @@
 /** the class function every declared test time limit goes through, and the branded limit type helpers accept */
+import { readFileSync } from "node:fs";
 import { effectiveTimeLimit } from "../../src/lib/test-cost/time-limit.js";
-import table from "./time-limits.json";
+
+type TimeLimitTableFile = typeof import("./time-limits.json");
+
+// read rather than imported: Vite's config loader warns on a JSON import without import attributes, which this
+// package's module setting does not accept
+const table = JSON.parse(readFileSync(new URL("./time-limits.json", import.meta.url), "utf8")) as TimeLimitTableFile;
 
 /** a time-limit class the checked-in table defines */
-export type TimeLimitClass = keyof typeof table.classes;
+export type TimeLimitClass = keyof TimeLimitTableFile["classes"];
 
 declare const timeLimitBrand: unique symbol;
 
