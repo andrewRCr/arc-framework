@@ -1149,14 +1149,16 @@ not know. A singleton's look bound to its head is a shape that build already rea
 other checkout before it lands. A cancel's mark is a decision of its own, written before the ended outcome, and the
 outcome keeps today's shape, so an older build's sweep reads it as it reads a failed run's; a cancel interrupted between
 its writes leaves the look pending and marked, attestation refuses it from then on, and running the cancel again
-finishes it (D2.8). One window is left.
+finishes it (D2.8). One window is left, and the cancel's mark decides it (A1).
 
 - A cancel interrupted between its mark and its outcome while an evaluator on an older build is still running in that
-  clone. The older attester reads no decision (`attestLocalReviewWithinLocalReviewLock`), so it writes its own outcome,
-  a failure where it holds no receipt, and the look ends as that build attested it and not as cancelled. Where that is a
-  failure, the head stays closed to another source and a stop until it moves, as a failed run's is today. It needs two
-  builds in one clone, an older-build evaluator still running, and a cancel interrupted between two writes; it is
-  expected near never, and how often is not measured.
+  clone. The older attester reads no decision (`attestLocalReviewWithinLocalReviewLock`), so it writes its own outcome.
+  A failure it writes with no receipt is the same record a cancel writes (`terminal-failure`, `consumedPass: false`, no
+  receipt), so the mark decides it and the look ends as cancelled, whichever build wrote it; an outcome with a recorded
+  receipt (`readLocalReviewReceipts`) ends as that build attested it. A failed run in that window therefore blocks
+  neither another source nor a stop at that head: the cancel was the decision made first, and a failed run says nothing
+  about the change. It needs two builds in one clone, an older-build evaluator still running, and a cancel interrupted
+  between two writes; it is expected near never, and how often is not measured.
 
 **The launch's kind is registered in `main` first,** as a small change of its own, before any build writes a launch. A
 stored path that no kind admits keeps an older checkout's projected files at their old state for every unit, until its
@@ -1515,8 +1517,10 @@ request and no local source can run, the stop is the only exit (D1.11). Otherwis
 - A cancel is told from a failed run by a decision of its own, written before the ended outcome (D1.16). Both write the
   same outcome today (`terminal-failure` with `consumedPass: false`), and it keeps that shape; the policy driver blocks
   on it before it reaches the stop check unless the decision marks it cancelled. Once the decision exists the attempt is
-  cancelled: attestation refuses an attempt it marks, so a result returning after the mark is not recorded, and only the
-  cancel writes the ended outcome, run again where it was interrupted.
+  cancelled: attestation refuses an attempt it marks, so a result returning after the mark is not recorded, and the
+  cancel writes the ended outcome, run again where it was interrupted. An older build's attester reads no mark and may
+  write that outcome first; the mark still decides a look that ended with no receipt, and one with a recorded receipt
+  ends as attested (D1.16, A1).
 - Its approval is not spent. It stays good for one replacement that keeps every term a pending retry must keep
   (`conditional-retry-contract.ts` compares the source, vehicle, scope, coverage, correction scope and rubric, and the
   request's actors, policy binding and attestation mechanism). Changing any of them is a new ask.
@@ -1924,7 +1928,8 @@ Each gets a test of the refusal and a test of the continuation after it.
   registered admits a launch it did not write. A teardown clears an archived owner's ended in-flight records and leaves
   a pending look's, an archived unit's awaiting its merge included, and a live and an unreadable owner's. An Errand's
   abandon ends its own pending look and clears it. A cancel interrupted between its writes finishes when run again, a
-  failed attestation arriving in that gap is refused, and an older build's sweep reads a cancelled look's outcome. A
+  failed attestation arriving in that gap is refused, an older build's attestation there reads as cancelled where it
+  records no receipt and as attested where it does (A1), and an older build's sweep reads a cancelled look's outcome. A
   redo's passes take logical pass numbers after the stored ones, local and hosted, and the outcome set's rules hold; a
   hosted redo at the same head and terms after an ended request is admitted fresh, and a retry of the original still
   replays it; a request from an older build replays as a new one. A criteria read interrupted before its ask runs again,
@@ -2143,6 +2148,8 @@ Each is checked at the unit's completion, by the test or the run it names.
     host's, or kept as the Owner's (D2.12).
 28. No landing forces a run of a check whose inputs already passed: the gates run through `arc check`, which counts a
     pass for identical content (D2.6).
+29. A cancel's mark decides a look that ended with no receipt, whichever build wrote its outcome, and a look with a
+    recorded receipt ends as attested (A1).
 
 ## Open Questions
 
@@ -2226,6 +2233,7 @@ through its amendment route.
 
 ## Amendments
 
-None.
+- **A1** — 2026-12-17 — design: a cancel's mark decides a receiptless failure beside it, whichever build wrote it.
+  _Supersedes:_ D1.16, the one-window bullet. _Trigger:_ 2.1.b door. _Work:_ 5.R. _Revalidated:_ pending → 7.6.
 
 ---
