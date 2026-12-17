@@ -839,7 +839,7 @@ pass their bounds on Linux, macOS and Windows.
           warning in JSON and text, a retained conflict's notice on the handoff refusal, the held-history and location
           moves on the whole command, and each rerun with no fetch.
 
-    - `[ ]` **6.R5.e Parse on each read wherever a parse is not kept**
+    - `[x]` **6.R5.e Parse on each read wherever a parse is not kept**
         - `readContentParse` reports a parse it did not keep through `ContentReadStatus`, and both decode memos keep an
           outcome only when no such parse ran, in place of validation's record predicate. Tests: a non-value-like parser
           failure and a Map-valued parse refused by the record schema, each parsed on every read.
