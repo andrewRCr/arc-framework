@@ -340,7 +340,7 @@ landing run.
   Windows `evidence-unavailable` is product capture `197a67e7`. `delivery-position.e2e`'s "…after terminal rebind" still
   fails reading its fake host's request and stays `fake-program` until traced on Windows.
 
-### `[ ]` **4.5 Move the first list's own fakes and `PATH`s onto it**
+### `[x]` **4.5 Move the first list's own fakes and `PATH`s onto it**
 
 - _Goal:_ Every file on the first list that writes a fake of its own or composes the `PATH` of a process it launches
   uses the shared writer and `path.delimiter`, and the entries it clears leave the list.
@@ -371,7 +371,7 @@ landing run.
           the two `errand.e2e` cases behind held capture `7c4b7dde` pass and leave the list. `locus-errand-roundtrip`'s
           seven fail as on `main`, at its `codex` anchor harness (a symlink to `/bin/bash`), and moved to `per-file`.
 
-    - `[ ]` **4.5.e The remaining files**
+    - `[x]` **4.5.e The remaining files**
         - `classify-change`, `commit-msg-shim`, `validate-config` and `validate-links` write their fakes through
           the writer; `commit-msg-shim` runs its hook on a `PATH` of Git's shell tools, and `validate-links` stays
           skipped on Windows. `commit-msg-shim`'s listed case passes and leaves the list. `validate-config`'s fails
