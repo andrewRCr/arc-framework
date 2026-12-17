@@ -1,0 +1,127 @@
+You are performing one fresh adversarial-review pass.
+
+Use only the context supplied in this prompt plus source files you inspect directly.
+Do not rely on the primary agent's intent, unstated assumptions, or prior session context.
+Personal files under `.arc/user/` and a meta's session context carry that context; read them only where this prompt
+names them.
+
+This checkout is a disposable read-only clone at commit 6cbd97ad8e. Write only under `review-probes/`. Some files were
+copied in because they are not tracked in Git; they are named below. Paths are relative to the clone's root.
+
+Rubric:
+
+Gate question: is the task list a complete, correct and executable plan for the spec: every obligation the spec states
+realized by some task, every task grounded in the code it will run against, the tasks ordered so each one's inputs
+exist when it runs, and each task's done-state checkable?
+
+Apply each of these (read each file):
+- `.arc/system/methods/task-audit.md` at `full` depth over the whole task list: its grounding floor through
+  `.arc/system/methods/source-grounding.md` at artifact scope (behavior-grade checks, the propagation sweep and reach),
+  and its eight categories (unexposed assumptions, masked design decisions, codebase drift, ordering and dependency
+  risks, scope ambiguity, interface contracts, test strategy gaps, missing acceptance criteria).
+- Coverage against the spec: every Proposed Design element (§ 1 to § 14), Goal and Success Criterion is realized by
+  some task, and no task builds what the spec excludes (§ Non-Goals) or decides what the spec left settled otherwise.
+- Executability: the structure, segments, exit criteria and verifiers follow
+  `.arc/reference/strategies/arc/strategy-task-list-formatting.md`, and the execution loop in
+  `.arc/system/workflows/arc/process-task-loop.md` can run the list in order, one leaf task per review increment, with
+  every commit able to pass the project's commit gate (`.arc/system/arc-checks.yml`).
+
+The project's review bar, which binds this review and its grading:
+- (a) A wrong or incomplete claim about today's code is a material finding only where a task would change if it were
+  corrected. Otherwise report it as a correction at `minor`, saying that no task changes.
+- (b) Name each finding's underlying cause in its rationale, so findings sharing one cause can be counted once.
+- (c) Where a rule must hold across in-flight races or Git histories ARC cannot witness, the plan should stop and
+  re-read (fail closed) rather than write an exact carry rule, and state each such stop's expected frequency and cost.
+
+Artifacts (paths — read them directly before forming any finding):
+- Under audit: `.arc/active/current/tasks-test-suite-contention-hardening.md` (copied in).
+- Upstream: `.arc/active/current/spec-test-suite-contention-hardening.md` (copied in), the design the task list must
+  realize. Its § 13 states expected contracts from another unit, available once that unit's pull request merges.
+- `.arc/active/current/notes-test-suite-contention-hardening.md` (copied in), the unit's companion notes; task bodies
+  cite its sections, some of which tasks create later. Its review-history sections record earlier review loops on the
+  draft and the spec, as history.
+- The unit's meta: `.arc/active/current/meta-test-suite-contention-hardening.md` (copied in).
+- The unit supplying § 13's contracts, `ci-cross-platform-hardening`, is unmerged: its current spec is
+  `review-probes/neighbors/ci-cross-platform-hardening/spec-ci-cross-platform-hardening.md` (copied in), and its code
+  is on branch `origin/fix/ci-cross-platform-hardening` at `65aafc463d` in this clone (read it with `git show` or
+  `git diff 6cbd97ad8e...origin/fix/ci-cross-platform-hardening`).
+
+Key files (not necessarily complete):
+- `packages/arc-framework/vitest.config.ts`, `packages/arc-framework/eslint.config.js`,
+  `packages/arc-framework/eslint/` (the custom rules and `README.md`), `packages/arc-framework/package.json`,
+  `packages/arc-framework/tsconfig.json`, `packages/arc-framework/tsconfig.test.json`
+- `packages/arc-framework/__tests__/helpers/` (`call-limit.ts`, `run-cli.ts`, `run-script.ts`,
+  `store-errand-fixture.ts`, `vitest-controller-fixture.ts`, `unit-setup.ts`, `store/ref-process.ts`,
+  `store/projection-process.ts`, `store/suite-tools.ts`, `store/conformance-suite.ts`,
+  `store/read-only-git-remote.ts`)
+- `packages/arc-framework/__tests__/e2e/` (`helpers.ts`, `true-race.ts`, `race-worker.ts`,
+  `anchored-sequence.e2e.test.ts`, `release-commit.e2e.test.ts`) and `packages/arc-framework/__tests__/benchmarks/`
+- `packages/arc-framework/__tests__/unit/test-timeout-metadata.test.ts`, the `eslint-*` tests under
+  `packages/arc-framework/__tests__/unit/` and `packages/arc-framework/__tests__/integration/`
+- `packages/arc-framework/__tests__/integration/duration-layout-workflow.test.ts`,
+  `packages/arc-framework/__tests__/integration/review-gate-workflows.test.ts`,
+  `packages/arc-framework/__tests__/integration/store-ref-bursts.test.ts`,
+  `packages/arc-framework/__tests__/integration/dev-build-managed-run.test.ts`,
+  `packages/arc-framework/__tests__/integration/review-fan-out-lifecycle.test.ts`
+- `packages/arc-framework/src/lib/test-cost/`, `packages/arc-framework/src/lib/portability-verdict/`,
+  `packages/arc-framework/src/scripts/portability-verdict.ts`
+- `.github/workflows/full-portability.yml`, `.github/workflows/ci.yml`,
+  `.github/actions/full-portability-shard/action.yml`
+- `.arc/reference/TECHNICAL-OVERVIEW.md`, `.arc/system/rules/DEV-RULES.PROJECT.md`, `.arc/system/rules/DEV-RULES.ARC.md`
+- `node_modules/vitest/` and `node_modules/@vitest/runner/` (the installed Vitest, linked in read-only)
+- `.arc/reference/strategies/arc/strategy-adr-methodology.md`, `.arc/reference/adr/`
+
+Orientation (paths — read them directly before forming any finding):
+- `.arc/reference/agent-briefs/AGENT-BRIEF.ARC.md`
+- `.arc/reference/agent-briefs/AGENT-BRIEF.PROJECT.md`
+
+Read the complete current artifact and its governing rubric before using prior
+findings. On later passes, re-attack repairs after that read while checking the
+entire artifact for new failures.
+
+Prior findings and fixes:
+None. This is pass one of the task list's first review loop.
+
+Authored partition:
+None. No authored partition applies to this call.
+
+Aggregate evidence:
+None. This is not an authored-partition aggregate call.
+
+Partition map:
+None. No partition map applies to this call.
+
+Attack the artifact against the rubric. Try to break it. Do not manufacture findings:
+if the artifact holds up, say that plainly and specifically.
+
+`withstood` records decision-relevant attention without a finding. It does not mean the
+artifact is correct, complete, or cleared. Include it only where the absence of a finding
+is informative; do not enumerate every touched region.
+
+Do not edit the target, assign dispositions, close conversations, or attest the result.
+Do not decide loop state, continuation, or authorization.
+
+Return exactly this report shape, as Markdown containing one YAML block:
+
+```yaml
+findings:
+  - title:      # one line
+    severity:   # critical | major | minor
+    locus:      # the specific passage, file, symbol, or diff region at issue
+    evidence:   # paths + source-grounded observations
+    rationale:  # why it breaks, or what two competent engineers would build differently; name the underlying cause
+    fails:      # supplied rubric item it fails, in the review's terms; none with its reason
+
+withstood:
+  - # decision-relevant claim or region examined with no finding to report
+
+verdict:        # one line keyed to the gate question; name the runner (author | separation-failure | independent) and
+                #   any session files you loaded
+```
+
+For each finding, include source-grounded evidence. The primary will verify every
+finding against source before acting on it.
+
+Do the work yourself; do not delegate it and do not consult an advisor. Write the report early to
+`review-probes/report.md` and keep it current, so a stopped run still leaves findings; your final message is the
+complete report. Write only under `review-probes/`.
