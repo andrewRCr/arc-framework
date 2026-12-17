@@ -1,0 +1,168 @@
+```yaml
+findings:
+  - title: "A recursive landing fetch can still update the command's own refs/arc and refs/replace"
+    severity: major
+    locus: packages/arc-framework/src/lib/delivery/git-landing-result.ts:29
+    evidence: |
+      The fetch supplies --refmap= but leaves recursion enabled. On Linux with Git 2.55.0, review-probes/selfsub.py
+      populated a submodule using a linked worktree of the superproject, enabled fetch.recurseSubmodules and configured
+      two main-branch mappings. On both files and reftable the exact fetch exited 0 and for-each-ref in the
+      superproject showed refs/arc/state and refs/replace/<old> at the landed commit. Adding --no-recurse-submodules
+      left both absent. review-probes/recurse.py also reproduced both writes in an ordinary submodule with
+      on-demand recursion.
+    rationale: |
+      The child fetch applies its own configured mappings. A linked worktree shares both namespaces, so the reopened
+      object reader can honor new replacements alongside the old capture. Disable recursion for this single-commit
+      fetch and cover a recursive checkout in delivery-landing-fetch.test.ts:58-64.
+    fails: SC9
+
+  - title: "Relocating the same repository's common Git directory can pass the session's final check"
+    severity: major
+    locus: packages/arc-framework/src/lib/store/ref/session-movement.ts:13-19
+    evidence: |
+      readRefRepository(opened.source) calls ref/repository.ts:16-18 with the same gitDirectories port.
+      default-store-ports.ts:37-45 binds it to checkout-location.ts:26-28,73-75, which keeps the opening answer.
+      The post-pull session also reuses the selected ports at store/create.ts:66-78.
+      In review-probes/paths.mjs I moved the same repository with git init --separate-git-dir, preserving its
+      checkout and refs. Going from one external Git directory to another, rev-parse showed the new common directory
+      but handle.close() returned undefined. Starting with an ordinary .git directory instead made close throw
+      ENOTDIR on .git/arc/store.
+    rationale: |
+      Section 2.6 requires comparison of both directories. Unbinding repository leaves the original common directory
+      cached, so the command can publish success after a permanent move or fail without the recoverable rerun remedy.
+      Compare fresh physical location evidence before retention and at session boundaries while preserving the
+      opening repository fallback for a removed linked worktree.
+    fails: "A store that moves, or a pull that moves the state, in the middle of a bound command stops it with `store-moved` before any output or compaction seed, and the rerun succeeds"
+
+  - title: "A failed recapture or direct history retry can discard the applied pull's one-time notices"
+    severity: major
+    locus: packages/arc-framework/src/lib/store/handle-sessions.ts:143-159,191-200
+    evidence: |
+      Only a store-moved error thrown inside openSession receives appliedPull. A move observed by a retiring read
+      bypasses that catch at line 145. A failed for-each-ref after a successful pull reaches
+      handoff/state-history.ts:43-52 without the applied result. For retryEndedItemHistory(handle.store),
+      refuseMoved strips appliedPull from an actual move and operational-sync-bindings.ts:14-15 throws a new error.
+      In review-probes/paths.mjs with injected pull and capture outcomes, an ordinary handoff move emitted the
+      conflict notice. A failed listing, a concurrent move and a direct retry ending in store-moved each emitted
+      zero notices.
+    rationale: |
+      The pull has already retained conflicts that the ordinary view omits and the next pull will not announce
+      again (pull-consumption.ts:12-15,68-74). Preserve the applied result independently of the recapture failure
+      type through both retry paths and deliver its notices once before reporting the failure.
+    fails: "none — applied-pull diagnostic preservation under A6 and task 6.R5.d. The command still stops."
+
+  - title: "Plain status and session start discard the initial pull's warnings on a later movement refusal"
+    severity: major
+    locus: "packages/arc-framework/src/handlers/status/session.ts:230-243 (chunk 4 caller of the chunk 3 handle)"
+    evidence: |
+      handleCompositeStatus collects warnings for --fetch and calls finishStatusRead without them.
+      status/read-session.ts:40-52 discards the result on movement and renders an empty warning list.
+      The session-init result at handlers/status.ts:188-195 and the agenda at commands/agenda/index.ts:38-49
+      likewise lose the user pull from lib/session-init/store-user-pull.ts:16-23,60-62.
+      review-probes/warnings.mjs injected a pull warning and a moved close into the status handlers. Only the
+      project view kept the warning in JSON and text.
+    rationale: |
+      The initial pull can leave ended-with-conflicts records outside the ordinary conflict view. A rerun can
+      skip the merge and its warning (lib/store/ref/sync-merge.ts:103-112,127). Carry the initial pull's
+      diagnostics separately from discarded results through the final close, as the project view does at
+      handlers/status/views.ts:118-126.
+    fails: "none — A6 and task 6.R5.d require a movement refusal to keep the applied pull's notices."
+
+  - title: "A successful transaction's hook diagnostic can appear in the next native refusal"
+    severity: minor
+    locus: packages/arc-framework/src/lib/git/ref-update-session.ts:83-84,109-120,185-197
+    evidence: |
+      The third stdout acknowledgement releases the exchange without a boundary on stderr.
+      review-probes/diagnostics.mjs ran the session code against native Git through a Node spawn adapter.
+      With the event loop occupied for 60 ms during the first commit, the next transaction's prepared hook
+      refusal included the first committed hook's previous-commit line. The one-shot refusal began with
+      refused-current. This reproduced on files and reftable.
+    rationale: |
+      The ref-update case in § Testing requires the same refusal, with field-for-field parity in task 5.1.a.
+      A delayed stderr event is charged to whichever exchange is current. A long prefix can hide the actual cause
+      in the bounded error message at lib/git/process-error.ts:88-93,222-234. Isolate diagnostics between exchanges
+      or use one-shot execution where hook output cannot be delimited. Test a noisy success followed immediately
+      by a refusal.
+    fails: SC12
+
+withstood:
+  - |
+    The state comparison at src/lib/store/ref/session-movement.ts:33-38 catches removed or changed held history
+    and new manifest refs while allowing new history. The handoff CLI cases at
+    __tests__/integration/handoff-read-session-cli.test.ts:90-105,130-171 now check the refusal and trace each
+    successful rerun for a second fetch.
+  - |
+    The version keeper uses a one-shot transaction at src/lib/store/ref/manifest.ts:107-109. On both ref formats
+    native Git rejected stale expected values after a concurrent update and pack-refs, and --no-deref still held
+    on the second transaction.
+  - |
+    The scope drains retained processes on refresh and exit at src/lib/store/ref/operation-scope.ts:85-99,130-151.
+    The two SC10 suites forward execution options through their interruption wrappers at
+    store-ref-follow-copy-handoff.test.ts:51-53,79-82 and store-ref-copy-journal-exits.test.ts:50-53,185-188.
+
+coverage:
+  packages/arc-framework/__tests__/helpers/repair-cli.ts: read in full
+  packages/arc-framework/__tests__/helpers/store/move-read-store.ts: read in full
+  packages/arc-framework/__tests__/helpers/store/recovery.ts: read in full
+  packages/arc-framework/__tests__/integration/delivery-landing-fetch.test.ts: read in full
+  packages/arc-framework/__tests__/integration/errand-projection-retirement.test.ts: read in full
+  packages/arc-framework/__tests__/integration/git-ref-update-session.test.ts: read in full
+  packages/arc-framework/__tests__/integration/store-ref-handle-exec.test.ts: read in full
+  packages/arc-framework/__tests__/integration/store-ref-handle-location.test.ts: read in full
+  packages/arc-framework/__tests__/integration/store-ref-handle-pull.test.ts: read in full
+  packages/arc-framework/__tests__/integration/store-ref-inbox-cli.test.ts: read in full
+  packages/arc-framework/__tests__/integration/store-ref-read-handle.test.ts: read in full
+  packages/arc-framework/__tests__/integration/store-ref-read-session.test.ts: read in full
+  packages/arc-framework/__tests__/integration/store-ref-transaction-deadline.test.ts: read in full
+  packages/arc-framework/__tests__/integration/store-ref-update-operation.test.ts: read in full
+  packages/arc-framework/__tests__/unit/lib/store/handle-sessions.test.ts: read in full
+  packages/arc-framework/src/command-input-infrastructure-policies.ts: read in full
+  packages/arc-framework/src/handlers/inbox-runtime.ts: read in full
+  packages/arc-framework/src/handlers/inbox.ts: read in full
+  packages/arc-framework/src/lib/delivery/git-landing-result.ts: read in full
+  packages/arc-framework/src/lib/git/exec.ts: read in full
+  packages/arc-framework/src/lib/git/process-executor.ts: read in full
+  packages/arc-framework/src/lib/git/ref-transaction.ts: read in full
+  packages/arc-framework/src/lib/git/ref-update-session.ts: read in full
+  packages/arc-framework/src/lib/handoff/state-history.ts: read in full
+  packages/arc-framework/src/lib/inbox/listing.ts: read in full
+  packages/arc-framework/src/lib/store/create.ts: read in full
+  packages/arc-framework/src/lib/store/handle-sessions.ts: read in full
+  packages/arc-framework/src/lib/store/history-retry.ts: read in full
+  packages/arc-framework/src/lib/store/operational-sync-bindings.ts: read in full
+  packages/arc-framework/src/lib/store/ref/backend.ts: read in full
+  packages/arc-framework/src/lib/store/ref/context.ts: read in full
+  packages/arc-framework/src/lib/store/ref/manifest.ts: read in full
+  packages/arc-framework/src/lib/store/ref/operation-scope.ts: read in full
+  packages/arc-framework/src/lib/store/ref/ref-transaction.ts: read in full
+  packages/arc-framework/src/lib/store/ref/session-movement.ts: read in full
+  packages/arc-framework/src/lib/store/ref/write-resolution.ts: read in full
+  packages/arc-framework/src/lib/store/refusal-error.ts: read in full
+  packages/arc-framework/src/lib/store/refusal.ts: read in full
+
+summary: |
+  Andrew, I reviewed chunk 3 at 8517356bc8..907047c3c7. Source paths below are relative to packages/arc-framework.
+
+  The command layer must use the handle's live sync port, delay initial reads, and consume close before publishing
+  results or a seed (src/lib/store/handle-sessions.ts:32-60,162-175, src/handlers/status/read-session.ts:27-54,
+  src/handlers/status.ts:188-196,822-824, src/handlers/inbox.ts:38-44). The handle returns only the remembered
+  refusal at close. Callers need a separate way to keep earlier pull notices.
+
+  The backend gives each capture a new ID, memo and separate history map (src/lib/store/ref/backend.ts:93-115).
+  Reads and count events rely on src/lib/store/ref/batch-read.ts:31-36,91-99,155-170 and
+  src/lib/store/diagnostics.ts:12-23. A landing fetch through src/handlers/status.ts:557 drains the reader via
+  src/lib/store/ref/operation-scope.ts:73-81 and keeps this memo. That reuse depends on the fetch leaving both
+  protected namespaces unchanged.
+
+  Transactions cross src/lib/git/ref-transaction.ts:49-70 and src/lib/git/process-executor.ts:275-279 with the
+  complete input. The live signal controls deadline admission at src/lib/store/ref/sync-deadline.ts:60-64.
+
+  I used focused Linux probes, with injected ports and schema stand-ins for the TypeScript paths and a Node spawn
+  adapter for the stderr ordering probe. I did not run Vitest or the quality gates. Both timing matrices invoke
+  the timing files (.github/workflows/ci.yml:1094-1099,1193-1202 and
+  .github/workflows/full-portability.yml:85-96,136-142). The fan-out assertion and platform-specific command
+  checks are at __tests__/integration/store-ref-projection-timing.test.ts:381-384,464-471. Hosted medians and
+  job results, the SC10 process reductions against 19560820a9, and Windows execution of SC12 remain unobserved.
+
+verdict: "Chunk 3 fails SC9 and the store-movement requirement. Applied-pull notices and ref-update refusal diagnostics also fail to survive some error paths."
+```
