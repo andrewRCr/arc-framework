@@ -114,11 +114,13 @@ export function writeEntryFields(raw: string, changes: Readonly<Record<string, s
   const bodyText = body.join("\n");
   const openComment = bodyText.lastIndexOf("<!--") > bodyText.lastIndexOf("-->");
   while (!openComment && body.at(-1)?.trim() === "") body.pop();
-  const disposition = fields.Disposition === undefined ? [] : ["", `- _Disposition:_ \`${fields.Disposition}\``, ""];
+  const disposition = fields.Disposition === undefined ? [] : [`- _Disposition:_ \`${fields.Disposition}\``];
   const managed = Object.entries(fields).filter(([field, value]) => field !== "Disposition" && value !== undefined)
     .sort(([a], [b]) => Number(a === "Id") - Number(b === "Id"))
     .map(([field, value]) => fieldBullet(field, value));
-  return [kept.header, ...disposition, ...managed].join(newline) + (body.length ? `${newline}${newline}${body.join("\n")}` : "");
+  // Markdown wants a blank line between a heading and a list, and between two lists
+  const groups = [disposition, managed].filter((group) => group.length > 0).flatMap((group) => ["", ...group]);
+  return [kept.header, ...groups].join(newline) + (body.length ? `${newline}${newline}${body.join("\n")}` : "");
 }
 
 function fieldBullet(field: string, value: string | undefined): string {
@@ -153,12 +155,21 @@ function entryFieldHeader(raw: string): { header: string; body: string } {
 
 function withoutVisibleLines(raw: string, omit: (line: string) => boolean): string {
   const visible = maskComments(raw).split("\n");
-  return raw.split("\n").flatMap((line, index) => {
-    if (!omit(visible[index] ?? "")) return [line];
-    const comment = line.indexOf("<!--");
-    return comment < 0 ? [] : [line.slice(comment)];
-  }).join("\n");
+  const kept: string[] = [];
+  let removed = false;
+  for (const [index, line] of raw.split("\n").entries()) {
+    const comment = omit(visible[index] ?? "") ? line.indexOf("<!--") : undefined;
+    if (comment === undefined) {
+      // a line removed from between two blank lines would leave them doubled
+      if (!(removed && isBlank(line) && isBlank(kept.at(-1)))) kept.push(line);
+      removed = false;
+    } else if (comment < 0) removed = true;
+    else kept.push(line.slice(comment));
+  }
+  return kept.join("\n");
 }
+
+function isBlank(line: string | undefined): boolean { return line !== undefined && line.trim() === ""; }
 
 function fieldOnLine(line: string): string | undefined {
   if (TARGET_LINE.test(line)) return "WU_Target";
