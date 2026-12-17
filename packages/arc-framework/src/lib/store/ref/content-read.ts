@@ -17,10 +17,13 @@ import { freezeValueLike } from "./freeze-value.js";
 export interface ContentProblem { kind: ListingDiagnostic["kind"]; condition: string }
 export type RefContentParse = { content: string; parsed?: ReturnType<RecordParser> } | ContentProblem;
 
-/** Parsed content retains exact prose bytes and canonicalizes never-projected JSON. */
+/** indicates whether this read performed a parse that the session did not keep */
+export interface ContentReadStatus { unkeptParse: boolean }
+
+/** read exact prose or canonical never-projected JSON, with optional parse retention status */
 export function readRefContent(kind: KindDefinition, bytes: Uint8Array, blob: BatchObject | undefined,
-  pointRead = false): { content: string; fields?: unknown } | ContentProblem {
-  const decoded = readContentParse(kind, bytes, blob);
+  pointRead = false, status?: ContentReadStatus): { content: string; fields?: unknown } | ContentProblem {
+  const decoded = readContentParse(kind, bytes, blob, status);
   if (!("content" in decoded)) return decoded;
   const { content, parsed } = decoded;
   // a refusal that sets aside only some entries keeps the record readable; its writes still refuse
@@ -28,11 +31,14 @@ export function readRefContent(kind: KindDefinition, bytes: Uint8Array, blob: Ba
   return { content, ...(parsed?.success ? { fields: parsed.data } : {}) };
 }
 
-function readContentParse(kind: KindDefinition, bytes: Uint8Array, blob: BatchObject | undefined): RefContentParse {
+function readContentParse(kind: KindDefinition, bytes: Uint8Array, blob: BatchObject | undefined, status?: ContentReadStatus): RefContentParse {
   const memo = blob?.readMemo?.contents;
   const key = memo ? `${blob.oid}:${kind.id}` : undefined;
   const previous = key === undefined ? undefined : memo?.get(key);
-  if (previous) return previous;
+  if (previous) {
+    if (status) status.unkeptParse = false;
+    return previous;
+  }
   const work = { parsed: false };
   let kept = false;
   try {
@@ -43,6 +49,7 @@ function readContentParse(kind: KindDefinition, bytes: Uint8Array, blob: BatchOb
     }
     return result;
   } finally {
+    if (status) status.unkeptParse = work.parsed && !kept;
     if (work.parsed && blob && contentParseChannel.hasSubscribers) {
       contentParseChannel.publish({ blobId: blob.oid, kind: kind.id, kept,
         session: blob.readSessionId ?? null } satisfies ContentParseEvent);

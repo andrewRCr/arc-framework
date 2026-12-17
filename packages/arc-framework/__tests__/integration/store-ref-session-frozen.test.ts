@@ -1,11 +1,15 @@
 import { expect, it, onTestFinished } from "vitest";
 import { ArchiveQuarterSchema, ArchiveSequenceSchema, SlugSchema } from "../../src/lib/kernel/index.js";
+import { canonicalize } from "../../src/lib/kernel/canonical/canonical-json.js";
 import { ArchiveFolderMemo } from "../../src/lib/store/archive-folder-memo.js";
 import { withRefReadSession } from "../../src/lib/store/create.js";
 import { contentParseChannel, type ContentParseEvent } from "../../src/lib/store/diagnostics.js";
 import { OwnerIdentitySchema } from "../../src/lib/store/identity.js";
 import type { ArchivedFolder } from "../../src/lib/store/ref/archive-read.js";
+import { expandStoredPath } from "../../src/lib/store/stored-path.js";
 import { createRefFixture } from "../helpers/store/ref-fixture.js";
+import { capturedEntries } from "../helpers/store/ref-fixture-plant.js";
+import { plantRef } from "../helpers/store/ref-plant.js";
 import { seed, success } from "../helpers/store/suite-tools.js";
 
 const quarter = ArchiveQuarterSchema.parse("2026-q1");
@@ -113,6 +117,51 @@ it("runs a Map-valued parser again for each listing that excludes its record by 
   expect(events).toEqual(Array.from({ length: 2 }, () => ({
     blobId: expect.stringMatching(/^[a-f0-9]{40}$/u), kind: reference.kind, kept: false, session: expect.any(String),
   })));
+});
+
+it("reparses a non-value-like parser failure on each point read and listing", async () => {
+  const condition = "Invalid fixture content";
+  const f = await createRefFixture({ "work-item/meta": { parser: content => content === "invalid machine JSON"
+    ? { success: false, get error() { return condition; } } : { success: true, data: {} } } });
+  const { reference } = await seed(f, f.reference("work-item/meta"));
+  await f.plant(reference, "malformed");
+  const events = observeContent();
+  const parse = { kind: reference.kind, kept: false };
+  await withRefReadSession(f.ports, async store => {
+    for (let read = 0; read < 2; read++) {
+      events.length = 0;
+      const point = success(await store.read({ reference }));
+      expect(point.content).toBe("invalid machine JSON");
+      expect(point.fields).toBeUndefined();
+      expect.soft(events, "point read").toMatchObject([parse]);
+      for (const filter of [undefined, { locations: ["completed" as const] }]) {
+        events.length = 0;
+        expect(success(await store.list({ family: "work-item", filter })))
+          .toMatchObject({ status: "complete", records: [], diagnostics: [{ kind: "malformed", condition }] });
+        expect.soft(events, filter ? "excluded listing" : "listing").toMatchObject([parse]);
+      }
+    }
+  });
+});
+
+it("reparses a Map-valued result on each read that refuses its record placement", async () => {
+  const f = await createRefFixture({ "work-item/record": { parser: () => ({ success: true, data: new Map() }) } });
+  const { reference } = await seed(f, f.reference("work-item/record"));
+  const { ref, metadataPath } = expandStoredPath(reference);
+  const parent = (await f.ports.exec("git", ["rev-parse", ref])).stdout.trim();
+  const metadata = JSON.parse((await f.ports.exec("git", ["show", `${parent}:${metadataPath}`])).stdout) as object;
+  const content = canonicalize({ ...metadata, primary: { role: reference.kind, placement: { kind: "backlog", commitment: "planned" } } });
+  const entries = await capturedEntries(f, ref);
+  await plantRef(f.root, ref, entries.map(entry => entry.path === metadataPath ? { path: metadataPath, content } : entry), { parents: [parent] });
+  const events = observeContent();
+  await withRefReadSession(f.ports, async store => {
+    for (let read = 0; read < 2; read++) {
+      expect(await store.read({ reference })).toMatchObject({ status: "refused", refusal: {
+        code: "record-malformed", condition: expect.stringContaining("Invalid Errand read placement"),
+      } });
+    }
+  });
+  expect(events).toMatchObject(Array.from({ length: 2 }, () => ({ kind: reference.kind, kept: false })));
 });
 
 it("freezes an unreadable namespace's refusal that the session returns to each later lookup", async () => {

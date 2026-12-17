@@ -9,7 +9,7 @@ import type { RefBackendContext } from "./context.js";
 import type { BatchObject } from "./batch-read.js";
 import { storedKeyProblem } from "./path-admission.js";
 import type { RecordMetadata, RefMetadata } from "./metadata.js";
-import { readRefContent, recordDiagnostic, parsedOwnerProblem } from "./content-read.js";
+import { readRefContent, recordDiagnostic, parsedOwnerProblem, type ContentReadStatus } from "./content-read.js";
 import { decodeStoredReference, rootFamily } from "./path-decode.js";
 export { rootFamily, lineageOwner } from "./path-decode.js";
 import { refRecordVersion } from "./record-version.js";
@@ -71,27 +71,20 @@ export function decodeRecord(context: RefBackendContext, reference: RecordRefere
   path: string, conflicts: RecordReference[] = [], placementOverride?: ReadPlacement, options: RefRecordDecodeOptions = {}): StoreRecord | ListingDiagnostic {
   const input: RecordDecode = { reference, object, stored, path, conflicts, placementOverride, saved: options.saved,
     mode: options.pointRead ? "point" : "listing" };
-  return memoizedDecode(input, object.readMemo?.records, () => decodeRecordValue(context, input));
+  return memoizedDecode(input, object.readMemo?.records, status => decodeRecordValue(context, input, status));
 }
 
 /** validate a listing entry without retaining its decoded record */
 export function validateRecord(context: RefBackendContext, reference: RecordReference, object: BatchObject, stored: RecordMetadata,
   path: string, placementOverride?: ReadPlacement, saved?: boolean): ListingDiagnostic | null {
   const input: RecordDecode = { reference, object, stored, path, conflicts: [], placementOverride, saved, mode: "validation" };
-  let record: StoreRecord | undefined;
-  const decode = (): ListingDiagnostic | null => {
-    const result = decodeRecordValue(context, input);
-    if (!("reference" in result)) return result;
-    record = result;
-    return null;
-  };
-  // the record holds its parse, kept only when value-like; a parse that is not kept runs on each read, and so does this
-  return memoizedDecode(input, object.readMemo?.validations, decode,
-    outcome => freezeValueLike(outcome) && (record === undefined || freezeValueLike(record)));
+  return memoizedDecode(input, object.readMemo?.validations, status => {
+    const result = decodeRecordValue(context, input, status);
+    return "reference" in result ? null : result;
+  });
 }
 
-function memoizedDecode<T>(input: RecordDecode, outcomes: Map<string, T> | undefined, decode: () => T,
-  keep: (result: T) => boolean = freezeValueLike): T {
+function memoizedDecode<T>(input: RecordDecode, outcomes: Map<string, T> | undefined, decode: (status: ContentReadStatus) => T): T {
   const { object, stored } = input;
   const memo = object.type === "blob" && stored.metadataBlob !== undefined ? outcomes : undefined;
   const key = memo || decodeChannel.hasSubscribers ? recordDecodeKey(input) : undefined;
@@ -100,12 +93,14 @@ function memoizedDecode<T>(input: RecordDecode, outcomes: Map<string, T> | undef
   if (key !== undefined && decodeChannel.hasSubscribers) {
     decodeChannel.publish({ key, session: object.readSessionId ?? null } satisfies DecodeEvent);
   }
-  const result = decode();
-  if (key !== undefined && memo && keep(result)) memo.set(key, result);
+  const status: ContentReadStatus = { unkeptParse: false };
+  const result = decode(status);
+  // even a value-like outcome must let the next read rerun a parse the session could not keep
+  if (key !== undefined && memo && !status.unkeptParse && freezeValueLike(result)) memo.set(key, result);
   return result;
 }
 
-function decodeRecordValue(context: RefBackendContext, input: RecordDecode): StoreRecord | ListingDiagnostic {
+function decodeRecordValue(context: RefBackendContext, input: RecordDecode, status: ContentReadStatus): StoreRecord | ListingDiagnostic {
   const { reference, object, stored, path, conflicts, placementOverride, saved, mode } = input;
   const { metadata } = stored;
   const kind = context.registry[reference.kind];
@@ -113,7 +108,7 @@ function decodeRecordValue(context: RefBackendContext, input: RecordDecode): Sto
   const formatVersion = metadata.formats[refFormatKey(reference)] ?? 1;
   if (formatVersion > kind.formatVersion) return recordDiagnostic(path, { kind: "unknown-format-version",
     condition: "Stored format version is newer than this build supports." }, saved);
-  const decoded = readRefContent(kind, object.bytes, object, mode === "point");
+  const decoded = readRefContent(kind, object.bytes, object, mode === "point", status);
   if ("condition" in decoded) return recordDiagnostic(path, decoded, saved);
   const formerNames = reference.owner.type === "work-item" && reference.owner.uid
     ? metadata.lineageFormerSlugs?.[reference.owner.uid] ?? [] : [];
