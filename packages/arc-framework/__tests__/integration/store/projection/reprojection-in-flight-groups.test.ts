@@ -284,7 +284,9 @@ it("keeps a paused, unpinned work item out of mine when a later change reaches o
     since: "2026-12-14T00:00:00Z", reason: "Waiting", waitsOn: null, resumeNotes: null, open: false }))));
   await cycle();
   await expect(access(join(h.f.root, laid))).rejects.toMatchObject({ code: "ENOENT" });
-  await writeFile(join(h.f.root, ".arc/active/in-flight/design-units/beta/new.txt"), "Saved while paused.\n");
+  const newFile = join(h.f.root, dirname(laid), "new.txt");
+  await mkdir(dirname(newFile), { recursive: true });
+  await writeFile(newFile, "Saved while paused.\n");
   await cycle();
   const current = success(await h.f.store.read({ reference: notes.reference }));
   success(await h.f.store.write(update(h.f, current, "Notes changed while paused.\n")));

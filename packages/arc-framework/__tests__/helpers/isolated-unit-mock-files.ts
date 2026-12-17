@@ -63,6 +63,7 @@ export const ISOLATED_UNIT_MOCK_FILES = [
   "__tests__/unit/scripts/review-gate/runtime/confirm-delegation.test.ts",
   "__tests__/unit/scripts/review-gate/runtime/local-assurance-dispatch.test.ts",
   "__tests__/unit/scripts/review-gate/runtime/respond-composition.test.ts",
+  "__tests__/unit/store/projection/aside-moves.test.ts",
   "__tests__/unit/store/projection/index-lock.test.ts",
   "__tests__/unit/store/projection/index-recovery.test.ts",
   "__tests__/unit/store/projection/ownership-handoff.test.ts",
