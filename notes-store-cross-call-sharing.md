@@ -3086,6 +3086,9 @@ human-readable `arc locus` output never prints; it goes to the personal inbox as
 built code does and changes no code. Spec-review's coherence and grounding slices, with both reader checks, ran over the
 delta and its surrounding text. No independent pass, which the amendment procedure omits at `low`.
 
+**Criteria.** A7 adds and supersedes none. It narrows a statement that SC5 already reads true under: SC5 names the
+listed parts, the slots and advisories, and fails a skipped or refused part, which the checks still do.
+
 **Sweep.**
 
 | Element                      | Disposition                                                              |
@@ -3122,13 +3125,19 @@ which name a store directory placed or removed and the default layout taken up o
 built code does and changes no code. Spec-review's coherence and grounding slices, with both reader checks, ran over the
 delta and its surrounding text. No independent pass, which the amendment procedure omits at `low`.
 
+**Criteria.** A8 adds and supersedes none. The task list's criterion that a store that moves, or a pull that moves the
+state, stops a bound command with `store-moved` reads true under it: § 2.6's Trigger names what moves, a store directory
+placed or removed and the default layout taken up or left, and a Git directory moved during the command was never among
+them.
+
 **Sweep.**
 
-| Element                  | Disposition                                                 |
-| ------------------------ | ----------------------------------------------------------- |
-| § 2.6, Trigger           | Unaffected: it names no Git directory move                  |
-| § 2.6, Detection         | Revised in place (A8)                                       |
-| § 2.6, A stated limit    | Unaffected: it covers a store moved out and back            |
-| § Testing, `store-moved` | Unaffected: its cases place and remove a store directory    |
-| 2.5 (done)               | Unaffected: its comparison stands, and SC12's cases with it |
-| 7.1                      | Unaffected text                                             |
+| Element                                 | Disposition                                                 |
+| --------------------------------------- | ----------------------------------------------------------- |
+| § 2.6, Trigger                          | Unaffected: it names no Git directory move                  |
+| § 2.6, Detection                        | Revised in place (A8)                                       |
+| § 2.6, A stated limit                   | Unaffected: it covers a store moved out and back            |
+| § Testing, `store-moved`                | Unaffected: its cases place and remove a store directory    |
+| 2.5 (done)                              | Unaffected: its comparison stands, and SC12's cases with it |
+| 7.1                                     | Unaffected text                                             |
+| The task list's `store-moved` criterion | Unaffected: see Criteria above                              |
