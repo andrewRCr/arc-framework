@@ -57,7 +57,7 @@ _Exit criterion:_ The class function's and the lint rule's unit tests pass, `vit
 case and hook limits through the class function under its unit test, and the interim table holds a class for each value
 in use today.
 
-### `[ ]` **2.1 Write the class function, `TimeLimit`, the unscaled constructor and the interim table — § 1, § 2**
+### `[x]` **2.1 Write the class function, `TimeLimit`, the unscaled constructor and the interim table — § 1, § 2**
 
 - _Goal:_ Any limit can name a class and receive that class's value times the running platform's factor as a
   whole-millisecond `TimeLimit`, and under the interim table every class returns the value it stands for on every
@@ -67,7 +67,7 @@ in use today.
         - Twenty-two values, 250 ms to 900 s, each an interim class in `notes-test-suite-contention-hardening.md`
           § Interim classes, with the checked limits and the product inputs unit tests pass left to 3.1.
 
-    - `[ ]` **2.1.b Write the module and the interim table**
+    - `[x]` **2.1.b Write the module and the interim table**
         - `__tests__/helpers/time-limit.ts` exports `timeLimit` (the class function), `unscaledTimeLimit`, the
           `TimeLimit` brand and the `TimeLimitClass` union over `time-limits.json`'s classes; `effectiveTimeLimit` in
           `src/lib/test-cost/time-limit.ts` holds the arithmetic and takes the lift as an optional argument, which
