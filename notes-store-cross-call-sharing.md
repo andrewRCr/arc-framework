@@ -3052,3 +3052,83 @@ over 6.R3 against the built code; neither found anything. No independent pass, w
 | Phase 6 exit criterion                     | Read under A4: on macOS the bound that fails the file is the fan-out's          |
 | 6.6                                        | Unaffected text: it re-runs the timing job and closes A1, A3 and A4             |
 | 7.1                                        | Unaffected text: its walk takes SC15 and dispositions SC6                       |
+
+## A7 — What a measured run shows (2026-12-17)
+
+**Finding.** The verification companion's second pass found eleven ways a measured part can fail inside a slot, surface
+or result that reads as complete and still pass its run: a base comparison whose diff or history scan failed, or whose
+local base is absent, under a `baseDistance` that reads `diverged`; a rejected tracking update inside the user pull's
+result; an inbound-list probe the agenda never renders; archived records left out of project status with only a listing
+warning; a refused identity inventory under `arc locus` and under session start's Errand listing; a replay that left a
+file unreplaced reporting `replayed`; and the projection end skipped after the command's action. The first pass had
+found seven of the kind, each fixed where it stood under the rule that the build adds the evidence of any part it finds
+unshown, and the projection start's evidence drew findings at the author check and at both passes.
+
+**Superseded text** (§ 1.3, What a measured run must show, before A7):
+
+> A run passes only when it shows that each part it measures ran to completion. That a part did its work correctly is
+> for the functional suites to show. This rule governs, and the list below is the evidence known now: where the build
+> finds a measured part that it does not show, the build adds that part's evidence.
+
+and, in the paragraph after the list:
+
+> A part that reports a skip, a refusal or an unavailable note fails the run.
+
+**Decision** (approved 2026-12-17). A measured run shows each listed part's own result and the command's output; what a
+part reading as complete holds inside its value is for the functional suites. The counts still fail a counted case whose
+failure changes the Git starts, decodes or parses its command makes, and a timed sample has no counts. A failure under a
+counted command that leaves its counts unchanged, and any in a timed sample, is not seen. Declined: a structural check
+that fails a run on any `ok: false`, any unavailable, refused or failed status, any diagnostic and any stderr outside an
+allow-list, anywhere in the output. It is new design, needs allow-lists for the fixture, and still cannot see what the
+human-readable `arc locus` output never prints; it goes to the personal inbox as a capture.
+
+**Depth and review.** Depth `low`, read over the finding and the gap: the decision narrows one statement to what the
+built code does and changes no code. Spec-review's coherence and grounding slices, with both reader checks, ran over the
+delta and its surrounding text. No independent pass, which the amendment procedure omits at `low`.
+
+**Sweep.**
+
+| Element                      | Disposition                                                              |
+| ---------------------------- | ------------------------------------------------------------------------ |
+| § 1.3, the rule              | Revised in place (A7)                                                    |
+| § 1.3, the evidence list     | Unaffected: each listed part keeps its evidence                          |
+| § 1.3, the skip paragraph    | Revised in place (A7): a part the list names that reports a skip fails   |
+| § Testing, the measured runs | Unaffected: a timed sample's skipped start or part still fails its case  |
+| SC5                          | Unaffected: it names the listed parts and fails a skipped or refused one |
+| 6.R5.a and 6.R5.b (done)     | Unaffected: their checks stand as listed parts' evidence                 |
+| 7.1                          | Unaffected text: its walk reads SC5 under A7                             |
+
+## A8 — The common Git directory under a session (2026-12-17)
+
+**Finding.** The verification companion's second pass moved a checkout's Git directory with
+`git init --separate-git-dir` during a command, and nothing stopped it. The store's location reads the checkout's Git
+directories once and keeps them (`createStoreCheckoutLocation`), so each reselection returns the common Git directory
+the command opened with, and the comparison (`checkSameStoreLocation`) cannot differ on it. The same cause drew a
+finding at the author check and at the first pass.
+
+**Superseded text** (§ 2.6, Detection, before A8):
+
+> **Detection:** the session records its selected location at opening: the common Git directory and the bound store
+> directory, or none (`readRefRepository`). Twice it selects the location again and refuses on any difference: before it
+> retains a version, the one write it makes, and at its end. It selects from the context with no repository bound, since
+> `readRefRepository` returns a bound one unchanged. A read failure that `storeDirectoryVanished` attributes to the
+> bound store is refused the same way, instead of restarting.
+
+**Decision** (approved 2026-12-17). A command keeps the common Git directory it opened with, and the location check
+finds a store directory placed or removed. A Git directory moved during one command is not one of § 2.6's triggers,
+which name a store directory placed or removed and the default layout taken up or left. No code changes.
+
+**Depth and review.** Depth `low`, read over the finding and the gap: the decision narrows one statement to what the
+built code does and changes no code. Spec-review's coherence and grounding slices, with both reader checks, ran over the
+delta and its surrounding text. No independent pass, which the amendment procedure omits at `low`.
+
+**Sweep.**
+
+| Element                  | Disposition                                                 |
+| ------------------------ | ----------------------------------------------------------- |
+| § 2.6, Trigger           | Unaffected: it names no Git directory move                  |
+| § 2.6, Detection         | Revised in place (A8)                                       |
+| § 2.6, A stated limit    | Unaffected: it covers a store moved out and back            |
+| § Testing, `store-moved` | Unaffected: its cases place and remove a store directory    |
+| 2.5 (done)               | Unaffected: its comparison stands, and SC12's cases with it |
+| 7.1                      | Unaffected text                                             |
