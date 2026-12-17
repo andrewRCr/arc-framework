@@ -1212,12 +1212,12 @@ the bounds table's rows are keyed in code, and the fixture builder's internal sh
 - **A4** — 2026-12-16 — design: on macOS the command time cases report their medians against their bounds without
   failing. _Supersedes:_ § 1.6 ¶1. _Trigger:_ 6.6 segment. _Work:_ 6.R3. _Revalidated:_ 6.6.
 - **A5** — 2026-12-17 — task: a test fails the decode rule on a read session without its decode cache, its parse
-  counts holding. _Supersedes:_ none. _Trigger:_ 7.1 terminal. _Work:_ 6.R4. _Revalidated:_ pending → 7.1.
+  counts holding. _Supersedes:_ none. _Trigger:_ 7.1 terminal. _Work:_ 6.R4. _Revalidated:_ 7.1.
 - **A6** — 2026-12-17 — task: measured checks, a resumed rename, refusals' pull notices, parse retention and the listed
-  tests meet their statements. _Supersedes:_ none. _Trigger:_ 7.1 terminal. _Work:_ 6.R5. _Revalidated:_ pending → 7.1.
+  tests meet their statements. _Supersedes:_ none. _Trigger:_ 7.1 terminal. _Work:_ 6.R5. _Revalidated:_ 7.1.
 - **A7** — 2026-12-17 — design: a measured run shows each listed part's own result and its output, not what a part holds
-  inside. _Supersedes:_ § 1.3, its rule. _Trigger:_ 7.1 terminal. _Work:_ none. _Revalidated:_ pending → 7.1.
+  inside. _Supersedes:_ § 1.3, its rule. _Trigger:_ 7.1 terminal. _Work:_ none. _Revalidated:_ 7.1.
 - **A8** — 2026-12-17 — design: a command keeps the common Git directory it opened with and compares only its store
-  directory. _Supersedes:_ § 2.6, Detection. _Trigger:_ 7.1 terminal. _Work:_ none. _Revalidated:_ pending → 7.1.
+  directory. _Supersedes:_ § 2.6, Detection. _Trigger:_ 7.1 terminal. _Work:_ none. _Revalidated:_ 7.1.
 - **A9** — 2026-12-17 — task: pull notices on each stop, a promoted unit's rename retry, the locus case and the landing
-  fetch meet the spec. _Supersedes:_ none. _Trigger:_ 7.1 terminal. _Work:_ 6.R6. _Revalidated:_ pending → 7.1.
+  fetch meet the spec. _Supersedes:_ none. _Trigger:_ 7.1 terminal. _Work:_ 6.R6. _Revalidated:_ 7.1.
