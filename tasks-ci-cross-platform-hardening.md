@@ -205,7 +205,7 @@ shard, and its check job reads them against the first list and posts the summary
   `repository-file-parent` 57, `restricted-path` 39, `real-program` 39, `unreadable-acl` 34, `8840001d` 25,
   `linked-git-file` 20, `29085403` 8. No newer nightly or later attempt had run when the list was committed.
 
-### `[ ]` **3.4 Record what a nightly's result means — D9**
+### `[x]` **3.4 Record what a nightly's result means — D9**
 
 - _Goal:_ A reader of the rules or the ADRs learns that a nightly's conclusion says whether its commit has a
   non-timeout failure the list does not hold, or a failing timing suite, or could not reach a verdict.
@@ -213,7 +213,7 @@ shard, and its check job reads them against the first list and posts the summary
 - **Additional Context:** `strategy-adr-methodology.md`, for the ADR; `notes-ci-cross-platform-hardening.md`
   § Phase 3 audit
 
-    - `[ ]` **3.4.a Change `DEV-RULES.PROJECT` § Test execution's sentence**
+    - `[x]` **3.4.a Change `DEV-RULES.PROJECT` § Test execution's sentence**
         - The sentence now gives spec § 11's amended clauses, says green does not mean the suite passes, and points to
           ADR-050; this unit makes the change on its own branch, since no session owns the rule files.
 
