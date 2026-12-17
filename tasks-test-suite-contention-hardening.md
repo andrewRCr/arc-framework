@@ -94,8 +94,11 @@ in use today.
     - `[ ]` **2.3.a Write the rule**
         - `eslint/time-limit-class.ts` exports `timeLimitClassRule` (`arc/time-limit-class`) and
           `timeLimitDisableReasonRule` (`arc/time-limit-disable-reason`). A limit is bare when it holds a numeric
-          literal outside a `timeLimit(...)` call, followed through calls, branches and in-file names by scope analysis;
-          only the outermost call of a registration chain counts. The reason rule reads ESLint's parsed directives.
+          literal outside a `timeLimit(...)` call, followed through calls, branches and in-file names by scope analysis
+          but never into a function body. A registration's limit is taken by position, the hook's second argument or
+          the case's or suite's third unless its options come second, through member, call and tagged-template chains;
+          a review before the gate found named, wrapped and tagged-template registrations unchecked, fixed in a
+          follow-up commit. The reason rule reads ESLint's parsed directives.
           ESLint 10 reads `--` as a separator only when whitespace follows it, so an empty reason is ` -- `.
 
     - `[ ]` **2.3.b Register the rules and describe them**
