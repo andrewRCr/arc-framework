@@ -45,7 +45,7 @@ function describeOrigin(source: RoutingCoordinate): string {
  * @param content - observed complete list
  * @param kind - its declared grammar
  * @param id - entry identity
- * @returns the remaining original bytes, ending in one newline once an entry is removed
+ * @returns the remaining original bytes, with any blank lines at its end reduced to one newline once an entry is removed
  */
 export function withoutEntry(content: string, kind: EntryKind, id: string): string {
   const split = splitEntryList(content, ENTRY_CONFIGS[kind]);
