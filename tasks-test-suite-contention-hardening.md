@@ -157,12 +157,11 @@ case's or suite's limit and a helper's splits into two names with their own clas
           own commit sets; under a lift its result never exceeds the cap.
 
     - `[ ]` **3.2.c Convert the E2E and benchmark helpers**
-        - The non-test files in `__tests__/e2e/`, `helpers.ts` among them; `DEFAULT_READY_TIMEOUT_MS` (`true-race.ts`)
-          and `BARRIER_WAIT_TIMEOUT_MS` (`race-worker.ts`) as two classes in that order, the worker taking the class
-          its parent passes.
-        - The probes in `__tests__/benchmarks/` (`probeBackend`, `probeReceiverLeaseRaces`) take their limits from
-          their callers.
-        - These files join the rule's scope.
+        - `true-race.ts` holds the readiness limit and the barrier backstop as two classes in that order and passes
+          the backstop to each `race-worker.ts` process in its argv; the benchmarks' two limits name classes. The
+          other E2E helper modules and the probes declare no limit of their own (`probeBackend` and
+          `probeReceiverLeaseRaces` run on their callers' Git executors), so they needed no change.
+        - The non-test files in `__tests__/e2e/` and everything in `__tests__/benchmarks/` join the rules' scope.
 
     - `[ ]` **3.2.d Record the wrapper list**
         - Each wrapper or shared helper that registers cases under one limit, with the declaration holding it, such as
