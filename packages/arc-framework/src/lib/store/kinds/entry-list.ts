@@ -1,5 +1,5 @@
 /** Production entry-list parsing, preserving unknown descriptors and surrounding bytes. */
-import { entryFieldSpans, fieldHeaderSpans, maskOpaque, rejoinEntryList, splitEntryList, type ListEntry, type SplitEntryList } from "../concurrency/entries.js";
+import { entryFieldSpans, fieldHeaderSpans, maskComments, maskOpaque, rejoinEntryList, splitEntryList, type ListEntry, type SplitEntryList } from "../concurrency/entries.js";
 import { ENTRY_CONFIGS, type EntryKind } from "./entry-configs.js";
 import { entryVersion, fieldValue, invalidEntryFieldValue, matchInboxEntryTitle, readRemovalTrigger, validEntryFieldValue } from "./entry-fields.js";
 
@@ -123,7 +123,7 @@ function completeFieldHeaderTitle(visible: string): string {
 }
 
 function memoryHeaderError(content: string): string | undefined {
-  const lines = maskOpaque(content).split(/\r?\n/u);
+  const lines = maskComments(content).split(/\r?\n/u);
   const paragraphs = new Map(fieldHeaderSpans(lines).map(span => [span.trigger, span]));
   let inMemories = false;
   for (const [index, line] of lines.entries()) {

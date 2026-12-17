@@ -50,6 +50,23 @@ describe("survivor carry boundaries", () => {
       expect(home.entries[0].raw).toContain("New survivor prose");
       if (mode === "source-heading") expect(home.entries[0].raw).toContain(headingComment.replaceAll("\n", newline));
     });
+  it("keeps the next entry readable when the carried prose leaves a fence open that its neighbour's fence line would close", async () => {
+    const { h, target, row, input } = await racedSurvivor();
+    const ref = recordReferences["work-item/inbound"](target.reference.owner);
+    const held = success(await h.context.store.read({ reference: ref }));
+    success(await h.context.store.write({ action: "put", reference: ref, expected: held.version,
+      content: `${held.content.trimEnd()}\n\n### **Neighbour**\n- _Id:_ \`22222222\`\n\n~~~\n`, provenance: { verb: "edit", lifecycleAction: "edit" } }));
+    const sourceRef = h.fixture.reference("personal/inbox"), saved = success(await h.context.store.read({ reference: sourceRef }));
+    success(await h.context.store.write({ action: "put", reference: sourceRef, expected: saved.version,
+      content: saved.content.replace("New survivor prose", "New survivor prose\n\n~~~example"), provenance: { verb: "edit", lifecycleAction: "edit" } }));
+    const current = await listInbox({ list: "personal" }, h.context);
+    if (current.state === "refused" || current.entries[0] === undefined) throw new Error("Expected survivor");
+    expect(await routeEntry({ ...input, expectedVersion: current.entries[0].version }, h.context)).toMatchObject({ state: "routed", carried: "replaced" });
+    const home = await listInbox({ list: target.reference.owner.name }, h.context);
+    if (home.state === "refused") throw new Error("Expected survivor home");
+    expect(home.entries.map((entry) => entry.id)).toEqual([row.id, "22222222"]);
+    expect(home.entries[0]?.raw).toContain("~~~example");
+  });
   it("refuses a survivor carry into a different section and continues in its held section", async () => {
     const h = createInboxHarness(), saved = await h.inbox("project"); await h.inbox("personal", "");
     const initial = await listInbox({ list: "project" }, h.context);

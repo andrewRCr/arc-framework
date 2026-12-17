@@ -99,16 +99,29 @@ describe("a personal inbox holding one malformed entry", () => {
     expect(stderr).toContain("Warning [record-malformed]: Entry 22222222 (Inbound): Invalid Created entry value");
   });
 
-  it("refuses a move whose entry a fence left open in the destination would pair with, and writes nothing", async () => {
+  it("moves an entry holding a fenced example after one whose fence is left open in the destination, and both read", async () => {
     const h = createInboxHarness();
     await h.inbox("personal", entry("11111111", "First", "Example:\n\n~~~\nexample\n~~~"));
     const destination = await h.workUnit("target", "test-user", "active", `${entry("22222222", "Held")}\n\n~~~`);
     const listed = await listInbox({ list: "personal" }, h.context);
     if (listed.state === "refused" || listed.entries[0] === undefined) throw new Error("expected the readable entry");
+    expect(await routeEntry({ entryId: "11111111", from: "personal", expectedVersion: listed.entries[0].version,
+      to: destination.reference.owner.name }, h.context)).toMatchObject({ state: "routed" });
+    const home = await listInbox({ list: destination.reference.owner.name }, h.context);
+    if (home.state === "refused") throw new Error("expected the destination to list");
+    expect(home.entries.map((row) => row.id)).toEqual(["22222222", "11111111"]);
+  });
+
+  it("refuses a move whose entry a comment left open in the destination would hide, and writes nothing", async () => {
+    const h = createInboxHarness();
+    await h.inbox("personal", entry("11111111", "First"));
+    const destination = await h.workUnit("target", "test-user", "active", `${entry("22222222", "Held")}\n\n<!-- unfinished`);
+    const listed = await listInbox({ list: "personal" }, h.context);
+    if (listed.state === "refused" || listed.entries[0] === undefined) throw new Error("expected the readable entry");
     const before = await h.context.store.version();
     expect(await routeEntry({ entryId: "11111111", from: "personal", expectedVersion: listed.entries[0].version,
       to: destination.reference.owner.name }, h.context)).toMatchObject({ state: "refused",
-      reason: expect.stringContaining("Entry 11111111 would not read as written"), remedy: { text: expect.stringContaining("Close the open fence or comment") } });
+      reason: expect.stringContaining("Entry 11111111 would not read as written"), remedy: { text: expect.stringContaining("Close the comment left open") } });
     expect(await h.context.store.version()).toEqual(before);
   });
 

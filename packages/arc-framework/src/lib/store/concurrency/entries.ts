@@ -21,7 +21,7 @@ export interface SplitEntryList { readonly parts: readonly (ListEntry | OutsideE
  * @returns Ordered entries and surrounding bytes.
  */
 export function splitEntryList(content: string, config: EntryListConfig): SplitEntryList {
-  const masked = maskOpaque(content);
+  const masked = maskComments(content);
   const parts: (ListEntry | OutsideEntry)[] = [];
   const lines = [...masked.matchAll(/[^\n]*(?:\n|$)/gu)].filter((line) => line[0].length > 0);
   const textLines = lines.map(line => line[0].replace(/\r?\n$/u, "").trimEnd());
@@ -107,10 +107,20 @@ function fieldHeaderProblem(lines: readonly string[], start: number, end: number
   return (lines[end] ?? "").trimEnd().endsWith(":**") ? null : "ending";
 }
 
-/** hide HTML comments and closed fenced code from recognition while retaining offsets and line endings.
+/** hide HTML comments from a list's structure while retaining offsets and line endings, so a section, entry or
+ * boundary inside one is not read. a comment left open runs to the text's end. a fence is no structure here: it hides
+ * fields only inside the entry that holds it, so no fence pairs across entries.
+ * @param content - a whole list
+ * @returns equal-length text with comment characters hidden
+ */
+export function maskComments(content: string): string {
+  return content.replace(/<!--[\s\S]*?(?:-->|$)/gu, (comment) => comment.replace(/[^\r\n]/g, " "));
+}
+
+/** hide HTML comments and closed fenced code in one entry's text while retaining offsets and line endings.
  * whichever opens first runs to its own close. a comment that opens its line also hides the rest of the line it closes
  * on, which Markdown reads as part of the comment, and a fence with no closing line stays ordinary text.
- * @param content - Markdown holding opaque comments and examples
+ * @param content - one entry's text, or a field's lines within it
  * @returns equal-length text with opaque characters hidden
  */
 export function maskOpaque(content: string): string {
@@ -222,8 +232,6 @@ export interface EntryFieldSpan {
   readonly rest: string;
   /** the visible lines that continue the field */
   readonly continuation: readonly string[];
-  /** whether an unindented line carries the item's paragraph on past the field */
-  readonly lazy: boolean;
 }
 
 /** find an entry's descriptor fields by their place in its structure.
@@ -299,7 +307,7 @@ function indentation(text: string): number {
   return columns(/^[ \t]*/u.exec(text)?.[0] ?? "");
 }
 
-interface OpenField { field: string; start: number; end: number; item: string; rest: string; continuation: string[]; lazy: boolean }
+interface OpenField { field: string; start: number; end: number; item: string; rest: string; continuation: string[] }
 interface HeadingScan { content: number | undefined; blank: boolean; open: OpenField | undefined; readonly spans: EntryFieldSpan[] }
 
 function headingFieldSpans(lines: readonly TextLine[]): EntryFieldSpan[] {
@@ -330,7 +338,7 @@ function openField(scan: HeadingScan, item: ListItem, line: TextLine): void {
   const label = item.marker === "-" && item.indent === 0 ? FIELD_LABEL.exec(item.body) : null;
   const field = label?.[1] ?? label?.[2];
   if (label === null || field === undefined) return;
-  scan.open = { field, start: line.start, end: line.end, item: `- ${item.body}`, rest: item.body.slice(label[0].length), continuation: [], lazy: false };
+  scan.open = { field, start: line.start, end: line.end, item: `- ${item.body}`, rest: item.body.slice(label[0].length), continuation: [] };
 }
 
 // an indented line continues a field; so does a lone value line after a label that holds nothing
@@ -341,8 +349,6 @@ function continueField(scan: HeadingScan, line: TextLine): void {
     open.end = line.end;
     return;
   }
-  // an unindented line right after the field goes on with its paragraph
-  if (open !== undefined) open.lazy = true;
   closeField(scan);
   if (scan.blank && scan.content !== undefined && indentation(line.text) < scan.content) scan.content = undefined;
 }
@@ -375,17 +381,16 @@ function headerField(lines: readonly TextLine[], index: number): EntryFieldSpan 
   const rest = line.text.slice(label[0].length);
   const next = lines[index + 1];
   const value = rest.trim() === "" && next !== undefined && next.text.trim() !== "" && !HEADER_FIELD.test(next.text) ? next : undefined;
-  return { field: label[1], start: line.start, end: (value ?? line).end, item: line.text, rest, continuation: value === undefined ? [] : [value.text], lazy: false };
+  return { field: label[1], start: line.start, end: (value ?? line).end, item: line.text, rest, continuation: value === undefined ? [] : [value.text] };
 }
 
 /** decode the value a field holds. a Shapes value is prose running through its lines, a target also reads in its
- * legacy spellings, and any other field holds only a backticked value, which an item going on past it makes prose.
+ * legacy spellings, and any other field holds only a backticked value.
  * @param span - one field
  * @returns the decoded value, or undefined when the field holds prose
  */
 export function fieldSpanValue(span: EntryFieldSpan): string | undefined {
   if (span.field === "Shapes") return shapesValue(span);
-  if (span.lazy) return undefined;
   if (span.field === "WU_Target" && span.continuation.length === 0) return targetLineValue(span.item) ?? backtickedFieldValue(span);
   return backtickedFieldValue(span);
 }

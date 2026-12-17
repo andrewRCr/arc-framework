@@ -1,5 +1,5 @@
 /** Lossless existing-entry edits and canonical newly inserted list fragments. */
-import { maskOpaque, rejoinEntryList, splitEntryList } from "../store/concurrency/entries.js";
+import { maskComments, maskOpaque, rejoinEntryList, splitEntryList } from "../store/concurrency/entries.js";
 import { ENTRY_CONFIGS, type EntryKind } from "../store/kinds/entry-configs.js";
 import { ENTRY_FIELDS, matchInboxEntryTitle, writeEntryFields, writeRoutedFrom } from "../store/kinds/entry-fields.js";
 import type { RoutingCoordinate } from "./receipts.js";
@@ -50,15 +50,15 @@ export function withoutEntry(content: string, kind: EntryKind, id: string): stri
   return rejoinEntryList({ parts: split.parts.filter((part) => part.kind !== "entry" || part.id !== id) });
 }
 /** insert an entry in the explicitly selected section, preserving every existing byte.
- * a fence or comment left open in the list may pair with the entry's own or run over it, so the insert is refused
- * whenever the joined list would read any part differently from the parts alone.
+ * a comment left open in the list or in the entry would hide part of the other, so the insert is refused whenever the
+ * joined list would read any part differently from the parts alone.
  * @param content - destination list, empty for a newly created list
  * @param section - declared section name
  * @param raw - entry bytes without surrounding separators
  * @returns list with the new entry at its section's end, or undefined when the joined list would hide or change it
  */
 export function appendEntry(content: string, section: string, raw: string): string | undefined {
-  const visible = [...maskOpaque(content).matchAll(/[^\n]*(?:\n|$)/gu)].filter((line) => line[0].length > 0);
+  const visible = [...maskComments(content).matchAll(/[^\n]*(?:\n|$)/gu)].filter((line) => line[0].length > 0);
   const header = visible.findIndex((line) => line[0].trimEnd() === `## ${section}`);
   if (header < 0) return readsAlike([`${separate(content)}## ${section}\n\n`, `${raw}\n`]);
   const boundary = visible.slice(header + 1).find((line) => /^## |^---\s*$/u.test(line[0].trimEnd()));
@@ -72,13 +72,13 @@ export function appendEntry(content: string, section: string, raw: string): stri
  * @returns the refusal's condition and remedy
  */
 export function hiddenAppend(id: string, list: string): { condition: string; remedy: string } {
-  return { condition: `Entry ${id} would not read as written in ${list}: a fence or comment left open there would pair with it or run over it.`,
-    remedy: `Close the open fence or comment in ${list}, then retry.` };
+  return { condition: `Entry ${id} would not read as written in ${list}: a comment left open in the entry or in ${list} would hide part of the other.`,
+    remedy: `Close the comment left open in entry ${id} or in ${list}, then retry.` };
 }
 
 function readsAlike(parts: readonly string[]): string | undefined {
   const joined = parts.join("");
-  return maskOpaque(joined) === parts.map((part) => maskOpaque(part)).join("") ? joined : undefined;
+  return maskComments(joined) === parts.map((part) => maskComments(part)).join("") ? joined : undefined;
 }
 
 function separate(content: string): string { return content.length === 0 || content.endsWith("\n\n") ? content : `${content}${content.endsWith("\n") ? "\n" : "\n\n"}`; }

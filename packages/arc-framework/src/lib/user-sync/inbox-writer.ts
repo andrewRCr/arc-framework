@@ -12,7 +12,7 @@
  * @module
  */
 
-import { maskOpaque } from "../store/concurrency/entries.js";
+import { maskComments, maskOpaque } from "../store/concurrency/entries.js";
 import { PERSONAL_INBOX_LABEL } from "../store/kinds/personal-inbox.js";
 import { matchInboxEntryTitle } from "../store/kinds/entry-fields.js";
 import { contentDigest } from "../canonical/content-digest.js";
@@ -98,8 +98,8 @@ function withoutTrailingCarriageReturn(line: string): string {
 function locateInboxEntriesResilient(
   lines: readonly string[],
 ): { entries: LocatedInboxEntry[]; diagnostics: string[] } {
-  // a comment or fenced example holds no heading or boundary, as the store reads the list
-  const visible = maskOpaque(lines.join("\n")).split("\n");
+  // a comment holds no heading or boundary, as the store reads the list
+  const visible = maskComments(lines.join("\n")).split("\n");
   const headings = [...entryHeadingLines(visible)];
   const entries: LocatedInboxEntry[] = [];
   const diagnostics: string[] = [];
@@ -191,8 +191,8 @@ function executeBoundMark(
   entry: LocatedInboxEntry,
 ): { insertedLineCount: number } | null {
   const body = lines.slice(entry.start + 1, entry.end);
-  // an example inside a comment or fence declares no disposition
-  const visible = maskOpaque(body.join("\n")).split("\n");
+  // an example inside a comment or fence declares no disposition, and a comment opened on the heading runs into the body
+  const visible = maskOpaque(lines.slice(entry.start, entry.end).join("\n")).split("\n").slice(1);
   const dispositionIndices = visible.flatMap((line, index) => line.startsWith("- _Disposition:_") ? [index] : []);
   const dispatchIndices = visible.flatMap((line, index) => line.startsWith("- _Dispatch:_") ? [index] : []);
   if (dispositionIndices.length === 0 && dispatchIndices.length === 0) return null;

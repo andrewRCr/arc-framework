@@ -2,13 +2,17 @@
 import { describe, expect, it } from "vitest";
 import { stampEntryIds } from "../../../../../src/lib/store/concurrency/stamp.js";
 import { ENTRY_CONFIGS } from "../../../../../src/lib/store/kinds/entry-configs.js";
-import { ENTRY_FIELDS, readEntryField, writeEntryFields, writeRoutedFrom } from "../../../../../src/lib/store/kinds/entry-fields.js";
+import { ENTRY_FIELDS, readEntryField, targetsNamedByEntry, writeEntryFields, writeRoutedFrom } from "../../../../../src/lib/store/kinds/entry-fields.js";
+import { rejoinEntryList, splitEntryList } from "../../../../../src/lib/store/concurrency/entries.js";
+import { mergeEntryText } from "../../../../../src/lib/store/concurrency/entry-merge.js";
+import { mergeCrossWuFile } from "../../../../../src/lib/user-sync/merge.js";
+import { keyedReference, OwnerIdentitySchema } from "../../../../../src/lib/store/identity.js";
 import { parseEntryList } from "../../../../../src/lib/store/kinds/entry-list.js";
 import { parsePersonalInboxEntries } from "../../../../../src/lib/store/kinds/personal-inbox.js";
 import { managedFlagIsTrue } from "../../../../../src/lib/session-init/managed-field.js";
-import { appendEntry } from "../../../../../src/lib/inbox/entry-text.js";
+import { appendEntry, hiddenAppend } from "../../../../../src/lib/inbox/entry-text.js";
 import { legacyInboxEntryDigest } from "../../../../../src/lib/store/legacy-inbox-origin.js";
-import { inboxEntrySourceDigest } from "../../../../../src/lib/user-sync/inbox-writer.js";
+import { hasExecuteBoundDisposition, inboxEntrySourceDigest } from "../../../../../src/lib/user-sync/inbox-writer.js";
 import { resolveExecutionStartupOffer } from "../../../../../src/lib/user-sync/execution-offer.js";
 
 const PERSONAL = ENTRY_CONFIGS["personal/inbox"];
@@ -88,20 +92,6 @@ describe("fenced examples in an entry", () => {
     expect(parsed(unstamped).map(entry => entry.id)).toEqual([undefined]);
   });
 
-  it("starts no section or entry at a fenced heading", () => {
-    const example = "```markdown\n### **Example**\n## Work Unit\n```";
-    const content = `## Errand\n\n### **A**\n- _Id:_ \`12345678\`\n\n${example}\n\n### **B**\n- _Id:_ \`87654321\`\n`;
-    const entries = parsed(content);
-    expect(entries.map(entry => [entry.id, entry.section])).toEqual([["12345678", "Errand"], ["87654321", "Errand"]]);
-    expect(entries[0]?.bytes).toContain(example);
-  });
-
-  it("reads no memory header from a fenced example", () => {
-    const example = "```\n**Example:**\n_Remove when: example._\n_Id:_ `aaaaaaaa`\n```";
-    const content = `## Memories\n\n**A:**\n_Remove when: done._\n_Id:_ \`12345678\`\n\n${example}\n`;
-    expect(parsed(content, "personal/working-memory").map(entry => entry.id)).toEqual(["12345678"]);
-  });
-
   it("reads a fence with no closing line as ordinary text", () => {
     const content = "## Errand\n\n### **A**\n- _Id:_ `12345678`\n\n```\nnot closed\n\n### **B**\n- _Id:_ `87654321`\n";
     expect(parsed(content).map(entry => entry.id)).toEqual(["12345678", "87654321"]);
@@ -109,14 +99,6 @@ describe("fenced examples in an entry", () => {
 });
 
 describe("one mask for every reader and writer", () => {
-  it("covers a legacy capture's whole entry in its digest, past a fenced section heading", () => {
-    const content = "## Errand\n\n### **Cap**\n\nExample:\n\n```\n## Work Unit\n```\n\nOriginal prose.\n";
-    const original = inboxEntrySourceDigest(content, "Cap");
-    const edited = content.replace("Original prose.", "Edited prose.");
-    expect(inboxEntrySourceDigest(edited, "Cap")).not.toBe(original);
-    expect(legacyInboxEntryDigest(edited, "Cap", original)).not.toBe(original);
-  });
-
   it.each([["~~~", "~~~"], ["<!--", "-->"]])("counts an edited example inside %s holding field lines in a legacy digest", (open, close) => {
     const plain = `## Work Unit\n\n### **Cap**\n\n${open}\n- _Hold:_ \`true\`\n- _Created:_ \`2026-12-01\`\n${close}\n\nBody.\n`;
     const original = inboxEntrySourceDigest(plain, "Cap");
@@ -131,20 +113,28 @@ describe("one mask for every reader and writer", () => {
     expect(legacyInboxEntryDigest("## Errand\n\n### **Cap**\n- _Id:_ `80000000` <!-- added note -->\n\nBody.\n", "Cap", original)).not.toBe(original);
   });
 
-  it.each([["an unmatched fence", "~~~\n", "### **B**\n- _Id:_ `22222222`\n\n~~~\nexample\n~~~"], ["an unfinished comment", "<!-- unfinished\n", "### **B**\n- _Id:_ `22222222`"]])(
-    "refuses to append an entry after %s", (_name, tail, incoming) => {
-      expect(appendEntry(`## Inbound\n\n### **A**\n- _Id:_ \`11111111\`\n\n${tail}`, "Inbound", incoming)).toBeUndefined();
-    });
+  it("refuses to append an entry after an unfinished comment", () => {
+    expect(appendEntry("## Inbound\n\n### **A**\n- _Id:_ `11111111`\n\n<!-- unfinished\n", "Inbound", "### **B**\n- _Id:_ `22222222`")).toBeUndefined();
+  });
+
+  it("refuses to append an entry that ends in an unfinished comment, naming both places it may be left open", () => {
+    const content = "## Errand\n\n### **A**\n- _Id:_ `11111111`\n\n## Work Unit\n\n### **W**\n- _Id:_ `33333333`\n";
+    expect(appendEntry(content, "Errand", "### **B**\n- _Id:_ `22222222`\n\n<!-- unclosed")).toBeUndefined();
+    const refusal = hiddenAppend("22222222", "the inbox");
+    expect(refusal.condition).toContain("a comment left open in the entry or in the inbox");
+    expect(refusal.remedy).toContain("entry 22222222 or in the inbox");
+  });
 
   it.each([["~~~", "~~~"], ["<!--", "-->"]])("offers an execute-bound entry whose example of a retired field sits inside %s", (open, close) => {
     const content = `## Errand\n\n### **Run it**\n\n- _Disposition:_ \`execute-bound\`\n\nBody.\n\n${open}\n## Work Unit\n- _Dispatch:_ \`old\`\n${close}\n`;
     expect(resolveExecutionStartupOffer({ content, parentCheckoutPath: null }).kind).toBe("resolved");
   });
 
-  it.each(["## Work Unit", "---"])("appends a routed entry after an entry whose fence holds %s", (line) => {
-    const content = `## Errand\n\n### **A**\n- _Id:_ \`12345678\`\n\n\`\`\`\n${line}\n\`\`\`\n`;
-    const appended = appendEntry(content, "Errand", "### **B**\n- _Id:_ `87654321`");
-    expect(parsed(appended ?? "").map(entry => [entry.id, entry.section])).toEqual([["12345678", "Errand"], ["87654321", "Errand"]]);
+  it("counts no execute-bound disposition inside a comment that opens on the entry's heading", () => {
+    const content = "## Errand\n\n### **Cap** <!-- example\n\n- _Disposition:_ `execute-bound`\n-->\n\nBody\n";
+    const [entry] = parsePersonalInboxEntries(content);
+    if (entry?.ok !== true) throw new Error("the entry did not parse");
+    expect(hasExecuteBoundDisposition(entry.entry.raw)).toBe(false);
   });
 
   describe("a comment opener inside a fence", () => {
@@ -182,7 +172,7 @@ describe("rewriting leaves content it does not own inert", () => {
     expect(rewritten).toContain(`${indent}- _Id:_ \`12345678\``);
   });
 
-  it.each([{ Created: "2026-12-16" }, { Shapes: "Section 3" }])("leaves a moved field's nested items inert when writing %j", (changes) => {
+  it.each([{ Created: "2026-12-16" }, { Shapes: "Section 3" }])("leaves a field's nested items inert when writing %j", (changes) => {
     const raw = "### **A**\n- _Id:_ `12345678`\n\nProse.\n\n- _Shapes:_ Section 2\n  - _Hold:_ `true`";
     const rewritten = writeEntryFields(raw, changes);
     expect(readEntryField(rewritten, "Hold")).toBeUndefined();
@@ -281,12 +271,74 @@ describe("reading the list's structure", () => {
     expect(readEntryField(`### **A**\n${line}\n`, "WU_Target")).toBe("unit");
   });
 
-  it.each([["WU_Target", "- _WU_Target:_ `unit`"], ["WU_Target", "- `WU_Target: unit`"], ["Hold", "- _Hold:_ `true`"]])(
-    "reads a backticked %s whose sentence wraps onto an unindented line as prose", (field, line) => {
-      expect(readEntryField(`### **A**\n${line}\nis an example.\n`, field)).toBeUndefined();
-    });
-
   it.each(["- ", " - "])("reads a backticked target that prose follows as prose, with the marker %j", (marker) => {
     expect(readEntryField(`### **A**\n${marker}_WU_Target:_ \`unit\` is an example.\n`, "WU_Target")).toBeUndefined();
+  });
+});
+
+describe("a fence hides fields only inside the entry that holds it", () => {
+  const ids = (content: string): (string | undefined)[] => parsed(content).map((entry) => entry.id);
+
+  it("reads the next entry after an entry replaced with a fence it leaves open", () => {
+    const content = "## Errand\n\n### **A**\n- _Id:_ `11111111`\n\n### **B**\n- _Id:_ `22222222`\n\n~~~\n";
+    const split = splitEntryList(content, PERSONAL);
+    const replaced = rejoinEntryList({ parts: split.parts.map((part) => part.kind === "entry" && part.id === "11111111"
+      ? { ...part, bytes: "### **A**\n- _Id:_ `11111111`\n\n~~~example" } : part) });
+    expect(ids(replaced)).toEqual(["11111111", "22222222"]);
+  });
+
+  it("reads both entries after a merge joins one side's open fence to the other side's example", () => {
+    const base = "## Errand\n\n### **A**\n- _Id:_ `11111111`\n\nOne.\n\n### **B**\n- _Id:_ `22222222`\n\nTwo.\n";
+    const record = keyedReference(OwnerIdentitySchema.parse({ type: "person", name: "owner" }), "personal/document", "list.md");
+    const merged = mergeEntryText({ base, baseVersion: null, current: base.replace("One.\n", "One.\n\n~~~\n"),
+      incoming: base.replace("Two.\n", "Two.\n\n~~~\nexample\n~~~\n"), record,
+      currentLabel: { actor: "current", time: "2026-12-17T00:00:00Z" }, incomingLabel: { actor: "incoming", time: "2026-12-17T01:00:00Z" } }, PERSONAL);
+    expect(merged.conflicts).toEqual([]);
+    expect(ids(merged.content)).toEqual(["11111111", "22222222"]);
+  });
+
+  it("reads both entries after a linked-worktree merge places one after another's fenced example", () => {
+    const one = "## Errand\n\n### **One**\n- _Id:_ `11111111`\n\n```\n## Work Unit\n```\n";
+    const two = "## Errand\n\n### **Two**\n- _Id:_ `22222222`\n";
+    expect(ids(mergeCrossWuFile("USER-INBOX.md", [{ content: one }, { content: two }]).content)).toEqual(["11111111", "22222222"]);
+  });
+});
+
+describe("one reading of a field for the entry, its fields and every writer", () => {
+  it("reads an identity that an unindented sentence follows the same way for the entry and its fields", () => {
+    const content = "## Errand\n\n### **Cap**\n- _Id:_ `12345678`\nis a cited example.\n- _Id:_ `87654321`\n";
+    expect(parsed(content)).toMatchObject([{ id: "12345678", fields: { Id: "12345678" } }]);
+  });
+
+  it("reads an identity stamped directly above a paragraph in the entry's fields", () => {
+    const stamped = stampEntryIds("## Errand\n\n### **Cap**\nBody starts here.\n", PERSONAL, () => 0.5);
+    expect(parsed(stamped)).toMatchObject([{ id: "80000000", fields: { Id: "80000000" } }]);
+  });
+
+  it("leaves a field that ends in an unfinished comment in place when writing another, so the identity stays readable", () => {
+    const raw = "### **Cap**\n- _Id:_ `12345678`\n\nBody\n\n- _Hold:_ `true` <!-- unfinished";
+    const rewritten = writeEntryFields(raw, { Created: "2026-12-16" });
+    expect(readEntryField(rewritten, "Id")).toBe("12345678");
+    expect(rewritten).toContain("Body\n\n- _Hold:_ `true` <!-- unfinished");
+  });
+
+  it("keeps every target when writing another field", () => {
+    const raw = "### **A**\n- _WU_Target:_ `one`\n- _WU_Target:_\n  `two`\n- _Id:_ `12345678`";
+    expect(targetsNamedByEntry(writeEntryFields(raw, { Created: "2026-12-16" }))).toEqual(["one", "two"]);
+  });
+
+  it("removes a routing origin with its detail lines, so the identity above it stays readable", () => {
+    const raw = "### **Cap**\n- _Id:_ `12345678`\n- _Routed from:_ personal\n  Details of routing.\n\nBody";
+    const routed = writeRoutedFrom(raw, "project");
+    expect(readEntryField(routed, "Id")).toBe("12345678");
+    expect(routed).toBe("### **Cap**\n- _Id:_ `12345678`\n- _Routed from:_ project\n\nBody");
+  });
+
+  it("gives session start's readers the store's reading of a field after a fence whose closing line carries a comment", () => {
+    const content = "## Errand\n\n### **Cap**\n- _Id:_ `12345678`\n\n~~~\n- _Hold:_ `true`\n\n~~~ <!-- note -->\n\nMore.\n";
+    const store = parsed(content)[0]?.fields.Hold === "true";
+    const [entry] = parsePersonalInboxEntries(content);
+    if (entry?.ok !== true) throw new Error("the entry did not parse");
+    expect(managedFlagIsTrue(entry.entry.raw, "Hold")).toBe(store);
   });
 });

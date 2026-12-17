@@ -2,8 +2,9 @@
 import { createHash } from "node:crypto";
 import {
   backtickedFieldValue, entryContentEnd, entryFieldSpans, fieldSpanValue, htmlComments, maskOpaque, targetLineValue,
-  type EntryFieldSpan, type EntryListConfig,
+  type EntryFieldSpan, type EntryListConfig, type HtmlComment,
 } from "../concurrency/entries.js";
+import { insertOutsideComment } from "../concurrency/stamp.js";
 export { drawId as drawEntryId } from "../concurrency/stamp.js";
 
 /** Fields owned by the shared entry grammar, including compatibility-only disposition. */
@@ -73,9 +74,16 @@ export function targetNamedByLine(line: string): string | undefined {
  */
 export function targetsNamedByEntry(raw: string): string[] {
   return entryFieldSpans(raw).flatMap((span) => {
-    const slug = span.field === "WU_Target" ? TARGET_VALUE.exec(fieldSpanValue(span) ?? "")?.[1] : undefined;
+    const slug = targetNamedByField(span);
     return slug === undefined ? [] : [slug];
   });
+}
+/** name the slug one target field names, as the store reads the field
+ * @param span - one of an entry's fields
+ * @returns the slug, or undefined for another field, TBD or prose
+ */
+export function targetNamedByField(span: EntryFieldSpan): string | undefined {
+  return span.field === "WU_Target" ? TARGET_VALUE.exec(fieldSpanValue(span) ?? "")?.[1] : undefined;
 }
 /** Extract an inbox heading's human title, with its optional checkbox.
  * @param line - Entry heading.
@@ -98,92 +106,109 @@ export function readRemovalTrigger(raw: string): string | undefined {
  * @returns An italic trigger line.
  */
 export function writeRemovalTrigger(trigger: string): string { return `_Remove when: ${trigger.replace(/\.$/u, "")}._`; }
-/** write supplied fields in a leading group, retaining all other prose and fields.
- * each field leaves the body whole, and a field the changes leave alone moves into the group with its own lines.
+/** write the given fields and leave every other byte where it is.
+ * a written field replaces its whole span and a cleared one leaves with all its lines. a field the entry does not hold
+ * yet joins the managed fields that open its body, before an identity that ends them, or else follows the heading; a
+ * new disposition opens the body. a comment inside a replaced or removed span stays in its place.
  * @param raw - heading entry bytes, excluding surrounding document comments
- * @param changes - fields to replace or remove (undefined)
- * @returns entry with its managed fields before its prose
+ * @param changes - fields to write, or to remove (undefined)
+ * @returns the entry with those fields written
  */
 export function writeEntryFields(raw: string, changes: Readonly<Record<string, string | undefined>>): string {
-  const newline = raw.includes("\r\n") ? "\r\n" : "\n";
-  const initial = entryFieldHeader(raw);
-  const bodyAt = raw.length - initial.body.length;
-  const spans = entryFieldSpans(raw).filter((span) => span.start >= bodyAt && isEntryField(span.field) && fieldSpanValue(span) !== undefined);
-  const comments = commentRanges(raw);
-  const existing = firstFields(raw, spans, comments);
-  const fields: Record<string, string | undefined> = { ...Object.fromEntries([...existing].map(([field, held]) => [field, held.value])), ...changes };
-  for (const [field, value] of Object.entries(fields)) {
+  for (const [field, value] of Object.entries(changes)) {
     if (value !== undefined && !validEntryFieldValue(field, value)) throw new Error(invalidEntryFieldValue(field, value));
   }
-  const moved = new Map([...existing].filter(([field, held]) => !Object.hasOwn(changes, field) && held.lines !== undefined)
-    .map(([field, held]) => [field, held]));
-  const movedSpans = new Set([...moved.values()].map((held) => held.span));
-  const kept = attachTrailingEntryComments(initial.header, withoutSpans(raw, bodyAt, spans, movedSpans, comments), newline);
-  const body = kept.body.split("\n");
-  while (body[0]?.trim() === "") body.shift();
-  const openComment = htmlComments(body.join("\n")).some((comment) => !comment.closed);
-  while (!openComment && body.at(-1)?.trim() === "") body.pop();
-  const render = (field: string, value: string): string => moved.get(field)?.lines ?? fieldBullet(field, value);
-  const disposition = fields.Disposition === undefined ? [] : ["", render("Disposition", fields.Disposition), ""];
-  const managed = Object.entries(fields).flatMap(([field, value]) => field === "Disposition" || value === undefined ? [] : [[field, value] as const])
-    .sort(([a], [b]) => Number(a === "Id") - Number(b === "Id"))
-    .map(([field, value]) => render(field, value));
-  return [kept.header, ...disposition, ...managed].join(newline) + (body.length ? `${newline}${newline}${body.join("\n")}` : "");
+  const bodyAt = raw.length - entryFieldHeader(raw).body.length;
+  const spans = entryFieldSpans(raw).filter((span) => span.start >= bodyAt && Object.hasOwn(changes, span.field) && fieldSpanValue(span) !== undefined);
+  const written = new Set<string>();
+  // the first span holding a written field takes its value, and any later one leaves
+  const rewritten = rewriteSpans(raw, spans, (span) => {
+    const value = changes[span.field];
+    if (value === undefined || written.has(span.field)) return undefined;
+    written.add(span.field);
+    return fieldBullet(span.field, value);
+  });
+  const added = Object.entries(changes).flatMap(([field, value]) => value === undefined || written.has(field) ? [] : [[field, value] as const])
+    .sort(([a], [b]) => Number(a === "Id") - Number(b === "Id"));
+  const fields = added.filter(([field]) => field !== "Disposition").map(([field, value]) => fieldBullet(field, value));
+  const withFields = fields.length === 0 ? rewritten : insertLines(rewritten, newFieldsAt(rewritten), fields);
+  const disposition = added.find(([field]) => field === "Disposition");
+  if (disposition === undefined) return withFields;
+  // a disposition stands apart from the heading and the body by blank lines
+  const opening = withFields.length - entryFieldHeader(withFields).body.length;
+  const blankAfter = maskOpaque(withFields).slice(opening, lineEnd(withFields, opening)).trim() === "";
+  const newline = withFields.includes("\r\n") ? "\r\n" : "\n";
+  return insertOutsideComment(withFields, opening, ["", fieldBullet("Disposition", disposition[1]), ...(blankAfter ? [] : [""])], newline);
 }
 
-function isEntryField(field: string): boolean {
-  return (ENTRY_FIELDS as readonly string[]).includes(field);
-}
-
-interface HeldField { readonly value: string; readonly span: EntryFieldSpan; readonly lines: string | undefined }
-
-// a field moves with its own lines only when no comment crosses its edges
-function firstFields(raw: string, spans: readonly EntryFieldSpan[], comments: readonly (readonly [number, number])[]): Map<string, HeldField> {
-  const held = new Map<string, HeldField>();
+// a replaced or removed span keeps the comments inside it, and a removal leaves no doubled blank line or blank end
+function rewriteSpans(raw: string, spans: readonly EntryFieldSpan[], bulletFor: (span: EntryFieldSpan) => string | undefined): string {
+  const comments = htmlComments(raw);
+  let text = "";
+  let at = 0;
   for (const span of spans) {
-    const value = fieldSpanValue(span);
-    if (held.has(span.field) || value === undefined) continue;
-    const crossed = comments.some(([start, end]) => start < span.end && end > span.start && (start < span.start || end > span.end));
-    held.set(span.field, { value, span, lines: crossed ? undefined : raw.slice(span.start, span.end).replace(/\r?\n$/u, "") });
+    const line = [bulletFor(span), spanComments(raw, span, comments)].filter((part) => part !== undefined && part !== "").join(" ");
+    text += raw.slice(at, span.start);
+    at = span.end;
+    if (line !== "") text += line + (/\r?\n$/u.exec(raw.slice(span.start, span.end))?.[0] ?? "");
+    else if (/(?:^|\n)[ \t]*\r?\n$/u.test(text)) at += /^[ \t]*\r?\n/u.exec(raw.slice(at))?.[0].length ?? 0;
   }
-  return held;
+  text += raw.slice(at);
+  return spans.length === 0 || htmlComments(text).some((comment) => !comment.closed) ? text : text.replace(/(?:\r?\n[ \t]*)+$/u, "");
 }
 
-function commentRanges(raw: string): (readonly [number, number])[] {
-  return htmlComments(raw).map((comment) => [comment.start, comment.end] as const);
+function spanComments(raw: string, span: EntryFieldSpan, comments: readonly HtmlComment[]): string {
+  return comments.filter((comment) => comment.start < span.end && comment.end > span.start)
+    .map((comment) => raw.slice(Math.max(comment.start, span.start), Math.min(comment.end, span.end)).replace(/\r?\n$/u, "")).join(" ");
 }
 
-// a field leaves whole, and the comments inside it stay where it was unless they move with it
-function withoutSpans(raw: string, bodyAt: number, spans: readonly EntryFieldSpan[], moved: ReadonlySet<EntryFieldSpan>,
-  comments: readonly (readonly [number, number])[]): string {
-  let body = "";
-  let at = bodyAt;
+// a disposition that opens the body leads the managed fields, and fields that open it after the heading's blank line
+// still count as its first group
+function newFieldsAt(raw: string): number {
+  const visible = maskOpaque(raw);
+  const spans = entryFieldSpans(raw).filter((span) => (ENTRY_FIELDS as readonly string[]).includes(span.field) && fieldSpanValue(span) !== undefined);
+  const bodyAt = raw.length - entryFieldHeader(raw).body.length;
+  let at = nextVisibleLine(visible, bodyAt);
+  const disposition = spans.find((span) => span.field === "Disposition" && span.start === at);
+  if (disposition !== undefined) at = nextVisibleLine(visible, disposition.end);
+  let last: EntryFieldSpan | undefined;
   for (const span of spans) {
-    body += raw.slice(at, span.start) + (moved.has(span) ? "" : spanComments(raw, span, comments));
+    if (span.start !== at) continue;
+    last = span;
     at = span.end;
   }
-  return body + raw.slice(at);
+  if (last === undefined && disposition === undefined) at = bodyAt;
+  else if (last?.field === "Id") at = last.start;
+  // an indented line straight after a field or the heading would continue the first new field
+  else while (/^[ \t]+\S/u.test(visible.slice(at, lineEnd(visible, at)))) at = Math.min(raw.length, lineEnd(visible, at) + 1);
+  // notes that would trail the new fields would leave the entry, so the fields follow them
+  const contentEnd = entryContentEnd(raw);
+  return contentEnd < raw.length && raw.slice(at, Math.max(at, contentEnd)).trim() === "" ? raw.length : at;
 }
 
-function spanComments(raw: string, span: EntryFieldSpan, comments: readonly (readonly [number, number])[]): string {
-  const pieces = comments.filter(([start, end]) => start < span.end && end > span.start)
-    .map(([start, end]) => raw.slice(Math.max(start, span.start), Math.min(end, span.end)));
-  if (pieces.length === 0) return "";
-  const kept = pieces.join(" ");
-  return kept.endsWith("\n") ? kept : kept + (/\r?\n$/u.exec(raw.slice(span.start, span.end))?.[0] ?? "");
+function nextVisibleLine(visible: string, from: number): number {
+  let at = from;
+  while (at < visible.length && visible.slice(at, lineEnd(visible, at)).trim() === "") at = lineEnd(visible, at) + 1;
+  return Math.min(at, visible.length);
 }
 
-function fieldBullet(field: string, value: string | undefined): string {
-  if (field !== "Shapes" || value === undefined || !value.includes("`")) return `- _${field}:_ \`${value}\``;
+// a paragraph straight after a new field would read as its lazy continuation, so a blank line separates them
+function insertLines(raw: string, at: number, lines: readonly string[]): string {
+  const newline = raw.includes("\r\n") ? "\r\n" : "\n";
+  const next = maskOpaque(raw).slice(at, lineEnd(raw, at)).trim();
+  return insertOutsideComment(raw, at, next !== "" && !/^[-+*][ \t]/u.test(next) ? [...lines, ""] : lines, newline);
+}
+
+function lineEnd(text: string, from: number): number {
+  const end = text.indexOf("\n", from);
+  return end < 0 ? text.length : end;
+}
+
+function fieldBullet(field: string, value: string): string {
+  if (field !== "Shapes" || !value.includes("`")) return `- _${field}:_ \`${value}\``;
   const longest = Math.max(...[...value.matchAll(/`+/gu)].map(match => match[0].length));
   const fence = "`".repeat(longest + 1);
   return `- _${field}:_ ${fence} ${value} ${fence}`;
-}
-
-function attachTrailingEntryComments(header: string, body: string, newline: string): { header: string; body: string } {
-  const commentAt = entryContentEnd(body);
-  if (commentAt === body.length) return { header, body };
-  return { header: `${header}${newline}${body.slice(commentAt).trimEnd()}`, body: body.slice(0, commentAt) };
 }
 
 function entryFieldHeader(raw: string): { header: string; body: string } {
@@ -202,34 +227,19 @@ function entryFieldHeader(raw: string): { header: string; body: string } {
   return { header: raw.slice(0, end).replace(/\r?\n$/u, ""), body: raw.slice(end) };
 }
 
-function withoutVisibleLines(raw: string, omit: (line: string) => boolean): string {
-  const visible = maskOpaque(raw).split("\n");
-  const comments = htmlComments(raw);
-  let lineStart = 0;
-  return raw.split("\n").flatMap((line, index) => {
-    const start = lineStart;
-    lineStart += line.length + 1;
-    if (!omit(visible[index] ?? "")) return [line];
-    // an omitted line keeps the comment it opens
-    const comment = comments.find((candidate) => candidate.start >= start && candidate.start < start + line.length);
-    return comment === undefined ? [] : [line.slice(comment.start - start)];
-  }).join("\n");
-}
-/** Replace or remove the routing prose by label; only a move writes an origin.
- * @param raw - Entry with a managed identity.
- * @param origin - List and section left, or undefined to drop the line.
- * @returns Entry with its origin directly after the identity.
+/** replace or remove the routing prose by label; only a move writes an origin.
+ * an old origin leaves with all its lines, and a new one follows the identity's field.
+ * @param raw - entry with a managed identity
+ * @param origin - list and section left, or undefined to drop the field
+ * @returns entry with its origin directly after the identity
  */
 export function writeRoutedFrom(raw: string, origin?: string): string {
-  const rewritten = withoutVisibleLines(raw, (line) => /^- _Routed from:_/u.test(line));
+  const rewritten = rewriteSpans(raw, entryFieldSpans(raw).filter((span) => span.field === "Routed from"), () => undefined);
   if (origin === undefined) return rewritten;
   const identity = entryFieldSpans(rewritten).find((span) => span.field === "Id" && backtickedFieldValue(span) !== undefined);
   if (identity === undefined) throw new Error("A routed entry must have an identity");
   const newline = raw.includes("\r\n") ? "\r\n" : "\n";
-  const originLine = `- _Routed from:_ ${origin}`;
-  return rewritten.slice(0, identity.end).endsWith("\n")
-    ? `${rewritten.slice(0, identity.end)}${originLine}${newline}${rewritten.slice(identity.end)}`
-    : `${rewritten}${newline}${originLine}`;
+  return insertOutsideComment(rewritten, identity.end, [`- _Routed from:_ ${origin}`], newline);
 }
 /** Digest exactly the identity-bearing section and bytes compared by entry merge.
  * @param entry - Losslessly split entry.

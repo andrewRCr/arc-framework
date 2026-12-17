@@ -6,12 +6,12 @@ import { ENTRY_CONFIGS } from "../../../../../src/lib/store/kinds/entry-configs.
 import { stampEntryIds } from "../../../../../src/lib/store/concurrency/stamp.js";
 
 describe("shared entry fields", () => {
-  it("reads legacy spellings and writes a leading managed group", () => {
+  it("reads legacy spellings and rewrites the written fields in place", () => {
     const raw = '### **Title**\n\n- WU_Target: unit (planned)\n- _Shapes:_ Section 2\n- _Why:_ prose\n';
     expect(readEntryField(raw, "WU_Target")).toBe("unit (planned)");
     expect(readEntryField(raw, "Shapes")).toBe("Section 2");
     expect(writeEntryFields(raw, { Created: "2026-01-01", WU_Target: "unit", Shapes: "Section 2" }))
-      .toBe('### **Title**\n- _WU_Target:_ `unit`\n- _Shapes:_ `Section 2`\n- _Created:_ `2026-01-01`\n\n- _Why:_ prose');
+      .toBe('### **Title**\n\n- _WU_Target:_ `unit`\n- _Shapes:_ `Section 2`\n- _Created:_ `2026-01-01`\n- _Why:_ prose');
   });
   it("reads the managed target field whether or not its value is backticked", () => {
     expect(readEntryField("### **Title**\n\n- _WU_Target:_ unit (planned)\n", "WU_Target")).toBe("unit (planned)");
@@ -114,12 +114,12 @@ describe("shared entry fields", () => {
 });
 
 
-it("preserves first-field parsing semantics while allowing an explicit identity replacement", () => {
+it("preserves first-field parsing semantics, leaves fields it does not write alone, and replaces an identity it writes", () => {
   const raw = '### **A**\n- _Id:_ `11111111`\n- _Id:_ `22222222`\n- WU_Target: first\n- WU_Target: second\n\nProse';
   const canonical = writeEntryFields(raw, { Created: "2026-02-01" });
   expect(readEntryField(canonical, "Id")).toBe("11111111");
   expect(readEntryField(canonical, "WU_Target")).toBe("first");
-  expect(canonical).not.toContain("22222222");
+  expect(canonical).toContain("- _Id:_ `22222222`\n- WU_Target: first\n- WU_Target: second");
   const prose = '### **A**\nIdentity: _Id:_ `11111111`\n- _Id:_ `22222222`\n\nProse';
   expect(readEntryField(writeEntryFields(prose, {}), "Id")).toBe("22222222");
   expect(writeEntryFields(prose, {})).toContain("Identity: _Id:_ `11111111`");

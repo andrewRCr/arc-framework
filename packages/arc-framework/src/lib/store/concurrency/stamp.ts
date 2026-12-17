@@ -35,7 +35,7 @@ export function insertEntryId(entry: ListEntry, config: EntryListConfig, id: str
   const before = entry.bytes.slice(0, offset);
   const newline = before.endsWith("\r\n") || (!before.endsWith("\n") && entry.bytes.includes("\r\n")) ? "\r\n" : "\n";
   const idLine = `${config.shape === "heading" ? "- " : ""}_Id:_ \`${id}\``;
-  return insertOutsideComment(entry.bytes, offset, idLine, newline);
+  return insertOutsideComment(entry.bytes, offset, [idLine], newline);
 }
 
 // the ID follows the kind's last managed field, else the heading or the removal trigger
@@ -72,13 +72,20 @@ function headingEnd(lines: readonly string[]): number {
   return position;
 }
 
-function insertOutsideComment(bytes:string,offset:number,idLine:string,newline:string): string {
+/** insert whole lines into an entry at a line boundary, moving the insertion before any comment it would fall inside
+ * @param bytes - one entry's text
+ * @param offset - where the lines go, at the start of a line or the text's end
+ * @param lines - the lines to insert
+ * @param newline - the entry's line ending
+ * @returns the entry with the lines inserted
+ */
+export function insertOutsideComment(bytes: string, offset: number, lines: readonly string[], newline: string): string {
   // a comment left open runs to the text's end, so an insertion there would fall inside it
   const comment = htmlComments(bytes).find((candidate) => candidate.start < offset && (offset < candidate.end || !candidate.closed));
   if (comment !== undefined) offset = comment.start;
   const prefix = offset > 0 && bytes[offset-1] !== "\n" ? newline : "";
   const suffix = offset < bytes.length ? newline : "";
-  const inserted = prefix+idLine+suffix;
+  const inserted = prefix+lines.join(newline)+suffix;
   return bytes.slice(0,offset)+inserted+bytes.slice(offset);
 }
 

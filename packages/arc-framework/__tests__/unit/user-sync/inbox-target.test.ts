@@ -151,6 +151,22 @@ describe("listInboxEntriesNamingTarget", () => {
     ]);
   });
 
+  it.each([["a wide marker gap", "-  _WU_Target:_ `seam-lifecycle`"], ["a tab after the marker", "-\t_WU_Target:_ `seam-lifecycle`"],
+    ["a bare label with its value on the next line", "- WU_Target:\n`seam-lifecycle`"]])(
+    "reports a target past a rule that ends its section when it is spelled with %s", (_spelling, line) => {
+      const content = inbox([], [entry("Before the rule", "- _Observation:_ one."), "---", "", entry("After the rule", line)]);
+      expect(listInboxEntriesNamingTarget(content, "seam-lifecycle").diagnostics).toEqual([
+        `A line naming seam-lifecycle sits outside any readable inbox entry: ${line.replace(/^-\s+/u, "- ").replace("\n", " ")}`,
+      ]);
+    });
+
+  it("reports an unbulleted target label whose value sits alone on the next line", () => {
+    const content = inbox([], [entry("Paragraph label", "_WU_Target:_", "`seam-lifecycle`")]);
+    expect(listInboxEntriesNamingTarget(content, "seam-lifecycle").diagnostics).toEqual([
+      "A target line naming seam-lifecycle is not a list item, so no capture reads it: _WU_Target:_ `seam-lifecycle`",
+    ]);
+  });
+
   it("reads removal tombstones after the sections as no target", () => {
     const content = [
       inbox([], [entry("Live", "- WU_Target: seam-lifecycle")]),

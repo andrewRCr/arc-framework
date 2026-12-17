@@ -13,9 +13,9 @@
  */
 
 import { managedFlagIsTrue } from "../session-init/managed-field.js";
-import { maskOpaque } from "../store/concurrency/entries.js";
+import { entryFieldSpans, maskComments, maskOpaque } from "../store/concurrency/entries.js";
 import { parsePersonalInboxEntries } from "../store/kinds/personal-inbox.js";
-import { targetNamedByLine, targetsNamedByEntry } from "../store/kinds/entry-fields.js";
+import { targetNamedByField, targetsNamedByEntry } from "../store/kinds/entry-fields.js";
 import type { CrossWuEntry } from "./schema.js";
 
 /** one capture whose target line names the requested work unit */
@@ -32,26 +32,29 @@ export interface InboxTargetListing {
   readonly diagnostics: readonly string[];
 }
 
-/** the top-level target lines in a block of inbox text that name `target`, which a stray-line check accounts for */
-function linesNamingTarget(text: string, target: string): string[] {
-  const lines = text.split("\n").map((line) => line.trimEnd());
-  return lines.flatMap((line, index) => {
-    // a label holding nothing takes a value alone on the next line, as the store reads it
-    const next = lines[index + 1]?.trim() ?? "";
-    const read = /^- (?:_WU_Target:_|WU_Target:)$/u.test(line) && /^`[^`]+`$/u.test(next) ? `${line} ${next}` : line;
-    return targetNamedByLine(read) === target ? [read] : [];
-  });
+/** the target fields in an entry or a stretch of the list that name `target`, each spelled as one line, as the store reads them */
+function fieldsNamingTarget(text: string, target: string, from?: ReadonlySet<number>): string[] {
+  return entryFieldSpans(text).flatMap((span) => targetNamedByField(span) === target && (from?.has(span.start) ?? true)
+    ? [[span.item, ...span.continuation].map((line) => line.trim()).join(" ")] : []);
+}
+
+/** the text between the list's structural lines, each read alone as an entry is, so a fence reaches no neighbour */
+function listChunks(content: string): string[] {
+  const lines = content.split("\n");
+  const visible = maskComments(content).split("\n");
+  const starts = visible.flatMap((line, index) => index === 0 || /^###\s|^## /u.test(line) || line.trimEnd() === "---" ? [index] : []);
+  return starts.map((start, index) => lines.slice(start, starts[index + 1]).join("\n"));
 }
 
 /**
- * target lines naming `target` that no readable entry accounts for: lines in an
+ * target fields naming `target` that no readable entry accounts for: fields in an
  * unreadable entry, or outside the sections the entry parser reads
  */
 function strayTargetLines(content: string, target: string, readLines: readonly string[]): string[] {
   const unread = new Map<string, number>();
   for (const line of readLines) unread.set(line, (unread.get(line) ?? 0) + 1);
   const stray: string[] = [];
-  for (const line of linesNamingTarget(maskOpaque(content), target)) {
+  for (const line of listChunks(content).flatMap((chunk) => fieldsNamingTarget(chunk, target))) {
     const remaining = unread.get(line) ?? 0;
     if (remaining > 0) unread.set(line, remaining - 1);
     else stray.push(line);
@@ -60,12 +63,23 @@ function strayTargetLines(content: string, target: string, readLines: readonly s
 }
 
 /**
- * unindented lines that would name `target` as a list item but are not one, so no capture reads them. a comment
- * left unclosed hides everything after it, and a fenced example names nothing, as the store's entry parser reads them.
+ * unindented lines that would name `target` as a list item but are not one, so no capture reads them, each read as the
+ * item it would be. a comment left unclosed hides everything after it, and a fenced example names nothing, as the
+ * store's entry parser reads them.
  */
 function unlistedTargetLines(content: string, target: string): string[] {
-  return maskOpaque(content).split("\n").map((line) => line.trimEnd())
-    .filter((line) => /^[`_]?WU_Target:/u.test(line) && targetNamedByLine(`- ${line}`) === target);
+  return listChunks(content).flatMap((chunk) => {
+    const visible = maskOpaque(chunk).split("\n");
+    const starts = new Set<number>();
+    let offset = 0;
+    const listed = chunk.split("\n").map((line, index) => {
+      const unlisted = /^[`_]?WU_Target:/u.test(visible[index] ?? "");
+      if (unlisted) starts.add(offset);
+      offset += line.length + (unlisted ? 3 : 1);
+      return unlisted ? `- ${line}` : line;
+    });
+    return fieldsNamingTarget(listed.join("\n"), target, starts).map((line) => line.slice(2));
+  });
 }
 
 /**
@@ -90,7 +104,7 @@ export function listInboxEntriesNamingTarget(content: string, target: string): I
     }
     const { section, key, raw } = parse.entry;
     if (section === "Memories") continue;
-    readLines.push(...linesNamingTarget(raw, target));
+    readLines.push(...fieldsNamingTarget(raw, target));
     if (!targetsNamedByEntry(raw).includes(target)) continue;
     entries.push({ title: key, section, held: managedFlagIsTrue(raw, "Hold") });
   }
