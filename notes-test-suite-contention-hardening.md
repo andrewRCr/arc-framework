@@ -286,6 +286,31 @@ spec.
       `2871e943c73862978934ae1c8cf5d5e2ca42a261a92291f9c59c8a5ce41e74f3.md`, spec
       `914bfde60824e20b902ee4b1630451ca3ba02738f8b4e882fa1c7b99328dcc49.md`, notes
       `3856d00d3137b907be32d79105ecf85e89cc0b3ac5eb18a5b0904895a4c401de.md`.
+    - Grounding the folds: F5's fix corrected spec § 2 and § 8.6, so a reviewed input records the source revision its
+      change was made against (spec-review over the two passages clean), and the third success criterion follows.
+      The Owner's measurement-task audits (11:22 am CT) went into § Measurement-task audits with a pointer in Phases
+      4 to 6.
+- **Fix check, round 1** (gpt-6.2-sol, xhigh, fresh disposable clone, about 10 minutes): 13 findings, all graded
+  major. Verified: 2 major, 7 minor, 4 not supported; they are labelled F1 to F13 in the round's own order.
+    - Fixed, all local corrections: F1, the reason check moved into a rule of its own, since a directive naming the
+      limit rule suppressed the rule's report on that directive in block and same-line form (the reviewer's probe,
+      rerun on the installed ESLint); F2, each lifted job uploads under an artifact name of its own, since every
+      lifted record names shard 1 and a run refuses a second artifact of one name; F3, spec § 9 promises the limit on
+      each row of a case that runs (spec-review clean); F9, a missing or unreadable report is listed as unread.
+    - Rejected, left to the build and its measurement-task audits: F4 (the verifier's script run writes the tree), F5
+      (named-run workflow and head), F6 (a name filter matching in another file of the job), F7 (the binding check
+      going stale between read and write) and F8 (the duplicate-name stop at 5.6 and 6.6, which the check's own red
+      makes). Not supported: F10, F11, F12 and F13, each ruled by spec § 6, § 8.3, § 8.4 or § 10.
+    - Approved (Owner, 11:41 am CT, "yes, agreed as proposed"), with the stop: no further round and no second pass.
+      The measurement mechanics had drawn findings in four straight looks (the spec's pass and fix check, this pass
+      and this round); the measurement-task audits read those tasks against the merged code instead.
+    - Kept files: prompts `1ca4ba38efeeecc497c077201004efc73a5e1a4fdd603cc109649a6c1c603a82.md` (brief) and
+      `f4dab7b7f289774dee5bb7a9ac4595368f2e596e2c971b9adb7ff45996b0680e.md` (account), report
+      `6df6029cf7e2b798ac5205737fb2cc97e2c2a94b01f66e6d608a9098e14777fd.md`; versions checked: task list
+      `86f849c24f9eaddedbfd5d6f0321aa61200f79625cd967815e3a22953565cb1f.md`, spec
+      `15c23be4b7f5a03111fa6092f36e7a0007deb1af5a8ad2f8f97405d3d8a1fa0b.md`, notes
+      `4004acfb1e73dd41e62da66a92f3cd99b0aec6ffa418c92d3e8df599da76a60c.md`.
+- **Stop:** `owner-accepted` after pass 1 of 2.
 
 ---
 
