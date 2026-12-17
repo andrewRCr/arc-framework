@@ -246,15 +246,12 @@ shard, and its check job reads them against the first list and posts the summary
           on those nights contains its entry's `text`.
 
     - `[ ]` **3.R.b Turn a listed case that passed three scheduled nightlies red**
-        - In a scheduled `full-portability.yml` run on `main`, the check reads its two predecessors, the scheduled runs
-          created before it whatever their status, for pass evidence and the previous time-limit count only, never for
-          its verdict. A night counts only when its run has a single attempt and the case passed with no recorded error;
-          a predecessor that is unfinished, cancelled, record-less, unreadable, rerun or changed when its status is read
-          again at the end, a failed listing, or a read over its time budget judges no case on history (spec § 4, with
-          its proof bullets). Tests also drive the history read through a fake port: a scheduled run against another
-          event, each unreadable predecessor, a rerun night, a status that changes before the last read, a budget that
-          runs out with the verdict kept, and a predecessor's red error left out of the verdict.
-        - _Note:_ `notes-ci-cross-platform-hardening.md` § A1, Build context.
+        - In a scheduled `full-portability.yml` run on `main`, `history.ts` lists the two scheduled runs created before
+          it in one call, reads each at attempt 1 inside a five-minute budget whose remaining time bounds every command,
+          and reads each run again at the end. `applyNightlyHistory` adds one `listed-case-passed` red item, carrying
+          its entries, per case that passed with no errors on all three single-attempt nights, and exposes whether
+          history was judged, each reason it was not, the earlier runs' IDs and the previous night's time-limit count.
+          The fake-port tests drive each reason, the budget, and the runs that never ratchet.
 
     - `[ ]` **3.R.c Open the summary with the verdict and its counts**
         - The first line gives the verdict and, when red, whether it is cleanup only, never with another red item; the
