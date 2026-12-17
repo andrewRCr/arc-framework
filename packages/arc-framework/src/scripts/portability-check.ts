@@ -3,7 +3,8 @@
 import { appendFileSync } from "node:fs";
 import { isMainModule } from "../lib/main-module.mjs";
 import { gatherPortability, type CheckPort } from "../lib/portability-check/gather.js";
-import { decidePortability } from "../lib/portability-check/rule.js";
+import { readNightlyHistory } from "../lib/portability-check/history.js";
+import { applyNightlyHistory, decidePortability, type PortabilityCheckResult } from "../lib/portability-check/rule.js";
 import { formatSummary } from "../lib/portability-check/summary.js";
 import { checkout } from "./portability-verdict.js";
 
@@ -45,13 +46,20 @@ function appendJobSummary(output: string, { env, append }: JobSummaryPort): stri
   }
 }
 
+/** check a whole-suite run and apply cleanup from its scheduled history */
+export function portabilityCheck(id: string, port: CheckPort, now: () => number = () => performance.now()): PortabilityCheckResult {
+  const input = gatherPortability(id, port);
+  const current = decidePortability(input);
+  return applyNightlyHistory(input, current, readNightlyHistory(input, port, now));
+}
+
 /** read a whole-suite run and render the check's result */
 export function runPortabilityCheck(args: readonly string[], port: CheckPort = checkout,
   jobSummary?: JobSummaryPort): CheckOutput {
   const [id] = args;
   if (args.length !== 1 || id === undefined || !/^[1-9]\d*$/u.test(id)) return { exitCode: 2, output: usage };
   try {
-    const result = decidePortability(gatherPortability(id, port));
+    const result = portabilityCheck(id, port);
     const output = formatSummary(result);
     const summaryWarning = jobSummary === undefined ? undefined : appendJobSummary(output, jobSummary);
     return { exitCode: result.verdict === "green" ? 0 : 1, output,

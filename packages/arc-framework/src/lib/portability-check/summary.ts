@@ -83,6 +83,11 @@ function formatRedItem(item: RedItem): string[] {
       return [`- Fix input evidence: ${item.problem}`];
     case "duplicate-test-name":
       return ["- Rename one of the tasks sharing this listed test name:", ...item.tasks.map(task => `  - ${taskLabel(task)}`)];
+    case "listed-case-passed":
+      return [
+        `- ${identityLabel(item.case)} passed in this run and in scheduled nightlies ${item.predecessorIds.join(" and ")}.`,
+        ...item.entries.map(entry => `      ${JSON.stringify(entry)}`),
+      ];
     case "run-error": {
       const { platform, shard, attempt } = item.location;
       const label = `${platform} (shard ${shard}, attempt ${attempt}) · run error (${item.source})`;

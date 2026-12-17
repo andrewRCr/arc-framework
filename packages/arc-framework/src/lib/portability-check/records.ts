@@ -88,7 +88,8 @@ function missingArchives(last: LastAttempts, artifacts: readonly ReportArtifact[
 }
 
 /** read the shard records and report any invalid or missing evidence */
-export function readShardRecords(id: string, port: CheckPort, lastAttempts: LastAttempts, latestAttempt: number): ShardEvidence {
+export function readShardRecords(id: string, port: Pick<CheckPort, "artifacts" | "download">,
+  lastAttempts: LastAttempts, latestAttempt: number): ShardEvidence {
   const artifacts = port.artifacts(id).flatMap(({ name, expired }) => {
     const report = reportArtifact(name, "nightly");
     if (report === undefined || report.shard === "timing" || report.attempt > latestAttempt) {
@@ -113,4 +114,15 @@ export function readShardRecords(id: string, port: CheckPort, lastAttempts: Last
   }
   const coverage = readCoverage(records, lastAttempts, problems);
   return { records, lastAttempts, coverage, problems };
+}
+
+/** iterate the records of all read attempts with their locations */
+export function* shardRecords(evidence: ShardEvidence): Iterable<{
+  os: Platform; shard: number; attempt: number; record: ShardRecord;
+}> {
+  for (const os of platforms) {
+    for (const [shard, attempts] of evidence.records[os]) {
+      for (const [attempt, record] of attempts) yield { os, shard, attempt, record };
+    }
+  }
 }

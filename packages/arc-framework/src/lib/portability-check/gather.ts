@@ -5,7 +5,12 @@ import type { Platform } from "../portability-verdict/reports.js";
 import { readShardRecords, type LastAttempts, type ShardEvidence } from "./records.js";
 
 /** the shared run evidence and checkout reads used by the whole-suite check */
-export type CheckPort = Pick<WholeSuitePort, "run" | "jobs" | "artifacts" | "download" | "knownFailuresAt" | "checkoutHead">;
+export type CheckPort = Pick<WholeSuitePort, "run" | "jobs" | "artifacts" | "download" | "knownFailuresAt" | "checkoutHead" | "earlierNightlies">;
+
+interface GatheredPortability extends PortabilityInput {
+  readonly scheduledNightly: boolean;
+  readonly createdAt: string;
+}
 
 /** the validated evidence for a whole-suite run */
 export interface PortabilityInput extends ShardEvidence {
@@ -23,7 +28,8 @@ const shardName = /^(Measure full portability|Full portability) \((windows-lates
 type Job = ReturnType<CheckPort["jobs"]>[number];
 type ShardJob = Job & { os: Platform; shard: number };
 
-function shardJobs(id: string, port: CheckPort, run: Run): ShardJob[] {
+/** select the run's whole-suite shard jobs across attempts */
+export function shardJobs(id: string, port: Pick<CheckPort, "jobs">, run: Run): ShardJob[] {
   const prefix = run.path === ci ? "Measure full portability" : "Full portability";
   return port.jobs(id, run.run_attempt).flatMap(job => {
     const match = shardName.exec(job.name);
@@ -34,7 +40,8 @@ function shardJobs(id: string, port: CheckPort, run: Run): ShardJob[] {
   });
 }
 
-function lastShardAttempts(shards: readonly ShardJob[]): LastAttempts {
+/** find the last attempt that ran each shard */
+export function lastShardAttempts(shards: readonly ShardJob[]): LastAttempts {
   const last = { Windows: new Map<number, number>(), macOS: new Map<number, number>() };
   const starts = new Map<number, Map<string, string | null>>();
   for (const { name, attempt, started_at } of shards) {
@@ -60,7 +67,7 @@ function knownFailuresAt(port: CheckPort, head: string): readonly KnownFailureEn
 
 type Run = ReturnType<CheckPort["run"]>;
 
-function readAttempt(id: string, port: CheckPort, run: Run): PortabilityInput {
+function readAttempt(id: string, port: CheckPort, run: Run): GatheredPortability {
   if (run.path !== nightly && run.path !== ci) throw refusedRun(id);
   const shards = shardJobs(id, port, run);
   if (run.path === ci && shards.length === 0) throw refusedRun(id);
@@ -73,6 +80,8 @@ function readAttempt(id: string, port: CheckPort, run: Run): PortabilityInput {
     ...evidence,
     id,
     head: run.head_sha,
+    scheduledNightly: run.path === nightly && run.event === "schedule" && run.head_branch === "main",
+    createdAt: run.created_at,
     latestAttempt: run.run_attempt,
     knownFailures: knownFailuresAt(port, run.head_sha),
     checkoutHead: port.checkoutHead(),
@@ -83,7 +92,7 @@ function refusedRun(id: string): Error {
   return new Error(`Run ${id} is not a whole-suite portability run. Pass a full-portability.yml run or a ci.yml run with whole-suite shards.`);
 }
 
-function readSnapshot(id: string, port: CheckPort, run: Run): { input: PortabilityInput } | { error: unknown } {
+function readSnapshot(id: string, port: CheckPort, run: Run): { input: GatheredPortability } | { error: unknown } {
   try {
     return { input: readAttempt(id, port, run) };
   } catch (error) {
@@ -92,7 +101,7 @@ function readSnapshot(id: string, port: CheckPort, run: Run): { input: Portabili
 }
 
 /** gather the latest stable whole-suite attempt and all its evidence */
-export function gatherPortability(id: string, port: CheckPort): PortabilityInput {
+export function gatherPortability(id: string, port: CheckPort): GatheredPortability {
   let run = port.run(id);
   for (let read = 0; read < 3; read++) {
     const snapshot = readSnapshot(id, port, run);

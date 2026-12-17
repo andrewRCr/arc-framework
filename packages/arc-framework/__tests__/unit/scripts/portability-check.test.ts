@@ -1,16 +1,18 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { shardRecord } from "../../helpers/portability-record-fixture.js";
 import type { KnownFailureEntry } from "../../../src/lib/portability-known-failures.js";
-import { PORTABILITY_RECORD_FILE, type PortabilityRecord } from "../../../src/lib/portability-record.js";
+import { PORTABILITY_RECORD_FILE, type PortabilityRecord, type PortabilityTask } from "../../../src/lib/portability-record.js";
 import type { Platform } from "../../../src/lib/portability-verdict/reports.js";
 import { gatherPortability, type CheckPort } from "../../../src/lib/portability-check/gather.js";
-import { runPortabilityCheck } from "../../../src/scripts/portability-check.js";
+import { formatSummary } from "../../../src/lib/portability-check/summary.js";
+import { portabilityCheck, runPortabilityCheck } from "../../../src/scripts/portability-check.js";
 
 const id = "101";
 const head = "a".repeat(40);
 const checkoutHead = "b".repeat(40);
 const nightly = ".github/workflows/full-portability.yml";
 const ci = ".github/workflows/ci.yml";
+const createdAt = "2026-12-15T09:17:00Z";
 
 type Job = ReturnType<CheckPort["jobs"]>[number];
 type Run = ReturnType<CheckPort["run"]>;
@@ -46,8 +48,9 @@ function fakePort(run: Partial<Run> = {}, overrides: Partial<CheckPort> = {}): C
   return {
     run: () => ({
       head_sha: head, head_branch: "main", path: nightly, event: "schedule",
-      status: "in_progress", conclusion: null, run_attempt: 1, ...run,
+      status: "in_progress", conclusion: null, run_attempt: 1, created_at: createdAt, ...run,
     }),
+    earlierNightlies: () => [],
     jobs: () => [job("Full portability (windows-latest, 1/1)"), job("Full portability (macos-latest, 1/1)")],
     ...archives(completeArchives),
     knownFailuresAt: () => '{"entries":[]}',
@@ -372,5 +375,268 @@ describe("portability check", () => {
       exitCode: 0, output: expect.stringContaining(`Run ${id} at ${head} — green`),
       summaryWarning: expect.stringContaining("Could not append the job summary: Permission denied"),
     });
+  });
+});
+
+const previousId = "100";
+const olderId = "99";
+const entry = { platform: "windows", file: "__tests__/unit/example.test.ts", kind: "test",
+  name: "opens a record", cause: "per-file", text: "Permission denied" } as const;
+const secondEntry = { ...entry, text: "Write lock held" };
+const passedTask: PortabilityTask = {
+  id: "case", parentId: "file", file: entry.file, kind: entry.kind, name: entry.name, state: "passed", errors: [],
+};
+const permissionError = { name: "Error", message: entry.text, causes: [] };
+const timeoutError = { name: "Error", message: "Test timed out in 5000ms.", causes: [] };
+const unexpectedError = { name: "Error", message: "Unexpected failure in another case", causes: [] };
+
+function taskArchive(...tasks: readonly PortabilityTask[]): string {
+  return JSON.stringify(shardRecord("Windows", 1, 1, { tasks: [
+    { ...passedTask, id: "file", parentId: null, kind: "file", name: "" }, ...tasks,
+  ] }));
+}
+
+const passingArchives = { ...completeArchives, [win]: taskArchive(passedTask) };
+
+function nightlyHistory({ current = {}, previous = {}, older = {}, files = {} }: {
+  current?: Partial<Run>;
+  previous?: Partial<Run>;
+  older?: Partial<Run>;
+  files?: Readonly<Record<string, Record<string, string | undefined>>>;
+} = {}) {
+  const own = fakePort(current).run(id);
+  const completed = { ...own, path: nightly, event: "schedule", head_branch: "main",
+    status: "completed", conclusion: "failure", run_attempt: 1 };
+  const newest = { ...completed, id: previousId, created_at: "2026-12-14T09:17:00Z", ...previous };
+  const second = { ...completed, id: olderId, created_at: "2026-12-13T09:17:00Z", ...older };
+  const evidence = (runId: string) => archives(files[runId] ?? passingArchives);
+  const port = {
+    ...fakePort(current),
+    run: vi.fn<CheckPort["run"]>(runId => runId === id ? own : runId === previousId ? newest : second),
+    earlierNightlies: vi.fn<CheckPort["earlierNightlies"]>(() => [newest, second]),
+    jobs: vi.fn<CheckPort["jobs"]>((runId, attempts) => {
+      const prefix = runId === id && own.path === ci ? "Measure full portability" : "Full portability";
+      return ["windows-latest", "macos-latest"].map(os => job(`${prefix} (${os}, 1/1)`, attempts));
+    }),
+    artifacts: vi.fn<CheckPort["artifacts"]>(runId => evidence(runId).artifacts(runId)),
+    download: vi.fn<CheckPort["download"]>((runId, requested, allowMissingFile) =>
+      evidence(runId).download(runId, requested, allowMissingFile)),
+    knownFailuresAt: vi.fn<CheckPort["knownFailuresAt"]>(() => JSON.stringify({ entries: [entry, secondEntry] })),
+  };
+  return { port, own, newest, second };
+}
+
+describe("scheduled nightly cleanup", () => {
+  it.each([false, true])("turns three passes into one red item with both list entries (other red=%s)", otherRed => {
+    const additional: PortabilityTask = {
+      ...passedTask, id: "other", name: "other case", state: "failed", errors: [unexpectedError],
+    };
+    const current = taskArchive(passedTask, ...(otherRed ? [additional] : []));
+    const { port } = nightlyHistory({ files: { [id]: { ...passingArchives, [win]: current } } });
+    const result = portabilityCheck(id, port);
+    const { platform, file, kind, name } = entry;
+    expect(result.verdict).toBe("red");
+    expect(result.redItems.map(item => item.reason)).toEqual([
+      ...(otherRed ? ["unlisted-error"] : []), "listed-case-passed",
+    ]);
+    expect(result.redItems.at(-1)).toEqual({
+      reason: "listed-case-passed", case: { platform, file, kind, name },
+      entries: [entry, secondEntry], predecessorIds: [previousId, olderId],
+    });
+    expect(result.history).toEqual({
+      scheduledNightly: true, judged: true, reasons: [], predecessorIds: [previousId, olderId], previousTimeLimitCount: 0,
+    });
+    expect(result.errors).toHaveLength(otherRed ? 1 : 0);
+    expect(port.knownFailuresAt.mock.calls).toEqual([[head]]);
+    const cli = runPortabilityCheck([id], port);
+    expect(cli.exitCode).toBe(1);
+    expect(cli.output).toContain(
+      `- windows · ${file} · test "${name}" passed in this run and in scheduled nightlies ${previousId} and ${olderId}.\n` +
+      [entry, secondEntry].map(value => `      ${JSON.stringify(value)}`).join("\n"),
+    );
+  });
+
+  it("reads the newest predecessor first, then rechecks both after reading their records", () => {
+    const { port } = nightlyHistory();
+    portabilityCheck(id, port, () => 0);
+    expect(port.earlierNightlies.mock.calls).toEqual([[createdAt, 300_000]]);
+    expect(port.run.mock.calls).toEqual([
+      [id], [id], [previousId, 300_000], [olderId, 300_000], [previousId, 300_000], [olderId, 300_000],
+    ]);
+    expect(port.jobs.mock.calls).toEqual([[id, 1], [previousId, 1, 300_000], [olderId, 1, 300_000]]);
+    expect(port.artifacts.mock.calls).toEqual([[id], [previousId, 300_000], [olderId, 300_000]]);
+    expect(port.download.mock.calls.map(([runId, , , timeout]) => [runId, timeout])).toEqual([
+      [id, undefined], [previousId, 300_000], [olderId, 300_000],
+    ]);
+    expect(port.run.mock.invocationCallOrder[4]).toBeGreaterThan(port.download.mock.invocationCallOrder[2] ?? Infinity);
+  });
+
+  it.each([
+    ["unfinished", { status: "in_progress" }],
+    ["cancelled", { conclusion: "cancelled" }],
+    ["rerun", { run_attempt: 2 }],
+  ])("stays green when the previous night is %s", (reason, previous) => {
+    const { port } = nightlyHistory({ previous });
+    const result = portabilityCheck(id, port);
+    expect(result.verdict).toBe("green");
+    expect(result.history).toMatchObject({ judged: false, reasons: [expect.stringContaining(`${previousId} ${reason}`)] });
+    expect(result.history).not.toHaveProperty("previousTimeLimitCount");
+    expect(port.jobs.mock.calls.map(([runId]) => runId)).toEqual([id, olderId]);
+  });
+
+  it.each([
+    ["record-less", {}],
+    ["missing a shard", { ...passingArchives, [mac]: record("macOS", 1, 2) }],
+    ["missing an archive", { [win]: passingArchives[win] }],
+    ["missing a record file", { ...passingArchives, [win]: undefined }],
+    ["unreadable", { ...passingArchives, [win]: "{" }],
+  ] satisfies [string, Record<string, string | undefined>][])("stays green when a predecessor is %s", (_state, files) => {
+    const { port } = nightlyHistory({ files: { [previousId]: files } });
+    const result = portabilityCheck(id, port);
+    expect(result.verdict).toBe("green");
+    expect(result.history).toMatchObject({ judged: false, reasons: [expect.stringContaining(`${previousId} unreadable`)] });
+    expect(result.history).not.toHaveProperty("previousTimeLimitCount");
+  });
+
+  it.each([{ status: "in_progress" }, { conclusion: "success" }, { run_attempt: 2 }])(
+    "stays green when a predecessor changes on the final read (%o)", change => {
+      const { port, own, newest, second } = nightlyHistory();
+      let reads = 0;
+      port.run.mockImplementation(runId => {
+        if (runId === previousId) return ++reads === 2 ? { ...newest, ...change } : newest;
+        return runId === id ? own : second;
+      });
+      const result = portabilityCheck(id, port);
+      expect(result.verdict).toBe("green");
+      expect(result.history).toEqual({ scheduledNightly: true, judged: false,
+        reasons: [expect.stringContaining(`${previousId} changed when read again`)], predecessorIds: [previousId, olderId] });
+    });
+
+  it("stays green when reading a predecessor throws", () => {
+    const { port, own, newest, second } = nightlyHistory();
+    port.run.mockImplementation(runId => {
+      if (runId === olderId) throw new Error("GitHub API unavailable");
+      return runId === id ? own : newest;
+    });
+    const result = portabilityCheck(id, port);
+    expect(result.verdict).toBe("green");
+    expect(result.history).toMatchObject({ judged: false, predecessorIds: [previousId], previousTimeLimitCount: 0,
+      reasons: [`run ${second.id} unreadable: GitHub API unavailable`] });
+  });
+
+  it("reports reasons for both unavailable predecessors", () => {
+    const { port } = nightlyHistory({ previous: { status: "queued" }, older: { conclusion: "cancelled" } });
+    const result = portabilityCheck(id, port);
+    expect(result.verdict).toBe("green");
+    expect(result.history.reasons).toEqual([
+      expect.stringContaining(`${previousId} unfinished`), expect.stringContaining(`${olderId} cancelled`),
+    ]);
+  });
+
+  it("stays green when the listing fails or returns fewer than two runs", () => {
+    const { port, newest } = nightlyHistory();
+    port.earlierNightlies.mockImplementationOnce(() => { throw new Error("bad listing"); }).mockReturnValueOnce([newest]);
+    for (const reason of ["listing failed: bad listing", "fewer than two earlier scheduled nightlies"]) {
+      const result = portabilityCheck(id, port);
+      expect(result.verdict).toBe("green");
+      expect(result.history).toMatchObject({ judged: false, reasons: [reason], predecessorIds: [] });
+    }
+    expect(port.jobs.mock.calls.map(([runId]) => runId)).toEqual([id, id]);
+  });
+
+  it.each([false, true])("keeps the current verdict and summary when the history budget is spent (red=%s)", red => {
+    const current = taskArchive(passedTask, ...(red ? [{
+      ...passedTask, id: "other", name: "other case", state: "failed", errors: [unexpectedError],
+    } as const] : []));
+    const { port, newest, second } = nightlyHistory({ files: { [id]: { ...passingArchives, [win]: current } } });
+    const baseline = runPortabilityCheck([id], { ...port, earlierNightlies: () => [] });
+    let time = 400_000;
+    port.earlierNightlies.mockImplementation(() => { time += 299_999; return [newest, second]; });
+    port.run.mockImplementation(runId => {
+      if (runId === id) return fakePort().run(id);
+      time++;
+      return newest;
+    });
+    port.run.mockClear();
+    const result = portabilityCheck(id, port, () => time);
+    expect(result.verdict).toBe(red ? "red" : "green");
+    expect(formatSummary(result)).toBe(baseline.output);
+    expect(result.history).toMatchObject({ judged: false, reasons: [expect.stringContaining("outran its budget")] });
+    expect(port.run.mock.calls).toEqual([[id], [id], [previousId, 1]]);
+    expect(port.jobs.mock.calls.map(([runId]) => runId)).toEqual([id, id]);
+    expect(result.history).not.toHaveProperty("previousTimeLimitCount");
+  });
+
+  it("treats a command timeout as a spent budget even before the clock reaches the deadline", () => {
+    const { port } = nightlyHistory();
+    port.earlierNightlies.mockImplementation(() => { throw Object.assign(new Error("timeout"), { code: "ETIMEDOUT" }); });
+    const result = portabilityCheck(id, port, () => 0);
+    expect(result.verdict).toBe("green");
+    expect(result.history.reasons).toEqual([expect.stringContaining("outran its budget")]);
+  });
+
+  it("stays green and skips listing when the current night was rerun", () => {
+    const files = { "full-portability-report-Windows-1-2": taskArchive(passedTask),
+      "full-portability-report-macOS-1-2": record("macOS") };
+    const { port } = nightlyHistory({ current: { run_attempt: 2 }, files: { [id]: files } });
+    const result = portabilityCheck(id, port);
+    expect(result.verdict).toBe("green");
+    expect(result.history).toMatchObject({ scheduledNightly: true, judged: false, reasons: ["this run was rerun"] });
+    expect(port.earlierNightlies).not.toHaveBeenCalled();
+  });
+
+  it.each([id, previousId, olderId].flatMap(runId => [permissionError, timeoutError].map(error => [runId, error] as const)))(
+    "stays green when run %s has the listed failure %o", (runId, error) => {
+      const files = { ...passingArchives, [win]: taskArchive({ ...passedTask, state: "failed", errors: [error] }) };
+      const { port } = nightlyHistory({ files: { [runId]: files } });
+      const result = portabilityCheck(id, port);
+      expect(result.verdict).toBe("green");
+      expect(result.history.judged).toBe(true);
+    });
+
+  it.each([
+    { event: "workflow_dispatch" },
+    { path: ci },
+    { head_branch: "topic" },
+  ])("skips history for a non-nightly run (%o)", current => {
+    const { port } = nightlyHistory({ current });
+    const result = portabilityCheck(id, port);
+    expect(result.verdict).toBe("green");
+    expect(result.history).toEqual({ scheduledNightly: false, judged: false, reasons: [], predecessorIds: [] });
+    expect(port.earlierNightlies).not.toHaveBeenCalled();
+    expect(port.run.mock.calls).toEqual([[id], [id]]);
+  });
+
+  it("ignores a predecessor's red errors and counts only tasks whose first error was a time limit", () => {
+    const files = { ...passingArchives, [win]: taskArchive(
+      { ...passedTask, state: "failed", errors: [timeoutError, unexpectedError] },
+      { ...passedTask, id: "other", name: "other case", state: "failed", errors: [unexpectedError, timeoutError] },
+    ) };
+    const { port } = nightlyHistory({ files: { [previousId]: files } });
+    const result = portabilityCheck(id, port);
+    expect(result.verdict).toBe("green");
+    expect(result.errors).toEqual([]);
+    expect(result.timeLimits).toEqual([]);
+    expect(result.history).toMatchObject({ judged: true, previousTimeLimitCount: 1 });
+    expect(formatSummary(result)).not.toContain(unexpectedError.message);
+  });
+
+  it("keeps the previous count when only the older predecessor is unavailable", () => {
+    const { port } = nightlyHistory({ older: { status: "queued" } });
+    const result = portabilityCheck(id, port);
+    expect(result.verdict).toBe("green");
+    expect(result.history).toMatchObject({ judged: false, predecessorIds: [previousId], previousTimeLimitCount: 0 });
+  });
+
+  it.each([
+    { label: "absent", tasks: [] },
+    { label: "skipped", tasks: [{ ...passedTask, state: "skipped" }] },
+    { label: "passed with an error", tasks: [{ ...passedTask, errors: [permissionError] }] },
+    { label: "duplicated", tasks: [passedTask, { ...passedTask, id: "duplicate", state: "skipped" }] },
+  ] satisfies { label: string; tasks: PortabilityTask[] }[])("stays green when a predecessor's case is $label", ({ tasks }) => {
+    const { port } = nightlyHistory({ files: { [previousId]: { ...passingArchives, [win]: taskArchive(...tasks) } } });
+    const result = portabilityCheck(id, port);
+    expect(result.verdict).toBe("green");
+    expect(result.history.judged).toBe(true);
   });
 });

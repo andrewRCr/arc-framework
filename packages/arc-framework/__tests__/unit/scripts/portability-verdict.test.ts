@@ -57,6 +57,7 @@ function fakePort(options: {
     run: vi.fn<PortabilityPort["run"]>(() => ({
       head_sha: branchSha, head_branch: "topic", path: ".github/workflows/ci.yml",
       event: "workflow_dispatch", status: "completed", conclusion: "failure", run_attempt: 1,
+      created_at: "2026-12-15T09:17:00Z",
     })),
     jobs: vi.fn<PortabilityPort["jobs"]>(() => [{ name: "Portability targeted (windows-latest, 1)", conclusion: "failure", attempt: 1 }]),
     artifacts: vi.fn<PortabilityPort["artifacts"]>(id => Object.keys(available(id)).map(name => ({ name, expired: false }))),

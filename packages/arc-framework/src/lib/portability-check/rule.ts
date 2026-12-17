@@ -2,6 +2,8 @@
 import type { KnownFailureEntry } from "../portability-known-failures.js";
 import type { PortabilityError, PortabilityRecord, PortabilityRunError, PortabilityTask } from "../portability-record.js";
 import type { PortabilityInput } from "./gather.js";
+import type { NightlyHistory } from "./history.js";
+import { shardRecords, type ShardEvidence } from "./records.js";
 
 interface ShardLocation {
   readonly platform: KnownFailureEntry["platform"];
@@ -52,8 +54,15 @@ interface InputProblem {
   readonly problem: string;
 }
 
+interface ListedCasePassed {
+  readonly reason: "listed-case-passed";
+  readonly case: TaskIdentity;
+  readonly entries: readonly KnownFailureEntry[];
+  readonly predecessorIds: readonly [string, string];
+}
+
 type ErrorOutcome = TaskErrorOutcome | RunErrorOutcome;
-type RedItem = Extract<ErrorOutcome, { outcome: "red" }> | DuplicateTestName | InputProblem;
+type RedItem = Extract<ErrorOutcome, { outcome: "red" }> | DuplicateTestName | InputProblem | ListedCasePassed;
 
 /** the run details and all findings needed to summarize its verdict */
 export interface PortabilityResult extends Pick<PortabilityInput, "id" | "head" | "checkoutHead" | "latestAttempt" | "coverage" | "problems"> {
@@ -62,6 +71,17 @@ export interface PortabilityResult extends Pick<PortabilityInput, "id" | "head" 
   readonly timeLimits: readonly TimeLimitCase[];
   readonly redItems: readonly RedItem[];
   readonly entries: readonly EntryResult[];
+}
+
+/** the current verdict with scheduled nightly cleanup and history details */
+export interface PortabilityCheckResult extends PortabilityResult {
+  readonly history: {
+    readonly scheduledNightly: boolean;
+    readonly judged: boolean;
+    readonly reasons: readonly string[];
+    readonly predecessorIds: readonly string[];
+    readonly previousTimeLimitCount?: number;
+  };
 }
 
 const platforms = { Windows: "windows", macOS: "macos" } as const;
@@ -187,16 +207,65 @@ export function decidePortability(input: PortabilityInput): PortabilityResult {
     redItems: problems.map(problem => ({ reason: "input-problem", problem })),
   };
   const byTask = indexEntries(input.knownFailures);
-  for (const archivePlatform of ["Windows", "macOS"] as const) {
-    for (const [shard, attempts] of input.records[archivePlatform]) {
-      for (const [attempt, record] of attempts) {
-        const lastAttempt = input.lastAttempts[archivePlatform].get(shard) === attempt;
-        recordShard({ platform: platforms[archivePlatform], shard, attempt }, record, findings, byTask, lastAttempt);
-      }
-    }
+  for (const { os, shard, attempt, record } of shardRecords(input)) {
+    const lastAttempt = input.lastAttempts[os].get(shard) === attempt;
+    recordShard({ platform: platforms[os], shard, attempt }, record, findings, byTask, lastAttempt);
   }
   const { errors, timeLimits, redItems, statuses } = findings;
   return { id, head, checkoutHead, latestAttempt, coverage, problems,
     verdict: redItems.length === 0 ? "green" : "red", errors, timeLimits, redItems,
     entries: input.knownFailures.map(entry => entryResult(entry, statuses)) };
+}
+
+function passingCases(evidence: ShardEvidence, byTask: ReturnType<typeof indexEntries>): ReadonlySet<string> {
+  const seen = new Map<string, boolean>();
+  for (const { os, record } of shardRecords(evidence)) {
+    for (const task of record.tasks) {
+      const key = taskKey({ ...task, platform: platforms[os] });
+      if (byTask.has(key)) seen.set(key, !seen.has(key) && task.state === "passed" && task.errors.length === 0);
+    }
+  }
+  return new Set([...seen].filter(([, passed]) => passed).map(([key]) => key));
+}
+
+function countTimeLimits(evidence: ShardEvidence): number {
+  let count = 0;
+  for (const { record } of shardRecords(evidence)) {
+    count += record.tasks.filter(({ errors: [first] }) => first !== undefined && isTimeLimit(first)).length;
+  }
+  return count;
+}
+
+function cleanupItems(input: PortabilityInput, previous: ShardEvidence, older: ShardEvidence,
+  predecessorIds: ListedCasePassed["predecessorIds"]): ListedCasePassed[] {
+  const byTask = indexEntries(input.knownFailures);
+  const passes = [input, previous, older].map(evidence => passingCases(evidence, byTask));
+  const items: ListedCasePassed[] = [];
+  for (const [key, entries] of byTask) {
+    const [entry] = entries;
+    if (entry === undefined || !passes.every(night => night.has(key))) continue;
+    const { platform, file, kind, name } = entry;
+    items.push({ reason: "listed-case-passed", case: { platform, file, kind, name }, entries, predecessorIds });
+  }
+  return items;
+}
+
+/** add cleanup reds from confirmed history while preserving the current run's evidence findings */
+export function applyNightlyHistory(input: PortabilityInput & { scheduledNightly: boolean }, current: PortabilityResult,
+  { predecessors, reasons }: NightlyHistory): PortabilityCheckResult {
+  const [previous, older] = predecessors;
+  const judged = reasons.length === 0 && previous?.confirmed === true && older?.confirmed === true;
+  const cleanup = judged ? cleanupItems(input, previous.evidence, older.evidence, [previous.id, older.id]) : [];
+  return {
+    ...current,
+    verdict: cleanup.length > 0 ? "red" : current.verdict,
+    redItems: [...current.redItems, ...cleanup],
+    history: {
+      scheduledNightly: input.scheduledNightly,
+      judged,
+      reasons,
+      predecessorIds: predecessors.flatMap(night => night === undefined ? [] : [night.id]),
+      ...(previous?.confirmed === true ? { previousTimeLimitCount: countTimeLimits(previous.evidence) } : {}),
+    },
+  };
 }

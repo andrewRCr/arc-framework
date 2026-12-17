@@ -20,6 +20,7 @@ const apiRun = z.object({
   head_branch: z.string().nullable(),
   path: z.string(),
   event: z.string(),
+  created_at: z.iso.datetime(),
   status: z.string(),
   conclusion: z.string().nullable(),
   run_attempt: z.number().int().positive(),
@@ -32,6 +33,12 @@ const apiArtifact = z.object({ name: z.string(), expired: z.boolean() });
 const apiJob = z.object({ name: z.string(), conclusion: z.string().nullable() });
 
 const wholeSuiteJob = apiJob.extend({ started_at: z.string().nullable(), status: z.string() });
+const earlierNightly = apiRun.pick({ status: true, conclusion: true, run_attempt: true }).extend({
+  id: z.number().int().positive().transform(String),
+});
+const earlierNightliesResponse = z.object({ workflow_runs: z.array(earlierNightly).max(2) })
+  .refine(({ workflow_runs }) => workflow_runs.length === new Set(workflow_runs.map(run => run.id)).size,
+    "Duplicate run ID in earlier nightlies");
 
 type Run = z.infer<typeof apiRun>;
 type Job = z.infer<typeof apiJob> & { attempt: number };
@@ -41,10 +48,10 @@ type NightlyArchive = ReportArtifact & Pick<Artifact, "expired">;
 
 /** Read GitHub run evidence and Git history from the checkout. */
 export interface PortabilityPort {
-  run(id: string): Run;
-  jobs(id: string, attempts: number): readonly Job[];
-  artifacts(id: string): readonly Artifact[];
-  download(id: string, artifacts: readonly ReportArtifact[], allowMissingFile?: boolean): ReadonlyMap<string, string>;
+  run(id: string, timeout?: number): Run;
+  jobs(id: string, attempts: number, timeout?: number): readonly Job[];
+  artifacts(id: string, timeout?: number): readonly Artifact[];
+  download(id: string, artifacts: readonly ReportArtifact[], allowMissingFile?: boolean, timeout?: number): ReadonlyMap<string, string>;
   nightlies(): readonly Nightly[];
   fetchMain(): void;
   mergeBase(head: string): string;
@@ -55,7 +62,8 @@ export interface PortabilityPort {
 
 /** read whole-suite evidence with the job state and list needed to check a run */
 export interface WholeSuitePort extends PortabilityPort {
-  jobs(id: string, attempts: number): readonly (Job & z.infer<typeof wholeSuiteJob>)[];
+  jobs(id: string, attempts: number, timeout?: number): readonly (Job & z.infer<typeof wholeSuiteJob>)[];
+  earlierNightlies(createdBefore: string, timeout: number): readonly z.infer<typeof earlierNightly>[];
   knownFailuresAt(sha: string): string | undefined;
   checkoutHead(): string;
 }
@@ -201,17 +209,24 @@ export function runPortabilityVerdict(args: readonly string[], port: Portability
 
 const actions = "repos/{owner}/{repo}/actions";
 
-function command(program: "gh" | "git", args: readonly string[]): string {
-  return execFileSync(program, args, { encoding: "utf8", maxBuffer: 32 * 1024 * 1024, stdio: ["ignore", "pipe", "pipe"] });
+function command(program: "gh" | "git", args: readonly string[], timeout?: number): string {
+  return execFileSync(program, args, { encoding: "utf8", maxBuffer: 32 * 1024 * 1024, stdio: ["ignore", "pipe", "pipe"],
+    ...(timeout === undefined ? {} : { timeout }) });
 }
 
-function ghApi(endpoint: string, flags: readonly string[] = []): unknown {
-  return JSON.parse(command("gh", ["api", `${actions}/${endpoint}`, ...flags])) as unknown;
+function ghApi(endpoint: string, flags: readonly string[] = [], timeout?: number): unknown {
+  return JSON.parse(command("gh", ["api", `${actions}/${endpoint}`, ...flags], timeout)) as unknown;
 }
 
-function listPages<T>(endpoint: string, key: string, schema: z.ZodType<T>): T[] {
-  const pages = z.array(z.object({ [key]: z.array(schema) })).parse(ghApi(endpoint, ["--paginate", "--slurp"]));
+function listPages<T>(endpoint: string, key: string, schema: z.ZodType<T>, timeout?: number): T[] {
+  const pages = z.array(z.object({ [key]: z.array(schema) })).parse(ghApi(endpoint, ["--paginate", "--slurp"], timeout));
   return pages.flatMap(page => page[key] ?? []);
+}
+
+function listEarlierNightlies(createdBefore: string, timeout: number): z.infer<typeof earlierNightly>[] {
+  const created = encodeURIComponent(`<${createdBefore}`);
+  const endpoint = `workflows/full-portability.yml/runs?branch=main&event=schedule&created=${created}&per_page=2`;
+  return earlierNightliesResponse.parse(ghApi(endpoint, [], timeout)).workflow_runs;
 }
 
 function readArchiveFile(path: string, allowMissingFile: boolean): string | undefined {
@@ -223,11 +238,12 @@ function readArchiveFile(path: string, allowMissingFile: boolean): string | unde
   }
 }
 
-function downloadReports(id: string, artifacts: readonly ReportArtifact[], allowMissingFile = false): ReadonlyMap<string, string> {
+function downloadReports(id: string, artifacts: readonly ReportArtifact[], allowMissingFile = false,
+  timeout?: number): ReadonlyMap<string, string> {
   const directory = mkdtempSync(join(tmpdir(), "portability-verdict-"));
   try {
     const names = artifacts.flatMap(({ name }) => ["--name", name]);
-    command("gh", ["run", "download", id, "--dir", directory, ...names]);
+    command("gh", ["run", "download", id, "--dir", directory, ...names], timeout);
     return new Map(artifacts.flatMap(({ name, fileName }) => {
       const path = artifacts.length === 1 ? join(directory, fileName) : join(directory, name, fileName);
       const content = readArchiveFile(path, allowMissingFile);
@@ -266,12 +282,14 @@ function knownFailuresAt(commit: string): string | undefined {
 
 /** the shared GitHub and Git implementation used by both portability commands */
 export const checkout: WholeSuitePort = {
-  run: id => apiRun.parse(ghApi(`runs/${id}`)),
-  jobs: (id, attempts) => Array.from({ length: attempts }, (_, index) => {
+  run: (id, timeout) => apiRun.parse(ghApi(`runs/${id}`, [], timeout)),
+  jobs: (id, attempts, timeout) => Array.from({ length: attempts }, (_, index) => {
     const attempt = index + 1;
-    return listPages(`runs/${id}/attempts/${attempt}/jobs?per_page=100`, "jobs", wholeSuiteJob).map(job => ({ ...job, attempt }));
+    return listPages(`runs/${id}/attempts/${attempt}/jobs?per_page=100`, "jobs", wholeSuiteJob, timeout)
+      .map(job => ({ ...job, attempt }));
   }).flat(),
-  artifacts: id => listPages(`runs/${id}/artifacts?per_page=100`, "artifacts", apiArtifact),
+  artifacts: (id, timeout) => listPages(`runs/${id}/artifacts?per_page=100`, "artifacts", apiArtifact, timeout),
+  earlierNightlies: listEarlierNightlies,
   download: downloadReports,
   knownFailuresAt,
   checkoutHead: () => sha.parse(command("git", ["rev-parse", "HEAD"]).trim()),
