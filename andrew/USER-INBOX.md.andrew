@@ -4989,6 +4989,17 @@
   pull whose summary already carries them; either changes the success path's output and its tests.
 - _Captured during:_ `store-cross-call-sharing` Task 6.R6, approved for capture 2026-12-17.
 
+### `[ ]` **Accept an abbreviated commit ID in `arc task close --commit`**
+- _Created:_ `2026-12-17`
+- _Id:_ `a51af411`
+
+- _Observation:_ `arc task close <id> --commit <sha>` refuses an abbreviated commit ID and needs the full 40-character
+  one, though Git resolves the short form unambiguously and the commit output agents read shows it. Each close after a
+  split commit costs a lookup of the full ID first.
+- _Approach:_ Resolve the given ID with `git rev-parse --verify <sha>^{commit}` and record the full ID, refusing only
+  an ambiguous or unknown one.
+- _Captured during:_ `store-cross-call-sharing` Tasks 6.R5 and 6.R6 commit ceremonies, approved for capture 2026-12-17.
+
 ## Work Unit
 
 ### `[ ]` **Re-derive stub launch from ordinary lifecycle status**
