@@ -151,7 +151,7 @@ case's or suite's limit and a helper's splits into two names with their own clas
         - The rules' `error` block opens with `__tests__/helpers/**`, pinned by a test that reads the package's lint
           configuration.
 
-    - `[ ]` **3.2.b Keep `nestedRunLimit` under the lift cap**
+    - `[x]` **3.2.b Keep `nestedRunLimit` under the lift cap**
         - It keeps its Windows ×3 and takes the platform and the lift as parameters, defaulting to the running
           platform and `TIME_LIMIT_LIFT`, the one lift the class function also applies and only a lifted-limit run's
           own commit sets; under a lift its result never exceeds the cap.
