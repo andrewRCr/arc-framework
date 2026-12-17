@@ -136,13 +136,17 @@ package-local filters stay native and package-relative. Focused execution does n
 quality gate. Test preparation may reuse a qualifying build, but the full `npm run build` declaration gate and both
 type checks remain required.
 
-The Linux job `Portability (concurrency guards) (linux)` runs after successful setup and build on pull requests
-with `heavy` CI weight and on workflow dispatches. Each night the `Full portability` workflow runs the whole suite on
-Windows and macOS at `main`'s head, and `gh workflow run full-portability.yml` takes a run on demand; each completed
-run's conclusion records whether its commit passes. The weekly schedule and an explicit `run_portability_pair=true`
-dispatch run the targeted pair. For a platform-sensitive change outside a work unit's phase-close process, push the
-branch and run `gh workflow run ci.yml --ref <branch> -f run_portability_pair=true`. Check both platforms' results on
-the pushed head before the integration interlock.
+The Linux job `Portability (concurrency guards) (linux)` runs after successful setup and build on pull requests with
+`heavy` CI weight and on workflow dispatches. Each night the `Full portability` workflow runs the whole suite on Windows
+and macOS at `main`'s head, and `gh workflow run full-portability.yml` takes a run on demand; each completed run's
+conclusion records whether its commit has a non-timeout failure the known-failures list
+(`packages/arc-framework/portability-known-failures.json`) does not hold, a listed failure that has passed three
+scheduled nightlies in a row, or a failing timing suite, or that the run could not reach a verdict. Green does not mean
+the suite passes: the check job's summary opens with what the list excused (ADR-050). The weekly schedule and an
+explicit `run_portability_pair=true` dispatch run the targeted pair. For a platform-sensitive change outside a work
+unit's phase-close process, push the branch and run
+`gh workflow run ci.yml --ref <branch> -f run_portability_pair=true`. Check both platforms' results on the pushed head
+before the integration interlock.
 
 The store suites, every `store-ref-*` integration file, run in the `test:store` merge-gate check, selected by each
 suite's reach into the change, instead of in the integration tier. This departs from the quality-gates strategy's
