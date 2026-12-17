@@ -4,11 +4,10 @@
 
 ### Sequential fan-out attribution — routed from projection-worktrees, 2026-11-11
 - _Created:_ `2026-11-11`
+- _Shapes:_ `the fanned pull at the anchor, destination scheduling, and the growth-relative scale criterion`
 - _Id:_ `1a024fe7`
 
 - _Routed from:_ `projection-worktrees`, 2026-11-11.
-
-_Shapes:_ the fanned pull at the anchor, destination scheduling, and the growth-relative scale criterion.
 
 The Owner leaves sibling scheduling here; the proposed concurrent-root locking amendment in `projection-worktrees` stays
 held. Its current build preserves sequential root visits and two durable publications per normal refresh, intent before
