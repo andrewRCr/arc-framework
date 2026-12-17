@@ -861,9 +861,9 @@ pass their bounds on Linux, macOS and Windows.
 
     - `[x]` **6.R6.a Keep every applied pull's notices when the command stops**
         - The handle keeps each pull applied through it (`unwrittenPulls`), and a consumer that writes a pull's notices
-          as it goes marks it (`markPullNoticesWritten`). On a move or a failure, `finishStoreRead` renders the unwritten
-          pulls as `pullStoreStatus` does, the agenda on stderr; 6.R5.d's two carriers are gone. Tests: the handle's
-          retention paths, and each stopping command's notice written once.
+          as it goes marks it (`markPullNoticesWritten`). On a move or a failure, `finishStoreRead` renders the
+          unwritten pulls as `pullStoreStatus` does, the agenda on stderr; 6.R5.d's two carriers are gone. Tests: the
+          handle's retention paths, and each stopping command's notice written once.
 
     - `[x]` **6.R6.b Pass over a promotion's alias in a resumed rename**
         - `renameOrigin` leaves out the first alias when it is the slug of the meta's promotion receipt
@@ -902,62 +902,85 @@ pass their bounds on Linux, macOS and Windows.
 - _Goal:_ Every success criterion below has evidence at the verified head, hosted Linux's run of the timing job among
   it, and the quality gates pass there.
 
+- _Quality gates:_ The forced merge gate at `b9993e8144` passed its 24 checks, the store suites reaching 465 of 481 in
+  six shards. CI run `50156853918` at `b9993e8144`, dispatched with `run_portability_pair=true`, passed on its second
+  attempt. The first missed timing bounds only, Linux's large `arc locus` at 2,901 ms against 2,896 and Windows' 18
+  command cases by 7 to 21%; its failed jobs were rerun once under the standing rule for timing misses. Run
+  `50175981568` (`portability_files`, attesting nothing) ran the ref-update session's three files on hosted Windows and
+  macOS: 56 passed on each.
+- _Success criteria:_ 19 criteria: 18 met, three of them with a Deviation note (SC5 read under A7, the `store-moved`
+  criterion under A8, SC15's macOS log clause from a probe), and SC6 superseded by SC15 (A4). Hosted Linux's 200-unit
+  medians: 1,555 ms and 1,481 ms for the two session starts and 800 ms for handoff; 372 to 671 ms for plain status,
+  project status, locus and the three inbox selectors. SC10, counted locally twice per file: 10,702 and 9,566 top-level
+  Git starts against 11,996 and 10,790, 10.8% and 11.3% fewer. The independent companion ran two chunked passes over the
+  whole diff, its cap, and stopped there by decision; A5 to A9 revalidate here.
+
 ---
 
 ## Success Criteria
 
-- `[ ]` At 200 units, hosted Linux's medians are within 2 s for the two session-start commands and handoff, and within
+- `[x]` At 200 units, hosted Linux's medians are within 2 s for the two session-start commands and handoff, and within
   1 s for `arc status`, `arc status --project`, `arc locus` and each `arc inbox` selector, shown by the Linux leg of
   `portability-timing` dispatched at the verified head with `run_portability_pair=true` (SC1)
 
-- `[ ]` Each measured command starts the same number of Git processes at 200 and 2,000 units, the long-idle case
+- `[x]` Each measured command starts the same number of Git processes at 200 and 2,000 units, the long-idle case
   included (SC2)
 
-- `[ ]` No measured run decodes a decode key, or parses a metadata blob or a blob's content for one kind or check, twice
+- `[x]` No measured run decodes a decode key, or parses a metadata blob or a blob's content for one kind or check, twice
   in one read session, except a kind that the bounds table names as not kept (SC3)
 
-- `[ ]` CI's `e2e` job runs the check, and one Git start, decode or parse more or fewer than a row fails it with the
+- `[x]` CI's `e2e` job runs the check, and one Git start, decode or parse more or fewer than a row fails it with the
   command, the store size, the count and the row (SC4)
 
-- `[ ]` Every measured run shows its projection start, its pull where it has one, its replayed window in the long-idle
+- `[x]` Every measured run shows its projection start, its pull where it has one, its replayed window in the long-idle
   case, its slots and advisories, and its seeded output, and each seeded skip or refusal fails its run (SC5)
+    - **Deviation:** read under A7: a run shows each listed part's own result and the command's output; a failure that a
+      part reading as complete holds inside its value is the functional suites', and the counts fail a counted case
+      where it changes the work.
 
-- `[ ]` Both timing jobs run on Linux, Windows and macOS, and a median over its bound fails them, the ten-file fan-out's
+- `[~]` Both timing jobs run on Linux, Windows and macOS, and a median over its bound fails them, the ten-file fan-out's
   included (SC6)
+    - **Superseded:** by SC15 (A4): on macOS the command time cases report their medians against their bounds without
+      failing; Linux and Windows still fail on them, and the fan-out fails on all three.
 
-- `[ ]` Session start carries the user-reference slot exactly where the user identity is known and the published
+- `[x]` Session start carries the user-reference slot exactly where the user identity is known and the published
   worktree identity is `primary`. Where the checkout-identity probe fails with the user identity known,
   `runSessionInitStatus`' result carries it and the command prints no envelope (SC7)
 
-- `[ ]` `readTerminalReferenceAliases` is gone, and no path reads a unit's history for former names (SC8)
+- `[x]` `readTerminalReferenceAliases` is gone, and no path reads a unit's history for former names (SC8)
 
-- `[ ]` Delivery's landing fetch writes no ref under `refs/replace/` or `refs/arc/`, whatever refspecs are configured
+- `[x]` Delivery's landing fetch writes no ref under `refs/replace/` or `refs/arc/`, whatever refspecs are configured
   (SC9)
 
-- `[ ]` `store-ref-follow-copy-handoff.test.ts` and `store-ref-copy-journal-exits.test.ts` each start at least 10% fewer
+- `[x]` `store-ref-follow-copy-handoff.test.ts` and `store-ref-copy-journal-exits.test.ts` each start at least 10% fewer
   Git processes on Linux than at the parent of the change that adds the ref-update session (SC10)
 
-- `[ ]` Any miss of 2 s at 2,000 units is attributed in a design amendment, with that size's bound set from the
+- `[x]` Any miss of 2 s at 2,000 units is attributed in a design amendment, with that size's bound set from the
   measurement and its counts still blocking (SC11)
 
-- `[ ]` Each test that the spec's § Testing lists exists and passes, the ref-update session's on Windows as well as
+- `[x]` Each test that the spec's § Testing lists exists and passes, the ref-update session's on Windows as well as
   Linux (SC12)
 
-- `[ ]` A store that moves, or a pull that moves the state, in the middle of a bound command stops it with `store-moved`
+- `[x]` A store that moves, or a pull that moves the state, in the middle of a bound command stops it with `store-moved`
   before any output or compaction seed, and the rerun succeeds
+    - **Deviation:** read under A8: a store directory placed or removed, or the default layout taken up or left, stops
+      the command; a common Git directory moved during the command is not seen.
 
-- `[ ]` The latency ADR and the sharing ADR are accepted, ADR-043 is superseded, and the state-storage cohort's shared
+- `[x]` The latency ADR and the sharing ADR are accepted, ADR-043 is superseded, and the state-storage cohort's shared
   contracts name the transition record's `aliases`
 
-- `[ ]` The ten-file fan-out case fails on a median over a bound measured on each of Linux, macOS and Windows, and the
+- `[x]` The ten-file fan-out case fails on a median over a bound measured on each of Linux, macOS and Windows, and the
   latency ADR states Linux's bound beside the bar's 750 ms (SC13)
 
-- `[ ]` With an ended sibling's history missing here, `arc locus` resolves its review, starts no fetch and leaves the
+- `[x]` With an ended sibling's history missing here, `arc locus` resolves its review, starts no fetch and leaves the
   store's version as it was (SC14)
 
-- `[ ]` The command timing cases fail on a median over bound on Linux and Windows. On macOS they report each median
+- `[x]` The command timing cases fail on a median over bound on Linux and Windows. On macOS they report each median
   beside its bound and pass, with the run's log naming each median over its bound (SC15)
+    - **Deviation:** no hosted macOS median went over its bound at the verified head, so the log clause rests on a
+      native macOS run of the timing file with one bound lowered to 1 ms (`29f1fe6ce7`): it passed and its log named the
+      median over that bound. The timing file and its bounds are unchanged since.
 
-- `[ ]` All quality gates pass (tests, linting, type checking)
+- `[x]` All quality gates pass (tests, linting, type checking)
 
-- `[ ]` Ready for integration
+- `[x]` Ready for integration
