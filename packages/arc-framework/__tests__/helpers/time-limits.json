@@ -30,7 +30,20 @@
   },
   "hookClass": null,
   "settings": {},
-  "wrappers": [],
+  "wrappers": [
+    {
+      "wrapper": "caseTest",
+      "module": "__tests__/helpers/store/suite-tools.ts",
+      "declaration": "CASE_TIMEOUT_MS",
+      "declarationModule": "__tests__/helpers/store/suite-tools.ts"
+    },
+    {
+      "wrapper": "registerProjectionBurstSuite",
+      "module": "__tests__/helpers/store/projection-bursts-suite.ts",
+      "declaration": "PROJECTION_BURST_TIMEOUT_MS",
+      "declarationModule": "__tests__/helpers/store/projection-burst-fixture.ts"
+    }
+  ],
   "floors": [],
   "reviewedInputs": [],
   "derivation": {
