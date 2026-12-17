@@ -125,7 +125,7 @@ it("refuses a native point read whose content its schema rejects as a malformed 
   if (typeof key !== "string") throw new Error("Expected a keyed outcome reference");
   await expect(outcomes.read(key)).rejects.toMatchObject({ offBranch: true, refusal: { code: "record-malformed",
     class: "recoverable", reference: stored.reference, condition: expect.stringContaining("outcome"),
-    remedy: { text: "Restore a valid version of the record, then retry." } } });
+    remedy: { text: "If a newer ARC build wrote this record, update this checkout's ARC CLI and retry. If the record is damaged, restore a valid version and retry." } } });
   raw.content = valid;
   await expect(outcomes.read(key)).resolves.toMatchObject({ version: stored.version,
     value: { attemptId: outcome.attemptId, outcome: "clean" } });

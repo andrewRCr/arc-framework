@@ -143,7 +143,7 @@ export function decodeStoredReviewRecord<T>(store: Pick<Store, "capabilities">, 
     const issue = error instanceof z.ZodError ? z.prettifyError(error) : error instanceof Error ? error.message : String(error);
     throw new StoreRefusalError({ code: "record-malformed", class: "recoverable", reference: record.reference, rule: "review.record-schema",
       condition: `The stored ${record.reference.kind} record does not match its schema: ${issue}`,
-      remedy: { text: "Restore a valid version of the record, then retry." } }, true);
+      remedy: { text: "If a newer ARC build wrote this record, update this checkout's ARC CLI and retry. If the record is damaged, restore a valid version and retry." } }, true);
   }
 }
 
