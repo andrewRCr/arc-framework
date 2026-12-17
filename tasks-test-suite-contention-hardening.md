@@ -24,7 +24,7 @@ See `notes-test-suite-contention-hardening.md` § Task generation, 2026-12-17.
   timing suites' own job aside, and no Linux job, setup and upload included, sets the run's conclusion.
 
 - _Outcome:_ `ubuntu-latest` joins the `full-portability` matrix at six shards, three holding the burst files and three
-  the rest at about 43 minutes each, with job-level `continue-on-error` for Linux only; the basis is in
+  the rest, with job-level `continue-on-error` for Linux only; the basis is in
   `notes-test-suite-contention-hardening.md` § The Linux leg's shard count. The shard action, the timing job and
   `reportArtifact` are unchanged, and `measure-full-portability` keeps the pair, which its contract test now pins
   literally.
