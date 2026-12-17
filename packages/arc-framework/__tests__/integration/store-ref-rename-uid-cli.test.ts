@@ -67,6 +67,19 @@ it.each([false, true])("reports the former-name tie left by the second rename an
   expect(success(await f.store.history({ reference: second }))).toEqual(history);
 }, 60_000);
 
+it("resumes a rename from its record's former name without reading the unit's history", async () => {
+  const f = await fixture(), uid = "12345678-abcd-4abc-8abc-123456789def";
+  const reference = await plantRefPrimary(f, { kind: "work-item/meta", name: "origin", uid, content: makeMetaFixture("origin") });
+  const renamed = await f.invoke(["rename", uid, "target", "--json"]);
+  expect(renamed.exitCode ?? 0, renamed.stdout + renamed.stderr).toBe(0);
+  const record = success(await f.store.read({ reference: { ...reference, owner: { ...reference.owner, name: SlugSchema.parse("target") } } }));
+  const resumed = await f.invoke(["rename", "target", "target", "--json"], store => ({ ...store,
+    history: async () => { throw new Error("The unit's history is unavailable here."); } }));
+  expect(resumed.exitCode ?? 0, resumed.stdout + resumed.stderr).toBe(0);
+  expect(resumed.result).toMatchObject({ status: "renamed", recordBatch: "existing" });
+  expect(success(await f.store.read({ reference: record.reference }))).toEqual(record);
+}, 60_000);
+
 it("holds a heading decision on unreadable cohort evidence and retries after repair", async () => {
   const f = await fixture(), uid = "12345678-abcd-4abc-8abc-123456789def", cohortRef = f.reference("cohort/document", "group");
   const cohort = await seed(f, cohortRef, `# Cohort: \`${cohortRef.owner.name}\`\n\n**Purpose:** Coordinate.\n\n## Members\n\n### \`shared\`\n`);

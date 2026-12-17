@@ -66,19 +66,18 @@ export async function readStoreRenameSubject(store: RenamePlanView, request: { p
   const resuming = primary.reference.owner.name === target;
   const publication = await checkRenamePublication(store, primary, resuming, fields.candidateId);
   if (publication.status === "refused") return publication;
-  const origin = resuming ? await renameOrigin(store, primary, primary.reference.owner.name) : { status: "ok" as const, result: primary.reference.owner.name };
-  if (origin.status === "refused") return origin;
-  if (resuming && origin.result === target) return malformed(primary, "Rename needs distinct source and target names.");
-  const dependents = view.result.entries.filter((entry) => entry.fields.state === "Integrating" && entry.fields.dependsOn.includes(origin.result));
+  const originName = resuming ? renameOrigin(primary) : primary.reference.owner.name;
+  if (resuming && originName === target) return malformed(primary, "Rename needs distinct source and target names.");
+  const dependents = view.result.entries.filter((entry) => entry.fields.state === "Integrating" && entry.fields.dependsOn.includes(originName));
   const evidence = [...publication.result];
   for (const entry of dependents) {
     const dependent = await store.read({ reference: entry.reference }); if (dependent.status === "refused") return dependent;
     evidence.push(...observeRecords([dependent.result]));
   }
   const advisories = dependents.map((entry) => `Design unit \`${entry.reference.owner.name}\` is Integrating `
-    + `with a live \`Depends On\` edge to \`${origin.result}\`. Coordinate before transforming the origin; `
+    + `with a live \`Depends On\` edge to \`${originName}\`. Coordinate before transforming the origin; `
     + "this transform will not mutate that dependent.");
-  return { status: "ok", result: { primary, operand: request.operand, resuming, originName: origin.result, advisories, evidence } };
+  return { status: "ok", result: { primary, operand: request.operand, resuming, originName, advisories, evidence } };
 }
 
 async function checkRenamePublication(store: Pick<Store, "read" | "capabilities">, primary: StoreRecord, resuming: boolean,
@@ -94,10 +93,9 @@ async function checkRenamePublication(store: Pick<Store, "read" | "capabilities"
   );
   return candidate.refusal.code === "not-found" ? { status: "ok", result: [{ reference, expected: null }] } : candidate;
 }
-async function renameOrigin(store: Pick<Store, "history">, primary: StoreRecord, fallback: string): Promise<StoreResult<string>> {
-  const history = await store.history({ reference: primary.reference }); if (history.status === "refused") return history;
-  const previous = history.result.find((entry) => entry.reference.kind === "work-item/meta" && entry.reference.owner.name !== primary.reference.owner.name);
-  return { status: "ok", result: previous?.reference.owner.name ?? fallback };
+// the rename that set the current name recorded the one before it last among the record's former names
+function renameOrigin(primary: StoreRecord): string {
+  return primary.aliases?.at(-1) ?? primary.reference.owner.name;
 }
 /** Prepare a rename from a store view alone: the subject's admission, then its complete batch.
  * @param view - The store reads preparation makes.
