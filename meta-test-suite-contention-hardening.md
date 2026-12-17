@@ -1,8 +1,8 @@
 # Metadata: test-suite-contention-hardening
 
-| **State**  | **Owner** | **Branch** | **Class** | **Priority** |
-| ---------- | --------- | ---------- | --------- | ------------ |
-| `Planning` | `andrew`  | [none]     | `Heavy`   | `P2`         |
+| **State** | **Owner** | **Branch**                              | **Class** | **Priority** |
+| --------- | --------- | --------------------------------------- | --------- | ------------ |
+| `Active`  | `andrew`  | `chore/test-suite-contention-hardening` | `Heavy`   | `P2`         |
 
 - **Cohort:** `test-suite-health`
 - **Depends On:** [none]
@@ -12,12 +12,12 @@
 - **Task List:** `tasks-test-suite-contention-hardening.md`
 - **Review Rubric:** [none]
 
-- **Current Workflow:** `generate-tasks`
+- **Current Workflow:** `process-task-loop`
 - **Last Completed:** [none]
 - **Next Task:** [none]
 - **Blockers:** [none]
 
-- **Next Action:** Task list finalized — ready to activate
+- **Next Action:** activate-design-unit Step 4 — Publish the work branch
 
 - **State at Handoff:** `76174ecb9ef3dae17521bb527af2aa6714e43883`
 - **Commit at Handoff:** `6cbd97ad8e44381bb6268c4b994011312450cbed`
