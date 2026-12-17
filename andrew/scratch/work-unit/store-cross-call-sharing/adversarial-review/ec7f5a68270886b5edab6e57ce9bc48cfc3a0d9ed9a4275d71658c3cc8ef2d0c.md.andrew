@@ -1,0 +1,109 @@
+findings:
+  - title: "A changed common Git directory passes the session's location check"
+    severity: major
+    locus: packages/arc-framework/src/lib/store/ref/session-movement.ts:13
+    evidence: |
+      readRefRepository(opened.source) uses readStoreGitDirectories at src/lib/store/ref/repository.ts:16.
+      src/lib/store/default-ports.ts:35-40 and src/lib/store/default-store-ports.ts:45 supply the cached
+      gitDirectories function from src/lib/store/checkout-location.ts:26-28,73-75. The post-pull open
+      also reuses those ports at src/lib/store/create.ts:66-78 and src/lib/store/ref/backend.ts:93-98.
+      In review-probes/location.mjs I relocated a scratch repository with git init --separate-git-dir.
+      Git reported moved.git. The source functions used by checkReadSessionLocation accepted original.git.
+      Neither location had a separate ARC store.
+    rationale: |
+      Only the presence of arc/store under the original directory is refreshed. A move after version
+      retention can persist through the end check at src/lib/store/handle-sessions.ts:161-164 and let
+      the command emit results or write a seed. Section 2.6 requires comparing both directories.
+      Read the checkout's live canonical common directory independently of the cached executor binding
+      at retention, close and post-pull selection. Cover a gitfile relocation after retention.
+    fails: "A store that moves, or a pull that moves the state, in the middle of a bound command stops it with `store-moved` before any output or compaction seed, and the rerun succeeds"
+  - title: "A retained update-ref can publish a switch marker for a commit that has disappeared"
+    severity: major
+    locus: packages/arc-framework/src/lib/git/ref-update-session.ts:50-54
+    evidence: |
+      src/lib/store/ref/migrate-record.ts:107,120-124 writes the move ref and later uses the same commit
+      for the switch marker. See src/lib/store/ref/follow.ts:56-59,91-95 and source-switch.ts:44-51.
+      Both writes can use the same Git process via src/lib/store/ref/ref-transaction.ts:16-18.
+      In review-probes/verify-object.py I used the store's Git flags and transaction text, removed the
+      loose commit between writes, then created the switch ref. On Linux Git 2.55, both files and
+      reftable returned commit: ok and installed the missing OID. A fresh process exited 128 with a
+      nonexistent-object error and left the marker absent.
+    rationale: |
+      Git's cached object evidence can admit the second write even when the recovery record is gone.
+      The switch can then proceed into layout or designation changes where the previous implementation
+      stopped. Require fresh evidence before publishing the same tip again, for example by retiring the
+      process for that reuse. Exercise loss of the record at follow.switch.
+    fails: "None directly. The boundary is §8 transaction failure behavior and ADR-048 rule 3 on fresh evidence after a write."
+  - title: "Two mid-pull movement tests stop short of the command refusal and recovery that § Testing requires"
+    severity: minor
+    locus: packages/arc-framework/__tests__/integration/store-ref-handle-pull.test.ts:109-155
+    evidence: |
+      The changed-history case checks handle.store.pull and the relocation case checks readStateHistory.
+      Both discard handle.close() and use a new handle for direct reads. The handoff CLI test in
+      __tests__/integration/handoff-read-session-cli.test.ts:95-115 adds an inbox ref. It checks the
+      rerun's JSON and exit code without checking for a second fetch.
+    rationale: |
+      The spec at review-inputs/spec-store-cross-call-sharing.md:578-581,1106-1109 calls out whole-command
+      refusal and recovery without another pull for each case. A refusal at the reader can be absorbed by
+      safeProbe at src/commands/status/run.ts:650. The command depends on a remembered move from close
+      at src/handlers/status/read-session.ts:40-53. These tests could pass with a degraded report or an
+      unnecessary retry fetch. Exercise both cases through handoff and trace fetches on all three reruns.
+    fails: SC12
+
+withstood:
+  - |
+    The state comparison at src/lib/store/ref/session-movement.ts:33-39 detects changed or removed
+    held history and new manifest refs, permits new history, and excludes the version keeper.
+    src/lib/store/handle-sessions.ts:137-158 also prevents continuation if recapture fails.
+  - |
+    The empty refmap at src/lib/delivery/git-landing-result.ts:29 held up in review-probes/landing.py.
+    On files and reftable, exact OID mappings, wildcard mappings, pruning and tag options left the
+    protected namespaces unchanged. The reader reset at src/lib/store/ref/operation-scope.ts:73-82
+    preserves the session capture.
+  - |
+    The complete transaction crosses the executor at src/lib/git/ref-transaction.ts:49-56 and
+    src/lib/git/process-executor.ts:275-279. Failed exchanges discard the process before readback.
+    Configuration refresh, directory events and scope exit await closure at
+    src/lib/store/ref/operation-scope.ts:85-99,124-149. Version retention opts out at
+    src/lib/store/ref/manifest.ts:107-109.
+
+coverage: |
+  Read in full under packages/arc-framework/ (all 38 owned files)
+  __tests__/helpers/{repair-cli.ts,store/move-read-store.ts,store/recovery.ts}
+  __tests__/integration/{delivery-landing-fetch,errand-projection-retirement,git-ref-update-session}.test.ts
+  __tests__/integration/store-ref-{handle-exec,handle-location,handle-pull,inbox-cli,read-handle,read-session,transaction-deadline,update-operation}.test.ts
+  __tests__/unit/lib/store/handle-sessions.test.ts
+  src/command-input-infrastructure-policies.ts
+  src/handlers/{inbox-runtime,inbox}.ts
+  src/lib/{delivery/git-landing-result,handoff/state-history,inbox/listing}.ts
+  src/lib/git/{exec,process-executor,ref-transaction,ref-update-session}.ts
+  src/lib/store/{create,handle-sessions,history-retry,operational-sync-bindings,refusal-error,refusal}.ts
+  src/lib/store/ref/{backend,context,manifest,operation-scope,ref-transaction,session-movement,write-resolution}.ts
+
+summary: |
+  Andrew, I reviewed chunk 3 at 29f1fe6ce7 against 8517356bc8. Short source and test paths are
+  relative to packages/arc-framework/.
+
+  The command boundary depends on src/handlers/status/session-context.ts:64-85 and
+  src/handlers/status.ts:822 for identity, the wrapped executor and initial pull ordering.
+  src/handlers/status/read-session.ts:38-53 must give a remembered move precedence before
+  src/handlers/status.ts:188-197 writes the seed or output. Agenda, locus and inbox consume that
+  close contract at src/commands/agenda/index.ts:38, src/handlers/locus.ts:75-82 and
+  src/handlers/inbox.ts:38-44. The missing handoff assertions span chunks 3 and 4.
+
+  src/lib/store/ref/backend.ts:99-115 supplies the capture, session ID and memo to
+  src/lib/store/ref/batch-read.ts:31-36,91-100,169-170. Replay omits the memo.
+  src/lib/store/ref/manifest-read.ts:8-38 and lookup-trees.ts:42-70 own reuse of manifests and
+  lookups. src/lib/store/diagnostics.ts:12-16 and src/lib/store/ref/pull.ts:125 supply evidence
+  consumed by __tests__/e2e/store-cli-counts.e2e.test.ts:47-48,75-98.
+
+  Both timing matrices include all three platforms at .github/workflows/ci.yml:1094-1099 and
+  .github/workflows/full-portability.yml:85-96. __tests__/integration/store-ref-projection-timing.test.ts:382-384,464-471
+  enforces fan-out separately and reports macOS command overruns under A4. The Windows full shard
+  at .github/actions/full-portability-shard/action.yml:52-57 includes the ref-update tests.
+
+  I ran small Linux probes. The missing-object comparison used native Git, without a full migration.
+  Hosted medians and outcomes for SC1, SC6, SC13 and SC15, the two SC10 process reductions, SC12's
+  Windows execution and full quality-gate results remain unobserved.
+
+verdict: "Chunk 3 misses the location-movement contract and part of SC12. Retained Git also admits a dangling switch marker in a case the previous write rejected."
