@@ -10,11 +10,13 @@ import { LaneResponsePerformanceSchema, HostedSettlementEvidenceSchema, HostedDi
 import { ReviewFixTagsSchema } from "../../../../../scripts/review-gate/core/review-report-inputs.js";
 import { ReviewPolicyCommandRequestSchema, ReviewPolicyResultRequestSchema } from "../../../../../scripts/review-gate/policy/review-policy-driver.js";
 import { DeliveryReviewMemberVehicleSchema } from "../../../../delivery/review-vehicle.js";
+import { SingletonReviewBindingSchema } from "../launch/binding.js";
 
 const CandidateBindingSchema = ApprovedDispositionRecordSchema.shape.candidate.unwrap();
 export const ReviewEvidenceBindingSchema = z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("candidate"), candidate: CandidateBindingSchema }),
   z.strictObject({ kind: z.literal("errand"), errand: ErrandReviewBindingSchema }),
+  z.strictObject({ kind: z.literal("singleton"), singleton: SingletonReviewBindingSchema }),
   z.strictObject({ kind: z.literal("delivery-member"), deliveryMember: DeliveryReviewMemberVehicleSchema }),
   z.strictObject({ kind: z.literal("candidate-member"), candidate: CandidateBindingSchema,
     deliveryMember: DeliveryReviewMemberVehicleSchema }),

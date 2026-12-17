@@ -13,6 +13,14 @@ const member = { kind: "delivery-member", planId: "123e4567-e89b-42d3-a456-42661
 
 
 describe("review evidence envelopes", () => {
+  it("reads a singleton response bound to an exact unit generation and head", () => {
+    const binding = { kind: "singleton", singleton: {
+      workUnit: "example", uid: "14bc6336-193b-4d7a-9380-1b4ca79a714b", headSha: "c".repeat(40),
+    } };
+    const value = { ...reviewEvidenceFixture(), binding };
+    expect(parseReviewEvidence(JSON.stringify(value))?.binding).toEqual(binding);
+  });
+
   it.each([null, { kind: "candidate", candidate },
     { kind: "errand", errand: { key: "example", claimId: "claim-1", branch: "fix/example" } },
     { kind: "delivery-member", deliveryMember: member },

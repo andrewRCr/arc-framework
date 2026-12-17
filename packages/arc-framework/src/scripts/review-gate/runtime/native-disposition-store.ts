@@ -21,7 +21,7 @@ export class NativeApprovedDispositionRecordStore implements ApprovedDisposition
   }
   async appendDispositionRecord(record: ApprovedDispositionRecord): Promise<{ dispositionRecordRef: string }> {
     const node = currentApprovedDispositionNode(record);
-    const fixResponse = node.errandFixResponse ?? node.deliveryMemberFixResponse;
+    const fixResponse = node.singletonFixResponse ?? node.errandFixResponse ?? node.deliveryMemberFixResponse;
     const written = fixResponse !== null
       ? await publishNativeReviewPerformance({ ...this.input, record, performance: { schemaVersion: 1,
         producerId: record.operationId, dispositionSetId: node.approvedDisposition.dispositionSet.dispositionSetId,

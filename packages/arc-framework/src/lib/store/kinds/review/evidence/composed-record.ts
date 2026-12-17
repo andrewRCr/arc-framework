@@ -10,6 +10,7 @@ import { reviewOutcomeKey } from "../outcome/key.js";
 import type { ReviewEvidence } from "./schema.js";
 import { StoreRefusalError } from "../../../refusal-error.js";
 import { z } from "zod";
+import { singletonBindingMatchesProducer } from "./binding.js";
 
 /** Attribute a damaged approval lineage to every producer, evidence key, and outcome key it contains. */
 export function reviewEvidenceLineageRefusal(evidence: readonly ReviewEvidence[], rule: string, remedy: string, detail?: string): StoreRefusalError {
@@ -64,6 +65,8 @@ function lineageNode(value: ReviewEvidence, outcome: ReviewOutcome): ApprovedDis
     fixAuthorization: value.dispositionSet.findings.some(({ disposition }) => disposition === "fix")
       ? createFixAuthorization({ dispositionState: approvedDisposition, oldTarget: outcome.target }) : null,
     errandFixResponse: value.binding?.kind === "errand" ? value.performance?.fixResponse ?? null : null,
+    ...(value.binding?.kind === "singleton" && value.performance?.fixResponse !== undefined
+      ? { singletonFixResponse: value.performance.fixResponse } : {}),
     deliveryMemberFixResponse: value.binding?.kind === "delivery-member" && value.performance?.fixResponse !== undefined
       && "hostedFixTarget" in value.performance.fixResponse ? value.performance.fixResponse : null,
     predecessorDispositionSetId: value.predecessorDispositionSetId, successorDispositionSetId: value.successorDispositionSetId };
@@ -95,6 +98,9 @@ export function composeReviewDispositionRecord(outcome: ReviewOutcome, evidence:
   const tail = ordered.at(-1);
   if (value === undefined || tail === undefined) throw new Error("Restore the approved-response lineage before reading it.");
   const binding = value.binding;
+  if (!ordered.every(entry => singletonBindingMatchesProducer(entry.binding, owner, outcome))) {
+    throw contextRefusal(ordered, "Singleton response differs from the producer's vehicle, generation or head");
+  }
   const mismatched = ordered.find(entry => entry.dispositionSet.targetId !== outcome.target.targetId
     && entry.dispositionSet.findings.some(finding => finding.disposition === "fix"));
   if (mismatched !== undefined) {
@@ -103,6 +109,7 @@ export function composeReviewDispositionRecord(outcome: ReviewOutcome, evidence:
   try {
     return ApprovedDispositionRecordSchema.parse({ schemaVersion: 1, semanticsVersion: "review-advisory/v1",
       repositoryId: outcome.target.repositoryId, operationId: outcome.attemptId,
+      ...(binding?.kind === "singleton" ? { singleton: binding.singleton } : {}),
       candidate: binding !== null && "candidate" in binding ? binding.candidate : null,
       errand: binding?.kind === "errand" ? binding.errand : null,
       deliveryMember: binding !== null && "deliveryMember" in binding ? binding.deliveryMember : null,
