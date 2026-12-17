@@ -43,9 +43,8 @@ See `notes-test-suite-contention-hardening.md` § Task generation, 2026-12-17.
 - _Goal:_ The runner and test-execution documents say the nightly also runs Linux, as a duration source that sets no
   conclusion.
 
-    - `.arc/reference/TECHNICAL-OVERVIEW.md` § 3 Infrastructure's **Runners** line.
-    - `.arc/system/rules/DEV-RULES.PROJECT.md` § Test execution, whose `Full portability` sentence names Windows and
-      macOS only.
+- _Outcome:_ Both documents now name the Linux leg as a duration source that sets no conclusion. The test rules'
+  sentence on what a nightly's conclusion records now names Windows and macOS.
 
 ## **Phase 2:** The class function, the table and the lint rule
 
