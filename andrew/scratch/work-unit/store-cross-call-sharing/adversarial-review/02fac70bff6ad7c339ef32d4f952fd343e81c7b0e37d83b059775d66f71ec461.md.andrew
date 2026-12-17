@@ -1,0 +1,77 @@
+findings:
+  - title: "The timing gate accepts arc status --json samples with failed probes or a refused projection view"
+    severity: major
+    locus: packages/arc-framework/__tests__/integration/store-ref-projection-timing.test.ts:111-114
+    evidence: >-
+      Under packages/arc-framework, src/commands/status/run.ts:93-112 wraps config, active and projection independently.
+      src/handlers/status/session.ts:232-244 emits JSON even when a probe fails. A refused Errand listing also reaches
+      projection.value.view.diagnostics through src/lib/store/projection/view-selection.ts:119-125 and
+      view-status.ts:30-38 with projection.ok still true. After checking the start hook, the timing case relies on
+      __tests__/helpers/store/cli-invocations.ts:25,40 and cli-output-evidence.ts:48-54, which check only mode and active.
+      review-probes/failed-status-slots.mjs exercised the checked-out source functions with a stub CLI and injected failures.
+      Each of those three failures passed all 11 timing samples and the long-idle output check. A failed active probe stopped sample one.
+    rationale: >-
+      The start event precedes the separate status read. A timed command can skip inventory work and still contribute
+      a median. Spec §1.3 at review-inputs/spec-store-cross-call-sharing.md:296-298,333-338 requires every measured part
+      to finish. Require successful config and projection probes and a ready view without refusal diagnostics in the shared
+      full-status check. Exercise both a failed slot and a refused view after a ready start.
+    fails: SC5
+
+withstood:
+  - The two sizes share 150 live units, 20 linked checkouts, a local origin and the seeded workload. Only the long-idle copy rewinds one projection by 250 writes and runs without a warm-up.
+  - Both timing jobs select the two timing files on all three platforms. The suite uses the sixth of 11 sorted samples. Under A4 and SC15 only macOS command overages are report-only.
+  - The fan-out test verifies ten files at all 20 destinations before ending projection. It enforces the measured platform bound. ADR-049:61-68 distinguishes Linux's 1,897 ms bound from the 750 ms notice threshold.
+  - The Linux e2e project includes the count file. The comparison rejects missing rows, counts in either direction, unequal Git starts and disallowed repeats within one session.
+
+coverage:
+  .arc/reference/adr/adr-049-check-store-latency-and-work-counts.md: read in full
+  .arc/system/rules/DEV-RULES.PROJECT.md: read in full
+  .github/workflows/ci.yml: read in full
+  .github/workflows/full-portability.yml: read in full
+  packages/arc-framework/__tests__/helpers/prepared-repository.ts: read in full
+  packages/arc-framework/__tests__/helpers/store/projection/timing-bound.ts: read in full
+  packages/arc-framework/__tests__/helpers/store/projection/timing-copy-reset.ts: read in full
+  packages/arc-framework/__tests__/helpers/store/ref-projection-timing-checkouts.ts: read in full
+  packages/arc-framework/__tests__/helpers/store/ref-projection-timing-prototypes.ts: read in full
+  packages/arc-framework/__tests__/helpers/store/ref-projection-timing-windows.ts: read in full
+  packages/arc-framework/__tests__/helpers/store/ref-projection-timing-workload.ts: read in full
+  packages/arc-framework/__tests__/helpers/store/ref-projection-timing.ts: read in full
+  packages/arc-framework/__tests__/integration/review-gate-workflows.test.ts: read in full
+  packages/arc-framework/__tests__/integration/store-ref-projection-checkouts-fixture.test.ts: read in full
+  packages/arc-framework/__tests__/integration/store-ref-projection-lifecycle-fixture.test.ts: read in full
+  packages/arc-framework/__tests__/integration/store-ref-projection-timing.test.ts: read in full
+  packages/arc-framework/__tests__/integration/store-ref-projection-windows-fixture.test.ts: read in full
+  packages/arc-framework/__tests__/integration/store-ref-projection-workload-fixture.test.ts: read in full
+  packages/arc-framework/__tests__/unit/helpers/projection-timing-bound.test.ts: read in full
+  packages/arc-framework/__tests__/unit/helpers/timing-copy-reset.test.ts: read in full
+  packages/arc-framework/__tests__/unit/scripts/portability-verdict.test.ts: read in full
+
+summary:
+  - Andrew, I reviewed 8517356bc8..29f1fe6ce7. Package paths below are relative to packages/arc-framework.
+  - >-
+    __tests__/helpers/store/ref-projection-timing.ts:57-67,319-346,363-375 supplies both templates to
+    __tests__/e2e/store-cli-counts.e2e.test.ts:52-67 and __tests__/integration/store-ref-projection-timing.test.ts:394-401.
+    __tests__/helpers/store/ref-projection-timing-checkouts.ts:98-148 relies on src/lib/git/ref-transaction.ts:37-56
+    for expected-value rewinds and restoration and on src/lib/store/projection/engine.ts:52-74 for ready starts and applied work.
+  - >-
+    __tests__/helpers/store/ref-projection-timing-checkouts.ts:34-48,60-72 depends on
+    src/lib/git/process-executor.ts:121 and src/lib/git/exec.ts:76 for deterministic Git execution and common-directory resolution.
+    __tests__/integration/store-ref-projection-workload-fixture.test.ts:142-148 uses
+    src/lib/user-reference-reconcile-store.ts:24-60 with its default revalidation.
+  - >-
+    __tests__/helpers/store/measure-cli.ts:56-108 separates warm-up and measured events.
+    __tests__/helpers/store/cli-run-evidence.ts:7-76 consumes src/lib/store/diagnostics.ts:24-25 and origin refs from
+    __tests__/helpers/store/timing-evidence-fixture.ts:16-28. The SC5 gap is shared with chunk 1.
+  - >-
+    .github/workflows/ci.yml:717-775,1474-1497 routes and aggregates e2e.
+    .github/workflows/ci.yml:1094-1221 and .github/workflows/full-portability.yml:85-150 run the timing suites.
+    src/lib/store/projection/latency-bounds.ts:51-168,190-204,323-351 supplies command and fan-out bounds and exact counts.
+    The report's bounds.tenFileFanOut is the notice threshold. The gate reads storeFanOutMedianBound separately at
+    __tests__/integration/store-ref-projection-timing.test.ts:364-384.
+  - >-
+    src/lib/local-vitest-runner.ts:263-378 does not name the new ref-update session and operation files in the targeted pair.
+    Windows can run them via .github/workflows/ci.yml:1030-1054 or .github/actions/full-portability-shard/action.yml:52-63.
+    I could not verify the hosted head or medians for SC1, SC6, SC11, SC13 and SC15, the SC10 process reductions, the SC12
+    Windows result, or the full quality gates. I ran isolated probes only.
+
+verdict: "Chunk 2 fails SC5 because the timing suite accepts incomplete full-status runs."
