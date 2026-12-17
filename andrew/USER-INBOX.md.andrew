@@ -5010,24 +5010,6 @@
 
 - _Captured during:_ Errand `windows-path-limit`, review pass 1 (Owner, 7:44 am CT 2026-12-17).
 
-### `[ ]` **Read fields through the entry grammar in the readers that keep their own line rules**
-- _Created:_ `2026-12-17`
-- _Id:_ `52bfc9fc`
-
-- _Observation:_ the store reads an entry's fields through one grammar, but four readers keep their own line rules.
-  The legacy digest normalization (`inbox-writer.ts`) drops a whole live Hold or Created line, with any comment beside
-  it or paragraph it runs into, so an edit there leaves the comparison. Stamping puts an identity directly after a
-  removal trigger whose condition sits on the next line, which the legacy trigger reader accepts, so the condition
-  reads as the identity's line. The execute-bound check accepts a disposition whose item runs on into prose. A target
-  whose value and commitment hint sit together on the next line reads as no target. And a backticked value whose item
-  runs on into an unindented line reads as the value, as on main, so capture `ebe8e156`'s second shape reads as a
-  target again.
-- _Approach:_ read each through `entryFieldSpans` and `fieldSpanValue`: normalize the digest on field spans, place a
-  stamped identity after the trigger's whole span, check the disposition's field span, and decode a wrapped target's
-  hint. Decide on its own whether a backticked value whose item goes on into prose reads as prose.
-- _Captured during:_ the `entry-field-grammar` Errand's third review (findings `grammar-local-3-F1`, `-F8`, `-F9`
-  and `-F12`, and the rule withdrawn from `grammar-local-2-F11`), deferred by the Owner on 2026-12-17.
-
 ### `[ ]` **Let `arc check segment` take a pinned starting point**
 - _Created:_ `2026-12-17`
 - _Id:_ `75e1654b`
