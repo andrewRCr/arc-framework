@@ -865,7 +865,7 @@ pass their bounds on Linux, macOS and Windows.
           pulls as `pullStoreStatus` does, the agenda on stderr; 6.R5.d's two carriers are gone. Tests: the handle's
           retention paths, and each stopping command's notice written once.
 
-    - `[ ]` **6.R6.b Pass over a promotion's alias in a resumed rename**
+    - `[x]` **6.R6.b Pass over a promotion's alias in a resumed rename**
         - `renameOrigin` leaves out the first alias when it is the slug of the meta's promotion receipt
           (`MetaPromotionReceiptSchema`). Tests: the errand-uid promotion-only alias, and a promoted unit's resumed
           rename with the unit's history unavailable.
