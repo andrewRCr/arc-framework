@@ -128,14 +128,15 @@ in use today.
             - it accepts a call to the class function, or a name
             - it rejects a numeric literal, arithmetic on one, and a name that resolves within the same file to either
             - it rejects the unscaled constructor wherever it appears, so only its disable comment admits it
-            - it reports a disable comment for itself that carries no `--` reason, or an empty one, since ESLint honors
-              a directive without one
+        - A rule of its own beside it reports a disable comment naming the limit rule with no `--` reason, or an empty
+          one, since a directive suppresses every report of the rules it names, its own comment's included. Tested
+          through the configured lint in next-line, same-line and block form.
 
-    - `[ ]` **2.3.b Register it and describe it**
-        - In the `arc` plugin in `eslint.config.js`. Its `error`-level block and file list arrive with the first batch
+    - `[ ]` **2.3.b Register the rules and describe them**
+        - In the `arc` plugin in `eslint.config.js`. Their `error`-level block and file list arrive with the first batch
           (3.2.a), since ESLint refuses an empty `files`; each later batch extends the list, as `installCommentStyle`
           does for the comment-style sweep.
-        - Its entry in `eslint/README.md`.
+        - Their entry in `eslint/README.md`.
 
 ## **Phase 3:** Converting every declared limit
 
@@ -183,7 +184,7 @@ case's or suite's limit and a helper's splits into two names with their own clas
           batches.
         - Every timer watchdog that rejects or fails a wait when it fires, such as the 5 s one in
           `store/read-only-git-remote.ts`.
-        - The rule's `error`-level block opens with `__tests__/helpers/**` as its first files (2.3.b).
+        - The rules' `error`-level block opens with `__tests__/helpers/**` as its first files (2.3.b).
 
     - `[ ]` **3.2.b Keep `nestedRunLimit` under the lift cap**
         - It keeps its Windows ×3 over the class function's value until the first derivation folds it into the factor.
@@ -297,6 +298,9 @@ reader, and measure the cases that never pass at today's limits.
 
 _Mode:_ `slice` through Phase 5 — closes on derived limits at every declaration, exercised by a whole-suite dispatch.
 
+_Design decisions:_ Before each measurement task starts, the task audit runs on it against the code as it then stands;
+see `notes-test-suite-contention-hardening.md` § Measurement-task audits.
+
 ### `[ ]` **4.1 Complete the branch-head dispatches — § 5**
 
 - _Goal:_ Five whole-suite runs at the branch head, on separate evenings, give the first derivation Linux samples beside
@@ -343,7 +347,7 @@ _Mode:_ `slice` through Phase 5 — closes on derived limits at every declaratio
 
 - _Shape:_ a script beside `src/scripts/portability-verdict.ts` with its own npm script and its logic under `src/lib/`,
   fetching report artifacts through `gh`. It reads shard records through the exported `parsePortabilityRecord`,
-  matching archives itself for all three platforms and the lifted jobs, since the check's `parseRecord`
+  matching archives itself by name for all three platforms and the lifted jobs, since the check's `parseRecord`
   (`src/lib/portability-check/records.ts`) takes only Windows and macOS shards. It exports the check's time-limit and
   entry matching (`isTimeLimit` and `matches`, private to `rule.ts`) without changing the check's verdict, and reads
   each report row's `duration`, `location` and `meta`, which `portability-verdict`'s report parser drops. These are at
@@ -391,7 +395,9 @@ _Mode:_ `slice` through Phase 5 — closes on derived limits at every declaratio
     - `[ ]` **4.5.a Dispatch the run**
         - The throwaway commit switches the lift on in the class function, ten times capped, with `nestedRunLimit`
           capped again after its ×3. It replaces every test job in `full-portability.yml` with the planned jobs, each
-          running `test:full` with `--shard=1/1` and `ARC_PORTABILITY_RECORD`, so its record names a shard.
+          running `test:full` with `--shard=1/1` and `ARC_PORTABILITY_RECORD`, so its record names a shard. Each job
+          uploads under an artifact name of its own, platform and job, since every job's record names shard 1 and a
+          run refuses a second artifact of one name; 4.3's reader keys on it.
         - The same commit rewires the check job that needs the shard matrix and adjusts the workflow contract tests it
           breaks, so it passes its commit gate; all of it stays on the throwaway branch.
         - `gh workflow run full-portability.yml --ref <throwaway-branch>`.
@@ -423,6 +429,9 @@ the interim table.
 _Exit criterion:_ The first derivation's reviewed diff sets every class, factor, named setting, the hook class, the
 helper classes, the project defaults and every declaration's class, leaving no interim class or `nestedRunLimit`; a
 whole-suite dispatch at its head ends no case at a time limit on Windows or macOS beyond the listed suspected hangs.
+
+_Design decisions:_ Before each measurement task starts, the task audit runs on it against the code as it then stands;
+see `notes-test-suite-contention-hardening.md` § Measurement-task audits.
 
 ### `[ ]` **5.1 Fit classes and factors and raise them — § 1.1, § 1.7, § 8.2**
 
@@ -535,6 +544,9 @@ _Exit criterion:_ A `full-portability.yml` dispatch at the head writes its near-
 its Linux reports present without setting the conclusion and no unlisted time limit on Windows or macOS; the script,
 run over it, prints each of its lists.
 
+_Design decisions:_ Before each measurement task starts, the task audit runs on it against the code as it then stands;
+see `notes-test-suite-contention-hardening.md` § Measurement-task audits.
+
 ### `[ ]` **6.1 Record every project's limit on each case — § 9**
 
 - _Goal:_ Every case that runs, in every project, carries its effective limit in its report row's `meta`.
@@ -556,8 +568,8 @@ run over it, prints each of its lists.
     - A job after the shard and timing jobs, run whatever their result, downloads each archive into a directory of its
       own, since every shard's archive uses the same file names, and reads every report present; the share is the
       table's named setting.
-    - It writes JSON per platform, and a missing report is listed as unread, never a failure, so a missing Linux report
-      cannot set the run's conclusion.
+    - It writes JSON per platform, and a missing or unreadable report is listed as unread, never a failure, so a Linux
+      report cannot set the run's conclusion.
     - Build `test-first` (one behavior at a time):
         - a passing case above the share of its recorded limit is listed with its platform, file, full name, duration
           and limit
@@ -662,7 +674,7 @@ behavior under test and their Git process starts counted, and each fix found is 
   test pass.
 
 - `[ ]` The table holds the derived classes, factors, hook class, named settings, wrapper list, floors, reviewed inputs
-  with the revisions that set them and the derivation record, and no interim class or `nestedRunLimit` remains.
+  with their revisions and the derivation record, and no interim class or `nestedRunLimit` remains.
 
 - `[ ]` Given the prior table and the reviewed inputs, source revision and runs the table records, the derivation script
   reproduces the checked-in table and the class named at each declaration, apart from session edits that their
