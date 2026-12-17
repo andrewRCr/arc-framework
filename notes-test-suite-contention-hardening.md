@@ -224,6 +224,28 @@ settled:
       `6afcdfa8bca35a06aaee9d01909ad424bdac2d845d9cade32de9739cc280718b.md`; notes
       `713ec8cecc2560ed3a0155cbd32645f84294862239287a1e2ff087acbbd1d32c.md`; the copies were removed after this record.
 
+## Task generation, 2026-12-17
+
+Sequencing the spec leaves open, approved at the structural pass (Owner, 10:09 am CT, "yes, agreed as recommended"):
+
+- **Branch-head dispatches start once the Linux leg is pushed.** The first runs the evening Phase 1 is pushed, then one
+  each evening, with nothing else running on the workflow, through the conversion; 4.1 confirms them. § 5 allows it,
+  the interim table keeps every value, and samples key on file and full name, which the conversion leaves alone. The
+  first dispatch is the leg's first real run, so a defect it shows reopens Phase 1.
+- **Five dispatches planned:** the nights-read window the measurement used. The first derivation proposes the setting
+  itself (§ Open Questions); Linux samples are those five runs plus the task-location dispatch at the branch head.
+- **The run reader comes before the lifted run.** § 6's run reading and timeout classification are built first, so the
+  lifted run's selection, its reconciliation and the derivation share one classifier; the throwaway planner imports it
+  and never reaches `main`.
+- **The known-failures contract re-read** at `ci-cross-platform-hardening`'s head `65aafc463d`, unmerged: its A1 makes
+  `text` required on every entry once it lands (`9e426a464c`) and turns a scheduled nightly red as cleanup when a listed
+  case passed in it and its two predecessors (`f115f1659d`, `cleanupItems` in `src/lib/portability-check/rule.ts`).
+  § 13 now states both, and § 10 no longer claims an entry keeps the nightly green for an intermittent suspect before
+  the check counts time limits. Spec-review over that footprint: clean.
+- **Smaller calls:** the success-run verification Errand is captured during the build and held until landing; the
+  conversion's no-change proof compares a throwaway Linux listing of every case's limit at its base and head, while
+  helper and hook limits rest on the interim table's value-for-value mapping and review.
+
 ---
 
 ## From the draft (migrated at create-spec, 2026-12-16)
