@@ -254,10 +254,13 @@ case's or suite's limit and a helper's splits into two names with their own clas
 - _Goal:_ The test type check rejects a bare number passed as any helper's limit, positional ones included, and the
   rule holds every file under `__tests__/`.
 
-    - Every helper parameter that takes a limit, `startRefWriter`'s third and the `timeout` options of `runCli` and
-      `runScript` among them, takes `TimeLimit`; `typecheck:test` passes, with any caller it finds converted here.
-    - The rule's scope becomes all of `__tests__/**`, replacing the batch list; the lint run is clean.
-    - `eslint/README.md`'s entry states the scope and the type check's part.
+- _Outcome:_ Every helper parameter or option that applies a limit takes `TimeLimit`: `runCli`'s and `runScript`'s
+  `timeout`, the E2E CLI helpers' `timeout`, `startRefWriter`'s and `startProjectionWriter`'s limit,
+  `nestedRunLimit` in and out, the delivery and Candidate suites' handler `timeout`, `commitThroughManager`'s and the
+  gate-qualification trial's `timeoutMs`, `runRound`'s `readyTimeoutMs` and `runShell`'s limit. A probe passing bare
+  numbers to each failed the type check. The only callers left to convert were `nestedRunLimit`'s own tests, whose
+  inputs go through the unscaled constructor. The rules hold `__tests__/**/*.{ts,mjs}`, and `eslint/README.md`
+  states it. The race worker's argv-parsed backstop and the test-cost recorder, which applies no limit, stay `number`.
 
 ### `[ ]` **3.9 Show every effective limit unchanged** — validate exit criterion at segment scope
 
