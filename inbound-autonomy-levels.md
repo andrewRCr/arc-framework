@@ -158,10 +158,8 @@
 
 ### `[ ]` **Hold the opt-in owner sign-off class in scope, beside `c15b2509`**
 - _Created:_ `2026-12-08`
-- _Shapes:_ `` `Merge-ready handoff and Kinds of stop: an opt-in owner-review obligation, met by the owner's revision-bound ``
+- _Shapes:_ `Merge-ready handoff and Kinds of stop: an opt-in owner-review obligation, met by the owner's revision-bound record of reading the change`
 - _Id:_ `c2ed5f9f`
-
-  record of reading the change`
 
 - _Decision:_ the Owner, 3:47 pm CT 2026-12-08 ("yes, agreed"), on `project-manager.ARC`'s read that today's design
   passes cut too much: this class comes back in scope here. It had fallen between units. `local-review-default`'s draft
