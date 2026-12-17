@@ -63,7 +63,7 @@ in use today.
   whole-millisecond `TimeLimit`, and under the interim table every class returns the value it stands for on every
   platform.
 
-    - `[ ]` **2.1.a List today's distinct limit values**
+    - `[x]` **2.1.a List today's distinct limit values**
         - Twenty-two values, 250 ms to 900 s, each an interim class in `notes-test-suite-contention-hardening.md`
           § Interim classes, with the checked limits and the product inputs unit tests pass left to 3.1.
 
