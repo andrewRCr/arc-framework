@@ -1,5 +1,5 @@
 /** prune empty lifecycle folders after projection retirement and once for older checkouts */
-import { lstatSync, readdirSync, rmdirSync, writeFileSync } from "node:fs";
+import { lstatSync, readdirSync, rmdirSync, writeFileSync, type BigIntStats } from "node:fs";
 import { join, posix } from "node:path";
 import { PROJECTED_LIFECYCLE_ROOTS, projectInFlightGroup } from "../../layout/index.js";
 import type { ProjectionIndex } from "./index-schema.js";
@@ -14,13 +14,25 @@ const placementRoots: readonly string[] = [
 const sweepStamp = "empty-lifecycle-folders-v1";
 
 /** check from the checkout down so no directory link is followed, including a link at `.arc` */
-function ordinaryDirectory(checkout: string, path: string): boolean {
+function ordinaryDirectory(checkout: string, path: string): BigIntStats | undefined {
   let at = checkout;
+  let stats: BigIntStats | undefined;
   for (const part of path.split("/")) {
     at = join(at, part);
-    if (!lstatSync(at, { throwIfNoEntry: false })?.isDirectory()) return false;
+    stats = lstatSync(at, { bigint: true, throwIfNoEntry: false });
+    if (!stats?.isDirectory()) return undefined;
   }
-  return true;
+  return stats;
+}
+
+/** keep the fixed placement roots even when a directory listing uses a different spelling */
+function isPlacementRoot(checkout: string, path: string, directory: BigIntStats): boolean {
+  const canonical = path.toLowerCase();
+  if (!placementRoots.includes(canonical)) return false;
+  if (canonical === path) return true;
+  const placement = ordinaryDirectory(checkout, canonical);
+  return placement !== undefined && (placement.ino === 0n || directory.ino === 0n
+    || (placement.dev === directory.dev && placement.ino === directory.ino));
 }
 
 function removeEmptyFolder(path: string): boolean {
@@ -55,7 +67,9 @@ export async function pruneRemovedProjectionFolders(root: ProjectionRootState, i
 function pruneAncestors(root: ProjectionRootState, folder: string): void {
   try {
     for (let at = folder; !placementRoots.includes(at); at = posix.dirname(at)) {
-      if (!root.writable(`${at}/`) || !ordinaryDirectory(root.checkout, at) || !removeEmptyFolder(join(root.checkout, at))) break;
+      if (!root.writable(`${at}/`)) break;
+      const directory = ordinaryDirectory(root.checkout, at);
+      if (directory === undefined || isPlacementRoot(root.checkout, at, directory) || !removeEmptyFolder(join(root.checkout, at))) break;
     }
   } catch {
     // folder cleanup is independent of file retirement
@@ -64,12 +78,13 @@ function pruneAncestors(root: ProjectionRootState, folder: string): void {
 
 /** visit ordinary directories only, removing them from the leaves upward */
 function sweepFolders(checkout: string, path: string): void {
-  if (!ordinaryDirectory(checkout, path)) return;
+  const directory = ordinaryDirectory(checkout, path);
+  if (directory === undefined) return;
   const absolute = join(checkout, path);
   for (const entry of readdirSync(absolute, { withFileTypes: true })) {
     if (entry.isDirectory()) sweepFolders(checkout, `${path}/${entry.name}`);
   }
-  if (!placementRoots.includes(path)) removeEmptyFolder(absolute);
+  if (!isPlacementRoot(checkout, path, directory)) removeEmptyFolder(absolute);
 }
 
 /** check for a per-checkout completion stamp under the projection lease before scanning the lifecycle roots */

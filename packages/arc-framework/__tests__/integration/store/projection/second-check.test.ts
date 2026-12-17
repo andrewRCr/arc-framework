@@ -134,6 +134,50 @@ describe("a copy whose edit the take-in refuses", () => {
     expect(await readFile(swapped.file, "utf8")).toContain("A late refused save.");
   });
 
+  it.each(["during take-in", "before rename"] as const)("keeps a refused copy aside if its parent becomes a link %s", async timing => {
+    const swapped = await swappedWithHandle();
+    await swapped.writeThroughHandle("# Cohort: one\n\nA late refused save.\n");
+    const parent = dirname(swapped.file);
+    const alternate = join(swapped.seeded.checkout, "alternate");
+    const replacement = await readFile(swapped.file, "utf8");
+    const replaceParent = async (): Promise<void> => {
+      await rename(parent, alternate);
+      await symlink(alternate, parent, "dir");
+    };
+    let replaceAtCheckpoint = false;
+    const checked = await swapped.secondCheck(async request => {
+      if (timing === "during take-in") await replaceParent();
+      else replaceAtCheckpoint = true;
+      return refusing(request);
+    }, { checkpoint: async () => {
+      if (!replaceAtCheckpoint) return;
+      replaceAtCheckpoint = false;
+      await replaceParent();
+    } });
+    expect(checked.settled.map(each => each.settlement.kind)).toEqual(["held-aside"]);
+    expect(await readFile(swapped.file, "utf8")).toBe(replacement);
+    const [copy] = swapped.result.copies;
+    if (copy === undefined) throw new Error("Missing aside copy");
+    expect(await readFile(join(swapped.seeded.checkout, copy.copy), "utf8")).toContain("A late refused save.");
+  });
+
+  it("keeps a refused copy aside when its parent is replaced by a regular file", async () => {
+    const swapped = await swappedWithHandle();
+    await swapped.writeThroughHandle("# Cohort: one\n\nA late refused save.\n");
+    const parent = dirname(swapped.file);
+    const checked = await swapped.secondCheck(async request => {
+      await rm(swapped.file);
+      await rmdir(parent);
+      await writeFile(parent, "Keep this obstruction.\n");
+      return refusing(request);
+    });
+    expect(checked.settled.map(each => each.settlement.kind)).toEqual(["held-aside"]);
+    expect(await readFile(parent, "utf8")).toBe("Keep this obstruction.\n");
+    const [copy] = swapped.result.copies;
+    if (copy === undefined) throw new Error("Missing aside copy");
+    expect(await readFile(join(swapped.seeded.checkout, copy.copy), "utf8")).toContain("A late refused save.");
+  });
+
   it("keeps a refused copy whose path was saved over aside, reported with its path, and no later sweep sends it", async () => {
     const swapped = await swappedWithHandle();
     await swapped.writeThroughHandle("# Cohort: one\n\nA malformed save.\n");

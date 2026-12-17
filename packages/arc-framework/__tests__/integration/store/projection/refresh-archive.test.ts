@@ -141,6 +141,48 @@ it("sweeps existing empty lifecycle folders once on the next refresh", async () 
   expect((await stat(later)).isDirectory()).toBe(true);
 });
 
+it("keeps an empty placement root across casing in both cleanup paths", async () => {
+  const h = await createAdoptionFixture();
+  directories.push(h.f.root);
+  const group = ".arc/active/in-flight/errands", upper = ".arc/active/in-flight/ERRANDS";
+  const canonical = join(h.f.root, group), alias = join(h.f.root, upper), stateDir = h.projected.location.stateDir;
+  await mkdir(canonical, { recursive: true });
+  await rename(canonical, join(h.f.root, "old-errands"));
+  await rename(join(h.f.root, "old-errands"), alias);
+  const aliases = await stat(canonical).then(() => true, (error: NodeJS.ErrnoException) => {
+    if (error.code !== "ENOENT") throw error;
+    return false;
+  });
+  if (!aliases) await mkdir(canonical);
+  const command = { checkout: h.f.root, store: h.f.store };
+  await writeFile(join(stateDir, "empty-lifecycle-folders-v1"), "");
+  try {
+    expect(await startProjection(command)).toMatchObject({ kind: "ready" });
+    const root = projectionProcessState().roots.get(h.f.root);
+    const disk = await readProjectionIndex(h.projected.location, true, { groups: "all" });
+    if (root === undefined || disk.kind !== "index") throw new Error("Missing projection state");
+    await withProjectionLock(h.projected.location, async session => {
+      root.checkpoint = session.step;
+      try {
+        await pruneRemovedProjectionFolders(root, disk.index, [`${upper}/settled.md`]);
+        await expect(stat(canonical)).resolves.toBeDefined();
+        if (!aliases) {
+          await expect(stat(alias)).rejects.toMatchObject({ code: "ENOENT" });
+          await mkdir(alias);
+        }
+        await rm(join(stateDir, "empty-lifecycle-folders-v1"));
+        await sweepEmptyProjectionFoldersOnce(root);
+      } finally {
+        root.checkpoint = null;
+      }
+    });
+    await expect(stat(canonical)).resolves.toBeDefined();
+    if (!aliases) await expect(stat(alias)).rejects.toMatchObject({ code: "ENOENT" });
+  } finally {
+    await endProjection(command);
+  }
+});
+
 it("finds a renamed owner's old files in a settled completed quarter", async () => {
   const h = await createAdoptionFixture({ placement: { kind: "completed", quarter: ArchiveQuarterSchema.parse("2025-q1") } });
   directories.push(h.f.root);

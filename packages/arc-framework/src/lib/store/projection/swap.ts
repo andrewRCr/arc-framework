@@ -217,7 +217,7 @@ async function swapOne(input: SwapBatchInput, swap: PlannedSwap): Promise<SwapDo
   const path = join(checkout, swap.path);
   const staged = swap.staged === null ? null : join(checkout, swap.staged.file.location);
   await hooks?.afterRecheck?.(swap.path);
-  if (swap.copy === null) return staged === null ? { entry: swap.entry } : rebuild(input, swap, { staged, path });
+  if (swap.copy === null) return staged === null ? { entry: swap.entry } : rebuild(input, swap, staged);
   const aside = join(checkout, swap.copy.name);
   await input.checkpoint?.();
   await mkdir(dirname(aside), { recursive: true });
@@ -230,7 +230,7 @@ async function swapOne(input: SwapBatchInput, swap: PlannedSwap): Promise<SwapDo
     return { entry: { ...swap.original, pending: true } };
   }
   await hooks?.afterMove?.(swap.path);
-  const linked = staged === null ? { entry: swap.entry } : await linkStagedIn(input, moves, swap, { staged, aside, path });
+  const linked = staged === null ? { entry: swap.entry } : await linkStagedIn(input, moves, swap, { staged, aside });
   if (linked.done) return linked;
   const settling = {
     checkout, path: swap.path, entry: linked.entry, copy: swap.copy, format: input.format, takeIn: input.takeIn,
@@ -247,12 +247,12 @@ async function swapOne(input: SwapBatchInput, swap: PlannedSwap): Promise<SwapDo
 }
 
 /** Rebuild an absent file by the link alone, yielding to a save that recreated it first. */
-async function rebuild(input: SwapBatchInput, swap: PlannedSwap, at: { readonly staged: string; readonly path: string }): Promise<SwapDone> {
+async function rebuild(input: SwapBatchInput, swap: PlannedSwap, staged: string): Promise<SwapDone> {
   await input.hooks?.beforeRebuildLink?.(swap.path);
-  const linked = await retriedMoves(input).linkOnto(at.staged, at.path);
+  const linked = await retriedMoves(input).linkProjectionPath(staged, input.checkout, swap.path);
   await input.checkpoint?.();
-  await removeProjectionAsideFile(input.checkout, at.staged, input.checkpoint);
-  return { entry: linked ? swap.entry : yielded(swap) };
+  await removeProjectionAsideFile(input.checkout, staged, input.checkpoint);
+  return { entry: linked.kind === "linked" ? swap.entry : yielded(swap) };
 }
 
 /**
@@ -260,15 +260,15 @@ async function rebuild(input: SwapBatchInput, swap: PlannedSwap, at: { readonly 
  * the version it was saved against, pending; a link failing otherwise puts the old file back, done.
  */
 async function linkStagedIn(
-  input: SwapBatchInput, moves: RetriedMoves, swap: PlannedSwap, at: { readonly staged: string; readonly aside: string; readonly path: string },
+  input: SwapBatchInput, moves: RetriedMoves, swap: PlannedSwap, at: { readonly staged: string; readonly aside: string },
 ): Promise<SwapDone & { readonly done?: true }> {
   let linked: boolean;
   try {
-    linked = await moves.linkOnto(at.staged, at.path);
+    linked = (await moves.linkProjectionPath(at.staged, input.checkout, swap.path)).kind === "linked";
   } catch {
     await input.checkpoint?.();
     await removeProjectionAsideFile(input.checkout, at.staged, input.checkpoint, false);
-    return { ...await linkBack(moves, swap, at), done: true };
+    return { ...await linkBack(input.checkout, moves, swap, at.aside), done: true };
   }
   await input.checkpoint?.();
   await removeProjectionAsideFile(input.checkout, at.staged, input.checkpoint, false);
@@ -280,10 +280,11 @@ async function linkStagedIn(
  * copy that is a symbolic link is never linked back: its path stays absent, pending, and the copy is deleted later.
  */
 async function linkBack(
-  moves: RetriedMoves, swap: PlannedSwap, at: { readonly aside: string; readonly path: string },
+  checkout: string, moves: RetriedMoves, swap: PlannedSwap, aside: string,
 ): Promise<SwapDone> {
   const restored: RecordEntry = { ...swap.original, pending: true, copies: swap.entry.copies };
-  if ((await readStat(at.aside))?.type !== "file" || !await moves.linkOnto(at.aside, at.path)) return { entry: restored };
+  if ((await readStat(aside))?.type !== "file") return { entry: restored };
+  if ((await moves.linkProjectionPath(aside, checkout, swap.path)).kind !== "linked") return { entry: restored };
   return { entry: restored, returned: swap.copy === null ? [] : [swap.copy.name] };
 }
 
