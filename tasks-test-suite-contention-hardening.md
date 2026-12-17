@@ -128,10 +128,13 @@ in use today.
             - it accepts a call to the class function, or a name
             - it rejects a numeric literal, arithmetic on one, and a name that resolves within the same file to either
             - it rejects the unscaled constructor wherever it appears, so only its disable comment admits it
+            - it reports a disable comment for itself that carries no `--` reason, or an empty one, since ESLint honors
+              a directive without one
 
     - `[ ]` **2.3.b Register it and describe it**
-        - In the `arc` plugin in `eslint.config.js` at `error`, over a file list each conversion batch extends, as
-          `installCommentStyle` does for the comment-style sweep.
+        - In the `arc` plugin in `eslint.config.js`. Its `error`-level block and file list arrive with the first batch
+          (3.2.a), since ESLint refuses an empty `files`; each later batch extends the list, as `installCommentStyle`
+          does for the comment-style sweep.
         - Its entry in `eslint/README.md`.
 
 ## **Phase 3:** Converting every declared limit
@@ -143,12 +146,15 @@ _Mode:_ `replication` — closes when the inventory is exhausted and the rule an
 
 _Exit criterion:_ The lint rule runs at `error` over `__tests__/**` and the lint run is clean; every helper's limit
 parameter is `TimeLimit` and `typecheck:test` passes; a Linux listing of every collected case's limit at the phase's
-base and at its head compares equal.
+base and at its head compares equal, apart from the cases the phase adds.
 
 _Design decisions:_ Each batch converts every declared limit in its files: each case's, suite's and hook's own limit,
 positional or a `timeout` option, every `timeout` or `timeoutMs` property and parameter default, every
 `AbortSignal.timeout` argument, and limits passed positionally to helpers, which only the type check will see. It marks
-its limits a test checks (3.1) and adds its files to the rule's scope in the same commit. Helper parameters stay
+its limits a test checks (3.1) and adds its files to the rule's scope in the same commit. A name that serves as both a
+case's or suite's limit and a helper's splits into two names with their own classes (§ 3): `BURST_TIMEOUT_MS`
+(`store-ref-bursts.test.ts`), `PROJECTION_BURST_TIMEOUT_MS` (`store/projection-burst-fixture.ts`),
+`SEQUENCE_TIMEOUT_MS` (`store-checkout-removal.e2e.test.ts`) and any other the batch finds. Helper parameters stay
 `number` until 3.8, once every caller passes a `TimeLimit`.
 
 ### `[ ]` **3.1 Inventory the limits a test checks — § 1.9, § 3**
@@ -177,7 +183,7 @@ its limits a test checks (3.1) and adds its files to the rule's scope in the sam
           batches.
         - Every timer watchdog that rejects or fails a wait when it fires, such as the 5 s one in
           `store/read-only-git-remote.ts`.
-        - `__tests__/helpers/**` joins the rule's scope.
+        - The rule's `error`-level block opens with `__tests__/helpers/**` as its first files (2.3.b).
 
     - `[ ]` **3.2.b Keep `nestedRunLimit` under the lift cap**
         - It keeps its Windows ×3 over the class function's value until the first derivation folds it into the factor.
@@ -217,42 +223,40 @@ its limits a test checks (3.1) and adds its files to the rule's scope in the sam
 - _Goal:_ Every limit declared in a `store-ref-*` integration file names a class at today's value, with the rule holding
   each range as it lands.
 
-    - `[ ]` **3.5.a `store-ref-a*` to `store-ref-c*`**
-        - `BURST_TIMEOUT_MS` in `store-ref-bursts.test.ts` splits into the cases' limit and `startRefWriter`'s, each
-          with its own class.
+    - `[ ]` 3.5.a `store-ref-a*` to `store-ref-c*`
 
-    - `[ ]` **3.5.b `store-ref-d*` to `store-ref-f*`**
+    - `[ ]` 3.5.b `store-ref-d*` to `store-ref-f*`
 
     - `[ ]` **3.5.c `store-ref-h*` to `store-ref-m*`**
         - `store-ref-host-lease-races.test.ts`'s 3 s `AbortSignal.timeout` takes a class at its call.
 
-    - `[ ]` **3.5.d `store-ref-n*` to `store-ref-q*`**
+    - `[ ]` 3.5.d `store-ref-n*` to `store-ref-q*`
 
-    - `[ ]` **3.5.e `store-ref-r*`**
+    - `[ ]` 3.5.e `store-ref-r*`
 
-    - `[ ]` **3.5.f `store-ref-s*` to `store-ref-w*`**
+    - `[ ]` 3.5.f `store-ref-s*` to `store-ref-w*`
 
 ### `[ ]` **3.6 Convert the other store tests — § 3**
 
 - _Goal:_ Every limit declared in `__tests__/integration/store/` and in the root `store-*` integration files outside
   `store-ref-*` names a class at today's value, with the rule holding them.
 
-    - `[ ]` **3.6.a `__tests__/integration/store/**`**
+    - `[ ]` 3.6.a `__tests__/integration/store/**`
 
-    - `[ ]` **3.6.b The root `store-*` files outside `store-ref-*`**
+    - `[ ]` 3.6.b The root `store-*` files outside `store-ref-*`
 
 ### `[ ]` **3.7 Convert the remaining integration tests, benchmarks and fixtures — § 3**
 
 - _Goal:_ Every limit declared anywhere else under `__tests__/` names a class at today's value, so the rule can hold
   the whole tree.
 
-    - `[ ]` **3.7.a Root integration files `a*` to `c*`**
+    - `[ ]` 3.7.a Root integration files `a*` to `c*`
 
     - `[ ]` **3.7.b Root integration files `d*` to `g*`**
         - `dev-build-managed-run.test.ts`'s 10 s harness limit, in the code it generates for its child, takes a class
           the test passes in.
 
-    - `[ ]` **3.7.c Root integration files `h*` to `m*`**
+    - `[ ]` 3.7.c Root integration files `h*` to `m*`
 
     - `[ ]` **3.7.d Root integration files `n*` to `r*`**
         - `review-fan-out-lifecycle.test.ts`'s 120 s `describe` limit takes a class; the 5 s probe calls in
@@ -278,9 +282,11 @@ its limits a test checks (3.1) and adds its files to the rule's scope in the sam
   Linux at the phase's base and at its head.
 
     - A throwaway script, kept off the branch, collects every case through Vitest's Node API without running it and
-      reads each `TestCase`'s `options.timeout`, since `vitest list --json` carries no limit. It records them by
-      project, file and full name at both commits in the same environment, `ARC_STORE_BURSTS=1` included, and compares
-      them; a difference is corrected in a revision parent of this phase.
+      reads each `TestCase`'s `options.timeout`, since `vitest list --json` carries no limit. It runs at both commits
+      in the same environment, `ARC_STORE_BURSTS=1` included.
+    - It compares by project, file and full name, counting each occurrence, since a file can repeat a name. A case
+      only at the head must be one the phase added, such as 3.2.b's tests; any other difference, or a collection error,
+      fails the check and is corrected in a revision parent of this phase.
     - Helper and hook limits rest on the interim table's value-for-value mapping and on each batch's review.
     - Request `arc check segment`.
 
@@ -313,10 +319,16 @@ _Mode:_ `slice` through Phase 5 — closes on derived limits at every declaratio
 - _Note:_ The cursor stops here until that change's pull request shows merged into `main`; `arc status` can report it
   shipped before then.
 
+- _Note:_ From here until this change lands, a failure the known-failures process hands back as a product deadline
+  under load comes here (§ Non-Goals): that case scales its concurrency to the runner on the platform where it nears
+  the deadline, in a revision parent, and twenty publishers stay covered on macOS and Linux.
+
     - `[ ]` **4.2.a Merge `main` into the branch**
         - Append-only, never a rebase. Both changes edit `full-portability.yml` and its contract tests, so the merge
           reconciles the Linux leg and task locations with that change's check job and shard record.
-        - Any bare limit `main` brings is converted here, since the rule holds all of `__tests__/` (3.8).
+        - 3.1's inventory and 3.8's typing run again over everything the merge brings: the helpers that change adds,
+          `execa-with-time-limit.ts` and `exec-file-with-time-limit.ts`, take `TimeLimit`, and any bare limit is
+          converted, since the rule holds all of `__tests__/`.
 
     - `[ ]` **4.2.b Re-read its merged code against § 13**
         - The shard record and `ARC_PORTABILITY_RECORD`; `TestTimeLimitError` and the helpers that hand it back; the
@@ -330,35 +342,30 @@ _Mode:_ `slice` through Phase 5 — closes on derived limits at every declaratio
   the derivation share.
 
 - _Shape:_ a script beside `src/scripts/portability-verdict.ts` with its own npm script and its logic under `src/lib/`,
-  fetching report artifacts through `gh`. It reuses the merged check's record reading (`readShardRecords` in
-  `src/lib/portability-check/records.ts` at that change's head `65aafc463d`, unmerged), its time-limit rule and the
-  list's matching (`src/lib/portability-known-failures.ts`), and 2.1's effective-limit arithmetic.
+  fetching report artifacts through `gh`. It reads shard records through the exported `parsePortabilityRecord`,
+  matching archives itself for all three platforms and the lifted jobs, since the check's `parseRecord`
+  (`src/lib/portability-check/records.ts`) takes only Windows and macOS shards. It exports the check's time-limit and
+  entry matching (`isTimeLimit` and `matches`, private to `rule.ts`) without changing the check's verdict, and reads
+  each report row's `duration`, `location` and `meta`, which `portability-verdict`'s report parser drops. These are at
+  that change's head `65aafc463d`, unmerged; 2.1's effective-limit arithmetic is shared too.
 
     - `[ ]` **4.3.a Read nights, named runs and their reports**
         - Build `test-first` (one behavior at a time):
-            - a night is a completed `schedule` run of `full-portability.yml` on `main`; a dispatch is read only when
-              its run ID is named
-            - the window is the last nights, as many as the nights-read setting or, before the first derivation sets it,
-              the count given, plus every named run
-            - each night is read at attempt 1, by its artifacts' names, so a rerun night still gives samples
-            - the Linux, Windows and macOS shard reports and the timing jobs' reports are all read
-            - every run ID and attempt read is returned, with its platform, for the derivation record
+            - § 6 "Nights" and "The window", the window's count given by the caller until the nights-read setting
+              exists
+            - every run read, named runs included, only once completed and only at attempt 1
+            - every report § 6 "Samples" names, Linux's and the timing jobs' included
+            - every run ID and attempt read returned with its platform, for the derivation record
 
     - `[ ]` **4.3.b Turn report rows into samples**
         - Build `test-first` (one behavior at a time):
-            - a passing row with its duration is a sample of its case on its platform
-            - a failure of any other kind, a skip or a file that did not load gives nothing and discards no other
-              case's sample
-            - rows group by file and full name, so the rows one `it.each` registers under one title group together
-            - a renamed case starts a new history
+            - § 6 "Samples"
+            - § 6 "Grouping"
 
     - `[ ]` **4.3.c Classify timeouts from the shard record**
         - Build `test-first` (one behavior at a time):
-            - in a run with the shard record, a failed case's first recorded error classifies it as a case limit, a hook
-              limit (`Hook timed out in <n>ms.` or the around-hook message) or a helper's limit
-              (`TestTimeLimitError` anywhere along its cause chain)
-            - a failed row in a report without the record is unclassified, kept only off the come-down list and, at
-              the first derivation, at today's effective limit or above
+            - § 6 "Timeouts": each failed case classified by the timer its first recorded error names
+            - § 6 "Reports without the record"
             - a case the known-failures list holds with an entry its time-limit error matches is marked listed
 
 ### `[ ]` **4.4 Plan the lifted-limit run — § 7**
@@ -369,11 +376,10 @@ _Mode:_ `slice` through Phase 5 — closes on derived limits at every declaratio
 - _Note:_ The run needs at least one nightly on `main` carrying the shard record.
 
     - On a throwaway branch cut from this branch, a planner that imports 4.3's reader and never reaches `main`.
-    - It selects, from the window's nights that carry the record: each case that ended at a time limit and never passed
-      in any report read; each suite-level hook that ended at its limit, by its file with the cases it blocks. It
-      leaves out a listed case, and any case skipped, failing an assertion or already passing.
-    - Each job's capped case limits, each selected suite hook's capped lifted limit for every such hook its files run,
-      and its setup fit the planned share; a file too large for one job splits by case.
+    - Selection follows § 7 "What it lifts" platform by platform: a case that never passed on the platform where it
+      ended is selected there even when it passes on another, as `local-vitest-related.test.ts`'s cases pass on macOS.
+    - The budget follows § 7 "The job plan": every suite hook a job's files run, at its capped lifted limit; every
+      occurrence a selected name matches; and a split file's hooks once in each job it runs in.
     - The planned share and the lift cap are set in the throwaway commit, and the plan goes into
       `notes-test-suite-contention-hardening.md` § Lifted-limit run.
 
@@ -384,17 +390,15 @@ _Mode:_ `slice` through Phase 5 — closes on derived limits at every declaratio
 
     - `[ ]` **4.5.a Dispatch the run**
         - The throwaway commit switches the lift on in the class function, ten times capped, with `nestedRunLimit`
-          capped again after its ×3, and replaces every test job in `full-portability.yml` with the planned jobs, the
-          shard record on.
+          capped again after its ×3. It replaces every test job in `full-portability.yml` with the planned jobs, each
+          running `test:full` with `--shard=1/1` and `ARC_PORTABILITY_RECORD`, so its record names a shard.
+        - The same commit rewires the check job that needs the shard matrix and adjusts the workflow contract tests it
+          breaks, so it passes its commit gate; all of it stays on the throwaway branch.
         - `gh workflow run full-portability.yml --ref <throwaway-branch>`.
 
     - `[ ]` **4.5.b Read and reconcile the outcomes**
-        - A pass is one sample; an assertion failure goes to the known-failures process unsized; an error at the capped
-          limit, Vitest's own or `TestTimeLimitError` along the cause chain, is unresolved at the cap; a failure past
-          the original limit without either is read before it is routed; a suite hook is read phase by phase.
-        - Rows reconcile with the plan by platform, file, full name, number of occurrences and whether each ran. An
-          inconclusive case runs once more in a job of its own; a second inconclusive result stops for a read of the
-          job's log.
+        - Each outcome as § 7 "Outcomes" reads it, reconciled with the plan by platform, file, full name, number of
+          occurrences and whether each ran; a second inconclusive result stops for a read of the job's log.
         - The run IDs and each case's and hook's outcome go into `notes-test-suite-contention-hardening.md`
           § Lifted-limit run.
 
@@ -408,6 +412,8 @@ _Mode:_ `slice` through Phase 5 — closes on derived limits at every declaratio
       its limit.
     - Each entry in `portability-known-failures.json` carries as `text` a part of its time-limit message that stays the
       same from run to run, and as `cause` the capture's ID, or `per-file` while a queued Errand holds it.
+    - A case whose full name its file repeats cannot be listed, since the check turns a duplicate name red: it stops
+      for a decision, its capture kept.
 
 ## **Phase 5:** The derivation script and the first derivation
 
@@ -426,62 +432,50 @@ whole-suite dispatch at its head ends no case at a time limit on Windows or macO
 
     - `[ ]` **5.1.a Fit factors and classes**
         - Build `test-first` (one behavior at a time):
-            - a platform's factor is the chosen percentile of its per-case ratios, a case's slowest passing duration
-              there over its slowest on Linux, among cases that passed on both above the Linux floor
-            - a platform with no factor takes Linux's
-            - a declaration's class is the smallest whose effective limit, rounded up to a whole millisecond, covers its
-              slowest sample on every platform with the margin; with no Linux sample, on its other platforms alone
-            - a declaration that registers several cases takes the highest class any of them needs
-            - classes stop at the ceiling's share of the job: a case slower than the top class adds a class within it,
-              and a case that needs more than the ceiling keeps the top class and is listed as too slow
+            - § 1.1's factor per platform, Linux's for a platform with none
+            - § 1.1's class choice on every platform with the margin, and § 1.3's highest class for a declaration that
+              registers several cases
+            - § 1.7's ceiling: a class added within it, and a case beyond it kept at the top class and listed as too
+              slow
 
     - `[ ]` **5.1.b Raise only, and fail closed**
         - Build `test-first` (one behavior at a time):
-            - a class or factor rises when one sample needs it and never falls
-            - helper classes and the hook class never change
-            - a write happens only under one set of factors in which every written class covers its samples with the
-              margin and every floor, the ceiling and each ordered helper pair hold; what cannot be made consistent is
-              left unwritten and listed
+            - § 1.8 and § 8.2: a class or factor only rises, and helper classes and the hook class never change
+            - § 8.2 "Fail closed": a write only under one consistent set of factors, the rest listed
 
     - `[ ]` **5.1.c Read timeouts without raising**
         - Build `test-first` (one behavior at a time):
-            - a stop at a helper's or a hook's own limit lists that limit for an evidenced move
-            - a stop at the case's limit while its passing runs fit its class with the margin flags a suspected
-              intermittent hang; when they do not fit, the samples raise the class
-            - a stop at the case's limit with no passing sample on that platform flags a suspected hang and raises
-              nothing
-            - a listed case is never flagged; flags come from Windows and macOS only, and a Linux timeout only keeps its
-              case off the come-down list
+            - each rule of § 6 "Timeouts"
+            - a helper stop whose record does not identify the limit, as `exec-file-with-time-limit.ts`'s error names
+              only the command, lists the case and run for a session to identify it
 
 ### `[ ]` **5.2 Map each row to its declaration — § 8.5**
 
 - _Goal:_ Each row reaches the one declaration its registering source establishes at the head the script reads, or is
   listed for the session, and each declaration's class is rewritten to the highest any of its rows needs.
 
+    - A name at the call resolves through its bindings to the class call that sets it, in whatever file: the
+      store-lifecycle E2E cases' `LIFECYCLE_TIMEOUT_MS` comes from `store-lifecycle-fixture.ts`. That file joins the
+      check that the source is unchanged since the locating run.
     - Build `test-first` (one behavior at a time):
-        - a row's `location` maps to the class argument at that call
-        - a call to a wrapper on the wrapper list maps to the wrapper's declaration
-        - a call that declares no limit maps to the nearest enclosing suite's limit, and only without one to its
-          project's default, with an explicit class added at the call when the case needs more
-        - a call to a helper that registers cases under more than one limit is not recognized
-        - a row from a run without locations matches a located row by file and full name
-        - a row with no location, one whose file or wrapper source changed since the run that located it, and one whose
-          call is not recognized are listed instead of edited
-        - a declaration's class is rewritten to the highest any of its rows needs, upward only outside the first
+        - each mapping rule of § 8.5, the wrapper list and the nearest enclosing suite's limit included
+        - a name resolved through an import to another file's declaration
+        - a name that does not resolve to one place, a changed binding file, and each case § 8.5 lists, listed instead
+          of edited
+        - a declaration's class rewritten to the highest any of its rows needs, upward only outside the first
           derivation
 
 ### `[ ]` **5.3 Record the derivation in the table and replay it — § 2, § 8.6**
 
 - _Goal:_ The table records the runs, settings, source revision and reviewed inputs it came from, and given them the
-  script reproduces its raises and its lists while the runs' reports are kept.
+  script reproduces its raises while the runs' reports are kept.
 
     - Build `test-first` (one behavior at a time):
-        - each write records every run ID and attempt read with its platform, and the source revision
-        - helper classes, the hook class, floors and evidenced moves are reviewed inputs, each with the revision that
-          set it, and are never derived
-        - a replay from the prior table, the reviewed inputs, the revision and the runs reproduces the raises and the
-          lists, recomputing only case classes and factors
-        - a first derivation's reviewed inputs replay from the table it wrote
+        - § 8.6's record: every run ID and attempt read with its platform, the settings and the source revision
+        - each reviewed input with the source revision its change was made against, since the change that sets it
+          cannot name its own commit
+        - a replay from the prior table, the reviewed inputs, the revision and the runs reproduces the raises,
+          recomputing only case classes and factors
 
 ### `[ ]` **5.4 Apply the first derivation's rules — § 1.5, § 8.3**
 
@@ -489,20 +483,18 @@ whole-suite dispatch at its head ends no case at a time limit on Windows or macO
   class below today's value, and protects each case the lifted run left unresolved with a floor.
 
     - Build `test-first` (one behavior at a time):
-        - a declaration with samples takes the smallest class covering them on every platform with the margin
-        - where the lifted run left a case unresolved on a platform, its declaration's class also keeps at least today's
-          effective limit there, `nestedRunLimit`'s ×3 included, and the table records that limit as its floor
-        - a declaration whose case failed in a report without the shard record is held at today's effective limit or
-          above
-        - a declaration with no sample on any platform keeps today's value rounded up to a class
-        - each helper class takes today's value rounded up to a class, and each project default follows § 1.4
-        - every project's `hookTimeout` takes the hook class, at least the lifted limits its suite hooks finished under
-        - `nestedRunLimit`'s ×3 folds into the Windows factor
+        - each rule of § 8.3
+        - § 1.1's ladder: classes from the smallest limit in use today at the class ratio, up to the ceiling; an ordered
+          helper pair (§ 1.6) that would share a class is listed
+        - a hook's own declared limit, such as `ci-build-transfer.test.ts`'s, takes § 8.3's no-sample rule: today's
+          value rounded up to a class
+        - a first derivation replays from the table it wrote (§ 8.6)
 
 ### `[ ]` **5.5 Derive the table and every declaration's class at the branch head — § 8.3, § 12**
 
 - _Goal:_ One reviewed diff sets the derived classes, factors, named settings, hook class, helper classes and project
-  defaults and every declaration's class, and removes the interim classes and `nestedRunLimit`.
+  defaults and every declaration's class, removes the interim classes and `nestedRunLimit`, and every suspect it flags
+  is routed.
 
     - `[ ]` **5.5.a Locate every case at the head**
         - After the branch's last base merge, a whole-suite `full-portability.yml` dispatch at the head gives each row
@@ -510,10 +502,17 @@ whole-suite dispatch at its head ends no case at a time limit on Windows or macO
 
     - `[ ]` **5.5.b Run the first derivation**
         - Over `main`'s nights in the window, the branch-head dispatches (4.1), the head's dispatch (5.5.a) and the
-          lifted run (4.5), the last three by run ID.
+          lifted run (4.5), the last three by run ID. When the nights-read default proposed here exceeds the
+          branch-head dispatches run, the difference is dispatched first (§ 5), and the window read goes into the notes.
         - The session edits each row the script lists, and the diff names those edits. The session proposes each named
           setting's default from the measurement, and the same diff's review settles them.
-        - No interim class or `nestedRunLimit` remains: `call-limit.ts`'s callers name classes.
+        - No interim class or `nestedRunLimit` remains: `call-limit.ts`'s callers name classes, and each mock of
+          `call-limit.js`, such as `execa-time-limits.test.ts`'s, moves with them, its short deadline still controlling
+          its test.
+
+    - `[ ]` **5.5.c Route the derivation's suspects and too-slow cases**
+        - Each suspected hang the derivation flags is routed as 4.6 routes the lifted run's (§ 10), and each case too
+          slow to fit the ceiling is captured to be split or sped up (§ 1.7).
 
 ### `[ ]` **5.6 Run the derived limits on a whole-suite dispatch** — validate exit criterion at segment scope
 
@@ -538,26 +537,34 @@ run over it, prints each of its lists.
 
 ### `[ ]` **6.1 Record every project's limit on each case — § 9**
 
-- _Goal:_ Every report row, in every project, carries its case's effective limit in its `meta`.
+- _Goal:_ Every case that runs, in every project, carries its effective limit in its report row's `meta`.
 
-    - `__tests__/helpers/unit-setup.ts` records `TEST_COST_VITEST_TIMEOUT_META` for the unit projects only; a setup
-      file every project loads records it everywhere. `integration` loads `index-schema-guard.ts` today, and
-      `integration-timing`, `integration-bursts` and `e2e` load none.
+    - A setup file of its own records `TEST_COST_VITEST_TIMEOUT_META` in every project, apart from
+      `__tests__/helpers/unit-setup.ts`, whose guards stay with the unit projects. `integration` loads
+      `index-schema-guard.ts` today, and `integration-timing`, `integration-bursts` and `e2e` load none.
+    - The setup files' consumers follow: the copied-config stubs in `store-ref-timing-isolation.test.ts`, the list in
+      `native-vitest-config.test.ts`, and `__tests__/reach/store-suites.json`, which `check-store-environment.test.ts`
+      holds to the `integration` project's setup files.
     - Build `test-first` (one behavior at a time):
-        - a case in each project records its effective limit, inherited or explicit
+        - a running case in each project records its effective limit, inherited or explicit
 
 ### `[ ]` **6.2 List the near-limit cases in the nightly — § 9**
 
 - _Goal:_ Each nightly publishes, per platform, the cases whose passing time used more than the near-limit share of
-  their limit, as a file uploaded with the run and in its summary.
+  their limit, as a machine-readable file uploaded with the run and in its summary, and Linux still sets no result.
 
-    - A job after the shard and timing jobs, run whatever their result, reads every report they wrote; the share is
-      the table's named setting.
+    - A job after the shard and timing jobs, run whatever their result, downloads each archive into a directory of its
+      own, since every shard's archive uses the same file names, and reads every report present; the share is the
+      table's named setting.
+    - It writes JSON per platform, and a missing report is listed as unread, never a failure, so a missing Linux report
+      cannot set the run's conclusion.
     - Build `test-first` (one behavior at a time):
         - a passing case above the share of its recorded limit is listed with its platform, file, full name, duration
           and limit
         - a failed case, or one without a recorded limit, is not
-    - The workflow contract tests pin the step.
+        - several shards, a failed shard with passing cases, the timing reports and missing Linux output each read
+          correctly
+    - The workflow contract tests pin the job.
 
 ### `[ ]` **6.3 Print the derivation script's lists — § 8.4, § 8.7**
 
@@ -565,12 +572,11 @@ run over it, prints each of its lists.
   reviewed change and nothing the script could not settle goes unseen.
 
     - Build `test-first` (one behavior at a time):
-        - what could come down: declarations, project defaults and factors whose samples over the nights read fit
-          something lower with the margin
-        - the come-down list leaves out a case with a timeout among the runs read or a failure in a report without the
-          shard record, and any lowering that would take a declaration below its floor
-        - it prints suspected hangs, helper and hook limits a stop reached, cases too slow for the ceiling, changes it
-          could not make consistent and rows it could not map
+        - § 8.4's come-down list, with § 1.3 and § 1.4: a declaration, default or factor listed only when every case it
+          reaches would fit lower and none of them is excluded
+        - § 1.5: a hook timeout keeps every case in its file off the list
+        - § 8.4's other lists
+        - a replay reproduces the lists (§ 8.6)
     - Sessions run it when the near-limit list asks, at the re-derivation cadence the table sets, and at each inbox
       drain (§ 10).
 
@@ -597,7 +603,8 @@ run over it, prints each of its lists.
 
     - A `full-portability.yml` dispatch at the head: its near-limit file and summary present, its Linux reports present
       without setting the conclusion, and no unlisted time limit on Windows or macOS.
-    - The script run over it prints each of its lists.
+    - The script run over it prints each of its lists and leaves the working tree unchanged; a raise it writes goes into
+      a revision parent of this phase, and the dispatch runs again.
     - Request `arc check segment`.
 
 ## **Phase 7:** The store-suite profile
@@ -613,11 +620,11 @@ behavior under test and their Git process starts counted, and each fix found is 
 
 - _Goal:_ The store-suite families are ranked by summed Windows time, and the top ones to profile are named.
 
-    - Summed from the nightlies' Windows durations, with the lifted run's filling the cases that never passed. A family
-      is a `store-ref-<family>` file group, as the conversion batches name them; the store code's own record families
-      are a different thing.
-    - The ranking and the cut go into `notes-test-suite-contention-hardening.md` § Store-suite profile; the cut is
-      settled at this task's approval, and 7.2 gains a subtask per family named.
+    - A family is the `store-ref-*` files sharing the first word after `store-ref-`; the store code's own record
+      families are a different thing.
+    - Summed from the nightlies' Windows durations, with the lifted run's filling the cases that never passed. The
+      ranking, the nights and lifted samples it summed, and the cut go into `notes-test-suite-contention-hardening.md`
+      § Store-suite profile; the cut is settled at this task's approval, and 7.2 gains a subtask per family named.
 
 ### `[ ]` **7.2 Profile the top families and capture each fix — § 11**
 
