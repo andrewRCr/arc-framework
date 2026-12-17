@@ -1887,6 +1887,19 @@ Phase 2 builds out of its listed order where a task needs a later one's record; 
 - **2.5.a before 2.5.b, both after 2.3.c.** 2.5.b's completion check needs the request-time tip that 2.5.a records with
   the launch (`completeHostedReview` takes an admitted request), and the hosted request still derives its base from the
   local branch until 2.5.a.
+- **2.5.a records the admitted request with the launch and builds the starting-point reader.** For each hosted look it
+  admits, the launch holds the `AdmittedHostedReviewRequest` the completion check takes (head, admitted base, the
+  earlier pair checked, the observed tip, merge base and pull request base), found by the look's request ID. The hosted
+  request takes its launch as local prepare does (`launch`, `launchId`, `retryOfLaunchId`, none of them leaving
+  today's route with no launch). The reader of the latest standing starting point, which the fourth condition needs at
+  the request, moves forward from Task 3.1.a: 2.5.a builds it over launched local reads, 2.5.b adds sealed hosted
+  completions, Task 3.2 an accepted stop's pair, and Task 3.1 builds closure and the comparison on it.
+- **Phase 2's tier fallout (2026-12-17).** The increment check selects no e2e test for source-only changes, and each
+  task's checks ran its unit and integration files, so 2.2 and 2.6 left 18 e2e and integration files failing (123
+  tests; all pass at `337420f130`): fixtures with no remote-tracking base ref, or no closed terminal Verification
+  phase, and a delivery member's `review-fix continue` making a `gh repo view` call. One fix commit gives the fixtures
+  what the outcomes require and restores the member's path; from here the e2e and integration tiers run before each
+  commit that changes review or landing behavior, and before Phase 2's push.
 
 #### Asks built after the facts they show (2026-12-17)
 
