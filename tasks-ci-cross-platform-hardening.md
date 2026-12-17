@@ -353,7 +353,7 @@ landing run.
           the noexec probe and `arc` wrappers a hook finds by explicit path stay as written. Four batches by area
           follow, each proved on its own branch.
 
-    - `[ ]` **4.5.b Review-area files**
+    - `[x]` **4.5.b Review-area files**
         - Eight files' own `git`, `gh` and `arc` fakes use the writer, and `review-fan-out-harness.ts` and
           `review-fan-out-lifecycle` join `PATH` with `path.delimiter`. Proving run `50157745367` and the tenfold retry
           `50168456683` took 56 entries off the list. All 21 cases `main` fails with "could not resolve exact
