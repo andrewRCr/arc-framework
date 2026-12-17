@@ -1,0 +1,40 @@
+{
+  "classes": {
+    "interim250ms": 250,
+    "interim1s": 1000,
+    "interim2s": 2000,
+    "interim3s": 3000,
+    "interim5s": 5000,
+    "interim10s": 10000,
+    "interim15s": 15000,
+    "interim20s": 20000,
+    "interim29s": 29000,
+    "interim30s": 30000,
+    "interim35s": 35000,
+    "interim40s": 40000,
+    "interim45s": 45000,
+    "interim60s": 60000,
+    "interim90s": 90000,
+    "interim120s": 120000,
+    "interim150s": 150000,
+    "interim180s": 180000,
+    "interim210s": 210000,
+    "interim240s": 240000,
+    "interim300s": 300000,
+    "interim900s": 900000
+  },
+  "factors": {
+    "linux": 1,
+    "win32": 1,
+    "darwin": 1
+  },
+  "hookClass": null,
+  "settings": {},
+  "wrappers": [],
+  "floors": [],
+  "reviewedInputs": [],
+  "derivation": {
+    "runs": [],
+    "sourceRevision": null
+  }
+}
