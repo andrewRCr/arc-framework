@@ -83,7 +83,10 @@ function renderEntries(config:EntryListConfig,selected:Map<string,ListEntry>,bas
   let cursor = 0;
   for (const chunk of chunks) {
     result += prose.slice(cursor,chunk.position);
-    if (result.length > 0 && !result.endsWith("\n")) result += chunk.bytes.match(/\r?\n/u)?.[0] ?? "\n";
+    const newline = chunk.bytes.match(/\r?\n/u)?.[0] ?? "\n";
+    if (result.length > 0 && !result.endsWith("\n")) result += newline;
+    // a side that ended its list with this entry's neighbour left no blank line for the entry to follow
+    else if (/\S[ \t]*\r?\n$/u.test(result)) result += newline;
     result += chunk.bytes;
     cursor = chunk.position;
   }

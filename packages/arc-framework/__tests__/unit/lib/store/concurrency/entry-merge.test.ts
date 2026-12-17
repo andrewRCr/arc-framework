@@ -381,3 +381,24 @@ it("retains the version and side counts on a prose hunk whose mapped range spans
     base: "Before\n<!-- After -->", current: { content: "Current before\n<!-- After -->" },
     incoming: { content: "Before\n<!-- Incoming after -->" } });
 });
+
+describe("blank lines between merged entries", () => {
+  // lists the writers now end with one newline, so a side's last entry carries no blank line below it
+  const listConfig: EntryListConfig = {shape:"heading",sections:["Inbound"]};
+  const item = (id: string, text = id) => `### **${id}**\n\n- _Id:_ \`${id}\`\n\n${text}`;
+  const list = (...items: string[]) => `## Inbound\n${items.map((value)=>`\n${value}\n`).join("")}`;
+  const mergeList = (base: string, current: string, incoming: string) =>
+    mergeEntryText({base,current,incoming,record,baseVersion: null,currentLabel,incomingLabel},listConfig);
+
+  it.each([
+    { name: "two appends", base: list(item("11111111")), current: list(item("11111111"), item("22222222")),
+      incoming: list(item("11111111"), item("33333333")), expected: list(item("11111111"), item("22222222"), item("33333333")) },
+    { name: "a last entry's removal and an append", base: list(item("11111111"), item("44444444")), current: list(item("11111111")),
+      incoming: list(item("11111111"), item("44444444"), item("22222222")), expected: list(item("11111111"), item("22222222")) },
+    { name: "an only entry's removal and its edit", base: list(item("11111111")), current: "## Inbound\n",
+      incoming: list(item("11111111", "edited")), expected: list(item("11111111", "edited")) },
+  ])("keeps one blank line above each entry after $name", ({ base, current, incoming, expected }) => {
+    expect(mergeList(base, current, incoming).content).toBe(expected);
+    expect(mergeList(base, incoming, current).content).toBe(expected);
+  });
+});
