@@ -255,12 +255,12 @@ shard, and its check job reads them against the first list and posts the summary
           mocks the subprocess, so it runs in its own file in the isolated `unit-mocks` tier.
 
     - `[ ]` **3.R.c Open the summary with the verdict and its counts**
-        - The first line gives the verdict and, when red, whether it is cleanup only, never with another red item; the
-          failed cases excused, counting each whose errors in its shard's last attempt are all covered, once, under the
-          cause of the entry covering its first error; the time-limit cases beside the previous scheduled nightly's
-          count when 3.R.b read it, or saying it was not; and, in a scheduled nightly, whether history was judged or, if
-          not, which predecessor or listing failed. Every red with entries to remove lists them beneath the first line,
-          as their lines in the list.
+        - The summary's first line gives the verdict, `red, cleanup only` when every red item is a cleanup; the failed
+          cases excused, each counted once under the cause of the entry covering its first error in its shard's last
+          attempt (`per-file`, captures, and shared fixes while any remain); the time-limit cases beside the previous
+          scheduled nightly's count or saying it was not read; and, in a scheduled nightly, whether history was judged
+          or each reason it was not. Beneath it, every cleanup red's entries appear as their lines in the list, and the
+          red item points to them.
 
 ### `[ ]` **3.5 Read a branch whole-suite run end to end** — validate exit criterion at segment scope
 
