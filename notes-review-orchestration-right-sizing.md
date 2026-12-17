@@ -1870,6 +1870,21 @@ names the launch kind `review/launch`, at `review/launch-<key>-<uid>.json` with 
 the work item's id in the catalog. The same registration changed the review kinds' shared unreadable-record remedy to
 name a newer ARC build first.
 
+#### Phase 2's build order (2026-12-17)
+
+Phase 2 builds out of its listed order where a task needs a later one's record; no task's content moves.
+
+- **2.6 beside 2.2.** They touch separate code and built in parallel; 2.6.b and 2.6.c were built again on 2.2, whose
+  `handlers/review.ts` their first patch conflicted with.
+- **2.3.c after 2.4.** A criteria fix's witness needs the launch behind its criteria pass, and only 2.4 gives a
+  criteria pass record a link to its launch; matching on head and artifact versions could pick another launch, since
+  several share a head. 2.3.a and 2.3.b committed first.
+- **2.5.b before 2.5.a.** 2.5.a records the request's observation with its launch, which needs 2.3.c's look entries;
+  2.5.b needs nothing from the launch. 2.5.a and 2.5.c follow 2.3.c, and the hosted request's own launch wiring is
+  theirs.
+- **The launch verb's name.** The spec calls the launch a command and names none; the build named it
+  `arc review launch`, taking the last `arc review changeset resolve` result, until Task 6.1.b makes it size itself.
+
 #### Task 2.1.b's re-audit (2026-12-16)
 
 - **Look:** six headless Codex reviewers (gpt-6.3-astra, xhigh), one per phase from 2 to 7, each on a push-disabled
