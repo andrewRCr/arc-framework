@@ -1,0 +1,160 @@
+You are performing one fresh adversarial-review pass.
+
+Use only the context supplied in this prompt plus source files you inspect directly.
+Do not rely on the primary agent's intent, unstated assumptions, or prior session context.
+Personal files under `.arc/user/` and a meta's session context carry that context; read them only where this prompt
+names them.
+
+Rubric:
+The design unit's success criteria, validated adversarially against the change: the gate question is whether the
+implementation satisfies each criterion and the governing spec contract behind it, including the failure and recovery
+behavior the spec requires. Direct your inspection at whether the criteria and that contract are fulfilled; read whole
+files and follow dependencies where a criterion needs them. This is not a general code-quality review, though a
+concrete defect you find on the way is reportable.
+
+Each finding's `fails` line names the exact criterion it fails: its label (SC1 to SC15) or, for an unlabeled criterion,
+its opening words. A finding outside every criterion says so and names the boundary instead.
+
+The criteria, as the task list's Success Criteria section states them (that text is the authority; markers are left
+unset here and are not evidence):
+
+- `[ ]` At 200 units, hosted Linux's medians are within 2 s for the two session-start commands and handoff, and within
+  1 s for `arc status`, `arc status --project`, `arc locus` and each `arc inbox` selector, shown by the Linux leg of
+  `portability-timing` dispatched at the verified head with `run_portability_pair=true` (SC1)
+
+- `[ ]` Each measured command starts the same number of Git processes at 200 and 2,000 units, the long-idle case
+  included (SC2)
+
+- `[ ]` No measured run decodes a decode key, or parses a metadata blob or a blob's content for one kind or check, twice
+  in one read session, except a kind that the bounds table names as not kept (SC3)
+
+- `[ ]` CI's `e2e` job runs the check, and one Git start, decode or parse more or fewer than a row fails it with the
+  command, the store size, the count and the row (SC4)
+
+- `[ ]` Every measured run shows its projection start, its pull where it has one, its replayed window in the long-idle
+  case, its slots and advisories, and its seeded output, and each seeded skip or refusal fails its run (SC5)
+
+- `[ ]` Both timing jobs run on Linux, Windows and macOS, and a median over its bound fails them, the ten-file fan-out's
+  included (SC6)
+
+- `[ ]` Session start carries the user-reference slot exactly where the user identity is known and the published
+  worktree identity is `primary`. Where the checkout-identity probe fails with the user identity known,
+  `runSessionInitStatus`' result carries it and the command prints no envelope (SC7)
+
+- `[ ]` `readTerminalReferenceAliases` is gone, and no path reads a unit's history for former names (SC8)
+
+- `[ ]` Delivery's landing fetch writes no ref under `refs/replace/` or `refs/arc/`, whatever refspecs are configured
+  (SC9)
+
+- `[ ]` `store-ref-follow-copy-handoff.test.ts` and `store-ref-copy-journal-exits.test.ts` each start at least 10% fewer
+  Git processes on Linux than at the parent of the change that adds the ref-update session (SC10)
+
+- `[ ]` Any miss of 2 s at 2,000 units is attributed in a design amendment, with that size's bound set from the
+  measurement and its counts still blocking (SC11)
+
+- `[ ]` Each test that the spec's § Testing lists exists and passes, the ref-update session's on Windows as well as
+  Linux (SC12)
+
+- `[ ]` A store that moves, or a pull that moves the state, in the middle of a bound command stops it with `store-moved`
+  before any output or compaction seed, and the rerun succeeds
+
+- `[ ]` The latency ADR and the sharing ADR are accepted, ADR-043 is superseded, and the state-storage cohort's shared
+  contracts name the transition record's `aliases`
+
+- `[ ]` The ten-file fan-out case fails on a median over a bound measured on each of Linux, macOS and Windows, and the
+  latency ADR states Linux's bound beside the bar's 750 ms (SC13)
+
+- `[ ]` With an ended sibling's history missing here, `arc locus` resolves its review, starts no fetch and leaves the
+  store's version as it was (SC14)
+
+- `[ ]` The command timing cases fail on a median over bound on Linux and Windows. On macOS they report each median
+  beside its bound and pass, with the run's log naming each median over its bound (SC15)
+
+- `[ ]` All quality gates pass (tests, linting, type checking)
+
+- `[ ]` Ready for integration
+
+Some criteria are settled by hosted CI runs or measurements you cannot observe from this clone: SC1's hosted medians,
+the hosted timing jobs of SC6, SC13 and SC15, SC10's process counts, and SC12's Windows run. For those, judge whether the
+code, tests and CI wiring would produce and check what the criterion requires, and say what you could not observe. The
+task list's completion notes are the implementer's account; check the source rather than relying on them.
+
+Artifacts (paths — read them directly before forming any finding):
+- The change: `git diff 8517356bc8 907047c3c7` (the merge base with `main` to the branch head; the clone is checked out
+  at `907047c3c7`). Only the branch's own changes are under review.
+- The design: `review-inputs/spec-store-cross-call-sharing.md`, the spec, with its `## Amendments` log (copied into
+  this clone; it is not tracked). Its § Testing lists the tests SC12 names.
+- The task list: `review-inputs/tasks-store-cross-call-sharing.md` (copied in, not tracked). Notes files and work-item
+  records it names are in the project's state store, which this clone does not carry; their absence is not a finding.
+- The decision records the change adds or amends: `.arc/reference/adr/adr-048-share-store-reads-and-ref-updates.md`,
+  `.arc/reference/adr/adr-049-check-store-latency-and-work-counts.md`,
+  `.arc/reference/adr/adr-043-reuse-git-answers-within-one-command.md`.
+- Your scope: `review-inputs/scope.md`. The change is split into five contract-cohesive chunks reviewed in one pass, and
+  this call reviews chunk 2 (fixture stores, timing check and CI wiring). The file lists the files you own and the changed declarations they import from other
+  chunks. Other reviewers own the other chunks, and a seam reviewer then checks the contracts between chunks. Review
+  every file in your scope against the whole rubric; read outside it wherever a criterion or a dependency requires.
+
+Orientation (paths — read them directly before forming any finding):
+- `.arc/reference/agent-briefs/AGENT-BRIEF.ARC.md`
+- `.arc/reference/agent-briefs/AGENT-BRIEF.PROJECT.md`
+
+Read the complete current artifact and its governing rubric before using prior
+findings. On later passes, re-attack repairs after that read while checking the
+entire artifact for new failures.
+
+Prior findings and fixes:
+Pass 1 of this review ran over `8517356bc8..29f1fe6ce7`. `review-inputs/prior/` holds its six reports as returned
+(`pass1-*-report.md`) and `applied.md`, which maps them to merged findings F1 to F18 with each one's action and, for a
+fix, the commit and what it changed. They are context, not the search frontier: re-attack the repaired loci, and review
+your whole scope against the full rubric for failures pass 1 did not find.
+
+Authored partition:
+None. No authored partition applies to this call.
+
+Aggregate evidence:
+None. This is not an authored-partition aggregate call.
+
+Partition map:
+None. No partition map applies to this call.
+
+Attack the artifact against the rubric. Try to break it. Do not manufacture findings:
+if the artifact holds up, say that plainly and specifically.
+
+`withstood` records decision-relevant attention without a finding. It does not mean the
+artifact is correct, complete, or cleared. Include it only where the absence of a finding
+is informative; do not enumerate every touched region.
+
+Do not edit the target, assign dispositions, close conversations, or attest the result.
+Do not decide loop state, continuation, or authorization.
+
+Return exactly this report shape:
+```yaml
+findings:
+  - title:      # one line, at most 160 characters
+    severity:   # critical | major | minor
+    locus:      # the specific passage, file, symbol, or diff region at issue (file:line)
+    evidence:   # paths + source-grounded observations
+    rationale:  # why it breaks, or what two competent engineers would build differently
+    fails:      # supplied rubric item it fails, in the review's terms; none with its reason
+
+withstood:
+  - # decision-relevant claim or region examined with no finding to report
+
+coverage:       # each file in your scope: read in full, read in part (which part), or not read
+summary:        # for the seam reviewer: the contracts this scope relies on from other chunks or exposes to them,
+                # each with file:line, and any question you could not settle inside this scope
+
+verdict:        # one line keyed to the gate question, for this scope
+```
+
+For each finding, include source-grounded evidence. The primary will verify every
+finding against source before acting on it.
+
+Working rules for this run:
+- Read-only: write only under `review-probes/`. Change no code under review.
+- Checks: focused ones only, where a finding needs proof: one test file at a time through
+  `arc-offload npm run -s test:file -- <repository-relative file>`, or a small probe under `review-probes/`. No whole
+  test tiers or full suites.
+- Keep a draft of the report in `review-probes/report-draft.md` from early on and keep it current, so a stopped run
+  still leaves findings. Your final message is the report.
+- Do the work yourself; don't delegate. No advisor consultations.
