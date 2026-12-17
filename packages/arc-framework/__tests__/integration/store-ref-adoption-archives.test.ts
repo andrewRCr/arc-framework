@@ -79,6 +79,7 @@ it("keeps a misplaced completed Errand repair local and adopts the same bytes af
   expect(await readFile(join(f.root, wrong), "utf8")).toBe(content);
   const independent = recordReferences["personal/document"](OwnerIdentitySchema.parse({ type: "person", name: "andrew" }), "scratch/independent.txt");
   expect(success(await f.store.read({ reference: independent })).content).toBe("Independent input\n");
+  await mkdir(join(f.root, folder), { recursive: true });
   await rename(join(f.root, wrong), join(f.root, correct));
   await openArchivedProjectionFile({ store: f.store, checkout: f.root }, correct);
   await startProjection({ store: f.store, checkout: f.root, mode: "save" });

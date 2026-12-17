@@ -217,8 +217,8 @@ it("renders registered user status with the production membership and checkout r
   const h = await fixture();
   binding.store = h.store;
   try {
-    // The projection materializes the checkout at its first command; start it first, so the listing compares status's
-    // own writes.
+    // Let projection materialization and the first refresh finish before measuring the listing's writes.
+    await runHandlerAt(h.cwd, () => dispatchRegisteredCli(["--no-input", "config", "status", "--json"]));
     await runHandlerAt(h.cwd, () => dispatchRegisteredCli(["--no-input", "config", "status", "--json"]));
     const before = await readdir(h.cwd, { recursive: true });
     const result = await runHandlerAt(h.cwd, () => dispatchRegisteredCli(["--no-input", "status", "--user", "--json"]));
