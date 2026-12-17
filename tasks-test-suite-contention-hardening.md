@@ -156,7 +156,7 @@ case's or suite's limit and a helper's splits into two names with their own clas
           platform and `TIME_LIMIT_LIFT`, the one lift the class function also applies and only a lifted-limit run's
           own commit sets; under a lift its result never exceeds the cap.
 
-    - `[ ]` **3.2.c Convert the E2E and benchmark helpers**
+    - `[x]` **3.2.c Convert the E2E and benchmark helpers**
         - `true-race.ts` holds the readiness limit and the barrier backstop as two classes in that order and passes
           the backstop to each `race-worker.ts` process in its argv; the benchmarks' two limits name classes. The
           other E2E helper modules and the probes declare no limit of their own (`probeBackend` and
