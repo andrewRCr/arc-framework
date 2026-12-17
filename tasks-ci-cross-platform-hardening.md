@@ -285,7 +285,7 @@ entries it clears in the same change.
 _Mode:_ `replication` through Phase 5 — closes when no entry's cause names a shared fix, batch-verified by the
 landing run.
 
-### `[ ]` **4.1 Fix `posix-keyed-fake`**
+### `[x]` **4.1 Fix `posix-keyed-fake`**
 
 - _Goal:_ No in-memory filesystem or path-keyed fake misses a native key on Windows, and the entries it caused leave
   the list.
