@@ -26,9 +26,9 @@ export async function observeGitDeliveryLandingResult(input: {
   readonly beforeMember: DeliveryMemberCoordinatesV1;
 }): Promise<DeliveryLandingResultCoordinates | null> {
   try {
-    await input.exec("git", ["fetch", "--no-write-fetch-head", "--refmap=", input.remote, input.resultHead], {
-      cwd: input.cwd,
-    });
+    await input.exec("git", [
+      "fetch", "--no-write-fetch-head", "--refmap=", "--no-recurse-submodules", input.remote, input.resultHead,
+    ], { cwd: input.cwd });
   } catch {
     return null;
   }

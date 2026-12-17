@@ -1,9 +1,9 @@
-import { writeFile } from "node:fs/promises";
+import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { describe, expect, it, onTestFinished } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { observeGitDeliveryLandingResult } from "../../src/lib/delivery/git-landing-result.js";
 import { makeGitExec } from "../helpers/integration.js";
-import { createTempRepoCore, removeGitBackedDir } from "../helpers/temp-repo.js";
+import { commitAll, createTempRepoCore, removeGitBackedDir } from "../helpers/temp-repo.js";
 
 type RefFormat = "files" | "reftable";
 type Strategy = "merge" | "squash" | "rebase";
@@ -47,7 +47,7 @@ async function landingFixture(format: RefFormat, strategy: Strategy) {
   await exec("git", ["config", "--add", "remote.landing.fetch", `${resultHead}:refs/arc/landing`]);
   await expect(exec("git", ["cat-file", "-e", `${resultHead}^{commit}`])).rejects.toThrow();
   return {
-    exec, resultHead,
+    cwd, exec, resultHead,
     observe: async () => observeGitDeliveryLandingResult({
       exec, cwd, remote: "landing", strategy, resultHead, beforeMember: { base, ...await coordinates(member) },
     }),
@@ -67,4 +67,29 @@ describe.each(["files", "reftable"] as const)("delivery landing fetch (%s)", (fo
     const { observe, expected } = await landingFixture(format, strategy);
     await expect(observe()).resolves.toEqual(expected);
   });
+});
+
+it("fetches the landing commit without fetching populated submodules", async () => {
+  const { cwd, exec, observe, expected } = await landingFixture("files", "merge");
+  const submodule = await createTempRepoCore({ prefix: "arc-landing-submodule-" });
+  onTestFinished(() => removeGitBackedDir(submodule));
+  const submoduleExec = makeGitExec(submodule);
+  await writeFile(join(submodule, "dependency.txt"), "dependency\n");
+  await commitAll(submodule, "Initialize submodule");
+  await exec("git", ["checkout", "--detach", "landing/target"]);
+  await exec("git", ["-c", "protocol.file.allow=always", "submodule", "add", submodule, "dependency"]);
+  await exec("git", ["commit", "-m", "Track submodule"]);
+  await exec("git", ["-C", "dependency", "config", "protocol.file.allow", "always"]);
+  await submoduleExec("git", ["commit", "--allow-empty", "-m", "Advance submodule remote"]);
+  await exec("git", ["config", "fetch.recurseSubmodules", "true"]);
+  await exec("git", ["config", "submodule.recurse", "true"]);
+
+  const tracePath = join(cwd, "fetch-trace.json");
+  vi.stubEnv("GIT_TRACE2_EVENT", tracePath);
+  onTestFinished(() => { vi.unstubAllEnvs(); });
+
+  await expect(observe()).resolves.toEqual(expected);
+  const events = (await readFile(tracePath, "utf8")).trimEnd().split("\n")
+    .map((line) => JSON.parse(line) as { event: string; name?: string });
+  expect(events.filter(({ event, name }) => event === "cmd_name" && name === "fetch")).toHaveLength(1);
 });
