@@ -14,7 +14,7 @@ import type { LaneProgressState } from "../core/operation-state-schema.js";
 import type { LaneSubjectLineage } from "../core/lane-admission.js";
 import { readLocalReviewLiveContext, type ResolvedLocalReviewLiveContext } from "../hosts/local/live-context.js";
 import { readRepositoryIdentity } from "../hosts/local/git-common-state.js";
-import { deriveLocalReviewTarget, deriveLocalReviewTargetFacts } from "../hosts/local/repository-target.js";
+import { bindReviewBaseTip, deriveLocalReviewTarget, deriveLocalReviewTargetFacts, readLocalReviewBaseTip } from "../hosts/local/repository-target.js";
 import { LocalReviewAuthorityError } from "../hosts/local/review-authority.js";
 import { createReadOnlyRepositoryReviewResultReader } from "../hosts/local/review-result-reader-composition.js";
 import { countCompleteLogicalPasses, readLaneResponsePerformance } from "../lane-progress.js";
@@ -39,6 +39,7 @@ async function readNextContext(input: LaneReadBoundary & {
   target: ReturnType<typeof createReviewTarget>; lineage: LaneSubjectLineage; progress: readonly LaneProgressState[];
   workUnitId?: string; sources: readonly string[]; operationStore: ReviewInFlightPort;
   dispositionStore: ApprovedDispositionRecordReader; publisher: RepositoryGitCommonStatePublisher;
+  readObservedBaseTip: () => Promise<string>;
 }): Promise<ReviewNextPassContext> {
   const completePasses = input.progress
     .reduce((count, owner) => count + countCompleteLogicalPasses(owner.attempts), 0);
@@ -56,14 +57,15 @@ async function readNextContext(input: LaneReadBoundary & {
     : await resolveLocalPolicyTarget(input, input.target.repositoryId, input.target, input.target.baseRef);
   const context = { input, dispositionStore: input.dispositionStore, operationStore: input.operationStore };
   const confirm = createLocalContributionConfirmation({ context, repositoryId: input.target.repositoryId,
-    baseRef: input.target.baseRef, policyTarget, candidate });
+    baseRef: input.target.baseRef, policyTarget, candidate, readObservedBaseTip: input.readObservedBaseTip });
   return deriveReviewNextPassContext({ predecessor, completePasses,
     completedPasses: input.progress.reduce((sum, owner) => sum + owner.completedPasses, 0), currentTarget: input.target, currentLineage: input.lineage,
     standardReview, resultReader, dispositionStore: input.dispositionStore, rangeProof: input,
     readResponsePerformance: result => readLaneResponsePerformance(input.operationStore, result),
     confirmApplicability: (before, current) => confirm(before, current.target, current.admission.lineage, current),
     confirmCurrentApplicability: before => confirm(before, input.target, input.lineage),
-    candidateProof: { candidate, ...input, baseRef: input.target.baseRef, observeTarget: () => deriveLocalReviewTarget({ ...input, repositoryId: input.target.repositoryId, baseRef: input.target.baseRef }) },
+    candidateProof: { candidate, ...input, baseRef: input.target.baseRef, observeTarget: observedBaseTipSha =>
+      deriveLocalReviewTarget({ ...input, repositoryId: input.target.repositoryId, baseRef: input.target.baseRef, observedBaseTipSha }) },
     deltaAdmission: { sources: input.sources, surface: await readLocalDeltaAdmissionSurface({ ...input,
       pullRequest: policyTarget.pullRequest }) } });
 }
@@ -80,8 +82,11 @@ async function readResolvedLane(request: ReviewLaneReadRequest, input: LaneReadB
   const { vehicle, member } = await resolver.resolveVehicle(request.memberHeadObjectId);
   const workUnitId = vehicle.kind === "work-unit" ? vehicle.identity : member?.workUnitId;
   const settings = (await readConfigSettings(input.cwd)).settings;
-  const coordinates = await deriveLocalReviewTargetFacts({ ...input, baseRef: settings["branch.base"],
-    ...(member === null ? {} : { memberCoordinates: { headSha: member.head, diffBaseSha: member.base } }) });
+  const baseRef = settings["branch.base"];
+  const readObservedBaseTip = bindReviewBaseTip(() => readLocalReviewBaseTip({ ...input, baseRef }));
+  const coordinates = await deriveLocalReviewTargetFacts({ ...input, baseRef,
+    ...(member === null ? { observedBaseTipSha: await readObservedBaseTip() }
+      : { memberCoordinates: { headSha: member.head, diffBaseSha: member.base } }) });
   const lineage = await resolver.resolveLineage(vehicle, coordinates.headSha, undefined, member ?? undefined);
   const { publisher, family } = createReviewCompositionContext(input);
   const repositoryId = await readRepositoryIdentity(publisher, input);
@@ -95,7 +100,7 @@ async function readResolvedLane(request: ReviewLaneReadRequest, input: LaneReadB
   const sources = parseReviewSourceIds(settings["review.standard_sources"]);
   const nextPassContext = target === null ? { completePasses: 0, convergence: "none" as const, responseDue: false, incremental: null }
     : await readNextContext({ ...input, ...history, target, lineage, workUnitId, candidateReader,
-      sources, operationStore, dispositionStore, publisher });
+      sources, operationStore, dispositionStore, publisher, readObservedBaseTip });
   return projectReviewLaneRead({ ...history, lineage, nextPassContext, target: coordinates, sources,
     ceiling: Number(settings["review.standard_max_passes"]), exec: input.rawGit ?? createRawGitExec(input.cwd) });
 }

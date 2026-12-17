@@ -6,7 +6,7 @@ import { projectNativePolicyGrants } from "../../../../../src/scripts/review-gat
 import { errandPolicyGrants } from "../../../../../src/scripts/review-gate/runtime/native-errand-grants.js";
 import { composeNativePolicyGrants } from "../../../../../src/scripts/review-gate/runtime/native-policy-grants.js";
 import { createReviewHarness } from "../../../../helpers/store/review-harness.js";
-import { createReviewCheckout } from "../../../../helpers/store/review-checkout.js";
+import { createReviewCheckout, reviewBaseTipScript } from "../../../../helpers/store/review-checkout.js";
 import { bindNativeReviewPorts } from "../../../../helpers/store/native-review-ports.js";
 import { candidateFixture } from "../../../../helpers/store/tracked-write-fixture.js";
 import { extraPassDecision } from "../../../../fixtures/review-decision.js";
@@ -66,9 +66,9 @@ async function storedGrantInput(decisionLane: "frontline" | "standard", targetRe
   await h.seedCandidate(primary.reference.owner, candidate);
   const head = "a".repeat(40), base = "b".repeat(40);
   const checkout = await createReviewCheckout(h, { script: !targetReadable ? [] : [
+    ...reviewBaseTipScript(base, [head]),
     { match: ["check-ref-format", "refs/heads/main"], responses: [{ stdout: "" }] },
     { match: ["rev-parse", "--verify", "HEAD"], responses: [{ stdout: head }] },
-    { match: ["rev-parse", "--verify", "refs/heads/main"], responses: [{ stdout: base }] },
     { match: ["cat-file", "-t", head], responses: [{ stdout: "commit" }] },
     { match: ["cat-file", "-t", base], responses: [{ stdout: "commit" }] },
     { match: ["status", "--porcelain=v2", "--untracked-files=normal"], responses: [{ stdout: "" }] },
@@ -113,9 +113,9 @@ async function currentErrand() {
   if (record.kind !== "errand") throw new Error("Expected Errand");
   const primary = await h.seedErrand(record), base = "b".repeat(40);
   const checkout = await createReviewCheckout(h, { script: [
+    ...reviewBaseTipScript(base, [target.headSha]),
     { match: ["check-ref-format", "refs/heads/main"], responses: [{ stdout: "" }] },
     { match: ["rev-parse", "--verify", "HEAD"], responses: [{ stdout: target.headSha }] },
-    { match: ["rev-parse", "--verify", "refs/heads/main"], responses: [{ stdout: base }] },
     { match: ["cat-file", "-t", target.headSha], responses: [{ stdout: "commit" }] },
     { match: ["cat-file", "-t", base], responses: [{ stdout: "commit" }] },
     { match: ["status", "--porcelain=v2", "--untracked-files=normal"], responses: [{ stdout: "" }] },

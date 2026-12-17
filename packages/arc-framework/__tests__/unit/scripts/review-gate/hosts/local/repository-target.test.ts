@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { scriptGitExec, type GitExecCall } from "../../../../../helpers/git-exec-fake.js";
 import { createReviewTarget } from "../../../../../../src/scripts/review-gate/core/gate-contract-v2.js";
-import { confirmLocalReviewCorrectionTarget } from
+import { confirmLocalReviewCorrectionTarget, confirmLocalReviewTarget } from
   "../../../../../../src/scripts/review-gate/hosts/local/repository-target.js";
 
 const headSha = "c".repeat(40);
@@ -16,6 +16,18 @@ const target = createReviewTarget({
   diffBaseTree: "b".repeat(40),
   headSha,
   headTree: "d".repeat(40),
+});
+
+it("refuses to confirm a recorded tree that differs at the same head", async () => {
+  const headTree = "e".repeat(40);
+  const { exec } = scriptGitExec([
+    { match: ["rev-parse", "--verify", "HEAD"], responses: [{ stdout: headSha }] },
+    { match: ["cat-file", "-t", headSha], responses: [{ stdout: "commit" }] },
+    { match: ["rev-parse", `${headSha}^{tree}`], responses: [{ stdout: headTree }] },
+  ]);
+  await expect(confirmLocalReviewTarget({ exec, cwd: "/repo", attemptedTarget: target })).resolves.toMatchObject({
+    state: "stale-target", attemptedTarget: target, currentTarget: { headSha, headTree, diffBaseSha: target.diffBaseSha },
+  });
 });
 
 function gitWithStatus(stdout: string) {

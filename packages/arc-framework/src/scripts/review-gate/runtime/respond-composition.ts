@@ -73,11 +73,13 @@ import { LocalReviewAuthorityError } from "../hosts/local/review-authority.js";
 import { ReviewVehicleUnresolvedError } from "../../../lib/store/kinds/review/errors.js";
 import { RepositoryDeliveryMemberLookup } from "../hosts/local/delivery-member-lookup.js";
 import {
+  bindReviewBaseTip,
   composeDeliveryMemberTarget,
   confirmLocalReviewCorrectionTarget,
   deriveLocalReviewTarget,
   deriveLocalReviewTargetFromCoordinates,
   LocalTargetDerivationError,
+  readLocalReviewBaseTip,
 } from "../hosts/local/repository-target.js";
 import { withRepositoryReviewOperationLock } from "../hosts/local/git-common-state.js";
 import { RespondCommandError, type RespondCommandDependencies } from "./respond-command.js";
@@ -281,6 +283,7 @@ function createRespondPolicyConfirmation(context: {
   readResponsePerformance: NonNullable<EvidenceBoundReviewPolicyDependencies["readResponsePerformance"]>;
   deliveryMembers: RepositoryDeliveryMemberLookup;
   privateDeliveryTargets: ReturnType<typeof createPreBindingDeliveryReviewTargetDependencies>;
+  readObservedBaseTip: () => Promise<string>;
 }): NonNullable<EvidenceBoundReviewPolicyDependencies["confirmIncrementalApplicability"]> {
   const { repository: input, request, currentSettings, rawGit, deliveryMembers, privateDeliveryTargets } = context;
   return async (predecessor, current) => {
@@ -313,11 +316,13 @@ function createRespondPolicyConfirmation(context: {
       }) });
     }
     const selected = await readRespondCandidate(input, current.admission.lineage);
-    const observeTarget = () => deriveLocalReviewTarget({
+    const observeTarget = (observedBaseTipSha?: string) => deriveLocalReviewTarget({
       exec: input.exec,
       cwd: input.cwd,
       baseRef: currentSettings["branch.base"],
       repositoryId: current.target.repositoryId,
+      observedBaseTipSha,
+      readObservedBaseTip: context.readObservedBaseTip,
     });
     const confirmGrounds = async () => {
       if (!targetMatches) return "unavailable" as const;
@@ -352,7 +357,7 @@ function createRespondPolicyConfirmation(context: {
       readResponsePerformance: context.readResponsePerformance,
       rangeProof: input,
       candidateProof: { candidate: selected?.record ?? null, ...input,
-        baseRef: currentSettings["branch.base"], observeTarget }, confirmGrounds });
+        baseRef: currentSettings["branch.base"], observeTarget, readObservedBaseTip: context.readObservedBaseTip }, confirmGrounds });
   };
 }
 
@@ -364,6 +369,7 @@ async function readRespondPolicyNextPassContext(context: {
   policyDependencies: EvidenceBoundReviewPolicyDependencies;
   configured: { sources: readonly string[] };
   currentSettings: Awaited<ReturnType<typeof readConfigSettings>>["settings"];
+  readObservedBaseTip: () => Promise<string>;
 }) {
   const { input, request, confirmedProducerTarget, prepare, policyDependencies, configured, currentSettings } = context;
   const terminal = request.attempts.at(-1);
@@ -387,8 +393,9 @@ async function readRespondPolicyNextPassContext(context: {
       && predecessor.admission.lineage.vehicleKind === "errand" && request.target.pullRequest !== null
       ? "open-pr-errand" : "ordinary" },
     candidateProof: { candidate: selected?.record ?? null, ...input, baseRef: currentSettings["branch.base"],
-      observeTarget: () => deriveLocalReviewTarget({ ...input, baseRef: currentSettings["branch.base"],
-        repositoryId: confirmedProducerTarget.repositoryId }) },
+      readObservedBaseTip: context.readObservedBaseTip,
+      observeTarget: observedBaseTipSha => deriveLocalReviewTarget({ ...input, baseRef: currentSettings["branch.base"],
+        repositoryId: confirmedProducerTarget.repositoryId, observedBaseTipSha }) },
   });
 }
 
@@ -398,6 +405,7 @@ interface RespondPolicyContext {
   family: ReturnType<typeof createReviewCompositionContext>["family"];
   prepare: Pick<ReturnType<typeof createLocalPrepareDependencies>, "operationStore">;
   settings: () => Promise<Awaited<ReturnType<typeof readConfigSettings>>["settings"]>;
+  readObservedBaseTip: () => Promise<string>;
   readConfiguredLanePolicy: RespondCommandDependencies["readConfiguredLanePolicy"];
   rawGit: RawGitExec;
   deliveryMembers: RepositoryDeliveryMemberLookup;
@@ -419,6 +427,7 @@ async function resolveRespondPolicy(context: RespondPolicyContext,
     : configured.sources;
   const confirmIncrementalApplicability = createRespondPolicyConfirmation({
     repository: input, request, currentSettings, rawGit, deliveryMembers, privateDeliveryTargets,
+    readObservedBaseTip: context.readObservedBaseTip,
     dispositionStore: dispositions,
     readResponsePerformance: producer => readLaneResponsePerformance(prepare.operationStore, producer),
   });
@@ -441,7 +450,7 @@ async function resolveRespondPolicy(context: RespondPolicyContext,
     },
   };
   const nextPassContext = await readRespondPolicyNextPassContext({ input, request, confirmedProducerTarget,
-    prepare, policyDependencies, configured, currentSettings });
+    prepare, policyDependencies, configured, currentSettings, readObservedBaseTip: context.readObservedBaseTip });
   return resolveEvidenceBoundReviewPolicyContinuation(request, { terminalResponsePerformed: false },
     { ...policyDependencies, selectionSources: configured.sources, nextPassContext });
 }
@@ -459,7 +468,8 @@ async function readRespondProvisionalPassFacts(context: RespondPolicyContext,
     ? result.deliveryAdmission.target : await resolveRespondPolicyTarget(input, result, currentSettings["branch.base"]);
   const confirmApplicability = createRespondPolicyConfirmation({ repository: input,
     request: { target: { ...(policyTarget ?? { repository: `local/${result.repositoryId}`, pullRequest: null }), headSha: result.target.headSha } },
-    currentSettings, rawGit, deliveryMembers, privateDeliveryTargets, dispositionStore, readResponsePerformance });
+    currentSettings, rawGit, deliveryMembers, privateDeliveryTargets, dispositionStore, readResponsePerformance,
+    readObservedBaseTip: context.readObservedBaseTip });
   const history = await readReviewLaneHistory({ store: prepare.operationStore, dispositionStore,
     resolveSupersessionAncestors: createLocalReviewCandidateReader(input).readSupersessionAncestors,
     repositoryId: result.repositoryId, headSha: result.target.headSha, lineage: result.admission.lineage,
@@ -515,6 +525,8 @@ function createBoundRespondDependencies(input: ReviewInvocationInput & ReviewInv
     settingsPromise ??= readConfigSettings(input.cwd);
     return (await settingsPromise).settings;
   };
+  const readObservedBaseTip = bindReviewBaseTip(async () =>
+    readLocalReviewBaseTip({ ...input, baseRef: (await settings())["branch.base"] }));
   const readConfiguredLanePolicy: RespondCommandDependencies["readConfiguredLanePolicy"] = async (lane) => {
     return resolveConfiguredLanePolicy({ lane, settings: await settings() });
   };
@@ -534,7 +546,7 @@ function createBoundRespondDependencies(input: ReviewInvocationInput & ReviewInv
     throw new Error("Candidate mutation is not owned by the entering checkout.");
   };
   const policyContext = { input, publisher, family, prepare, settings, readConfiguredLanePolicy, rawGit, deliveryMembers,
-    privateDeliveryTargets };
+    privateDeliveryTargets, readObservedBaseTip };
   return {
     ...(prepare.operationStore.stateOffBranch === true ? { stateOffBranch: true as const,
       ...(family.mode === "stored" ? { extraPassFacts: { decisions: family.ports.decisions, readProjectId: input.projectId } } : {}),
@@ -557,7 +569,16 @@ function createBoundRespondDependencies(input: ReviewInvocationInput & ReviewInv
     ),
     resultReader: createRepositoryReviewResultReader(publisher, input),
     dispositionStore,
-    confirmTarget: (target) => prepare.confirmTarget(target),
+    confirmTarget: async (attemptedTarget) => {
+      if (attemptedTarget.kind === "delivery-member") return prepare.confirmTarget(attemptedTarget);
+      // response approval and fix settlement still require the reviewed base context
+      const baseRef = attemptedTarget.baseRef;
+      const currentTarget = await deriveLocalReviewTarget({ ...input, baseRef, repositoryId: attemptedTarget.repositoryId,
+        readObservedBaseTip: baseRef === (await settings())["branch.base"] ? readObservedBaseTip : undefined });
+      return currentTarget.targetId === attemptedTarget.targetId
+        ? { state: "current", target: attemptedTarget }
+        : { state: "stale-target", attemptedTarget, currentTarget };
+    },
     confirmCorrectionTarget: (target, expectedFixPaths) => confirmLocalReviewCorrectionTarget({
       exec: input.exec,
       cwd: input.cwd,

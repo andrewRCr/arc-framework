@@ -2436,6 +2436,7 @@ describe("hosted review fan-out lifecycle", { timeout: 120_000 }, () => {
 
   it("responds to changed-head incremental findings after a performed prior fix", async () => {
     const harness = await createHarness(["coderabbit-pr"]);
+    await git(harness.root, ["update-ref", "refs/remotes/origin/main", "refs/heads/main"]);
     await git(harness.root, ["checkout", "prior-top"]);
     const priorHead = harness.priorSecond;
     await git(harness.root, ["commit", "--allow-empty", "-m", "apply operational correction"]);
@@ -3481,6 +3482,7 @@ describe("hosted review fan-out lifecycle", { timeout: 120_000 }, () => {
     await git(harness.root, ["add", slug]);
     await git(harness.root, ["commit", "-m", "Errand identity snapshot"]);
     await git(harness.root, ["update-ref", "refs/arc/user/andrew/errands", "HEAD"]);
+    await git(harness.root, ["update-ref", "refs/remotes/origin/main", "HEAD"]);
     const errandRoot = `${harness.root}-errand`;
     await git(harness.root, ["worktree", "add", "-b", `chore/${slug}`, errandRoot, "HEAD"]);
     roots.push(errandRoot);

@@ -62,6 +62,7 @@ describe("terminal attempt recovery through the CLI and repository records", () 
       "review.standard_sources: [codex-pr, coderabbit-pr]\nreview.standard_max_passes: 2\n");
     await exec("git", ["add", "."]);
     await exec("git", ["commit", "-m", "base"]);
+    await exec("git", ["update-ref", "refs/remotes/origin/main", "HEAD"]);
     await exec("git", ["switch", "-c", "feature"]);
     await exec("git", ["commit", "--allow-empty", "-m", "review target"]);
     const publisher = new RepositoryGitCommonStatePublisher(exec, root);
@@ -140,6 +141,7 @@ describe("terminal attempt recovery through the CLI and repository records", () 
       "review.standard_sources: [codex-pr]\nreview.standard_max_passes: 3\n");
     await exec("git", ["add", "."]);
     await exec("git", ["commit", "-m", "base"]);
+    await exec("git", ["update-ref", "refs/remotes/origin/main", "HEAD"]);
     await exec("git", ["switch", "-c", "feature"]);
     await exec("git", ["commit", "--allow-empty", "-m", "review target"]);
     const publisher = new RepositoryGitCommonStatePublisher(exec, root);

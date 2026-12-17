@@ -42,6 +42,7 @@ async function candidate(backend: "in-repo" | "ref") {
   await writeFile(configPath, config);
   await git(root, ["add", "-A"]);
   await git(root, ["commit", "-m", "initialize"]);
+  await git(root, ["update-ref", "refs/remotes/origin/main", "HEAD"]);
   const origin = "https://github.com/owner/repository.git";
   const remote = join(root, ".git", "origin.git");
   await git(root, ["init", "--bare", remote]);

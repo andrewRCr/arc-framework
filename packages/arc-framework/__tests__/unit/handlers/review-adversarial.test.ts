@@ -26,7 +26,8 @@ function request(activity: Parameters<typeof adversarialPassFixture>[0] = "draft
 async function record(store: Store, input: unknown, invocation: ReviewInvocationOptions = {}, raw?: string) {
   let output = "", exitCode = 0;
   await handleReviewAdversarialRecord("-", { resolveRoot: () => "/test", readText: () => Promise.resolve(raw ?? JSON.stringify(input)),
-    write: text => { output += text; }, setExitCode: code => { exitCode = code; } }, undefined, { store, ...scriptGitExec([]), ...invocation });
+    write: text => { output += text; }, setExitCode: code => { exitCode = code; } }, undefined, { store,
+    ...scriptGitExec([{ match: ["replace", "--list", "--format=short"], responses: [{ stdout: "" }] }]), ...invocation });
   return { envelope: JSON.parse(output), exitCode };
 }
 it.each(["draft-readiness", "verification", "criteria"] as const)("refuses %s before the flip, naming its pre-flip record and entry", async activity => {

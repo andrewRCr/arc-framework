@@ -9,7 +9,8 @@ import { requireNativeReviewDecisionReferences } from "../policy/review-grant-re
 
 import { canonicalize } from "../../../lib/kernel/index.js";
 
-import type { LocalTargetConfirmation } from "../hosts/local/repository-target.js";
+import { LocalTargetDerivationError, type LocalTargetConfirmation } from "../hosts/local/repository-target.js";
+import { bindLocalPrepareObservation } from "./local-prepare-observation.js";
 import type { LocalReviewPolicyBindingResolution } from "../policy/local-review-policy.js";
 import type { LocalReviewGuidance } from "../policy/local-review-guidance.js";
 import type { ReviewMethodActivity, ReviewAssuranceInput } from "../policy/assurance-schema.js";
@@ -87,7 +88,7 @@ import {
 } from "../policy/local-review-coverage-selection.js";
 import { cleanupExpired, retryLaneOwnerConflicts } from "./local-prepare-retry.js";
 import { LocalPrepareCommandError } from "./local-prepare-error.js";
-import { completedReplayAttemptMatches, localReplayAdmissionMatches, localRequestScope, replayAttemptCoverage, resolveStablePendingLocalReplay,
+import { completedReplayAttemptMatches, localReplayAdmissionMatches, localRequestScope, replayAttemptCoverage, resolveStableLocalReplay,
   type StablePendingReplayContext } from "./local-pending-replay.js";
 import { replayCompletedNativeLocalAdmission } from "./local-completed-replay.js";
 export { LocalPrepareCommandError } from "./local-prepare-error.js";
@@ -155,7 +156,7 @@ type AssuranceComposition =
   | { status: "refused"; diagnostics: readonly string[] };
 
 export interface LocalPrepareDependencies {
-  resolvePassJudgments?: (request: LocalPrepareRequest) => Promise<LocalPrepareRequest>;
+  resolvePassJudgments?: (request: LocalPrepareRequest, deriveTarget?: LocalPrepareDependencies["deriveTarget"]) => Promise<LocalPrepareRequest>;
   sweep(): Promise<void>;
   withLocalReviewLock<T>(action: () => Promise<T>): Promise<T>;
   withLaneOperationLock<T>(input: {
@@ -168,9 +169,11 @@ export interface LocalPrepareDependencies {
   readCurrentHeadSha(): Promise<string>;
   /** Configured review-policy source represented by this local carrier. */
   laneSourceId: string;
+  readBaseTip?: (baseRef: string) => Promise<string>;
   deriveTarget(
     repositoryId: string,
     member?: LocalReviewMemberCoordinates,
+    readObservedBaseTip?: (baseRef: string) => Promise<string>,
   ): Promise<ReviewTarget>;
   confirmTarget(target: ReviewTarget): Promise<LocalTargetConfirmation>;
   resolveAuthority(
@@ -205,6 +208,7 @@ export interface LocalPrepareDependencies {
   validatePolicyAdmission(input: {
     repositoryId: string;
     target: ReviewTarget;
+    readObservedBaseTip?: () => Promise<string>;
     lineage: LaneSubjectLineage;
     workUnitId?: string;
     standardReview: StandardReviewObligationProjection;
@@ -925,11 +929,26 @@ export async function prepareLocalReview(
   requestInput: unknown,
   dependencies: LocalPrepareDependencies,
 ): Promise<z.infer<typeof LocalPrepareEnvelopeSchema>> {
-  let request: LocalPrepareRequest = LocalPrepareRequestSchema.parse(requestInput);
+  const request = LocalPrepareRequestSchema.parse(requestInput);
   requireNativeReviewDecisionReferences(() => dependencies.operationStore.stateOffBranch === true, request.policyJudgment, request.deliveryAdmission);
+  try {
+    return await prepareLocalReviewRequest(request, bindLocalPrepareObservation(dependencies));
+  } catch (error) {
+    if (error instanceof LocalTargetDerivationError
+      && (error.reason === "unavailable-base-tip" || error.reason === "merge-base-unavailable")) {
+      return unavailableLocalPreparation([error.message]);
+    }
+    throw error;
+  }
+}
+
+async function prepareLocalReviewRequest(
+  request: LocalPrepareRequest,
+  dependencies: LocalPrepareDependencies,
+): Promise<z.infer<typeof LocalPrepareEnvelopeSchema>> {
   request = await dependencies.resolvePassJudgments?.(request) ?? request;
-  const stableReplay = await retryLaneOwnerConflicts(() => resolveStablePendingLocalReplay(
-    request, dependencies, (context) => replayPendingLocalAdmission({ ...context, dependencies }),
+  const stableReplay = await retryLaneOwnerConflicts(() => resolveStableLocalReplay(
+    request, dependencies, DEFAULT_LOCAL_REVIEW_FRESHNESS_MS, (context) => replayPendingLocalAdmission({ ...context, dependencies }),
   ));
   if (stableReplay !== null) return stableReplay;
   const { repositoryId, authority, target, cleanupTtlMs, lineage, scopeMode, coverageAdmission } =

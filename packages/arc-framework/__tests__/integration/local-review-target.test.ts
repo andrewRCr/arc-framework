@@ -15,14 +15,18 @@ import type {
 import {
   composeDeliveryMemberTarget,
   confirmLocalReviewTarget,
+  deriveHostedCheckoutTarget,
   deriveLocalReviewTarget,
   deriveLocalReviewTargetFromCoordinates,
   LocalTargetDerivationError,
 } from "../../src/scripts/review-gate/hosts/local/repository-target.js";
+import { createPrePublicationCompositionDependencies } from "../../src/scripts/review-gate/policy/pre-publication-composition.js";
+import { useInRepoStoreForEach } from "../helpers/in-repo-store-override.js";
 
 const roots: string[] = [];
 const exec = createExecaGitExec();
 const repositoryId = "12345678-1234-1234-1234-123456789abc";
+useInRepoStoreForEach();
 
 afterEach(async () => {
   await Promise.all(roots.splice(0).map(async (root) => rm(root, { recursive: true, force: true })));
@@ -42,6 +46,7 @@ async function createRepository(commit = true): Promise<string> {
     await writeFile(join(root, "tracked.txt"), "initial\n", "utf8");
     await git(root, "add", "tracked.txt");
     await git(root, "commit", "-m", "initial");
+    await git(root, "update-ref", "refs/remotes/origin/main", "HEAD");
   }
   return root;
 }
@@ -55,12 +60,76 @@ async function expectInvalid(
     .rejects.toMatchObject({ code: "invalid-input", reason });
 }
 
+async function laggingBase() {
+  const root = await createRepository();
+  await git(root, "switch", "-c", "feature");
+  await git(root, "commit", "--allow-empty", "-m", "shared advance");
+  const shared = await git(root, "rev-parse", "HEAD");
+  await git(root, "switch", "-c", "remote-base");
+  await git(root, "commit", "--allow-empty", "-m", "remote advance");
+  await git(root, "update-ref", "refs/remotes/origin/main", "HEAD");
+  await git(root, "switch", "feature");
+  await git(root, "commit", "--allow-empty", "-m", "feature advance");
+
+  return { root, shared, headSha: await git(root, "rev-parse", "HEAD") };
+}
+
 describe("canonical local review target derivation", () => {
+  it("admits the merge base with the observed remote tip when the local branch lags", async () => {
+    const { root, shared, headSha } = await laggingBase();
+    await expect(deriveLocalReviewTarget({ exec, cwd: root, baseRef: "main", repositoryId }))
+      .resolves.toMatchObject({ diffBaseSha: shared, headSha });
+  });
+
+  it.each(["Candidate commit", "checkout observation"])("uses the remote tip for the pre-publication %s", async path => {
+    const { root, shared, headSha } = await laggingBase();
+    const dependencies = createPrePublicationCompositionDependencies({ cwd: root, exec });
+    if (path === "Candidate commit") {
+      await expect(dependencies.deriveImmutableTarget(headSha)).resolves.toMatchObject({
+        status: "resolved", target: { diffBaseSha: shared, headSha },
+      });
+    } else {
+      const proof = await dependencies.readCandidateCorrectionProof?.("example");
+      if (proof === undefined) throw new Error("Expected Candidate proof dependencies.");
+      await expect(proof.observeTarget(await proof.readObservedBaseTip?.() ?? shared))
+        .resolves.toMatchObject({ diffBaseSha: shared, headSha });
+    }
+  });
+
+  it("keeps one observed tip through pre-publication and observes again on a new invocation", async () => {
+    const { root, shared, headSha } = await laggingBase();
+    const input = { cwd: root, exec };
+    const dependencies = createPrePublicationCompositionDependencies(input);
+    await expect(dependencies.deriveImmutableTarget(headSha)).resolves.toMatchObject({
+      status: "resolved", target: { diffBaseSha: shared, headSha },
+    });
+    await git(root, "update-ref", "refs/remotes/origin/main", headSha);
+
+    const proof = await dependencies.readCandidateCorrectionProof?.("example");
+    if (proof?.readObservedBaseTip === undefined) throw new Error("Expected the invocation's tip observation.");
+    await expect(proof.observeTarget(await proof.readObservedBaseTip())).resolves.toMatchObject({ diffBaseSha: shared, headSha });
+    await expect(createPrePublicationCompositionDependencies(input).deriveImmutableTarget(headSha))
+      .resolves.toMatchObject({ status: "resolved", target: { diffBaseSha: headSha, headSha } });
+  });
+
+  it("refuses an unavailable configured remote tip and admits once its tracking ref is repaired", async () => {
+    const { root, shared, headSha } = await laggingBase();
+    await git(root, "remote", "add", "upstream", ".");
+    await git(root, "config", "branch.main.remote", "upstream");
+    const derive = () => deriveLocalReviewTarget({ exec, cwd: root, baseRef: "main", repositoryId });
+    await expect(derive()).rejects.toMatchObject({
+      reason: "unavailable-base-tip", message: expect.stringMatching(/refs\/remotes\/upstream\/main.*fetch.*retry/u),
+    });
+    await git(root, "update-ref", "refs/remotes/upstream/main", "refs/remotes/origin/main");
+    await git(root, "update-ref", "refs/remotes/origin/main", "refs/heads/main");
+    await expect(derive()).resolves.toMatchObject({ diffBaseSha: shared, headSha });
+  });
+
   it("refuses unborn, unresolved-base, dirty, and non-commit repositories as invalid input", async () => {
     await expectInvalid(await createRepository(false), "unborn-repository");
 
     const unresolved = await createRepository();
-    await expectInvalid(unresolved, "unresolved-base", "missing");
+    await expectInvalid(unresolved, "unavailable-base-tip", "missing");
 
     const dirty = await createRepository();
     await writeFile(join(dirty, "untracked.txt"), "dirty\n", "utf8");
@@ -90,6 +159,7 @@ describe("canonical local review target derivation", () => {
     await git(ambiguous, "merge", "--no-ff", "-m", "feature merge", baseSide);
     await git(ambiguous, "switch", "main");
     await git(ambiguous, "merge", "--no-ff", "-m", "base merge", featureSide);
+    await git(ambiguous, "update-ref", "refs/remotes/origin/main", "HEAD");
     await git(ambiguous, "switch", "feature");
 
     await expectInvalid(ambiguous, "ambiguous-merge-base");
@@ -225,7 +295,7 @@ describe("member-coordinate target derivation", () => {
       headSha: await git(root, "rev-parse", "HEAD"),
     });
     expect(recording.invocations).toContainEqual(
-      expect.arrayContaining(["rev-parse", "--verify", "refs/heads/main"]),
+      expect.arrayContaining(["rev-parse", "--verify", "refs/remotes/origin/main^{commit}"]),
     );
   });
 
@@ -253,6 +323,14 @@ describe("member-coordinate target derivation", () => {
     expect(recording.invocations.map(([verb]) => verb)).not.toContain("merge-base");
   });
 
+  it("keeps the hosted checkout range when a final stack head is used without member coordinates", async () => {
+    const { root, predecessorSha, memberSha } = await createStack();
+    const localBase = await git(root, "rev-parse", "refs/heads/main");
+    await git(root, "update-ref", "refs/remotes/origin/main", predecessorSha);
+    await expect(deriveHostedCheckoutTarget({ exec, cwd: root, baseRef: "main", repositoryId }))
+      .resolves.toMatchObject({ kind: "change-set", diffBaseSha: localBase, headSha: memberSha });
+  });
+
   it("validates the base ref's format on both paths and resolves its object only by default", async () => {
     const { root, predecessorSha, memberSha } = await createStack();
     const recording = recordingExec();
@@ -273,7 +351,7 @@ describe("member-coordinate target derivation", () => {
       expect.arrayContaining(["rev-parse", "--verify", "refs/heads/missing"]),
     );
     await expect(deriveLocalReviewTarget({ exec, cwd: root, baseRef: "missing", repositoryId }))
-      .rejects.toMatchObject({ reason: "unresolved-base" });
+      .rejects.toMatchObject({ reason: "unavailable-base-tip" });
     await expect(deriveLocalReviewTarget({
       exec,
       cwd: root,

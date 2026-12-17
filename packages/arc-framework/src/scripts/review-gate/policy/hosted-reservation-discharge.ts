@@ -5,6 +5,7 @@ import { bindNativeReviewOperationReference } from "../core/review-operation-ref
 import { createReviewCompositionContext } from "../runtime/composition-context.js";
 import type { ReviewInvocationInput } from "../runtime/invocation.js";
 import { composeHostedCorrectionProof, confirmHostedCurrentCorrection } from "./hosted-correction-proof.js";
+import { bindReviewBaseTip, readLocalReviewBaseTip } from "../hosts/local/repository-target.js";
 import { createHostedApplicabilityContext } from "./hosted-applicability-context.js";
 import { deriveHostedReviewTarget } from "./hosted-review-target.js";
 import { deriveHostedNextPassContext } from "./hosted-next-pass-context.js";
@@ -593,6 +594,7 @@ export function createHostedReservationDischargeReader(options: ReviewInvocation
   rawExec?: RawGitExec;
   /** Selected remote for singleton base freshness; defaults to origin. */
   remote?: string;
+  observedBaseTipSha?: string;
   delivery?: DeliveryDischargeTargetLookup;
   host?: Pick<DeliveryHostPort, "readRequest">;
 }): HostedReservationDischargeReader {
@@ -615,6 +617,8 @@ export function createHostedReservationDischargeReader(options: ReviewInvocation
     return repositoryIdPromise;
   };
   const rawExec = input.rawExec ?? createRawGitExec(input.cwd);
+  const readObservedBaseTip = bindReviewBaseTip(async () => input.observedBaseTipSha
+    ?? readLocalReviewBaseTip({ ...input, baseRef: (await readConfigSettings(input.cwd)).settings["branch.base"] }));
 
   const createApplicabilityContext = (args: Omit<HostedReservationDischargeReaderArgs, "workUnitId" | "reservation">) =>
     createHostedApplicabilityContext({ ...input, store, dispositions, repositoryId, rawExec, args,
@@ -622,7 +626,7 @@ export function createHostedReservationDischargeReader(options: ReviewInvocation
 
   const correctionProof = (args: Pick<HostedReservationDischargeReaderArgs,
     "candidate" | "approvedHead" | "baseRevision" | "vehicle">, target: ReviewResult["target"]) =>
-    composeHostedCorrectionProof({ ...input, dispositionStore: dispositions,
+    composeHostedCorrectionProof({ ...input, dispositionStore: dispositions, readObservedBaseTip,
       readResponsePerformance: result => readLaneResponsePerformance(store, result) }, args, target);
 
   const readTarget = async ({
@@ -728,7 +732,7 @@ export function createHostedReservationDischargeReader(options: ReviewInvocation
       target: currentTarget, lineage, standardReview: reservation.obligation,
       configuredSources: reservation.sources,
       evidence: { resultReader, dispositionStore: dispositions, readResponsePerformance, confirmIncrementalApplicability },
-      candidate, cwd: input.cwd, exec: input.exec, observeTarget: observeCurrentTarget,
+      candidate, cwd: input.cwd, exec: input.exec, observeTarget: observeCurrentTarget, readObservedBaseTip,
       confirmCurrentApplicability: (predecessor: ReviewResult, target: ReviewResult["target"]) => confirmHostedCurrentCorrection({
         predecessor, currentHeadSha: target.headSha, approvedHeadSha: approvedHead, baseRevision,
         currentRepositoryId, currentLineage: lineage, vehicle, ...input, readEarlierAttemptApplicability,

@@ -45,6 +45,7 @@ import { createRepositoryReviewResultReader } from "../../src/scripts/review-gat
 import { acknowledgeHostedRequest, bindHostedAttemptDisposition, hostedLaneAttemptId, recordHostedAwaitAttempt,
   recordHostedRequestAdmission, recordLaneResponsePerformance } from "../../src/scripts/review-gate/lane-progress.js";
 import { createPrePublicationCompositionDependencies } from "../../src/scripts/review-gate/policy/pre-publication-composition.js";
+import { confirmPrivateCandidateCorrectionBasis } from "../../src/scripts/review-gate/policy/candidate-correction-proof.js";
 import { composePrePublicationReviewRequest } from "../../src/scripts/review-gate/policy/pre-publication-request.js";
 import { resolveReviewPolicy } from "../../src/scripts/review-gate/policy/review-policy-driver.js";
 import { projectPrePublicationReview } from "../../src/scripts/review-gate/policy/pre-publication-procedure.js";
@@ -70,12 +71,14 @@ async function candidateFix(local = false, member = false, hostedFirst = false, 
     throw new Error(`Unexpected host invocation: ${args.join(" ")}`);
   };
   const git = async (...args: string[]) => (await exec("git", args, { cwd })).stdout.trim();
+  await git("commit", "--allow-empty", "-m", "initial");
   await mkdir(join(cwd, ".arc/system"), { recursive: true });
   await writeFile(join(cwd, ".arc/system/arc-config.yml"),
     `branch.base: main\nreview.standard_sources: [${sources.join(", ")}]\nreview.standard_max_passes: ${maxPasses}\n`);
   await writeFile(join(cwd, "source.ts"), "export const value = 0;\n");
   await git("add", "."); await git("commit", "-m", "base");
   const base = await git("rev-parse", "HEAD");
+  await git("update-ref", "refs/remotes/origin/main", base);
   const baseTree = await git("rev-parse", "HEAD^{tree}");
   await git("switch", "-c", "feat/example");
   await writeFile(join(cwd, "source.ts"), "export const value = 1;\n");
@@ -396,6 +399,18 @@ async function recordInterveningVerification(fixture: Awaited<ReturnType<typeof 
 describe("pre-publication correction confirmation", () => {
   // Each Candidate rests on a committed meta, its reviews in the repository's own operation and disposition stores.
   useInRepoStoreForEach();
+
+  it("proves the Candidate response at its admitted diff base when the local branch lags", async () => {
+    const { git, base, dependencies, predecessor, current } = await candidateFix();
+    await git("branch", "-f", "main", `${base}^`);
+    const selected = await dependencies.deriveImmutableTarget(current.target.headSha);
+    if (selected.status !== "resolved") throw new Error(selected.reason);
+    const proof = await dependencies.readCandidateCorrectionProof?.("example");
+    if (proof === undefined) throw new Error("Expected Candidate correction dependencies.");
+    await expect(confirmPrivateCandidateCorrectionBasis({ ...proof, predecessor, currentTarget: selected.target,
+      currentLineage: current.admission.lineage,
+      readResponsePerformance: dependencies.readResponsePerformance })).resolves.toBe("applicable");
+  });
 
   it.each([
     { sequence: "covered", choices: ["covered"], incremental: true },

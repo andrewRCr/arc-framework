@@ -19,7 +19,7 @@ import { handleReviewLocalPrepare, handleReviewLocalResume, handleReviewLocalAtt
 import { TransientIdentityRecordSchema } from "../../../src/lib/errand/identity-record.js";
 import { scriptRawGitExec } from "../../helpers/git-exec-fake.js";
 import { createReviewHarness } from "../../helpers/store/review-harness.js";
-import { createReviewCheckout } from "../../helpers/store/review-checkout.js";
+import { createReviewCheckout, reviewBaseTipScript } from "../../helpers/store/review-checkout.js";
 import { LocalReviewOperationStateStore } from "../../../src/scripts/review-gate/hosts/local/operation-state-store.js";
 import { createReviewCompositionContext } from "../../../src/scripts/review-gate/runtime/composition-context.js";
 import { nativeReviewInFlightRecordName } from "../../../src/scripts/review-gate/hosts/local/in-flight-state-store.js";
@@ -69,9 +69,13 @@ async function fixture(project = true, vehicle: "work-unit" | "errand" = "errand
   const head = "a".repeat(40), base = "b".repeat(40);
   const pins = new Map<string, string>(), materialized = new Set<string>();
   let activeIdentity = "test-user";
+  let baseTipAvailable = true;
   const advancedHead = "e".repeat(40);
   let currentHead = head;
   const checkout = await createReviewCheckout(h, { script: [
+    { match: ["rev-parse", "--verify", "refs/remotes/origin/main^{commit}"], responses: [() => baseTipAvailable
+      ? { stdout: base } : { failure: { exitCode: 128, stdout: "", stderr: "fatal: Needed a single revision" } }] },
+    ...reviewBaseTipScript(base, [head, advancedHead]),
     { match: ["reset", "--hard"], responses: [{ stdout: "" }] },
     { match: ["clean", "-ffdx"], responses: [{ stdout: "" }] },
     { match: { prefix: ["worktree", "remove"] }, responses: [async ({ args }) => {
@@ -158,7 +162,8 @@ async function fixture(project = true, vehicle: "work-unit" | "errand" = "errand
     await publisher.update(location, name, () => ({ kind: "write", content: JSON.stringify(corrupt), result: undefined }));
     return async () => { await publisher.update(location, name, () => ({ kind: "write", content: raw, result: undefined })); };
   };
-  return { ...checkout, claimId, request, operations, removeSavedOwner, legacyOperations: new LocalReviewOperationStateStore(publisher), readResult: async (operationId: string, workItem?: OwnerIdentity) => {
+  return { ...checkout, claimId, request, operations, removeSavedOwner, loseBaseTip: () => { baseTipAvailable = false; },
+    legacyOperations: new LocalReviewOperationStateStore(publisher), readResult: async (operationId: string, workItem?: OwnerIdentity) => {
     const reference = parseNativeReviewOperationReference(references.get(operationId) ?? "");
     return createRepositoryReviewResultReader(new RepositoryGitCommonStatePublisher(checkout.exec, checkout.cwd), {
       store: checkout.store, workItem: workItem ?? reference.workItem, projectId: createProjectIdentityReader(checkout.store),
@@ -368,9 +373,10 @@ it.each([["additional", "keyless"], ["additional", "keyed"], ["ceiling", "keyles
     const [name, value] = Object.entries(judgment)[0]!;
     const reentry = form === "keyless" ? request : { ...request, policyJudgment: { [name]: { ...value, decisionKey: key } } };
     const version = lifecycleSuccess(await h.store.version());
+    h.loseBaseTip();
     const replayed = await h.run(reentry);
     expect(replayed, JSON.stringify(replayed)).toMatchObject({ state: "review-complete", nextAction: "reduce",
-      payload: { operationId: second.payload.operationId } });
+      payload: { operationId: second.payload.operationId, target: second.payload.target } });
     expect(lifecycleSuccess(await h.store.version())).toBe(version);
   });
 

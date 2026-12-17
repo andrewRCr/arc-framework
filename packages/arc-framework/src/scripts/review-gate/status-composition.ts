@@ -535,6 +535,7 @@ export async function readRoutedObligation(
       exec,
       rawExec,
       ...(options.remote === undefined ? {} : { remote: options.remote }),
+      observedBaseTipSha: currentBaseRevision,
       delivery: memberLookup,
       host,
     });

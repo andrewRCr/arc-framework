@@ -4,7 +4,7 @@ import { resolveWorktreeMarkerPath } from "../../../../../src/lib/git/worktree-m
 import { scriptRawGitExec } from "../../../../helpers/git-exec-fake.js";
 import { expect, it, onTestFinished } from "vitest";
 import { createReviewHarness } from "../../../../helpers/store/review-harness.js";
-import { createReviewCheckout } from "../../../../helpers/store/review-checkout.js";
+import { createReviewCheckout, reviewBaseTipScript } from "../../../../helpers/store/review-checkout.js";
 import { candidateFixture } from "../../../../helpers/store/tracked-write-fixture.js";
 import { lifecycleSuccess } from "../../../../helpers/store/lifecycle-harness.js";
 import { TransientIdentityRecordSchema } from "../../../../../src/lib/errand/identity-record.js";
@@ -42,9 +42,9 @@ async function fixture(vehicle: "work-unit" | "errand", project = true, boundary
   }
   const head = "a".repeat(40), base = "b".repeat(40);
   const checkout = await createReviewCheckout(h, { script: [
+    ...reviewBaseTipScript(base, [head]),
     { match: ["check-ref-format", "refs/heads/main"], responses: [{ stdout: "" }] },
     { match: ["rev-parse", "--verify", "HEAD"], responses: [{ stdout: head }] },
-    { match: ["rev-parse", "--verify", "refs/heads/main"], responses: [{ stdout: base }] },
     { match: ["cat-file", "-t", head], responses: [{ stdout: "commit" }] },
     { match: ["cat-file", "-t", base], responses: [{ stdout: "commit" }] },
     { match: ["status", "--porcelain=v2", "--untracked-files=normal"], responses: [{ stdout: "" }] },

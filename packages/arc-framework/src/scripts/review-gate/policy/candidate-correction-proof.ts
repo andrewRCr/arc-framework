@@ -8,6 +8,7 @@ import type { LaneResponsePerformance } from "../core/operation-state-schema.js"
 import type { ReviewResult } from "../core/review-result.js";
 import type { IncrementalPredecessorApplicability } from "./incremental-coverage-basis.js";
 import { rethrowNativeRefusal } from "../../../lib/store/native-refusal.js";
+import { readLocalReviewBaseTip } from "../hosts/local/repository-target.js";
 
 type PrivateCandidateCorrectionInput = {
   readonly predecessor: ReviewResult;
@@ -18,7 +19,8 @@ type PrivateCandidateCorrectionInput = {
   readonly cwd: string;
   readonly baseRef: string;
   readonly exec: GitExec;
-  readonly observeTarget: () => Promise<ReviewTarget>;
+  readonly readObservedBaseTip?: () => Promise<string>;
+  readonly observeTarget: (baseTipSha: string) => Promise<ReviewTarget>;
   readonly readResponsePerformance: (
     predecessor: ReviewResult,
   ) => Promise<LaneResponsePerformance | null>;
@@ -85,7 +87,7 @@ async function privateCandidateGitProof(
     cwd: input.cwd,
     objectAccess: "local-only",
   })).stdout.trim();
-  const baseRevision = await git(["rev-parse", "--verify", `refs/heads/${input.baseRef}^{commit}`]);
+  const baseRevision = await (input.readObservedBaseTip?.() ?? readLocalReviewBaseTip(input));
   for (const revision of new Set([
     input.predecessor.target.headSha, response.newTarget.revision, input.currentTarget.headSha,
   ])) {
@@ -114,7 +116,7 @@ async function privateCandidateGitProof(
     || !carriesResponseSubject(candidate, response, current.target, historical)
     || await git(["rev-parse", "--verify", `${input.currentTarget.headSha}^{tree}`])
       !== input.currentTarget.headTree) return false;
-  const live = await input.observeTarget();
+  const live = await input.observeTarget(baseRevision);
   return historical
     ? live.repositoryId === input.currentTarget.repositoryId
       && live.baseRef === input.currentTarget.baseRef

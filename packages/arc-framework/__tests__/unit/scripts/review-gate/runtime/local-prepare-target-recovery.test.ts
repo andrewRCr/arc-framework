@@ -23,7 +23,7 @@ const request = {
   } as const,
 };
 
-function changedTarget(target: ReviewTarget, movement: "base" | "head" | "base-ref", head = "7"): ReviewTarget {
+function changedTarget(target: ReviewTarget, movement: "base" | "head" | "base-ref" | "tree", head = "7"): ReviewTarget {
   return createReviewTarget({
     schemaVersion: 2, semanticsVersion: "review-gate/v2", kind: target.kind,
     repositoryId: target.repositoryId,
@@ -31,7 +31,7 @@ function changedTarget(target: ReviewTarget, movement: "base" | "head" | "base-r
     diffBaseSha: movement === "base" ? oid("9") : target.diffBaseSha,
     diffBaseTree: movement === "base" ? oid("8") : target.diffBaseTree,
     headSha: movement === "head" ? oid(head) : target.headSha,
-    headTree: movement === "head" ? oid("6") : target.headTree,
+    headTree: movement === "tree" ? oid("8") : movement === "head" ? oid("6") : target.headTree,
   });
 }
 
@@ -40,7 +40,8 @@ function scenario(member = false, headBound = false, maxPasses = 2) {
   const current = { target: member ? fixture.memberTarget : fixture.changeSetTarget };
   fixture.deriveTarget.mockImplementation(async () => current.target);
   fixture.dependencies.readCurrentHeadSha = async () => current.target.headSha;
-  fixture.dependencies.confirmTarget = async (target) => target.targetId === current.target.targetId
+  fixture.dependencies.confirmTarget = async (target) => (target.headSha === current.target.headSha
+    && target.headTree === current.target.headTree)
     ? { state: "current", target }
     : { state: "stale-target", attemptedTarget: target, currentTarget: current.target };
   if (headBound) {
@@ -118,14 +119,12 @@ async function conditionalScenario() {
 
 describe("local pending target recovery", () => {
   it.each([
-    ["comparison base", "base", false, false],
-    ["base reference", "base-ref", false, false],
     ["Errand head", "head", false, true],
     ["delivery member comparison", "base", true, false],
   ] as const)("replaces a stale %s admission at its original logical pass", async (_label, movement, member, headBound) => {
     const context = scenario(member, headBound);
-    if (movement === "base-ref" || member) {
-      // A pinned member and a comparison under the recorded base ref remain independently valid.
+    if (member) {
+      // the member's recorded commits can still be verified after its plan moves
       context.dependencies.confirmTarget = async (target) => ({ state: "current", target });
     }
     const first = await prepareLocalReview(context.input, context.dependencies);
@@ -152,6 +151,16 @@ describe("local pending target recovery", () => {
     });
     const replay = await prepareLocalReview(context.input, context.dependencies);
     expect(replay).toMatchObject({ state: "ready", payload: { operationId: recovered.payload.operationId } });
+  });
+
+  it.each(["base", "base-ref"] as const)("preserves a pending admission across a persistent %s move", async movement => {
+    const context = scenario();
+    const first = await prepareLocalReview(context.input, context.dependencies);
+    if (first.state !== "ready") throw new Error("initial admission was not ready");
+    context.current.target = changedTarget(context.current.target, movement);
+    expect(await prepareLocalReview(context.input, context.dependencies)).toMatchObject({
+      state: "ready", payload: { operationId: first.payload.operationId, target: first.payload.target },
+    });
   });
 
   it.each([
@@ -196,7 +205,7 @@ describe("local pending target recovery", () => {
     const context = scenario();
     const first = await prepareLocalReview(context.input, context.dependencies);
     if (first.state !== "ready") throw new Error("initial admission was not ready");
-    context.current.target = changedTarget(context.current.target, "base");
+    context.current.target = changedTarget(context.current.target, "head");
     context.resolveAuthority.mockResolvedValue({
       authority: {
         vehicle: { kind: "work-unit", identity: "review-surface-binding" },
@@ -216,7 +225,7 @@ describe("local pending target recovery", () => {
     const first = await prepareLocalReview(context.input, context.dependencies);
     if (first.state !== "ready") throw new Error("initial admission was not ready");
     const original = context.operations.get(first.payload.operationId);
-    context.current.target = changedTarget(context.current.target, "base");
+    context.current.target = changedTarget(context.current.target, "head");
     const readSource = context.dependencies.sourceStore.readSource;
     context.dependencies.sourceStore.readSource = async () => null;
     await expect(prepareLocalReview(context.input, context.dependencies)).rejects.toThrow(/source reference mismatch/u);
@@ -241,7 +250,7 @@ describe("local pending target recovery", () => {
       })),
     });
     await context.dependencies.operationStore.publishOperation(changed, stored.version);
-    context.current.target = changedTarget(context.current.target, "base");
+    context.current.target = changedTarget(context.current.target, "head");
     await expect(prepareLocalReview(context.input, context.dependencies)).rejects.toThrow(/live owner and operation/u);
     expect(context.laneProgress()?.attempts.at(-1)?.outcome).toBe("pending");
     const corrupted = context.operations.get(owner.operationId);
@@ -278,7 +287,7 @@ describe("local pending target recovery", () => {
     const context = scenario();
     const first = await prepareLocalReview(context.input, context.dependencies);
     if (first.state !== "ready") throw new Error("initial admission was not ready");
-    context.current.target = changedTarget(context.current.target, "base");
+    context.current.target = changedTarget(context.current.target, "head");
     const publish = context.dependencies.operationStore.publishOperation;
     let conflict = true;
     context.dependencies.operationStore.publishOperation = async (state, version) => {
@@ -300,7 +309,7 @@ describe("local pending target recovery", () => {
     ] });
   });
 
-  it.each(["base", "head"] as const)(
+  it.each(["tree", "head"] as const)(
     "stops after exhausted %s retirement conflicts and recovers after writes quiesce", async (movement) => {
     const context = scenario(false, movement === "head");
     const first = await prepareLocalReview(context.input, context.dependencies);
@@ -368,7 +377,7 @@ describe("local pending target recovery", () => {
     } };
     const first = await prepareLocalReview(approved, context.dependencies);
     if (first.state !== "ready") throw new Error("fourth pass was not admitted");
-    context.current.target = changedTarget(context.current.target, "base");
+    context.current.target = changedTarget(context.current.target, "tree");
     const recovered = await prepareLocalReview(approved, context.dependencies);
     expect(recovered).toMatchObject({ state: "ready", payload: { request: { logicalPass: 4, generation: 1 } } });
     expect(context.laneProgress()).toMatchObject({ completedPasses: 3 });
@@ -380,7 +389,7 @@ describe("local pending target recovery", () => {
       const context = await conditionalScenario();
       const consumed = structuredClone(context.authorization());
       if (outcome === "stale-target") {
-        context.current.target = changedTarget(context.current.target, "base");
+        context.current.target = changedTarget(context.current.target, "tree");
       } else {
         await recordLaneAttempt(context.dependencies.operationStore, {
           lane: "standard", repositoryId: context.state.repositoryId, changeRequestId: null,
@@ -400,7 +409,7 @@ describe("local pending target recovery", () => {
   it.each(["source", "owner"] as const)("recovers an interrupted replacement at the %s publication boundary", async (boundary) => {
     const context = await conditionalScenario();
     const consumed = structuredClone(context.authorization());
-    context.current.target = changedTarget(context.current.target, "base");
+    context.current.target = changedTarget(context.current.target, "tree");
     const publish = context.dependencies.operationStore.publishOperation;
     let interrupt = true;
     if (boundary === "source") {
@@ -425,7 +434,7 @@ describe("local pending target recovery", () => {
   it("requires the consumed admission's scope and recovers with its original selection", async () => {
     const context = await conditionalScenario();
     const consumed = structuredClone(context.authorization());
-    context.current.target = changedTarget(context.current.target, "base");
+    context.current.target = changedTarget(context.current.target, "tree");
     await expect(prepareLocalReview({
       ...context.authorized,
       policyJudgment: { ...context.authorized.policyJudgment, scopeMode: "chunked" },
@@ -439,7 +448,7 @@ describe("local pending target recovery", () => {
   it("retains current disposition authority through a consumed admission retry", async () => {
     const context = await conditionalScenario();
     const consumed = structuredClone(context.authorization());
-    context.current.target = changedTarget(context.current.target, "base");
+    context.current.target = changedTarget(context.current.target, "tree");
     context.dependencies.confirmDispositionSetCurrent = async () => false;
     await expect(prepareLocalReview(context.authorized, context.dependencies)).rejects.toThrow(/disposition set is not current/u);
     expect(context.authorization()).toEqual(consumed);
@@ -472,7 +481,7 @@ describe("local pending target recovery", () => {
   it("refuses a changed evaluator on a consumed retry and resumes with the admitted evaluator", async () => {
     const context = await conditionalScenario();
     const consumed = structuredClone(context.authorization());
-    context.current.target = changedTarget(context.current.target, "base");
+    context.current.target = changedTarget(context.current.target, "tree");
     const resolveAuthority = context.dependencies.resolveAuthority;
     context.dependencies.resolveAuthority = async (evaluator, head, admission) => {
       const resolved = await resolveAuthority(evaluator, head, admission);

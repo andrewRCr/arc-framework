@@ -25,7 +25,8 @@ export interface PerformedResponseProofInput {
     readonly cwd: string;
     readonly baseRef: string;
     readonly exec: GitExec;
-    readonly observeTarget: () => Promise<ReviewTarget>;
+    readonly readObservedBaseTip?: () => Promise<string>;
+    readonly observeTarget: (baseTipSha: string) => Promise<ReviewTarget>;
   };
 }
 

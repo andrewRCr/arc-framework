@@ -33,9 +33,11 @@ import {
   ensureLocalReviewSourceMaterialized,
 } from "../hosts/local/review-materialization.js";
 import {
+  bindReviewBaseTip,
   composeDeliveryMemberTarget,
   deriveLocalReviewTarget,
   confirmLocalReviewTarget,
+  readLocalReviewBaseTip,
 } from "../hosts/local/repository-target.js";
 import {
   RepositoryDeliveryMemberLookup,
@@ -140,6 +142,9 @@ async function validateLocalPolicyAdmission(
   } = request;
 
       const settings = (await readConfigSettings(context.input.cwd)).settings;
+      const baseRef = settings["branch.base"];
+      const readObservedBaseTip = request.readObservedBaseTip ?? bindReviewBaseTip(() =>
+        readLocalReviewBaseTip({ ...context.input, baseRef }));
       const policy = resolveConfiguredLanePolicy({
         lane: "standard",
         settings,
@@ -152,7 +157,7 @@ async function validateLocalPolicyAdmission(
         ? await readCandidateRecord(context.input.cwd, workUnitId, { store: context.input.store, exec: context.input.exec, owner: context.input.workItem })
         : null;
       const confirmContribution = createLocalContributionConfirmation({
-        context, repositoryId, baseRef: settings["branch.base"], policyTarget, candidate,
+        context, repositoryId, baseRef, policyTarget, candidate, readObservedBaseTip,
       });
       const evidenceDependencies = {
         sources: policy.sources.length === 0 ? ["delegated-agent"] : policy.sources,
@@ -177,8 +182,9 @@ async function validateLocalPolicyAdmission(
         readResponsePerformance: evidenceDependencies.readResponsePerformance,
         confirmApplicability: evidenceDependencies.confirmIncrementalApplicability,
         confirmCurrentApplicability: predecessor => confirmContribution(predecessor, target, lineage),
-        candidateProof: { candidate, cwd: context.input.cwd, baseRef: settings["branch.base"], exec: context.input.exec,
-          observeTarget: () => deriveLocalReviewTarget({ ...context.input, repositoryId, baseRef: settings["branch.base"] }) },
+        candidateProof: { candidate, cwd: context.input.cwd, baseRef, exec: context.input.exec, readObservedBaseTip,
+          observeTarget: observedBaseTipSha =>
+            deriveLocalReviewTarget({ ...context.input, repositoryId, baseRef, observedBaseTipSha }) },
       });
       const policyDependencies = { ...evidenceDependencies, selectionSources: evidenceDependencies.sources, nextPassContext,
         chosenCoverage: coverageAdmission?.requestedCoverage };
@@ -260,7 +266,8 @@ function createBoundLocalPrepareDependencies(input: LocalReviewInvocationInput &
   const methodFiles = createLocalReviewMethodFilePort({ cwd: input.cwd });
   const rubricPort = createLocalReviewRubricBindingPort({ cwd: input.cwd });
   const subjects = createLocalReviewSubjectResolver({ ...input, readLive, candidateReader: createLocalReviewCandidateReader(input) });
-  const deriveTarget: LocalPrepareDependencies["deriveTarget"] = async (repositoryId, member) => {
+  const readBaseTip = (baseRef: string) => readLocalReviewBaseTip({ ...input, baseRef });
+  const deriveTarget: LocalPrepareDependencies["deriveTarget"] = async (repositoryId, member, readObservedBaseTip = readBaseTip) => {
     const config = await readConfigSettings(input.cwd);
     const boundary = {
       exec: input.exec,
@@ -269,7 +276,7 @@ function createBoundLocalPrepareDependencies(input: LocalReviewInvocationInput &
       repositoryId,
     };
     return member === undefined
-      ? deriveLocalReviewTarget(boundary)
+      ? deriveLocalReviewTarget({ ...boundary, readObservedBaseTip: () => readObservedBaseTip(boundary.baseRef.trim()) })
       : composeDeliveryMemberTarget({ ...boundary, member });
   };
   const validateDeliveryAdmission: LocalPrepareDependencies["validateDeliveryAdmission"] =
@@ -304,6 +311,7 @@ function createBoundLocalPrepareDependencies(input: LocalReviewInvocationInput &
       cwd: input.cwd,
     })).stdout.trim(),
     deriveTarget,
+    readBaseTip,
     confirmTarget: (target) => confirmLocalReviewTarget({
       exec: input.exec,
       cwd: input.cwd,

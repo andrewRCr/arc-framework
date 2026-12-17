@@ -51,7 +51,9 @@ function repositoryPrecondition(reason: LocalTargetInvalidReason) {
       return "commit-head" as const;
     case "ambiguous-merge-base":
     case "invalid-base":
+    case "merge-base-unavailable":
     case "no-merge-base":
+    case "unavailable-base-tip":
     case "unresolved-base":
       return "base-resolved" as const;
   }

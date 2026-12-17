@@ -10,6 +10,7 @@ import { recordReferences } from "../../../src/lib/store/identity.js";
 import { candidateFixture } from "../../helpers/store/tracked-write-fixture.js";
 import { makeMetaFixture } from "../../helpers/meta-fixture.js";
 import { scriptGitExec } from "../../helpers/git-exec-fake.js";
+import { reviewBaseTipScript } from "../../helpers/store/review-checkout.js";
 import { readCandidateRecordVersioned, writeCandidateRecord } from "../../../src/lib/store/kinds/review/candidate/access.js";
 import { createReviewEvidencePort } from "../../../src/lib/store/kinds/review/evidence/access.js";
 import { serializeCandidateManagedRecord, createCandidateAttestation } from "../../../src/lib/work-unit/candidate-attestation.js";
@@ -43,9 +44,9 @@ it("counts an inherited complete look from stored Candidate history without a Ca
   if (fixture.producer.kind !== "attested-local") throw new Error("Expected local producer");
   const target = fixture.producer.target;
   const exec = scriptGitExec([
+    ...reviewBaseTipScript(target.diffBaseSha, [target.headSha]),
     { match: ["check-ref-format", "refs/heads/main"], responses: [{ stdout: "main" }] },
     { match: ["rev-parse", "--verify", "HEAD"], responses: [{ stdout: target.headSha }] },
-    { match: ["rev-parse", "--verify", "refs/heads/main"], responses: [{ stdout: target.diffBaseSha }] },
     { match: { prefix: ["cat-file", "-t"] }, responses: [{ stdout: "commit" }] },
     { match: { prefix: ["status"] }, responses: [{ stdout: "" }] },
     { match: ["merge-base", "--all", target.diffBaseSha, target.headSha], responses: [{ stdout: target.diffBaseSha }] },

@@ -77,6 +77,7 @@ function carriesNativeJudgment(request: ReviewPolicyCommandRequest, records: rea
 export async function composeNativePolicyGrants(input: ReviewInvocationInput & {
   request: ReviewPolicyCommandRequest; operationStore: ReviewInFlightPort;
   resultReader: ReviewResultReader; baseBranch: string; incremental: boolean;
+  readObservedBaseTip?: () => Promise<string>;
 }): Promise<ReviewPolicyBoundRequest> {
   const facts = input.operationStore.nativeFacts;
   if (input.operationStore.stateOffBranch !== true) return input.request;
@@ -87,7 +88,8 @@ export async function composeNativePolicyGrants(input: ReviewInvocationInput & {
   const termini = request.lane === "standard" && listing.records.some(({ value }) => value.choice.kind === "terminus");
   if (!termini && !carriesNativeJudgment(request, listing.records)) return request;
   const repositoryId = await facts.readProjectId();
-  const target = await deriveLocalReviewTarget({ ...input, repositoryId, baseRef: input.baseBranch });
+  const target = await deriveLocalReviewTarget({ ...input, repositoryId, baseRef: input.baseBranch,
+    observedBaseTipSha: await input.readObservedBaseTip?.() });
   if (target.headSha !== request.target.headSha) throw new Error("Restore the requested review head in the owning checkout and retry.");
   const live = await readLocalReviewLiveContext(input);
   input = { ...input, workItem: corroborateLocalReviewOwner(input.workItem, live) };

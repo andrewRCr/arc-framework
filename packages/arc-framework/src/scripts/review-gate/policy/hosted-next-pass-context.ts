@@ -27,6 +27,7 @@ export async function deriveHostedNextPassContext(input: {
   readonly cwd: string;
   readonly exec: GitExec;
   readonly observeTarget: () => Promise<ReviewTarget>;
+  readonly readObservedBaseTip?: () => Promise<string>;
   readonly confirmCurrentApplicability?: (predecessor: ReviewResult, target: ReviewTarget) => Promise<IncrementalPredecessorApplicability>;
 }): Promise<ReviewNextPassContext> {
   const latest = (input.progress ?? []).flatMap(progress => progress.status === "recorded"
@@ -48,6 +49,6 @@ export async function deriveHostedNextPassContext(input: {
     confirmApplicability: input.evidence.confirmIncrementalApplicability,
     confirmCurrentApplicability: confirmCurrent === undefined ? undefined : predecessor => confirmCurrent(predecessor, input.target),
     candidateProof: { candidate: input.candidate ?? null, cwd: input.cwd, exec: input.exec,
-      baseRef: input.target.baseRef, observeTarget: input.observeTarget },
+      baseRef: input.target.baseRef, observeTarget: input.observeTarget, readObservedBaseTip: input.readObservedBaseTip },
   });
 }

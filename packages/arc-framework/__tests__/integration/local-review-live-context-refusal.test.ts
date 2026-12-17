@@ -39,6 +39,7 @@ async function fixture(): Promise<string> {
   await writeFile(join(root, ".arc", "system", "arc-config.yml"), config);
   await git(root, ["add", "."]);
   await git(root, ["commit", "-qm", "fixture base"]);
+  await git(root, ["update-ref", "refs/remotes/origin/main", "HEAD"]);
   await git(root, ["switch", "-c", branch]);
   await writeFile(join(root, "example.ts"), "export const example = true;\n");
   await git(root, ["add", "example.ts"]);

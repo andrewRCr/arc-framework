@@ -9,7 +9,7 @@ import { projectReviewCeilingJudgment } from "../policy/review-ceiling-override.
 import { projectReviewAdditionalPassJudgment } from "../policy/review-additional-pass.js";
 import { resolveLocalPolicyTarget } from "./local-correction-context.js";
 import { requestedExtraPasses } from "./native-extra-pass-input.js";
-import { completedLocalAttemptAnswers } from "./local-pending-replay.js";
+import { completedLocalReplayTarget } from "./local-pending-replay.js";
 import { resolveNativeInvocationExtraPassJudgment, type NativeExtraPassInput } from "./native-extra-pass.js";
 import { readNativeDecisionSubject, projectNativePolicyGrants } from "./native-policy-grants.js";
 import type { LocalReviewInvocationInput } from "./local-review-invocation.js";
@@ -27,7 +27,7 @@ interface LocalPassJudgmentContext {
 /** Preserve the repository arm and avoid requiring fresh subject observations when no ordinary decision exists. */
 export function createNativeLocalPassJudgmentResolver(context: LocalPassJudgmentContext): LocalPrepareDependencies["resolvePassJudgments"] {
   if (context.operationStore.stateOffBranch !== true) return undefined;
-  return async request => {
+  return async (request, deriveTarget = context.deriveTarget) => {
     const facts = context.operationStore.nativeFacts;
     if (facts === undefined) throw new Error("Restore the selected native review facts and retry local preparation.");
     const listing = await facts.decisions.list();
@@ -37,9 +37,9 @@ export function createNativeLocalPassJudgmentResolver(context: LocalPassJudgment
     if (!requested && !listing.records.some(({ value }) => value.lane === "standard" && value.choice.kind === "extra-pass"
       && value.choice.precondition.kind !== "approved-fix")) return request;
     const repositoryId = await facts.readProjectId();
-    const owned = await readLocalPassOwner(request, context, repositoryId, requested);
-    if (owned.completed) return request;
-    const bound = await readLocalPassSubject(request, context, repositoryId, owned);
+    const owned = await readLocalPassOwner(request, context, repositoryId);
+    if (requested && owned.completedTarget !== undefined) return request;
+    const bound = await readLocalPassSubject(request, { ...context, deriveTarget }, repositoryId, owned);
     const settings = (await readConfigSettings(context.input.cwd)).settings;
     const policyTarget = request.deliveryAdmission?.target
       ?? await resolveLocalPolicyTarget(context.input, bound.repositoryId, bound.target, settings["branch.base"]);
@@ -58,20 +58,17 @@ export function createNativeLocalPassJudgmentResolver(context: LocalPassJudgment
 
 // A completed attempt answering a requested grant replays unchanged, as the repository arm's does, rather than judging the
 // grant again; a request carrying no grant takes the stored decisions, which may admit a further pass.
-async function readLocalPassOwner(request: LocalPrepareRequest, context: LocalPassJudgmentContext, repositoryId: string,
-  requested: boolean) {
+async function readLocalPassOwner(request: LocalPrepareRequest, context: LocalPassJudgmentContext, repositoryId: string) {
   const subject = await context.subjects.resolveVehicle(request.memberHeadObjectId, request.deliveryAdmission);
   const headSha = subject.member?.head ?? (await context.input.exec("git", ["rev-parse", "HEAD"], { cwd: context.input.cwd })).stdout.trim();
   const lineage = await context.subjects.resolveLineage(subject.vehicle, headSha, request.deliveryAdmission, subject.member ?? undefined);
   const owner = await readLaneProgressOwner(context.operationStore, { lane: "standard", repositoryId, headSha, lineage });
-  const terminal = owner?.attempts.filter(attempt => attempt.terminalProducer && attempt.local !== undefined) ?? [];
-  const completed = requested && terminal.length > 0 && completedLocalAttemptAnswers(request, terminal,
-    await context.deriveTarget(repositoryId, subject.member ?? undefined));
-  return { subject, headSha, lineage, owner, completed };
+  const completedTarget = completedLocalReplayTarget({ request, attempts: owner?.attempts ?? [], headSha, member: subject.member });
+  return { subject, headSha, lineage, owner, completedTarget };
 }
 
 async function readLocalPassSubject(request: LocalPrepareRequest, context: LocalPassJudgmentContext, repositoryId: string,
-  { subject, headSha, lineage, owner }: Awaited<ReturnType<typeof readLocalPassOwner>>) {
+  { subject, headSha, lineage, owner, completedTarget }: Awaited<ReturnType<typeof readLocalPassOwner>>) {
   const pending = owner?.attempts.filter(attempt => attempt.outcome === "pending" && attempt.local !== undefined && attempt.headSha === headSha) ?? [];
   if (pending.length > 1) throw new Error("Restore the single pending local admission before retrying its pass judgment.");
   const admission = pending[0]?.local?.deliveryAdmission;
@@ -80,7 +77,7 @@ async function readLocalPassSubject(request: LocalPrepareRequest, context: Local
       !== canonicalize(projectDeliveryLocalReviewAdmissionIdentity(request.deliveryAdmission)))) {
     await context.validateDeliveryAdmission(request.deliveryAdmission);
   }
-  const target = pending[0]?.local?.target ?? await context.deriveTarget(repositoryId, subject.member ?? undefined);
+  const target = pending[0]?.local?.target ?? completedTarget ?? await context.deriveTarget(repositoryId, subject.member ?? undefined);
   const workUnit = subject.vehicle.kind === "work-unit" ? subject.vehicle.identity : undefined;
   const ancestors = lineage.kind !== "candidate" || workUnit === undefined ? []
     : await context.subjects.resolveSupersessionAncestors(workUnit, lineage.candidateId);

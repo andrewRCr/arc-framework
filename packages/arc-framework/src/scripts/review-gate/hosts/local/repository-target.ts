@@ -1,7 +1,9 @@
 /** Canonical local Git target derivation for review preparation. */
 
+import { gitConfigGet, type GitExec } from "../../../../lib/git/exec.js";
 import { resolveSoleMergeBase } from "../../../../lib/git/base-overlap.js";
-import type { GitExec } from "../../../../lib/git/exec.js";
+import { isGitObjectId } from "../../../../lib/git/object-id.js";
+import { resolveReviewMergeBase } from "../../../../lib/git/review-merge-base.js";
 import type { DeliveryMemberBinding } from "../../core/delivery-member-lookup.js";
 import { createReviewTarget } from "../../core/gate-contract-v2.js";
 import {
@@ -17,10 +19,12 @@ export type LocalTargetInvalidReason =
   | "ambiguous-merge-base"
   | "dirty-worktree"
   | "invalid-base"
+  | "merge-base-unavailable"
   | "no-merge-base"
   | "non-commit-head"
   | "unborn-repository"
-  | "unresolved-base";
+  | "unresolved-base"
+  | "unavailable-base-tip";
 
 /** Stable invalid-input failure emitted while deriving trusted local Git facts. */
 export class LocalTargetDerivationError extends Error {
@@ -47,6 +51,8 @@ export interface LocalTargetDerivationInput {
   cwd: string;
   baseRef: string;
   repositoryId: string;
+  observedBaseTipSha?: string;
+  readObservedBaseTip?: () => Promise<string>;
   /** Supplied together or not at all; their presence selects the `delivery-member` kind. */
   memberCoordinates?: DeliveryMemberCoordinates;
 }
@@ -74,6 +80,52 @@ export type LocalCorrectionTargetConfirmation =
 interface GitBoundary {
   exec: GitExec;
   cwd: string;
+}
+
+function repositoryGit(input: GitBoundary): GitExec {
+  return (command, args, options) => input.exec(command, args, { ...options, cwd: input.cwd });
+}
+
+/** retain the first base-tip observation for one operation */
+export function bindReviewBaseTip(read: () => Promise<string>): () => Promise<string> {
+  let tip: Promise<string> | undefined;
+  return () => tip ??= read();
+}
+
+/** pin the configured remote's base commit from the local tracking ref */
+export async function readLocalReviewBaseTip(input: GitBoundary & { baseRef: string }): Promise<string> {
+  const exec = repositoryGit(input);
+  let ref = `the remote-tracking ref for ${input.baseRef}`;
+  try {
+    const remote = await gitConfigGet(exec, `branch.${input.baseRef}.remote`) ?? "origin";
+    if (remote === "" || remote === ".") throw new Error("The base must track a Git remote.");
+    ref = `refs/remotes/${remote}/${input.baseRef}`;
+    const tip = (await exec("git", ["rev-parse", "--verify", `${ref}^{commit}`], { objectAccess: "local-only" })).stdout.trim();
+    if (isGitObjectId(tip)) return tip;
+  } catch {
+    // report the same retry route for a missing ref, missing commit or failed read
+  }
+  throw new LocalTargetDerivationError("unavailable-base-tip",
+    `Could not read ${ref} as a local commit. Check the base branch's remote configuration, fetch its base branch, and retry.`);
+}
+
+/** resolve the review diff base against an exact tip already observed by the caller */
+export async function resolveObservedReviewDiffBase(input: GitBoundary & {
+  headSha: string;
+  baseTipSha: string;
+}): Promise<string> {
+  const base = await resolveReviewMergeBase(repositoryGit(input), input.baseTipSha, input.headSha);
+  switch (base.status) {
+    case "resolved": return base.mergeBase;
+    case "ambiguous":
+      throw new LocalTargetDerivationError("ambiguous-merge-base", `${base.detail} Reconcile the base into the branch and retry.`);
+    case "unrelated":
+      throw new LocalTargetDerivationError("no-merge-base", `${base.detail} Confirm the branch's configured base and retry.`);
+    case "incomplete-history":
+    case "unavailable":
+    case "unverified-endpoints":
+      throw new LocalTargetDerivationError("merge-base-unavailable", `${base.detail} Fetch the complete base and head history and retry.`);
+  }
 }
 
 async function readGit(
@@ -104,12 +156,10 @@ async function resolveObject(
 async function deriveFromCheckout(
   input: Omit<LocalTargetDerivationInput, "repositoryId">,
   baseRef: string,
+  resolveDiffBase = resolveCheckoutReviewDiffBase,
 ): Promise<DerivedCoordinates> {
   const head = await resolveObject(input, "HEAD", "unborn-repository");
   if (head.type !== "commit") throw new LocalTargetDerivationError("non-commit-head");
-
-  const base = await resolveObject(input, `refs/heads/${baseRef}`, "unresolved-base");
-  if (base.type !== "commit") throw new LocalTargetDerivationError("unresolved-base");
 
   const status = await readGit(
     input,
@@ -118,24 +168,34 @@ async function deriveFromCheckout(
   );
   if (status !== "") throw new LocalTargetDerivationError("dirty-worktree");
 
-  // Read every best common ancestor rather than the one Git would otherwise return. What this resolves to
-  // becomes the diff base the local host reviews from, so over a history leaving two, the change set examined
-  // would be decided by a choice between them that nothing records and nobody made.
-  const sole = await resolveSoleMergeBase({
-    exec: (command, args) => input.exec(command, args, { cwd: input.cwd }),
-    leftRevision: base.oid,
-    rightRevision: head.oid,
-  });
-  // Two best bases and none at all are separate readings here, and stay separate: one is cleared by merging
-  // the base in, and the other is not reachable from any state this branch can be put into.
-  if (sole.status === "ambiguous") throw new LocalTargetDerivationError("ambiguous-merge-base");
-  if (sole.status !== "resolved") throw new LocalTargetDerivationError("no-merge-base");
-  const diffBaseSha = sole.mergeBase;
+  const diffBaseSha = await resolveDiffBase({ ...input, baseRef, headSha: head.oid });
   const [diffBaseTree, headTree] = await Promise.all([
     readGit(input, ["rev-parse", `${diffBaseSha}^{tree}`], "no-merge-base"),
     readGit(input, ["rev-parse", `${head.oid}^{tree}`], "non-commit-head"),
   ]);
   return { diffBaseSha, diffBaseTree, headSha: head.oid, headTree };
+}
+
+async function resolveCheckoutReviewDiffBase(input: Omit<LocalTargetDerivationInput, "repositoryId"> & { headSha: string }) {
+  const baseTipSha = input.observedBaseTipSha ?? await (input.readObservedBaseTip?.() ?? readLocalReviewBaseTip(input));
+  return resolveObservedReviewDiffBase({ ...input, baseTipSha });
+}
+
+async function resolveHostedCheckoutDiffBase(input: GitBoundary & { baseRef: string; headSha: string }) {
+  const base = await resolveObject(input, `refs/heads/${input.baseRef}`, "unresolved-base");
+  if (base.type !== "commit") throw new LocalTargetDerivationError("unresolved-base");
+  const sole = await resolveSoleMergeBase({ exec: repositoryGit(input), leftRevision: base.oid, rightRevision: input.headSha });
+  if (sole.status === "ambiguous") throw new LocalTargetDerivationError("ambiguous-merge-base");
+  if (sole.status !== "resolved") throw new LocalTargetDerivationError("no-merge-base");
+  return sole.mergeBase;
+}
+
+/** resolve the existing hosted checkout route, including an implicit final delivery member */
+export async function deriveHostedCheckoutTarget(input: GitBoundary & { baseRef: string; repositoryId: string }): Promise<ReviewTarget> {
+  const baseRef = await checkedBaseRef(input);
+  const coordinates = await deriveFromCheckout(input, baseRef, resolveHostedCheckoutDiffBase);
+  return createReviewTarget({ schemaVersion: 2, semanticsVersion: "review-gate/v2", kind: "change-set",
+    repositoryId: input.repositoryId, baseRef, ...coordinates });
 }
 
 /** Verify that both recorded commits are present and are commits, reusing the derivation reasons. */
@@ -211,13 +271,18 @@ export async function deriveLocalReviewTarget(
 export async function deriveLocalReviewTargetFacts(
   input: Omit<LocalTargetDerivationInput, "repositoryId">,
 ): Promise<DerivedCoordinates & { baseRef: string; kind: "change-set" | "delivery-member" }> {
-  const baseRef = input.baseRef.trim();
-  if (baseRef === "") throw new LocalTargetDerivationError("invalid-base");
-  await readGit(input, ["check-ref-format", `refs/heads/${baseRef}`], "invalid-base");
+  const baseRef = await checkedBaseRef(input);
   const coordinates = input.memberCoordinates;
   const derived = coordinates === undefined
     ? await deriveFromCheckout(input, baseRef) : await resolveMemberCoordinates(input, coordinates);
   return { kind: coordinates === undefined ? "change-set" : "delivery-member", baseRef, ...derived };
+}
+
+async function checkedBaseRef(input: GitBoundary & { baseRef: string }): Promise<string> {
+  const baseRef = input.baseRef.trim();
+  if (baseRef === "") throw new LocalTargetDerivationError("invalid-base");
+  await readGit(input, ["check-ref-format", `refs/heads/${baseRef}`], "invalid-base");
+  return baseRef;
 }
 
 /**
@@ -249,7 +314,7 @@ export async function composeDeliveryMemberTarget(input: {
 }
 
 /**
- * Re-derives local coordinates immediately before publication.
+ * confirm the observed head commit and tree against the admitted target.
  *
  * A `delivery-member` target is verified rather than re-derived: its pinned commits must still
  * resolve, and nothing about the checkout is read. Re-deriving one would produce the control
@@ -257,9 +322,8 @@ export async function composeDeliveryMemberTarget(input: {
  * re-checked against those commits — they were resolved from exactly these commits when the target
  * was composed, and the operation record is local state this lane already trusts.
  *
- * Staleness therefore keeps one meaning. The member path manufactures none: a stale result requires
- * a re-derived current target, which verification never produces. Drift in what the head is bound
- * to is caught at admission and at merge-lock release, not here.
+ * a stale checkout observation carries the observed head with the admitted diff base. fresh
+ * preparation determines its own diff base.
  *
  * @param input - The attempted target plus the same Git boundary used to derive it.
  * @returns The unchanged target or an attempted/current stale pair.
@@ -277,15 +341,16 @@ export async function confirmLocalReviewTarget(input: {
     });
     return { state: "current", target: attemptedTarget };
   }
-  const currentTarget = await deriveLocalReviewTarget({
-    exec: input.exec,
-    cwd: input.cwd,
-    baseRef: attemptedTarget.baseRef,
-    repositoryId: attemptedTarget.repositoryId,
-  });
-  return currentTarget.targetId === attemptedTarget.targetId
-    ? { state: "current", target: attemptedTarget }
-    : { state: "stale-target", attemptedTarget, currentTarget };
+  const head = await resolveObject(input, "HEAD", "unborn-repository");
+  if (head.type !== "commit") throw new LocalTargetDerivationError("non-commit-head");
+  const headTree = await readGit(input, ["rev-parse", `${head.oid}^{tree}`], "non-commit-head");
+  if (head.oid === attemptedTarget.headSha && headTree === attemptedTarget.headTree) {
+    return { state: "current", target: attemptedTarget };
+  }
+  const { targetId: admittedId, ...admitted } = attemptedTarget;
+  void admittedId;
+  return { state: "stale-target", attemptedTarget,
+    currentTarget: createReviewTarget({ ...admitted, headSha: head.oid, headTree }) };
 }
 
 function parsePorcelainPaths(stdout: string): string[] {

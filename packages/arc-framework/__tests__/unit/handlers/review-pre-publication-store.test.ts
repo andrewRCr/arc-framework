@@ -17,7 +17,7 @@ import { createReviewHarness } from "../../helpers/store/review-harness.js";
 import { createReviewTarget } from "../../../src/scripts/review-gate/core/gate-contract-v2.js";
 import type { PreBindingDeliveryReviewTarget } from "../../../src/scripts/review-gate/policy/pre-publication-delivery-targets.js";
 import { deliveryMember, nativeDeliveryCompositionDependencies } from "../../helpers/store/native-delivery-composition.js";
-import { createReviewCheckout } from "../../helpers/store/review-checkout.js";
+import { createReviewCheckout, reviewBaseTipScript } from "../../helpers/store/review-checkout.js";
 import { lifecycleSuccess } from "../../helpers/store/lifecycle-harness.js";
 import { projectPublicationBoundary, projectCandidateReviewResumeBoundary, recoverAttestedOwnerTerminusBoundary } from "../../../src/scripts/review-gate/policy/integration-boundary-locus.js";
 import { writeSubmissionBoundary, readSubmissionBoundaryVersioned } from "../../../src/lib/store/kinds/review/integration-boundary/access.js";
@@ -79,11 +79,12 @@ async function fixture(project = true, head = "a".repeat(40)) {
   if (project) await h.seedProject(projectId);
   const base = "b".repeat(40), branch = "topic/opaque";
   const checkout = await createReviewCheckout(h, { script: [
+    ...reviewBaseTipScript(base, [head]),
     { match: ["rev-parse", "HEAD"], responses: [{ stdout: head }] },
     { match: ["rev-parse", "--verify", "HEAD^{commit}"], responses: [{ stdout: head }] },
     { match: ["for-each-ref", "--format=%(objectname)", "refs/remotes/origin/main"], responses: [{ stdout: base }] },
     { match: ["merge-base", "--all", head, base], responses: [{ stdout: base }] },
-    { match: ["merge-base", "--all", "refs/heads/main", head], responses: [{ stdout: base }] },
+    { match: ["merge-base", "--all", base, head], responses: [{ stdout: base }] },
     { match: ["diff", "--cached", "--name-only", "--no-renames", "-z", base, "--"], responses: [{ stdout: "" }] },
     { match: ["diff", "--name-only", "--no-renames", "-z", base, head, "--"], responses: [{ stdout: "" }] },
     { match: ["config", "--get", "remote.origin.url"], responses: [{ stdout: "https://github.com/owner/repository.git" }] },

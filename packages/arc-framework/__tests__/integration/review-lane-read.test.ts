@@ -38,6 +38,7 @@ it("refuses outside a claim checkout, resumes in it, and creates no first-use re
   const exec = makeGitExec(root);
   const git = async (...args: string[]) => (await exec("git", args, { cwd: root })).stdout.trim();
   await git("commit", "--allow-empty", "-m", "base");
+  await git("update-ref", "refs/remotes/origin/main", "HEAD");
   const record = TransientIdentityRecordV3Schema.parse({ version: 3, kind: "errand", slug: "lane-read",
     claimId: "0123456789abcdef0123456789abcdef", purpose: "errand", origin: "description", originEntry: null,
     intent: "Read review history", branch: "chore/lane-read", state: "open", savedHead: null, changeRequest: null,
@@ -106,6 +107,7 @@ async function workUnitCheckout() {
   await writeFile(join(cwd, ".arc/system/arc-config.yml"), "review.standard_max_passes: 4\nreview.standard_sources: [delegated-agent]\n");
   await git("add", "."); await git("commit", "-m", "base");
   const base = await git("rev-parse", "HEAD");
+  await git("update-ref", "refs/remotes/origin/main", base);
   await git("switch", "-c", "feat/example");
   await writeFile(join(cwd, "source.ts"), "export const value = 1;\n");
   await git("add", "."); await git("commit", "-m", "contribution");

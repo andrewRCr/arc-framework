@@ -35,6 +35,7 @@ async function readCandidateContext(input: ReviewInvocationInput, workUnit: stri
 
 /** Read the command's exact producer lineage, including Candidate supersession owners. */
 export async function readResolveNextPassContext(input: ReviewInvocationOptions & {
+  readonly readObservedBaseTip?: () => Promise<string>;
   readonly request: ReviewPolicyCommandRequest;
   readonly configuredSources: readonly string[];
   readonly confirmApplicability?: (predecessor: ReviewResult, current: ReviewResult) => Promise<IncrementalPredecessorApplicability>;
@@ -54,7 +55,8 @@ export async function readResolveNextPassContext(input: ReviewInvocationOptions 
     : terminalResult?.repositoryId
       ?? await resolveRepositoryIdentity(new RepositoryGitCommonStatePublisher(exec, root), undefined, invocation);
   const settings = (await readConfigSettings(root)).settings;
-  const target = await deriveLocalReviewTarget({ exec, cwd: root, repositoryId, baseRef: settings["branch.base"] });
+  const target = await deriveLocalReviewTarget({ exec, cwd: root, repositoryId, baseRef: settings["branch.base"],
+    observedBaseTipSha: await input.readObservedBaseTip?.() });
   const live = await readLocalReviewLiveContext(invocation);
   const workUnit = live.context.workUnit?.identity;
   const { candidate, ancestors } = await readCandidateContext(invocation, workUnit);
@@ -87,7 +89,8 @@ export async function readResolveNextPassContext(input: ReviewInvocationOptions 
       && request.target.pullRequest !== null ? "open-pr-errand" : "ordinary" },
     confirmApplicability: input.confirmApplicability,
     readResponsePerformance: result => readLaneResponsePerformance(operationStore, result),
-    candidateProof: { candidate, cwd: root, baseRef: settings["branch.base"], exec, observeTarget: () => Promise.resolve(target) } });
+    candidateProof: { candidate, cwd: root, baseRef: settings["branch.base"], exec,
+      readObservedBaseTip: input.readObservedBaseTip, observeTarget: () => Promise.resolve(target) } });
 }
 
 /** Derive hosted Errand admission from its same-head attempts or its claim-wide earlier producer. */

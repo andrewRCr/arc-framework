@@ -957,6 +957,7 @@ describe("Errand review status", () => {
       [errand.slug]: serializeTransientIdentityRecord(errand),
       [routing.slug]: serializeTransientIdentityRecord(routing),
     });
+    await git(root, ["update-ref", "refs/remotes/origin/main", "HEAD"]);
     const openCheckout = async (kind: "errand" | "housekeep", slug: string, claimId: string): Promise<string> => {
       const checkout = `${root}-${slug}`;
       await git(root, ["worktree", "add", "-b", `chore/${slug}`, checkout, "HEAD"]);

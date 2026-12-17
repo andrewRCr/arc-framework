@@ -155,6 +155,7 @@ async function fixedErrand(options: FixedErrandOptions = {}) {
   await git(root, ["commit", "-m", "identity snapshot"]);
   await git(root, ["update-ref", "refs/arc/user/andrew/errands", "HEAD"]);
   const base = await git(root, ["rev-parse", "HEAD"]);
+  await git(root, ["update-ref", "refs/remotes/origin/main", base]);
   const baseTree = await git(root, ["rev-parse", "HEAD^{tree}"]);
   if (options.hostedAdmission === true) {
     const checkout = `${root}-errand`;
@@ -431,6 +432,7 @@ async function localFirstErrand(sources: readonly string[]) {
   await writeFile(join(primary, slug), serializeTransientIdentityRecord(record));
   await git(primary, ["add", "."]); await git(primary, ["commit", "-m", "identity"]);
   await git(primary, ["update-ref", "refs/arc/user/andrew/errands", "HEAD"]);
+  await git(primary, ["update-ref", "refs/remotes/origin/main", "HEAD"]);
   const root = `${primary}-errand`; roots.push(root);
   await git(primary, ["worktree", "add", "-b", branch, root, "HEAD"]);
   await writeFile(join(await git(root, ["rev-parse", "--git-common-dir"]), "info", "exclude"),
@@ -1019,6 +1021,7 @@ describe("ordinary resolve next-pass records", () => {
     await git(errand.root, ["switch", "main"]);
     await writeFile(join(errand.root, "base-change.ts"), "export const baseChange = true;\n");
     await git(errand.root, ["add", "."]); await git(errand.root, ["commit", "-m", "advance base"]);
+    await git(errand.root, ["update-ref", "refs/remotes/origin/main", "HEAD"]);
     await git(errand.root, ["switch", errand.errand.branch]);
     await git(errand.root, ["merge", "--no-edit", "main"]);
     const predecessor = await createRepositoryReviewResultReader(errand.publisher).readResult(errand.firstAttemptId);

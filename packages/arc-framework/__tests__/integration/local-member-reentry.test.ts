@@ -357,8 +357,9 @@ describe("member operation re-entry", () => {
       .rejects.toMatchObject({ code: "corrupt-state", message: "non-commit-head" });
   });
 
-  it("leaves ordinary operations re-deriving against the work-unit branch", async () => {
+  it("marks an ordinary operation stale when the work-unit branch advances", async () => {
     const root = await createRepository("ordinary");
+    await git(root, "update-ref", "refs/remotes/origin/main", "HEAD");
     await git(root, "switch", "-c", "feature");
     await writeFile(join(root, "tracked.txt"), "change\n", "utf8");
     await git(root, "commit", "-am", "change");

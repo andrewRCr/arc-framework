@@ -20,7 +20,7 @@ import { lifecycleSuccess } from "../../helpers/store/lifecycle-harness.js";
 import { createProjectIdentityReader } from "../../../src/lib/store/project-identity.js";
 import { TransientIdentityRecordSchema } from "../../../src/lib/errand/identity-record.js";
 import { createReviewHarness } from "../../helpers/store/review-harness.js";
-import { createReviewCheckout } from "../../helpers/store/review-checkout.js";
+import { createReviewCheckout, reviewBaseTipScript } from "../../helpers/store/review-checkout.js";
 import { resolveReviewRouting } from "../../../src/scripts/review-gate/policy/routing.js";
 import { projectStandardReviewObligation } from "../../../src/scripts/review-gate/policy/standard-review-projection.js";
 import { resolveReviewPolicy, ReviewPolicyCommandRequestSchema, projectReviewPolicyAttempt } from "../../../src/scripts/review-gate/policy/review-policy-driver.js";
@@ -75,6 +75,7 @@ async function fixture(workUnit = false, findings = false, threaded = false) {
     branches: [{ repository: projectId, ref: branch, linkedAs: "adopted", excluded: [] }],
   }) : await h.seedErrand(record);
   const checkout = await createReviewCheckout(h, { script: [
+    ...reviewBaseTipScript(base, [head]),
     { match: ["rev-parse", "HEAD"], responses: [{ stdout: head }] },
     { match: ["rev-parse", "--verify", "HEAD^{commit}"], responses: [{ stdout: head }] },
     { match: ["for-each-ref", "--format=%(objectname)", "refs/remotes/origin/main"], responses: [{ stdout: base }] },

@@ -63,9 +63,11 @@ export function createLocalContributionConfirmation(input: {
   baseRef: string;
   policyTarget: { repository: string; pullRequest: number | null };
   candidate: CandidateManagedRecordV1 | null;
+  readObservedBaseTip?: () => Promise<string>;
 }) {
-  const observeTarget = () => deriveLocalReviewTarget({
+  const observeTarget = async (baseTipSha?: string) => deriveLocalReviewTarget({
     ...input.context.input, baseRef: input.baseRef, repositoryId: input.repositoryId,
+    observedBaseTipSha: baseTipSha ?? await input.readObservedBaseTip?.(),
   });
   const confirmGrounds = async (
     predecessor: ReviewResult,
@@ -97,6 +99,7 @@ export function createLocalContributionConfirmation(input: {
         baseRef: input.baseRef,
         exec: input.context.input.exec,
         observeTarget,
+        readObservedBaseTip: input.readObservedBaseTip,
         readResponsePerformance: (result) => readLaneResponsePerformance(
           input.context.operationStore, result,
         ),
@@ -119,7 +122,8 @@ export function createLocalContributionConfirmation(input: {
     predecessor, currentTarget, currentLineage, currentResult, rangeProof: input.context.input,
     dispositionStore: input.context.dispositionStore,
     readResponsePerformance: result => readLaneResponsePerformance(input.context.operationStore, result),
-    candidateProof: { candidate: input.candidate, ...input.context.input, baseRef: input.baseRef, observeTarget },
+    candidateProof: { candidate: input.candidate, ...input.context.input, baseRef: input.baseRef, observeTarget,
+      readObservedBaseTip: input.readObservedBaseTip },
     confirmGrounds: () => confirmGrounds(predecessor, currentTarget, currentLineage, currentResult),
   });
 }

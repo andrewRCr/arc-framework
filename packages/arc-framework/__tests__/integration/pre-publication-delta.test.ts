@@ -88,6 +88,7 @@ async function prepareMovedCandidate(fullFinal: boolean, publication: boolean | 
   await writeFile(join(cwd, "source.ts"), "export const value = 0;\n");
   await git("add", "."); await git("commit", "-m", "base");
   const base = await git("rev-parse", "HEAD");
+  await git("update-ref", "refs/remotes/origin/main", base);
   await git("switch", "-c", "feat/example");
   await mkdir(join(cwd, ".arc/active"), { recursive: true });
   await writeFile(join(cwd, ".arc/active/meta-example.md"), makeMetaFixture("example", {

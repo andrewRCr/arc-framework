@@ -30,7 +30,9 @@ export interface StablePendingReplayContext {
 
 function requestedReplayPass(request: LocalPrepareRequest): number | undefined {
   return request.policyJudgment?.additionalPassAuthorization?.nextPass
-    ?? request.deliveryAdmission?.additionalPassAuthorization?.nextPass;
+    ?? request.deliveryAdmission?.additionalPassAuthorization?.nextPass
+    ?? request.policyJudgment?.ceilingOverride?.nextPass
+    ?? request.deliveryAdmission?.ceilingOverride?.nextPass;
 }
 
 /**
@@ -71,13 +73,24 @@ export function replayAttemptCoverage(input: Pick<StablePendingReplayContext, "r
     && attempt?.local !== undefined ? localAttemptCoverageAdmission(attempt.local) : input.coverageAdmission;
 }
 
-/** Whether a completed attempt on this target already answers the request, so its replay precedes any fresh judgment. */
-export function completedLocalAttemptAnswers(request: LocalPrepareRequest, attempts: readonly PendingAttempt[],
-  target: ReviewTarget): boolean {
-  const scope = localRequestScope(request);
-  return attempts.some(attempt => attempt.local?.target.targetId === target.targetId
-    && completedReplayAttemptMatches(attempt, { request, target, scopeMode: scope.scopeMode,
-      coverageAdmission: replayAttemptCoverage({ request, coverageAdmission: scope.coverageAdmission }, attempt) }));
+/** select the newest recorded completion matching the requested head, scope and pass */
+export function completedLocalReplayTarget(input: {
+  request: LocalPrepareRequest;
+  attempts: readonly PendingAttempt[];
+  headSha: string;
+  member: Awaited<ReturnType<LocalPrepareDependencies["resolveVehicle"]>>["member"];
+}): ReviewTarget | undefined {
+  const { request, attempts, headSha, member } = input;
+  const { scopeMode, coverageAdmission } = localRequestScope(request);
+  const completed = attempts.filter(attempt => {
+    const target = attempt.local?.target;
+    if (target === undefined || target.headSha !== headSha) return false;
+    if (member === null ? target.kind !== "change-set"
+      : target.kind !== "delivery-member" || member.base !== target.diffBaseSha) return false;
+    return completedReplayAttemptMatches(attempt, { request, target, scopeMode,
+      coverageAdmission: replayAttemptCoverage({ request, coverageAdmission }, attempt) });
+  }).sort((left, right) => right.logicalPass - left.logicalPass);
+  return completed[0]?.local?.target;
 }
 
 async function pendingAdmissionMatches(
@@ -101,16 +114,13 @@ async function retireStalePendingAdmission(
   state: LocalReviewState,
   attempt: PendingAttempt,
   ownerVersion: number,
-  readCurrentTarget: () => Promise<ReviewTarget>,
   dependencies: LocalPrepareDependencies,
+  readMemberTarget?: () => Promise<ReviewTarget>,
 ): Promise<boolean> {
-  const currentTarget = await readCurrentTarget();
+  const memberTarget = await readMemberTarget?.();
   const confirmation = await dependencies.confirmTarget(state.target);
-  if (confirmation.state === "current") {
-    const selectedTarget = state.targetId === currentTarget.targetId
-      ? currentTarget : await readCurrentTarget();
-    if (state.targetId === selectedTarget.targetId) return false;
-  }
+  if (confirmation.state === "current" && (memberTarget === undefined || memberTarget.targetId === state.targetId
+    || (await readMemberTarget?.())?.targetId === state.targetId)) return false;
   const receipts = (await dependencies.readReceipts(state.targetId)).receipts
     .filter((receipt) => receipt.requestId === state.requestId);
   if (receipts.length > 1) throw new LocalPrepareCommandError("local review operation has multiple terminal receipts");
@@ -161,16 +171,17 @@ function replayRequestFromState(
 }
 
 /**
- * Replay a current owned pending operation, or retire its stale target before fresh preparation.
+ * replay a recorded local operation before deriving a fresh target.
  *
  * @param request - Caller request, which may contain stale fresh-only selections.
  * @param dependencies - Live repository and operation readers.
  * @param replay - Existing idempotent replay under the same admission locks.
  * @returns The replay result, or null when no pending operation exists.
  */
-export async function resolveStablePendingLocalReplay<T>(
+export async function resolveStableLocalReplay<T>(
   request: LocalPrepareRequest,
   dependencies: LocalPrepareDependencies,
+  defaultCleanupTtlMs: number,
   replay: (context: StablePendingReplayContext) => Promise<T | null>,
 ): Promise<T | null> {
   const repositoryId = await dependencies.resolveRepositoryId();
@@ -186,7 +197,17 @@ export async function resolveStablePendingLocalReplay<T>(
     const { state: owner, version: ownerVersion } = await readLaneProgressOwnerVersioned(dependencies.operationStore, lock);
     const pending = owner?.attempts.filter((attempt) => attempt.outcome === "pending"
       && attempt.local !== undefined) ?? [];
-    if (pending.length === 0) return null;
+    if (pending.length === 0) {
+      if (subject.member !== null) return null;
+      const target = completedLocalReplayTarget({ request, attempts: owner?.attempts ?? [], headSha, member: subject.member });
+      if (target === undefined || (await dependencies.confirmTarget(target)).state !== "current") return null;
+      const { authority } = await dependencies.resolveAuthority(request.evaluatorIdentity, request.memberHeadObjectId, request.deliveryAdmission);
+      if (canonicalize(authority.vehicle) !== canonicalize(subject.vehicle)) {
+        throw new LocalPrepareCommandError("local completed admission authority mismatch");
+      }
+      return replay({ request, repositoryId, target, lineage, ...localRequestScope(request),
+        cleanupTtlMs: request.freshnessMs ?? defaultCleanupTtlMs });
+    }
     if (pending.length !== 1) {
       throw new LocalPrepareCommandError("multiple pending local admissions claim the same review owner");
     }
@@ -201,8 +222,9 @@ export async function resolveStablePendingLocalReplay<T>(
       throw new LocalPrepareCommandError("local pending admission does not match its live owner and operation");
     }
     assertLocalReviewClaimBinding(state);
-    if (await retireStalePendingAdmission(state, attempt, ownerVersion,
-      () => dependencies.deriveTarget(repositoryId, subject.member ?? undefined), dependencies)) return null;
+    const member = subject.member;
+    if (await retireStalePendingAdmission(state, attempt, ownerVersion, dependencies,
+      member === null ? undefined : () => dependencies.deriveTarget(repositoryId, member))) return null;
     const result = await replay({
       request: replayRequestFromState(request, state),
       repositoryId,

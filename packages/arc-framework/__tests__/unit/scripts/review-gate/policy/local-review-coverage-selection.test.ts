@@ -287,7 +287,6 @@ describe("local review coverage selection", () => {
       approvedBy: "test-user", appliedBy: "test-user", applicability: "full", approvedVerification: "full",
       verificationEvidenceRefs: ["verified-response"], implementationChanged: true });
     const { exec } = scriptGitExec([
-      { match: ["rev-parse", "--verify", "refs/heads/main^{commit}"], responses: [{ stdout: `${objectId("9")}\n` }] },
       { match: { predicate: args => args[0] === "merge-base" && args.at(-1) === objectId("9") },
         responses: [{ stdout: `${objectId("0")}\n` }] },
       { match: { predicate: args => args[0] === "diff" && args.includes("--name-only") }, responses: [{ stdout: "" }] },
@@ -298,6 +297,7 @@ describe("local review coverage selection", () => {
     let repaired = false;
     const input = {
       predecessor, currentTarget, currentLineage: lineage, cwd: "/fixture", baseRef: "main", exec,
+      readObservedBaseTip: async () => objectId("9"),
       observeTarget: async () => currentTarget,
       readResponsePerformance: async () => {
         if (!repaired) throw refusal;
