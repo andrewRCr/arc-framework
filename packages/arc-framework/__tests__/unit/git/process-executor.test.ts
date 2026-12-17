@@ -400,6 +400,7 @@ describe("Windows long paths", () => {
 
   it("runs worktree changes elsewhere, and other Windows commands, without reading the key", async () => {
     execaMock.mockResolvedValue({ stdout: "", stderr: "" });
+    vi.stubGlobal("process", { ...process, platform: "linux" });
     await createExecaGitExec()("git", ["worktree", "remove", "/checkout"]);
     vi.stubGlobal("process", { ...process, platform: "win32" });
     await createExecaGitExec()("git", ["worktree", "list", "--porcelain", "-z"]);
@@ -408,6 +409,25 @@ describe("Windows long paths", () => {
       ["worktree", "remove", "/checkout"],
       ["worktree", "list", "--porcelain", "-z"],
     ]);
+  });
+
+  it("reads and writes the key without an inherited GIT_CONFIG, which redirects only git config", async () => {
+    vi.stubEnv("GIT_CONFIG", "C:/elsewhere.gitconfig");
+    vi.stubGlobal("process", { ...process, platform: "win32" });
+    execaMock.mockRejectedValueOnce(unset)
+      .mockResolvedValueOnce({ stdout: "", stderr: "" })
+      .mockResolvedValueOnce({ stdout: "", stderr: "" });
+
+    await createExecaGitExec()("git", ["worktree", "add", "C:/root", "HEAD"]);
+
+    const environments = execaMock.mock.calls.map(([, , options]) => (options as { env?: NodeJS.ProcessEnv }).env);
+    expect(environments).toHaveLength(3);
+    for (const environment of environments.slice(0, 2)) {
+      expect(environment).toBeDefined();
+      expect(Object.keys(environment ?? {}).some((name) => name.toUpperCase() === "GIT_CONFIG")).toBe(false);
+    }
+    // the worktree change itself keeps the environment it inherits
+    expect(environments[2]).toBeUndefined();
   });
 
   it("names the key when a repository that sets it false cannot fit a worktree change's path", async () => {

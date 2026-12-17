@@ -125,14 +125,20 @@ export function createExecaGitExec(maxBuffer = MAX_GIT_OUTPUT_BYTES, environment
   return async (command, args, options) => {
     const change = command === "git" && process.platform === "win32" ? worktreeChange(args) : undefined;
     if (change === undefined) return run(command, args, options);
-    // other Git clients in the checkout read long paths only from config, never from this call's own flags
-    const longPaths = await ensureRepositoryLongPaths(run, change.options, options);
+    // other Git clients in the checkout read long paths only from config, never from this call's own flags; GIT_CONFIG
+    // redirects `git config` alone, so the key is read and written where the worktree change reads it
+    const configRun = createCapturedGitRun(maxBuffer, withoutConfigFileOverride(environment ?? process.env));
+    const longPaths = await ensureRepositoryLongPaths(configRun, change.options, options);
     try {
       return await run(command, args, options);
     } catch (error) {
       throw withLongPathsHint(error, longPaths);
     }
   };
+}
+
+function withoutConfigFileOverride(environment: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
+  return Object.fromEntries(Object.entries(environment).filter(([name]) => name.toUpperCase() !== "GIT_CONFIG"));
 }
 
 // run one Git or other command with captured output, as every captured-output call does

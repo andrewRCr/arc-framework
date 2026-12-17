@@ -79,6 +79,16 @@ describe("ensureRepositoryLongPaths", () => {
     await expect(ensureRepositoryLongPaths(exec, [], undefined)).rejects.toBe(locked);
   });
 
+  it("fails without writing when a read that exits 1 also reports a diagnostic", async () => {
+    const diagnostic = new GitProcessError({
+      kind: "nonzero-exit", command: "git", args: ["config"], exitCode: 1, stderr: "error: could not read the config\n",
+    });
+    const { exec, calls } = scripted(diagnostic);
+
+    await expect(ensureRepositoryLongPaths(exec, [], undefined)).rejects.toBe(diagnostic);
+    expect(calls).toHaveLength(1);
+  });
+
   it("fails on a read Git refuses for another reason", async () => {
     const invalid = new GitProcessError({ kind: "nonzero-exit", command: "git", args: ["config"], exitCode: 128,
       stderr: "fatal: bad boolean config value 'maybe' for 'core.longpaths'" });

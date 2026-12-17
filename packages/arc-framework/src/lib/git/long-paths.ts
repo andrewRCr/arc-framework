@@ -1,6 +1,6 @@
 /** keep the checkouts ARC creates, removes or moves readable past Windows' 260-character path limit */
 import type { GitExec, GitExecOptions } from "./exec.js";
-import { isGitProcessError, withGitProcessHint } from "./process-error.js";
+import { isCompletedGitFailure, isGitProcessError, withGitProcessHint } from "./process-error.js";
 
 const LONG_PATHS_KEY = "core.longpaths";
 const WORKTREE_CHANGES = new Set(["add", "remove", "move"]);
@@ -45,6 +45,8 @@ export async function ensureRepositoryLongPaths(
   const settled = await readLongPaths(exec, leadingOptions, options);
   if (settled !== undefined) return settled;
   try {
+    // Git config has no compare-and-set, so a writer that sets the key between the read above and this write loses
+    // its value; taking Git's config lock here would mean writing Git's config format
     await exec("git", [...leadingOptions, "config", "--local", LONG_PATHS_KEY, "true"], configOptions(options));
     return "set";
   } catch (error) {
@@ -73,8 +75,9 @@ async function readLongPaths(
       configOptions(options));
     return stdout.trim() === "true" ? "enabled" : "disabled";
   } catch (error) {
-    // `git config --get` exits 1 only when no scope sets the key
-    if (isGitProcessError(error) && error.kind === "nonzero-exit" && error.exitCode === 1) return undefined;
+    // `git config --get` exits 1 with no output only when no scope sets the key
+    if (isGitProcessError(error) && isCompletedGitFailure(error) && error.exitCode === 1
+      && error.stdout === "" && error.stderr === "") return undefined;
     throw error;
   }
 }
