@@ -1,0 +1,152 @@
+findings:
+  - title: "A cached diagnostic bypasses a parser whose result the session rejected"
+    severity: major
+    locus: "packages/arc-framework/src/lib/store/ref/codec.ts:82-104,116-129"
+    evidence: >-
+      ref/content-read.ts:23-28,39-48 reports kept=false for a parser failure with an error getter, then copies the
+      string into a plain diagnostic. In review-probes/non-value-parse.mjs, two identical calls to each of
+      decodeRecord and validateRecord yielded one parser call per mode, one kept=false event, no cached content and
+      one cached diagnostic. The probe used the source functions with types and unused imports removed. The same
+      loss occurs when a successful Map parse is followed by invalid Errand placement in store/read.ts:33-34 and
+      codec.ts:129 discards the fields.
+    rationale: >-
+      The outer cache checks only the final result. It can skip the next parse after a rejected result, contrary to
+      spec §3.3 lines 722-726 and ADR-048:104. Propagate the parser's cache decision through both decode paths,
+      including diagnostic returns. Test repeated refusals as well as the successful Map cases.
+    fails: "none directly — §3.3 requires reparsing non-value-like results. SC3 bounds duplicate work in measured runs and SC12's existing Map cases cover successful records."
+
+  - title: "Rename continuation still reads a work unit's history to recover its former slug"
+    severity: major
+    locus: "packages/arc-framework/src/lib/store/lifecycle-rename.ts:66-71,97-100 via store/ref/history.ts:56,75-82"
+    evidence: >-
+      work-unit/verbs/rename-store.ts:76-82,121 uses the recovered name to report former-slug ties. When the target
+      equals the current name, renameOrigin calls store.history and selects the first different work-item/meta
+      owner name. __tests__/integration/store-ref-rename-uid-cli.test.ts:59-65 exercises rename second second
+      and expects the former slug shared.
+    rationale: >-
+      This unchanged caller leaves the branch's SC8 migration incomplete. The four terminal consumers use the
+      registry, yet a rename retry still walks history and propagates a history refusal. Task 3.5 and SC8 give
+      no recovery exception. Preserve evidence of the immediate predecessor without scanning history, or explicitly
+      reconcile this recovery requirement with SC8.
+    fails: SC8
+
+  - title: "The locus test deletes another unit's history while checking the active sibling's review"
+    severity: major
+    locus: "packages/arc-framework/__tests__/integration/locus-read-session-cli.test.ts:54-68 (cross-chunk test of the former-name change)"
+    evidence: >-
+      __tests__/helpers/store/session-review-fixture.ts:23-37,46-53 gives work-item-sibling an active Integrating
+      primary, Candidate and boundary. Lines 62-75 create work-item-ended, abandon it and remove that UID's history.
+      The test asserts resolution for the first unit and missing history for the second.
+    rationale: >-
+      Spec Testing lines 1105-1106 require the reviewed sibling's own history to be missing. A fetch needed only
+      for the review owner's history could escape this test. Use the same ended UID for both assertions and retain
+      the checks for no fetch and unchanged version. The current test leaves SC14 unverified.
+    fails: SC12
+
+  - title: "No single failed parse is tested across point, listing, validation and saved reads"
+    severity: minor
+    locus: "packages/arc-framework/__tests__/integration/store-ref-session-decodes.test.ts:36-59"
+    evidence: >-
+      The case covers live point, listing and saved point. helpers/store/ref-fixture-plant.ts:71-78 plants invalid
+      JSON for work-item/record, which fails ref/content-read.ts:60-65 before its registered parser runs.
+      store-ref-list-placement.test.ts:53-76 alternates validation and listing on a valid blob.
+      store-ref-list-placement-diagnostics.test.ts:45-54 checks malformed meta in isolation.
+    rationale: >-
+      Spec Testing lines 1128-1129 require one failing blob across all four modes. Use a projected kind whose parser
+      rejects the content. Assert the point read still succeeds without fields under content-read.ts:27, both listing
+      modes diagnose it, the saved listing gives its own remedy and only one parse occurs in the session.
+    fails: SC12
+
+withstood:
+  - "Live and saved listings preserve their distinct all-excluded results. Excluded records still undergo format, owner, schema and sibling-conflict checks."
+  - "The slug index keeps capture order, ranking tiers and unreadable-ref precedence. The session bypasses the process cache and drops incomplete captures."
+  - "Registry-only alias changes affect transition reads at the selected version without changing record versions. Terminal alias grouping drops self-names, deduplicates targets and preserves exact UID resolution."
+  - "Store transition enumeration uses parsed fields and refuses missing fields. Git tree and index enumeration retain their raw-byte validation."
+
+coverage:
+  read_in_full:
+    packages/arc-framework/__tests__/helpers/store: [read.ts, suite-lookup.ts]
+    packages/arc-framework/__tests__/integration:
+      - store-reconcile-transition-fields.test.ts
+      - store-ref-lineage-formats.test.ts
+      - store-ref-list-placement-diagnostics.test.ts
+      - store-ref-list-placement.test.ts
+      - store-ref-lookup-ended.test.ts
+      - store-ref-lookup-slugs.test.ts
+      - store-ref-lookup.test.ts
+      - store-ref-session-decodes.test.ts
+      - store-ref-session-frozen.test.ts
+      - store-ref-session-lookup.test.ts
+      - store-ref-session-parses.test.ts
+      - work-unit/git-transition-record-enumeration.test.ts
+    packages/arc-framework/__tests__/unit:
+      - lib/store/primary-aliases.test.ts
+      - lib/store/user-reference-authority.test.ts
+      - status/store-project-dependencies.test.ts
+      - terminal-alias-fallbacks.test.ts
+      - user-reference-scratch-terminal-aliases.test.ts
+      - work-unit/store-reconcile-context-aliases.test.ts
+      - work-unit/transition-record-enumeration.test.ts
+    packages/arc-framework/src/lib/store: [archive-folder-memo.ts, read.ts, terminal-alias-map.ts, user-reference-authority.ts]
+    packages/arc-framework/src/lib/store/ref:
+      - archive-read.ts
+      - archive-view.ts
+      - batch-read.ts
+      - changes-lifecycle.ts
+      - changes.ts
+      - codec.ts
+      - cohort-coordinates.ts
+      - conflicts-read.ts
+      - content-check.ts
+      - content-read.ts
+      - ended-owners.ts
+      - forwarding-record.ts
+      - freeze-value.ts
+      - history-snapshots.ts
+      - history.ts
+      - lookup-claims.ts
+      - lookup-index.ts
+      - lookup-trees.ts
+      - lookup.ts
+      - manifest-read.ts
+      - metadata.ts
+      - path-decode.ts
+      - project-identity.ts
+      - read-session-memo.ts
+      - read-uid.ts
+      - read.ts
+      - reference-resolution.ts
+      - retired-history.ts
+      - sync-checks.ts
+      - sync-ended-twice.ts
+      - sync-records.ts
+      - sync-terminal-ended-twice.ts
+      - write-views.ts
+    packages/arc-framework/src/lib: [user-reference-scratch.ts, work-unit/store-reconcile-context.ts, work-unit/transition-record-enumeration.ts]
+  read_in_full_at_8517356bc8_deleted_at_head: [packages/arc-framework/src/lib/work-unit/terminal-reference-aliases.ts]
+
+summary:
+  - >-
+    Paths below use packages/arc-framework as their root unless they start with a dot. src/lib/store/ref/backend.ts:99-108
+    supplies the captured tips and memo. ref/batch-read.ts:31-32,97,169-170 associates them with acquired objects
+    and excludes historical replay. ref/manifest-read.ts:8-35 relies on the same opening tips as ref/manifest.ts:87-98.
+  - >-
+    src/lib/store/diagnostics.ts:12-24,37-47 defines event and key identity. __tests__/e2e/store-cli-counts.e2e.test.ts:48-67,89-97
+    feeds both sizes to src/lib/store/projection/latency-bounds.ts:323-350 for exact counts and per-session repeats.
+    __tests__/integration/store-ref-session-counts.test.ts:64-76 exercises the disabled decode cache.
+  - >-
+    src/lib/store/ref/codec.ts:118-129 exposes registry aliases under the schema at src/lib/store/read.ts:40-44.
+    ref/record-version.ts:8-13 excludes them from transition versions. src/lib/store/terminal-alias-map.ts:5-16
+    supplies src/lib/session-init/paused-work.ts:150-171 and src/lib/user-reference-scratch.ts:130-160.
+    The unresolved contract question is whether rename recovery is intended to be exempt from SC8. The SC14 fixture
+    needs reconciliation with the command review.
+  - >-
+    .github/workflows/ci.yml:1094-1098,1195-1201 and .github/workflows/full-portability.yml:93-94,137-142
+    wire both suites on three platforms. __tests__/integration/store-ref-projection-timing.test.ts:381-384,463-471
+    enforces fan-out everywhere and consults the command policy at src/lib/store/projection/latency-bounds.ts:166-168,197-198.
+    src/lib/store/ref/operation-scope.ts:23-31 and src/lib/git/process-executor.ts:275-276 provide per-repository transaction reuse.
+  - >-
+    Only the focused source probe ran. Hosted medians and timing job results, the two SC10 Linux comparisons,
+    the Windows ref-update run, full quality gates and the external cohort record were unavailable for verification.
+
+verdict: "Chunk 5 falls short of the per-read parse contract, SC8 and the required SC12 coverage, including the evidence for SC14."
