@@ -145,7 +145,7 @@ publication, the checkpoint and the merge, beside the Candidate checks Phase 4 r
         - Two findings went through `amend-design`: A1, a design change built in Task 5.R, and the archived owner's
           corrections, folded as derivation gaps.
 
-### `[ ]` **2.2 Admission from the observed remote tip, confirmation by the head — D1.4**
+### `[x]` **2.2 Admission from the observed remote tip, confirmation by the head — D1.4**
 
 - _Goal:_ A local look's target takes its diff base from the remote base tip the admitting command observed, and
   confirming a read checks only the head's commit and tree, so a base move during a read never voids it.
