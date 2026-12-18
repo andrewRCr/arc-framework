@@ -469,20 +469,20 @@ hook at its time limit.
   `hook-manager-push`'s declared missing-CLI case now fails on a native path its assertion expects in the hook's
   output, outside the trace, and moved to `per-file`.
 
-### `[ ]` **5.5 Fix `unreadable-acl` — D4**
+### `[x]` **5.5 Fix `unreadable-acl` — D4**
 
 - _Goal:_ A test that makes a path unreadable denies reads on Windows as on POSIX and restores it afterward, so
   ARC's unreadable-record handling runs on Windows.
 
 - **Additional Context:** `notes-ci-cross-platform-hardening.md` § Fix evidence and § Phase 5 audit
 
-    - `[ ]` **5.5.a Write the deny-and-restore helper**
+    - `[x]` **5.5.a Write the deny-and-restore helper**
         - `denyRead` (`__tests__/helpers/deny-read.ts`) denies with `chmod` on POSIX and an `icacls` deny entry on
           Windows, and returns the restore. On Windows it then confirms the process is refused; a process whose backup
           privilege reads past the denial has the access restored and the running case skipped, with that reason. Its
           own test also shows, on every Windows, that an ordinary program is refused the denied paths.
 
-    - `[ ]` **5.5.b Move its adopters onto it**
+    - `[x]` **5.5.b Move its adopters onto it**
         - The five adopters deny through it and restore every denial, and `update-raised-claims.test.ts` no longer
           skips Windows outright. No other Windows skip exists only for unreadability.
 
