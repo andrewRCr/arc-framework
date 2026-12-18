@@ -459,12 +459,13 @@ hook at its time limit.
 
 - **Additional Context:** `notes-ci-cross-platform-hardening.md` § Fix evidence
 
-    - On Windows, place in that directory what the linked programs need to load (Git's `msys-*.dll` on the desktop's
-      layout); it still returns one directory, which `pre-commit-installed-validators.test.ts` links `arc` into.
-    - Its own test, `integration/restricted-git-path.test.ts`, which skips Windows today, confirms each linked program
-      on the hosted image.
-    - Build `test-first` (one behavior at a time):
-        - on every platform, each program the helper links starts with only the returned directory on `PATH`
+- _Outcome:_ On Windows the helper also links, once per name, the libraries beside each linked program and Git's
+  transport programs: the hosted image's Git (`ucrt64\bin\git.exe`) needs its own directory's libraries, not only the
+  shell tools' `msys-*.dll`, and, started from a link, finds `git-receive-pack` only on `PATH`. Its own test starts
+  every linked program and pushes to a local repository with only the returned directory on `PATH`. Proving runs
+  `50307525950` and `50346348063` showed the hosted Git missing its libraries, then `git-receive-pack`; in
+  `50351290238` 47 of the cause's 48 cases pass, `pre-push.e2e`'s nine among them, and leave the list. `hook-manager-push`'s declared missing-CLI case now
+  fails on a native path its assertion expects in the hook's output, outside the trace, and moved to `per-file`.
 
 ### `[ ]` **5.5 Fix `unreadable-acl` — D4**
 
