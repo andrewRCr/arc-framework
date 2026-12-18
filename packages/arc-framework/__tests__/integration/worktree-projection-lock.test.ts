@@ -1,7 +1,8 @@
 /** A checkout under the projection's lock refuses Git's plain removal naming ARC's exits, and moves with its lock. */
+import { resolvedWorktreePaths } from "../helpers/resolved-worktree-paths.js";
 import { execFile } from "node:child_process";
 import { mkdir, rm, stat, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { promisify } from "node:util";
 import { afterEach, expect, it } from "vitest";
 import { cleanupTempDir, createTempRepo, makeGitExec } from "../helpers/integration.js";
@@ -38,7 +39,7 @@ it("refuses a plain git worktree remove naming both kinds of exit, and the remov
 
   expect(await removeWorktreeCheckout({ exec: h.exec, checkoutPath: h.path, primaryWorktreePath: h.root })).toEqual({ kind: "removed" });
   expect(await stat(h.path).catch(() => null)).toBeNull();
-  expect((await h.exec("git", ["worktree", "list", "--porcelain"])).stdout).not.toContain(h.path);
+  expect(resolvedWorktreePaths((await h.exec("git", ["worktree", "list", "--porcelain", "-z"])).stdout)).not.toContain(resolve(h.path));
 });
 
 it("keeps the lock and its reason through git worktree move -f -f", async () => {

@@ -1,8 +1,9 @@
 /** Real Git checkout lifecycle for measuring a named ref through its own capture entry. */
 
+import { resolvedWorktreePaths } from "../helpers/resolved-worktree-paths.js";
 import { execFile } from "node:child_process";
 import { access, chmod, mkdir, readFile, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { promisify } from "node:util";
 
 import { afterEach, describe, expect, it } from "vitest";
@@ -67,7 +68,8 @@ describe("measureTestCostAtRef against a real repository", () => {
     }, {
       ...DEFAULT_TEST_COST_REF_DEPENDENCIES,
       runCapture: async (cwd) => {
-        observed.checkout = cwd;
+        observed.checkout = resolve(await git(cwd, "rev-parse", "--show-toplevel"));
+        expect(resolvedWorktreePaths(await git(root, "worktree", "list", "--porcelain", "-z"))).toContain(observed.checkout);
         observed.entry = await readFile(join(cwd, "src/scripts/measure-test-cost.ts"), "utf8");
         observed.rootDependencies = await readFile(join(cwd, "../../node_modules/marker"), "utf8");
         observed.packageDependencies = await readFile(join(cwd, "node_modules/marker"), "utf8");
@@ -81,9 +83,10 @@ describe("measureTestCostAtRef against a real repository", () => {
     expect(observed.entry).toBe("// earlier entry\n");
     expect(observed.rootDependencies).toBe("root dependencies\n");
     expect(observed.packageDependencies).toBe("package dependencies\n");
-    await expect(access(observed.checkout ?? "")).rejects.toThrow();
+    expect(observed.checkout).toBeDefined();
+    await expect(access(observed.checkout!)).rejects.toMatchObject({ code: "ENOENT" });
     await expect(access(join(root, "hook-fired"))).rejects.toThrow();
-    expect(await git(root, "worktree", "list", "--porcelain")).not.toContain(observed.checkout ?? "unset");
+    expect(resolvedWorktreePaths(await git(root, "worktree", "list", "--porcelain", "-z"))).not.toContain(observed.checkout);
   });
 
   it("matches a lockfile that the checkout's line-ending conversion stores unchanged", async () => {

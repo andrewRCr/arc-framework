@@ -1,9 +1,10 @@
 /** Real CLI teardown refusals, self-teardown, and exact husk replay over temporary Git repositories. */
 
+import { resolvedWorktreePaths } from "../helpers/resolved-worktree-paths.js";
 import { describe, it, expect, afterEach } from "vitest";
 import { chmod, mkdir, mkdtemp as createTempDirectory, realpath, rm, writeFile, readFile, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { delimiter, normalize, posix } from "node:path";
+import { delimiter, normalize, posix, resolve } from "node:path";
 import { runArc, cleanupTempDir, git, unwrapPresentationOutput } from "./helpers.js";
 import { initializedRepository as initializedRepositoryCore } from "../helpers/initialized-repository.js";
 import { seededWorkUnitSubject, seedWorkUnit } from "../helpers/store/seed-work-unit.js";
@@ -139,11 +140,11 @@ describe("arc teardown (CLI surface)", () => {
     expect(husked.exitCode, husked.stdout + husked.stderr).toBe(0);
     expect(await git(worktree, ["rev-parse", "--abbrev-ref", "HEAD"])).toBe("HEAD");
     expect(JSON.parse(await readFile(markerPath, "utf8"))).toMatchObject({ husk: { subject: { kind: "branch", ref: branch } } });
-    expect(await git(tmpDir, ["worktree", "list", "--porcelain"])).toContain(`worktree ${worktree}\n`);
+    expect(resolvedWorktreePaths(await git(tmpDir, ["worktree", "list", "--porcelain", "-z"]))).toContain(resolve(worktree));
     const replay = await runArc(["teardown", "--branch", branch], tmpDir);
     expect(replay.exitCode, replay.stdout + replay.stderr).toBe(0);
     await expect(stat(worktree)).rejects.toMatchObject({ code: "ENOENT" });
-    expect(await git(tmpDir, ["worktree", "list", "--porcelain"])).not.toContain(`worktree ${worktree}\n`);
+    expect(resolvedWorktreePaths(await git(tmpDir, ["worktree", "list", "--porcelain", "-z"]))).not.toContain(resolve(worktree));
     expect(await git(tmpDir, ["branch", "--list", branch])).toBe("");
   });
 
@@ -353,9 +354,9 @@ describe("arc teardown (CLI surface)", () => {
     await rm(other, { recursive: true, force: true });
     const result = await runArc(["teardown", "demo"], tmpDir);
     expect(result.exitCode).toBe(0);
-    const registrations = await git(tmpDir, ["worktree", "list", "--porcelain"]);
-    expect(registrations).not.toContain(`worktree ${worktree}\n`);
-    expect(registrations).toContain(`worktree ${other}\n`);
+    const registrations = resolvedWorktreePaths(await git(tmpDir, ["worktree", "list", "--porcelain", "-z"]));
+    expect(registrations).not.toContain(resolve(worktree));
+    expect(registrations).toContain(resolve(other));
   });
 
   it("refuses a missing checkout held by an operator lock with the unlock remedy", async () => {
@@ -367,7 +368,7 @@ describe("arc teardown (CLI surface)", () => {
     const result = await runArc(["teardown", "demo"], tmpDir);
     expect(result.exitCode).toBe(1);
     expect(result.stdout + result.stderr).toContain(`git worktree unlock '${worktree}'`);
-    expect(await git(tmpDir, ["worktree", "list", "--porcelain"])).toContain(`worktree ${worktree}\n`);
+    expect(resolvedWorktreePaths(await git(tmpDir, ["worktree", "list", "--porcelain", "-z"]))).toContain(resolve(worktree));
   });
 
   it("names dirty paths before removing a shipped checkout", async () => {
@@ -418,10 +419,10 @@ describe("arc teardown (CLI surface)", () => {
     await git(tmpDir, ["worktree", "lock", "--reason", PROJECTION_LOCK_REASON, worktree]);
     const result = await runArc(["teardown", "demo"], worktree);
     expect(result.exitCode, result.stdout + result.stderr).toBe(0);
-    const registration = (await git(tmpDir, ["worktree", "list", "--porcelain"]))
-      .split("\n\n").find(entry => entry.includes(`worktree ${worktree}\n`));
+    const registration = (await git(tmpDir, ["worktree", "list", "--porcelain", "-z"]))
+      .split("\0\0").find(entry => resolvedWorktreePaths(entry).includes(resolve(worktree)))?.split("\0");
     expect(registration).toContain("detached");
-    expect(registration).not.toMatch(/^locked/mu);
+    expect(registration).not.toContainEqual(expect.stringMatching(/^locked(?: |$)/u));
     const marker = JSON.parse(await readFile(join(worktree, ".arc/system/.internal/worktree-marker.json"), "utf8"));
     expect(marker).toMatchObject({ husk: { subject: { kind: "work-unit", name: "demo" } } });
   });
@@ -440,7 +441,7 @@ describe("arc teardown (CLI surface)", () => {
     } else {
       await expect(stat(worktree)).rejects.toMatchObject({ code: "ENOENT" });
       expect(output).toMatch(/session.*deleted directory|shell.*deleted directory/iu);
-      expect(await git(tmpDir, ["worktree", "list", "--porcelain"])).not.toContain(`worktree ${worktree}\n`);
+      expect(resolvedWorktreePaths(await git(tmpDir, ["worktree", "list", "--porcelain", "-z"]))).not.toContain(resolve(worktree));
     }
   });
 
@@ -476,7 +477,7 @@ describe("arc teardown (CLI surface)", () => {
     expect(replay.exitCode).toBe(0);
     expect(unwrappedOutput).toContain(normalize(worktree));
     expect(unwrapBoxedProse(output)).not.toMatch(/physical removal deferred|stale-worktree sweep|Worktree husked/iu);
-    expect(await git(tmpDir, ["worktree", "list"])).not.toContain(worktree);
+    expect(resolvedWorktreePaths(await git(tmpDir, ["worktree", "list", "--porcelain", "-z"]))).not.toContain(resolve(worktree));
   });
 
   it.each(["primary", "linked"])("removes the old husk and keeps the restarted same-slug projection in a %s checkout", async placement => {
@@ -496,7 +497,7 @@ describe("arc teardown (CLI surface)", () => {
     expect.soft(replay.exitCode, output).toBe(0);
     await expect(stat(worktree)).rejects.toMatchObject({ code: "ENOENT" });
     expect(output).toContain(`Kept feat/demo: another checkout holds it at ${normalize(holder)}`);
-    expect(await git(tmpDir, ["worktree", "list"])).not.toContain(worktree);
+    expect(resolvedWorktreePaths(await git(tmpDir, ["worktree", "list", "--porcelain", "-z"]))).not.toContain(resolve(worktree));
   });
 
   it.each(["arc-teardown-e2e-wt-", "arc-teardown-(retry)-", "arc-teardown-O'Brien's-"])("reports a surviving local ref and retry guidance after detach in %s", async prefix => {
@@ -525,7 +526,7 @@ describe("arc teardown (CLI surface)", () => {
     expect(retried.exitCode, retried.stdout + retried.stderr).toBe(0);
     expect(await git(tmpDir, ["branch", "--list", "feat/demo"])).toBe("");
     await expect(stat(worktree)).rejects.toMatchObject({ code: "ENOENT" });
-    expect(await git(tmpDir, ["worktree", "list", "--porcelain"])).not.toContain(`worktree ${worktree}\n`);
+    expect(resolvedWorktreePaths(await git(tmpDir, ["worktree", "list", "--porcelain", "-z"]))).not.toContain(resolve(worktree));
   });
 
   it("reports a dirty preflight refusal as still branched and unchanged", async () => {

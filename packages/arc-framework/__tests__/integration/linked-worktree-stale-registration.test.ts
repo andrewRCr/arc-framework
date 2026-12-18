@@ -1,7 +1,8 @@
 /** Detached lifecycle spawns repair one stale registration while preserving locks and other registrations. */
+import { resolvedWorktreePaths } from "../helpers/resolved-worktree-paths.js";
 import { afterEach, describe, expect, it } from "vitest";
 import { mkdir, rm, stat, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { createTempRepo, cleanupTempDir, makeGitExec } from "../helpers/integration.js";
 import { createLifecycleHarness } from "../helpers/store/lifecycle-harness.js";
 import { reconcileWorkUnitWorktree, nodeReconcileWorkUnitWorktreeFs } from "../../src/lib/work-unit/mutators/reconcile-work-unit-worktree.js";
@@ -35,7 +36,7 @@ describe("stale lifecycle spawn registrations", () => {
       } }, { detached: true, locationTemplate: h.path, repo: "repo", placementName: "demo", base: "main" });
     expect(result.kind).toBe("created");
     expect((await h.exec("git", ["symbolic-ref", "--quiet", "HEAD"], { cwd: h.path }).catch(() => null))).toBeNull();
-    expect((await h.exec("git", ["worktree", "list", "--porcelain"])).stdout).toContain(`worktree ${h.other}\n`);
+    expect(resolvedWorktreePaths((await h.exec("git", ["worktree", "list", "--porcelain", "-z"])).stdout)).toContain(resolve(h.other));
     expect((await stat(h.path)).isDirectory()).toBe(true);
   }, SPAWN_TIMEOUT_MS);
   it("refuses another owner's stale lock with its unlock remedy before creating any folder", async () => {
@@ -67,7 +68,7 @@ describe("stale branch registrations", () => {
       } }, { branch: "feat/demo", createBranch: false, locationTemplate: next, repo: "repo", placementName: "demo", base: "main" });
     expect(result.kind).toBe("created");
     expect((await h.exec("git", ["symbolic-ref", "--short", "HEAD"], { cwd: next })).stdout).toBe("feat/demo");
-    expect((await h.exec("git", ["worktree", "list", "--porcelain"])).stdout).not.toContain(`worktree ${h.path}\n`);
+    expect(resolvedWorktreePaths((await h.exec("git", ["worktree", "list", "--porcelain", "-z"])).stdout)).not.toContain(resolve(h.path));
   }, SPAWN_TIMEOUT_MS);
   it.each([PROJECTION_LOCK_REASON, "operator"])("in-place branch reattachment handles a missing registration locked by %s", async (lock) => {
     const h = await fixture(); await h.exec("git", ["worktree", "remove", h.path]);

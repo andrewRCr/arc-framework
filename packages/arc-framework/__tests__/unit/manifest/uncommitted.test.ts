@@ -1,3 +1,4 @@
+import { join, normalize, resolve } from "node:path";
 import { describe, test, expect, vi } from "vitest";
 import {
   plannedWritePaths, findUncommittedPaths, uncommittedChangesError,
@@ -6,7 +7,8 @@ import type { FileChangePlan } from "../../../src/lib/manifest/plan.js";
 import type { GitExec } from "../../../src/lib/git/index.js";
 import { UserFacingError } from "../../../src/lib/errors.js";
 
-const ARC = "/project/.arc";
+const PROJECT = resolve("/project");
+const ARC = join(PROJECT, ".arc");
 
 function planWith(overrides: Partial<FileChangePlan>): FileChangePlan {
   return { additions: [], removals: [], merges: [], skipped: [], reclassified: [], held: [], outputToTemplate: {}, ...overrides };
@@ -26,7 +28,7 @@ describe("plannedWritePaths", () => {
       skipped: [{ outputPath: "skipped.md", existingEntry: undefined }],
     });
 
-    expect(plannedWritePaths(plan, ARC)).toEqual([`${ARC}/merged.md`, `${ARC}/added.md`, `${ARC}/removed.md`]);
+    expect(plannedWritePaths(plan, ARC)).toEqual(["merged.md", "added.md", "removed.md"].map(file => join(ARC, file)));
   });
 });
 
@@ -39,13 +41,13 @@ describe("findUncommittedPaths", () => {
       stderr: "",
     });
 
-    const dirty = await findUncommittedPaths(exec, "/project", [`${ARC}/staged.md`]);
+    const dirty = await findUncommittedPaths(exec, PROJECT, [join(ARC, "staged.md")]);
 
     expect(dirty).toEqual([".arc/staged.md", ".arc/edited.md", ".arc/renamed.md", ".arc/new.md"]);
     expect(exec).toHaveBeenCalledWith(
       "git",
-      ["--literal-pathspecs", "status", "--porcelain=v1", "-z", "--untracked-files=all", "--", ".arc/staged.md"],
-      { cwd: "/project" },
+      ["--literal-pathspecs", "status", "--porcelain=v1", "-z", "--untracked-files=all", "--", join(".arc", "staged.md")],
+      { cwd: PROJECT },
     );
   });
 
@@ -58,9 +60,9 @@ describe("findUncommittedPaths", () => {
       });
     const paths = [".arc/staged.md", ".arc/assumed [draft].md", ".arc/skipped.md", ".arc/both.md", ".arc/clean.md"];
 
-    await expect(findUncommittedPaths(exec, "/project", paths)).resolves.toEqual(paths.slice(0, -1));
+    await expect(findUncommittedPaths(exec, PROJECT, paths)).resolves.toEqual(paths.slice(0, -1));
     expect(exec).toHaveBeenNthCalledWith(2, "git",
-      ["--literal-pathspecs", "ls-files", "-v", "-z", "--full-name", "--", ...paths], { cwd: "/project" });
+      ["--literal-pathspecs", "ls-files", "-v", "-z", "--full-name", "--", ...paths.map(normalize)], { cwd: PROJECT });
   });
 
   test("asks nothing of Git when there are no files to check", async () => {

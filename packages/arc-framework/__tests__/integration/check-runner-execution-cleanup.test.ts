@@ -29,7 +29,7 @@ it.each(["capture-plan", "preflight"] as const)("reports failed local cleanup af
   expect(result.reason).not.toContain("private plan-builder failure");
   for (const directory of fixture.captures) {
     await expect(access(directory)).resolves.toBeUndefined();
-    expect(result.cleanupWarning).toContain(directory);
+    expect(result.cleanupWarning).toContain(JSON.stringify(directory).slice(1, -1));
     await removeGitBackedDir(directory);
   }
   const repaired = await prepareSelectedCheckExecution({ ...fixture.input, configuration }, fixture.io);

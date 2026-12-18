@@ -1,6 +1,7 @@
 /** A registration whose folder is gone is offered the exit that unlocks it, or the unlock Git needs before its removal. */
+import { resolvedWorktreePaths } from "../helpers/resolved-worktree-paths.js";
 import { rm } from "node:fs/promises";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { afterEach, expect, it } from "vitest";
 import { cleanupTempDir, createTempRepo, makeGitExec } from "../helpers/integration.js";
 import { createLifecycleHarness } from "../helpers/store/lifecycle-harness.js";
@@ -41,7 +42,7 @@ it("names the unlock before the removal for a branch-gone registration under the
   await expect(h.exec("git", ["worktree", "remove", h.path])).rejects.toThrow(/locked/u);
   await h.exec("git", ["worktree", "unlock", h.path]);
   await h.exec("git", ["worktree", "remove", h.path]);
-  expect((await h.exec("git", ["worktree", "list", "--porcelain"])).stdout).not.toContain(`worktree ${h.path}\n`);
+  expect(resolvedWorktreePaths((await h.exec("git", ["worktree", "list", "--porcelain", "-z"])).stdout)).not.toContain(resolve(h.path));
 });
 
 it.each([true, false])("before the flip, the stale sweep keeps a shipped work unit's typed teardown under the projection's lock, "

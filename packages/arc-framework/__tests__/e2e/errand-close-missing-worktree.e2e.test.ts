@@ -1,9 +1,11 @@
 /** Errand closure with stale registrations in a real Git repository. */
 
+import { resolvedWorktreePaths } from "../helpers/resolved-worktree-paths.js";
+import { toForwardSlash } from "../../src/lib/fs.js";
 import { execFile } from "node:child_process";
 import { access, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { promisify } from "node:util";
 
 import { expect, it } from "vitest";
@@ -60,8 +62,9 @@ it.each(["close", "abandon"])("%s leaves unrelated missing detached and branched
     await rm(detached, { recursive: true });
     await rm(branched, { recursive: true });
     const before = await git(repository, ["worktree", "list", "--porcelain", "-z"]);
-    expect(before).toContain(detached);
-    expect(before).toContain(branched);
+    const registrations = resolvedWorktreePaths(before);
+    expect(registrations).toContain(resolve(detached));
+    expect(registrations).toContain(resolve(branched));
     expect(before).toContain("prunable ");
 
     const result = await runArcAnchoredSequence([
@@ -105,9 +108,12 @@ it("refuses a locked missing branch holder, then closes after its registration i
       ["errand", "close", slug, "--json"],
     ], repository, { timeout: 60_000 });
     expect(result.exitCode, result.stdout + result.stderr).toBe(1);
-    expect(result.results.at(-1)).toMatchObject({ outcome: "refused", operation: "errand-close" });
-    expect(result.stdout).toContain(missing);
-    expect(result.stdout).toContain("unlock");
+    const refusal = result.results.at(-1);
+    expect(refusal).toMatchObject({
+      outcome: "refused", operation: "errand-close", recommendedPromptText: expect.stringContaining("unlock"),
+    });
+    const { recommendedPromptText } = refusal as { recommendedPromptText: string };
+    expect(toForwardSlash(recommendedPromptText)).toContain(toForwardSlash(missing));
     const branch = openedBranch(result.results[0]);
     expect(await git(repository, ["branch", "--list", branch])).toContain(branch);
     const record = await readErrand(repository, slug);

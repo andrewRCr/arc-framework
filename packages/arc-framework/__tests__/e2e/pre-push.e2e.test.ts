@@ -20,6 +20,7 @@ import { promisify } from "node:util";
 
 import { removeGitBackedDir } from "../helpers/temp-repo.js";
 import { restrictedGitPath } from "../helpers/restricted-git-path.js";
+import { toForwardSlash } from "../../src/lib/fs.js";
 
 const execFileAsync = promisify(execFile);
 
@@ -84,7 +85,7 @@ let repos: string[] = [];
 
 beforeAll(() => {
   // The hook must be present in the canonical location for this suite to mean anything.
-  expect(HOOK_PATH).toContain(".arc/system/.internal/githooks/pre-push");
+  expect(toForwardSlash(HOOK_PATH)).toContain(".arc/system/.internal/githooks/pre-push");
 });
 
 afterEach(async () => {

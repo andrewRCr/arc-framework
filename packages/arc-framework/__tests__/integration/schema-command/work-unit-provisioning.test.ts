@@ -1,6 +1,7 @@
 /** Real-Git work-unit spawning and writer-failure rollback. */
+import { resolvedWorktreePaths } from "../../helpers/resolved-worktree-paths.js";
 import { readFile, stat, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
   nodeReconcileWorkUnitWorktreeFs, reconcileWorkUnitWorktree,
@@ -46,6 +47,6 @@ describe("work-unit editor-document provisioning", () => {
     })).rejects.toBeInstanceOf(EditorDocumentsWriteError);
     await expect(stat(linked)).rejects.toMatchObject({ code: "ENOENT" });
     expect((await exec("git", ["for-each-ref", "--format=%(refname)", "refs/heads/plan/editor"])).stdout).toBe("");
-    expect((await exec("git", ["worktree", "list", "--porcelain"])).stdout).not.toContain(linked);
+    expect(resolvedWorktreePaths((await exec("git", ["worktree", "list", "--porcelain", "-z"])).stdout)).not.toContain(resolve(linked));
   });
 });

@@ -1,5 +1,6 @@
 /** Unit coverage for the installed configuration-validation launcher. */
 
+import { toForwardSlash } from "../../../src/lib/fs.js";
 import { execFile } from "node:child_process";
 import { mkdir, mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -135,12 +136,9 @@ describe("validate-config.sh", () => {
       );
     });
 
-    expect((await readFile(argvPath, "utf8")).trimEnd().split("\n")).toEqual([
-      "config",
-      "validate",
-      "--file",
-      join(packagedArcRoot, "system", "arc-config.yml"),
-    ]);
+    const argv = (await readFile(argvPath, "utf8")).trimEnd().split(/\r?\n/u);
+    expect(argv.slice(0, -1)).toEqual(["config", "validate", "--file"]);
+    expect(toForwardSlash(argv.at(-1) ?? "")).toBe(toForwardSlash(join(packagedArcRoot, "system", "arc-config.yml")));
     expect(result.stdout).toContain("PASS  selected custom ARC root");
     expect(result.stdout).toContain("PASS  Config validation clean");
     expect(result.stderr).toBe("");

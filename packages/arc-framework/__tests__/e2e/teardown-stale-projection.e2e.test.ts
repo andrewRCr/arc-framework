@@ -1,8 +1,9 @@
 /** Real CLI retirement of a checkout whose tracked lifecycle predates separate archival. */
+import { resolvedWorktreePaths } from "../helpers/resolved-worktree-paths.js";
 import { beforeAll, afterAll, afterEach, describe, expect, it } from "vitest";
 import { mkdir, mkdtemp, readFile, writeFile, access, rm, readdir } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { renderMetaFile } from "../../src/lib/active/meta-reader.js";
 import {
   decodeWorktreeHuskStamp, readWorktreeMarker, writeWorktreeMarker, writeWorktreeOwnershipMarker,
@@ -137,7 +138,7 @@ describe("arc teardown with stale active lifecycle", () => {
     const removed = await runArc(["teardown", "demo", "--husk", worktree], repo);
     expect(removed.exitCode, removed.stdout + removed.stderr).toBe(0);
     await expect(access(worktree)).rejects.toThrow();
-    expect(await git(repo, ["worktree", "list"])).not.toContain(worktree);
+    expect(resolvedWorktreePaths(await git(repo, ["worktree", "list", "--porcelain", "-z"]))).not.toContain(resolve(worktree));
   });
 
   it("replays a leased remote delete after a local ref lock is repaired", async () => {
@@ -165,7 +166,7 @@ describe("arc teardown with stale active lifecycle", () => {
     const removed = await runArc(["teardown", "demo", "--husk", worktree], repo);
     expect(removed.exitCode, removed.stdout + removed.stderr).toBe(0);
     await expect(access(worktree)).rejects.toThrow();
-    expect(await git(repo, ["worktree", "list"])).not.toContain(worktree);
+    expect(resolvedWorktreePaths(await git(repo, ["worktree", "list", "--porcelain", "-z"]))).not.toContain(resolve(worktree));
   }, 30_000);
 
   it("preserves a moved leased remote tip and completes cleanup after repair", async () => {

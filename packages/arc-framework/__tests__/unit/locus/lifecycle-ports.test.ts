@@ -1,3 +1,4 @@
+import { toForwardSlash } from "../../../src/lib/fs.js";
 import { makeHuskStamp } from "../../helpers/worktree-husk-fixture.js";
 /** Lifecycle lookup fails closed on marker and topology uncertainty. */
 import { boundWorkUnitSubject } from "../../helpers/store/bound-checkout.js";
@@ -134,9 +135,11 @@ it("refuses a bound owner holder beside an unbound namesake and names both check
   await expect(h.ports.findHoldingCheckout(request)).rejects.toThrow(h.other);
   await expect(h.ports.findHoldingCheckout(request)).rejects.toThrow("arc materialize demo --here");
   const exclusive = await h.ports.checkMarkerExclusivity(request);
-  expect(exclusive).toMatchObject({ kind: "refused", reason: expect.stringContaining(h.cwd) });
-  expect(JSON.stringify(exclusive)).toContain(h.other);
-  expect(JSON.stringify(exclusive)).toContain("arc locus release");
+  expect(exclusive.kind).toBe("refused");
+  if (exclusive.kind !== "refused") return;
+  expect(toForwardSlash(exclusive.reason)).toContain(toForwardSlash(h.cwd));
+  expect(toForwardSlash(exclusive.reason)).toContain(toForwardSlash(h.other));
+  expect(exclusive.reason).toContain("arc locus release");
 });
 it("excludes an unbound entering checkout from both owner holder queries", async () => {
   const h = await fixture();

@@ -10,11 +10,12 @@
  * called directly so the assertions read the on-disk result.
  */
 
+import { resolvedWorktreePaths } from "../helpers/resolved-worktree-paths.js";
 import { makeInteractionContext } from "../helpers/interaction-context.js";
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { execFile } from "node:child_process";
 import { lstat, mkdir, writeFile, stat, readFile, readdir, symlink, unlink } from "node:fs/promises";
-import { basename, dirname, join } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
 import { promisify } from "node:util";
 
 import { runColdStart, runCreateNew, runGraduate, resolveStartDispatch } from "../../src/commands/start.js";
@@ -255,7 +256,7 @@ describe("arc start dispatch — against real worktrees", () => {
 
     expect(outcome).toMatchObject({ ok: false, reason: expect.stringContaining("could not scaffold") });
     expect(await pathExists(wt)).toBe(false);
-    expect((await execFileAsync("git", ["worktree", "list", "--porcelain"], { cwd: h.repo })).stdout).not.toContain(wt);
+    expect(resolvedWorktreePaths((await execFileAsync("git", ["worktree", "list", "--porcelain", "-z"], { cwd: h.repo })).stdout)).not.toContain(resolve(wt));
     expect((await execFileAsync("git", ["branch", "--list", "plan/rolled-back"], { cwd: h.repo })).stdout).toBe("");
   });
 

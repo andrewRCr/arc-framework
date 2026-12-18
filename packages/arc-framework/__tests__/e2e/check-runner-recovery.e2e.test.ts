@@ -36,9 +36,9 @@ it("reports pre-context recovery after disconnect and permits an explicit fresh 
   const check = JSON.parse(result.stdout).result.checks[0];
   expect(check).toMatchObject({ outcome: "couldn't run" });
   expect(check.remedy).toContain(preparation.planId);
-  expect(check.remedy).toContain(process.execPath);
-  expect(check.remedy).toContain(preparation.source.root);
-  expect(check.remedy).toContain(preparation.source.manifest);
+  expect(check.remedy).toContain(JSON.stringify(process.execPath));
+  expect(check.remedy).toContain(JSON.stringify(preparation.source.root));
+  expect(check.remedy).toContain(JSON.stringify(preparation.source.manifest));
   expect(check.remedy).toContain("Inspect and settle this test attempt by its plan UUID.");
   expect(check.remedy).not.toContain("context ");
   expect(check.remedy).toContain("retry with a fresh attempt");
