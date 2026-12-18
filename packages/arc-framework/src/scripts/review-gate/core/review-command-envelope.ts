@@ -3,6 +3,8 @@
 import { HostedRequestRefusalSchema } from "./hosted-request-refusal.js";
 import { ReviewClosureSchema } from "../review-closure-schema.js";
 import { z } from "zod";
+import { OrderedReviewInputSchema, ReviewDifferenceInputSchema } from "../../../lib/git/review-read-input.js";
+import { NextPassFactsSchema } from "../policy/next-pass-facts-schema.js";
 import { ReviewLaunchBasisSchema } from "./review-launch-basis.js";
 import { LocalAttestStopEnvelopeSchemas } from "./local-attest-stop-envelope.js";
 import { NativeReviewOperationRefSchema } from "./review-operation-reference.js";
@@ -82,9 +84,11 @@ const ReviewChunkingBasePayload = {
   target: ReviewTargetSchema,
   launchBasis: ReviewLaunchBasisSchema.optional(),
   selectedScope: z.enum(["whole-target", "chunked"]).optional(),
+  reviewDifference: ReviewDifferenceInputSchema.optional(),
 };
 const ReviewChunkingMeasuredPayload = {
   ...ReviewChunkingBasePayload,
+  coveragePaths: z.array(z.string().min(1)).optional(),
   metrics: z.strictObject({
     lines: z.number().int().nonnegative(),
     files: z.number().int().nonnegative(),
@@ -211,7 +215,7 @@ export const LocalPrepareEnvelopeSchema = z.union([
     "review-local-prepare",
     "coverage-required",
     "select-coverage",
-    z.strictObject({ coverageSelectionAction: LocalReviewCoverageSelectionActionSchema }),
+    z.strictObject({ coverageSelectionAction: LocalReviewCoverageSelectionActionSchema, nextPassFacts: NextPassFactsSchema.optional() }),
   ),
   envelopeVariant(
     "review-local-prepare",
@@ -220,6 +224,7 @@ export const LocalPrepareEnvelopeSchema = z.union([
     z.strictObject({
       ...OperationPayloadShape,
       target: ReviewTargetSchema,
+      readInput: OrderedReviewInputSchema.optional(),
     }),
   ),
   envelopeVariant(

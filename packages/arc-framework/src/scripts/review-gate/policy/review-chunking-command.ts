@@ -1,7 +1,8 @@
 /** Read-only composition of config, target validation, Git metrics, and chunking policy. */
 
+import { isDeepStrictEqual } from "node:util";
 import type { RawGitExec } from "../../../lib/git/exec.js";
-import { resolveChangeStats } from "../../../lib/change-stats.js";
+import { resolveChangeStats, resolveReviewDifferenceStats, type ChangeStats } from "../../../lib/change-stats.js";
 import type { ReaderResult } from "../../../lib/config/status-reader.js";
 import { validateReviewTarget } from "../core/gate-contract-v2.js";
 import {
@@ -14,6 +15,7 @@ import {
   parseReviewChunkingThresholds,
   resolveReviewChunkingPolicy,
   type ReviewAttentionDeliveryBinding,
+  type ReviewChunkingThresholds,
 } from "./review-chunking.js";
 
 export class ReviewChunkingCommandError extends Error {
@@ -53,6 +55,9 @@ export async function resolveReviewChunkingCommand(
     if (selectedTarget.targetId !== target.targetId) {
       throw new ReviewChunkingCommandError("selected review scope does not belong to the current target");
     }
+    if (!isDeepStrictEqual(parsed.scopeSelection.reviewDifference, parsed.reviewDifference)) {
+      throw new ReviewChunkingCommandError("The selected scope no longer matches the current review difference. Run arc review changeset resolve again and select its current scope.");
+    }
     scopeSelected = true;
   }
   const config = await dependencies.readSettings();
@@ -63,45 +68,22 @@ export async function resolveReviewChunkingCommand(
     );
   }
   const diagnostics = config.warnings.map((message) => ({ code: "config-warning", message }));
-  const policy = thresholds.thresholds.lines === 0 && thresholds.thresholds.files === 0
-    ? resolveReviewChunkingPolicy({ thresholds: thresholds.thresholds })
-    : await (async () => {
-      const stats = await resolveChangeStats(
-        dependencies.exec,
-        target.diffBaseSha,
-        target.headSha,
-      );
-      if (stats.kind === "unknown") {
-        throw new ReviewChunkingCommandError(
-          `Unable to measure exact review target: ${stats.reason}`,
-        );
-      }
-      const initial = resolveReviewChunkingPolicy({
-        thresholds: thresholds.thresholds,
-        metrics: stats.metrics,
-        scopeSelected,
-        deliveryBinding: { status: "unavailable", reason: "not-read" },
-      });
-      if (initial.disposition !== "evidence-unavailable") return initial;
-      let deliveryBinding: ReviewAttentionDeliveryBinding;
-      try {
-        deliveryBinding = await dependencies.readDeliveryBinding();
-      } catch {
-        deliveryBinding = { status: "unavailable", reason: "reader-failure" };
-      }
-      return resolveReviewChunkingPolicy({
-        thresholds: thresholds.thresholds,
-        metrics: stats.metrics,
-        scopeSelected,
-        deliveryBinding,
-      });
-    })();
+  const { reviewDifference } = parsed;
+  const stats = thresholds.thresholds.lines === 0 && thresholds.thresholds.files === 0 ? null
+    : reviewDifference === undefined ? await resolveChangeStats(dependencies.exec, target.diffBaseSha, target.headSha)
+      : await resolveReviewDifferenceStats(dependencies.exec, reviewDifference);
+  if (stats?.kind === "unknown") {
+    const detail = `Unable to measure exact review target: ${stats.reason}`;
+    throw new ReviewChunkingCommandError(reviewDifference === undefined ? detail
+      : `${detail}. Restore the review objects or Git access, then retry sizing.`);
+  }
+  const policy = await resolveMeasuredReviewChunking(thresholds.thresholds, stats?.metrics, scopeSelected, dependencies);
   const base = {
     schemaVersion: 1 as const,
     mode: "review-chunking-resolve" as const,
     diagnostics,
   };
-  const targetPayload = { target, ...(parsed.launchBasis === undefined ? {} : {
+  const targetPayload = { target, ...(reviewDifference === undefined ? {} : { reviewDifference }), ...(parsed.launchBasis === undefined ? {} : {
     launchBasis: parsed.launchBasis,
     ...(parsed.scopeSelection === undefined ? {} : { selectedScope: parsed.scopeSelection.mode }),
   }) };
@@ -113,16 +95,18 @@ export async function resolveReviewChunkingCommand(
       payload: targetPayload,
     });
   }
+  const paths = stats !== null && "coveragePaths" in stats ? { coveragePaths: stats.coveragePaths } : {};
   if (policy.disposition === "below-threshold") {
     return ReviewChunkingResolveEnvelopeSchema.parse({
       ...base,
       state: "below-threshold",
       nextAction: "continue-review",
-      payload: { ...targetPayload, metrics: policy.metrics, thresholds: policy.thresholds },
+      payload: { ...targetPayload, ...paths, metrics: policy.metrics, thresholds: policy.thresholds },
     });
   }
   const measuredPayload = {
     ...targetPayload,
+    ...paths,
     metrics: policy.metrics,
     thresholds: policy.thresholds,
     tripped: policy.tripped,
@@ -173,4 +157,19 @@ export async function resolveReviewChunkingCommand(
       recommendedActionText: policy.recommendedActionText,
     },
   });
+}
+
+
+async function resolveMeasuredReviewChunking(thresholds: ReviewChunkingThresholds, metrics: ChangeStats | undefined,
+  scopeSelected: boolean, dependencies: { readDeliveryBinding(): Promise<ReviewAttentionDeliveryBinding> }) {
+  const initial = resolveReviewChunkingPolicy({ thresholds, metrics, scopeSelected,
+    deliveryBinding: { status: "unavailable", reason: "not-read" } });
+  if (initial.disposition !== "evidence-unavailable") return initial;
+  let deliveryBinding: ReviewAttentionDeliveryBinding;
+  try {
+    deliveryBinding = await dependencies.readDeliveryBinding();
+  } catch {
+    deliveryBinding = { status: "unavailable", reason: "reader-failure" };
+  }
+  return resolveReviewChunkingPolicy({ thresholds, metrics, scopeSelected, deliveryBinding });
 }

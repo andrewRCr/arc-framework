@@ -123,7 +123,7 @@ async function storeLaunchedLocalResult(h: Awaited<ReturnType<typeof fixture>>, 
   const owner = h.primary.reference.owner;
   await createReviewLaunch(h.store, owner, { schemaVersion: 1, id: randomUUID(), repositoryId: projectId,
     recordedAt: value.endedAt, binding: { kind: "errand", headSha: value.target.headSha },
-    codeRead: { kind: "local", requestId, logicalPass: value.logicalPass, retryGeneration: value.retryGeneration, baseTipSha: base },
+    codeRead: { kind: "local", orderedRead: null, requestId, logicalPass: value.logicalPass, retryGeneration: value.retryGeneration, baseTipSha: base },
   }, []);
   await createReviewOutcomePort(h.store, owner).create(value);
   await recordLocalResultConfirmation(h.store, owner, value, value.endedAt);

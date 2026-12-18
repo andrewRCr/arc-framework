@@ -255,7 +255,7 @@ it("admits and attests a launched redo at logical pass two after an older failed
   const prepared = LocalPrepareEnvelopeSchema.parse(await invoke(handleReviewLocalPrepare, { ...request, launch }));
   if (prepared.state !== "ready") throw new Error("Expected a fresh local admission");
   const saved = (await listReviewLaunches(h.reference.store, owner))[0]?.value;
-  expect(saved).toMatchObject({ codeRead: { kind: "local", baseTipSha: base, logicalPass: 2, retryGeneration: 0 } });
+  expect(saved).toMatchObject({ codeRead: { kind: "local", orderedRead: null, baseTipSha: base, logicalPass: 2, retryGeneration: 0 } });
   const result = await invoke(handleReviewLocalAttest, {
     ...localReviewResult(prepared.payload, "launched-redo", []), operationRef: prepared.payload.operationRef,
   });
@@ -663,7 +663,7 @@ it("uses the earlier Candidate's launched complete result at the local admission
   await createReviewLaunch(h.reference.store, owner, { schemaVersion: 1, id: randomUUID(),
     repositoryId: earlier.target.repositoryId, recordedAt: earlier.endedAt, criteria: [], artifacts: basis.artifacts,
     binding: { kind: "singleton", singleton: { workUnit: owner.name, uid: owner.uid, headSha: target.headSha } },
-    codeRead: { kind: "local", requestId, logicalPass: earlier.logicalPass, retryGeneration: 0, baseTipSha: base } }, []);
+    codeRead: { kind: "local", orderedRead: null, requestId, logicalPass: earlier.logicalPass, retryGeneration: 0, baseTipSha: base } }, []);
   await recordLocalResultConfirmation(h.reference.store, owner, earlier, earlier.endedAt);
   expect(await invoke(handleReviewLocalPrepare, { ...request, launch }, h.native, [1]))
     .toMatchObject({ error: { message: expect.stringContaining("approval-required") } });

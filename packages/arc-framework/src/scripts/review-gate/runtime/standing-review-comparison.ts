@@ -1,5 +1,5 @@
 /** compare the current landing tree against the owner's newest credited read */
-import { compareReviewToHead, type ReviewComparisonOptions, type ReviewComparisonVerdict } from "../../../lib/git/review-comparison.js";
+import { compareReviewToHead, type ReviewComparisonOptions, type ReviewComparisonVerdict, type ReviewStartingPoint } from "../../../lib/git/review-comparison.js";
 import { readLatestReviewStartingPointEvidence } from "../../../lib/store/kinds/review/launch/starting-point.js";
 import type { ReviewOutcome } from "../../../lib/store/kinds/review/outcome/schema.js";
 import { LocalTargetDerivationError, readLocalReviewBaseTip } from "../hosts/local/repository-target.js";
@@ -24,7 +24,7 @@ export async function compareStandingReview(input: ComparisonInput): Promise<Sta
 
 /** bind the verdict to its original read so that callers can verify a carried producer */
 export async function compareStandingReviewEvidence(input: ComparisonInput):
-Promise<{ comparison: StandingComparison; credited?: ReviewOutcome }> {
+Promise<{ comparison: StandingComparison; credited?: ReviewOutcome; startingPoint?: ReviewStartingPoint }> {
   const standing = await readLatestReviewStartingPointEvidence(input);
   if (standing.kind === "unavailable") {
     return { comparison: { kind: "could-not-run", reason: "git-failure", detail: standing.detail,
@@ -40,7 +40,7 @@ Promise<{ comparison: StandingComparison; credited?: ReviewOutcome }> {
       recovery: { kind: "retry", remedy: "Fetch the base branch and retry the comparison." } } };
   }
   const comparison = await compareReviewToHead({ ...input, baseTipSha, startingPoint: standing.startingPoint });
-  return { comparison, credited: standing.outcome };
+  return { comparison, credited: standing.outcome, startingPoint: standing.startingPoint };
 }
 
 /** project which earlier singleton producer may retain review coverage */
@@ -71,7 +71,7 @@ export async function readCarriedErrandPredecessor(input: ReviewInvocationInput 
   const { family, store } = createReviewCompositionContext(input);
   if (family.mode !== "stored") return null;
   const { comparison, credited } = await compareStandingReviewEvidence({ ...input, store, owner: workItem,
-    repositoryId: target.repositoryId, outcomes: family.ports.outcomes, currentHeadSha: target.headSha,
+    repositoryId: target.repositoryId, outcomes: family.ports.outcomes, currentHeadSha: target.headSha, treatmentContext: {},
     readBaseTip: input.readBaseTip ?? (() => readLocalReviewBaseTip({ ...input, baseRef: target.baseRef })) });
   if (comparison.kind !== "carries" || credited === undefined || credited.target.headSha === target.headSha
     || credited.target.baseRef !== target.baseRef || !laneSubjectOwnerMatches(credited.lineage, lineage)) return null;

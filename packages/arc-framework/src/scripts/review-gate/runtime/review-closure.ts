@@ -222,11 +222,11 @@ function isCompletedFixRead(fix: CodeFix, outcome: ReviewOutcome): boolean {
 async function codeFixReadRemedy(input: ClosureInput, standing: Awaited<ReturnType<typeof readLatestReviewStartingPoint>>,
   baseRef: string, headSha: string, singleton: boolean): Promise<string | null> {
   if (standing.kind === "unavailable") return `${standing.detail} Restore the reviewed commits, then retry.`;
-  const rerun = "Conclude the code fix's read at the current head with a configured reader, or obtain an Owner-accepted stop.";
+  const rerun = "Use arc review local prepare for the code fix's read at the current head, or obtain an Owner-accepted stop.";
   if (standing.startingPoint === null) return rerun;
   const verdict = await compareReviewToHead({ ...input, currentHeadSha: headSha, startingPoint: standing.startingPoint,
     baseTipSha: input.baseTipSha ?? await readLocalReviewBaseTip({ ...input, baseRef }),
-    ...(singleton ? { treatmentContext: workUnitPathTreatmentContext(input.owner.name) } : {}) });
+    treatmentContext: singleton ? workUnitPathTreatmentContext(input.owner.name) : {} });
   if (verdict.kind === "carries") return null;
   if (verdict.kind === "could-not-run") return `${verdict.detail} ${verdict.recovery.remedy}`;
   return verdict.kind === "reconcile-first" ? verdict.remedy : rerun;
@@ -289,7 +289,10 @@ async function readComparisonClosure(input: ClosureInput, routes: Omit<ReviewClo
   const sources = resolveConfiguredLanePolicy({ lane: "standard", settings }).sources;
   const comparison = await compareStandingReview({ ...input, outcomes, currentHeadSha: headSha,
     readBaseTip: () => readLocalReviewBaseTip({ ...input, baseRef: settings["branch.base"] }),
-    ...(singleton ? { treatmentContext: workUnitPathTreatmentContext(input.owner.name) } : {}) });
+    treatmentContext: singleton ? workUnitPathTreatmentContext(input.owner.name) : {} });
+  if (sources.length > 0 && comparison.kind === "could-not-run") {
+    return { comparison, blockers: [unavailableComparisonBlocker(comparison, headSha)] };
+  }
   if (sources.length === 0 || routes.blockers.length > 0
     || (input.act === "publish" && routes.owedOnPullRequest !== undefined)) return { comparison, blockers: [] };
   if (input.deferCodeReadToPullRequest === true
@@ -300,18 +303,23 @@ async function readComparisonClosure(input: ClosureInput, routes: Omit<ReviewClo
   return { comparison, blockers: blocker === null ? [] : [blocker] };
 }
 
+function unavailableComparisonBlocker(
+  comparison: Extract<NonNullable<ReviewClosure["comparison"]>, { kind: "could-not-run" }>, headSha: string,
+): ReviewClosure["blockers"][number] {
+  return { kind: "code-comparison-unavailable", headSha, remedy: `${comparison.detail} ${comparison.recovery.remedy}` };
+}
+
 function comparisonBlocker(comparison: NonNullable<ReviewClosure["comparison"]>, headSha: string, expectsRead: boolean):
 ReviewClosure["blockers"][number] | null {
   switch (comparison.kind) {
     case "carries": return null;
     case "none": return expectsRead ? { kind: "code-read-owed", headSha,
-      remedy: "Conclude the required code read at this head, then retry." } : null;
+      remedy: "Run arc review local prepare for the required code read at this head, then retry." } : null;
     case "difference":
     case "conflicted-reapplication": return { kind: "code-read-owed", headSha,
-      remedy: "Read the difference and any conflicted paths from the last credited review, then retry." };
+      remedy: "Run arc review local prepare to read the difference and any conflicted paths from the last credited review, then retry." };
     case "reconcile-first": return { kind: "base-reconcile-owed", headSha, remedy: comparison.remedy };
-    case "could-not-run": return { kind: "code-comparison-unavailable", headSha,
-      remedy: `${comparison.detail} ${comparison.recovery.remedy}` };
+    case "could-not-run": return unavailableComparisonBlocker(comparison, headSha);
   }
 }
 

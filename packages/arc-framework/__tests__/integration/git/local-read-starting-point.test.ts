@@ -18,7 +18,7 @@ it("credits the admitted head and its merge base with the tip observed at admiss
 
   await expect(deriveLocalReadStartingPoint({
     cwd, admittedHeadSha, observedBaseTipSha,
-    read: { kind: "code-complete", input: buildLocalCompleteReviewInput(common, admittedHeadSha) },
+    read: { kind: "code-complete", comparison: null, input: buildLocalCompleteReviewInput(common, admittedHeadSha) },
   })).resolves.toEqual({
     kind: "credited", startingPoint: { diffBaseSha: common, headSha: admittedHeadSha },
   });
@@ -37,7 +37,7 @@ it("uses the observed tip when the local base branch lags behind a resolved merg
 
   const result = await deriveLocalReadStartingPoint({
     cwd, admittedHeadSha: resolved, observedBaseTipSha: observedTip,
-    read: { kind: "code-complete", input: buildLocalCompleteReviewInput(observedTip, resolved) },
+    read: { kind: "code-complete", comparison: null, input: buildLocalCompleteReviewInput(observedTip, resolved) },
   });
   if (result.kind !== "credited") throw new Error(`Expected a credited read: ${JSON.stringify(result)}`);
   await expect(compare(result.startingPoint, observedTip, resolved)).resolves.toEqual({ kind: "carries" });
@@ -49,7 +49,7 @@ type History = Awaited<ReturnType<typeof history>>;
 async function creditCompleteRead(repo: History, tip: string, head: string, diffBase: string) {
   const result = await deriveLocalReadStartingPoint({
     cwd: repo.cwd, admittedHeadSha: head, observedBaseTipSha: tip,
-    read: { kind: "code-complete", input: buildLocalCompleteReviewInput(diffBase, head) },
+    read: { kind: "code-complete", comparison: null, input: buildLocalCompleteReviewInput(diffBase, head) },
   });
   if (result.kind !== "credited") throw new Error(`Expected a credited read: ${JSON.stringify(result)}`);
   return result.startingPoint;
@@ -115,7 +115,7 @@ it("reads the deletion when base adopts and removes a path during the read", asy
   await git("switch", "topic");
 
   const result = await deriveLocalReadStartingPoint({
-    cwd, admittedHeadSha: admitted, observedBaseTipSha: initialBase, read: { kind: "code-complete", input },
+    cwd, admittedHeadSha: admitted, observedBaseTipSha: initialBase, read: { kind: "code-complete", comparison: null, input },
   });
   if (result.kind !== "credited") throw new Error(`Expected a credited read: ${JSON.stringify(result)}`);
   const comparison = await compare(result.startingPoint, tip, admitted);

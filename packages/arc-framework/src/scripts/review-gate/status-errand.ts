@@ -842,7 +842,7 @@ export async function readErrandRoutedObligation(options: ReviewInvocationInput 
       operationStore: store, repositoryId, claimId: selected.record.claimId });
     const standing = family.mode === "stored" && selected.workItem !== undefined && grants.additionalPassAuthorization === undefined
       ? await compareStandingReviewEvidence({ ...input, exec, store: input.store, owner: selected.workItem, repositoryId,
-        outcomes: family.ports.outcomes, currentHeadSha: input.target.headSha, baseTipSha: input.currentBaseOid })
+        outcomes: family.ports.outcomes, currentHeadSha: input.target.headSha, baseTipSha: input.currentBaseOid, treatmentContext: {} })
       : undefined;
     const comparison = standing?.comparison;
     const selectCorrectionSource = (comparison?.kind === "difference" || comparison?.kind === "conflicted-reapplication")

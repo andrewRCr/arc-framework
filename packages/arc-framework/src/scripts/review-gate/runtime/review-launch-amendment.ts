@@ -110,7 +110,9 @@ async function readCriteriaChange(owner: OwnerIdentity, previous: SingletonLaunc
 async function fixedHeadLaunches({ store, owner, repositoryId, headSha }: LaunchOwner, throughId?: string): Promise<SingletonLaunch[]> {
   const launches = (await listReviewLaunches(store, owner)).map(entry => entry.value)
     .filter((launch): launch is SingletonLaunch => launch.repositoryId === repositoryId && "artifacts" in launch
-      && owner.type === "work-item" && launch.binding.singleton.uid === owner.uid);
+      && owner.type === "work-item" && launch.binding.singleton.uid === owner.uid
+      && !(launch.codeRead?.kind === "local" && launch.codeRead.orderedRead !== null
+        && launch.criteriaRead === undefined && launch.criteria.length === 0));
   const end = throughId === undefined ? launches.length : launches.findIndex(launch => launch.id === throughId) + 1;
   if (throughId !== undefined && end === 0) {
     throw new ReviewOwnerSelectionError("corrupt-state", "The criteria launch is absent from its owner's launch history.",

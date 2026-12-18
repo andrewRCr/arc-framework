@@ -1248,7 +1248,7 @@ async function seedLaunchedCandidateOutcome(h: Awaited<ReturnType<typeof fixture
       headSha: outcome.target.headSha } },
     artifacts: { design: [{ part: "spec", version: RecordVersionSchema.parse("spec-version") }],
       taskList: RecordVersionSchema.parse("task-version") },
-    codeRead: { kind: "local", requestId, logicalPass: outcome.logicalPass, retryGeneration: outcome.retryGeneration,
+    codeRead: { kind: "local", orderedRead: null, requestId, logicalPass: outcome.logicalPass, retryGeneration: outcome.retryGeneration,
       baseTipSha: outcome.target.diffBaseSha } }, []);
   await createReviewOutcomePort(h.store, owner).create(outcome);
   await recordLocalResultConfirmation(h.store, owner, outcome, outcome.endedAt);

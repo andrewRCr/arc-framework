@@ -230,6 +230,7 @@ import { resolveReviewHeadRef } from "../scripts/review-gate/core/review-subject
 import { readMergeLockSetting } from "../scripts/review-gate/hosts/local/merge-lock-config.js";
 import { resolveReviewChunkingCommand } from "../scripts/review-gate/policy/review-chunking-command.js";
 import { readReviewLaunchSizingBasis } from "../scripts/review-gate/runtime/review-launch-source.js";
+import { readCommittedReviewDifference } from "../scripts/review-gate/runtime/local-ordered-read.js";
 import { HostedPendingLocalReviewError } from "../scripts/review-gate/core/hosted-request-refusal.js";
 import { HostedRequestInputSchema, type HostedLaunchInput } from "../scripts/review-gate/runtime/hosted-request-input.js";
 import { reviewAttemptLaunchRequestId } from "../lib/store/kinds/review/launch/request-id.js";
@@ -2397,10 +2398,13 @@ function defaultReviewChunkingResolveDependencies(context: InteractionContext, i
       const target = await deriveReviewChunkingSubject({ exec, raw: createRawGitExec(root), cwd: root, repositoryId, request });
       const launchBasis = request.forLaunch === true
         ? await readReviewLaunchSizingBasis({ ...bound, cwd: root, exec }, target) : undefined;
+      const reviewDifference = request.localSubject === undefined
+        ? await readCommittedReviewDifference({ ...bound, cwd: root, exec }, target) : undefined;
       return ReviewChunkingResolveCommandRequestSchema.parse({
         schemaVersion: request.schemaVersion,
         target,
         ...(launchBasis === undefined ? {} : { launchBasis }),
+        ...(reviewDifference === undefined ? {} : { reviewDifference }),
         ...(request.scopeSelection === undefined
           ? {}
           : {

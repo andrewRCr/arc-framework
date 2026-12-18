@@ -109,7 +109,7 @@ it("consumes a count-relative approved-fix decision at the owner's allocated log
     recordedAt: producer.endedAt, binding: { kind: "singleton", singleton: {
       workUnit: owner.name, uid: owner.uid, headSha: producer.target.headSha } }, artifacts: {
       design: [{ part: "spec", version: f.primary.version }], taskList: f.primary.version,
-    }, criteria: [], codeRead: { kind: "local", requestId, baseTipSha: producer.target.diffBaseSha,
+    }, criteria: [], codeRead: { kind: "local", orderedRead: null, requestId, baseTipSha: producer.target.diffBaseSha,
       logicalPass: producer.logicalPass, retryGeneration: producer.retryGeneration } }, []);
   await recordLocalResultConfirmation(store, owner, producer, producer.endedAt);
   await f.input.outcomes.create(ReviewOutcomeSchema.parse(localOutcome({ target: producer.target, logicalPass: 6,

@@ -136,7 +136,7 @@ it("carries when base adopted the required path before the ask and removes it af
 async function codePair(repo: History, headSha: string) {
   const result = await deriveLocalReadStartingPoint({
     cwd: repo.cwd, admittedHeadSha: headSha, observedBaseTipSha: repo.initialBase,
-    read: { kind: "code-complete", input: buildLocalCompleteReviewInput(repo.initialBase, headSha) },
+    read: { kind: "code-complete", comparison: null, input: buildLocalCompleteReviewInput(repo.initialBase, headSha) },
   });
   if (result.kind !== "credited") throw new Error(`Expected a credited read: ${JSON.stringify(result)}`);
   return result.startingPoint;

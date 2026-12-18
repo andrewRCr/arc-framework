@@ -1,6 +1,7 @@
 /** Exact-target changed-line and logical-file statistics from byte-framed Git output. */
 
 import type { RawGitExec } from "./git/exec.js";
+import type { ReviewDifferenceInput } from "./git/review-read-input.js";
 
 export interface ChangeStats {
   lines: number;
@@ -53,7 +54,7 @@ function safeAdd(left: number, right: number): number | null {
  * @param input - Exact stdout bytes from Git.
  * @returns Known totals or an explicit framing/overflow failure.
  */
-export function parseNumstat(input: Uint8Array): ChangeStatsResult {
+export function parseNumstat(input: Uint8Array, readPath?: (bytes: Uint8Array) => void): ChangeStatsResult {
   if (input.length === 0) return { kind: "known", metrics: { lines: 0, files: 0 } };
 
   let cursor = 0;
@@ -75,6 +76,7 @@ export function parseNumstat(input: Uint8Array): ChangeStatsResult {
     }
 
     cursor = secondTab + 1;
+    const entryStart = cursor;
     if (input[cursor] === NUL) {
       const oldEnd = findByte(input, NUL, cursor + 1);
       const newEnd = oldEnd < 0 ? -1 : findByte(input, NUL, oldEnd + 1);
@@ -87,6 +89,7 @@ export function parseNumstat(input: Uint8Array): ChangeStatsResult {
       if (pathEnd <= cursor) return { kind: "unknown", reason: "malformed-output" };
       cursor = pathEnd + 1;
     }
+    readPath?.(input.subarray(entryStart, cursor - 1));
 
     const nextFiles = safeAdd(files, 1);
     if (nextFiles === null) return { kind: "unknown", reason: "unsafe-total" };
@@ -101,6 +104,37 @@ export function parseNumstat(input: Uint8Array): ChangeStatsResult {
   }
 
   return { kind: "known", metrics: { lines, files } };
+}
+
+type DifferenceStats = Extract<ChangeStatsResult, { kind: "unknown" }>
+  | { kind: "known"; metrics: ChangeStats; coveragePaths: string[] };
+
+/** measure the changed tree paths and the distinct conflicted paths covered by one read */
+export async function resolveReviewDifferenceStats(exec: RawGitExec, difference: ReviewDifferenceInput): Promise<DifferenceStats> {
+  const [from, to] = difference.trees;
+  if (!OBJECT_ID.test(from) || !OBJECT_ID.test(to) || from.length !== to.length) return { kind: "unknown", reason: "invalid-range" };
+  let stdout: Uint8Array;
+  try {
+    ({ stdout } = await exec(["diff", "--numstat", "-z", "--no-renames", "--no-relative", "--no-ext-diff",
+      "--ignore-submodules=none", from, to, "--"], { objectAccess: "local-only" }));
+  } catch {
+    return { kind: "unknown", reason: "git-failure" };
+  }
+  const paths = new Set<string>();
+  const decoder = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
+  let parsed: ChangeStatsResult;
+  try {
+    parsed = parseNumstat(stdout, bytes => {
+      if (bytes.includes(NUL)) throw new Error("unexpected rename or copy in review scope");
+      paths.add(decoder.decode(bytes));
+    });
+  } catch {
+    return { kind: "unknown", reason: "malformed-output" };
+  }
+  if (parsed.kind === "unknown") return parsed;
+  if (paths.size !== parsed.metrics.files) return { kind: "unknown", reason: "malformed-output" };
+  for (const path of difference.conflictedPaths) paths.add(path);
+  return { kind: "known", metrics: { lines: parsed.metrics.lines, files: paths.size }, coveragePaths: [...paths].sort() };
 }
 
 /**

@@ -7,8 +7,9 @@ import {
   requestResult, seedConcludedLocalRead
 } from "../helpers/hosted-admission-e2e.js";
 
-async function conflictFixture(history?: History, sources?: string, vehicle: "errand" | "awaiting-errand" = "awaiting-errand") {
-  const fixture = await hostedCheckout(history, maxPasses, vehicle, sources);
+async function conflictFixture(history?: History, sources?: string, vehicle: "errand" | "awaiting-errand" = "awaiting-errand",
+  fileThreshold?: number) {
+  const fixture = await hostedCheckout(history, maxPasses, vehicle, sources, fileThreshold);
   const { git, cwd } = fixture;
   await git("switch", "--detach", fixture.baseTipSha);
   await writeFile(join(cwd, "change.ts"), history === "binary-conflict" ? "base\0" : "export const value = false;\n");
@@ -152,12 +153,14 @@ it("compares the committed resolution and supplies its conflicted paths before a
   expect(prepared.exitCode, prepared.stderr || prepared.stdout).toBe(0);
   const local = JSON.parse(prepared.stdout);
   expect(local).toMatchObject({ state: "coverage-required", nextAction: "select-coverage", payload: { coverageSelectionAction: {
-    choices: [{ requestedCoverage: "complete" }], target: { headSha: actualHead },
+    choices: expect.arrayContaining([{ requestedCoverage: "complete" }]), target: { headSha: actualHead },
   } } });
-  const selected = await fixture.prepareLocal({ coverageAdmission: local.payload.coverageSelectionAction.choices[0] });
+  const selected = await fixture.prepareLocal({ coverageAdmission: { requestedCoverage: "complete" } });
   expect(selected.exitCode, selected.stderr || selected.stdout).toBe(0);
   const ready = JSON.parse(selected.stdout);
-  expect(ready).toMatchObject({ state: "ready", nextAction: "launch-review", payload: { target: { headSha: actualHead } } });
+  expect(ready).toMatchObject({ state: "ready", nextAction: "launch-review", payload: {
+    target: { headSha: actualHead }, reviewerPayload: { readInput: resumed.review.input },
+  } });
   await fixture.cancelLocal({ schemaVersion: 1, ...continuation(ready.payload) });
 }, testTimeout);
 
@@ -192,6 +195,43 @@ it("names a binary conflict even where the resolution leaves no difference hunk"
   expect(JSON.parse(result.stdout)).toMatchObject({ review: { kind: "local-read", input: {
     difference: { trees: [tree, tree], conflictedPaths: ["change.ts"] },
   } } });
+}, testTimeout);
+
+it("crosses the chunk threshold when a conflict-only path joins the tree difference", async () => {
+  const fixture = await conflictFixture("binary-conflict", "delegated-agent", "awaiting-errand", 2);
+  await seedConcludedLocalRead(fixture);
+  await beginConflict(fixture);
+  const { git } = fixture;
+  await git("checkout", "--theirs", "change.ts");
+  await writeFile(join(fixture.cwd, "follow-up.ts"), "export const resolved = true;\n");
+  await git("add", "change.ts", "follow-up.ts");
+  await git("commit", "-m", "Keep the base's binary content and add the follow-up");
+  const target = { kind: "change-set", baseRef: "main", diffBaseSha: fixture.expectedBase, headSha: await git("rev-parse", "HEAD") };
+  const result = await fixture.sizeReview({ schemaVersion: 1, target });
+  expect(result.exitCode, result.stdout + result.stderr).toBe(0);
+  const sizing = JSON.parse(result.stdout);
+  expect(sizing).toMatchObject({ state: "consider-chunks", payload: {
+    metrics: { files: 2, lines: 1 }, tripped: ["files"], coveragePaths: ["change.ts", "follow-up.ts"],
+  } });
+  const prepared = await fixture.prepareLocal();
+  expect(prepared.exitCode, prepared.stdout + prepared.stderr).toBe(0);
+  expect(JSON.parse(prepared.stdout)).toMatchObject({ state: "coverage-required", payload: {
+    nextPassFacts: { rangeSize: {
+      target: { kind: "known", metrics: { files: 2, lines: 1 } },
+      fix: { kind: "known", metrics: { files: 2, lines: 1 } },
+    }, coveragePaths: ["change.ts", "follow-up.ts"] },
+  } });
+  const request = { schemaVersion: 1, target, scopeSelection: { mode: "chunked", target,
+    reviewDifference: sizing.payload.reviewDifference } };
+  expect(JSON.parse((await fixture.sizeReview(request)).stdout)).toMatchObject({ state: "scope-selected" });
+  const adopted = await git("commit-tree", "HEAD^{tree}", "-p", fixture.expectedBase, "-m", "Adopt the follow-up on base");
+  await git("push", "origin", `${adopted}:main`);
+  await git("fetch", "origin", "main");
+  const stale = await fixture.sizeReview(request);
+  expect(stale.exitCode).toBe(1);
+  expect(JSON.parse(stale.stdout)).toMatchObject({
+    error: { code: "invalid-input", message: expect.stringContaining("no longer matches the current review difference") },
+  });
 }, testTimeout);
 
 it("blocks a push when a later base conflicts and retries once the resolution lands cleanly", async () => {

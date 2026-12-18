@@ -1,6 +1,6 @@
 /** read the standing starting point in an owner's launch order */
-import { deriveLocalReadStartingPoint } from "../../../../git/local-read-starting-point.js";
-import { buildLocalCompleteReviewInput } from "../../../../git/review-read-input.js";
+import { deriveLocalReadStartingPoint, type LocalReadConclusion } from "../../../../git/local-read-starting-point.js";
+import { buildLocalCompleteReviewInput, orderedReviewDifference, type OrderedLocalRead } from "../../../../git/review-read-input.js";
 import type { GitExec } from "../../../../git/exec.js";
 import type { ReviewStartingPoint } from "../../../../git/review-comparison.js";
 import type { ReviewOutcomePort } from "../../../../../scripts/review-gate/core/ports.js";
@@ -92,12 +92,40 @@ Promise<StartingPointResult> {
       : { kind: "read", startingPoint: null };
   }
   if (codeRead?.kind !== "local" || outcome.local?.receipt === undefined) return { kind: "read", startingPoint: null };
+  if (codeRead.orderedRead !== null) {
+    return creditOrderedRead(git, outcome, codeRead.baseTipSha, codeRead.orderedRead);
+  }
   if (outcome.effectiveCoverage === "incremental") return creditExactCorrection(outcome, codeRead.baseTipSha, standing);
   if (outcome.effectiveCoverage !== "complete") return { kind: "read", startingPoint: null };
   const result = await deriveLocalReadStartingPoint({ ...git, admittedHeadSha: headSha, observedBaseTipSha: codeRead.baseTipSha,
-    read: { kind: "code-complete", input: buildLocalCompleteReviewInput(outcome.target.diffBaseSha, headSha) } });
+    read: { kind: "code-complete", comparison: null, input: buildLocalCompleteReviewInput(outcome.target.diffBaseSha, headSha) } });
   if (result.kind === "credited") return { kind: "read", startingPoint: result.startingPoint, outcome };
   return result.reason === "admission-unavailable"
+    ? { kind: "unavailable", detail: result.detail }
+    : { kind: "read", startingPoint: null };
+}
+
+async function creditOrderedRead(git: LocalGit, outcome: ReviewOutcome, observedBaseTipSha: string,
+  ordered: OrderedLocalRead): Promise<StartingPointResult> {
+  const { startingPoint, input } = ordered;
+  const { headSha } = outcome.target;
+  const difference = orderedReviewDifference(input);
+  const [startingHeadSha, currentHeadSha] = difference.commits;
+  if (startingHeadSha !== startingPoint.headSha || currentHeadSha !== headSha) {
+    return { kind: "read", startingPoint: null };
+  }
+  const comparison = { trees: difference.trees, conflictedPaths: difference.conflictedPaths, startingHeadSha, currentHeadSha };
+  const read: LocalReadConclusion = "wholeChange" in input
+    ? { kind: "code-complete", comparison, input }
+    : { kind: "code-difference", comparison, input };
+  if (outcome.effectiveCoverage !== ("wholeChange" in input ? "complete" : "incremental")) {
+    return { kind: "read", startingPoint: null };
+  }
+  const result = await deriveLocalReadStartingPoint({ ...git, admittedHeadSha: headSha, observedBaseTipSha, read });
+  if (result.kind === "credited" && result.startingPoint.diffBaseSha === outcome.target.diffBaseSha) {
+    return { kind: "read", startingPoint: result.startingPoint, outcome };
+  }
+  return result.kind === "not-credited" && result.reason === "admission-unavailable"
     ? { kind: "unavailable", detail: result.detail }
     : { kind: "read", startingPoint: null };
 }

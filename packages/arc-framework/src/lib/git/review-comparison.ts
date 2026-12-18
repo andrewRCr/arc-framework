@@ -30,7 +30,8 @@ export interface ReviewComparisonOptions {
   readonly rawExec?: RawGitExec;
 }
 
-interface ReviewReadDetails {
+/** the trees and heads a fresh read must cover */
+export interface ReviewReadDetails {
   readonly trees: readonly [reapplied: string, wouldLand: string];
   readonly conflictedPaths: readonly string[];
   readonly startingHeadSha: string;

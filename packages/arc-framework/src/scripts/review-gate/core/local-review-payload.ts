@@ -1,6 +1,7 @@
 /** Strict evaluator payloads for one immutable local review source. */
 
 import { z } from "zod";
+import { OrderedReviewInputSchema } from "../../../lib/git/review-read-input.js";
 
 import {
   StandardReviewGuidanceProjectionSchema,
@@ -20,6 +21,7 @@ export const LocalReviewSourcePayloadSchema = z.strictObject({
   sourceRef: DurableReferenceSchema,
   sourceDigest: ReviewCanonicalDigestSchema,
   correctionScope: IncrementalReviewScopeSchema.optional(),
+  readInput: OrderedReviewInputSchema.optional(),
 });
 export type LocalReviewSourcePayload = z.infer<typeof LocalReviewSourcePayloadSchema>;
 

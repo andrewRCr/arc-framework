@@ -41,7 +41,7 @@ export async function seedLocalReviewLaunch(store: Store, owner: OwnerIdentity, 
   const { target: { repositoryId, headSha, diffBaseSha }, logicalPass, retryGeneration, endedAt } = outcome;
   const seeded = await seedReviewLaunch(store, owner, { repositoryId, headSha, recordedAt: endedAt,
     errand: outcome.local.vehicle.kind === "errand",
-    codeRead: { kind: "local", logicalPass, retryGeneration, requestId, baseTipSha: diffBaseSha },
+    codeRead: { kind: "local", orderedRead: null, logicalPass, retryGeneration, requestId, baseTipSha: diffBaseSha },
   });
   await recordLocalResultConfirmation(store, owner, outcome, endedAt);
   return seeded;

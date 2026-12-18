@@ -32,6 +32,8 @@ import type { ReviewLaneJudgment } from "../../src/scripts/review-gate/policy/re
 import type { ReviewResult } from "../../src/scripts/review-gate/core/review-result.js";
 import { useInRepoStore } from "../helpers/in-repo-store-override.js";
 import { seedLocalReviewLaunch } from "../helpers/store/review-launch.js";
+import { listReviewLaunches } from "../../src/lib/store/kinds/review/launch/access.js";
+import { reviewOutcomeLaunchRequestId } from "../../src/lib/store/kinds/review/launch/request-id.js";
 
 async function subject(native: boolean) {
   const h = await createReviewRepositoryHarness(); onTestFinished(h.cleanup);
@@ -73,13 +75,15 @@ async function subject(native: boolean) {
       verificationEvidenceRef: "test://verified" }), transitions: [], lineageAttestations: [] };
   const fields = { state: "Active" as const, owner: "andrew", branch, workClass: "Light" as const, taskList: "tasks-example.md",
     currentWorkflow: "process-task-loop" as const, ...(native ? {} : { candidateId: candidate.attestation.candidateId }) };
-  const tasks = "# Task List\n\n## **Phase 1:** Build\n\n### `[x]` **1.1 Complete**\n";
+  const tasks = "# Task List\n\n## **Phase 1:** Build\n\n### `[x]` **1.1 Complete**\n"
+    + "\n## **Phase 2:** Verification\n\n### `[x]` **2.1 Complete verification**\n";
   let seeded: Awaited<ReturnType<typeof h.reference.seedMeta>> | undefined;
   if (native) {
     await h.reference.seedProject(projectId);
-    const primary = seeded = await h.reference.seedMeta(name, fields, { kind: "active" }, {
+    const primary = seeded = await h.reference.seedMeta(name, { ...fields, design: ["spec-example.md"] }, { kind: "active" }, {
       branches: [{ repository: projectId, ref: branch, linkedAs: "created", excluded: [] }],
     });
+    await h.reference.seed(recordReferences["work-item/spec"](primary.reference.owner), "# Example design\n");
     await h.reference.seed(recordReferences["work-item/task-list"](primary.reference.owner), tasks);
   } else {
     await mkdir(join(cwd, ".arc/active"), { recursive: true });
@@ -115,7 +119,10 @@ async function subject(native: boolean) {
       if (attested.state !== "attested-current") throw new Error("Expected a concluded fixture review");
       const ended = await context.family.ports.outcomes.read(attested.payload.operationId);
       if (ended === null) throw new Error("Expected the local outcome");
-      await seedLocalReviewLaunch(store, owner, ended.value);
+      const requestId = reviewOutcomeLaunchRequestId(ended.value);
+      if (!(await listReviewLaunches(store, owner)).some(({ value }) => value.codeRead?.requestId === requestId)) {
+        await seedLocalReviewLaunch(store, owner, ended.value);
+      }
     }
     return result;
   };

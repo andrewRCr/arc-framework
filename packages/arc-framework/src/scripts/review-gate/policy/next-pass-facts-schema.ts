@@ -26,5 +26,6 @@ export const NextPassFactsSchema = z.strictObject({
   chainProven: z.boolean(), rangeSize: z.strictObject({ target: SizeSchema, fix: SizeSchema.nullable() }),
   completePasses: z.number().int().nonnegative(), ceiling: z.number().int().positive(),
   fixChecksSinceLastComplete: z.array(LookSchema), materialTrend: z.array(TrendSchema),
+  coveragePaths: z.array(z.string().min(1)).optional(),
 });
 export type NextPassFacts = z.infer<typeof NextPassFactsSchema>;

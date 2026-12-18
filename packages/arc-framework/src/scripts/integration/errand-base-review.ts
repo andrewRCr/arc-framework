@@ -9,7 +9,7 @@ import { readMergeTreeComposition } from "../../lib/git/merge-tree.js";
 import { createRawGitExec } from "../../lib/io-context.js";
 import { resolveReleaseRouting } from "../../lib/release/routing.js";
 import { compareReviewToHead, type ReviewStartingPoint } from "../../lib/git/review-comparison.js";
-import { buildLocalCompleteReviewInput } from "../../lib/git/review-read-input.js";
+import { buildLocalCompleteReviewInput, LocalCompleteReviewInputSchema } from "../../lib/git/review-read-input.js";
 import type { OwnerIdentity } from "../../lib/store/identity.js";
 import { readLatestReviewStartingPoint } from "../../lib/store/kinds/review/launch/starting-point.js";
 import { BaseMergeInputSchema, MergedBaseResultSchema } from "../base/merge.js";
@@ -28,20 +28,12 @@ import { SpineRemedySchema, spineRemedy, type SpineRemedy } from "./spine-refusa
 
 const oid = BaseMergeInputSchema.shape.expectedHead;
 const paths = z.array(z.string().min(1)).min(1);
-const readInput = z.strictObject({
-  wholeChange: z.tuple([oid, oid]).readonly(),
-  difference: z.strictObject({
-    trees: z.tuple([oid, oid]).readonly(),
-    commits: z.tuple([oid, oid]).readonly(),
-    conflictedPaths: paths.readonly(),
-  }).optional(),
-});
 const ConflictReviewSchema = z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("not-required"), reason: z.enum(["carries", "review-off"]) }),
   z.strictObject({
     kind: z.literal("local-read"),
     source: z.literal("delegated-agent"),
-    input: readInput,
+    input: LocalCompleteReviewInputSchema,
     conflictedPaths: paths.readonly(),
     continuation: SpineRemedySchema,
   }),
@@ -93,7 +85,7 @@ async function compareStandingReview(context: ComparisonContext, startingPoint: 
     if (composition.state === "unavailable") throw new Error(`${composition.detail} Repair the Git observation and retry.`);
     return null;
   }
-  const comparison = await compareReviewToHead({ ...context, startingPoint });
+  const comparison = await compareReviewToHead({ ...context, startingPoint, treatmentContext: {} });
   if (comparison.kind === "could-not-run") throw new Error(`${comparison.detail} ${comparison.recovery.remedy}`);
   if (comparison.kind === "reconcile-first") {
     throw new Error(`${comparison.detail} Preserve the resolution and restart from the original Errand head against the new base, or retry once the conflict is cleared on base.`);
@@ -118,13 +110,12 @@ export async function planErrandConflictReview(
   const reviewInput = buildLocalCompleteReviewInput(diffBase, comparison === null ? context.currentHeadSha : {
     ...comparison, conflictedPaths: [...new Set([...comparison.conflictedPaths, ...input.conflictedPaths])].sort(),
   });
-  const { repository, headRef, headSha } = input.target;
   return {
     kind: "local-read", source: "delegated-agent", input: reviewInput,
     conflictedPaths: reviewInput.difference?.conflictedPaths ?? input.conflictedPaths,
     continuation: spineRemedy("The exact resolution needs a local read before the Errand can proceed.",
-      "After the quality gates, open local review for this head and include the supplied read input and conflicted paths",
-      ["arc", "review", "status", "--target", JSON.stringify({ repository, headRef, headSha })]),
+      "After the quality gates, supply the local prepare request for this head",
+      ["arc", "review", "local", "prepare", "-"]),
   };
 }
 
@@ -167,7 +158,7 @@ async function routeHostedConflictReview(input: ReviewRoutingInput, context: Com
   const { headSha, baseRef, repository, pullRequest } = input.target;
   const observation = await observeHostedRequestBase({ ...context, headSha, pullRequestBase: baseRef,
     readBaseTip: () => Promise.resolve(context.baseTipSha) });
-  const admission = await admitHostedReview(context, { headSha, admittedBase: baseRef, earlierStartingPoint }, observation);
+  const admission = await admitHostedReview({ ...context, treatmentContext: {} }, { headSha, admittedBase: baseRef, earlierStartingPoint }, observation);
   if (admission.kind === "not-admitted") {
     return { kind: "accepted-stop", reason: admission.reason, detail: admission.detail };
   }

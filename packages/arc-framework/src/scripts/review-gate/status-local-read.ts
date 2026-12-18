@@ -91,7 +91,7 @@ async function localReadRequired(input: LocalStatusInput, owner: LocalStatusOwne
   if (standing.startingPoint === null) return true;
   const comparison = await compareReviewToHead({ ...input, baseTipSha, currentHeadSha: input.advance.target.headSha,
     startingPoint: standing.startingPoint,
-    ...(owner.workUnitId === undefined ? {} : { treatmentContext: workUnitPathTreatmentContext(owner.workUnitId) }),
+    treatmentContext: owner.workUnitId === undefined ? {} : workUnitPathTreatmentContext(owner.workUnitId),
   });
   if (comparison.kind === "could-not-run") throw new Error(`${comparison.detail} ${comparison.recovery.remedy}`);
   if (comparison.kind === "reconcile-first") throw new Error(`${comparison.detail} ${comparison.remedy}`);

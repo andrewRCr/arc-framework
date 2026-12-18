@@ -16,8 +16,10 @@ export function bindLocalPrepareObservation(dependencies: LocalPrepareDependenci
   };
   const deriveTarget: LocalPrepareDependencies["deriveTarget"] = (repositoryId, member) =>
     dependencies.deriveTarget(repositoryId, member, readObservedBaseTip);
-  const { resolvePassJudgments } = dependencies;
+  const { resolvePassJudgments, readComparisonOrder } = dependencies;
   return { ...dependencies, deriveTarget, readBaseTip: readObservedBaseTip,
+    readComparisonOrder: readComparisonOrder === undefined ? undefined
+      : target => readComparisonOrder(target, () => readObservedBaseTip(target.baseRef)),
     resolvePassJudgments: resolvePassJudgments === undefined ? undefined
       : request => resolvePassJudgments(request, deriveTarget),
     validatePolicyAdmission: input => dependencies.validatePolicyAdmission({ ...input,

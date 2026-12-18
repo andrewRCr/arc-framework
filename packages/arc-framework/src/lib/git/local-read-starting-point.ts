@@ -1,7 +1,7 @@
 /** derive the code lane's starting point from a local read's admission and conclusion */
 
 import type { GitExec } from "./exec.js";
-import type { ReviewComparisonVerdict, ReviewStartingPoint } from "./review-comparison.js";
+import type { ReviewReadDetails, ReviewStartingPoint } from "./review-comparison.js";
 import { createExecaGitExec } from "./process-executor.js";
 import { resolveReviewMergeBase } from "./review-merge-base.js";
 import {
@@ -11,9 +11,6 @@ import {
   type ReviewDifferenceInput,
 } from "./review-read-input.js";
 
-/** a comparison that calls for a local code read */
-type ReadVerdict = Extract<ReviewComparisonVerdict, { kind: "difference" | "conflicted-reapplication" }>;
-
 /**
  * the confirmed conclusion and the input actually given to the read
  *
@@ -22,8 +19,8 @@ type ReadVerdict = Extract<ReviewComparisonVerdict, { kind: "difference" | "conf
 export type LocalReadConclusion =
   | { readonly kind: "criteria" }
   | { readonly kind: "not-concluded" }
-  | { readonly kind: "code-difference"; readonly comparison: ReadVerdict; readonly input: ReviewDifferenceInput }
-  | { readonly kind: "code-complete"; readonly comparison?: ReadVerdict; readonly input: LocalCompleteReviewInput };
+  | { readonly kind: "code-difference"; readonly comparison: ReviewReadDetails; readonly input: ReviewDifferenceInput }
+  | { readonly kind: "code-complete"; readonly comparison: ReviewReadDetails | null; readonly input: LocalCompleteReviewInput };
 
 /** the admission coordinates and conclusion supplied by the caller */
 export interface LocalReadStartingPointOptions {
@@ -84,7 +81,7 @@ function matchesCompleteInput(
   headSha: string,
 ): boolean {
   const { comparison, input } = read;
-  if (comparison !== undefined && comparison.currentHeadSha !== headSha) return false;
+  if (!Object.hasOwn(read, "comparison") || (comparison !== null && comparison.currentHeadSha !== headSha)) return false;
   const expected = buildLocalCompleteReviewInput(diffBaseSha, comparison ?? headSha);
   if (!sameList(input.wholeChange, expected.wholeChange)) return false;
   if (expected.difference === undefined) return input.difference === undefined;

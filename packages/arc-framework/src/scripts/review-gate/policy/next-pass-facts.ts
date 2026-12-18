@@ -1,7 +1,8 @@
 /** Read-only facts shared by next-pass offers, lane reads, and response reports. */
 import { NextPassFactsSchema, type NextPassFacts } from "./next-pass-facts-schema.js";
 export { NextPassFactsSchema, type NextPassFacts } from "./next-pass-facts-schema.js";
-import { resolveChangeStats } from "../../../lib/change-stats.js";
+import { resolveChangeStats, resolveReviewDifferenceStats } from "../../../lib/change-stats.js";
+import type { ReviewDifferenceInput } from "../../../lib/git/review-read-input.js";
 import type { RawGitExec } from "../../../lib/git/exec.js";
 import type { ReviewTarget } from "../core/gate-contract-v2-schema.js";
 import type { LaneProgressState, LaneResponsePerformance } from "../core/operation-state-schema.js";
@@ -87,21 +88,27 @@ export async function deriveNextPassFacts(input: {
   readonly target: Pick<ReviewTarget, "diffBaseSha" | "headSha">;
   readonly ceiling: number;
   readonly exec: RawGitExec;
+  readonly reviewDifference?: ReviewDifferenceInput;
 }): Promise<NextPassFacts> {
   const progress = input.progress.filter(owner => owner.lane === "standard");
   const looks = laneLooks(progress);
   const lastComplete = looks.reduce((last, look, index) => look.coverage === "complete" ? index : last, -1);
   const scope = input.nextPassContext.incremental?.scope;
+  const measured = input.reviewDifference === undefined ? undefined : resolveReviewDifferenceStats(input.exec, input.reviewDifference);
   const [targetSize, fixSize, rounds] = await Promise.all([
-    resolveChangeStats(input.exec, input.target.diffBaseSha, input.target.headSha),
-    scope === undefined ? Promise.resolve(null)
-      : resolveChangeStats(input.exec, scope.predecessorHeadSha, scope.headSha),
+    measured ?? resolveChangeStats(input.exec, input.target.diffBaseSha, input.target.headSha),
+    scope === undefined ? Promise.resolve(null) : measured ?? resolveChangeStats(input.exec, scope.predecessorHeadSha, scope.headSha),
     fixRounds(progress, input.dispositions, input.exec),
   ]);
   return NextPassFactsSchema.parse({
-    fixRounds: rounds, chainProven: scope !== undefined, rangeSize: { target: targetSize, fix: fixSize },
+    fixRounds: rounds, chainProven: scope !== undefined, rangeSize: { target: metricOnly(targetSize), fix: metricOnly(fixSize) },
     completePasses: input.nextPassContext.completePasses,
     ceiling: input.ceiling, fixChecksSinceLastComplete: looks.slice(lastComplete + 1),
     materialTrend: materialTrend(looks, input.dispositions, input.proposed),
+    ...("coveragePaths" in targetSize ? { coveragePaths: targetSize.coveragePaths } : {}),
   });
+}
+
+function metricOnly<Size extends Awaited<ReturnType<typeof resolveChangeStats>> | null>(size: Size) {
+  return size?.kind === "known" ? { kind: size.kind, metrics: size.metrics } : size;
 }

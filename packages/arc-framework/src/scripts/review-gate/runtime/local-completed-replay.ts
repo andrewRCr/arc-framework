@@ -14,6 +14,7 @@ import { bindEndedLocalReview } from "./local-outcome-source.js";
 import { localAttemptCoverageAdmission } from "../policy/local-review-coverage-selection.js";
 import { projectDeliveryLocalReviewAdmissionIdentity } from "../policy/delivery-local-review-admission.js";
 import type { z } from "zod";
+import { readLocalAttemptLaunch } from "./local-launch-admission.js";
 
 /** Preserve the admitted target, scope, pass, and reservation without recreating execution state. */
 export async function replayCompletedNativeLocalAdmission(input: StablePendingReplayContext & {
@@ -39,13 +40,14 @@ export async function replayCompletedNativeLocalAdmission(input: StablePendingRe
     lineage: input.lineage, dependencies: input.dependencies });
   const receipt = validateReviewReceipt(outcome.target, outcome.requirement, local.request, local.receipt);
   await replay.readRetainedSource();
-  if (receipt.result === "clean" && outcome.requirement.retrigger === "full-final"
+  const codeRead = await readLocalAttemptLaunch(input, attempt);
+  if (codeRead?.orderedRead == null && receipt.result === "clean" && outcome.requirement.retrigger === "full-final"
     && local.requestedCoverage === "incremental"
     && input.request.coverageAdmission === undefined && input.request.deliveryAdmission === undefined) return null;
   return LocalPrepareEnvelopeSchema.parse({ schemaVersion: 1, mode: "review-local-prepare", diagnostics: [],
     state: "review-complete", nextAction: "reduce", payload: { operationId: outcome.attemptId,
       persistedVersion: input.persistedVersion, target: outcome.target,
-      operationRef: replay.operationRef } });
+      operationRef: replay.operationRef, ...(codeRead?.orderedRead == null ? {} : { readInput: codeRead.orderedRead.input }) } });
 }
 
 /** resolve an exact launch's immutable result before attempting to reopen execution or observe a new base */
@@ -72,5 +74,6 @@ export async function replayEndedLocalLaunch(request: LocalPrepareRequest,
   const { version } = await dependencies.operationStore.readOperation(value.attemptId);
   return LocalPrepareEnvelopeSchema.parse({ schemaVersion: 1, mode: "review-local-prepare", diagnostics: [],
     state: "review-complete", nextAction: "reduce", payload: { operationId: value.attemptId,
-      persistedVersion: version, target: value.target, operationRef: replay.operationRef } });
+      persistedVersion: version, target: value.target, operationRef: replay.operationRef,
+      ...(codeRead.orderedRead === null ? {} : { readInput: codeRead.orderedRead.input }) } });
 }

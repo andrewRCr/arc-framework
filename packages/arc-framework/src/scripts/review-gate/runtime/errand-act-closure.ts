@@ -89,5 +89,6 @@ export async function resolveErrandActClosure(input: Invocation, request: Reques
       ["arc", "review", "resolve", "-"], request),
   };
   const deferredSources = deferCodeReadToPullRequest && closure.comparison?.kind !== "carries" ? [...sources] : undefined;
-  return { ...facts, state: "act-ready", nextAction: errandAct === "push" ? "push" : "request-approval", deferredSources };
+  return { ...facts, state: "act-ready", nextAction: errandAct === "push" ? "push" : "request-approval",
+    ...(deferredSources === undefined ? {} : { deferredSources }) };
 }

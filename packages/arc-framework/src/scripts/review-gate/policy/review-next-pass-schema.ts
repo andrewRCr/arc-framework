@@ -12,7 +12,7 @@ export const ReviewNextPassContextSchema = z.strictObject({
   carriedPredecessor: z.strictObject({
     producerId: ReviewIdentifierSchema, headSha: GitObjectIdSchema, logicalPass: ReviewPassSchema,
   }).optional(),
-  incremental: z.strictObject({ basis: z.enum(["fix-check", "delta-check"]), scope: IncrementalReviewScopeSchema }).nullable(),
+  incremental: z.strictObject({ basis: z.enum(["fix-check", "delta-check", "ordered-read"]), scope: IncrementalReviewScopeSchema }).nullable(),
 }).readonly();
 export type ReviewNextPassContext = z.infer<typeof ReviewNextPassContextSchema>;
 

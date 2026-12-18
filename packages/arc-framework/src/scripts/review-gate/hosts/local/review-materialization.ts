@@ -2,8 +2,12 @@
 
 import { mkdir, stat } from "node:fs/promises";
 import { dirname, join } from "node:path";
+import { isDeepStrictEqual } from "node:util";
 
 import type { GitExec } from "../../../../lib/git/exec.js";
+import { compareReviewToHead, type ReviewComparisonOptions } from "../../../../lib/git/review-comparison.js";
+import { requireUnreplacedGitObjects } from "../../../../lib/git/replacement-refs.js";
+import { buildReviewDifferenceInput, orderedReviewDifference, type OrderedLocalRead } from "../../../../lib/git/review-read-input.js";
 import { resolveGitCommonDir } from "../../../../lib/git/exec.js";
 import { LOCAL_REVIEW_ROOT_SEGMENTS } from "../../../../lib/local-review-root.js";
 import {
@@ -48,6 +52,30 @@ async function objectExists(exec: GitExec, cwd: string, revision: string): Promi
   } catch {
     return false;
   }
+}
+
+/** prove that a resumed evaluator can still read its exact trees and commit context */
+export async function ensureOrderedLocalReadObjects(input: Omit<ReviewComparisonOptions, "startingPoint"> & {
+  exec: GitExec;
+  read: OrderedLocalRead;
+}): Promise<void> {
+  await requireUnreplacedGitObjects(input.exec, input.cwd, "local review materialization");
+  const difference = orderedReviewDifference(input.read.input);
+  const commits = difference.commits.map(commit => `${commit}^{commit}`);
+  const trees = difference.trees.map(tree => `${tree}^{tree}`);
+  const available = (objects: readonly string[]) =>
+    Promise.all(objects.map(object => objectExists(input.exec, input.cwd, object)));
+  if ((await available([...trees, ...commits])).every(Boolean)) return;
+  const comparison = await compareReviewToHead({ ...input, startingPoint: input.read.startingPoint });
+  if (comparison.kind === "could-not-run") {
+    throw new LocalReviewMaterializationError(`${comparison.detail} ${comparison.recovery.remedy}`, "scope-unavailable");
+  }
+  if ((comparison.kind === "difference" || comparison.kind === "conflicted-reapplication")
+    && isDeepStrictEqual(difference, buildReviewDifferenceInput(comparison))) return;
+  throw new LocalReviewMaterializationError(
+    "Restore the original comparison trees and commit context, then retry. If they cannot be restored, start a fresh local review.",
+    "scope-unavailable",
+  );
 }
 
 /**

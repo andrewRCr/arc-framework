@@ -57,7 +57,8 @@ export interface ReceiptChanges {
   ambiguousRequest?: boolean;
 }
 
-export async function hostedCheckout(history?: History, ceiling = maxPasses, vehicle: "errand" | "awaiting-errand" | "singleton" = "errand", sources = "codex-pr") {
+export async function hostedCheckout(history?: History, ceiling = maxPasses, vehicle: "errand" | "awaiting-errand" | "singleton" = "errand",
+  sources = "codex-pr", fileThreshold?: number) {
   const { sibling: cwd, origin, cleanup } = await setupWorktreeSiblings({ siblingBranch: branch });
   onTestFinished(cleanup);
   const exec = makeGitExec(cwd);
@@ -69,7 +70,8 @@ export async function hostedCheckout(history?: History, ceiling = maxPasses, veh
   const system = join(cwd, ".arc", "system");
   await mkdir(system, { recursive: true });
   await writeFile(join(system, "arc-config.yml"),
-    `branch.base: main\nbranch.protection: full\nreview.standard_sources: [${sources}]\nreview.standard_max_passes: ${ceiling}\n`);
+    `branch.base: main\nbranch.protection: full\nreview.standard_sources: [${sources}]\nreview.standard_max_passes: ${ceiling}\n`
+    + (fileThreshold === undefined ? "" : `changeset.advisory_threshold_lines: 0\nchangeset.advisory_threshold_files: ${fileThreshold}\n`));
   await mkdir(join(cwd, ".arc", "user"), { recursive: true });
   await writeFile(join(cwd, ".arc", "user", ".npmignore"), "*\n");
   await writeFile(join(cwd, ".gitignore"), ".arc/system/.internal/\n.arc/user/*\n!.arc/user/.npmignore\n");
@@ -124,6 +126,7 @@ export async function hostedCheckout(history?: History, ceiling = maxPasses, veh
     awaitReview: (input: unknown, interruption?: HostedWriteInterruption) => invoke(["hosted", "await"], input, interruption),
     respond: (input: unknown) => invoke(["respond"], input),
     resolve: (input: unknown) => invoke(["resolve"], input),
+    sizeReview: (input: unknown) => invoke(["changeset", "resolve"], input),
     recordAdversarial: (input: unknown) => invoke(["adversarial", "record"], input),
     prepareLocal: (extra = {}) => invoke(["local", "prepare"], { ...localPrepareRequest(), ...extra }),
     cancelLocal: (input: unknown) => invoke(["local", "cancel"], input),
@@ -390,7 +393,7 @@ export async function seedConcludedLocalRead(fixture: Awaited<ReturnType<typeof 
   if (requestId === null) throw new Error("Missing local request ID");
   await createReviewLaunch(store, workItem, { schemaVersion: 1, id: randomUUID(), repositoryId,
     recordedAt: options.recordedAt ?? timestamp, binding: { kind: "errand", headSha: target.headSha },
-    codeRead: { kind: "local", logicalPass: outcome.logicalPass, retryGeneration: outcome.retryGeneration,
+    codeRead: { kind: "local", orderedRead: null, logicalPass: outcome.logicalPass, retryGeneration: outcome.retryGeneration,
       baseTipSha: target.diffBaseSha, requestId },
   }, []);
   await recordLocalResultConfirmation(store, workItem, outcome, outcome.endedAt);

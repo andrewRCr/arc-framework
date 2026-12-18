@@ -34,6 +34,7 @@ import { createReviewOutcomePort } from "../../src/lib/store/kinds/review/outcom
 import { ReviewOutcomeSchema } from "../../src/lib/store/kinds/review/outcome/schema.js";
 import { hostedOutcome, localOutcome } from "../fixtures/review-outcome.js";
 import { resolveWorkUnitSpecExportPath } from "../../src/lib/layout/index.js";
+import { recordLocalResultConfirmation } from "../../src/lib/store/kinds/review/launch/local-confirmation.js";
 
 const project = "123e4567-e89b-42d3-a456-426614174099";
 const branch = "topic/linked";
@@ -485,6 +486,33 @@ it("takes a criteria fix's head only from its witnessing launch and retains the 
   expect(await runStop(f, f.accept)).toMatchObject({ payload: { startingPoint: { diffBaseSha, headSha: fixedHead } } });
 }, 30_000);
 
+it("keeps the code pair when a later criteria pass concludes at the same head", async () => {
+  const f = await launchCheckout();
+  const { store } = f.h.reference;
+  const outcomes = createReviewOutcomePort(store, f.owner);
+  const { payload: { target } } = ReviewChunkingResolveEnvelopeSchema.parse(await f.size());
+  const outcome = ReviewOutcomeSchema.parse(localOutcome({ target }));
+  await outcomes.create(outcome);
+  const requestId = reviewOutcomeLaunchRequestId(outcome);
+  if (requestId === null || f.owner.type !== "work-item" || f.owner.uid === undefined) throw new Error("Expected a code launch");
+  await createReviewLaunch(store, f.owner, {
+    schemaVersion: 1, id: randomUUID(), repositoryId: project, recordedAt: outcome.endedAt,
+    binding: { kind: "singleton", singleton: { workUnit: f.owner.name, uid: f.owner.uid, headSha: target.headSha } },
+    artifacts: { design: [{ part: "spec", version: f.spec.version }], taskList: f.taskList.version }, criteria: [],
+    codeRead: { kind: "local", orderedRead: null, requestId, logicalPass: outcome.logicalPass, retryGeneration: 0, baseTipSha: target.diffBaseSha },
+  }, []);
+  await recordLocalResultConfirmation(store, f.owner, outcome, outcome.endedAt);
+  const deletion = await f.git("commit-tree", target.diffBaseTree, "-p", target.headSha, "-m", "Remove the reviewed change");
+  await f.git("update-ref", "refs/remotes/origin/main", deletion);
+  const launched = await f.launch(await f.size());
+  expect(launched, JSON.stringify(launched)).toMatchObject({ state: "recorded" });
+  const { payload: { launch } } = ReviewLaunchEnvelopeSchema.parse(launched);
+  expect(launch).toMatchObject({ criteriaRead: { baseTipSha: deletion, diffBaseSha: target.headSha } });
+  expect(await recordCriteria(f, launch.id)).toMatchObject({ state: "recorded" });
+  expect(await readLatestReviewStartingPoint({ ...f.h.native, store, owner: f.owner, repositoryId: project, outcomes }))
+    .toEqual({ kind: "read", startingPoint: { diffBaseSha: target.diffBaseSha, headSha: target.headSha } });
+}, 30_000);
+
 it("resumes a committed criteria-only fix under a stop with the earlier marks unconfirmed", async () => {
   const f = await stopWithApprovedCriteriaFix();
   const directory = join(f.h.native.cwd, ".arc/system");
@@ -830,7 +858,7 @@ it("keeps the completed code pass and reports the design versions supplied to it
   if (requestId === null) throw new Error("Expected a local code request");
   const { payload: { launch } } = ReviewLaunchEnvelopeSchema.parse(await recordReviewLaunch({
     schemaVersion: 1, sizing, purpose: "criteria-walk", marks,
-  }, f.h.native, { target: sizing.payload.target, codeRead: { kind: "local", requestId,
+  }, f.h.native, { target: sizing.payload.target, codeRead: { kind: "local", orderedRead: null, requestId,
     logicalPass: outcome.logicalPass, retryGeneration: 0, baseTipSha: sizing.payload.target.diffBaseSha } }));
   const outcomes = createReviewOutcomePort(f.h.reference.store, f.owner);
   const original = await outcomes.create(outcome);
@@ -1115,7 +1143,7 @@ it("keeps the pull-request route owed while its launched local fallback is uncon
   await createReviewLaunch(store, owner, { schemaVersion: 1, id, repositoryId: project, criteria: launch.criteria,
     artifacts: launch.artifacts, recordedAt: new Date(Date.parse(launch.recordedAt) + 1).toISOString(),
     binding: { kind: "singleton", singleton: { ...launch.binding.singleton, headSha: target.headSha } },
-    codeRead: { kind: "local", logicalPass: 1, retryGeneration: 0, requestId, baseTipSha: target.diffBaseSha } }, []);
+    codeRead: { kind: "local", orderedRead: null, logicalPass: 1, retryGeneration: 0, requestId, baseTipSha: target.diffBaseSha } }, []);
   await createReviewOutcomePort(store, owner).create(outcome);
   expect(await resolve()).toMatchObject({ state: "closure-open", closure: {
     blockers: [{ kind: "code-read-pending", launchId: id }], owedOnPullRequest: { launchId: launch.id, sources },

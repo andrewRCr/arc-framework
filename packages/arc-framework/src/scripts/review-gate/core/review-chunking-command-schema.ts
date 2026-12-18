@@ -6,6 +6,7 @@ import type { KernelRegistry } from "../../../lib/kernel/index.js";
 import { ReviewTargetSchema } from "./gate-contract-v2-schema.js";
 import { ReviewTargetCoordinatesSchema } from "./review-target-coordinates.js";
 import { ReviewLaunchBasisSchema } from "./review-launch-basis.js";
+import { ReviewDifferenceInputSchema } from "../../../lib/git/review-read-input.js";
 
 export const REVIEW_CHUNKING_RESOLVE_REQUEST_SCHEMA_ID = "review-chunking-resolve-request";
 
@@ -20,6 +21,7 @@ export const ReviewChunkingResolveRequestSchema = z.strictObject({
   scopeSelection: z.strictObject({
     mode: z.enum(["whole-target", "chunked"]),
     target: ReviewTargetCoordinatesSchema,
+    reviewDifference: ReviewDifferenceInputSchema.optional(),
   }).readonly().optional(),
 }).refine(request => request.forLaunch !== true || request.localSubject === undefined,
   "Launch sizing requires the committed head without an index or worktree snapshot.");
@@ -30,9 +32,11 @@ export const ReviewChunkingResolveCommandRequestSchema = z.strictObject({
   schemaVersion: z.literal(1),
   target: ReviewTargetSchema,
   launchBasis: ReviewLaunchBasisSchema.optional(),
+  reviewDifference: ReviewDifferenceInputSchema.optional(),
   scopeSelection: z.strictObject({
     mode: z.enum(["whole-target", "chunked"]),
     target: ReviewTargetSchema,
+    reviewDifference: ReviewDifferenceInputSchema.optional(),
   }).readonly().optional(),
 });
 export type ReviewChunkingResolveCommandRequest =

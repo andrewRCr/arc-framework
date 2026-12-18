@@ -8,6 +8,7 @@ import { ReviewPassSchema } from "../../../../../scripts/review-gate/core/review
 import { ReviewLaunchArtifactsSchema } from "./artifacts.js";
 import { ReviewLaunchBindingSchema } from "./binding.js";
 import { ReviewLaunchCriterionSchema } from "./criteria.js";
+import { OrderedLocalReadSchema } from "../../../../git/review-read-input.js";
 
 const ReviewLaunchReadSkipSchema = z.strictObject({
   read: z.enum(["criteria", "code"]),
@@ -25,7 +26,8 @@ const AdmittedHostedReviewRequestSchema = z.strictObject({
   }),
 }) satisfies z.ZodType<AdmittedHostedReviewRequest>;
 const ReviewLaunchCodeReadSchema = z.discriminatedUnion("kind", [
-  z.strictObject({ ...codeRead, kind: z.literal("local"), baseTipSha: GitObjectIdSchema, retryGeneration: z.number().int().nonnegative() }),
+  z.strictObject({ ...codeRead, kind: z.literal("local"), baseTipSha: GitObjectIdSchema,
+    retryGeneration: z.number().int().nonnegative(), orderedRead: OrderedLocalReadSchema.nullable() }),
   z.strictObject({ ...codeRead, kind: z.literal("hosted"), retryGeneration: z.literal(0), admission: AdmittedHostedReviewRequestSchema }),
 ]);
 export type ReviewLaunchCodeRead = z.infer<typeof ReviewLaunchCodeReadSchema>;
