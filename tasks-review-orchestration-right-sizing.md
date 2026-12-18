@@ -542,16 +542,14 @@ builds that ask runs (Tasks 5.1.a, 5.2.a, 6.2.b and 7.2), which lists the conten
   `notes-review-orchestration-right-sizing.md` § Held for the re-audit.
 
     - `[ ]` **3.5.a A local read accepts a head ahead of the remote**
-        - Build `test-first` (one behavior at a time):
-            - `resolveReviewStatus` (`src/scripts/review-gate/status.ts`) accepts a head ahead of the observed
-              remote one for a local read
-            - an awaiting-merge Errand's `matchingOrdinaryErrand` no longer requires the recorded pull-request head
-            - `resolveLocalPolicyTarget` (`runtime/local-correction-context.ts`) admits a head ahead of the open pull
-              request's without a push remedy (`classifyCandidates`)
-            - a host action still requires the exact remote head; a target accepted locally for a head proven ahead of
-              the observed remote or the retained pull request head confers none
-            - a diverged head, an unrelated one, or one with another claim, repository or base is refused
-            - where the comparison is clean and equal, no read is owed before the push
+        - A local read accepts a head proven ahead by Git ancestry from the branch's live remote head, or from the
+          matching open pull request's head where the remote ref is absent (`change-request.ts`); a visible
+          non-ancestor wins over an older pull-request ancestor. `resolveReviewStatus` returns a local-only status with
+          no host action (`status-local-read.ts`), an awaiting-merge Errand's claim is selected by branch and
+          repository, and `resolveLocalPolicyTarget` admits the advance without a push remedy. A diverged, unrelated or
+          foreign head, or another claim, repository or base, is refused naming the mismatch. Hosted admission and
+          settlement keep their own head checks. Where the comparison carries, status returns `localReadRequired:
+          false`.
 
     - `[ ]` **3.5.b The Errand's conflict continuation**
         - `run-errand` stops on a conflict before it has a merged head; add the continuation there so an Errand's
