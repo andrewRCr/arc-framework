@@ -381,32 +381,16 @@ builds that ask runs (Tasks 5.1.a, 5.2.a, 6.2.b and 7.2), which lists the conten
           offered coordinates.
 
     - `[ ]` **3.2.b What it survives and what ends it**
-        - Build `test-first` (one behavior at a time):
-            - it holds through its approved fixes and through a base move after which the head still lands what it
-              accepted; the Candidate's advance no longer drops it (`consumeOwnerAcceptedTerminus`)
-            - it names the change's owner and reaches every head of it, where a stored stop reaches one Candidate or
-              one exact head today (`reaches` in `native-terminus.ts`); against a later read it is ordered by its
-              `decidedAt` and the read's end
-            - it holds through an edit and its revert that leave what would land unchanged
-            - a difference ends it, a hand-resolved base merge included, and the session asks once
-            - a stop that ended holds again wherever what would land is once more what it accepted, until a later
-              starting point replaces it, since each comparison is fresh and runs from the latest starting point
-            - at an unmoved head the same comparison decides, replacing the Errand's hold on `arc base drift`'s
-              `movement: disjoint`
-            - where no concluded read stands before it, its end owes a complete pass and not a read of the difference
-            - a comparison that could not run is a retry
-            - a finding an opted-in hosted reviewer posts on the pull request after the stop does not end it and is not
-              taken in as a finding; the ended request's await is not reopened
-            - a stop accepted while a look is pending at its head retires that exact attempt under the lane lock with
-              today's `stale-target` ending, through a call of its own, since `retireStalePendingAdmission` retires
-              nothing at an unchanged target; a result recorded before the retirement stands, so an attested failure
-              still blocks, and one returning after it is refused, as attest refuses a receiptless `stale-target`
-              attempt today
-            - the driver does not block on a `stale-target` ending at the current target, which only a stop's
-              retirement writes there (`isBlockingReviewOutcome`, `lastEligibleAttempt`), so closure no longer waits on
-              the look, `projectHostedReservationDischarge` no longer holds the lane on it, and the driver reads the
-              stop before it returns `no-op` on an emptied source list; tested with the source list emptied, across a
-              resume, and with the read's result recorded just before and just after the retirement
+        - The stop binds the change's owner and reaches every head of it: each head is compared with its pair, whose
+          head moves only by a performed response or a criteria fix's witnessing launch, so it holds through its fixes,
+          a clean base move, an edit and its revert, and a Candidate's advance. A difference ends it, a hand-resolved
+          base merge and an unmoved head included, with a stable difference key; it holds again where what would land
+          matches, until a credited read ending after `decidedAt` replaces it. Its end owes a complete pass where no
+          read stood before it, and a comparison that cannot run is a retry. Accepting it retires the exact pending
+          look at its head under the lane locks (`review-closure-pending.ts`), a result recorded first standing; the
+          driver, closure and the hosted reservation then read the stop, and a later hosted finding is not taken in. A
+          hosted request's terminal failure no longer blocks a stop that holds, in resolve and status (Task 5.5's
+          bullet for the stop, built here; see the notes).
 
     - `[ ]` **3.2.c What it covers**
         - Build `test-first` (one behavior at a time):
