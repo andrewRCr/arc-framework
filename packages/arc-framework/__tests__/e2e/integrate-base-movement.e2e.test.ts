@@ -19,6 +19,7 @@ import { SlugSchema } from "../../src/lib/kernel/index.js";
 import { IN_REPO_STORE_OVERRIDE } from "../../src/lib/store/selection.js";
 import { deliveryStackPlanForWorkUnitFixture } from "../fixtures/delivery-plan.js";
 import { cleanupTempDir, createTempRepo, git, runArc, runArcWithStdin } from "./helpers.js";
+import { acceptReviewStop } from "../helpers/accept-review-stop.js";
 import { adversarialPassFixture } from "../fixtures/review-adversarial-pass.js";
 import { verificationTaskList } from "../fixtures/verification-task.js";
 import {
@@ -131,7 +132,10 @@ else if (command === "pr list") {
   print(listed.filter(pr => (flag("--head") === undefined || flag("--head") === pr.headRefName)
     && (flag("--search") === undefined || flag("--search") === pr.headRefOid)));
 }
-else if (command === "pr checks") print([{ name: "CI", state: "SUCCESS", bucket: "pass", link: "" }]);
+else if (command === "pr checks") {
+  const bucket = process.env.ARC_TEST_CHECK_BUCKET ?? "pass";
+  print([{ name: "CI", state: { pass: "SUCCESS", fail: "FAILURE", pending: "PENDING" }[bucket], bucket, link: "" }]);
+}
 else if (command === "api repos/${REPOSITORY}") print({ allow_merge_commit: true, allow_squash_merge: false, allow_rebase_merge: false });
 else if (command === "api repos/${REPOSITORY}/pulls/${PULL_REQUEST}") {
   const mergeable = read(${JSON.stringify(join(repository, ".arc-fixture", "mergeable"))}) !== "false";
@@ -149,6 +153,10 @@ else if (landed !== null && command === "api repos/${REPOSITORY}/pulls/" + lande
     merge_commit_sha: landed.headRefOid, head: headCoordinate(landed.headRefName, landed.headRefOid), base: baseCoordinate });
 else if (command === "api --paginate") print([[]]);
 else if (command === "api repos/${REPOSITORY}/pulls/${PULL_REQUEST}/merge") {
+  if (process.env.ARC_TEST_HOST_REFUSAL === "1") {
+    console.error("gh: Merge refused (HTTP 405)");
+    process.exit(1);
+  }
   runGit("update-ref", "refs/heads/main", head);
   fs.writeFileSync(mergedFile, head);
   print({ sha: head, merged: true, message: "merged" });
@@ -167,6 +175,8 @@ interface LandingFixture {
   readonly repository: string;
   readonly bin: string;
   readonly env: Record<string, string>;
+  readonly publication: unknown;
+  readonly readiness: unknown;
   /** The branch's first commit, which a bound delivery plan reads as the terminal member's base. */
   readonly implementationHead: string;
   /** The landed predecessor member's head, present only when the fixture built one. */
@@ -187,6 +197,8 @@ async function publishedAtLanding(
     readonly sharedSurface?: boolean;
     readonly criteriaRead?: boolean;
     readonly reviewed?: boolean;
+    readonly acceptedStop?: boolean;
+    readonly humanPublication?: boolean;
   } = {},
 ): Promise<LandingFixture> {
   const repository = await createTempRepo("arc-integrate-movement-");
@@ -197,8 +209,11 @@ async function publishedAtLanding(
   await writeFile(
     join(repository, ".arc", "system", "arc-config.yml"),
     `branch.base: main\narchive.cadence: ${options.archiveCadence ?? "manual"}\nstorage.track_design_docs: none\n`
-      + (options.reviewed === true ? "review.standard_sources: [delegated-agent]\n" : ""),
+      + (options.reviewed === true || options.acceptedStop === true ? "review.standard_sources: [delegated-agent]\n" : ""),
   );
+  if (options.acceptedStop === true) await writeFile(join(repository, ".arc", "system", "arc-checks.yml"), JSON.stringify({
+    checks: { verification: { command: [process.execPath, "-e", "process.exit(0)"], inputs: ["src/**"], gate: "merge" } },
+  }));
   await writeFile(join(repository, ".gitignore"), ".arc/user/\n");
   await writeFile(join(repository, "README.md"), "# Fixture\n");
   if (options.sharedSurface === true) {
@@ -292,6 +307,7 @@ async function publishedAtLanding(
 
   expect((await runArc(["attest", WORK_UNIT, "--json"], repository, { env })).exitCode).toBe(0);
   if (options.reviewed === true && owner !== undefined) await seedLandingRead(repository, owner);
+  if (options.acceptedStop === true) await acceptReviewStop(repository);
   const reviewed = await runArc(
     ["review", "pre-publication", WORK_UNIT, "--self-review", "settled"],
     repository,
@@ -300,7 +316,7 @@ async function publishedAtLanding(
   expect(reviewed.exitCode, reviewed.stdout + reviewed.stderr).toBe(0);
   if (!store) await git(repository, ["commit", "-m", "record publication readiness"]);
   const published = await runArc(
-    ["publish", WORK_UNIT, "--action", "open the PR", "--json"],
+    ["publish", WORK_UNIT, "--action", "open the PR", ...(options.humanPublication === true ? [] : ["--json"])],
     repository,
     { env },
   );
@@ -316,7 +332,10 @@ async function publishedAtLanding(
   await publishHead();
   await git(repository, ["push", "-u", "origin", HEAD_REF]);
 
-  return { repository, bin: host.bin, env, implementationHead, predecessorHead };
+  return { repository, bin: host.bin, env, implementationHead, predecessorHead,
+    publication: options.humanPublication === true ? published.stdout + published.stderr
+      : options.acceptedStop === true ? JSON.parse(published.stdout) as unknown : undefined,
+    readiness: options.acceptedStop === true ? JSON.parse(reviewed.stdout) as unknown : undefined };
 }
 
 async function seedLandingRead(cwd: string, owner: OwnerIdentity) {
@@ -414,14 +433,54 @@ async function mintHandle(fixture: LandingFixture): Promise<string> {
   return handle;
 }
 
-async function runMerge(fixture: LandingFixture, handle: string): Promise<Record<string, unknown>> {
+async function runMerge(fixture: LandingFixture, handle: string, env = fixture.env): Promise<Record<string, unknown>> {
   const run = await runArc(
     ["integrate", "merge", WORK_UNIT, "--checkpoint", handle],
     fixture.repository,
-    { env: fixture.env },
+    { env },
   );
   return JSON.parse(run.stdout) as Record<string, unknown>;
 }
+
+it.runIf(onStore())("runs singleton gates and honors checks and host refusal with an accepted stop", async () => {
+  const fixture = await publishedAtLanding({ acceptedStop: true });
+  const checkpoint = await runCheckpoint(fixture);
+  const tree = await git(fixture.repository, ["rev-parse", "HEAD^{tree}"]);
+  const mergeGate = { state: "passed", tree, checks: [{ id: "verification", outcome: expect.stringMatching(/passed|reused/u) }] };
+  expect.soft(fixture.publication).toMatchObject({ mergeGate });
+  expect.soft(checkpoint).toMatchObject({ state: "ready", payload: { mergeGate } });
+  const { checkpointHandle } = checkpoint.payload as { checkpointHandle: string };
+  const veto = { ...fixture.env, ARC_TEST_HOST_REFUSAL: "1" };
+  expect.soft(await runMerge(fixture, checkpointHandle, { ...veto, ARC_TEST_CHECK_BUCKET: "pending" }))
+    .toMatchObject({ state: "awaiting-checks", reason: "checks-pending" });
+  expect.soft(await runMerge(fixture, checkpointHandle, veto))
+    .toMatchObject({ state: "blocked", reason: "host-refused" });
+  expect(await runMerge(fixture, checkpointHandle, { ...veto, ARC_TEST_CHECK_BUCKET: "fail" }))
+    .toMatchObject({ state: "invalidated", reason: "checks-failed" });
+}, 120_000);
+
+it.runIf(onStore())("discloses accepted risk from readiness through a singleton merge", async () => {
+  const fixture = await publishedAtLanding({ acceptedStop: true });
+  const acceptedRisk = { outcome: "accepted-risk", reason: "Accept publication risk.", acceptedPassCount: 0,
+    laterHostedFindings: "excluded", anotherCompletePass: "available" };
+  const closure = { acceptedStop: { kind: "holds", risk: acceptedRisk } };
+  expect.soft(fixture.readiness).toMatchObject({ closure });
+  expect.soft(fixture.publication).toMatchObject({ closure });
+  const checkpoint = await runCheckpoint(fixture);
+  expect.soft(checkpoint).toMatchObject({ state: "ready", payload: { closure, interlockSurface: { machineEvidence: {
+    state: "exceptions", text: expect.stringMatching(/accepted review risk.*Accept publication risk\./isu),
+  } } } });
+  const { checkpointHandle } = checkpoint.payload as { checkpointHandle: string };
+  await advanceFor(fixture, "disjoint");
+  expect(await runMerge(fixture, checkpointHandle)).toMatchObject({ state: "merged", payload: { acceptedRisk } });
+}, 120_000);
+
+it.runIf(onStore())("prints the accepted risk when publishing in human mode", async () => {
+  const fixture = await publishedAtLanding({ acceptedStop: true, humanPublication: true });
+  expect(fixture.publication).toMatch(/accepted review risk.*Accept publication risk\./isu);
+  expect(fixture.publication).toMatch(/later hosted findings.*outside this review.*another complete pass/isu);
+  expect(fixture.publication).not.toMatch(/clean review/iu);
+}, 120_000);
 
 it.runIf(onStore())("rechecks an unfinished criteria look at checkpoint and again after merge approval", async () => {
   const fixture = await publishedAtLanding({ criteriaRead: true });

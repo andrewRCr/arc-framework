@@ -84,6 +84,7 @@ import {
 import { withRepositoryReviewOperationLock } from "../hosts/local/git-common-state.js";
 import { listReviewLaunches } from "../../../lib/store/kinds/review/launch/access.js";
 import { createReviewDecisionPort } from "../../../lib/store/kinds/review/decision/access.js";
+import { readStopsWithFixWithdrawals, stopNamesCodeFixSet } from "../../../lib/store/kinds/review/decision/accepted-stop.js";
 import { readConfirmedLocalResults } from "../../../lib/store/kinds/review/launch/local-confirmation.js";
 import { reviewOutcomeLaunchRequestId } from "../../../lib/store/kinds/review/launch/request-id.js";
 import { reviewOutcomeKey } from "../../../lib/store/kinds/review/outcome/key.js";
@@ -546,6 +547,17 @@ RespondCommandDependencies["readLaunchConclusion"] {
   };
 }
 
+function codeFixWithdrawalReader(input: ReviewInvocationContext): RespondCommandDependencies["isCodeFixWithdrawn"] {
+  if (!input.store.capabilities.stateOffBranch) return undefined;
+  return async (result, set) => {
+    const owner = result.workItem ?? input.workItem;
+    if (owner === undefined || result.target.kind !== "change-set" || result.admission.lineage.kind === "delivery-member") return false;
+    const stops = await readStopsWithFixWithdrawals({ store: input.store, owner, repositoryId: result.repositoryId });
+    const ids = set.findings.filter(finding => finding.disposition === "fix").map(finding => finding.findingId);
+    return stops.some(stop => stopNamesCodeFixSet(stop, "withdrawals", set.dispositionSetId, ids));
+  };
+}
+
 /** Share the response invocation's operational store with prepare, policy, and publication. */
 function createBoundRespondDependencies(input: ReviewInvocationInput & ReviewInvocationContext & { rawGit?: RawGitExec }): RespondCommandDependencies {
   const { publisher, family } = createReviewCompositionContext(input);
@@ -589,6 +601,7 @@ function createBoundRespondDependencies(input: ReviewInvocationInput & ReviewInv
     readLaunchedPassProgress: result => result.admission.lineage.kind === "delivery-member" ? Promise.resolve(undefined)
       : prepare.operationStore.nativeFacts?.readLaunchedPassProgress?.(result.producerId) ?? Promise.resolve(undefined),
     readLaunchConclusion: launchConclusionReader(input, family),
+    isCodeFixWithdrawn: codeFixWithdrawalReader(input),
     parseSourceReference: async (value, kind) => {
       const owner = await selectedSourceOwner(input);
       if (owner === undefined) return parseReviewSourceReferenceForOwner(value, kind);

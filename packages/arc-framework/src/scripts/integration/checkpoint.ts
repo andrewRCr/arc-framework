@@ -32,7 +32,8 @@ import {
   type MergeMethodStackPosition,
 } from "../review-gate/merge-method.js";
 import { readCheckpointVerificationTask, requireClosedVerificationTask, VerificationTaskEvidenceSchema, VerificationTaskRefusal } from "../../lib/work-unit/verification-task.js";
-import { ReviewClosureSchema, type ReviewClosure } from "../review-gate/review-closure-schema.js";
+import { ReviewClosureSchema, standingAcceptedRisk, type ReviewClosure } from "../review-gate/review-closure-schema.js";
+import { describeAcceptedReviewRisk } from "../../lib/store/kinds/review/decision/accepted-stop-schema.js";
 import { RequiredCheckSchema } from "../review-gate/checks-await.js";
 import { RequiredCheckStatusSchema } from "../review-gate/status.js";
 import {
@@ -1662,6 +1663,7 @@ export async function checkpointIntegration(
     }
     const checkpointHandle = handleResult.handle;
     const checks = composition.statusSummary.requiredChecks;
+    const acceptedRisk = standingAcceptedRisk(closure);
     const interlockSurface = composeCheckpointInterlockSurface({
       approvedHead: composition.approvedHead,
       repository: composition.statusSummary.changeRequest.repository,
@@ -1670,7 +1672,8 @@ export async function checkpointIntegration(
       observedBase: observation.admission.base,
       method: mergeMethod.method,
       candidateTailReference: composition.candidateTailDiff.reference,
-      reviewLanding: hostedReview?.detail ?? NO_HOSTED_REVIEW_RESERVATION_DETAIL,
+      reviewLanding: acceptedRisk === undefined ? hostedReview?.detail ?? NO_HOSTED_REVIEW_RESERVATION_DETAIL
+        : describeAcceptedReviewRisk(acceptedRisk),
       signals: [
         {
           kind: "base-drift",
@@ -1702,7 +1705,7 @@ export async function checkpointIntegration(
         {
           kind: "requirements",
           label: "Requirements",
-          clean: !composition.requirementSummary.requirements.some(outstanding),
+          clean: acceptedRisk === undefined && !composition.requirementSummary.requirements.some(outstanding),
           evidence: [requirementEvidence(composition.requirementSummary),
             mergeGate === undefined ? "" : describeHeadMergeGate(mergeGate)].filter(Boolean).join(" "),
         },

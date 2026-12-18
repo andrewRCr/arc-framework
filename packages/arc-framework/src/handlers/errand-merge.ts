@@ -17,6 +17,7 @@ import { requireUnreplacedGitObjects } from "../lib/git/replacement-refs.js";
 import { createGitExec } from "../lib/io-context.js";
 import { SlugSchema } from "../lib/kernel/schema/slug.js";
 import { resolveArcRoot } from "../lib/paths.js";
+import { describeAcceptedReviewRisk } from "../lib/store/kinds/review/decision/accepted-stop-schema.js";
 import {
   errandMergeOperationRefusal,
   ErrandMergeRequestSchema,
@@ -201,10 +202,11 @@ export function formatErrandMergeResult(
       exitCode: errandMergeExitCode(result),
     };
   }
+  const review = "acceptedRisk" in result && result.acceptedRisk !== undefined ? [describeAcceptedReviewRisk(result.acceptedRisk)] : [];
   if (result.state === "merged") {
     return {
       stream: "stdout",
-      text: `merged: exact approved Errand target\nNext: ${result.nextAction}`,
+      text: ["merged: exact approved Errand target", ...review, `Next: ${result.nextAction}`].join("\n"),
       exitCode: 0,
     };
   }
@@ -218,7 +220,7 @@ export function formatErrandMergeResult(
     ? (result.diagnostics ?? []).map(({ code, message }) => `${code}: ${message}`) : [];
   return {
     stream: "stderr",
-    text: [`${result.state}: ${result.detail}`, ...diagnostics, `Next: ${result.nextAction}`, continuation].join("\n"),
+    text: [`${result.state}: ${result.detail}`, ...review, ...diagnostics, `Next: ${result.nextAction}`, continuation].join("\n"),
     exitCode: errandMergeExitCode(result),
   };
 }

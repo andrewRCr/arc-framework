@@ -4,9 +4,10 @@ import { readConfigSettings } from "../../../lib/config/status-reader.js";
 import { deriveAcceptedStopStartingPoint } from "../../../lib/git/accepted-stop-starting-point.js";
 import { createReviewDecisionPort } from "../../../lib/store/kinds/review/decision/access.js";
 import { reviewDecisionKey } from "../../../lib/store/kinds/review/decision/key.js";
-import { readAcceptedStopPair } from "../../../lib/store/kinds/review/decision/accepted-stop.js";
+import { projectAcceptedReviewRisk, readAcceptedStopPair } from "../../../lib/store/kinds/review/decision/accepted-stop.js";
 import { AcceptedStopDecisionSchema, type ReviewDecision } from "../../../lib/store/kinds/review/decision/schema.js";
-import { AcceptedStopOfferSchema, type AcceptedStopOffer } from "../../../lib/store/kinds/review/decision/accepted-stop-schema.js";
+import { acceptedStopDisclosure, AcceptedStopOfferSchema, type AcceptedStopOffer } from
+  "../../../lib/store/kinds/review/decision/accepted-stop-schema.js";
 import { ReviewOwnerSelectionError } from "../../../lib/store/kinds/review/errors.js";
 import { sameOwner } from "../../../lib/store/identity.js";
 import type { StoredReviewFact } from "../core/ports.js";
@@ -19,7 +20,9 @@ import { hasDeliveryReviewPlan } from "./accepted-stop-policy.js";
 import { readReviewLaunchHead } from "./review-launch-source.js";
 import { readApprovedCriteriaFixes } from "./review-launch-criteria-fixes.js";
 import { createReviewResponsePort } from "../../../lib/store/kinds/review/evidence-root-selection/responses.js";
-import { listReviewLaunches, reviewLaunchRequestIds } from "../../../lib/store/kinds/review/launch/access.js";
+import { listReviewLaunches, readReviewLaunch } from "../../../lib/store/kinds/review/launch/access.js";
+import type { ReviewLaunch } from "../../../lib/store/kinds/review/launch/schema.js";
+import type { ReviewLaunchCriterionIdentity } from "../../../lib/store/kinds/review/launch/criteria.js";
 import { reviewOutcomeLaunchRequestId } from "../../../lib/store/kinds/review/launch/request-id.js";
 import { resolveReviewInvocation, type ReviewInvocationInput } from "./invocation.js";
 import { retireStopPendingLooks } from "./review-closure-pending.js";
@@ -96,34 +99,78 @@ async function recordedStop(input: StopCheckout, written: StoredReviewFact<Revie
   }
   const startingPoint = await readAcceptedStopPair(input, decision.data.choice);
   return { ...header, diagnostics: [], state: "owner-accepted", nextAction: "none",
-    payload: { reference, version, decision: decision.data, startingPoint } };
+    payload: { reference, version, decision: decision.data, startingPoint, acceptedRisk: projectAcceptedReviewRisk(decision.data) } };
 }
 
 async function approvedCodeFixes(input: StopCheckout, offer: AcceptedStopOffer) {
   const { store, owner, repositoryId } = input;
   const launches = (await listReviewLaunches(store, owner)).map(record => record.value)
-    .filter(launch => launch.repositoryId === repositoryId);
-  const requests = reviewLaunchRequestIds(launches);
+    .filter(launch => launch.repositoryId === repositoryId && launch.binding.kind === offer.vehicle);
+  const requests = new Map(launches.flatMap(launch => launch.codeRead === undefined ? [] : [[launch.codeRead.requestId, launch] as const]));
   const { outcomes, evidence } = await createReviewResponsePort(store, owner).list();
-  const launched = new Set(outcomes.filter(({ value }) => value.lane === "standard" && value.lineage.kind !== "delivery-member"
-    && requests.has(reviewOutcomeLaunchRequestId(value) ?? "")).map(({ value }) => value.attemptId));
+  const launched = new Map(outcomes.filter(({ value }) => value.lane === "standard" && value.lineage.kind !== "delivery-member")
+    .map(({ value }) => {
+      const requestId = reviewOutcomeLaunchRequestId(value);
+      return [value.attemptId, requestId === null ? undefined : requests.get(requestId)] as const;
+    }));
   return new Map(evidence.flatMap(({ value }) => {
     const set = value.dispositionSet;
-    if (value.binding?.kind !== offer.vehicle || !launched.has(set.producerId)) return [];
-    return [[set.dispositionSetId, set.findings.filter(finding => finding.disposition === "fix").map(finding => finding.findingId)] as const];
+    const binding = value.binding?.kind;
+    const ownsApproval = binding === offer.vehicle || (offer.vehicle === "singleton" && binding === "candidate");
+    const launch = launched.get(set.producerId);
+    if (!ownsApproval || value.successorDispositionSetId !== null || launch === undefined) return [];
+    const findingIds = set.findings.filter(finding => finding.disposition === "fix").map(finding => finding.findingId);
+    return [[set.dispositionSetId, { findingIds, launch }] as const];
   }));
 }
 
-async function requireApprovedFixes(input: StopCheckout, offer: AcceptedStopOffer): Promise<void> {
-  const terms = [...offer.fixes, ...offer.withdrawals];
-  const code = terms.some(term => term.kind === "code") ? await approvedCodeFixes(input, offer) : undefined;
-  for (const term of terms) {
-    const approved = term.kind === "code" ? code?.get(term.dispositionSetId)
-      : offer.vehicle === "singleton" ? (await readApprovedCriteriaFixes(input.store, input.owner, term.pass))?.findingIds : undefined;
-    if (approved === undefined || term.findingIds.some(id => !approved.includes(id))) {
-      throw stopRefusal("The stop names a fix outside the owner's approved fixes.",
-        "Record the matching fix approvals and retry the exact offer, or obtain a new offer for corrected fix references.");
+function requireWholeCodeWithdrawals(offer: AcceptedStopOffer, approved: Awaited<ReturnType<typeof approvedCodeFixes>>) {
+  const withdrawals = offer.withdrawals.filter(term => term.kind === "code");
+  for (const id of new Set(withdrawals.map(term => term.dispositionSetId))) {
+    const ids = new Set(withdrawals.filter(term => term.dispositionSetId === id).flatMap(term => term.findingIds));
+    const fixes = approved.get(id)?.findingIds;
+    if (fixes === undefined || [...ids].some(finding => !fixes.includes(finding))) throw unapprovedFix();
+    if (ids.size !== fixes.length || offer.fixes.some(term => term.kind === "code" && term.dispositionSetId === id)) {
+      throw new ReviewOwnerSelectionError("invalid-input", `A stop must withdraw the whole approved code-fix set ${id}.`, {
+        text: "Use arc review respond to propose and approve an exact successor disposition set, then offer the stop again naming that successor.",
+        argv: ["arc", "review", "respond", "--schema"],
+      });
     }
+  }
+}
+
+function unapprovedFix() {
+  return stopRefusal("The stop names a fix outside the owner's approved fixes.",
+    "Record the matching fix approvals and retry the exact offer, or obtain a new offer for corrected fix references.");
+}
+
+async function requireApprovedFixes(input: StopCheckout, offer: AcceptedStopOffer) {
+  const terms = [...offer.fixes.map(term => ({ term, covered: true })), ...offer.withdrawals.map(term => ({ term, covered: false }))];
+  const code = terms.some(({ term }) => term.kind === "code") ? await approvedCodeFixes(input, offer) : undefined;
+  if (code !== undefined) requireWholeCodeWithdrawals(offer, code);
+  const criteria = new Map<string, ReviewLaunchCriterionIdentity>();
+  for (const { term, covered } of terms) {
+    const approved = term.kind === "code" ? code?.get(term.dispositionSetId) : await approvedCriteriaFix(input, offer, term.pass);
+    if (approved === undefined || term.findingIds.some(id => !approved.findingIds.includes(id))) throw unapprovedFix();
+    if (covered) addUnconfirmedCriteria(criteria, approved.launch);
+  }
+  return [...criteria.values()];
+}
+
+async function approvedCriteriaFix(input: StopCheckout, offer: AcceptedStopOffer, pass: number) {
+  if (offer.vehicle !== "singleton") return undefined;
+  const { store, owner } = input;
+  const approved = await readApprovedCriteriaFixes(store, owner, pass);
+  if (approved === null) return undefined;
+  const launch = (await readReviewLaunch(store, owner, approved.pass.launchId))?.value;
+  return launch === undefined ? undefined : { findingIds: approved.findingIds, launch };
+}
+
+function addUnconfirmedCriteria(criteria: Map<string, ReviewLaunchCriterionIdentity>, launch: ReviewLaunch) {
+  if (!("criteria" in launch)) return;
+  for (const { locus, headingPath, ordinal, digest } of launch.criteria) {
+    const criterion = { locus, headingPath, ordinal, digest };
+    criteria.set(canonicalDigest(criterion), criterion);
   }
 }
 
@@ -135,17 +182,20 @@ async function acceptStop(input: StopCheckout, request: Extract<ReviewStopReques
     && offer.vehicle === lineage.vehicleKind && offerId === offerIdentity(offer);
   if (!ownOffer) throw changedOffer("The acceptance does not match the exact offer for this checkout's owner.");
   const { headSha } = offer.pair;
+  const choice = { kind: "accepted-stop" as const, offer, pair: offer.pair, ...answer };
   const decision: ReviewDecision = { schemaVersion: 1, lane: "standard",
     subject: { lineage: { ...lineage, headSha }, headSha, subjectDigest: null },
-    choice: { kind: "accepted-stop", offer, pair: offer.pair, ...answer },
+    choice,
     basis: { passCount: offer.passCount }, decidedBy: authorIdentity, decidedAt: new Date().toISOString() };
   const decisions = createReviewDecisionPort(input.store, owner);
   const prior = await decisions.read(reviewDecisionKey(decision));
   if (prior !== null) return recordedStop(input, prior);
-  await requireApprovedFixes(input, offer);
+  const unconfirmedCriteria = await requireApprovedFixes(input, offer);
   const current = await observeOffer(input, offer);
   if (offerId !== offerIdentity(current)) throw changedOffer("The checkout or review progress changed since the offer.");
-  return recordedStop(input, await decisions.create({ ...decision, decidedAt: new Date().toISOString() }));
+  const finalDecision = { ...decision, decidedAt: new Date().toISOString(),
+    choice: { ...choice, ...(unconfirmedCriteria.length === 0 ? {} : { unconfirmedCriteria }) } };
+  return recordedStop(input, await decisions.create(finalDecision));
 }
 
 /** offer a stop or record the Owner's exact response to the same offer */
@@ -153,6 +203,9 @@ export async function executeReviewStop(request: ReviewStopRequest, options: Rev
   const input = await readStopCheckout(options);
   if (request.action === "accept") return acceptStop(input, request);
   const offer = await observeOffer(input, request.terms ?? emptyTerms);
-  return { ...header, diagnostics: [], state: "offered", nextAction: "obtain-owner-acceptance",
+  if (offer.withdrawals.some(term => term.kind === "code")) {
+    requireWholeCodeWithdrawals(offer, await approvedCodeFixes(input, offer));
+  }
+  return { ...header, diagnostics: [], state: "offered", nextAction: "obtain-owner-acceptance", disclosure: acceptedStopDisclosure,
     payload: { offer, offerId: offerIdentity(offer) } };
 }

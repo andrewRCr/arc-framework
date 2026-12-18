@@ -11,46 +11,73 @@ import { listReviewLaunches, reviewLaunchRequestIds } from "../launch/access.js"
 import type { ReviewLaunch } from "../launch/schema.js";
 import { reviewOutcomeLaunchRequestId } from "../launch/request-id.js";
 import { createReviewResponsePort } from "../evidence-root-selection/responses.js";
+import type { ReviewEvidence } from "../evidence/schema.js";
 import { createReviewDecisionPort } from "./access.js";
 import { reviewDecisionKey } from "./key.js";
 import type { ReviewDecision } from "./schema.js";
+import { acceptedStopDisclosure, AcceptedReviewRiskSchema, type AcceptedReviewRisk } from "./accepted-stop-schema.js";
 
-type Choice = Extract<ReviewDecision["choice"], { kind: "accepted-stop" }>;
+export type AcceptedStopChoice = Extract<ReviewDecision["choice"], { kind: "accepted-stop" }>;
+type Choice = AcceptedStopChoice;
 type Stop = ReviewDecision & { choice: Choice };
 type OwnerContext = { store: Store; owner: OwnerIdentity; repositoryId: string };
 type StopContext = OwnerContext & { cwd: string; exec: GitExec };
 type CodeFix = Extract<Choice["offer"]["fixes"][number], { kind: "code" }>;
 
+/** disclose the accepted risk from the exact Owner decision */
+export function projectAcceptedReviewRisk(value: Stop): AcceptedReviewRisk {
+  const { offer, covers, reason, unconfirmedCriteria } = value.choice;
+  return AcceptedReviewRiskSchema.parse({ outcome: "accepted-risk", decisionKey: reviewDecisionKey(value),
+    acceptedPassCount: offer.passCount, covers, reason, fixes: offer.fixes, withdrawals: offer.withdrawals,
+    unconfirmedCriteria, ...acceptedStopDisclosure });
+}
+
 function isAcceptedStop(record: StoredReviewFact<ReviewDecision>): record is StoredReviewFact<Stop> {
   return record.value.choice.kind === "accepted-stop";
+}
+
+async function readStopDecisions(input: OwnerContext) {
+  const listing = await createReviewDecisionPort(input.store, input.owner).list();
+  if (listing.status !== "complete") throw reviewFactListingError(listing);
+  return {
+    stops: listing.records.filter(isAcceptedStop).filter(({ value }) =>
+      value.choice.offer.repositoryId === input.repositoryId && sameOwner(value.choice.offer.owner, input.owner)),
+    withdrawn: new Set(listing.records.flatMap(({ value }) =>
+      value.choice.kind === "withdrawal" ? [value.choice.decisionKey] : [])),
+  };
 }
 
 /** find the owner's hosted launches whose pre-admission or ambiguous state a recorded stop supersedes */
 export async function readStoppedHostedLaunches(input: OwnerContext, launches: readonly ReviewLaunch[]): Promise<ReadonlySet<string>> {
   if (!launches.some(launch => launch.codeRead?.kind === "hosted")) return new Set();
-  const listing = await createReviewDecisionPort(input.store, input.owner).list();
-  if (listing.status !== "complete") throw reviewFactListingError(listing);
-  const stops = listing.records.filter(isAcceptedStop).map(({ value }) => value).filter(value =>
-    value.choice.offer.repositoryId === input.repositoryId && sameOwner(value.choice.offer.owner, input.owner));
+  const { stops } = await readStopDecisions(input);
   return new Set(launches.filter(launch => {
     const { codeRead } = launch;
-    return launch.repositoryId === input.repositoryId && codeRead?.kind === "hosted" && stops.some(stop =>
-      stop.choice.offer.pair.headSha === codeRead.admission.headSha
-      && Date.parse(launch.recordedAt) <= Date.parse(stop.decidedAt ?? ""));
+    return launch.repositoryId === input.repositoryId && codeRead?.kind === "hosted" && stops.some(({ value }) =>
+      value.choice.offer.pair.headSha === codeRead.admission.headSha
+      && Date.parse(launch.recordedAt) <= Date.parse(value.decidedAt ?? ""));
   }).map(launch => launch.id));
 }
 
 /** take the latest unwithdrawn stop for this repository and owner generation */
 export async function readAcceptedStop(input: OwnerContext): Promise<StoredReviewFact<Stop> | undefined> {
-  const listing = await createReviewDecisionPort(input.store, input.owner).list();
-  if (listing.status !== "complete") throw reviewFactListingError(listing);
-  const newest = listing.records.filter(isAcceptedStop).filter(({ value }) =>
-    value.choice.offer.repositoryId === input.repositoryId && sameOwner(value.choice.offer.owner, input.owner))
-    .sort((a, b) => Date.parse(b.value.decidedAt ?? "") - Date.parse(a.value.decidedAt ?? "")
-      || reviewDecisionKey(b.value).localeCompare(reviewDecisionKey(a.value)))[0];
-  if (newest === undefined || listing.records.some(({ value }) =>
-    value.choice.kind === "withdrawal" && value.choice.decisionKey === newest.reference.key)) return undefined;
-  return newest;
+  const { stops, withdrawn } = await readStopDecisions(input);
+  const newest = stops.sort((a, b) => Date.parse(b.value.decidedAt ?? "") - Date.parse(a.value.decidedAt ?? "")
+    || reviewDecisionKey(b.value).localeCompare(reviewDecisionKey(a.value)))[0];
+  return newest === undefined || withdrawn.has(reviewDecisionKey(newest.value)) ? undefined : newest;
+}
+
+/** read the exact decisions that withdrew fix authority for this owner, across later review decisions */
+export async function readStopsWithFixWithdrawals(input: OwnerContext): Promise<Choice[]> {
+  const { stops, withdrawn } = await readStopDecisions(input);
+  return stops.filter(({ value }) => value.choice.offer.withdrawals.length > 0 && !withdrawn.has(reviewDecisionKey(value)))
+    .map(({ value }) => value.choice);
+}
+
+/** identify withdrawn criteria fixes on the exact criteria pass */
+export function withdrawnCriteriaFixes(stops: readonly Choice[], pass: number): ReadonlySet<string> {
+  return new Set(stops.flatMap(({ offer }) => offer.withdrawals.flatMap(term =>
+    term.kind === "criteria" && term.pass === pass ? term.findingIds : [])));
 }
 
 function criteriaHeads(choice: Choice, launches: readonly ReviewLaunch[]): string[] {
@@ -64,8 +91,15 @@ function criteriaHeads(choice: Choice, launches: readonly ReviewLaunch[]): strin
 }
 
 function codeFindingsMatch(fixes: readonly CodeFix[], ids: readonly string[], dispositionSetId: string): boolean {
-  const selected = fixes.filter(fix => fix.dispositionSetId === dispositionSetId).flatMap(fix => fix.findingIds);
-  return selected.length === ids.length && ids.every(id => selected.includes(id));
+  const selected = new Set(fixes.filter(fix => fix.dispositionSetId === dispositionSetId).flatMap(fix => fix.findingIds));
+  return selected.size === ids.length && ids.every(id => selected.has(id));
+}
+
+/** check that the stop covers or withdraws the exact approved code response */
+export function stopNamesCodeFixSet(choice: Choice | undefined, terms: "fixes" | "withdrawals", dispositionSetId: string,
+  findingIds: readonly string[]): boolean {
+  return choice !== undefined && findingIds.length > 0
+    && codeFindingsMatch(choice.offer[terms].filter(fix => fix.kind === "code"), findingIds, dispositionSetId);
 }
 
 async function codeFixHeads(input: OwnerContext, choice: Choice, launches: readonly ReviewLaunch[]): Promise<string[]> {
@@ -77,13 +111,21 @@ async function codeFixHeads(input: OwnerContext, choice: Choice, launches: reado
     && value.target.repositoryId === input.repositoryId && requests.has(reviewOutcomeLaunchRequestId(value) ?? ""))
     .map(({ value }) => value.attemptId));
   return evidence.flatMap(({ value }) => {
-    const { performance, dispositionSet, binding } = value;
-    const response = performance?.fixResponse;
-    if (response === undefined || binding?.kind !== choice.offer.vehicle || !producers.has(dispositionSet.producerId)) return [];
+    const { dispositionSet } = value;
+    if (!producers.has(dispositionSet.producerId)) return [];
     const ids = dispositionSet.findings.filter(finding => finding.disposition === "fix").map(finding => finding.findingId);
     if (!codeFindingsMatch(fixes, ids, dispositionSet.dispositionSetId)) return [];
-    return [response.newTarget.headSha];
+    const head = performedCodeFixHead(value, choice.offer.vehicle);
+    return head === undefined ? [] : [head];
   });
+}
+
+function performedCodeFixHead({ performance, binding }: ReviewEvidence, vehicle: Choice["offer"]["vehicle"]) {
+  if (binding?.kind === vehicle) return performance?.fixResponse?.newTarget.headSha;
+  if (vehicle === "singleton" && binding?.kind === "candidate" && performance?.candidateResponseId !== undefined) {
+    return performance.producedHeadSha;
+  }
+  return undefined;
 }
 
 /** advance the original pair through performed fixes from their stored response or launch */

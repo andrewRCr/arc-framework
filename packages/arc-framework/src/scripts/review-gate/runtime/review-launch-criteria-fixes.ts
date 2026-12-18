@@ -8,7 +8,7 @@ import { ReviewOwnerSelectionError } from "../../../lib/store/kinds/review/error
 import { readReviewLaunch } from "../../../lib/store/kinds/review/launch/access.js";
 import type { CriteriaFixWitness } from "../../../lib/store/kinds/review/launch/schema.js";
 import type { ReviewLaunchCriterion } from "../../../lib/store/kinds/review/launch/criteria.js";
-import { readAcceptedStop } from "../../../lib/store/kinds/review/decision/accepted-stop.js";
+import { readAcceptedStop, readStopsWithFixWithdrawals, withdrawnCriteriaFixes } from "../../../lib/store/kinds/review/decision/accepted-stop.js";
 import type { ReviewTarget } from "../core/gate-contract-v2-schema.js";
 import type { ReviewLaunchBasis } from "../core/review-launch-basis.js";
 import type { ReviewLaunchRequest } from "../core/review-launch-command-schema.js";
@@ -53,6 +53,12 @@ export async function bindCriteriaFixWitness(request: ReviewLaunchRequest, basis
   const approved = await readApprovedCriteriaFixes(input.store, basis.owner, selection.pass);
   if (approved === null || selection.findingIds.some(id => !approved.findingIds.includes(id))) {
     throw invalidCriteriaFix("The named criteria pass did not approve those fixes.");
+  }
+  const stops = await readStopsWithFixWithdrawals({ store: input.store, owner: basis.owner, repositoryId: target.repositoryId });
+  const withdrawn = withdrawnCriteriaFixes(stops, selection.pass);
+  if (selection.findingIds.some(id => withdrawn.has(id))) {
+    throw new ReviewOwnerSelectionError("invalid-input", "The Owner withdrew a criteria fix named by this witness.",
+      { text: "Launch with the approved fixes still owed, or record a new criteria pass and approval before witnessing the withdrawn work." });
   }
   const source = (await readReviewLaunch(input.store, basis.owner, approved.pass.launchId))?.value;
   const read = source !== undefined && "criteriaRead" in source ? source.criteriaRead : undefined;

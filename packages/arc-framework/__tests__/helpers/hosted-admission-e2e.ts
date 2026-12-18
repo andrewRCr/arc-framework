@@ -53,6 +53,7 @@ export interface ReceiptChanges {
   baseAfterReceipt?: string;
   headAfterReceipt?: string;
   finding?: boolean;
+  secondFinding?: boolean;
   rejectRequest?: boolean;
   ambiguousRequest?: boolean;
 }
@@ -320,6 +321,12 @@ export async function writeHostedBoundary(bin: string, headSha: string, baseSha:
       "**<sub><sub>![P1 Badge](https://img.shields.io/badge/P1-orange)</sub></sub> Verify the default**",
       "The default changes the public result."].join("\n"),
   };
+  const secondFinding = { ...findingReview, node_id: "review-finding-second",
+    html_url: `${candidate.url}#pullrequestreview-790`,
+    body: findingReview.body.replace("#L1", "#L2").replace("Verify the default", "Verify the fallback")
+      .replace("The default changes the public result.", "The fallback changes the public result.") };
+  const reviews = completion?.finding === true ? [findingReview] : [];
+  if (completion?.secondFinding === true) reviews.push(secondFinding);
   const completedPull = { ...pull, head: { ...pull.head, sha: completion?.headAfterReceipt ?? headSha },
     base: { ...pull.base, sha: completion?.nextTip ?? baseSha, ref: completion?.baseAfterReceipt ?? baseRef } };
   const receiptSeen = join(bin, "receipt-seen");
@@ -351,7 +358,7 @@ else if (args[0] === "api" && args[1] === ${JSON.stringify(issue)} && args.inclu
 }
 ${completion === undefined ? "" : `
 else if (args[1] === ${JSON.stringify(`${endpoint}/reviews?per_page=100`)}) {
-  console.log(${JSON.stringify(JSON.stringify([completion.finding === true ? [findingReview] : []]))});
+  console.log(${JSON.stringify(JSON.stringify([reviews]))});
 }
 else if (args[1] === "graphql") console.log('{"data":{"repository":{"pullRequest":{"reviewThreads":{"nodes":[],"pageInfo":{"hasNextPage":false}}}}}}');
 else if (args[1] === ${JSON.stringify(`${issue}?per_page=100`)}) {

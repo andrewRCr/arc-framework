@@ -446,9 +446,12 @@ it("requires a single merge base for the stop offer and recovers after reconcili
 }, 30_000);
 
 async function stopWithApprovedCriteriaFix() {
-  const f = await launchCheckout();
+  const f = await launchCheckout({ criteria: criteria + "- [~] The unrelated option keeps its named deviation.\n" });
   await f.git("config", "arc.identity", "test-user");
-  const { payload: { launch } } = ReviewLaunchEnvelopeSchema.parse(await f.launch(await f.size()));
+  const earlierMarks: ReviewLaunchMark[] = [...marks, {
+    locus: "Success Criteria > 2", state: "[~]", evidence: "source:other", deviation: "The older option stays available.",
+  }];
+  const { payload: { launch } } = ReviewLaunchEnvelopeSchema.parse(await f.launch(await f.size(), "criteria-walk", earlierMarks));
   const approval = ReviewAdversarialRecordEnvelopeSchema.parse(await recordCriteria(f, launch.id, {
     dispositions: [{ findingId: "F1", action: "fix", account: "Correct the source." }],
   }));
@@ -460,8 +463,9 @@ async function stopWithApprovedCriteriaFix() {
   const accept = { schemaVersion: 1, action: "accept", ...offer.payload, judgment: {
     mode: "owner-accepted", reason: "The criteria change is understood.", covers: "The unconfirmed criteria.",
   } };
-  expect(await runStop(f, accept)).toMatchObject({ state: "owner-accepted" });
-  return { ...f, accept, criteriaFixWitness };
+  const recorded = await runStop(f, accept);
+  expect(recorded).toMatchObject({ state: "owner-accepted" });
+  return { ...f, accept, recorded, criteriaFixWitness };
 }
 
 it("takes a criteria fix's head only from its witnessing launch and retains the offered diff base", async () => {
@@ -484,6 +488,38 @@ it("takes a criteria fix's head only from its witnessing launch and retains the 
   await f.git("commit", "--allow-empty", "-m", "Unrelated change after the witness");
   expect(await startingPoint()).toMatchObject({ startingPoint: { diffBaseSha, headSha: fixedHead } });
   expect(await runStop(f, f.accept)).toMatchObject({ payload: { startingPoint: { diffBaseSha, headSha: fixedHead } } });
+}, 30_000);
+
+it("withdraws a criteria fix by finding while the other fix still needs its witness", async () => {
+  const f = await launchCheckout();
+  await f.git("config", "arc.identity", "test-user");
+  const { payload: { launch } } = ReviewLaunchEnvelopeSchema.parse(await f.launch(await f.size()));
+  const approved = ReviewAdversarialRecordEnvelopeSchema.parse(await recordCriteria(f, launch.id, {
+    dispositions: [
+      { findingId: "F1", action: "fix", account: "Correct the default." },
+      { findingId: "F2", action: "fix", account: "Correct the fallback." },
+    ],
+  }));
+  const { number: pass } = approved.payload.key;
+  const witness = { pass, findingIds: ["F1"] };
+  const offer = await runStop(f, { schemaVersion: 1, action: "offer", terms: {
+    fixes: [{ kind: "criteria", ...witness }], withdrawals: [{ kind: "criteria", pass, findingIds: ["F2"] }],
+  } });
+  const accepted = await runStop(f, { schemaVersion: 1, action: "accept", ...offer.payload, judgment: {
+    mode: "owner-accepted", reason: "Defer the fallback.", covers: "The default correction without a fresh read.",
+  } });
+  expect(accepted).toMatchObject({ state: "owner-accepted" });
+  expect.soft(await resolveLaunchClosure(f)).toMatchObject({ state: "closure-open",
+    closure: { blockers: [{ kind: "criteria-fix-unperformed", ...witness }] } });
+  await writeFile(join(f.h.native.cwd, "fix.txt"), "corrected default\n");
+  await f.git("add", "fix.txt");
+  await f.git("commit", "-m", "Correct the default");
+  expect.soft(await f.launch(await f.size(), "follow-up", marks, undefined, undefined, {
+    criteriaFixWitness: { pass, findingIds: ["F1", "F2"] },
+  })).toMatchObject({ error: { message: expect.stringMatching(/withdrawn/iu) } });
+  expect(await f.launch(await f.size(), "follow-up", [], undefined, undefined, { criteriaFixWitness: witness }))
+    .toMatchObject({ state: "recorded" });
+  expect(await resolveLaunchClosure(f)).toMatchObject({ state: "owner-accepted", closure: { blockers: [] } });
 }, 30_000);
 
 it("keeps the code pair when a later criteria pass concludes at the same head", async () => {
@@ -539,6 +575,10 @@ it("resumes a committed criteria-only fix under a stop with the earlier marks un
   expect(await resolveLaunchClosure(f)).toMatchObject({ state: "owner-accepted", closure: {
     acceptedStop: { kind: "holds" }, comparison: { kind: "carries" }, blockers: [], retired: [],
   } });
+  if (!("criteria" in original)) throw new Error("Expected a singleton criteria launch");
+  const unconfirmedCriteria = original.criteria.map(({ locus, headingPath, ordinal, digest }) => ({ locus, headingPath, ordinal, digest }));
+  expect(f.recorded).toMatchObject({ payload: { decision: { choice: { unconfirmedCriteria } } } });
+  expect(await runStop(f, f.accept)).toMatchObject({ payload: { decision: { choice: { unconfirmedCriteria } } } });
 }, 30_000);
 
 it("keeps a moved criteria read open until its pass is recorded at the launched head", async () => {

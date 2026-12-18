@@ -19,6 +19,7 @@ import { resolveNamedReviewWorkUnitInvocation } from "./runtime/review-work-unit
 import { selectErrandStatus } from "./status-errand.js";
 import type { ErrandStatusSelection } from "./status-errand-selection.js";
 import type { ReviewStatusObservation } from "./status.js";
+import { projectAcceptedStopStatus, readAcceptedStopComparison } from "./runtime/accepted-stop-policy.js";
 
 type LocalStatusInput = ReviewInvocationInput & {
   readonly advance: LocalHeadAdvance;
@@ -79,23 +80,30 @@ async function readLocalStatusOwner(input: LocalStatusInput): Promise<LocalStatu
   return { workItem: invocation.workItem, workUnitId: subject.workUnitId };
 }
 
-async function localReadRequired(input: LocalStatusInput, owner: LocalStatusOwner, baseTipSha: string): Promise<boolean> {
-  if (owner.workItem === undefined) return true;
+const localRead = { state: "review-required", detail: "The current checkout head can be reviewed locally before its push." } as const;
+
+async function localReviewObligation(input: LocalStatusInput, owner: LocalStatusOwner, baseTipSha: string):
+Promise<ReviewStatusObservation["routedObligation"]> {
+  if (owner.workItem === undefined) return localRead;
   const context = createReviewCompositionContext({ ...input, workItem: owner.workItem });
-  if (context.family.mode !== "stored") return true;
+  if (context.family.mode !== "stored") return localRead;
   const repositoryId = await readRepositoryIdentity(context.publisher, context);
   if (repositoryId === null) throw new Error("The review repository identity is unavailable. Restore it, then retry status.");
-  const standing = await readLatestReviewStartingPoint({ ...input, store: context.store, repositoryId,
-    owner: owner.workItem, outcomes: context.family.ports.outcomes });
+  const coordinates = { ...input, store: context.store, repositoryId, owner: owner.workItem,
+    headSha: input.advance.target.headSha, baseTipSha };
+  const accepted = await projectAcceptedStopStatus(coordinates, await readAcceptedStopComparison(coordinates));
+  if (accepted !== undefined) return accepted;
+  const standing = await readLatestReviewStartingPoint({ ...coordinates, outcomes: context.family.ports.outcomes });
   if (standing.kind === "unavailable") throw new Error(`${standing.detail} Restore the reviewed commits and retry status.`);
-  if (standing.startingPoint === null) return true;
+  if (standing.startingPoint === null) return localRead;
   const comparison = await compareReviewToHead({ ...input, baseTipSha, currentHeadSha: input.advance.target.headSha,
     startingPoint: standing.startingPoint,
     treatmentContext: owner.workUnitId === undefined ? {} : workUnitPathTreatmentContext(owner.workUnitId),
   });
   if (comparison.kind === "could-not-run") throw new Error(`${comparison.detail} ${comparison.recovery.remedy}`);
   if (comparison.kind === "reconcile-first") throw new Error(`${comparison.detail} ${comparison.remedy}`);
-  return comparison.kind !== "carries";
+  return comparison.kind === "carries"
+    ? { state: "settled", detail: "The standing review carries to the current checkout head." } : localRead;
 }
 
 /** read the branch's owner and observed base before exposing a local-only review obligation */
@@ -115,15 +123,14 @@ export async function readAheadReviewStatus(input: LocalStatusInput): Promise<Re
   if (mergeBase.status !== "resolved") {
     throw new Error(`The local head and observed base need one merge base (${mergeBase.status}). Fetch and reconcile the base before retrying.`);
   }
-  const required = await localReadRequired(input, owner, currentBaseOid);
+  const routedObligation = await localReviewObligation(input, owner, currentBaseOid);
   const localHead = (await exec("git", ["rev-parse", "--verify", `refs/heads/${target.headRef}^{commit}`])).stdout.trim();
   if (localHead !== target.headSha) throw new Error("The local branch moved during the read. Recompose status for its new head.");
   return {
     actualHeadSha: ancestorSha,
-    localRead: { headSha: target.headSha, required },
+    localRead: { headSha: target.headSha, required: routedObligation.state !== "settled" },
     requiredChecks: "unavailable",
-    routedObligation: required ? { state: "review-required", detail: "The current checkout head can be reviewed locally before its push." }
-      : { state: "settled", detail: "The standing review carries to the current checkout head." },
+    routedObligation,
     currentBaseOid,
     baseContained: mergeBase.mergeBase === currentBaseOid,
     ...(owner.workUnitId === undefined ? {} : { workUnitId: owner.workUnitId }),

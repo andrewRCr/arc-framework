@@ -1,9 +1,17 @@
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, it } from "vitest";
+import { canonicalDigest } from "../../src/lib/kernel/index.js";
+import { approveDispositionState } from "../../src/scripts/review-gate/core/dispositions.js";
+import { RespondEnvelopeSchema } from "../../src/scripts/review-gate/core/review-command-envelope.js";
+import { HostedAwaitCommandResultSchema } from "../../src/scripts/review-gate/hosted/await.js";
 import { deriveLocalReviewTarget } from "../../src/scripts/review-gate/hosts/local/repository-target.js";
 import { STANDARD_REVIEW_RUBRIC_IDENTITY } from "../../src/scripts/review-gate/policy/standard-review.js";
-import { hostedCheckout, interruptedExit, repositoryId, requestResult, seedConcludedLocalRead, testTimeout } from "../helpers/hosted-admission-e2e.js";
+import { responsePolicyRequest } from "../fixtures/review-response-policy.js";
+import { withReviewReport } from "../fixtures/review-report-input.js";
+import {
+  hostedCheckout, identity, interruptedExit, repositoryId, requestResult, seedConcludedLocalRead, testTimeout, timestamp,
+} from "../helpers/hosted-admission-e2e.js";
 import { continuation } from "../helpers/review-protocol.js";
 import { localReviewResult, type PreparedLocalReview } from "../helpers/in-process-review.js";
 
@@ -12,16 +20,149 @@ type Fixture = Awaited<ReturnType<typeof hostedCheckout>>;
 const standardReview = { obligation: "required", reasons: ["sensitive-change-set"], count: 1, retrigger: "full-final",
   rubricVersion: STANDARD_REVIEW_RUBRIC_IDENTITY.version, rubricDigest: STANDARD_REVIEW_RUBRIC_IDENTITY.digest };
 
-async function accept(fixture: Fixture) {
-  const offer = await fixture.stop({ schemaVersion: 1, action: "offer" });
+async function accept(fixture: Fixture, terms?: unknown) {
+  const offer = await fixture.stop({ schemaVersion: 1, action: "offer", terms });
   expect(offer.exitCode, offer.stdout + offer.stderr).toBe(0);
   const request = { schemaVersion: 1, action: "accept", ...JSON.parse(offer.stdout).payload, judgment: {
     mode: "owner-accepted", covers: "The remaining review.", reason: "Proceed with the accepted change.",
   } };
   const answer = await fixture.stop(request);
   expect(answer.exitCode, answer.stdout + answer.stderr).toBe(0);
-  return { ...JSON.parse(answer.stdout).payload, request };
+  return { ...JSON.parse(answer.stdout).payload, offerDisclosure: JSON.parse(offer.stdout).disclosure, request };
 }
+
+function fixProposal(findings: { findingId: string; severity: "major" | "minor" | "critical" }[]) {
+  return { proposedVerification: "focused", severityGatingPolicy: { minorGating: "record-only" },
+    findings: findings.map(finding => ({
+      findingId: finding.findingId, sourceVerification: "verified", verifiedSeverity: finding.severity,
+      verificationRefs: ["source:change.ts"], disposition: "fix", title: "Correct the value",
+      issue: "The reported value differs from the expected one.", rationale: "The source confirms the reported behavior.",
+      recommendation: "Correct the value.", openQuestions: [],
+    })) };
+}
+
+async function approveCodeFixes(fixture: Fixture) {
+  const requested = requestResult(await fixture.request({ launch: await fixture.launchInput() }));
+  await fixture.deliverReceipt({ finding: true, secondFinding: true });
+  const result = await fixture.awaitReview(requested.action);
+  const review = HostedAwaitCommandResultSchema.parse(JSON.parse(result.stdout));
+  if (review.state !== "findings" || review.responseSourceRef === undefined) throw new Error(result.stdout);
+  expect(review.findings).toHaveLength(2);
+  const source = { kind: "hosted" as const, attemptRef: review.responseSourceRef };
+  const proposal = fixProposal(review.findings);
+  const proposed = await fixture.respond(withReviewReport({ schemaVersion: 1, source, proposal }));
+  const offer = RespondEnvelopeSchema.parse(JSON.parse(proposed.stdout));
+  if (offer.state !== "awaiting-approval") throw new Error(proposed.stdout);
+  const dispositions = approveDispositionState({ proposed: offer.payload.proposal, approvedBy: identity, approvedAt: timestamp });
+  const policyRequest = await responsePolicyRequest(fixture.cwd, source);
+  const response = await fixture.respond(withReviewReport({ schemaVersion: 1, source, dispositions, policyRequest }));
+  expect(JSON.parse(response.stdout), response.stdout + response.stderr).toMatchObject({ state: "ready-to-fix" });
+  return { source, dispositions, policyRequest, proposal };
+}
+
+it.each(["singleton", "errand"] as const)("refuses a split code-fix withdrawal on the %s at offer and acceptance", async vehicle => {
+  const fixture = await hostedCheckout(undefined, 5, vehicle);
+  const { dispositions } = await approveCodeFixes(fixture);
+  const { dispositionSetId, findings } = dispositions.dispositionSet;
+  const [a, b] = findings;
+  if (a === undefined || b === undefined) throw new Error("Expected two approved fixes");
+  const term = (findingId: string) => ({ kind: "code", dispositionSetId, findingIds: [findingId] });
+  const terms = { fixes: [term(a.findingId)], withdrawals: [term(b.findingId)] };
+  const refused = { error: { code: "invalid-input" }, remedy: {
+    text: expect.stringMatching(/arc review respond.*successor.*offer/isu),
+    argv: ["arc", "review", "respond", "--schema"],
+  } };
+  const offered = await fixture.stop({ schemaVersion: 1, action: "offer", terms });
+  expect.soft(JSON.parse(offered.stdout), offered.stdout + offered.stderr).toMatchObject(refused);
+  const unstated = await fixture.stop({ schemaVersion: 1, action: "offer" });
+  expect(unstated.exitCode, unstated.stdout + unstated.stderr).toBe(0);
+  const offer = { ...JSON.parse(unstated.stdout).payload.offer, ...terms };
+  const acceptance = await fixture.stop({ schemaVersion: 1, action: "accept", offer,
+    offerId: canonicalDigest({ domain: "arc.review.stop-offer/v1", offer }), judgment: {
+      mode: "owner-accepted", covers: "The remaining review.", reason: "Proceed with only one fix.",
+    } });
+  expect(JSON.parse(acceptance.stdout), acceptance.stdout + acceptance.stderr).toMatchObject(refused);
+}, testTimeout);
+
+it.each([
+  ["singleton", "before"],
+  ["singleton", "after"],
+  ["errand", "before"],
+  ["errand", "after"],
+] as const)("supersedes an unperformed %s fix approval %s a stop", async (vehicle, when) => {
+  const fixture = await hostedCheckout(undefined, 5, vehicle);
+  const { source, dispositions, policyRequest, proposal } = await approveCodeFixes(fixture);
+  const { dispositionSetId } = dispositions.dispositionSet;
+  if (when === "after") await accept(fixture);
+  const supersedes = { predecessorDispositionSetId: dispositionSetId, expectedFixPaths: ["change.ts"] };
+  const successorProposal = { ...proposal, findings: proposal.findings.map((finding, index) =>
+    index === 0 ? finding : { ...finding, disposition: "defer", rationale: "The Owner will address the fallback separately." }) };
+  const proposed = await fixture.respond(withReviewReport({ schemaVersion: 1, source, supersedes, proposal: successorProposal }));
+  const offer = RespondEnvelopeSchema.parse(JSON.parse(proposed.stdout));
+  if (offer.state !== "awaiting-approval") throw new Error(proposed.stdout + proposed.stderr);
+  const successor = approveDispositionState({ approvedBy: identity, approvedAt: timestamp, proposed: offer.payload.proposal });
+  const approved = await fixture.respond(withReviewReport({
+    schemaVersion: 1, source, supersedes, policyRequest, dispositions: successor,
+  }));
+  expect(JSON.parse(approved.stdout), approved.stdout + approved.stderr).toMatchObject({
+    state: "ready-to-fix", payload: { supersession: { status: "published",
+      predecessorDispositionSetId: dispositionSetId, successorDispositionSetId: successor.dispositionSet.dispositionSetId } },
+  });
+  const replay = await fixture.respond(withReviewReport({
+    schemaVersion: 1, source, supersedes, policyRequest, dispositions: successor,
+  }));
+  expect(JSON.parse(replay.stdout), replay.stdout + replay.stderr).toMatchObject({
+    state: "ready-to-fix", payload: { supersession: { status: "replayed",
+      successorDispositionSetId: successor.dispositionSet.dispositionSetId } },
+  });
+  const successorFixes = successor.dispositionSet.findings.filter(finding => finding.disposition === "fix").map(finding => finding.findingId);
+  expect(successorFixes).toHaveLength(1);
+  const stop = await accept(fixture, { fixes: [{ kind: "code", dispositionSetId: successor.dispositionSet.dispositionSetId,
+    findingIds: successorFixes }], withdrawals: [] });
+  expect(stop.decision.choice.offer.fixes).toMatchObject([{ dispositionSetId: successor.dispositionSet.dispositionSetId }]);
+}, testTimeout);
+
+it.each(["before", "with", "withdrawn by"] as const)("handles an approved Errand fix set %s the stop", async terms => {
+  const fixture = await hostedCheckout();
+  const { source, dispositions, policyRequest } = await approveCodeFixes(fixture);
+  const { dispositionSetId, findings } = dispositions.dispositionSet;
+  const set = { kind: "code", dispositionSetId, findingIds: findings.map(finding => finding.findingId) };
+  const withdrawn = terms === "withdrawn by";
+  await accept(fixture, { fixes: terms === "with" ? [set] : [], withdrawals: withdrawn ? [set] : [] });
+  if (withdrawn) await accept(fixture);
+  const current = JSON.parse((await resolve(fixture)).stdout);
+  if (withdrawn) {
+    expect.soft(current).toMatchObject({ state: "owner-accepted", closure: { blockers: [] } });
+  } else {
+    expect(current).toMatchObject({ state: "closure-open", closure: {
+      blockers: [{ kind: "response-unperformed", dispositionSetId }],
+    } });
+  }
+  await writeFile(join(fixture.cwd, "change.ts"), "export const value = false;\nexport const fallback = false;\n");
+  await fixture.git("commit", "-am", "Correct the reported values");
+  const fixedHead = await fixture.git("rev-parse", "HEAD");
+  const response = await fixture.respond(withReviewReport({ schemaVersion: 1, source, dispositions, policyRequest,
+    verifiedFix: { applicability: "focused", verificationEvidenceRefs: ["check:fix-passed"] } }));
+  if (withdrawn) {
+    expect.soft(JSON.parse(response.stdout), response.stdout + response.stderr).toMatchObject({
+      error: { message: expect.stringMatching(/withdrawn/iu) },
+    });
+    const saved = await fixture.dispositions.list();
+    if (saved.status !== "complete") throw new Error("Expected the approved disposition");
+    expect(saved.records[0]?.value).not.toHaveProperty("performance");
+    return;
+  }
+  expect(JSON.parse(response.stdout), response.stdout + response.stderr).toMatchObject({ state: "errand-advanced" });
+  expect(await fixture.dispositions.list()).toMatchObject({ status: "complete", records: [{ value: {
+    performance: { dispositionSetId, producedHeadSha: fixedHead },
+  } }] });
+  if (terms === "with") {
+    const result = await resolve(fixture, fixedHead);
+    expect(JSON.parse(result.stdout), result.stdout + result.stderr).toMatchObject({ state: "owner-accepted",
+      closure: { blockers: [], skippedCodeFixReads: [{ dispositionSetId, headSha: fixedHead, reason: "owner-accepted" }] } });
+    expect(await fixture.dispatches()).toBe("request");
+  }
+}, testTimeout);
 
 const resolve = (fixture: Fixture, headSha = fixture.headSha, errandAct?: "push" | "merge",
   attempts: unknown[] = []) => fixture.resolve({
@@ -44,7 +185,7 @@ it("orders the owner's stop against a read by the read's end", async () => {
 
 it("keeps the stop after an edit and its revert leave the same landing tree", async () => {
   const fixture = await hostedCheckout(undefined, 5, "errand", "delegated-agent");
-  await accept(fixture);
+  const stop = await accept(fixture);
   await fixture.git("rm", "change.ts");
   await fixture.git("commit", "-m", "Remove the change");
   await fixture.git("revert", "--no-edit", "HEAD");
@@ -52,7 +193,13 @@ it("keeps the stop after an edit and its revert leave the same landing tree", as
   expect(headSha).not.toBe(fixture.headSha);
   const reply = await resolve(fixture, headSha, "push");
   expect(JSON.parse(reply.stdout), reply.stdout + reply.stderr).toMatchObject({
-    state: "act-ready", closure: { comparison: { kind: "carries" }, blockers: [] },
+    state: "act-ready", closure: { comparison: { kind: "carries" }, blockers: [],
+      acceptedStop: { kind: "holds", risk: { outcome: "accepted-risk", reason: stop.decision.choice.reason, acceptedPassCount: 0 } } },
+  });
+  const status = await fixture.statusAt(headSha);
+  expect(JSON.parse(status.stdout), status.stdout + status.stderr).toMatchObject({
+    state: "local-review-current", localReadRequired: false,
+    routedObligation: { acceptedStop: { kind: "holds", risk: { outcome: "accepted-risk", reason: stop.decision.choice.reason } } },
   });
 }, testTimeout);
 
@@ -155,6 +302,11 @@ it("retires a hosted request before its later finding can enter review", async (
   const requested = requestResult(await fixture.request({ launch: await fixture.launchInput() }));
   const launch = (await fixture.launches())[0]?.value;
   const stop = await accept(fixture);
+  expect.soft(stop.offerDisclosure).toMatchObject({ laterHostedFindings: "excluded", anotherCompletePass: "available" });
+  expect.soft(stop.acceptedRisk).toMatchObject({
+    laterHostedFindings: "excluded", anotherCompletePass: "available", outcome: "accepted-risk",
+    acceptedPassCount: 0, reason: stop.decision.choice.reason,
+  });
   await fixture.deliverReceipt({ finding: true });
   const awaited = await fixture.awaitReview(requested.action);
   expect(awaited.exitCode, awaited.stdout + awaited.stderr).toBe(1);
@@ -170,6 +322,18 @@ it("retires a hosted request before its later finding can enter review", async (
     state: "owner-accepted", payload: { terminus: { decisionKey: stop.reference.key } },
     closure: { blockers: [], retired: [{ launchId: launch?.id, headSha: fixture.headSha }] },
   });
+}, testTimeout);
+
+it.each(["singleton", "errand"] as const)("reports the accepted risk on the %s before and after base advances", async vehicle => {
+  const fixture = await hostedCheckout(undefined, 5, vehicle);
+  const stop = await accept(fixture);
+  const accepted = { kind: "holds", decisionKey: stop.reference.key,
+    risk: { outcome: "accepted-risk", reason: stop.decision.choice.reason, acceptedPassCount: 0 } };
+  const status = async () => JSON.parse((await fixture.status()).stdout);
+  expect.soft(await status()).toMatchObject({ routedObligation: { state: "settled", acceptedStop: accepted } });
+  const tip = await fixture.advanceBase();
+  await fixture.reportHead(fixture.headSha, tip);
+  expect(await status()).toMatchObject({ routedObligation: { state: "settled", acceptedStop: accepted } });
 }, testTimeout);
 
 async function pendingLocalLook(fixture: Fixture) {

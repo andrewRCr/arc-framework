@@ -17,6 +17,7 @@ import { localOutcome } from "../fixtures/review-outcome.js";
 import { makeGitExec } from "../helpers/integration.js";
 import { setupWorktreeSiblings } from "../helpers/multi-clone.js";
 import { runCli } from "../helpers/run-cli.js";
+import { acceptReviewStop } from "../helpers/accept-review-stop.js";
 import { seedStore } from "../helpers/store/seed-store.js";
 import { seedLocalReviewLaunch } from "../helpers/store/review-launch.js";
 import { hostedCheckout, requestResult, seedConcludedLocalRead, branch as firstPushBranch } from "../helpers/hosted-admission-e2e.js";
@@ -77,6 +78,9 @@ const base = require("node:child_process").execFileSync("git",
   ["--git-dir", ${JSON.stringify(origin)}, "rev-parse", "refs/heads/main"], { encoding: "utf8" }).trim();
 const command = args.slice(0, 2).join(" ");
 const print = value => console.log(JSON.stringify(value));
+const fs = require("node:fs");
+const mergedFile = ${JSON.stringify(join(bin, "merged"))};
+const merged = fs.existsSync(mergedFile);
 if (command === "pr list") print(${JSON.stringify([candidate])});
 else if (command === "pr view") print(${JSON.stringify({ ...candidate, isCrossRepository: false })});
 else if (command === "repo view") print({ nameWithOwner: ${JSON.stringify(repository)}, defaultBranchRef: { name: "main" } });
@@ -86,9 +90,17 @@ else if (command === "api repos/${repository}/branches/main") print({});
 else if (command === "api repos/${repository}/commits/${testMerge}") print({ parents: [{ sha: base }, { sha: ${JSON.stringify(headSha)} }] });
 else if (command === "api repos/${repository}/pulls/${pullRequest}") {
   const pull = ${JSON.stringify(pull)};
-  print({ ...pull, base: { ...pull.base, sha: base } });
+  print({ ...pull, state: merged ? "closed" : "open", merged, merge_commit_sha: merged ? pull.head.sha : pull.merge_commit_sha,
+    base: { ...pull.base, sha: base } });
 }
 else if (command === "api repos/${repository}/pulls/${pullRequest}/merge") {
+  if (process.env.ARC_TEST_HOST_MERGE === "1") {
+    const head = ${JSON.stringify(headSha)};
+    require("node:child_process").execFileSync("git", ["--git-dir", ${JSON.stringify(origin)}, "update-ref", "refs/heads/main", head]);
+    fs.writeFileSync(mergedFile, head);
+    print({ merged: true, sha: head });
+    process.exit(0);
+  }
   const next = ${JSON.stringify(baseAfterMergeRefusal ?? null)};
   if (next !== null) require("node:child_process").execFileSync("git",
     ["--git-dir", ${JSON.stringify(origin)}, "update-ref", "refs/heads/main", next]);
@@ -99,7 +111,10 @@ else if (command === "api repos/${repository}/issues/${pullRequest}/comments" &&
   print(${JSON.stringify(comment)});
 else if (command === "api --paginate") print(args.some(arg => arg.includes("/actions/runs?"))
   ? [{ workflow_runs: ${JSON.stringify(runs)} }] : [[]]);
-else if (command === "pr checks") print([{ name: "CI", state: "SUCCESS", bucket: "pass", link: "" }]);
+else if (command === "pr checks") {
+  const bucket = process.env.ARC_TEST_CHECK_BUCKET ?? "pass";
+  print([{ name: "CI", state: { pass: "SUCCESS", fail: "FAILURE", pending: "PENDING" }[bucket], bucket, link: "" }]);
+}
 else { console.error("Unexpected host invocation:", ...args); process.exitCode = 1; }
 `;
   await writeFile(join(bin, "gh"), host, { mode: 0o755 });
@@ -225,6 +240,36 @@ it("guards the approved Errand merge when the replacement namespace variable is 
   });
   const retry = await fixture.invoke(argv, request);
   expect(JSON.parse(retry.stdout), retry.stdout + retry.stderr).toMatchObject({ state: "host-refused" });
+}, testTimeout);
+
+it("honors checks and host refusal with an accepted Errand stop", async () => {
+  const fixture = await reviewedErrand(true);
+  await acceptReviewStop(fixture.cwd);
+  const request = await approvedMerge(fixture);
+  const argv = ["errand", "merge", slug, "--json"];
+  const merge = async (bucket: string) => JSON.parse((await fixture.invoke(argv, request, { ARC_TEST_CHECK_BUCKET: bucket })).stdout);
+  expect.soft(await merge("pending")).toMatchObject({ state: "awaiting-checks", reason: "checks-pending" });
+  expect.soft(await merge("fail")).toMatchObject({ state: "invalidated", reason: "checks-failed" });
+  expect(await merge("pass")).toMatchObject({ state: "host-refused" });
+}, testTimeout);
+
+it.each(["json", "text"] as const)("discloses the accepted risk in an Errand merge in %s", async format => {
+  const fixture = await reviewedErrand(true);
+  await acceptReviewStop(fixture.cwd);
+  const request = await approvedMerge(fixture);
+  const argv = ["errand", "merge", slug, ...(format === "json" ? ["--json"] : [])];
+  const merged = await fixture.invoke(argv, request, { ARC_TEST_HOST_MERGE: "1" });
+  expect(merged.exitCode, merged.stdout + merged.stderr).toBe(0);
+  if (format === "json") {
+    expect(JSON.parse(merged.stdout)).toMatchObject({ state: "merged", acceptedRisk: {
+      outcome: "accepted-risk", reason: "Accept publication risk.", acceptedPassCount: 1,
+      laterHostedFindings: "excluded", anotherCompletePass: "available",
+    } });
+  } else {
+    expect(merged.stdout).toMatch(/accepted review risk.*Accept publication risk\./isu);
+    expect(merged.stdout).toMatch(/later hosted findings.*outside this review.*another complete pass/isu);
+    expect(merged.stdout).not.toMatch(/clean review/iu);
+  }
 }, testTimeout);
 
 it("orders a read when the base drops adopted content after the Errand merge was planned", async () => {

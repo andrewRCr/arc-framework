@@ -7,7 +7,7 @@ import { chmod, mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { promisify } from "node:util";
 
-import { afterAll, afterEach, describe, expect, it } from "vitest";
+import { afterAll, afterEach, describe, expect, it, onTestFinished } from "vitest";
 
 import {
   cleanupTempDir,
@@ -408,6 +408,46 @@ async function writeNonDefaultPrePublicationJudgments(root: string): Promise<{
   }));
   return { changeSetPath, lanesPath };
 }
+
+it("takes an accepted singleton code fix from the performed Candidate response", async () => {
+  const root = await createAtCapPublicationRepo(true);
+  onTestFinished(() => cleanupTempDir(root));
+  const attested = await runArc(["attest", "example", "--json"], root);
+  expect(attested.exitCode, JSON.stringify(attested)).toBe(0);
+  const findings = await completeLocalReview(root, "findings", "run-stop-fix", true);
+  expect(findings).toMatchObject({ state: "findings" });
+  const source = (findings.payload as unknown as FindingsReductionPayload).responseSource;
+  const dispositions = await approveFix(root, source);
+  const { dispositionSetId } = dispositions.dispositionSet;
+  const policyRequest = await responsePolicyRequest(root, source);
+  const response = { schemaVersion: 1, source, dispositions, policyRequest };
+  expect(await invokeReview(root, ["review", "respond", "-"], withReviewReport(response))).toMatchObject({ state: "ready-to-fix" });
+  const command = ["review", "stop", "-"];
+  const offered = await invokeReview(root, command, { schemaVersion: 1, action: "offer", terms: {
+    fixes: [{ kind: "code", dispositionSetId, findingIds: ["finding-1"] }], withdrawals: [],
+  } });
+  const request = { schemaVersion: 1, action: "accept", ...offered.payload, judgment: {
+    mode: "owner-accepted", reason: "Take the reviewed repair.", covers: "The follow-up code read and criteria.",
+  } };
+  expect(await invokeReview(root, command, request)).toMatchObject({ state: "owner-accepted", payload: {
+    decision: { choice: { unconfirmedCriteria: [{ locus: "Success Criteria > 1" }] } },
+  } });
+  await writeFile(join(root, "src", "example.ts"), "export const example = 'fixed';\n");
+  await git(root, ["add", "src/example.ts"]);
+  await git(root, ["commit", "-m", "Apply the approved fix"]);
+  const fixedHead = await git(root, ["rev-parse", "HEAD"]);
+  expect(await invokeReview(root, ["review", "respond", "-"], withReviewReport({ ...response,
+    verifiedFix: { applicability: "focused", verificationEvidenceRefs: ["verification://focused-fix"] },
+  }))).toMatchObject({ state: "candidate-advanced" });
+  expect.soft(await invokeReview(root, command, request)).toMatchObject({ payload: { startingPoint: { headSha: fixedHead } } });
+  const { scopeSelection, ...routing } = policyRequest;
+  void scopeSelection;
+  const resolved = await invokeReview(root, ["review", "resolve", "-"], {
+    ...routing, target: { ...routing.target, headSha: fixedHead }, completedPasses: 0, attempts: [],
+  });
+  expect(resolved).toMatchObject({ state: "owner-accepted", closure: { blockers: [],
+    skippedCodeFixReads: [{ dispositionSetId, headSha: fixedHead, reason: "owner-accepted" }] } });
+}, 90_000);
 
 async function reachAtCapConvergence(root: string, store: boolean): Promise<{
   candidateId: string;

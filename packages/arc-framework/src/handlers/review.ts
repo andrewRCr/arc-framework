@@ -1525,7 +1525,7 @@ function requestAtStandingReview(request: StandardReviewPolicyCommandRequest, cl
     return { ...request, attempts: request.attempts.filter(attempt => attempt.outcome !== "clean"
       && attempt.outcome !== "findings" && attempt.outcome !== "stale-target") };
   }
-  return closure?.skippedCodeFixReads === undefined || closure.owedOnPullRequest !== undefined ? request
+  return closure?.skippedCodeFixReads?.some(read => read.reason === "review-off") !== true || closure.owedOnPullRequest !== undefined ? request
     : { ...request, attempts: [], completedPasses: 0, invocation: undefined };
 }
 

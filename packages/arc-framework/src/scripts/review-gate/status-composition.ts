@@ -89,7 +89,7 @@ import {
   projectHostedReservationPolicyProgress,
 } from "./policy/hosted-reservation-admission.js";
 import { selectReviewCoverageChoice } from "./policy/review-coverage-selection.js";
-import { composePublishedSingletonReview } from "./status-singleton.js";
+import { composePublishedSingletonReview, readSingletonAcceptedStopStatus } from "./status-singleton.js";
 import { readSingletonStatusPassFailure } from "./status-pass-failure.js";
 import { readUnreservedObligation, type UnreservedReviewObligation } from "./status-unreserved-obligation.js";
 import {
@@ -529,6 +529,10 @@ export async function readRoutedObligation(
     // that way reports every hosted-first work unit as forever mid-review. What settles it is the
     // reserved source's own verdict on the lane.
     const { reservation } = boundary;
+    const accepted = subject.member === null && reservation?.target.kind !== "delivery"
+      ? await readSingletonAcceptedStopStatus({ ...invocation, cwd, exec, headSha: target.headSha, baseTipSha: currentBaseRevision })
+      : undefined;
+    if (accepted !== undefined) return accepted;
     if (reservation === null) {
       await composeNativePublishedStatusGrants({ ...invocation, cwd, exec, record, candidateSubjectDigest,
         baseRevision: singletonDiffBase, member: subject.member,

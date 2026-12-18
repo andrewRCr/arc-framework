@@ -341,6 +341,7 @@ export interface RespondCommandDependencies {
   resultReader: ReviewResultReader;
   readLaunchedPassProgress?(result: ReviewResult): Promise<LaunchedReviewPassProgress | undefined>;
   readLaunchConclusion?(result: ReviewResult): Promise<"unlaunched" | "unconfirmed" | "concluded">;
+  isCodeFixWithdrawn?(result: ReviewResult, set: ApprovedDispositionSet["dispositionSet"]): Promise<boolean>;
   dispositionStore: ApprovedDispositionRecordStore;
   confirmTarget(target: ReviewTarget): Promise<LocalTargetConfirmation>;
   confirmCorrectionTarget(
@@ -2625,6 +2626,10 @@ async function respondToResolvedReviewCommand(
     producerId: source.operationId, incomingTags: request.tags, settlementReplay: false,
     readRecord: dependencies.dispositionStore.readDispositionRecord.bind(dependencies.dispositionStore) });
   if (verifiedFix !== undefined && changedTarget !== null) {
+    if (await dependencies.isCodeFixWithdrawn?.(source.result, dispositions.dispositionSet) === true) {
+      throw new RespondCommandError("invalid-input", "The approved fix set was withdrawn by the Owner's accepted stop. "
+        + "Restore the reviewed head and use arc review respond to obtain approval of an exact successor before performing the fixes.");
+    }
     return persistVerifiedReviewFix(
       source, dispositions, verifiedFix, changedTarget,
       deliveryMemberFixTarget, recordedFix, dispositionReportText, dependencies,

@@ -5,6 +5,7 @@ import { GitObjectIdSchema, ReviewCanonicalDigestSchema, ReviewIdentifierSchema 
   "../../../../../scripts/review-gate/core/gate-contract-v2-schema.js";
 import { CompletedReviewPassCountSchema, ReviewPassSchema } from "../../../../../scripts/review-gate/core/review-pass.js";
 import { ReviewLaunchPostPublicationFixesSchema } from "../launch/schema.js";
+import { ReviewLaunchCriterionIdentitySchema } from "../launch/criteria.js";
 
 const findingIds = z.array(ReviewIdentifierSchema).min(1).refine(ids => new Set(ids).size === ids.length,
   "Each finding can be named once");
@@ -39,4 +40,36 @@ export const AcceptedStopChoiceSchema = AcceptedStopAnswerSchema.extend({
   kind: z.literal("accepted-stop"),
   offer: AcceptedStopOfferSchema,
   pair: PairSchema,
+  unconfirmedCriteria: z.array(ReviewLaunchCriterionIdentitySchema).optional(),
 });
+
+export const acceptedStopDisclosure = { laterHostedFindings: "excluded", anotherCompletePass: "available" } as const;
+export const AcceptedStopDisclosureSchema = z.strictObject({
+  laterHostedFindings: z.literal(acceptedStopDisclosure.laterHostedFindings),
+  anotherCompletePass: z.literal(acceptedStopDisclosure.anotherCompletePass),
+});
+
+export const AcceptedReviewRiskSchema = AcceptedStopDisclosureSchema.extend({
+  outcome: z.literal("accepted-risk"),
+  decisionKey: ReviewCanonicalDigestSchema,
+  acceptedPassCount: CompletedReviewPassCountSchema,
+  covers: ownerWords,
+  reason: ownerWords,
+  fixes: AcceptedStopTermsSchema.shape.fixes,
+  withdrawals: AcceptedStopTermsSchema.shape.withdrawals,
+  unconfirmedCriteria: AcceptedStopChoiceSchema.shape.unconfirmedCriteria,
+});
+export type AcceptedReviewRisk = z.infer<typeof AcceptedReviewRiskSchema>;
+
+/** render the accepted review outcome and the future review options */
+export function describeAcceptedReviewRisk(risk: AcceptedReviewRisk): string {
+  const passes = risk.acceptedPassCount === 1 ? "pass" : "passes";
+  const criteria = risk.unconfirmedCriteria?.map(({ locus }) => locus) ?? [];
+  const withdrawn = risk.withdrawals.flatMap(({ findingIds }) => findingIds);
+  return [
+    `Owner accepted review risk after ${risk.acceptedPassCount} completed ${passes}. ${risk.reason}`,
+    ...(criteria.length === 0 ? [] : [`Criteria accepted unconfirmed — ${criteria.join(", ")}.`]),
+    ...(withdrawn.length === 0 ? [] : [`Withdrawn fixes — ${withdrawn.join(", ")}.`]),
+    "Later hosted findings stay on the pull request, outside this review. Another complete pass is available.",
+  ].join("\n");
+}

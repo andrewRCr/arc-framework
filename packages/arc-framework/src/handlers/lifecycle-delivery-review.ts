@@ -4,6 +4,8 @@ import { describeHeadMergeGate, readCheckedOutHeadTree } from "../lib/checks/hea
 
 import type { ReviewIntegrationBoundary } from "../lib/store/kinds/review/integration-boundary/schema.js";
 import { readActReviewClosure } from "../scripts/review-gate/runtime/review-closure.js";
+import { standingAcceptedRisk } from "../scripts/review-gate/review-closure-schema.js";
+import { describeAcceptedReviewRisk } from "../lib/store/kinds/review/decision/accepted-stop-schema.js";
 import * as p from "../lib/terminal.js";
 import { z } from "zod";
 import { declareCliOptionSite, type CommandInputDeclaration } from "../lib/command-input/declaration.js";
@@ -727,6 +729,8 @@ async function publishCandidate(base: VerbBase, target: string, input: PublishOp
       act: "publish", boundary, readHead: currentHead,
       subject: { lineage: { kind: "candidate", candidateId: candidate.candidateId },
         headSha: null, subjectDigest: candidate.candidateSubjectDigest } });
+  const acceptedRisk = standingAcceptedRisk(closure);
+  if (input.json !== true && acceptedRisk !== undefined) p.log.info(describeAcceptedReviewRisk(acceptedRisk));
   const firstBlocker = closure?.blockers[0];
   if (firstBlocker !== undefined) {
     const reason = "Review closure remains open.";
@@ -780,7 +784,10 @@ async function publishCandidate(base: VerbBase, target: string, input: PublishOp
     });
   if (result.status === "rejected") {
     if (!usesOffBranchState(executor.store)) refuseWithRemedy(result.reason, result.remedy, input.json === true);
-    else if (input.json === true) { process.stdout.write(`${JSON.stringify(result)}\n`); process.exitCode = 1; }
+    else if (input.json === true) {
+      process.stdout.write(`${JSON.stringify({ ...result, ...(acceptedRisk === undefined ? {} : { closure }) })}\n`);
+      process.exitCode = 1;
+    }
     else refuse(result.reason, result.refusal, result.remedy);
     return;
   }

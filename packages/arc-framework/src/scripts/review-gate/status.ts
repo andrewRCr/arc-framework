@@ -1378,7 +1378,7 @@ function projectLocalReadStatus(base: z.infer<z.ZodObject<typeof ReviewStatusBas
   }
   const detail = obligation.state === "blocked" ? obligation.detail
     : "Review actions requiring the host need the current local head published and reported by the change request.";
-  return { ...local, routedObligation: { state: "blocked", detail }, state: "blocked", nextAction: "stop",
+  return { ...local, routedObligation: obligation.state === "blocked" ? obligation : { state: "blocked", detail }, state: "blocked", nextAction: "stop",
     reason: "status-unavailable", detail, remedy: reviewStatusRetryRemedy(base.target) };
 }
 

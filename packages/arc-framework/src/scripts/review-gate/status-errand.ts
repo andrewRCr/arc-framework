@@ -47,7 +47,7 @@ import { STANDARD_REVIEW_RUBRIC_IDENTITY } from "./policy/standard-review.js";
 import { resolveConfiguredLanePolicy } from "./policy/lane-policy-config.js";
 import { projectReviewPolicyAttempt } from "./policy/review-policy-driver.js";
 import { compareStandingReviewEvidence } from "./runtime/standing-review-comparison.js";
-import { readAcceptedStopComparison, readAttestedLocalFailure } from "./runtime/accepted-stop-policy.js";
+import { projectAcceptedStopStatus, readAcceptedStopComparison } from "./runtime/accepted-stop-policy.js";
 import type {
   ReviewAdditionalPassAuthorization, ReviewCeilingOverride, ReviewResolveEnvelope,
 } from "./policy/review-policy-driver.js";
@@ -1045,11 +1045,7 @@ async function readErrandAcceptedStopStatus(input: ReviewInvocationInput & {
     return blocked("The Errand identity's branch moved during review status composition.");
   }
   const { acceptedStop, comparison } = stop;
-  if (comparison.kind === "carries") {
-    const failed = await readAttestedLocalFailure({ ...input, owner, headSha: target.headSha });
-    return failed === undefined ? { state: "settled", detail: "The Owner's accepted review risk still holds.", acceptedStop, comparison }
-      : { state: "blocked", detail: "Resolve the failed local review before retrying status.", acceptedStop, comparison };
-  }
+  if (comparison.kind === "carries") return projectAcceptedStopStatus({ ...input, owner }, stop);
   return projectErrandComparisonRefusal(comparison, acceptedStop);
 }
 

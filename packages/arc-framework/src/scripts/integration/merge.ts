@@ -4,7 +4,8 @@ import { LandingLinkStateSchema, recordLandingLink } from "./landing-link.js";
 import { z } from "zod";
 import { nativeRefusalText } from "../../lib/store/native-refusal.js";
 import { FrontlineReviewWorkError } from "../../lib/store/kinds/review/stored-frontline.js";
-import type { ReviewClosure } from "../review-gate/review-closure-schema.js";
+import { standingAcceptedRisk, type ReviewClosure } from "../review-gate/review-closure-schema.js";
+import { AcceptedReviewRiskSchema, type AcceptedReviewRisk } from "../../lib/store/kinds/review/decision/accepted-stop-schema.js";
 
 import { SlugSchema } from "../../lib/kernel/schema/slug.js";
 import type {
@@ -341,6 +342,7 @@ export const IntegrationMergeResultSchema = z.union([
       target: IntegrationMergeTargetSchema,
       providerMergeId: z.string().trim().min(1).nullable(),
       landingLink: LandingLinkStateSchema,
+      acceptedRisk: AcceptedReviewRiskSchema.optional(),
     }),
   }),
   z.strictObject({
@@ -661,14 +663,15 @@ async function checkpointOwnershipRefusal(workUnit: string, checkpoint: Integrat
 
 async function completeMergedIntegration(request: IntegrationMergeRequest, checkpoint: IntegrationCheckpointCompositionRecord,
   target: IntegrationMergeTarget, providerMergeId: string | null,
-  dependencies: IntegrationMergeDependencies, confirmationDetail?: string): Promise<IntegrationMergeResult> {
+  dependencies: IntegrationMergeDependencies, facts: { confirmationDetail?: string; acceptedRisk?: AcceptedReviewRisk } = {}):
+Promise<IntegrationMergeResult> {
   const writeLandingCommit = dependencies.writeLandingCommit?.bind(dependencies);
   const landingLink = await recordLandingLink({ workUnit: request.workUnit, checkpointHandle: request.checkpointHandle,
     providerMergeId, write: writeLandingCommit === undefined ? undefined
-      : (workUnit, sha) => writeLandingCommit(workUnit, sha, checkpoint), confirmationDetail });
+      : (workUnit, sha) => writeLandingCommit(workUnit, sha, checkpoint), confirmationDetail: facts.confirmationDetail });
   return IntegrationMergeResultSchema.parse({ schemaVersion: 1, mode: "integrate-merge", workUnit: request.workUnit,
     state: "merged", nextAction: "complete", payload: { approvedHead: checkpoint.approvedHead, pullRequest: target.pullRequest,
-      target, providerMergeId, landingLink } });
+      target, providerMergeId, landingLink, ...(facts.acceptedRisk === undefined ? {} : { acceptedRisk: facts.acceptedRisk }) } });
 }
 
 /** Execute the exact persisted post-approval span and merge only its approved head. */
@@ -692,6 +695,7 @@ async function runIntegrationMerge(
   let checkpoint: IntegrationCheckpointCompositionRecord | null = null;
   let target: IntegrationMergeTarget | undefined;
   let preMergeBaseOid: string | undefined;
+  let acceptedRisk: AcceptedReviewRisk | undefined;
   try {
     checkpoint = await dependencies.readCheckpoint(request.workUnit, request.checkpointHandle);
     if (checkpoint === null) {
@@ -707,7 +711,7 @@ async function runIntegrationMerge(
     const refusal = await checkpointOwnershipRefusal(request.workUnit, checkpoint, dependencies, existing.merged);
     if (refusal !== undefined) return refusal;
     if (existing.merged) return await completeMergedIntegration(request, checkpoint, target,
-      existing.providerMergeId, dependencies, existing.confirmationDetail);
+      existing.providerMergeId, dependencies, { confirmationDetail: existing.confirmationDetail });
     if (!observeAfterBaseMove) {
       const settlement = await dependencies.executeSettlement(checkpoint);
       if (settlement.state === "invalidated") {
@@ -943,6 +947,7 @@ async function runIntegrationMerge(
       });
       if (observeAfterBaseMove) return integrationBaseObservationRetry(request, final);
       preMergeBaseOid = final.baseOid;
+      acceptedRisk = standingAcceptedRisk(closure);
     }
     const configuredBaseBeforeMerge = await dependencies.readConfiguredBase();
     if (configuredBaseBeforeMerge !== target.baseRef) {
@@ -1010,6 +1015,7 @@ async function runIntegrationMerge(
           baseOid: final.baseOid,
           detail: mergedDetail,
           observation: final.observation,
+          ...(acceptedRisk === undefined ? {} : { acceptedRisk }),
         },
       });
     }
@@ -1150,7 +1156,7 @@ async function runIntegrationMerge(
         payload: { target: merged.target, detail: mergedDetail },
       });
     }
-    return await completeMergedIntegration(request, checkpoint, merged.target, merged.providerMergeId, dependencies);
+    return await completeMergedIntegration(request, checkpoint, merged.target, merged.providerMergeId, dependencies, { acceptedRisk });
   } catch (error) {
     if (error instanceof IntegrationCheckpointMismatchError) return mergeOperationRefusal(request.workUnit, error.message);
     if (error instanceof FrontlineReviewWorkError) return mergeOperationRefusal(request.workUnit, error, request.checkpointHandle);
@@ -1160,7 +1166,7 @@ async function runIntegrationMerge(
         if (recovered.merged && checkpoint !== null) {
           const refusal = await checkpointOwnershipRefusal(request.workUnit, checkpoint, dependencies, true);
           return refusal ?? await completeMergedIntegration(request, checkpoint, target,
-            recovered.providerMergeId, dependencies, recovered.confirmationDetail);
+            recovered.providerMergeId, dependencies, { confirmationDetail: recovered.confirmationDetail, acceptedRisk });
         }
       } catch {
         // Without exact merged-state evidence the compensating lock remains the safe fallback.

@@ -1,5 +1,5 @@
 /** assess the change's accepted stop before policy reduces it */
-import { readAcceptedStop, readAcceptedStopPair } from "../../../lib/store/kinds/review/decision/accepted-stop.js";
+import { projectAcceptedReviewRisk, readAcceptedStop, readAcceptedStopPair } from "../../../lib/store/kinds/review/decision/accepted-stop.js";
 import { compareAcceptedStopToHead } from "../../../lib/git/accepted-stop-starting-point.js";
 import type { ReviewComparisonOptions, ReviewComparisonVerdict, ReviewStartingPoint } from "../../../lib/git/review-comparison.js";
 import { workUnitPathTreatmentContext } from "../../../lib/base-drift/current-adapters.js";
@@ -22,6 +22,8 @@ import { NativeOwnerAcceptedReviewTerminusSchema, type NativeOwnerAcceptedReview
 import type { ReviewPolicyCommandRequest } from "../policy/review-policy-driver.js";
 import type { ReviewClosure } from "../review-closure-schema.js";
 import type { ReviewOutcome } from "../../../lib/store/kinds/review/outcome/schema.js";
+import type { RoutedReviewObligation } from "../status.js";
+import { describeAcceptedReviewRisk } from "../../../lib/store/kinds/review/decision/accepted-stop-schema.js";
 
 type StopInput = Pick<ReviewInvocationInput, "cwd" | "exec"> & {
   store: Store; owner: OwnerIdentity; repositoryId: string; headSha?: string; baseTipSha?: string; baseRef?: string;
@@ -71,7 +73,8 @@ async function compareAcceptedStop(input: StopInput, stop: StopRecord, currentHe
     baseTipSha: observedTip, hasConcludedRead: credited !== undefined,
     treatmentContext: offer.vehicle === "singleton" ? workUnitPathTreatmentContext(input.owner.name) : {} });
   const facts = { stop, currentHeadSha, startingPoint, credited };
-  if (assessment.kind === "holds") return { ...facts, acceptedStop: { kind: "holds", decisionKey }, comparison: { kind: "carries" } };
+  if (assessment.kind === "holds") return { ...facts, acceptedStop: { kind: "holds", decisionKey, risk: projectAcceptedReviewRisk(stop.value) },
+    comparison: { kind: "carries" } };
   if (assessment.kind === "blocked") return { ...facts, acceptedStop: { kind: "blocked", decisionKey }, comparison: assessment.comparison };
   if (assessment.next === "new-starting-point") return { ...facts, acceptedStop: { kind: "lost", decisionKey },
     comparison: { kind: "could-not-run", reason: "starting-point-lost", detail: assessment.detail,
@@ -121,6 +124,15 @@ export async function readAcceptedStopFailure(input: StopInput, request: ReviewP
   const stop = await readStandingAcceptedStop({ ...input, headSha: request.target.headSha });
   if (stop === undefined) return undefined;
   return readAttestedLocalFailure({ ...input, headSha: request.target.headSha });
+}
+
+/** name a standing stop in status while preserving an attested failure at the current head */
+export async function projectAcceptedStopStatus(input: StopInput, stop: StopComparison | undefined): Promise<RoutedReviewObligation | undefined> {
+  if (stop?.acceptedStop.kind !== "holds" || stop.acceptedStop.risk === undefined) return undefined;
+  const { acceptedStop, comparison } = stop;
+  const failed = await readAttestedLocalFailure({ ...input, headSha: stop.currentHeadSha });
+  return failed === undefined ? { state: "settled", detail: describeAcceptedReviewRisk(stop.acceptedStop.risk), acceptedStop, comparison }
+    : { state: "blocked", detail: "Resolve the failed local review before retrying status.", acceptedStop, comparison };
 }
 
 /** read the same delivery intent used to select the pre-publication vehicle */

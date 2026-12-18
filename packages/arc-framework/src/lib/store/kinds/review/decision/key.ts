@@ -6,7 +6,7 @@ import { ReviewDecisionSchema, type ReviewDecision } from "./schema.js";
 /** Key one decision independently of recording time, preserving approved-fix authorization identity. */
 export function reviewDecisionKey(input: ReviewDecision): CanonicalDigest {
   const value = ReviewDecisionSchema.parse(input);
-  const choice = value.choice;
+  const choice = decisionKeyChoice(value.choice);
   if (choice.kind === "extra-pass" && choice.precondition.kind === "approved-fix") {
     const precondition = choice.precondition;
     if (value.decidedBy === null) throw new Error("approved-fix decisions require their original authorizer");
@@ -16,5 +16,13 @@ export function reviewDecisionKey(input: ReviewDecision): CanonicalDigest {
       exhaustedPassCount: precondition.exhaustedPassCount, nextPass: precondition.exhaustedPassCount + 1 });
   }
   return canonicalDigest({ domain: "arc.review.decision/v1", decision: { subject: value.subject, lane: value.lane,
-    choice: value.choice, decidedBy: value.decidedBy, basis: value.basis } });
+    choice, decidedBy: value.decidedBy, basis: value.basis } });
+}
+
+function decisionKeyChoice(choice: ReviewDecision["choice"]) {
+  if (choice.kind !== "accepted-stop") return choice;
+  // keep an acceptance's identity bound to the exact offer and answer across builds
+  const { unconfirmedCriteria, ...answer } = choice;
+  void unconfirmedCriteria;
+  return answer;
 }

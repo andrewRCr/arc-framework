@@ -20,7 +20,8 @@ import {
   type ChangeRequestMergeObservation,
 } from "../review-gate/change-request.js";
 import { ReviewCommandDiagnosticSchema } from "../review-gate/core/review-command-envelope.js";
-import { ReviewClosureSchema, type ReviewClosure } from "../review-gate/review-closure-schema.js";
+import { ReviewClosureSchema, standingAcceptedRisk, type ReviewClosure } from "../review-gate/review-closure-schema.js";
+import { AcceptedReviewRiskSchema, type AcceptedReviewRisk } from "../../lib/store/kinds/review/decision/accepted-stop-schema.js";
 import type { MergeLockReleaseEnvelope } from "../review-gate/merge-lock-command-envelope.js";
 import type { MergeMethodResolveResult } from "../review-gate/merge-method.js";
 import { CheckpointMovementObservationSchema, type CheckpointMovementObservation, type CheckpointMovementPlan } from "./checkpoint.js";
@@ -99,6 +100,7 @@ export const ErrandMergeResultSchema = z.discriminatedUnion("state", [
     state: z.literal("merged"),
     nextAction: z.literal("complete"),
     providerMergeId: z.string().trim().min(1).nullable(),
+    acceptedRisk: AcceptedReviewRiskSchema.optional(),
   }),
   z.strictObject({
     ...nonSuccess,
@@ -155,6 +157,7 @@ export const ErrandMergeResultSchema = z.discriminatedUnion("state", [
     state: z.literal("host-refused"),
     nextAction: z.literal("stop"),
     reason: z.literal("host-refused"),
+    acceptedRisk: AcceptedReviewRiskSchema.optional(),
   }),
   z.strictObject({
     ...nonSuccess,
@@ -282,6 +285,7 @@ function failureDetail(error: unknown): string {
 function mergedResult(
   request: ErrandMergeRequest,
   providerMergeId: string | null,
+  acceptedRisk?: AcceptedReviewRisk,
 ): ErrandMergeResult {
   return ErrandMergeResultSchema.parse({
     schemaVersion: 1,
@@ -292,6 +296,7 @@ function mergedResult(
     approvedTarget: request.approvedTarget,
     lane: request.lane,
     providerMergeId,
+    ...(acceptedRisk === undefined ? {} : { acceptedRisk }),
   });
 }
 
@@ -785,6 +790,7 @@ async function runErrandMerge(request: ErrandMergeRequest, dependencies: ErrandM
   const closure = await dependencies.readClosure?.(identity, final.target, final.baseOid, request.lane === "reviewed");
   if (closure !== undefined && closure.blockers.length > 0) return errandClosureRefusal(request, final, closure);
   if (observeAfterBaseMove) return errandBaseObservationRetry(request, final);
+  const acceptedRisk = standingAcceptedRisk(closure);
   if (closure?.comparison === undefined && final.reviewApplicability.judgmentRequired) {
     return applicabilityJudgmentResult(request, final);
   }
@@ -855,7 +861,7 @@ async function runErrandMerge(request: ErrandMergeRequest, dependencies: ErrandM
     const mutationDetail = failureDetail(error);
     try {
       const confirmed = await dependencies.readMerged(target);
-      if (confirmed.merged) return mergedResult(request, confirmed.providerMergeId);
+      if (confirmed.merged) return mergedResult(request, confirmed.providerMergeId, acceptedRisk);
       return await withReheldTarget(
         request,
         dependencies,
@@ -996,6 +1002,7 @@ async function runErrandMerge(request: ErrandMergeRequest, dependencies: ErrandM
           nextAction: "stop",
           reason: "host-refused",
           detail: refusedPlan.plan.detail ?? merged.detail,
+          ...(acceptedRisk === undefined ? {} : { acceptedRisk }),
           identity: request.identity,
           approvedTarget: request.approvedTarget,
           lane: request.lane,
@@ -1142,7 +1149,7 @@ async function runErrandMerge(request: ErrandMergeRequest, dependencies: ErrandM
       ),
     );
   }
-  return mergedResult(request, merged.providerMergeId);
+  return mergedResult(request, merged.providerMergeId, acceptedRisk);
 }
 
 async function reobserveErrandAfterBaseMove(request: ErrandMergeRequest, dependencies: ErrandMergeDependencies,

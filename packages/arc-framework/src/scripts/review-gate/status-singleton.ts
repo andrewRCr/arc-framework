@@ -19,6 +19,17 @@ import type { StandardReviewReservationV1 } from "./policy/integration-boundary-
 import { composeSingletonReviewObligation, type RoutedReviewObligation } from "./status.js";
 import type { ReviewStatusPolicyJudgment } from "./status-judgment.js";
 import { composeNativePublishedStatusGrants } from "./runtime/native-published-status-grants.js";
+import { projectAcceptedStopStatus, readAcceptedStopComparison } from "./runtime/accepted-stop-policy.js";
+
+/** disclose the applicable stop on an exact singleton status target */
+export async function readSingletonAcceptedStopStatus(input: ReviewInvocationInput & {
+  headSha: string; baseTipSha?: string; baseRef?: string;
+}): Promise<RoutedReviewObligation | undefined> {
+  const { store, workItem: owner, projectId } = resolveReviewInvocation(input);
+  if (!store.capabilities.stateOffBranch || owner === undefined) return undefined;
+  const coordinates = { ...input, store, owner, repositoryId: await projectId() };
+  return projectAcceptedStopStatus(coordinates, await readAcceptedStopComparison(coordinates));
+}
 
 interface PublishedSingletonInput extends ReviewInvocationInput {
   statusRoute: ReviewStatusRoute;

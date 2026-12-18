@@ -1,6 +1,7 @@
 /** facts that settle the reads named by a review launch */
 import { z } from "zod";
 import { GitObjectIdSchema, ReviewCanonicalDigestSchema } from "./core/gate-contract-v2-schema.js";
+import { AcceptedReviewRiskSchema, type AcceptedReviewRisk } from "../../lib/store/kinds/review/decision/accepted-stop-schema.js";
 
 const ReviewDifferenceShape = {
   trees: z.tuple([GitObjectIdSchema, GitObjectIdSchema]).readonly(),
@@ -25,7 +26,8 @@ export const ReviewComparisonSchema = z.discriminatedUnion("kind", [
 ]);
 
 export const StandingAcceptedStopSchema = z.discriminatedUnion("kind", [
-  z.strictObject({ kind: z.enum(["holds", "blocked"]), decisionKey: ReviewCanonicalDigestSchema }),
+  z.strictObject({ kind: z.literal("holds"), decisionKey: ReviewCanonicalDigestSchema, risk: AcceptedReviewRiskSchema.optional() }),
+  z.strictObject({ kind: z.literal("blocked"), decisionKey: ReviewCanonicalDigestSchema }),
   z.strictObject({ kind: z.literal("ended"), decisionKey: ReviewCanonicalDigestSchema,
     differenceKey: ReviewCanonicalDigestSchema, next: z.enum(["difference", "complete-pass"]) }),
   z.strictObject({ kind: z.literal("lost"), decisionKey: ReviewCanonicalDigestSchema }),
@@ -80,6 +82,12 @@ export const ReviewClosureSchema = z.strictObject({
   comparison: ReviewComparisonSchema.optional(),
   acceptedStop: StandingAcceptedStopSchema.optional(),
   owedOnPullRequest: z.strictObject({ ...ClosureLookShape, sources: z.array(z.string()).min(1) }).optional(),
-  skippedCodeFixReads: z.array(CodeFixReadSchema.extend({ reason: z.literal("review-off") })).optional(),
+  skippedCodeFixReads: z.array(CodeFixReadSchema.extend({ reason: z.enum(["review-off", "owner-accepted"]) })).optional(),
 });
 export type ReviewClosure = z.infer<typeof ReviewClosureSchema>;
+
+/** extract the decision carried by an accepted review at this landing */
+export function standingAcceptedRisk(closure: ReviewClosure | undefined): AcceptedReviewRisk | undefined {
+  const stop = closure?.acceptedStop;
+  return stop?.kind === "holds" ? stop.risk : undefined;
+}
