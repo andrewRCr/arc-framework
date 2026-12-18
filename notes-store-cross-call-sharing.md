@@ -3267,3 +3267,42 @@ text. No independent pass, which the amendment procedure omits at `low`; the fix
 | 6.R5 and 6.R6 (done)                | `_Amended in:_` on each Goal; 6.R5.c's and 6.R6.b's rules are replaced |
 | A6, A9, A10                         | Unaffected: records of their own increments                            |
 | Storage-coupling register, receipts | Withdrawn: the receipt's format no longer changes                      |
+
+## A13 — A resumed rename reads an archived unit's history too (2026-12-18)
+
+**Finding.** Pass 2's fix check, `fc3-F2` (minor). SC17, added by A12, says that no path reads an ended unit's history
+for former names, and § 4 ¶8 called the rename's read a live unit's. `arc rename` accepts an archived unit, which § 1.2
+counts as ended, and a retry of that rename reads the unit's own history.
+
+**Cause.** A12 kept SC8's "no path" and excepted only a live unit's rename. The walks this unit removed were the ones
+reports and applies made over every ended unit.
+
+**Options.** (a) State what SC17's first sentence covers. (b) Refuse a resumed rename of an archived unit, which `main`
+allows.
+
+**Decision** (approved 2026-12-18, option (a)). SC18 limits SC17's first sentence to reports and applies, and § 4 says
+the same. No code changes.
+
+**Superseded text** (§ 4 ¶3, its second sentence, before A13):
+
+> No path walks an ended unit's history for former names (A12).
+
+**Superseded text** (§ 4 ¶8, its third sentence, before A13):
+
+> This is one read of a live unit's history, made only on a retry, and not one of the walks this section removes.
+
+**Depth and review.** Depth `low`: the wording now matches what the code and `main` do. Spec-review's coherence and
+grounding slices, with both reader checks, ran over the delta and its surrounding text. No independent pass, which the
+amendment procedure omits at `low`, and no reviewer reads the change after it.
+
+**Sweep.**
+
+| Element                 | Disposition                                                         |
+| ----------------------- | ------------------------------------------------------------------- |
+| § 4 ¶3 and ¶8           | Revised in place (A13)                                              |
+| SC17                    | Unchanged; SC18 states what its first sentence covers               |
+| 3.5 and 6.R5 (done)     | `_Amended in:_` on each Goal                                        |
+| SC8's checklist entry   | Its superseding note names SC18 and drops "no path"                 |
+| § Testing, former names | Unaffected: its resumed-rename cases stand                          |
+| ADR-048, former names   | Unaffected: it decides ended units' former names for lookups        |
+| Code                    | Unaffected: `renameOrigin` already reads an archived unit's history |
