@@ -344,7 +344,8 @@ all but about 4,900 a platform carry `location`. The unlocated rows are the 18 s
 expects, plus 107 a platform that helper modules register: `registerDeliveryPositionSuite`'s and
 `registerCandidateLineageSuite`'s cases in six files, and `registerProjectionBurstSuite`'s 26 in the two projection
 burst files. That last helper is on the wrapper list, which maps a row through its location (8.5), so the entry maps
-none of them. This is a finding for the mapping task's audit.
+none of them. This is a finding for the mapping task's audit: the Owner, 2026-12-18 at 7:28 am CT, sent it to the
+amendment gate (`arc-amend-design`) at the start of 5.2's audit.
 
 Windows and macOS failed 1,306 cases, 1,199 of which `main`'s nightly `50019012247` also fails. No case shared with
 that nightly records a different limit on Windows or macOS. The other 107 (100 Windows timeouts, 4 other Windows
