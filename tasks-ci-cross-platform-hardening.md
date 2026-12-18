@@ -516,15 +516,10 @@ hook at its time limit.
           copy cleanly; the diagnosis is open.
 
     - `[ ]` **5.6.c Report every root's failed removal**
-        - A teardown removing several roots, where one can be a prepared copy, waits for every removal; it throws a
-          single failure as it is and two or more as an `AggregateError`, which Vitest records as separate errors on
-          the task. Sites: `removeGitBackedDirs` (`helpers/temp-repo.ts`), which throws only the
-          first failure, and the `Promise.all` teardowns in `delivery-position-suite` (its `afterAll` and
-          `afterEach`), `candidate-lineage-suite`, `prepared-repository.test.ts`, `command-input-no-input.e2e` and
-          `errand.e2e`, plus any the sweep finds.
-        - Build `test-first` (one behavior at a time):
-            - two roots' removals fail, the prepared copy's second: the task's record holds two errors, each naming
-              its root, and an entry whose `text` names only the first root leaves the prepared copy's failure red
+        - `removeGitBackedDirs` waits for every removal and throws one failure as it is and several as an
+          `AggregateError`. The teardowns removing several roots, where one can be a prepared copy, go through it, the
+          sweep's 35 or so files beside the named sites. `portability-record.test.ts` shows Vitest records each error
+          on the task, so an entry naming the first root leaves the prepared copy's failure red.
 
 ### `[ ]` **5.7 Land the whole-suite run at the head — D1**
 
