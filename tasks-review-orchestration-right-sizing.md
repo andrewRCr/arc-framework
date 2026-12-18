@@ -310,7 +310,7 @@ _Note:_ In Phases 2 and 3, a behavior an ask shows ("the ask says", "in the same
 will show, stored or returned by its command and tested at the command's result. The ask shows it when the task that
 builds that ask runs (Tasks 5.1.a, 5.2.a, 6.2.b and 7.2), which lists the content.
 
-### `[ ]` **3.1 Comparison and closure before publication and the merge — D1.3, D1.7**
+### `[x]` **3.1 Comparison and closure before publication and the merge — D1.3, D1.7**
 
 - _Goal:_ Just before publication, at its ask and when it runs, and before the merge, at the checkpoint and in the
   merge command, the CLI computes the comparison against the tip observed then and reads closure by one rule, so no
@@ -349,7 +349,7 @@ builds that ask runs (Tasks 5.1.a, 5.2.a, 6.2.b and 7.2), which lists the conten
           `GIT_REPLACE_REF_BASE` at entry with the remedy and an exact retry. `composeCheckpointMovementPlan` is
           unchanged.
 
-    - `[ ]` **3.1.d The read the comparison orders**
+    - `[x]` **3.1.d The read the comparison orders**
         - A refusal with a code read owed names local prepare, which admits the comparison's order as its own
           next-pass basis, bound to the observed pair and input in the local launch (`runtime/local-ordered-read.ts`,
           `local-launch-admission.ts`), apart from a fix, a commit range or an open pass. The reader gets the
