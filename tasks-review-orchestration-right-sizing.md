@@ -224,7 +224,7 @@ publication, the checkpoint and the merge, beside the Candidate checks Phase 4 r
   the verification task's close and publication, and the archive's refusal, to Task 6.2.b (the Owner, 2026-12-17,
   2:39 pm CT).
 
-### `[ ]` **2.5 Hosted request and completion observations — D1.6, D1.16**
+### `[x]` **2.5 Hosted request and completion observations — D1.6, D1.16**
 
 - _Goal:_ A hosted request is admitted only on fresh observations that meet the four conditions, its completion is a
   starting point only when observed again after the receipt and still meeting them, and a replayed request on a
@@ -254,7 +254,7 @@ publication, the checkpoint and the merge, beside the Candidate checks Phase 4 r
           coverage, bar, discharge or new pair; the earlier pair and a held pass stand. One not observed keeps its
           request for an await-only retry. A credited hosted pair joins the starting-point reader.
 
-    - `[ ]` **2.5.c The owner index keys on the launch's request ID**
+    - `[x]` **2.5.c The owner index keys on the launch's request ID**
         - On a singleton and an Errand, `hosted-request-owner-index.ts` keys a launched request on its launch's request
           ID; a request with no launch and a delivery member keep the terms digest, and an exact retry replays from the
           launch's stored progress. The launch is written before the owner-index reservation, so an interruption there
