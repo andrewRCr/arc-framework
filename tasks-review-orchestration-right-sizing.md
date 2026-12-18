@@ -380,7 +380,7 @@ builds that ask runs (Tasks 5.1.a, 5.2.a, 6.2.b and 7.2), which lists the conten
           today's stop, and a boundary saved under an older stop keeps its exact replay. Closure reads the stop at its
           offered coordinates.
 
-    - `[ ]` **3.2.b What it survives and what ends it**
+    - `[x]` **3.2.b What it survives and what ends it**
         - The stop binds the change's owner and reaches every head of it: each head is compared with its pair, whose
           head moves only by a performed response or a criteria fix's witnessing launch, so it holds through its fixes,
           a clean base move, an edit and its revert, and a Candidate's advance. A difference ends it, a hand-resolved
