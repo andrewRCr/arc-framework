@@ -477,20 +477,20 @@ hook at its time limit.
 - **Additional Context:** `notes-ci-cross-platform-hardening.md` § Fix evidence and § Phase 5 audit
 
     - `[ ]` **5.5.a Write the deny-and-restore helper**
-        - POSIX `chmod` as today; Windows `icacls` with the forms spec § 6 gives for a file, a directory and the
-          restore.
-        - Build `test-first` (one behavior at a time):
-            - a denied file refuses reads and can still be deleted
-            - a denied directory refuses listing and its children's reads
-            - restoring returns every access
+        - `denyRead` (`__tests__/helpers/deny-read.ts`) denies with `chmod` on POSIX and an `icacls` deny entry on
+          Windows, and returns the restore. On Windows it then confirms the process is refused; a process whose backup
+          privilege reads past the denial has the access restored and the running case skipped, with that reason. Its
+          own test also shows, on every Windows, that an ordinary program is refused the denied paths.
 
     - `[ ]` **5.5.b Move its adopters onto it**
-        - `helpers/store/in-repo-fixture.ts`, `denyPath` (`helpers/store/in-repo-substrates.ts`),
-          `store-personal-read.test.ts`, `review-delivery-member-lookup.test.ts`, and `update-raised-claims.test.ts`,
-          whose Windows skip goes and which expects `EPERM` there; each fixture registers every denial and restores
-          it. Sweep for any other Windows skip that exists only for unreadability.
-        - A case that depends on refusing a new file in a denied directory goes to `per-file`; a case takes a named
-          skip only if the denial fails on the hosted runner.
+        - The five adopters deny through it and restore every denial, and `update-raised-claims.test.ts` no longer
+          skips Windows outright. No other Windows skip exists only for unreadability.
+
+- _Outcome:_ ARC's unreadable-record handling now runs on a Windows that enforces the denial: all 34 listed cases pass
+  on the desktop's. On the hosted runner a denial holds for Node started from PowerShell but not from Git Bash, which
+  starts the whole-suite and named-file tests, so there the 34 cases and the four new ones take the named skip (proving
+  run `50363348838`), and the 34 entries left the list under the decision in `notes-ci-cross-platform-hardening.md`
+  § Phase 5 findings. Running those tests under PowerShell is captured as `2f230409`.
 
 ### `[ ]` **5.6 Fix `linked-git-file`**
 
