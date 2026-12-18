@@ -368,12 +368,16 @@ against `ci.yml`, the check and the verify, prepare and integrate workflows; its
 
 ### Phase 5 findings
 
-- **The hosted runner does not enforce a read denial on Node (Task 5.5).** A probe in proving run `50346348063` denied
-  a file with `icacls`: the entry was in place (`Everyone:(DENY)(RD)`), and `cmd`'s `type` and PowerShell's
-  `Get-Content` were refused, but Node's `readFile`, `open` and `readdir` and Git Bash's `cat` read it. The likely
-  cause: both open files with backup semantics, which pass the access list when the account's backup privilege is
-  enabled, as it evidently is on the hosted runner. The desktop's Windows enforces the denial, so `deny-read.test.ts`
-  passes there and fails on the hosted runner (`50308002061`).
+- **On the hosted runner, a read denial holds for Node started from PowerShell, not from Git Bash (Task 5.5).** A
+  probe in proving run `50346348063` denied a file with `icacls`: the entry was in place (`Everyone:(DENY)(RD)`), and
+  `cmd`'s `type` and PowerShell's `Get-Content` were refused, but Node's `readFile`, `open` and `readdir` and Git Bash's
+  `cat` read it. A second probe (`50358607833`) denied a file from a `pwsh` step: the step's token showed the backup
+  and restore privileges present but disabled, and Node started there was refused (`EPERM`), while Node started through
+  `bash -c` in the same step read the file. Both read through backup semantics, which pass the access list once the
+  backup privilege is enabled, and Git Bash's runtime evidently enables it, for its children too. The whole-suite
+  runs (`full-portability-shard`'s test step) and the named-file step run their tests under `shell: bash`; the
+  targeted pair's sharded step runs under the default `pwsh`. The desktop's Windows enforces the denial, so
+  `deny-read.test.ts` passes there and fails on the hosted named-file run (`50308002061`).
 - **Why a prepared copy's removal fails after a time limit (Task 5.6.b).** The operation the limit abandoned keeps
   running and holds the copy. In integration tests an in-process command keeps `git cat-file --batch` readers, children
   of the worker, on the copy's store, and can leave the worker's working directory inside the copy, which Windows never
