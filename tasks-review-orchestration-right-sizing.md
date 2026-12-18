@@ -808,6 +808,9 @@ with the CLI carrying every step between asks.
   any stop's base and cost, each cancel and each local code read's disclosure line, and a later ask arises only on the
   reasons the design names.
 
+- _Note:_ A2 narrows this goal: of a local code read's disclosure the ask shows what the read's report shows, and adds
+  no line of its own.
+
 - _Note:_ Holds a proposed answer to check against the code before building on it:
   `notes-review-orchestration-right-sizing.md` § Proposed answers.
 
@@ -819,8 +822,9 @@ with the CLI carrying every step between asks.
             - where it offers an accepted stop, the base that stop takes and what the fixes would otherwise trigger
             - each local review cancelled before a result
             - after publication, whether each fix changes a shipped outcome or adds a deferral
-            - the disclosure line of each local code read in the look, and any run refused because its evaluator
-              received the author's reasoning, to accept or rerun; a criteria read and a hosted read show none
+            - what `arc review respond`'s report shows of each local code read's disclosure, with nothing added (A2),
+              and any run refused because its evaluator received the author's reasoning, to accept or rerun; a criteria
+              read and a hosted read show nothing
             - after an amendment at a fixed head, what the code pass was actually given, never that a hosted reviewer
               received design text
 
@@ -1047,6 +1051,9 @@ continuation, session start follows the split, and the asks read what they show 
   copy by default, and the publication ask and an Errand's merge ask show the last local review's disclosure line from
   its receipt in each of its three renderings.
 
+- _Note:_ A2 drops the last clause of this goal: neither ask shows the disclosure line, and criterion 19 closes as
+  superseded at verification.
+
 - _Note:_ Holds a proposed answer to check against the code before building on it:
   `notes-review-orchestration-right-sizing.md` § Proposed answers.
 
@@ -1074,10 +1081,7 @@ continuation, session start follows the split, and the asks read what they show 
         - Build `test-first` (one behavior at a time):
             - on a clean landing the criteria marks and both reads' results arrive in the publication ask; where the
               code pass runs on the pull request, it reports the criteria result and the code pass still owed
-            - each ask reads the disclosure line from the receipt of the last local look in the head-bound progress,
-              with the head it reviewed: the line, "disclosure not recorded", or that the history could not be read
-            - none of the four failing paths is used: `deriveFromCheckout` on a staged spec copy,
-              `readAdvancedPrePublicationReentry`, `readLaneProgressAcrossLineage` and `inheritedCandidateOwner`
+            - neither ask shows a reviewer's disclosure (A2)
             - a clean criteria read returned after publication has its record written when it returns, under the
               approval that called for it and before the archive, and the merge ask shows it
             - an interruption before and after that write, and a checkpoint after the archive that calls for another
