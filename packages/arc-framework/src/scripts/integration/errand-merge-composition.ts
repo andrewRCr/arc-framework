@@ -6,17 +6,11 @@ import { createStore } from "../../lib/store/create.js";
 import { createDefaultStorePorts } from "../../lib/store/default-ports.js";
 import { readStoreTerminalBasis, storeTerminalAcquisitionRefusal, missingStoreTerminalSubject } from "../../lib/errand/store-terminal-basis.js";
 import {
-  BaseMovementObservationSchema,
-  composeEvidenceDelta,
-  reduceEvidenceApplicability,
-  type EvidenceOverlapObservation,
-} from "../../lib/evidence-applicability/index.js";
-import {
   createCurrentBaseDriftAdapters,
 } from "../../lib/base-drift/current-adapters.js";
 import { readConfigSettings } from "../../lib/config/status-reader.js";
 import { runBaseDrift } from "../../lib/git/base-distance.js";
-import type { BaseDriftResult, OverlapEvidence } from "../../lib/git/base-drift-types.js";
+import type { BaseDriftResult } from "../../lib/git/base-drift-types.js";
 import {
   observeGitMergeFeasibility,
   type GitExec,
@@ -59,21 +53,7 @@ import type {
   ErrandMergeFinalPlan,
 } from "./errand-merge.js";
 
-/**
- * Read drift overlap evidence into the observation the applicability delta carries.
- *
- * Both unions state the same four readings, and this assignment is where that agreement is proved. The delta
- * validates what it is handed strictly, so a reading one side gains alone would otherwise reach it as an
- * unrecognized status and throw at the parse; here it fails at the compiler instead.
- *
- * @param overlap - Drift overlap evidence as the authoritative reading produced it.
- * @returns The equivalent observation, under the same status the reading established.
- */
-function observeDriftOverlap(overlap: OverlapEvidence): EvidenceOverlapObservation {
-  return overlap;
-}
-
-/** Reduce one complete Errand terminal observation through the shared applicability and movement planners. */
+/** reduce one exact Errand terminal observation to a movement plan */
 export function composeErrandFinalPlan(input: {
   readonly drift: Pick<
     BaseDriftResult,
@@ -97,28 +77,6 @@ export function composeErrandFinalPlan(input: {
         : "The final authoritative base movement could not be established.",
     };
   }
-  const coordinates = {
-    repository: input.target.repository,
-    changeRequest: input.target.pullRequest,
-    base: input.drift.baseOid,
-    head: input.target.headSha,
-  };
-  const baseMovement = BaseMovementObservationSchema.parse({
-    coordinates,
-    overlap: observeDriftOverlap(input.drift.overlap),
-    merge: input.feasibility,
-  });
-  const hostAdmission = input.admission.state === "mergeable"
-    ? { state: "mergeable" as const, coordinates }
-    : {
-        state: input.admission.state,
-        coordinates,
-        detail: input.admission.detail,
-      };
-  const reviewApplicability = reduceEvidenceApplicability(
-    composeEvidenceDelta({ cause: "base-movement", observation: baseMovement, hostAdmission }),
-    "review-clearance",
-  );
   const observation = CheckpointMovementObservationSchema.parse({
     movement: input.drift.movement,
     ...checkpointMovementCause(input.drift.overlap.status),
@@ -132,7 +90,6 @@ export function composeErrandFinalPlan(input: {
     baseOid: input.drift.baseOid,
     observation,
     plan: composeCheckpointMovementPlan(observation),
-    reviewApplicability,
   };
 }
 

@@ -10,7 +10,7 @@ import { deriveLocalReviewTarget } from "../../src/scripts/review-gate/hosts/loc
 import { STANDARD_REVIEW_RUBRIC_IDENTITY } from "../../src/scripts/review-gate/policy/standard-review.js";
 import { createReviewCompositionContext } from "../../src/scripts/review-gate/runtime/composition-context.js";
 import { localOutcome } from "../fixtures/review-outcome.js";
-import { branch, claimId, identity, pullRequest, repository, repositoryId, seedHostedErrand, slug } from "../helpers/hosted-admission-e2e.js";
+import { branch, claimId, createCrisscross, identity, pullRequest, repository, repositoryId, seedHostedErrand, slug } from "../helpers/hosted-admission-e2e.js";
 import { makeGitExec } from "../helpers/integration.js";
 import { setupWorktreeSiblings } from "../helpers/multi-clone.js";
 import { additionalRead, approveScenarioFix, attestRead, installReviewScenarioHost, moveReviewBase, prepareRead,
@@ -27,7 +27,7 @@ const standardReview = { obligation: "required", reasons: ["sensitive-change-set
 const resolveArgv = ["review", "resolve", "-"];
 const mergeArgv = ["errand", "merge", slug, "-", "--json"];
 
-async function errand() {
+async function errand(withPriorReview = true) {
   const { sibling: cwd, primary, origin, cleanup } = await setupWorktreeSiblings({ siblingBranch: branch });
   onTestFinished(cleanup);
   const exec = makeGitExec(cwd);
@@ -45,6 +45,7 @@ async function errand() {
   await git("add", ".");
   await git("commit", "-m", "Configure full Errand review");
   await git("push", "origin", "HEAD:main");
+  await git("fetch", "origin", "main");
   const base = await git("rev-parse", "refs/remotes/origin/main");
   await writeFile(join(cwd, reviewedPath), "export const value = true;\n");
   await git("add", reviewedPath);
@@ -63,8 +64,10 @@ async function errand() {
     vehicle: { kind: "errand", identity: slug, claimId },
     lineage: { kind: "head-bound", vehicleKind: "errand", vehicleIdentity: claimId, headSha: head },
   }));
-  await family.ports.outcomes.create(prior);
-  await seedLocalReviewLaunch(store, owner, prior);
+  if (withPriorReview) {
+    await family.ports.outcomes.create(prior);
+    await seedLocalReviewLaunch(store, owner, prior);
+  }
   const host = await installReviewScenarioHost({ directory: join(primary, ".git", "scenario-host"),
     origin, branch, repository, pull: pullRequest });
   await host.open();
@@ -111,12 +114,15 @@ async function checkAsks(f: Fixture, headSha: string, closure: object, blocked: 
   }
 }
 
-async function checkMergeBlocked(f: Fixture, approved: Approved, closure: object) {
-  const result = readResult(await merge(f, approved), 0);
-  expect.soft(result, JSON.stringify(result)).toMatchObject({ state: "review-closure-open", nextAction: "retry", closure,
+async function checkMergeBlocked(
+  f: Fixture, approved: Approved, closure: object, observed?: Awaited<ReturnType<typeof merge>>,
+) {
+  const result = readResult(observed ?? await merge(f, approved), 0);
+  expect(result, JSON.stringify(result)).toMatchObject({ state: "review-closure-open", nextAction: "retry", closure,
     continuation: { kind: "remedy", remedy: { argv: ["arc", ...mergeArgv], stdin: approved } },
   });
   expect(await f.host.merges()).toEqual([]);
+  return result;
 }
 
 async function checkReady(f: Fixture, approved: Approved, closure: object = { blockers: [], comparison: { kind: "carries" } }) {
@@ -130,6 +136,62 @@ async function finishMerge(f: Fixture, approved: Approved, facts: object = {}) {
   expect(readResult(await merge(f, approved), 0)).toMatchObject({ state: "merged", ...facts });
   expect(await f.host.merges()).toHaveLength(1);
 }
+
+it.each([false, true])("merges without an earlier look after disjoint base movement (during host merge: %s)",
+  async duringHostMerge => {
+    const f = await errand(false);
+    const approved = { ...await approval(f), lane: "auto" };
+    const tip = await moveReviewBase(f, f.base, undefined, duringHostMerge ? "next-base" : "main");
+    expect(await f.point()).toEqual({ kind: "read", startingPoint: null });
+
+    if (duringHostMerge) {
+      const retry = readResult(await f.cli(mergeArgv, approved, { ARC_TEST_HOST_ADVANCE_BASE: tip }), 0);
+      expect(retry).toMatchObject({
+        state: "merge-retry",
+        reason: "base-observation-changed",
+        coordinates: { observedBaseOid: tip, observedTarget: approved.approvedTarget },
+        continuation: { kind: "remedy", remedy: { argv: ["arc", ...mergeArgv], stdin: approved } },
+      });
+      expect(await f.host.merges()).toEqual([]);
+    }
+    await finishMerge(f, approved);
+    expect(await f.host.attempts()).toEqual(duringHostMerge ? [f.base, tip] : [tip]);
+    expect(await f.git("rev-parse", "HEAD")).toBe(f.head);
+  }, scenarioTimeout);
+
+it.each([false, true])("returns the exact reconcile for two merge bases (base moved during host merge: %s)",
+  async duringHostMerge => {
+    const f = await errand(false);
+    const tip = await createCrisscross(f.git, f.base, f.head);
+    await f.git("push", "origin", "HEAD");
+    const approved = { ...await approval(f, await f.git("rev-parse", "HEAD")), lane: "auto" };
+    expect(await f.point()).toEqual({ kind: "read", startingPoint: null });
+    await f.git("push", "origin", `${tip}:refs/heads/${duringHostMerge ? "next-base" : "main"}`);
+
+    const result = readResult(await f.cli(mergeArgv, approved,
+      duringHostMerge ? { ARC_TEST_HOST_ADVANCE_BASE: tip } : undefined), 0);
+
+    expect(result).toMatchObject({
+      state: "reconcile-base",
+      nextAction: "reconcile-base",
+      detail: expect.stringContaining("ambiguous merge base"),
+      coordinates: { observedBaseOid: tip, observedTarget: approved.approvedTarget },
+      continuation: { kind: "remedy", remedy: {
+        argv: ["arc", ...mergeArgv],
+        stdin: { kind: "reconcile-base", request: approved, expectedBase: tip, manual: false },
+      } },
+    });
+    expect(result).not.toHaveProperty("applicability");
+    expect(await f.host.attempts()).toEqual(duringHostMerge ? [f.base] : []);
+    expect(await f.host.merges()).toEqual([]);
+    const remedy = result.continuation.remedy;
+    const reconciled = readResult(await f.cli(remedy.argv.slice(1), remedy.stdin), 0);
+    expect(reconciled).toMatchObject({
+      mode: "base-merge", state: "merged", expectedBase: tip, expectedHead: approved.approvedTarget.headSha,
+    });
+    expect(await f.git("rev-list", "--parents", "-n", "1", "HEAD"))
+      .toBe([reconciled.actualHead, approved.approvedTarget.headSha, tip].join(" "));
+  }, scenarioTimeout);
 
 it("blocks both Errand asks and the approved merge until a pending look concludes", async () => {
   const f = await errand();
@@ -153,46 +215,54 @@ it("blocks both Errand asks and the approved merge until a pending look conclude
   await finishMerge(f, approved);
 }, scenarioTimeout);
 
-it.each([false, true])("carries a clean Errand base advance (read a later fixed-head deletion: %s)", async deletion => {
-  const f = await errand();
-  const approved = await approval(f);
-  await checkReady(f, approved);
-  const before = await records(f);
-  await f.git("push", "origin", `${f.adopted}:main`);
-  const advanced = await moveReviewBase(f, f.adopted);
-  await checkReady(f, approved);
-  expect(await records(f)).toEqual(before);
-  if (!deletion) {
+it.each(["none", "before merge", "during merge"] as const)(
+  "carries a clean Errand base advance (later fixed-head deletion: %s)",
+  async deletion => {
+    const f = await errand();
+    const approved = await approval(f);
+    await checkReady(f, approved);
+    const before = await records(f);
+    await f.git("push", "origin", `${f.adopted}:main`);
+    const advanced = await moveReviewBase(f, f.adopted);
+    await checkReady(f, approved);
+    expect(await records(f)).toEqual(before);
+    if (deletion === "none") {
+      await finishMerge(f, approved);
+      return;
+    }
+    const duringHostMerge = deletion === "during merge";
+    const tip = await moveReviewBase(f, advanced, reviewedPath, duringHostMerge ? "next-base" : "main");
+    const attempts = await f.host.attempts();
+    const observed = duringHostMerge ? await f.cli(mergeArgv, approved, { ARC_TEST_HOST_ADVANCE_BASE: tip }) : undefined;
+    const closure = { comparison: { kind: "difference", startingHeadSha: f.head, currentHeadSha: f.head },
+      blockers: [{ kind: "code-read-owed", headSha: f.head, remedy: expect.stringContaining("arc review local prepare") }] };
+    const blocked = await checkMergeBlocked(f, approved, closure, observed);
+    expect(blocked.coordinates.observedBaseOid).toBe(tip);
+    expect(await f.host.attempts()).toEqual(duringHostMerge ? [...attempts, advanced] : attempts);
+    expect(await f.git("rev-parse", "HEAD")).toBe(f.head);
+    await checkAsks(f, f.head, closure, true);
+    expect(await records(f)).toEqual(before);
+    const prepared = await prepareRead(f.review, reviewRequest, "incremental");
+    const trees = blocked.closure.comparison.trees as [string, string];
+    const input = { trees, commits: [f.head, f.head], conflictedPaths: [] };
+    expect(prepared.reviewerPayload.readInput).toEqual(input);
+    expect(await f.git("diff", "--name-status", ...trees)).toBe(`D\t${reviewedPath}`);
+    expect(await f.git("diff", ...trees, "--", reviewedPath)).toContain("-export const value = true;");
+    const launch = (await f.launches()).at(-1)?.value;
+    expect(launch).toMatchObject({ codeRead: { kind: "local", orderedRead: {
+      input, startingPoint: { diffBaseSha: f.base, headSha: f.head },
+    } } });
+    await attestRead(f.review, prepared, "errand-deletion");
+    expect(await f.point()).toEqual({ kind: "read", startingPoint: { diffBaseSha: f.adopted, headSha: f.head } });
+    expect(await f.decisions()).toMatchObject({ status: "complete", records: expect.arrayContaining([
+      expect.objectContaining({ value: expect.objectContaining({ choice: expect.objectContaining({
+        kind: "local-result-confirmed", requestId: launch?.codeRead?.requestId,
+      }) }) }),
+    ]) });
+    await checkAsks(f, f.head, { blockers: [] }, false);
     await finishMerge(f, approved);
-    return;
-  }
-  await moveReviewBase(f, advanced, reviewedPath);
-  const closure = { comparison: { kind: "difference", startingHeadSha: f.head, currentHeadSha: f.head },
-    blockers: [{ kind: "code-read-owed", headSha: f.head, remedy: expect.stringContaining("arc review local prepare") }] };
-  await checkAsks(f, f.head, closure, true);
-  await checkMergeBlocked(f, approved, closure);
-  const blocked = readResult(await merge(f, approved), 0);
-  expect(await records(f)).toEqual(before);
-  const prepared = await prepareRead(f.review, reviewRequest, "incremental");
-  const trees = blocked.closure.comparison.trees as [string, string];
-  const input = { trees, commits: [f.head, f.head], conflictedPaths: [] };
-  expect(prepared.reviewerPayload.readInput).toEqual(input);
-  expect(await f.git("diff", "--name-status", ...trees)).toBe(`D\t${reviewedPath}`);
-  expect(await f.git("diff", ...trees, "--", reviewedPath)).toContain("-export const value = true;");
-  const launch = (await f.launches()).at(-1)?.value;
-  expect(launch).toMatchObject({ codeRead: { kind: "local", orderedRead: {
-    input, startingPoint: { diffBaseSha: f.base, headSha: f.head },
-  } } });
-  await attestRead(f.review, prepared, "errand-deletion");
-  expect(await f.point()).toEqual({ kind: "read", startingPoint: { diffBaseSha: f.adopted, headSha: f.head } });
-  expect(await f.decisions()).toMatchObject({ status: "complete", records: expect.arrayContaining([
-    expect.objectContaining({ value: expect.objectContaining({ choice: expect.objectContaining({
-      kind: "local-result-confirmed", requestId: launch?.codeRead?.requestId,
-    }) }) }),
-  ]) });
-  await checkAsks(f, f.head, { blockers: [] }, false);
-  await finishMerge(f, approved);
-}, scenarioTimeout);
+  }, scenarioTimeout,
+);
 
 const fixedPath = "retained.ts";
 

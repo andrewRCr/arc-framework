@@ -24,6 +24,7 @@ const command = args.slice(0, 2).join(" ");
 const repository = ${JSON.stringify(repository)};
 const branch = ${JSON.stringify(branch)};
 const log = ${JSON.stringify(join(bin, "merge-calls"))};
+const attempts = ${JSON.stringify(join(bin, "merge-attempts"))};
 const merged = fs.existsSync(log) ? fs.readFileSync(log, "utf8").trim() : "";
 const base = git("rev-parse", "refs/heads/main");
 const hasPr = fs.existsSync(${JSON.stringify(join(bin, "open"))});
@@ -46,7 +47,10 @@ else if (command === "api repos/" + repository + "/pulls/${pull}") print({ numbe
   base: { ref: "main", sha: base, repo: { full_name: repository } }, merge_commit_sha: merged || testMerge, mergeable: true });
 else if (command === "api --paginate") print([[]]);
 else if (command === "api repos/" + repository + "/pulls/${pull}/merge") {
-  if (process.env.ARC_TEST_HOST_REFUSAL === "1") {
+  fs.appendFileSync(attempts, base + "\\n");
+  const nextBase = process.env.ARC_TEST_HOST_ADVANCE_BASE;
+  if (nextBase) git("update-ref", "refs/heads/main", nextBase, base);
+  if (nextBase || process.env.ARC_TEST_HOST_REFUSAL === "1") {
     console.error("gh: Merge refused (HTTP 405)");
     process.exit(1);
   }
@@ -65,6 +69,7 @@ else { console.error("Unexpected host invocation:", ...args); process.exitCode =
   }
   return {
     open: () => writeFile(join(bin, "open"), ""),
+    attempts: () => readFile(join(bin, "merge-attempts"), "utf8").then(value => value.trim().split("\n"), () => []),
     merges: () => readFile(join(bin, "merge-calls"), "utf8").then(value => value.trim().split("\n"), () => []),
     env: { PATH: `${bin}${delimiter}${process.env.PATH ?? ""}`, GIT_TERMINAL_PROMPT: "0", FORCE_COLOR: undefined },
   };
@@ -174,7 +179,7 @@ export async function stopWithFix(review: Review, term: object) {
 /** Commit a path-disjoint edit on base or remove an adopted contribution. */
 export async function moveReviewBase(fixture: {
   cwd: string; git: (...args: string[]) => Promise<string>; branch: string;
-}, parent: string, remove?: string) {
+}, parent: string, remove?: string, destination = "main") {
   const { cwd, git, branch } = fixture;
   await git("switch", "--detach", parent);
   if (remove === undefined) {
@@ -186,7 +191,7 @@ export async function moveReviewBase(fixture: {
     await git("commit", "-m", "Remove adopted reviewed content");
   }
   const tip = await git("rev-parse", "HEAD");
-  await git("push", "origin", `${tip}:main`);
+  await git("push", "origin", `${tip}:refs/heads/${destination}`);
   await git("switch", branch);
   return tip;
 }

@@ -106,42 +106,11 @@ describe("Errand merge contract", () => {
       continuation,
     },
     {
-      state: "applicability-judgment-required",
-      nextAction: "assess-applicability",
-      reason: "bounded-review-residual",
-      detail: "Review applicability needs a bounded residual judgment.",
-      coordinates,
-      applicability: {
-        verdict: "supplemental",
-        residual: ["src/index.ts"],
-        reason: "bounded-overlap",
-        judgmentRequired: true,
-      },
-      continuation: {
-        kind: "terminal-explanation",
-        terminalExplanation: "Assess the bounded residual and obtain a fresh exact integration approval.",
-      },
-    },
-    {
       state: "reconcile-base",
       nextAction: "reconcile-base",
       reason: "base-reconcile-required",
       detail: "The current plan requires an ordinary base reconcile.",
       coordinates,
-      continuation,
-    },
-    {
-      state: "reconcile-base",
-      nextAction: "reconcile-base",
-      reason: "base-reconcile-required",
-      detail: "The current plan requires an ordinary base reconcile.",
-      coordinates,
-      applicability: {
-        verdict: "supplemental",
-        residual: ["src/index.ts"],
-        reason: "bounded-overlap",
-        judgmentRequired: true,
-      },
       continuation,
     },
     {
@@ -269,12 +238,6 @@ function directPlan(): Extract<ErrandMergeFinalPlan, { status: "available" }> {
       },
     },
     plan: { state: "proceed" },
-    reviewApplicability: {
-      verdict: "carries",
-      residual: null,
-      reason: "base-movement-disjoint",
-      judgmentRequired: false,
-    },
   };
 }
 
@@ -521,34 +484,6 @@ describe("Errand merge operation", () => {
     expect(state).toEqual({ held: true, merged: false, mergeCalls: 0 });
   });
 
-  it.each(["auto", "reviewed"] as const)("returns a bounded review-applicability judgment in the %s lane", async (lane) => {
-    const { value, state } = dependencies();
-    value.readFinalPlan = async () => ({
-      ...directPlan(),
-      reviewApplicability: {
-        verdict: "supplemental",
-        residual: ["src/index.ts"],
-        reason: "bounded-overlap",
-        judgmentRequired: true,
-      },
-    });
-
-    await expect(mergeErrand({ ...request, lane }, value)).resolves.toMatchObject({
-      state: "applicability-judgment-required",
-      nextAction: "assess-applicability",
-      reason: "bounded-review-residual",
-      applicability: {
-        residual: ["src/index.ts"],
-        judgmentRequired: true,
-      },
-      continuation: {
-        kind: "terminal-explanation",
-        terminalExplanation: expect.stringContaining("fresh exact integration approval"),
-      },
-    });
-    expect(state).toEqual({ held: true, merged: false, mergeCalls: 0 });
-  });
-
   it("invalidates a changed merge method before mutation", async () => {
     const { value, state } = dependencies();
     value.resolveMergeMethod = async () => ({
@@ -569,103 +504,6 @@ describe("Errand merge operation", () => {
       reason: "merge-method-moved",
     });
     expect(state).toEqual({ held: true, merged: false, mergeCalls: 0 });
-  });
-
-  it.each(["auto", "reviewed"] as const)("requires fresh approval in the %s lane when review applicability is fresh", async (lane) => {
-    const { value, state } = dependencies();
-    value.readFinalPlan = async () => ({
-      ...directPlan(),
-      reviewApplicability: {
-        verdict: "fresh",
-        residual: null,
-        reason: "interaction",
-        judgmentRequired: false,
-      },
-    });
-
-    await expect(mergeErrand({ ...request, lane }, value)).resolves.toMatchObject({
-      state: "invalidated",
-      nextAction: "request-approval",
-      reason: "review-applicability-fresh",
-      coordinates: { observedBaseOid: oid("b"), observedTarget: approvedTarget },
-    });
-    expect(state).toEqual({ held: true, merged: false, mergeCalls: 0 });
-  });
-
-  it("carries the cause that required fresh review into the result the operator reads", async () => {
-    const { value } = dependencies();
-    value.readFinalPlan = async () => ({
-      ...directPlan(),
-      reviewApplicability: {
-        verdict: "fresh",
-        residual: null,
-        reason: "overlap-ambiguous-base",
-        judgmentRequired: false,
-      },
-    });
-
-    // Fresh review is the verdict either way; which base reading produced it is what the operator acts on,
-    // and it is the thing that stops at this boundary unless the result carries it.
-    await expect(mergeErrand(request, value)).resolves.toMatchObject({
-      state: "invalidated",
-      reason: "review-applicability-fresh",
-      applicability: { verdict: "fresh", reason: "overlap-ambiguous-base" },
-    });
-  });
-
-  it("sends an absent common ancestor to the join, not back around the approval loop", async () => {
-    const { value } = dependencies();
-    value.readFinalPlan = async () => ({
-      ...directPlan(),
-      reviewApplicability: {
-        verdict: "fresh",
-        residual: null,
-        reason: "overlap-unrelated-base",
-        judgmentRequired: false,
-      },
-    });
-
-    // Recomposing the request reduces over the same pair and returns the same invalidation, so the explanation
-    // that asks for one is a loop. No `arc` verb clears this reading: the append-only reconcile declines
-    // unrelated histories rather than joining them, so the operator performs the join.
-    await expect(mergeErrand(request, value)).resolves.toMatchObject({
-      state: "invalidated",
-      nextAction: "request-approval",
-      continuation: {
-        kind: "remedy",
-        remedy: {
-          invariant: "Base movement can be proved only between revisions with a common ancestor.",
-          argv: ["git", "merge", "--allow-unrelated-histories", oid("b")],
-        },
-      },
-    });
-  });
-
-  it("sends a second merge base to the typed reconcile that collapses it", async () => {
-    const { value } = dependencies();
-    value.readFinalPlan = async () => ({
-      ...directPlan(),
-      reviewApplicability: {
-        verdict: "fresh",
-        residual: null,
-        reason: "overlap-ambiguous-base",
-        judgmentRequired: false,
-      },
-    });
-
-    // The opposite act from its sibling: merging the base in collapses two merge bases to one, which is exactly
-    // what the append-only reconcile already does, so this pair keeps the route that clears it.
-    await expect(mergeErrand(request, value)).resolves.toMatchObject({
-      state: "invalidated",
-      nextAction: "request-approval",
-      continuation: {
-        kind: "remedy",
-        remedy: {
-          argv: ["arc", "errand", "merge", identity.slug, "-", "--json"],
-          stdin: { kind: "reconcile-base", request, expectedBase: oid("b"), manual: false },
-        },
-      },
-    });
   });
 
   it("returns typed unavailable drift evidence before mutation", async () => {
@@ -749,7 +587,6 @@ describe("Errand merge operation", () => {
         nextAction: "reconcile-base",
         reason: "base-reconcile-required",
         detail: expect.stringContaining("ambiguous merge base"),
-        applicability: { verdict: "fresh", reason: "overlap-ambiguous-base" },
         continuation: {
           kind: "remedy",
           remedy: {
@@ -810,11 +647,13 @@ describe("Errand merge operation", () => {
       admission,
     });
 
-    await expect(mergeErrand(request, value)).resolves.toMatchObject({ ...expected, coordinates });
+    const result = await mergeErrand(request, value);
+    expect(result).toMatchObject({ ...expected, coordinates });
+    expect(result).not.toHaveProperty("applicability");
     expect(state).toEqual({ held: true, merged: false, mergeCalls: 0 });
   });
 
-  it("reconciles a substantive overlap the host would merge, carrying its review to the new head", async () => {
+  it("reconciles a substantive overlap the host would merge", async () => {
     const { value, state } = dependencies();
     value.readFinalPlan = async () => composeErrandFinalPlan({
       target: approvedTarget,
@@ -843,7 +682,6 @@ describe("Errand merge operation", () => {
         },
       },
     });
-    // The merge combines both sides without a conflict, so no review residual passes to the reconciled head.
     expect(result).not.toHaveProperty("applicability");
     expect(state).toEqual({ held: true, merged: false, mergeCalls: 0 });
   });
@@ -973,39 +811,6 @@ describe("Errand merge operation", () => {
     expect(state).toEqual({ held: true, merged: false, mergeCalls: 0 });
   });
 
-  it.each([
-    ["a bounded", { verdict: "supplemental", residual: ["src/index.ts"], reason: "bounded-overlap", judgmentRequired: true }],
-    ["an unbounded", { verdict: "fresh", residual: null, reason: "unbounded-residual", judgmentRequired: false }],
-  ] as const)("reconciles an overlapping base before judging review, disclosing %s residual", async (_label, applicability) => {
-    const { value, state } = dependencies();
-    value.readFinalPlan = async () => ({
-      ...directPlan(),
-      observation: { ...directPlan().observation, movement: "overlapping" },
-      plan: { state: "reconcile", nextAction: "reconcile-base", rule: "overlapping" },
-      reviewApplicability: applicability.residual === null
-        ? applicability
-        : { ...applicability, residual: [...applicability.residual] },
-    });
-
-    // The reconcile replaces the head the review covered, so the clearance question belongs to the reconciled
-    // head. Judging it here first answered it for a head about to be discarded, and nothing could feed the
-    // answer back.
-    await expect(mergeErrand(request, value)).resolves.toMatchObject({
-      state: "reconcile-base",
-      nextAction: "reconcile-base",
-      reason: "base-reconcile-required",
-      applicability,
-      continuation: {
-        kind: "remedy",
-        remedy: {
-          argv: ["arc", "errand", "merge", identity.slug, "-", "--json"],
-          stdin: { kind: "reconcile-base", request, expectedBase: oid("b"), manual: false },
-        },
-      },
-    });
-    expect(state).toEqual({ held: true, merged: false, mergeCalls: 0 });
-  });
-
   it("routes an exact planning conflict to the manual base merge", async () => {
     const { value, state } = dependencies();
     value.readFinalPlan = async () => ({
@@ -1014,12 +819,6 @@ describe("Errand merge operation", () => {
         feasibility: { state: "substantive-conflict", base: oid("b"), head: approvedTarget.headSha,
           paths: ["src/index.ts"] } },
       plan: { state: "blocked", reason: "conflict", paths: ["src/index.ts"] },
-      reviewApplicability: {
-        verdict: "supplemental",
-        residual: ["src/index.ts"],
-        reason: "bounded-overlap",
-        judgmentRequired: true,
-      },
     });
 
     await expect(mergeErrand(request, value)).resolves.toMatchObject({
@@ -1239,66 +1038,47 @@ describe("Errand merge operation", () => {
         },
       },
     });
-    // Clearance that carries leaves nothing for the reconciled head to settle.
     expect(result).not.toHaveProperty("applicability");
     expect(state).toEqual({ held: true, merged: false, mergeCalls: 1 });
   });
 
-  it("does not turn reviewed-lane host currentness into clearance for a new overlap", async () => {
+  it("keeps the planner's refusal after host currentness when exact overlap is unavailable", async () => {
     const { value, state } = dependencies();
-    value.mergePinned = async (target) => {
+    const merge = value.mergePinned;
+    value.readClosure = async () => ({ blockers: [], retired: [] });
+    value.mergePinned = async (target, method) => {
+      if (state.mergeCalls > 0) return merge(target, method);
       state.mergeCalls += 1;
       return { state: "base-currentness-required", target, detail: "The host requires the current base." };
     };
-    value.readFinalPlan = async (_target, override) => override?.state === "base-currentness-required"
-      ? {
-          ...directPlan(),
-          plan: { state: "reconcile", nextAction: "reconcile-base", rule: "base-currentness-required" },
-          reviewApplicability: {
-            verdict: "supplemental",
-            residual: ["src/index.ts"],
-            reason: "bounded-overlap",
-            judgmentRequired: true,
-          },
-        }
-      : directPlan();
-
-    // The host's demand authorizes the reconcile, never the merge: the overlap stays on the result for the
-    // reconciled head's review status to settle.
-    await expect(mergeErrand(request, value)).resolves.toMatchObject({
-      state: "reconcile-base",
-      nextAction: "reconcile-base",
-      applicability: { verdict: "supplemental", residual: ["src/index.ts"], judgmentRequired: true },
+    value.readFinalPlan = async (_target, override) => override === undefined ? directPlan() : composeErrandFinalPlan({
+      target: approvedTarget,
+      drift: {
+        verdict: "reconcile", baseOid: oid("b"), headOid: approvedTarget.headSha,
+        movement: "unknown",
+        integrationEvidence: {
+          coverage: "complete", scannedCommitCount: 1, events: [{ commits: [oid("b")], proof: "topology" }],
+          unclassifiedCommitCount: 0, truncated: false, limitations: [],
+        },
+        overlap: { status: "unavailable", reason: "merge-base-failed" },
+      },
+      feasibility: directPlan().observation.feasibility,
+      admission: {
+        repository: approvedTarget.repository, changeRequest: approvedTarget.pullRequest, baseRef: approvedTarget.baseRef,
+        base: oid("b"), head: approvedTarget.headSha, ...override,
+      },
     });
-    expect(state).toEqual({ held: true, merged: false, mergeCalls: 1 });
-  });
 
-  it("carries the cause through the base-currentness re-read, as its sibling arm does", async () => {
-    const { value, state } = dependencies();
-    value.mergePinned = async (target) => {
-      state.mergeCalls += 1;
-      return { state: "base-currentness-required", target, detail: "The host requires the current base." };
-    };
-    value.readFinalPlan = async (_target, override) => override?.state === "base-currentness-required"
-      ? {
-          ...directPlan(),
-          reviewApplicability: {
-            verdict: "fresh",
-            residual: null,
-            reason: "overlap-unrelated-base",
-            judgmentRequired: false,
-          },
-        }
-      : directPlan();
-
-    // The same verdict reached through the re-read after a host currentness refusal. The cause is what tells
-    // the operator the base shares no history with the branch, and it dies at this boundary unless carried.
-    await expect(mergeErrand(request, value)).resolves.toMatchObject({
-      state: "invalidated",
-      reason: "review-applicability-fresh",
-      applicability: { verdict: "fresh", reason: "overlap-unrelated-base" },
+    const result = await mergeErrand(request, value);
+    expect(result).toMatchObject({
+      state: "operation-failed",
+      reason: "provider-operation-failed",
+      detail: "Complete exact integration evidence did not authorize base reconciliation.",
+      continuation: { kind: "terminal-explanation" },
     });
+    expect(result).not.toHaveProperty("applicability");
     expect(state).toEqual({ held: true, merged: false, mergeCalls: 1 });
+    await expect(mergeErrand(request, value)).resolves.toMatchObject({ state: "merged" });
   });
 
   it("re-holds after a definitive provider operation failure", async () => {

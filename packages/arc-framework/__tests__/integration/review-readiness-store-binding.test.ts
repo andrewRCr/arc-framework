@@ -233,8 +233,7 @@ async function errandMergeAttempt({ target, dependencies }: ErrandLockFixture) {
     readFinalPlan: async () => ({ status: "available", target, baseOid: base, plan: { state: "proceed" },
       observation: { movement: "disjoint", integrationEvidenceComplete: true, feasibility: { state: "clean", base, head: target.headSha },
         admission: { state: "mergeable", repository: target.repository, changeRequest: target.pullRequest,
-          baseRef: target.baseRef, base, head: target.headSha } },
-      reviewApplicability: { verdict: "carries", residual: null, reason: "base-movement-disjoint", judgmentRequired: false } }),
+          baseRef: target.baseRef, base, head: target.headSha } } }),
   });
   return { request, merge, holdLock, mergePinned };
 }

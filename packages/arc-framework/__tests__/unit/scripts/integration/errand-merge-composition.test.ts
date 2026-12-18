@@ -58,7 +58,7 @@ describe("Errand final-plan composition", () => {
     });
   });
 
-  it("carries review clearance and proceeds for exact disjoint evidence", () => {
+  it("proceeds for exact disjoint evidence", () => {
     expect(composeErrandFinalPlan({
       drift,
       target,
@@ -67,11 +67,6 @@ describe("Errand final-plan composition", () => {
     })).toMatchObject({
       status: "available",
       plan: { state: "proceed" },
-      reviewApplicability: {
-        verdict: "carries",
-        residual: null,
-        judgmentRequired: false,
-      },
     });
   });
 
@@ -101,16 +96,10 @@ describe("Errand final-plan composition", () => {
     })).toMatchObject({
       status: "available",
       plan,
-      reviewApplicability: {
-        verdict: "carries",
-        residual: null,
-        reason: "base-movement-clean-merge",
-        judgmentRequired: false,
-      },
     });
   });
 
-  it("asks for judgment over a shared file the merge cannot combine", () => {
+  it("blocks a substantive conflict", () => {
     expect(composeErrandFinalPlan({
       drift: {
         ...drift,
@@ -132,12 +121,7 @@ describe("Errand final-plan composition", () => {
       admission,
     })).toMatchObject({
       status: "available",
-      reviewApplicability: {
-        verdict: "supplemental",
-        residual: ["src/index.ts"],
-        reason: "bounded-overlap",
-        judgmentRequired: true,
-      },
+      plan: { state: "blocked", reason: "conflict", paths: ["src/index.ts"] },
     });
   });
 

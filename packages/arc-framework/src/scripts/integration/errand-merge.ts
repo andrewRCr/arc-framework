@@ -3,11 +3,6 @@
 import { z } from "zod";
 import { describeCheckpointReconciliation } from "./checkpoint-reconciliation-detail.js";
 
-import {
-  BoundedEvidenceResidualSchema,
-  EvidenceApplicabilityResultSchema,
-  type EvidenceApplicabilityResult,
-} from "../../lib/evidence-applicability/index.js";
 import { SlugSchema } from "../../lib/kernel/schema/slug.js";
 import { CanonicalDigestSchema } from "../../lib/kernel/schema/vocabulary.js";
 import { LocusTokenSchema } from "../../lib/locus/schema/index.js";
@@ -113,31 +108,15 @@ export const ErrandMergeResultSchema = z.discriminatedUnion("state", [
   }),
   z.strictObject({
     ...nonSuccess,
-    state: z.literal("applicability-judgment-required"),
-    nextAction: z.literal("assess-applicability"),
-    reason: z.literal("bounded-review-residual"),
-    applicability: z.strictObject({
-      verdict: z.literal("supplemental"),
-      residual: BoundedEvidenceResidualSchema,
-      reason: z.enum(["bounded-overlap", "bounded-clean-divergence"]),
-      judgmentRequired: z.literal(true),
-    }),
-  }),
-  z.strictObject({
-    ...nonSuccess,
     state: z.literal("reconcile-base"),
     nextAction: z.literal("reconcile-base"),
     reason: z.literal("base-reconcile-required"),
-    /** What the absorbed base movement leaves for the new head's review to settle, when review does not carry. */
-    applicability: EvidenceApplicabilityResultSchema.optional(),
   }),
   z.strictObject({
     ...nonSuccess,
     state: z.literal("reconcile-regenerable"),
     nextAction: z.literal("reconcile-regenerable"),
     reason: z.literal("regenerable-reconcile-required"),
-    /** What the absorbed base movement leaves for the new head's review to settle, when review does not carry. */
-    applicability: EvidenceApplicabilityResultSchema.optional(),
   }),
   z.strictObject({
     ...nonSuccess,
@@ -169,10 +148,7 @@ export const ErrandMergeResultSchema = z.discriminatedUnion("state", [
       "base-moved",
       "checks-failed",
       "merge-method-moved",
-      "review-applicability-fresh",
     ]),
-    /** The reduction that invalidated the request, when one did — it names what a fresh approval must answer. */
-    applicability: EvidenceApplicabilityResultSchema.optional(),
   }),
   z.strictObject({
     ...nonSuccess,
@@ -218,7 +194,6 @@ export type ErrandMergeFinalPlan =
       readonly baseOid: string;
       readonly observation: CheckpointMovementObservation;
       readonly plan: CheckpointMovementPlan;
-      readonly reviewApplicability: EvidenceApplicabilityResult;
     }
   | {
       readonly status: "unavailable";
@@ -300,53 +275,12 @@ function mergedResult(
   });
 }
 
-/**
- * Name the act a base reading needs, when one of the two base-resolution causes produced the invalidation.
- *
- * Both survive a recomposed request untouched: they describe the pair itself, and neither approving the same
- * request again nor reducing over it again alters the pair — so the explanation asking for fresh approval sends
- * the operator around a loop that returns here. The two want opposite acts. Merging the base in collapses a
- * second merge base to one, which is what the append-only reconcile already does; it cannot reach an absent one
- * at all, because Git declines to join unrelated histories unless told to and the reconcile never tells it to.
- *
- * @param applicability - The reduction that invalidated the request, when one did.
- * @param baseOid - The observed base revision, or null when no base observation was established.
- * @param request - the approved Errand request a typed reconcile must preserve
- * @returns The continuation the cause calls for, or null when no base reading decided this invalidation.
- */
-function baseResolutionContinuation(
-  applicability: EvidenceApplicabilityResult | undefined,
-  baseOid: string | null,
-  request: ErrandMergeRequest,
-): z.infer<typeof continuation> | null {
-  if (baseOid === null) return null;
-  if (applicability?.reason === "overlap-unrelated-base") {
-    return {
-      kind: "remedy",
-      remedy: spineRemedy(
-        "Base movement can be proved only between revisions with a common ancestor.",
-        "Confirm the Errand is on the base it belongs to, then give the two one common ancestor and compose a "
-        + "fresh approved merge request",
-        ["git", "merge", "--allow-unrelated-histories", baseOid],
-      ),
-    };
-  }
-  if (applicability?.reason !== "overlap-ambiguous-base") return null;
-  return {
-    kind: "remedy",
-    remedy: errandBaseReconcileRemedy(request, baseOid, false,
-      "A base sharing more than one merge base with the branch proves no single comparison.",
-      "Collapse the pair onto one merge base, then compose a fresh approved merge request"),
-  };
-}
-
 function invalidatedResult(
   request: ErrandMergeRequest,
   reason: Extract<ErrandMergeResult, { state: "invalidated" }>["reason"],
   detail: string,
   observedTarget: IntegrationMergeTarget | null,
   observedBaseOid: string | null,
-  applicability?: EvidenceApplicabilityResult,
 ): Extract<ErrandMergeResult, { state: "invalidated" }> {
   const result = ErrandMergeResultSchema.parse({
     schemaVersion: 1,
@@ -359,12 +293,10 @@ function invalidatedResult(
     approvedTarget: request.approvedTarget,
     lane: request.lane,
     coordinates: { observedTarget, observedBaseOid },
-    ...(applicability === undefined ? {} : { applicability }),
-    continuation: baseResolutionContinuation(applicability, observedBaseOid, request)
-      ?? {
-        kind: "terminal-explanation",
-        terminalExplanation: "Recompose the exact Errand merge request and obtain fresh approval.",
-      },
+    continuation: {
+      kind: "terminal-explanation",
+      terminalExplanation: "Recompose the exact Errand merge request and obtain fresh approval.",
+    },
   });
   if (result.state !== "invalidated") throw new Error("Invalid Errand merge invalidation projection.");
   return result;
@@ -546,7 +478,6 @@ function reconcileResult(
     approvedTarget: request.approvedTarget,
     lane: request.lane,
     coordinates: { observedTarget: final.target, observedBaseOid: final.baseOid },
-    ...(final.reviewApplicability.verdict === "carries" ? {} : { applicability: final.reviewApplicability }),
     continuation: {
       kind: "remedy",
       remedy: regenerable ? spineRemedy(
@@ -556,29 +487,6 @@ function reconcileResult(
       ) : errandBaseReconcileRemedy(request, final.baseOid, false,
         "The base reconcile must preserve the exact observed base and approved Errand head.",
         "Apply the typed reconcile, then compose a fresh approved merge request"),
-    },
-  });
-}
-
-function applicabilityJudgmentResult(
-  request: ErrandMergeRequest,
-  final: Extract<ErrandMergeFinalPlan, { status: "available" }>,
-): ErrandMergeResult {
-  return ErrandMergeResultSchema.parse({
-    schemaVersion: 1,
-    mode: "errand-merge",
-    state: "applicability-judgment-required",
-    nextAction: "assess-applicability",
-    reason: "bounded-review-residual",
-    detail: "Review applicability requires a bounded residual judgment before terminal mutation.",
-    identity: request.identity,
-    approvedTarget: request.approvedTarget,
-    lane: request.lane,
-    coordinates: { observedTarget: final.target, observedBaseOid: final.baseOid },
-    applicability: final.reviewApplicability,
-    continuation: {
-      kind: "terminal-explanation",
-      terminalExplanation: "Assess the bounded residual and obtain a fresh exact integration approval.",
     },
   });
 }
@@ -782,8 +690,7 @@ async function runErrandMerge(request: ErrandMergeRequest, dependencies: ErrandM
       },
     });
   }
-  // Review applicability asks whether this head may merge as reviewed. A reconcile replaces this head, so the
-  // question passes to the reconciled head's own review status rather than stopping the reconcile.
+  // a reconcile replaces this head, so closure is read when the reconciled head is considered for merge
   if (final.plan.state === "reconcile") {
     return reconcileResult(request, final, final.plan);
   }
@@ -791,22 +698,6 @@ async function runErrandMerge(request: ErrandMergeRequest, dependencies: ErrandM
   if (closure !== undefined && closure.blockers.length > 0) return errandClosureRefusal(request, final, closure);
   if (observeAfterBaseMove) return errandBaseObservationRetry(request, final);
   const acceptedRisk = standingAcceptedRisk(closure);
-  if (closure?.comparison === undefined && final.reviewApplicability.judgmentRequired) {
-    return applicabilityJudgmentResult(request, final);
-  }
-  if (closure?.comparison === undefined && final.reviewApplicability.verdict === "fresh") {
-    return invalidatedResult(
-      request,
-      "review-applicability-fresh",
-      "The final evidence requires fresh review and exact integration approval.",
-      final.target,
-      final.baseOid,
-      final.reviewApplicability,
-    );
-  }
-  if (closure?.comparison === undefined && final.reviewApplicability.verdict !== "carries") {
-    throw new Error("The final Errand merge plan did not permit direct merge.");
-  }
   try {
     identity = await dependencies.readCurrentIdentity();
   } catch (error) {
@@ -1092,31 +983,6 @@ async function runErrandMerge(request: ErrandMergeRequest, dependencies: ErrandM
         currentnessPlan.target,
         currentnessPlan.baseOid,
         reconcileResult(request, currentnessPlan, currentnessPlan.plan),
-      );
-    }
-    if (closure?.comparison === undefined && currentnessPlan.reviewApplicability.judgmentRequired) {
-      return withReheldTarget(
-        request,
-        dependencies,
-        currentnessPlan.target,
-        currentnessPlan.baseOid,
-        applicabilityJudgmentResult(request, currentnessPlan),
-      );
-    }
-    if (closure?.comparison === undefined && currentnessPlan.reviewApplicability.verdict === "fresh") {
-      return withReheldTarget(
-        request,
-        dependencies,
-        currentnessPlan.target,
-        currentnessPlan.baseOid,
-        invalidatedResult(
-          request,
-          "review-applicability-fresh",
-          "The final evidence requires fresh review and exact integration approval.",
-          currentnessPlan.target,
-          currentnessPlan.baseOid,
-          currentnessPlan.reviewApplicability,
-        ),
       );
     }
     return withReheldTarget(
