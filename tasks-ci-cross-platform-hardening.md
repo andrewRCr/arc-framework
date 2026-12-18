@@ -452,7 +452,7 @@ hook at its time limit.
   limits there; all 57 entries left the list, with four `per-file` `publication-spine` cases that passed there after
   failing on every nightly. That file's cases that pass on some nightlies keep their entries.
 
-### `[ ]` **5.4 Fix `restricted-path`**
+### `[x]` **5.4 Fix `restricted-path`**
 
 - _Goal:_ Every program `restrictedGitPath` (`__tests__/helpers/restricted-git-path.ts`) links runs on Windows with
   only its one directory on `PATH`, and the entries it caused leave the list.
