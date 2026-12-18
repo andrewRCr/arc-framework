@@ -131,8 +131,8 @@ Beside every disposition set carrying a fix, offer its [fix check][fold-verifica
 a successor pass or the final reread. Decide each round on the fixes alone under review-model.
 
 Before proposing a valid finding's disposition, name its trigger, what must happen in real use for the case to occur,
-and its class: seen (it happened, or stored data holds the shape), normal use, unusual (a hand edit, an odd
-configuration, a crash at a bad moment), or contrived (another process acting inside one command's window, an input
+and its class: seen (it happened, or stored data holds the shape), normal use, unusual (one hand edit, odd
+configuration, or crash at a bad moment), or contrived (another process acting inside one command's window, an input
 shape the project's own code never writes and no stored data holds, or several unusual conditions at once). When a
 trigger fits more than one class, take the first that fits. Give both in the finding's action.
 
@@ -148,11 +148,10 @@ settling it fully takes a line or two. For a contrived trigger, recommend won't 
 contrived trigger, say what is uncertain and recommend won't fix. Only severe harm overrides an unusual or contrived
 trigger: lost saved work or commits, a durable record silently wrong, or authority passing to someone who did not
 already have it, which a process that can already write the checkout never gains. For such harm, recommend the smallest
-settlement that fails closed, even when it adds a rule, state, or guard layer, and name what it adds. Otherwise, a
-settlement that adds one needs a seen or normal-use trigger. Defer a finding outside the unit to its home, the design
-unit that owns it or else an inbox, when its class would earn a settlement here; otherwise it gets won't fix. Neither
-leaving a point to the build nor marking it won't fix drops behavior the unit's purpose names, and a shorter review is
-never the reason.
+settlement that fails closed. A settlement that adds a rule, state, or guard layer needs a seen or normal-use trigger,
+severe harm, or behavior the unit's purpose names. Defer a finding outside the unit to its home, the design unit that
+owns it or else an inbox; it gets won't fix only where it would get won't fix inside the unit. Neither leaving a point
+to the build nor marking it won't fix drops behavior the unit's purpose names, and a shorter review is never the reason.
 
 For a determinacy confirmation without a stored draft, settle and return the findings without recording an adversarial
 pass. For other planning passes, record each pass with `arc review adversarial record` following

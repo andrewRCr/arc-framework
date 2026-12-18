@@ -85,7 +85,7 @@ and class it:
 
 - **seen** — it happened, or stored data already holds the shape.
 - **normal use** — ordinary use reaches it.
-- **unusual** — it needs a hand edit, an odd configuration, or a crash at a bad moment.
+- **unusual** — it needs one hand edit, odd configuration, or crash at a bad moment.
 - **contrived** — it needs another process acting inside one command's window, an input shape the project's own code
   never writes and no stored data holds, or several unusual conditions at once.
 
@@ -98,17 +98,16 @@ land, whether it is worse than before the change, and what the fix adds, and rec
   two.
 - **won't fix** — a `reject` for a finding that is real and not worth fixing. Its `recommendation` starts `Won't fix:`
   and names the case, its likelihood, and the loss; it makes no capture. Recommend it for a contrived trigger.
-- **defer** — a `defer` for a finding outside the change that would get fix or fix smaller if it were in it, naming its
-  home: the design unit that owns it, or else an inbox. Otherwise it gets won't fix.
+- **defer** — a `defer` for a finding outside the change, naming its home: the design unit that owns it, or else an
+  inbox. A finding outside the change gets won't fix only where it would get won't fix inside it.
 
 Only severe harm overrides an unusual or contrived trigger: lost saved work or commits, a durable record silently wrong,
 or authority passing to someone who did not already have it, which a process that can already write the checkout never
-gains. For such harm, recommend the smallest fix that fails closed, even when it adds a rule, state, or guard layer, and
-name what it adds. Otherwise, a fix that adds one needs a seen or normal-use trigger. A finding worth doing is never
-rejected for being outside the change, and a minor finding worth fixing is fixed in the change, not deferred. A won't
-fix never drops behavior the work's purpose names, and a shorter review is never the reason. When unsure of an unusual
-or contrived trigger, say what is uncertain and recommend won't fix; otherwise, when unsure, say so and recommend the
-fix.
+gains. For such harm, recommend the smallest fix that fails closed. A fix that adds a rule, state, or guard layer needs
+a seen or normal-use trigger, severe harm, or behavior the work's purpose names. A minor finding in the change worth
+fixing is fixed in it, not deferred. A won't fix never drops behavior the work's purpose names, and a shorter review is
+never the reason. When unsure of an unusual or contrived trigger, say what is uncertain and recommend won't fix;
+otherwise, when unsure, say so and recommend the fix.
 
 `reportedNit` and `verifiedNit` are legal only with their respective `minor` grades. Neither is a severity or a
 disposition. A verified nit is always record-only. Other verified minor findings follow `minorGating: blocking |
