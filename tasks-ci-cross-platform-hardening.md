@@ -499,8 +499,11 @@ hook at its time limit.
 - **Additional Context:** `notes-ci-cross-platform-hardening.md` § Fix evidence and § Phase 5 audit
 
     - `[ ]` **5.6.a Rewrite the hidden `.git` file in place**
-        - `rewriteRequiredPath` and `rewriteRootForms` (`__tests__/helpers/prepared-repository.ts`) open the file
-          `r+`, truncate it and write.
+        - `rewriteRequiredPath` and `rewriteRootForms` replace the file's content through an `r+` handle, which
+          Windows allows on the hidden `.git` file where a replacing write fails with `EPERM`. Proving runs
+          `50346880006` and `50346892808` pass 17 of the cause's 26 cases on hosted Windows, in
+          `prepared-repository.test.ts`, `teardown-stale-projection.e2e` and `publication-spine.e2e`, and their
+          entries left the list.
 
     - `[ ]` **5.6.b Diagnose and fix the failed removals**
         - From a prepared copy's removal that fails after a time limit on Windows (`errand.e2e` and
