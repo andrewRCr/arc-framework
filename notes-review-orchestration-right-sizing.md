@@ -2223,6 +2223,38 @@ all, yes"), with no second fix check and the segment-range friction captured to 
   ask offers the erratum or new unit; Task 7.1.b still asks for the alignment check without the archived branch. Phase
   6's and 7's builders get the report.
 
+#### Phase 4's entry re-check (2026-12-18)
+
+The Phase 4 findings the re-audit left to this phase's entry, re-checked at `4a30f834c5` by a headless reviewer
+(gpt-6.2-sol, xhigh effort) on a disposable clone, 576 s: 22 findings, 4 holding as written, 15 in a changed form, 3
+covered by the task text. The author verified the deciding claims of those recommended for a fix at source. Approved by
+the Owner, 2026-12-18, 12:29 pm CT ("yes, agreed - approved"), as recommended. Every fix makes a task produce what the
+spec already states (gate steps 1 and 2): no amendment row, no spec edit, no stored field beyond D1.16's table.
+
+- **Fixed in 4.1:** Candidate readers outside the named paths, and `arc attest` on a singleton (G2: 4.1.e, 4.1.g); the
+  checkpoint's ready result and handle (G3: 4.1.d); the status projection's and reopen's boundary readers (O1's first
+  part: 4.1.c); the two remaining Errand merge refusals, state and reason named apart (G4, minor 1: 4.1.d); two base
+  moves keeping the original producer (G5: 4.1.g); one readiness derivation over what closure and verification read (I1:
+  4.1.c); the store axis (T1: 4.1.a, 4.1.d); what the acceptance cases assert (M1: 4.1.g).
+- **Fixed in 4.2 and 4.3:** text asserting a full approved scope and an absent scope read as full (G6: 4.2.c); a retired
+  frontline member record (C1: 4.2.d); older decisions at the same owner, head and count (T3: 4.2.a); a derived answer
+  keyed on every input or not reused (I5: 4.3.b, the smallest fail-closed fix, since a wrong reuse could land unread
+  content).
+- **4.4 cut back to one rule.** D2, S2, S3, I6, I7 and I8 all come from a removal not shown to be allowed, so the task
+  states one rule (proof of the exact owner and of the record's ending, under the lock that admits to it; shared records
+  never edited for one owner; run in `runStoreTeardown`) instead of six repairs. Its replay bullet takes D1.18's full
+  wording.
+- **Won't fix:** O1's second part, unusable continuations between Phase 4's own commits, since those commits never ship
+  alone.
+- **Covered as written:** G1 (4.1.b), I4 (4.3.b), minor 2 (4.2.a, 4.4). § Proposed answers' answer for 4.1.f is
+  supported. P4 T2 is settled at 4.2.c's entry. Each Phase 4 builder gets the re-check report.
+- **The Windows near-limit case** (`pre-publication-policy-replay`'s design-authority case, ref store). Measured alone
+  on the desktop's Windows side with the limit lifted: 26.6 s at the merge base `9882ddf83e`, 26.1 s at `4a30f834c5`,
+  against a 30 s limit; Linux takes 1.7 s at both. The branch adds about 13 Git calls and no `gh` call, with no
+  measurable cost, so it did not cause the two time-outs. The limit is unchanged here. Its home is asked of
+  project-manager.ARC (the Owner, 2026-12-18, 12:29 pm CT: "ask the PM if they agree; if so, yes - but note TSCH is
+  already in-flight/build; may or may not be able to absorb").
+
 ## From the draft
 
 Supplemental context migrated from `draft-review-orchestration-right-sizing.md` at `create-spec`'s finalize
