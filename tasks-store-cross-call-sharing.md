@@ -487,6 +487,7 @@ included, and its median on hosted Linux at the small size is within its bar.
 - _Goal:_ No command walks a unit's history to learn its former names, and every consumer decides an ambiguous name
   where it decides it today.
     - _Amended in:_ 6.R5 (A6)
+    - _Amended in:_ standard review, pass 2 fix check (A13)
 
     - `[x]` **3.5.a Build the reconciles' maps from listed records**
         - `buildTerminalAliasMap` (`lib/store/terminal-alias-map.ts`) maps each former name in the listed records'
@@ -820,6 +821,7 @@ pass their bounds on Linux, macOS and Windows.
   and every case the spec's testing section lists is a test (A6).
     - _Amended in:_ 6.R6 (A9)
     - _Amended in:_ standard review, pass 2 (A12)
+    - _Amended in:_ standard review, pass 2 fix check (A13)
 
     - `[x]` **6.R5.a Require every composed part in the measured output**
         - `requireCurrentUnit` requires plain status's three slots `ok` and a ready view with no diagnostics. The agenda
@@ -951,8 +953,8 @@ pass their bounds on Linux, macOS and Windows.
   `runSessionInitStatus`' result carries it and the command prints no envelope (SC7)
 
 - `[~]` `readTerminalReferenceAliases` is gone, and no path reads a unit's history for former names (SC8)
-    - **Superseded:** by SC17 (A12): no path reads an ended unit's history for them, and a resumed rename reads the
-      renamed unit's own.
+    - **Superseded:** by SC17 and SC18 (A12, A13): no report or apply reads an ended unit's history for them, and a
+      resumed rename reads the renamed unit's own.
 
 - `[x]` Delivery's landing fetch writes no ref under `refs/replace/` or `refs/arc/`, whatever refspecs are configured
   (SC9)
