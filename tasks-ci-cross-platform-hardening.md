@@ -507,19 +507,25 @@ hook at its time limit.
           entries left the list.
 
     - `[ ]` **5.6.b Diagnose and fix the failed removals**
-        - From a prepared copy's removal that fails after a time limit on Windows (`errand.e2e` and
-          `integration/candidate-lineage.test.ts` each had eight on 12-10), find why `removeGitBackedDir`
-          (`__tests__/helpers/temp-repo.ts`) exhausts its attempts, and fix it at the helper.
-        - `check-runner-execution` fails differently under the same slug: its first error is the removal of its own
-          `arc-increment-declared-*` root while its execution session is still open. It is traced on its own.
-        - _Note:_ A grandchild process left running in the copy was the desktop probe's suspect, and it removed the
-          copy cleanly; the diagnosis is open.
+        - The operation a time limit abandoned runs on and keeps the copy in use (§ Phase 5 findings in the notes).
+          `removeGitBackedDir` now leaves a path still in use to a sweep after the file's tests
+          (`__tests__/helpers/removal-sweep.ts`, a setup file of the integration and E2E projects), which waits up to
+          a minute and fails naming each path still held. It also retries `EPERM`, which Windows raises for a path in
+          use.
+        - `check-runner-execution` removed the checkout its open session works in, which Windows never allows; it
+          empties it instead. Two files' plain `rm` teardowns go through the helper.
 
     - `[x]` **5.6.c Report every root's failed removal**
         - `removeGitBackedDirs` waits for every removal and throws one failure as it is and several as an
           `AggregateError`. The teardowns removing several roots, where one can be a prepared copy, go through it, the
           sweep's 35 or so files beside the named sites. `portability-record.test.ts` shows Vitest records each error
           on the task, so an entry naming the first root leaves the prepared copy's failure red.
+
+- _Outcome:_ Proving runs `50363348838`, `50363353554` and `50363358334` hold no failed removal, no teardown hook at
+  its limit and no file-level error on either platform, through 40 hosted Windows time limits. The cause's last nine
+  cases pass, so no entry names a shared fix. The supersession E2E case leaves the list too: its `EBUSY` was this
+  removal, and it passes with raised limits (`50346360881`). A test that follows one cut at its limit can still fail on
+  what the abandoned operation does; capture `615ef867` holds that.
 
 ### `[ ]` **5.7 Land the whole-suite run at the head — D1**
 
