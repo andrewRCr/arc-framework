@@ -1944,6 +1944,11 @@ Phase 2 builds out of its listed order where a task needs a later one's record; 
 - **Lanes resumed on `07a649d233`.** 3.1.b was stopped after about 30 minutes, since its base held the oversized e2e
   file; 3.2.a stopped on its question above. Each lane's draft was carried onto the committed 3.1.a (one import conflict
   in 3.1.b's, resolved to its own imports) and resumed from its first report.
+- **One lane from 3.1.b on.** Both resumed lanes finished green, and 3.1.b's patch applied exactly. 3.2.a's then
+  conflicted in four files 3.1.b also changed (`handlers/review.ts`, `starting-point.ts`, `review-closure.ts` and the
+  publication e2e), so its builder resumed it on 3.1.b's tree. Every remaining Phase 3 task changes the same closure,
+  driver and resolve modules, so the rest run one at a time, each from the last committed tree: the delegation rule
+  builds in parallel only parts that touch separate files.
 - **3.1.a builds the local result's confirmation.** Closure retires a local result whose head moved before its last
   head check and keeps one confirmed at its head (D1.7), but today the last check (`confirmTarget` after
   `publishAttestReceipt`) changes only the command's result, so after a move both histories store the same receipt and
