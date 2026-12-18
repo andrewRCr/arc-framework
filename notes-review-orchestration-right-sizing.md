@@ -2310,6 +2310,11 @@ spec already states (gate steps 1 and 2): no amendment row, no spec edit, no sto
   `review-status-native-defaults`, `spawn-rollback-ownership` and `store-lifecycle-storage`; in `__tests__/unit/`,
   `handlers/lifecycle-collaboration`, `handlers/lifecycle-verbs`, `scripts/review-gate/status-composition` and
   `work-unit/store-read-consumers`.
+- **Briefs for later review, fix-check and verify runs** (from 2026-12-18, 2:08 pm CT; the Owner's decision of 12-17,
+  3:55 pm CT, as project-manager.ARC relayed it). Such a run can no longer write outside its clone, and a refused
+  command is not retried. Its brief has it keep a working report in `review-probes/` and give the finished report as its
+  final message; if it stops early, the working copy is taken from there. Host calls, pushes and writes elsewhere are
+  this session's. Build briefs do not change.
 
 ## From the draft
 
