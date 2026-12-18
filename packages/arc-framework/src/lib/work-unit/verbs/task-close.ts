@@ -117,15 +117,17 @@ export async function runTaskUncapture(ctx: TaskVerbContext, params: TaskUncaptu
   if (!Array.isArray(requested)) return requested;
   const plan = planUncapture(basis.meta.links, params.ids, requested);
   if ("status" in plan) return plan;
-  const remaining = { ...basis.meta.links?.taskCaptures, ...plan.next };
-  const orphaned = requested.map((commit) => withStoredKey(commit, plan.dropped))
-    .filter((commit) => !Object.values(remaining).some((held) => held.some((capture) => sameCapture(capture, commit))));
-  const excluded = [...link.excluded.filter((prior) => !orphaned.some((commit) => commit.repository === prior.repository && commit.sha === prior.sha)), ...orphaned];
+  const remaining = Object.values({ ...basis.meta.links?.taskCaptures, ...plan.next }).flat();
+  // a rewritten commit has two SHAs, so the exclusions keep the removed link's and the one the caller named
+  const evidence = [...plan.dropped, ...requested];
+  const orphaned = evidence.map((commit) => withStoredKey(commit, evidence)).filter((commit) => !remaining.some((capture) => sameCapture(capture, commit)));
+  const excluded = [...new Map([...link.excluded, ...orphaned].map((commit) => [JSON.stringify([commit.repository, commit.sha]), commit])).values()];
   const links = mergeLifecycleLinks(basis.meta.links, { taskCaptures: Object.fromEntries(Object.entries(plan.next).filter(([, held]) => held.length > 0)),
     branches: [{ ...link, excluded }] }, { taskCaptures: Object.entries(plan.next).filter(([, held]) => held.length === 0).map(([task]) => task) });
   const result = await batchLifecycleWrites(basis.store, [recordPut(basis.meta, { links })], { verb: "task-uncapture", lifecycleAction: "uncapture" });
   if (result.status === "refused") return taskStoreRefusal(result.refusal);
-  return { status: "uncaptured", removed: plan.removed, excluded: orphaned.map((commit) => commit.sha) };
+  return { status: "uncaptured", removed: plan.removed,
+    excluded: requested.filter((commit) => orphaned.some((capture) => capture.sha === commit.sha)).map((commit) => commit.sha) };
 }
 
 /** Defer an open task and its open subtasks, resolving parent markers in the same batch.
@@ -242,7 +244,7 @@ async function explicitCommits(ctx: TaskVerbContext, requested: readonly string[
       await ctx.exec("git", ["--no-replace-objects", "merge-base", "--is-ancestor", sha, "HEAD"], { cwd: ctx.cwd, objectAccess: "local-only" });
     } catch (error) {
       if (!(error instanceof GitProcessError && error.kind === "nonzero-exit" && (error.exitCode === 1 || error.exitCode === 128))) throw error;
-      return refuseTask(`Commit ${sha} is not reachable from HEAD.`, `Name a commit HEAD holds; merge its reported tip with git merge --ff --no-edit <sha> first.`, "commit-unreachable");
+      return refuseTask(`Commit ${sha} is not reachable from HEAD.`, "If HEAD holds a rewritten copy of it, name that copy. Otherwise merge its reported tip with git merge --ff --no-edit <sha>, then retry.", "commit-unreachable");
     }
   }
   const keys = await computeCopyKeys({ cwd: ctx.cwd, commits, execRaw: ctx.execRaw });

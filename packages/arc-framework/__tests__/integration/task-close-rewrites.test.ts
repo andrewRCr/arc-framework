@@ -142,6 +142,17 @@ it("a rewritten copy removed from its only holder is excluded and recaptured by 
   expect(await runTaskClose(ctx, { ids: ["1.1.a"], commits: [copy] })).toMatchObject({ status: "closed", captured: [copy] });
   expect((await links()).branches?.[0]?.excluded).toEqual([]);
 });
+it("a removal named by the other copy excludes both SHAs, and its unreachable recapture points to the copy HEAD holds", async () => {
+  const earlier = await commit("earlier\n");
+  await git(["commit", "--amend", "--no-edit"]); const copy = await git(["rev-parse", "HEAD"]);
+  expect((await runTaskClose(ctx, { ids: ["1.1.a"], commits: [copy] })).status).toBe("closed");
+  expect(await runTaskUncapture(ctx, { ids: ["1.1.a"], commits: [earlier] })).toEqual({ status: "uncaptured", removed: [{ task: "1.1.a", sha: copy }], excluded: [earlier] });
+  expect((await links()).branches?.[0]?.excluded.map((item) => item.sha)).toEqual([copy, earlier]);
+  expect(await runTaskClose(ctx, { ids: ["1.1.a"], commits: [earlier] })).toMatchObject({ status: "refused", code: "commit-unreachable",
+    remedy: { text: expect.stringMatching(/^If HEAD holds a rewritten copy of it, name that copy\./u) } });
+  expect(await runTaskClose(ctx, { ids: ["1.1.a"], commits: [copy] })).toMatchObject({ status: "closed", captured: [copy] });
+  expect((await links()).branches?.[0]?.excluded).toEqual([]);
+});
 it("uncapture removes an original and its rewritten copy named together", async () => {
   const earlier = await commit("earlier\n");
   expect((await runTaskClose(ctx, { ids: ["1.1.a"], commits: [earlier] })).status).toBe("closed");
