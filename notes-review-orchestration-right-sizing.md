@@ -1908,6 +1908,18 @@ Phase 2 builds out of its listed order where a task needs a later one's record; 
   about 3,100, so it names the phase's changed test files, the tests of its changed modules and the tests importing its
   changed helpers and fixtures, leaving the whole suite to `main`'s nightly run.
 - **Phase 3's lanes.** 3.1.a and 3.5.a build in parallel from `0fc70063ba`; 3.5.a keeps to the local-read readers.
+- **3.1.a builds the local result's confirmation.** Closure retires a local result whose head moved before its last
+  head check and keeps one confirmed at its head (D1.7), but today the last check (`confirmTarget` after
+  `publishAttestReceipt`) changes only the command's result, so after a move both histories store the same receipt and
+  outcome. D1.12's confirmation, a new choice in `review/decision` written by the command that confirms it (D1.16's
+  table), is the record that tells them apart; 3.3 lists it for the held pass. 3.1.a builds it, its writers (the
+  attest's last check, a replay at an unmoved head) and the resume that finds none, and 3.3 reads it for the hold.
+  Building 3.3 first fails, since the hold is read through closure, and leaving the case to 3.3 leaves closure unable
+  to tell the histories apart.
+- **A host action's exactness stays as built.** 3.5.a's first run stopped on the brief, which named settlement among
+  the host actions needing the branch's live head: settlement checks the pull request's reported head, with local
+  ancestry for registration lag (`hosted/settle.ts`). The task asks only that a head accepted locally confers no host
+  action, so each keeps the check it has.
 
 #### Asks built after the facts they show (2026-12-17)
 
