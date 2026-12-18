@@ -324,12 +324,12 @@ against `ci.yml`, the check and the verify, prepare and integrate workflows; its
   `chmod` deny writes or set mode bits. A proving run shows each adopter's case `passed`, not skipped, on Windows.
 - **`linked-git-file` (Task 5.6).** `delivery-position.e2e`'s "re-enters and acknowledges a settled review-fix
   verification after response loss" reaches its 30-second limit on hosted Windows, and its prepared copy's removal then
-  fails with `EBUSY` in `delivery-position-suite`'s `afterEach`, in runs `50151245803`, `50178839031` and
-  `50182554042`. It is a one-file reproduction for Task 5.6.b, and the landing holds on it until that fix lands. Beyond
-  the six teardowns Task 5.6.c names, at least 19 integration files remove several roots in one `Promise.all` of
+  fails with `EBUSY` in `delivery-position-suite`'s `afterEach`, in runs `50151245803`, `50178839031` and `50182554042`.
+  In retry `50194973773`, with the call and hook limits raised tenfold, the same time limit was followed by no failed
+  removal. It is a one-file reproduction for Task 5.6.b, and the landing holds on it until that fix lands. Beyond the
+  six teardowns Task 5.6.c names, at least 19 integration files remove several roots in one `Promise.all` of
   `removeGitBackedDir`; an aggregating `removeGitBackedDirs`, with those teardowns moved onto it, covers them at one
-  point.
-  Vitest's `failTask` splits an `AggregateError` into separate task errors, as Task 5.6.c's test expects.
+  point. Vitest's `failTask` splits an `AggregateError` into separate task errors, as Task 5.6.c's test expects.
 - **The landing run (Tasks 5.7 and 5.8).**
     - A dispatch measures the pushed branch: push the work branch at the head Task 5.7.a measures and again before each
       Task 5.7.c run, and compare each run's `headSha` with it.
