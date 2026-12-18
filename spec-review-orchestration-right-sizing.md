@@ -84,10 +84,11 @@ until it ships.
   policy reads it (`resolveReviewPolicy` returns `no-op`): no review is owed and none is launched, although local
   prepare would supply `delegated-agent` on an empty list today.
 - **A rendered disclosure line** (`review-evaluator-isolation`) on every command that returns one local review's result,
-  read from that review's receipt, and that unit's refusal of a run whose evaluator received the author's reasoning.
-  This unit shows the line in each look's ask (D2.5) and in the landing asks (D2.9), and brings a refused run to the
-  Owner in the look's ask, to accept or rerun. What the line says and when a run is refused are that unit's. A refused
-  run writes nothing, so it is not a cancel (D2.8), and voiding a run that counted is the held additional pass (D1.12).
+  read from that review's receipt, and that unit's refusal of a run whose evaluator received the author's reasoning. A
+  look's ask shows what its report shows of the disclosure and no more (D2.5), the landing asks show none of it (D2.9;
+  A2), and a refused run comes to the Owner in the look's ask, to accept or rerun. What a report shows of a disclosure,
+  and when a run is refused, are not this unit's. A refused run writes nothing, so it is not a cancel (D2.8), and
+  voiding a run that counted is the held additional pass (D1.12).
 - **A setting that turns the independent criteria read off** (`review-activity-contracts`). Until then no such setting
   exists, and the read runs wherever a fresh reader can run.
 - **A host-read shape for required checks and host policy** (`host-policy-evidence`). Until it lands, the checkpoint
@@ -1385,8 +1386,9 @@ Each look that leaves something to decide ends in one ask. It carries:
 - what follows the fixes: the read each fix gets, the next look, and at the last allowed pass the choice at the ceiling;
 - where it offers an accepted stop, the base that stop takes (D1.5) and what the fixes would otherwise trigger (D1.11);
 - each local review cancelled before a result (D2.8);
-- the disclosure line of each local code read in the look, and any run refused because its evaluator received the
-  author's reasoning, to accept or rerun (Prerequisites); a criteria read and a hosted read have no line.
+- what `arc review respond`'s report shows of each local code read's disclosure, with nothing added (A2), and any run
+  refused because its evaluator received the author's reasoning, to accept or rerun (Prerequisites); a criteria read and
+  a hosted read have nothing to show.
 
 After it, a stop is raised again only when a fix lands outside the findings' scope or grows past what was approved, when
 a fix's read finds its finding unresolved, when a new finding appears, when the reader a fix's read was approved with
@@ -1539,24 +1541,11 @@ the pull request, the ask reports the criteria result and the code pass still ow
 is written at the first ask after it returns, and after publication when it returns (D1.2). With findings they arrive
 with the dispositions.
 
-**The disclosure line.** A design unit's publication ask and an Errand's landing ask, its merge ask, show the disclosure
-line of the change's last local review, with the head it reviewed. Each ask reads the line itself, from the receipt of
-the last local look in the change's head-bound review progress, since no command result carries it to those stops. It is
-shown and stored nowhere.
-
-| What the ask found                                         | What it shows                         |
-| ---------------------------------------------------------- | ------------------------------------- |
-| A last local look, with a disclosure on its receipt        | The line, and the head it reviewed    |
-| No disclosure to read: no receipt, or one that predates it | "disclosure not recorded"             |
-| A history it could not read                                | That the history could not be read    |
-
-The read rests on the head-bound progress and on none of four paths that fail at those stops today. Commands that derive
-their target from the checkout refuse a checkout holding a staged spec copy (`deriveFromCheckout`). `arc review
-pre-publication` answers an unchanged ready Candidate from a saved boundary without composing
-(`readAdvancedPrePublicationReentry`). `readLaneProgressAcrossLineage` returns only the current head's attempts. And
-`inheritedCandidateOwner` drops a superseded Candidate's attempts whose outcome is `findings`, `partial` or
-`ambiguous-delivery`. A criteria read leaves no receipt in that progress, so "not recorded" never says there was no
-review.
+**No disclosure line (A2).** Neither a design unit's publication ask nor an Errand's merge ask shows a reviewer's
+disclosure. A run whose evaluator was passed the author's reasoning has already stopped for the Owner's acceptance
+(`checkLocalAttestDisclosure`, Prerequisites), and the receipt keeps every other disclosure in full. One case is left to
+the receipt alone: a clean look whose evaluator found the author's notes by itself, which ARC does not stop for and
+which has no ask of its own (D2.5).
 
 #### D2.10 — Reopening
 
@@ -1855,10 +1844,9 @@ What `delivery-rebuild-continuity` starts from when it moves the stack onto this
   Owner confirms.
 - **The session attests nothing about its own work but one thing, which the Owner accepts.** It never types a head
   (D1.2). It never says which criteria a fix touches (D1.13). A cancel's record claims nothing about whether an
-  evaluator ran (D2.8). A stop is the Owner's word recorded by a typed command (D1.11). The disclosure line is read from
-  a receipt (D2.9). The one assertion: under a stop given with fixes, only the session's records say the head holds just
-  the approved fixes, a code fix's response record and a criteria fix's witnessing launch (D1.2), and the stop's ask
-  names that as part of the risk accepted (D1.5).
+  evaluator ran (D2.8). A stop is the Owner's word recorded by a typed command (D1.11). The one assertion: under a stop
+  given with fixes, only the session's records say the head holds just the approved fixes, a code fix's response record
+  and a criteria fix's witnessing launch (D1.2), and the stop's ask names that as part of the risk accepted (D1.5).
 - **At the host seam, ARC claims what it observes.** Each observation is made fresh, a mismatch is refused, and what no
   observation can witness is stated: the two residual races (D1.7) and the four limits (D1.9). No host setting is
   claimed to prevent them.
@@ -2235,5 +2223,7 @@ through its amendment route.
 
 - **A1** — 2026-12-17 — design: a cancel's mark decides a receiptless failure beside it, whichever build wrote it.
   _Supersedes:_ D1.16, the one-window bullet. _Trigger:_ 2.1.b door. _Work:_ 5.R. _Revalidated:_ pending → 7.6.
+- **A2** — 2026-12-18 — design: the landing asks show no disclosure line; a look's ask shows only what its report does.
+  _Supersedes:_ D2.9, The disclosure line; criterion 19. _Trigger:_ door. _Work:_ none. _Revalidated:_ pending → 7.6.
 
 ---
