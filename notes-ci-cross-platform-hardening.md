@@ -387,6 +387,17 @@ against `ci.yml`, the check and the verify, prepare and integrate workflows; its
   root, try again) found and moved the working directory, but in `50346880006` and `50346892808` removals still failed
   after time limits: twice in `candidate-lineage`, four times in `errand.e2e` and three in `publication-spine.e2e`.
 
+**Decisions at the batch's stop** (Owner, 2026-12-18, 12:27 pm CT).
+
+- Task 5.5 takes its named skip, decided where the denial is placed: `denyRead` confirms the process is refused, and
+  skips the running case with the reason when it is not. On the hosted runner every adopter's case takes it, so an
+  `unreadable-acl` entry leaves on a hosted run that shows its case skipped for that reason and a run on the desktop's
+  Windows that shows it `passed`, in place of § Fix evidence step 3's hosted pass. Running the hosted Windows tests
+  under PowerShell is captured for later, not taken here.
+- Task 5.6.b defers: a path still in use when its attempts run out goes to a sweep after the file's tests, which
+  waits for the abandoned operation to end and fails, naming the path, when its time runs out. The fix stays at the
+  helper, so nothing is amended.
+
 ## Amendments
 
 ### A1
