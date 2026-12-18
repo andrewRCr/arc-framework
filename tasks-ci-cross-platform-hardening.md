@@ -438,7 +438,7 @@ hook at its time limit.
 
     - The two `store-ref-push-listing` cases failing on a lock refusal go to `per-file`.
 
-### `[ ]` **5.3 Fix `repository-file-parent`**
+### `[x]` **5.3 Fix `repository-file-parent`**
 
 - _Goal:_ `writeRepositoryFile` (`__tests__/helpers/base-advance.ts`) creates a native path's parent directory, and
   the entries it caused leave the list.
