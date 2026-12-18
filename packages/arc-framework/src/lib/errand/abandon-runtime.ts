@@ -23,7 +23,6 @@ import {
 } from "./identity-transitions.js";
 import { authorizeErrandTerminal } from "./terminal-authority.js";
 import { createTerminalOccupancyIO, settleTerminalOccupancy, type TerminalOccupancyIO } from "./terminal-occupancy.js";
-import { acquireErrandCloseBranchDeletionHeadLocks } from "./close-head-lock.js";
 import { resolveOptionalCommit } from "./exact-branch-generation.js";
 
 export interface AbandonOrdinaryErrandRuntimeOptions extends ErrandRuntimeStorageOptions {
@@ -217,10 +216,12 @@ export async function reapZeroDeltaBranch(
     return { kind: "removed" };
   };
   if (workItem !== null) return workItem.withWorkItemLock(action);
-  if (!("claimId" in record)) return { kind: "preserved", reason: "the Errand claim is unavailable" };
-  const lease = await acquireErrandCloseBranchDeletionHeadLocks({ exec: inPrimary, identity: { slug: record.slug, claimId: record.claimId }, branch: record.branch, guard: null });
-  if (lease.kind !== "acquired") return { kind: "preserved", reason: lease.message };
-  return settleAbandonBranchLease(action, () => lease.release());
+  // like git branch -d, the roster read inside the action is the occupancy check; no other checkout is locked
+  try {
+    return await action();
+  } catch (error) {
+    return { kind: "preserved", reason: errorMessage(error) };
+  }
 }
 
 async function prepareWorkItemBranch(exec: GitExec, record: WorkItemZeroDeltaBranch): Promise<AbandonBranchCleanupResult | undefined> {
@@ -238,25 +239,6 @@ async function deleteWorkItemZeroDeltaRefs(execInput: GitExecInput, cwd: string,
     ...(record.remoteTrackingHead === null ? [] : [`delete refs/remotes/origin/${record.branch} ${record.remoteTrackingHead}`]), "prepare", "commit", ""];
   if ([record.branch, ...containers.map((container) => container.ref)].some((ref) => /[\0\r\n]/u.test(ref))) throw new Error("Invalid work-item ref transaction operand");
   await execInput(["update-ref", "--stdin"], commands.join("\n"), { cwd });
-}
-
-/** retain the branch result even when releasing its checkout locks fails afterward */
-export async function settleAbandonBranchLease(
-  action: () => Promise<AbandonBranchCleanupResult>,
-  release: () => Promise<void>,
-): Promise<AbandonBranchCleanupResult> {
-  let result: AbandonBranchCleanupResult;
-  try {
-    result = await action();
-  } catch (error) {
-    result = { kind: "preserved", reason: errorMessage(error) };
-  }
-  try {
-    await release();
-  } catch (error) {
-    return { ...result, releaseError: errorMessage(error) };
-  }
-  return result;
 }
 
 /** atomically verify an unoccupied base ref while deleting the exact local Errand branch */

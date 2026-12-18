@@ -73,15 +73,10 @@ export type CloseAuthorityResult =
   | { kind: "refused"; reason: ErrandRefusalReason; message: string }
   | { kind: "error"; message: string };
 
-export type CloseAuthorityLockResult =
-  | { kind: "acquired"; release(): Promise<void> }
-  | Extract<CloseAuthorityResult, { kind: "refused" | "error" }>;
-
 export interface CloseAuthorityGuard {
-  /** registered checkout whose HEAD lock this guard owns while acquired */
+  /** registered checkout the settled close continues from */
   readonly checkoutPath: string;
   revalidate(): Promise<CloseAuthorityResult>;
-  acquire(): Promise<CloseAuthorityLockResult>;
 }
 
 /** checkout and role settlement completed before identity-bearing state may retire */
@@ -206,13 +201,13 @@ export async function closeOrdinaryErrand(
   if (settlement.kind === "refused") return refusal(settlement.reason, settlement.message);
   if (settlement.kind === "error") return failure("locus.errand-close.occupancy", settlement.message);
 
-  return runWithCloseAuthority(settlement.guard, () => finalizeAuthorizedClose({
+  return finalizeAuthorizedClose({
     options,
     target,
     lifecycle,
     settlement,
     slug,
-  }));
+  });
 }
 
 async function finalizeAuthorizedClose(input: {
@@ -328,37 +323,6 @@ function sameRetainedTarget(previous: CloseTarget, retained: CloseTarget): boole
     && retained.recordedHeadAncestry === "locally-proven"
     && sameChangeRequestCoordinates(previous.record.changeRequest, retained.record.changeRequest)
     && sameChangeRequestCoordinatesExceptHead(previous.changeRequest, retained.record.changeRequest);
-}
-
-async function runWithCloseAuthority(
-  guard: CloseAuthorityGuard | null,
-  operation: () => Promise<TerminalOperationOutcome>,
-): Promise<TerminalOperationOutcome> {
-  if (guard === null) return operation();
-  let acquired: CloseAuthorityLockResult;
-  try {
-    acquired = await guard.acquire();
-  } catch (error) {
-    return failure("locus.errand-close.occupancy", message(error));
-  }
-  if (acquired.kind === "refused") return refusal(acquired.reason, acquired.message);
-  if (acquired.kind === "error") return failure("locus.errand-close.occupancy", acquired.message);
-
-  let result: TerminalOperationOutcome;
-  try {
-    result = await operation();
-  } catch (error) {
-    result = failure("locus.errand-close.occupancy", message(error));
-  }
-  try {
-    await acquired.release();
-  } catch (error) {
-    return failure(
-      "locus.errand-close.occupancy",
-      `Errand close could not release checkout authority: ${message(error)}`,
-    );
-  }
-  return result;
 }
 
 async function revalidateCloseAuthority(guard: CloseAuthorityGuard | null): Promise<CloseAuthorityResult> {

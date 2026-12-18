@@ -71,10 +71,9 @@ function target(record: OrdinaryErrandRecord): CloseTarget {
 function guard(events: string[]): CloseAuthorityGuard {
   return {
     checkoutPath: "/repo",
-    revalidate: async () => ({ kind: "valid" }),
-    acquire: async () => {
-      events.push("guard-acquire");
-      return { kind: "acquired", release: async () => { events.push("guard-release"); } };
+    revalidate: async () => {
+      events.push("guard-check");
+      return { kind: "valid" };
     },
   };
 }
@@ -115,11 +114,11 @@ describe("closeOrdinaryErrand", () => {
       .resolves.toMatchObject({ outcome: "applied" });
 
     expect(events).toEqual([
-      "guard-acquire",
       "retain",
       "refs:awaiting-merge",
+      "guard-check",
+      "guard-check",
       "retire:awaiting-merge",
-      "guard-release",
     ]);
     expect(removeInbox).toHaveBeenCalledWith(retained, null, "/repo");
   });
@@ -174,6 +173,55 @@ describe("closeOrdinaryErrand", () => {
       "resolve:open:refs",
       "resolve:awaiting-merge:no-refs",
     ]);
+  });
+
+  it("refuses after deleting refs when a checkout took the branch, then finishes once it leaves", async () => {
+    let identity: OrdinaryErrandRecord | null = openRecord();
+    let refsPresent = true;
+    let occupied = true;
+    const occupancy: CloseAuthorityGuard = {
+      checkoutPath: "/repo",
+      revalidate: async () => occupied
+        ? { kind: "refused", reason: "role-conflict",
+            message: "Local Errand branch is checked out by registered worktree '/other'." }
+        : { kind: "valid" },
+    };
+    const retire = vi.fn(async () => {
+      identity = null;
+      return { kind: "applied" as const };
+    });
+    const dependencies: CloseOrdinaryErrandDependencies = {
+      readIdentity: async () => ({ kind: "ready", record: identity }),
+      resolveTarget: async () => ({ kind: "resolved", changeRequest: CHANGE_REQUEST }),
+      readLifecycle: async () => lifecycle(),
+      readOccupancy: async () => ({
+        kind: "clear",
+        settle: async () => ({ kind: "idempotent", guard: occupancy, parentCheckoutPath: null }),
+      }),
+      retainTarget: async (value) => {
+        if (value.record.state === "awaiting-merge") return { kind: "idempotent", target: value };
+        identity = retainedRecord(value.record);
+        return { kind: "applied", target: target(identity) };
+      },
+      cleanupRefs: async () => {
+        const kind = refsPresent ? "applied" as const : "idempotent" as const;
+        refsPresent = false;
+        return { kind };
+      },
+      removeInbox: async () => ({ kind: "removed", nextOffer: null }),
+      retire,
+    };
+
+    await expect(closeOrdinaryErrand({ slug: "done", protection: "full", dependencies }))
+      .resolves.toMatchObject({ outcome: "refused", reason: "role-conflict" });
+    expect(refsPresent).toBe(false);
+    expect(identity?.state).toBe("awaiting-merge");
+    expect(retire).not.toHaveBeenCalled();
+
+    occupied = false;
+    await expect(closeOrdinaryErrand({ slug: "done", protection: "full", dependencies }))
+      .resolves.toMatchObject({ outcome: "applied" });
+    expect(identity).toBeNull();
   });
 
   it.each(["refs", "retire"] as const)(

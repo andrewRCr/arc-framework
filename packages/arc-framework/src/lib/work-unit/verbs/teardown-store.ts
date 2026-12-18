@@ -263,7 +263,6 @@ async function reapAdditionalBranch(ctx: Bound, link: RetirementLink, retiringCo
     prepareCheckout: () => prepareCreatedBranch(ctx, branch),
     withWorkItemLock: (operation) => locked(ctx, operation) }, localHead ?? remoteTrackingHead, ctx.primaryPath);
   if (result.kind === "preserved") ctx.notices.push(`Kept ${branch}: ${result.reason}`);
-  if (result.releaseError !== undefined) throw new Error(result.releaseError);
   return result.kind === "preserved" && result.independentWork !== true;
 }
 async function hasOrigin(ctx: Bound): Promise<boolean> {

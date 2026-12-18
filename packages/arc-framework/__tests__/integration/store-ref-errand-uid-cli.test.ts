@@ -9,6 +9,7 @@ import { PRODUCTION_REGISTRATIONS } from "../../src/lib/store/kinds/registration
 import { ArchiveQuarterSchema, SlugSchema, type Slug } from "../../src/lib/kernel/index.js";
 import { recordReferences, OwnerIdentitySchema, type RecordReference } from "../../src/lib/store/identity.js";
 import { writeRoutingReceipt } from "../../src/lib/store/kinds/routing-receipt.js";
+import { closeHeadLockReceipt } from "../helpers/close-head-lock-receipt.js";
 import { entry } from "../helpers/inbox-harness.js";
 import { listInbox } from "../../src/lib/inbox/listing.js";
 import { TransientIdentityRecordV3Schema, serializeTransientIdentityRecord } from "../../src/lib/errand/identity-record.js";
@@ -24,7 +25,6 @@ import { recordPut } from "../../src/lib/store/lifecycle-write.js";
 import { makeGitExec } from "../helpers/integration.js";
 import { dispatchRegisteredCli } from "../helpers/registered-cli.js";
 import { runDerivedLocusStateProbe } from "../../src/handlers/derived-locus-state-probe.js";
-import { acquireErrandCloseHeadLock } from "../../src/lib/errand/close-head-lock.js";
 import { createErrandMergeDependencies } from "../../src/scripts/integration/errand-merge-composition.js";
 import { defaultMergeLockPort } from "../../src/handlers/review.js";
 import { releaseMergeLock } from "../../src/scripts/review-gate/merge-lock.js";
@@ -402,22 +402,21 @@ it.each(["close", "abandon"] as const)("repeats the UID in the foreign confirmat
 it("a finalized UID retry clears its own HEAD receipt and preserves the other same-slug Errand's lock", async () => {
   const f = await fixture(), selected = await errand(f, uidA, "fix"), other = await errand(f, uidB);
   expect(await invoke(f, selected.holder, ["errand", "close", uidA, "--json"])).toMatchObject({ result: { outcome: "applied" } });
-  const acquire = (checkoutPath: string, claimId: string) => acquireErrandCloseHeadLock({ exec: f.exec, checkoutPath,
-    identity: { slug: "shared", claimId }, revalidate: async () => ({ kind: "valid" }) });
-  const ownLock = await acquire(f.root, selected.claimId), otherLock = await acquire(other.holder, other.claimId);
-  if (ownLock.kind !== "acquired" || otherLock.kind !== "acquired") throw new Error("Expected real close receipts");
+  const headPath = async (cwd: string) => {
+    const raw = (await f.exec("git", ["rev-parse", "--git-path", "HEAD"], { cwd })).stdout.trim();
+    return `${resolve(cwd, raw)}.lock`;
+  };
+  const ownPath = await headPath(f.root), otherPath = await headPath(other.holder);
+  const receipt = closeHeadLockReceipt({ slug: "shared", claimId: other.claimId, checkoutPath: other.holder });
+  await writeFile(ownPath, closeHeadLockReceipt({ slug: "shared", claimId: selected.claimId, checkoutPath: f.root }));
+  await writeFile(otherPath, receipt);
   try {
-    const headPath = async (cwd: string) => {
-      const raw = (await f.exec("git", ["rev-parse", "--git-path", "HEAD"], { cwd })).stdout.trim();
-      return `${resolve(cwd, raw)}.lock`;
-    };
-    const ownPath = await headPath(f.root), otherPath = await headPath(other.holder), receipt = await readFile(otherPath, "utf8");
     const result = await invoke(f, f.root, ["errand", "close", uidA, "--json"]);
     expect(result, JSON.stringify(result)).toMatchObject({ result: { outcome: "idempotent", recommendedPromptText: expect.stringContaining("shared") } });
     expect(await readFile(ownPath, "utf8").catch(error => (error as NodeJS.ErrnoException).code)).toBe("ENOENT");
     expect(await readFile(otherPath, "utf8")).toBe(receipt);
     expect(success(await f.store.read({ reference: other.reference })).placement?.kind).toBe("active");
-  } finally { await ownLock.release(); await otherLock.release(); }
+  } finally { await rm(ownPath, { force: true }); await rm(otherPath, { force: true }); }
 }, 60_000);
 
 const promoteArgs = (slug: string, name: string) => ["errand", "promote", slug, "--name", name, "--type", "feat", "--floor", "derivation", "--class", "Light", "--json"];

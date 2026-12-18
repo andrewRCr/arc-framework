@@ -1,17 +1,17 @@
 /** Exact recorded-head cleanup for ordinary v3 Errand finalization. */
 
-import { mkdtemp, mkdir, readFile, rm } from "node:fs/promises";
+import { mkdtemp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { closeHeadLockReceipt } from "../../helpers/close-head-lock-receipt.js";
 import { makeGitProcessError, scriptGitExec } from "../../helpers/git-exec-fake.js";
 import {
   cleanupOrdinaryErrandRefs,
   closeOrdinaryErrandAtRuntime,
 } from "../../../src/lib/errand/close-runtime.js";
-import { acquireErrandCloseHeadLock } from "../../../src/lib/errand/close-head-lock.js";
 import type { CloseAuthorityGuard, CloseTarget } from "../../../src/lib/errand/close-locus.js";
 import { TransientIdentityRecordV3Schema } from "../../../src/lib/errand/identity-record.js";
 import type { OrdinaryErrandRecord } from "../../../src/lib/errand/identity-transitions.js";
@@ -90,7 +90,7 @@ function fakeGit(options: {
   remote: string | null;
   fetchFailure?: string;
   worktreeFailure?: string;
-  worktrees?: readonly { path: string; branch: string }[];
+  worktrees?: readonly { path: string; branch: string; locked?: true }[];
 }): { exec: GitExec; state: { local: string | null; remote: string | null } } {
   const state = { local: options.local, remote: options.remote };
   const exec: GitExec = async (command, args) => {
@@ -118,7 +118,8 @@ function fakeGit(options: {
       const worktrees = options.worktrees ?? [{ path: "/repo", branch: "main" }];
       return {
         stdout: worktreePorcelainZ(worktrees.map((worktree) =>
-          `worktree ${worktree.path}\nHEAD ${EXPECTED}\nbranch refs/heads/${worktree.branch}`).join("\n\n")),
+          `worktree ${worktree.path}\nHEAD ${EXPECTED}\nbranch refs/heads/${worktree.branch}`
+          + (worktree.locked === true ? "\nlocked" : "")).join("\n\n")),
         stderr: "",
       };
     }
@@ -137,13 +138,7 @@ function fakeGit(options: {
 const BASE_GUARD: CloseAuthorityGuard = {
   checkoutPath: "/repo",
   revalidate: async () => ({ kind: "valid" }),
-  acquire: async () => { throw new Error("cleanup does not acquire the caller-owned guard"); },
 };
-
-const LOCAL_DELETE_LEASE = async () => ({
-  kind: "acquired" as const,
-  release: async () => undefined,
-});
 
 const TEMP_DIRS: string[] = [];
 
@@ -158,6 +153,7 @@ async function closeLockRuntime() {
   const gitDir = join(checkoutPath, ".git");
   await mkdir(gitDir);
   const lockPath = join(gitDir, "HEAD.lock");
+  await writeFile(lockPath, closeHeadLockReceipt({ slug: "done", claimId: "c".repeat(32), checkoutPath }));
   const { exec } = scriptGitExec([
     { match: ["rev-parse", "--git-path", "HEAD"],
       responses: [{ stdout: `${join(gitDir, "HEAD")}\n`, stderr: "" }] },
@@ -167,14 +163,7 @@ async function closeLockRuntime() {
         stderr: "",
       }] },
   ]);
-  const acquired = await acquireErrandCloseHeadLock({
-    exec,
-    checkoutPath,
-    identity: { slug: "done", claimId: "c".repeat(32) },
-    revalidate: async () => ({ kind: "valid" }),
-  });
-  if (acquired.kind !== "acquired") throw new Error("expected acquired close lock");
-  return { acquired, checkoutPath, exec, lockPath };
+  return { checkoutPath, exec, lockPath };
 }
 
 function reconcileIdentity(records: ReadonlyMap<string, OrdinaryErrandRecord>): void {
@@ -273,7 +262,7 @@ describe("closeOrdinaryErrandAtRuntime unchanged-base resolution", () => {
 });
 
 describe("closeOrdinaryErrandAtRuntime lock recovery", () => {
-  it("preserves a live close receipt while reconciliation retains the identity", async () => {
+  it("preserves a leftover close receipt while reconciliation retains the identity", async () => {
     const runtime = await closeLockRuntime();
     reconcileIdentity(new Map([["done", awaiting()]]));
 
@@ -282,8 +271,6 @@ describe("closeOrdinaryErrandAtRuntime lock recovery", () => {
       operation: "errand-close",
     });
     await expect(readFile(runtime.lockPath, "utf8")).resolves.toContain("arc-errand-close-head-lock");
-
-    await runtime.acquired.release();
   });
 
   it("recovers a close receipt only after reconciliation proves identity absence", async () => {
@@ -301,12 +288,7 @@ describe("closeOrdinaryErrandAtRuntime lock recovery", () => {
 describe("cleanupOrdinaryErrandRefs", () => {
   it("deletes exact local and remote heads and replays already-deleted refs", async () => {
     const exact = fakeGit({ local: EXPECTED, remote: EXPECTED });
-    await expect(cleanupOrdinaryErrandRefs(
-      exact.exec,
-      target(),
-      null,
-      LOCAL_DELETE_LEASE,
-    )).resolves.toEqual({ kind: "applied" });
+    await expect(cleanupOrdinaryErrandRefs(exact.exec, target())).resolves.toEqual({ kind: "applied" });
     expect(exact.state).toEqual({ local: null, remote: null });
 
     const absent = fakeGit({ local: null, remote: null });
@@ -358,6 +340,25 @@ describe("cleanupOrdinaryErrandRefs", () => {
       kind: "refused",
       reason: "preservation-unproven",
       message: `Local Errand branch is checked out by registered worktree '${linkedPath}'.`,
+    });
+    expect(git.state.local).toBe(EXPECTED);
+  });
+
+  it("retains a local branch held by a locked registered worktree whose folder is missing", async () => {
+    const missingPath = join(tmpdir(), "arc-close-missing-locked-worktree");
+    const git = fakeGit({
+      local: EXPECTED,
+      remote: null,
+      worktrees: [
+        { path: "/repo", branch: "main" },
+        { path: missingPath, branch: "chore/done", locked: true },
+      ],
+    });
+
+    await expect(cleanupOrdinaryErrandRefs(git.exec, target())).resolves.toMatchObject({
+      kind: "refused",
+      reason: "preservation-unproven",
+      message: expect.stringContaining("unlock"),
     });
     expect(git.state.local).toBe(EXPECTED);
   });

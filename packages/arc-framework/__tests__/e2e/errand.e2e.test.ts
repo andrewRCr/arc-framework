@@ -1356,7 +1356,7 @@ describe("arc errand close", () => {
   });
 
   it.runIf(process.platform !== "win32")(
-    "prevents the checkout from leaving base during ref teardown",
+    "completes the close when the checkout leaves base during ref teardown",
     async () => {
       const slug = "merged-v3-displaced-during-teardown";
       const gitDir = await mkdtemp(join(tmpdir(), "arc-e2e-git-teardown-displacement-"));
@@ -1423,8 +1423,8 @@ describe("arc errand close", () => {
 
         expect(result.exitCode, result.stdout + result.stderr).toBe(0);
         expect(result.results.at(-1)).toMatchObject({ outcome: "applied", operation: "errand-close" });
-        await expect(readFile(blockedPath, "utf-8")).resolves.toBe("");
-        expect((await git(tmpDir, ["rev-parse", "--abbrev-ref", "HEAD"])).trim()).toBe("main");
+        await expect(readFile(switchedPath, "utf-8")).resolves.toBe("");
+        expect((await git(tmpDir, ["rev-parse", "--abbrev-ref", "HEAD"])).trim()).toBe("feat/displaced");
         expect((await git(tmpDir, ["branch", "--list", branch])).trim()).toBe("");
         expect((await git(tmpDir, ["ls-remote", "--heads", "origin", `refs/heads/${branch}`])).trim()).toBe("");
         expect((await readErrand(tmpDir, slug)).placement).toBe("completed");
@@ -1437,7 +1437,7 @@ describe("arc errand close", () => {
   );
 
   it.runIf(process.platform !== "win32")(
-    "prevents a linked checkout switch at the local branch deletion boundary",
+    "refuses when a linked checkout switches onto the branch at its local delete, then completes once it leaves",
     async () => {
       const slug = "merged-v3-switch-at-local-delete";
       const linkedBranch = "feat/local-delete-race";
@@ -1469,6 +1469,7 @@ describe("arc errand close", () => {
       await git(tmpDir, ["commit", "--no-verify", "-m", "enable full protection"]);
       await git(tmpDir, ["branch", linkedBranch]);
       await git(tmpDir, ["worktree", "add", linkedDir, linkedBranch]);
+      const baseHead = (await git(tmpDir, ["rev-parse", "HEAD"])).trim();
       const host = await createMergedGhFixture(tmpDir, slug);
       try {
         // The store suffixes the Errand's branch, so the wrapper is armed with the branch the open reports.
@@ -1477,6 +1478,11 @@ describe("arc errand close", () => {
         expect(opened.exitCode, opened.stdout + opened.stderr).toBe(0);
         const branch = openedBranch(opened.results[0]);
         await writeFile(host.branchFile, branch, "utf-8");
+        // a change on the branch takes the close down its merged path, which records the change request before any delete
+        await git(tmpDir, ["commit", "--allow-empty", "--no-verify", "-m", "tracked Errand change"]);
+        const head = (await git(tmpDir, ["rev-parse", "HEAD"])).trim();
+        const gh = join(host.ghDir, "gh");
+        await writeFile(gh, (await readFile(gh, "utf-8")).replaceAll(baseHead, head), "utf-8");
         const result = await runArcAnchoredSequence([
           { command: ["git", "push", "-u", "origin", branch] },
           {
@@ -1501,13 +1507,31 @@ describe("arc errand close", () => {
           timeout: 60_000,
         });
 
-        expect(result.exitCode, result.stdout + result.stderr).toBe(0);
-        expect(result.results.at(-1)).toMatchObject({ outcome: "applied", operation: "errand-close" });
-        await expect(readFile(blockedPath, "utf-8")).resolves.toBe("");
-        expect((await git(tmpDir, ["rev-parse", "--abbrev-ref", "HEAD"])).trim()).toBe("main");
-        expect((await git(linkedDir, ["rev-parse", "--abbrev-ref", "HEAD"])).trim()).toBe(linkedBranch);
+        expect(result.exitCode, result.stdout + result.stderr).toBe(1);
+        expect(result.results.at(-1)).toMatchObject({
+          outcome: "refused",
+          operation: "errand-close",
+          reason: "role-conflict",
+          recommendedPromptText: expect.stringContaining("checked out by registered worktree"),
+        });
+        await expect(readFile(switchedPath, "utf-8")).resolves.toBe("");
+        // the delete left the switched checkout on the branch name with no commit behind it
+        expect((await git(linkedDir, ["symbolic-ref", "--short", "HEAD"])).trim()).toBe(branch);
         expect((await git(tmpDir, ["branch", "--list", branch])).trim()).toBe("");
         expect((await git(tmpDir, ["ls-remote", "--heads", "origin", `refs/heads/${branch}`])).trim()).toBe("");
+        expect((await readErrand(tmpDir, slug)).placement).toBe("active");
+
+        await git(linkedDir, ["switch", linkedBranch]);
+        // the refused attempt already settled the Errand's checkout, so its re-run confirms the generation it names
+        const generation = (result.results.at(-1) as { generation: string }).generation;
+        const retried = await runArcAnchoredSequence([
+          ["errand", "close", slug, "--confirm-foreign-generation", generation, "--json"],
+        ], tmpDir, { env: host.env, timeout: 60_000 });
+
+        expect(retried.exitCode, retried.stdout + retried.stderr).toBe(0);
+        expect(retried.results.at(-1)).toMatchObject({ outcome: "applied", operation: "errand-close" });
+        expect((await git(tmpDir, ["rev-parse", "--abbrev-ref", "HEAD"])).trim()).toBe("main");
+        expect((await git(linkedDir, ["rev-parse", "--abbrev-ref", "HEAD"])).trim()).toBe(linkedBranch);
         expect((await readErrand(tmpDir, slug)).placement).toBe("completed");
       } finally {
         await git(tmpDir, ["worktree", "remove", "--force", linkedDir]).catch(async () => {

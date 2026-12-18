@@ -18,13 +18,9 @@ import {
 import {
   resolveOptionalCommit,
   tearDownExactBranchGeneration,
-  type ExactBranchTeardownLockResult,
 } from "./exact-branch-generation.js";
 import { pinRemoteBaseHead } from "./identity-claims.js";
-import {
-  acquireErrandCloseBranchDeletionHeadLocks,
-  recoverFinalizedErrandCloseHeadLock,
-} from "./close-head-lock.js";
+import { recoverFinalizedErrandCloseHeadLock } from "./close-head-lock.js";
 import {
   closeOrdinaryErrand,
   type CloseAuthorityGuard,
@@ -100,15 +96,7 @@ export async function closeOrdinaryErrandAtRuntime(
       : Promise.reject(new Error("An unchanged-base close has no change request lifecycle.")),
     readOccupancy: (target) => readCloseOccupancy(runtimeOptions, target, occupancyIO, (path) => { fallbackCwd = path; }),
     retainTarget: (target) => retainCloseTarget(identityIO, options.base, remote, target, options),
-    cleanupRefs: (target, guard) => cleanupOrdinaryErrandRefs(
-      exec,
-      target,
-      guard,
-      guard === null ? undefined : () => Promise.resolve({
-        kind: "acquired",
-        release: () => Promise.resolve(),
-      }),
-    ),
+    cleanupRefs: (target, guard) => cleanupOrdinaryErrandRefs(exec, target, guard),
     removeInbox: options.removeInbox,
     retire: async (target, lifecycle) => {
       let transition: OrdinaryErrandTransition;
@@ -380,19 +368,14 @@ export async function cleanupOrdinaryErrandRefs(
   exec: GitExec,
   target: CloseTarget,
   guard: CloseAuthorityGuard | null = null,
-  acquireLocalDelete: () => Promise<ExactBranchTeardownLockResult> = () =>
-    acquireErrandCloseBranchDeletionHeadLocks({
-      exec,
-      identity: { slug: target.record.slug, claimId: target.record.claimId },
-      branch: target.record.branch,
-      guard,
-    }),
 ): Promise<CloseRefCleanupResult> {
   const result = await tearDownExactBranchGeneration(exec, {
     branch: target.record.branch,
     expectedHead: closeTargetHead(target),
     subject: "Errand",
     temporaryRefNamespace: "refs/arc/tmp/errand-close",
+    // like git branch -d, the roster read just before the delete is the occupancy check; a
+    // checkout switching onto the branch after it is refused by the close's next authority check
     authorizeLocalDelete: async () => {
       const roster = await scanRegisteredWorktrees(exec);
       if (!roster.ok) {
@@ -403,7 +386,6 @@ export async function cleanupOrdinaryErrandRefs(
         ? { kind: "authorized" as const }
         : { kind: "refused" as const, message: describeErrandBranchOccupant(occupied) };
     },
-    acquireLocalDelete,
     ...(guard === null ? {} : {
       authorizeDelete: async () => {
         const authorization = await guard.revalidate();
@@ -447,19 +429,5 @@ function createPostSettlementCloseGuard(
           message: describeErrandBranchOccupant(occupied),
         };
   };
-  return {
-    checkoutPath,
-    revalidate,
-    acquire: async () => {
-      const acquired = await acquireErrandCloseBranchDeletionHeadLocks({
-        exec,
-        identity: { slug: target.record.slug, claimId: target.record.claimId },
-        branch: target.record.branch,
-        guard: null,
-      });
-      return acquired.kind === "refused"
-        ? { kind: "refused", reason: "role-conflict", message: acquired.message }
-        : acquired;
-    },
-  };
+  return { checkoutPath, revalidate };
 }
