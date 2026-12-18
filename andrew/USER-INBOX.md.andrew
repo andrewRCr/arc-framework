@@ -4849,6 +4849,16 @@
   Git-over-SSH start on a fresh runner, which the whole suite warms earlier. Its job logs and verdict are in the
   evidence folder below, named `ssh-precedence-*` (Owner, 4:14 pm CT 2026-12-17).
 
+- _Also:_ `ci-cross-platform-hardening` Task 5.6 (2026-12-18) settled the `EBUSY` cleanups: an operation a time limit
+  abandoned kept the copy in use, and removal now waits for it after the file's tests. The other signatures remain, and
+  each one seen there came straight after a test cut at its limit, so the abandoned operation is the likely cause: it
+  still runs in the worker, or drives the CLI, while the next test sets up. In run `50363348838`,
+  `candidate-lineage`'s "does not advance an owned Candidate from an unresolved work-unit carrier" failed with "Project
+  identity record is missing", and it failed on `main`'s nightlies `49507402249` and `50264924094` with two other
+  errors; in run `50363353554`, `delivery-position.e2e`'s "…after terminal rebind" failed with
+  `top-request-unavailable`. The error changes from run to run, so an entry's `text` in the known-failures list cannot
+  hold such a case. Ending the operation when its limit fires would remove the cause.
+
 - _Approach:_ compare the two runs case by case with `npm run -s portability:verdict`, dispatch the three files
   separately to tell contention from defects, then fix each case or list it under its own cause in
   `portability-known-failures.json` once that list is on `main`.
