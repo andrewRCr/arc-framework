@@ -523,7 +523,7 @@ builds that ask runs (Tasks 5.1.a, 5.2.a, 6.2.b and 7.2), which lists the conten
             - an accepted stop given with fixes: none is re-marked, and the ask says so
             - the launch witnessing a re-marking checks the marks and requests no gate run
 
-    - `[ ]` **3.4.b An amended design part at a fixed head**
+    - `[x]` **3.4.b An amended design part at a fixed head**
         - A launch at the same head compares the task list and design parts it binds with those the latest prior launch
           bound, by heading path, ordinal, locus and digest plus the amendment log's supersession references, and voids
           the marks and criteria-read slices of each criterion new, changed, moved or superseded
