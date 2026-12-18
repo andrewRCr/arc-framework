@@ -858,6 +858,7 @@ pass their bounds on Linux, macOS and Windows.
 - _Goal:_ Every command that a move or a failure stops after a pull prints that pull's notices, a resumed rename takes
   no promoted Errand's slug for a former name, the locus case resolves the ended sibling's review with that sibling's
   history missing, and the landing fetch fetches no submodule (A9).
+    - _Amended in:_ standard review, pass 1 (A10)
 
     - `[x]` **6.R6.a Keep every applied pull's notices when the command stops**
         - The handle keeps each pull applied through it (`unwrittenPulls`), and a consumer that writes a pull's notices
