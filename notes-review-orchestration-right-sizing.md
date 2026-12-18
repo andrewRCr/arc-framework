@@ -1917,6 +1917,13 @@ Phase 2 builds out of its listed order where a task needs a later one's record; 
   `pre-publication-policy-replay`), and a desktop Windows run gives them the fake `gh` on the fixture's path not
   resolving there (`'gh' is not recognized`), which the hosted request's new `gh pr` observation reaches in more tests.
   Run `50223867473` dispatches the 214 files not already failing in `main`'s nightly.
+- **The reduced dispatch (run `50223867473`).** macOS passed all 214 files. Windows passed 211 and failed 3: 41 cases in
+  `review-hosted-admission.e2e`, the branch's own file, whose fake `gh` Windows could not run, so the runner's real `gh`
+  answered (fixed in `d12267242f` with the `.cmd` shim the hosted checkpoint tests use; all 53 cases then passed on the
+  desktop's Windows side); one time-out in `candidate-lineage-currentness.e2e`; and `pre-publication-policy-replay`'s
+  design-authority case, which times out at 30 s on Windows in both a hosted and a desktop run where `main` takes 23 s,
+  with the next case reading the stalled one's state. That case failed twice, so it goes to the Owner at Task 3.6's
+  review, with the limit unchanged.
 - **Phase 3's lanes.** 3.1.a and 3.5.a build in parallel from `0fc70063ba`; 3.5.a keeps to the local-read readers.
 - **3.1.a builds the local result's confirmation.** Closure retires a local result whose head moved before its last
   head check and keeps one confirmed at its head (D1.7), but today the last check (`confirmTarget` after
