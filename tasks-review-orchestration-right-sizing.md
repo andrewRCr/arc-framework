@@ -510,10 +510,12 @@ Errand's close clears the unit's in-flight review state. The landing through the
   `notes-review-orchestration-right-sizing.md` § Proposed answers.
 
     - `[ ]` **4.1.a Inventory the Candidate-naming tests**
-        - Classify each test case and shared fixture naming Candidate state, by the store it runs on as well, as a
-          singleton or Errand path, a stack member, or the record's own modules, then count the files that change;
-          that count is the build's answer to the design's open question.
-        - Only the first class changes.
+        - 352 test files and fixtures name Candidate state at `4a30f834c5`. 106 hold singleton or Errand cases, 90
+          mainly and 16 in part; 57 test a stack member or a private delivery plan, 36 the record's own modules, and
+          163 name it in passing. Six test shared projections that name no vehicle, and the task that reaches each
+          settles it. 11 of the 106 run only on the in-repo store, which keeps its Candidate, so at most 95 files
+          change: the build's answer to the design's open question. A file outside the search that named the 352 is
+          unclassed, and the build that meets one classifies it first.
 
     - `[ ]` **4.1.b The applicability selections**
         - Build `test-first` (one behavior at a time):
