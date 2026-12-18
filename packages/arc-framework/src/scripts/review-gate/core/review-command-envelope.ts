@@ -391,6 +391,7 @@ export const RespondEnvelopeSchema = z.union([
         predecessorDispositionSetId: CanonicalDigestSchema,
         expectedFixPaths: z.array(z.string().trim().min(1)),
       }).optional(),
+      showReportWhole: z.string().trim().min(1),
       dispositionReportText: z.string().trim().min(1),
       dispositionEvidenceText: z.string().trim().min(1),
       provisionalPassAssessment: ProvisionalPassAssessmentSchema,

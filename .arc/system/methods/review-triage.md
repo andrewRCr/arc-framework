@@ -126,14 +126,16 @@ governing caller. The command resolves the durable producer, applies the input p
 `payload.dispositionEvidenceText`. The returned `payload.proposal` does not repeat the input-only
 `severityGatingPolicy`; its exact canonical finding gates and `policyVersion` are part of the approval binding.
 
-Supply the separate `report` beside `proposal`: one `tags` entry per fix (`new-design` or `local-correction`),
-one `fails` anchor per finding, the `successorRecommendation`, and one of [review-model's trend readings][trend-reading]
-with its rationale, which says where the review stands. Key tags and anchors by finding identity. Lift a
+Supply the separate `report` beside `proposal`: one `tags` entry per fix (`new-design` or `local-correction`), one
+`fails` anchor per finding, one `triggers` entry per valid finding with its trigger's `class` (`seen`, `normal-use`,
+`unusual`, or `contrived`), the `successorRecommendation`, and one of [review-model's trend readings][trend-reading]
+with its rationale, which says where the review stands. Key tags, anchors, and triggers by finding identity. Lift a
 local reviewer's `Fails:` line from its referenced report; for a hosted source, supply the rubric anchor while
 verifying it. Use the supplied rubric's item name alone, or `none` with a short reason; the anchor closes the
 finding's status line. These judgments are advisory and outside the canonical set's identity. The approved call
 carries the same tags again; only those tags are stored, as an immutable advisory note beside the set. Verified-fix
-and settlement replays read that note.
+and settlement replays read that note. The trigger class shows in the proposal's report alone, so the `recommendation`
+keeps it on record.
 
 When a `new-design` fix lands in work a spec governs, ask whether the spec settles that design. When it does not, the
 fix would change the design record: it enters [`amend-design`'s entry gate][amend-design-gate] at triage, so its
@@ -161,27 +163,28 @@ durable disposition record holds them. A code-review report names the proposed v
 ask, and adds the producer source to each evidence line, between the locus and ARC's own verification references:
 
 ```markdown
-- F{ordinal} · <locus> · <native label, when available> · source #{sourceOrdinal} · <originating reference> · verified at <ARC source-verification references>
+- F{number} · <locus> · <native label, when available> · source #{sourceOrdinal} · <originating reference> · verified at <ARC source-verification references>
 ```
 
-The command assigns stable `F` labels in canonical grade and gating order before ordering the display by fix tag.
-Labels remain the same in the proposal, approved report, and replay. Tags forecast what a fix implies; they are
-stored as the agent's reading beside the set, never as an approved judgment. Keep them distinct from observed
-fix-round signals. Producer-native labels, capture ordinals, and references remain beside the report-local labels.
+The command labels each finding by the number that ends its ID, or the whole set in reported order where a number is
+missing or shared, so cite a finding by the label the report shows. Labels remain the same in the proposal, approved
+report, and replay. Tags forecast what a fix implies; they are stored as the agent's reading beside the set, never as
+an approved judgment. Keep them distinct from observed fix-round signals. Producer-native labels, capture ordinals,
+and references remain beside the report-local labels.
 
 The report's header names the review kind, the lane's position, the source that ran it, and the verified counts, as
-`Standard code review — fix check, round R since pass N, Codex (hosted)` or
-`Standard code review — pass N, delegated agent (local)`. The position adds `(limit reached)` or `(over limit)` once
-the configured limit binds. Its Decisions block carries the step the fixed head needs, naming each look it admits, then
-your `successorRecommendation` under `Recommended:`, then open questions. The command states the step and the label,
-so write the recommendation as the choice you recommend and why, in a sentence or two, without a label or restating the
-fix, the step, or its authorization. Recommend the step or stopping, never a look the step does not name. Where the step
-leaves the next look to review status at the fixed head, recommend provisionally, say that the fixed head decides, and
-recheck the recommendation against that head's lane read `nextLooks` before any look is dispatched. Supply a clear
-recommendation from expected signal and cost, including at the ceiling. When a fix requires a fix check or complete
-pass, the recommendation covers that activity, as spend the approver may decline. Emit the composed report without
-adding a second header, Decisions block, or approval question. Once the lane has two or more looks, its Trend sets your
-reading over the CLI's counts at each look; it is advice, never admission or convergence evidence.
+`Standard code review — pass N, Codex (hosted)` or `Standard code review — fix check, round R since pass N, delegated
+agent (local)`. The position adds `(limit reached)` or `(over limit)` once the configured limit binds. Its Decisions
+block carries the step the fixed head needs, naming each look it admits, then your `successorRecommendation` under
+`Recommended:`, then open questions. The command states the step and the label, so write the recommendation as the
+choice you recommend and why, in a sentence or two, without a label or restating the fix, the step, or its
+authorization. Recommend the step or stopping, never a look the step does not name. Where the step leaves the next look
+to review status at the fixed head, recommend provisionally, say that the fixed head decides, and recheck the
+recommendation against that head's lane read `nextLooks` before any look is dispatched. Supply a clear recommendation
+from expected signal and cost, including at the ceiling. When a fix requires a fix check or complete pass, the
+recommendation covers that activity, as spend the approver may decline. Emit the composed report without adding a
+second header, Decisions block, or approval question. Once the lane has two or more looks, its Trend sets your reading
+over the CLI's counts at each look; it is advice, never admission or convergence evidence.
 
 A fix check verifies repairs and a complete pass looks for what remains undiscovered. Recommend the fix check on the
 approved fixes' merits, even when a complete pass follows. Converge the rounds before a successor complete pass;

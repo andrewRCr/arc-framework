@@ -274,8 +274,8 @@ the completed pass established; performing the response never changes it.
 
 **Presenting the set.** Render each pass and fix-check round through [disposition-report][disposition-report],
 following its conditions for the table, Trend, and Decisions block. A fix in place is `FIX`, durable carry-forward
-`DEFER`, a drop `REJECT`, and a refuted finding `Not supported`. Assign canonical labels before displaying new-design
-folds first within their grade.
+`DEFER`, a drop `REJECT`, and a refuted finding `Not supported`. Label each finding by its reviewer's number, as that
+method says, and display new-design folds first within their grade.
 
 Bold the position under the review's kind — design review for a `draft`, spec, task-list, or amendment review for
 the planning artifact of that name, or criteria verification — as `Spec review — pass N` for a complete pass or

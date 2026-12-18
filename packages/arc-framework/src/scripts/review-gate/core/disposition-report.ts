@@ -7,19 +7,23 @@ import {
   NormalizedReviewFindingsSchema,
   type NormalizedReviewFinding,
 } from "./finding-records.js";
+import type { ReviewTriggers } from "./review-report-inputs.js";
 
 function displaySeverity(severity: "critical" | "major" | "minor", nit: true | undefined): string {
   const symbol = { critical: "🔴", major: "🟠", minor: "🟡" }[severity];
   return `${symbol} ${severity}${nit === true ? " nit" : ""}`;
 }
 
-/** One rendered finding: its decision-order label, canonical item, and producer correspondence. */
+type TriggerClass = ReviewTriggers[number]["class"];
+
+/** one rendered finding: its label, canonical item, and producer correspondence */
 interface ReportEntry {
   label: string;
   item: DispositionReportItem;
   finding: NormalizedReviewFinding;
   fails?: string;
   tag?: "new-design" | "local-correction";
+  trigger?: TriggerClass;
 }
 
 /** The report's subject, such as its review position, and the facts shown beside it. */
@@ -35,6 +39,15 @@ interface ReportTrend {
 }
 
 const TABLE_HEAD = ["| # | Grade | Finding | Action |", "|---|---|---|---|"];
+const TRIGGER_TABLE_HEAD = ["| # | Grade | Trigger | Finding | Action |", "|---|---|---|---|---|"];
+
+/** each trigger class in a status line, where it has no column heading to name it */
+const TRIGGER_STATUS: Record<TriggerClass, string> = {
+  seen: "trigger already seen",
+  "normal-use": "triggered in normal use",
+  unusual: "unusual trigger",
+  contrived: "contrived trigger",
+};
 
 /** ARC grade rank, most severe first; an unsupported finding carries no ARC grade and ranks last. */
 function gradeRank(item: DispositionReportItem): number {
@@ -83,10 +96,12 @@ function renderAction(item: DispositionReportItem, tag?: ReportEntry["tag"]): st
     ? `FIX (${tag.replaceAll("-", " ")})` : item.disposition.toUpperCase();
 }
 
-/** The finding's labelled grade, title, and action. */
-function renderRow({ label, item, tag }: ReportEntry): string {
+/** the finding's labelled grade, trigger class where the report takes one, title, and action */
+function renderRow({ label, item, tag, trigger }: ReportEntry, withTrigger: boolean): string {
   const title = item.title === undefined ? "—" : tableCell(item.title);
-  return `| ${label} | ${renderGrade(item)} | ${title} | ${renderAction(item, tag)} |`;
+  const cells = [label, renderGrade(item), ...(withTrigger ? [trigger?.replaceAll("-", " ") ?? "—"] : []), title,
+    renderAction(item, tag)];
+  return `| ${cells.join(" | ")} |`;
 }
 
 /** Gather caller-owned decisions and every labelled finding question in one block, or none when nothing remains. */
@@ -114,10 +129,11 @@ function renderTrend({ reading, series }: ReportTrend): string {
 }
 
 /** One paragraph per descriptor field, so each scans on its own line once rendered. */
-function renderSection({ label, item, fails, tag }: ReportEntry): string {
+function renderSection({ label, item, fails, tag, trigger }: ReportEntry): string {
   const title = item.title === undefined ? "" : ` — ${escapeReviewFindingDisplayText(item.title)}`;
   const cause = item.sourceVerification === "verified" && item.cause !== undefined ? `cause \`${item.cause}\`` : undefined;
-  const status = [renderGrade(item), renderException(item), renderAction(item, tag), cause,
+  const status = [renderGrade(item), renderException(item), trigger === undefined ? undefined : TRIGGER_STATUS[trigger],
+    renderAction(item, tag), cause,
     fails === undefined ? undefined : renderAnchor(fails)].filter(part => part !== undefined);
   const paragraphs = [`### ${label}${title}`, status.join(" · ")];
   if (item.issue !== undefined) paragraphs.push(`**Finding:** ${escapeReviewFindingDisplayText(item.issue)}`);
@@ -161,9 +177,22 @@ interface DispositionReportInput {
   closer?: string;
   fails?: readonly { findingId: string; fails: string }[];
   tags?: readonly { findingId: string; tag: "new-design" | "local-correction" }[];
+  /** one class per verified finding; supplying them adds the trigger column */
+  triggers?: ReviewTriggers;
 }
 
-/** Validate exact producer correspondence and label each finding in decision order. */
+/**
+ * label each finding by the number its reviewer gave it, which ends the finding's identity. when any finding lacks one,
+ * or two share one, the whole set takes the reviewer's order instead, so a label never means two things in one report.
+ */
+function findingLabels(findings: readonly NormalizedReviewFinding[]): Map<string, string> {
+  const own = findings.map(({ findingId }) => /(?:^|[^A-Za-z0-9])(F[1-9][0-9]*)$/u.exec(findingId)?.[1]);
+  const numbered = own.every(label => label !== undefined) && new Set(own).size === own.length;
+  return new Map(findings.map(({ findingId, sourceOrdinal }, index) =>
+    [findingId, (numbered ? own[index] : undefined) ?? `F${sourceOrdinal}`]));
+}
+
+/** validate exact producer correspondence, then label the findings and order them for the decision */
 function reportEntries(input: DispositionReportInput): ReportEntry[] {
   const dispositionSet = validateDispositionSet(input.dispositionSet);
   const producerFindings = NormalizedReviewFindingsSchema.parse(input.producerFindings);
@@ -174,7 +203,8 @@ function reportEntries(input: DispositionReportInput): ReportEntry[] {
   if (byId.size !== producerFindings.length) {
     throw new Error("disposition report requires unique producer finding identities");
   }
-  const entries = decisionOrder(dispositionSet.findings).map((item, index): ReportEntry => {
+  const labels = findingLabels(producerFindings);
+  const entries = decisionOrder(dispositionSet.findings).map((item): ReportEntry => {
     const finding = byId.get(item.findingId);
     if (finding === undefined) {
       throw new Error(`disposition finding '${item.findingId}' has no producer correspondence`);
@@ -182,8 +212,10 @@ function reportEntries(input: DispositionReportInput): ReportEntry[] {
     validateCorrespondence(item, finding);
     const fails = input.fails?.find(anchor => anchor.findingId === item.findingId)?.fails;
     const tag = input.tags?.find(note => note.findingId === item.findingId)?.tag;
-    return { label: `F${index + 1}`, item, finding,
-      ...(fails === undefined ? {} : { fails }), ...(tag === undefined ? {} : { tag }) };
+    const trigger = input.triggers?.find(note => note.findingId === item.findingId)?.class;
+    return { label: labels.get(item.findingId) ?? `F${finding.sourceOrdinal}`, item, finding,
+      ...(fails === undefined ? {} : { fails }), ...(tag === undefined ? {} : { tag }),
+      ...(trigger === undefined ? {} : { trigger }) };
   });
   entries.sort((left, right) => Number(left.item.gating !== "blocking") - Number(right.item.gating !== "blocking")
     || gradeRank(left.item) - gradeRank(right.item)
@@ -200,6 +232,7 @@ function reportEntries(input: DispositionReportInput): ReportEntry[] {
  */
 export function renderDispositionReport(input: DispositionReportInput): string {
   const entries = reportEntries(input);
+  const withTrigger = input.triggers !== undefined;
   const tail = [
     ...(input.trend === undefined ? [] : [renderTrend(input.trend)]),
     ...(input.includeDecisions === false ? [] : renderDecisions(entries, input.decisions)),
@@ -207,7 +240,8 @@ export function renderDispositionReport(input: DispositionReportInput): string {
   ];
   return [
     ...(input.header === undefined ? [] : [renderHeader(input.header)]),
-    ...(entries.length < 2 ? [] : [[...TABLE_HEAD, ...entries.map(renderRow)].join("\n")]),
+    ...(entries.length < 2 ? [] : [[...(withTrigger ? TRIGGER_TABLE_HEAD : TABLE_HEAD),
+      ...entries.map(entry => renderRow(entry, withTrigger))].join("\n")]),
     entries.map(renderSection).join("\n\n---\n\n"),
     ...(tail.length === 0 ? [] : ["---", ...tail]),
   ].join("\n\n");

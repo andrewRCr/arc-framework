@@ -82,7 +82,8 @@ continuation; leave its public typed result or explicit stop.
 Launch only from `ready / launch-review`. An evaluator in a separate session starts in the returned review root. The
 evaluator returns its status, result, findings, run identity, and disclosure to the caller, which submits them to
 `arc review local attest -` from its own checkout, whatever the outcome. Runtime-owned bindings come from the immutable
-operation. Each finding refers to the report that explains it by its run's `reviewRunId`, not by a path. Keep each
+operation. Each finding refers to the report that explains it by its run's `reviewRunId`, not by a path, and its
+`findingId` ends in the number its reviewer gave it, as `pass-2-F4`, which labels it in the findings report. Keep each
 returned report outside the review root, where that `reviewRunId` finds it, for as long as its findings are unanswered,
 and leave no copy in the root. Resume with `arc review local resume -` and reduce with `arc review reduce -`, preserving
 the caller's exact target and admitted source/scope. A chunked action first follows the [chunk gate][chunk-gate]; only

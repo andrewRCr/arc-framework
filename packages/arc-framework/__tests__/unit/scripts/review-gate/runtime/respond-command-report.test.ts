@@ -17,6 +17,7 @@ function proposalRequest(records: ReturnType<typeof fixture>) {
         rationale: "The source confirms the boundary failure.", openQuestions: ["Accept the repair boundary?"] }] },
     report: { tags: [{ findingId: records.finding.findingId, tag: "new-design" }],
       fails: [{ findingId: records.finding.findingId, fails: "Correctness and failure behavior" }],
+      triggers: [{ findingId: records.finding.findingId, class: "unusual" }],
       successorRecommendation: "Check the repair before considering another complete pass.",
       reading: { kind: "baseline", rationale: "This is the first look at the branch." } },
   } as const;
@@ -37,7 +38,8 @@ it("renders caller judgments beside computed facts without changing or storing t
   if (response.state !== "awaiting-approval") throw new Error("expected a proposed report");
   const text = response.payload.dispositionReportText;
   expect(text.startsWith("**Standard code review — pass 1, delegated agent (local)** · 🟠 1 major\n\n### F1 — Repair the branch\n\n"
-    + "🟠 major · FIX (new design) · fails Correctness and failure behavior\n")).toBe(true);
+    + "🟠 major · unusual trigger · FIX (new design) · fails Correctness and failure behavior\n")).toBe(true);
+  expect(response.payload.showReportWhole).toMatch(/dispositionReportText.*whole.*before you ask/u);
   expect(text.match(/\*\*Decisions\*\*/gu)).toHaveLength(1);
   expect(text).toContain("Correct this branch.\n\n**Detail:** The source confirms the boundary failure.\n\n---\n\n**Decisions**");
   expect(text).toContain(request.report.successorRecommendation);
@@ -82,7 +84,8 @@ it("asks only for the dispositions when the set fixes nothing", async () => {
   expect(response.payload.dispositionReportText.endsWith("\n\nApprove: 1 defer?")).toBe(true);
 });
 
-it.each(["missing tag", "non-fix tag", "foreign tag", "duplicate tag", "missing anchor", "duplicate anchor"])(
+it.each(["missing tag", "non-fix tag", "foreign tag", "duplicate tag", "missing anchor", "duplicate anchor",
+  "missing trigger", "duplicate trigger"])(
   "refuses %s with the finding identity, then accepts the corrected report", async variation => {
     const records = fixture();
     const deps = dependencies(records);
@@ -95,7 +98,9 @@ it.each(["missing tag", "non-fix tag", "foreign tag", "duplicate tag", "missing 
           : variation === "foreign tag" ? { tags: [...request.report.tags, { findingId: "foreign-finding", tag: "new-design" }] }
             : variation === "duplicate tag" ? { tags: [...request.report.tags, ...request.report.tags] }
               : variation === "missing anchor" ? { fails: [] }
-                : { fails: [...request.report.fails, ...request.report.fails] }) } };
+                : variation === "duplicate anchor" ? { fails: [...request.report.fails, ...request.report.fails] }
+                  : variation === "missing trigger" ? { triggers: [] }
+                    : { triggers: [...request.report.triggers, ...request.report.triggers] }) } };
     await expect(respondToReviewCommand(invalid, deps)).rejects.toMatchObject({ code: "invalid-input",
       message: expect.stringContaining(variation === "foreign tag" ? "foreign-finding" : records.finding.findingId) });
     await expect(respondToReviewCommand(request, deps)).resolves.toMatchObject({ state: "awaiting-approval" });
@@ -143,7 +148,9 @@ it("stores only advisory tags on first approval and reuses them on replay, inclu
     .toBe(proposal.payload.proposal.dispositionSet.dispositionSetId);
   expect(text).toContain(`**Approved disposition set ${dispositions.dispositionSet.dispositionSetId}** · focused verification`);
   expect(text).toContain("🟠 major · FIX (new design)\n");
-  for (const absent of [" · fails ", "**Decisions**", "**Trend:**"]) expect(text).not.toContain(absent);
+  for (const absent of [" · fails ", "**Decisions**", "**Trend:**", "trigger"]) expect(text).not.toContain(absent);
+  expect(response.payload).not.toHaveProperty("showReportWhole");
+  expect(JSON.stringify(record)).not.toContain("unusual");
   expect(JSON.stringify(record)).not.toContain(request.report.reading.rationale);
   expect(JSON.stringify(record)).not.toContain(request.report.successorRecommendation);
   const replay = await respondToReviewCommand({ ...approval,
@@ -183,7 +190,31 @@ it("carries a finding's cause key into the proposed set and its status line, and
   if (response.state !== "awaiting-approval") throw new Error("expected a proposed report");
   expect(response.payload.proposal.dispositionSet.findings[0]).toMatchObject({ cause: "boundary-rule" });
   expect(response.payload.dispositionReportText)
-    .toContain("🟠 major · FIX (new design) · cause `boundary-rule` · fails Correctness and failure behavior\n");
+    .toContain("🟠 major · unusual trigger · FIX (new design) · cause `boundary-rule` · fails Correctness and failure behavior\n");
   await expect(respondToReviewCommand(withCause("Boundary rule"), deps)).rejects
     .toMatchObject({ issues: [expect.objectContaining({ path: ["proposal", "findings", 0, "cause"] })] });
+});
+
+it("refuses a report that omits trigger classes or names an unknown one, saying what to supply", async () => {
+  const records = fixture();
+  const request = proposalRequest(records);
+  const { triggers: _triggers, ...withoutTriggers } = request.report;
+  void _triggers;
+  for (const report of [withoutTriggers, { ...request.report, triggers: [{ findingId: records.finding.findingId, class: "rare" }] }]) {
+    const failure = await respondToReviewCommand({ ...request, report }, dependencies(records)).catch((error: unknown) => error);
+    const message = failure instanceof Error ? failure.message : "";
+    for (const named of ["triggers", "seen", "normal-use", "unusual", "contrived"]) expect(message).toContain(named);
+  }
+});
+
+it("takes no trigger class for a finding the source does not support", async () => {
+  const records = fixture();
+  const request = proposalRequest(records);
+  const unsupported = { ...request, proposal: { ...request.proposal, findings: request.proposal.findings.map(finding => ({ ...finding,
+    sourceVerification: "not-supported", verifiedSeverity: null, disposition: "reject" })) }, report: { ...request.report, tags: [] } };
+  await expect(respondToReviewCommand(unsupported, dependencies(records))).rejects.toMatchObject({ code: "invalid-input",
+    message: expect.stringContaining("report.triggers") });
+  const response = await respondToReviewCommand({ ...unsupported, report: { ...unsupported.report, triggers: [] } }, dependencies(records));
+  if (response.state !== "awaiting-approval") throw new Error("expected a proposed report");
+  expect(response.payload.dispositionReportText).toContain("— · Not supported · reviewer graded 🟠 major · REJECT · fails");
 });
