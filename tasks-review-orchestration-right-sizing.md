@@ -359,7 +359,7 @@ builds that ask runs (Tasks 5.1.a, 5.2.a, 6.2.b and 7.2), which lists the conten
           repair. Sizing and next-pass facts measure one union of changed and conflicted paths, a conflict-only path
           counting as one file.
 
-### `[ ]` **3.2 The Owner-accepted stop — D1.5, D1.11**
+### `[x]` **3.2 The Owner-accepted stop — D1.5, D1.11**
 
 - _Goal:_ The Owner's accepted stop is one typed command and one record on every head-bound vehicle; it holds through
   the fixes it was given with and any movement that leaves what would land unchanged, ends on a difference, and reads
@@ -389,7 +389,7 @@ builds that ask runs (Tasks 5.1.a, 5.2.a, 6.2.b and 7.2), which lists the conten
           hosted request's terminal failure no longer blocks a stop that holds, in resolve and status (Task 5.5's
           bullet for the stop, built here; see the notes).
 
-    - `[ ]` **3.2.c What it covers**
+    - `[x]` **3.2.c What it covers**
         - A fix the stop covers is performed with its read skipped as accepted risk, and the stop's record takes the
           identities of the criteria its fixes' launches bound (`unconfirmedCriteria`); marks are kept and the gates,
           checks and host refusals still hold. An approved fix not withdrawn stays owed. A code-fix withdrawal names
