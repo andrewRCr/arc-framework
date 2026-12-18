@@ -2259,6 +2259,15 @@ spec already states (gate steps 1 and 2): no amendment row, no spec edit, no sto
   every case's limit from `main`'s nightly samples with a Windows factor (its Task 5.5), this file's included, so it
   needs no entry. The case stays tight on Windows until those limits land, and a time-out there in a later dispatch is
   read against this.
+- **Phase 4's build order.** Task 4.1.c and the singleton half of 4.1.d are one build and one commit. Traced on one
+  approved fix before the checkpoint: once 4.1.c writes a singleton's fixes through its own binding, the Candidate
+  records no approved response, so the checkpoint's `candidate-unexplained-delta` arm refuses the moved head, and the
+  only way on is a new root. Set aside: a bridge keeping the Candidate arms alive between the two commits, which 4.1.d
+  would then delete, since Phase 4's commits never ship alone. The Errand merge's half of 4.1.d shares no file with the
+  boundary and is built first. This is build order; no task text, criterion or design statement changes.
+- **The Errand merge's removed results and the shipped text.** `run-errand`'s passage on
+  `applicability-judgment-required` and the tests that read it stay until Task 7.2, which owns that text; from 4.1.d no
+  command returns the state, so the passage is never reached.
 
 ## From the draft
 
