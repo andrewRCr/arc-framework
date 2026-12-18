@@ -425,7 +425,7 @@ hook at its time limit.
           the package directory `measureTestCostAtRef` (`src/lib/test-cost/ref.ts`) receives, and shows the root
           listed while the capture runs.
 
-    - `[ ]` **5.2.c Write backing pointers single-quoted**
+    - `[x]` **5.2.c Write backing pointers single-quoted**
         - The store fixtures' 28 `storage.backing_repository` writes are single-quoted, as `writeBackingRepository`
           writes them, and `prepared-repository.test.ts` parses that form. With the store area's spelling assertions
           (5.2.a), proving runs `50309893313`, `50309902381`, `50309912827` and `50309922683` pass 37 `path-spelling`
