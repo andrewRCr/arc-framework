@@ -1,4 +1,4 @@
-/** Command inputs and checkout context for the task close and defer verbs. */
+/** Command inputs and checkout context for the task close, defer and uncapture verbs. */
 import { z } from "zod";
 import * as p from "../lib/terminal.js";
 import type { InteractionContext } from "../lib/command-input/interaction-context.js";
@@ -6,7 +6,7 @@ import { ParentTaskIdSchema } from "../lib/task-list/scanner.js";
 import { usesOffBranchState } from "../lib/store/lifecycle-write.js";
 import { resolveCurrentWorkUnit } from "../lib/store/current-work-unit.js";
 import { resolveVerbBase, buildExecutor, parseLifecycleCommand, refuse, type VerbBase } from "./lifecycle-shared.js";
-import { runTaskClose, runTaskDefer, type TaskVerbContext, type TaskCloseResult } from "../lib/work-unit/verbs/task-close.js";
+import { runTaskClose, runTaskDefer, runTaskUncapture, type TaskVerbContext, type TaskCloseResult, type TaskUncaptureResult } from "../lib/work-unit/verbs/task-close.js";
 
 /** Registered task close input with repeatable commit choices or a state-only close. */
 export const TaskCloseCommandInputSchema = z.strictObject({
@@ -14,10 +14,15 @@ export const TaskCloseCommandInputSchema = z.strictObject({
 });
 /** Registered deferral input takes one task identifier. */
 export const TaskDeferCommandInputSchema = z.strictObject({ id: ParentTaskIdSchema });
+/** Registered capture removal names its tasks and at least one commit. */
+export const TaskUncaptureCommandInputSchema = z.strictObject({
+  ids: z.array(ParentTaskIdSchema).min(1), commit: z.array(z.string().min(1)).min(1),
+});
 /** Input registrations collected by the lifecycle group. */
 export const taskCommandInputRegistrations = [
   { commandPath: "task close", schema: TaskCloseCommandInputSchema, schemaFields: { "operand.ids": "ids", "option.commit": "commit", "option.state-only": "stateOnly" } },
   { commandPath: "task defer", schema: TaskDeferCommandInputSchema, schemaFields: { "operand.id": "id" } },
+  { commandPath: "task uncapture", schema: TaskUncaptureCommandInputSchema, schemaFields: { "operand.ids": "ids", "option.commit": "commit" } },
 ] as const;
 
 /** Bind the current work-unit identity and preserve the executor's operational store.
@@ -64,6 +69,30 @@ export async function handleTaskDefer(id: string, interaction?: InteractionConte
   renderTaskDefer(await runTaskDefer(ctx, input.id));
 }
 
+/** Remove commit captures from the current checkout's named tasks.
+ * @param ids - Tasks whose links to remove
+ * @param opts - Repeatable commit choices
+ * @param interaction - Invocation-owned interaction policy
+ * @returns Nothing
+ */
+export async function handleTaskUncapture(ids: string[], opts: { commit?: string[] }, interaction?: InteractionContext): Promise<void> {
+  const input = parseLifecycleCommand(TaskUncaptureCommandInputSchema, { ids, ...opts }, ["task", "uncapture"]);
+  if (input === null) return;
+  const base = await resolveVerbBase(interaction); if (base === null) return;
+  const ctx = await createTaskCommandContext(base); if (ctx === null) return;
+  renderTaskUncapture(await runTaskUncapture(ctx, { ids: input.ids, commits: input.commit }));
+}
+
+/** Render each removed capture and the commits default capture now skips.
+ * @param result - Uncaptured or refused outcome
+ * @returns Nothing
+ */
+export function renderTaskUncapture(result: TaskUncaptureResult): void {
+  if (result.status === "refused") { refuse(result.reason, result.refusal, result.remedy); return; }
+  for (const item of result.removed) p.log.success(`Removed ${item.sha} from Task ${item.task}.`);
+  for (const sha of result.excluded) p.log.info(`No task holds ${sha} now, so default capture skips it. Capture it to its task with arc task close <id> --commit ${sha}.`);
+}
+
 /** Render a task deferral outcome with the same recovery boundary as a close.
  * @param result - Deferred or refused task outcome
  * @returns Nothing
@@ -84,5 +113,16 @@ export function renderTaskClose(result: TaskCloseResult): void {
   for (const sha of result.captured) if (!attributed.has(sha)) p.log.info(`Captured ${sha}.`);
   for (const warning of result.warnings) p.log.warn(warning);
   for (const item of result.attributions) p.log.info(`${item.sha} matches ${item.matched}; attributed to ${item.task ?? "the exclusions"}.`);
-  if (result.uncapturedTasks.length > 0) p.log.info(`Tasks ${result.uncapturedTasks.join(", ")} received no commits. Add their work with arc task close ${result.uncapturedTasks.join(" ")} ${result.captured.map((sha) => `--commit ${sha}`).join(" ")}.`);
+  if (result.uncapturedTasks.length > 0) p.log.info(`Tasks ${result.uncapturedTasks.join(", ")} received no commits: each matched an earlier copy and went where that copy is held. If they did that work too, add it with arc task close ${result.uncapturedTasks.join(" ")} ${result.captured.map((sha) => `--commit ${sha}`).join(" ")}.`);
+  for (const item of result.shared) {
+    p.log.info(`${item.sha} is also captured by Task ${item.holders.join(", ")}. If only one side did that work, remove the other link: `
+      + `arc task uncapture ${item.holders.join(" ")} --commit ${item.sha}, or arc task uncapture ${result.ids.join(" ")} --commit ${item.sha}.`);
+  }
+  if (result.earlier.length > 0) {
+    const ids = result.ids.join(" ");
+    p.log.info([`This close also captured ${result.earlier.length === 1 ? "a commit" : `${result.earlier.length} commits`} made before this one:`,
+      ...result.earlier.map((item) => `  ${item.sha} ${item.subject}`),
+      `If one is not the work of ${result.ids.join(", ")}, move it to its task (a closed task takes it too):`,
+      ...result.earlier.map((item) => `  arc task uncapture ${ids} --commit ${item.sha}; arc task close <its task> --commit ${item.sha}`)].join("\n"));
+  }
 }

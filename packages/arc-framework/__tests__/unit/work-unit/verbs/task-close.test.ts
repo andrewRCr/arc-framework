@@ -6,10 +6,12 @@ import { expect, it } from "vitest";
 import { createLifecycleHarness, lifecycleSuccess } from "../../../helpers/store/lifecycle-harness.js";
 import { scriptGitExec, scriptRawGitExec } from "../../../helpers/git-exec-fake.js";
 import { recordReferences, type Links, type Store } from "../../../../src/lib/store/index.js";
-import { runTaskClose, runTaskDefer, type TaskVerbContext } from "../../../../src/lib/work-unit/verbs/task-close.js";
+import { runTaskClose, runTaskDefer, runTaskUncapture, type TaskVerbContext } from "../../../../src/lib/work-unit/verbs/task-close.js";
 import { taskMarkStep } from "../../../../src/lib/store/pre-flip-steps.js";
 
 const first = "a".repeat(40), second = "b".repeat(40), base = "c".repeat(40);
+const branch = () => ({ repository: "repo", ref: "feat/demo", linkedAs: "created" as const, excluded: [] });
+const held = (sha: string) => ({ repository: "repo", sha });
 const tasks = (parent = " ", a = " ", b = " ") => `# Task List: demo\n\n### \`[${parent}]\` **1.1 Work**\n\n- _Goal:_ Build the work.\n\n    - \`[${a}]\` **1.1.a First**\n    - \`[${b}]\` **1.1.b Second**\n\n### \`[ ]\` **1.2 Later**\n\n- _Goal:_ Finish.\n`;
 function facade(store: Store): Store {
   return { capabilities: store.capabilities, read: (input) => store.read(input), lookup: (input) => store.lookup(input),
@@ -182,13 +184,14 @@ it.each(["Planning", "Active"] as const)("no branch link on %s names the activat
   expect(result).toMatchObject({ status: "refused", code: "branch-unlinked", remedy: { text: expect.stringContaining(state === "Planning" ? "arc activate" : "arc deactivate demo") } });
 });
 
-it.each(["close", "defer"])("%s checks the pause before Git or task mutation", async (operation) => {
+it.each(["close", "defer", "uncapture"])("%s checks the pause before Git or task mutation", async (operation) => {
   const h = await harness(); const { writeMetaPause } = await import("../../../../src/lib/store/kinds/meta/writers.js");
   lifecycleSuccess(await h.store.write({ action: "put", reference: h.meta.reference, expected: h.meta.version,
     content: writeMetaPause(h.meta.content, { pausedBy: SlugSchema.parse("test-user"), since: "2026-10-14T00:00:00Z", reason: "Waiting", waitsOn: null, open: false, resumeNotes: null }),
     placement: { kind: "active" }, provenance: { verb: "pause", lifecycleAction: "pause" } }));
   const before = await h.readTasks();
-  const result = operation === "close" ? await runTaskClose(h.ctx) : await runTaskDefer(h.ctx, "1.1.a");
+  const result = operation === "close" ? await runTaskClose(h.ctx) : operation === "defer" ? await runTaskDefer(h.ctx, "1.1.a")
+    : await runTaskUncapture(h.ctx, { ids: ["1.1.a"], commits: [first] });
   expect(result).toMatchObject({ status: "refused", code: "paused", remedy: { argv: ["arc", "resume", "demo"] } });
   expect(await h.readTasks()).toEqual(before);
 });
@@ -229,19 +232,31 @@ it.each(["detached", "unlinked"])("%s checkout refuses and names its work branch
     responses: [kind === "detached" ? { failure: { exitCode: 1 } } : { stdout: "other-branch" }] }]).exec;
   expect(await runTaskClose(h.ctx)).toMatchObject({ status: "refused", code: "branch-unlinked", remedy: { text: expect.stringContaining("git switch feat/demo") } });
 });
-it("a base refresh that empties the set refuses and names a state-only retry", async () => {
-  const h = await harness(); const before = await h.readTasks();
-  h.ctx.exec = scriptGitExec([
+function emptiedBase(revList: { stdout: string }[]) {
+  return scriptGitExec([
     { match: ["symbolic-ref", "--quiet", "HEAD"], responses: [{ stdout: "refs/heads/feat/demo" }] },
     { match: ["remote"], responses: [{ stdout: "origin" }] },
     { match: { prefix: ["fetch"] }, responses: [{ stdout: "" }] },
     { match: { prefix: ["--no-replace-objects", "rev-parse"] }, responses: [{ stdout: base }] },
-    { match: { prefix: ["--no-replace-objects", "rev-list"] }, responses: [{ stdout: first }, { stdout: "" }] },
+    { match: { prefix: ["--no-replace-objects", "rev-list"] }, responses: revList },
   ]).exec;
-  expect(await runTaskClose(h.ctx)).toMatchObject({ status: "refused", code: "base-emptied-set", reason: expect.stringContaining(first), remedy: { text: expect.stringContaining("arc task close 1.1.a --state-only") } });
+}
+it("a base refresh that empties the set refuses and names a plain retry that closes without captures", async () => {
+  const h = await harness(); const before = await h.readTasks();
+  h.ctx.exec = emptiedBase([{ stdout: first }, { stdout: "" }]);
+  const refused = await runTaskClose(h.ctx);
+  expect(refused).toMatchObject({ status: "refused", code: "base-emptied-set", reason: expect.stringContaining(first),
+    remedy: { text: expect.stringContaining("Otherwise rerun arc task close 1.1.a;") } });
+  expect(refused.status === "refused" ? refused.remedy?.text : "").not.toContain("--state-only");
   expect(await h.readTasks()).toEqual(before);
-  const retry = { ids: ["1.1.a"], stateOnly: true };
-  expect(await runTaskClose(h.ctx, retry)).toMatchObject({ status: "closed", captured: [] });
+  expect(await runTaskClose(h.ctx, { ids: ["1.1.a"] })).toMatchObject({ status: "closed", captured: [] });
+});
+it("the plain retry captures a commit made after the base refresh emptied the set", async () => {
+  const h = await harness();
+  h.ctx.exec = emptiedBase([{ stdout: first }, { stdout: "" }, { stdout: second }]);
+  expect(await runTaskClose(h.ctx)).toMatchObject({ status: "refused", code: "base-emptied-set" });
+  expect(await runTaskClose(h.ctx, { ids: ["1.1.a"] })).toMatchObject({ status: "closed", captured: [second] });
+  expect((await h.readMeta()).links?.taskCaptures?.["1.1.a"]).toEqual([held(second)]);
 });
 it("release precheck accepts an emptied precommit set for the new commit to follow", async () => {
   const h = await harness(); const { prepareTaskClose } = await import("../../../../src/lib/work-unit/verbs/task-close.js");
@@ -272,4 +287,44 @@ it("closes tasks using its selected metadata pause after a mid-verb name clash",
   expect(await runTaskClose(h.ctx)).toMatchObject({ status: "closed", ids: ["1.1.a"] });
   expect((await h.readTasks()).content).toBe(tasks(" ", "x", " "));
   expect(lifecycleSuccess(await h.store.read({ reference: other.reference }))).toEqual(other);
+});
+it("an explicit capture of a commit another task holds closes and names that holder", async () => {
+  const h = await harness(tasks(), { branches: [branch()], taskCaptures: { "1.2": [held(first)] } });
+  expect(await runTaskClose(h.ctx, { ids: ["1.1.a"], commits: [first] })).toMatchObject({ status: "closed", shared: [{ sha: first, holders: ["1.2"] }] });
+  expect((await h.readMeta()).links?.taskCaptures).toEqual({ "1.2": [held(first)], "1.1.a": [held(first)] });
+  expect(await runTaskClose(h.ctx, { ids: ["1.1.a", "1.2"], commits: [first] })).toMatchObject({ status: "closed", shared: [] });
+});
+it("uncapture removes a link and keeps a commit another task still holds out of the exclusions", async () => {
+  const h = await harness(tasks("x", "x", "x"), { branches: [branch()], taskCaptures: { "1.1.a": [held(first), held(second)], "1.1.b": [held(first)] } });
+  expect(await runTaskUncapture(h.ctx, { ids: ["1.1.a"], commits: [first] })).toEqual({ status: "uncaptured", removed: [{ task: "1.1.a", sha: first }], excluded: [] });
+  const links = (await h.readMeta()).links;
+  expect(links?.taskCaptures).toEqual({ "1.1.a": [held(second)], "1.1.b": [held(first)] });
+  expect(links?.branches?.[0]?.excluded).toEqual([]);
+  expect((await h.readTasks()).content).toBe(tasks("x", "x", "x"));
+});
+it("uncapture excludes a commit no task holds until an explicit close captures it to its task", async () => {
+  const h = await harness(tasks(" ", "x", " "), { branches: [branch()], taskCaptures: { "1.1.a": [held(first)] } }, "commit", first);
+  expect(await runTaskUncapture(h.ctx, { ids: ["1.1.a"], commits: [first] })).toMatchObject({ status: "uncaptured", excluded: [first] });
+  expect((await h.readMeta()).links?.taskCaptures?.["1.1.a"]).toBeUndefined();
+  expect((await h.readMeta()).links?.branches?.[0]?.excluded).toEqual([held(first)]);
+  expect(await runTaskClose(h.ctx, { ids: ["1.1.b"] })).toMatchObject({ status: "closed", captured: [] });
+  expect(await runTaskClose(h.ctx, { ids: ["1.2"], commits: [first] })).toMatchObject({ status: "closed", captured: [first], shared: [] });
+  const links = (await h.readMeta()).links;
+  expect(links?.taskCaptures).toEqual({ "1.2": [held(first)] });
+  expect(links?.branches?.[0]?.excluded).toEqual([]);
+});
+it("uncapture refuses a task that does not hold the commit, names its holder, and then removes it from that holder", async () => {
+  const h = await harness(tasks("x", "x", "x"), { branches: [branch()], taskCaptures: { "1.1.b": [held(first)] } });
+  const before = await h.readMeta();
+  expect(await runTaskUncapture(h.ctx, { ids: ["1.1.a"], commits: [first] })).toMatchObject({ status: "refused", code: "capture-not-held",
+    reason: `Task 1.1.a does not hold commit ${first}.`, remedy: { text: expect.stringContaining(`arc task uncapture 1.1.b --commit ${first}`) } });
+  expect(await h.readMeta()).toEqual(before);
+  expect(await runTaskUncapture(h.ctx, { ids: ["1.1.b"], commits: [first] })).toMatchObject({ status: "uncaptured", removed: [{ task: "1.1.b", sha: first }] });
+});
+it("uncapture refuses an abbreviated SHA before any record changes", async () => {
+  const h = await harness(tasks(), { branches: [branch()], taskCaptures: { "1.1.a": [held(first)] } });
+  const before = await h.readMeta();
+  expect(await runTaskUncapture(h.ctx, { ids: ["1.1.a"], commits: [first.slice(0, 10)] })).toMatchObject({ status: "refused",
+    reason: expect.stringContaining("Invalid commit SHA") });
+  expect(await h.readMeta()).toEqual(before);
 });

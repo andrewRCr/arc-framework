@@ -46,7 +46,8 @@ function captureRoute(input: CapturePlanInput, evidence: DefaultCaptureCommit): 
   const exclusions = input.branch.excluded.filter(matches);
   return { tasks: exclusions.length > 0 ? [] : input.ids.map((task) => ({ task })), exclusions };
 }
-function sameCapture(left: CommitCapture, right: CommitCapture): boolean {
+/** Whether two captures name the same commit: one repository, and the same SHA or the same copy key. */
+export function sameCapture(left: CommitCapture, right: CommitCapture): boolean {
   return left.repository === right.repository && (left.sha === right.sha
     || (left.copyKey !== undefined && right.copyKey !== undefined && left.copyKey === right.copyKey));
 }

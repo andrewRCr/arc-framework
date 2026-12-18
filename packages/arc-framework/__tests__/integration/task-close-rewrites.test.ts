@@ -9,7 +9,7 @@ import { createExecaGitExec, createExecaRawGitExec } from "../../src/lib/git/pro
 import { computeCopyKeys } from "../../src/lib/git/copy-key.js";
 import { recordPut, batchLifecycleWrites } from "../../src/lib/store/lifecycle-write.js";
 import { recordReferences, type Links } from "../../src/lib/store/index.js";
-import { prepareTaskClose, runTaskClose, type TaskVerbContext } from "../../src/lib/work-unit/verbs/task-close.js";
+import { prepareTaskClose, runTaskClose, runTaskUncapture, type TaskVerbContext } from "../../src/lib/work-unit/verbs/task-close.js";
 
 let cwd: string; let time: number;
 const h = () => createLifecycleHarness();
@@ -123,6 +123,15 @@ it("message-only amend produces an empty set; content amend adds to its original
   const result = await runTaskClose(ctx, { ids: ["1.1.a"] });
   expect(result).toMatchObject({ status: "closed", attributions: [{ sha: amended, matched: earlier, task: "1.1.a", excluded: false }] });
   expect((await links()).taskCaptures?.["1.1.a"]?.map((item) => item.sha)).toEqual([earlier, amended]);
+});
+it("a rewritten copy's SHA finds its captured original for the holder notice and for uncapture", async () => {
+  const earlier = await commit("earlier\n");
+  expect((await runTaskClose(ctx, { ids: ["1.1.a"], commits: [earlier] })).status).toBe("closed");
+  await git(["commit", "--amend", "--no-edit"]); const copy = await git(["rev-parse", "HEAD"]);
+  expect(copy).not.toBe(earlier);
+  expect(await runTaskClose(ctx, { ids: ["1.1.b"], commits: [copy] })).toMatchObject({ status: "closed", shared: [{ sha: copy, holders: ["1.1.a"] }] });
+  expect(await runTaskUncapture(ctx, { ids: ["1.1.a"], commits: [copy] })).toEqual({ status: "uncaptured", removed: [{ task: "1.1.a", sha: earlier }], excluded: [] });
+  expect((await links()).taskCaptures?.["1.1.a"]).toBeUndefined();
 });
 it("a content amend of excluded work stays excluded and reports its original", async () => {
   const earlier = await commit("earlier\n"); const original = await capture(earlier); const prior = await links();

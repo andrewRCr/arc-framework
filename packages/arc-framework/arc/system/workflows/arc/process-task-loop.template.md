@@ -359,7 +359,10 @@ selector. `canonicalize-provisional` resumes the matching delivery-entry route. 
      flag and run `arc task close <ids> --commit <sha>` for each commit the tasks own. On the raw route, close right
      after the commit the same way: `arc task close <ids>` when default capture fits, `--commit <sha>` otherwise. Follow
      the complex path's capture instructions when it applies. When the wrapper's commit lands and its close fails, retry
-     only the `arc task close <ids>` it names. Then save the increment's state:
+     only the `arc task close <ids>` it names. When a close lists earlier commits it took, or a commit another task also
+     holds, and one is not these tasks' work, move it: `arc task uncapture <ids> --commit <sha>`, then
+     `arc task close <its task> --commit <sha>`; a closed task takes a capture this way too. Then save the increment's
+     state:
 
      ```bash
      arc save

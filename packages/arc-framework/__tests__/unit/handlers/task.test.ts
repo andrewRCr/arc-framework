@@ -3,7 +3,7 @@ import { afterEach, expect, it, vi, onTestFinished } from "vitest";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { createTaskCommandContext, renderTaskClose, renderTaskDefer } from "../../../src/handlers/task.js";
+import { createTaskCommandContext, renderTaskClose, renderTaskDefer, renderTaskUncapture } from "../../../src/handlers/task.js";
 import { createLifecycleHarness, lifecycleSuccess } from "../../helpers/store/lifecycle-harness.js";
 import { createUserIOContext } from "../../../src/lib/io-context.js";
 import { writeWorktreeOwnershipMarker } from "../../../src/lib/git/worktree-marker.js";
@@ -55,9 +55,33 @@ it("reports ordinary captures separately from rewrite attribution", () => {
   const stderr = vi.spyOn(process.stderr, "write").mockReturnValue(true);
   const ordinary = "a".repeat(40), rewrite = "b".repeat(40), matched = "c".repeat(40);
   renderTaskClose({ status: "closed", ids: ["1.1"], changed: true, captured: [ordinary, rewrite],
-    warnings: [], uncapturedTasks: [], attributions: [{ sha: rewrite, matched, excluded: true }] });
+    warnings: [], uncapturedTasks: [], attributions: [{ sha: rewrite, matched, excluded: true }], earlier: [], shared: [] });
   const output = [...stdout.mock.calls, ...stderr.mock.calls].map(([chunk]) => String(chunk)).join("");
   expect(output).toContain(`Captured ${ordinary}`);
   expect(output).toContain(`${rewrite} matches ${matched}; attributed to the exclusions.`);
   expect(output).not.toContain(`Captured ${rewrite}`);
+});
+it("names earlier and shared captures with the commands that move or remove them", () => {
+  const stdout = vi.spyOn(process.stdout, "write").mockReturnValue(true);
+  const stderr = vi.spyOn(process.stderr, "write").mockReturnValue(true);
+  const earlier = "a".repeat(40), shared = "b".repeat(40), own = "c".repeat(40);
+  renderTaskClose({ status: "closed", ids: ["1.1"], changed: true, captured: [earlier, own], warnings: [], uncapturedTasks: [], attributions: [],
+    earlier: [{ sha: earlier, subject: "raise two join limits" }], shared: [{ sha: shared, holders: ["1.2"] }] });
+  const output = [...stdout.mock.calls, ...stderr.mock.calls].map(([chunk]) => String(chunk)).join("");
+  expect(output).toContain(`${earlier} raise two join limits`);
+  expect(output).toContain(`arc task uncapture 1.1 --commit ${earlier}`);
+  expect(output).toContain(`arc task close <its task> --commit ${earlier}`);
+  expect(output).toContain(`${shared} is also captured by Task 1.2.`);
+  expect(output).toContain(`arc task uncapture 1.2 --commit ${shared}`);
+  expect(output).toContain(`arc task uncapture 1.1 --commit ${shared}`);
+});
+it("reports each removed capture and the commits default capture now skips", () => {
+  const stdout = vi.spyOn(process.stdout, "write").mockReturnValue(true);
+  const stderr = vi.spyOn(process.stderr, "write").mockReturnValue(true);
+  const moved = "a".repeat(40), kept = "b".repeat(40);
+  renderTaskUncapture({ status: "uncaptured", removed: [{ task: "3.1", sha: moved }, { task: "3.1", sha: kept }], excluded: [moved] });
+  const output = [...stdout.mock.calls, ...stderr.mock.calls].map(([chunk]) => String(chunk)).join("");
+  expect(output).toContain(`Removed ${moved} from Task 3.1.`);
+  expect(output).toContain(`Removed ${kept} from Task 3.1.`);
+  expect(output).toContain(`No task holds ${moved} now, so default capture skips it. Capture it to its task with arc task close <id> --commit ${moved}.`);
 });
