@@ -1,0 +1,192 @@
+/** Shared protocol and GitHub fixtures for review closure through the packaged CLI */
+import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { delimiter, join } from "node:path";
+import { expect } from "vitest";
+import { approveDispositionState } from "../../src/scripts/review-gate/core/dispositions.js";
+import { RespondEnvelopeSchema } from "../../src/scripts/review-gate/core/review-command-envelope.js";
+import { evaluatorDisclosure } from "../fixtures/evaluator-disclosure.js";
+import { responsePolicyRequest } from "../fixtures/review-response-policy.js";
+import { withReviewReport } from "../fixtures/review-report-input.js";
+import { continuation, localPrepareRequest, type LocalPreparePayload } from "./review-protocol.js";
+
+/** Install a GitHub double whose pull request and merge read real remote refs. */
+export async function installReviewScenarioHost(input: {
+  directory: string; origin: string; repository: string; branch: string; pull: number;
+}) {
+  const { directory: bin, origin, repository, branch, pull } = input;
+  await mkdir(bin);
+  const host = `#!/usr/bin/env node
+const fs = require("node:fs");
+const { execFileSync } = require("node:child_process");
+const git = (...args) => execFileSync("git", ["--git-dir", ${JSON.stringify(origin)}, ...args], { encoding: "utf8" }).trim();
+const args = process.argv.slice(2);
+const command = args.slice(0, 2).join(" ");
+const repository = ${JSON.stringify(repository)};
+const branch = ${JSON.stringify(branch)};
+const log = ${JSON.stringify(join(bin, "merge-calls"))};
+const merged = fs.existsSync(log) ? fs.readFileSync(log, "utf8").trim() : "";
+const base = git("rev-parse", "refs/heads/main");
+const hasPr = fs.existsSync(${JSON.stringify(join(bin, "open"))});
+const head = hasPr ? git("rev-parse", "refs/heads/" + branch) : "";
+const testMerge = "a".repeat(40);
+const url = "https://github.com/" + repository + "/pull/${pull}";
+const pr = { number: ${pull}, url, state: merged ? "MERGED" : "OPEN", baseRefName: "main", headRefName: branch,
+  headRefOid: head };
+const print = value => console.log(JSON.stringify(value));
+if (command === "repo view") print({ nameWithOwner: repository, defaultBranchRef: { name: "main" } });
+else if (command === "pr ready") process.exitCode = 0;
+else if (command === "pr list") print(hasPr ? [pr] : []);
+else if (command === "pr view") print(hasPr ? { ...pr, isCrossRepository: false } : {});
+else if (command === "pr checks") print([{ name: "CI", state: "SUCCESS", bucket: "pass", link: "" }]);
+else if (command === "api repos/" + repository) print({ allow_merge_commit: true, allow_squash_merge: false, allow_rebase_merge: false });
+else if (command === "api repos/" + repository + "/branches/main") print({});
+else if (command === "api repos/" + repository + "/commits/" + testMerge) print({ parents: [{ sha: base }, { sha: head }] });
+else if (command === "api repos/" + repository + "/pulls/${pull}") print({ number: ${pull}, state: merged ? "closed" : "open",
+  merged: Boolean(merged), draft: false, head: { ref: branch, sha: head, repo: { full_name: repository } },
+  base: { ref: "main", sha: base, repo: { full_name: repository } }, merge_commit_sha: merged || testMerge, mergeable: true });
+else if (command === "api --paginate") print([[]]);
+else if (command === "api repos/" + repository + "/pulls/${pull}/merge") {
+  if (process.env.ARC_TEST_HOST_REFUSAL === "1") {
+    console.error("gh: Merge refused (HTTP 405)");
+    process.exit(1);
+  }
+  const tree = git("merge-tree", "--write-tree", base, head);
+  const sha = git("-c", "user.name=Fixture", "-c", "user.email=fixture@example.test", "commit-tree", tree, "-p", base, "-p", head, "-m", "Merge pull request");
+  git("update-ref", "refs/heads/main", sha, base);
+  fs.appendFileSync(log, sha + "\\n");
+  print({ sha, merged: true, message: "merged" });
+}
+else { console.error("Unexpected host invocation:", ...args); process.exitCode = 1; }
+`;
+  await writeFile(join(bin, "gh"), host, { mode: 0o755 });
+  if (process.platform === "win32") {
+    await writeFile(join(bin, "gh.cjs"), host);
+    await writeFile(join(bin, "gh.cmd"), `@"${process.execPath}" "%~dp0gh.cjs" %*\r\n`);
+  }
+  return {
+    open: () => writeFile(join(bin, "open"), ""),
+    merges: () => readFile(join(bin, "merge-calls"), "utf8").then(value => value.trim().split("\n"), () => []),
+    env: { PATH: `${bin}${delimiter}${process.env.PATH ?? ""}`, GIT_TERMINAL_PROMPT: "0", FORCE_COLOR: undefined },
+  };
+}
+
+type Result = { exitCode: number; stdout: string; stderr: string };
+type Review = (args: string[], request: unknown) => Promise<Result>;
+
+export type OrderedInput = { trees: [string, string]; commits: [string, string]; conflictedPaths: string[] };
+export type PreparedRead = LocalPreparePayload & { reviewerPayload: { readInput?: OrderedInput } };
+
+export function readResult(result: Result, exit?: number) {
+  if (exit !== undefined) expect(result.exitCode, result.stdout + result.stderr).toBe(exit);
+  expect(result.stdout, result.stderr).not.toBe("");
+  return JSON.parse(result.stdout);
+}
+
+/** Follow local prepare's coverage offer when it needs an explicit selection. */
+export async function prepareRead(
+  review: Review, request: object, coverage: "incremental" | "complete", first?: Result,
+): Promise<PreparedRead> {
+  let prepared = readResult(first ?? await review(["local", "prepare"], request), 0);
+  if (prepared.state === "coverage-required") {
+    expect(prepared).toMatchObject({ nextAction: "select-coverage" });
+    const admission = prepared.payload.coverageSelectionAction.choices.find(
+      (choice: { requestedCoverage: string }) => choice.requestedCoverage === coverage,
+    );
+    expect(admission, JSON.stringify(prepared)).toBeDefined();
+    prepared = readResult(await review(["local", "prepare"], { ...request, coverageAdmission: admission }), 0);
+  }
+  expect(prepared, JSON.stringify(prepared)).toMatchObject({ state: "ready", nextAction: "launch-review" });
+  return prepared.payload;
+}
+
+/** Attest the reviewer payload at the exact admitted target. */
+export async function attestRead(review: Review, prepared: PreparedRead, runId: string, path?: string) {
+  const { target, reviewerPayload } = prepared;
+  const findings = path === undefined ? [] : [{
+    findingId: "fix-value", severity: "major",
+    locus: `${path}:1`, evidenceUrlOrId: "review:fix-value",
+  }];
+  const attested = readResult(await review(["local", "attest"], {
+    schemaVersion: 1, ...continuation(prepared),
+    result: { status: "complete", result: path === undefined ? "clean" : "findings", findings, applicabilityId: null,
+      disclosure: evaluatorDisclosure(), reviewRunId: runId,
+      targetId: target.targetId, headSha: target.headSha, headTree: target.headTree,
+      rubricVersion: reviewerPayload.guidance.rubricVersion, rubricDigest: reviewerPayload.guidance.rubricDigest,
+      sourceDigest: reviewerPayload.sourceDigest, guidanceDigest: reviewerPayload.guidanceDigest,
+      evaluatorIdentity: prepared.request.evaluatorIdentity },
+  }), 0);
+  expect(attested, JSON.stringify(attested)).toMatchObject({ state: "attested-current" });
+  return attested;
+}
+
+/** Open another complete local look from a stored preceding producer. */
+export function additionalRead(headSha: string, precedingProducerId: string) {
+  return { ...localPrepareRequest(), policyJudgment: {
+    additionalPassAuthorization: { headSha, precedingProducerId, completedPasses: 1, nextPass: 2 },
+  } };
+}
+
+/** Approve the local finding and return the request used to record its performance. */
+export async function approveScenarioFix(fixture: { cwd: string; review: Review }, prepared: PreparedRead, path: string, approvedBy: string) {
+  const { cwd, review } = fixture;
+  const reduced = readResult(await review(["reduce"], { schemaVersion: 1, ...continuation(prepared) }), 0);
+  expect(reduced, JSON.stringify(reduced)).toMatchObject({ state: "findings" });
+  const source = reduced.payload.responseSource;
+  const proposed = RespondEnvelopeSchema.parse(readResult(await review(["respond"], withReviewReport({
+    schemaVersion: 1, source, proposal: { proposedVerification: "focused",
+      severityGatingPolicy: { minorGating: "record-only" },
+      findings: [{ findingId: "fix-value", sourceVerification: "verified", verifiedSeverity: "major",
+        verificationRefs: [path], disposition: "fix", title: "Correct the default",
+        issue: "The value should be false.", rationale: "The checked source confirms the wrong default.",
+        recommendation: "Set the default to false.", openQuestions: [] }],
+    },
+  })), 0));
+  if (proposed.state !== "awaiting-approval") throw new Error(JSON.stringify(proposed));
+  const dispositions = approveDispositionState({
+    proposed: proposed.payload.proposal, approvedBy, approvedAt: "2026-10-19T12:00:00Z",
+  });
+  const policyRequest = await responsePolicyRequest(cwd, source);
+  const request = { schemaVersion: 1, source, dispositions, policyRequest };
+  expect(readResult(await review(["respond"], withReviewReport(request)), 0)).toMatchObject({ state: "ready-to-fix" });
+  return {
+    term: { kind: "code", dispositionSetId: dispositions.dispositionSet.dispositionSetId, findingIds: ["fix-value"] },
+    perform: () => review(["respond"], withReviewReport({ ...request,
+      verifiedFix: { applicability: "focused", verificationEvidenceRefs: ["check:fix-passed"] } })),
+  };
+}
+
+export const stopReason = "Take the verified fix and accept the remaining review risk.";
+
+/** Accept the CLI's exact offer with the approved fix included. */
+export async function stopWithFix(review: Review, term: object) {
+  const offer = readResult(await review(["stop"], { schemaVersion: 1, action: "offer",
+    terms: { fixes: [term], withdrawals: [] },
+  }), 0);
+  const stop = readResult(await review(["stop"], { schemaVersion: 1, action: "accept", ...offer.payload,
+    judgment: { mode: "owner-accepted", reason: stopReason, covers: "The follow-up code read." },
+  }), 0);
+  expect(stop).toMatchObject({ state: "owner-accepted", payload: { decision: { choice: {
+    kind: "accepted-stop", offer: { fixes: [term] },
+  } } } });
+  return stop.payload;
+}
+
+/** Commit a path-disjoint edit on base or remove an adopted contribution. */
+export async function moveReviewBase(fixture: {
+  cwd: string; git: (...args: string[]) => Promise<string>; branch: string;
+}, parent: string, remove?: string) {
+  const { cwd, git, branch } = fixture;
+  await git("switch", "--detach", parent);
+  if (remove === undefined) {
+    await writeFile(join(cwd, "base-note.txt"), "Unrelated base change.\n");
+    await git("add", "base-note.txt");
+    await git("commit", "-m", "Advance base outside the reviewed paths");
+  } else {
+    await git("rm", remove);
+    await git("commit", "-m", "Remove adopted reviewed content");
+  }
+  const tip = await git("rev-parse", "HEAD");
+  await git("push", "origin", `${tip}:main`);
+  await git("switch", branch);
+  return tip;
+}
