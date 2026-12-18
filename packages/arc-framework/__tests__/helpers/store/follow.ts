@@ -23,7 +23,7 @@ function prepareFollowSource(source: FollowSource) {
       success(await fixture.b.store.pull());
       const followerConfig = join(fixture.b.root, ".arc", "system", "arc-config.yml");
       await mkdir(join(fixture.b.root, ".arc", "system"), { recursive: true });
-      await writeFile(followerConfig, "# The invoking checkout's pointer.\n" + (source === "backing" ? `storage.backing_repository: ${JSON.stringify(fixture.origin)}\n` : ""));
+      await writeFile(followerConfig, "# The invoking checkout's pointer.\n" + (source === "backing" ? `storage.backing_repository: '${fixture.origin}'\n` : ""));
       const reference = RecordReferenceSchema.parse({ ...personal, key: "follower-only.md" });
       success(await productionStore(fixture.b).store.write({ action: "put", reference, expected: null, content: "Unpublished follower data.\n", provenance }));
       return { follow: { ...state, followerConfig, unpublished: reference } };
@@ -109,7 +109,7 @@ export async function prepareLateFollowFixture(): Promise<() => Promise<LateFoll
 export async function convergeFollowers(destination: string, clones: readonly { root: string; ports: RefStorePorts }[]) {
   const stores = [];
   for (const clone of clones) {
-    await writeFile(join(clone.root, ".arc", "system", "arc-config.yml"), `storage.backing_repository: ${JSON.stringify(destination)}\n`);
+    await writeFile(join(clone.root, ".arc", "system", "arc-config.yml"), `storage.backing_repository: '${destination}'\n`);
     const production = createStoreCommandPorts(clone.root);
     const ports = { ...production, ...clone.ports, backingRepository: production.backingRepository };
     const store = createRefStore(ports);

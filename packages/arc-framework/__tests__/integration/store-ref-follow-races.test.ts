@@ -65,7 +65,7 @@ it.each(["source", "destination"] as const)("ends a recorded follow whose %s a l
   if (ended.status === "ok") expect(ended.result.notices).toContainEqual(expect.objectContaining({ condition: expect.stringContaining("Another move has taken the state") }));
   expect((await follower.exec("git", ["config", "remote.origin.arc-state"])).stdout.trim()).toBe("push");
   expect((await follower.exec("git", ["for-each-ref", "--format=%(refname)", "refs/arc/tmp/migrate/"])).stdout).toBe("");
-  await writeFile(follower.config, `storage.backing_repository: ${JSON.stringify(onward)}\n`);
+  await writeFile(follower.config, `storage.backing_repository: '${onward}'\n`);
   expect((await invokeStoreRemote(["backing", "push", "--json"], { cwd: follower.root, ports: follower.ports })).result.status).toBe("ok");
 }, 60_000);
 

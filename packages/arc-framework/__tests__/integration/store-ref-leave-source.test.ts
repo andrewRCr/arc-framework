@@ -149,12 +149,12 @@ it("refuses a destination another move left, then leaves straight to the repaire
   expect(success(await follower.store.version())).toBe(before);
   expect((await invokeStoreRemote(["--json"], { cwd: follower.root, ports: follower.ports })).result).toEqual(roles);
   expect((await h.a.exec("git", [`--git-dir=${h.destinationDirectory}`, "for-each-ref", "--format=%(refname) %(objectname)", "refs/arc/"])).stdout).toBe(departed);
-  await writeFile(follower.config, `storage.backing_repository: ${JSON.stringify(fork)}\n`);
+  await writeFile(follower.config, `storage.backing_repository: '${fork}'\n`);
   expect(await invokeStoreMigrate(["--leave-source", "--to", fork], follower.ports)).toMatchObject({ status: "refused",
     refusal: { code: "moved", condition: expect.stringContaining("registry commit") } });
   expect(success(await follower.store.version())).toBe(before);
   expect((await follower.exec("git", [`--git-dir=${fork}`, "for-each-ref", "--format=%(refname) %(objectname)", "refs/arc/"])).stdout).toBe(older);
-  await writeFile(follower.config, `storage.backing_repository: ${JSON.stringify(onward)}\n`);
+  await writeFile(follower.config, `storage.backing_repository: '${onward}'\n`);
   expect(await invokeStoreMigrate(["--leave-source", "--to", onward], follower.ports)).toMatchObject({ status: "ok" });
   success(await follower.store.push());
   expect(success(await follower.store.read({ reference: follower.unpublished })).content).toBe("Unpublished follower data.\n");

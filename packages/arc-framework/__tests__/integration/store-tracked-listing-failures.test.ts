@@ -10,6 +10,7 @@ import { inRepoContent } from "../helpers/store/in-repo-fixture.js";
 import { makeMetaFixture } from "../helpers/meta-fixture.js";
 import { makeGitProcessError } from "../helpers/git-exec-fake.js";
 import { success } from "../helpers/store/suite-tools.js";
+import { toForwardSlash } from "../../src/lib/fs.js";
 import { inRepoStore } from "../helpers/store/in-repo-ports.js";
 
 async function fixture(kind: "lineage/transition" | "review/candidate" | "review/integration-boundary" | "work-item/meta" | "work-item/companion" | "cohort/document") {
@@ -106,7 +107,7 @@ describe("tracked listing acquisition", () => {
     for (const code of ["EACCES", "EPERM"] as const) {
       h.ports.fs.readdir = async (path) => { if (path === root) throw Object.assign(new Error("Directory denied"), { code }); return actual(path); };
       const result = success(await h.store.list(h.input));
-      expect(result).toMatchObject({ status: "unreadable", condition: expect.stringContaining(root.slice(h.root.length + 1)), remedy: { text: expect.stringContaining("Restore") } });
+      expect(result).toMatchObject({ status: "unreadable", condition: expect.stringContaining(toForwardSlash(root.slice(h.root.length + 1))), remedy: { text: expect.stringContaining("Restore") } });
     }
     h.ports.fs.readdir = actual;
     expect(success(await h.store.list(h.input))).toEqual(before);

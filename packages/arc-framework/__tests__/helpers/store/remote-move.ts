@@ -38,7 +38,7 @@ export function productionStore(checkout: { root: string; ports: RefStorePorts }
 export async function switchState(h: RefSyncFixture, source: Endpoint, destination: Endpoint) {
   const config = join(h.a.root, ".arc", "system", "arc-config.yml");
   await mkdir(join(h.a.root, ".arc", "system"), { recursive: true });
-  await writeFile(config, '# Keep this comment.\nhistory.policy: "rewrite-with-lease"\n' + (source === "backing" ? `storage.backing_repository: ${JSON.stringify(h.origin)}\n` : ""));
+  await writeFile(config, '# Keep this comment.\nhistory.policy: "rewrite-with-lease"\n' + (source === "backing" ? `storage.backing_repository: '${h.origin}'\n` : ""));
   const { store } = productionStore(h.a);
   if (source !== "code") await h.a.exec("git", ["config", "remote.origin.arc-state", "off"]);
   if (source === "upstream") {
@@ -107,7 +107,7 @@ export async function oppositeMoveIntoCodeFixture() {
     await fixture.b.git(["remote", "set-url", "backing", state.destinationDirectory]);
     await mkdir(join(fixture.b.root, ".arc", "system"), { recursive: true });
     await writeFile(join(fixture.b.root, ".arc", "system", "arc-config.yml"),
-      `# Opposite mover.\nstorage.backing_repository: ${JSON.stringify(state.destinationDirectory)}\n`);
+      `# Opposite mover.\nstorage.backing_repository: '${state.destinationDirectory}'\n`);
     success(await productionStore(fixture.b).store.pull());
     return state;
   });

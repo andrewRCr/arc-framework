@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { refSyncFixture } from "../helpers/store/ref-sync.js";
 import { createRefClock } from "../helpers/store/ref-clock.js";
 import { success } from "../helpers/store/suite-tools.js";
+import { toForwardSlash } from "../../src/lib/fs.js";
 import { createRefStore, RecordReferenceSchema, PushResultSchema } from "../../src/lib/store/index.js";
 
 const execFileAsync = promisify(execFile);
@@ -103,7 +104,7 @@ it.each(["default", "separate"] as const)("names transport-setting placement for
   if (failed?.status !== "failed") throw new Error("Expected unreachable publication");
   if (layout === "separate") {
     expect(failed.failure.remedy.text).toContain("global Git config");
-    expect(failed.failure.remedy.text).toContain(join(h.a.root, ".git", "arc", "store", "config"));
+    expect(toForwardSlash(failed.failure.remedy.text)).toContain(toForwardSlash(join(h.a.root, ".git", "arc", "store", "config")));
   } else expect(failed.failure.remedy.text).not.toContain("global Git config");
   await h.a.git(["remote", "set-url", "--push", h.remoteName, h.origin]);
   success(await h.a.store.push()); success(await h.b.store.pull());

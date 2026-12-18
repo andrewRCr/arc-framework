@@ -34,7 +34,7 @@ export async function deletedFollowSource(source: "code" | "backing" = "code", p
   else expect(pulled.states).toEqual([]);
   await mkdir(join(h.b.root, ".arc", "system"), { recursive: true });
   const config = join(h.b.root, ".arc", "system", "arc-config.yml");
-  const pointer = `# Updated follower checkout.\nstorage.backing_repository: ${JSON.stringify(h.destinationDirectory)}\n`;
+  const pointer = `# Updated follower checkout.\nstorage.backing_repository: '${h.destinationDirectory}'\n`;
   await writeFile(config, pointer);
   const production = createStoreCommandPorts(h.b.root);
   const ports = { ...production, ...h.b.ports, backingRepository: production.backingRepository };
@@ -58,7 +58,7 @@ export async function missingSourceFixture(direction: "code-to-backing" | "backi
   await mkdir(join(h.b.root, ".arc", "system"), { recursive: true });
   const config = join(h.b.root, ".arc", "system", "arc-config.yml");
   const pointer = "# Checkout naming the current home.\n" + (destination === "backing"
-    ? `storage.backing_repository: ${JSON.stringify(h.destinationDirectory)}\n` : "");
+    ? `storage.backing_repository: '${h.destinationDirectory}'\n` : "");
   await writeFile(config, pointer);
   const production = createStoreCommandPorts(h.b.root);
   const ports = { ...production, ...h.b.ports, backingRepository: production.backingRepository };

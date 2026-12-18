@@ -60,7 +60,7 @@ it.each(cases.map((testCase, index) => ({ ...testCase, buildFixture: index === 0
   armed = false;
   const current = join(h.a.root, "current-home.git"); await h.a.exec("git", ["init", "--bare", current]);
   expect(await invokeStoreMigrate(["--to", current], h.ports)).toMatchObject({ status: "ok" });
-  await writeFile(h.follower.config, `storage.backing_repository: ${JSON.stringify(current)}\n`);
+  await writeFile(h.follower.config, `storage.backing_repository: '${current}'\n`);
   if (source === "changed") {
     await original.exec("git", ["fetch", "--no-tags", h.destinationDirectory, "refs/arc/project/moved"], { cwd: root });
     await original.exec("git", ["push", "--force", h.origin, "FETCH_HEAD:refs/arc/project/moved"], { cwd: root });

@@ -17,6 +17,7 @@ import { runMaterialize } from "../../src/lib/work-unit/verbs/materialize.js";
 import { buildStoreCurrentWuReconcile } from "../../src/lib/work-unit/store-current-wu-reconcile.js";
 import { recordPut } from "../../src/lib/store/lifecycle-write.js";
 import { parseMetaRecord } from "../../src/lib/active/meta-reader.js";
+import { toForwardSlash } from "../../src/lib/fs.js";
 
 let root: string | undefined;
 afterEach(async () => { if (root !== undefined) await cleanupTempDir(root); root = undefined; });
@@ -188,7 +189,7 @@ it("retains failed spawn-cleanup evidence before occupation returns and graduate
   if (result.status !== "rejected") throw new Error("Expected rejected preparation");
   expect(result.recovery?.failures[0]?.reason).toContain(h.path);
   expect(lifecycleSuccess(await h.store.read({ reference: h.meta.reference }))).toEqual(h.meta);
-  expect((await h.exec("git", ["worktree", "list", "--porcelain"])).stdout).toContain(h.path);
+  expect((await h.exec("git", ["worktree", "list", "--porcelain"])).stdout).toContain(toForwardSlash(h.path));
   expect(await readFile(resolveWorktreeMarkerPath(h.path))).toEqual(concurrent);
   await h.exec("git", ["worktree", "remove", "--force", h.path]);
   expect(await runGraduate(h.ctx, h.params)).toMatchObject({ status: "graduated", worktreePath: h.path });

@@ -40,14 +40,14 @@ it("uses the fresh record across a move back and onward, independent of candidat
   expect((await invokeStoreMigrate(["--to", onward], mover.ports)).status).toBe("ok");
   const newest = (await h.remote("git", ["rev-parse", "refs/arc/project/moved"])).stdout.trim();
   expect(newest).not.toBe(cached);
-  await writeFile(follower.config, `storage.backing_repository: ${JSON.stringify(fork)}\n`);
+  await writeFile(follower.config, `storage.backing_repository: '${fork}'\n`);
   expect(await invokeStoreMigrate([], follower.ports)).toMatchObject({ status: "refused", refusal: { code: "follow-refused", condition: expect.stringContaining("move's commit") } });
   expect((await follower.git(["rev-parse", "refs/arc-remotes/origin/project/moved"])).stdout.trim()).toBe(cached);
   const refreshed = success(await follower.store.pull());
   expect(refreshed.states).toContainEqual(expect.objectContaining({ status: "moved" }));
   expect(refreshed.pulls.flatMap(row => row.notices)).toEqual([]);
   expect((await follower.git(["rev-parse", "refs/arc-remotes/origin/project/moved"])).stdout.trim()).toBe(newest);
-  await writeFile(follower.config, `storage.backing_repository: ${JSON.stringify(onward)}\n`);
+  await writeFile(follower.config, `storage.backing_repository: '${onward}'\n`);
   expect(await invokeStoreMigrate([], follower.ports)).toMatchObject({ status: "designation-needed", remote: "backing" });
   for (const newestFirst of [false, true]) {
     const fresh = await createRemoteMover(h, h.origin, newestFirst ? "new-first" : "old-first");
@@ -101,7 +101,7 @@ it.each([false, true])("judges a read follower by the departed project while own
   expect(success(await store.pull()).pulls).toContainEqual(expect.objectContaining({ remote: "upstream", status: "failed", failure: expect.objectContaining({
     code: "refused", class: "terminal", remedy: expect.objectContaining({ text: expect.stringContaining("arc store migrate") }),
   }) }));
-  await writeFile(config, `storage.backing_repository: ${JSON.stringify(h.destinationDirectory)}\n`);
+  await writeFile(config, `storage.backing_repository: '${h.destinationDirectory}'\n`);
   const judgment = await invokeStoreMigrate([], ports);
   if (!ownPush) {
     expect(judgment).toMatchObject({ status: "designation-needed", remote: "backing", remedy: { argv: ["arc", "store", "remote", "backing", "read"] } });
@@ -143,7 +143,7 @@ it.each(["forwarded", "foreign", "pre-move"] as const)("rejects a %s pointer can
     await follower.exec("git", ["init", "--bare", target]);
     await follower.git(["push", target, "refs/arc/project/registry:refs/arc/project/registry"]);
   }
-  await writeFile(follower.config, `storage.backing_repository: ${JSON.stringify(target)}\n`);
+  await writeFile(follower.config, `storage.backing_repository: '${target}'\n`);
   const before = (await follower.exec("git", [`--git-dir=${target}`, "for-each-ref", "--format=%(refname) %(objectname)", "refs/arc/"])).stdout;
   if (fault === "forwarded") {
     const tip = (await follower.exec("git", [`--git-dir=${target}`, "rev-parse", "refs/arc/project/moved"])).stdout.trim();
@@ -164,7 +164,7 @@ it.each(["forwarded", "foreign", "pre-move"] as const)("rejects a %s pointer can
     fault === "forwarded" ? "forwarding record" : fault === "foreign" ? "project" : "move's commit",
   ) } });
   expect((await follower.exec("git", [`--git-dir=${target}`, "for-each-ref", "--format=%(refname) %(objectname)", "refs/arc/"])).stdout).toBe(before);
-  await writeFile(follower.config, `storage.backing_repository: ${JSON.stringify(repaired)}\n`);
+  await writeFile(follower.config, `storage.backing_repository: '${repaired}'\n`);
   expect(await invokeStoreMigrate([], follower.ports)).toMatchObject({ status: "designation-needed", remote: "backing" });
   expect((await follower.exec("git", ["for-each-ref", "--format=%(refname)", "refs/arc/tmp/follow/"])).stdout).toBe("");
 }, 60_000);
@@ -231,7 +231,7 @@ it("keeps transport failures recoverable and propagates local follow read failur
   try { expect(await invokeStoreMigrate([], follower.ports)).toMatchObject(unreachable("origin")); }
   finally { await rename(h.origin + ".offline", h.origin); }
   await repaired();
-  await writeFile(follower.config, `storage.backing_repository: ${JSON.stringify(join(h.a.root, "missing.git"))}\n`);
+  await writeFile(follower.config, `storage.backing_repository: '${join(h.a.root, "missing.git")}'\n`);
   expect(await invokeStoreMigrate([], follower.ports)).toMatchObject(unreachable("backing"));
   await writeFile(follower.config, follower.pointer);
   await repaired();

@@ -91,7 +91,7 @@ it("ends a pre-switch move at a deleted destination unswitched though the checko
   await expect(invokeStoreMigrate(["--to", h.to], { ...h.ports, migrateStep: async step => {
     if (step === "remote.forwarded") throw new Error("Pause before switch");
   } })).rejects.toThrow("Pause before switch");
-  await writeFile(h.config, `${await readFile(h.config, "utf8")}storage.backing_repository: ${JSON.stringify(h.to)}\n`);
+  await writeFile(h.config, `${await readFile(h.config, "utf8")}storage.backing_repository: '${h.to}'\n`);
   const pointer = await readFile(h.config, "utf8");
   await rm(h.destinationDirectory, { recursive: true, force: true });
   const ended = await invokeStoreMigrate(["--leave-source"], h.ports);

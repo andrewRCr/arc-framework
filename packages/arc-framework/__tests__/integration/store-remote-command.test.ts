@@ -11,7 +11,7 @@ it.each([true, false, "cancelled"] as const)("applies only an affirmative termin
   const h = await refSyncFixture();
   await h.a.exec("git", ["config", "remote.origin.arc-state", "off"]);
   await mkdir(join(h.a.root, ".arc", "system"), { recursive: true });
-  await writeFile(join(h.a.root, ".arc", "system", "arc-config.yml"), `storage.backing_repository: ${JSON.stringify(h.origin)}\n`);
+  await writeFile(join(h.a.root, ".arc", "system", "arc-config.yml"), `storage.backing_repository: '${h.origin}'\n`);
   let displayed = "";
   const unexpected = async (): Promise<never> => { throw new Error("Unexpected prompt form"); };
   const renderer: PromptRenderer = { text: unexpected, select: unexpected, multiselect: unexpected,
