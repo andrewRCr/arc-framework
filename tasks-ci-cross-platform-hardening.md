@@ -449,8 +449,9 @@ hook at its time limit.
 
 - _Outcome:_ `writeRepositoryFile` creates the parent `dirname` gives. Proving runs `50306754003` and `50306763235`
   pass 55 of the cause's 57 cases on hosted Windows, and the tenfold retry `50346360881` the two that met time
-  limits there; all 57 entries left the list, with four `per-file` `publication-spine` cases that passed there after
-  failing on every nightly. That file's cases that pass on some nightlies keep their entries.
+  limits there; all 57 entries left the list, with four `per-file` `publication-spine` cases that passed there and
+  had never passed on a nightly (three of them met time limits on most nights). That file's cases that pass on some
+  nightlies keep their entries.
 
 ### `[x]` **5.4 Fix `restricted-path`**
 
