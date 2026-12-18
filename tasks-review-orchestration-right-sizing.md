@@ -230,9 +230,6 @@ publication, the checkpoint and the merge, beside the Candidate checks Phase 4 r
   starting point only when observed again after the receipt and still meeting them, and a replayed request on a
   singleton or an Errand is matched by the request ID its launch names.
 
-- _Note:_ The lookup and lock order and the sealed result's consumers are in
-  `notes-review-orchestration-right-sizing.md` § Held for the re-audit.
-
     - `[x]` **2.5.a The request's observation**
         - `arc review hosted request` takes its launch as local prepare does (`launch` or `launchId`, refused on a
           delivery member; neither keeps today's route with no launch), observes the pull request and the base's
@@ -258,16 +255,14 @@ publication, the checkpoint and the merge, beside the Candidate checks Phase 4 r
           request for an await-only retry. A credited hosted pair joins the starting-point reader.
 
     - `[ ]` **2.5.c The owner index keys on the launch's request ID**
-        - Build `test-first` (one behavior at a time):
-            - on a singleton and an Errand, `hosted-request-owner-index.ts` keys entries on the request ID the launch
-              names, which holds the logical pass
-            - a redo at the same head and terms after an ended request is admitted fresh, and a retry of the original
-              still replays it (`readDurableHostedRequestReplay`)
-            - a request from an older build has no launch and replays as a new request
-            - a hosted redo after an older failed pass 1, at the same head and terms, takes pass 2 and counts one
-              completed pass, through `arc review hosted request` and `await`
-            - status, the response, the next policy action, the ceiling and the additional-pass grant each read it so
-              (Task 2.3.c's inventory)
+        - On a singleton and an Errand, `hosted-request-owner-index.ts` keys a launched request on its launch's request
+          ID; a request with no launch and a delivery member keep the terms digest, and an exact retry replays from the
+          launch's stored progress. The launch is written before the owner-index reservation, so an interruption there
+          leaves a retry reference: an unreserved launch is reused at the same head and tip, and a moved tip takes a new
+          launch. A launch's intent holds its logical pass in allocation (`in-flight-state-store.ts`), and fresh
+          capacity reads only attempts a launch names, so a result from an older build neither discharges nor charges
+          a launched request. Status, the response, the next policy action, the ceiling and the additional-pass grant
+          read the logical pass apart from the completed count (`review-hosted-admission.e2e.test.ts`).
 
 ### `[x]` **2.6 What witnesses verification at a head — D1.2**
 
