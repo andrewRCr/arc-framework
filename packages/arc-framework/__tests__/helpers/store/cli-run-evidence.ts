@@ -59,6 +59,9 @@ export type BranchEvidenceCommand = "session-init" | "session-handoff" | "agenda
 // the timing fixture leaves general session context files unseeded
 const timingAgendaSurfaces = new Set(["header", "base-drift", "current-wu-reconcile", "missing-file", "freshness-gap"]);
 
+// the seeded identity makes handoff run every probe a timed sample must include
+const handoffProbes = ["head", "pushability", "inboxState", "worktree"] as const;
+
 /** require the seeded branch comparisons in the status envelope or agenda */
 export function requireBranchEvidence(run: MeasuredStoreCli, command: BranchEvidenceCommand): void {
   const part = `${command} branch comparison`;
@@ -78,6 +81,12 @@ export function requireBranchEvidence(run: MeasuredStoreCli, command: BranchEvid
     const value = slot.value;
     if (isRecord(value) && "remoteEvidence" in value) {
       assert.equal(value.remoteEvidence, "exact", `${part} slot ${name} must show exact remoteEvidence`);
+    }
+  }
+  if (command === "session-handoff") {
+    for (const name of handoffProbes) {
+      const slot = envelope[name];
+      assert(isRecord(slot) && slot.ok === true, `${part} must publish a successful ${name} slot`);
     }
   }
   requireBranchSlot(envelope.worktree, "worktree", "clean", part);
