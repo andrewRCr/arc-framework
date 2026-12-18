@@ -294,6 +294,68 @@ The full task audit at Phase 3's start (2026-12-16) read the code at `f5157122bb
   for Phase 5's, and the phase report says so. Start it once no other `ci.yml` dispatch runs on the branch, since a
   later dispatch cancels the earlier. The 12-16 nightly's longest shard took 74 minutes against the 150-minute cap.
 
+### Phase 5 audit
+
+The full task audit at Phase 5's start (2026-12-17) read the code at `4484bdae70`, with `main` 18 commits ahead at
+`569691bd36` and touching no file the list names. An independent reviewer read the landing chain (Tasks 5.7 to 6.1)
+against `ci.yml`, the check and the verify, prepare and integrate workflows; its findings were checked at source.
+
+- **`real-program` (Task 5.1).** `one-shot-script-entrypoints` and `review-gate-packaging` launch `npm` through
+  `execFileWithTimeLimit` under a deadline. They move to `execaWithTimeLimit`
+  (`__tests__/helpers/execa-with-time-limit.ts`), not a bare `execa`, so each keeps its `TestTimeLimitError`; its
+  rejection carries execa's `exitCode`.
+  `validate-links.test.ts`'s drive-root cases skip Windows by design, and its 32 listed cases run the script directly.
+- **`path-spelling` (Task 5.2).** About 43 of its 94 entries print a native path where a POSIX one was expected. The
+  rest are read against the fix's trace first, under § Fix evidence step 5:
+    - `unit/delivery/lifecycle-contribution`'s three cases fail on "managed path: backslashes are not …", the product
+      refusal capture `197a67e7` names, and move under it.
+    - The relative skill link written as `..\..\.arc\…`, in `provisioning-runtime` and in
+      `reconcile-work-unit-worktree`'s `copyDirectory` case, is spec § 6's product question: both go to `per-file`.
+    - `store-ref-follow-copy-handoff`'s six time limits take step 4's retry. `integration-temp-root` (`undefined` on
+      Windows), `access.test.ts` (`Error: Absent`), `cursor.test.ts` (a symlink escape) and `pre-push.e2e`'s
+      file-level entry are not spelling on their face.
+    - `store-ref-push-listing`'s lock-refusal case is already `per-file`.
+    - Beyond the twelve files § 6 names, about 30 E2E and integration files read raw `git worktree list` output; the
+      sweep decides which of their negatives are vacuous.
+
+  It runs as Task 4.5 ran: a sweep, then batches by area, each proved on its own branch, with the store suites'
+  dispatches split up front.
+- **`unreadable-acl` (Task 5.5).** No other Windows skip exists only for unreadability: the ten files pairing one with
+  `chmod` deny writes or set mode bits. A proving run shows each adopter's case `passed`, not skipped, on Windows.
+- **`linked-git-file` (Task 5.6).** `delivery-position.e2e`'s "re-enters and acknowledges a settled review-fix
+  verification after response loss" reaches its 30-second limit on hosted Windows, and its prepared copy's removal then
+  fails with `EBUSY` in `delivery-position-suite`'s `afterEach`, in runs `50151245803`, `50178839031` and
+  `50182554042`. It is a one-file reproduction for Task 5.6.b, and the landing holds on it until that fix lands. Beyond
+  the six teardowns Task 5.6.c names, at least 19 integration files remove several roots in one `Promise.all` of
+  `removeGitBackedDir`; an aggregating `removeGitBackedDirs`, with those teardowns moved onto it, covers them at one
+  point.
+  Vitest's `failTask` splits an `AggregateError` into separate task errors, as Task 5.6.c's test expects.
+- **The landing run (Tasks 5.7 and 5.8).**
+    - A dispatch measures the pushed branch: push the work branch at the head Task 5.7.a measures and again before each
+      Task 5.7.c run, and compare each run's `headSha` with it.
+    - Retiring the allowance reaches `SHARED_FIX_CAUSES` (`src/lib/portability-known-failures.ts`) and its readers: the
+      summary's "shared fixes" grouping (`portability-check/summary.ts`), the rule's matching of a textless entry
+      (`portability-check/rule.ts`), and the shared fixtures in the list's, the rule's and the summary's unit tests.
+      With no shared cause left, every entry takes `text`; every capture entry already has one.
+    - `ci.yml` cancels by workflow, event and ref, so the landing run, verification's ordinary dispatch, a
+      requalification after a later code change and the pre-merge run each start only once the last has finished.
+    - Whole-suite pair run `50097737815` took about 114 minutes from start to its last job.
+    - `ci-ok` is `main`'s only required check, and it does not wait on the check job, so a red landing check holds the
+      merge only through this unit's own hold.
+    - The 150-minute cap is a job budget: a shard cut off before its record is written leaves the check red for the
+      missing record.
+    - `portability:verdict` refuses a whole-suite run, so the phase report cites the landing run's check summary and
+      records.
+- **The pre-merge run.** Integration archives inline at its Step 8, before Step 10's checkpoint, and no verb reads this
+  run. The obligation goes into integration's handoff: dispatch the run at Step 10 once the pushed head without the
+  review copy is confirmed, and read it before the merge's authorization is asked for and before each merge call. A red
+  result goes through integration's tracked-correction route to a new head and a new authorization; the archived task
+  list is not reopened.
+- **Verification (Task 6.1).** Criterion 12 is read with spec § 2's rule that the whole first line is kept when no
+  line names what failed; 127 `per-file` entries keep such a line, as `expected 1 to be +0 // Object.is equality`.
+  Spec § 4's duplicate-name rule is read against Task 2.3's outcome, which takes duplicates from each shard's last
+  attempt.
+
 ## Amendments
 
 ### A1
