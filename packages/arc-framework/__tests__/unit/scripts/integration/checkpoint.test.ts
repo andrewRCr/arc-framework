@@ -268,6 +268,8 @@ describe("integration checkpoint", () => {
 
   it("returns a safe behind-base verdict with the validated facts", async () => {
     const deps = dependencies();
+    deps.readClosure = async () => ({ blockers: [{ kind: "code-read-owed", headSha: oid("c"),
+      remedy: "Read the difference." }], retired: [] });
     const readCandidate = deps.readCandidate;
     deps.readCandidate = async (workUnit, baseRevision) => baseRevision === oid("b")
       ? readCandidate(workUnit, baseRevision)
@@ -306,6 +308,7 @@ describe("integration checkpoint", () => {
 
   it("continues directly to approval for disjoint exact-pair movement", async () => {
     const deps = dependencies();
+    deps.readClosure = async () => ({ blockers: [], retired: [], comparison: { kind: "carries" } });
     const readDrift = deps.readDrift;
     deps.readDrift = async (workUnit) => {
       const drift = await readDrift(workUnit);
@@ -323,6 +326,7 @@ describe("integration checkpoint", () => {
         state: "ready",
         nextAction: "request-approval",
         payload: {
+          closure: { comparison: { kind: "carries" } },
           movementObservation: {
             movement: "disjoint",
             feasibility: { state: "clean", base: oid("b"), head: oid("c") },
@@ -334,6 +338,8 @@ describe("integration checkpoint", () => {
 
   it("blocks when drift and merge observations name different heads", async () => {
     const deps = dependencies();
+    deps.readClosure = async () => ({ blockers: [{ kind: "code-read-owed", headSha: oid("c"),
+      remedy: "Read the difference." }], retired: [] });
     deps.readDrift = async () => ({ ...CLEAN_DRIFT, headOid: oid("d") });
 
     await expect(checkpointIntegration({ schemaVersion: 1, workUnit: "example" }, deps))

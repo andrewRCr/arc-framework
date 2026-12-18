@@ -125,6 +125,7 @@ import {
 import { listParkedSlugs } from "../lib/work-unit/lifecycle-resolver.js";
 import { createNodeTeardownSelectionReader } from "../lib/work-unit/teardown-selection.js";
 import { createNodeTeardownWorktreeTransactionDriver } from "../lib/work-unit/teardown-worktree-transaction.js";
+import { requireUnreplacedGitObjects } from "../lib/git/replacement-refs.js";
 import { spineRemedy } from "../scripts/integration/spine-refusal.js";
 import { CanonicalDigestSchema, PrioritySchema, SlugSchema, WorkClassSchema } from "../lib/kernel/index.js";
 import {
@@ -1177,6 +1178,20 @@ export async function handleMaterialize(
 // Phase move (publication entry) — `publish`
 // ---------------------------------------------------------------------------
 
+async function checkPublicationObjects(base: VerbBase, input: z.infer<typeof PublishCommandInputSchema>): Promise<boolean> {
+  try {
+    await requireUnreplacedGitObjects(base.io.exec, base.cwd, "publication");
+    return true;
+  } catch (error) {
+    const detail = error instanceof Error ? error.message : String(error);
+    const argv = ["arc", "publish", ...(input.slug === undefined ? [] : [input.slug]),
+      ...(input.action === undefined ? [] : ["--action", input.action]),
+      ...(input.allowAdvisories === true ? ["--allow-advisories"] : []), ...(input.json === true ? ["--json"] : [])];
+    refuseWithRemedy(detail, spineRemedy("Publication requires the original Git objects.", detail + " Run", argv), input.json);
+    return false;
+  }
+}
+
 /** Options for `arc publish`. */
 export interface PublishOptions {
   action?: string;
@@ -1206,7 +1221,7 @@ export async function handlePublish(
   );
   if (input === null) return;
   const base = await resolveVerbBase(context, input.json === true);
-  if (base === null) return;
+  if (base === null || !await checkPublicationObjects(base, input)) return;
 
   const { executor } = await buildExecutor(base);
   const bound = { ...base, store: executor.store };

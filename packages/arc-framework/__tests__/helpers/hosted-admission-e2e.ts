@@ -69,7 +69,7 @@ export async function hostedCheckout(history?: History, ceiling = maxPasses, veh
   const system = join(cwd, ".arc", "system");
   await mkdir(system, { recursive: true });
   await writeFile(join(system, "arc-config.yml"),
-    `branch.base: main\nreview.standard_sources: [${sources}]\nreview.standard_max_passes: ${ceiling}\n`);
+    `branch.base: main\nbranch.protection: full\nreview.standard_sources: [${sources}]\nreview.standard_max_passes: ${ceiling}\n`);
   await mkdir(join(cwd, ".arc", "user"), { recursive: true });
   await writeFile(join(cwd, ".arc", "user", ".npmignore"), "*\n");
   await writeFile(join(cwd, ".gitignore"), ".arc/system/.internal/\n.arc/user/*\n!.arc/user/.npmignore\n");

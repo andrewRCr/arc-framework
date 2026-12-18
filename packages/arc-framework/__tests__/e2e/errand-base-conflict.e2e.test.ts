@@ -94,6 +94,21 @@ it("replays the original conflict evidence after the resolution is staged", asyn
   expect(await fixture.git("rev-parse", "HEAD")).toBe(fixture.headSha);
 }, testTimeout);
 
+it("guards an Errand reconcile replay against replacement objects", async () => {
+  const fixture = await conflictFixture();
+  const resume = await beginConflict(fixture);
+  await fixture.git("replace", fixture.expectedBase, fixture.headSha);
+  const refusal = await fixture.start();
+  expect(refusal.exitCode, refusal.stdout + refusal.stderr).toBe(1);
+  expect(refusal.stdout).toContain("git replace -d");
+  await fixture.git("replace", "-d", fixture.expectedBase);
+
+  const replay = await fixture.start();
+  expect(replay.exitCode, replay.stderr || replay.stdout).toBe(0);
+  expect(JSON.parse(replay.stdout)).toMatchObject({ state: "conflict", continuation: { remedy: { stdin: resume } } });
+  expect(await fixture.git("rev-parse", "MERGE_HEAD")).toBe(fixture.expectedBase);
+}, testTimeout);
+
 it("refuses a resolution with the wrong parents and resumes once it is repaired", async () => {
   const fixture = await conflictFixture();
   const continuation = await beginConflict(fixture);

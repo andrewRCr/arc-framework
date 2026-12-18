@@ -127,7 +127,7 @@ if (command === "repo view") print({ nameWithOwner: repository, defaultBranchRef
 else if (command === "pr ready") process.exitCode = 0;
 else if (command === "pr list") {
   const flag = name => args.includes(name) ? args[args.indexOf(name) + 1] : undefined;
-  const listed = [landed, { ...${JSON.stringify(candidate)}, headRefOid: head }].filter(Boolean);
+  const listed = [landed, { ...${JSON.stringify(candidate)}, headRefOid: head, state: merged === "" ? "OPEN" : "MERGED" }].filter(Boolean);
   print(listed.filter(pr => (flag("--head") === undefined || flag("--head") === pr.headRefName)
     && (flag("--search") === undefined || flag("--search") === pr.headRefOid)));
 }
@@ -478,6 +478,35 @@ async function advanceFor(
   await advanceBase({ cwd: fixture.repository, paths: movementPaths(kind, WORK_UNIT).base, landing });
 }
 
+it.runIf(onStore())("guards checkpoint, publication and approved merge replay against replacement objects", async () => {
+  const fixture = await publishedAtLanding();
+  const { repository, env } = fixture;
+  const handle = await mintHandle(fixture);
+  const head = await git(repository, ["rev-parse", "HEAD"]);
+  const base = await git(repository, ["rev-parse", "origin/main"]);
+  const merge = ["integrate", "merge", WORK_UNIT, "--checkpoint", handle];
+  const checkpoint = ["integrate", "checkpoint", WORK_UNIT];
+  const publish = ["publish", WORK_UNIT, "--json"];
+  await git(repository, ["replace", base, head]);
+  for (const argv of [merge, checkpoint, publish]) {
+    const result = await runArc(argv, repository, { env });
+    expect.soft(result.exitCode, result.stdout + result.stderr).toBe(1);
+    expect.soft(result.stdout).toContain("git replace -d");
+  }
+  await git(repository, ["replace", "-d", base]);
+
+  for (const argv of [merge, checkpoint, publish]) {
+    const result = await runArc(argv, repository, { env: { ...env, GIT_REPLACE_REF_BASE: "" } });
+    expect.soft(result.exitCode, result.stdout + result.stderr).toBe(1);
+    expect.soft(result.stdout).toContain("Unset GIT_REPLACE_REF_BASE");
+  }
+  expect(await runCheckpoint(fixture)).toMatchObject({ state: "ready" });
+  expect(await runMerge(fixture, handle)).toMatchObject({ state: "merged" });
+  const replay = await runArc(merge, repository, { env: { ...env, GIT_REPLACE_REF_BASE: "" } });
+  expect(replay.stdout).toContain("Unset GIT_REPLACE_REF_BASE");
+  expect(await runMerge(fixture, handle)).toMatchObject({ state: "merged" });
+}, 120_000);
+
 describe("the window between a minted handle and the merge that consumes it", () => {
   it.runIf(onStore())("asks for the base deletion at the approved head and keeps its handle", async () => {
     const fixture = await publishedAtLanding({ reviewed: true, branchPaths: ["src/other.ts"] });
@@ -494,6 +523,10 @@ describe("the window between a minted handle and the merge that consumes it", ()
       coordinates: { approvedTarget: { headSha: head }, observedBaseOid: deletion },
       remedy: { argv: ["arc", "integrate", "merge", WORK_UNIT, "--checkpoint", handle] },
       payload: { closure: { comparison: { kind: "difference", startingHeadSha: head, currentHeadSha: head } } },
+    });
+    expect(await runMerge(fixture, handle)).toMatchObject({
+      reason: "review-closure-open", coordinates: { observedBaseOid: deletion },
+      payload: { closure: { comparison: { kind: "difference" } } },
     });
   }, 120_000);
 

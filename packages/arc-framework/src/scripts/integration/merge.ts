@@ -473,12 +473,12 @@ export function mergeInputRefusal(detail: string): IntegrationMergeResult {
  * @param failure - Dependency failure detail or a refusal carrying its own remedy.
  */
 export function mergeOperationRefusal(workUnit: string, failure: string | FrontlineReviewWorkError,
-  checkpointHandle?: string): IntegrationMergeResult {
+  checkpointHandle?: string, retry?: SpineRemedy): IntegrationMergeResult {
   const stableDetail = boundedDetail(typeof failure === "string" ? failure : failure.message, "The integration merge operation failed.");
   const remedy = failure instanceof FrontlineReviewWorkError
     ? { invariant: failure.message, text: failure.remedy.text, argv: ["arc", "integrate", "merge", workUnit,
         ...(checkpointHandle === undefined ? [] : ["--checkpoint", checkpointHandle])] }
-    : mergeRemedy("operation-failed", workUnit);
+    : retry ?? mergeRemedy("operation-failed", workUnit);
   return IntegrationMergeResultSchema.parse({
     schemaVersion: 1,
     mode: "integrate-merge",
@@ -576,7 +576,7 @@ export interface IntegrationMergeDependencies {
   observeChecks(target: IntegrationMergeTarget, delivery?: boolean): Promise<RequiredChecksObservationResult>;
   resolveMergeMethod(repository: string, stackPosition: MergeMethodStackPosition): Promise<MergeMethodResolveResult>;
   readConfiguredBase(): Promise<string>;
-  readClosure?(workUnit: string, baseTipSha: string): Promise<ReviewClosure | undefined>;
+  readClosure?(workUnit: string, baseTipSha: string, headSha: string): Promise<ReviewClosure | undefined>;
   readFinalPlan(
     target: IntegrationMergeTarget,
     admissionOverride?: { readonly state: "base-currentness-required" | "refused"; readonly detail: string },
@@ -932,7 +932,7 @@ async function runIntegrationMerge(
         return await invalidated(base, "drift-reconcile", { final }, dependencies, target);
       }
       const closure = checkpoint.mergeMethod.stackPosition === "non-delivery"
-        ? await dependencies.readClosure?.(request.workUnit, final.baseOid) : undefined;
+        ? await dependencies.readClosure?.(request.workUnit, final.baseOid, final.target.headSha) : undefined;
       const blocker = closure?.blockers[0];
       if (blocker !== undefined) return IntegrationMergeResultSchema.parse({
         ...base, state: "blocked", nextAction: "retry", reason: "review-closure-open", detail: blocker.remedy,

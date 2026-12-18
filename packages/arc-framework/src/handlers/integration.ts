@@ -8,6 +8,7 @@ import { z } from "zod";
 import type { CommandInputDeclaration } from "../lib/command-input/declaration.js";
 import type { InteractionContext } from "../lib/command-input/interaction-context.js";
 import type { CommandInputRegistration } from "../lib/command-input/registry.js";
+import { GitReplacementRefError, requireUnreplacedGitObjects } from "../lib/git/replacement-refs.js";
 import { createGitExec } from "../lib/io-context.js";
 import { resolveArcRoot } from "../lib/paths.js";
 import {
@@ -130,6 +131,7 @@ export async function handleIntegrationCheckpoint(
   const dependencies: IntegrationCheckpointHandlerDependencies = {
     resolveRoot: () => resolveArcRoot(),
     checkpoint: async (root, workUnit) => {
+      await requireUnreplacedGitObjects(exec, root, "checkpoint");
       const bound = await resolveIntegrationReviewInvocation({ ...invocation, cwd: root, exec }, workUnit);
       return checkpointIntegration({ schemaVersion: 1, workUnit }, {
         ...createIntegrationCheckpointDependencies(bound),
@@ -183,10 +185,13 @@ export async function handleIntegrationMerge(
   const exec = createGitExec(interaction?.subprocess);
   const dependencies: IntegrationMergeHandlerDependencies = {
     resolveRoot: () => resolveArcRoot(),
-    merge: async (root, workUnit, checkpoint) => mergeIntegration(
-      { schemaVersion: 1, workUnit, checkpointHandle: checkpoint },
-      createIntegrationMergeDependencies({ ...invocation, cwd: root, exec, workUnit }),
-    ),
+    merge: async (root, workUnit, checkpoint) => {
+      await requireUnreplacedGitObjects(exec, root, "integration merge");
+      return mergeIntegration(
+        { schemaVersion: 1, workUnit, checkpointHandle: checkpoint },
+        createIntegrationMergeDependencies({ ...invocation, cwd: root, exec, workUnit }),
+      );
+    },
     write: (text) => process.stdout.write(text),
     setExitCode: (code) => { process.exitCode = code; },
     ...overrides,
@@ -220,6 +225,10 @@ export async function handleIntegrationMerge(
       parsed.data.name,
       error instanceof FrontlineReviewWorkError ? error : stableOperationFailureDetail(error),
       parsed.data.checkpoint,
+      error instanceof GitReplacementRefError
+        ? spineRemedy("Integration merge requires the original Git objects.", error.message + " Run",
+          ["arc", "integrate", "merge", parsed.data.name, "--checkpoint", parsed.data.checkpoint])
+        : undefined,
     ))}\n`);
     dependencies.setExitCode(1);
   }

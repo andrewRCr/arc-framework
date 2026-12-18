@@ -9,19 +9,11 @@ import type { SpineRemedy } from "../scripts/integration/spine-refusal.js";
 import { FrontlineReviewWorkError } from "../lib/store/kinds/review/stored-frontline.js";
 import { reviewCommandError, type ReviewFamilyMode, type ReviewHandlerErrorPhase } from "./review-handler-errors.js";
 import type { GitExec } from "../lib/git/exec.js";
-import { checkReplacementRefs } from "../lib/git/replacement-refs.js";
+import { requireUnreplacedGitObjects } from "../lib/git/replacement-refs.js";
 
 /** require the original Git object view before deriving coordinates or returning a saved review */
 export async function requireReviewRepository(exec: GitExec, cwd: string): Promise<void> {
-  const check = await checkReplacementRefs(exec, cwd);
-  if (check.kind === "pass") return;
-  if (check.kind === "could-not-run") {
-    throw new Error(`Could not check Git replacement refs. ${check.detail} Repair the Git checkout if needed and retry.`);
-  }
-  const message = check.reason === "replace-ref-base"
-    ? "Unset GIT_REPLACE_REF_BASE and retry the review command."
-    : `Remove Git replacement refs with git replace -d, then retry the review command. Found ${check.refs.join(", ")}.`;
-  throw Object.assign(new Error(message), { code: "invalid-input" });
+  await requireUnreplacedGitObjects(exec, cwd, "review command");
 }
 /**
  * Build the request-source operand schema owned by one review command.

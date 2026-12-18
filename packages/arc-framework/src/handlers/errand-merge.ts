@@ -13,6 +13,7 @@ import {
 import type { InteractionContext } from "../lib/command-input/interaction-context.js";
 import type { CommandInputRegistration } from "../lib/command-input/registry.js";
 import { resolveIdentity } from "../lib/git/index.js";
+import { requireUnreplacedGitObjects } from "../lib/git/replacement-refs.js";
 import { createGitExec } from "../lib/io-context.js";
 import { SlugSchema } from "../lib/kernel/schema/slug.js";
 import { resolveArcRoot } from "../lib/paths.js";
@@ -166,15 +167,10 @@ function defaultDependencies(
     readText: (source) => source === "-" ? readStdin() : readFile(source, "utf8"),
     resolveRoot: () => resolveArcRoot(),
     resolveIdentity: () => resolveIdentity({ exec }),
-    merge: (root, identity, request) => mergeErrand(
-      request,
-      createErrandMergeDependencies({
-        cwd: root,
-        exec,
-        identity,
-        slug: request.identity.slug,
-      }),
-    ),
+    merge: async (root, identity, request) => {
+      await requireUnreplacedGitObjects(exec, root, "Errand merge");
+      return mergeErrand(request, createErrandMergeDependencies({ cwd: root, exec, identity, slug: request.identity.slug }));
+    },
     reconcile: (root, identity, input) => runErrandBaseReconcile(input, {
       cwd: root, exec, identity, authority: createErrandMergeDependencies({ cwd: root, exec, identity, slug: input.request.identity.slug }),
     }),

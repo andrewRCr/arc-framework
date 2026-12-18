@@ -329,6 +329,22 @@ function dependencies(): {
 }
 
 describe("Errand merge operation", () => {
+  it.each([
+    [{ state: "blocked", reason: "host-pending" }, "host-pending"],
+    [{ state: "reconcile", nextAction: "reconcile-base", rule: "overlapping" }, "reconcile-base"],
+    [{ state: "proceed" }, "review-closure-open"],
+  ] as const)("reads the comparison only for a direct plan (%j)", async (plan, expected) => {
+    const { value, state } = dependencies();
+    value.readFinalPlan = async () => ({ ...directPlan(), plan });
+    value.readClosure = async () => ReviewClosureSchema.parse({
+      blockers: [{ kind: "code-read-owed", headSha: approvedTarget.headSha, remedy: "Read the difference." }],
+      retired: [],
+    });
+
+    await expect(mergeErrand(request, value)).resolves.toMatchObject({ state: expected });
+    expect(state.mergeCalls).toBe(0);
+  });
+
   it("waits for an owed pull-request read before invoking the approved merge", async () => {
     const { value, state } = dependencies();
     const closure = ReviewClosureSchema.parse({ blockers: [{ kind: "code-read-owed",

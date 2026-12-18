@@ -245,9 +245,13 @@ export const ReviewPolicyCommandRequestSchema = z.strictObject({
 }).superRefine((request, context) => { validatePolicyCommandInput(request, context, true); }).readonly();
 export type ReviewPolicyCommandRequest = z.infer<typeof ReviewPolicyCommandRequestSchema>;
 
+/** choose one Errand act or omit it for ordinary lane routing */
+export const ErrandReviewActSchema = z.enum(["push", "merge"]);
+
 /** Live resolve requests carry the standard lane. Stored requests use the shared schema. */
 export const StandardReviewPolicyCommandRequestSchema = z.strictObject({
   ...ReviewPolicyRequestBaseShape,
+  errandAct: ErrandReviewActSchema.optional(),
   lane: z.literal("standard"),
   invocation: StandardReviewSourceInvocationSchema.optional(),
   attempts: z.array(StandardReviewAttemptSchema).readonly(),

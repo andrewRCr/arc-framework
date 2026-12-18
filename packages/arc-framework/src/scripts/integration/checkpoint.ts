@@ -949,7 +949,7 @@ export interface IntegrationCheckpointDependencies {
   readDrift(workUnit: string): Promise<BaseDriftResult>;
   mergeGate?: HeadMergeGatePort;
   verification?: Parameters<typeof readCheckpointVerificationTask>[0];
-  readClosure?(workUnit: string, baseTipSha: string): Promise<ReviewClosure | undefined>;
+  readClosure?(workUnit: string, baseTipSha: string, headSha: string): Promise<ReviewClosure | undefined>;
   classifyDeliveryDrift(workUnit: string, drift: BaseDriftResult): Promise<DeliveryDriftClassificationResult>;
   readMovementObservation(workUnit: string, drift: BaseDriftResult): Promise<{
     feasibility: GitMergeFeasibility;
@@ -1559,7 +1559,7 @@ export async function checkpointIntegration(
         });
       }
     }
-    const closure = delivery.status === "not-applicable" ? await dependencies.readClosure?.(request.workUnit, drift.baseOid) : undefined;
+    const closure = delivery.status === "not-applicable" ? await dependencies.readClosure?.(request.workUnit, drift.baseOid, candidate.recognizedRevision) : undefined;
     const blocker = closure?.blockers[0];
     if (blocker !== undefined) return IntegrationCheckpointResultSchema.parse({ ...base, state: "blocked", nextAction: "stop",
       reason: "review-closure-open", detail: blocker.remedy, coordinates,

@@ -19,6 +19,7 @@ import { setupWorktreeSiblings } from "../helpers/multi-clone.js";
 import { runCli } from "../helpers/run-cli.js";
 import { seedStore } from "../helpers/store/seed-store.js";
 import { seedLocalReviewLaunch } from "../helpers/store/review-launch.js";
+import { hostedCheckout, requestResult, branch as firstPushBranch } from "../helpers/hosted-admission-e2e.js";
 import { pullRequestRun } from "../helpers/github-published-checks.js";
 
 const slug = SlugSchema.parse("carried-review");
@@ -105,7 +106,7 @@ else { console.error("Unexpected host invocation:", ...args); process.exitCode =
   }
 }
 
-async function reviewedErrand(awaitingMerge = false) {
+async function reviewedErrand(awaitingMerge = false, outcome: "clean" | "terminal-failure" = "clean") {
   const { sibling: cwd, origin, cleanup } = await setupWorktreeSiblings({ siblingBranch: branch });
   onTestFinished(cleanup);
   const bin = await mkdtemp(join(tmpdir(), "arc-carried-errand-"));
@@ -118,7 +119,7 @@ async function reviewedErrand(awaitingMerge = false) {
   await git("remote", "set-url", "origin", url);
   await mkdir(join(cwd, ".arc", "system"), { recursive: true });
   await writeFile(join(cwd, ".arc", "system", "arc-config.yml"),
-    "branch.base: main\nreview.standard_sources: [codex-pr]\nreview.standard_max_passes: 5\n");
+    `branch.base: main\nbranch.protection: full\nreview.standard_sources: [${outcome === "clean" ? "codex-pr" : "delegated-agent"}]\nreview.standard_max_passes: 5\n`);
   await mkdir(join(cwd, ".arc", "user"), { recursive: true });
   await writeFile(join(cwd, ".arc", "user", ".npmignore"), "*\n");
   await writeFile(join(cwd, ".gitignore"), ".arc/system/.internal/\n.arc/user/*\n!.arc/user/.npmignore\n");
@@ -138,17 +139,17 @@ async function reviewedErrand(awaitingMerge = false) {
   const workItem = await seedErrand(cwd, awaitingMerge ? target.headSha : undefined);
   const { family, store } = createReviewCompositionContext({ cwd, exec, workItem });
   if (family.mode !== "stored") throw new Error("Expected native review records");
-  const prior = ReviewOutcomeSchema.parse(localOutcome({ target, rubricDigest: STANDARD_REVIEW_RUBRIC_IDENTITY.digest,
+  const prior = ReviewOutcomeSchema.parse(localOutcome({ target, outcome, rubricDigest: STANDARD_REVIEW_RUBRIC_IDENTITY.digest,
     vehicle: { kind: "errand", identity: slug, claimId },
     lineage: { kind: "head-bound", vehicleKind: "errand", vehicleIdentity: claimId, headSha: target.headSha } }));
   await family.ports.outcomes.create(prior);
   await seedLocalReviewLaunch(store, workItem, prior);
-  const cli = (args: string[]) => runCli(args, { cwd, timeout: 20_000,
-    env: { PATH: `${bin}${delimiter}${process.env.PATH}` } });
-  const invoke = async (command: string[], input: unknown) => {
+  const cli = (args: string[], env?: NodeJS.ProcessEnv) => runCli(args, { cwd, timeout: 20_000,
+    env: { PATH: `${bin}${delimiter}${process.env.PATH}`, ...env } });
+  const invoke = async (command: string[], input: unknown, env?: NodeJS.ProcessEnv) => {
     const requestFile = join(bin, "input.json");
     await writeFile(requestFile, JSON.stringify(input));
-    return cli([...command, requestFile]);
+    return cli([...command, requestFile], env);
   };
   await installHost(bin, origin, target.headSha);
   return { base, adopted, prior, git, cli, invoke, workItem, store, outcomes: family.ports.outcomes,
@@ -198,15 +199,35 @@ it.each(["moved", "returned"] as const)("uses the latest carried producer after 
   });
 }, testTimeout);
 
-it("orders a read when the base drops adopted content after the Errand merge was planned", async () => {
-  const fixture = await reviewedErrand(true);
+async function approvedMerge(fixture: Awaited<ReturnType<typeof reviewedErrand>>) {
   const headSha = fixture.prior.target.headSha;
   const target = { repository, pullRequest, baseRef: "main", headRef: branch, headSha };
   const method = await fixture.cli(["review", "merge-method", "resolve"]);
   expect(method.exitCode, method.stdout + method.stderr).toBe(0);
   const { method: approvedMethod, policyFingerprint } = JSON.parse(method.stdout);
-  const request = { schemaVersion: 1, identity: { slug, claimId, branch, generation: `errand-v1/${slug}/${claimId}` },
+  return { schemaVersion: 1, identity: { slug, claimId, branch, generation: `errand-v1/${slug}/${claimId}` },
     approvedTarget: target, lane: "reviewed", mergeMethod: { method: approvedMethod, policyFingerprint } };
+}
+
+it("guards the approved Errand merge when the replacement namespace variable is empty", async () => {
+  const fixture = await reviewedErrand(true);
+  const request = await approvedMerge(fixture);
+  const argv = ["errand", "merge", slug, "--json"];
+  const result = await fixture.invoke(argv, request, { GIT_REPLACE_REF_BASE: "" });
+  expect(result.exitCode, result.stdout + result.stderr).toBe(1);
+  expect(JSON.parse(result.stdout)).toMatchObject({
+    state: "operation-failed", detail: expect.stringContaining("Unset GIT_REPLACE_REF_BASE"),
+    continuation: { remedy: { stdin: request } },
+  });
+  const retry = await fixture.invoke(argv, request);
+  expect(JSON.parse(retry.stdout), retry.stdout + retry.stderr).toMatchObject({ state: "host-refused" });
+}, testTimeout);
+
+it("orders a read when the base drops adopted content after the Errand merge was planned", async () => {
+  const fixture = await reviewedErrand(true);
+  const request = await approvedMerge(fixture);
+  const { headSha } = request.approvedTarget;
+  const target = request.approvedTarget;
   const deletion = await fixture.git("commit-tree", `${fixture.base}^{tree}`, "-p", fixture.adopted, "-m", "Remove adopted change");
   await fixture.git("push", "origin", `${deletion}:refs/heads/prepared-base`);
   await fixture.reportHead(headSha, deletion);
@@ -217,4 +238,82 @@ it("orders a read when the base drops adopted content after the Errand merge was
       blockers: [{ kind: "code-read-owed", headSha }] },
     continuation: { kind: "remedy", remedy: { stdin: request } },
   });
+  const retry = await fixture.invoke(["errand", "merge", slug, "--json"], request);
+  expect(JSON.parse(retry.stdout), retry.stdout + retry.stderr).toMatchObject({
+    state: "review-closure-open", coordinates: { observedBaseOid: deletion },
+    closure: { comparison: { kind: "difference" } },
+  });
+}, testTimeout);
+
+it("defers a hosted-only first read at the push gate", async () => {
+  const fixture = await hostedCheckout();
+  await fixture.git("push", "origin", "--delete", firstPushBranch);
+  const request = { schemaVersion: 1, lane: "standard", standardReview, completedPasses: 0, attempts: [],
+    target: { repository, pullRequest: null, headSha: fixture.headSha } };
+  const result = await fixture.resolve({ ...request, errandAct: "push" });
+  expect(JSON.parse(result.stdout), result.stdout + result.stderr).toMatchObject({
+    state: "act-ready", nextAction: "push", errandAct: "push", headSha: fixture.headSha,
+    closure: { comparison: { kind: "none" }, blockers: [] }, deferredSources: ["codex-pr"],
+  });
+  const invalid = await fixture.resolve({ ...request, errandAct: "publish" });
+  expect(JSON.parse(invalid.stdout)).toMatchObject({ error: { code: "invalid-input" } });
+}, testTimeout);
+
+it("defers a hosted fix read at a push with an open pull request and requires it at the merge ask", async () => {
+  const fixture = await reviewedErrand(true);
+  const headSha = fixture.prior.target.headSha;
+  const deletion = await fixture.git("commit-tree", `${fixture.base}^{tree}`, "-p", fixture.adopted, "-m", "Remove adopted change");
+  await fixture.git("push", "origin", `${deletion}:main`);
+  await fixture.git("update-ref", "refs/remotes/origin/main", fixture.base);
+  const request = { schemaVersion: 1, lane: "standard", standardReview, completedPasses: 0, attempts: [],
+    target: { repository, pullRequest, headSha } };
+
+  const push = await fixture.invoke(["review", "resolve"], { ...request, errandAct: "push" });
+  expect(JSON.parse(push.stdout), push.stdout + push.stderr).toMatchObject({
+    state: "act-ready", nextAction: "push", errandAct: "push", headSha, baseTipSha: deletion,
+    closure: { comparison: { kind: "difference", currentHeadSha: headSha }, blockers: [] },
+    deferredSources: ["codex-pr"],
+  });
+  await fixture.git("update-ref", "refs/remotes/origin/main", fixture.base);
+  const merge = await fixture.invoke(["review", "resolve"], { ...request, errandAct: "merge" });
+  expect(JSON.parse(merge.stdout), merge.stdout + merge.stderr).toMatchObject({
+    state: "closure-open", errandAct: "merge", headSha, baseTipSha: deletion,
+    closure: { comparison: { kind: "difference", currentHeadSha: headSha },
+      blockers: [{ kind: "code-read-owed", headSha }] },
+  });
+}, testTimeout);
+
+it("keeps a launched local failure blocking the push gate after an accepted stop", async () => {
+  const fixture = await reviewedErrand(true, "terminal-failure");
+  const headSha = fixture.prior.target.headSha;
+  const stop = ["review", "stop"];
+  const offered = await fixture.invoke(stop, { schemaVersion: 1, action: "offer" });
+  expect(offered.exitCode, offered.stdout + offered.stderr).toBe(0);
+  const accepted = await fixture.invoke(stop, { schemaVersion: 1, action: "accept", ...JSON.parse(offered.stdout).payload,
+    judgment: { mode: "owner-accepted", reason: "Proceed at this head.", covers: "The first code pass." } });
+  expect(accepted.exitCode, accepted.stdout + accepted.stderr).toBe(0);
+
+  const reply = await fixture.invoke(["review", "resolve"], {
+    schemaVersion: 1, errandAct: "push", lane: "standard", standardReview, completedPasses: 0, attempts: [],
+    target: { repository, pullRequest, headSha },
+  });
+  expect(JSON.parse(reply.stdout), reply.stdout + reply.stderr).toMatchObject({
+    state: "closure-open", closure: { comparison: { kind: "carries" },
+      blockers: [{ kind: "code-read-owed", headSha, remedy: expect.stringContaining("failed local review") }] },
+  });
+}, testTimeout);
+
+it("keeps a pending hosted look blocking both Errand acts", async () => {
+  const fixture = await hostedCheckout();
+  requestResult(await fixture.request({ launch: await fixture.launchInput() }));
+  for (const errandAct of ["push", "merge"]) {
+    const reply = await fixture.resolve({
+      schemaVersion: 1, errandAct, lane: "standard", standardReview, completedPasses: 0, attempts: [],
+      target: fixture.action.target,
+    });
+    expect(JSON.parse(reply.stdout), reply.stdout + reply.stderr).toMatchObject({
+      state: "closure-open", errandAct, closure: { comparison: { kind: "none" },
+        blockers: expect.arrayContaining([expect.objectContaining({ kind: "code-read-pending", headSha: fixture.headSha })]) },
+    });
+  }
 }, testTimeout);

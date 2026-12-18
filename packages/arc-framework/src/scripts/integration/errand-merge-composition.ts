@@ -259,7 +259,7 @@ export function createErrandMergeDependencies(input: {
         throw new IntegrationBindingChangedError("identity", "Restore the approved Errand claim in its owning checkout, then retry.");
       }
       return readActReviewClosure({ ...input, store, owner: selected.workItem, repositoryId: await projectId(), baseTipSha, act: "merge",
-        expectsCodeRead,
+        expectsCodeRead, expectedHeadSha: target.headSha,
         subject: { lineage: { kind: "head-bound", vehicleKind: "errand", vehicleIdentity: identity.claimId, headSha: target.headSha },
           headSha: target.headSha, subjectDigest: null } });
     },

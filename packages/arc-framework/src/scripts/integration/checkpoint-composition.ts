@@ -571,10 +571,10 @@ export function createIntegrationCheckpointDependencies(options: ReviewInvocatio
 
   return {
     boundarySchemaVersion: reviewRecordStore.capabilities.stateOffBranch ? 2 : 1,
-    readClosure: async (workUnit, baseTipSha) => {
+    readClosure: async (workUnit, baseTipSha, expectedHeadSha) => {
       if (!reviewRecordStore.capabilities.stateOffBranch || input.workItem === undefined) return undefined;
       return readSingletonLandingClosure({ ...input, owner: input.workItem, repositoryId: await input.projectId(),
-        workUnit, baseTipSha, act: "merge" });
+        workUnit, baseTipSha, expectedHeadSha, act: "merge" });
     },
     readDrift: async (workUnit) => {
       const config = await settings();

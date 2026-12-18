@@ -43,6 +43,7 @@ import { hasDeliveryReviewPlan, readAcceptedStopFailure } from "../scripts/revie
 import type { ReviewIntegrationBoundary } from "../lib/store/kinds/review/integration-boundary/schema.js";
 import type { ReviewClosure } from "../scripts/review-gate/review-closure-schema.js";
 import { ReviewResolveCommandEnvelopeSchema } from "../scripts/review-gate/review-resolve-envelope.js";
+import { resolveErrandActClosure } from "../scripts/review-gate/runtime/errand-act-closure.js";
 import { allocateFreshReviewPass } from "../scripts/review-gate/core/review-pass-allocation.js";
 import { readResolveNextPassContext, readHostedErrandNextPassContext } from "./review-next-pass-context.js";
 import { createNativeMemberTerminusBindings } from "../scripts/review-gate/runtime/native-member-terminus.js";
@@ -1414,7 +1415,13 @@ function defaultReviewResolveDependencies(exec: GitExec, invocation: ReviewInvoc
     ...defaultReviewHandlerBoundary(),
     resolve: async (request, root) => {
       await requireReviewRepository(exec, root);
-      return resolveConfiguredReviewPolicy(request, root, exec, invocationFor(root));
+      const context = invocationFor(root);
+      if (request.errandAct !== undefined) {
+        if (request.terminus !== undefined) throw handComposedReviewStopError();
+        const input = { ...context, cwd: root, exec };
+        return resolveErrandActClosure({ ...input, ...resolveReviewInvocation(input, request) }, request, request.errandAct);
+      }
+      return resolveConfiguredReviewPolicy(request, root, exec, context);
     },
   };
 }

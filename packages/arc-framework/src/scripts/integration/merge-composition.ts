@@ -299,10 +299,10 @@ export function createIntegrationMergeDependencies(options: ReviewInvocationInpu
 
   return {
     stateOffBranch: input.store.capabilities.stateOffBranch,
-    readClosure: async (workUnit, baseTipSha) => {
+    readClosure: async (workUnit, baseTipSha, expectedHeadSha) => {
       if (!input.store.capabilities.stateOffBranch || input.workItem === undefined) return undefined;
       return readSingletonLandingClosure({ ...input, owner: input.workItem, repositoryId: await input.projectId(),
-        workUnit, baseTipSha, act: "merge" });
+        workUnit, baseTipSha, expectedHeadSha, act: "merge" });
     },
     ...(input.store.capabilities.stateOffBranch ? {
       validateCheckpointOwnership: async (checkpoint, landed) => {
