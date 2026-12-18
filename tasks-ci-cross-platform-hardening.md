@@ -436,7 +436,9 @@ hook at its time limit.
           (5.2.a), proving runs `50309893313`, `50309902381`, `50309912827` and `50309922683` pass 37 `path-spelling`
           and 27 `per-file` cases, each failed on every nightly, and their entries left the list.
 
-    - The two `store-ref-push-listing` cases failing on a lock refusal go to `per-file`.
+- _Outcome:_ The six cases that met time limits in the proving runs pass in the tenfold retry `50349224527`, so no
+  entry names `path-spelling`. The two `store-ref-push-listing` cases failing on a lock refusal are listed under
+  `per-file`.
 
 ### `[x]` **5.3 Fix `repository-file-parent`**
 
