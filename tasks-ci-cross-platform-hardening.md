@@ -377,7 +377,7 @@ landing run.
           skipped on Windows. `commit-msg-shim`'s listed case passes and leaves the list. `validate-config`'s fails
           as on `main`, comparing a native path with a mixed-separator one, and moved to `path-spelling`.
 
-### `[ ]` **4.R Extend `posix-keyed-fake` to `reconfigure.test.ts`'s status fake**
+### `[x]` **4.R Extend `posix-keyed-fake` to `reconfigure.test.ts`'s status fake**
 
 - _Goal:_ `reconfigure.test.ts`'s three refusal cases, which fail on Windows in a `git status` fake keyed by
   POSIX-spelled paths while `findUncommittedPaths` passes native ones, pass there, and their entries leave the list.
