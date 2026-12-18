@@ -384,13 +384,10 @@ landing run.
 
 - **Additional Context:** `notes-ci-cross-platform-hardening.md` § Fix evidence
 
-    - The fake, and the test's check of the status call's arguments, read each argument through `fixturePath` as
-      Task 4.1's fakes do. The cases' current failure is the one `posix-keyed-fake`'s trace selects, so under spec § 6
-      they are that landed fix's to clear.
-    - Two more files listed under `path-spelling` fail the same way and join it: `access.test.ts`
-      (`unit/lib/store/kinds/review/candidate`), whose in-memory file system is keyed `/unavailable/…` and throws
-      "Absent", and `task-list/cursor.test.ts`, whose `realpath` fake refuses a native key. Their fakes key through
-      `fixturePath` too.
+- _Outcome:_ `reconfigure.test.ts`'s status fake and its argument check, `access.test.ts`'s in-memory file system and
+  `task-list/cursor.test.ts`'s `realpath` and `lstat` fakes key through `fixturePath`. In proving run `50310640321`
+  all six listed cases (three under `per-file`, three under `path-spelling`) pass on hosted Windows and macOS, as the
+  three `reconfigure` cases did in `50306611162`, and their entries left the list.
 
 ## **Phase 5:** The remaining shared fixes and the landing run
 
@@ -407,10 +404,10 @@ hook at its time limit.
 
 - **Additional Context:** `notes-ci-cross-platform-hardening.md` § Fix evidence and § Phase 5 audit
 
-    - Run `validate-links.sh` through `bash`, as `integration/scripts/validate-links.test.ts` does; launch `npm` through
-      execa, which resolves and quotes `npm.cmd`, in place of passing `npm.cmd` or a bare `npm` to `execFile`. Where a
-      test passes a filtered environment, as `install-script-policy` does, launch with `extendEnv: false`;
-      `one-shot-script-entrypoints`' failure assertion reads execa's `exitCode` in place of `code`.
+- _Outcome:_ `validate-links.test.ts` runs the script through `bash`; the four `npm` tests launch it through execa
+  (`execaWithTimeLimit` where a time limit applied), `install-script-policy` with `extendEnv: false` and
+  `one-shot-script-entrypoints`' refusal asserting `exitCode`. In proving run `50306611162` all 39 `real-program`
+  cases pass on hosted Windows, with macOS unchanged, and the cause has no entry left.
 
 ### `[ ]` **5.2 Fix `path-spelling`**
 
