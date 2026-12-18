@@ -20,6 +20,7 @@ import {
   type ChangeRequestMergeObservation,
 } from "../review-gate/change-request.js";
 import { ReviewCommandDiagnosticSchema } from "../review-gate/core/review-command-envelope.js";
+import { ReviewClosureSchema, type ReviewClosure } from "../review-gate/review-closure-schema.js";
 import type { MergeLockReleaseEnvelope } from "../review-gate/merge-lock-command-envelope.js";
 import type { MergeMethodResolveResult } from "../review-gate/merge-method.js";
 import type { CheckpointMovementObservation, CheckpointMovementPlan } from "./checkpoint.js";
@@ -191,6 +192,12 @@ export const ErrandMergeResultSchema = z.discriminatedUnion("state", [
       "provider-operation-failed",
     ]),
   }),
+  z.strictObject({
+    ...nonSuccess,
+    state: z.literal("review-closure-open"),
+    nextAction: z.literal("retry"),
+    closure: ReviewClosureSchema,
+  }),
 ]);
 export type ErrandMergeResult = z.infer<typeof ErrandMergeResultSchema>;
 
@@ -223,6 +230,7 @@ export interface ErrandMergeDependencies {
     target: IntegrationMergeTarget,
     admissionOverride?: { readonly state: "base-currentness-required" | "refused"; readonly detail: string },
   ): Promise<ErrandMergeFinalPlan>;
+  readClosure?(identity: ErrandMergeRequest["identity"], target: IntegrationMergeTarget, baseTipSha: string): Promise<ReviewClosure | undefined>;
   releaseLock(target: IntegrationMergeTarget, identity: ErrandMergeRequest["identity"]): Promise<LockReleaseResult>;
   holdLock(target: IntegrationMergeTarget): Promise<{ state: string }>;
   mergePinned(
@@ -762,6 +770,8 @@ export async function mergeErrand(
   if (final.plan.state === "reconcile") {
     return reconcileResult(request, final, final.plan);
   }
+  const closure = await dependencies.readClosure?.(identity, final.target, final.baseOid);
+  if (closure !== undefined && closure.blockers.length > 0) return errandClosureRefusal(request, final, closure);
   if (final.reviewApplicability.judgmentRequired) {
     return applicabilityJudgmentResult(request, final);
   }
@@ -1144,6 +1154,17 @@ export async function mergeErrand(
     );
   }
   return mergedResult(request, merged.providerMergeId);
+}
+
+function errandClosureRefusal(request: ErrandMergeRequest, final: Extract<ErrandMergeFinalPlan, { status: "available" }>,
+  closure: ReviewClosure): ErrandMergeResult {
+  const detail = closure.blockers[0]?.remedy ?? "Finish the launched review before merging.";
+  return ErrandMergeResultSchema.parse({
+    schemaVersion: 1, mode: "errand-merge", identity: request.identity, approvedTarget: request.approvedTarget, lane: request.lane,
+    state: "review-closure-open", nextAction: "retry", closure, detail,
+    coordinates: { observedTarget: final.target, observedBaseOid: final.baseOid },
+    continuation: exactRetry(request, "The launched reviews must be settled before merging.", detail),
+  });
 }
 
 /** Compare a fresh Errand identity and target with one approved merge request. */

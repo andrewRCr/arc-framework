@@ -31,6 +31,7 @@ import type { GitExec } from "../../src/lib/git/exec.js";
 import type { ReviewLaneJudgment } from "../../src/scripts/review-gate/policy/review-policy-driver.js";
 import type { ReviewResult } from "../../src/scripts/review-gate/core/review-result.js";
 import { useInRepoStore } from "../helpers/in-repo-store-override.js";
+import { seedLocalReviewLaunch } from "../helpers/store/review-launch.js";
 
 async function subject(native: boolean) {
   const h = await createReviewRepositoryHarness(); onTestFinished(h.cleanup);
@@ -108,7 +109,15 @@ async function subject(native: boolean) {
     await handler("-", { resolveRoot: () => cwd, readText: async () => JSON.stringify(request),
       write: text => { output += text; }, setExitCode: code => exits.push(code) }, undefined, input);
     expect(exits, output).toEqual([]);
-    return JSON.parse(output);
+    const result: unknown = JSON.parse(output);
+    if (handler === handleReviewLocalAttest && context.family.mode === "stored") {
+      const attested = LocalAttestEnvelopeSchema.parse(result);
+      if (attested.state !== "attested-current") throw new Error("Expected a concluded fixture review");
+      const ended = await context.family.ports.outcomes.read(attested.payload.operationId);
+      if (ended === null) throw new Error("Expected the local outcome");
+      await seedLocalReviewLaunch(store, owner, ended.value);
+    }
+    return result;
   };
   const review = async (judgment: ReviewLaneJudgment, findings = false) => {
     const prepared = LocalPrepareEnvelopeSchema.parse(await invoke(handleReviewLocalPrepare, { schemaVersion: 1,

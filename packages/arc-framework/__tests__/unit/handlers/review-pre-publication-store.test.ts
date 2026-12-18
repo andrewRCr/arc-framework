@@ -1,12 +1,13 @@
 /** Native pre-publication defaults retain the named primary before accessing review facts. */
 import { expect, it, onTestFinished } from "vitest";
+import { randomUUID } from "node:crypto";
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { handleReviewPrePublication } from "../../../src/handlers/review.js";
 import { CandidateManagedRecordV1Schema, createCandidateAttestation, createCandidateSubjectSnapshot, createCandidateReviewResponseEvidence } from "../../../src/lib/work-unit/candidate-attestation.js";
 import { replayTokenFromAction, decodePrePublicationReplay, decodePrePublicationReplayV2, encodePrePublicationReplayV2 } from "../../../src/scripts/review-gate/policy/pre-publication-replay.js";
 import { FrontlineReviewWorkError } from "../../../src/lib/store/kinds/review/stored-frontline.js";
-import { recordReferences } from "../../../src/lib/store/identity.js";
+import { RecordVersionSchema, recordReferences } from "../../../src/lib/store/identity.js";
 import { bothLanesReplayV1, bothLanesReplayV2, frontlineResolverBoundaryV2, frontlineRespondBoundaryV2 } from "../../fixtures/stored-frontline/boundaries-and-replay.js";
 import { canonicalDigest, SlugSchema, type CanonicalDigest } from "../../../src/lib/kernel/index.js";
 import type { OwnerIdentity } from "../../../src/lib/store/identity.js";
@@ -32,7 +33,10 @@ import { readAdvancedPrePublicationReentry, readPrePublicationProgress } from ".
 
 import { createReviewDecisionPort } from "../../../src/lib/store/kinds/review/decision/access.js";
 import { createReviewOutcomePort } from "../../../src/lib/store/kinds/review/outcome/access.js";
-import { ReviewOutcomeSchema } from "../../../src/lib/store/kinds/review/outcome/schema.js";
+import { ReviewOutcomeSchema, type ReviewOutcome } from "../../../src/lib/store/kinds/review/outcome/schema.js";
+import { createReviewLaunch } from "../../../src/lib/store/kinds/review/launch/access.js";
+import { recordLocalResultConfirmation } from "../../../src/lib/store/kinds/review/launch/local-confirmation.js";
+import { reviewOutcomeLaunchRequestId } from "../../../src/lib/store/kinds/review/launch/request-id.js";
 import { localOutcome } from "../../fixtures/review-outcome.js";
 import { createHostedHandleFixture } from "../../fixtures/hosted-review.js";
 import { reviewDecisionKey } from "../../../src/lib/store/kinds/review/decision/key.js";
@@ -1176,6 +1180,20 @@ it("drops a native terminus when an approved fix advances the private Candidate 
 });
 
 
+async function seedLaunchedCandidateOutcome(h: Awaited<ReturnType<typeof fixture>>, owner: OwnerIdentity, outcome: ReviewOutcome) {
+  const requestId = reviewOutcomeLaunchRequestId(outcome);
+  if (owner.type !== "work-item" || owner.uid === undefined || requestId === null) throw new Error("Expected a launched Candidate");
+  await createReviewLaunch(h.store, owner, { schemaVersion: 1, id: randomUUID(), repositoryId: projectId, criteria: [],
+    recordedAt: outcome.endedAt, binding: { kind: "singleton", singleton: { workUnit: owner.name, uid: owner.uid,
+      headSha: outcome.target.headSha } },
+    artifacts: { design: [{ part: "spec", version: RecordVersionSchema.parse("spec-version") }],
+      taskList: RecordVersionSchema.parse("task-version") },
+    codeRead: { kind: "local", requestId, logicalPass: outcome.logicalPass, retryGeneration: outcome.retryGeneration,
+      baseTipSha: outcome.target.diffBaseSha } }, []);
+  await createReviewOutcomePort(h.store, owner).create(outcome);
+  await recordLocalResultConfirmation(h.store, owner, outcome, outcome.endedAt);
+}
+
 it("reuses a current Candidate grant at the inherited pass count through explicit retry", async () => {
   const h = await fixture(), owner = await h.seedCandidate();
   const original = await readCandidateRecordVersioned(h.cwd, "example", { store: h.store, owner });
@@ -1186,7 +1204,7 @@ it("reuses a current Candidate grant at the inherited pass count through explici
   const { family } = createReviewCompositionContext({ ...h, workItem: owner });
   const facts = family.ports.inFlight.nativeFacts;
   if (facts === undefined) throw new Error("Expected native facts");
-  for (const logicalPass of [1, 2]) await facts.outcomes.create(ReviewOutcomeSchema.parse(localOutcome({
+  for (const logicalPass of [1, 2]) await seedLaunchedCandidateOutcome(h, owner, ReviewOutcomeSchema.parse(localOutcome({
     target: immutable.target, lineage: { kind: "candidate", candidateId: original.record.attestation.candidateId },
     logicalPass, vehicle: { kind: "work-unit", identity: "example" } })));
   const current = { ...original.record, attestation: createCandidateAttestation({ ...original.record.attestation,
@@ -1222,9 +1240,9 @@ it("reuses performed conditional authority through explicit retry without ordina
     lineage: { kind: "candidate", candidateId: current.attestation.candidateId },
     logicalPass: 2, outcome: "findings", findings: [{ findingId: "finding-1", severity: "major", locus: "src/main.ts:1",
       evidenceUrlOrId: "finding:1", sourceOrdinal: 1 }], vehicle: { kind: "work-unit", identity: "example" } }));
-  await outcomes.create(ReviewOutcomeSchema.parse(localOutcome({ target: outcome.target, lineage: outcome.lineage,
+  await seedLaunchedCandidateOutcome(h, owner, ReviewOutcomeSchema.parse(localOutcome({ target: outcome.target, lineage: outcome.lineage,
     logicalPass: 1, vehicle: { kind: "work-unit", identity: "example" } })));
-  await outcomes.create(outcome);
+  await seedLaunchedCandidateOutcome(h, owner, outcome);
   const { value } = performedEvidenceFixture("candidate", outcome);
   if (value.performance === undefined) throw new Error("Expected performance");
   const input = { outcomes, evidence, decisions, readProjectId: h.projectId,

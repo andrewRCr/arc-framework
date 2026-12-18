@@ -1,5 +1,6 @@
 /** Native working-state persistence isolated from repository-backed operation records. */
 import { countLaunchedProducerPasses } from "../../../../lib/store/kinds/review/launch/access.js";
+import { readConfirmedLocalResults } from "../../../../lib/store/kinds/review/launch/local-confirmation.js";
 import type { ReviewLaunch } from "../../../../lib/store/kinds/review/launch/schema.js";
 import { reviewFactListingError } from "../../../../lib/store/kinds/review/fact-access.js";
 import { rethrowNativeRefusal } from "../../../../lib/store/native-refusal.js";
@@ -121,7 +122,9 @@ export class NativeReviewInFlightStateStore implements ReviewInFlightPort {
   private async readLaunchedPassProgress(producerId?: string) {
     const launches = await this.input.readLaunches?.();
     if (launches === undefined || launches.length === 0) return undefined;
-    const counts = countLaunchedProducerPasses(launches, await this.outcomes(), producerId);
+    const [outcomes, confirmed] = await Promise.all([this.outcomes(), readConfirmedLocalResults(this.input.decisions)]);
+    const concluded = outcomes.filter(outcome => outcome.local === undefined || confirmed.has(outcome.attemptId));
+    const counts = countLaunchedProducerPasses(launches, concluded, producerId);
     if (counts === undefined) return undefined;
     const { logicalPass: next } = allocateFreshReviewPass(await this.readReviewPassClaims(launches));
     return { ...counts, next };

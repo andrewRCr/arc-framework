@@ -19,6 +19,7 @@ import { handlePublish } from "../../src/handlers/lifecycle.js";
 import { CandidateApplicabilityDecisionSelectionSchema } from "../../src/lib/work-unit/candidate-applicability-resolution.js";
 import { parseMetaRecord } from "../../src/lib/active/meta-reader.js";
 import {
+  handleReviewChunkingResolve,
   handleReviewHostedAwait,
   handleReviewHostedRequest,
   handleReviewPrePublication,
@@ -94,11 +95,12 @@ async function git(cwd: string, args: string[]): Promise<string> {
   return stdout.trim();
 }
 
-function metaDocument(): string {
+function metaDocument(withReviewDesign = false): string {
   return makeMetaFixture(WORK_UNIT, {
     owner: "test-user", branch: HEAD_REF, workClass: "Light", priority: "P2",
     taskList: `tasks-${WORK_UNIT}.md`, lastCompleted: "verification",
     nextTask: "Task 1.1 — Verification complete", nextAction: "verification complete",
+    ...(withReviewDesign ? { design: ["spec-example.md"] } : {}),
   });
 }
 
@@ -247,9 +249,16 @@ async function installHost(root: string): Promise<string> {
 async function singletonUnderReview(
   arrange?: (root: string) => Promise<void>,
   additionalBaseCommit = false,
+  withReviewDesign = false,
 ): Promise<{ root: string; headSha: string; bin: string }> {
   const root = await initInTempRepo(DEFAULT_PROMPTS);
   cleanups.push(async () => cleanupTempDir(root));
+  if (withReviewDesign) {
+    const configPath = join(root, ".arc", "system", "arc-config.yml");
+    const config = await readFile(configPath, "utf8");
+    await writeFile(configPath, config.replace(/^review\.standard_sources:.*$/mu, "review.standard_sources: [coderabbit-pr, codex-pr]")
+      .replace(/^storage\.track_design_docs:.*$/mu, "storage.track_design_docs: none"));
+  }
   await git(root, ["add", "-A"]);
   await git(root, ["commit", "-m", "init"]);
   if (additionalBaseCommit) await git(root, ["commit", "--allow-empty", "-m", "advance main before branching"]);
@@ -268,7 +277,9 @@ async function singletonUnderReview(
   if (onStore()) {
     // The store holds the work unit, its task list beside it, bound to this checkout.
     await seedWorkUnit(root, WORK_UNIT, {
-      identity: "test-user", content: metaDocument(), taskList: TASKS, branch: HEAD_REF, bind: root,
+      identity: "test-user", content: metaDocument(withReviewDesign), branch: HEAD_REF, bind: root,
+      taskList: withReviewDesign ? TASKS + "\n## Success Criteria\n\n- [x] The work unit has an implementation.\n" : TASKS,
+      ...(withReviewDesign ? { records: [{ kind: "work-item/spec", content: "# Example\n" }] } : {}),
     });
     await writeFile(join(root, ".git", "info", "exclude"), ".arc/system/.internal/worktree-marker.json\n", { flag: "a" });
   } else {
@@ -491,6 +502,18 @@ describe("review status over a base advanced under the work unit", () => {
 // Two hosted reviews, applicability decisions, convergence, and base advances share one test deadline.
 const HOSTED_REVIEW_LIFECYCLE_TIMEOUT_MS = 180_000;
 
+async function hostedStatusLaunch({ root, headSha }: { root: string; headSha: string }) {
+  if (!onStore()) return {};
+  const diffBaseSha = await git(root, ["merge-base", "refs/remotes/origin/main", headSha]);
+  const sized = await runHandlerAt(root, () => handleReviewChunkingResolve("-", {
+    readText: async () => JSON.stringify({ schemaVersion: 1, forLaunch: true,
+      target: { kind: "change-set", baseRef: "main", diffBaseSha, headSha } }),
+  }));
+  expect(sized.exitCode, sized.stdout + sized.stderr).toBe(0);
+  return { launch: { schemaVersion: 1, sizing: JSON.parse(sized.stdout), purpose: "follow-up", criteriaReaderUnavailable: true,
+    marks: [{ locus: "Success Criteria > 1", state: "[x]", evidence: "src/example.ts", deviation: null }] } };
+}
+
 /**
  * Hosted review retained from publication through a source's selection and await, and for `codex-pr` through
  * completion, correction, convergence, a second review, and base movement.
@@ -512,7 +535,7 @@ async function retainsHostedSource(
     await completeLifecycleArtifacts(root);
     await git(root, ["add", "-A"]);
     await git(root, ["commit", "-m", "complete singleton lifecycle artifacts"]);
-  } : undefined, onStore() && sourceId === "codex-pr" && convergenceScope === "full");
+  } : undefined, onStore() && sourceId === "codex-pr" && convergenceScope === "full", onStore() && sourceId !== undefined);
   phase("pre-publication");
   const reviewed = await runHandlerAt(fixture.root, async () => {
     await handleReviewPrePublication(WORK_UNIT, { selfReview: "settled" }, {}, machineContext());
@@ -576,6 +599,7 @@ async function retainsHostedSource(
   expect(status.action).not.toHaveProperty("vehicle");
 
   if (sourceId !== undefined) {
+    const launch = await hostedStatusLaunch(fixture);
     if (sourceId === "coderabbit-pr") {
       const initial = await withHost(fixture.bin, async () => resolveReviewStatus({
         target: { repository: REPOSITORY, headRef: HEAD_REF, headSha: fixture.headSha },
@@ -583,7 +607,7 @@ async function retainsHostedSource(
       }, createReviewStatusPort({ cwd: fixture.root, exec: makeGitExec(fixture.root) })));
       if (initial.nextAction !== "review-hosted-request") throw new Error("expected initial hosted request");
       const unavailable = await withHost(fixture.bin, async () => runHandlerAt(fixture.root, async () => {
-        await handleReviewHostedRequest("-", { readText: async () => JSON.stringify(initial.action) });
+        await handleReviewHostedRequest("-", { readText: async () => JSON.stringify({ ...initial.action, ...launch }) });
       }));
       expect(unavailable.exitCode, unavailable.stdout + unavailable.stderr).toBe(0);
       expect(JSON.parse(unavailable.stdout)).toMatchObject({
@@ -617,7 +641,7 @@ async function retainsHostedSource(
     expect(JSON.parse(refused.stdout)).toMatchObject({ error: { code: "invalid-input" },
       remedy: { text: expect.stringContaining("local fix check") } });
     const requested = await withHost(fixture.bin, async () => runHandlerAt(fixture.root, async () => {
-      await handleReviewHostedRequest("-", { readText: async () => JSON.stringify(selected.action) });
+      await handleReviewHostedRequest("-", { readText: async () => JSON.stringify({ ...selected.action, ...launch }) });
     }));
     expect(requested.exitCode, requested.stdout + requested.stderr).toBe(0);
     const request = HostedRequestResultSchema.parse(JSON.parse(requested.stdout));
@@ -630,16 +654,18 @@ async function retainsHostedSource(
         invocation: { mode: "force", sourceId: "codex-pr" },
         admission: {
           lineage: { kind: "candidate", candidateId: envelope.candidateId },
-          logicalPass: 1,
+          logicalPass: onStore() && sourceId === "coderabbit-pr" ? 2 : 1,
         },
       },
     });
     if (request.nextAction !== "await") throw new Error("expected selected hosted handle");
     if (sourceId === "codex-pr") {
       const competing = await withHost(fixture.bin, async () => runHandlerAt(fixture.root, async () => {
-        await handleReviewHostedRequest("-", { readText: async () => JSON.stringify(status.action) });
+        await handleReviewHostedRequest("-", { readText: async () => JSON.stringify({ ...status.action, ...launch }) });
       }));
-      expect(JSON.parse(competing.stdout)).toMatchObject({ state: "ambiguous-delivery", nextAction: "stop" });
+      expect(JSON.parse(competing.stdout)).toMatchObject(onStore()
+        ? { error: { message: expect.stringContaining("holds the lane; finish or cancel it") } }
+        : { state: "ambiguous-delivery", nextAction: "stop" });
     }
     await writeFile(join(fixture.root, ".arc-fixture", "codex-result.json"), JSON.stringify([[{
       node_id: "codex-clean",
@@ -861,9 +887,10 @@ async function retainsHostedSource(
         action: { provider: "codex-pr", invocation: { mode: "force", sourceId: "codex-pr" } },
       });
       if (continued.nextAction !== "review-hosted-request") throw new Error("expected continued hosted request");
+      const followUp = await hostedStatusLaunch(fixture);
       phase("second hosted review");
       const resumed = await withHost(fixture.bin, async () => runHandlerAt(fixture.root, async () => {
-        await handleReviewHostedRequest("-", { readText: async () => JSON.stringify(continued.action) });
+        await handleReviewHostedRequest("-", { readText: async () => JSON.stringify({ ...continued.action, ...followUp }) });
       }));
       expect(resumed.exitCode, resumed.stdout + resumed.stderr).toBe(0);
       expect(JSON.parse(resumed.stdout)).toMatchObject({ state: "requested", nextAction: "await" });

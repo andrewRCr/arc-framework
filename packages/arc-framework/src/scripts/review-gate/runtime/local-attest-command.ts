@@ -81,6 +81,7 @@ export interface LocalAttestDependencies {
   ): Promise<LocalReviewAuthority>;
   resolveGuidanceDigest(authority: LocalReviewAuthority, state: LocalReviewState): Promise<string>;
   confirmTarget(target: ReviewTarget): Promise<LocalTargetConfirmation>;
+  recordConfirmation?(operationId: string): Promise<void>;
   inspectMaterialization(source: NonNullable<Awaited<ReturnType<LocalReviewSourceStore["readSource"]>>>): Promise<
     "materialized" | "absent"
   >;
@@ -227,6 +228,7 @@ async function replayEndedLocalAttestation(request: z.infer<typeof LocalAttestRe
     mode: "review-local-attest", diagnostics: [], state: "stale-target", nextAction: "prepare-current-target",
     payload: { ...base, receiptRecorded: true, receiptRef, attemptedTarget: current.attemptedTarget,
       currentTarget: current.currentTarget } });
+  await dependencies.recordConfirmation?.(request.operationId);
   return LocalAttestEnvelopeSchema.parse({ schemaVersion: 1, mode: "review-local-attest", diagnostics: [],
     state: "attested-current", nextAction: "reduce", payload: { ...base, target, receiptRef, receiptRecorded: true,
       disclosureLine: renderRecordedDisclosureLine(local.receipt.disclosure),
@@ -376,6 +378,7 @@ async function attestLocalReviewFromWorkingState(
     const replay = await publishAttestReceipt(dependencies, state, receipt, ledger.ledgerVersion);
     await dependencies.releaseMaterialization(request.operationId);
     const current = await dependencies.confirmTarget(state.target);
+    if (current.state === "current") await dependencies.recordConfirmation?.(request.operationId);
     if (current.state === "stale-target") {
       return LocalAttestEnvelopeSchema.parse({
         schemaVersion: 1,
@@ -470,6 +473,7 @@ async function attestLocalReviewFromWorkingState(
   const appended = await publishAttestReceipt(dependencies, state, receipt, ledger.ledgerVersion);
   await dependencies.releaseMaterialization(request.operationId);
   const afterAppend = await dependencies.confirmTarget(state.target);
+  if (afterAppend.state === "current") await dependencies.recordConfirmation?.(request.operationId);
   if (afterAppend.state === "stale-target") {
     return LocalAttestEnvelopeSchema.parse({
       schemaVersion: 1,

@@ -1,0 +1,53 @@
+/** facts that settle the reads named by a review launch */
+import { z } from "zod";
+import { GitObjectIdSchema, ReviewCanonicalDigestSchema } from "./core/gate-contract-v2-schema.js";
+
+const ClosureLookShape = { launchId: z.uuid(), headSha: GitObjectIdSchema };
+const CriteriaReadBlockerSchema = z.strictObject({
+  ...ClosureLookShape,
+  kind: z.literal("criteria-read-unfinished"),
+  remedy: z.string(),
+});
+const CodeFindingBlockerSchema = z.strictObject({
+  ...ClosureLookShape,
+  kind: z.literal("findings-undisposed"),
+  producerId: z.string().min(1),
+  remedy: z.string(),
+});
+const ResponseBlockerSchema = CodeFindingBlockerSchema.extend({
+  kind: z.literal("response-unperformed"),
+  dispositionSetId: ReviewCanonicalDigestSchema,
+});
+const CriteriaFixBlockerSchema = CriteriaReadBlockerSchema.extend({
+  kind: z.enum(["criteria-fix-unperformed", "criteria-fix-read-owed"]),
+  pass: z.number().int().positive(),
+  findingIds: z.array(z.string()),
+});
+const PendingCodeBlockerSchema = CriteriaReadBlockerSchema.extend({
+  kind: z.literal("code-read-pending"),
+  requestId: ReviewCanonicalDigestSchema,
+});
+const OwedCodeBlockerSchema = CriteriaReadBlockerSchema.extend({
+  kind: z.enum(["code-read-owed", "code-reader-unavailable"]),
+});
+const CodeFixReadSchema = z.strictObject({
+  ...ClosureLookShape, dispositionSetId: ReviewCanonicalDigestSchema,
+});
+const CodeFixBlockerSchema = CodeFixReadSchema.extend({
+  kind: z.literal("code-fix-read-owed"), remedy: z.string(),
+});
+const AdditionalPassBlockerSchema = CodeFindingBlockerSchema.extend({
+  kind: z.literal("additional-pass-owed"),
+  decisionKey: ReviewCanonicalDigestSchema,
+});
+
+export const ReviewClosureSchema = z.strictObject({
+  blockers: z.array(z.discriminatedUnion("kind", [
+    CriteriaReadBlockerSchema, CriteriaFixBlockerSchema, PendingCodeBlockerSchema, CodeFindingBlockerSchema,
+    ResponseBlockerSchema, OwedCodeBlockerSchema, CodeFixBlockerSchema, AdditionalPassBlockerSchema,
+  ])),
+  retired: z.array(z.strictObject(ClosureLookShape)),
+  owedOnPullRequest: z.strictObject({ ...ClosureLookShape, sources: z.array(z.string()).min(1) }).optional(),
+  skippedCodeFixReads: z.array(CodeFixReadSchema.extend({ reason: z.literal("review-off") })).optional(),
+});
+export type ReviewClosure = z.infer<typeof ReviewClosureSchema>;

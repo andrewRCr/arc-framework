@@ -60,11 +60,11 @@ function additionalRequest(input: NativeExtraPassInput): RequestedExtraPass | un
   const key = referenceKey(full, targetless), value = full ?? targetless;
   if (value === undefined) return;
   const headSha = full?.target.headSha ?? targetless?.headSha;
+  // an already consumed judgment names the old pass even when allocation has moved ahead
+  if (key === undefined && alreadyConsumedAdditionalPass(input, value, headSha)) return;
   if (input.lane !== "standard" || value.nextPass !== (input.nextLogicalPass ?? value.completedPasses + 1)) {
     refuseExtraPass("Bind the additional judgment to the current standard-lane head, logical count and next pass.");
   }
-  // A replayed call cannot renew an additional pass that recorded progress has already consumed.
-  if (key === undefined && value.completedPasses < input.completedPasses) return;
   if (headSha !== input.subject.headSha || value.completedPasses !== input.completedPasses) {
     refuseExtraPass("Bind the additional judgment to the current standard-lane head, logical count and next pass.");
   }
@@ -73,6 +73,13 @@ function additionalRequest(input: NativeExtraPassInput): RequestedExtraPass | un
   return { choice: { kind: "extra-pass", passCount: refusedAfter?.completedPasses ?? value.completedPasses,
     precondition: { kind: "additional", precedingProducerId: value.precedingProducerId, targetBinding: binding(full) } },
     ...(key === undefined ? {} : { decisionKey: key }) };
+}
+
+function alreadyConsumedAdditionalPass(input: NativeExtraPassInput, value: { completedPasses: number; nextPass: number },
+  headSha: string | undefined): boolean {
+  if (input.lane !== "standard" || value.completedPasses >= input.completedPasses) return false;
+  return input.terminalLogicalPass === undefined ? value.nextPass === (input.nextLogicalPass ?? value.completedPasses + 1)
+    : headSha === input.subject.headSha && value.nextPass <= input.terminalLogicalPass;
 }
 
 /** Normalize full and targetless forms together, retaining the original full binding for new grants. */

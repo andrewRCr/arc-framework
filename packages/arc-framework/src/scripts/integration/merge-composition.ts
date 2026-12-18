@@ -1,6 +1,7 @@
 /** Production boundaries for the exact-checkpoint integration merge. */
 
 import { nativeCheckpointOwner, writeWorkUnitLandingCommit } from "./landing-link.js";
+import { readSingletonLandingClosure } from "../review-gate/runtime/review-closure.js";
 import { readStoredLifecycleSummary } from "./lifecycle-record.js";
 import { z } from "zod";
 
@@ -297,6 +298,11 @@ export function createIntegrationMergeDependencies(options: ReviewInvocationInpu
   });
 
   return {
+    readClosure: async (workUnit, baseTipSha) => {
+      if (!input.store.capabilities.stateOffBranch || input.workItem === undefined) return undefined;
+      return readSingletonLandingClosure({ ...input, owner: input.workItem, repositoryId: await input.projectId(),
+        workUnit, baseTipSha, act: "merge" });
+    },
     ...(input.store.capabilities.stateOffBranch ? {
       validateCheckpointOwnership: async (checkpoint, landed) => {
         const owner = await nativeCheckpointOwner(checkpoint, input.projectId);

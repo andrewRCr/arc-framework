@@ -2,12 +2,13 @@
 import { reviewFactListingError } from "../../../lib/store/kinds/review/fact-access.js";
 import type { LaunchedReviewPassProgress } from "../core/review-pass-allocation.js";
 import type { ReviewInFlightPort } from "../core/ports.js";
-import { readLaneProgress } from "../lane-progress.js";
+import { readLaneProgress, readLaneProgressAcrossLineage } from "../lane-progress.js";
 import { createReviewTarget } from "../core/gate-contract-v2.js";
 import type { ReviewCeilingOverride, ReviewAdditionalPassAuthorization } from "../policy/review-policy-driver.js";
 import type { ReviewInvocationInput } from "./invocation.js";
 import { currentErrandDiffBase } from "./errand-review-target.js";
 import { resolveNativeInvocationExtraPassJudgment } from "./native-extra-pass.js";
+import { readLaunchedPolicyOwner } from "./hosted-launch-admission.js";
 
 interface ErrandGrantFields {
   ceilingOverride?: ReviewCeilingOverride;
@@ -21,10 +22,14 @@ export async function readErrandStatusPassGrants(input: ReviewInvocationInput & 
   target: { repository: string; headSha: string }; pullRequest: number;
   currentBaseOid?: string; changeRequestCandidate?: { baseRefName: string };
 }): Promise<{ progress: Awaited<ReturnType<typeof readLaneProgress>>;
+  selectOwner: Awaited<ReturnType<typeof readLaunchedPolicyOwner>>;
   grants: ErrandGrantFields & { automaticGrants?: NativeAutomaticGrants } }> {
-  const progress = await readLaneProgress(input.operationStore, { lane: "standard", repositoryId: input.repositoryId,
-    headSha: input.target.headSha, lineage: { kind: "head-bound", vehicleKind: "errand", vehicleIdentity: input.claimId,
-      headSha: input.target.headSha } });
+  const selectOwner = await readLaunchedPolicyOwner(input, input.repositoryId);
+  const lane = { lane: "standard" as const, repositoryId: input.repositoryId,
+    headSha: input.target.headSha, lineage: { kind: "head-bound" as const, vehicleKind: "errand",
+      vehicleIdentity: input.claimId, headSha: input.target.headSha } };
+  const progress = selectOwner === undefined ? await readLaneProgress(input.operationStore, lane)
+    : await readLaneProgressAcrossLineage(input.operationStore, { ...lane, lineageHeadShas: [], selectOwner });
   const launched = await input.operationStore.nativeFacts?.readLaunchedPassProgress?.();
   const resolved = await resolveNativeErrandPassGrants({ ...input, launched,
     completedPasses: launched?.completedPasses ?? (progress.status === "recorded" ? progress.completedPasses : 0),
@@ -33,7 +38,7 @@ export async function readErrandStatusPassGrants(input: ReviewInvocationInput & 
   // Ordinary normalization leaves conditional authority to its separate admission validator.
   const conditional = input.ceilingOverride?.conditionalPassAuthorizationId === undefined
     ? {} : { ceilingOverride: input.ceilingOverride };
-  return { progress, grants: input.operationStore.stateOffBranch === true ? { ...resolved, ...conditional }
+  return { progress, selectOwner, grants: input.operationStore.stateOffBranch === true ? { ...resolved, ...conditional }
     : { ceilingOverride: input.ceilingOverride, additionalPassAuthorization: input.additionalPassAuthorization, ...resolved } };
 }
 

@@ -65,7 +65,7 @@ function passRecorded(key: PassKey, version: RecordVersion): ReviewAdversarialRe
 }
 
 async function savePass(store: Store, owner: OwnerIdentity, pass: ReviewAdversarialPass): Promise<ReviewAdversarialRecordEnvelope> {
-  const history = await listPasses(store, owner, pass.activity);
+  const history = await listAdversarialPasses(store, owner, pass.activity);
   const replay = replayPass(history, pass);
   if (replay !== null) return replay;
   const highest = history.reduce((max, { key }) => Math.max(max, key.number), 0);
@@ -77,7 +77,7 @@ async function savePass(store: Store, owner: OwnerIdentity, pass: ReviewAdversar
     expected: null, content: canonicalize(pass), provenance: { verb: "review-adversarial-record", lifecycleAction: "create",
       ...("codeHead" in pass ? { codeHead: pass.codeHead } : {}) } });
   if ("launchId" in pass && written.status === "refused" && written.refusal.code === "version-conflict") {
-    const concurrent = replayPass(await listPasses(store, owner, pass.activity), pass);
+    const concurrent = replayPass(await listAdversarialPasses(store, owner, pass.activity), pass);
     if (concurrent !== null) return concurrent;
   }
   return passRecorded(key, RecordVersionSchema.parse(requireWrite(store, written).version));
@@ -173,7 +173,9 @@ async function readArtifactVersions(store: Store, owner: OwnerIdentity, activity
   return { spec, taskList: await artifactVersion(store, owner, "task-list") };
 }
 
-async function listPasses(store: Store, owner: OwnerIdentity, activity: ReviewAdversarialPass["activity"]): Promise<PassHistoryEntry[]> {
+/** read the complete approved pass history for one activity and owner */
+export async function listAdversarialPasses(store: Store, owner: OwnerIdentity,
+  activity: ReviewAdversarialPass["activity"]): Promise<PassHistoryEntry[]> {
   const listing = requireRead(store, await store.list({ family: "review", kind: "review/adversarial-pass", owner }));
   if (listing.status === "absent") return [];
   if (listing.status === "unreadable") throw new AdversarialRecordError("corrupt-state", `${listing.condition} ${storeRemedyText(store, listing.remedy)}`);

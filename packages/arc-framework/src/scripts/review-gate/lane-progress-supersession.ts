@@ -76,6 +76,7 @@ export async function readCandidateInheritedLaneProgress(
     repositoryId: string;
     headSha: string;
     ancestors: readonly CandidateSupersessionAncestor[];
+    selectOwner?: (owner: LaneProgressState) => LaneProgressState;
   },
 ): Promise<{
   inheritedCompletedPasses: number;
@@ -84,7 +85,7 @@ export async function readCandidateInheritedLaneProgress(
 }> {
   const ancestorOwners = await Promise.all(input.ancestors.map(async (ancestor) => ({
     candidateId: ancestor.candidateId,
-    owner: inheritedCandidateOwner(await readLaneProgressOwner(store, {
+    owner: inheritedCandidateOwner(await readSelectedCandidateOwner(store, input.selectOwner, {
       lane: input.lane,
       repositoryId: input.repositoryId,
       headSha: input.headSha,
@@ -121,4 +122,10 @@ export async function readCandidateInheritedLaneProgress(
       sum + (owner === null ? 0 : countCompleteLogicalPasses(owner.attempts)), 0),
     ancestorOwners,
   };
+}
+
+async function readSelectedCandidateOwner(store: SupersessionStore, selectOwner: ((owner: LaneProgressState) => LaneProgressState) | undefined,
+  input: Parameters<typeof readLaneProgressOwner>[1]): Promise<LaneProgressState | null> {
+  const owner = await readLaneProgressOwner(store, input);
+  return owner === null ? null : selectOwner?.(owner) ?? owner;
 }

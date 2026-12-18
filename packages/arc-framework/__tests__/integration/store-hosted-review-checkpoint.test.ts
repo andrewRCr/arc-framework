@@ -1,4 +1,5 @@
 import { verificationTaskList } from "../fixtures/verification-task.js";
+import { seedHostedReviewLaunch } from "../helpers/store/review-launch.js";
 import { chmod, mkdir, writeFile } from "node:fs/promises";
 import { delimiter, join } from "node:path";
 import { expect, it, onTestFinished, vi } from "vitest";
@@ -265,6 +266,7 @@ it("replays a stored hosted review approval and discharges the original admissio
   const requested = HostedRequestResultSchema.parse(await invoke(handleReviewHostedRequest, status.action));
   if (requested.nextAction !== "await") throw new Error(JSON.stringify(requested));
   const { handle } = requested;
+  await seedHostedReviewLaunch(access.store, access.owner, handle.admission, "2026-10-19T12:01:00Z");
   expect(handle).toMatchObject({ provider, target, admission: {
     logicalPass: 1, lineage: { kind: "candidate", candidateId: attestation.candidateId },
   } });

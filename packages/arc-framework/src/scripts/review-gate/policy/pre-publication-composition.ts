@@ -3,6 +3,7 @@ import { StoreRefusalError } from "../../../lib/store/refusal-error.js";
 import { rethrowNativeRefusal } from "../../../lib/store/native-refusal.js";
 import { createPrePublicationRecordAccess } from "./pre-publication-record-access.js";
 import { resolveReviewInvocation, type ReviewInvocationInput } from "../runtime/invocation.js";
+import { readLaunchedPolicyOwner } from "../runtime/hosted-launch-admission.js";
 
 import { confirmReviewCorrectionLeg } from "./review-next-pass.js";
 
@@ -872,13 +873,15 @@ export function createPrePublicationCompositionDependencies(options: ReviewInvoc
 
     readLaneProgress: async (lane, headSha, lineageHeadShas, lineage, supersessionAncestors = []) => {
       const repository = await repositoryId();
+      const selectOwner = lineage?.kind === "candidate"
+        ? await readLaunchedPolicyOwner(input, repository) : undefined;
       const current = await readLaneProgressAcrossLineage(store, {
-        lane, repositoryId: repository, headSha, lineageHeadShas,
+        lane, repositoryId: repository, headSha, lineageHeadShas, selectOwner,
         ...(lineage === undefined ? {} : { lineage }),
       });
       if (lineage?.kind !== "candidate" || supersessionAncestors.length === 0) return current;
       const inherited = await readCandidateInheritedLaneProgress(store, {
-        lane, repositoryId: repository, headSha, ancestors: supersessionAncestors,
+        lane, repositoryId: repository, headSha, ancestors: supersessionAncestors, selectOwner,
       });
       if (current.status === "unrecorded") {
         return inherited.inheritedCompletedPasses === 0 && inherited.inheritedCompletePasses === 0

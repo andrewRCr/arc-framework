@@ -340,6 +340,7 @@ export interface RespondCommandDependencies {
   withOperationLock<T>(operationId: string, action: () => Promise<T>): Promise<T>;
   resultReader: ReviewResultReader;
   readLaunchedPassProgress?(result: ReviewResult): Promise<LaunchedReviewPassProgress | undefined>;
+  readLaunchConclusion?(result: ReviewResult): Promise<"unlaunched" | "unconfirmed" | "concluded">;
   dispositionStore: ApprovedDispositionRecordStore;
   confirmTarget(target: ReviewTarget): Promise<LocalTargetConfirmation>;
   confirmCorrectionTarget(
@@ -2135,7 +2136,9 @@ async function resolveResponsePosition(
     const currentness = lineage === null
       ? null
       : projectEffectiveCandidateCurrentness(lineage.effective);
-    if (currentness === null || !("status" in currentness) || currentness.status !== "current") {
+    const historical = (source.errand !== undefined || lineage !== null)
+      && await dependencies.readLaunchConclusion?.(source.result) === "concluded";
+    if (!historical && (currentness === null || !("status" in currentness) || currentness.status !== "current")) {
       return { kind: "refused" as const, envelope: source.errand === undefined
         ? staleTargetEnvelope(source.operationId, confirmation.attemptedTarget, confirmation.currentTarget)
         : staleErrandResponseEnvelope({ operationId: source.operationId, attemptedTarget: confirmation.attemptedTarget,
@@ -2561,6 +2564,9 @@ async function respondToResolvedReviewCommand(
 ): Promise<z.infer<typeof RespondEnvelopeSchema>> {
   const errand = await requireResponseErrand(source.result, () => dependencies.resolveActiveErrand());
   if (errand !== null) source.errand = errand;
+  if (await dependencies.readLaunchConclusion?.(source.result) === "unconfirmed") {
+    throw new RespondCommandError("invalid-input", "The launched local result is unconfirmed. Resume the exact local operation at its reviewed head before responding.");
+  }
   const verifiedFix = "verifiedFix" in request ? request.verifiedFix : undefined;
   const settledFixTarget = "settledFixTarget" in request ? request.settledFixTarget : undefined;
   const supersession = "supersedes" in request ? request.supersedes : undefined;

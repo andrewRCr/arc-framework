@@ -498,7 +498,8 @@ export class HostedAwaitEndedError extends Error {
   constructor(outcome: LaneAttempt["outcome"]) {
     const continuation = outcome === "rate-limited" || outcome === "transient-unavailable"
       ? "feed that outcome to the lane's review resolve call, which may select the next configured source"
-      : "stop, as the await that recorded it did";
+      : outcome === "stale-target" ? "resolve review for the current head and launch its read if still owed"
+        : "stop, as the await that recorded it did";
     super(`hosted request already ended as ${outcome}, so awaiting it again cannot change it; ${continuation}`);
     this.name = "HostedAwaitEndedError";
     this.outcome = outcome;
@@ -609,12 +610,14 @@ export async function resolveHostedAwaitResult(
   await readHostedAcknowledgedRequest(store, input.handle);
   const result = await input.observe();
   const record = (observed: HostedAwaitResult) => persistHostedAwaitResult(store, input, observed);
-  if (input.complete === undefined || (result.state !== "clean" && result.state !== "findings")) return record(result);
+  if (input.complete === undefined) return record(result);
   const complete = input.complete;
   const settle = async () => {
     // a concurrent await may have sealed the same receipt while this call polled the provider
     const sealed = await readHostedAwaitReplay(store, input.handle);
-    return sealed ?? await record(await complete(result));
+    if (sealed !== null) return sealed;
+    await readHostedAcknowledgedRequest(store, input.handle);
+    return record(result.state === "clean" || result.state === "findings" ? await complete(result) : result);
   };
   return store.withReviewAdmissionLock === undefined ? settle() : store.withReviewAdmissionLock(settle);
 }

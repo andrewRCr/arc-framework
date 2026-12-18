@@ -2,6 +2,7 @@ import { setTimeout as waitForCompetingAdmission } from "node:timers/promises";
 import { randomUUID } from "node:crypto";
 import { createReviewLaunch, listReviewLaunches } from "../../src/lib/store/kinds/review/launch/access.js";
 import { reviewOutcomeLaunchRequestId, reviewLaunchRequestId } from "../../src/lib/store/kinds/review/launch/request-id.js";
+import { recordLocalResultConfirmation } from "../../src/lib/store/kinds/review/launch/local-confirmation.js";
 import { canonicalDigest } from "../../src/lib/kernel/index.js";
 import { reviewDecisionKey } from "../../src/lib/store/kinds/review/decision/key.js";
 import { NativeReviewInFlightStateStore } from "../../src/scripts/review-gate/hosts/local/in-flight-state-store.js";
@@ -110,6 +111,7 @@ it("consumes a count-relative approved-fix decision at the owner's allocated log
       design: [{ part: "spec", version: f.primary.version }], taskList: f.primary.version,
     }, criteria: [], codeRead: { kind: "local", requestId, baseTipSha: producer.target.diffBaseSha,
       logicalPass: producer.logicalPass, retryGeneration: producer.retryGeneration } }, []);
+  await recordLocalResultConfirmation(store, owner, producer, producer.endedAt);
   await f.input.outcomes.create(ReviewOutcomeSchema.parse(localOutcome({ target: producer.target, logicalPass: 6,
     lineage: { kind: "candidate", candidateId: canonicalDigest({ earlier: true }) }, outcome: "terminal-failure" })));
   const operations = new NativeReviewInFlightStateStore({ publisher, workItem: owner, outcomes: f.input.outcomes,

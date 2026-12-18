@@ -32,6 +32,8 @@ import {
   type ChangeRequestResolutionPort,
 } from "../review-gate/change-request.js";
 import { createGitTreeReadFs } from "../review-gate/hosts/local/git-tree-fs.js";
+import { readReviewCheckoutErrandSelection } from "../review-gate/hosts/local/review-errand.js";
+import { readActReviewClosure } from "../review-gate/runtime/review-closure.js";
 import { createGhChangeRequestMergeObservationPort } from
   "../review-gate/hosts/github/merge-observation.js";
 import { GhMergeLockPort } from "../review-gate/hosts/github/merge-lock.js";
@@ -250,6 +252,16 @@ export function createErrandMergeDependencies(input: {
   });
 
   return {
+    readClosure: async (identity, target, baseTipSha) => {
+      if (!store.capabilities.stateOffBranch) return undefined;
+      const selected = await readReviewCheckoutErrandSelection({ ...input, store });
+      if (selected?.record.claimId !== identity.claimId || selected.record.branch !== identity.branch) {
+        throw new IntegrationBindingChangedError("identity", "Restore the approved Errand claim in its owning checkout, then retry.");
+      }
+      return readActReviewClosure({ ...input, store, owner: selected.workItem, repositoryId: await projectId(), baseTipSha, act: "merge",
+        subject: { lineage: { kind: "head-bound", vehicleKind: "errand", vehicleIdentity: identity.claimId, headSha: target.headSha },
+          headSha: target.headSha, subjectDigest: null } });
+    },
     readCurrentIdentity: async () => {
       const config = await readConfigSettings(input.cwd);
       const frame = await runDerivedLocusStateProbe({

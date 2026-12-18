@@ -82,6 +82,11 @@ import {
   readLocalReviewBaseTip,
 } from "../hosts/local/repository-target.js";
 import { withRepositoryReviewOperationLock } from "../hosts/local/git-common-state.js";
+import { listReviewLaunches } from "../../../lib/store/kinds/review/launch/access.js";
+import { createReviewDecisionPort } from "../../../lib/store/kinds/review/decision/access.js";
+import { readConfirmedLocalResults } from "../../../lib/store/kinds/review/launch/local-confirmation.js";
+import { reviewOutcomeLaunchRequestId } from "../../../lib/store/kinds/review/launch/request-id.js";
+import { reviewOutcomeKey } from "../../../lib/store/kinds/review/outcome/key.js";
 import { RespondCommandError, type RespondCommandDependencies } from "./respond-command.js";
 import { createLocalPrepareDependencies, createLocalReviewCandidateReader } from "./local-prepare-composition.js";
 import {
@@ -523,6 +528,24 @@ function responseDispositionDependencies(input: ReviewInvocationInput & ReviewIn
   return { dispositionStore, confirmResponseHeadContinuation };
 }
 
+function launchConclusionReader(input: ReviewInvocationContext, family: ReturnType<typeof createReviewCompositionContext>["family"]):
+RespondCommandDependencies["readLaunchConclusion"] {
+  const owner = input.workItem;
+  if (family.mode !== "stored" || owner === undefined) return undefined;
+  return async result => {
+    if (result.admission.lineage.kind === "delivery-member") return "unlaunched";
+    const authority = await family.ports.responses.read(result.producerId, "producer-result");
+    if (authority.status !== "found") return "unlaunched";
+    const outcome = authority.outcome.value;
+    const requestId = reviewOutcomeLaunchRequestId(outcome);
+    if (requestId === null || !(await listReviewLaunches(input.store, owner)).some(({ value }) =>
+      value.repositoryId === result.repositoryId && value.codeRead?.requestId === requestId)) return "unlaunched";
+    if (outcome.hosted?.sealedResult !== undefined) return "concluded";
+    const confirmed = await readConfirmedLocalResults(createReviewDecisionPort(input.store, owner));
+    return confirmed.has(reviewOutcomeKey(outcome)) ? "concluded" : "unconfirmed";
+  };
+}
+
 /** Share the response invocation's operational store with prepare, policy, and publication. */
 function createBoundRespondDependencies(input: ReviewInvocationInput & ReviewInvocationContext & { rawGit?: RawGitExec }): RespondCommandDependencies {
   const { publisher, family } = createReviewCompositionContext(input);
@@ -565,6 +588,7 @@ function createBoundRespondDependencies(input: ReviewInvocationInput & ReviewInv
     } : {}),
     readLaunchedPassProgress: result => result.admission.lineage.kind === "delivery-member" ? Promise.resolve(undefined)
       : prepare.operationStore.nativeFacts?.readLaunchedPassProgress?.(result.producerId) ?? Promise.resolve(undefined),
+    readLaunchConclusion: launchConclusionReader(input, family),
     parseSourceReference: async (value, kind) => {
       const owner = await selectedSourceOwner(input);
       if (owner === undefined) return parseReviewSourceReferenceForOwner(value, kind);

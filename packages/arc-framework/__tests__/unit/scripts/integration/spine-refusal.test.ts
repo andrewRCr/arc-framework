@@ -27,11 +27,14 @@ import {
 
 describe("spine refusal remedies", () => {
   it("derives its reason coverage from the refusal schemas", () => {
-    expect(CHECKPOINT_BLOCKED_REASONS).toHaveLength(14);
-    expect(MERGE_REFUSAL_REASONS).toHaveLength(16);
-    expect(REVIEW_PRE_PUBLICATION_REFUSAL_CODES).toHaveLength(10);
+    expect(CHECKPOINT_BLOCKED_REASONS).toHaveLength(15);
+    expect(MERGE_REFUSAL_REASONS).toHaveLength(17);
+    expect(REVIEW_PRE_PUBLICATION_REFUSAL_CODES).toHaveLength(11);
     expect(new Set(CHECKPOINT_BLOCKED_REASONS).size).toBe(CHECKPOINT_BLOCKED_REASONS.length);
     expect(new Set(MERGE_REFUSAL_REASONS).size).toBe(MERGE_REFUSAL_REASONS.length);
+    expect(CHECKPOINT_BLOCKED_REASONS).toContain("review-closure-open");
+    expect(MERGE_REFUSAL_REASONS).toContain("review-closure-open");
+    expect(REVIEW_PRE_PUBLICATION_REFUSAL_CODES).toContain("review-closure-open");
     expect(new Set(REVIEW_PRE_PUBLICATION_REFUSAL_CODES).size)
       .toBe(REVIEW_PRE_PUBLICATION_REFUSAL_CODES.length);
   });

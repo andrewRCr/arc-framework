@@ -18,7 +18,9 @@ import { resolveRepositoryIdentity } from "../../src/scripts/review-gate/hosts/l
 import { HostedRequestEnvelopeSchema, HostedRequestResultSchema } from
   "../../src/scripts/review-gate/hosted/request.js";
 import { readLaneProgressOwner, recordHostedAwaitAttempt } from "../../src/scripts/review-gate/lane-progress.js";
-import { ReviewResolveEnvelopeSchema } from "../../src/scripts/review-gate/policy/review-policy-driver.js";
+import { ReviewResolveCommandEnvelopeSchema } from "../../src/scripts/review-gate/review-resolve-envelope.js";
+import { createReviewCompositionContext } from "../../src/scripts/review-gate/runtime/composition-context.js";
+import { seedHostedReviewLaunch } from "../helpers/store/review-launch.js";
 import { STANDARD_REVIEW_RUBRIC_IDENTITY } from "../../src/scripts/review-gate/policy/standard-review.js";
 import { reviewInFlight } from "../fixtures/review-response-policy.js";
 import { makeGitExec } from "../helpers/integration.js";
@@ -155,13 +157,17 @@ describe.each(["in-repo", "ref"] as const)("hosted Errand source fallback (%s)",
               scopeSelection: { mode: "whole-target", target: fixture.target } }),
             write: text => output.push(text), setExitCode: code => exitCodes.push(code) });
           expect(exitCodes, output.join("")).toEqual([]);
-          const result = ReviewResolveEnvelopeSchema.parse(JSON.parse(output.join("")));
+          const result = ReviewResolveCommandEnvelopeSchema.parse(JSON.parse(output.join("")));
           expect(result).toMatchObject({ state: "ready", nextAction: "hosted-request", payload: { pass: 1 } });
           return HostedRequestEnvelopeSchema.parse("action" in result ? result.action : undefined);
         };
         const opening = await resolve([]);
         expect(opening.provider).toBe("coderabbit-pr");
         const first = await invokeHostedRequest(opening);
+        if (fixture.workItem !== undefined) {
+          const context = createReviewCompositionContext({ cwd: fixture.root, exec: makeGitExec(fixture.root), workItem: fixture.workItem });
+          await seedHostedReviewLaunch(context.store, fixture.workItem, first.handle.admission, first.handle.artifact.createdAt);
+        }
         const recorded = await recordHostedAwaitAttempt(fixture.store, { repositoryId: fixture.repositoryId,
           result: { schemaVersion: 1, mode: "review-hosted-await", handle: first.handle,
             state: outcome, nextAction: "try-next-source" }, now: new Date().toISOString() });

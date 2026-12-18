@@ -22,6 +22,7 @@ import { IntegrationBindingChangedError } from
 import { RequiredChecksObservationResultSchema } from
   "../../../../src/scripts/review-gate/checks-await.js";
 import { composeErrandFinalPlan, createErrandMergeDependencies } from "../../../../src/scripts/integration/errand-merge-composition.js";
+import { ReviewClosureSchema } from "../../../../src/scripts/review-gate/review-closure-schema.js";
 
 const oid = (character: string): string => character.repeat(40);
 const digest = (character: string): `sha256:${string}` => `sha256:${character.repeat(64)}`;
@@ -328,6 +329,18 @@ function dependencies(): {
 }
 
 describe("Errand merge operation", () => {
+  it("waits for an owed pull-request read before invoking the approved merge", async () => {
+    const { value, state } = dependencies();
+    const closure = ReviewClosureSchema.parse({ blockers: [{ kind: "code-read-owed",
+      launchId: "5c66153d-04ae-4c55-940e-792b12086a39", headSha: approvedTarget.headSha,
+      remedy: "Conclude the owed pull-request review, then retry." }], retired: [] });
+    const blocked = await mergeErrand(request, { ...value, readClosure: () => Promise.resolve(closure) });
+    expect(blocked).toMatchObject({ state: "review-closure-open", nextAction: "retry", closure });
+    expect(state).toEqual({ held: true, merged: false, mergeCalls: 0 });
+    expect(await mergeErrand(request, { ...value, readClosure: () => Promise.resolve({ blockers: [], retired: [] }) }))
+      .toMatchObject({ state: "merged" });
+  });
+
   it("directly merges only the exact approved head", async () => {
     const { value, state } = dependencies();
 

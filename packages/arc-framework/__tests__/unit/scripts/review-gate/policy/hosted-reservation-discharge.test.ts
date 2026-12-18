@@ -1139,7 +1139,7 @@ describe("hosted reservation discharge", () => {
     });
   });
 
-  it("discharges an applicable earlier settled result only after verified nonmaterial policy", async () => {
+  it.each([false, true])("reads applicability for an earlier settled result with launch-only closure=%s", async onlyLaunched => {
     const prior = earlierAttempt({
       sourceId: "coderabbit-pr",
       outcome: "settled-findings",
@@ -1151,6 +1151,7 @@ describe("hosted reservation discharge", () => {
       reservation: reservation("coderabbit-pr", ["coderabbit-pr"]),
       span: [oid("b")],
       target: target(oid("b")),
+      onlyLaunched,
       readLaneProgress: progress({}),
       readEarlierAttemptApplicability: async () => ({ status: "complete", attempts: [prior] }),
       requireEarlierApplicabilityEvidence: true,
@@ -1177,7 +1178,8 @@ describe("hosted reservation discharge", () => {
       })),
     });
 
-    expect(result).toEqual({
+    if (onlyLaunched) expect(result).toMatchObject({ discharged: false, nextSource: "coderabbit-pr" });
+    else expect(result).toEqual({
       discharged: true,
       detail: "Hosted source `coderabbit-pr` through contribution applicability with no verified material findings.",
       nextSource: null,

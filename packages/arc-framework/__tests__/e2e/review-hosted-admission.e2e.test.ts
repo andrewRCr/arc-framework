@@ -1,380 +1,37 @@
 import { randomUUID } from "node:crypto";
-import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { delimiter, join } from "node:path";
-import { expect, it, onTestFinished } from "vitest";
-import { serializeTransientIdentityRecord, TransientIdentityRecordV3Schema } from "../../src/lib/errand/identity-record.js";
-import { writeWorktreeMarker } from "../../src/lib/git/worktree-marker.js";
-import { canonicalDigest, canonicalize, SlugSchema } from "../../src/lib/kernel/index.js";
-import { OwnerIdentitySchema, recordReferences } from "../../src/lib/store/identity.js";
-import { deriveLocalReviewTarget } from "../../src/scripts/review-gate/hosts/local/repository-target.js";
+import { writeFile } from "node:fs/promises";
+import { join } from "node:path";
+import { expect, it } from "vitest";
+import { canonicalDigest } from "../../src/lib/kernel/index.js";
+import { OwnerIdentitySchema } from "../../src/lib/store/identity.js";
 import { HostedAwaitCommandResultSchema } from "../../src/scripts/review-gate/hosted/await.js";
 import { withReviewReport } from "../fixtures/review-report-input.js";
-import { HostedRequestActionSchema, HostedRequestResultSchema } from "../../src/scripts/review-gate/hosted/request.js";
+import { responsePolicyRequest } from "../fixtures/review-response-policy.js";
+import { approveDispositionState } from "../../src/scripts/review-gate/core/dispositions.js";
+import { RespondEnvelopeSchema } from "../../src/scripts/review-gate/core/review-command-envelope.js";
+import { hostedAwaitAction } from "../../src/scripts/review-gate/hosted/request.js";
 import { LaneAttemptSchema } from "../../src/scripts/review-gate/core/operation-state-schema.js";
-import { recordHostedRequestAdmission } from "../../src/scripts/review-gate/lane-progress-hosted-request.js";
+import { bindNativeReviewOperationReference } from "../../src/scripts/review-gate/core/review-operation-reference.js";
+import { acknowledgeHostedRequest, recordHostedRequestAdmission } from "../../src/scripts/review-gate/lane-progress-hosted-request.js";
 import { HostedRequestOwnerIndex } from "../../src/scripts/review-gate/hosts/local/hosted-request-owner-index.js";
-import { createRepositoryReviewResultReader } from "../../src/scripts/review-gate/hosts/local/review-result-reader-composition.js";
 import { createHostedHandleFixture } from "../fixtures/hosted-review.js";
 import { readLaneProgress, readLaneProgressOwner, recordLaneAttempt } from "../../src/scripts/review-gate/lane-progress.js";
-import { createReviewCompositionContext } from "../../src/scripts/review-gate/runtime/composition-context.js";
 import { createReviewDecisionPort } from "../../src/lib/store/kinds/review/decision/access.js";
 import { ReviewOutcomeSchema } from "../../src/lib/store/kinds/review/outcome/schema.js";
 import { localOutcome } from "../fixtures/review-outcome.js";
-import { createReviewLaunch, listReviewLaunches } from "../../src/lib/store/kinds/review/launch/access.js";
+import { createReviewLaunch } from "../../src/lib/store/kinds/review/launch/access.js";
 import { readLatestReviewStartingPoint } from "../../src/lib/store/kinds/review/launch/starting-point.js";
 import { reviewLaunchRequestId, reviewOutcomeLaunchRequestId } from "../../src/lib/store/kinds/review/launch/request-id.js";
-import { resolveReviewInvocation } from "../../src/scripts/review-gate/runtime/invocation.js";
-import { projectIdentityRecord } from "../../src/lib/store/project-identity.js";
-import { STANDARD_REVIEW_RUBRIC_IDENTITY } from "../../src/scripts/review-gate/policy/standard-review.js";
-import { resolveReviewPolicy } from "../../src/scripts/review-gate/policy/review-policy-driver.js";
 import { projectHostedReservationDischarge } from "../../src/scripts/review-gate/policy/hosted-reservation-discharge.js";
 import { createStandardReviewReservation } from "../../src/scripts/review-gate/policy/integration-boundary-locus.js";
-import { IntegrationBoundaryLocusV2Schema } from "../../src/scripts/review-gate/policy/integration-boundary-locus-v2.js";
 import { resolveEvidenceBoundReviewPolicy } from "../../src/scripts/review-gate/policy/review-policy-evidence.js";
-import { withReviewNextPassContext } from "../fixtures/review-next-pass.js";
-import { makeGitExec } from "../helpers/integration.js";
-import { setupWorktreeSiblings } from "../helpers/multi-clone.js";
-import { runCli, type RunCliResult } from "../helpers/run-cli.js";
-import { makeMetaFixture } from "../helpers/meta-fixture.js";
-import { createCandidateAttestation, serializeCandidateManagedRecord } from
-  "../../src/lib/work-unit/candidate-attestation.js";
-import { collectGitCandidateSubject } from "../../src/lib/work-unit/git-candidate-subject.js";
-import { seedStore } from "../helpers/store/seed-store.js";
 import { createReviewStatusPort } from "../../src/scripts/review-gate/status-composition.js";
-import { continuation, localPrepareRequest } from "../helpers/review-protocol.js";
-
-const slug = SlugSchema.parse("hosted-admission");
-const identity = SlugSchema.parse("review-author");
-const branch = `chore/${slug}`;
-const claimId = "0123456789abcdef0123456789abcdef";
-const repositoryId = "123e4567-e89b-42d3-a456-426614174099";
-const repository = "owner/repo";
-const pullRequest = 42;
-const timestamp = "2026-10-19T12:00:00Z";
-const cliTimeout = 20_000;
-const testTimeout = 60_000;
-const maxPasses = 5;
-
-type History = "base-drops-reviewed-change" | "base-advances-cleanly" | "crisscross" | "binary-conflict";
-type HostedWriteInterruption = "before-reservation" | "reservation" | "pending" | "admission" | "provider" | "outcome";
-const interruptedExit = 79;
-
-interface ReceiptChanges {
-  nextTip?: string | null;
-  baseAfterReceipt?: string;
-  headAfterReceipt?: string;
-  finding?: boolean;
-  rejectRequest?: boolean;
-}
-
-async function hostedCheckout(history?: History, ceiling = maxPasses, vehicle: "errand" | "awaiting-errand" | "singleton" = "errand", sources = "codex-pr") {
-  const { sibling: cwd, origin, cleanup } = await setupWorktreeSiblings({ siblingBranch: branch });
-  onTestFinished(cleanup);
-  const exec = makeGitExec(cwd);
-  const git = async (...args: string[]) => (await exec("git", args, { cwd })).stdout.trim();
-  const hostUrl = `https://github.com/${repository}.git`;
-  await git("config", "arc.identity", identity);
-  await git("config", `url.${origin}.insteadOf`, hostUrl);
-  await git("remote", "set-url", "origin", hostUrl);
-  const system = join(cwd, ".arc", "system");
-  await mkdir(system, { recursive: true });
-  await writeFile(join(system, "arc-config.yml"),
-    `branch.base: main\nreview.standard_sources: [${sources}]\nreview.standard_max_passes: ${ceiling}\n`);
-  await mkdir(join(cwd, ".arc", "user"), { recursive: true });
-  await writeFile(join(cwd, ".arc", "user", ".npmignore"), "*\n");
-  await writeFile(join(cwd, ".gitignore"), ".arc/system/.internal/\n.arc/user/*\n!.arc/user/.npmignore\n");
-  await git("add", ".");
-  await git("commit", "-m", "Configure review");
-  const { mergeBase, baseTipSha, headSha, readTarget, olderTarget, ambiguousTip } = await prepareHistory(cwd, exec, git, history);
-  const workItem = vehicle === "singleton" ? await seedHostedSingleton(cwd, exec, headSha, mergeBase)
-    : await seedHostedErrand(cwd, vehicle === "awaiting-errand" ? headSha : undefined);
-  const target = { repository, pullRequest, headSha };
-  const policy = resolveReviewPolicy(withReviewNextPassContext({
-    schemaVersion: 1, target, lane: "standard", sources: ["codex-pr"], completedPasses: 0,
-    maxPasses: ceiling, attempts: [], ...(vehicle === "singleton" ? {} : { errandVehicle: true }),
-    invocation: { mode: "force", sourceId: "codex-pr" },
-    standardReview: { obligation: "required", reasons: ["sensitive-change-set"], count: 1, retrigger: "full-final",
-      rubricVersion: STANDARD_REVIEW_RUBRIC_IDENTITY.version, rubricDigest: STANDARD_REVIEW_RUBRIC_IDENTITY.digest },
-  }));
-  if (policy.state !== "ready" || policy.nextAction !== "hosted-request") throw new Error(JSON.stringify(policy));
-  const action = vehicle === "singleton"
-    ? HostedRequestActionSchema.parse({ schemaVersion: 1, target, provider: "codex-pr", coverage: "complete" })
-    : HostedRequestActionSchema.parse(policy.action);
-  const bin = await mkdtemp(join(tmpdir(), "arc-hosted-admission-gh-"));
-  onTestFinished(() => rm(bin, { recursive: true, force: true }));
-  await writeHostedBoundary(bin, headSha, baseTipSha);
-  const cli = (args: string[], env?: NodeJS.ProcessEnv) => runCli(["review", ...args], {
-    cwd, timeout: cliTimeout, env: { PATH: `${bin}${delimiter}${process.env.PATH}`, ...env },
-  });
-  const invoke = async (command: string[], input: unknown, interruption?: HostedWriteInterruption) => {
-    const requestFile = join(bin, "request.json");
-    await writeFile(requestFile, JSON.stringify(input));
-    return cli([...command, requestFile], interruption === undefined ? undefined : await interruptHostedWrite(bin, interruption));
-  };
-  const { store, family, publisher } = createReviewCompositionContext({ ...resolveReviewInvocation({ cwd, exec }), cwd, exec, workItem });
-  if (family.mode !== "stored") throw new Error("Expected stored Errand review facts");
-  const { inFlight, outcomes } = family.ports;
-  return {
-    mergeBase, baseTipSha, headSha, readTarget, olderTarget, workItem, store, outcomes, inFlight, publisher, action,
-    resultReader: createRepositoryReviewResultReader(publisher, { store, workItem }), dispositions: family.ports.dispositions,
-    claims: () => inFlight.readReviewPassClaims(),
-    unavailableBase: () => git("update-ref", "-d", "refs/remotes/origin/main"),
-    advanceBase: async () => {
-      const next = await git("commit-tree", `${baseTipSha}^{tree}`, "-p", baseTipSha, "-m", "Advance the base");
-      await git("push", "origin", `${next}:main`);
-      await git("fetch", "origin", "main");
-      return next;
-    },
-    retarget: () => writeHostedBoundary(bin, headSha, baseTipSha, "other-base"),
-    retargetToMain: () => writeHostedBoundary(bin, headSha, baseTipSha),
-    reportHead: (head: string, base = baseTipSha) => writeHostedBoundary(bin, head, base),
-    rejectRequest: () => writeHostedBoundary(bin, headSha, baseTipSha, "main", { cwd, rejectRequest: true }),
-    dispatches: () => readFile(join(bin, "dispatched"), "utf8").catch(() => ""),
-    requestHosted: (input: unknown) => invoke(["hosted", "request"], input),
-    awaitReview: (input: unknown, interruption?: HostedWriteInterruption) => invoke(["hosted", "await"], input, interruption),
-    respond: (input: unknown) => invoke(["respond"], input),
-    resolve: (input: unknown) => invoke(["resolve"], input),
-    prepareLocal: (extra = {}) => invoke(["local", "prepare"], { ...localPrepareRequest(), ...extra }),
-    cancelLocal: (input: unknown) => invoke(["local", "cancel"], input),
-    completeOnBase: async (baseAfterReceipt = "main") => {
-      const nextTip = await git("commit-tree", `${baseTipSha}^{tree}`, "-p", baseTipSha, "-m", "Advance base during the review");
-      await writeHostedBoundary(bin, headSha, baseTipSha, "main", { cwd, nextTip, baseAfterReceipt });
-      return nextTip;
-    },
-    deliverReceipt: (changes: ReceiptChanges, head = headSha, base = baseTipSha) =>
-      writeHostedBoundary(bin, head, base, "main", { cwd, ...changes }),
-    receiptReads: () => readFile(join(bin, "receipt-seen"), "utf8").catch(() => ""),
-    git, cwd, exec, ambiguousTip,
-    errandMerge: async (input: unknown) => {
-      const requestFile = join(bin, "errand-merge.json");
-      await writeFile(requestFile, JSON.stringify(input));
-      return runCli(["errand", "merge", slug, requestFile, "--json"], {
-        cwd, timeout: cliTimeout, env: { PATH: `${bin}${delimiter}${process.env.PATH}` },
-      });
-    },
-    request: (extra = {}, interruption?: HostedWriteInterruption) => invoke(["hosted", "request"], { ...action, ...extra }, interruption),
-    status: (...flags: string[]) => cli(["status", "--target", JSON.stringify({ repository, headRef: branch, headSha }), ...flags]),
-    statusAt: (head: string, repo = repository) => cli(["status", "--target", JSON.stringify({ repository: repo, headRef: branch, headSha: head })]),
-    launchedProgress: () => inFlight.nativeFacts?.readLaunchedPassProgress?.(),
-    launches: () => listReviewLaunches(store, workItem),
-    launchInput: async () => {
-      const sized = await invoke(["changeset", "resolve"], { schemaVersion: 1, forLaunch: true,
-        target: { kind: "change-set", baseRef: "main", diffBaseSha: mergeBase, headSha } });
-      expect(sized.exitCode, sized.stdout + sized.stderr).toBe(0);
-      return { schemaVersion: 1, sizing: JSON.parse(sized.stdout), purpose: "follow-up", marks: vehicle !== "singleton" ? []
-        : [{ locus: "Success Criteria > 1", state: "[x]", evidence: "source:change.ts", deviation: null }] };
-    },
-  };
-}
-
-async function interruptHostedWrite(bin: string, interruption: HostedWriteInterruption): Promise<NodeJS.ProcessEnv> {
-  const preload = join(bin, "interrupt-hosted-write.cjs");
-  await writeFile(preload, `
-const fs = require("node:fs/promises");
-const path = require("node:path");
-const rename = fs.rename;
-const stage = process.env.ARC_TEST_HOSTED_WRITE;
-fs.rename = async (source, destination) => {
-  if (!destination.split(path.sep).includes("review-gate") || !destination.endsWith(".json")) {
-    return rename(source, destination);
-  }
-  const record = JSON.parse(await fs.readFile(source, "utf8"));
-  const index = record.semanticsVersion === "hosted-request-owner-index/v1";
-  const attempts = record.semanticsVersion === "review-in-flight/v1" ? record.state.attempts : undefined;
-  if (stage === "before-reservation" && index && record.phase === "reserved"
-    || stage === "provider" && attempts?.some(attempt => attempt.hosted?.handle)
-    || stage === "outcome" && attempts?.length === 0) process.exit(${interruptedExit});
-  await rename(source, destination);
-  if (stage === "reservation" && index && record.phase === "reserved"
-    || stage === "admission" && index && record.phase === "admitted"
-    || stage === "pending" && attempts?.some(attempt => attempt.hosted && !attempt.hosted.handle)) process.exit(${interruptedExit});
-};
-require("node:module").syncBuiltinESMExports();
-`);
-  return { NODE_OPTIONS: `${process.env.NODE_OPTIONS ?? ""} --require=${JSON.stringify(preload)}`,
-    ARC_TEST_HOSTED_WRITE: interruption };
-}
-
-async function seedHostedErrand(cwd: string, retainedHead?: string) {
-  const record = TransientIdentityRecordV3Schema.parse({
-    version: 3, kind: "errand", purpose: "errand", slug, branch, claimId, owner: identity,
-    origin: "description", originEntry: null, intent: "Prepare the change",
-    savedHead: null, createdAt: timestamp, updatedAt: timestamp,
-    ...(retainedHead === undefined ? { state: "open", changeRequest: null } : { state: "awaiting-merge", changeRequest: {
-      repositoryRef: repository, hostRef: "github.com", baseRef: "main", headRef: branch, headSha: retainedHead,
-    } }),
-  });
-  await writeWorktreeMarker(cwd, { spawnedByArc: true, createdFor: { kind: "errand", slug, claimId },
-    spawningIdentity: identity, createdAt: timestamp, provisioning: "ready" });
-  const [, errand] = await seedStore(cwd, identity, [
-    projectIdentityRecord(repositoryId),
-    { reference: recordReferences["work-item/record"](OwnerIdentitySchema.parse({ type: "work-item", name: slug })),
-      content: serializeTransientIdentityRecord(record), placement: { kind: "active" },
-      links: { branches: [{ repository: repositoryId, ref: branch, linkedAs: "created", excluded: [] }] } },
-  ]);
-  if (errand === undefined) throw new Error("Missing Errand owner");
-  return errand.reference.owner;
-}
-
-async function seedHostedSingleton(cwd: string, exec: ReturnType<typeof makeGitExec>, headSha: string, mergeBase: string) {
-  const [meta] = await seedStore(cwd, identity, [{
-    reference: recordReferences["work-item/meta"](OwnerIdentitySchema.parse({ type: "work-item", name: slug })),
-    content: makeMetaFixture(slug, { owner: identity, branch: null, design: [`spec-${slug}.md`], taskList: `tasks-${slug}.md` }),
-    placement: { kind: "active" },
-    links: { branches: [{ repository: repositoryId, ref: branch, linkedAs: "adopted", excluded: [] }] },
-  }, projectIdentityRecord(repositoryId)]);
-  if (meta === undefined) throw new Error("Missing singleton owner");
-  const { owner } = meta.reference;
-  await writeWorktreeMarker(cwd, { spawnedByArc: true, createdFor: { kind: "work-unit", name: slug,
-    ...(owner.type === "work-item" && owner.uid !== undefined ? { uid: owner.uid } : {}) },
-    spawningIdentity: identity, createdAt: timestamp });
-  const collected = await collectGitCandidateSubject({ cwd, exec, name: slug, baseBranch: "main",
-    baseRevision: mergeBase, revision: headSha });
-  if (collected.status !== "collected") throw new Error(collected.detail);
-  const { subject } = collected.target;
-  const attestation = createCandidateAttestation({ workUnit: slug, subject, baseRevision: headSha,
-    attestedBy: identity, attestedAt: timestamp, verificationEvidenceRef: "verified" });
-  const reservation = createStandardReviewReservation({ candidateId: attestation.candidateId,
-    sourceId: "codex-pr", sources: ["codex-pr"], repository, headSha,
-    obligation: { obligation: "required", reasons: ["sensitive-change-set"], count: 1, retrigger: "full-final",
-      rubricVersion: STANDARD_REVIEW_RUBRIC_IDENTITY.version, rubricDigest: STANDARD_REVIEW_RUBRIC_IDENTITY.digest } });
-  await seedStore(cwd, identity, [
-    { reference: recordReferences["work-item/spec"](owner), content: "# Design\n" },
-    { reference: recordReferences["work-item/task-list"](owner), content: `# Task List
-
-- **Design:** spec-${slug}.md
-
-## Success Criteria
-
-- [x] The change declares a default.
-` },
-    { reference: recordReferences["review/candidate"](owner), content: serializeCandidateManagedRecord({
-      schemaVersion: 1, semanticsVersion: "candidate-attestation/v1", subject, attestation, transitions: [], lineageAttestations: [],
-    }) },
-    { reference: recordReferences["review/integration-boundary"](owner), content: canonicalize(IntegrationBoundaryLocusV2Schema.parse({
-      schemaVersion: 2, mode: "integration-boundary", workUnit: slug, candidateId: attestation.candidateId,
-      candidateSubjectDigest: subject.subjectDigest, locus: "hosted-review-pending", reservation,
-      nextAction: { kind: "continue-pre-publication-review", command: `arc review pre-publication ${slug}`,
-        interactionText: "Continue review." },
-    })) },
-  ]);
-  return owner;
-}
-
-async function prepareHistory(cwd: string, exec: ReturnType<typeof makeGitExec>,
-  git: (...args: string[]) => Promise<string>, history: History | undefined) {
-  const initialBase = await git("rev-parse", "HEAD");
-  await git("push", "origin", "HEAD:main");
-  let olderTarget;
-  if (history === "base-advances-cleanly") {
-    await writeFile(join(cwd, "older.ts"), "export const older = true;\n");
-    await git("add", "older.ts");
-    await git("commit", "-m", "Prepare an earlier change");
-    olderTarget = await deriveLocalReviewTarget({ cwd, exec, baseRef: "main", repositoryId });
-  }
-  await writeFile(join(cwd, "change.ts"), history === "binary-conflict" ? "change\0" : "export const value = true;\n");
-  await git("add", "change.ts");
-  await git("commit", "-m", "Prepare the change");
-  const readTarget = await deriveLocalReviewTarget({ cwd, exec, baseRef: "main", repositoryId });
-  const ambiguousTip = history === "crisscross" ? await createCrisscross(git, initialBase, readTarget.headSha) : undefined;
-  if (history === "base-advances-cleanly" || history === "base-drops-reviewed-change") {
-    const baseParent = history === "base-drops-reviewed-change" ? readTarget.headSha : initialBase;
-    const tip = await git("commit-tree", `${initialBase}^{tree}`, "-p", baseParent, "-m", "Advance base after the local read");
-    await git("push", "origin", `${tip}:main`);
-    await writeFile(join(cwd, "follow-up.ts"), "export const followUp = true;\n");
-    await git("add", "follow-up.ts");
-    await git("commit", "-m", "Follow up after the local review");
-  }
-  await git("push", "origin", branch);
-  await git("fetch", "origin", "main");
-  const baseTipSha = await git("rev-parse", "refs/remotes/origin/main");
-  const mergeBase = await git("merge-base", "HEAD", baseTipSha);
-  const headSha = await git("rev-parse", "HEAD");
-  return { mergeBase, baseTipSha, headSha, readTarget, olderTarget, ambiguousTip };
-}
-
-async function createCrisscross(git: (...args: string[]) => Promise<string>, base: string, change: string) {
-  const other = await git("commit-tree", `${base}^{tree}`, "-p", base, "-m", "Fork base");
-  const reviewed = await git("commit-tree", `${change}^{tree}`, "-p", change, "-p", other, "-m", "Merge into change");
-  const tip = await git("commit-tree", `${change}^{tree}`, "-p", other, "-p", change, "-m", "Merge into base");
-  await git("reset", "--hard", reviewed);
-  return tip;
-}
-
-async function writeHostedBoundary(bin: string, headSha: string, baseSha: string, baseRef = "main",
-  completion?: ReceiptChanges & { cwd: string }) {
-  const endpoint = `repos/${repository}/pulls/${pullRequest}`;
-  const issue = `repos/${repository}/issues/${pullRequest}/comments`;
-  const candidate = { number: pullRequest, url: `https://github.com/${repository}/pull/${pullRequest}`, state: "OPEN",
-    baseRefName: baseRef, headRefName: branch, headRefOid: headSha };
-  const pull = { number: pullRequest, state: "open", merged: false, draft: false,
-    head: { ref: branch, sha: headSha, repo: { full_name: repository } },
-    base: { ref: baseRef, sha: baseSha, repo: { full_name: repository } } };
-  const comment = { node_id: "request-comment", html_url: `${candidate.url}#issuecomment-123`, body: "@codex review",
-    user: { id: 123 }, created_at: timestamp, updated_at: timestamp };
-  const receipt = { ...comment, node_id: "review-receipt", html_url: `${candidate.url}#issuecomment-456`,
-    body: `Codex Review: Did not find any major issues\nReviewed commit: ${headSha}`,
-    user: { id: 199175422 }, performed_via_github_app: { id: 1144995 } };
-  const findingReview = {
-    node_id: "review-finding", html_url: `${candidate.url}#pullrequestreview-789`, user: receipt.user,
-    state: "COMMENTED", commit_id: headSha, submitted_at: timestamp,
-    body: ["<!-- codex-code-review-finding:v1 -->", "### 💡 Codex Review",
-      `https://github.com/${repository}/blob/${headSha}/change.ts#L1`,
-      "**<sub><sub>![P1 Badge](https://img.shields.io/badge/P1-orange)</sub></sub> Verify the default**",
-      "The default changes the public result."].join("\n"),
-  };
-  const completedPull = { ...pull, head: { ...pull.head, sha: completion?.headAfterReceipt ?? headSha },
-    base: { ...pull.base, sha: completion?.nextTip ?? baseSha, ref: completion?.baseAfterReceipt ?? baseRef } };
-  const receiptSeen = join(bin, "receipt-seen");
-  const dispatched = join(bin, "dispatched");
-  const host = `#!/usr/bin/env node
-const args = process.argv.slice(2);
-if (args[0] === "pr" && args[1] === "list") console.log(${JSON.stringify(JSON.stringify([candidate]))});
-else if (args[0] === "pr" && args[1] === "view" && args[2] === ${JSON.stringify(candidate.url)}) {
-  console.log(${JSON.stringify(JSON.stringify({ ...candidate, isCrossRepository: false }))});
-}
-else if (args[0] === "api" && args[1] === "user") console.log('{"id":123}');
-else if (args[0] === "api" && args[1] === ${JSON.stringify(endpoint)}) {
-  console.log(require("node:fs").existsSync(${JSON.stringify(receiptSeen)})
-    ? ${JSON.stringify(JSON.stringify(completedPull))} : ${JSON.stringify(JSON.stringify(pull))});
-}
-else if (args[0] === "api" && args[1] === ${JSON.stringify(issue)} && args.includes("POST")) {
-  if (${completion?.rejectRequest === true}) {
-    console.error("gh: Validation Failed (HTTP 422)");
-    process.exit(1);
-  }
-  const fs = require("node:fs");
-  const log = ${JSON.stringify(dispatched)};
-  const sequence = fs.existsSync(log) ? fs.readFileSync(log, "utf8").length / "request".length : 0;
-  fs.appendFileSync(log, "request");
-  const comment = ${JSON.stringify(comment)};
-  console.log(JSON.stringify({ ...comment, node_id: comment.node_id + "-" + sequence,
-    html_url: comment.html_url.replace(/123$/, String(123 + sequence)) }));
-}
-${completion === undefined ? "" : `
-else if (args[1] === ${JSON.stringify(`${endpoint}/reviews?per_page=100`)}) {
-  console.log(${JSON.stringify(JSON.stringify([completion.finding === true ? [findingReview] : []]))});
-}
-else if (args[1] === "graphql") console.log('{"data":{"repository":{"pullRequest":{"reviewThreads":{"nodes":[],"pageInfo":{"hasNextPage":false}}}}}}');
-else if (args[1] === ${JSON.stringify(`${issue}?per_page=100`)}) {
-  ${completion.nextTip === undefined ? "" : `require("node:child_process").execFileSync("git",
-    ${JSON.stringify(completion.nextTip === null ? ["update-ref", "-d", "refs/remotes/origin/main"]
-      : ["update-ref", "refs/remotes/origin/main", completion.nextTip])},
-    { cwd: ${JSON.stringify(completion.cwd)} });`}
-  require("node:fs").appendFileSync(${JSON.stringify(receiptSeen)}, "receipt");
-  console.log(${JSON.stringify(JSON.stringify([[receipt]]))});
-}
-`}
-else { console.error("Unexpected gh arguments:", ...args); process.exitCode = 1; }
-`;
-  await writeFile(join(bin, "gh"), host, { mode: 0o755 });
-  // windows runs no shebang script; the command shim it resolves from PATH runs the same script
-  if (process.platform === "win32") {
-    await writeFile(join(bin, "gh.cjs"), host);
-    await writeFile(join(bin, "gh.cmd"), `@"${process.execPath}" "%~dp0gh.cjs" %*\r\n`);
-  }
-}
+import { continuation } from "../helpers/review-protocol.js";
+import { adversarialPassFixture } from "../fixtures/review-adversarial-pass.js";
+import {
+  slug, identity, branch, claimId, repositoryId, repository, pullRequest, timestamp, testTimeout, maxPasses,
+  interruptedExit, type ReceiptChanges, hostedCheckout, requestResult, seedConcludedLocalRead
+} from "../helpers/hosted-admission-e2e.js";
 
 it("observes the remote base after the provider receipt", async () => {
   const fixture = await hostedCheckout();
@@ -387,269 +44,6 @@ it("observes the remote base after the provider receipt", async () => {
     kind: "starting-point", observation: { baseTipSha: tip, pullRequestHeadSha: fixture.headSha },
     startingPoint: { diffBaseSha: fixture.mergeBase, headSha: fixture.headSha },
   } });
-}, testTimeout);
-
-async function conflictFixture(history?: History, sources?: string, vehicle: "errand" | "awaiting-errand" = "awaiting-errand") {
-  const fixture = await hostedCheckout(history, maxPasses, vehicle, sources);
-  const { git, cwd } = fixture;
-  await git("switch", "--detach", fixture.baseTipSha);
-  await writeFile(join(cwd, "change.ts"), history === "binary-conflict" ? "base\0" : "export const value = false;\n");
-  await git("add", "change.ts");
-  await git("commit", "-m", "Add the base version of the change");
-  const expectedBase = await git("rev-parse", "HEAD");
-  await git("push", "origin", "HEAD:main");
-  await git("fetch", "origin", "main");
-  await git("switch", branch);
-  const mergeRequest = {
-    schemaVersion: 1,
-    identity: { slug, claimId, branch, generation: `errand-v1/${slug}/${claimId}` },
-    approvedTarget: { repository, pullRequest, baseRef: "main", headRef: branch, headSha: fixture.headSha },
-    lane: "reviewed",
-    mergeMethod: { method: "merge", policyFingerprint: `sha256:${"d".repeat(64)}` },
-  };
-  return { ...fixture, expectedBase, mergeRequest,
-    start: (manual = true) => fixture.errandMerge({ kind: "reconcile-base", request: mergeRequest, expectedBase, manual }) };
-}
-
-it.each([true, false])("keeps an Errand base conflict in progress (planned conflict: %s)", async (manual) => {
-  const fixture = await conflictFixture();
-  const stopped = await fixture.start(manual);
-  expect(stopped.exitCode, stopped.stderr || stopped.stdout).toBe(0);
-  expect(JSON.parse(stopped.stdout)).toMatchObject({
-    state: "conflict",
-    nextAction: "stop",
-    conflictedPaths: ["change.ts"],
-    expectedBase: fixture.expectedBase,
-    expectedHead: fixture.headSha,
-    continuation: { kind: "remedy", remedy: {
-      argv: ["arc", "errand", "merge", slug, "-", "--json"],
-      stdin: { kind: "continue-conflict", expectedBase: fixture.expectedBase, request: fixture.mergeRequest,
-        conflictedPaths: ["change.ts"] },
-    } },
-  });
-  expect(await fixture.git("rev-parse", "MERGE_HEAD")).toBe(fixture.expectedBase);
-  expect(await fixture.git("rev-parse", "HEAD")).toBe(fixture.headSha);
-}, testTimeout);
-
-async function beginConflict(fixture: Awaited<ReturnType<typeof conflictFixture>>): Promise<unknown> {
-  const result = await fixture.start();
-  expect(result.exitCode, result.stderr || result.stdout).toBe(0);
-  const stopped = JSON.parse(result.stdout);
-  expect(stopped).toMatchObject({ state: "conflict", continuation: { kind: "remedy" } });
-  return stopped.continuation.remedy.stdin;
-}
-
-async function commitConflictResolution(fixture: Awaited<ReturnType<typeof conflictFixture>>) {
-  await writeFile(join(fixture.cwd, "change.ts"), "export const value = Boolean(process.env.VALUE);\n");
-  await fixture.git("add", "change.ts");
-  await fixture.git("commit", "-m", "Resolve the base conflict");
-  return fixture.git("rev-parse", "HEAD");
-}
-
-it("resumes an interrupted Errand reconcile at the hand-committed resolution", async () => {
-  const fixture = await conflictFixture();
-  const continuation = await beginConflict(fixture);
-  const early = await fixture.errandMerge(continuation);
-  expect(JSON.parse(early.stdout)).toMatchObject({ state: "blocked", continuation: { kind: "remedy" } });
-  expect(await fixture.git("rev-parse", "HEAD")).toBe(fixture.headSha);
-  const actualHead = await commitConflictResolution(fixture);
-  const result = await fixture.errandMerge(continuation);
-  expect(result.exitCode, result.stderr || result.stdout).toBe(0);
-  expect(JSON.parse(result.stdout)).toMatchObject({
-    state: "merged", nextAction: "run-quality-gates", actualHead, expectedHead: fixture.headSha,
-    expectedBase: fixture.expectedBase,
-  });
-  expect(await fixture.git("rev-list", "--parents", "-n", "1", "HEAD")).toBe(
-    [actualHead, fixture.headSha, fixture.expectedBase].join(" "));
-}, testTimeout);
-
-it("replays the original conflict evidence after the resolution is staged", async () => {
-  const fixture = await conflictFixture();
-  const resume = await beginConflict(fixture);
-  await writeFile(join(fixture.cwd, "change.ts"), "export const value = Boolean(process.env.VALUE);\n");
-  await fixture.git("add", "change.ts");
-  const replay = await fixture.start();
-  expect(replay.exitCode, replay.stderr || replay.stdout).toBe(0);
-  expect(JSON.parse(replay.stdout)).toMatchObject({ state: "conflict", conflictedPaths: ["change.ts"],
-    continuation: { kind: "remedy", remedy: { stdin: resume } } });
-  expect(await fixture.git("rev-parse", "MERGE_HEAD")).toBe(fixture.expectedBase);
-  expect(await fixture.git("rev-parse", "HEAD")).toBe(fixture.headSha);
-}, testTimeout);
-
-it("refuses a resolution with the wrong parents and resumes once it is repaired", async () => {
-  const fixture = await conflictFixture();
-  const continuation = await beginConflict(fixture);
-  await fixture.git("merge", "--abort");
-  await fixture.git("commit", "--allow-empty", "-m", "An ordinary commit cannot resolve the merge");
-  const wrongHead = await fixture.git("rev-parse", "HEAD");
-  const refused = await fixture.errandMerge(continuation);
-  expect(refused.exitCode).toBe(1);
-  expect(JSON.parse(refused.stdout)).toMatchObject({
-    state: "blocked", actualHead: wrongHead,
-    detail: expect.stringContaining("parents"),
-    continuation: { kind: "remedy", remedy: { stdin: continuation } },
-  });
-  expect(await fixture.git("rev-parse", "HEAD")).toBe(wrongHead);
-  await fixture.git("reset", "--keep", fixture.headSha);
-  await beginConflict(fixture);
-  const actualHead = await commitConflictResolution(fixture);
-  const resumed = await fixture.errandMerge(continuation);
-  expect(JSON.parse(resumed.stdout)).toMatchObject({ state: "merged", actualHead });
-}, testTimeout);
-
-it("compares the committed resolution and supplies its conflicted paths before any push", async () => {
-  const fixture = await conflictFixture(undefined, "delegated-agent, codex-pr");
-  await seedConcludedLocalRead(fixture);
-  const resume = await beginConflict(fixture);
-  const actualHead = await commitConflictResolution(fixture);
-  const result = await fixture.errandMerge(resume);
-  expect(result.exitCode, result.stderr || result.stdout).toBe(0);
-  const resumed = JSON.parse(result.stdout);
-  expect(resumed).toMatchObject({
-    actualHead, conflictedPaths: ["change.ts"], qualityGate: ["arc", "check", "new-head", "--from", fixture.headSha],
-    review: { kind: "local-read", source: "delegated-agent", input: {
-      wholeChange: [fixture.expectedBase, actualHead],
-      difference: { commits: [fixture.headSha, actualHead], conflictedPaths: ["change.ts"],
-        trees: [expect.stringMatching(/^[a-f0-9]{40}$/u), await fixture.git("rev-parse", "HEAD^{tree}")] },
-    } },
-  });
-  expect(await fixture.git("ls-remote", "--heads", "origin", `refs/heads/${branch}`)).toBe(
-    `${fixture.headSha}\trefs/heads/${branch}`);
-  const prepared = await fixture.prepareLocal();
-  expect(prepared.exitCode, prepared.stderr || prepared.stdout).toBe(0);
-  const local = JSON.parse(prepared.stdout);
-  expect(local).toMatchObject({ state: "coverage-required", nextAction: "select-coverage", payload: { coverageSelectionAction: {
-    choices: [{ requestedCoverage: "complete" }], target: { headSha: actualHead },
-  } } });
-  const selected = await fixture.prepareLocal({ coverageAdmission: local.payload.coverageSelectionAction.choices[0] });
-  expect(selected.exitCode, selected.stderr || selected.stdout).toBe(0);
-  const ready = JSON.parse(selected.stdout);
-  expect(ready).toMatchObject({ state: "ready", nextAction: "launch-review", payload: { target: { headSha: actualHead } } });
-  await fixture.cancelLocal({ schemaVersion: 1, ...continuation(ready.payload) });
-}, testTimeout);
-
-it("orders no read when the resolution lands the earlier reviewed change unchanged", async () => {
-  const fixture = await conflictFixture("base-advances-cleanly");
-  if (fixture.olderTarget === undefined) throw new Error("Missing earlier local target");
-  await seedConcludedLocalRead(fixture, { target: fixture.olderTarget });
-  const continuation = await beginConflict(fixture);
-  await fixture.git("checkout", "--theirs", "change.ts");
-  await fixture.git("add", "change.ts");
-  await fixture.git("rm", "follow-up.ts");
-  await fixture.git("commit", "-m", "Keep the reviewed change and accept the base version");
-  const result = await fixture.errandMerge(continuation);
-  expect(result.exitCode, result.stderr || result.stdout).toBe(0);
-  expect(JSON.parse(result.stdout)).toMatchObject({
-    state: "merged", conflictedPaths: ["change.ts"], review: { kind: "not-required", reason: "carries" },
-  });
-  expect(await fixture.dispatches()).toBe("");
-}, testTimeout);
-
-it("names a binary conflict even where the resolution leaves no difference hunk", async () => {
-  const fixture = await conflictFixture("binary-conflict", "delegated-agent");
-  await seedConcludedLocalRead(fixture);
-  const resume = await beginConflict(fixture);
-  const { git } = fixture;
-  await git("checkout", "--theirs", "change.ts");
-  await git("add", "change.ts");
-  await git("commit", "-m", "Keep the base's binary content");
-  const tree = await git("rev-parse", "HEAD^{tree}");
-  const result = await fixture.errandMerge(resume);
-  expect(result.exitCode, result.stderr || result.stdout).toBe(0);
-  expect(JSON.parse(result.stdout)).toMatchObject({ review: { kind: "local-read", input: {
-    difference: { trees: [tree, tree], conflictedPaths: ["change.ts"] },
-  } } });
-}, testTimeout);
-
-it("blocks a push when a later base conflicts and retries once the resolution lands cleanly", async () => {
-  const fixture = await conflictFixture();
-  const { git, cwd } = fixture;
-  const resume = await beginConflict(fixture);
-  const actualHead = await commitConflictResolution(fixture);
-  await git("switch", "--detach", fixture.expectedBase);
-  await writeFile(join(cwd, "change.ts"), "export const value = null;\n");
-  await git("commit", "-am", "Advance the base across the resolution");
-  const interferingBase = await git("rev-parse", "HEAD");
-  await git("push", "origin", "HEAD:main");
-  await git("switch", branch);
-  const refused = await fixture.errandMerge(resume);
-  expect(JSON.parse(refused.stdout)).toMatchObject({ state: "blocked",
-    detail: expect.stringContaining("conflicts with the observed base"),
-    continuation: { kind: "remedy", remedy: { stdin: resume } },
-  });
-  expect(await git("rev-parse", "HEAD")).toBe(actualHead);
-  await git("switch", "--detach", interferingBase);
-  await git("revert", "--no-edit", interferingBase);
-  const repairedBase = await git("rev-parse", "HEAD");
-  await git("push", "origin", "HEAD:main");
-  await git("switch", branch);
-  const recovered = await fixture.errandMerge(resume);
-  expect(JSON.parse(recovered.stdout)).toMatchObject({ state: "merged", observedBase: repairedBase,
-    actualHead, review: { kind: "push-for-hosted" },
-  });
-}, testTimeout);
-
-async function pushConflictForHostedReview(fixture: Awaited<ReturnType<typeof conflictFixture>>, localUnavailable = false) {
-  const original = await beginConflict(fixture) as object;
-  const resume = localUnavailable ? { ...original, localCodeReaderUnavailable: true } : original;
-  const actualHead = await commitConflictResolution(fixture);
-  const result = await fixture.errandMerge(resume);
-  expect(result.exitCode, result.stderr || result.stdout).toBe(0);
-  const planned = JSON.parse(result.stdout);
-  expect(planned).toMatchObject({ actualHead, review: {
-    kind: "push-for-hosted", push: { requiresApproval: true, argv: ["git", "push", "origin",
-      `${actualHead}:refs/heads/${branch}`] }, continuation: { stdin: { kind: "after-conflict-push" } },
-  } });
-  const reentry = planned.review.continuation.stdin;
-  const waiting = await fixture.errandMerge(reentry);
-  expect(JSON.parse(waiting.stdout)).toMatchObject({ state: "blocked", detail: expect.stringContaining("published") });
-  expect(await fixture.dispatches()).toBe("");
-  expect(await fixture.git("ls-remote", "--heads", "origin", `refs/heads/${branch}`)).toBe(
-    `${fixture.headSha}\trefs/heads/${branch}`);
-  await fixture.git(...(planned.review.push.argv as string[]).slice(1));
-  await fixture.reportHead(actualHead, fixture.expectedBase);
-  return { actualHead, result: await fixture.errandMerge(reentry) };
-}
-
-it.each([false, true])("routes the conflict through manual push approval to an admitted complete hosted pass (local configured but unavailable: %s)", async (localUnavailable) => {
-  const fixture = await conflictFixture(undefined, localUnavailable ? "delegated-agent, codex-pr" : undefined, "errand");
-  const { actualHead, result } = await pushConflictForHostedReview(fixture, localUnavailable);
-  expect(result.exitCode, result.stderr || result.stdout).toBe(0);
-  const { review } = JSON.parse(result.stdout);
-  expect(review).toMatchObject({ kind: "hosted-request", continuation: {
-    argv: ["arc", "review", "hosted", "request", "-"],
-    stdin: { provider: "codex-pr", coverage: "complete", target: { headSha: actualHead } },
-  } });
-  const requested = requestResult(await fixture.requestHosted(review.continuation.stdin));
-  expect(await fixture.dispatches()).toBe("request");
-  await fixture.deliverReceipt({}, actualHead, fixture.expectedBase);
-  const received = await fixture.awaitReview(requested.action);
-  expect(JSON.parse(received.stdout)).toMatchObject({ state: "clean", completion: {
-    kind: "starting-point", startingPoint: { diffBaseSha: fixture.expectedBase, headSha: actualHead },
-  } });
-}, testTimeout);
-
-it("offers an accepted stop when hosted admission cannot cover the conflict", async () => {
-  const fixture = await conflictFixture(undefined, undefined, "errand");
-  await seedConcludedLocalRead(fixture);
-  const priorClaims = await fixture.claims();
-  const { actualHead, result } = await pushConflictForHostedReview(fixture);
-  expect(result.exitCode, result.stderr || result.stdout).toBe(0);
-  expect(JSON.parse(result.stdout)).toMatchObject({ actualHead, conflictedPaths: ["change.ts"],
-    review: { kind: "accepted-stop", reason: "earlier-coverage-changed" },
-  });
-  expect(await fixture.dispatches()).toBe("");
-  expect(await fixture.claims()).toEqual(priorClaims);
-}, testTimeout);
-
-it("offers an accepted stop when the retained Errand cannot enter hosted admission", async () => {
-  const fixture = await conflictFixture();
-  const { actualHead, result } = await pushConflictForHostedReview(fixture);
-  expect(result.exitCode, result.stderr || result.stdout).toBe(0);
-  expect(JSON.parse(result.stdout)).toMatchObject({ actualHead,
-    review: { kind: "accepted-stop", reason: "hosted-errand-unavailable" },
-  });
-  expect(await fixture.dispatches()).toBe("");
 }, testTimeout);
 
 it("reads a hand-resolved base merge on an awaiting Errand before its push", async () => {
@@ -816,7 +210,188 @@ it("keeps a refused look's findings and earlier pair after the pass is spent", a
   expect(await readLatestReviewStartingPoint({ ...fixture, owner: fixture.workItem, repositoryId })).toEqual({
     kind: "read", startingPoint: { diffBaseSha: fixture.readTarget.diffBaseSha, headSha: fixture.readTarget.headSha },
   });
+  const { standardReview } = fixture.action.vehicle?.kind === "errand" ? fixture.action.vehicle : {};
+  if (standardReview === undefined) throw new Error("Expected the Errand policy");
+  await fixture.git("commit", "--allow-empty", "-m", "Move past the refused review");
+  const headSha = await fixture.git("rev-parse", "HEAD");
+  const resolve = await fixture.resolve({ schemaVersion: 1, lane: "standard", target: { repository, pullRequest, headSha },
+    standardReview, completedPasses: 0, attempts: [] });
+  expect(JSON.parse(resolve.stdout), resolve.stdout + resolve.stderr).toMatchObject({
+    state: "closure-open",
+    closure: { blockers: [{ kind: "findings-undisposed", headSha: fixture.headSha, producerId: reply.attempt.reviewOperationId }] },
+  });
 }, testTimeout);
+
+it("keeps a launched hosted fix open after approval and before performance", async () => {
+  const fixture = await hostedCheckout();
+  const request = requestResult(await fixture.request({ launch: await fixture.launchInput() }));
+  await fixture.deliverReceipt({ finding: true });
+  const returned = await fixture.awaitReview(request.action);
+  const review = HostedAwaitCommandResultSchema.parse(JSON.parse(returned.stdout));
+  if (review.state !== "findings" || review.responseSourceRef === undefined || !("reviewOperationId" in review.attempt)) {
+    throw new Error(JSON.stringify(review));
+  }
+  const source = { kind: "hosted" as const, attemptRef: review.responseSourceRef };
+  const proposed = await fixture.respond(withReviewReport({
+    schemaVersion: 1, source, proposal: { proposedVerification: "focused", severityGatingPolicy: { minorGating: "record-only" },
+      findings: review.findings.map(finding => ({ findingId: finding.findingId, sourceVerification: "verified",
+        verifiedSeverity: finding.severity, verificationRefs: ["source:change.ts:1"], disposition: "fix",
+        title: "Correct the default", issue: "The default changes the public result.", rationale: "The source shows the wrong default.",
+        recommendation: "Restore the public default.", openQuestions: [] })) },
+  }));
+  const offer = RespondEnvelopeSchema.parse(JSON.parse(proposed.stdout));
+  if (offer.state !== "awaiting-approval") throw new Error(proposed.stdout);
+  const dispositions = approveDispositionState({ proposed: offer.payload.proposal, approvedBy: identity, approvedAt: timestamp });
+  const policyRequest = await responsePolicyRequest(fixture.cwd, source, repository);
+  const response = await fixture.respond(withReviewReport({ schemaVersion: 1, source, dispositions, policyRequest }));
+  expect(JSON.parse(response.stdout), response.stdout + response.stderr).toMatchObject({ state: "ready-to-fix" });
+  const resolved = await fixture.resolve({ ...policyRequest, attempts: [], completedPasses: 0 });
+  expect(JSON.parse(resolved.stdout), resolved.stdout + resolved.stderr).toMatchObject({
+    state: "closure-open",
+    closure: { blockers: [{ kind: "response-unperformed", producerId: review.attempt.reviewOperationId,
+      dispositionSetId: dispositions.dispositionSet.dispositionSetId }] },
+  });
+}, testTimeout);
+
+it.each(["reject", "fix", "carry"] as const)("disposes a refused hosted finding after movement with %s", async scenario => {
+  const fixture = await hostedCheckout();
+  const disposition = scenario === "carry" ? "fix" : scenario;
+  const prior = scenario === "carry" ? await seedConcludedLocalRead(fixture) : undefined;
+  const request = requestResult(await fixture.request({ launch: await fixture.launchInput(),
+    ...(prior === undefined ? {} : { additionalPassAuthorization: { target: fixture.action.target, lane: "standard",
+      precedingProducerId: prior.attemptId, completedPasses: 1, nextPass: 2 } }) }));
+  await fixture.deliverReceipt({ baseAfterReceipt: "other-base", finding: true });
+  const returned = await fixture.awaitReview(request.action);
+  const review = HostedAwaitCommandResultSchema.parse(JSON.parse(returned.stdout));
+  if (review.state !== "findings" || review.responseSourceRef === undefined) throw new Error(returned.stdout);
+  const source = { kind: "hosted" as const, attemptRef: review.responseSourceRef };
+  if (scenario === "carry") await writeFile(join(fixture.cwd, "change.ts"), "export const value = false;\n");
+  await fixture.git("commit", "--allow-empty", "-am", "Move after the refused completion");
+  const proposed = await fixture.respond(withReviewReport({
+    schemaVersion: 1, source,
+    proposal: { proposedVerification: "focused", severityGatingPolicy: { minorGating: "record-only" },
+      findings: review.findings.map(finding => ({ findingId: finding.findingId, sourceVerification: "verified",
+        verifiedSeverity: finding.severity, verificationRefs: ["source:change.ts:1"], disposition,
+        title: "Preserve the default", issue: "The suggested alternative changes the result.", rationale: "The default is intentional.",
+        recommendation: "Preserve the public default.", openQuestions: [] })) },
+  }));
+  expect(JSON.parse(proposed.stdout), proposed.stdout + proposed.stderr).toMatchObject({
+    state: "awaiting-approval", payload: { approvalPolicyBinding: { headSha: fixture.headSha } },
+  });
+  const offer = RespondEnvelopeSchema.parse(JSON.parse(proposed.stdout));
+  if (offer.state !== "awaiting-approval") throw new Error(proposed.stdout);
+  const dispositions = approveDispositionState({ proposed: offer.payload.proposal, approvedBy: identity, approvedAt: timestamp });
+  const policyRequest = await responsePolicyRequest(fixture.cwd, source, repository);
+  const response = await fixture.respond(withReviewReport({ schemaVersion: 1, source, dispositions, policyRequest }));
+  expect(JSON.parse(response.stdout), response.stdout + response.stderr).toMatchObject({ state: disposition === "fix" ? "ready-to-fix" : "settled" });
+  const resolveCurrent = async (resume = false) => {
+    const headSha = await fixture.git("rev-parse", "HEAD");
+    const resolved = await fixture.resolve({ ...policyRequest, target: { ...policyRequest.target, headSha },
+      ...(resume ? {} : { attempts: [], completedPasses: 0 }) });
+    return JSON.parse(resolved.stdout) as unknown;
+  };
+  if (disposition === "reject") {
+    expect(await resolveCurrent()).toMatchObject({ closure: { blockers: [] } });
+    return;
+  }
+  await writeFile(join(fixture.cwd, "change.ts"), `export const value = ${scenario === "carry" ? "true" : "false"};\n`);
+  await fixture.git("commit", "-am", "Apply the approved finding fix");
+  const performed = await fixture.respond(withReviewReport({ schemaVersion: 1, source, dispositions, policyRequest,
+    verifiedFix: { applicability: "focused", verificationEvidenceRefs: ["check:fix-passed"] } }));
+  expect(JSON.parse(performed.stdout), performed.stdout + performed.stderr).toMatchObject({ state: "errand-advanced" });
+  const result = await fixture.dispositions.list();
+  expect(result).toMatchObject({ status: "complete", records: [{ value: { performance: {
+    originatingHeadSha: fixture.headSha, producedHeadSha: await fixture.git("rev-parse", "HEAD"),
+  } } }] });
+  if (scenario === "carry") {
+    expect(await resolveCurrent()).toMatchObject({ closure: { blockers: [] } });
+    return;
+  }
+  expect(await resolveCurrent()).toMatchObject({ closure: { blockers: [{ kind: "code-fix-read-owed" }] } });
+  await writeFile(join(fixture.cwd, ".arc/system/arc-config.yml"), "branch.base: main\nreview.standard_sources: []\n");
+  await fixture.git("commit", "-am", "Disable further code review");
+  expect(await resolveCurrent(true)).toMatchObject({ state: "no-op", closure: { blockers: [],
+    skippedCodeFixReads: [{ reason: "review-off", dispositionSetId: dispositions.dispositionSet.dispositionSetId }] } });
+}, testTimeout);
+
+it("holds an acknowledged look at its head and retires it on movement", async () => {
+  const fixture = await hostedCheckout();
+  const request = requestResult(await fixture.request({ launch: await fixture.launchInput() }));
+  const { saved } = await firstHostedLaunch(fixture);
+  const vehicle = fixture.action.vehicle;
+  if (vehicle?.kind !== "errand") throw new Error("Expected the Errand policy");
+  const resolve = async (headSha: string) => {
+    const result = await fixture.resolve({ schemaVersion: 1, lane: "standard", target: { repository, pullRequest, headSha },
+      standardReview: vehicle.standardReview, completedPasses: 0, attempts: [] });
+    return JSON.parse(result.stdout) as unknown;
+  };
+  expect(await resolve(fixture.headSha)).toMatchObject({ state: "closure-open",
+    closure: { blockers: [{ kind: "code-read-pending", launchId: saved.value.id }] } });
+  await fixture.git("commit", "--allow-empty", "-m", "Move past the pending review");
+  expect(await resolve(await fixture.git("rev-parse", "HEAD"))).toMatchObject({
+    closure: { blockers: [], retired: [{ launchId: saved.value.id, headSha: fixture.headSha }] },
+  });
+  await fixture.deliverReceipt({ finding: true });
+  const late = await fixture.awaitReview(request.action);
+  expect(JSON.parse(late.stdout)).toMatchObject({ error: { message: expect.stringContaining("stale-target") } });
+  expect(await fixture.receiptReads()).toBe("");
+}, testTimeout);
+
+it("recovers closure with a moved dispatch, a criteria fix and undisposed refused findings", async () => {
+  const fixture = await hostedCheckout(undefined, maxPasses, "singleton");
+  const request = requestResult(await fixture.request({ launch: await fixture.launchInput() }));
+  await fixture.deliverReceipt({ baseAfterReceipt: "other-base", finding: true });
+  const returned = await fixture.awaitReview(request.action, "outcome");
+  expect(returned.exitCode).toBe(interruptedExit);
+  const { saved, look } = await firstHostedLaunch(fixture);
+  const { artifacts, codeHead, ...criteria } = adversarialPassFixture("criteria");
+  void artifacts; void codeHead;
+  const approved = await fixture.recordAdversarial({ ...criteria, workUnit: slug, launchId: saved.value.id, approvedBy: identity,
+    dispositions: [{ findingId: "C1", action: "fix", account: "Correct the missed criterion." }] });
+  expect(JSON.parse(approved.stdout), approved.stdout + approved.stderr).toMatchObject({ state: "recorded" });
+  const pending = await seedPendingOnEarlierCandidate(fixture, saved.value, look);
+  await writeFile(join(fixture.cwd, ".arc/system/arc-config.yml"), "branch.base: main\nreview.standard_sources: []\n");
+  await fixture.git("commit", "-am", "Move the head and disable code review");
+  const headSha = await fixture.git("rev-parse", "HEAD");
+  const { obligation, reasons, count, retrigger, rubricVersion, rubricDigest } = request.handle.admission.requirement;
+  const input = { schemaVersion: 1, lane: "standard", target: { repository, pullRequest, headSha }, attempts: [], completedPasses: 0,
+    standardReview: { obligation, reasons, count, retrigger, rubricVersion, rubricDigest } };
+  const resolved = await fixture.resolve(input);
+  expect(JSON.parse(resolved.stdout), resolved.stdout + resolved.stderr).toMatchObject({
+    state: "closure-open", closure: { retired: [{ launchId: pending.id, headSha: fixture.headSha }],
+      blockers: [{ kind: "criteria-fix-unperformed", findingIds: ["C1"] }, { kind: "findings-undisposed" }] },
+  });
+  const late = await fixture.awaitReview(hostedAwaitAction(pending.handle, bindNativeReviewOperationReference({
+    repositoryId, workItem: fixture.workItem, operationId: pending.handle.admission.admissionId,
+  })));
+  expect(JSON.parse(late.stdout)).toMatchObject({ error: { message: expect.stringContaining("stale-target") } });
+  expect(JSON.parse((await fixture.resolve(input)).stdout)).toEqual(JSON.parse(resolved.stdout));
+}, testTimeout);
+
+async function seedPendingOnEarlierCandidate(fixture: Awaited<ReturnType<typeof hostedCheckout>>,
+  launch: Awaited<ReturnType<typeof firstHostedLaunch>>["saved"]["value"],
+  look: Awaited<ReturnType<typeof firstHostedLaunch>>["look"]) {
+  if (!("artifacts" in launch)) throw new Error("Expected a singleton launch");
+  const earlier = createHostedHandleFixture({ repositoryId, reviewTarget: fixture.readTarget, provider: "codex-pr",
+    target: fixture.action.target, lineage: { kind: "candidate", candidateId: canonicalDigest({ candidate: "earlier" }) } });
+  const id = randomUUID();
+  const admitted = await recordHostedRequestAdmission(fixture.inFlight, {
+    repositoryId, lineage: earlier.admission.lineage, reviewTarget: fixture.readTarget, requirement: earlier.admission.requirement,
+    request: fixture.action, actorIdentity: earlier.admission.actorIdentity, readPassClaims: fixture.claims,
+    authorizeCapacity: async () => {}, now: new Date().toISOString(),
+    publishLaunch: async admission => {
+      const { criteriaRead: removed, ...binding } = launch;
+      void removed;
+      await createReviewLaunch(fixture.store, fixture.workItem, { ...binding, id, recordedAt: new Date().toISOString(),
+        codeRead: { ...look, logicalPass: admission.logicalPass, requestId: reviewLaunchRequestId({ kind: "hosted",
+          logicalPass: admission.logicalPass, retryGeneration: 0, hostedAdmissionId: admission.admissionId }) } }, []);
+    },
+  });
+  if (admitted.state !== "admitted") throw new Error(JSON.stringify(admitted));
+  const handle = { ...earlier, admission: admitted.admission };
+  await acknowledgeHostedRequest(fixture.inFlight, { admission: admitted.admission, handle, now: new Date().toISOString() });
+  return { id, handle };
+}
 
 it("keeps an additional complete pass held after its hosted receipt is refused", async () => {
   const fixture = await hostedCheckout();
@@ -834,6 +409,12 @@ it("keeps an additional complete pass held after its hosted receipt is refused",
   expect(JSON.parse(status.stdout)).toMatchObject({ routedObligation: { state: "review-required", action: {
     coverage: "complete", additionalPassAuthorization: { precedingProducerId: prior.attemptId, completedPasses: 2, nextPass: 3 },
   } } });
+  const vehicle = fixture.action.vehicle;
+  if (vehicle?.kind !== "errand") throw new Error("Expected the Errand policy");
+  const resolve = await fixture.resolve({ schemaVersion: 1, lane: "standard", target: fixture.action.target,
+    standardReview: vehicle.standardReview, completedPasses: 0, attempts: [] });
+  expect(JSON.parse(resolve.stdout)).toMatchObject({ state: "closure-open",
+    closure: { blockers: [{ kind: "additional-pass-owed", headSha: fixture.headSha, producerId: prior.attemptId }] } });
 }, testTimeout);
 
 it("keeps an unobserved request and takes the later receipt on an await-only retry", async () => {
@@ -998,6 +579,12 @@ it("replays a hosted result with no launch or completion observation", async () 
   const saved = await fixture.outcomes.list();
   expect(saved).toMatchObject({ status: "complete", records: [{ value: { effectiveCoverage: "complete",
     hosted: { sealedResult: { hostedResultId: completed.hostedResultId } } } }] });
+  expect(JSON.parse((await fixture.status()).stdout)).toMatchObject({ routedObligation: { state: "review-required" } });
+  const vehicle = fixture.action.vehicle;
+  if (vehicle?.kind !== "errand") throw new Error("Expected the Errand policy");
+  const policy = await fixture.resolve({ schemaVersion: 1, lane: "standard", target: fixture.action.target,
+    standardReview: vehicle.standardReview, completedPasses: 1, attempts: [completed.attempt] });
+  expect(JSON.parse(policy.stdout)).toMatchObject({ state: "ready", nextAction: "hosted-request", payload: { pass: 2 } });
   await fixture.retarget();
   await fixture.unavailableBase();
   const replay = await fixture.awaitReview(action);
@@ -1068,13 +655,6 @@ it("admits a same-terms redo after an ended request and replays each exact launc
   expect(await fixture.dispatches()).toBe("requestrequest");
 }, testTimeout);
 
-function requestResult(result: RunCliResult) {
-  expect(result.exitCode, result.stdout + result.stderr).toBe(0);
-  const parsed = HostedRequestResultSchema.parse(JSON.parse(result.stdout));
-  if (parsed.state !== "requested") throw new Error(result.stdout);
-  return parsed;
-}
-
 it("keeps a legacy terms entry readable and treats its launched redo as a new request", async () => {
   const fixture = await hostedCheckout(undefined, 1);
   const legacy = requestResult(await fixture.request());
@@ -1129,6 +709,9 @@ it("gives a singleton a fresh launch after a legacy clean result at the ceiling"
   const completed = await fixture.awaitReview(original.action);
   expect(completed.exitCode, completed.stdout + completed.stderr).toBe(0);
   expect(JSON.parse(completed.stdout)).toMatchObject({ state: "clean" });
+  const status = await fixture.status();
+  expect(status.exitCode, status.stdout + status.stderr).toBe(0);
+  expect(JSON.parse(status.stdout)).toMatchObject({ routedObligation: { state: "review-required" } });
   const redo = requestResult(await fixture.request({ launch: await fixture.launchInput() }));
   expect(redo.handle.admission.logicalPass).toBe(2);
   expect(await fixture.dispatches()).toBe("requestrequest");
@@ -1255,6 +838,37 @@ it("dispatches once after interruption at the pending hosted attempt", async () 
   expect(await fixture.dispatches()).toBe("request");
 }, testTimeout);
 
+it.each(["reservation", "pending", "ambiguous"] as const)(
+  "retires hosted %s work after movement without sending it again", async stage => {
+    const fixture = await hostedCheckout();
+    const launch = await fixture.launchInput();
+    if (stage === "ambiguous") await fixture.deliverReceipt({ ambiguousRequest: true });
+    const started = await fixture.request({ launch }, stage === "ambiguous" ? undefined : stage);
+    if (stage === "ambiguous") expect(JSON.parse(started.stdout)).toMatchObject({ state: "ambiguous-delivery" });
+    else expect(started.exitCode, started.stdout + started.stderr).toBe(interruptedExit);
+    const { saved } = await firstHostedLaunch(fixture);
+    const vehicle = fixture.action.vehicle;
+    if (vehicle?.kind !== "errand") throw new Error("Expected the Errand policy");
+    const resolve = async () => {
+      const headSha = await fixture.git("rev-parse", "HEAD");
+      const result = await fixture.resolve({ schemaVersion: 1, lane: "standard", target: { repository, pullRequest, headSha },
+        standardReview: vehicle.standardReview, completedPasses: 0, attempts: [] });
+      return JSON.parse(result.stdout) as unknown;
+    };
+    expect(await resolve()).toMatchObject({ state: "closure-open", closure: { blockers: [{ kind: "code-read-pending" }] } });
+    await fixture.git("commit", "--allow-empty", "-m", "Move past the interrupted look");
+    expect(await resolve()).toMatchObject({ closure: { blockers: [], retired: [{ launchId: saved.value.id, headSha: fixture.headSha }] } });
+    const records = stage === "reservation" ? [] : [{ value: { outcome: stage === "pending" ? "stale-target" : "ambiguous-delivery" } }];
+    expect(await fixture.outcomes.list()).toMatchObject({ status: "complete", records });
+    if (stage === "ambiguous") {
+      const replay = await fixture.request({ launchId: saved.value.id });
+      expect(JSON.parse(replay.stdout)).toMatchObject({ state: "ambiguous-delivery" });
+      await fixture.git("reset", "--hard", fixture.headSha);
+      expect(await resolve()).toMatchObject({ state: "closure-open", closure: { blockers: [{ kind: "code-read-pending" }] } });
+    }
+    expect(await fixture.dispatches()).toBe(stage === "ambiguous" ? "request" : "");
+  }, testTimeout);
+
 async function firstHostedLaunch(fixture: Awaited<ReturnType<typeof hostedCheckout>>) {
   const [saved] = await fixture.launches();
   if (saved?.value.codeRead?.kind !== "hosted") throw new Error("Expected the saved hosted launch");
@@ -1332,28 +946,6 @@ it("starts a different hosted launch when the unreserved launch's base tip moved
   expect(request.handle.admission.logicalPass).toBe(look.logicalPass + 1);
   expect(await fixture.dispatches()).toBe("request");
 }, testTimeout);
-
-async function seedConcludedLocalRead(fixture: Awaited<ReturnType<typeof hostedCheckout>>, options: {
-  target?: typeof fixture.readTarget; logicalPass?: number; recordedAt?: string; unlaunched?: boolean;
-} = {}) {
-  const { workItem, store, outcomes } = fixture;
-  const target = options.target ?? fixture.readTarget;
-  const outcome = ReviewOutcomeSchema.parse(localOutcome({
-    target, logicalPass: options.logicalPass, vehicle: { kind: "errand", identity: slug, claimId },
-    rubricDigest: STANDARD_REVIEW_RUBRIC_IDENTITY.digest,
-    lineage: { kind: "head-bound", vehicleKind: "errand", vehicleIdentity: claimId, headSha: target.headSha },
-  }));
-  await outcomes.create(outcome);
-  if (options.unlaunched === true) return outcome;
-  const requestId = reviewOutcomeLaunchRequestId(outcome);
-  if (requestId === null) throw new Error("Missing local request ID");
-  await createReviewLaunch(store, workItem, { schemaVersion: 1, id: randomUUID(), repositoryId,
-    recordedAt: options.recordedAt ?? timestamp, binding: { kind: "errand", headSha: target.headSha },
-    codeRead: { kind: "local", logicalPass: outcome.logicalPass, retryGeneration: outcome.retryGeneration,
-      baseTipSha: target.diffBaseSha, requestId },
-  }, []);
-  return outcome;
-}
 
 it("refuses when base removed earlier reviewed coverage without spending a pass", async () => {
   const fixture = await hostedCheckout("base-drops-reviewed-change");

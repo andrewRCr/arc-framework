@@ -2,6 +2,7 @@
 import { IntegrationBoundaryLocusSchema } from "../../src/scripts/review-gate/policy/integration-boundary-locus.js";
 import { withReviewReport } from "../fixtures/review-report-input.js";
 import { createFixedLocalMemberReview, type FanOutHarness, completeLocalReviewThroughHandlers, createHarness, deliveryHost, git, installCandidate, member, repository, respondThroughHandler, resumeLocalThroughHandler, reviewInvocation, roots, seedFanOutReviewRecords, selectReviewRequiredUntilRouted, statusThroughHandler, targetAndRequirement, writeBoundary } from "../fixtures/review-fan-out-harness.js";
+import { seedHostedReviewLaunch } from "../helpers/store/review-launch.js";
 
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
@@ -3244,6 +3245,8 @@ describe("hosted review fan-out lifecycle", { timeout: 120_000 }, () => {
       const admission = createHostedAdmission({ schemaVersion: 1, repositoryId: harness.repositoryId,
         lineage, logicalPass: index + 1, sourceId, target: { repository, pullRequest: 42, headSha: harness.oldFirst },
         requestedCoverage: "complete", reviewTarget, requirement, actorIdentity: "1" });
+      if (harness.reviewRecords.owner !== undefined) await seedHostedReviewLaunch(harness.reviewRecords.store,
+        harness.reviewRecords.owner, admission, `2026-09-01T11:0${String(index)}:00Z`);
       await publishHostedTerminal(harness.store, {
         operationId: laneProgressOperationId({ lane: "standard", repositoryId: harness.repositoryId,
           headSha: harness.oldFirst, lineage }),
@@ -3373,6 +3376,8 @@ describe("hosted review fan-out lifecycle", { timeout: 120_000 }, () => {
       now: "2026-09-01T10:00:00.000Z",
     });
     if (unavailable.state !== "admitted") throw new Error("expected first source admission");
+    if (harness.reviewRecords.owner !== undefined) await seedHostedReviewLaunch(harness.reviewRecords.store,
+      harness.reviewRecords.owner, unavailable.admission, "2026-09-01T10:00:00Z");
     await index.markAdmitted({ repositoryId: harness.repositoryId, request: coderabbitRequest,
       lineage, logicalPass: 1 });
     await recordHostedRequestConclusion(harness.store, {
@@ -3389,6 +3394,8 @@ describe("hosted review fan-out lifecycle", { timeout: 120_000 }, () => {
       now: "2026-09-01T10:02:00.000Z",
     });
     if (codex.state !== "admitted") throw new Error("expected fallback admission");
+    if (harness.reviewRecords.owner !== undefined) await seedHostedReviewLaunch(harness.reviewRecords.store,
+      harness.reviewRecords.owner, codex.admission, "2026-09-01T10:02:00Z");
     const handle: HostedRequestHandle = {
       schemaVersion: 1, provider: "codex-pr", requestedCoverage: "complete", effectiveCoverage: "complete",
       target, admission: codex.admission,

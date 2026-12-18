@@ -26,6 +26,7 @@ import {
 } from "./review-policy-driver.js";
 import { DeliveryMemberBindingSchema } from "../core/delivery-member-binding.js";
 import { ReviewCommandDiagnosticSchema } from "../core/review-command-diagnostic.js";
+import { ReviewClosureSchema } from "../review-closure-schema.js";
 import { ReviewRoutingFactsSchema } from "./routing-schema.js";
 import {
   PublishedCandidateConvergenceBoundarySchema,
@@ -137,6 +138,7 @@ const PrePublicationEnvelopeFields = {
   responseBinding: DeliveryMemberBindingSchema.optional(),
   /** Why this call composed what it did, such as routing inputs it rejected; never part of the durable boundary. */
   diagnostics: z.array(ReviewCommandDiagnosticSchema).optional(),
+  closure: ReviewClosureSchema.optional(),
   verificationTask: VerificationTaskProjectionSchema.optional(),
 };
 export const PrePublicationReviewEnvelopeSchema = z.union([
@@ -166,6 +168,7 @@ export function prePublicationBoundary(envelope: PrePublicationReviewEnvelope): 
   delete boundary.target;
   delete boundary.responseBinding;
   delete boundary.diagnostics;
+  delete boundary.closure;
   if (envelope.schemaVersion === 2) {
     delete boundary.policy;
     return IntegrationBoundaryLocusV2Schema.parse(boundary);

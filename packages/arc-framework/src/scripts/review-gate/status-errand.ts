@@ -549,6 +549,7 @@ async function readCarriedErrandReview(input: {
 /** Carry one claim's spent passes into the status of a new, unreviewed head. */
 async function readUnreviewedErrandHead(input: {
   readonly invocation?: ReviewInvocationOptions;
+  readonly selectOwner?: NonNullable<Awaited<ReturnType<typeof readErrandStatusPassGrants>>["selectOwner"]>;
   readonly dispositionStore: ApprovedDispositionRecordReader;
   cwd: string;
   exec: GitExec;
@@ -569,11 +570,12 @@ async function readUnreviewedErrandHead(input: {
   readonly automaticGrants?: NativeAutomaticGrants;
 }): Promise<RoutedReviewObligation> {
   const { store, repositoryId, errand, target, completedPasses } = input;
-  const owner = await readLaneProgressOwner(store, {
+  const raw = await readLaneProgressOwner(store, {
     lane: "standard", repositoryId, headSha: target.headSha,
     lineage: { kind: "head-bound", vehicleKind: "errand",
       vehicleIdentity: errand.claimId, headSha: target.headSha },
   });
+  const owner = raw === null ? null : input.selectOwner?.(raw) ?? raw;
   if (owner === null || owner.completedPasses !== completedPasses) {
     return blocked("The Errand's cumulative review progress is unavailable.");
   }
@@ -818,7 +820,7 @@ export async function readErrandRoutedObligation(options: ReviewInvocationInput 
       headSha: input.target.headSha, route: { kind: "target", target: input.target },
       lineage: { kind: "head-bound", vehicleKind: "errand", vehicleIdentity: selected.record.claimId, headSha: input.target.headSha } });
     if (failure !== null) return failure;
-    const { progress, grants } = await readErrandStatusPassGrants({ ...input, exec,
+    const { progress, grants, selectOwner } = await readErrandStatusPassGrants({ ...input, exec,
       operationStore: store, repositoryId, claimId: selected.record.claimId });
     if (progress.status === "unrecorded") {
       return { state: "review-required", detail: "No standard review is recorded for this Errand head." };
@@ -826,6 +828,7 @@ export async function readErrandRoutedObligation(options: ReviewInvocationInput 
     if (progress.attempts.length === 0 && progress.completedPasses > 0) {
       const continuation = await readUnreviewedErrandHead({
         automaticGrants: grants.automaticGrants,
+        selectOwner,
         invocation: input,
         dispositionStore,
         cwd: input.cwd, exec, rawExec: input.rawExec, publisher, store, repositoryId, errand: selected.record,

@@ -2,6 +2,8 @@
 import { canonicalize } from "../../../lib/kernel/index.js";
 import type { AdmittedHostedReviewRequest } from "../../../lib/git/hosted-review-starting-point.js";
 import { listReviewLaunches, reviewLaunchRequestIds } from "../../../lib/store/kinds/review/launch/access.js";
+import { readConfirmedLocalResults } from "../../../lib/store/kinds/review/launch/local-confirmation.js";
+import { createReviewDecisionPort } from "../../../lib/store/kinds/review/decision/access.js";
 import { reviewAttemptLaunchRequestId, reviewLaunchRequestId } from "../../../lib/store/kinds/review/launch/request-id.js";
 import { requireReviewWorkItem } from "../../../lib/store/kinds/review/access-shared.js";
 import type { ReviewLaunchCodeRead } from "../../../lib/store/kinds/review/launch/schema.js";
@@ -108,4 +110,21 @@ export function selectHostedLaunchPolicyProgress(progress: LaneProgressState, id
     && (attempt.terminalProducer || attempt.outcome === "pending" || attempt.outcome === "ambiguous-delivery"));
   const completedPasses = new Set(attempts.filter(attempt => attempt.terminalProducer).map(attempt => attempt.logicalPass)).size;
   return { ...progress, attempts, completedPasses };
+}
+
+/** select the attempts that may count toward a head-bound lane's bar */
+export async function readLaunchedPolicyOwner(input: Pick<ReviewInvocationInput, "workItem" | "store">, repositoryId: string):
+Promise<((owner: LaneProgressState) => LaneProgressState) | undefined> {
+  const { store, workItem } = input;
+  if (store?.capabilities.stateOffBranch !== true || workItem === undefined) return undefined;
+  const [launches, confirmed] = await Promise.all([
+    listReviewLaunches(store, workItem), readConfirmedLocalResults(createReviewDecisionPort(store, workItem)),
+  ]);
+  const ids = reviewLaunchRequestIds(launches.filter(record => record.value.repositoryId === repositoryId).map(record => record.value));
+  return owner => {
+    const attempts = owner.attempts.filter(attempt => ids.has(reviewAttemptLaunchRequestId(attempt) ?? "")
+      && (attempt.local === undefined || !attempt.terminalProducer || confirmed.has(attempt.attemptId)));
+    return { ...owner, attempts, completedPasses: new Set(attempts.filter(attempt => attempt.terminalProducer)
+      .map(attempt => attempt.logicalPass)).size };
+  };
 }

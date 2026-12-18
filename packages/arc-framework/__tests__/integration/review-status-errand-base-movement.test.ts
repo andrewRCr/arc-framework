@@ -39,6 +39,7 @@ import { runHandlerAt } from "../helpers/handler.js";
 import { makeGitExec, execFileAsync } from "../helpers/integration.js";
 import { readStoreRecord, seedProjectIdentity, seedStore } from "../helpers/store/seed-store.js";
 import { createTempRepoCore, removeGitBackedDir } from "../helpers/temp-repo.js";
+import { seedHostedReviewLaunch, seedLocalReviewLaunch } from "../helpers/store/review-launch.js";
 
 const roots: string[] = [];
 const repository = "owner/repo";
@@ -157,6 +158,11 @@ async function recordHostedReview(root: string, base: string, head: string, outc
     authorizeCapacity: async () => undefined, now: "2026-10-01T00:00:00Z",
   });
   if (admitted.state !== "admitted") throw new Error("review admission missing");
+  const workItem = await errandWorkItem(root);
+  if (workItem !== undefined) {
+    const context = createReviewCompositionContext({ cwd: root, exec: makeGitExec(root), workItem });
+    await seedHostedReviewLaunch(context.store, workItem, admitted.admission, "2026-10-01T00:00:00Z");
+  }
   if (outcome === "terminal-failure") {
     await recordHostedRequestConclusion(store, { admission: admitted.admission, now: "2026-10-01T00:00:01Z",
       result: { schemaVersion: 1, mode: "review-hosted-request", provider: "codex-pr",
@@ -222,6 +228,13 @@ async function recordLocalReview(root: string, status: "complete" | "failed" = "
   expect(LocalAttestEnvelopeSchema.parse(JSON.parse(output.join("")))).toMatchObject({
     state: status === "complete" ? "attested-current" : "not-attestable",
   });
+  if (workItem !== undefined) {
+    const context = createReviewCompositionContext(invocation);
+    if (context.family.mode !== "stored") throw new Error("Expected native review ports");
+    const ended = await context.family.ports.outcomes.read(prepared.payload.operationId);
+    if (ended === null) throw new Error("Expected a stored local result");
+    await seedLocalReviewLaunch(context.store, workItem, ended.value);
+  }
 }
 
 type ReviewOutcome = "clean" | "findings" | "terminal-failure";

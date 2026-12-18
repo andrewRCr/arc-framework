@@ -44,6 +44,7 @@ import { makeGitExec } from "../helpers/integration.js";
 import { setupWorktreeSiblings } from "../helpers/multi-clone.js";
 import { beginReviewRecordCapture } from "../helpers/review-record-capture.js";
 import { seedStore } from "../helpers/store/seed-store.js";
+import { seedHostedReviewLaunch, seedLocalReviewLaunch } from "../helpers/store/review-launch.js";
 import { success } from "../helpers/store/suite-tools.js";
 
 const slug = SlugSchema.parse("reviewed-errand");
@@ -184,7 +185,8 @@ async function proposeDeferral(errand: ErrandCheckout, source: ResponsePolicySou
   })));
   if (proposed.state !== "awaiting-approval") throw new Error(JSON.stringify(proposed));
   const dispositions = approveDispositionState({ proposed: proposed.payload.proposal, approvedBy: identity, approvedAt });
-  const policyRequest = await responsePolicyRequest(errand.cwd, source, repository);
+  const policyRequest = { ...await responsePolicyRequest(errand.cwd, source, repository),
+    completedPasses: proposed.payload.approvalPolicyBinding.completedPasses };
   expect(policyRequest).toMatchObject({ frontlineActive: false, target: { headSha: errand.headSha } });
   expect(policyRequest.standardReview.reasons).not.toContain("frontline-inactive");
   return { dispositions, policyRequest };
@@ -219,6 +221,10 @@ it("settles an Errand's local review by deferring a finding without changing the
       }]), operationRef: prepared.payload.operationRef,
     }));
     expect(attested).toMatchObject({ state: "attested-current", nextAction: "reduce" });
+    const { store, workItem } = errand.invocation;
+    const ended = await createReviewOutcomePort(store, workItem).read(prepared.payload.operationId);
+    if (ended === null) throw new Error("Expected the launched local result");
+    await seedLocalReviewLaunch(store, workItem, ended.value);
     const reduced = ReduceEnvelopeSchema.parse(await invokeReview(errand, handleReviewReduce,
       { schemaVersion: 1, operationId: prepared.payload.operationId, operationRef: prepared.payload.operationRef }));
     if (reduced.state !== "findings" || reduced.payload.responseSource.kind !== "attested-local") {
@@ -300,6 +306,7 @@ it("settles an Errand's hosted review after replying to its deferred finding on 
       schemaVersion: 1, provider: "coderabbit-pr", target, coverage: "complete", vehicle: { kind: "errand", standardReview },
     }));
     if (requested.nextAction !== "await") throw new Error(JSON.stringify(requested));
+    await seedHostedReviewLaunch(errand.invocation.store, errand.invocation.workItem, requested.handle.admission, approvedAt);
     expect(requested.handle.admission).toMatchObject({ logicalPass: 2, lineage: { vehicleKind: "errand", vehicleIdentity: claimId, headSha },
       requirement: { reasons: standardReview.reasons } });
     const awaited = HostedAwaitCommandResultSchema.parse(await invokeReview(errand, handleReviewHostedAwait, requested.action));
@@ -348,7 +355,7 @@ async function storeOlderApproval(errand: ErrandCheckout, source: ResponsePolicy
   return { dispositions, policyRequest, evidence, dispositionSetId: dispositionSet.dispositionSetId };
 }
 
-it("settles an older build's local review of the Errand's current head on the new build", async () => {
+it("replays an older local response while requiring a launched Errand review", async () => {
   const errand = await errandCheckout("delegated-agent", "errand-older-local");
   const { headSha } = errand;
   const prepared = LocalPrepareEnvelopeSchema.parse(await invokeReview(errand, handleReviewLocalPrepare,
@@ -370,7 +377,7 @@ it("settles an older build's local review of the Errand's current head on the ne
     expect(response).toMatchObject({ state: "already-settled", payload: { operationId: prepared.payload.operationId } });
     expect((await older.evidence.read(older.dispositionSetId))?.value.responsePolicyRequest)
       .toMatchObject({ frontlineActive: true, target: older.policyRequest.target });
-    await expect(errand.status()).resolves.toMatchObject({ state: "settled" });
+    await expect(errand.status()).resolves.toMatchObject({ state: "review-required" });
     await expect(errand.git("rev-parse", "HEAD")).resolves.toBe(headSha);
     await expect(errand.git("status", "--porcelain")).resolves.toBe("");
   } finally {
@@ -378,7 +385,7 @@ it("settles an older build's local review of the Errand's current head on the ne
   }
 }, 60_000);
 
-it("settles an older build's hosted review of the Errand's current head on the new build", async () => {
+it("settles an older hosted thread while requiring a launched Errand review", async () => {
   const errand = await errandCheckout("coderabbit-pr", "errand-older-hosted");
   const { headSha } = errand;
   const target = { repository, pullRequest, headSha };
@@ -414,7 +421,7 @@ it("settles an older build's hosted review of the Errand's current head on the n
       responsePolicyRequest: { frontlineActive: true, target: older.policyRequest.target },
       settlement: { evidence: [{ findingId: finding.findingId, dispositionSetId: older.dispositionSetId, target, replyId: "456" }] },
     });
-    await expect(errand.status()).resolves.toMatchObject({ state: "settled" });
+    await expect(errand.status()).resolves.toMatchObject({ state: "review-required" });
     await expect(errand.git("rev-parse", "HEAD")).resolves.toBe(headSha);
     await expect(errand.git("status", "--porcelain")).resolves.toBe("");
   } finally {

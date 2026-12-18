@@ -41,6 +41,7 @@ async function hostedReview(launched = false) {
   await writeFile(join(cwd, "example.ts"), "export const value = 0;\n");
   await git("add", "."); await git("commit", "-m", "Configure project");
   const baseRevision = await git("rev-parse", "HEAD");
+  await git("update-ref", "refs/remotes/origin/main", baseRevision);
   await git("switch", "-c", branch);
   await writeFile(join(cwd, "example.ts"), "export const value = 1;\n");
   await git("commit", "-am", "Implement example");
@@ -77,7 +78,7 @@ async function hostedReview(launched = false) {
     ...(launched ? { readPassClaims: () => ports.inFlight.readReviewPassClaims() } : {}),
     actorIdentity: "test-reviewer", authorizeCapacity: async () => undefined, now: "2026-10-30T15:01:00.000Z" });
   if (admitted.state !== "admitted") throw new Error(JSON.stringify(admitted));
-  if (launched) {
+  {
     if (owner.type !== "work-item" || owner.uid === undefined) throw new Error("Expected the native owner generation");
     const { admission } = admitted;
     await createReviewLaunch(store, owner, { schemaVersion: 1, id: randomUUID(), repositoryId: projectId,

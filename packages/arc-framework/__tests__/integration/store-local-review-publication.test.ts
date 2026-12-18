@@ -15,6 +15,7 @@ import { reviewDecisionKey } from "../../src/lib/store/kinds/review/decision/key
 import { createReviewEvidencePort } from "../../src/lib/store/kinds/review/evidence/access.js";
 import { readSubmissionBoundaryVersioned } from "../../src/lib/store/kinds/review/integration-boundary/access.js";
 import { createReviewOutcomePort } from "../../src/lib/store/kinds/review/outcome/access.js";
+import { seedLocalReviewLaunch } from "../helpers/store/review-launch.js";
 import { projectIdentityRecord } from "../../src/lib/store/project-identity.js";
 import { createCandidateAttestation } from "../../src/lib/work-unit/candidate-attestation.js";
 import { collectGitCandidateSubject } from "../../src/lib/work-unit/git-candidate-subject.js";
@@ -135,6 +136,7 @@ it("replays a stored local review approval and makes the same Candidate ready to
   if (attested.state !== "attested-current") throw new Error(JSON.stringify(attested));
   const outcome = await createReviewOutcomePort(store, owner).read(operationId);
   if (outcome === null) throw new Error("Expected the stored producer outcome.");
+  await seedLocalReviewLaunch(store, owner, outcome.value);
   expect(outcome.value).toMatchObject({
     lane: "standard", source: { sourceId: "delegated-agent" }, outcome: "findings", target,
     lineage: { kind: "candidate", candidateId: attestation.candidateId },

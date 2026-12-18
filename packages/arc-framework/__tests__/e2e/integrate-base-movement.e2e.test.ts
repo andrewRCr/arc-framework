@@ -18,7 +18,8 @@ import { DeliveryStateV1Schema } from "../../src/lib/delivery/schema.js";
 import { SlugSchema } from "../../src/lib/kernel/index.js";
 import { IN_REPO_STORE_OVERRIDE } from "../../src/lib/store/selection.js";
 import { deliveryStackPlanForWorkUnitFixture } from "../fixtures/delivery-plan.js";
-import { cleanupTempDir, createTempRepo, git, runArc } from "./helpers.js";
+import { cleanupTempDir, createTempRepo, git, runArc, runArcWithStdin } from "./helpers.js";
+import { adversarialPassFixture } from "../fixtures/review-adversarial-pass.js";
 import { verificationTaskList } from "../fixtures/verification-task.js";
 import {
   advanceBase,
@@ -187,6 +188,7 @@ async function publishedAtLanding(
     readonly predecessor?: boolean;
     readonly archiveCadence?: "manual" | "with-integration";
     readonly sharedSurface?: boolean;
+    readonly criteriaRead?: boolean;
   } = {},
 ): Promise<LandingFixture> {
   const repository = await createTempRepo("arc-integrate-movement-");
@@ -196,7 +198,7 @@ async function publishedAtLanding(
   // the archive runs, never how the base is read, and the base gate is evaluated ahead of it either way.
   await writeFile(
     join(repository, ".arc", "system", "arc-config.yml"),
-    `branch.base: main\narchive.cadence: ${options.archiveCadence ?? "manual"}\n`,
+    `branch.base: main\narchive.cadence: ${options.archiveCadence ?? "manual"}\nstorage.track_design_docs: none\n`,
   );
   await writeFile(join(repository, ".gitignore"), ".arc/user/\n");
   await writeFile(join(repository, "README.md"), "# Fixture\n");
@@ -240,7 +242,13 @@ async function publishedAtLanding(
     // The store holds the work unit, its task list beside it, bound to this checkout, where `arc init` never ran.
     await seedProjectIdentity(repository, SlugSchema.parse("test-user"));
     await seedWorkUnit(repository, WORK_UNIT, {
-      identity: "test-user", content: META, taskList: TASKS, branch: HEAD_REF, bind: repository,
+      identity: "test-user", content: options.criteriaRead === true
+        ? `${makeMetaFixture(WORK_UNIT, { owner: "test-user", branch: HEAD_REF, workClass: "Light", priority: "P2",
+          design: ["spec-example.md"], taskList: `tasks-${WORK_UNIT}.md`, lastCompleted: "verification",
+          nextAction: "verification complete" })}\n## Completion Notes\n\nAdded one surface and its verification.\n` : META,
+      taskList: options.criteriaRead === true ? TASKS + "\n## Success Criteria\n\n- [x] The example is present.\n" : TASKS,
+      branch: HEAD_REF, bind: repository,
+      ...(options.criteriaRead === true ? { records: [{ kind: "work-item/spec", content: "# Example\n" }] } : {}),
     });
     await writeFile(join(repository, ".git", "info", "exclude"), ".arc/system/.internal/worktree-marker.json\n", {
       flag: "a",
@@ -396,6 +404,33 @@ async function runMerge(fixture: LandingFixture, handle: string): Promise<Record
   );
   return JSON.parse(run.stdout) as Record<string, unknown>;
 }
+
+it.runIf(onStore())("rechecks an unfinished criteria look at checkpoint and again after merge approval", async () => {
+  const fixture = await publishedAtLanding({ criteriaRead: true });
+  const handle = await mintHandle(fixture);
+  const { repository, env } = fixture;
+  const invoke = async (argv: string[], input: unknown) => {
+    const result = await runArcWithStdin(["review", ...argv, "-"], repository, JSON.stringify(input) + "\n", { env });
+    expect(result.exitCode, result.stdout + result.stderr).toBe(0);
+    return JSON.parse(result.stdout);
+  };
+  const [headSha, diffBaseSha] = await Promise.all([git(repository, ["rev-parse", "HEAD"]), git(repository, ["rev-parse", "main"])]);
+  const sizing: unknown = await invoke(["changeset", "resolve"], { schemaVersion: 1, forLaunch: true,
+    target: { kind: "change-set", baseRef: "main", diffBaseSha, headSha } });
+  const launchId = (await invoke(["launch"], { schemaVersion: 1, sizing, purpose: "criteria-walk",
+    marks: [{ locus: "Success Criteria > 1", state: "[x]", evidence: "src/example.ts", deviation: null }] })).payload.launch.id as string;
+  const expected = { reason: "review-closure-open", payload: {
+    closure: { blockers: [{ kind: "criteria-read-unfinished", launchId }] },
+  } };
+  expect.soft(await runCheckpoint(fixture)).toMatchObject(expected);
+  const merged = await runMerge(fixture, handle);
+  expect.soft(merged).toMatchObject(expected);
+  if (merged.state === "merged") return;
+  const { artifacts, codeHead, ...criteria } = adversarialPassFixture("criteria");
+  void artifacts; void codeHead;
+  expect(await invoke(["adversarial", "record"], { ...criteria, workUnit: WORK_UNIT, launchId })).toMatchObject({ state: "recorded" });
+  expect(await runMerge(fixture, handle)).toMatchObject({ state: "merged" });
+}, 120_000);
 
 /**
  * Take the continuation a refusal recommends, exactly as it names it.

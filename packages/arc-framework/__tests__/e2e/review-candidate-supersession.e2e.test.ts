@@ -84,7 +84,7 @@ async function fixture(): Promise<string> {
   const configPath = join(root, ".arc", "system", "arc-config.yml");
   await writeFile(
     configPath,
-    (await readFile(configPath, "utf8")).replace(
+    (await readFile(configPath, "utf8")).replace("storage.track_design_docs: specs", "storage.track_design_docs: none").replace(
       "review.standard_sources: []", "review.standard_sources: [delegated-agent]",
     ),
   );
@@ -94,8 +94,9 @@ async function fixture(): Promise<string> {
   await git(root, ["switch", "-c", "feat/example"]);
   await seedWorkUnit(root, "example", { identity: "test-user", branch: "feat/example", bind: root,
     meta: { state: "Active", owner: "test-user", branch: "feat/example", workClass: "Light", priority: "P2",
-      taskList: "tasks-example.md", lastCompleted: "verification", nextAction: "verification complete" },
-    taskList: CLOSED_TASKS });
+      taskList: "tasks-example.md", lastCompleted: "verification", nextAction: "verification complete", design: ["spec-example.md"] },
+    taskList: CLOSED_TASKS + "\n## Success Criteria\n\n- [x] The work unit has an implementation.\n",
+    records: [{ kind: "work-item/spec", content: "# Example\n" }] });
   await writeFile(join(root, ".git", "info", "exclude"), ".arc/system/.internal/worktree-marker.json\n", { flag: "a" });
   await mkdir(join(root, "src"), { recursive: true });
   await writeFile(join(root, "src", "example.ts"), "export const example = 0;\n");
@@ -105,8 +106,15 @@ async function fixture(): Promise<string> {
 }
 
 async function materialReview(root: string, runId: string): Promise<FindingsSource> {
+  const [headSha, diffBaseSha] = await Promise.all([
+    git(root, ["rev-parse", "HEAD"]), git(root, ["merge-base", "main", "HEAD"]),
+  ]);
+  const sizing = await invoke(root, ["review", "changeset", "resolve", "-"], { schemaVersion: 1, forLaunch: true,
+    target: { kind: "change-set", baseRef: "main", headSha: headSha.trim(), diffBaseSha: diffBaseSha.trim() } });
   const request = {
     schemaVersion: 1,
+    launch: { schemaVersion: 1, sizing, purpose: "follow-up", criteriaReaderUnavailable: true,
+      marks: [{ locus: "Success Criteria > 1", state: "[x]", evidence: "src/example.ts", deviation: null }] },
     evaluatorIdentity: `reviewer-${runId}`,
     routingFacts: {
       contentKind: "code-bearing",

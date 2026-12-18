@@ -32,6 +32,7 @@ import {
   type MergeMethodStackPosition,
 } from "../review-gate/merge-method.js";
 import { readCheckpointVerificationTask, requireClosedVerificationTask, VerificationTaskEvidenceSchema, VerificationTaskRefusal } from "../../lib/work-unit/verification-task.js";
+import { ReviewClosureSchema, type ReviewClosure } from "../review-gate/review-closure-schema.js";
 import { RequiredCheckSchema } from "../review-gate/checks-await.js";
 import { RequiredCheckStatusSchema } from "../review-gate/status.js";
 import {
@@ -558,6 +559,11 @@ const IntegrationCheckpointBlockedResultSchema = z.discriminatedUnion("reason", 
     payload: z.strictObject({ detail: z.string().min(1) }),
   }),
   z.strictObject({
+    ...CheckpointBlockedBaseShape,
+    reason: z.literal("review-closure-open"),
+    payload: z.strictObject({ closure: ReviewClosureSchema }),
+  }),
+  z.strictObject({
     ...ResultBaseShape,
     ...CheckpointNonSuccessShape,
     state: z.literal("blocked"),
@@ -632,6 +638,11 @@ const CHECKPOINT_REMEDIES: Record<CheckpointRemedyReason, (workUnit: string) => 
   "composition-unavailable": (workUnit) => spineRemedy(
     "The ready composition binds the exact satisfied Candidate head.",
     "Resolve the reported composition failure, then re-run",
+    checkpointResumeArgv(workUnit),
+  ),
+  "review-closure-open": (workUnit) => spineRemedy(
+    "The launched reviews must be settled before checkpoint.",
+    "Complete the reported obligation, then re-run",
     checkpointResumeArgv(workUnit),
   ),
   "delivery-terminal-blocked": (workUnit) => spineRemedy(
@@ -767,6 +778,7 @@ export const IntegrationCheckpointResultSchema = z.union([
       movementObservation: CheckpointMovementObservationSchema,
       mergeGate: HeadMergeGateEvidenceSchema.optional(),
       verificationTask: VerificationTaskEvidenceSchema.optional(),
+      closure: ReviewClosureSchema.optional(),
     }),
   }),
   z.strictObject({
@@ -937,6 +949,7 @@ export interface IntegrationCheckpointDependencies {
   readDrift(workUnit: string): Promise<BaseDriftResult>;
   mergeGate?: HeadMergeGatePort;
   verification?: Parameters<typeof readCheckpointVerificationTask>[0];
+  readClosure?(workUnit: string, baseTipSha: string): Promise<ReviewClosure | undefined>;
   classifyDeliveryDrift(workUnit: string, drift: BaseDriftResult): Promise<DeliveryDriftClassificationResult>;
   readMovementObservation(workUnit: string, drift: BaseDriftResult): Promise<{
     feasibility: GitMergeFeasibility;
@@ -1546,6 +1559,11 @@ export async function checkpointIntegration(
         });
       }
     }
+    const closure = delivery.status === "not-applicable" ? await dependencies.readClosure?.(request.workUnit, drift.baseOid) : undefined;
+    const blocker = closure?.blockers[0];
+    if (blocker !== undefined) return IntegrationCheckpointResultSchema.parse({ ...base, state: "blocked", nextAction: "stop",
+      reason: "review-closure-open", detail: blocker.remedy, coordinates,
+      remedy: checkpointRemedy("review-closure-open", request.workUnit), payload: { closure } });
     const composition = CheckpointReadyCompositionSchema.parse(await dependencies.composeReady({
       workUnit: request.workUnit,
       baseRevision: drift.baseOid,
@@ -1724,6 +1742,7 @@ export async function checkpointIntegration(
         mergeMethod,
         interlockSurface,
         movementObservation: observation,
+        closure,
         mergeGate,
         verificationTask,
       },

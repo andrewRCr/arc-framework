@@ -57,6 +57,7 @@ export interface LocalResumeDependencies {
   resultReader: ReviewResultReader;
   dispositionStore: Pick<ApprovedDispositionRecordStore, "readDispositionRecord">;
   confirmTarget(target: ReviewTarget): Promise<LocalTargetConfirmation>;
+  recordConfirmation?(operationId: string): Promise<void>;
   materialize(
     source: NonNullable<Awaited<ReturnType<LocalReviewSourceStore["readSource"]>>>,
   ): Promise<{ reviewRoot: string }>;
@@ -115,6 +116,7 @@ async function resumeEndedLocalReview(operationId: string, stored: StoredReviewF
   if (confirmation.state === "stale-target") return LocalResumeEnvelopeSchema.parse({ schemaVersion: 1,
     mode: "review-local-resume", diagnostics: [], state: "stale-target", nextAction: "prepare-current-target",
     payload: { ...base, attemptedTarget: confirmation.attemptedTarget, currentTarget: confirmation.currentTarget } });
+  await dependencies.recordConfirmation?.(operationId);
   await replay.readRetainedSource();
   const approved = await validateCompletedLocalDisposition(outcome, dependencies);
   const receiptRef = await replay.receiptReference();
@@ -258,6 +260,14 @@ async function resumeLocalReviewFromWorkingState(
     receipts[0],
   );
   const replay = await publishResumeReceipt(dependencies, state, receipt, ledger.ledgerVersion);
+  if (dependencies.recordConfirmation !== undefined) {
+    const current = await dependencies.confirmTarget(state.target);
+    if (current.state === "stale-target") return LocalResumeEnvelopeSchema.parse({ schemaVersion: 1,
+      mode: "review-local-resume", diagnostics: [], state: "stale-target", nextAction: "prepare-current-target",
+      payload: { operationId: state.operationId, persistedVersion: persisted.version,
+        attemptedTarget: current.attemptedTarget, currentTarget: current.currentTarget } });
+    await dependencies.recordConfirmation(state.operationId);
+  }
   const disclosureLine = renderRecordedDisclosureLine(receipt.disclosure);
   const disposition = await dependencies.dispositionStore.readDispositionRecord(state.operationId);
   if (receipt.result !== "findings") {

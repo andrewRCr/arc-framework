@@ -10,6 +10,9 @@ import { reviewFactListingError } from "../fact-access.js";
 import type { ReviewOutcome } from "../outcome/schema.js";
 import { listReviewLaunches, reviewLaunchRequestIds } from "./access.js";
 import { reviewOutcomeLaunchRequestId } from "./request-id.js";
+import { reviewOutcomeKey } from "../outcome/key.js";
+import { readConfirmedLocalResults } from "./local-confirmation.js";
+import { createReviewDecisionPort } from "../decision/access.js";
 import type { ReviewLaunch } from "./schema.js";
 
 type StartingPointResult = { kind: "read"; startingPoint: ReviewStartingPoint | null }
@@ -30,9 +33,11 @@ export async function readLatestReviewStartingPoint(input: LocalGit & {
   if (active.size === 0) return { kind: "read", startingPoint: null };
   const outcomes = await input.outcomes.list();
   if (outcomes.status !== "complete") throw reviewFactListingError(outcomes);
+  const confirmed = await readConfirmedLocalResults(createReviewDecisionPort(input.store, input.owner));
   const endings = new Map(outcomes.records.flatMap(({ value }) => {
     const id = reviewOutcomeLaunchRequestId(value);
-    return id !== null && active.has(id) ? [[id, value] as const] : [];
+    const concluded = value.local === undefined || confirmed.has(reviewOutcomeKey(value));
+    return concluded && id !== null && active.has(id) ? [[id, value] as const] : [];
   }));
   for (const launch of launches.reverse()) {
     const outcome = launch.codeRead === undefined ? undefined : endings.get(launch.codeRead.requestId);

@@ -21,6 +21,7 @@ import { createProjectIdentityReader } from "../../../src/lib/store/project-iden
 import { TransientIdentityRecordSchema } from "../../../src/lib/errand/identity-record.js";
 import { createReviewHarness } from "../../helpers/store/review-harness.js";
 import { createReviewCheckout, reviewBaseTipScript } from "../../helpers/store/review-checkout.js";
+import { seedHostedReviewLaunch } from "../../helpers/store/review-launch.js";
 import { resolveReviewRouting } from "../../../src/scripts/review-gate/policy/routing.js";
 import { projectStandardReviewObligation } from "../../../src/scripts/review-gate/policy/standard-review-projection.js";
 import { resolveReviewPolicy, ReviewPolicyCommandRequestSchema, projectReviewPolicyAttempt } from "../../../src/scripts/review-gate/policy/review-policy-driver.js";
@@ -222,6 +223,7 @@ it("continues a hosted request using the exact native await input emitted by pre
   const h = await fixture(true);
   const requested = HostedRequestResultSchema.parse(await h.run());
   if (requested.state !== "requested") throw new Error(JSON.stringify(requested));
+  await seedHostedReviewLaunch(h.store, h.primary.reference.owner, requested.handle.admission, "2026-10-19T12:00:00Z");
   const pending = await h.pending();
   expect(pending, JSON.stringify(pending)).toMatchObject({ error: { code: "review-in-progress" } });
   const emitted: unknown = JSON.parse(pending.error.message.split("Exact stdin request: ")[1]!.slice(0, -1));
@@ -353,7 +355,7 @@ it("refuses a native work unit's plain hosted request after its completed pass, 
   const h = await completedHostedPass(true);
   const version = lifecycleSuccess(await h.store.version());
   expect(await h.runRequest(h.request)).toMatchObject({ error: {
-    message: "Hosted Candidate request no longer matches the fresh discharge position." } });
+    message: "Hosted review capacity lacks standard-review driver admission (pass-complete/none)." } });
   expect(lifecycleSuccess(await h.store.version())).toBe(version);
   const granted = await h.runRequest({ ...h.request, additionalPassAuthorization: h.additionalPassAuthorization });
   expect(granted, JSON.stringify(granted)).toMatchObject({ state: "requested", handle: { admission: { logicalPass: 2 } } });

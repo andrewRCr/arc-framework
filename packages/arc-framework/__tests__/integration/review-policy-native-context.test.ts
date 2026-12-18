@@ -5,6 +5,7 @@ import { projectPublicationBoundary, recoverAttestedOwnerTerminusBoundary } from
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, it, onTestFinished } from "vitest";
+import { seedLocalReviewLaunch } from "../helpers/store/review-launch.js";
 import { createReviewRepositoryHarness } from "../helpers/store/review-differential.js";
 import { handleReviewResolve } from "../../src/handlers/review.js";
 import { createDefaultStorePorts } from "../../src/lib/store/default-ports.js";
@@ -92,6 +93,7 @@ async function producedContext(h: Awaited<ReturnType<typeof fixture>>, kind: "ru
   const outcome = ReviewOutcomeSchema.parse(kind === "terminal-frontline" ? frontlineOutcome({ target, lineage }) : local);
   const outcomes = createReviewOutcomePort(h.reference.store, primary.reference.owner);
   const stored = kind === "runnable-standard" ? null : await outcomes.create(outcome);
+  if (kind === "terminal-standard") await seedLocalReviewLaunch(h.reference.store, primary.reference.owner, outcome);
   const context = createReviewCompositionContext({ ...h.native, workItem: primary.reference.owner });
   const lane = kind === "terminal-frontline" ? "frontline" : "standard";
   const progress = await readLaneProgress(context.family.ports.inFlight, { lane, repositoryId: projectId, headSha: h.headSha, lineage });
@@ -115,8 +117,9 @@ it.each(["ceiling", "additional"] as const)("records and relays a native %s gran
   const listing = await decisions.list();
   expect(listing.status).toBe("complete");
   if (listing.status !== "complete") throw new Error(listing.reason);
-  expect(listing.records).toHaveLength(1);
-  const record = listing.records[0]!;
+  const grants = listing.records.filter(({ value }) => value.choice.kind === "extra-pass");
+  expect(grants).toHaveLength(1);
+  const record = grants[0]!;
   expect(record.value).toMatchObject({ decidedBy: "andrew", lane: "standard", choice: { kind: "extra-pass",
     passCount: 1, precondition: { kind, targetBinding: { kind: "policy-target", repository: "owner/repo", pullRequest: null } } } });
   const key = reviewDecisionKey(record.value), version = lifecycleSuccess(await h.reference.store.version());

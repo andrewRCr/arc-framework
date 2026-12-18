@@ -1483,7 +1483,7 @@ function registerReviewFixCandidateLineage(it: typeof vitestIt): void {
       candidate.headSha,
       candidate.lineageHeadShas,
       { kind: "candidate", candidateId: candidate.candidateId },
-    )).resolves.toMatchObject({ status: "recorded", completedPasses: 1 });
+    )).resolves.toMatchObject({ status: "recorded", completedPasses: onStore() ? 0 : 1 });
 
     // The lineage now explains the fixed subject, so the Candidate is current — and unverified at its
     // converged head, which is the exact state the checkpoint refuses to approve.

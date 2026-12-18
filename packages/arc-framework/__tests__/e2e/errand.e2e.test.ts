@@ -465,7 +465,18 @@ describe("arc review respond for an Errand", () => {
   });
 
   /** Open a full-protection Errand whose committed change carries one reviewed major finding. */
-  async function errandWithReviewedFinding() {
+  async function errandReviewLaunch(repository: string) {
+    const coordinates = await Promise.all([
+      git(repository, ["rev-parse", "HEAD"]), git(repository, ["merge-base", "refs/remotes/origin/main", "HEAD"]),
+    ]);
+    const [headSha, diffBaseSha] = coordinates.map(oid => oid.trim());
+    const sizing = await invokeReview(repository, ["review", "changeset", "resolve", "-"], {
+      schemaVersion: 1, forLaunch: true, target: { kind: "change-set", baseRef: "main", diffBaseSha, headSha },
+    });
+    return { schemaVersion: 1, sizing, purpose: "follow-up", marks: [] };
+  }
+
+  async function errandWithReviewedFinding(launchRead = false) {
     if (initializedTemplate === undefined) throw new Error("initialized Errand template is unavailable");
     const repository = await copyPreparedRepository(initializedTemplate, initializedShape);
     dirs.push(repository);
@@ -485,6 +496,7 @@ describe("arc review respond for an Errand", () => {
       schemaVersion: 1,
       evaluatorIdentity: "reviewer-1",
       routingFacts: reviewRoutingFacts,
+      ...(launchRead ? { launch: await errandReviewLaunch(repository) } : {}),
     }, invocation)).payload as unknown as PreparedLocalReview;
     await inProcessReview.attest(repository, localReviewResult(prepared, "run-findings", [{
       findingId: "finding-1",
@@ -540,7 +552,7 @@ describe("arc review respond for an Errand", () => {
   }, 60_000);
 
   it("settles the Errand through an incremental correction pass after its verified fix", async () => {
-    const { repository, prepared, source, invocation } = await errandWithReviewedFinding();
+    const { repository, prepared, source, invocation } = await errandWithReviewedFinding(true);
     const dispositions = approveDispositions(await inProcessReview.respond(repository, {
       schemaVersion: 1,
       source,
@@ -585,7 +597,7 @@ describe("arc review respond for an Errand", () => {
     const correctionPrepared = await invokeReview(
       repository,
       ["review", "local", "prepare", "-"],
-      { ...correctionRequest, coverageAdmission: incremental },
+      { ...correctionRequest, coverageAdmission: incremental, launch: await errandReviewLaunch(repository) },
     );
     expect(correctionPrepared).toMatchObject({ state: "ready", nextAction: "launch-review" });
     const correctionPayload = correctionPrepared.payload as unknown as PreparedLocalReview;

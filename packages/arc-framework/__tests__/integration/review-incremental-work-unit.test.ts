@@ -13,7 +13,9 @@ import { ReviewOutcomeSchema } from "../../src/lib/store/kinds/review/outcome/sc
 import { createReviewCompositionContext } from "../../src/scripts/review-gate/runtime/composition-context.js";
 import { deriveLocalReviewTarget } from "../../src/scripts/review-gate/hosts/local/repository-target.js";
 import { readLaneProgress } from "../../src/scripts/review-gate/lane-progress.js";
-import { projectReviewPolicyAttempt, ReviewResolveEnvelopeSchema } from "../../src/scripts/review-gate/policy/review-policy-driver.js";
+import { projectReviewPolicyAttempt } from "../../src/scripts/review-gate/policy/review-policy-driver.js";
+import { ReviewResolveCommandEnvelopeSchema } from "../../src/scripts/review-gate/review-resolve-envelope.js";
+import { seedLocalReviewLaunch } from "../helpers/store/review-launch.js";
 import { handleReviewResolve } from "../../src/handlers/review.js";
 
 it("accepts an incremental chain through the default Candidate applicability callback without a projected meta", async () => {
@@ -57,6 +59,8 @@ it("accepts an incremental chain through the default Candidate applicability cal
   const outcomes = createReviewOutcomePort(h.reference.store, primary.reference.owner);
   await outcomes.create(predecessor);
   await outcomes.create(current);
+  await seedLocalReviewLaunch(h.reference.store, primary.reference.owner, predecessor);
+  await seedLocalReviewLaunch(h.reference.store, primary.reference.owner, current);
   const context = createReviewCompositionContext({ ...h.native, workItem: primary.reference.owner });
   const lane = await readLaneProgress(context.family.ports.inFlight, { lane: "standard", repositoryId: projectId,
     headSha: target.headSha, lineage });
@@ -72,7 +76,7 @@ it("accepts an incremental chain through the default Candidate applicability cal
     write: text => { output += text; }, setExitCode: code => exits.push(code) }, undefined,
   { store: h.reference.store, projectId: h.reference.projectId });
   expect(exits, output).toEqual([]);
-  expect(ReviewResolveEnvelopeSchema.parse(JSON.parse(output))).toMatchObject({ state: "pass-complete",
+  expect(ReviewResolveCommandEnvelopeSchema.parse(JSON.parse(output))).toMatchObject({ state: "pass-complete",
     payload: { pass: 2, completedPasses: 2, verifiedTerminalSignal: { coverageAdequate: true } } });
   await expect(access(join(cwd, ".arc/active/meta-example.md"))).rejects.toMatchObject({ code: "ENOENT" });
 }, 30_000);

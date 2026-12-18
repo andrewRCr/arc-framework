@@ -18,6 +18,7 @@ import type { ForwardReviewReceiptStore } from "../core/ports.js";
 import { LocalAttestCommandError, type LocalAttestDependencies } from "./local-attest-command.js";
 import { createLocalPrepareDependencies } from "./local-prepare-composition.js";
 import { createNativeLocalSourceSweepRecords } from "../hosts/local/source-sweep-records.js";
+import { bindLocalResultConfirmation } from "./local-outcome-receipts.js";
 
 /** Bind local attestation to the same trusted facts and Git-common stores as preparation. */
 export function createLocalAttestDependencies(options: ReviewInvocationInput): LocalAttestDependencies {
@@ -63,6 +64,7 @@ export function createLocalAttestDependencies(options: ReviewInvocationInput): L
       return assurance.guidance.guidanceDigest;
     },
     confirmTarget: (target) => prepare.confirmTarget(target),
+    recordConfirmation: bindLocalResultConfirmation(input, prepare.outcomes),
     inspectMaterialization: (source) => inspectLocalReviewSourceMaterialization({
       exec: input.exec,
       source,

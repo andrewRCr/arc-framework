@@ -1,6 +1,7 @@
 /** Registered command-result envelopes for the public review transition protocol. */
 
 import { HostedRequestRefusalSchema } from "./hosted-request-refusal.js";
+import { ReviewClosureSchema } from "../review-closure-schema.js";
 import { z } from "zod";
 import { ReviewLaunchBasisSchema } from "./review-launch-basis.js";
 import { LocalAttestStopEnvelopeSchemas } from "./local-attest-stop-envelope.js";
@@ -691,10 +692,12 @@ export const ReviewCommandErrorEnvelopeSchema = z.union([
   // corrective guidance the checkpoint and merge verbs do.
   ...ReviewPrePublicationRefusalCodeSchema.options
     .filter((code) => code !== "scope-judgment-required" && code !== "store-refused"
-      && code !== "candidate-unexplained-delta")
+      && code !== "candidate-unexplained-delta" && code !== "review-closure-open")
     .map((code) => remedialErrorVariant("review-pre-publication", code)),
   remedialErrorVariant("review-pre-publication", "scope-judgment-required")
     .extend({ scopeMismatch: PrePublicationScopeMismatchSchema }),
+  remedialErrorVariant("review-pre-publication", "review-closure-open")
+    .extend({ closure: ReviewClosureSchema }),
   // A bounded decision carries its exact resolution selector; other unrecognized Candidates carry none.
   remedialErrorVariant("review-pre-publication", "candidate-unexplained-delta")
     .extend({ applicability: CandidateApplicabilityDecisionSelectionSchema.optional() }),

@@ -1,7 +1,5 @@
 /** Default status and delivery admission bind native authority selected by production vehicle lookup. */
-import { randomUUID } from "node:crypto";
-import { createReviewLaunch } from "../../src/lib/store/kinds/review/launch/access.js";
-import { reviewOutcomeLaunchRequestId } from "../../src/lib/store/kinds/review/launch/request-id.js";
+import { seedHostedReviewLaunch } from "../helpers/store/review-launch.js";
 import { expect, it } from "vitest";
 import { createNativeDeliveryReviewRepository } from "../helpers/store/native-delivery-repository.js";
 import { lifecycleSuccess } from "../helpers/store/lifecycle-harness.js";
@@ -25,7 +23,7 @@ import { createIntegrationCheckpointDependencies } from "../../src/scripts/integ
 import { localReviewResult } from "../helpers/in-process-review.js";
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { ReviewResolveEnvelopeSchema } from "../../src/scripts/review-gate/policy/review-policy-driver.js";
+import { ReviewResolveCommandEnvelopeSchema } from "../../src/scripts/review-gate/review-resolve-envelope.js";
 import { deriveLocalReviewTarget } from "../../src/scripts/review-gate/hosts/local/repository-target.js";
 import { projectStandardReviewObligation } from "../../src/scripts/review-gate/policy/standard-review-projection.js";
 import { resolveReviewRouting } from "../../src/scripts/review-gate/policy/routing.js";
@@ -232,7 +230,7 @@ it("records a native Errand judgment and relays its key through default status w
   expect(lifecycleSuccess(await h.reference.store.version())).toBe(version);
 }, 60_000);
 
-it.each([false, true])("reuses an Errand ceiling override after a minor fix with launched history %s", async launched => {
+it.each([false, true])("reuses an Errand ceiling override after a minor fix with a historical failed attempt %s", async launched => {
   const nextPass = launched ? 3 : 2;
   const h = await fixture(true, 0, "codex-pr", 1);
   const branch = h.branches[0]!, claimId = "1".repeat(32);
@@ -259,14 +257,9 @@ it.each([false, true])("reuses an Errand ceiling override after a minor fix with
       target: oldTarget, lineage: outcome.lineage, vehicle: { kind: "errand", identity: "repair", claimId },
       outcome: "terminal-failure",
     })));
-    const requestId = reviewOutcomeLaunchRequestId(outcome);
-    if (requestId === null) throw new Error("Expected the launched hosted request");
-    await createReviewLaunch(h.reference.store, selected.reference.owner, { schemaVersion: 1,
-      id: randomUUID(), repositoryId: h.projectId, recordedAt: outcome.endedAt,
-      binding: { kind: "errand", headSha: oldTarget.headSha },
-      codeRead: { kind: "hosted", admission: { headSha: oldTarget.headSha, admittedBase: oldTarget.baseRef, earlierStartingPoint: null,
-          observation: { baseTipSha: oldTarget.diffBaseSha, mergeBaseSha: oldTarget.diffBaseSha, pullRequestBase: oldTarget.baseRef } }, logicalPass: 2, retryGeneration: 0, requestId } }, []);
   }
+  if (outcome.hosted === undefined) throw new Error("Expected the launched hosted request");
+  await seedHostedReviewLaunch(h.reference.store, selected.reference.owner, outcome.hosted.admission, outcome.endedAt);
   await ports.outcomes.create(outcome);
   const approval = reviewEvidenceFixture(outcome, "fix");
   const authorization = createFixAuthorization({ oldTarget, dispositionState: { schemaVersion: 2,
@@ -293,7 +286,7 @@ it.each([false, true])("reuses an Errand ceiling override after a minor fix with
     write: text => { output += text; }, setExitCode: code => exits.push(code) }, undefined,
     { store: h.reference.store, projectId: createProjectIdentityReader(h.reference.store) });
     expect(exits, output).toEqual([]);
-    return ReviewResolveEnvelopeSchema.parse(JSON.parse(output));
+    return ReviewResolveCommandEnvelopeSchema.parse(JSON.parse(output));
   };
   const refused = await resolve();
   expect(refused).toMatchObject({ state: "approval-required", nextAction: "obtain-ceiling-override",

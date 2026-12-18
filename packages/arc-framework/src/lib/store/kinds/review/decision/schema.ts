@@ -24,6 +24,8 @@ const DecisionChoiceSchema = z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("terminus") }),
   z.strictObject({ kind: z.literal("lane-skip") }),
   z.strictObject({ kind: z.literal("withdrawal"), decisionKey: ReviewCanonicalDigestSchema }),
+  z.strictObject({ kind: z.literal("local-result-confirmed"), requestId: ReviewCanonicalDigestSchema,
+    outcomeKey: ReviewIdentifierSchema }),
 ]);
 
 const ReviewDecisionObjectSchema = z.strictObject({
@@ -44,6 +46,9 @@ export const ReviewDecisionSchema = ReviewDecisionObjectSchema.superRefine((valu
     fail("a terminus binds the standard lane and a Candidate terminus carries no head");
   }
   if (choice.kind === "lane-skip" && value.lane !== "frontline") fail("only the frontline lane can be skipped");
+  if (choice.kind === "local-result-confirmed" && (value.lane !== "standard" || value.subject.headSha === null
+    || value.subject.lineage.kind === "delivery-member" || value.decidedBy !== null || value.decidedAt === null
+    || value.subject.subjectDigest !== null)) fail("a local result confirmation binds an observed ordinary review head");
   if (choice.kind !== "extra-pass") return;
   const precondition = choice.precondition;
   if (precondition.kind === "additional" && value.lane !== "standard") fail("an additional pass belongs to the standard lane");

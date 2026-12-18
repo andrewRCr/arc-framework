@@ -4,6 +4,7 @@ import { LandingLinkStateSchema, recordLandingLink } from "./landing-link.js";
 import { z } from "zod";
 import { nativeRefusalText } from "../../lib/store/native-refusal.js";
 import { FrontlineReviewWorkError } from "../../lib/store/kinds/review/stored-frontline.js";
+import type { ReviewClosure } from "../review-gate/review-closure-schema.js";
 
 import { SlugSchema } from "../../lib/kernel/schema/slug.js";
 import type {
@@ -140,6 +141,7 @@ export const MergeBlockedReasonSchema = z.enum([
   "host-refused",
   "host-pending",
   "merge-outcome-unknown",
+  "review-closure-open",
 ]);
 
 /** Every reason the merge verb refuses with — invalidation plus terminal block. */
@@ -154,7 +156,7 @@ export const MERGE_REFUSAL_REASONS: readonly MergeRefusalReason[] = [
 ];
 
 const MERGE_REMEDIES: Record<
-  Exclude<MergeRefusalReason, "relock-failed" | "host-pending" | "merge-outcome-unknown">,
+  Exclude<MergeRefusalReason, "relock-failed" | "host-pending" | "merge-outcome-unknown" | "review-closure-open">,
   (workUnit: string) => SpineRemedy
 > = {
   "checkpoint-missing": (workUnit) => spineRemedy(
@@ -249,6 +251,11 @@ export function mergeRemedy(
       request,
     );
   }
+  if (reason === "review-closure-open") return spineRemedy(
+    "The launched reviews must be settled before merging.",
+    "Complete the reported obligation, then re-run",
+    checkpointResumeArgv(workUnit),
+  );
   if (reason === "host-pending" || reason === "merge-outcome-unknown") {
     const handle = CheckpointHandleSchema.parse(checkpointHandle);
     return reason === "host-pending"
@@ -401,6 +408,7 @@ export const IntegrationMergeResultSchema = z.union([
     payload: z.record(z.string(), z.unknown()),
   }).superRefine((result, context) => {
     const expectedAction = result.reason === "host-pending" || result.reason === "merge-outcome-unknown"
+      || result.reason === "review-closure-open"
       ? "retry"
       : "stop";
     if (result.nextAction !== expectedAction) {
@@ -555,6 +563,7 @@ export interface IntegrationMergeDependencies {
   observeChecks(target: IntegrationMergeTarget, delivery?: boolean): Promise<RequiredChecksObservationResult>;
   resolveMergeMethod(repository: string, stackPosition: MergeMethodStackPosition): Promise<MergeMethodResolveResult>;
   readConfiguredBase(): Promise<string>;
+  readClosure?(workUnit: string, baseTipSha: string): Promise<ReviewClosure | undefined>;
   readFinalPlan(
     target: IntegrationMergeTarget,
     admissionOverride?: { readonly state: "base-currentness-required" | "refused"; readonly detail: string },
@@ -883,6 +892,16 @@ export async function mergeIntegration(
       if (final.plan.state !== "proceed") {
         return await invalidated(base, "drift-reconcile", { final }, dependencies, target);
       }
+      const closure = checkpoint.mergeMethod.stackPosition === "non-delivery"
+        ? await dependencies.readClosure?.(request.workUnit, final.baseOid) : undefined;
+      const blocker = closure?.blockers[0];
+      if (blocker !== undefined) return IntegrationMergeResultSchema.parse({
+        ...base, state: "blocked", nextAction: "retry", reason: "review-closure-open", detail: blocker.remedy,
+        coordinates: { approvedTarget: target, observedTarget: final.target, observedBaseOid: final.baseOid },
+        remedy: spineRemedy("The launched reviews must be settled before merging.", blocker.remedy,
+          ["arc", "integrate", "merge", request.workUnit, "--checkpoint", request.checkpointHandle]),
+        payload: { closure },
+      });
       preMergeBaseOid = final.baseOid;
     }
     const configuredBaseBeforeMerge = await dependencies.readConfiguredBase();

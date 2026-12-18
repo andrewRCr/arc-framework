@@ -3,6 +3,7 @@ import { describeHeadMergeGate, readCheckedOutHeadTree } from "../lib/checks/hea
 
 
 import type { ReviewIntegrationBoundary } from "../lib/store/kinds/review/integration-boundary/schema.js";
+import { readActReviewClosure } from "../scripts/review-gate/runtime/review-closure.js";
 import * as p from "../lib/terminal.js";
 import { z } from "zod";
 import { declareCliOptionSite, type CommandInputDeclaration } from "../lib/command-input/declaration.js";
@@ -718,6 +719,26 @@ async function publishCandidate(base: VerbBase, target: string, input: PublishOp
   const boundaryAccess = createPublicationBoundaryAccess({ cwd: base.cwd, exec: base.io.exec, invocation: reviewInvocation,
     snapshot: { ...boundarySnapshot, boundary }, readStandardLaneOwnerVersion, readReadinessBinding,
     candidateVersion: candidate.candidateVersion });
+  const singleton = candidate.approvedHead !== null
+    && await isSingletonPublication(reviewInvocation, target, settings["branch.base"].trim(), boundary);
+  const owner = reviewInvocation.workItem;
+  const closure = !singleton || !reviewInvocation.store.capabilities.stateOffBranch || owner === undefined ? undefined
+    : await readActReviewClosure({ cwd: base.cwd, exec: base.io.exec, store: reviewInvocation.store, owner, repositoryId,
+      act: "publish", boundary, readHead: currentHead,
+      subject: { lineage: { kind: "candidate", candidateId: candidate.candidateId },
+        headSha: null, subjectDigest: candidate.candidateSubjectDigest } });
+  const firstBlocker = closure?.blockers[0];
+  if (firstBlocker !== undefined) {
+    const reason = "Review closure remains open.";
+    const remedy = spineRemedy(reason, firstBlocker.remedy, ["arc", "publish", target]);
+    if (input.json === true) {
+      process.stdout.write(`${JSON.stringify({ status: "rejected", reason, remedy, closure })}\n`);
+      process.exitCode = 1;
+    } else refuseWithRemedy(reason, remedy, false);
+    return;
+  }
+  const closureFacts = closure !== undefined && (closure.retired.length > 0 || closure.owedOnPullRequest !== undefined
+    || closure.skippedCodeFixReads !== undefined) ? closure : undefined;
   const result = await withRepositoryReviewOperationLock(
     base.io.exec, base.cwd,
     laneContinuationOperationId({
@@ -725,8 +746,6 @@ async function publishCandidate(base: VerbBase, target: string, input: PublishOp
       lineage: { kind: "candidate", candidateId: candidate.candidateId },
     }),
     10_000, async () => {
-      const requireVerification = candidate.approvedHead !== null
-        && await isSingletonPublication(reviewInvocation, target, settings["branch.base"].trim(), boundary);
       const outcome = await runPublish(executor, {
         name: target,
         reference,
@@ -749,7 +768,7 @@ async function publishCandidate(base: VerbBase, target: string, input: PublishOp
         },
         readStandardLaneOwnerVersion, readReadinessBinding,
         ...boundaryAccess.ports,
-        ...(requireVerification ? { requireClosedVerificationTask: true as const } : {}),
+        ...(singleton ? { requireClosedVerificationTask: true as const } : {}),
         ...(candidate.approvedHead !== null && boundary.reservation?.target.kind !== "delivery" ? {
           mergeGate: { approvedHead: candidate.approvedHead, run: async () => (await import("./check/run-cli.js")).runMergeGate(base.cwd),
             readHeadTree: (head: string) => readCheckedOutHeadTree(base.io.exec, base.cwd, head) },
@@ -767,7 +786,7 @@ async function publishCandidate(base: VerbBase, target: string, input: PublishOp
   }
   if (result.status === "unchanged") {
     if (input.json === true) {
-      process.stdout.write(`${JSON.stringify(result)}\n`);
+      process.stdout.write(`${JSON.stringify({ ...result, closure: closureFacts })}\n`);
     } else {
       p.note(
         `Design unit: ${target}\nLocus:       ${result.boundary.locus}\nNext:        ${result.boundary.nextAction.command}`,
@@ -807,7 +826,7 @@ async function publishCandidate(base: VerbBase, target: string, input: PublishOp
     }
   }
   if (input.json === true) {
-    process.stdout.write(`${JSON.stringify(result)}\n`);
+    process.stdout.write(`${JSON.stringify({ ...result, closure: closureFacts })}\n`);
     return;
   }
   reportOutcome("Integrating", [`Design unit: ${target}`, `Meta:        ${result.metaPath}`], result.outcome);

@@ -1,5 +1,7 @@
 /** describe the skips and pull-request debt at a launch */
-import { listReviewLaunches } from "../../../lib/store/kinds/review/launch/access.js";
+import { listReviewLaunches, reviewLaunchRequestIds } from "../../../lib/store/kinds/review/launch/access.js";
+import { readConfirmedLocalResults } from "../../../lib/store/kinds/review/launch/local-confirmation.js";
+import { createReviewDecisionPort } from "../../../lib/store/kinds/review/decision/access.js";
 import { reviewOutcomeLaunchRequestId } from "../../../lib/store/kinds/review/launch/request-id.js";
 import { reviewFactListingError } from "../../../lib/store/kinds/review/fact-access.js";
 import type { Store } from "../../../lib/store/contract.js";
@@ -59,10 +61,13 @@ export async function readOwedReviewSources(input: {
   const owed = launches.filter(launch => launch.owedCodeRead !== undefined).at(-1);
   if (owed?.owedCodeRead === undefined) return undefined;
   const sources = owed.owedCodeRead.sources;
-  const laterRequests = new Set<string>(launches.slice(launches.indexOf(owed) + 1).flatMap(launch => launch.codeRead === undefined ? [] : [launch.codeRead.requestId]));
-  const outcomes = await input.outcomes.list();
+  const laterRequests = reviewLaunchRequestIds(launches.slice(launches.indexOf(owed) + 1));
+  const [outcomes, confirmed] = await Promise.all([
+    input.outcomes.list(), readConfirmedLocalResults(createReviewDecisionPort(input.store, input.owner)),
+  ]);
   if (outcomes.status !== "complete") throw reviewFactListingError(outcomes);
   const completed = outcomes.records.some(({ value }) => value.lane === "standard" && value.effectiveCoverage === "complete"
+    && value.target.repositoryId === input.repositoryId && (value.local === undefined || confirmed.has(value.attemptId))
     && sources.some(source => source === value.source.sourceId) && laterRequests.has(reviewOutcomeLaunchRequestId(value) ?? "")
     && (value.outcome === "clean" || value.outcome === "findings"));
   return completed ? undefined : sources;
