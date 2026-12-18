@@ -16,7 +16,8 @@ async function resolveOid(exec: GitExec, cwd: string, ref: string): Promise<stri
   return oid;
 }
 
-async function mergeInProgress(exec: GitExec, cwd: string): Promise<boolean> {
+/** read whether a Git merge is in progress in this checkout */
+export async function mergeInProgress(exec: GitExec, cwd: string): Promise<boolean> {
   try {
     await exec("git", ["rev-parse", "--verify", "MERGE_HEAD"], {
       cwd,
@@ -36,15 +37,43 @@ async function readUnmergedEntries(exec: GitExec, cwd: string): Promise<string[]
   return stdout === "" ? [] : [...new Set(stdout.split(/\r?\n/u).filter(Boolean))].sort();
 }
 
-async function resolveParents(exec: GitExec, cwd: string, commitOid: string): Promise<string[]> {
+/** read the parents recorded in one exact commit */
+export async function resolveBaseMergeParents(exec: GitExec, cwd: string, commitOid: string): Promise<string[]> {
   const fields = (await exec("git", ["rev-list", "--parents", "-n", "1", commitOid], {
     cwd,
     objectAccess: "local-only",
+    commitParents: "recorded",
   })).stdout.trim().split(/\s+/u);
   if (fields.shift() !== commitOid || fields.some((field) => !/^(?:[0-9a-f]{40}|[0-9a-f]{64})$/u.test(field))) {
     throw new Error("Git returned malformed merge-parent evidence.");
   }
   return fields;
+}
+
+type GitCheckout = { cwd: string; exec: GitExec };
+
+async function retainedConflict(input: GitCheckout, baseOid: string, headOid: string, recordedPaths: readonly string[] = []) {
+  const { cwd, exec } = input;
+  const args = ["rev-parse", "--verify", "-q", "MERGE_HEAD"];
+  let mergeHead: string;
+  try {
+    mergeHead = (await exec("git", args, { cwd, objectAccess: "local-only" })).stdout.trim();
+  } catch (error) {
+    if (isGitProcessError(error) && error.kind === "nonzero-exit" && error.exitCode === 1) return null;
+    throw error;
+  }
+  if (mergeHead !== baseOid || await resolveOid(exec, cwd, "HEAD") !== headOid) {
+    throw new Error("Another merge is in progress. Finish or abort it before retrying this reconcile.");
+  }
+  const { stdout } = await exec("git", ["diff", "--name-only", "-z", "--diff-filter=U", "--no-relative"],
+    { cwd, objectAccess: "local-only", preserveOutput: true });
+  const conflictedPaths = [...new Set([...recordedPaths, ...stdout.split("\0").filter(Boolean)])].sort();
+  if (conflictedPaths.length === 0) return null;
+  return {
+    status: "conflict" as const,
+    detail: `Merge conflicts remain in: ${conflictedPaths.join(", ")}.`,
+    conflictedPaths,
+  };
 }
 
 /**
@@ -58,6 +87,9 @@ export function createBaseMergePort(input: {
   baseBranch: string;
   exec: GitExec;
   fetchTimeoutMs?: number;
+  conflictMode?: "preserve" | "require";
+  recordedConflictPaths?: readonly string[];
+  expectedBranch?: string;
 }): BaseMergePort {
   const remoteBaseRef = `refs/remotes/origin/${input.baseBranch}`;
   return {
@@ -93,6 +125,13 @@ export function createBaseMergePort(input: {
       }
     },
     mergeAppendOnly: async (baseOid, headOid) => {
+      if (input.conflictMode !== undefined) {
+        const pending = await retainedConflict(input, baseOid, headOid, input.recordedConflictPaths);
+        if (pending !== null) return pending;
+        if (await mergeInProgress(input.exec, input.cwd)) {
+          throw new Error("The merge is already staged for resolution. Use its original continuation, or abort it and retry.");
+        }
+      }
       const status = (await input.exec("git", ["status", "--porcelain=v1"], {
         cwd: input.cwd,
         objectAccess: "local-only",
@@ -100,12 +139,26 @@ export function createBaseMergePort(input: {
       if (status !== "") throw new Error("The candidate worktree must be clean before merging its base.");
       const before = await resolveOid(input.exec, input.cwd, "HEAD");
       if (before !== headOid) return { status: "head-moved", actualHead: before };
+      if (input.expectedBranch !== undefined) {
+        const { stdout } = await input.exec("git", ["symbolic-ref", "--quiet", "HEAD"], { cwd: input.cwd });
+        if (stdout.trim() !== `refs/heads/${input.expectedBranch}`) {
+          throw new Error("The checkout switched branches. Return to the Errand branch before retrying the base merge.");
+        }
+      }
       try {
         await input.exec("git", [
-          "-c", "merge.directoryRenames=false", "merge", "--no-ff", "--no-edit", baseOid,
+          "-c", "merge.directoryRenames=false",
+          ...(input.conflictMode === undefined ? [] : ["-c", "rerere.enabled=false"]),
+          "merge", "--no-ff", "--no-edit", ...(input.conflictMode === "require" ? ["--no-commit"] : []), baseOid,
         ], { cwd: input.cwd });
+        if (input.conflictMode === "require") {
+          if (await mergeInProgress(input.exec, input.cwd)) {
+            await input.exec("git", ["merge", "--abort"], { cwd: input.cwd });
+          }
+          throw new Error("Git did not reproduce the expected conflict. Recompose the Errand merge plan.");
+        }
         const after = await resolveOid(input.exec, input.cwd, "HEAD");
-        const parents = await resolveParents(input.exec, input.cwd, after);
+        const parents = await resolveBaseMergeParents(input.exec, input.cwd, after);
         if (parents.length !== 2 || parents[0] !== headOid || parents[1] !== baseOid) {
           const failure = new Error("Git created a merge commit with unexpected parents.");
           const actualPredecessor = parents[0];
@@ -133,6 +186,10 @@ export function createBaseMergePort(input: {
         }
         return { status: "merged", headOid: after };
       } catch (error) {
+        if (input.conflictMode !== undefined) {
+          const pending = await retainedConflict(input, baseOid, headOid);
+          if (pending !== null) return pending;
+        }
         if (!await mergeInProgress(input.exec, input.cwd)) throw error;
         const conflictPaths = await readUnmergedEntries(input.exec, input.cwd);
         await input.exec("git", ["merge", "--abort"], { cwd: input.cwd });

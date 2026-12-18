@@ -55,7 +55,8 @@ function dependencies(): {
       resolveRoot: () => "/repo",
       resolveIdentity: async () => "andrew",
       merge: async () => merged,
-      write: (text) => { output.push(text); },
+      reconcile: () => Promise.reject(new Error("unexpected base reconcile")),
+    write: (text) => { output.push(text); },
       setExitCode: (code) => { exitCodes.push(code); },
     },
   };

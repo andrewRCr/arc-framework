@@ -27,6 +27,11 @@ import {
 import { createErrandMergeDependencies } from "../scripts/integration/errand-merge-composition.js";
 import { SpineRemedySchema, spineRemedy } from "../scripts/integration/spine-refusal.js";
 
+import {
+  ErrandBaseReconcileInputSchema, ErrandBaseReconcileResultSchema, runErrandBaseReconcile,
+  type ErrandBaseReconcileInput, type ErrandBaseReconcileResult,
+} from "../scripts/integration/errand-base-reconcile.js";
+
 export const ErrandMergeCommandInputSchema = z.strictObject({
   slug: SlugSchema,
   input: z.string().trim().min(1),
@@ -50,6 +55,7 @@ const ErrandMergeInputRefusalSchema = z.strictObject({
 export const ErrandMergeCommandResultSchema = z.union([
   ErrandMergeResultSchema,
   ErrandMergeInputRefusalSchema,
+  ErrandBaseReconcileResultSchema,
 ]);
 export type ErrandMergeCommandResult = z.infer<typeof ErrandMergeCommandResultSchema>;
 
@@ -99,6 +105,7 @@ export interface ErrandMergeHandlerDependencies {
   readonly resolveRoot: () => string | null;
   readonly resolveIdentity: () => Promise<string | null>;
   readonly merge: (root: string, identity: string, request: ErrandMergeRequest) => Promise<ErrandMergeResult>;
+  readonly reconcile: (root: string, identity: string, input: ErrandBaseReconcileInput) => Promise<ErrandBaseReconcileResult>;
   readonly write: (text: string, stream: "stdout" | "stderr") => void;
   readonly setExitCode: (code: number) => void;
 }
@@ -168,6 +175,9 @@ function defaultDependencies(
         slug: request.identity.slug,
       }),
     ),
+    reconcile: (root, identity, input) => runErrandBaseReconcile(input, {
+      cwd: root, exec, identity, authority: createErrandMergeDependencies({ cwd: root, exec, identity, slug: input.request.identity.slug }),
+    }),
     write: (text, stream) => {
       const output = text.endsWith("\n") ? text : `${text}\n`;
       if (stream === "stdout") process.stdout.write(output);
@@ -177,16 +187,22 @@ function defaultDependencies(
   };
 }
 
+function errandMergeExitCode(result: ErrandMergeCommandResult): number {
+  if (result.mode === "base-merge") return result.state === "blocked" ? 1 : 0;
+  if (result.state === "refused") return 64;
+  return result.state === "operation-failed" ? 1 : 0;
+}
+
 /** Format one validated Errand merge result. */
 export function formatErrandMergeResult(
   result: ErrandMergeCommandResult,
   json: boolean,
 ): ErrandMergeFormattedResult {
-  if (json) {
+  if (json || result.mode === "base-merge") {
     return {
       stream: "stdout",
       text: `${JSON.stringify(ErrandMergeCommandResultSchema.parse(result))}\n`,
-      exitCode: result.state === "refused" ? 64 : result.state === "operation-failed" ? 1 : 0,
+      exitCode: errandMergeExitCode(result),
     };
   }
   if (result.state === "merged") {
@@ -207,8 +223,20 @@ export function formatErrandMergeResult(
   return {
     stream: "stderr",
     text: [`${result.state}: ${result.detail}`, ...diagnostics, `Next: ${result.nextAction}`, continuation].join("\n"),
-    exitCode: result.state === "refused" ? 64 : result.state === "operation-failed" ? 1 : 0,
+    exitCode: errandMergeExitCode(result),
   };
+}
+
+function parseMergeSubmission(decoded: unknown, slug: string) {
+  const reconcile = ErrandBaseReconcileInputSchema.safeParse(decoded);
+  const request = ErrandMergeRequestSchema.safeParse(reconcile.success ? reconcile.data.request : decoded);
+  if (!request.success) {
+    return { kind: "refused" as const, detail: request.error.issues.map(({ message }) => message).join("; ") };
+  }
+  if (request.data.identity.slug !== slug) {
+    return { kind: "refused" as const, detail: "The command slug does not match the request identity." };
+  }
+  return { kind: "parsed" as const, request: request.data, reconcile: reconcile.data };
 }
 
 /** Validate and execute one exact Errand merge request. */
@@ -237,32 +265,32 @@ export async function handleErrandMerge(
     emit(inputRefusal(`The request could not be read as JSON: ${stableFailureDetail(error)}`));
     return;
   }
-  const request = ErrandMergeRequestSchema.safeParse(decoded);
-  if (!request.success || request.data.identity.slug !== command.data.slug) {
-    emit(inputRefusal(request.success
-      ? "The command slug does not match the request identity."
-      : request.error.issues.map(({ message }) => message).join("; ")));
+  const submission = parseMergeSubmission(decoded, command.data.slug);
+  if (submission.kind === "refused") {
+    emit(inputRefusal(submission.detail));
     return;
   }
+  const { request, reconcile } = submission;
   const root = dependencies.resolveRoot();
   if (root === null) {
-    emit(errandMergeOperationRefusal(request.data, "Not inside an ARC project."));
+    emit(errandMergeOperationRefusal(request, "Not inside an ARC project."));
     return;
   }
   let identity: string | null;
   try {
     identity = await dependencies.resolveIdentity();
   } catch (error) {
-    emit(errandMergeOperationRefusal(request.data, stableFailureDetail(error)));
+    emit(errandMergeOperationRefusal(request, stableFailureDetail(error)));
     return;
   }
   if (identity === null) {
-    emit(errandMergeOperationRefusal(request.data, "No ARC identity is configured."));
+    emit(errandMergeOperationRefusal(request, "No ARC identity is configured."));
     return;
   }
   try {
-    emit(ErrandMergeResultSchema.parse(await dependencies.merge(root, identity, request.data)));
+    emit(reconcile === undefined ? ErrandMergeResultSchema.parse(await dependencies.merge(root, identity, request))
+      : await dependencies.reconcile(root, identity, reconcile));
   } catch (error) {
-    emit(errandMergeOperationRefusal(request.data, stableFailureDetail(error)));
+    emit(errandMergeOperationRefusal(request, stableFailureDetail(error)));
   }
 }

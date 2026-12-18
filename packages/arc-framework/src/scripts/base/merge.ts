@@ -50,16 +50,18 @@ const BaseMergeNonSuccessCommon = {
   continuation: BaseMergeContinuationSchema,
 };
 
+export const MergedBaseResultSchema = z.strictObject({
+  ...BaseMergeResultCommon,
+  state: z.literal("merged"),
+  nextAction: z.literal("run-quality-gates"),
+  expectedBase: ObjectIdSchema,
+  expectedHead: ObjectIdSchema,
+  actualHead: ObjectIdSchema,
+  dependencyChange: DependencyChangeSchema,
+});
+
 export const BaseMergeResultSchema = z.discriminatedUnion("state", [
-  z.strictObject({
-    ...BaseMergeResultCommon,
-    state: z.literal("merged"),
-    nextAction: z.literal("run-quality-gates"),
-    expectedBase: ObjectIdSchema,
-    expectedHead: ObjectIdSchema,
-    actualHead: ObjectIdSchema,
-    dependencyChange: DependencyChangeSchema,
-  }),
+  MergedBaseResultSchema,
   z.strictObject({
     ...BaseMergeResultCommon,
     state: z.literal("skipped-clean"),
@@ -106,6 +108,7 @@ export const BaseMergeResultSchema = z.discriminatedUnion("state", [
     expectedHead: ObjectIdSchema,
     actualBase: ObjectIdSchema,
     actualHead: ObjectIdSchema,
+    conflictedPaths: z.array(z.string().min(1)).min(1).optional(),
   }),
   z.strictObject({
     ...BaseMergeNonSuccessCommon,
@@ -127,7 +130,7 @@ export interface BaseMergePort {
   isAncestor(ancestorOid: string, descendantOid: string): Promise<boolean>;
   mergeAppendOnly(baseOid: string, headOid: string): Promise<
     | { status: "merged"; headOid: string }
-    | { status: "conflict"; detail: string }
+    | { status: "conflict"; detail: string; conflictedPaths?: string[] }
     | { status: "head-moved"; actualHead: string }
   >;
   changedPaths(fromOid: string, toOid: string): Promise<string[]>;
@@ -314,9 +317,17 @@ export async function mergeExpectedBase(
       expectedBase: request.expectedBase,
       expectedHead: request.expectedHead,
       actualHead: actualHead.data,
-      dependencyChange: await absorbedDependencyChange(port, request.expectedHead, actualHead.data),
+      dependencyChange: await readBaseMergeDependencyChange(port, request.expectedHead, actualHead.data),
     };
   }
+  return projectBaseMergeConflict(request, observation, outcome);
+}
+
+function projectBaseMergeConflict(
+  request: BaseMergeInput,
+  observation: EndpointObservation,
+  outcome: { detail: string; conflictedPaths?: string[] },
+): BaseMergeResult {
   return {
     schemaVersion: 1,
     mode: "base-merge",
@@ -328,6 +339,7 @@ export async function mergeExpectedBase(
     actualBase: observation.actualBase,
     actualHead: observation.actualHead,
     detail: sanitizeBaseMergeDetail(outcome.detail),
+    ...(outcome.conflictedPaths === undefined ? {} : { conflictedPaths: outcome.conflictedPaths }),
     coordinates: coordinates(request, observation),
     continuation: {
       kind: "terminal-explanation",
@@ -336,7 +348,8 @@ export async function mergeExpectedBase(
   };
 }
 
-async function absorbedDependencyChange(
+/** report lockfiles changed by an append-only base merge */
+export async function readBaseMergeDependencyChange(
   port: BaseMergePort,
   fromOid: string,
   toOid: string,
@@ -394,7 +407,7 @@ export function blockedBaseMergeResult(input: {
   expectedHead: string | null;
   actualBase?: string | null;
   actualHead?: string | null;
-}): BaseMergeResult {
+}): Extract<BaseMergeResult, { state: "blocked" }> {
   const observation = { actualBase: input.actualBase ?? null, actualHead: input.actualHead ?? null };
   return {
     schemaVersion: 1,

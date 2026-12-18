@@ -632,11 +632,8 @@ describe("Errand merge operation", () => {
       continuation: {
         kind: "remedy",
         remedy: {
-          argv: [
-            "arc", "base", "merge",
-            "--expected-base", oid("b"),
-            "--expected-head", approvedTarget.headSha,
-          ],
+          argv: ["arc", "errand", "merge", identity.slug, "-", "--json"],
+          stdin: { kind: "reconcile-base", request, expectedBase: oid("b"), manual: false },
         },
       },
     });
@@ -702,12 +699,12 @@ describe("Errand merge operation", () => {
       continuation: {
         kind: "remedy",
         remedy: {
-          argv: [
-            "arc", "base", "merge",
-            "--expected-base", oid("b"),
-            "--expected-head", approvedTarget.headSha,
-            ...extraArgv,
-          ],
+          ...(stateName === "reconcile-regenerable" ? { argv: [
+            "arc", "base", "merge", "--expected-base", oid("b"), "--expected-head", approvedTarget.headSha, ...extraArgv,
+          ] } : {
+            argv: ["arc", "errand", "merge", identity.slug, "-", "--json"],
+            stdin: { kind: "reconcile-base", request, expectedBase: oid("b"), manual: false },
+          }),
         },
       },
     });
@@ -727,11 +724,8 @@ describe("Errand merge operation", () => {
         continuation: {
           kind: "remedy",
           remedy: {
-            argv: [
-              "arc", "base", "merge",
-              "--expected-base", oid("b"),
-              "--expected-head", approvedTarget.headSha,
-            ],
+            argv: ["arc", "errand", "merge", identity.slug, "-", "--json"],
+            stdin: { kind: "reconcile-base", request, expectedBase: oid("b"), manual: false },
           },
         },
       },
@@ -815,11 +809,8 @@ describe("Errand merge operation", () => {
       continuation: {
         kind: "remedy",
         remedy: {
-          argv: [
-            "arc", "base", "merge",
-            "--expected-base", oid("b"),
-            "--expected-head", approvedTarget.headSha,
-          ],
+          argv: ["arc", "errand", "merge", identity.slug, "-", "--json"],
+          stdin: { kind: "reconcile-base", request, expectedBase: oid("b"), manual: false },
         },
       },
     });
@@ -978,22 +969,21 @@ describe("Errand merge operation", () => {
       continuation: {
         kind: "remedy",
         remedy: {
-          argv: [
-            "arc", "base", "merge",
-            "--expected-base", oid("b"),
-            "--expected-head", approvedTarget.headSha,
-          ],
+          argv: ["arc", "errand", "merge", identity.slug, "-", "--json"],
+          stdin: { kind: "reconcile-base", request, expectedBase: oid("b"), manual: false },
         },
       },
     });
     expect(state).toEqual({ held: true, merged: false, mergeCalls: 0 });
   });
 
-  it("reports a blocked plan before the review applicability its overlap leaves", async () => {
+  it("routes an exact planning conflict to the manual base merge", async () => {
     const { value, state } = dependencies();
     value.readFinalPlan = async () => ({
       ...directPlan(),
-      observation: { ...directPlan().observation, movement: "overlapping" },
+      observation: { ...directPlan().observation, movement: "overlapping",
+        feasibility: { state: "substantive-conflict", base: oid("b"), head: approvedTarget.headSha,
+          paths: ["src/index.ts"] } },
       plan: { state: "blocked", reason: "conflict", paths: ["src/index.ts"] },
       reviewApplicability: {
         verdict: "supplemental",
@@ -1008,6 +998,13 @@ describe("Errand merge operation", () => {
       nextAction: "stop",
       reason: "substantive-conflict",
       paths: ["src/index.ts"],
+      continuation: {
+        kind: "remedy",
+        remedy: {
+          argv: ["arc", "errand", "merge", "example", "-", "--json"],
+          stdin: { kind: "reconcile-base", request, expectedBase: oid("b"), manual: true },
+        },
+      },
     });
     expect(state).toEqual({ held: true, merged: false, mergeCalls: 0 });
   });
@@ -1202,11 +1199,8 @@ describe("Errand merge operation", () => {
       continuation: {
         kind: "remedy",
         remedy: {
-          argv: [
-            "arc", "base", "merge",
-            "--expected-base", oid("b"),
-            "--expected-head", approvedTarget.headSha,
-          ],
+          argv: ["arc", "errand", "merge", identity.slug, "-", "--json"],
+          stdin: { kind: "reconcile-base", request, expectedBase: oid("b"), manual: false },
         },
       },
     });

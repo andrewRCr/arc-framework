@@ -290,13 +290,13 @@ function mergedResult(
  *
  * @param applicability - The reduction that invalidated the request, when one did.
  * @param baseOid - The observed base revision, or null when no base observation was established.
- * @param headSha - The approved Errand head a typed reconcile must preserve.
+ * @param request - the approved Errand request a typed reconcile must preserve
  * @returns The continuation the cause calls for, or null when no base reading decided this invalidation.
  */
 function baseResolutionContinuation(
   applicability: EvidenceApplicabilityResult | undefined,
   baseOid: string | null,
-  headSha: string,
+  request: ErrandMergeRequest,
 ): z.infer<typeof continuation> | null {
   if (baseOid === null) return null;
   if (applicability?.reason === "overlap-unrelated-base") {
@@ -313,12 +313,9 @@ function baseResolutionContinuation(
   if (applicability?.reason !== "overlap-ambiguous-base") return null;
   return {
     kind: "remedy",
-    remedy: spineRemedy(
+    remedy: errandBaseReconcileRemedy(request, baseOid, false,
       "A base sharing more than one merge base with the branch proves no single comparison.",
-      "Collapse the pair onto one merge base with the typed reconcile, then compose a fresh approved merge "
-      + "request",
-      ["arc", "base", "merge", "--expected-base", baseOid, "--expected-head", headSha],
-    ),
+      "Collapse the pair onto one merge base, then compose a fresh approved merge request"),
   };
 }
 
@@ -342,7 +339,7 @@ function invalidatedResult(
     lane: request.lane,
     coordinates: { observedTarget, observedBaseOid },
     ...(applicability === undefined ? {} : { applicability }),
-    continuation: baseResolutionContinuation(applicability, observedBaseOid, request.approvedTarget.headSha)
+    continuation: baseResolutionContinuation(applicability, observedBaseOid, request)
       ?? {
         kind: "terminal-explanation",
         terminalExplanation: "Recompose the exact Errand merge request and obtain fresh approval.",
@@ -475,6 +472,35 @@ async function withReheldTarget(
   }
 }
 
+function errandBaseReconcileRemedy(
+  request: ErrandMergeRequest,
+  expectedBase: string,
+  manual: boolean,
+  invariant: string,
+  correction: string,
+) {
+  return spineRemedy(invariant, correction, ["arc", "errand", "merge", request.identity.slug, "-", "--json"],
+    { kind: "reconcile-base", request, expectedBase, manual });
+}
+
+function manualBaseReconcile(
+  request: ErrandMergeRequest,
+  final: Extract<ErrandMergeFinalPlan, { status: "available" }>,
+): z.infer<typeof continuation> | null {
+  const { observation, plan, baseOid } = final;
+  const { feasibility } = observation;
+  if (plan.state !== "blocked" || plan.reason !== "conflict"
+    || !observation.integrationEvidenceComplete || feasibility.state !== "substantive-conflict"
+    || feasibility.paths.length === 0 || feasibility.base !== baseOid
+    || feasibility.head !== request.approvedTarget.headSha) return null;
+  return {
+    kind: "remedy",
+    remedy: errandBaseReconcileRemedy(request, baseOid, true,
+      "A manual reconcile must preserve the observed base and approved Errand head.",
+      "Reproduce the exact conflict in the Errand checkout"),
+  };
+}
+
 function reconcileResult(
   request: ErrandMergeRequest,
   final: Extract<ErrandMergeFinalPlan, { status: "available" }>,
@@ -486,7 +512,7 @@ function reconcileResult(
     "arc", "base", "merge",
     "--expected-base", final.baseOid,
     "--expected-head", request.approvedTarget.headSha,
-    ...(regenerable ? ["--regenerate-roadmap"] : []),
+    "--regenerate-roadmap",
   ];
   return ErrandMergeResultSchema.parse({
     schemaVersion: 1,
@@ -502,11 +528,13 @@ function reconcileResult(
     ...(final.reviewApplicability.verdict === "carries" ? {} : { applicability: final.reviewApplicability }),
     continuation: {
       kind: "remedy",
-      remedy: spineRemedy(
+      remedy: regenerable ? spineRemedy(
         "The base reconcile must preserve the exact observed base and approved Errand head.",
         "Apply the typed reconcile, then compose a fresh approved merge request",
         argv,
-      ),
+      ) : errandBaseReconcileRemedy(request, final.baseOid, false,
+        "The base reconcile must preserve the exact observed base and approved Errand head.",
+        "Apply the typed reconcile, then compose a fresh approved merge request"),
     },
   });
 }
@@ -723,9 +751,9 @@ export async function mergeErrand(
         ? "The exact Errand merge has substantive conflicts."
         : "The exact evidence does not authorize a safe reconcile."),
       paths,
-      continuation: {
+      continuation: manualBaseReconcile(request, final) ?? {
         kind: "terminal-explanation",
-        terminalExplanation: "No safe automated continuation exists; resolve the evidence or conflict first.",
+        terminalExplanation: "Repair the base or merge evidence, then recompose the exact Errand merge request.",
       },
     });
   }

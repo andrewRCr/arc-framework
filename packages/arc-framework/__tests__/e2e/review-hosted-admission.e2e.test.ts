@@ -56,7 +56,7 @@ const cliTimeout = 20_000;
 const testTimeout = 60_000;
 const maxPasses = 5;
 
-type History = "base-drops-reviewed-change" | "base-advances-cleanly" | "crisscross";
+type History = "base-drops-reviewed-change" | "base-advances-cleanly" | "crisscross" | "binary-conflict";
 type HostedWriteInterruption = "before-reservation" | "reservation" | "pending" | "admission" | "provider" | "outcome";
 const interruptedExit = 79;
 
@@ -68,7 +68,7 @@ interface ReceiptChanges {
   rejectRequest?: boolean;
 }
 
-async function hostedCheckout(history?: History, ceiling = maxPasses, vehicle: "errand" | "awaiting-errand" | "singleton" = "errand") {
+async function hostedCheckout(history?: History, ceiling = maxPasses, vehicle: "errand" | "awaiting-errand" | "singleton" = "errand", sources = "codex-pr") {
   const { sibling: cwd, origin, cleanup } = await setupWorktreeSiblings({ siblingBranch: branch });
   onTestFinished(cleanup);
   const exec = makeGitExec(cwd);
@@ -80,7 +80,7 @@ async function hostedCheckout(history?: History, ceiling = maxPasses, vehicle: "
   const system = join(cwd, ".arc", "system");
   await mkdir(system, { recursive: true });
   await writeFile(join(system, "arc-config.yml"),
-    `branch.base: main\nreview.standard_sources: [codex-pr]\nreview.standard_max_passes: ${ceiling}\n`);
+    `branch.base: main\nreview.standard_sources: [${sources}]\nreview.standard_max_passes: ${ceiling}\n`);
   await mkdir(join(cwd, ".arc", "user"), { recursive: true });
   await writeFile(join(cwd, ".arc", "user", ".npmignore"), "*\n");
   await writeFile(join(cwd, ".gitignore"), ".arc/system/.internal/\n.arc/user/*\n!.arc/user/.npmignore\n");
@@ -128,22 +128,31 @@ async function hostedCheckout(history?: History, ceiling = maxPasses, vehicle: "
     },
     retarget: () => writeHostedBoundary(bin, headSha, baseTipSha, "other-base"),
     retargetToMain: () => writeHostedBoundary(bin, headSha, baseTipSha),
-    reportHead: (head: string) => writeHostedBoundary(bin, head, baseTipSha),
+    reportHead: (head: string, base = baseTipSha) => writeHostedBoundary(bin, head, base),
     rejectRequest: () => writeHostedBoundary(bin, headSha, baseTipSha, "main", { cwd, rejectRequest: true }),
     dispatches: () => readFile(join(bin, "dispatched"), "utf8").catch(() => ""),
+    requestHosted: (input: unknown) => invoke(["hosted", "request"], input),
     awaitReview: (input: unknown, interruption?: HostedWriteInterruption) => invoke(["hosted", "await"], input, interruption),
     respond: (input: unknown) => invoke(["respond"], input),
     resolve: (input: unknown) => invoke(["resolve"], input),
-    prepareLocal: () => invoke(["local", "prepare"], localPrepareRequest()),
+    prepareLocal: (extra = {}) => invoke(["local", "prepare"], { ...localPrepareRequest(), ...extra }),
     cancelLocal: (input: unknown) => invoke(["local", "cancel"], input),
     completeOnBase: async (baseAfterReceipt = "main") => {
       const nextTip = await git("commit-tree", `${baseTipSha}^{tree}`, "-p", baseTipSha, "-m", "Advance base during the review");
       await writeHostedBoundary(bin, headSha, baseTipSha, "main", { cwd, nextTip, baseAfterReceipt });
       return nextTip;
     },
-    deliverReceipt: (changes: ReceiptChanges) => writeHostedBoundary(bin, headSha, baseTipSha, "main", { cwd, ...changes }),
+    deliverReceipt: (changes: ReceiptChanges, head = headSha, base = baseTipSha) =>
+      writeHostedBoundary(bin, head, base, "main", { cwd, ...changes }),
     receiptReads: () => readFile(join(bin, "receipt-seen"), "utf8").catch(() => ""),
     git, cwd, exec, ambiguousTip,
+    errandMerge: async (input: unknown) => {
+      const requestFile = join(bin, "errand-merge.json");
+      await writeFile(requestFile, JSON.stringify(input));
+      return runCli(["errand", "merge", slug, requestFile, "--json"], {
+        cwd, timeout: cliTimeout, env: { PATH: `${bin}${delimiter}${process.env.PATH}` },
+      });
+    },
     request: (extra = {}, interruption?: HostedWriteInterruption) => invoke(["hosted", "request"], { ...action, ...extra }, interruption),
     status: (...flags: string[]) => cli(["status", "--target", JSON.stringify({ repository, headRef: branch, headSha }), ...flags]),
     statusAt: (head: string, repo = repository) => cli(["status", "--target", JSON.stringify({ repository: repo, headRef: branch, headSha: head })]),
@@ -264,7 +273,7 @@ async function prepareHistory(cwd: string, exec: ReturnType<typeof makeGitExec>,
     await git("commit", "-m", "Prepare an earlier change");
     olderTarget = await deriveLocalReviewTarget({ cwd, exec, baseRef: "main", repositoryId });
   }
-  await writeFile(join(cwd, "change.ts"), "export const value = true;\n");
+  await writeFile(join(cwd, "change.ts"), history === "binary-conflict" ? "change\0" : "export const value = true;\n");
   await git("add", "change.ts");
   await git("commit", "-m", "Prepare the change");
   const readTarget = await deriveLocalReviewTarget({ cwd, exec, baseRef: "main", repositoryId });
@@ -378,6 +387,269 @@ it("observes the remote base after the provider receipt", async () => {
     kind: "starting-point", observation: { baseTipSha: tip, pullRequestHeadSha: fixture.headSha },
     startingPoint: { diffBaseSha: fixture.mergeBase, headSha: fixture.headSha },
   } });
+}, testTimeout);
+
+async function conflictFixture(history?: History, sources?: string, vehicle: "errand" | "awaiting-errand" = "awaiting-errand") {
+  const fixture = await hostedCheckout(history, maxPasses, vehicle, sources);
+  const { git, cwd } = fixture;
+  await git("switch", "--detach", fixture.baseTipSha);
+  await writeFile(join(cwd, "change.ts"), history === "binary-conflict" ? "base\0" : "export const value = false;\n");
+  await git("add", "change.ts");
+  await git("commit", "-m", "Add the base version of the change");
+  const expectedBase = await git("rev-parse", "HEAD");
+  await git("push", "origin", "HEAD:main");
+  await git("fetch", "origin", "main");
+  await git("switch", branch);
+  const mergeRequest = {
+    schemaVersion: 1,
+    identity: { slug, claimId, branch, generation: `errand-v1/${slug}/${claimId}` },
+    approvedTarget: { repository, pullRequest, baseRef: "main", headRef: branch, headSha: fixture.headSha },
+    lane: "reviewed",
+    mergeMethod: { method: "merge", policyFingerprint: `sha256:${"d".repeat(64)}` },
+  };
+  return { ...fixture, expectedBase, mergeRequest,
+    start: (manual = true) => fixture.errandMerge({ kind: "reconcile-base", request: mergeRequest, expectedBase, manual }) };
+}
+
+it.each([true, false])("keeps an Errand base conflict in progress (planned conflict: %s)", async (manual) => {
+  const fixture = await conflictFixture();
+  const stopped = await fixture.start(manual);
+  expect(stopped.exitCode, stopped.stderr || stopped.stdout).toBe(0);
+  expect(JSON.parse(stopped.stdout)).toMatchObject({
+    state: "conflict",
+    nextAction: "stop",
+    conflictedPaths: ["change.ts"],
+    expectedBase: fixture.expectedBase,
+    expectedHead: fixture.headSha,
+    continuation: { kind: "remedy", remedy: {
+      argv: ["arc", "errand", "merge", slug, "-", "--json"],
+      stdin: { kind: "continue-conflict", expectedBase: fixture.expectedBase, request: fixture.mergeRequest,
+        conflictedPaths: ["change.ts"] },
+    } },
+  });
+  expect(await fixture.git("rev-parse", "MERGE_HEAD")).toBe(fixture.expectedBase);
+  expect(await fixture.git("rev-parse", "HEAD")).toBe(fixture.headSha);
+}, testTimeout);
+
+async function beginConflict(fixture: Awaited<ReturnType<typeof conflictFixture>>): Promise<unknown> {
+  const result = await fixture.start();
+  expect(result.exitCode, result.stderr || result.stdout).toBe(0);
+  const stopped = JSON.parse(result.stdout);
+  expect(stopped).toMatchObject({ state: "conflict", continuation: { kind: "remedy" } });
+  return stopped.continuation.remedy.stdin;
+}
+
+async function commitConflictResolution(fixture: Awaited<ReturnType<typeof conflictFixture>>) {
+  await writeFile(join(fixture.cwd, "change.ts"), "export const value = Boolean(process.env.VALUE);\n");
+  await fixture.git("add", "change.ts");
+  await fixture.git("commit", "-m", "Resolve the base conflict");
+  return fixture.git("rev-parse", "HEAD");
+}
+
+it("resumes an interrupted Errand reconcile at the hand-committed resolution", async () => {
+  const fixture = await conflictFixture();
+  const continuation = await beginConflict(fixture);
+  const early = await fixture.errandMerge(continuation);
+  expect(JSON.parse(early.stdout)).toMatchObject({ state: "blocked", continuation: { kind: "remedy" } });
+  expect(await fixture.git("rev-parse", "HEAD")).toBe(fixture.headSha);
+  const actualHead = await commitConflictResolution(fixture);
+  const result = await fixture.errandMerge(continuation);
+  expect(result.exitCode, result.stderr || result.stdout).toBe(0);
+  expect(JSON.parse(result.stdout)).toMatchObject({
+    state: "merged", nextAction: "run-quality-gates", actualHead, expectedHead: fixture.headSha,
+    expectedBase: fixture.expectedBase,
+  });
+  expect(await fixture.git("rev-list", "--parents", "-n", "1", "HEAD")).toBe(
+    [actualHead, fixture.headSha, fixture.expectedBase].join(" "));
+}, testTimeout);
+
+it("replays the original conflict evidence after the resolution is staged", async () => {
+  const fixture = await conflictFixture();
+  const resume = await beginConflict(fixture);
+  await writeFile(join(fixture.cwd, "change.ts"), "export const value = Boolean(process.env.VALUE);\n");
+  await fixture.git("add", "change.ts");
+  const replay = await fixture.start();
+  expect(replay.exitCode, replay.stderr || replay.stdout).toBe(0);
+  expect(JSON.parse(replay.stdout)).toMatchObject({ state: "conflict", conflictedPaths: ["change.ts"],
+    continuation: { kind: "remedy", remedy: { stdin: resume } } });
+  expect(await fixture.git("rev-parse", "MERGE_HEAD")).toBe(fixture.expectedBase);
+  expect(await fixture.git("rev-parse", "HEAD")).toBe(fixture.headSha);
+}, testTimeout);
+
+it("refuses a resolution with the wrong parents and resumes once it is repaired", async () => {
+  const fixture = await conflictFixture();
+  const continuation = await beginConflict(fixture);
+  await fixture.git("merge", "--abort");
+  await fixture.git("commit", "--allow-empty", "-m", "An ordinary commit cannot resolve the merge");
+  const wrongHead = await fixture.git("rev-parse", "HEAD");
+  const refused = await fixture.errandMerge(continuation);
+  expect(refused.exitCode).toBe(1);
+  expect(JSON.parse(refused.stdout)).toMatchObject({
+    state: "blocked", actualHead: wrongHead,
+    detail: expect.stringContaining("parents"),
+    continuation: { kind: "remedy", remedy: { stdin: continuation } },
+  });
+  expect(await fixture.git("rev-parse", "HEAD")).toBe(wrongHead);
+  await fixture.git("reset", "--keep", fixture.headSha);
+  await beginConflict(fixture);
+  const actualHead = await commitConflictResolution(fixture);
+  const resumed = await fixture.errandMerge(continuation);
+  expect(JSON.parse(resumed.stdout)).toMatchObject({ state: "merged", actualHead });
+}, testTimeout);
+
+it("compares the committed resolution and supplies its conflicted paths before any push", async () => {
+  const fixture = await conflictFixture(undefined, "delegated-agent, codex-pr");
+  await seedConcludedLocalRead(fixture);
+  const resume = await beginConflict(fixture);
+  const actualHead = await commitConflictResolution(fixture);
+  const result = await fixture.errandMerge(resume);
+  expect(result.exitCode, result.stderr || result.stdout).toBe(0);
+  const resumed = JSON.parse(result.stdout);
+  expect(resumed).toMatchObject({
+    actualHead, conflictedPaths: ["change.ts"], qualityGate: ["arc", "check", "new-head", "--from", fixture.headSha],
+    review: { kind: "local-read", source: "delegated-agent", input: {
+      wholeChange: [fixture.expectedBase, actualHead],
+      difference: { commits: [fixture.headSha, actualHead], conflictedPaths: ["change.ts"],
+        trees: [expect.stringMatching(/^[a-f0-9]{40}$/u), await fixture.git("rev-parse", "HEAD^{tree}")] },
+    } },
+  });
+  expect(await fixture.git("ls-remote", "--heads", "origin", `refs/heads/${branch}`)).toBe(
+    `${fixture.headSha}\trefs/heads/${branch}`);
+  const prepared = await fixture.prepareLocal();
+  expect(prepared.exitCode, prepared.stderr || prepared.stdout).toBe(0);
+  const local = JSON.parse(prepared.stdout);
+  expect(local).toMatchObject({ state: "coverage-required", nextAction: "select-coverage", payload: { coverageSelectionAction: {
+    choices: [{ requestedCoverage: "complete" }], target: { headSha: actualHead },
+  } } });
+  const selected = await fixture.prepareLocal({ coverageAdmission: local.payload.coverageSelectionAction.choices[0] });
+  expect(selected.exitCode, selected.stderr || selected.stdout).toBe(0);
+  const ready = JSON.parse(selected.stdout);
+  expect(ready).toMatchObject({ state: "ready", nextAction: "launch-review", payload: { target: { headSha: actualHead } } });
+  await fixture.cancelLocal({ schemaVersion: 1, ...continuation(ready.payload) });
+}, testTimeout);
+
+it("orders no read when the resolution lands the earlier reviewed change unchanged", async () => {
+  const fixture = await conflictFixture("base-advances-cleanly");
+  if (fixture.olderTarget === undefined) throw new Error("Missing earlier local target");
+  await seedConcludedLocalRead(fixture, { target: fixture.olderTarget });
+  const continuation = await beginConflict(fixture);
+  await fixture.git("checkout", "--theirs", "change.ts");
+  await fixture.git("add", "change.ts");
+  await fixture.git("rm", "follow-up.ts");
+  await fixture.git("commit", "-m", "Keep the reviewed change and accept the base version");
+  const result = await fixture.errandMerge(continuation);
+  expect(result.exitCode, result.stderr || result.stdout).toBe(0);
+  expect(JSON.parse(result.stdout)).toMatchObject({
+    state: "merged", conflictedPaths: ["change.ts"], review: { kind: "not-required", reason: "carries" },
+  });
+  expect(await fixture.dispatches()).toBe("");
+}, testTimeout);
+
+it("names a binary conflict even where the resolution leaves no difference hunk", async () => {
+  const fixture = await conflictFixture("binary-conflict", "delegated-agent");
+  await seedConcludedLocalRead(fixture);
+  const resume = await beginConflict(fixture);
+  const { git } = fixture;
+  await git("checkout", "--theirs", "change.ts");
+  await git("add", "change.ts");
+  await git("commit", "-m", "Keep the base's binary content");
+  const tree = await git("rev-parse", "HEAD^{tree}");
+  const result = await fixture.errandMerge(resume);
+  expect(result.exitCode, result.stderr || result.stdout).toBe(0);
+  expect(JSON.parse(result.stdout)).toMatchObject({ review: { kind: "local-read", input: {
+    difference: { trees: [tree, tree], conflictedPaths: ["change.ts"] },
+  } } });
+}, testTimeout);
+
+it("blocks a push when a later base conflicts and retries once the resolution lands cleanly", async () => {
+  const fixture = await conflictFixture();
+  const { git, cwd } = fixture;
+  const resume = await beginConflict(fixture);
+  const actualHead = await commitConflictResolution(fixture);
+  await git("switch", "--detach", fixture.expectedBase);
+  await writeFile(join(cwd, "change.ts"), "export const value = null;\n");
+  await git("commit", "-am", "Advance the base across the resolution");
+  const interferingBase = await git("rev-parse", "HEAD");
+  await git("push", "origin", "HEAD:main");
+  await git("switch", branch);
+  const refused = await fixture.errandMerge(resume);
+  expect(JSON.parse(refused.stdout)).toMatchObject({ state: "blocked",
+    detail: expect.stringContaining("conflicts with the observed base"),
+    continuation: { kind: "remedy", remedy: { stdin: resume } },
+  });
+  expect(await git("rev-parse", "HEAD")).toBe(actualHead);
+  await git("switch", "--detach", interferingBase);
+  await git("revert", "--no-edit", interferingBase);
+  const repairedBase = await git("rev-parse", "HEAD");
+  await git("push", "origin", "HEAD:main");
+  await git("switch", branch);
+  const recovered = await fixture.errandMerge(resume);
+  expect(JSON.parse(recovered.stdout)).toMatchObject({ state: "merged", observedBase: repairedBase,
+    actualHead, review: { kind: "push-for-hosted" },
+  });
+}, testTimeout);
+
+async function pushConflictForHostedReview(fixture: Awaited<ReturnType<typeof conflictFixture>>, localUnavailable = false) {
+  const original = await beginConflict(fixture) as object;
+  const resume = localUnavailable ? { ...original, localCodeReaderUnavailable: true } : original;
+  const actualHead = await commitConflictResolution(fixture);
+  const result = await fixture.errandMerge(resume);
+  expect(result.exitCode, result.stderr || result.stdout).toBe(0);
+  const planned = JSON.parse(result.stdout);
+  expect(planned).toMatchObject({ actualHead, review: {
+    kind: "push-for-hosted", push: { requiresApproval: true, argv: ["git", "push", "origin",
+      `${actualHead}:refs/heads/${branch}`] }, continuation: { stdin: { kind: "after-conflict-push" } },
+  } });
+  const reentry = planned.review.continuation.stdin;
+  const waiting = await fixture.errandMerge(reentry);
+  expect(JSON.parse(waiting.stdout)).toMatchObject({ state: "blocked", detail: expect.stringContaining("published") });
+  expect(await fixture.dispatches()).toBe("");
+  expect(await fixture.git("ls-remote", "--heads", "origin", `refs/heads/${branch}`)).toBe(
+    `${fixture.headSha}\trefs/heads/${branch}`);
+  await fixture.git(...(planned.review.push.argv as string[]).slice(1));
+  await fixture.reportHead(actualHead, fixture.expectedBase);
+  return { actualHead, result: await fixture.errandMerge(reentry) };
+}
+
+it.each([false, true])("routes the conflict through manual push approval to an admitted complete hosted pass (local configured but unavailable: %s)", async (localUnavailable) => {
+  const fixture = await conflictFixture(undefined, localUnavailable ? "delegated-agent, codex-pr" : undefined, "errand");
+  const { actualHead, result } = await pushConflictForHostedReview(fixture, localUnavailable);
+  expect(result.exitCode, result.stderr || result.stdout).toBe(0);
+  const { review } = JSON.parse(result.stdout);
+  expect(review).toMatchObject({ kind: "hosted-request", continuation: {
+    argv: ["arc", "review", "hosted", "request", "-"],
+    stdin: { provider: "codex-pr", coverage: "complete", target: { headSha: actualHead } },
+  } });
+  const requested = requestResult(await fixture.requestHosted(review.continuation.stdin));
+  expect(await fixture.dispatches()).toBe("request");
+  await fixture.deliverReceipt({}, actualHead, fixture.expectedBase);
+  const received = await fixture.awaitReview(requested.action);
+  expect(JSON.parse(received.stdout)).toMatchObject({ state: "clean", completion: {
+    kind: "starting-point", startingPoint: { diffBaseSha: fixture.expectedBase, headSha: actualHead },
+  } });
+}, testTimeout);
+
+it("offers an accepted stop when hosted admission cannot cover the conflict", async () => {
+  const fixture = await conflictFixture(undefined, undefined, "errand");
+  await seedConcludedLocalRead(fixture);
+  const priorClaims = await fixture.claims();
+  const { actualHead, result } = await pushConflictForHostedReview(fixture);
+  expect(result.exitCode, result.stderr || result.stdout).toBe(0);
+  expect(JSON.parse(result.stdout)).toMatchObject({ actualHead, conflictedPaths: ["change.ts"],
+    review: { kind: "accepted-stop", reason: "earlier-coverage-changed" },
+  });
+  expect(await fixture.dispatches()).toBe("");
+  expect(await fixture.claims()).toEqual(priorClaims);
+}, testTimeout);
+
+it("offers an accepted stop when the retained Errand cannot enter hosted admission", async () => {
+  const fixture = await conflictFixture();
+  const { actualHead, result } = await pushConflictForHostedReview(fixture);
+  expect(result.exitCode, result.stderr || result.stdout).toBe(0);
+  expect(JSON.parse(result.stdout)).toMatchObject({ actualHead,
+    review: { kind: "accepted-stop", reason: "hosted-errand-unavailable" },
+  });
+  expect(await fixture.dispatches()).toBe("");
 }, testTimeout);
 
 it("reads a hand-resolved base merge on an awaiting Errand before its push", async () => {
