@@ -1974,6 +1974,17 @@ Phase 2 builds out of its listed order where a task needs a later one's record; 
   repeated choice; otherwise the same basis replays the latest hold and a newer basis starts the next generation, and
   a released hold is always followed by a newer basis. Set aside: a separate recording action for the stop case, a
   second path to the same decision.
+- **3.6's first scenario run went red at a singleton's resumed publication; the gate read it as no amendment.** A base
+  deletion at a fixed head ordered a read, the reader was given the two-tree difference holding the deletion, and the
+  read was attested, but `publish` still refused: the publication claim's readiness binding
+  (`publicationProgressFailure`) is invalidated by any review evidence written after the claim, and pre-publication then
+  returned `coverage-required`, since under `full-final` `deriveVerifiedTerminalSignal` accepts only complete coverage.
+  Entry gate step 1: closure and the lane's bar are separate questions (D1.7), the criterion covers closure and the
+  comparison's order, and both later checks are planned (the bar after a read of the difference is D2.7's, Task 5.4; the
+  claim's binding goes with the Candidate, Tasks 4.1.c, 4.1.e and 4.1.g). The scenarios assert closure on its own, then
+  today's continuation to the act: pre-publication again and, under `full-final`, the offered complete pass. The first
+  run's brief had added "the refused act then passes"; the criterion does not say it. Until Task 5.4, a `full-final`
+  change whose base removes reviewed content at an unchanged head takes a complete pass before it publishes or lands.
 - **3.1.a builds the local result's confirmation.** Closure retires a local result whose head moved before its last
   head check and keeps one confirmed at its head (D1.7), but today the last check (`confirmTarget` after
   `publishAttestReceipt`) changes only the command's result, so after a move both histories store the same receipt and
