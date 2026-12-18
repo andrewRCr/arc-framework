@@ -506,7 +506,7 @@ builds that ask runs (Tasks 5.1.a, 5.2.a, 6.2.b and 7.2), which lists the conten
           check and the recorder refuses a pass for the skipped read. The code pass and its findings stand, and the
           result names the design versions it was given (`review-launch-earlier-code.ts`). No stored shape changed.
 
-### `[ ]` **3.5 A hand-resolved base merge read before its push — D1.14**
+### `[x]` **3.5 A hand-resolved base merge read before its push — D1.14**
 
 - _Goal:_ A base conflict resolved by hand is committed, compared and read with its conflicted paths named before it
   is pushed, and its resolution and the alternatives set aside are disclosed at the stop that follows.
@@ -525,7 +525,7 @@ builds that ask runs (Tasks 5.1.a, 5.2.a, 6.2.b and 7.2), which lists the conten
           settlement keep their own head checks. Where the comparison carries, status returns `localReadRequired:
           false`.
 
-    - `[ ]` **3.5.b The Errand's conflict continuation**
+    - `[x]` **3.5.b The Errand's conflict continuation**
         - An Errand's base conflict, at planning or in an ordinary reconcile, keeps Git's merge in progress and records
           its exact heads and paths in the worktree's Git directory (`errand-base-reconcile.ts`); the standalone
           `arc base merge` still aborts. The continue takes the commit made by hand once its parents are the Errand head
