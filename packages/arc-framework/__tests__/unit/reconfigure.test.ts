@@ -27,6 +27,7 @@ import type { PlannedRemoval } from "../../src/lib/manifest/plan.js";
 import type { RemovalDecision } from "../../src/prompts/removal-prompts.js";
 import { createTestPackage, literalClaims, makeClaimsTable } from "../helpers/claims-table.js";
 import { ARC_IGNORE_BLOCK } from "../helpers/arc-ignore-block.js";
+import { fixturePath } from "../helpers/fixture-path.js";
 
 const PROJECT_ROOT = resolve("/project");
 
@@ -782,7 +783,7 @@ describe("runReconfigure refusals before writing", () => {
       ...io,
       exec: vi.fn(async (_command: string, args: readonly string[]) => ({
         stdout: args.includes("status")
-          ? entries.filter((entry) => args.includes(entry.slice(3))).map((entry) => `${entry}\0`).join("")
+          ? entries.filter((entry) => args.map(fixturePath).includes(entry.slice(3))).map((entry) => `${entry}\0`).join("")
           : "",
         stderr: "",
       })),
@@ -813,7 +814,7 @@ describe("runReconfigure refusals before writing", () => {
       whatHappened: "reconfigure would rewrite files that have uncommitted changes",
       whatToDo: "Commit or stash these changes, then retry `arc init --reconfigure`.",
     });
-    const statusArgs = vi.mocked(dirty.exec).mock.calls[0]?.[1];
+    const statusArgs = vi.mocked(dirty.exec).mock.calls[0]?.[1].map(fixturePath);
     expect(statusArgs).toEqual(expect.arrayContaining([
       ".arc/system/arc-config.yml", ".arc/reference/TECHNICAL-OVERVIEW.md", ".arc/system/.internal/manifest.json",
     ]));

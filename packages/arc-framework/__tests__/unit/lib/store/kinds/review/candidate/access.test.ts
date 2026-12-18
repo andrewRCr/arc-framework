@@ -9,6 +9,7 @@ import { createLifecycleHarness, lifecycleSuccess } from "../../../../../../help
 import { recordKey } from "../../../../../../helpers/store/model.js";
 import { CandidateRecordVersionConflictError } from "../../../../../../../src/lib/work-unit/candidate-record-store.js";
 import { candidateFixture } from "../../../../../../helpers/store/tracked-write-fixture.js";
+import { fixturePath } from "../../../../../../helpers/fixture-path.js";
 
 it("reads through the supplied store and preserves its non-digest version", async () => {
   const h = createLifecycleHarness();
@@ -93,10 +94,10 @@ it("puts a Candidate in the caller's atomic batch beside a primary update", asyn
 it.each(["direct", "options"])("retains the explicit filesystem adapter through %s input", async (mode) => {
   const files = new Map<string, string>();
   const fs = { readFile: async (path: string) => {
-    const content = files.get(path);
+    const content = files.get(fixturePath(path));
     if (content === undefined) throw Object.assign(new Error("Absent"), { code: "ENOENT" });
     return content;
-  }, writeFile: async (path: string, content: string) => { files.set(path, content); },
+  }, writeFile: async (path: string, content: string) => { files.set(fixturePath(path), content); },
   withLock: async <T>(_path: string, operation: () => Promise<T>) => operation() };
   const input = mode === "direct" ? fs : { fs };
   await expect(readCandidateRecord("/unavailable", "example", input)).resolves.toBeNull();

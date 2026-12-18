@@ -4,6 +4,7 @@ import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 import { assertSchemaRefuses } from "../../helpers/schema-assertion.js";
+import { fixturePath } from "../../helpers/fixture-path.js";
 
 import {
   TaskListCursorReaderSchema,
@@ -810,13 +811,13 @@ describe("resolveTaskListCursorFromFile", () => {
       cwd: "/repo",
       taskListPath,
       realpath: async (path) => {
-        if (path === "/repo") return "/repo";
-        if (path === "/repo/.arc/active/linked/tasks-widget.md") throw enoent;
-        if (path === "/repo/.arc/active/linked") throw enoent;
+        if (fixturePath(path) === "/repo") return "/repo";
+        if (fixturePath(path) === "/repo/.arc/active/linked/tasks-widget.md") throw enoent;
+        if (fixturePath(path) === "/repo/.arc/active/linked") throw enoent;
         throw new Error(`unexpected realpath: ${path}`);
       },
       lstat: async (path) => {
-        if (path === "/repo/.arc/active/linked") {
+        if (fixturePath(path) === "/repo/.arc/active/linked") {
           return { isSymbolicLink: () => true };
         }
         throw enoent;
