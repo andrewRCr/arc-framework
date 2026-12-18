@@ -342,7 +342,7 @@ builds that ask runs (Tasks 5.1.a, 5.2.a, 6.2.b and 7.2), which lists the conten
           after a host refusal or currentness requirement; a base deletion at an unmoved head stops the merge with the
           read as its continuation. The verdict is a command fact; no stored shape changed.
 
-    - `[ ]` **3.1.c One order for both terminal paths**
+    - `[x]` **3.1.c One order for both terminal paths**
         - The checkpoint and the Errand merge return a blocked plan, then the reconcile, and compare and read closure
           only for a direct merge; `mergeIntegration` and `mergeErrand` plan again against the fetched base and
           compare at that plan's head and base before releasing the lock, a difference returning the read with the
