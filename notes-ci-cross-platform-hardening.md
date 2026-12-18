@@ -366,6 +366,23 @@ against `ci.yml`, the check and the verify, prepare and integrate workflows; its
   Spec § 4's duplicate-name rule is read against Task 2.3's outcome, which takes duplicates from each shard's last
   attempt.
 
+### Phase 5 findings
+
+- **The hosted runner does not enforce a read denial on Node (Task 5.5).** A probe in proving run `50346348063` denied
+  a file with `icacls`: the entry was in place (`Everyone:(DENY)(RD)`), and `cmd`'s `type` and PowerShell's
+  `Get-Content` were refused, but Node's `readFile`, `open` and `readdir` and Git Bash's `cat` read it. The likely
+  cause: both open files with backup semantics, which pass the access list when the account's backup privilege is
+  enabled, as it evidently is on the hosted runner. The desktop's Windows enforces the denial, so `deny-read.test.ts`
+  passes there and fails on the hosted runner (`50308002061`).
+- **Why a prepared copy's removal fails after a time limit (Task 5.6.b).** The operation the limit abandoned keeps
+  running and holds the copy. In integration tests an in-process command keeps `git cat-file --batch` readers, children
+  of the worker, on the copy's store, and can leave the worker's working directory inside the copy, which Windows never
+  releases. In E2E tests the CLI process and its Git children hold it. In `50308918557` copies became removable 3 to
+  5 seconds after the attempts ran out, once the operation ended; one stayed busy for 40 seconds with no process
+  naming it. A release step at the helper (move the working directory out, end the worker's own processes naming the
+  root, try again) found and moved the working directory, but in `50346880006` and `50346892808` removals still failed
+  after time limits: twice in `candidate-lineage`, four times in `errand.e2e` and three in `publication-spine.e2e`.
+
 ## Amendments
 
 ### A1
