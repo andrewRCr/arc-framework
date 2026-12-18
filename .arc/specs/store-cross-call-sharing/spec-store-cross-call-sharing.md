@@ -757,8 +757,8 @@ has a former name in the registry; on the 500-unit fixture the two agree for all
 have a former name.
 
 - **The registry is the record** of an ended unit's former names, for reports and applies alike, so the two cannot
-  disagree. No path walks an ended unit's history for former names (A12). A rename made before the registry kept them is
-  not seen; no real project's store predates the import.
+  disagree. No report or apply walks an ended unit's history for former names (A12, A13). A rename made before the
+  registry kept them is not seen; no real project's store predates the import.
 - **How a reader gets them.** A listed transition record carries its owner's registry entry as `aliases`, as a work
   unit's primary record carries its own. `decodeRecord` already reads that entry to admit a record whose parsed owner
   name is a former one, and `lineageCandidates` already resolves a lineage lookup from it. `StoreRecordSchema` refuses
@@ -784,9 +784,9 @@ have a former name.
   built from the listed records' `aliases`.
 - **A resumed rename reads its old name from the unit's own history** (`renameOrigin`, `lib/store/lifecycle-rename.ts`):
   the newest earlier name the unit's `work-item/meta` record carried. With none, the rename refuses. This is one read of
-  a live unit's history, made only on a retry, and not one of the walks this section removes. The unit's `aliases` can't
-  stand in for it: a promotion that changes the Errand's name records the Errand's slug among them, and no stored record
-  tells that name from one a rename left. The promotion receipt keeps its format. (A12)
+  that unit's history, archived or not, made only on a retry, and not one of the walks this section removes. The unit's
+  `aliases` can't stand in for it: a promotion that changes the Errand's name records the Errand's slug among them, and
+  no stored record tells that name from one a rename left. The promotion receipt keeps its format. (A12, A13)
 
 **What binds an apply.** A transition record's version (`refRecordVersion`) covers only its own blob and format, and
 stays so: a checkout awaiting cleanup holds that version in its retirement stamp (`readRetiredOrigin`;
@@ -1214,6 +1214,8 @@ bounds are set from the fixture once the build lands.
     rename stopped after its records moved resumes from the name it renamed from, read from the unit's own history,
     whichever build promoted the unit and whether or not the promotion kept the Errand's name. A unit promoted under a
     new name and never renamed refuses a rename to its own name. (A12)
+18. **SC18.** SC17's first sentence covers the reports and applies that look up an ended unit's former names. A resumed
+    rename still reads the history of the unit it renames, archived or not. (A13)
 
 ## Open Questions
 
@@ -1246,3 +1248,5 @@ the bounds table's rows are keyed in code, and the fixture builder's internal sh
   _Supersedes:_ SC6; § Non-Goals ¶7. _Trigger:_ agg-F13, agg-F14 review. _Work:_ review-fix. _Revalidated:_ review-fix.
 - **A12** — 2026-12-18 — design: a resumed rename gets its old name from history; A10's receipt part goes. _Supersedes:_
   SC8, SC16; § 4 ¶3, ¶8; § Compatibility ¶1. _Trigger:_ agg-F4 review. _Work:_ review-fix. _Revalidated:_ review-fix.
+- **A13** — 2026-12-18 — design: a resumed rename reads its own unit's history, archived or not. _Supersedes:_ SC17;
+  § 4 ¶3, ¶8. _Trigger:_ fc3-F2 review. _Work:_ review-fix. _Revalidated:_ review-fix.
