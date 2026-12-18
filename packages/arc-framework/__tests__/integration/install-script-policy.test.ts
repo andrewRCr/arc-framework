@@ -1,16 +1,13 @@
 /** Exercise the repository's dependency-script policy through real npm entrypoints. */
-import { execFile } from "node:child_process";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { promisify } from "node:util";
+import { execa } from "execa";
 import { afterAll, beforeAll, expect, it } from "vitest";
 
-const execute = promisify(execFile);
 const repositoryRoot = fileURLToPath(new URL("../../../../", import.meta.url));
-const npm = process.platform === "win32" ? "npm.cmd" : "npm";
 let registryUrl: string;
 const registry = createServer(async (request, response) => {
   request.resume();
@@ -65,8 +62,8 @@ beforeAll(async () => {
     }));
     await writeFile(join(directory, "install.cjs"),
       `require("node:fs").writeFileSync(require("node:path").resolve(process.cwd(), "../..", ${JSON.stringify(marker)}), "ran");`);
-    await execute(npm, ["pack", "--pack-destination", root, "--ignore-scripts"],
-      { cwd: directory, env: environment });
+    await execa("npm", ["pack", "--pack-destination", root, "--ignore-scripts"],
+      { cwd: directory, env: environment, extendEnv: false });
   }
 }, 30_000);
 
@@ -93,10 +90,10 @@ it.each(["install", "ci", "audit fix"])(
       scripts: { ...manifest.scripts, prepare: "node prepare.cjs" },
     }));
     await writeFile(join(directory, "prepare.cjs"), 'require("node:fs").writeFileSync(".prepared", "ran");');
-    await execute(npm, ["install", "--package-lock-only", "--ignore-scripts", "--no-audit"],
-      { cwd: directory, env: environment });
-    await execute(npm, [...command.split(" "), "--foreground-scripts", "--no-fund"],
-      { cwd: directory, env: environment });
+    await execa("npm", ["install", "--package-lock-only", "--ignore-scripts", "--no-audit"],
+      { cwd: directory, env: environment, extendEnv: false });
+    await execa("npm", [...command.split(" "), "--foreground-scripts", "--no-fund"],
+      { cwd: directory, env: environment, extendEnv: false });
     for (const [name] of packages) {
       const installed = JSON.parse(
         await readFile(join(directory, "node_modules", name, "package.json"), "utf8"),
@@ -115,7 +112,7 @@ it.each(["install", "ci", "audit fix"])(
         await readFile(join(repositoryRoot, "scripts", script), "utf8"));
     }
     await mkdir(join(directory, ".arc", "system", ".internal", "skills"), { recursive: true });
-    await execute(npm, ["run", "setup"], { cwd: directory, env: environment });
+    await execa("npm", ["run", "setup"], { cwd: directory, env: environment, extendEnv: false });
     expect(await readFile(join(directory, ".esbuild-built"), "utf8")).toBe("ran");
     expect(await readFile(join(directory, ".prepared"), "utf8")).toBe("ran");
     await absent("lefthook.yml");

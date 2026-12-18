@@ -29,7 +29,7 @@ async function runScript(
   env: NodeJS.ProcessEnv = process.env,
 ): Promise<{ code: number; stderr: string; stdout: string }> {
   try {
-    const { stdout, stderr } = await execFileAsync(SCRIPT_PATH, args, { cwd, env });
+    const { stdout, stderr } = await execFileAsync("bash", [SCRIPT_PATH, ...args], { cwd, env });
     return { code: 0, stdout, stderr };
   } catch (err) {
     const e = err as { code?: number; stderr?: string; stdout?: string };

@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
 import { describe, expect, it } from "vitest";
-import { execFileWithTimeLimit } from "../helpers/exec-file-with-time-limit.js";
+import { execaWithTimeLimit } from "../helpers/execa-with-time-limit.js";
 import { RETIRED_HOST_POLICY_ASSETS } from "../helpers/retired-host-policy-assets.js";
 
 const root = resolve(import.meta.dirname, "../../../..");
@@ -15,7 +15,7 @@ describe("review-gate package boundary", () => {
     const isolatedCache = join(packageState, "npm-cache");
     await mkdir(isolatedHome);
     try {
-      const { stdout } = await execFileWithTimeLimit(
+      const { stdout } = await execaWithTimeLimit(
         "npm",
         ["pack", "--dry-run", "--json", "--ignore-scripts", "--workspace", "@arc-framework/cli"],
         {

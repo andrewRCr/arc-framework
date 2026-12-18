@@ -1,17 +1,14 @@
 /** Integration coverage for focused-test arguments crossing the root npm workspace wrapper. */
 
-import { execFile } from "node:child_process";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { promisify } from "node:util";
 
+import { execa } from "execa";
 import { afterEach, describe, expect, it } from "vitest";
 
-const execute = promisify(execFile);
 const repositoryRoot = fileURLToPath(new URL("../../../../", import.meta.url));
-const npmExecutable = process.platform === "win32" ? "npm.cmd" : "npm";
 const temporaryRoots: string[] = [];
 
 afterEach(async () => {
@@ -46,11 +43,7 @@ describe("root test wrapper", () => {
       ),
     ]);
 
-    await execute(
-      npmExecutable,
-      ["test", "--", "focused.test.ts", "-t", "selected behavior"],
-      { cwd: root, encoding: "utf8" },
-    );
+    await execa("npm", ["test", "--", "focused.test.ts", "-t", "selected behavior"], { cwd: root });
 
     expect(JSON.parse(await readFile(join(packageRoot, "arguments.json"), "utf8")))
       .toEqual(["focused.test.ts", "-t", "selected behavior"]);
