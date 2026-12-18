@@ -15,7 +15,8 @@ import { deriveNextPassFacts } from "../policy/next-pass-facts.js";
 import { createRawGitExec } from "../../../lib/io-context.js";
 import { createLocalReviewSubjectResolver, type LocalReviewCandidateReader } from "./local-review-subject.js";
 import { readLocalDeltaAdmissionSurface, readReservedWorkUnitObligation } from "./local-reserved-obligation.js";
-import { deriveReviewNextPassContextFromAttempts } from "../policy/review-next-pass.js";
+import { deriveReviewNextPassContext, deriveReviewNextPassContextFromAttempts, type ReviewNextPassInput } from "../policy/review-next-pass.js";
+import { readCarriedErrandPredecessor } from "./standing-review-comparison.js";
 
 import { createCandidateResponseHeadContinuationReader } from "./candidate-response-head-continuation.js";
 
@@ -175,8 +176,8 @@ async function validateLocalPolicyAdmission(
           confirmContribution(predecessor, current.target, current.admission.lineage, current),
         confirmTarget: (attemptedTarget: ReviewTarget) => Promise.resolve(attemptedTarget),
       };
-      const nextPassContext = await deriveReviewNextPassContextFromAttempts({
-        attempts: policyRequest.attempts, predecessorOperationId, predecessorLogicalPass: request.predecessorLogicalPass, completedPasses: request.completedPasses, completePasses: request.completePasses,
+      const nextPassInput: Omit<ReviewNextPassInput, "predecessor"> = {
+        predecessorLogicalPass: request.predecessorLogicalPass, completedPasses: request.completedPasses, completePasses: request.completePasses,
         currentTarget: target, currentLineage: lineage, standardReview, rangeProof: context.input,
         deltaAdmission: { sources: evidenceDependencies.sources,
           surface: await readLocalDeltaAdmissionSurface({ ...context.input, lineage, workUnitId,
@@ -188,7 +189,14 @@ async function validateLocalPolicyAdmission(
         candidateProof: { candidate, cwd: context.input.cwd, baseRef, exec: context.input.exec, readObservedBaseTip,
           observeTarget: observedBaseTipSha =>
             deriveLocalReviewTarget({ ...context.input, repositoryId, baseRef, observedBaseTipSha }) },
-      });
+      };
+      const carried = policyRequest.attempts.length === 0 ? await readCarriedErrandPredecessor({
+        ...context.input, target, lineage, policyTarget, resultReader: context.resultReader, readBaseTip: readObservedBaseTip,
+      }) : null;
+      const nextPassContext = carried === null
+        ? await deriveReviewNextPassContextFromAttempts({ ...nextPassInput, attempts: policyRequest.attempts, predecessorOperationId })
+        : await deriveReviewNextPassContext({ ...nextPassInput, predecessor: carried, predecessorCarries: true,
+          predecessorLogicalPass: carried.admission.logicalPass });
       const policyDependencies = { ...evidenceDependencies, selectionSources: evidenceDependencies.sources, nextPassContext,
         chosenCoverage: coverageAdmission?.requestedCoverage };
       const unresolved = await resolveEvidenceBoundReviewPolicyContinuation(policyRequest, {

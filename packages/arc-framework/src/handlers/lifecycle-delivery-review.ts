@@ -738,7 +738,7 @@ async function publishCandidate(base: VerbBase, target: string, input: PublishOp
     return;
   }
   const closureFacts = closure !== undefined && (closure.retired.length > 0 || closure.owedOnPullRequest !== undefined
-    || closure.skippedCodeFixReads !== undefined) ? closure : undefined;
+    || closure.skippedCodeFixReads !== undefined || closure.comparison !== undefined) ? closure : undefined;
   const result = await withRepositoryReviewOperationLock(
     base.io.exec, base.cwd,
     laneContinuationOperationId({

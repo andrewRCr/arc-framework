@@ -252,13 +252,14 @@ export function createErrandMergeDependencies(input: {
   });
 
   return {
-    readClosure: async (identity, target, baseTipSha) => {
+    readClosure: async (identity, target, baseTipSha, expectsCodeRead) => {
       if (!store.capabilities.stateOffBranch) return undefined;
       const selected = await readReviewCheckoutErrandSelection({ ...input, store });
       if (selected?.record.claimId !== identity.claimId || selected.record.branch !== identity.branch) {
         throw new IntegrationBindingChangedError("identity", "Restore the approved Errand claim in its owning checkout, then retry.");
       }
       return readActReviewClosure({ ...input, store, owner: selected.workItem, repositoryId: await projectId(), baseTipSha, act: "merge",
+        expectsCodeRead,
         subject: { lineage: { kind: "head-bound", vehicleKind: "errand", vehicleIdentity: identity.claimId, headSha: target.headSha },
           headSha: target.headSha, subjectDigest: null } });
     },

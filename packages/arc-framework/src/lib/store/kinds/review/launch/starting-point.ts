@@ -15,13 +15,25 @@ import { readConfirmedLocalResults } from "./local-confirmation.js";
 import { createReviewDecisionPort } from "../decision/access.js";
 import type { ReviewLaunch } from "./schema.js";
 
-type StartingPointResult = { kind: "read"; startingPoint: ReviewStartingPoint | null }
+type StartingPointResult = { kind: "read"; startingPoint: null }
+  | { kind: "read"; startingPoint: ReviewStartingPoint; outcome: ReviewOutcome }
   | { kind: "unavailable"; detail: string };
 
 type LocalGit = { cwd: string; exec: GitExec };
 
 /** find the newest launched read with a recoverable starting point */
 export async function readLatestReviewStartingPoint(input: LocalGit & {
+  store: Store;
+  owner: OwnerIdentity;
+  repositoryId: string;
+  outcomes: ReviewOutcomePort;
+}): Promise<{ kind: "read"; startingPoint: ReviewStartingPoint | null } | { kind: "unavailable"; detail: string }> {
+  const result = await readLatestReviewStartingPointEvidence(input);
+  return result.kind === "unavailable" ? result : { kind: "read", startingPoint: result.startingPoint };
+}
+
+/** find the newest credited pair together with the exact immutable result behind it */
+export async function readLatestReviewStartingPointEvidence(input: LocalGit & {
   store: Store;
   owner: OwnerIdentity;
   repositoryId: string;
@@ -39,34 +51,51 @@ export async function readLatestReviewStartingPoint(input: LocalGit & {
     const concluded = value.local === undefined || confirmed.has(reviewOutcomeKey(value));
     return concluded && id !== null && active.has(id) ? [[id, value] as const] : [];
   }));
-  for (const launch of launches.reverse()) {
+  let standing: StartingPointResult = { kind: "read", startingPoint: null };
+  for (const launch of launches) {
     const outcome = launch.codeRead === undefined ? undefined : endings.get(launch.codeRead.requestId);
-    const result = await startingPointForLaunch(input, launch, outcome);
-    if (result.kind === "unavailable" || result.startingPoint !== null) return result;
+    const result = await startingPointForLaunch(input, launch, outcome, standing);
+    if (result.kind === "unavailable" || result.startingPoint !== null) standing = result;
   }
-  return { kind: "read", startingPoint: null };
+  return standing;
 }
 
-async function startingPointForLaunch(git: LocalGit, launch: ReviewLaunch, outcome: ReviewOutcome | undefined):
+async function startingPointForLaunch(git: LocalGit, launch: ReviewLaunch, outcome: ReviewOutcome | undefined,
+  standing: StartingPointResult):
 Promise<StartingPointResult> {
   const { codeRead, binding } = launch;
   const headSha = binding.kind === "singleton" ? binding.singleton.headSha : binding.headSha;
   if (outcome === undefined || outcome.lane !== "standard"
     || outcome.lineage.kind === "delivery-member" || outcome.target.headSha !== headSha
-    || outcome.target.repositoryId !== launch.repositoryId || outcome.effectiveCoverage !== "complete"
+    || outcome.target.repositoryId !== launch.repositoryId
     || (outcome.outcome !== "clean" && outcome.outcome !== "findings")) {
     return { kind: "read", startingPoint: null };
   }
   if (codeRead?.kind === "hosted") {
     const completion = outcome.hosted?.sealedResult?.completion;
-    return { kind: "read", startingPoint: completion?.kind === "starting-point" ? completion.startingPoint : null };
+    return completion?.kind === "starting-point" && outcome.effectiveCoverage === "complete"
+      ? { kind: "read", startingPoint: completion.startingPoint, outcome }
+      : { kind: "read", startingPoint: null };
   }
-  // a bounded correction's stored range does not establish that it received a whole tree difference
   if (codeRead?.kind !== "local" || outcome.local?.receipt === undefined) return { kind: "read", startingPoint: null };
+  if (outcome.effectiveCoverage === "incremental") return creditExactCorrection(outcome, codeRead.baseTipSha, standing);
+  if (outcome.effectiveCoverage !== "complete") return { kind: "read", startingPoint: null };
   const result = await deriveLocalReadStartingPoint({ ...git, admittedHeadSha: headSha, observedBaseTipSha: codeRead.baseTipSha,
     read: { kind: "code-complete", input: buildLocalCompleteReviewInput(outcome.target.diffBaseSha, headSha) } });
-  if (result.kind === "credited") return { kind: "read", startingPoint: result.startingPoint };
+  if (result.kind === "credited") return { kind: "read", startingPoint: result.startingPoint, outcome };
   return result.reason === "admission-unavailable"
     ? { kind: "unavailable", detail: result.detail }
     : { kind: "read", startingPoint: null };
+}
+
+function creditExactCorrection(outcome: ReviewOutcome, baseTipSha: string, standing: StartingPointResult): StartingPointResult {
+  const scope = outcome.correctionScope;
+  const { diffBaseSha, headSha } = outcome.target;
+  // with the same ancestor as the observed tip, the two landing trees are exactly the two range endpoints
+  if (standing.kind === "read" && standing.startingPoint !== null && scope !== undefined
+    && scope.predecessorProducerId === standing.outcome.attemptId && scope.predecessorHeadSha === standing.startingPoint.headSha
+    && scope.headSha === headSha && baseTipSha === diffBaseSha && baseTipSha === standing.startingPoint.diffBaseSha) {
+    return { kind: "read", startingPoint: { diffBaseSha, headSha }, outcome };
+  }
+  return { kind: "read", startingPoint: null };
 }

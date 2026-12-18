@@ -57,6 +57,8 @@ import { readAncestry } from "../../../lib/work-unit/git-decomposition-object-re
 import { projectGitCandidateEffectiveTarget } from "../../../lib/work-unit/git-candidate-effective-target.js";
 import { resolveChangeRequest } from "../change-request.js";
 import { laneSubjectOwnerMatches } from "../core/lane-admission.js";
+import { createReviewCompositionContext } from "../runtime/composition-context.js";
+import { compareStandingReviewEvidence } from "../runtime/standing-review-comparison.js";
 import type { ReviewTarget } from "../core/gate-contract-v2-schema.js";
 import type { ReviewResult } from "../core/review-result.js";
 import { bindNativeReviewOperationReference } from "../core/review-operation-reference.js";
@@ -130,6 +132,28 @@ function sameLocalCandidateOwner(input: Pick<NoPullRequestCandidateApplicability
     && input.predecessor.repositoryId === input.currentTarget.repositoryId
     && laneSubjectOwnerMatches(input.predecessor.admission.lineage, input.currentLineage)
     && input.candidateId === input.currentLineage.candidateId;
+}
+
+async function confirmStoredSingletonProducer(input: ReviewInvocationInput & {
+  workUnit: string;
+  predecessor: ReviewResult;
+  currentTarget: ReviewTarget;
+  currentLineage: NoPullRequestCandidateApplicabilityInput["currentLineage"];
+  readBaseTip: () => Promise<string>;
+  observeTarget: () => Promise<ReviewTarget>;
+}): Promise<IncrementalPredecessorApplicability> {
+  const { workItem, currentTarget, currentLineage, predecessor } = input;
+  if (workItem === undefined || !laneSubjectOwnerMatches(predecessor.admission.lineage, currentLineage)
+    || predecessor.target.baseRef !== currentTarget.baseRef) return "unavailable";
+  const { family, store } = createReviewCompositionContext(input);
+  if (family.mode !== "stored" || (await input.observeTarget()).targetId !== currentTarget.targetId) return "unavailable";
+  const { comparison, credited } = await compareStandingReviewEvidence({
+    ...input, store, owner: workItem, repositoryId: currentTarget.repositoryId, outcomes: family.ports.outcomes,
+    currentHeadSha: currentTarget.headSha, treatmentContext: workUnitPathTreatmentContext(input.workUnit),
+  });
+  if (credited?.attemptId !== predecessor.producerId) return "unavailable";
+  return comparison.kind === "carries" ? "applicable"
+    : comparison.kind === "difference" || comparison.kind === "conflicted-reapplication" ? "review-required" : "unavailable";
 }
 
 /** Retain a local prior-head producer only when both exact heads carry one recognized Candidate subject. */
@@ -640,6 +664,10 @@ export function createPrePublicationCompositionDependencies(options: ReviewInvoc
     ) => {
       if (currentLineage.kind === "delivery-member") {
         return confirmPrivateMemberApplicability(workUnit, predecessor, currentTarget, currentLineage);
+      }
+      if (reviewRecordStore.capabilities.stateOffBranch && input.workItem !== undefined) {
+        return confirmStoredSingletonProducer({ ...input, workUnit, predecessor, currentTarget, currentLineage,
+          readBaseTip, observeTarget });
       }
       const candidate = await readCandidateRecord(input.cwd, SlugSchema.parse(workUnit), { store: reviewRecordStore, owner: input.workItem });
       if (policyTarget.pullRequest === null) {

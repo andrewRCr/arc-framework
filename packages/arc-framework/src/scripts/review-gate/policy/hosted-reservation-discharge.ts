@@ -9,6 +9,7 @@ import type { ReviewInvocationInput } from "../runtime/invocation.js";
 import { composeHostedCorrectionProof, confirmHostedCurrentCorrection } from "./hosted-correction-proof.js";
 import { bindReviewBaseTip, readLocalReviewBaseTip } from "../hosts/local/repository-target.js";
 import { createHostedApplicabilityContext } from "./hosted-applicability-context.js";
+import { compareSingletonReviewProducer } from "../runtime/standing-review-comparison.js";
 import { deriveHostedReviewTarget } from "./hosted-review-target.js";
 import { deriveHostedNextPassContext } from "./hosted-next-pass-context.js";
 import { groundHostedCoverageOffer } from "./hosted-next-pass-facts.js";
@@ -638,9 +639,17 @@ export function createHostedReservationDischargeReader(options: ReviewInvocation
   const readObservedBaseTip = bindReviewBaseTip(async () => input.observedBaseTipSha
     ?? readLocalReviewBaseTip({ ...input, baseRef: (await readConfigSettings(input.cwd)).settings["branch.base"] }));
 
-  const createApplicabilityContext = (args: Omit<HostedReservationDischargeReaderArgs, "workUnitId" | "reservation">) =>
-    createHostedApplicabilityContext({ ...input, store, dispositions, repositoryId, rawExec, args,
-      nativeWorkItem: context.family.mode === "stored" ? input.workItem : undefined });
+  const createApplicabilityContext = (args: Omit<HostedReservationDischargeReaderArgs, "workUnitId" | "reservation">) => {
+    const owner = context.family.mode === "stored" ? input.workItem : undefined;
+    const family = context.family;
+    return createHostedApplicabilityContext({ ...input, store, dispositions, repositoryId, rawExec, args, nativeWorkItem: owner,
+      compareEarlierReview: owner === undefined || family.mode !== "stored" || args.vehicle !== undefined ? undefined
+        : (repositoryId, currentHeadSha) => compareSingletonReviewProducer({
+          ...input, store: context.store, owner, repositoryId, currentHeadSha, outcomes: family.ports.outcomes,
+          readBaseTip: readObservedBaseTip,
+        }),
+    });
+  };
 
   const correctionProof = (args: Pick<HostedReservationDischargeReaderArgs,
     "candidate" | "approvedHead" | "baseRevision" | "vehicle">, target: ReviewResult["target"]) =>

@@ -1,6 +1,7 @@
 /** Exact-target review, check, and base-status reduction. */
 
 import { projectDeliveryReviewCursor } from "./status-delivery-cursor.js";
+import { ReviewComparisonSchema } from "./review-closure-schema.js";
 import { projectDeliveryTerminusOffer, type DeliveryTerminusOfferBinding } from "./status-terminus-offer.js";
 import { singletonNeedsLocalPrepare, SingletonLocalPrepareActionSchema, projectSingletonLocalPrepareAction } from "./singleton-local-prepare-action.js";
 import type { StandardReviewObligationProjection } from "./policy/standard-review-projection-schema.js";
@@ -289,6 +290,7 @@ export const RoutedReviewObligationSchema = z.union([
   z.strictObject({
     state: z.enum(["settled", "review-required", "blocked"]),
     detail: z.string().min(1),
+    comparison: ReviewComparisonSchema.optional(),
   }),
   z.strictObject({
     state: z.literal("review-required"),
@@ -329,12 +331,14 @@ export const RoutedReviewObligationSchema = z.union([
     detail: z.string().min(1),
     scope: z.literal("errand"),
     action: HostedRequestEnvelopeSchema,
+    comparison: ReviewComparisonSchema.optional(),
   }),
   z.strictObject({
     state: z.literal("review-required"),
     detail: z.string().min(1),
     scope: z.literal("errand"),
     continuationDecision: ErrandReviewContinuationDecisionSchema,
+    comparison: ReviewComparisonSchema.optional(),
   }),
   z.strictObject({
     state: z.literal("review-required"),
@@ -419,6 +423,7 @@ export const RoutedReviewObligationSchema = z.union([
     detail: z.string().min(1),
     scope: z.literal("errand"),
     consequence: StandardReviewCeilingOverrideSchema,
+    comparison: ReviewComparisonSchema.optional(),
   }),
   z.strictObject({
     state: z.literal("approval-required"),
@@ -1462,7 +1467,9 @@ export async function resolveReviewStatus(
     && movement.baseMovement.coordinates.changeRequest === exactMember.target.pullRequest
     && movement.baseMovement.coordinates.base === base.currentBaseOid
     && movement.baseMovement.coordinates.head === exactMember.target.headSha;
-  if (!observation.baseContained && base.currentBaseOid !== null && !movement.carries) {
+  const reviewComparison = "comparison" in base.routedObligation ? base.routedObligation.comparison : undefined;
+  if (!observation.baseContained && base.currentBaseOid !== null && !movement.carries
+    && (reviewComparison === undefined || reviewComparison.kind === "reconcile-first")) {
     // Both base-resolution causes are answered ahead of the member-binding guard below. That guard requires an
     // available overlap, which is exactly what neither cause leaves, so it would otherwise fire first and
     // return a rerun of the read that produced the condition — the one remedy neither cause can clear. Whether

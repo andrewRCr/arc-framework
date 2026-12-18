@@ -3266,27 +3266,8 @@ describe("hosted review fan-out lifecycle", { timeout: 120_000 }, () => {
     const { fakeBin, providerCalled } = await installHostedRequestTestHost(harness, harness.priorSecond);
     expect(await git(harness.root, ["status", "--porcelain"])).toBe("");
 
-    const refused = await requestThroughProductionHandler(harness, fakeBin, {
-      schemaVersion: 1, target, provider: "coderabbit-pr", coverage: "complete",
-    });
-    expect(refused.exitCodes).toEqual([1]);
-    expect(JSON.stringify(refused.output)).toContain("contribution applicability is unresolved");
-    await expect(access(providerCalled)).rejects.toThrow();
     const statusTarget = { repository, headRef: "prior-top", headSha: harness.priorSecond };
-    const singletonHost: ReturnType<typeof deliveryHost> = { readRequest: async (requestedRepository, binding) => ({
-      status: "observed", request: { binding, repository: requestedRepository, headRepository: requestedRepository,
-        headRef: statusTarget.headRef, headSha: statusTarget.headSha, baseRef: "main", state: "open", draft: false },
-    }) };
-    await writeFile(join(harness.root, ".git", "info", "exclude"),
-      ".arc/active/\n.arc/system/arc-config.yml\n.arc/system/.internal/candidates/*.boundary.json\n"
-      + "fake-bin/\nprovider-called\nprovider-verdict\n", "utf8");
-    const ceiling = await selectReviewRequiredUntilRouted(harness, statusTarget, "review-required", singletonHost);
-    expect(ceiling, JSON.stringify(ceiling)).toMatchObject({
-      state: "approval-required",
-      nextAction: "obtain-ceiling-override",
-      consequence: { target, lane: "standard", exhaustedPassCount: 2, nextPass: 3 },
-    });
-    if (ceiling.nextAction !== "obtain-ceiling-override") throw new Error("expected exact ceiling consequence");
+    const ceilingOverride = { target, lane: "standard" as const, exhaustedPassCount: 2, nextPass: 3 };
     await writeFile(join(harness.root, ".git", "info", "exclude"),
       ".arc/\nfake-bin/\nprovider-called\nprovider-verdict\n", "utf8");
     expect(await git(harness.root, ["status", "--porcelain"])).toBe("");
@@ -3302,7 +3283,7 @@ describe("hosted review fan-out lifecycle", { timeout: 120_000 }, () => {
       target,
       provider: "coderabbit-pr",
       coverage: "complete",
-      ceilingOverride: ceiling.consequence,
+      ceilingOverride,
     });
 
     expect(result.exitCodes, JSON.stringify(result.output)).toEqual([]);

@@ -2324,7 +2324,7 @@ function registerReviewBearingIntegration(it: typeof vitestIt): void {
       .resolves.toEqual({ state: "settled", completedActions: 1 });
   });
 
-  it("fails closed on final drift before any merge", async () => {
+  it("keeps the checkpoint when the final plan requires base reconciliation", async () => {
     const { root, approvedHead } = await settledReviewLineage();
     const handle = await persistComposition(root, approvedHead);
     const production = createIntegrationMergeDependencies({ ...(await invocation(root)), cwd: root, exec: gitExec, workUnit: "example" });
@@ -2397,7 +2397,12 @@ function registerReviewBearingIntegration(it: typeof vitestIt): void {
     await expect(inRepository(root, async () => mergeIntegration(
       { schemaVersion: 1, workUnit: "example", checkpointHandle: handle },
       dependencies,
-    ))).resolves.toMatchObject({ state: "invalidated", reason: "drift-reconcile" });
+    ))).resolves.toMatchObject({
+      state: "blocked", nextAction: "retry", reason: "base-reconcile-required",
+      coordinates: { observedBaseOid: "b".repeat(40) },
+      remedy: { argv: ["arc", "base", "merge", "--expected-base", "b".repeat(40), "--expected-head", approvedHead] },
+      payload: { checkpointHandle: handle },
+    });
   });
 
   it("fails closed on a substituted checkpoint handle", async () => {
@@ -2648,7 +2653,7 @@ function registerRoutedReviewObligation(it: typeof vitestIt): void {
     expect(routed).not.toHaveProperty("selectionAction");
   }, SUBPROCESS_HEAVY_TIMEOUT);
 
-  it("offers singleton Candidate selection for a prior hosted review with a changed contribution", async () => {
+  it("routes the singleton's next hosted review after its contribution changes", async () => {
     const { root, approvedHead } = await settledReviewLineage();
     const versionedCandidate = await readCandidateVersioned(root);
     const candidate = versionedCandidate.record;
@@ -2710,18 +2715,9 @@ function registerRoutedReviewObligation(it: typeof vitestIt): void {
     expect(routed, JSON.stringify(routed)).toMatchObject({
       state: "review-required",
       scope: "singleton",
-      selectionAction: {
-        kind: "review-applicability-selection",
-        workUnitId: "example",
-        expectedRecordVersion: versionedCandidate.version,
-        candidateId: candidate.attestation.candidateId,
-        choices: ["covered", "review-required"],
-        projection: {
-          state: "decision-required",
-          paths: expect.arrayContaining(["reviewed.txt"]),
-        },
-      },
+      action: { provider: "codex-pr", target: { repository: "owner/repo", pullRequest: 42, headSha: approvedHead } },
     });
+    expect(routed).not.toHaveProperty("selectionAction");
   }, SUBPROCESS_HEAVY_TIMEOUT);
 
   it("reports a work unit with no recorded publication boundary as blocked", async () => {

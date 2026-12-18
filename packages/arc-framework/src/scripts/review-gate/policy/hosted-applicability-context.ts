@@ -20,6 +20,8 @@ interface HostedApplicabilityContextInput {
   readonly store: Pick<ReviewInFlightPort, "readOperationSnapshot" | "stateOffBranch">;
   readonly dispositions: ApprovedDispositionRecordReader;
   readonly repositoryId: () => Promise<string>;
+  readonly compareEarlierReview?: (repositoryId: string, currentHeadSha: string) =>
+    Promise<{ kind: "observed"; producerId: string | null } | { kind: "unavailable"; detail: string }>;
   readonly args: Omit<HostedReservationDischargeReaderArgs, "workUnitId" | "reservation">;
 }
 
@@ -92,35 +94,30 @@ export async function createHostedApplicabilityContext(input: HostedApplicabilit
     if (observedBase.status !== "resolved") throw new Error(observedBase.detail);
     return { head: observed.request.headSha, base: observedBase.base };
   };
+  let comparison: ReturnType<NonNullable<HostedApplicabilityContextInput["compareEarlierReview"]>> | undefined;
   const readEarlierAttemptApplicability = snapshot === null
     || changeRequest === null
     || candidate === undefined
     || lineage === undefined
     ? undefined
-    : async (sourceId: string): Promise<EarlierHostedAttemptApplicabilityRead> => (
-        projectEarlierReviewApplicability({
+    : async (sourceId: string): Promise<EarlierHostedAttemptApplicabilityRead> => {
+        comparison ??= input.compareEarlierReview?.(currentRepositoryId, approvedHead);
+        const compared = await comparison;
+        if (compared?.kind === "unavailable") return { status: "unavailable", detail: compared.detail };
+        return projectEarlierReviewApplicability({
           stateOffBranch: store.stateOffBranch,
           sourceOwner: input.nativeWorkItem === undefined ? undefined
             : { repositoryId: currentRepositoryId, workItem: input.nativeWorkItem },
           query: {
             schemaVersion: 1,
-            repositoryId: currentRepositoryId,
-            repository: changeRequest.repository,
-            pullRequest: changeRequest.pullRequest,
-            currentHead: approvedHead,
-            currentBase: baseRevision,
-            lane: "standard",
-            sourceId,
-            lineage,
+            repositoryId: currentRepositoryId, repository: changeRequest.repository, pullRequest: changeRequest.pullRequest,
+            currentHead: approvedHead, currentBase: baseRevision, lane: "standard", sourceId, lineage,
             ...(vehicle === undefined ? {} : { currentVehicle: vehicle }),
           },
-          currentBase: baseRevision,
-          snapshot,
-          candidate,
-          exec: rawExec,
-          observeEndpoints,
+          currentBase: baseRevision, snapshot, candidate, exec: rawExec, observeEndpoints,
+          comparedProducerId: compared?.producerId,
           readDispositionRecord: (attemptId) => dispositions.readDispositionRecord(attemptId),
-        })
-      );
+        });
+      };
   return { currentRepositoryId, lineage, readEarlierAttemptApplicability };
 }

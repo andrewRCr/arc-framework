@@ -34,6 +34,7 @@ export interface ReviewNextPassInput extends Omit<ReviewCorrectionLegInput, "pre
   readonly completedPasses: number;
   readonly predecessorLogicalPass?: number;
   readonly predecessor: ReviewResult | null;
+  readonly predecessorCarries?: true;
   readonly currentTarget: PerformedResponseProofInput["currentTarget"] | null;
   readonly standardReview: StandardReviewObligationProjection;
   readonly resultReader: ReviewResultReader;
@@ -127,6 +128,12 @@ export async function deriveReviewNextPassContext(input: ReviewNextPassInput): P
   const { convergence, responseDue } = facts;
   if (currentTarget === null || !samePolicy(predecessor, input, currentTarget)) {
     return { completePasses, convergence, responseDue, incremental: null };
+  }
+  if (input.predecessorCarries === true) {
+    return { completePasses, convergence, responseDue, incremental: null,
+      ...(convergence === "converged" && !responseDue && predecessor.admission.effectiveCoverage === "complete"
+        ? { carriedPredecessor: { producerId: predecessor.producerId, headSha: predecessor.target.headSha,
+          logicalPass: predecessor.admission.logicalPass } } : {}) };
   }
   const { confirmApplicability, confirmCurrentApplicability } = input;
   const currentLeg: { ground: IncrementalPredecessorApplicability } = { ground: "unavailable" };

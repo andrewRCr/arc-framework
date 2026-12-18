@@ -2,7 +2,7 @@
 
 import { pullRequestRun } from "../helpers/github-published-checks.js";
 import { evaluatorDisclosure } from "../fixtures/evaluator-disclosure.js";
-import { chmod, mkdir, writeFile } from "node:fs/promises";
+import { mkdir, writeFile } from "node:fs/promises";
 import { delimiter, dirname, join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { handleReviewChecksAwait, handleReviewLocalAttest, handleReviewLocalPrepare, handleReviewStatus } from "../../src/handlers/review.js";
@@ -40,6 +40,7 @@ import { makeGitExec, execFileAsync } from "../helpers/integration.js";
 import { readStoreRecord, seedProjectIdentity, seedStore } from "../helpers/store/seed-store.js";
 import { createTempRepoCore, removeGitBackedDir } from "../helpers/temp-repo.js";
 import { seedHostedReviewLaunch, seedLocalReviewLaunch } from "../helpers/store/review-launch.js";
+import { completeHostedReview } from "../../src/lib/git/hosted-review-starting-point.js";
 
 const roots: string[] = [];
 const repository = "owner/repo";
@@ -103,7 +104,7 @@ async function installHost(root: string, headSha: string, remote: string, branch
   };
   const pull = { number: pullRequest, state: "open", merged: false, draft: false,
     head: { ref: branch, sha: headSha, repo: { full_name: repository } },
-    base: { ref: "main", sha: "%s", repo: { full_name: repository } } };
+    base: { ref: "main", repo: { full_name: repository } } };
   const hostReview = { data: { repository: { pullRequest: {
     reviewDecision: null, latestOpinionatedReviews: { nodes: [] },
     reviewThreads: { nodes: [], pageInfo: { hasNextPage: false, endCursor: null } },
@@ -111,23 +112,34 @@ async function installHost(root: string, headSha: string, remote: string, branch
   const runs = event === null ? [] : [pullRequestRun({
     event, head_sha: headSha, pull_requests: [{ number: pullRequest, head: { sha: headSha }, base: { repo: { id: 49 } } }],
   })];
-  const script = join(bin, "gh");
-  await writeFile(script, [
-    "#!/bin/sh",
-    `base=$(git --git-dir='${remote}' rev-parse refs/heads/main)`,
-    'case "$1:$2" in',
-    `repo:view) printf '%s\\n' '{"nameWithOwner":"${repository}"}' ;;`,
-    `pr:list) printf '%s\\n' '${JSON.stringify([candidate])}' ;;`,
-    "pr:checks) echo 'no required checks reported' >&2; exit 1 ;;",
-    `api:repos/${repository}/pulls/${pullRequest}) printf '${JSON.stringify(pull)}\\n' "$base" ;;`,
-    `api:repos/${repository}/branches/main) printf '%s\\n' '{}' ;;`,
-    `api:repos/${repository}) printf '%s\\n' '{"allow_merge_commit":true,"allow_squash_merge":false,"allow_rebase_merge":false}' ;;`,
-    `api:graphql) printf '%s\\n' '${JSON.stringify(hostReview)}' ;;`,
-    `api:--paginate) case "$*" in *'/actions/runs?'*) printf '%s\\n' '${JSON.stringify([{ workflow_runs: runs }])}';; *) printf '%s\\n' '[[]]';; esac ;;`,
-    '*) echo "unexpected host invocation: $*" >&2; exit 1 ;;',
-    "esac", "",
-  ].join("\n"));
-  await chmod(script, 0o755);
+  const host = `#!/usr/bin/env node
+const args = process.argv.slice(2);
+const command = args.slice(0, 2).join(" ");
+const print = value => console.log(JSON.stringify(value));
+if (command === "repo view") print({ nameWithOwner: ${JSON.stringify(repository)} });
+else if (command === "pr list") print(${JSON.stringify([candidate])});
+else if (command === "pr checks") {
+  console.error("no required checks reported");
+  process.exitCode = 1;
+}
+else if (command === "api repos/${repository}/pulls/${pullRequest}") {
+  const pull = ${JSON.stringify(pull)};
+  const sha = require("node:child_process").execFileSync("git",
+    ["--git-dir", ${JSON.stringify(remote)}, "rev-parse", "refs/heads/main"], { encoding: "utf8" }).trim();
+  print({ ...pull, base: { ...pull.base, sha } });
+}
+else if (command === "api repos/${repository}/branches/main") print({});
+else if (command === "api repos/${repository}") print({ allow_merge_commit: true, allow_squash_merge: false, allow_rebase_merge: false });
+else if (command === "api graphql") print(${JSON.stringify(hostReview)});
+else if (command === "api --paginate")
+  print(args.some(arg => arg.includes("/actions/runs?")) ? ${JSON.stringify([{ workflow_runs: runs }])} : [[]]);
+else { console.error("unexpected host invocation:", ...args); process.exitCode = 1; }
+`;
+  await writeFile(join(bin, "gh"), host, { mode: 0o755 });
+  if (process.platform === "win32") {
+    await writeFile(join(bin, "gh.cjs"), host);
+    await writeFile(join(bin, "gh.cmd"), `@"${process.execPath}" "%~dp0gh.cjs" %*\r\n`);
+  }
   return bin;
 }
 
@@ -178,11 +190,17 @@ async function recordHostedReview(root: string, base: string, head: string, outc
   };
   await acknowledgeHostedRequest(store, { admission: admitted.admission, handle, now: "2026-10-01T00:00:01Z" });
   const reviewUrl = "https://example.test/review";
+  const completion = workItem === undefined ? undefined : await completeHostedReview({ cwd: root, exec: makeGitExec(root) },
+    { headSha: head, admittedBase: "main", earlierStartingPoint: null,
+      observation: { baseTipSha: base, mergeBaseSha: base, pullRequestBase: "main" } },
+    { kind: "live", pullRequestHeadSha: head, pullRequestBase: "main", readBaseTip: () => Promise.resolve(base) });
+  if (completion !== undefined && completion.kind !== "starting-point") throw new Error(JSON.stringify(completion));
   await recordHostedAwaitAttempt(store, {
     repositoryId,
     result: outcome === "clean"
-      ? { schemaVersion: 1, mode: "review-hosted-await", handle, state: "clean", nextAction: "complete", reviewUrl }
+      ? { schemaVersion: 1, mode: "review-hosted-await", handle, state: "clean", nextAction: "complete", reviewUrl, completion }
       : { schemaVersion: 1, mode: "review-hosted-await", handle, state: "findings", nextAction: "triage", reviewUrl,
+        completion,
         findings: [{
           findingId: "finding-1", origin: "review-body", reviewId: "review-1", fingerprint: "fingerprint-1",
           settlement: "not-applicable", severity: "major", locus: "src/branch-only-surface.ts:1", url: reviewUrl,
@@ -377,8 +395,8 @@ function editBaseline(...edits: readonly (readonly [line: number, side: string])
 }
 
 /** A reviewed Errand whose branch edits one line of the seeded baseline file. */
-async function reviewedBaselineEdit() {
-  return reviewedErrand("hosted", "disjoint", {
+async function reviewedBaselineEdit(carrier: "hosted" | "local" = "hosted") {
+  return reviewedErrand(carrier, "disjoint", {
     seed: { [baselinePath]: editBaseline() },
     arrange: async (root) => {
       await writeFile(join(root, baselinePath), editBaseline([1, "branch"]));
@@ -459,7 +477,7 @@ describe("Errand review currency across base movement", () => {
     await advanceBase({ cwd: fixture.root, paths: fixture.paths.base });
     const status = await fixture.status();
     expect(status).toMatchObject({
-      routedObligation: { state: "review-required" },
+      routedObligation: { state: "blocked", comparison: { kind: "reconcile-first" } },
       baseMovement: { overlap: { status: "available", substantivePaths: fixture.paths.base } },
     });
   });
@@ -481,7 +499,7 @@ describe("Errand review currency across base movement", () => {
     const fixture = await reviewedErrand("hosted", "disjoint");
     await advanceBase({ cwd: fixture.root, paths: fixture.paths.base });
     expect(await fixture.status(withUnreadableMergeBases)).toMatchObject({
-      routedObligation: { state: "review-required" },
+      routedObligation: { state: "blocked", comparison: { kind: "could-not-run" } },
       baseMovement: { overlap: { status: "unavailable", reason: "merge-base-failed" } },
     });
   });
@@ -490,7 +508,8 @@ describe("Errand review currency across base movement", () => {
     const fixture = await reviewedErrand("hosted", "disjoint");
     await arrangeUnrelatedBase({ cwd: fixture.root });
     expect(await fixture.status()).toMatchObject({
-      routedObligation: { state: "review-required" }, baseMovement: { overlap: { status: "unrelated" } },
+      routedObligation: { state: "blocked", comparison: { kind: "could-not-run", reason: "base-unrelated" } },
+      baseMovement: { overlap: { status: "unrelated" } },
     });
   });
 
@@ -503,12 +522,13 @@ describe("Errand review currency across base movement", () => {
     expect(await fixture.status()).toMatchObject({ routedObligation: { state: "settled" } });
     await fixture.publish();
     expect(await fixture.status()).toMatchObject({
-      routedObligation: { state: "review-required" }, baseMovement: { overlap: { status: "ambiguous" } },
+      routedObligation: { state: "blocked", comparison: { kind: "could-not-run", reason: "ambiguous-merge-base" } },
+      baseMovement: { overlap: { status: "ambiguous" } },
     });
   });
 
   it.each(["repository", "change-request", "base", "head", "absent"] as const)(
-    "refuses noncontained-base review with %s movement binding", async (mismatch) => {
+    "uses the observed base tip with %s movement binding", async (mismatch) => {
       const fixture = await reviewedErrand("hosted", "disjoint");
       const advanced = await advanceBase({ cwd: fixture.root, paths: fixture.paths.base });
       const observed = await fixture.status();
@@ -525,7 +545,7 @@ describe("Errand review currency across base movement", () => {
         cwd: fixture.root, exec: makeGitExec(fixture.root), rawExec: createRawGitExec(fixture.root),
         target: fixture.target, pullRequest,
         currentBaseOid: advanced.head, ...(mismatch === "absent" ? {} : { baseMovement: movement }),
-      })).toMatchObject({ state: "review-required" });
+      })).toMatchObject({ state: "settled", comparison: { kind: "carries" } });
     },
   );
 });
@@ -551,6 +571,54 @@ async function standardProgress(root: string, headSha: string) {
 }
 
 describe("Errand review carry across an approved base merge", () => {
+  it("names the conflicting paths when the last read is reapplied after a hand resolution", async () => {
+    const fixture = await reviewedBaselineEdit("local");
+    await advanceBaseFile(fixture.root, baselinePath, editBaseline([2, "base"]));
+    const reconciled = await fixture.reconcile(async () => {
+      await writeFile(join(fixture.root, baselinePath), editBaseline([1, "branch"], [2, "base"]));
+      await git(fixture.root, ["add", "--", baselinePath]);
+    });
+    expect(await fixture.status(undefined, reconciled)).toMatchObject({
+      routedObligation: { state: "review-required", comparison: {
+        kind: "conflicted-reapplication", conflictedPaths: [baselinePath],
+      } },
+    });
+  });
+
+  it.each([
+    ["overlapping-substantive", "reconcile-first"],
+    ["disjoint", "carries"],
+  ] as const)("reports the comparison after %s base movement", async (movement, kind) => {
+    const fixture = await reviewedErrand("local", movement);
+    await advanceBase({ cwd: fixture.root, paths: fixture.paths.base });
+    expect(await fixture.status()).toMatchObject({ routedObligation: { comparison: { kind } } });
+    expect(await fixture.status(withUnreadableMergeBases)).toMatchObject({
+      routedObligation: { comparison: { kind: "could-not-run", recovery: { kind: "retry" } } },
+    });
+  });
+
+  it("reports the difference from the last read at a reconciled head", async () => {
+    const fixture = await reviewedErrand("local", "disjoint");
+    await writeFile(join(fixture.root, fixture.paths.branch[0] ?? ""), "corrected after review\n");
+    await git(fixture.root, ["add", "--", ...fixture.paths.branch]);
+    await git(fixture.root, ["-c", "core.hooksPath=/dev/null", "commit", "-m", "correct the change after review"]);
+    await advanceBase({ cwd: fixture.root, paths: fixture.paths.base });
+    const reconciled = await fixture.reconcile();
+    const status = await fixture.status(undefined, reconciled);
+    expect(status).toMatchObject({
+      routedObligation: {
+        state: "review-required",
+        comparison: {
+          kind: "difference",
+          startingHeadSha: fixture.target.headSha,
+          currentHeadSha: reconciled.headSha,
+          conflictedPaths: [],
+          trees: [expect.any(String), expect.any(String)],
+        },
+      },
+    });
+  });
+
   it.each(["hosted", "local"] as const)("carries settled %s review onto a mechanical base merge", async (carrier) => {
     const fixture = await reviewedErrand(carrier, "disjoint");
     const advanced = await advanceBase({ cwd: fixture.root, paths: fixture.paths.base });
@@ -642,19 +710,13 @@ describe("Errand review carry across an approved base merge", () => {
     return { fixture, reconciled: await fixture.reconcile() };
   }
 
-  it("asks before another complete hosted pass on a head corrected after a clean review", async () => {
+  it("reports the difference on a head corrected after a clean hosted review", async () => {
     const { fixture, reconciled } = await correctedAfterCleanReview();
     const status = await fixture.status(undefined, reconciled);
     expect(status, JSON.stringify(status)).toMatchObject({
       state: "review-required",
-      nextAction: "decide-review-continuation",
-      routedObligation: { state: "review-required", scope: "errand" },
-      decision: {
-        schemaVersion: 1, kind: "errand-review-continuation", reviewedHeadSha: fixture.target.headSha,
-        completePasses: 1, choices: ["request-complete-pass", "owner-directed-stop"],
-        hostedAction: { target: { repository, pullRequest, headSha: reconciled.headSha }, provider: "codex-pr",
-          coverage: "complete" },
-      },
+      routedObligation: { state: "review-required", comparison: { kind: "difference",
+        startingHeadSha: fixture.target.headSha, currentHeadSha: reconciled.headSha } },
     });
     expect(status).not.toHaveProperty("action");
     expect(status.routedObligation).not.toHaveProperty("action");
@@ -680,7 +742,7 @@ describe("Errand review carry across an approved base merge", () => {
   });
 
   it.each([
-    ["disjoint", "settled"], ["overlapping", "review-required"],
+    ["disjoint", "settled"], ["overlapping", "blocked"],
   ] as const)("judges %s base movement since the merge against the reconciled head", async (shape, state) => {
     const fixture = await reviewedErrand("hosted", "disjoint");
     await advanceBase({ cwd: fixture.root, paths: fixture.paths.base });

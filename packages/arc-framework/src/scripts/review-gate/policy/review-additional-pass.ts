@@ -85,6 +85,7 @@ export function invalidAdditionalPassReason(input: {
   authorization?: ReviewAdditionalPassAuthorization;
   terminal?: { outcome: string; reviewOperationId?: string };
   signal?: { coverageAdequate: boolean; materialFix: boolean };
+  carriedPredecessor?: { producerId: string };
   successor?: FixCheckSuccessorRequest;
 }): "target-mismatch" | "pass-count-mismatch" | "next-pass-mismatch"
   | "preceding-producer-mismatch" | "pass-not-converged" | null {
@@ -93,6 +94,7 @@ export function invalidAdditionalPassReason(input: {
   if (!sameReviewTarget(authorization.target, input.target)) return "target-mismatch";
   if (authorization.completedPasses !== input.completedPasses) return "pass-count-mismatch";
   if (authorization.nextPass !== (input.nextLogicalPass ?? input.completedPasses + 1)) return "next-pass-mismatch";
+  if (input.terminal === undefined && input.carriedPredecessor?.producerId === authorization.precedingProducerId) return null;
   if ((input.terminal?.outcome !== "clean" && input.terminal?.outcome !== "findings")
     || input.terminal.reviewOperationId !== authorization.precedingProducerId) {
     return "preceding-producer-mismatch";

@@ -1,8 +1,8 @@
 /** Built-CLI proof that later same-head review reopens publication readiness. */
 
 import { evaluatorDisclosure } from "../fixtures/evaluator-disclosure.js";
-import { chmod, mkdir, readFile, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { delimiter, join } from "node:path";
 
 import { afterEach, describe, expect, it, onTestFinished } from "vitest";
 
@@ -96,9 +96,13 @@ async function attachOriginWithoutPr(root: string): Promise<Record<string, strin
   await git(root, ["config", `url.file://${remote}.insteadOf`, OFFLINE_ORIGIN]);
   await mkdir(bin);
   const gh = join(bin, "gh");
-  await writeFile(gh, "#!/bin/sh\nprintf '[]\\n'\n");
-  await chmod(gh, 0o755);
-  return { ...OFFLINE_ENV, PATH: `${bin}:${process.env.PATH ?? ""}` };
+  const host = "#!/usr/bin/env node\nconsole.log('[]');\n";
+  await writeFile(gh, host, { mode: 0o755 });
+  if (process.platform === "win32") {
+    await writeFile(join(bin, "gh.cjs"), host);
+    await writeFile(join(bin, "gh.cmd"), `@"${process.execPath}" "%~dp0gh.cjs" %*\r\n`);
+  }
+  return { ...OFFLINE_ENV, PATH: `${bin}${delimiter}${process.env.PATH ?? ""}` };
 }
 
 function localPrepareRequest(policyJudgment?: Record<string, unknown>) {
@@ -244,7 +248,8 @@ it("publishes with the launched pull-request read still owed", async () => {
     criteriaReaderUnavailable: true,
     marks: [{ locus: "Success Criteria > 1", state: "[x]", evidence: "src/example.ts", deviation: null }] }, env);
   const launchId = (launched.payload.launch as { id: string }).id;
-  const closure = { blockers: [], owedOnPullRequest: { launchId, headSha, sources: ["codex-pr"] } };
+  const closure = { comparison: { kind: "none" }, blockers: [],
+    owedOnPullRequest: { launchId, headSha, sources: ["codex-pr"] } };
   const ready = await prePublication(root, env);
   expect(JSON.parse(ready.stdout), ready.stdout + ready.stderr).toMatchObject({ locus: "candidate-publish-ready", closure });
   const published = await publish(root, env);
@@ -264,6 +269,7 @@ it("does not meet the publication bar with a local result from before launches",
   const result = await prePublication(root, env);
   expect(JSON.parse(result.stdout), result.stdout + result.stderr).toMatchObject({
     policy: { state: "ready", nextAction: "local-prepare" },
+    closure: { comparison: { kind: "none" }, blockers: [{ kind: "code-read-owed" }] },
   });
 }, 120_000);
 

@@ -844,47 +844,54 @@ async function retainsHostedSource(
         await handleIntegrationCheckpoint(WORK_UNIT, {}, machineContext());
       }));
       expect(checkpoint.exitCode, checkpoint.stdout + checkpoint.stderr).toBe(0);
-      expect(JSON.parse(checkpoint.stdout)).toMatchObject({
-        state: "blocked", nextAction: "stop", reason: "hosted-reservation-pending",
-        payload: { requirement: { id: "hosted-review-reservation", state: "pending" } },
-      });
-      const applicability = await withHost(fixture.bin, async () => resolveReviewStatus({
-        target: { repository: REPOSITORY, headRef: HEAD_REF, headSha: fixture.headSha },
-        sourceId,
-      }, createReviewStatusPort({ cwd: fixture.root, exec })));
-      expect(applicability).toMatchObject({
-        state: "review-required",
-        nextAction: "resolve-review-applicability",
-        selectionAction: {
-          projection: { selector: { sourceId, priorHead: request.handle.target.headSha, currentHead: fixture.headSha } },
-          choices: ["covered", "review-required"],
-        },
-      });
-      if (applicability.nextAction !== "resolve-review-applicability") throw new Error("expected applicability offer");
-      const resolved = await runHandlerAt(fixture.root, async () => {
-        await handleCandidateApplicabilityResolve(WORK_UNIT, "-", machineContext(), {
-          readText: async () => JSON.stringify({
-            kind: applicability.selectionAction.kind,
-            offer: applicability.selectionAction,
-            selection: { selectedBy: "test-user", selectedAt: "2026-10-03T00:02:00Z", choice: "review-required" },
-          }),
+      if (onStore()) {
+        expect(JSON.parse(checkpoint.stdout)).toMatchObject({
+          state: "blocked", nextAction: "stop", reason: "review-closure-open",
+          payload: { closure: { comparison: { kind: "difference", startingHeadSha: request.handle.target.headSha,
+            currentHeadSha: fixture.headSha }, blockers: [{ kind: "code-read-owed", headSha: fixture.headSha }] } },
         });
-      });
-      expect(resolved.exitCode, resolved.stdout + resolved.stderr).toBe(0);
-      // The in-repo store stages the selection for a commit; the store records it with none to make.
-      expect(JSON.parse(resolved.stdout)).toMatchObject({
-        state: "resolved", nextAction: onStore() ? "request-review" : "commit-selection",
-      });
-      await commitState(fixture.root, "record review applicability");
-      await git(fixture.root, ["push", "origin", HEAD_REF]);
-      fixture.headSha = await git(fixture.root, ["rev-parse", "HEAD"]);
-      fixture.bin = await installHost(fixture.root);
+      } else {
+        expect(JSON.parse(checkpoint.stdout)).toMatchObject({
+          state: "blocked", nextAction: "stop", reason: "hosted-reservation-pending",
+          payload: { requirement: { id: "hosted-review-reservation", state: "pending" } },
+        });
+        const applicability = await withHost(fixture.bin, async () => resolveReviewStatus({
+          target: { repository: REPOSITORY, headRef: HEAD_REF, headSha: fixture.headSha },
+          sourceId,
+        }, createReviewStatusPort({ cwd: fixture.root, exec })));
+        expect(applicability).toMatchObject({
+          state: "review-required",
+          nextAction: "resolve-review-applicability",
+          selectionAction: {
+            projection: { selector: { sourceId, priorHead: request.handle.target.headSha, currentHead: fixture.headSha } },
+            choices: ["covered", "review-required"],
+          },
+        });
+        if (applicability.nextAction !== "resolve-review-applicability") throw new Error("expected applicability offer");
+        const resolved = await runHandlerAt(fixture.root, async () => {
+          await handleCandidateApplicabilityResolve(WORK_UNIT, "-", machineContext(), {
+            readText: async () => JSON.stringify({
+              kind: applicability.selectionAction.kind,
+              offer: applicability.selectionAction,
+              selection: { selectedBy: "test-user", selectedAt: "2026-10-03T00:02:00Z", choice: "review-required" },
+            }),
+          });
+        });
+        expect(resolved.exitCode, resolved.stdout + resolved.stderr).toBe(0);
+        expect(JSON.parse(resolved.stdout)).toMatchObject({
+          state: "resolved", nextAction: "commit-selection",
+        });
+        await commitState(fixture.root, "record review applicability");
+        await git(fixture.root, ["push", "origin", HEAD_REF]);
+        fixture.headSha = await git(fixture.root, ["rev-parse", "HEAD"]);
+        fixture.bin = await installHost(fixture.root);
+      }
       const continued = await withHost(fixture.bin, async () => resolveReviewStatus({
         target: { repository: REPOSITORY, headRef: HEAD_REF, headSha: fixture.headSha },
       }, createReviewStatusPort({ cwd: fixture.root, exec })));
       expect(continued).toMatchObject({
         state: "review-required", nextAction: "review-hosted-request",
-        action: { provider: "codex-pr", invocation: { mode: "force", sourceId: "codex-pr" } },
+        action: { provider: "codex-pr" },
       });
       if (continued.nextAction !== "review-hosted-request") throw new Error("expected continued hosted request");
       const followUp = await hostedStatusLaunch(fixture);

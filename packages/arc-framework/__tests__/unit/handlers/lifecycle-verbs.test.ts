@@ -1056,7 +1056,8 @@ describe("handlePublish", () => {
 
     await handlePublish("foo", { action: "open the PR", json: true });
 
-    expect(stdoutWrite).toHaveBeenCalledWith(`${JSON.stringify({ status: "unchanged", boundary: moved })}\n`);
+    expect(stdoutWrite).toHaveBeenCalledWith(`${JSON.stringify({ status: "unchanged", boundary: moved,
+      closure: { blockers: [], comparison: { kind: "none" }, retired: [] } })}\n`);
     expect(await held.readBoundary()).toEqual(moved);
     expect(batch).toHaveBeenCalledWith(expect.objectContaining({
       writes: expect.arrayContaining([expect.objectContaining({

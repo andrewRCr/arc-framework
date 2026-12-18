@@ -38,6 +38,7 @@ import { confirmReviewCorrectionLeg } from "../scripts/review-gate/policy/review
 
 import { readOwedReviewSources } from "../scripts/review-gate/runtime/review-launch-routing.js";
 import { readActReviewClosure, readReviewClosure } from "../scripts/review-gate/runtime/review-closure.js";
+import { compareSingletonReviewProducer } from "../scripts/review-gate/runtime/standing-review-comparison.js";
 import type { ReviewIntegrationBoundary } from "../lib/store/kinds/review/integration-boundary/schema.js";
 import type { ReviewClosure } from "../scripts/review-gate/review-closure-schema.js";
 import { ReviewResolveCommandEnvelopeSchema } from "../scripts/review-gate/review-resolve-envelope.js";
@@ -2110,7 +2111,8 @@ async function resolveHostedProgressContext(input: ReviewInvocationOptions & {
   const observed = memberResolution.status === "unbound";
   const { reviewTarget, deriveCheckoutTarget, branch, changeRequest, admissionObservation } =
     await readHostedCheckout(checkout, input.target, member, observed);
-  const store = createReviewCompositionContext({ ...bound, cwd: input.root, exec: input.exec }).family.ports.inFlight;
+  const { family } = createReviewCompositionContext({ ...bound, cwd: input.root, exec: input.exec });
+  const store = family.ports.inFlight;
   if (input.vehicle?.kind === "errand") {
     const current = await resolveCurrentHostedReviewErrand(input.root, branch, baseRef, input.exec, bound);
     const lineage = LaneSubjectLineageSchema.parse({
@@ -2261,6 +2263,12 @@ async function resolveHostedProgressContext(input: ReviewInvocationOptions & {
     },
   };
   if (input.admitCapacity && input.vehicle?.kind !== "delivery-member") {
+    const compared = family.mode === "stored" && bound.workItem !== undefined && reservation.target.kind === "pinned-head"
+      ? await compareSingletonReviewProducer({ cwd: input.root, exec: input.exec, store: bound.store,
+        owner: bound.workItem, repositoryId, currentHeadSha: reviewTarget.headSha, outcomes: family.ports.outcomes,
+        baseTipSha: admissionObservation?.observation.baseTipSha, readBaseTip: () => readLocalReviewBaseTip(checkout) })
+      : undefined;
+    if (compared?.kind === "unavailable") throw new Error(compared.detail);
     const earlier = await projectEarlierReviewApplicability({
       stateOffBranch: bound.store.capabilities.stateOffBranch,
       sourceOwner: bound.store.capabilities.stateOffBranch && bound.workItem !== undefined
@@ -2269,6 +2277,7 @@ async function resolveHostedProgressContext(input: ReviewInvocationOptions & {
       currentBase: reviewTarget.diffBaseSha,
       snapshot: await store.readOperationSnapshot(),
       candidate: candidateRecord,
+      comparedProducerId: compared?.producerId,
       exec: createRawGitExec(input.root),
       observeEndpoints: async () => {
         const currentMemberResolution = await memberLookup.resolveMemberByHead(reviewTarget.headSha);
@@ -3380,11 +3389,14 @@ async function executeDefaultHostedRequest(
         }
         const resultReader = createRepositoryReviewResultReader(publisher, bound);
         const dispositionStore = family.ports.dispositions;
-        const nextPassContext = await readHostedErrandNextPassContext({ cwd: root, exec, configuredSources: policy.sources,
+        const nextPassContext = await readHostedErrandNextPassContext({ ...bound, cwd: root, exec, configuredSources: policy.sources,
           progress, target: context.reviewTarget,
           lineage: context.lineage, standardReview, operationStore: context.store, resultReader, dispositionStore,
-          launchedProgress });
-        const latestAttempt = currentAttempts.at(-1);
+          launchedProgress, policyTarget: request.target, baseTipSha: context.admissionObservation?.observation.baseTipSha });
+        const predecessorPass = nextPassContext.carriedPredecessor?.logicalPass;
+        const admissionAttempts = predecessorPass === undefined ? currentAttempts : currentAttempts.filter(attempt =>
+          attempt.logicalPass > predecessorPass && attempt.hosted?.sealedResult?.completion?.kind !== "refused-completion");
+        const latestAttempt = admissionAttempts.at(-1);
         const admission = await assertEvidenceBoundReviewExecutionAdmission({
           target: request.target,
           schemaVersion: 1,
@@ -3393,7 +3405,7 @@ async function executeDefaultHostedRequest(
           standardReview,
           completedPasses: launchedCapacity?.completedPasses ?? (progress?.completedPasses ?? 0)
             + inheritedProgress.inheritedCompletedPasses,
-          attempts: currentAttempts.map(projectReviewPolicyAttempt),
+          attempts: admissionAttempts.map(projectReviewPolicyAttempt),
           ...(request.invocation === undefined
             ? {}
             : { invocation: request.invocation }),
@@ -3850,7 +3862,7 @@ export interface ReviewPrePublicationHandlerDependencies extends PrePublicationP
   readVerificationTask(root: string, workUnit: string): ReturnType<typeof readNamedVerificationTask>;
   readBoundary(root: string, workUnit: string): Promise<VersionedSubmissionBoundary>;
   readClosure?(root: string, candidateId: CanonicalDigest, subjectDigest: CanonicalDigest,
-    boundary: ReviewIntegrationBoundary | null, ownerAccepted?: boolean): Promise<ReviewClosure | undefined>;
+    boundary: ReviewIntegrationBoundary | null, ownerAccepted?: boolean, expectsCodeRead?: boolean): Promise<ReviewClosure | undefined>;
   compose(
     root: string,
     input: z.infer<typeof ReviewPrePublicationInputSchema>,
@@ -4008,12 +4020,12 @@ function defaultPrePublicationDependencies(
 
 function prePublicationClosureReader(exec: GitExec, selectedInvocationFor: (root: string) => ReviewInvocationContext):
 NonNullable<ReviewPrePublicationHandlerDependencies["readClosure"]> {
-  return async (root, candidateId, subjectDigest, boundary, ownerAccepted) => {
+  return async (root, candidateId, subjectDigest, boundary, ownerAccepted, expectsCodeRead) => {
     const selected = selectedInvocationFor(root);
     if (!selected.store.capabilities.stateOffBranch || selected.workItem === undefined
       || boundary?.reservation?.target.kind === "delivery") return undefined;
     return readActReviewClosure({ cwd: root, exec, store: selected.store, owner: selected.workItem,
-      repositoryId: await selected.projectId(), act: "publish", boundary, ownerAccepted,
+      repositoryId: await selected.projectId(), act: "publish", boundary, ownerAccepted, expectsCodeRead,
       subject: { lineage: { kind: "candidate", candidateId }, headSha: null, subjectDigest } });
   };
 }
@@ -4467,6 +4479,10 @@ export async function handleReviewPrePublication(
       if (projectSingletonClose) closure = await dependencies.readClosure?.(root, beforeCompose.candidateId,
         beforeCompose.subjectDigest, boundarySnapshot.boundary, composition.terminusDecision !== undefined);
       if (refuseOpenClosure(closure)) return;
+    } else if (beforeCompose.status === "current" && composition.request.reservationTarget.kind === "pinned-head"
+      && envelope.policy?.state === "ready" && envelope.policy.nextAction === "local-prepare") {
+      closure = await dependencies.readClosure?.(root, beforeCompose.candidateId, beforeCompose.subjectDigest,
+        boundarySnapshot.boundary, false, true);
     }
     const persisted = await persistPrePublicationOutcome(dependencies, { root, envelope, currentHead: currentRootHead,
       recoveryVersion: orderingRecovery?.expectedBoundaryVersion, decision: composition.terminusDecision?.put });

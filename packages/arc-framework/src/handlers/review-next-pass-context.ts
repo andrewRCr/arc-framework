@@ -23,6 +23,7 @@ import type { ReviewResult } from "../scripts/review-gate/core/review-result.js"
 import type { ReviewNextPassContext } from "../scripts/review-gate/policy/review-next-pass-schema.js";
 import { selectErrandCorrectionPredecessor } from "../scripts/review-gate/status-errand.js";
 import { requireSettledErrandPredecessor } from "../scripts/review-gate/hosted-settlement-stop.js";
+import { readCarriedErrandPredecessor } from "../scripts/review-gate/runtime/standing-review-comparison.js";
 
 async function readCandidateContext(input: ReviewInvocationInput, workUnit: string | undefined) {
   if (workUnit === undefined) return { candidate: null, ancestors: [] };
@@ -56,8 +57,8 @@ export async function readResolveNextPassContext(input: ReviewInvocationOptions 
     : terminalResult?.repositoryId
       ?? await resolveRepositoryIdentity(new RepositoryGitCommonStatePublisher(exec, root), undefined, invocation);
   const settings = (await readConfigSettings(root)).settings;
-  const target = await deriveLocalReviewTarget({ exec, cwd: root, repositoryId, baseRef: settings["branch.base"],
-    observedBaseTipSha: await input.readObservedBaseTip?.() });
+  const observedBaseTipSha = await input.readObservedBaseTip?.();
+  const target = await deriveLocalReviewTarget({ exec, cwd: root, repositoryId, baseRef: settings["branch.base"], observedBaseTipSha });
   const live = await readLocalReviewLiveContext(invocation);
   const workUnit = live.context.workUnit?.identity;
   const { candidate, ancestors } = await readCandidateContext(invocation, workUnit);
@@ -80,11 +81,16 @@ export async function readResolveNextPassContext(input: ReviewInvocationOptions 
   const ownerEarlier = selectErrandCorrectionPredecessor(owner?.attempts ?? [], target.headSha);
   requireSettledErrandPredecessor(lineage, ownerEarlier);
   const earlier = ownerEarlier ?? inheritedTerminal;
-  const predecessor = terminalResult ?? (earlier === undefined
+  const carried = terminalResult === null ? await readCarriedErrandPredecessor({
+    ...invocation, target, lineage, policyTarget: request.target, resultReader, baseTipSha: observedBaseTipSha,
+  }) : null;
+  const predecessor = terminalResult ?? carried ?? (earlier === undefined
     ? null : await resultReader.readResult(earlier.attemptId));
   const launched = predecessor === null || lineage.kind === "delivery-member" ? undefined
     : await operationStore.nativeFacts?.readLaunchedPassProgress?.(predecessor.producerId);
-  return deriveReviewNextPassContext({ predecessor, completedPasses: request.completedPasses, predecessorLogicalPass: launched?.terminal,
+  return deriveReviewNextPassContext({ predecessor, completedPasses: request.completedPasses,
+    predecessorLogicalPass: carried?.admission.logicalPass ?? launched?.terminal,
+    ...(carried === null ? {} : { predecessorCarries: true }),
     completePasses: launched?.completePasses ?? countCompleteLogicalPasses(owner?.attempts ?? []) + (inherited?.inheritedCompletePasses ?? 0),
     currentTarget: target, currentLineage: lineage,
     standardReview: request.standardReview, resultReader, dispositionStore, rangeProof: { cwd: root, exec },
@@ -109,19 +115,30 @@ export async function readHostedErrandNextPassContext(input: {
   readonly operationStore: Pick<ReviewOperationStateStore, "readOperation">;
   readonly resultReader: ReviewResultReader;
   readonly dispositionStore: ApprovedDispositionRecordReader;
-}): Promise<ReviewNextPassContext> {
+  readonly policyTarget?: ReviewPolicyCommandRequest["target"];
+  readonly baseTipSha?: string;
+} & ReviewInvocationOptions): Promise<ReviewNextPassContext> {
   const attempts = input.progress?.attempts.filter(attempt => attempt.headSha === input.target.headSha
     && attempt.outcome !== "pending") ?? [];
   const earlier = selectErrandCorrectionPredecessor(input.progress?.attempts ?? [], input.target.headSha);
   requireSettledErrandPredecessor(input.lineage, earlier);
-  return deriveReviewNextPassContextFromAttempts({ attempts: attempts.map(projectReviewPolicyAttempt),
+  const carried = input.policyTarget === undefined ? null
+    : await readCarriedErrandPredecessor({ ...input, policyTarget: input.policyTarget });
+  const latestCurrent = attempts.filter(attempt => attempt.terminalProducer
+    && attempt.hosted?.sealedResult?.completion?.kind !== "refused-completion").at(-1);
+  const context = {
     completedPasses: input.launchedProgress?.completedPasses ?? input.progress?.completedPasses ?? 0,
     completePasses: input.launchedProgress?.completePasses ?? countCompleteLogicalPasses(input.progress?.attempts ?? []),
     predecessorLogicalPass: input.launchedProgress?.terminal,
     rangeProof: { cwd: input.cwd, exec: input.exec },
-    deltaAdmission: { sources: input.configuredSources, surface: "open-pr-errand" },
-    predecessorOperationId: earlier?.attemptId, currentTarget: input.target, currentLineage: input.lineage,
+    deltaAdmission: { sources: input.configuredSources, surface: "open-pr-errand" as const },
+    currentTarget: input.target, currentLineage: input.lineage,
     standardReview: input.standardReview, resultReader: input.resultReader, dispositionStore: input.dispositionStore,
-    readResponsePerformance: producer => readLaneResponsePerformance(input.operationStore, producer),
-  });
+    readResponsePerformance: (producer: ReviewResult) => readLaneResponsePerformance(input.operationStore, producer),
+  };
+  return carried === null || (latestCurrent !== undefined && latestCurrent.logicalPass >= carried.admission.logicalPass)
+    ? deriveReviewNextPassContextFromAttempts({ ...context,
+    attempts: attempts.map(projectReviewPolicyAttempt), predecessorOperationId: earlier?.attemptId })
+    : deriveReviewNextPassContext({ ...context, predecessor: carried, predecessorCarries: true,
+      predecessorLogicalPass: carried.admission.logicalPass });
 }

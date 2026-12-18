@@ -9,7 +9,7 @@ import { readErrandRoutedObligation } from "../../../../src/scripts/review-gate/
 import { createProjectIdentityReader } from "../../../../src/lib/store/project-identity.js";
 import { TransientIdentityRecordSchema } from "../../../../src/lib/errand/identity-record.js";
 import { createReviewHarness } from "../../../helpers/store/review-harness.js";
-import { createReviewCheckout } from "../../../helpers/store/review-checkout.js";
+import { createReviewCheckout, reviewBaseTipScript } from "../../../helpers/store/review-checkout.js";
 import { scriptRawGitExec } from "../../../helpers/git-exec-fake.js";
 import { lifecycleSuccess } from "../../../helpers/store/lifecycle-harness.js";
 import { recordKey } from "../../../helpers/store/model.js";
@@ -40,6 +40,9 @@ import { FrontlineReviewWorkError } from "../../../../src/lib/store/kinds/review
 const projectId = "123e4567-e89b-42d3-a456-426614174099";
 const head = "a".repeat(40), branch = "chore/repair";
 const base = "b".repeat(40);
+const priorHead = "c".repeat(40);
+const landingTree = "d".repeat(40);
+const earlierTree = "e".repeat(40);
 async function fixture(project = true, owner = "test-user") {
   const h = createReviewHarness();
   if (project) await h.seedProject(projectId);
@@ -51,6 +54,12 @@ async function fixture(project = true, owner = "test-user") {
   const primary = await h.seedErrand(record);
   let branchHead = head;
   const checkout = await createReviewCheckout(h, { script: [
+    ...reviewBaseTipScript(base, [head, priorHead]),
+    ...[head, priorHead].map(revision => ({ match: ["merge-base", "--all", base, revision], responses: [{ stdout: base }] })),
+    { match: ["merge-tree", "--write-tree", base, base], responses: [{ stdout: landingTree }] },
+    { match: ["merge-tree", "--write-tree", "--merge-base", base, base, base], responses: [{ stdout: landingTree }] },
+    { match: ["diff", "--name-only", "-z", "--no-renames", "--no-relative", "--no-ext-diff",
+      "--ignore-submodules=none", earlierTree, landingTree, "--"], responses: [{ stdout: "src/main.ts\0" }] },
     { match: ["merge-base", "--all", head, base], responses: [{ stdout: base }] },
     ...[base, head].map(revision => ({ match: ["merge-base", "--is-ancestor", base, revision], responses: [{ stdout: "" }] })),
     ...[head, base].map(revision => ({ match: ["rev-parse", "--verify", `${revision}^{tree}`], responses: [{ stdout: "c".repeat(40) }] })),
@@ -63,7 +72,14 @@ async function fixture(project = true, owner = "test-user") {
       responses: [() => ({ stdout: `${branchHead}\trefs/heads/${branch}` })] },
   ] });
   onTestFinished(checkout.cleanup);
-  const rawExec = scriptRawGitExec([]).exec;
+  const rawExec = scriptRawGitExec([
+    { match: ["merge-tree", "--write-tree", "--name-only", "-z", "--no-messages", base, head],
+      responses: [{ stdout: Buffer.from(`${landingTree}\0`) }] },
+    ...[head, priorHead].map(revision => ({
+      match: ["merge-tree", "--write-tree", "--merge-base", base, "--name-only", "-z", "--no-messages", base, revision],
+      responses: [{ stdout: Buffer.from(`${revision === priorHead ? earlierTree : landingTree}\0`) }],
+    })),
+  ]).exec;
   return { ...checkout, record, primary, moveHead: (value: string) => { branchHead = value; },
     run: (grant: { ceilingOverride?: ReviewCeilingOverride; additionalPassAuthorization?: ReviewAdditionalPassAuthorization; sourceId?: string } = {},
       store: Store = checkout.store, workItem?: OwnerIdentity) => readErrandRoutedObligation({
@@ -114,10 +130,10 @@ async function storeLaunchedLocalResult(h: Awaited<ReturnType<typeof fixture>>, 
 }
 
 it("relays an unconsumed conditional approval for an Errand's complete hosted pass at the ceiling", async () => {
-  const h = await fixture(), priorHead = "c".repeat(40);
+  const h = await fixture();
   await appendFile(join(h.cwd, ".arc/system/arc-config.yml"), "review.standard_sources: [coderabbit-pr,delegated-agent]\n");
   const target = createReviewTarget({ schemaVersion: 2, semanticsVersion: "review-gate/v2", kind: "change-set",
-    repositoryId: projectId, baseRef: "main", diffBaseSha: base, diffBaseTree: "c".repeat(40), headSha: priorHead, headTree: "d".repeat(40) });
+    repositoryId: projectId, baseRef: "main", diffBaseSha: base, diffBaseTree: "c".repeat(40), headSha: priorHead, headTree: earlierTree });
   const outcomes = createReviewOutcomePort(h.store, h.primary.reference.owner);
   const evidence = createReviewEvidencePort(h.store, h.primary.reference.owner);
   const responses = createReviewResponsePort(h.store, h.primary.reference.owner);
@@ -210,7 +226,8 @@ it("reports the unrecorded native lane from the actual stored Errand without an 
   const h = await fixture();
   const version = lifecycleSuccess(await h.store.version());
   const result = await h.run();
-  expect(result, JSON.stringify(result)).toEqual({ state: "review-required", detail: "No standard review is recorded for this Errand head." });
+  expect(result, JSON.stringify(result)).toEqual({ state: "review-required",
+    detail: "No standard review is recorded for this Errand head.", comparison: { kind: "none" } });
   expect(lifecycleSuccess(await h.store.version())).toBe(version);
 });
 

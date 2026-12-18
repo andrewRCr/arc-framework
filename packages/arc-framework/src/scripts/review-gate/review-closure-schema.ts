@@ -2,6 +2,28 @@
 import { z } from "zod";
 import { GitObjectIdSchema, ReviewCanonicalDigestSchema } from "./core/gate-contract-v2-schema.js";
 
+const ReviewDifferenceShape = {
+  trees: z.tuple([GitObjectIdSchema, GitObjectIdSchema]).readonly(),
+  conflictedPaths: z.array(z.string()).readonly(),
+  startingHeadSha: GitObjectIdSchema,
+  currentHeadSha: GitObjectIdSchema,
+};
+
+export const ReviewComparisonSchema = z.discriminatedUnion("kind", [
+  z.strictObject({ kind: z.literal("none") }),
+  z.strictObject({ kind: z.literal("carries") }),
+  z.strictObject({ kind: z.literal("difference"), ...ReviewDifferenceShape }),
+  z.strictObject({ kind: z.literal("conflicted-reapplication"), ...ReviewDifferenceShape }),
+  z.strictObject({ kind: z.literal("reconcile-first"), detail: z.string(), remedy: z.string() }),
+  z.strictObject({
+    kind: z.literal("could-not-run"),
+    reason: z.enum(["unverified-endpoints", "base-unrelated", "ambiguous-merge-base", "git-failure",
+      "merge-tree-write-tree-unsupported", "incomplete-history", "starting-point-lost"]),
+    detail: z.string(),
+    recovery: z.strictObject({ kind: z.enum(["retry", "repair", "new-starting-point"]), remedy: z.string() }),
+  }),
+]);
+
 const ClosureLookShape = { launchId: z.uuid(), headSha: GitObjectIdSchema };
 const CriteriaReadBlockerSchema = z.strictObject({
   ...ClosureLookShape,
@@ -28,7 +50,8 @@ const PendingCodeBlockerSchema = CriteriaReadBlockerSchema.extend({
   requestId: ReviewCanonicalDigestSchema,
 });
 const OwedCodeBlockerSchema = CriteriaReadBlockerSchema.extend({
-  kind: z.enum(["code-read-owed", "code-reader-unavailable"]),
+  launchId: ClosureLookShape.launchId.optional(),
+  kind: z.enum(["code-read-owed", "code-reader-unavailable", "code-comparison-unavailable", "base-reconcile-owed"]),
 });
 const CodeFixReadSchema = z.strictObject({
   ...ClosureLookShape, dispositionSetId: ReviewCanonicalDigestSchema,
@@ -47,6 +70,7 @@ export const ReviewClosureSchema = z.strictObject({
     ResponseBlockerSchema, OwedCodeBlockerSchema, CodeFixBlockerSchema, AdditionalPassBlockerSchema,
   ])),
   retired: z.array(z.strictObject(ClosureLookShape)),
+  comparison: ReviewComparisonSchema.optional(),
   owedOnPullRequest: z.strictObject({ ...ClosureLookShape, sources: z.array(z.string()).min(1) }).optional(),
   skippedCodeFixReads: z.array(CodeFixReadSchema.extend({ reason: z.literal("review-off") })).optional(),
 });

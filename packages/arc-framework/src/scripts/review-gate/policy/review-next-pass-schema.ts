@@ -1,12 +1,17 @@
 /** Next-pass context and the next look's coverage it settles, shared by evidence composition and the policy reducer. */
 import { z } from "zod";
 import { IncrementalReviewScopeSchema } from "../core/incremental-review-scope.js";
+import { GitObjectIdSchema, ReviewIdentifierSchema } from "../core/gate-contract-v2-schema.js";
+import { ReviewPassSchema } from "../core/review-pass.js";
 
 /** Internal facts derived from immutable results and approved responses, never command inputs. */
 export const ReviewNextPassContextSchema = z.strictObject({
   completePasses: z.number().int().nonnegative(),
   convergence: z.enum(["none", "converged", "pending", "unconverged"]),
   responseDue: z.boolean(),
+  carriedPredecessor: z.strictObject({
+    producerId: ReviewIdentifierSchema, headSha: GitObjectIdSchema, logicalPass: ReviewPassSchema,
+  }).optional(),
   incremental: z.strictObject({ basis: z.enum(["fix-check", "delta-check"]), scope: IncrementalReviewScopeSchema }).nullable(),
 }).readonly();
 export type ReviewNextPassContext = z.infer<typeof ReviewNextPassContextSchema>;

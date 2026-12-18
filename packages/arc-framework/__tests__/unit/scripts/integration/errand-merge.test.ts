@@ -1112,17 +1112,19 @@ describe("Errand merge operation", () => {
   });
 
   it.each(["refused", "base-currentness-required"] as const)(
-    "invalidates when the base moves while %s is classified",
+    "reobserves the approved Errand when the base moves during %s",
     async (outcome) => {
       const { value, state } = dependencies();
-      value.mergePinned = async (target) => {
+      const merge = value.mergePinned;
+      value.mergePinned = async (target, method) => {
+        if (state.mergeCalls > 0) return merge(target, method);
         state.mergeCalls += 1;
         return outcome === "refused"
           ? { state: "refused", target, detail: "The host refused the merge." }
           : { state: "base-currentness-required", target, detail: "The host requires the current base." };
       };
       value.readFinalPlan = async (_target, override) => {
-        if (override === undefined) return directPlan();
+        if (state.mergeCalls === 0) return directPlan();
         const moved = directPlan();
         const baseOid = oid("d");
         return {
@@ -1133,6 +1135,7 @@ describe("Errand merge operation", () => {
             movement: "overlapping",
             feasibility: { state: "clean", base: baseOid, head: approvedTarget.headSha },
             admission: {
+              ...moved.observation.admission,
               ...override,
               repository: approvedTarget.repository,
               changeRequest: approvedTarget.pullRequest,
@@ -1140,20 +1143,23 @@ describe("Errand merge operation", () => {
               head: approvedTarget.headSha,
             },
           },
-          plan: override.state === "refused"
+          plan: override?.state === "refused"
             ? { state: "blocked", reason: "host-refused", detail: override.detail }
-            : { state: "reconcile", nextAction: "reconcile-base", rule: "base-currentness-required" },
+            : override === undefined ? moved.plan
+              : { state: "reconcile", nextAction: "reconcile-base", rule: "base-currentness-required" },
         } as ErrandMergeFinalPlan;
       };
 
       await expect(mergeErrand(request, value)).resolves.toMatchObject({
-        state: "invalidated",
-        nextAction: "request-approval",
-        reason: "base-moved",
+        state: "merge-retry",
+        nextAction: "retry",
+        reason: "base-observation-changed",
         detail: expect.stringContaining("base moved"),
         coordinates: { observedTarget: approvedTarget, observedBaseOid: oid("d") },
+        continuation: { kind: "remedy", remedy: { stdin: request } },
       });
       expect(state).toEqual({ held: true, merged: false, mergeCalls: 1 });
+      await expect(mergeErrand(request, value)).resolves.toMatchObject({ state: "merged" });
     },
   );
 

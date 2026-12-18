@@ -7,7 +7,7 @@
  */
 
 import { execFile } from "node:child_process";
-import { chmod, mkdir, mkdtemp, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
 import { promisify } from "node:util";
@@ -32,6 +32,15 @@ import { useInRepoStoreForEach } from "../helpers/in-repo-store-override.js";
 import { makeMetaFixture } from "../helpers/meta-fixture.js";
 import { seedProjectIdentity } from "../helpers/store/seed-store.js";
 import { seedWorkUnit } from "../helpers/store/seed-work-unit.js";
+import { makeGitExec } from "../helpers/integration.js";
+import { localOutcome } from "../fixtures/review-outcome.js";
+import { seedLocalReviewLaunch } from "../helpers/store/review-launch.js";
+import { readCandidateRecord } from "../../src/lib/store/kinds/review/candidate/access.js";
+import { ReviewOutcomeSchema } from "../../src/lib/store/kinds/review/outcome/schema.js";
+import { deriveLocalReviewTarget } from "../../src/scripts/review-gate/hosts/local/repository-target.js";
+import { STANDARD_REVIEW_RUBRIC_IDENTITY } from "../../src/scripts/review-gate/policy/standard-review.js";
+import { createReviewCompositionContext } from "../../src/scripts/review-gate/runtime/composition-context.js";
+import type { OwnerIdentity } from "../../src/lib/store/identity.js";
 
 const execFileAsync = promisify(execFile);
 
@@ -90,79 +99,67 @@ async function installHost(
   // The host remembers its own merge: exact confirmation re-reads the pull request and requires it to report
   // merged, so a stub that always answers "open" would fail the confirmation rather than the behaviour under test.
   const mergedFile = join(repository, ".arc-fixture", "merged-sha");
-  const listed = `[{"number":${String(PULL_REQUEST)},`
-    + `"url":"https://example.test/pull/${String(PULL_REQUEST)}",`
-    + `"state":"OPEN","baseRefName":"main","headRefName":"${HEAD_REF}","headRefOid":"%s"}]`;
-  // The host proves exact mergeability with a test-merge commit whose parents are the requested base and head.
-  // Its object id is the host's to invent; the parents the stub reports for it are the repository's real ones.
+  const candidate = { number: PULL_REQUEST, url: `https://example.test/pull/${PULL_REQUEST}`,
+    state: "OPEN", baseRefName: "main", headRefName: HEAD_REF };
   const testMerge = "a".repeat(40);
-  const pull = `{"number":${String(PULL_REQUEST)},"state":"open","merged":false,"draft":false,`
-    + `"merge_commit_sha":"${testMerge}","mergeable":%s,`
-    + `"head":{"ref":"${HEAD_REF}","sha":"%s","repo":{"full_name":"${REPOSITORY}"}},`
-    + `"base":{"ref":"main","sha":"%s","repo":{"full_name":"${REPOSITORY}"}}}`;
-  const mergedPull = `{"number":${String(PULL_REQUEST)},"state":"closed","merged":true,"draft":false,`
-    + `"head":{"ref":"${HEAD_REF}","sha":"%s","repo":{"full_name":"${REPOSITORY}"}},`
-    + `"base":{"ref":"main","sha":"%s","repo":{"full_name":"${REPOSITORY}"}},`
-    + `"merge_commit_sha":"%s","mergeable":null}`;
-  const landed = predecessor === null ? null : JSON.stringify([{
-    number: predecessor.number,
-    url: `https://example.test/pull/${String(predecessor.number)}`,
-    state: "MERGED",
-    baseRefName: "main",
-    headRefName: predecessor.ref,
-    headRefOid: predecessor.head,
-  }]);
-  const settings = '{"allow_merge_commit":true,"allow_squash_merge":false,"allow_rebase_merge":false}';
-  const repositoryView = `{"nameWithOwner":"${REPOSITORY}","defaultBranchRef":{"name":"main"}}`;
+  const landed = predecessor === null ? null : {
+    number: predecessor.number, url: `https://example.test/pull/${predecessor.number}`,
+    state: "MERGED", baseRefName: "main", headRefName: predecessor.ref, headRefOid: predecessor.head,
+  };
   await mkdir(bin, { recursive: true });
-  const script = join(bin, "gh");
-  await writeFile(script, [
-    "#!/bin/sh",
-    `head=$(cat '${headFile}')`,
-    // The host reports the base it actually has, so the stub reads the remote rather than pinning a value that
-    // every advance would invalidate.
-    `base=$(git --git-dir='${remote}' rev-parse refs/heads/main)`,
-    `merged=$(cat '${mergedFile}' 2>/dev/null || true)`,
-    `mergeable=$(cat '${join(repository, ".arc-fixture", "mergeable")}' 2>/dev/null || printf true)`,
-    `test_base=$(cat '${join(repository, ".arc-fixture", "test-base")}' 2>/dev/null || printf '%s' "$base")`,
-    'case "$1:$2" in',
-    `  repo:view) printf '%s\\n' '${repositoryView}' ;;`,
-    "  pr:ready) exit 0 ;;",
-    "  pr:list)",
-    ...(landed === null ? [] : [
-      '    case "$*" in',
-      `      *"--head ${predecessor?.ref ?? ""}"*) printf '%s\\n' '${landed}'; exit 0 ;;`,
-      "    esac",
-    ]),
-    `    printf '${listed}\\n' "$head" ;;`,
-    `  pr:checks) printf '%s\\n' '[{"name":"CI","state":"SUCCESS","bucket":"pass","link":""}]' ;;`,
-    `  api:repos/${REPOSITORY}) printf '%s\\n' '${settings}' ;;`,
-    `  api:repos/${REPOSITORY}/pulls/${String(PULL_REQUEST)})`,
-    `    if [ -n "$merged" ]; then printf '${mergedPull}\\n' "$head" "$base" "$merged";`,
-    `    else printf '${pull}\\n' "$mergeable" "$head" "$base"; fi ;;`,
-    `  api:repos/${REPOSITORY}/branches/main) printf '%s\\n' '{}' ;;`,
-    `  api:repos/${REPOSITORY}/commits/${testMerge})`,
-    `    printf '{"parents":[{"sha":"%s"},{"sha":"%s"}]}\\n' "$test_base" "$head" ;;`,
-    ...(predecessor === null ? [] : [
-      `  api:repos/${REPOSITORY}/pulls/${String(predecessor.number)})`,
-      `    printf '%s\\n' '{"number":${String(predecessor.number)},"state":"closed","merged":true,"draft":false,`
-        + `"merge_commit_sha":"${predecessor.head}","mergeable":true,`
-        + `"head":{"ref":"${predecessor.ref}","sha":"${predecessor.head}","repo":{"full_name":"${REPOSITORY}"}},`
-        + `"base":{"ref":"main","sha":"'"$base"'","repo":{"full_name":"${REPOSITORY}"}}}' ;;`,
-    ]),
-    "  api:--paginate) printf '%s\\n' '[[]]' ;;",
-    // Landing the change request really moves the base, so everything downstream of the merge reads a
-    // repository in the state the host claims rather than a response with nothing behind it.
-    `  api:repos/${REPOSITORY}/pulls/${String(PULL_REQUEST)}/merge)`,
-    `    git --git-dir='${remote}' update-ref refs/heads/main "$head"`,
-    `    printf '%s' "$head" > '${mergedFile}'`,
-    `    printf '{"sha":"%s","merged":true,"message":"merged"}\\n' "$head"`,
-    "    ;;",
-    '  *) echo "unexpected host invocation: $*" >&2; exit 1 ;;',
-    "esac",
-    "",
-  ].join("\n"), "utf8");
-  await chmod(script, 0o755);
+  const host = `#!/usr/bin/env node
+const fs = require("node:fs");
+const runGit = (...args) => require("node:child_process").execFileSync("git",
+  ["--git-dir", ${JSON.stringify(remote)}, ...args], { encoding: "utf8" }).trim();
+const args = process.argv.slice(2);
+const command = args.slice(0, 2).join(" ");
+const read = file => fs.existsSync(file) ? fs.readFileSync(file, "utf8").trim() : "";
+const head = read(${JSON.stringify(headFile)});
+const base = runGit("rev-parse", "refs/heads/main");
+const mergedFile = ${JSON.stringify(mergedFile)};
+const merged = read(mergedFile);
+const repository = ${JSON.stringify(REPOSITORY)};
+const headCoordinate = (ref, sha) => ({ ref, sha, repo: { full_name: repository } });
+const baseCoordinate = headCoordinate("main", base);
+const landed = ${JSON.stringify(landed)};
+const print = value => console.log(JSON.stringify(value));
+if (command === "repo view") print({ nameWithOwner: repository, defaultBranchRef: { name: "main" } });
+else if (command === "pr ready") process.exitCode = 0;
+else if (command === "pr list") {
+  const flag = name => args.includes(name) ? args[args.indexOf(name) + 1] : undefined;
+  const listed = [landed, { ...${JSON.stringify(candidate)}, headRefOid: head }].filter(Boolean);
+  print(listed.filter(pr => (flag("--head") === undefined || flag("--head") === pr.headRefName)
+    && (flag("--search") === undefined || flag("--search") === pr.headRefOid)));
+}
+else if (command === "pr checks") print([{ name: "CI", state: "SUCCESS", bucket: "pass", link: "" }]);
+else if (command === "api repos/${REPOSITORY}") print({ allow_merge_commit: true, allow_squash_merge: false, allow_rebase_merge: false });
+else if (command === "api repos/${REPOSITORY}/pulls/${PULL_REQUEST}") {
+  const mergeable = read(${JSON.stringify(join(repository, ".arc-fixture", "mergeable"))}) !== "false";
+  print({ number: ${PULL_REQUEST}, state: merged === "" ? "open" : "closed", merged: merged !== "", draft: false,
+    head: headCoordinate(${JSON.stringify(HEAD_REF)}, head), base: baseCoordinate,
+    merge_commit_sha: merged || ${JSON.stringify(testMerge)}, mergeable: merged === "" ? mergeable : null });
+}
+else if (command === "api repos/${REPOSITORY}/branches/main") print({});
+else if (command === "api repos/${REPOSITORY}/commits/${testMerge}") {
+  const testBase = read(${JSON.stringify(join(repository, ".arc-fixture", "test-base"))}) || base;
+  print({ parents: [{ sha: testBase }, { sha: head }] });
+}
+else if (landed !== null && command === "api repos/${REPOSITORY}/pulls/" + landed.number)
+  print({ number: landed.number, state: "closed", merged: true, draft: false, mergeable: true,
+    merge_commit_sha: landed.headRefOid, head: headCoordinate(landed.headRefName, landed.headRefOid), base: baseCoordinate });
+else if (command === "api --paginate") print([[]]);
+else if (command === "api repos/${REPOSITORY}/pulls/${PULL_REQUEST}/merge") {
+  runGit("update-ref", "refs/heads/main", head);
+  fs.writeFileSync(mergedFile, head);
+  print({ sha: head, merged: true, message: "merged" });
+}
+else { console.error("Unexpected host invocation:", ...args); process.exitCode = 1; }
+`;
+  await writeFile(join(bin, "gh"), host, { mode: 0o755 });
+  if (process.platform === "win32") {
+    await writeFile(join(bin, "gh.cjs"), host);
+    await writeFile(join(bin, "gh.cmd"), `@"${process.execPath}" "%~dp0gh.cjs" %*\r\n`);
+  }
   return { bin, headFile };
 }
 
@@ -189,6 +186,7 @@ async function publishedAtLanding(
     readonly archiveCadence?: "manual" | "with-integration";
     readonly sharedSurface?: boolean;
     readonly criteriaRead?: boolean;
+    readonly reviewed?: boolean;
   } = {},
 ): Promise<LandingFixture> {
   const repository = await createTempRepo("arc-integrate-movement-");
@@ -198,7 +196,8 @@ async function publishedAtLanding(
   // the archive runs, never how the base is read, and the base gate is evaluated ahead of it either way.
   await writeFile(
     join(repository, ".arc", "system", "arc-config.yml"),
-    `branch.base: main\narchive.cadence: ${options.archiveCadence ?? "manual"}\nstorage.track_design_docs: none\n`,
+    `branch.base: main\narchive.cadence: ${options.archiveCadence ?? "manual"}\nstorage.track_design_docs: none\n`
+      + (options.reviewed === true ? "review.standard_sources: [delegated-agent]\n" : ""),
   );
   await writeFile(join(repository, ".gitignore"), ".arc/user/\n");
   await writeFile(join(repository, "README.md"), "# Fixture\n");
@@ -238,10 +237,11 @@ async function publishedAtLanding(
 
   await git(repository, ["checkout", "-b", HEAD_REF]);
   const store = onStore();
+  let owner: OwnerIdentity | undefined;
   if (store) {
     // The store holds the work unit, its task list beside it, bound to this checkout, where `arc init` never ran.
     await seedProjectIdentity(repository, SlugSchema.parse("test-user"));
-    await seedWorkUnit(repository, WORK_UNIT, {
+    const seeded = await seedWorkUnit(repository, WORK_UNIT, {
       identity: "test-user", content: options.criteriaRead === true
         ? `${makeMetaFixture(WORK_UNIT, { owner: "test-user", branch: HEAD_REF, workClass: "Light", priority: "P2",
           design: ["spec-example.md"], taskList: `tasks-${WORK_UNIT}.md`, lastCompleted: "verification",
@@ -250,6 +250,7 @@ async function publishedAtLanding(
       branch: HEAD_REF, bind: repository,
       ...(options.criteriaRead === true ? { records: [{ kind: "work-item/spec", content: "# Example\n" }] } : {}),
     });
+    owner = seeded.meta.reference.owner;
     await writeFile(join(repository, ".git", "info", "exclude"), ".arc/system/.internal/worktree-marker.json\n", {
       flag: "a",
     });
@@ -290,6 +291,7 @@ async function publishedAtLanding(
   };
 
   expect((await runArc(["attest", WORK_UNIT, "--json"], repository, { env })).exitCode).toBe(0);
+  if (options.reviewed === true && owner !== undefined) await seedLandingRead(repository, owner);
   const reviewed = await runArc(
     ["review", "pre-publication", WORK_UNIT, "--self-review", "settled"],
     repository,
@@ -315,6 +317,22 @@ async function publishedAtLanding(
   await git(repository, ["push", "-u", "origin", HEAD_REF]);
 
   return { repository, bin: host.bin, env, implementationHead, predecessorHead };
+}
+
+async function seedLandingRead(cwd: string, owner: OwnerIdentity) {
+  const exec = makeGitExec(cwd);
+  const { family, store, projectId } = createReviewCompositionContext({ cwd, exec, workItem: owner });
+  if (family.mode !== "stored") throw new Error("Expected the native review store");
+  const candidate = await readCandidateRecord(cwd, WORK_UNIT, { exec, store, owner });
+  if (candidate === null) throw new Error("Expected a verified candidate");
+  const target = await deriveLocalReviewTarget({ cwd, exec, baseRef: "main", repositoryId: await projectId() });
+  const outcome = ReviewOutcomeSchema.parse(localOutcome({
+    target, lineage: { kind: "candidate", candidateId: candidate.attestation.candidateId },
+    vehicle: { kind: "work-unit", identity: WORK_UNIT }, rubricDigest: STANDARD_REVIEW_RUBRIC_IDENTITY.digest,
+    reasons: ["unknown-change-set"],
+  }));
+  await family.ports.outcomes.create(outcome);
+  await seedLocalReviewLaunch(store, owner, outcome);
 }
 
 /**
@@ -461,6 +479,24 @@ async function advanceFor(
 }
 
 describe("the window between a minted handle and the merge that consumes it", () => {
+  it.runIf(onStore())("asks for the base deletion at the approved head and keeps its handle", async () => {
+    const fixture = await publishedAtLanding({ reviewed: true, branchPaths: ["src/other.ts"] });
+    const { repository } = fixture;
+    const handle = await mintHandle(fixture);
+    const head = await git(repository, ["rev-parse", "HEAD"]);
+    const base = await git(repository, ["rev-parse", "origin/main"]);
+    const deletion = await git(repository, ["commit-tree", `${base}^{tree}`, "-p", fixture.implementationHead,
+      "-m", "Remove adopted change"]);
+    await git(repository, ["push", "origin", `${deletion}:main`]);
+    const result = await runMerge(fixture, handle);
+    expect(result).toMatchObject({
+      state: "blocked", nextAction: "retry", reason: "review-closure-open",
+      coordinates: { approvedTarget: { headSha: head }, observedBaseOid: deletion },
+      remedy: { argv: ["arc", "integrate", "merge", WORK_UNIT, "--checkpoint", handle] },
+      payload: { closure: { comparison: { kind: "difference", startingHeadSha: head, currentHeadSha: head } } },
+    });
+  }, 120_000);
+
   it.each(["current", "lagging"] as const)(
     "merges the approved head after a path-disjoint advance under a %s host test merge", async (testMerge) => {
       const fixture = await publishedAtLanding();

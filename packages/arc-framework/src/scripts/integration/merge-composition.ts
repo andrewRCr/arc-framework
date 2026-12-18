@@ -298,6 +298,7 @@ export function createIntegrationMergeDependencies(options: ReviewInvocationInpu
   });
 
   return {
+    stateOffBranch: input.store.capabilities.stateOffBranch,
     readClosure: async (workUnit, baseTipSha) => {
       if (!input.store.capabilities.stateOffBranch || input.workItem === undefined) return undefined;
       return readSingletonLandingClosure({ ...input, owner: input.workItem, repositoryId: await input.projectId(),

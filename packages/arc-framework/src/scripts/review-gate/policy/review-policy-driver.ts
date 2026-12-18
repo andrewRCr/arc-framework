@@ -687,6 +687,7 @@ export function resolveReviewPolicy(input: unknown): ReviewResolveEnvelope {
       nextLogicalPass: request.passNumbers?.next,
       terminal: lastAttempt,
       signal: request.verifiedTerminalSignal,
+      carriedPredecessor: request.nextPassContext?.carriedPredecessor,
       successor: request,
     });
   if (invalidOverrideReason !== null) {
