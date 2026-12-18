@@ -19,7 +19,7 @@
 
 import { execFile } from "node:child_process";
 import { mkdir, writeFile } from "node:fs/promises";
-import { delimiter, join, sep } from "node:path";
+import { delimiter, dirname, join, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 
@@ -584,8 +584,7 @@ async function makeScratchDirectory(cwd: string): Promise<string> {
 
 async function writeRepositoryFile(cwd: string, path: string, content: string): Promise<void> {
   const absolute = join(cwd, path);
-  const separator = absolute.lastIndexOf("/");
-  if (separator > 0) await mkdir(absolute.slice(0, separator), { recursive: true });
+  await mkdir(dirname(absolute), { recursive: true });
   await writeFile(absolute, content, "utf-8");
 }
 
