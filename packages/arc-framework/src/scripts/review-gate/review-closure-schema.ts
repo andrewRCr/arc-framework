@@ -82,6 +82,7 @@ export const ReviewClosureSchema = z.strictObject({
   ])),
   retired: z.array(z.strictObject(ClosureLookShape)),
   comparison: ReviewComparisonSchema.optional(),
+  creditedLook: z.strictObject({ producerId: z.string().min(1), headSha: GitObjectIdSchema }).optional(),
   acceptedStop: StandingAcceptedStopSchema.optional(),
   owedOnPullRequest: z.union([
     z.strictObject({ ...ClosureLookShape, sources: z.array(z.string()).min(1) }),

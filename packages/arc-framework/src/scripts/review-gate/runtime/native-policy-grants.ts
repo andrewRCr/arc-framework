@@ -2,6 +2,7 @@
 import { projectAdditionalPassBasis } from "../policy/review-additional-pass.js";
 import { createRawGitExec } from "../../../lib/io-context.js";
 import { readSubmissionBoundary } from "../../../lib/store/kinds/review/integration-boundary/access.js";
+import { readSingletonPublicationLineage, type SingletonPublicationLineage } from "./singleton-publication.js";
 import { readCandidateRecord } from "../../../lib/store/kinds/review/candidate/access.js";
 import { readRepositoryCandidateSupersessionChain } from "../../../lib/store/kinds/review/candidate/history.js";
 import { projectGitCandidateEffectiveTarget } from "../../../lib/work-unit/git-candidate-effective-target.js";
@@ -14,7 +15,7 @@ import { deriveLocalReviewTarget } from "../hosts/local/repository-target.js";
 import { readLocalReviewLiveContext, corroborateLocalReviewOwner } from "../hosts/local/live-context.js";
 import { readLaneProgress, readCandidateInheritedLaneProgress } from "../lane-progress.js";
 import type { ReviewPolicyCommandRequest, ReviewPolicyBoundRequest } from "../policy/review-policy-driver.js";
-import type { ReviewInvocationInput } from "./invocation.js";
+import { resolveReviewInvocation, type ReviewInvocationInput } from "./invocation.js";
 import { resolveNativeInvocationExtraPassJudgment } from "./native-extra-pass.js";
 import { nativeBoundaryTerminusReference, resolveNativeReviewTerminus } from "./native-terminus.js";
 import { hasDeliveryReviewPlan, readStandingAcceptedStop } from "./accepted-stop-policy.js";
@@ -79,6 +80,7 @@ function carriesNativeJudgment(request: ReviewPolicyCommandRequest, records: rea
 export async function composeNativePolicyGrants(input: ReviewInvocationInput & {
   request: ReviewPolicyCommandRequest; operationStore: ReviewInFlightPort;
   resultReader: ReviewResultReader; baseBranch: string; incremental: boolean;
+  singletonLineage?: SingletonPublicationLineage;
   readObservedBaseTip?: () => Promise<string>;
 }): Promise<ReviewPolicyBoundRequest> {
   const facts = input.operationStore.nativeFacts;
@@ -95,11 +97,12 @@ export async function composeNativePolicyGrants(input: ReviewInvocationInput & {
   const live = await readLocalReviewLiveContext(input);
   input = { ...input, workItem: corroborateLocalReviewOwner(input.workItem, live) };
   const workUnit = live.context.workUnit?.identity ?? input.workItem?.name;
-  const candidate = workUnit === undefined ? null : await readCandidateRecord(input.cwd, workUnit, { ...input, owner: input.workItem });
+  const singletonLineage = await readPolicySingletonLineage(input, target, live.context);
+  const candidate = workUnit === undefined || singletonLineage !== undefined ? null : await readCandidateRecord(input.cwd, workUnit, { ...input, owner: input.workItem });
   const terminal = request.attempts.at(-1);
   const result = terminal?.outcome === "clean" || terminal?.outcome === "findings"
     ? await input.resultReader.readResult(terminal.reviewOperationId) : null;
-  const lineage = result?.admission.lineage ?? fallbackLineage(candidate, live.context.errand, target);
+  const lineage = result?.admission.lineage ?? singletonLineage ?? fallbackLineage(candidate, live.context.errand, target);
   const progress = await readLaneProgress(input.operationStore, { lane: request.lane, repositoryId, headSha: target.headSha, lineage });
   const ancestors = candidate === null || workUnit === undefined ? [] : await readRepositoryCandidateSupersessionChain({
     ...input, workUnit, record: candidate });
@@ -119,6 +122,12 @@ export async function composeNativePolicyGrants(input: ReviewInvocationInput & {
   const accepted = legacyTerminus ? await resolveDeliveryPolicyTerminus(input, facts, subject, workUnit) : terminus;
   return { ...projectNativePolicyGrants(request, resolved, input.incremental),
     ...(accepted === undefined ? {} : { terminus: accepted }) };
+}
+
+async function readPolicySingletonLineage(input: Parameters<typeof composeNativePolicyGrants>[0],
+  target: Parameters<typeof readSingletonPublicationLineage>[1], context: Awaited<ReturnType<typeof readLocalReviewLiveContext>>["context"]) {
+  if (input.singletonLineage !== undefined || context.workUnit === null || context.errand !== null) return input.singletonLineage;
+  return readSingletonPublicationLineage({ ...input, ...resolveReviewInvocation(input) }, target);
 }
 
 function requiresExactGrantSubject(input: Parameters<typeof requestedExtraPasses>[0]): boolean {

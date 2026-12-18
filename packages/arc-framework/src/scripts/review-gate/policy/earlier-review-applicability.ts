@@ -318,3 +318,20 @@ function earlierAttemptFacts(candidate: EarlierReviewAttemptCandidate, sourceOwn
     ...earlierResponseRoutes(candidate, sourceOwner),
   };
 }
+
+/** classify earlier singleton attempts using the producer credited by the head comparison */
+export function projectComparedEarlierReview(
+  input: Pick<EarlierReviewApplicabilityInput, "sourceOwner" | "query" | "snapshot"> & { comparedProducerId: string | null },
+): EarlierHostedAttemptApplicabilityRead {
+  const queried = queryEarlierReviewAttempts(EarlierReviewAttemptQuerySchema.parse(input.query), input.snapshot);
+  if (queried.status === "unavailable") {
+    return queried.reason === "no-matching-attempt" ? { status: "not-found" }
+      : { status: "unavailable", detail: queried.detail };
+  }
+  return { status: "complete", attempts: queried.candidates.map(candidate => ({
+    ...earlierAttemptFacts(candidate, input.sourceOwner),
+    applicability: candidate.attemptId === input.comparedProducerId || !earlierAttemptRetainsReservationPosition(candidate.outcome)
+      || candidate.outcome === "rate-limited" || candidate.outcome === "transient-unavailable"
+      ? "retain-prior-attempt" as const : "request-review" as const,
+  })) };
+}

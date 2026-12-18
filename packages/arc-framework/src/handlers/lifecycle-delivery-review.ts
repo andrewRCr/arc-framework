@@ -3,7 +3,7 @@ import { describeHeadMergeGate, readCheckedOutHeadTree } from "../lib/checks/hea
 
 
 import type { ReviewIntegrationBoundary } from "../lib/store/kinds/review/integration-boundary/schema.js";
-import { readActReviewClosure } from "../scripts/review-gate/runtime/review-closure.js";
+import { readActReviewClosure, readSingletonLandingClosure } from "../scripts/review-gate/runtime/review-closure.js";
 import { standingAcceptedRisk } from "../scripts/review-gate/review-closure-schema.js";
 import { describeAcceptedReviewRisk } from "../lib/store/kinds/review/decision/accepted-stop-schema.js";
 import * as p from "../lib/terminal.js";
@@ -42,7 +42,11 @@ import { livePredecessorReviewAttempt } from "../scripts/review-gate/lane-progre
 import { createRawGitExec } from "../lib/io-context.js";
 import { materializeArcPath } from "../lib/layout/index.js";
 import { buildLifecycleIndex } from "../lib/work-unit/lifecycle-index.js";
-import { runPublish } from "../lib/work-unit/verbs/publish.js";
+import { runSingletonStorePublish } from "../lib/work-unit/verbs/publish-store.js";
+import { readSingletonPublicationOwner } from "../scripts/review-gate/runtime/singleton-publication.js";
+import { readSingletonPublicationReadiness } from "../scripts/review-gate/runtime/readiness-binding.js";
+import { prepareNativePublicationClaim } from "../lib/store/kinds/review/integration-boundary/publication.js";
+import { runPublish, type PublishResult } from "../lib/work-unit/verbs/publish.js";
 import { AttestResultSchema, runAttest, type AttestContext } from "../lib/work-unit/verbs/attest.js";
 import { CandidateVerificationEvidenceRefSchema } from
   "../lib/work-unit/candidate-attestation.js";
@@ -63,6 +67,7 @@ import {
 import { readAttestInput } from "../lib/store/attest-input.js";
 import { bindDeliveryWorkItem } from "./delivery-review-fix-entry.js";
 import {
+  readStoredSubmissionBoundaryVersioned,
   readSubmissionBoundaryVersioned,
   writeSubmissionBoundary,
 } from "../lib/store/kinds/review/integration-boundary/access.js";
@@ -658,6 +663,13 @@ async function publishCandidate(base: VerbBase, target: string, input: PublishOp
   if (!await permitUnpausedPublication(executor.store, target, input.json === true, primary)) return;
   const reviewInvocation = await resolveNamedReviewWorkUnitInvocation({ ...base, exec: base.io.exec,
     store: executor.store, projectId: executor.projectId, ...(primary === undefined ? {} : { workItem: primary.reference.owner }) }, target);
+  const nativeSnapshot = usesOffBranchState(executor.store)
+    ? await readStoredSubmissionBoundaryVersioned(base.cwd, target, { store: executor.store, owner: reviewInvocation.workItem })
+    : undefined;
+  if (nativeSnapshot !== undefined && (nativeSnapshot.boundary === null || nativeSnapshot.boundary.schemaVersion === 3)
+    && await readSingletonPublicationOwner(reviewInvocation, target, settings["branch.base"]) !== null) {
+    return publishSingleton({ base, input, target, executor, reviewInvocation, reference, snapshot: nativeSnapshot });
+  }
   const rawGit = createRawGitExec(base.cwd);
   const readCandidateAuthorization = async () => {
     const snapshot = await readCandidateRecordVersioned(base.cwd, target, { store: executor.store, owner: reviewInvocation.workItem });
@@ -782,13 +794,18 @@ async function publishCandidate(base: VerbBase, target: string, input: PublishOp
       if (outcome.status === "unchanged") await boundaryAccess.persistUnchanged(outcome.boundary, outcome.verificationTask);
       return outcome;
     });
+  reportPublicationResult(result, { target, input, store: executor.store, closure, closureFacts });
+}
+
+type PublicationCompletion = PublishResult<import("../lib/store/kinds/review/integration-boundary/schema.js").StoredReviewIntegrationBoundary>;
+
+function reportPublicationResult(result: PublicationCompletion, context: {
+  target: string; input: PublishOptions; store?: Store; closure?: Awaited<ReturnType<typeof readActReviewClosure>>;
+  closureFacts?: Awaited<ReturnType<typeof readActReviewClosure>>;
+}): void {
+  const { target, input, store, closure, closureFacts } = context;
   if (result.status === "rejected") {
-    if (!usesOffBranchState(executor.store)) refuseWithRemedy(result.reason, result.remedy, input.json === true);
-    else if (input.json === true) {
-      process.stdout.write(`${JSON.stringify({ ...result, ...(acceptedRisk === undefined ? {} : { closure }) })}\n`);
-      process.exitCode = 1;
-    }
-    else refuse(result.reason, result.refusal, result.remedy);
+    reportPublicationRefusal(result, { input, store, closure });
     return;
   }
   if (result.status === "unchanged") {
@@ -802,24 +819,8 @@ async function publishCandidate(base: VerbBase, target: string, input: PublishOp
     }
     return;
   }
-  if (result.status === "reconcile-failed") {
-    refuseWithRemedy(result.reason, result.remedy, input.json === true);
-    return;
-  }
-  if (result.status === "reconcile-pending") {
-    if (input.json === true) {
-      process.stdout.write(`${JSON.stringify(result)}\n`);
-      process.exitCode = 1;
-    } else {
-      for (const advisory of result.reconcile.prepared.plan.advisories) {
-        p.log.info(
-          `Reconcile advisory: ${advisory.path}:${advisory.line} — `
-          + `${advisory.referenceKind} reference to \`${advisory.subject}\`; `
-          + `${advisory.suggestedDisposition}. Context: ${advisory.context}`,
-        );
-      }
-      refuseWithRemedy(result.reason, result.remedy);
-    }
+  if (result.status === "reconcile-failed" || result.status === "reconcile-pending") {
+    reportPublicationReconcile(result, input);
     return;
   }
   if (result.mergeGate !== undefined && input.json !== true) p.log.info(describeHeadMergeGate(result.mergeGate));
@@ -837,6 +838,96 @@ async function publishCandidate(base: VerbBase, target: string, input: PublishOp
     return;
   }
   reportOutcome("Integrating", [`Design unit: ${target}`, `Meta:        ${result.metaPath}`], result.outcome);
+}
+
+function reportPublicationRefusal(result: Extract<PublicationCompletion, { status: "rejected" }>, context: {
+  input: PublishOptions; store?: Store; closure?: Awaited<ReturnType<typeof readActReviewClosure>>;
+}): void {
+  const { input, store, closure } = context;
+  const acceptedRisk = standingAcceptedRisk(closure);
+  if (!usesOffBranchState(store)) refuseWithRemedy(result.reason, result.remedy, input.json === true);
+  else if (input.json === true) {
+    process.stdout.write(`${JSON.stringify({ ...result, ...(acceptedRisk === undefined ? {} : { closure }) })}\n`);
+    process.exitCode = 1;
+  }
+  else refuse(result.reason, result.refusal, result.remedy);
+}
+
+function reportPublicationReconcile(result: Extract<PublicationCompletion, { status: "reconcile-failed" | "reconcile-pending" }>,
+  input: PublishOptions): void {
+  if (result.status === "reconcile-failed") {
+    refuseWithRemedy(result.reason, result.remedy, input.json === true);
+    return;
+  }
+  if (input.json === true) {
+    process.stdout.write(`${JSON.stringify(result)}\n`);
+    process.exitCode = 1;
+  } else {
+    for (const advisory of result.reconcile.prepared.plan.advisories) {
+      p.log.info(
+        `Reconcile advisory: ${advisory.path}:${advisory.line} — `
+        + `${advisory.referenceKind} reference to \`${advisory.subject}\`; `
+        + `${advisory.suggestedDisposition}. Context: ${advisory.context}`,
+      );
+    }
+    refuseWithRemedy(result.reason, result.remedy);
+  }
+}
+
+async function publishSingleton(args: {
+  base: VerbBase; input: PublishOptions; target: string; reference?: RecordReference;
+  executor: Awaited<ReturnType<typeof buildExecutor>>["executor"];
+  reviewInvocation: Awaited<ReturnType<typeof resolveNamedReviewWorkUnitInvocation>>;
+  snapshot: Awaited<ReturnType<typeof readStoredSubmissionBoundaryVersioned>>;
+}): Promise<void> {
+  const { base, input, target, executor, reviewInvocation, reference, snapshot } = args;
+  const { store, workItem: owner } = reviewInvocation;
+  const { boundary, version } = snapshot;
+  if (boundary?.schemaVersion !== 3 || boundary.locus === "review-pending" || owner === undefined) {
+    const reason = "The design unit has no settled publication boundary.";
+    refuseWithRemedy(reason, spineRemedy(reason, "Resolve pre-publication review and retry",
+      ["arc", "review", "pre-publication", target]), input.json === true);
+    return;
+  }
+  const context = createReviewCompositionContext(reviewInvocation);
+  const repositoryId = await reviewInvocation.projectId();
+  const readHead = async () => (await base.io.exec("git", ["rev-parse", "HEAD"], { cwd: base.cwd })).stdout.trim();
+  const readClosure = (readOnly = false) => readSingletonLandingClosure({ ...reviewInvocation, owner, repositoryId, workUnit: target,
+    act: "publish", readHead, readOnly, hostedReservationHead: boundary.reservation?.target.kind === "pinned-head"
+      ? boundary.reservation.target.headSha : undefined });
+  let closure = await readClosure();
+  const blocker = closure.blockers[0];
+  if (blocker !== undefined) {
+    const reason = "Review closure remains open.";
+    const remedy = spineRemedy(reason, blocker.remedy, ["arc", "publish", target]);
+    if (input.json === true) {
+      process.stdout.write(`${JSON.stringify({ status: "rejected", reason, remedy, closure })}\n`);
+      process.exitCode = 1;
+    } else refuseWithRemedy(reason, remedy, false);
+    return;
+  }
+  if (await readHead() !== boundary.headSha) {
+    const reason = "The checkout moved after pre-publication readiness.";
+    refuseWithRemedy(reason, spineRemedy(reason, "Resolve pre-publication review at this head and retry",
+      ["arc", "review", "pre-publication", target]), input.json === true);
+    return;
+  }
+  const lock = context.family.ports.inFlight.withReviewAdmissionLock;
+  if (lock === undefined) throw new Error("The singleton admission lock is unavailable.");
+  const result = await lock(() => runSingletonStorePublish({ ...executor, store }, {
+    name: target, reference, boundary, readHead, nextAction: input.action, allowAdvisories: input.allowAdvisories,
+    readClosureBlocker: async () => {
+      closure = await readClosure(true);
+      return closure.blockers[0]?.remedy;
+    },
+    mergeGate: { approvedHead: boundary.headSha, run: async () => (await import("./check/run-cli.js")).runMergeGate(base.cwd),
+      readHeadTree: head => readCheckedOutHeadTree(base.io.exec, base.cwd, head) },
+    prepareClaim: next => prepareNativePublicationClaim({ cwd: base.cwd, store, owner, boundary: next, expectedVersion: version,
+      readReadinessBinding: () => readSingletonPublicationReadiness({ store, workItem: owner, repositoryId, inFlight: context.family.ports.inFlight }) }),
+  }));
+  const risk = standingAcceptedRisk(closure);
+  if (input.json !== true && risk !== undefined) p.log.info(describeAcceptedReviewRisk(risk));
+  reportPublicationResult(result, { target, input, store, closure, closureFacts: closure });
 }
 
 /** Refuse ordinary reopen as missing delivery evidence. */

@@ -1291,16 +1291,17 @@ function registerReviewFixCandidateLineage(it: typeof vitestIt): void {
     await git(root, ["add", "reviewed.txt"]);
     await git(root, ["commit", "-m", "unexplained implementation"]);
 
-    const prePublication = await runArc(["review", "pre-publication", "example"], root);
-    expect(prePublication.exitCode).toBe(1);
-    expect(JSON.parse(prePublication.stdout)).toMatchObject({
-      error: { code: "candidate-unexplained-delta" },
-      applicability: { state: "decision-required", resolutionSelector: { candidateId: superseded } },
-      remedy: { argv: ["arc", "candidate", "applicability", "resolve", "example", "-"] },
-    });
+    if (!onStore()) {
+      const prePublication = await runArc(["review", "pre-publication", "example"], root);
+      expect(prePublication.exitCode).toBe(1);
+      expect(JSON.parse(prePublication.stdout)).toMatchObject({
+        error: { code: "candidate-unexplained-delta" },
+        applicability: { state: "decision-required", resolutionSelector: { candidateId: superseded } },
+        remedy: { argv: ["arc", "candidate", "applicability", "resolve", "example", "-"] },
+      });
+    }
 
-    // The default re-attestation refuses while checkpoint exposes the bounded applicability decision.
-    // Re-rooting remains the explicit escape when the change is genuinely outside the Candidate.
+    // re-rooting remains the explicit continuation when the change is outside the retained Candidate
     const refused = await runArc(["attest", "example", "--json"], root);
     expect(refused.exitCode).toBe(1);
     const refusal = JSON.parse(refused.stdout) as {
@@ -1325,10 +1326,9 @@ function registerReviewFixCandidateLineage(it: typeof vitestIt): void {
       expect.stringMatching(/^sha256:[0-9a-f]{64}$/u),
       "--json",
     ]);
-    await expect(checkpointOver(root)).resolves.toMatchObject({
-      state: "candidate-applicability",
-      payload: { state: "decision-required", paths: ["reviewed.txt"] },
-    });
+    await expect(checkpointOver(root)).resolves.toMatchObject(onStore()
+      ? { state: "publication-required", reason: "publication-boundary-stale" }
+      : { state: "candidate-applicability", payload: { state: "decision-required", paths: ["reviewed.txt"] } });
 
     const rerooted = await runArc(refusal.continuation.argv.slice(1), root);
     expect(rerooted.exitCode, rerooted.stderr || rerooted.stdout).toBe(0);
@@ -1356,7 +1356,15 @@ function registerReviewFixCandidateLineage(it: typeof vitestIt): void {
     await git(root, ["add", "reviewed.txt"]);
     await git(root, ["commit", "-m", "unexplained implementation"]);
 
+    const prior = onStore() ? await readCandidate(root) : null;
     const refused = await runArc(["review", "pre-publication", "example"], root);
+    if (onStore()) {
+      expect(refused.exitCode, refused.stdout).toBe(0);
+      expect(JSON.parse(refused.stdout)).toMatchObject({ schemaVersion: 3, locus: "review-pending",
+        headSha: await git(root, ["rev-parse", "HEAD^{commit}"]) });
+      expect(await readCandidate(root)).toEqual(prior);
+      return;
+    }
     expect(refused.exitCode).toBe(1);
     const refusal = JSON.parse(refused.stdout) as {
       applicability: { resolutionSelector: Record<string, unknown> };
@@ -1485,9 +1493,11 @@ function registerReviewFixCandidateLineage(it: typeof vitestIt): void {
       { kind: "candidate", candidateId: candidate.candidateId },
     )).resolves.toMatchObject({ status: "recorded", completedPasses: onStore() ? 0 : 1 });
 
-    // The lineage now explains the fixed subject, so the Candidate is current — and unverified at its
-    // converged head, which is the exact state the checkpoint refuses to approve.
-    await expect(checkpointOver(root)).resolves.toMatchObject({
+    // native landing requires its current publication boundary even if the retained lineage explains the fix
+    await expect(checkpointOver(root)).resolves.toMatchObject(onStore() ? {
+      state: "publication-required", reason: "publication-boundary-stale",
+      remedy: { argv: ["arc", "review", "pre-publication", "example"] },
+    } : {
       state: "blocked",
       reason: "candidate-convergence-pending",
       payload: { candidate: { status: "current", implementationChanged: true } },
@@ -1507,7 +1517,8 @@ function registerReviewFixCandidateLineage(it: typeof vitestIt): void {
     });
 
     const cleared = await checkpointOver(root);
-    expect(cleared).not.toMatchObject({ reason: "candidate-convergence-pending" });
+    if (onStore()) expect(cleared).toMatchObject({ state: "publication-required", reason: "publication-boundary-stale" });
+    else expect(cleared).not.toMatchObject({ reason: "candidate-convergence-pending" });
   });
 
   it("converges when an operational-only commit precedes the re-attestation", async () => {

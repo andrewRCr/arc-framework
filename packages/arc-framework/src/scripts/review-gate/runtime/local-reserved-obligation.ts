@@ -1,6 +1,6 @@
 /** Bind ordinary work-unit preparation and replay to the live reserved review obligation. */
 import type { ReviewIntegrationBoundary } from "../../../lib/store/kinds/review/integration-boundary/schema.js";
-import { readSubmissionBoundaryVersioned, type SubmissionBoundaryReadOptions } from "../../../lib/store/kinds/review/integration-boundary/access.js";
+import { readSubmissionBoundaryVersioned, readStoredSubmissionBoundary, type SubmissionBoundaryReadOptions } from "../../../lib/store/kinds/review/integration-boundary/access.js";
 import type { ReviewInvocationInput } from "./invocation.js";
 import type { LocalReviewAuthority } from "../core/local-review-authority.js";
 import { canonicalize } from "../../../lib/kernel/index.js";
@@ -56,6 +56,10 @@ export async function readReservedWorkUnitObligation(
   options?: SubmissionBoundaryReadOptions,
 ): Promise<StandardReviewObligationProjection | undefined> {
   if (vehicle.kind !== "work-unit") return undefined;
+  if (lineage.kind === "head-bound" && lineage.vehicleKind === "singleton") {
+    const boundary = await readStoredSubmissionBoundary(cwd, vehicle.identity, options);
+    return boundary?.schemaVersion === 3 && boundary.headSha === lineage.headSha ? boundary.reservation?.obligation : undefined;
+  }
   if (lineage.kind !== "candidate")
     throw new LocalPrepareCommandError("reserved design-unit Candidate lineage is unavailable");
   const boundary = await readLocalWorkUnitBoundary(cwd, vehicle.identity, lineage.candidateId, options);

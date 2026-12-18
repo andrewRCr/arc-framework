@@ -598,6 +598,17 @@ function createBoundRespondDependencies(input: ReviewInvocationInput & ReviewInv
     ...(prepare.operationStore.stateOffBranch === true ? { stateOffBranch: true as const,
       ...(family.mode === "stored" ? { extraPassFacts: { decisions: family.ports.decisions, readProjectId: input.projectId } } : {}),
     } : {}),
+    bindSingletonFixTarget: (target, headSha) => deriveLocalReviewTargetFromCoordinates({ ...input, repositoryId: target.repositoryId,
+      coordinates: { kind: target.kind, baseRef: target.baseRef, diffBaseSha: target.diffBaseSha, headSha } }),
+    bindSingletonResponse: result => {
+      const { workItem } = input;
+      const lineage = result.admission.lineage;
+      if (workItem?.type !== "work-item" || workItem.uid === undefined || lineage.kind !== "head-bound"
+        || lineage.vehicleKind !== "singleton" || lineage.vehicleIdentity !== workItem.uid || lineage.headSha !== result.target.headSha) {
+        throw new Error("The review producer does not belong to the selected singleton generation and head.");
+      }
+      return { workUnit: workItem.name, uid: workItem.uid, headSha: result.target.headSha };
+    },
     readLaunchedPassProgress: result => result.admission.lineage.kind === "delivery-member" ? Promise.resolve(undefined)
       : prepare.operationStore.nativeFacts?.readLaunchedPassProgress?.(result.producerId) ?? Promise.resolve(undefined),
     readLaunchConclusion: launchConclusionReader(input, family),

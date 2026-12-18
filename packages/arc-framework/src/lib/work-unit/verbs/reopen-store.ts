@@ -3,6 +3,8 @@ import { posix } from "node:path";
 import type { StoreRecord } from "../../store/read.js";
 import type { Store } from "../../store/contract.js";
 import { canonicalize } from "../../kernel/index.js";
+import { SingletonPublicationBoundarySchema } from "../../store/kinds/review/integration-boundary/singleton.js";
+import { parseIntegrationBoundaryContent } from "../../store/kinds/review/integration-boundary/parser.js";
 import { IntegrationBoundaryLocusV2Schema } from "../../../scripts/review-gate/policy/integration-boundary-locus-v2.js";
 import { projectCandidateReviewBoundary } from "../../../scripts/review-gate/policy/integration-boundary-locus.js";
 import type { StoreTransitionInputs } from "../store-transition-types.js";
@@ -55,20 +57,28 @@ async function storedReviewWithdrawal(store: Store, primary: StoreRecord): Promi
     reason: `The integration boundary has unresolved conflicts. ${listRecordConflicts(saved.conflicts)}`,
     remedy: { text: "Resolve the named conflict records, then retry reopening the design unit." } };
   try {
-    const boundary = IntegrationBoundaryLocusV2Schema.parse(JSON.parse(saved.content));
+    const boundary = parseIntegrationBoundaryContent(JSON.parse(saved.content));
     if (boundary.workUnit !== primary.reference.owner.name) throw new Error(
       "The integration boundary names another design unit.",
     );
-    const withdrawn = IntegrationBoundaryLocusV2Schema.parse({
+    const withdrawn = boundary.schemaVersion === 3 ? withdrawSingletonPublication(boundary) : IntegrationBoundaryLocusV2Schema.parse({
       ...projectCandidateReviewBoundary({ workUnit: boundary.workUnit, candidateId: boundary.candidateId,
         candidateSubjectDigest: boundary.candidateSubjectDigest }, 2),
-      terminus: boundary.terminus, deliveryReviewTermini: boundary.deliveryReviewTermini,
+      ...(boundary.schemaVersion === 2 ? { terminus: boundary.terminus, deliveryReviewTermini: boundary.deliveryReviewTermini } : {}),
     });
     return { status: "ready", records: [saved], writes: [recordPut(saved, { content: canonicalize(withdrawn) })] };
   } catch (error) {
     return { status: "rejected", reason: `Repair the integration boundary before reopening, then retry: ${String(error)}`,
       remedy: { text: "Repair the integration boundary record, then retry reopening the design unit." } };
   }
+}
+
+function withdrawSingletonPublication(boundary: ReturnType<typeof SingletonPublicationBoundarySchema.parse>) {
+  return SingletonPublicationBoundarySchema.parse({
+    ...boundary, locus: "review-pending", readinessBinding: null, reservation: null,
+    nextAction: { kind: "continue-review", command: `arc review pre-publication ${boundary.workUnit}`,
+      interactionText: "Resolve review at the reopened design unit's head." },
+  });
 }
 
 async function storedTaskAuthority(checkoutRoot: string, store: Store, primary: StoreRecord, binding: string | null, nextTask?: string): Promise<

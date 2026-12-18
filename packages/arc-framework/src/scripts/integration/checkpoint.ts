@@ -313,7 +313,8 @@ export const CheckpointStatusSummarySchema = z.strictObject({
 
 export const CheckpointReadyCompositionSchema = z.strictObject({
   approvedHead: ObjectIdSchema,
-  candidateTailDiff: CandidateTailDiffReferenceSchema,
+  candidateTailDiff: CandidateTailDiffReferenceSchema.optional(),
+  approvedBase: ObjectIdSchema.optional(),
   requirementSummary: CheckpointRequirementSummarySchema,
   statusSummary: CheckpointStatusSummarySchema,
 });
@@ -792,7 +793,8 @@ export const IntegrationCheckpointResultSchema = z.union([
     payload: z.strictObject({
       drift: BaseDriftResultSchema,
       observation: CheckpointMovementObservationSchema,
-      candidateHead: ObjectIdSchema,
+      candidateHead: ObjectIdSchema.optional(),
+      approvedHead: ObjectIdSchema.optional(),
     }),
   }).superRefine((result, context) => {
     const expectedReason = result.nextAction === "reconcile-regenerable"
@@ -827,6 +829,16 @@ export const IntegrationCheckpointResultSchema = z.union([
       expectedRecordVersion: RecordVersionSchema,
       observedRecordVersion: RecordVersionSchema.nullable(),
     }),
+  }),
+  z.strictObject({
+    ...ResultBaseShape, ...CheckpointNonSuccessShape,
+    state: z.literal("publication-required"), nextAction: z.literal("resume-pre-publication"),
+    reason: z.literal("publication-boundary-stale"), remedy: SpineRemedySchema,
+  }),
+  z.strictObject({
+    ...ResultBaseShape, ...CheckpointNonSuccessShape,
+    state: z.literal("recompose-required"), nextAction: z.literal("rerun-checkpoint"),
+    reason: z.literal("publication-readiness-moved"), remedy: SpineRemedySchema,
   }),
   CandidatePublicationCheckpointResultSchema,
   CandidatePublicationCommitCheckpointResultSchema,
@@ -944,10 +956,18 @@ export type DeliveryDriftClassificationResult =
       readonly explanation: string;
     });
 
+/** read and compose the exact native singleton's publication and integration evidence */
+export interface SingletonCheckpointPort {
+  readBoundary(headSha: string): Promise<{
+    composeReady(lifecycle: IntegrationLifecycleSummary, base: string): Promise<CheckpointReadyComposition>;
+  } | null>;
+}
+
 export interface IntegrationCheckpointDependencies {
   /** Boundary format selected by the invocation backend. */
   readonly boundarySchemaVersion: 1 | 2;
   readDrift(workUnit: string): Promise<BaseDriftResult>;
+  readSingleton?(workUnit: string): Promise<SingletonCheckpointPort | null>;
   mergeGate?: HeadMergeGatePort;
   verification?: Parameters<typeof readCheckpointVerificationTask>[0];
   readClosure?(workUnit: string, baseTipSha: string, headSha: string): Promise<ReviewClosure | undefined>;
@@ -1001,6 +1021,7 @@ export interface IntegrationCheckpointDependencies {
     workUnit: string;
     settlementPlan: CanonicalSettlementPlan;
     mergeMethod: Extract<MergeMethodResolveResult, { state: "validated" }>;
+    verificationVersion?: string;
   }): Promise<
     | { readonly status: "created"; readonly handle: string }
     | {
@@ -1165,8 +1186,11 @@ export async function checkpointIntegration(
       payload: { drift },
     });
   }
+  let singleton: SingletonCheckpointPort | null;
+  try { singleton = await dependencies.readSingleton?.(request.workUnit) ?? null; }
+  catch (error) { return checkpointCompositionFailure(base, coordinates, error, true); }
   let applicabilityAllowsReconcile = true;
-  if (drift.verdict === "reconcile") {
+  if (singleton === null && drift.verdict === "reconcile") {
     const deliveryDrift = await dependencies.classifyDeliveryDrift(request.workUnit, drift);
     if (deliveryDrift.status === "unavailable") {
       return IntegrationCheckpointResultSchema.parse({
@@ -1216,7 +1240,7 @@ export async function checkpointIntegration(
       || deliveryDrift.safetyClass === "residual-contained";
   }
   let preflightRemedy: Extract<DeliveryCheckpointArmResult, { status: "blocked" }> | null = null;
-  try {
+  if (singleton === null) try {
     const lifecycle = IntegrationLifecycleSummarySchema.parse(await dependencies.readLifecycle(request.workUnit));
     const candidate = await dependencies.readCandidate(request.workUnit, drift.baseOid);
     if (lifecycle.complete && candidate !== null
@@ -1299,6 +1323,9 @@ export async function checkpointIntegration(
       ...common,
       payload: { drift, observation, detail: movementPlan.detail },
     });
+  }
+  if (singleton !== null && movementPlan.state === "reconcile") {
+    return singletonCheckpointReconcile({ base, drift: { ...drift, baseOid: drift.baseOid }, coordinates, observation, plan: movementPlan });
   }
   if (movementPlan.state === "reconcile") {
     // The reconcile route reads the Candidate's effective target, which resolves the same two revisions the
@@ -1408,6 +1435,9 @@ export async function checkpointIntegration(
       payload: { lifecycle },
     });
   }
+  if (singleton !== null) return checkpointSingleton({
+    base, drift: { ...drift, baseOid: drift.baseOid }, coordinates, observation, lifecycle, singleton, dependencies,
+  });
   const candidate = await dependencies.readCandidate(request.workUnit, drift.baseOid);
   if (candidate === null) {
     return IntegrationCheckpointResultSchema.parse({
@@ -1572,206 +1602,332 @@ export async function checkpointIntegration(
       candidate,
       delivery,
     }));
-    const hostedReview = composition.requirementSummary.requirements
-      .find(({ id }) => id === HOSTED_REVIEW_REQUIREMENT_ID);
-    // The deferred hosted obligation is the one composed requirement an operator can still
-    // discharge, so it refuses by name with that command rather than through the generic
-    // composition failure the bind check below raises.
-    if (hostedReview !== undefined && outstanding(hostedReview)) {
-      return IntegrationCheckpointResultSchema.parse({
-        ...base,
-        state: "blocked",
-        nextAction: "stop",
-        reason: "hosted-reservation-pending",
-        detail: hostedReview.detail,
-        coordinates,
-        remedy: checkpointRemedy("hosted-reservation-pending", request.workUnit),
-        payload: { requirement: hostedReview },
-      });
-    }
-    if (
-      composition.approvedHead !== candidate.recognizedRevision
-      || composition.candidateTailDiff.throughRevision !== composition.approvedHead
-      || composition.statusSummary.changeRequest.headSha !== composition.approvedHead
-      || composition.statusSummary.changeRequest.repository.toLowerCase()
-        !== observation.admission.repository.toLowerCase()
-      || composition.statusSummary.changeRequest.pullRequest !== observation.admission.changeRequest
-      || composition.statusSummary.lifecycle.workUnit !== lifecycle.workUnit
-      || composition.requirementSummary.conclusion !== "satisfied"
-    ) {
-      throw new Error("ready composition does not bind the exact approved request and Candidate head");
-    }
-    if (delivery.status === "not-applicable" && composition.statusSummary.checkEvidence !== undefined
-      && composition.statusSummary.requiredChecks !== "green") {
-      return checkpointOperationRefusal(request.workUnit, composition.statusSummary.requiredChecksDetail
-        ?? `Checks on this head are ${composition.statusSummary.requiredChecks}. Retry after the pull request's checks pass.`);
-    }
-    const stackPosition = delivery.status === "ready" ? "top" : "non-delivery";
-    const mergeMethod = await dependencies.resolveMergeMethod(
-      composition.statusSummary.changeRequest.repository,
-      stackPosition,
-    );
-    if (mergeMethod.state !== "validated"
-      || mergeMethod.repository?.toLowerCase() !== composition.statusSummary.changeRequest.repository.toLowerCase()
-      || mergeMethod.stackPosition !== stackPosition) {
-      return IntegrationCheckpointResultSchema.parse({
-        ...base,
-        state: "blocked",
-        nextAction: "stop",
-        reason: "merge-method-blocked",
-        detail: boundedCheckpointDetail(
-          "detail" in mergeMethod ? mergeMethod.detail : undefined,
-          "The configured merge method is not available under current host policy.",
-        ),
-        coordinates,
-        remedy: checkpointRemedy("merge-method-blocked", request.workUnit),
-        payload: { mergeMethod },
-      });
-    }
-    const verificationTask = delivery.status === "not-applicable" && dependencies.verification !== undefined
-      ? requireClosedVerificationTask(await readCheckpointVerificationTask(dependencies.verification, request.workUnit,
-        composition.statusSummary.changeRequest.headRef)).task : undefined;
-    const mergeGate = delivery.status === "not-applicable" && dependencies.mergeGate !== undefined
-      ? await observeHeadMergeGate(dependencies.mergeGate, composition.approvedHead) : undefined;
-    const settlementPlan = CanonicalSettlementPlanSchema.parse(await dependencies.composeSettlementPlan({
-      workUnit: request.workUnit,
-      baseRevision: drift.baseOid,
-      composition,
-    }));
-    const settledDispositions = settlementDispositionIds(settlementPlan);
-    const handleResult = await dependencies.createHandle({
-      workUnit: request.workUnit,
-      ...composition,
-      settlementPlan,
-      mergeMethod,
-    });
-    if (handleResult.status === "recompose-required") {
-      return IntegrationCheckpointResultSchema.parse({
-        ...base,
-        state: "recompose-required",
-        nextAction: "rerun-checkpoint",
-        reason: "candidate-record-moved",
-        detail: "The Candidate record changed before checkpoint persistence completed.",
-        coordinates,
-        remedy: checkpointRemedy("composition-unavailable", request.workUnit),
-        payload: {
-          expectedRecordVersion: RecordVersionSchema.parse(handleResult.expectedRecordVersion),
-          observedRecordVersion: handleResult.observedRecordVersion === null
-            ? null : RecordVersionSchema.parse(handleResult.observedRecordVersion),
-        },
-      });
-    }
-    const checkpointHandle = handleResult.handle;
-    const checks = composition.statusSummary.requiredChecks;
-    const acceptedRisk = standingAcceptedRisk(closure);
-    const interlockSurface = composeCheckpointInterlockSurface({
-      approvedHead: composition.approvedHead,
-      repository: composition.statusSummary.changeRequest.repository,
-      pullRequest: composition.statusSummary.changeRequest.pullRequest,
-      baseRef: composition.statusSummary.changeRequest.baseRef,
-      observedBase: observation.admission.base,
-      method: mergeMethod.method,
-      candidateTailReference: composition.candidateTailDiff.reference,
-      reviewLanding: acceptedRisk === undefined ? hostedReview?.detail ?? NO_HOSTED_REVIEW_RESERVATION_DETAIL
-        : describeAcceptedReviewRisk(acceptedRisk),
-      signals: [
-        {
-          kind: "base-drift",
-          label: "Base drift",
-          clean: observation.movement === "disjoint"
-            && observation.feasibility.state === "clean"
-            && (observation.admission.state === "mergeable" || testMergeLagsOnlyTheBase(observation.admission)),
-          evidence: `Movement is ${observation.movement}; Git feasibility is ${observation.feasibility.state}; `
-            + `host admission is ${observation.admission.state}.`,
-        },
-        {
-          kind: "candidate",
-          label: "Candidate",
-          clean: true,
-          evidence: `Candidate ${candidate.candidateId} is current and converged at ${composition.approvedHead}.`,
-        },
-        {
-          kind: "lifecycle",
-          label: "Lifecycle",
-          clean: true,
-          evidence: `Lifecycle is complete at ${composition.statusSummary.lifecycle.state}.`,
-        },
-        {
-          kind: "change-request",
-          label: "Change request",
-          clean: true,
-          evidence: "The change request is open on the exact approved head.",
-        },
-        {
-          kind: "requirements",
-          label: "Requirements",
-          clean: acceptedRisk === undefined && !composition.requirementSummary.requirements.some(outstanding),
-          evidence: [requirementEvidence(composition.requirementSummary),
-            mergeGate === undefined ? "" : describeHeadMergeGate(mergeGate)].filter(Boolean).join(" "),
-        },
-        {
-          kind: "required-checks",
-          label: "Required checks",
-          clean: checks === "green" || checks === "not-required",
-          evidence: `Required-check state is ${checks} on the exact approved head.`,
-        },
-        {
-          kind: "merge-method",
-          label: "Merge method",
-          clean: true,
-          evidence: `${mergeMethod.method} is allowed by policy ${mergeMethod.policyFingerprint}.`,
-        },
-        {
-          kind: "settlement",
-          label: "Settlement",
-          clean: settledDispositions.length === 0,
-          evidence: describeSettlementPlan(settlementPlan),
-        },
-        {
-          kind: "checkpoint",
-          label: "Checkpoint",
-          clean: true,
-          evidence: `The approved composition is persisted as ${checkpointHandle}.`,
-        },
-      ],
-    });
-    return IntegrationCheckpointResultSchema.parse({
-      ...base,
-      state: "ready",
-      nextAction: "request-approval",
-      payload: {
-        ...composition,
-        checkpointHandle,
-        mergeMethod,
-        interlockSurface,
-        movementObservation: observation,
-        closure,
-        mergeGate,
-        verificationTask,
-      },
-    });
+    return await finishReadyCheckpoint({ base, coordinates, observation, composition, closure, lifecycle, dependencies,
+      candidate, delivery: delivery.status === "ready", baseRevision: drift.baseOid });
   } catch (error) {
+    return checkpointCompositionFailure(base, coordinates, error);
+  }
+}
+
+type CheckpointBase = { schemaVersion: 1; mode: "integrate-checkpoint"; workUnit: string };
+type ObservedCheckpoint = { base: CheckpointBase; drift: BaseDriftResult & { baseOid: string };
+  coordinates: ReturnType<typeof checkpointCoordinates>; observation: CheckpointMovementObservation };
+
+function singletonCheckpointReconcile({ base, drift, coordinates, observation, plan }: ObservedCheckpoint & {
+  plan: Extract<CheckpointMovementPlan, { state: "reconcile" }>;
+}): IntegrationCheckpointResult {
+  return IntegrationCheckpointResultSchema.parse({
+    ...base, state: "reconcile", nextAction: plan.nextAction,
+    reason: plan.nextAction === "reconcile-regenerable" ? "regenerable-reconcile-required" : "base-reconcile-required",
+    detail: describeCheckpointReconciliation(plan.rule), coordinates,
+    remedy: spineRemedy("The reconcile must preserve the exact observed head and base.",
+      "Apply the typed reconcile, run quality gates, push, and compose a fresh checkpoint",
+      ["arc", "base", "merge", "--expected-base", observation.feasibility.base, "--expected-head", observation.feasibility.head,
+        ...(plan.nextAction === "reconcile-regenerable" ? ["--regenerate-roadmap"] : [])]),
+    payload: { drift, observation, approvedHead: observation.feasibility.head },
+  });
+}
+
+async function checkpointSingleton(input: ObservedCheckpoint & {
+  lifecycle: IntegrationLifecycleSummary; singleton: SingletonCheckpointPort; dependencies: IntegrationCheckpointDependencies;
+}): Promise<IntegrationCheckpointResult> {
+  const { base, drift, coordinates, observation, lifecycle, singleton, dependencies } = input;
+  const head = observation.feasibility.head;
+  try {
+    const boundary = await singleton.readBoundary(head);
+    const closure = await dependencies.readClosure?.(base.workUnit, drift.baseOid, head);
+    const blocker = closure?.blockers[0];
+    if (blocker !== undefined) return IntegrationCheckpointResultSchema.parse({ ...base, state: "blocked", nextAction: "stop",
+      reason: "review-closure-open", detail: blocker.remedy, coordinates,
+      remedy: spineRemedy("Review closure remains open.", blocker.remedy, checkpointResumeArgv(base.workUnit)), payload: { closure } });
+    if (boundary === null) return IntegrationCheckpointResultSchema.parse({ ...base, state: "publication-required",
+      reason: "publication-boundary-stale", nextAction: "resume-pre-publication", coordinates,
+      detail: "The publication boundary does not establish current readiness at the approved head.",
+      remedy: spineRemedy("Publication readiness is required at the current head.", "Resolve pre-publication, then retry the checkpoint",
+        ["arc", "review", "pre-publication", base.workUnit]) });
+    const composition = CheckpointReadyCompositionSchema.parse(await boundary.composeReady(lifecycle, drift.baseOid));
+    return await finishReadyCheckpoint({ base, coordinates, observation, composition, closure, lifecycle, dependencies,
+      delivery: false, baseRevision: drift.baseOid });
+  } catch (error) {
+    return checkpointCompositionFailure(base, coordinates, error, true);
+  }
+}
+
+function checkpointCompositionFailure(base: CheckpointBase, coordinates: ReturnType<typeof checkpointCoordinates>,
+  error: unknown, singleton = false): IntegrationCheckpointResult {
+  return IntegrationCheckpointResultSchema.parse({
+    ...base,
+    state: "blocked",
+    nextAction: "stop",
+    reason: "composition-unavailable",
+    detail: boundedCheckpointDetail(error instanceof Error ? error.message : String(error),
+      "Checkpoint composition failed without diagnostic detail."),
+    coordinates,
+    remedy: error instanceof CheckpointAmbiguousBaseError
+      ? checkpointAmbiguousBaseRemedy(base.workUnit)
+      : error instanceof FrontlineReviewWorkError
+        ? checkpointFrontlineWorkRemedy(error, base.workUnit)
+        : error instanceof HeadMergeGateRefusal
+          ? spineRemedy(error.condition, error.repair, checkpointResumeArgv(base.workUnit))
+          : error instanceof VerificationTaskRefusal
+            ? spineRemedy(error.message, error.repair, checkpointResumeArgv(base.workUnit))
+            : readyCompositionRemedy(base.workUnit, singleton),
+    payload: {
+      detail: boundedCheckpointDetail(error instanceof Error ? error.message : String(error),
+        "Checkpoint composition failed without diagnostic detail."),
+    },
+  });
+}
+
+function readyCompositionRemedy(workUnit: string, singleton: boolean): SpineRemedy {
+  if (!singleton) return checkpointRemedy("composition-unavailable", workUnit);
+  return spineRemedy("The checkpoint requires the current head and review evidence.",
+    "Resolve the reported condition and retry the checkpoint", checkpointResumeArgv(workUnit));
+}
+
+function hostedReservationRemedy(workUnit: string, singleton: boolean): SpineRemedy {
+  if (!singleton) return checkpointRemedy("hosted-reservation-pending", workUnit);
+  return spineRemedy("The reserved hosted review is still owed.", "Run it to a verdict and re-run pre-publication",
+    ["arc", "review", "pre-publication", workUnit]);
+}
+
+interface ReadyCheckpointInput {
+  base: CheckpointBase;
+  coordinates: ReturnType<typeof checkpointCoordinates>;
+  observation: CheckpointMovementObservation;
+  lifecycle: IntegrationLifecycleSummary;
+  candidate?: Extract<CandidateCurrentnessProjection, { status: "current" }>;
+  composition: CheckpointReadyComposition;
+  closure: ReviewClosure | undefined;
+  dependencies: IntegrationCheckpointDependencies;
+  delivery: boolean;
+  baseRevision: string;
+}
+
+async function finishReadyCheckpoint(input: ReadyCheckpointInput): Promise<IntegrationCheckpointResult> {
+  const { base, coordinates, candidate, composition, dependencies, delivery, baseRevision } = input;
+  const request = base;
+  const hostedReview = composition.requirementSummary.requirements
+    .find(({ id }) => id === HOSTED_REVIEW_REQUIREMENT_ID);
+  // name the outstanding reservation so the operator can discharge the exact hosted look
+  if (hostedReview !== undefined && outstanding(hostedReview)) {
     return IntegrationCheckpointResultSchema.parse({
       ...base,
       state: "blocked",
       nextAction: "stop",
-      reason: "composition-unavailable",
-      detail: boundedCheckpointDetail(error instanceof Error ? error.message : String(error),
-        "Checkpoint composition failed without diagnostic detail."),
+      reason: "hosted-reservation-pending",
+      detail: hostedReview.detail,
       coordinates,
-      remedy: error instanceof CheckpointAmbiguousBaseError
-        ? checkpointAmbiguousBaseRemedy(request.workUnit)
-        : error instanceof FrontlineReviewWorkError
-          ? checkpointFrontlineWorkRemedy(error, request.workUnit)
-          : error instanceof HeadMergeGateRefusal
-            ? spineRemedy(error.condition, error.repair, checkpointResumeArgv(request.workUnit))
-            : error instanceof VerificationTaskRefusal
-              ? spineRemedy(error.message, error.repair, checkpointResumeArgv(request.workUnit))
-              : checkpointRemedy("composition-unavailable", request.workUnit),
-      payload: {
-        detail: boundedCheckpointDetail(error instanceof Error ? error.message : String(error),
-          "Checkpoint composition failed without diagnostic detail."),
-      },
+      remedy: hostedReservationRemedy(request.workUnit, candidate === undefined),
+      payload: { requirement: hostedReview },
     });
   }
+  assertReadyCheckpointBinding(input);
+  if (!delivery && composition.statusSummary.checkEvidence !== undefined
+    && composition.statusSummary.requiredChecks !== "green") {
+    return checkpointOperationRefusal(request.workUnit, composition.statusSummary.requiredChecksDetail
+      ?? `Checks on this head are ${composition.statusSummary.requiredChecks}. Retry after the pull request's checks pass.`);
+  }
+  const stackPosition = delivery ? "top" : "non-delivery";
+  const mergeMethod = await dependencies.resolveMergeMethod(
+    composition.statusSummary.changeRequest.repository,
+    stackPosition,
+  );
+  if (mergeMethod.state !== "validated"
+    || mergeMethod.repository?.toLowerCase() !== composition.statusSummary.changeRequest.repository.toLowerCase()
+    || mergeMethod.stackPosition !== stackPosition) {
+    return IntegrationCheckpointResultSchema.parse({
+      ...base,
+      state: "blocked",
+      nextAction: "stop",
+      reason: "merge-method-blocked",
+      detail: boundedCheckpointDetail(
+        "detail" in mergeMethod ? mergeMethod.detail : undefined,
+        "The configured merge method is not available under current host policy.",
+      ),
+      coordinates,
+      remedy: checkpointRemedy("merge-method-blocked", request.workUnit),
+      payload: { mergeMethod },
+    });
+  }
+  const verificationTask = !delivery && dependencies.verification !== undefined
+    ? requireClosedVerificationTask(await readCheckpointVerificationTask(dependencies.verification, request.workUnit,
+      composition.statusSummary.changeRequest.headRef)).task : undefined;
+  const mergeGate = !delivery && dependencies.mergeGate !== undefined
+    ? await observeHeadMergeGate(dependencies.mergeGate, composition.approvedHead) : undefined;
+  const settlementPlan = CanonicalSettlementPlanSchema.parse(await dependencies.composeSettlementPlan({
+    workUnit: request.workUnit,
+    baseRevision,
+    composition,
+  }));
+  const handleResult = await dependencies.createHandle({
+    workUnit: request.workUnit,
+    ...composition,
+    settlementPlan,
+    mergeMethod,
+    ...(candidate === undefined && verificationTask !== undefined ? { verificationVersion: verificationTask.version } : {}),
+  });
+  if (handleResult.status === "recompose-required") return recomposeCheckpoint(input, handleResult);
+  return renderReadyCheckpoint(input, { handle: handleResult.handle, mergeMethod, mergeGate, verificationTask, settlementPlan, hostedReview });
+}
+
+function assertReadyCheckpointBinding(input: ReadyCheckpointInput): void {
+  const { candidate, composition, baseRevision, observation, lifecycle } = input;
+  if (
+    (candidate === undefined ? composition.approvedBase !== baseRevision || composition.candidateTailDiff !== undefined
+      || composition.approvedHead !== observation.feasibility.head
+      : composition.approvedHead !== candidate.recognizedRevision
+        || composition.candidateTailDiff?.throughRevision !== composition.approvedHead)
+    || composition.statusSummary.changeRequest.headSha !== composition.approvedHead
+    || composition.statusSummary.changeRequest.repository.toLowerCase()
+      !== observation.admission.repository.toLowerCase()
+    || composition.statusSummary.changeRequest.pullRequest !== observation.admission.changeRequest
+    || composition.statusSummary.lifecycle.workUnit !== lifecycle.workUnit
+    || composition.requirementSummary.conclusion !== "satisfied"
+  ) {
+    throw new Error(candidate === undefined ? "ready composition does not bind the exact approved request, base and head"
+      : "ready composition does not bind the exact approved request and Candidate head");
+  }
+}
+
+function recomposeCheckpoint(input: ReadyCheckpointInput,
+  handleResult: Extract<Awaited<ReturnType<IntegrationCheckpointDependencies["createHandle"]>>, { status: "recompose-required" }>,
+): IntegrationCheckpointResult {
+  const { base, coordinates, candidate } = input;
+  const request = base;
+  if (candidate === undefined) {
+    return IntegrationCheckpointResultSchema.parse({ ...base, state: "recompose-required", nextAction: "rerun-checkpoint",
+      reason: "publication-readiness-moved", detail: "The publication boundary or review readiness moved before approval.",
+      coordinates, remedy: readyCompositionRemedy(base.workUnit, true) });
+  }
+    return IntegrationCheckpointResultSchema.parse({
+      ...base,
+      state: "recompose-required",
+      nextAction: "rerun-checkpoint",
+      reason: "candidate-record-moved",
+      detail: "The Candidate record changed before checkpoint persistence completed.",
+      coordinates,
+      remedy: checkpointRemedy("composition-unavailable", request.workUnit),
+      payload: {
+        expectedRecordVersion: RecordVersionSchema.parse(handleResult.expectedRecordVersion),
+        observedRecordVersion: handleResult.observedRecordVersion === null
+          ? null : RecordVersionSchema.parse(handleResult.observedRecordVersion),
+      },
+    });
+}
+
+function renderReadyCheckpoint(input: ReadyCheckpointInput, observations: {
+  handle: string; mergeMethod: Extract<MergeMethodResolveResult, { state: "validated" }>;
+  mergeGate?: z.infer<typeof HeadMergeGateEvidenceSchema>; verificationTask?: z.infer<typeof VerificationTaskEvidenceSchema>;
+  settlementPlan: CanonicalSettlementPlan; hostedReview?: CheckpointRequirement;
+}): IntegrationCheckpointResult {
+  const { base, observation, candidate, composition, closure } = input;
+  const { handle: checkpointHandle, mergeMethod, mergeGate, verificationTask, settlementPlan, hostedReview } = observations;
+  const settledDispositions = settlementDispositionIds(settlementPlan);
+  const checks = composition.statusSummary.requiredChecks;
+  const acceptedRisk = standingAcceptedRisk(closure);
+  const interlockSurface = composeCheckpointInterlockSurface({
+    approvedHead: composition.approvedHead,
+    repository: composition.statusSummary.changeRequest.repository,
+    pullRequest: composition.statusSummary.changeRequest.pullRequest,
+    baseRef: composition.statusSummary.changeRequest.baseRef,
+    observedBase: composition.approvedBase ?? observation.admission.base,
+    method: mergeMethod.method,
+    candidateTailReference: composition.candidateTailDiff?.reference,
+    closureEvidence: candidate === undefined ? describeSingletonClosure(closure) : undefined,
+    verificationEvidence: candidate === undefined ? describeSingletonVerification(mergeGate, verificationTask) : undefined,
+    reviewLanding: acceptedRisk === undefined ? hostedReview?.detail ?? NO_HOSTED_REVIEW_RESERVATION_DETAIL
+      : describeAcceptedReviewRisk(acceptedRisk),
+    signals: [
+      {
+        kind: "base-drift",
+        label: "Base drift",
+        clean: observation.movement === "disjoint"
+          && observation.feasibility.state === "clean"
+          && (observation.admission.state === "mergeable" || testMergeLagsOnlyTheBase(observation.admission)),
+        evidence: `Movement is ${observation.movement}; Git feasibility is ${observation.feasibility.state}; `
+          + `host admission is ${observation.admission.state}.`,
+      },
+      candidate === undefined ? {
+        kind: "closure", label: "Review closure", clean: true, evidence: describeSingletonClosure(closure),
+      } : {
+        kind: "candidate", label: "Candidate", clean: true,
+        evidence: `Candidate ${candidate.candidateId} is current and converged at ${composition.approvedHead}.`,
+      },
+      {
+        kind: "lifecycle",
+        label: "Lifecycle",
+        clean: true,
+        evidence: `Lifecycle is complete at ${composition.statusSummary.lifecycle.state}.`,
+      },
+      {
+        kind: "change-request",
+        label: "Change request",
+        clean: true,
+        evidence: "The change request is open on the exact approved head.",
+      },
+      {
+        kind: "requirements",
+        label: "Requirements",
+        clean: acceptedRisk === undefined && !composition.requirementSummary.requirements.some(outstanding),
+        evidence: [requirementEvidence(composition.requirementSummary),
+          mergeGate === undefined ? "" : describeHeadMergeGate(mergeGate)].filter(Boolean).join(" "),
+      },
+      {
+        kind: "required-checks",
+        label: "Required checks",
+        clean: checks === "green" || checks === "not-required",
+        evidence: `Required-check state is ${checks} on the exact approved head.`,
+      },
+      {
+        kind: "merge-method",
+        label: "Merge method",
+        clean: true,
+        evidence: `${mergeMethod.method} is allowed by policy ${mergeMethod.policyFingerprint}.`,
+      },
+      {
+        kind: "settlement",
+        label: "Settlement",
+        clean: settledDispositions.length === 0,
+        evidence: describeSettlementPlan(settlementPlan),
+      },
+      {
+        kind: "checkpoint",
+        label: "Checkpoint",
+        clean: true,
+        evidence: `The approved composition is persisted as ${checkpointHandle}.`,
+      },
+    ],
+  });
+  return IntegrationCheckpointResultSchema.parse({
+    ...base,
+    state: "ready",
+    nextAction: "request-approval",
+    payload: {
+      ...composition,
+      checkpointHandle,
+      mergeMethod,
+      interlockSurface,
+      movementObservation: observation,
+      closure,
+      mergeGate,
+      verificationTask,
+    },
+  });
+
+}
+
+function describeSingletonClosure(closure: ReviewClosure | undefined): string {
+  const risk = standingAcceptedRisk(closure);
+  if (risk !== undefined) return describeAcceptedReviewRisk(risk);
+  const look = closure?.creditedLook;
+  return look !== undefined ? `Review ${look.producerId} carries from ${look.headSha}.`
+    : "Closure is satisfied.";
+}
+
+
+function describeSingletonVerification(mergeGate?: z.infer<typeof HeadMergeGateEvidenceSchema>,
+  task?: z.infer<typeof VerificationTaskEvidenceSchema>): string {
+  return [mergeGate === undefined ? "" : describeHeadMergeGate(mergeGate),
+    task === undefined ? "" : `Closed Verification task ${task.id}, version ${task.version}.`].filter(Boolean).join(" ");
 }

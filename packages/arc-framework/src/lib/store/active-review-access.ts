@@ -1,6 +1,7 @@
 /** Deferred active-status access to one invocation's native review records and work-branch links. */
 import type { MetaFileCandidate } from "../../commands/active/types.js";
 import { resolveReviewInvocation, type ReviewInvocationInput, type ReviewInvocationContext } from "../../scripts/review-gate/runtime/invocation.js";
+import { readStoredSubmissionBoundary } from "./kinds/review/integration-boundary/access.js";
 import { readCandidateRecord } from "./kinds/review/candidate/access.js";
 import type { CandidateManagedRecordV1 } from "./kinds/review/candidate/schema.js";
 import { unwrapReviewRecordResult } from "./kinds/review/access-shared.js";
@@ -10,6 +11,7 @@ import type { OwnerIdentity } from "./identity.js";
 import { selectWorkBranchLink, workBranchName } from "./lifecycle-branch.js";
 import { identifyWorkUnitArtifactPath } from "../layout/index.js";
 import { readCheckoutLayoutContext } from "./checkout-layout.js";
+import { isOffBranchStoreRefusal } from "./refusal-error.js";
 
 /** Native content and exact generation retained beside the public candidate fields. */
 interface ActiveReviewSubject {
@@ -35,7 +37,12 @@ export function createActiveReviewAccess(input: ReviewInvocationInput): ActiveRe
     const selected = primary.reference.owner;
     const candidateAuthorityRequired = candidate.state === "Integrating"
       || (candidate.state === "Active" && candidate.currentWorkflow === "prepare-work-unit");
-    const record = candidateAuthorityRequired
+    const boundary = candidate.state === "Active" || candidate.state === "Integrating"
+      ? await readStoredSubmissionBoundary(input.cwd, selected.name, { store: invocation.store, owner: selected }).catch((error: unknown) => {
+        if (isOffBranchStoreRefusal(error) && error.refusal.class === "recoverable") return null;
+        throw error;
+      }) : null;
+    const record = candidateAuthorityRequired && boundary?.schemaVersion !== 3
       ? await readCandidateRecord(input.cwd, selected.name, { store: invocation.store, owner: selected }) : null;
     let branch = candidate.branch;
     if (candidate.state === "Integrating") {
@@ -46,6 +53,7 @@ export function createActiveReviewAccess(input: ReviewInvocationInput): ActiveRe
       }
       branch = workBranchName(linked.link.ref);
     }
-    return { candidate: { ...candidate, branch, candidateId: record?.attestation.candidateId ?? null }, record, owner: selected };
+    return { candidate: { ...candidate, branch, candidateId: record?.attestation.candidateId ?? null,
+      ...(boundary?.schemaVersion === 3 ? { integrationBoundary: boundary } : {}) }, record, owner: selected };
   } };
 }

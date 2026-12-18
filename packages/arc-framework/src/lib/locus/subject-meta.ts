@@ -1,6 +1,6 @@
 /** Checkout-directed projection of one exact work-unit metadata subject. */
 
-import type { ReviewIntegrationBoundary } from "../store/kinds/review/integration-boundary/schema.js";
+import type { ReviewIntegrationBoundary, StoredReviewIntegrationBoundary } from "../store/kinds/review/integration-boundary/schema.js";
 import { readFile } from "node:fs/promises";
 import type { Store } from "../store/contract.js";
 import { readStat } from "../store/projection/change-detection.js";
@@ -37,7 +37,7 @@ import {
   type CandidateTargetProjector,
 } from "../work-unit/candidate-effective-target.js";
 import { resolveCandidateRecordRelativePath } from "../store/kinds/review/paths.js";
-import { readSubmissionBoundary } from "../store/kinds/review/integration-boundary/access.js";
+import { readStoredSubmissionBoundary } from "../store/kinds/review/integration-boundary/access.js";
 import { isOffBranchStoreRefusal } from "../store/refusal-error.js";
 import { FrontlineReviewWorkError } from "../store/kinds/review/stored-frontline.js";
 import {
@@ -118,7 +118,7 @@ export type SubjectMetaProjection =
       workUnitStage?: LoadSetWorkUnitStage | null;
       cohortDocPath: string | null;
       loadSet: LoadSetManifest;
-      integrationBoundary: ReviewIntegrationBoundary | null;
+      integrationBoundary: StoredReviewIntegrationBoundary | null;
       integrationBoundaryWarning?: string;
     };
 
@@ -197,9 +197,12 @@ export async function projectCheckoutSubjectMeta(options: {
   const candidateStore = options.store?.capabilities.stateOffBranch === true ? options.store : null;
   const candidateAuthorityRequired = record.state === "Integrating"
     || (record.state === "Active" && record.currentWorkflow === "prepare-work-unit");
+  const storedBoundary = candidateStore !== null && options.workUnit !== undefined && (record.state === "Active" || record.state === "Integrating")
+    ? await observeSubjectBoundary(options) : undefined;
+  const singletonBoundary = storedBoundary?.boundary?.schemaVersion === 3 ? storedBoundary.boundary : null;
   // Off the branch the Candidate record alone carries Candidate authority, so a work unit holding none has no Candidate.
   let storedCandidate: { path: string; content: string } | null = null;
-  if (candidateStore !== null && candidateAuthorityRequired) {
+  if (singletonBoundary === null && storedBoundary?.warning === undefined && candidateStore !== null && candidateAuthorityRequired) {
     try {
       if (options.workUnit === undefined) throw new Error("The design-unit authority for this Candidate is unavailable."
         + " Re-read the design unit through the Store, then retry.");
@@ -302,9 +305,10 @@ export async function projectCheckoutSubjectMeta(options: {
   const inferredSessionType = options.metaRoot.kind === "completed" || options.workUnit?.record.placement?.kind === "completed"
     ? "integration"
     : inferSessionType(record.state, taskListPath, record.branch);
-  const { boundary: integrationBoundary, warning: integrationBoundaryWarning } = await projectSubjectBoundary(options, {
+  const { boundary: integrationBoundary, warning: integrationBoundaryWarning } = singletonBoundary !== null || storedBoundary?.warning !== undefined
+    ? { boundary: singletonBoundary, warning: storedBoundary?.warning } : await projectSubjectBoundary(options, {
     state: record.state, branch: record.branch, candidateId, candidateSubjectDigest,
-    requireExactDurableBoundary, pendingCandidateFix,
+    requireExactDurableBoundary, pendingCandidateFix, storedBoundary,
   });
   let deliveryCorrection: DeliveryCorrectionProjection = { status: "none" };
   if (integrationBoundaryWarning === undefined && inferredSessionType === "integration"
@@ -523,14 +527,25 @@ async function projectTaskCursorLines(checkoutRoot: string, path: string, conten
 }
 
 async function readHeldSubmissionBoundary(options: Pick<Parameters<typeof projectCheckoutSubjectMeta>[0],
-  "cwd" | "subjectKey" | "io" | "store" | "workUnit">): Promise<ReviewIntegrationBoundary | null> {
+  "cwd" | "subjectKey" | "io" | "store" | "workUnit">): Promise<StoredReviewIntegrationBoundary | null> {
   const { cwd, subjectKey: workUnit, io, store } = options;
   if (store?.capabilities.stateOffBranch === true) {
     const owner = options.workUnit?.record.reference.owner;
     if (owner === undefined) throw new Error("Restore the selected design-unit authority before reading its boundary.");
-    return readSubmissionBoundary(cwd, workUnit, { store, owner });
+    return readStoredSubmissionBoundary(cwd, workUnit, { store, owner });
   }
-  return readSubmissionBoundary(cwd, workUnit, { readFile: path => io.readFile(path) });
+  return readStoredSubmissionBoundary(cwd, workUnit, { readFile: path => io.readFile(path) });
+}
+
+async function observeSubjectBoundary(options: Parameters<typeof projectCheckoutSubjectMeta>[0]):
+Promise<{ boundary: StoredReviewIntegrationBoundary | null; warning?: string }> {
+  try {
+    return { boundary: await readHeldSubmissionBoundary(options) };
+  } catch (error) {
+    if (options.allowUnavailableBoundary !== true || !isOffBranchStoreRefusal(error)
+      || error.refusal.class !== "recoverable") throw error;
+    return { boundary: null, warning: `Integration boundary for ${options.subjectKey} is unavailable: ${error.message}` };
+  }
 }
 
 async function projectSubjectBoundary(options: Parameters<typeof projectCheckoutSubjectMeta>[0], input: {
@@ -540,6 +555,7 @@ async function projectSubjectBoundary(options: Parameters<typeof projectCheckout
   candidateSubjectDigest: string | null;
   requireExactDurableBoundary: boolean;
   pendingCandidateFix: boolean;
+  storedBoundary?: Awaited<ReturnType<typeof observeSubjectBoundary>>;
 }): Promise<{ boundary: ReviewIntegrationBoundary | null; warning?: string }> {
   const { state, branch, candidateId, candidateSubjectDigest, requireExactDurableBoundary, pendingCandidateFix } = input;
   if (candidateId === null || candidateSubjectDigest === null || (state !== "Integrating" && state !== "Active")) {
@@ -550,14 +566,8 @@ async function projectSubjectBoundary(options: Parameters<typeof projectCheckout
   if (state === "Active" && pendingCandidateFix) {
     return { boundary: projectCandidateFixResumeBoundary(coordinates, schemaVersion) };
   }
-  let stored: ReviewIntegrationBoundary | null;
-  try {
-    stored = await readHeldSubmissionBoundary(options);
-  } catch (error) {
-    if (options.allowUnavailableBoundary !== true || !isOffBranchStoreRefusal(error)
-      || error.refusal.class !== "recoverable") throw error;
-    return { boundary: null, warning: `Integration boundary for ${options.subjectKey} is unavailable: ${error.message}` };
-  }
+  const { boundary: stored, warning } = input.storedBoundary ?? await observeSubjectBoundary(options);
+  if (stored?.schemaVersion === 3 || warning !== undefined) return { boundary: null, warning };
   if (state === "Integrating") {
     const exactDurableBoundary = !requireExactDurableBoundary || stored?.candidateSubjectDigest === candidateSubjectDigest;
     return { boundary: branch === null || !exactDurableBoundary ? null

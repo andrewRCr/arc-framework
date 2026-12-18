@@ -50,8 +50,8 @@ export interface PreparedStoreRename extends PreparedLifecycleWrite {
 /** Read a complete inventory, admit the target by creation rules, and recover a prior rename's original name.
  * @param store - Operational state contract.
  * @param request - Selected primary, original operand, and proposed current name.
- * @returns Selected primary, coordination advisories, and the Candidate absence and Integrating dependents it read, or
- *   exact store refusal.
+ * @returns Selected primary, coordination advisories, and the publication records' absence and Integrating dependents it
+ *   read, or exact store refusal.
  */
 export async function readStoreRenameSubject(store: RenamePlanView, request: { primary: StoreRecord; operand: string; targetSlug: string }): Promise<StoreResult<StoreRenameSubject>> {
   const target = SlugSchema.parse(request.targetSlug), primary = request.primary;
@@ -87,12 +87,19 @@ async function checkRenamePublication(store: Pick<Store, "read" | "capabilities"
   if (!store.capabilities.stateOffBranch) return primary.placement?.kind !== "completed" && legacyCandidateId !== null
     ? malformed(primary, "A design unit with Candidate publication state cannot be renamed.")
     : { status: "ok", result: [] };
-  const reference = recordReferences["review/candidate"](primary.reference.owner);
-  const candidate = await store.read({ reference });
-  if (candidate.status === "ok") return malformed(
-    primary, "A design unit with Candidate publication state cannot be renamed.",
-  );
-  return candidate.refusal.code === "not-found" ? { status: "ok", result: [{ reference, expected: null }] } : candidate;
+  const { owner } = primary.reference;
+  const holds = [
+    [recordReferences["review/candidate"](owner), "A design unit with Candidate publication state cannot be renamed."],
+    [recordReferences["review/integration-boundary"](owner), "A design unit with a recorded publication boundary cannot be renamed."],
+  ] as const;
+  const absences: RecordObservation[] = [];
+  for (const [reference, condition] of holds) {
+    const held = await store.read({ reference });
+    if (held.status === "ok") return malformed(primary, condition);
+    if (held.refusal.code !== "not-found") return held;
+    absences.push({ reference, expected: null });
+  }
+  return { status: "ok", result: absences };
 }
 async function renameOrigin(store: Pick<Store, "history">, primary: StoreRecord, fallback: string): Promise<StoreResult<string>> {
   const history = await store.history({ reference: primary.reference }); if (history.status === "refused") return history;

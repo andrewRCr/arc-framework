@@ -878,16 +878,19 @@ export function assertHostedErrandAdmission(input: {
   }
 }
 
-/** Refuse a hosted target that does not belong to the carried reservation and current Candidate. */
-export function assertHostedReservationBindingAuthority(input: {
+type HostedReservationBindingAuthority = {
   reservation: StandardReviewReservationV1;
   repository: string;
   headSha: string;
   targetKind: "change-set" | "delivery-member";
   vehicle?: DeliveryReviewMemberVehicle;
+} & ({
   boundary: { candidateId: string; candidateSubjectDigest: string | null };
   candidate: { candidateId: string; subjectDigest: string; headSha: string };
-}): void {
+} | { publicationHead: string });
+
+/** refuse a hosted target outside the carried reservation and its owning authority */
+export function assertHostedReservationBindingAuthority(input: HostedReservationBindingAuthority): void {
   if (input.reservation.target.repository.toLowerCase() !== input.repository.toLowerCase()) {
     throw new Error("Hosted review target does not match the carried standard-review reservation.");
   }
@@ -903,6 +906,13 @@ export function assertHostedReservationBindingAuthority(input: {
   } else if (input.reservation.target.kind !== "pinned-head") {
     throw new Error("Hosted change-set target does not match the carried reservation vehicle.");
   }
+  if ("publicationHead" in input) {
+    if (input.targetKind !== "change-set" || input.publicationHead !== input.headSha
+      || input.reservation.target.kind !== "pinned-head" || input.reservation.target.headSha !== input.headSha) {
+      throw new Error("Hosted review requires the exact published singleton head. Refresh pre-publication and retry.");
+    }
+    return;
+  }
   // The caller supplies only a Candidate already proven current. Candidate review binds its current
   // host head directly; a delivery member instead arrives through the exact-head reverse lookup, while
   // this gate retains the originating Candidate's lineage authority without equating the two heads.
@@ -914,15 +924,8 @@ export function assertHostedReservationBindingAuthority(input: {
 }
 
 /** Admit the ordered source or an explicit selection within the current reservation. */
-export function assertHostedReservationAdmission(input: {
-  reservation: StandardReviewReservationV1;
+export function assertHostedReservationAdmission(input: HostedReservationBindingAuthority & {
   provider: string;
-  repository: string;
-  headSha: string;
-  targetKind: "change-set" | "delivery-member";
-  vehicle?: DeliveryReviewMemberVehicle;
-  boundary: { candidateId: string; candidateSubjectDigest: string | null };
-  candidate: { candidateId: string; subjectDigest: string; headSha: string };
   attempts: readonly ReservationAttempt[];
   applicabilityAction?: ReviewApplicabilityConsumerAction;
   invocation?: HostedRequestEnvelope["invocation"];

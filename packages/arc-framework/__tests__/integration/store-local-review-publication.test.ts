@@ -1,11 +1,8 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, it, onTestFinished } from "vitest";
-import { z } from "zod";
-import { prePublicationCompositionInput } from "../../src/handlers/review-pre-publication-replay.js";
 import {
   handleReviewLocalAttest, handleReviewLocalPrepare, handleReviewPrePublication, handleReviewRespond,
-  type ReviewPrePublicationHandlerDependencies,
 } from "../../src/handlers/review.js";
 import { SlugSchema } from "../../src/lib/kernel/index.js";
 import { createRefStore } from "../../src/lib/store/create.js";
@@ -13,23 +10,17 @@ import { createDefaultRefStorePorts } from "../../src/lib/store/default-ports.js
 import { recordReferences } from "../../src/lib/store/identity.js";
 import { reviewDecisionKey } from "../../src/lib/store/kinds/review/decision/key.js";
 import { createReviewEvidencePort } from "../../src/lib/store/kinds/review/evidence/access.js";
-import { readSubmissionBoundaryVersioned } from "../../src/lib/store/kinds/review/integration-boundary/access.js";
+import { readStoredSubmissionBoundaryVersioned } from "../../src/lib/store/kinds/review/integration-boundary/access.js";
 import { createReviewOutcomePort } from "../../src/lib/store/kinds/review/outcome/access.js";
 import { seedLocalReviewLaunch } from "../helpers/store/review-launch.js";
 import { projectIdentityRecord } from "../../src/lib/store/project-identity.js";
-import { createCandidateAttestation } from "../../src/lib/work-unit/candidate-attestation.js";
-import { collectGitCandidateSubject } from "../../src/lib/work-unit/git-candidate-subject.js";
 import { approveDispositionState } from "../../src/scripts/review-gate/core/dispositions.js";
 import {
   LocalAttestEnvelopeSchema, LocalPrepareEnvelopeSchema, RespondEnvelopeSchema,
 } from "../../src/scripts/review-gate/core/review-command-envelope.js";
-import { projectCandidateReviewBoundary } from "../../src/scripts/review-gate/policy/integration-boundary-locus.js";
-import { createPrePublicationCompositionDependencies } from
-  "../../src/scripts/review-gate/policy/pre-publication-composition.js";
-import { PrePublicationReviewEnvelopeSchema } from "../../src/scripts/review-gate/policy/pre-publication-procedure.js";
-import { composePrePublicationReviewRequest } from "../../src/scripts/review-gate/policy/pre-publication-request.js";
-import { projectReviewPolicyCommandRequest } from "../../src/scripts/review-gate/policy/review-policy-command-projection.js";
-import { ReviewPolicyBoundRequestSchema } from "../../src/scripts/review-gate/policy/review-policy-driver.js";
+import { STANDARD_REVIEW_RUBRIC_IDENTITY } from "../../src/scripts/review-gate/policy/standard-review.js";
+import { responsePolicyRequestFixture } from "../fixtures/review-response-policy.js";
+import { verificationTaskList } from "../fixtures/verification-task.js";
 import { withReviewReport } from "../fixtures/review-report-input.js";
 import { frontlineActiveStandardEvidence } from "../fixtures/stored-frontline/evidence.js";
 import { frontlineCleanOutcome, frontlineSkipDecision } from "../fixtures/stored-frontline/outcomes-and-decisions.js";
@@ -71,6 +62,7 @@ async function localReviewCheckout() {
   await writeFile(join(cwd, ".gitignore"), ".arc/system/.internal/\n.arc/user/\n");
   await git("add", ".");
   await git("commit", "-m", "Configure review");
+  await git("push", "origin", "main");
   await git("switch", "-c", branch);
   await writeFile(join(cwd, "implementation.ts"), "export const value = true;\n");
   await git("add", "implementation.ts");
@@ -79,37 +71,24 @@ async function localReviewCheckout() {
   await seedStore(cwd, identity, [projectIdentityRecord(projectId)]);
   const { meta } = await seedWorkUnit(cwd, workUnit, {
     identity, branch, bind: cwd, meta: { owner: identity, workClass: "Light", taskList: "tasks-example.md" },
-    taskList: "# Task List: Example\n\n### `[x]` **1.1 Implement example**\n",
+    taskList: verificationTaskList("x"),
   });
   const owner = meta.reference.owner;
   const capture = await beginReviewRecordCapture(cwd, "local-review-publication", `refs/arc/work/${seededWorkUnitSubject(meta).uid}`);
-  const collected = await collectGitCandidateSubject({ cwd, name: workUnit, baseBranch: "main", exec });
-  if (collected.status !== "collected") throw new Error(collected.detail);
-  const attestation = createCandidateAttestation({
-    workUnit, subject: collected.target.subject, baseRevision: collected.target.revision, attestedBy: identity,
-    attestedAt: "2026-10-19T13:00:00Z", verificationEvidenceRef: "test://local-review",
-  });
   await seedStore(cwd, identity, [
-    { reference: recordReferences["review/candidate"](owner), content: JSON.stringify({
-      schemaVersion: 1, semanticsVersion: "candidate-attestation/v1", subject: collected.target.subject,
-      attestation, transitions: [], lineageAttestations: [],
-    }) },
-    { reference: recordReferences["review/integration-boundary"](owner), content: JSON.stringify(projectCandidateReviewBoundary({
-      workUnit, candidateId: attestation.candidateId, candidateSubjectDigest: attestation.subjectDigest,
-    }, 2)) },
     { reference: recordReferences["review/outcome"](owner, frontlineCleanOutcome.expected.attemptId),
       content: frontlineCleanOutcome.bytes },
     { reference: recordReferences["review/decision"](owner, reviewDecisionKey(frontlineSkipDecision.expected)),
       content: frontlineSkipDecision.bytes },
   ]);
   const store = createRefStore(createDefaultRefStorePorts({ checkoutRoot: cwd, backingRepository: async () => null }));
-  return { cwd, exec, git, owner, store, capture, attestation, invocation: { cwd, exec, store, workItem: owner } };
+  return { cwd, exec, git, owner, store, capture, ownerUid: seededWorkUnitSubject(meta).uid, invocation: { cwd, exec, store, workItem: owner } };
 }
 
 type ReviewHandler = typeof handleReviewLocalPrepare | typeof handleReviewLocalAttest | typeof handleReviewRespond;
 
-it("replays a stored local review approval and makes the same Candidate ready to publish", async () => {
-  const { cwd, owner, store, git, capture, attestation, invocation } = await localReviewCheckout();
+it("replays a stored local review approval and makes its singleton head ready to publish", async () => {
+  const { cwd, owner, store, git, capture, ownerUid, invocation } = await localReviewCheckout();
   const invoke = async (handler: ReviewHandler, request: unknown) => {
     let output = "";
     const exits: number[] = [];
@@ -139,20 +118,13 @@ it("replays a stored local review approval and makes the same Candidate ready to
   await seedLocalReviewLaunch(store, owner, outcome.value);
   expect(outcome.value).toMatchObject({
     lane: "standard", source: { sourceId: "delegated-agent" }, outcome: "findings", target,
-    lineage: { kind: "candidate", candidateId: attestation.candidateId },
+    lineage: { kind: "head-bound", vehicleKind: "singleton", vehicleIdentity: ownerUid, headSha: target.headSha },
   });
 
-  const compositionDependencies = createPrePublicationCompositionDependencies(invocation);
-  const compose: ReviewPrePublicationHandlerDependencies["compose"] = (_root, input, judgment) =>
-    composePrePublicationReviewRequest(prePublicationCompositionInput(input.name, judgment), compositionDependencies);
-  const approvalPolicy = (composition: Awaited<ReturnType<typeof compose>>) => {
-    if (composition.status !== "composed") throw new Error(JSON.stringify(composition));
-    const { standard } = composition.request;
-    return projectReviewPolicyCommandRequest(z.object(ReviewPolicyBoundRequestSchema.unwrap().shape).parse(standard));
-  };
-  const initial = await composePrePublicationReviewRequest({
-    workUnit, selfReview: "settled", changeSet: routingFacts,
-  }, compositionDependencies);
+  const rubric = STANDARD_REVIEW_RUBRIC_IDENTITY;
+  const policyRequest = responsePolicyRequestFixture({ repository: "owner/repository", headSha: target.headSha,
+    reviewOperationId: operationId, standardReview: { obligation: "required", reasons: ["sensitive-change-set"],
+      rubricVersion: rubric.version, rubricDigest: rubric.digest, retrigger: "full-final", count: 1 } });
   const source = { kind: "attested-local", receiptRef: attested.payload.receiptRef } as const;
   const proposed = RespondEnvelopeSchema.parse(await invoke(handleReviewRespond, withReviewReport({
     schemaVersion: 1, source, proposal: {
@@ -174,45 +146,28 @@ it("replays a stored local review approval and makes the same Candidate ready to
   const seeded = await evidence.create({
     schemaVersion: 1, dispositionSet, approval, predecessorDispositionSetId: null, successorDispositionSetId: null,
     result: { outcomeKey: operationId, resultDigest: dispositionSet.resultDigest },
-    binding: { kind: "candidate", candidate: { workUnit, candidateId: attestation.candidateId } },
+    binding: { kind: "singleton", singleton: { workUnit, uid: ownerUid, headSha: target.headSha } },
     responsePolicyRequest: {
-      ...approvalPolicy(initial), frontlineActive: frontlineActiveStandardEvidence.expected.responsePolicyRequest.frontlineActive,
+      ...policyRequest, frontlineActive: frontlineActiveStandardEvidence.expected.responsePolicyRequest.frontlineActive,
     },
   });
   expect(seeded.value).toMatchObject({ responsePolicyRequest: { lane: "standard", frontlineActive: true } });
   expect(seeded.value.policyProjectionPending).toBeUndefined();
   await capture.markSeeded();
 
-  const prePublication = async (composeRequest?: typeof compose) => {
+  const prePublication = async () => {
     let output = "";
     const exits: number[] = [];
     await handleReviewPrePublication(workUnit, { selfReview: "settled", changeSet: "-" }, {
       resolveRoot: () => cwd, readText: async () => JSON.stringify(routingFacts),
       write: text => { output += text; }, setExitCode: code => exits.push(code),
-      ...(composeRequest === undefined ? {} : { compose: composeRequest }),
     }, undefined, invocation);
     expect(exits, output).toEqual([]);
-    return PrePublicationReviewEnvelopeSchema.parse(JSON.parse(output));
+    return JSON.parse(output) as unknown;
   };
   try {
-    let policyRequest: ReturnType<typeof approvalPolicy> | undefined;
-    const pending = await prePublication(async (root, input, judgment) => {
-      const composition = await compose(root, input, judgment);
-      if (composition.status !== "composed") throw new Error(JSON.stringify(composition));
-      expect(composition.request.standard.standardReview.reasons).not.toContain("frontline-inactive");
-      expect(composition.request.standard.frontlineActive).toBe(false);
-      policyRequest = approvalPolicy(composition);
-      return composition;
-    });
-    if (pending.nextAction.kind !== "continue-pre-publication-review" || pending.nextAction.responseSource === undefined) {
-      throw new Error(JSON.stringify(pending));
-    }
-    if (policyRequest === undefined) throw new Error("Expected a composed standard review request.");
-    expect(pending.nextAction).toMatchObject({ responseOperationId: operationId, responseSource: source });
     const response = RespondEnvelopeSchema.parse(await invoke(handleReviewRespond, withReviewReport({
-      schemaVersion: 1, source: pending.nextAction.responseSource,
-      dispositions,
-      policyRequest,
+      schemaVersion: 1, source, dispositions, policyRequest,
     })));
     expect(response).toMatchObject({ state: "already-settled", payload: { operationId } });
     if (response.state !== "already-settled") throw new Error(JSON.stringify(response));
@@ -222,10 +177,10 @@ it("replays a stored local review approval and makes the same Candidate ready to
     expect(resolved?.value.performance).toMatchObject({ producerId: operationId, producedHeadSha: target.headSha });
 
     expect(await prePublication()).toMatchObject({
-      candidateId: attestation.candidateId, locus: "candidate-publish-ready", target,
+      schemaVersion: 3, ownerUid, headSha: target.headSha, locus: "publication-ready",
     });
-    expect((await readSubmissionBoundaryVersioned(cwd, workUnit, { store, owner })).boundary).toMatchObject({
-      candidateId: attestation.candidateId, locus: "candidate-publish-ready",
+    expect((await readStoredSubmissionBoundaryVersioned(cwd, workUnit, { store, owner })).boundary).toMatchObject({
+      schemaVersion: 3, ownerUid, headSha: target.headSha, locus: "publication-ready",
     });
     expect(await git("rev-parse", "HEAD")).toBe(target.headSha);
     expect(await git("status", "--porcelain")).toBe("");

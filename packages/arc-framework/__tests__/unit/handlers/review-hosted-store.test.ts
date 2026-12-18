@@ -12,8 +12,9 @@ import { beforeEach, expect, it, onTestFinished, vi } from "vitest";
 import { handleReviewHostedRequest, handleReviewHostedAwait, handleReviewRespond, handleReviewHostedSettle, handleReviewResolve, handleReviewPrePublication } from "../../../src/handlers/review.js";
 import { createCandidateAttestation, createCandidateSubjectSnapshot } from "../../../src/lib/work-unit/candidate-attestation.js";
 import { IntegrationBoundaryLocusV2Schema } from "../../../src/scripts/review-gate/policy/integration-boundary-locus-v2.js";
-import { createStandardReviewReservation } from "../../../src/scripts/review-gate/policy/integration-boundary-locus.js";
-import type { OwnerIdentity } from "../../../src/lib/store/identity.js";
+import { createSingletonStandardReviewReservation, createStandardReviewReservation } from "../../../src/scripts/review-gate/policy/integration-boundary-locus.js";
+import { recordReferences, type OwnerIdentity } from "../../../src/lib/store/identity.js";
+import { deriveReviewReadinessBinding } from "../../../src/lib/store/kinds/review/integration-boundary/readiness.js";
 import type { Store } from "../../../src/lib/store/contract.js";
 import { createDefaultStorePorts } from "../../../src/lib/store/default-ports.js";
 import { lifecycleSuccess } from "../../helpers/store/lifecycle-harness.js";
@@ -64,7 +65,7 @@ beforeEach(async () => {
 const projectId = "123e4567-e89b-42d3-a456-426614174099";
 const head = "a".repeat(40), base = "b".repeat(40), branch = "chore/repair";
 
-async function fixture(workUnit = false, findings = false, threaded = false) {
+async function fixture(workUnit = false, findings = false, threaded = false, singletonBoundary = false) {
   const h = createReviewHarness();
   const projectRecord = await h.seedProject(projectId);
   const record = TransientIdentityRecordSchema.parse({ version: 3, kind: "errand", purpose: "errand", slug: "repair",
@@ -120,7 +121,19 @@ async function fixture(workUnit = false, findings = false, threaded = false) {
     maxPasses: 2, attempts: [], errandVehicle: true, invocation: { mode: "force", sourceId: "codex-pr" } });
   const policy = resolveReviewPolicy(policyRequest);
   if (policy.state !== "ready" || policy.nextAction !== "hosted-request") throw new Error(JSON.stringify(policy));
-  if (workUnit) {
+  if (workUnit && singletonBoundary) {
+    const owner = primary.reference.owner;
+    if (owner.type !== "work-item" || owner.uid === undefined) throw new Error("Expected a design-unit generation");
+    const readiness = deriveReviewReadinessBinding({ singletonFacts: [], inFlight: [],
+      subjectOwner: { kind: "head-bound", vehicleKind: "singleton", vehicleIdentity: owner.uid } });
+    if (readiness.status !== "complete") throw new Error(readiness.condition);
+    const reservation = createSingletonStandardReviewReservation({ ownerUid: owner.uid, headSha: head,
+      repository: target.repository, sourceId: "codex-pr", sources: ["codex-pr"], obligation: projectStandardReviewObligation(routing.decision) });
+    await h.seed(recordReferences["review/integration-boundary"](owner), JSON.stringify({ schemaVersion: 3,
+      mode: "integration-boundary", workUnit: owner.name, headSha: head, ownerUid: owner.uid,
+      locus: "publication-claimed", readinessBinding: readiness.digest, reservation,
+      nextAction: { kind: "continue-publication", command: `git push origin ${branch}`, interactionText: "Continue publication." } }));
+  } else if (workUnit) {
     const subject = createCandidateSubjectSnapshot([]);
     const candidate = { schemaVersion: 1 as const, semanticsVersion: "candidate-attestation/v1" as const, subject,
       attestation: createCandidateAttestation({ workUnit: "example", subject, baseRevision: head, attestedBy: "test-user",
@@ -220,7 +233,7 @@ Reclassify the changed target before continuing.`,
 
 
 it("continues a hosted request using the exact native await input emitted by pre-publication", async () => {
-  const h = await fixture(true);
+  const h = await fixture(true, false, false, true);
   const requested = HostedRequestResultSchema.parse(await h.run());
   if (requested.state !== "requested") throw new Error(JSON.stringify(requested));
   await seedHostedReviewLaunch(h.store, h.primary.reference.owner, requested.handle.admission, "2026-10-19T12:00:00Z");

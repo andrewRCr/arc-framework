@@ -1,5 +1,5 @@
 /** Subject-keyed lifecycle queries and their operational boundary rendering. */
-import type { ReviewIntegrationBoundary } from "../../lib/store/kinds/review/integration-boundary/schema.js";
+import type { StoredReviewIntegrationBoundary } from "../../lib/store/kinds/review/integration-boundary/schema.js";
 import { ownerHolderRequest } from "../../lib/work-unit/locus-ports.js";
 
 import { pullStoreStatus, readStoreStatusLocus, type StoreLifecycleStatusPorts } from "./store-locus.js";
@@ -16,7 +16,7 @@ import type { Store } from "../../lib/store/contract.js";
 import type { StoreSyncPort } from "../../lib/store/operational-sync.js";
 import { renderLifecycleClashWarnings } from "../../lib/status/store-project-standing.js";
 import { readLifecycleDesign } from "../../lib/store/lifecycle-design.js";
-import { readSubmissionBoundary } from "../../lib/store/kinds/review/integration-boundary/access.js";
+import { readStoredSubmissionBoundary } from "../../lib/store/kinds/review/integration-boundary/access.js";
 import { readWorkUnit, usesOffBranchState } from "../../lib/store/lifecycle-write.js";
 import { MetaPauseSchema, ParsedMetaRecordSchema, type MetaPause, type ParsedMetaRecord } from "../../lib/active/meta-schema.js";
 import { ParsedDesignRecordSchema } from "../../lib/store/kinds/design/index.js";
@@ -126,7 +126,7 @@ function formatSlugStateQuery(
   query: SlugStateQuery,
   enrichment: {
     purpose?: string | null;
-    integrationBoundary?: ReviewIntegrationBoundary | null;
+    integrationBoundary?: StoredReviewIntegrationBoundary | null;
     derivedPosition?: DerivedSlugPosition | null;
     scopeWindow?: ScopeWindowFact;
     worktreePath?: string;
@@ -186,7 +186,7 @@ async function resolveSlugOperationalBoundary(options: {
   worktreePath: string | undefined;
   exec: GitExec;
 }): Promise<{
-  integrationBoundary: ReviewIntegrationBoundary | null;
+  integrationBoundary: StoredReviewIntegrationBoundary | null;
   warnings: string[];
 }> {
   if (options.state !== "active" && options.state !== "integrating") {
@@ -273,10 +273,10 @@ async function handleStoreLifecycleStatus(store: Store, slug: string, opts: Stat
 type StatusQueryRefusal = { code: string; condition: string; remedy: Remedy };
 
 async function readStoreStatusBoundary(input: { store: Store; cwd: string; record: Awaited<ReturnType<typeof readWorkUnit>>;
-  fields?: ParsedMetaRecord }): Promise<{ boundary: ReviewIntegrationBoundary | null } | { refusal: StatusQueryRefusal }> {
+  fields?: ParsedMetaRecord }): Promise<{ boundary: StoredReviewIntegrationBoundary | null } | { refusal: StatusQueryRefusal }> {
   if (input.record.status !== "ok" || (input.fields?.state !== "Active" && input.fields?.state !== "Integrating")) return { boundary: null };
   const { owner } = input.record.result.reference;
-  try { return { boundary: await readSubmissionBoundary(input.cwd, owner.name, { store: input.store, owner }) }; }
+  try { return { boundary: await readStoredSubmissionBoundary(input.cwd, owner.name, { store: input.store, owner }) }; }
   catch (error) {
     if (error instanceof StoreRefusalError) return { refusal: error.refusal };
     const report = nativeRefusalReport(error);

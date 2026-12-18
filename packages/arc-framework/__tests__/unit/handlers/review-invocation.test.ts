@@ -5,7 +5,7 @@ import { scriptGitExec } from "../../helpers/git-exec-fake.js";
 import { handleReviewPrePublication } from "../../../src/handlers/review.js";
 import { ReviewCommandErrorEnvelopeSchema } from "../../../src/scripts/review-gate/core/review-command-envelope.js";
 
-it("preserves the supplied Store's boundary refusal and resumes ordinary Candidate reads after repair", async () => {
+it("preserves the supplied Store's refusal and checks delivery intent after repair", async () => {
   const harness = createLifecycleHarness();
   const meta = await harness.seedMeta("example");
   const { exec } = scriptGitExec([{ match: ["replace", "--list", "--format=short"], responses: [{ stdout: "" }] }]);
@@ -20,5 +20,5 @@ it("preserves the supplied Store's boundary refusal and resumes ordinary Candida
   harness.store.state.corrupt = true;
   expect((await read()).error.message).toMatch(/structurally corrupt.*Rebuild the namespace index/u);
   harness.store.state.corrupt = false;
-  expect((await read()).error.message).toContain("No managed Candidate record exists");
+  expect((await read()).error.message).toContain("delivery intent is unavailable");
 });

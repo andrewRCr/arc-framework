@@ -87,9 +87,11 @@ async function createReviewRepo(store: boolean, criteriaRead = false, codeSource
   await writeFile(join(root, "src", "example.ts"), "export const example = true;\n");
   await git(root, ["add", "-A"]);
   await git(root, ["commit", "-m", "implementation"]);
-  const attested = await runArc(["attest", "example", "--json"], root);
-  expect(attested.exitCode, JSON.stringify(attested)).toBe(0);
-  if (!store) await git(root, ["commit", "-m", "verification"]);
+  if (!store) {
+    const attested = await runArc(["attest", "example", "--json"], root);
+    expect(attested.exitCode, JSON.stringify(attested)).toBe(0);
+    await git(root, ["commit", "-m", "verification"]);
+  }
   return root;
 }
 
@@ -234,7 +236,7 @@ it("rechecks an unfinished criteria look before ready replay and publication", a
   }));
   const reference = await recordStop(root, env);
   expect(JSON.parse((await prePublication(root, env)).stdout)).toMatchObject({
-    locus: "candidate-publish-ready", terminus: reference.key,
+    locus: "publication-ready", closure: { acceptedStop: { decisionKey: reference.key } },
   });
   const [headSha, diffBaseSha] = await Promise.all([git(root, ["rev-parse", "HEAD"]), git(root, ["rev-parse", "main"])]);
   const sizing = await invoke(root, ["review", "changeset", "resolve", "-"], {
@@ -256,6 +258,7 @@ it("rechecks an unfinished criteria look before ready replay and publication", a
   void artifacts; void codeHead;
   expect(await invoke(root, ["review", "adversarial", "record", "-"], { ...criteria, workUnit: "example", launchId }, env))
     .toMatchObject({ state: "recorded" });
+  expect(JSON.parse((await prePublication(root, env)).stdout)).toMatchObject({ locus: "publication-ready" });
   const repaired = await publish(root, env);
   expect(repaired.exitCode, repaired.stdout + repaired.stderr).toBe(0);
   expect(JSON.parse(repaired.stdout)).toMatchObject({ status: "published" });
@@ -271,7 +274,7 @@ it("blocks publication under a recorded stop when a same-head reviewer fails", a
   }));
   await writeFile(join(root, ".git", "prepublication-lanes.json"), "{}");
   const { owner } = await recordStop(root, env);
-  expect(JSON.parse((await prePublication(root, env)).stdout)).toMatchObject({ locus: "candidate-publish-ready" });
+  expect(JSON.parse((await prePublication(root, env)).stdout)).toMatchObject({ locus: "publication-ready" });
   const launch = await localLaunch(root, env);
   const prepared = await prepareLocal(root, undefined, env, launch);
   const store = selectStore(createDefaultStorePorts({ checkoutRoot: root }), {});
@@ -290,11 +293,11 @@ it("blocks publication under a recorded stop when a same-head reviewer fails", a
   expect(refused.exitCode).toBe(1);
   const blocked = await prePublication(root, env);
   expect(JSON.parse(blocked.stdout), blocked.stdout + blocked.stderr).toMatchObject({
-    locus: "candidate-review-pending", policy: { state: "blocked", payload: { outcome: "terminal-failure" } },
+    locus: "review-pending", policy: { state: "blocked", payload: { outcome: "terminal-failure" } },
   });
   const retry = await prepareLocal(root, undefined, env, launch, failedLaunch.id);
   await finishClean(root, retry, "successful-retry");
-  expect(JSON.parse((await prePublication(root, env)).stdout)).toMatchObject({ locus: "candidate-publish-ready" });
+  expect(JSON.parse((await prePublication(root, env)).stdout)).toMatchObject({ locus: "publication-ready" });
   expect(JSON.parse((await publish(root, env)).stdout)).toMatchObject({ status: "published" });
 }, 120_000);
 
@@ -316,14 +319,14 @@ it("publishes under a stop given after base removed content from a credited read
   const ready = await prePublication(root, env);
   expect(ready.exitCode, ready.stdout + ready.stderr).toBe(0);
   expect(JSON.parse(ready.stdout)).toMatchObject({
-    locus: "candidate-publish-ready", terminus: reference.key, closure: { comparison: { kind: "carries" }, blockers: [] },
+    locus: "publication-ready", closure: { acceptedStop: { decisionKey: reference.key }, comparison: { kind: "carries" }, blockers: [] },
   });
   const published = await publish(root, env);
   expect(published.exitCode, published.stdout + published.stderr).toBe(0);
   expect(JSON.parse(published.stdout)).toMatchObject({ status: "published" });
 }, 120_000);
 
-it("keeps the Owner's stop when the singleton Candidate advances to an equivalent head", async () => {
+it("keeps the Owner's stop when the singleton advances to an equivalent head", async () => {
   const root = await createReviewRepo(true, true);
   onTestFinished(() => cleanupTempDir(root));
   const env = await attachOriginWithoutPr(root);
@@ -335,14 +338,12 @@ it("keeps the Owner's stop when the singleton Candidate advances to an equivalen
   const reference = await recordStop(root, env);
   const original = await prePublication(root, env);
   expect(JSON.parse(original.stdout), original.stdout + original.stderr).toMatchObject({
-    locus: "candidate-publish-ready", terminus: reference.key,
+    locus: "publication-ready", closure: { acceptedStop: { decisionKey: reference.key } },
   });
-  await git(root, ["commit", "--allow-empty", "-m", "Advance the Candidate without changing its tree"]);
-  const attested = await runArc(["attest", "example", "--json"], root);
-  expect(attested.exitCode, attested.stdout + attested.stderr).toBe(0);
-  const ready = await runArc(["review", "pre-publication", "example"], root, { env });
+  await git(root, ["commit", "--allow-empty", "-m", "Advance the branch without changing its tree"]);
+  const ready = await prePublication(root, env);
   expect(JSON.parse(ready.stdout), ready.stdout + ready.stderr).toMatchObject({
-    locus: "candidate-publish-ready", terminus: reference.key,
+    locus: "publication-ready",
     closure: { acceptedStop: { kind: "holds", decisionKey: reference.key }, comparison: { kind: "carries" }, blockers: [] },
   });
 }, 120_000);
@@ -367,7 +368,7 @@ it("publishes with the launched pull-request read still owed", async () => {
   const closure = { comparison: { kind: "none" }, blockers: [],
     owedOnPullRequest: { launchId, headSha, sources: ["codex-pr"] } };
   const ready = await prePublication(root, env);
-  expect(JSON.parse(ready.stdout), ready.stdout + ready.stderr).toMatchObject({ locus: "candidate-publish-ready", closure });
+  expect(JSON.parse(ready.stdout), ready.stdout + ready.stderr).toMatchObject({ locus: "publication-ready", closure });
   const published = await publish(root, env);
   expect(JSON.parse(published.stdout), published.stdout + published.stderr).toMatchObject({ status: "published", closure });
 }, 120_000);
@@ -382,7 +383,7 @@ it.each(["delegated-agent", "codex-pr"])("applies the singleton publication rule
   }));
   await writeFile(join(root, ".git", "prepublication-lanes.json"), JSON.stringify({ standard: { scopeMode: "whole-target" } }));
   const stop = await recordStop(root, env);
-  expect(JSON.parse((await prePublication(root, env)).stdout)).toMatchObject({ locus: "candidate-publish-ready" });
+  expect(JSON.parse((await prePublication(root, env)).stdout)).toMatchObject({ locus: "publication-ready" });
   const headSha = await git(root, ["rev-parse", "HEAD"]);
   const target = { repository: "arc-framework/example", pullRequest: null, headSha };
   const request = { schemaVersion: 1, lane: "standard", target, attempts: [], completedPasses: 0,
@@ -394,6 +395,12 @@ it.each(["delegated-agent", "codex-pr"])("applies the singleton publication rule
   const choice = await runArcWithStdin(["review", "resolve", "-"], root, JSON.stringify(request), { env });
   expect(JSON.parse(choice.stdout), choice.stdout + choice.stderr).toMatchObject(source === "codex-pr"
     ? { state: "awaiting-change-request" } : { state: "ready", nextAction: "local-prepare", payload: { coverage: "complete" } });
+  if (source === "codex-pr") {
+    const stale = await publish(root, env);
+    expect(JSON.parse(stale.stdout)).toMatchObject({ status: "rejected",
+      remedy: { argv: ["arc", "review", "pre-publication", "example"] } });
+    expect(JSON.parse((await prePublication(root, env)).stdout)).toMatchObject({ locus: "publication-ready" });
+  }
   const result = await publish(root, env);
   if (source === "codex-pr") {
     expect(JSON.parse(result.stdout), result.stdout + result.stderr).toMatchObject({ status: "published",
@@ -424,7 +431,7 @@ it.each(["delegated-agent", "codex-pr"])("applies the singleton publication rule
   await finishClean(root, pass, "complete-held-pass");
   const ready = await prePublication(root, env);
   expect(JSON.parse(ready.stdout), ready.stdout + ready.stderr).toMatchObject({
-    locus: "candidate-publish-ready", closure: { blockers: [] },
+    locus: "publication-ready", closure: { blockers: [] },
   });
   const published = await publish(root, env);
   expect(JSON.parse(published.stdout), published.stdout + published.stderr).toMatchObject({ status: "published" });
@@ -479,12 +486,12 @@ describe.each([
 
     const ready = await prePublication(root, env);
     expect(ready.exitCode, JSON.stringify(ready)).toBe(0);
-    expect(JSON.parse(ready.stdout)).toMatchObject({ locus: "candidate-publish-ready" });
+    expect(JSON.parse(ready.stdout)).toMatchObject({ locus: store ? "publication-ready" : "candidate-publish-ready" });
     if (!store) await git(root, ["commit", "-m", "record publication readiness"]);
     const currentHead = await git(root, ["rev-parse", "HEAD"]);
     const operationalReplay = await runArc(["review", "pre-publication", "example"], root, { env });
     expect(operationalReplay.exitCode, JSON.stringify(operationalReplay)).toBe(0);
-    expect(JSON.parse(operationalReplay.stdout)).toMatchObject({ locus: "candidate-publish-ready" });
+    expect(JSON.parse(operationalReplay.stdout)).toMatchObject({ locus: store ? "publication-ready" : "candidate-publish-ready" });
 
     const first = await prepareLocal(root, { invocation: { mode: "force", sourceId: "delegated-agent" } },
       env, store ? await localLaunch(root, env) : undefined);
@@ -520,13 +527,13 @@ describe.each([
     await finishClean(root, second, "run-clean-pass-2");
     const settled = await prePublication(root, env);
     expect(settled.exitCode, JSON.stringify(settled)).toBe(0);
-    expect(JSON.parse(settled.stdout)).toMatchObject({ locus: "candidate-publish-ready" });
+    expect(JSON.parse(settled.stdout)).toMatchObject({ locus: store ? "publication-ready" : "candidate-publish-ready" });
     if (!store) await git(root, ["commit", "-m", "record renewed publication readiness"]);
     const submitted = await publish(root, env);
     expect(submitted.exitCode, JSON.stringify(submitted)).toBe(0);
     expect(JSON.parse(submitted.stdout)).toMatchObject({
       status: "published",
-      boundary: { locus: "publication-pending" },
+      boundary: { locus: store ? "publication-claimed" : "publication-pending" },
     });
   }, 120_000);
 });

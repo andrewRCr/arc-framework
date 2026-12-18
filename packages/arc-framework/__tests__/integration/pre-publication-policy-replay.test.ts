@@ -6,11 +6,12 @@ import { afterEach, describe, expect, it } from "vitest";
 import { handleAttest } from "../../src/handlers/lifecycle-delivery-review.js";
 import { handleReviewPrePublication } from "../../src/handlers/review.js";
 import { resolveProcessInteractionContext } from "../../src/lib/command-input/interaction-context.js";
-import { readSubmissionBoundaryVersioned } from "../../src/lib/store/kinds/review/integration-boundary/access.js";
+import { readStoredSubmissionBoundaryVersioned } from "../../src/lib/store/kinds/review/integration-boundary/access.js";
 import {
   createPrePublicationCompositionDependencies,
 } from "../../src/scripts/review-gate/policy/pre-publication-composition.js";
 import { composePrePublicationReviewRequest } from "../../src/scripts/review-gate/policy/pre-publication-request.js";
+import { SingletonPublicationBoundarySchema } from "../../src/lib/store/kinds/review/integration-boundary/singleton.js";
 import { PrePublicationReviewEnvelopeSchema } from "../../src/scripts/review-gate/policy/pre-publication-procedure.js";
 import { decodePrePublicationReplay, replayTokenFromAction } from "../../src/scripts/review-gate/policy/pre-publication-replay.js";
 import { runHandlerAt } from "../helpers/handler.js";
@@ -97,7 +98,10 @@ describe.each(["in-repo", "ref"] as const)("pre-publication standard policy rout
       const initial = await runHandlerAt(fixture.root, () => handleReviewPrePublication(workUnit,
         { selfReview: "settled", changeSet: factsPath }, {}, machine()), { env: fixture.env });
       expect(initial.exitCode, initial.stdout + initial.stderr).toBe(0);
-      const offered = PrePublicationReviewEnvelopeSchema.parse(JSON.parse(initial.stdout));
+      const raw = JSON.parse(initial.stdout) as { policy?: unknown; closure?: unknown };
+      const offered = backend === "ref"
+        ? SingletonPublicationBoundarySchema.parse(Object.fromEntries(Object.entries(raw).filter(([key]) => key !== "policy" && key !== "closure")))
+        : PrePublicationReviewEnvelopeSchema.parse(raw);
       const resumeCommand = offered.nextAction.command;
       const resume = replayTokenFromAction(resumeCommand, workUnit);
       expect(decodePrePublicationReplay(resume, schemaVersion).changeSet).toEqual(facts);
@@ -116,13 +120,16 @@ describe.each(["in-repo", "ref"] as const)("pre-publication standard policy rout
       const resumed = await runHandlerAt(fixture.root, () => handleReviewPrePublication(workUnit,
         { resume }, {}, machine()), { env: fixture.env });
       expect(resumed.exitCode, resumed.stdout + resumed.stderr).toBe(0);
+      const identity = "candidateId" in offered
+        ? { schemaVersion, candidateId: offered.candidateId, locus: "candidate-review-pending" }
+        : { schemaVersion: 3, ownerUid: offered.ownerUid, headSha: offered.headSha, locus: "review-pending" };
       expect(JSON.parse(resumed.stdout)).toMatchObject({
-        schemaVersion, candidateId: offered.candidateId, locus: "candidate-review-pending",
+        ...identity,
         policy: { state: "ready", nextAction: "local-prepare", payload: { lane: "standard", sourceId: "delegated-agent" } },
         nextAction: { command: expect.stringContaining("arc review pre-publication example --resume ") },
       });
-      expect((await readSubmissionBoundaryVersioned(fixture.root, workUnit, { owner: fixture.owner })).boundary)
-        .toMatchObject({ schemaVersion, candidateId: offered.candidateId, locus: "candidate-review-pending" });
+      expect((await readStoredSubmissionBoundaryVersioned(fixture.root, workUnit, { owner: fixture.owner })).boundary)
+        .toMatchObject(identity);
     },
   );
 });

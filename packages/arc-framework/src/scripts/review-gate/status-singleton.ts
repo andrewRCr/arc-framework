@@ -3,6 +3,9 @@
 import { selectReviewSources } from "./policy/review-source-eligibility.js";
 import { projectSingletonLocalCoverageRefusal, projectReviewSourceRefusal } from "./status-driver-refusal.js";
 import type { ReviewStatusRoute } from "./status-route.js";
+import { readGitCandidateTargetBase } from "../../lib/work-unit/git-candidate-effective-target.js";
+import type { SingletonPublicationBoundary } from "../../lib/store/kinds/review/integration-boundary/singleton.js";
+import { createHostedReservationDischargeReader } from "./policy/hosted-reservation-discharge.js";
 import { readConfigSettings } from "../../lib/config/status-reader.js";
 import { resolveReviewInvocation, type ReviewInvocationInput } from "./runtime/invocation.js";
 import { createReviewCompositionContext } from "./runtime/composition-context.js";
@@ -124,7 +127,7 @@ Promise<HostedReservationDischarge> {
 }
 
 async function resolveSingletonRequest(
-  input: PublishedSingletonInput,
+  input: Omit<PublishedSingletonInput, "record" | "recordVersion">,
   discharge: HostedReservationDischarge,
   dischargeInput: Parameters<HostedReservationDischargeReader>[0],
 ): Promise<NonNullable<Parameters<typeof composeSingletonReviewObligation>[0]["request"]>> {
@@ -171,4 +174,37 @@ async function resolveSingletonRequest(
     additionalPassAuthorization: input.judgment?.additionalPassAuthorization,
     ...(invocation === undefined ? {} : { invocation: { ...invocation, sourceId } }),
   };
+}
+
+/** compose status from the exact singleton publication and its hosted reservation */
+export async function readHeadBoundSingletonStatus(input: ReviewInvocationInput & {
+  boundary: SingletonPublicationBoundary; target: PublishedSingletonInput["target"];
+  statusRoute: ReviewStatusRoute; baseTipSha?: string; judgment?: ReviewStatusPolicyJudgment;
+}): Promise<RoutedReviewObligation> {
+  const { boundary, target } = input;
+  if (boundary.headSha !== target.headSha) {
+    return { state: "blocked", detail: `Run arc review pre-publication ${boundary.workUnit} to establish publication at this head.` };
+  }
+  if (boundary.locus === "review-pending") return { state: "review-required",
+    detail: "Pre-publication review is in progress.", prePublicationAction: boundary.nextAction };
+  const accepted = await readSingletonAcceptedStopStatus({ ...input, headSha: target.headSha });
+  if (accepted !== undefined) return accepted;
+  const { reservation } = boundary;
+  if (reservation === null) return { state: "settled", detail: "No hosted review is reserved at the published head." };
+  const { settings } = await readConfigSettings(input.cwd);
+  const base = await readGitCandidateTargetBase({ ...input, revision: target.headSha,
+    baseBranch: settings["branch.base"], baseRevision: input.baseTipSha });
+  if (base.status !== "resolved") return { state: "blocked", detail: base.detail };
+  const readDischarge = createHostedReservationDischargeReader({ ...input, observedBaseTipSha: input.baseTipSha });
+  const dischargeInput = { reservation, baseRevision: base.base, approvedHead: target.headSha, changeRequest: target,
+    singletonOwnerUid: boundary.ownerUid };
+  const discharge = await readDischarge(dischargeInput);
+  const request = !discharge.discharged && discharge.nextSource !== null
+    ? await resolveSingletonRequest({ ...input, reservation, readDischarge, settings, workUnit: boundary.workUnit,
+      baseRevision: base.base }, discharge, dischargeInput)
+    : undefined;
+  return composeSingletonReviewObligation({
+    statusRoute: input.statusRoute, discharge, request,
+    publication: { workUnitId: boundary.workUnit, ownerUid: boundary.ownerUid, headSha: boundary.headSha },
+  });
 }

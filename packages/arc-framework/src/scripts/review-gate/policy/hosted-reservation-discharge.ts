@@ -142,6 +142,7 @@ function currentFindingReferences(input: ReviewInvocationInput, repositoryId: st
 export async function projectHostedReservationDischarge(input: {
   reservation: StandardReviewReservationV1 | null;
   onlyLaunched?: boolean;
+  singleton?: boolean;
   ownerAccepted?: boolean;
   nextPassContext?: ReviewNextPassContext;
   invocation?: HostedRequestEnvelope["invocation"];
@@ -187,6 +188,7 @@ export async function projectHostedReservationDischarge(input: {
     };
   }
   const target = input.target;
+  const spanDescription = input.singleton === true ? "reviewed range" : "Candidate span";
   const attemptsByHead = new Map<string, ProjectedLaneAttempt[]>();
   const completedPassesByHead = new Map<string, number>();
   for (const headSha of input.span) {
@@ -471,7 +473,7 @@ export async function projectHostedReservationDischarge(input: {
         return {
           discharged: false,
           detail: `The reserved standard-review source order beginning at \`${requestSources[0]}\` has not produced `
-            + "a settled review across the Candidate span.",
+            + `a settled review across the ${spanDescription}.`,
           nextSource: sourceId,
           ...requestContext(),
           ...await correctionContext(),
@@ -592,7 +594,7 @@ export async function projectHostedReservationDischarge(input: {
     return {
       discharged: false,
       detail: `The reserved standard-review source order beginning at \`${requestSources[0]}\` has not produced `
-        + "a settled review across the Candidate span.",
+        + `a settled review across the ${spanDescription}.`,
       nextSource: sourceId,
       ...requestContext(),
       ...await correctionContext(),
@@ -601,7 +603,7 @@ export async function projectHostedReservationDischarge(input: {
   return {
     discharged: false,
     detail: `The reserved standard-review source order beginning at \`${requestSources[0]}\` has not produced `
-      + "a settled review across the Candidate span.",
+      + `a settled review across the ${spanDescription}.`,
     nextSource: null,
   };
 }
@@ -672,6 +674,7 @@ export function createHostedReservationDischargeReader(options: ReviewInvocation
     changeRequest,
     vehicle,
     candidate,
+    singletonOwnerUid,
   }: Omit<HostedReservationDischargeReaderArgs, "workUnitId">): Promise<HostedReservationDischarge> => {
     if (reservation === null) {
       const unreachableTerminalPolicy = (): Promise<ReviewResolveEnvelope> => Promise.reject(
@@ -707,6 +710,7 @@ export function createHostedReservationDischargeReader(options: ReviewInvocation
         changeRequest,
         vehicle,
         candidate,
+        singletonOwnerUid,
       });
     const confirmIncrementalApplicability = async (
       predecessor: ReviewResult,
@@ -782,7 +786,9 @@ export function createHostedReservationDischargeReader(options: ReviewInvocation
     const readProgress = (headSha: string) => {
       let progress = progressByHead.get(headSha);
       progress ??= readLaneProgressAcrossLineage(store, { lane: "standard", repositoryId: currentRepositoryId,
-        headSha, lineageHeadShas: [], ...(lineage === undefined ? {} : { lineage }),
+        headSha, lineageHeadShas: [], ...(lineage === undefined ? {} : {
+          lineage: lineage.kind === "head-bound" ? { ...lineage, headSha } : lineage,
+        }),
         selectOwner });
       progressByHead.set(headSha, progress);
       return progress;
@@ -791,6 +797,7 @@ export function createHostedReservationDischargeReader(options: ReviewInvocation
       progress: await Promise.all(span.map(readProgress)) });
     const discharge = await projectHostedReservationDischarge({
       reservation, nextPassContext,
+      singleton: singletonOwnerUid !== undefined,
       onlyLaunched: context.family.mode === "stored" && vehicle === undefined,
       ownerAccepted: vehicle === undefined && await hasAcceptedReservationStop({ ...input, repositoryId: currentRepositoryId,
         headSha: approvedHead, readObservedBaseTip }),
@@ -842,13 +849,12 @@ export function createHostedReservationDischargeReader(options: ReviewInvocation
         });
       },
       resolveIncrementalCorrectionScope,
-      ...(readEarlierAttemptApplicability === undefined
-        || changeRequest === null
+      ...(readEarlierAttemptApplicability === undefined ? {} : { readEarlierAttemptApplicability }),
+      ...(changeRequest === null
         || candidate === undefined
         || lineage === undefined
         ? {}
         : {
-            readEarlierAttemptApplicability,
             requireEarlierApplicabilityEvidence: (sourceId: string) => (
               candidateExpectsEarlierReviewAttempt(candidate, {
                 schemaVersion: 1,

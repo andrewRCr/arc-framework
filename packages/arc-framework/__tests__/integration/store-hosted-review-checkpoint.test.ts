@@ -11,26 +11,26 @@ import { createRefStore } from "../../src/lib/store/create.js";
 import { createDefaultRefStorePorts } from "../../src/lib/store/default-ports.js";
 import { recordReferences } from "../../src/lib/store/identity.js";
 import { reviewDecisionKey } from "../../src/lib/store/kinds/review/decision/key.js";
+import { createReviewDecisionPort } from "../../src/lib/store/kinds/review/decision/access.js";
 import { createReviewEvidencePort } from "../../src/lib/store/kinds/review/evidence/access.js";
-import { readSubmissionBoundaryVersioned, writeSubmissionBoundary } from "../../src/lib/store/kinds/review/integration-boundary/access.js";
+import { writeSubmissionBoundary } from "../../src/lib/store/kinds/review/integration-boundary/access.js";
 import { createReviewOutcomePort } from "../../src/lib/store/kinds/review/outcome/access.js";
 import { reviewOutcomeKey } from "../../src/lib/store/kinds/review/outcome/key.js";
 import { projectIdentityRecord } from "../../src/lib/store/project-identity.js";
-import { createCandidateAttestation } from "../../src/lib/work-unit/candidate-attestation.js";
-import { collectGitCandidateSubject } from "../../src/lib/work-unit/git-candidate-subject.js";
-import { IntegrationCheckpointResultSchema } from "../../src/scripts/integration/checkpoint.js";
+import { checkpointIntegration, IntegrationCheckpointResultSchema } from "../../src/scripts/integration/checkpoint.js";
+import { createIntegrationCheckpointDependencies } from "../../src/scripts/integration/checkpoint-composition.js";
 import { approveDispositionState } from "../../src/scripts/review-gate/core/dispositions.js";
 import { RespondEnvelopeSchema } from "../../src/scripts/review-gate/core/review-command-envelope.js";
 import { HostedAwaitCommandResultSchema } from "../../src/scripts/review-gate/hosted/await.js";
 import { HostedRequestResultSchema, hostedLaneAttemptId } from "../../src/scripts/review-gate/hosted/request.js";
 import { HostedSettleResultSchema } from "../../src/scripts/review-gate/hosted/settle.js";
-import {
-  createStandardReviewReservation, projectCandidateReviewBoundary, projectPublicationBoundary,
-} from "../../src/scripts/review-gate/policy/integration-boundary-locus.js";
-import { createPrePublicationCompositionDependencies } from "../../src/scripts/review-gate/policy/pre-publication-composition.js";
-import { composePrePublicationReviewRequest } from "../../src/scripts/review-gate/policy/pre-publication-request.js";
+import { createSingletonStandardReviewReservation } from "../../src/scripts/review-gate/policy/integration-boundary-locus.js";
 import { projectReviewPolicyCommandRequest } from "../../src/scripts/review-gate/policy/review-policy-command-projection.js";
 import { ReviewPolicyBoundRequestSchema } from "../../src/scripts/review-gate/policy/review-policy-driver.js";
+import { STANDARD_REVIEW_RUBRIC_IDENTITY } from "../../src/scripts/review-gate/policy/standard-review.js";
+import { createReviewCompositionContext } from "../../src/scripts/review-gate/runtime/composition-context.js";
+import { readSingletonPublicationReadiness } from "../../src/scripts/review-gate/runtime/readiness-binding.js";
+import { SingletonPublicationBoundarySchema } from "../../src/lib/store/kinds/review/integration-boundary/singleton.js";
 import { resolveReviewStatus } from "../../src/scripts/review-gate/status.js";
 import { createReviewStatusPort } from "../../src/scripts/review-gate/status-composition.js";
 import { withReviewReport } from "../fixtures/review-report-input.js";
@@ -50,11 +50,6 @@ const repository = "owner/repository";
 const branch = "feat/example";
 const pullRequest = 41;
 const provider = "coderabbit-pr";
-const routingFacts = {
-  contentKind: "code-bearing", reviewRisk: "sensitive", changeDeterminacy: "ordinary",
-  ownership: "self", surfaceAuthority: "ordinary",
-} as const;
-
 async function hostedReviewCheckout() {
   const { cloneB: cwd, origin, cleanup } = await setupMultiClone();
   onTestFinished(cleanup);
@@ -87,28 +82,14 @@ async function hostedReviewCheckout() {
   });
   const owner = meta.reference.owner;
   const capture = await beginReviewRecordCapture(cwd, "hosted-review-checkpoint", `refs/arc/work/${seededWorkUnitSubject(meta).uid}`);
-  const collected = await collectGitCandidateSubject({ cwd, name: workUnit, baseBranch: "main", exec });
-  if (collected.status !== "collected") throw new Error(collected.detail);
-  const { subject, revision } = collected.target;
-  const attestation = createCandidateAttestation({
-    workUnit, subject, baseRevision: revision, attestedBy: identity,
-    attestedAt: olderApproval.approval.approvedAt, verificationEvidenceRef: "test://hosted-review",
-  });
   await seedStore(cwd, identity, [
-    { reference: recordReferences["review/candidate"](owner), content: JSON.stringify({
-      schemaVersion: 1, semanticsVersion: "candidate-attestation/v1", subject,
-      attestation, transitions: [], lineageAttestations: [],
-    }) },
-    { reference: recordReferences["review/integration-boundary"](owner), content: JSON.stringify(projectCandidateReviewBoundary({
-      workUnit, candidateId: attestation.candidateId, candidateSubjectDigest: attestation.subjectDigest,
-    }, 2)) },
     { reference: recordReferences["review/outcome"](owner, frontlineCleanOutcome.expected.attemptId),
       content: frontlineCleanOutcome.bytes },
     { reference: recordReferences["review/decision"](owner, reviewDecisionKey(frontlineSkipDecision.expected)),
       content: frontlineSkipDecision.bytes },
   ]);
   const store = createRefStore(createDefaultRefStorePorts({ checkoutRoot: cwd, backingRepository: async () => null }));
-  return { cwd, git, capture, attestation, access: { store, owner }, invocation: { cwd, exec, store, workItem: owner } };
+  return { cwd, git, capture, ownerUid: seededWorkUnitSubject(meta).uid, access: { store, owner }, invocation: { cwd, exec, store, workItem: owner } };
 }
 
 /** Exercise the real GitHub and provider adapters against one fixed PR and a request-bound review. */
@@ -210,30 +191,26 @@ type ReviewHandler = typeof handleReviewHostedRequest | typeof handleReviewHoste
   | typeof handleReviewHostedSettle | typeof handleReviewRespond;
 
 it("replays a stored hosted review approval and discharges the original admission at the checkpoint", async () => {
-  const { cwd, git, capture, attestation, access, invocation } = await hostedReviewCheckout();
+  const { cwd, git, capture, ownerUid, access, invocation } = await hostedReviewCheckout();
   const headSha = await git("rev-parse", "HEAD");
   await installHostedReview(cwd, headSha, await git("rev-parse", "main"));
   const changeRequest = { repository, pullRequest };
   const target = { ...changeRequest, headSha };
-  const compositionDependencies = createPrePublicationCompositionDependencies(invocation);
-  const compose = async () => {
-    const composition = await composePrePublicationReviewRequest({
-      workUnit, selfReview: "settled", changeSet: routingFacts,
-    }, compositionDependencies);
-    if (composition.status !== "composed") throw new Error(JSON.stringify(composition));
-    return composition.request;
-  };
-  const initial = await compose();
-  const reservation = createStandardReviewReservation({
-    candidateId: attestation.candidateId, sourceId: provider, target: initial.reservationTarget,
-    obligation: initial.standard.standardReview,
+  const rubric = STANDARD_REVIEW_RUBRIC_IDENTITY;
+  const reservation = createSingletonStandardReviewReservation({
+    ownerUid, repository, headSha, sourceId: provider, sources: [provider],
+    obligation: { obligation: "required", reasons: ["sensitive-change-set"], retrigger: "full-final", count: 1,
+      rubricVersion: rubric.version, rubricDigest: rubric.digest },
   });
-  const boundary = projectPublicationBoundary({
-    workUnit, branch, candidateId: attestation.candidateId, candidateSubjectDigest: attestation.subjectDigest,
-    reservation, changeRequest, readinessBinding: null,
-  }, 2);
-  const beforePublication = await readSubmissionBoundaryVersioned(cwd, workUnit, access);
-  await writeSubmissionBoundary(cwd, boundary, beforePublication.version, access);
+  const { family } = createReviewCompositionContext(invocation);
+  const readiness = await readSingletonPublicationReadiness({ store: access.store, workItem: access.owner,
+    repositoryId: frontlineCleanOutcome.expected.target.repositoryId, inFlight: family.ports.inFlight });
+  if (readiness.status !== "complete") throw new Error(readiness.condition);
+  await writeSubmissionBoundary(cwd, SingletonPublicationBoundarySchema.parse({
+    schemaVersion: 3, mode: "integration-boundary", workUnit, ownerUid, headSha,
+    locus: "publication-claimed", readinessBinding: readiness.digest, reservation,
+    nextAction: { kind: "continue-publication", command: `git push origin ${branch}`, interactionText: "Continue integration." },
+  }), null, access);
 
   const invoke = async (handler: ReviewHandler, request: unknown) => {
     let output = "";
@@ -268,7 +245,7 @@ it("replays a stored hosted review approval and discharges the original admissio
   const { handle } = requested;
   await seedHostedReviewLaunch(access.store, access.owner, handle.admission, "2026-10-19T12:01:00Z");
   expect(handle).toMatchObject({ provider, target, admission: {
-    logicalPass: 1, lineage: { kind: "candidate", candidateId: attestation.candidateId },
+    lineage: { kind: "head-bound", vehicleKind: "singleton", vehicleIdentity: ownerUid, headSha },
   } });
   const operationId = hostedLaneAttemptId(handle);
   const awaited = HostedAwaitCommandResultSchema.parse(await invoke(handleReviewHostedAwait, requested.action));
@@ -305,19 +282,22 @@ it("replays a stored hosted review approval and discharges the original admissio
     proposed: proposed.payload.proposal, approvedBy: identity, approvedAt: olderApproval.approval.approvedAt,
   });
   const { dispositionSet, approval } = dispositions;
-  const approvalPolicy = ({ standard }: Awaited<ReturnType<typeof compose>>) =>
-    projectReviewPolicyCommandRequest(z.object(ReviewPolicyBoundRequestSchema.unwrap().shape).parse(standard));
+  const policyRequest = projectReviewPolicyCommandRequest(z.object(ReviewPolicyBoundRequestSchema.unwrap().shape).parse({
+    schemaVersion: 1, lane: "standard", frontlineActive: false,
+    target, standardReview: reservation.obligation, completedPasses: 1,
+    attempts: [{ sourceId: provider, outcome: "findings", reviewOperationId: operationId }],
+  }));
   const evidence = createReviewEvidencePort(access.store, access.owner);
   const seeded = await evidence.create({
     schemaVersion: 1, dispositionSet, approval, predecessorDispositionSetId: null, successorDispositionSetId: null,
     result: { outcomeKey: reviewOutcomeKey(storedOutcome.value), resultDigest: dispositionSet.resultDigest },
-    binding: { kind: "candidate", candidate: { workUnit, candidateId: attestation.candidateId } },
+    binding: { kind: "singleton", singleton: { workUnit, uid: ownerUid, headSha } },
     settlement: {
       findingActions: [{ findingId: finding.findingId, disposition: "defer", channelAction: "reply-and-resolve" }],
       evidence: [],
     },
     responsePolicyRequest: {
-      ...approvalPolicy(await compose()), frontlineActive: olderApproval.responsePolicyRequest.frontlineActive,
+      ...policyRequest, frontlineActive: olderApproval.responsePolicyRequest.frontlineActive,
     },
   });
   expect(seeded.value.responsePolicyRequest).toMatchObject({ lane: "standard", frontlineActive: true });
@@ -327,13 +307,6 @@ it("replays a stored hosted review approval and discharges the original admissio
   try {
     const pending = await checkpoint();
     expect(pending, JSON.stringify(pending)).toMatchObject({ state: "blocked", reason: "hosted-reservation-pending" });
-    const composed = await compose();
-    expect(composed.pendingResponse.standard).toEqual(source);
-    const policyRequest = approvalPolicy(composed);
-    expect(policyRequest).toMatchObject({ target, lane: "standard", frontlineActive: false,
-      attempts: [{ sourceId: provider, reviewOperationId: operationId }],
-    });
-    expect(policyRequest.standardReview.reasons).not.toContain("frontline-inactive");
     const response = RespondEnvelopeSchema.parse(await invoke(handleReviewRespond, withReviewReport({
       schemaVersion: 1, source, dispositions, policyRequest,
     })));
@@ -359,6 +332,19 @@ it("replays a stored hosted review approval and discharges the original admissio
     });
     expect(resolved?.value.responsePolicyRequest).toEqual(seeded.value.responsePolicyRequest);
     expect(resolved?.value.policyProjectionPending).toBeUndefined();
+
+    const dependencies = createIntegrationCheckpointDependencies(invocation);
+    const stale = await checkpointIntegration({ schemaVersion: 1, workUnit }, { ...dependencies,
+      composeSettlementPlan: async input => {
+        const plan = await dependencies.composeSettlementPlan(input);
+        await createReviewDecisionPort(access.store, access.owner).create({ ...frontlineSkipDecision.expected,
+          decidedBy: identity, decidedAt: "2026-10-19T13:01:00Z", basis: null,
+          choice: { kind: "withdrawal", decisionKey: reviewDecisionKey(frontlineSkipDecision.expected) } });
+        return plan;
+      },
+    });
+    expect(stale).toMatchObject({ state: "recompose-required", reason: "publication-readiness-moved" });
+    expect(stale).not.toHaveProperty("payload.checkpointHandle");
 
     const ready = await checkpoint();
     expect(ready, JSON.stringify(ready)).toMatchObject({ state: "ready", payload: {

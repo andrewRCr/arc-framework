@@ -30,6 +30,7 @@ import {
   projectCandidateDeltaVerification,
   recordCandidateVerifiedResponse,
 } from "../../src/scripts/review-gate/policy/pre-publication-procedure.js";
+import { encodePrePublicationReplayV2 } from "../../src/scripts/review-gate/policy/pre-publication-replay.js";
 import { responsePolicyRequest, reviewInFlight } from "../fixtures/review-response-policy.js";
 import { makeMetaFixture } from "../helpers/meta-fixture.js";
 import { seedReviewBaseRemote } from "../helpers/review-base-remote.js";
@@ -490,12 +491,12 @@ async function reachAtCapConvergence(root: string, store: boolean): Promise<{
   expect(clean).toMatchObject({ state: "advisory-complete", nextAction: "none" });
   await git(root, ["remote", "add", "origin", OFFLINE_ORIGIN]);
   const judgments = await writeNonDefaultPrePublicationJudgments(root);
-  const reviewed = await runArc([
+  const reviewed = await resumeLegacyPublication([
     "review", "pre-publication", "example",
     "--self-review", "settled",
     "--change-set", judgments.changeSetPath,
     "--lanes", judgments.lanesPath,
-  ], root, { env: OFFLINE_ENV });
+  ], root, { env: OFFLINE_ENV }, store);
   expect(reviewed.exitCode, JSON.stringify(reviewed)).toBe(0);
   const envelope = JSON.parse(reviewed.stdout) as {
     candidateId: string;
@@ -551,6 +552,23 @@ async function reachAtCapConvergence(root: string, store: boolean): Promise<{
   };
 }
 
+async function resumeLegacyPublication(argv: string[], root: string, options: Parameters<typeof runArc>[2], store: boolean) {
+  if (!store || argv.includes("--resume")) return runArc(argv, root, options);
+  const boundary = await readBoundary(root, true);
+  const pathFor = (flag: string) => {
+    const index = argv.indexOf(flag);
+    return index < 0 ? undefined : argv[index + 1];
+  };
+  const facts = pathFor("--change-set"), lanes = pathFor("--lanes"), selfReview = pathFor("--self-review");
+  const token = encodePrePublicationReplayV2({ candidateId: boundary.candidateId,
+    candidateSubjectDigest: boundary.candidateSubjectDigest,
+    ...(selfReview === undefined ? {} : { selfReview }),
+    ...(facts === undefined ? {} : { changeSet: JSON.parse(await readFile(facts, "utf8")) }),
+    ...(lanes === undefined ? {} : { lanes: JSON.parse(await readFile(lanes, "utf8")) }),
+  });
+  return runArc([...argv.slice(0, 3), "--resume", token], root, options);
+}
+
 async function runReturnedCommand(
   root: string,
   command: string,
@@ -579,17 +597,18 @@ async function attachLiveBase(repository: string): Promise<string> {
 }
 
 /** Settle the Candidate at its pre-publication boundary, the point the submit window opens from. */
-async function settleForPublication(repository: string): Promise<string> {
-  expect((await runArc(["attest", "example", "--json"], repository)).exitCode).toBe(0);
+async function settleForPublication(repository: string, store: boolean) {
+  if (!store) expect((await runArc(["attest", "example", "--json"], repository)).exitCode).toBe(0);
   const reviewed = await runArc(
     ["review", "pre-publication", "example", "--self-review", "settled"],
     repository,
     { env: OFFLINE_ENV },
   );
   expect(reviewed.exitCode, JSON.stringify(reviewed)).toBe(0);
-  const envelope = JSON.parse(reviewed.stdout) as { locus: string; candidateId: string };
-  expect(envelope.locus).toBe("candidate-publish-ready");
-  return envelope.candidateId;
+  const envelope = JSON.parse(reviewed.stdout) as { locus: string; candidateId: string; headSha: string };
+  expect(envelope.locus).toBe(store ? "publication-ready" : "candidate-publish-ready");
+  return store ? { locus: "publication-claimed", headSha: envelope.headSha }
+    : { locus: "publication-pending", candidateId: envelope.candidateId };
 }
 
 function submit(repository: string) {
@@ -649,7 +668,7 @@ describe.each(ARMS)("the settle-to-submit window over a live base on $arm", ({ s
   it("submits the same settled Candidate after an advance sharing none of its paths", async () => {
     repository = await createAttestableRepo(store);
     await attachLiveBase(repository);
-    const candidateId = await settleForPublication(repository);
+    const boundary = await settleForPublication(repository, store);
     await commitState(repository, store, "record publication readiness");
     await advanceBase({ cwd: repository, paths: movementPaths("disjoint", "example").base });
 
@@ -658,7 +677,7 @@ describe.each(ARMS)("the settle-to-submit window over a live base on $arm", ({ s
     expect(submitted.exitCode, JSON.stringify(submitted)).toBe(0);
     expect(JSON.parse(submitted.stdout)).toMatchObject({
       status: "published",
-      boundary: { locus: "publication-pending", candidateId },
+      boundary,
     });
   });
 });
@@ -798,12 +817,12 @@ describe.each(ARMS)("attest → pre-publication → publish on $arm", ({ store }
     })).resolves.toMatchObject({ state: "advisory-complete", nextAction: "none" });
     if (!originLinked) await git(repository, ["remote", "add", "origin", OFFLINE_ORIGIN]);
     const judgments = await writeNonDefaultPrePublicationJudgments(repository);
-    const converged = await runArc([
+    const converged = await resumeLegacyPublication([
       "review", "pre-publication", "example",
       "--self-review", "settled",
       "--change-set", judgments.changeSetPath,
       "--lanes", judgments.lanesPath,
-    ], repository, { env: { ...OFFLINE_ENV, ...reviewEnv } });
+    ], repository, { env: { ...OFFLINE_ENV, ...reviewEnv } }, store);
     expect(converged.exitCode, JSON.stringify(converged)).toBe(0);
     expect(JSON.parse(converged.stdout)).toMatchObject({
       locus: "candidate-convergence-verification-pending",
@@ -851,7 +870,7 @@ describe.each(ARMS)("attest → pre-publication → publish on $arm", ({ store }
         "--change-set", judgments.changeSetPath,
         "--lanes", judgments.lanesPath,
       ];
-      const pending = await runArc(prePublicationArgv, repository, { env: OFFLINE_ENV });
+      const pending = await resumeLegacyPublication(prePublicationArgv, repository, { env: OFFLINE_ENV }, store);
       expect(pending.exitCode, JSON.stringify(pending)).toBe(0);
       expect(JSON.parse(pending.stdout)).toMatchObject({
         locus: "candidate-fix-pending",
@@ -879,13 +898,13 @@ describe.each(ARMS)("attest → pre-publication → publish on $arm", ({ store }
       }))).resolves.toMatchObject({ state: "settled", nextAction: "reduce" });
 
       // Deferring or rejecting a confirmed major fixes nothing, so the pass converges without spending another.
-      const continued = await runArc(prePublicationArgv, repository, { env: OFFLINE_ENV });
+      const continued = await resumeLegacyPublication(prePublicationArgv, repository, { env: OFFLINE_ENV }, store);
       expect(continued.exitCode, JSON.stringify(continued)).toBe(0);
       expect(JSON.parse(continued.stdout)).toMatchObject({
         locus: "candidate-publish-ready", policy: null, nextAction: { kind: "publish-candidate" },
       });
       // A settled boundary re-enters through the bare command; its saved judgment is not re-supplied.
-      const replay = await runArc(["review", "pre-publication", "example"], repository, { env: OFFLINE_ENV });
+      const replay = await resumeLegacyPublication(["review", "pre-publication", "example"], repository, { env: OFFLINE_ENV }, store);
       expect(replay.exitCode, JSON.stringify(replay)).toBe(0);
       expect(JSON.parse(replay.stdout)).toMatchObject({ locus: "candidate-publish-ready", policy: null });
       expect((await reviewAccounting(repository, store)).completedPasses).toBe(1);
@@ -906,7 +925,7 @@ describe.each(ARMS)("attest → pre-publication → publish on $arm", ({ store }
       "--change-set", judgments.changeSetPath,
       "--lanes", judgments.lanesPath,
     ];
-    const fresh = await runArc(argv, repository, { env: OFFLINE_ENV });
+    const fresh = await resumeLegacyPublication(argv, repository, { env: OFFLINE_ENV }, store);
     expect(fresh.exitCode, JSON.stringify(fresh)).toBe(0);
     expect(JSON.parse(fresh.stdout)).toMatchObject({
       locus: "candidate-fix-pending",
@@ -922,7 +941,7 @@ describe.each(ARMS)("attest → pre-publication → publish on $arm", ({ store }
     await git(repository, ["add", "src/example.ts"]);
     await git(repository, ["commit", "-m", "apply approved fix"]);
 
-    const committed = await runArc(argv, repository, { env: OFFLINE_ENV });
+    const committed = await resumeLegacyPublication(argv, repository, { env: OFFLINE_ENV }, store);
     expect(committed.exitCode, JSON.stringify(committed)).toBe(0);
     expect(JSON.parse(committed.stdout)).toMatchObject({
       locus: "candidate-fix-pending",
@@ -933,27 +952,30 @@ describe.each(ARMS)("attest → pre-publication → publish on $arm", ({ store }
   it("settles the boundary at pre-publication and submits on the first call", async () => {
     repository = await createAttestableRepo(store);
 
-    const proposed = await runArc(["attest", "example", "--json"], repository);
-    expect(proposed.exitCode, JSON.stringify(proposed)).toBe(0);
-    expect(JSON.parse(proposed.stdout)).toMatchObject({
-      status: "attested",
-      locus: {
-        locus: "candidate-review-pending",
-        nextAction: { command: "arc review pre-publication example" },
-      },
-    });
+    if (!store) {
+      const proposed = await runArc(["attest", "example", "--json"], repository);
+      expect(proposed.exitCode, JSON.stringify(proposed)).toBe(0);
+      expect(JSON.parse(proposed.stdout)).toMatchObject({
+        status: "attested",
+        locus: {
+          locus: "candidate-review-pending",
+          nextAction: { command: "arc review pre-publication example" },
+        },
+      });
 
-    const status = await runArc(["status", "example", "--json"], repository);
-    expect(status.exitCode, JSON.stringify(status)).toBe(0);
-    expect(JSON.parse(status.stdout)).toMatchObject({
-      slug: "example",
-      state: "active",
-      integrationBoundary: {
-        candidateId: JSON.parse(proposed.stdout).locus.candidateId,
-        locus: "candidate-review-pending",
-        nextAction: { command: "arc review pre-publication example" },
-      },
-    });
+      const status = await runArc(["status", "example", "--json"], repository);
+      expect(status.exitCode, JSON.stringify(status)).toBe(0);
+      expect(JSON.parse(status.stdout)).toMatchObject({
+        slug: "example",
+        state: "active",
+        integrationBoundary: {
+          candidateId: JSON.parse(proposed.stdout).locus.candidateId,
+          locus: "candidate-review-pending",
+          nextAction: { command: "arc review pre-publication example" },
+        },
+      });
+
+    }
 
     const reviewed = await runArc(
       ["review", "pre-publication", "example", "--self-review", "settled"],
@@ -962,14 +984,16 @@ describe.each(ARMS)("attest → pre-publication → publish on $arm", ({ store }
     );
     expect(reviewed.exitCode, JSON.stringify(reviewed)).toBe(0);
     const envelope = JSON.parse(reviewed.stdout) as Record<string, unknown>;
-    expect(envelope).toMatchObject({
+    expect(envelope).toMatchObject(store ? { schemaVersion: 3, locus: "publication-ready", workUnit: "example",
+      nextAction: { kind: "publish", command: "arc publish example" } } : {
       mode: "pre-publication-review",
       workUnit: "example",
       locus: "candidate-publish-ready",
       nextAction: { kind: "publish-candidate", command: "arc publish example --json" },
     });
 
-    expect(await readBoundary(repository, store)).toMatchObject({
+    expect(await readBoundary(repository, store)).toMatchObject(store ? {
+      schemaVersion: 3, locus: "publication-ready", headSha: envelope.headSha } : {
       locus: "candidate-publish-ready", candidateId: envelope.candidateId,
     });
     // The in-repo store stages the boundary it wrote; the store's write leaves the index alone.
@@ -977,20 +1001,13 @@ describe.each(ARMS)("attest → pre-publication → publish on $arm", ({ store }
     else await expectStagedBoundary(repository);
 
     await commitState(repository, store, "record publication readiness");
-    const submitted = await runArc(
-      [
-        "publish", "example",
-        "--action", "push and open the PR",
-        "--json",
-      ],
-      repository,
-      { env: OFFLINE_ENV },
-    );
+    const submitted = await submit(repository);
 
     expect(submitted.exitCode, JSON.stringify(submitted)).toBe(0);
     expect(JSON.parse(submitted.stdout)).toMatchObject({
       status: "published",
-      boundary: { locus: "publication-pending", candidateId: envelope.candidateId },
+      boundary: store ? { locus: "publication-claimed", headSha: envelope.headSha }
+        : { locus: "publication-pending", candidateId: envelope.candidateId },
     });
     expect(await readMetaFields(repository, store)).toMatchObject({
       state: "Integrating", owner: "test-user", currentWorkflow: "integrate-work-unit",
@@ -999,20 +1016,12 @@ describe.each(ARMS)("attest → pre-publication → publish on $arm", ({ store }
     // Submission advanced the boundary past its settle point; repeating reports the resume point
     // rather than re-firing the transition.
     await commitState(repository, store, "record pending publication");
-    const repeated = await runArc(
-      [
-        "publish", "example",
-        "--action", "push and open the PR",
-        "--json",
-      ],
-      repository,
-      { env: OFFLINE_ENV },
-    );
+    const repeated = await submit(repository);
 
     expect(repeated.exitCode, JSON.stringify(repeated)).toBe(0);
     expect(JSON.parse(repeated.stdout)).toMatchObject({
       status: "unchanged",
-      boundary: { locus: "publication-pending" },
+      boundary: { locus: store ? "publication-claimed" : "publication-pending" },
     });
   });
 
@@ -1081,7 +1090,7 @@ describe.each(ARMS)("attest → pre-publication → publish on $arm", ({ store }
       error: { code: "invalid-input" },
       remedy: { argv: ["arc", "review", "pre-publication", "example"] },
     });
-    const resumed = await runReturnedCommand(repository, refusal.remedy.argv.join(" "));
+    const resumed = await resumeLegacyPublication(refusal.remedy.argv.slice(1), repository, { env: OFFLINE_ENV }, store);
     expect(resumed.exitCode, resumed.stdout).toBe(0);
     expect(JSON.parse(resumed.stdout)).toMatchObject({ locus: "candidate-publish-ready", candidateId: pending.candidateId });
     const readyBoundary = await readBoundary(repository, store);
@@ -1107,11 +1116,9 @@ describe.each(ARMS)("attest → pre-publication → publish on $arm", ({ store }
       candidateId: pending.candidateId,
       nextAction: { kind: "continue-publication" },
     });
-    const publicationPlainRetry = await runArc(["review", "pre-publication", "example"], repository, {
-      env: OFFLINE_ENV,
-    });
-    expect(publicationPlainRetry.exitCode, JSON.stringify(publicationPlainRetry)).toBe(0);
-    expect(JSON.parse(publicationPlainRetry.stdout)).toMatchObject({ locus: "publication-pending" });
+    const publicationRetry = await resumeLegacyPublication(["review", "pre-publication", "example"], repository, { env: OFFLINE_ENV }, store);
+    expect(publicationRetry.exitCode, JSON.stringify(publicationRetry)).toBe(0);
+    expect(JSON.parse(publicationRetry.stdout)).toMatchObject({ locus: "publication-pending" });
     // The in-repo store's projection takes one commit; the store's records leave nothing to commit.
     if (!store) {
       await git(repository, ["add", "-A"]);
@@ -1164,10 +1171,10 @@ describe.each(ARMS)("attest → pre-publication → publish on $arm", ({ store }
     expect((await runArc(["attest", "example", "--json"], repository)).exitCode).toBe(0);
     await commitState(repository, store, "verification");
 
-    const reviewed = await runArc(
+    const reviewed = await resumeLegacyPublication(
       ["review", "pre-publication", "example", "--self-review", "settled"],
       repository,
-      { env: OFFLINE_ENV },
+      { env: OFFLINE_ENV }, store,
     );
     expect(reviewed.exitCode, JSON.stringify(reviewed)).toBe(0);
     const reviewedEnvelope = JSON.parse(reviewed.stdout) as {
@@ -1201,15 +1208,7 @@ describe.each(ARMS)("attest → pre-publication → publish on $arm", ({ store }
     });
 
     await commitState(repository, store, "record publication reservation");
-    const submitted = await runArc(
-      [
-        "publish", "example",
-        "--action", "push and open the PR",
-        "--json",
-      ],
-      repository,
-      { env: OFFLINE_ENV },
-    );
+    const submitted = await submit(repository);
     expect(submitted.exitCode, JSON.stringify(submitted)).toBe(0);
     expect(JSON.parse(submitted.stdout)).toMatchObject({
       status: "published",
@@ -1229,7 +1228,7 @@ describe.each(ARMS)("attest → pre-publication → publish on $arm", ({ store }
 
   it("composes a non-null exact target from a clean committed Candidate", async () => {
     repository = await createAttestableRepo(store);
-    expect((await runArc(["attest", "example", "--json"], repository)).exitCode).toBe(0);
+    if (!store) expect((await runArc(["attest", "example", "--json"], repository)).exitCode).toBe(0);
     await commitState(repository, store, "verification");
     const headSha = await git(repository, ["rev-parse", "HEAD"]);
 
@@ -1240,7 +1239,7 @@ describe.each(ARMS)("attest → pre-publication → publish on $arm", ({ store }
     );
 
     expect(reviewed.exitCode, JSON.stringify(reviewed)).toBe(0);
-    expect(JSON.parse(reviewed.stdout)).toMatchObject({
+    expect(JSON.parse(reviewed.stdout)).toMatchObject(store ? { schemaVersion: 3, locus: "publication-ready", headSha } : {
       locus: "candidate-publish-ready",
       candidateId: expect.stringMatching(/^sha256:[0-9a-f]{64}$/u),
       target: {
@@ -1253,7 +1252,7 @@ describe.each(ARMS)("attest → pre-publication → publish on $arm", ({ store }
 
   it("executes the advertised self-review resume command through the CLI", async () => {
     repository = await createAttestableRepo(store);
-    expect((await runArc(["attest", "example", "--json"], repository)).exitCode).toBe(0);
+    if (!store) expect((await runArc(["attest", "example", "--json"], repository)).exitCode).toBe(0);
     await commitState(repository, store, "verification");
 
     const offered = await runArc(["review", "pre-publication", "example"], repository, { env: OFFLINE_ENV });
@@ -1263,21 +1262,21 @@ describe.each(ARMS)("attest → pre-publication → publish on $arm", ({ store }
       nextAction: { kind: string; command: string };
     };
     expect(envelope).toMatchObject({
-      locus: "candidate-review-pending",
+      locus: store ? "review-pending" : "candidate-review-pending",
       nextAction: {
-        kind: "run-self-review",
+        kind: store ? "continue-review" : "run-self-review",
         command: expect.stringMatching(/^arc review pre-publication example --resume [A-Za-z0-9_-]+$/u),
       },
     });
 
     const resumed = await runReturnedCommand(repository, envelope.nextAction.command);
     expect(resumed.exitCode, JSON.stringify(resumed)).toBe(0);
-    expect(JSON.parse(resumed.stdout)).toMatchObject({ locus: "candidate-publish-ready" });
+    expect(JSON.parse(resumed.stdout)).toMatchObject({ locus: store ? "publication-ready" : "candidate-publish-ready" });
   });
 
   it("refuses submission while a pre-publication obligation is still open", async () => {
     repository = await createAttestableRepo(store);
-    expect((await runArc(["attest", "example", "--json"], repository)).exitCode).toBe(0);
+    if (!store) expect((await runArc(["attest", "example", "--json"], repository)).exitCode).toBe(0);
 
     // Self-review is active by package default, so the bare procedure leaves the durable
     // Candidate boundary open rather than authorizing publication.
@@ -1288,8 +1287,8 @@ describe.each(ARMS)("attest → pre-publication → publish on $arm", ({ store }
     );
     expect(reviewed.exitCode, JSON.stringify(reviewed)).toBe(0);
     expect(JSON.parse(reviewed.stdout)).toMatchObject({
-      locus: "candidate-review-pending",
-      nextAction: { kind: "run-self-review" },
+      locus: store ? "review-pending" : "candidate-review-pending",
+      nextAction: { kind: store ? "continue-review" : "run-self-review" },
     });
 
     const submitted = await runArc(
@@ -1302,7 +1301,7 @@ describe.each(ARMS)("attest → pre-publication → publish on $arm", ({ store }
     );
 
     expect(submitted.exitCode).not.toBe(0);
-    expect(`${submitted.stdout}${submitted.stderr}`).toContain("pre-publication obligations remain open");
+    expect(`${submitted.stdout}${submitted.stderr}`).toContain(store ? "no settled publication boundary" : "pre-publication obligations remain open");
   });
 });
 

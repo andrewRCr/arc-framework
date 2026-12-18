@@ -3,15 +3,16 @@ import type { Store } from "../../../contract.js";
 import type { OwnerIdentity } from "../../../identity.js";
 import type { Mutation } from "../../../write.js";
 import type { Remedy } from "../../../refusal.js";
+import type { SingletonPublicationBoundary } from "./singleton.js";
 import type { IntegrationBoundaryLocusV2 } from "./schema.js";
 import type { ReviewReadinessBinding } from "./readiness.js";
-import { prepareSubmissionBoundaryPut, readSubmissionBoundaryVersioned, SubmissionBoundaryVersionConflictError } from "./access.js";
+import { prepareSubmissionBoundaryPut, readStoredSubmissionBoundaryVersioned, SubmissionBoundaryVersionConflictError } from "./access.js";
 
 interface NativePublicationClaimInput {
   store: Store;
   cwd: string;
   owner: OwnerIdentity;
-  boundary: IntegrationBoundaryLocusV2;
+  boundary: IntegrationBoundaryLocusV2 | SingletonPublicationBoundary;
   expectedVersion: string | null;
   readReadinessBinding(): Promise<ReviewReadinessBinding>;
 }
@@ -31,9 +32,13 @@ function prePublicationRefusal(workUnit: string, condition: string): Publication
 
 /** Prepare a claim without publishing any record before the lifecycle batch. */
 export async function prepareNativePublicationClaim(input: NativePublicationClaimInput): Promise<Extract<Mutation, { action: "put" }>> {
-  const snapshot = await readSubmissionBoundaryVersioned(input.cwd, input.boundary.workUnit, { store: input.store, owner: input.owner });
+  const snapshot = await readStoredSubmissionBoundaryVersioned(input.cwd, input.boundary.workUnit, { store: input.store, owner: input.owner });
   if (snapshot.version !== input.expectedVersion) throw new SubmissionBoundaryVersionConflictError();
   const stored = snapshot.boundary;
+  if (input.boundary.schemaVersion === 3) {
+    await assertSingletonClaim(input, stored);
+    return prepareSubmissionBoundaryPut(input.boundary, input.expectedVersion, input.owner);
+  }
   if (input.boundary.locus !== "publication-pending" || stored?.schemaVersion !== 2
     || (stored.locus !== "candidate-publish-ready" && stored.locus !== "publication-pending")) {
     throw prePublicationRefusal(input.boundary.workUnit, "The stored publication boundary records no native publication readiness.");
@@ -49,4 +54,20 @@ export async function prepareNativePublicationClaim(input: NativePublicationClai
     throw prePublicationRefusal(input.boundary.workUnit, "Standard review progress changed after publication readiness.");
   }
   return prepareSubmissionBoundaryPut(input.boundary, input.expectedVersion, input.owner);
+}
+
+async function assertSingletonClaim(input: NativePublicationClaimInput,
+  stored: Awaited<ReturnType<typeof readStoredSubmissionBoundaryVersioned>>["boundary"]): Promise<void> {
+  const { boundary } = input;
+  if (boundary.schemaVersion !== 3 || boundary.locus !== "publication-claimed" || stored?.schemaVersion !== 3
+    || stored.locus === "review-pending" || stored.headSha !== boundary.headSha || stored.ownerUid !== boundary.ownerUid) {
+    throw prePublicationRefusal(boundary.workUnit, "The stored publication boundary does not name this design unit and head.");
+  }
+  const readiness = await input.readReadinessBinding();
+  if (readiness.status !== "complete" || readiness.digest !== stored.readinessBinding
+    || boundary.readinessBinding !== stored.readinessBinding) {
+    throw prePublicationRefusal(boundary.workUnit, readiness.status === "incomplete"
+      ? `Publication readiness is incomplete: ${readiness.condition}`
+      : "Standard review progress changed after publication readiness was recorded.");
+  }
 }

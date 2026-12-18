@@ -62,8 +62,9 @@ export class PendingLaneReviewError extends Error {
   }
 }
 
-async function refusePendingLaneReview(progress: LaneProgressProjection,
-  dependencies: PrePublicationCompositionDependencies): Promise<void> {
+/** route an admitted look to its exact continuation before composing policy evidence */
+export async function refusePendingLaneReview(progress: LaneProgressProjection,
+  dependencies: Pick<PrePublicationCompositionDependencies, "pendingOperationReference">): Promise<void> {
   if (progress.status !== "recorded") return;
   const pending = progress.attempts.find((attempt) => attempt.outcome === "pending");
   if (pending === undefined) return;

@@ -19,7 +19,7 @@ type Context = Pick<ReviewCompositionContext, "publisher" | "workItem"> & {
 };
 
 /** join clone-local admissions to the immutable launch request identities */
-export async function readPendingCodeLooks(input: Context, repositoryId: string,
+export async function readPendingCodeLooks(input: Context & { readOnly?: boolean }, repositoryId: string,
   looks: readonly Look[], head: string, stoppedHostedLaunches: ReadonlySet<string>): Promise<ReviewClosure> {
   const closure: ReviewClosure = { blockers: [], retired: [] };
   if (looks.length === 0) return closure;
@@ -51,7 +51,8 @@ export async function retireStopPendingLooks(input: Context, repositoryId: strin
   }
 }
 
-async function readPendingLook(input: Context, closure: ReviewClosure, look: Look, head: string, stopped: boolean, lane?: Lane): Promise<void> {
+async function readPendingLook(input: Context & { readOnly?: boolean }, closure: ReviewClosure, look: Look, head: string,
+  stopped: boolean, lane?: Lane): Promise<void> {
   const outcome = lane?.attempt.outcome;
   if (outcome === "stale-target") {
     if (look.headSha !== head || lane?.attempt.terminalProducer !== true) {
@@ -61,7 +62,7 @@ async function readPendingLook(input: Context, closure: ReviewClosure, look: Loo
   }
   if (outcome !== undefined && outcome !== "pending" && outcome !== "ambiguous-delivery") return;
   const cannotEndAttempt = lane === undefined || outcome === "ambiguous-delivery";
-  const retired = cannotEndAttempt ? stopped || look.headSha !== head : look.headSha !== head && await retire(input, lane);
+  const retired = cannotEndAttempt ? stopped || look.headSha !== head : input.readOnly !== true && look.headSha !== head && await retire(input, lane);
   if (retired) closure.retired.push({ launchId: look.launchId, headSha: look.headSha });
   else closure.blockers.push({ launchId: look.launchId, headSha: look.headSha, requestId: look.requestId,
     kind: "code-read-pending", remedy: pendingRemedy(look.kind, lane?.attempt) });

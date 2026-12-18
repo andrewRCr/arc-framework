@@ -7,7 +7,7 @@ import { resolveIdentity } from "../../lib/git/identity.js";
 import type { RawGitExec } from "../../lib/git/exec.js";
 import { compareReviewToHead } from "../../lib/git/review-comparison.js";
 import { sameOwner, type OwnerIdentity } from "../../lib/store/identity.js";
-import { readSubmissionBoundaryVersioned } from "../../lib/store/kinds/review/integration-boundary/access.js";
+import { readStoredSubmissionBoundaryVersioned } from "../../lib/store/kinds/review/integration-boundary/access.js";
 import { readLatestReviewStartingPoint } from "../../lib/store/kinds/review/launch/starting-point.js";
 import type { LocalChangeRequestResolutionPort, LocalHeadAdvance } from "./change-request.js";
 import type { ReviewSubjectResolution } from "./core/review-subject.js";
@@ -70,7 +70,7 @@ async function readLocalStatusOwner(input: LocalStatusInput): Promise<LocalStatu
   if (input.workItem !== undefined && (invocation.workItem === undefined || !sameOwner(input.workItem, invocation.workItem))) {
     throw new Error("The selected design unit belongs to another generation. Re-enter from the owning checkout, then retry.");
   }
-  const { boundary } = await readSubmissionBoundaryVersioned(input.cwd, subject.workUnitId, { ...invocation, owner: invocation.workItem });
+  const { boundary } = await readStoredSubmissionBoundaryVersioned(input.cwd, subject.workUnitId, { ...invocation, owner: invocation.workItem });
   if (invocation.workItem === undefined && boundary === null) {
     throw new Error("The local branch has no verified design-unit owner. Restore its publication boundary or retry from the owning checkout.");
   }

@@ -8,12 +8,12 @@ import { createDefaultRefStorePorts } from "../../src/lib/store/default-ports.js
 import { recordReferences } from "../../src/lib/store/identity.js";
 import { createReviewDecisionPort } from "../../src/lib/store/kinds/review/decision/access.js";
 import { reviewDecisionKey } from "../../src/lib/store/kinds/review/decision/key.js";
-import { readSubmissionBoundaryVersioned } from "../../src/lib/store/kinds/review/integration-boundary/access.js";
+import { readStoredSubmissionBoundaryVersioned } from "../../src/lib/store/kinds/review/integration-boundary/access.js";
 import { projectIdentityRecord } from "../../src/lib/store/project-identity.js";
 import { createCandidateAttestation } from "../../src/lib/work-unit/candidate-attestation.js";
 import { collectGitCandidateSubject } from "../../src/lib/work-unit/git-candidate-subject.js";
 import { projectCandidateReviewBoundary } from "../../src/scripts/review-gate/policy/integration-boundary-locus.js";
-import { PrePublicationReviewEnvelopeSchema } from "../../src/scripts/review-gate/policy/pre-publication-procedure.js";
+import { ContinueSingletonReviewActionSchema } from "../../src/lib/store/kinds/review/integration-boundary/singleton.js";
 import { acceptReviewStop } from "../helpers/accept-review-stop.js";
 import { runHandlerAt } from "../helpers/handler.js";
 import { makeGitExec } from "../helpers/integration.js";
@@ -98,12 +98,13 @@ it.each([undefined, "whole-target"] as const)("records a standard Owner-accepted
   expect(decisions.records.map(({ value }) => value)).toMatchObject([{ lane: "standard", choice: { kind: "accepted-stop" },
     decidedBy: identity, subject: { lineage: { kind: "head-bound", vehicleKind: "singleton" } } }]);
   const terminus = reviewDecisionKey(stop.decision);
-  const pending = PrePublicationReviewEnvelopeSchema.parse(JSON.parse(result.stdout));
-  expect(pending).toMatchObject({ nextAction: { kind: "run-self-review" }, terminus });
-  const resumed = await invoke(pending.nextAction.command.split(" ").slice(1));
+  const pending = JSON.parse(result.stdout) as { nextAction: unknown };
+  expect(pending).toMatchObject({ locus: "review-pending", closure: { acceptedStop: { kind: "holds", decisionKey: terminus } } });
+  const action = ContinueSingletonReviewActionSchema.parse(pending.nextAction);
+  const resumed = await invoke(action.command.split(" ").slice(1));
   expect(resumed.exitCode, resumed.stdout + resumed.stderr).toBe(0);
-  expect(JSON.parse(resumed.stdout)).toMatchObject({ locus: "candidate-publish-ready", terminus });
-  expect((await readSubmissionBoundaryVersioned(cwd, workUnit, { store, owner })).boundary)
-    .toMatchObject({ locus: "candidate-publish-ready", terminus });
+  expect(JSON.parse(resumed.stdout)).toMatchObject({ schemaVersion: 3, locus: "publication-ready" });
+  expect((await readStoredSubmissionBoundaryVersioned(cwd, workUnit, { store, owner })).boundary)
+    .toMatchObject({ schemaVersion: 3, locus: "publication-ready" });
   await capture.finish();
 }, 30_000);

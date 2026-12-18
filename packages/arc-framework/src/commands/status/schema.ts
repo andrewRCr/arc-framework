@@ -60,7 +60,7 @@ import { RecoveryLocusFrameSchema, resolveRecoveryParentContext } from "../../li
 import { ReleaseRoutingValueSchema } from "../../lib/release/routing.js";
 import { assertSessionEnvelopeContract } from "../../lib/session-envelope/validation.js";
 import { DeliveryPositionViewSchema } from "../../lib/session-init/delivery-position.js";
-import type { ReviewIntegrationBoundary } from "../../lib/store/kinds/review/integration-boundary/schema.js";
+import type { StoredReviewIntegrationBoundary } from "../../lib/store/kinds/review/integration-boundary/schema.js";
 
 // Keep composition declarations bounded while retaining each producer-owned inferred payload.
 const DerivedLocusFrameWireSchema: z.ZodType<
@@ -398,7 +398,7 @@ function worktreeValue(value: SessionInitEnvelopeValue): Record<string, unknown>
 
 function phaseAcceptsBoundary(
   sessionType: "planning" | "execution" | "prepublication" | "integration" | null,
-  boundary: ReviewIntegrationBoundary | null,
+  boundary: StoredReviewIntegrationBoundary | null,
   workflow: string | null,
   completedRecovery = false,
 ): boolean {
@@ -407,6 +407,8 @@ function phaseAcceptsBoundary(
     "candidate-fix-pending",
     "candidate-convergence-verification-pending",
     "candidate-publish-ready",
+    "review-pending",
+    "publication-ready",
   ];
   if (sessionType === "prepublication") {
     return boundary !== null && candidateLoci.includes(boundary.locus);
@@ -419,6 +421,7 @@ function phaseAcceptsBoundary(
         : [
             ...candidateLoci,
             "publication-pending",
+            "publication-claimed",
             "hosted-review-pending",
             "delivery-status-required",
           ].includes(boundary.locus);

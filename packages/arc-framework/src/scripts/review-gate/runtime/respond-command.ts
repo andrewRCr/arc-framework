@@ -330,6 +330,8 @@ interface HostedDispositionFindingBinding {
 }
 
 export interface RespondCommandDependencies {
+  bindSingletonFixTarget?(oldTarget: ReviewTarget, newHead: string): Promise<ReviewTarget>;
+  bindSingletonResponse?(result: ReviewResult): NonNullable<ApprovedDispositionRecord["singleton"]>;
   /** Present when the invocation's store keeps review state off the branch. */
   stateOffBranch?: true;
   /** Off the branch, read the recorded decision a supplied extra-pass reference names. */
@@ -1227,6 +1229,66 @@ async function replayErrandResponse(
     });
 }
 
+function isSingletonSource(source: ResolvedResponseSource): boolean {
+  const lineage = source.result.admission.lineage;
+  return lineage.kind === "head-bound" && lineage.vehicleKind === "singleton";
+}
+
+function readSourceCandidateLineage(source: ResolvedResponseSource, dependencies: RespondCommandDependencies):
+Promise<CandidateLineageBinding | null> {
+  return isSingletonSource(source) ? Promise.resolve(null) : dependencies.readCandidateLineage(source.target);
+}
+
+function requireSingletonResponse(source: ResolvedResponseSource, dependencies: RespondCommandDependencies):
+NonNullable<ApprovedDispositionRecord["singleton"]> {
+  const binding = dependencies.bindSingletonResponse?.(source.result);
+  if (binding === undefined) throw new RespondCommandError("invalid-input", "Select the exact design unit for this response.");
+  return binding;
+}
+
+async function persistSingletonResponse(input: {
+  source: ResolvedResponseSource; dispositions: ApprovedDispositionSet; changedTarget: ReviewTarget;
+  verifiedFix: z.infer<typeof RespondVerifiedFixSchema>; dispositionReportText: string;
+  continuation: PerformedResponseContinuation; existing: ApprovedDispositionRecord; dependencies: RespondCommandDependencies;
+}): Promise<z.infer<typeof RespondEnvelopeSchema>> {
+  const { source, dispositions, verifiedFix, existing, dependencies } = input;
+  const changedTarget = input.changedTarget.diffBaseSha === source.target.diffBaseSha ? input.changedTarget
+    : await dependencies.bindSingletonFixTarget?.(source.target, input.changedTarget.headSha);
+  if (changedTarget === undefined || changedTarget.headSha === source.target.headSha) {
+    throw new RespondCommandError("invalid-input", "Replay the fix at its committed head with the original review base available.");
+  }
+  const current = currentApprovedDispositionNode(existing);
+  const { fixAuthorization } = current;
+  if (canonicalize(existing.singleton) !== canonicalize(requireSingletonResponse(source, dependencies))
+    || canonicalize(existing.source) !== canonicalize(source.source) || fixAuthorization === null) {
+    throw new RespondCommandError("invalid-input", "The verified fix requires its exact approved singleton response.");
+  }
+  const saved = current.singletonFixResponse;
+  if (saved !== undefined && !errandResponseMatches(saved, { source, dispositions, verifiedFix, newTarget: changedTarget })) {
+    throw new RespondCommandError("invalid-input", "The singleton fix conflicts with the recorded response.");
+  }
+  const response = saved ?? {
+    oldTarget: source.target, newTarget: changedTarget, applicability: verifiedFix.applicability,
+    hostedTarget: source.hostedAttempt?.target ?? null,
+    fixConsumption: consumeFixAuthorization({ authorization: fixAuthorization, oldTarget: source.target, newTarget: changedTarget,
+      appliedBy: dispositions.dispositionSet.proposedBy, consumedAt: dependencies.now(),
+      verificationRefs: verifiedFix.verificationEvidenceRefs, priorConsumptions: [] }),
+  };
+  const record = validateApprovedDispositionRecordForResult(ApprovedDispositionRecordSchema.parse({
+    ...existing, approvedDispositionLineage: existing.approvedDispositionLineage.map(node =>
+      node.approvedDisposition.dispositionSet.dispositionSetId === existing.currentDispositionSetId
+        ? { ...node, singletonFixResponse: response } : node),
+  }), source.result);
+  const { dispositionRecordRef } = await dependencies.dispositionStore.appendDispositionRecord(record);
+  await recordPerformedResponse(source, dispositions, changedTarget.headSha, current.predecessorDispositionSetId, dependencies);
+  return RespondEnvelopeSchema.parse({
+    schemaVersion: 1, mode: "review-respond", diagnostics: [],
+    state: saved === undefined ? "singleton-advanced" : "singleton-current", nextAction: "continue-review",
+    payload: { operationId: source.operationId, dispositionRecordRef, dispositionReportText: input.dispositionReportText,
+      fixAuthorizationId: fixAuthorization.fixAuthorizationId, ...input.continuation },
+  });
+}
+
 async function persistErrandResponse(
   source: ResolvedResponseSource,
   dispositions: ApprovedDispositionSet,
@@ -1551,9 +1613,7 @@ async function candidatePerformedFixHead(
   dependencies: RespondCommandDependencies,
 ): Promise<string | null> {
   if (existing.candidate === null) return null;
-  const lineage = await dependencies.readCandidateLineage(
-    source.target,
-  );
+  const lineage = await readSourceCandidateLineage(source, dependencies);
   const responses = lineage === null ? [] : candidateReviewResponses(lineage.record).filter((response) =>
     response.dispositionId === dispositions.dispositionSet.dispositionSetId
     && response.candidateId === existing.candidate?.candidateId
@@ -1568,7 +1628,7 @@ function recordedNonCandidateFixHead(
   dispositions: ApprovedDispositionSet,
 ): string | null {
   const current = currentApprovedDispositionNode(existing);
-  const response = current.deliveryMemberFixResponse ?? current.errandFixResponse;
+  const response = current.deliveryMemberFixResponse ?? current.singletonFixResponse ?? current.errandFixResponse;
   if (current.fixAuthorization === null || response === null
     || response.oldTarget.targetId !== source.target.targetId
     || response.fixConsumption.fixAuthorizationId !== current.fixAuthorization.fixAuthorizationId
@@ -1854,7 +1914,7 @@ async function prepareResponseProposal(
           currentDispositionSetId: existing.currentDispositionSetId,
         });
       }
-      if (current.errandFixResponse !== null || current.deliveryMemberFixResponse !== null) {
+      if (current.errandFixResponse !== null || current.singletonFixResponse !== undefined || current.deliveryMemberFixResponse !== null) {
         return supersessionRefusalEnvelope({
           operationId: source.operationId,
           predecessorDispositionSetId: supersession.predecessorDispositionSetId,
@@ -1862,7 +1922,7 @@ async function prepareResponseProposal(
           detail: "disposition successor predecessor fix was already consumed",
         });
       }
-      const lineage = await dependencies.readCandidateLineage(source.target);
+      const lineage = await readSourceCandidateLineage(source, dependencies);
       if (lineage !== null && candidateReviewResponses(lineage.record).some((response) =>
         response.dispositionId === supersession.predecessorDispositionSetId)) {
         return supersessionRefusalEnvelope({
@@ -1956,6 +2016,10 @@ async function persistVerifiedReviewFix(
         performedResponseContinuation,
         dependencies,
       );
+    }
+    if (recordedFix.singleton !== undefined) {
+      return persistSingletonResponse({ source, dispositions, changedTarget, verifiedFix,
+        dispositionReportText, continuation: performedResponseContinuation, existing: recordedFix, dependencies });
     }
     if (recordedFix.candidate === null) {
       return persistErrandResponse(
@@ -2059,7 +2123,7 @@ async function resolveCandidateBoundFix(
 ): Promise<CandidateLineageBinding | null> {
   if (verifiedFix === undefined || recordedFix?.candidate === null || recordedFix?.candidate === undefined
     || source.hostedAttempt?.vehicle !== undefined || source.deliveryAdmission?.vehicle !== undefined) return null;
-  return dependencies.readCandidateLineage(source.target);
+  return readSourceCandidateLineage(source, dependencies);
 }
 
 async function resolveVerifiedFixTarget(
@@ -2131,9 +2195,7 @@ async function resolveResponsePosition(
     return { kind: "refused" as const, envelope: staleTargetEnvelope(source.operationId, settledFixTarget, currentTarget) };
   }
   if (confirmation.state === "stale-target" && verifiedFix === undefined && settledFixTarget === undefined) {
-    const lineage = await dependencies.readCandidateLineage(
-      source.target,
-    );
+    const lineage = await readSourceCandidateLineage(source, dependencies);
     const currentness = lineage === null
       ? null
       : projectEffectiveCandidateCurrentness(lineage.effective);
@@ -2202,8 +2264,9 @@ async function settleNewApprovedResponse(
   }
   const deliveryMember = source.hostedAttempt?.vehicle ?? source.deliveryAdmission?.vehicle ?? null;
   const lineage = deliveryMember !== null ? null
-    : unchangedCandidateLineage ?? await dependencies.readCandidateLineage(source.target);
-  const errand = lineage === null && deliveryMember === null
+    : unchangedCandidateLineage ?? await readSourceCandidateLineage(source, dependencies);
+  const singleton = isSingletonSource(source) ? requireSingletonResponse(source, dependencies) : undefined;
+  const errand = singleton === undefined && lineage === null && deliveryMember === null
     ? source.errand ?? await dependencies.resolveActiveErrand()
     : null;
   const existing = await dependencies.dispositionStore.readDispositionRecord(source.operationId);
@@ -2263,6 +2326,7 @@ async function settleNewApprovedResponse(
             candidateId: lineage.record.attestation.candidateId,
           },
       errand,
+      ...(singleton === undefined ? {} : { singleton }),
       deliveryMember,
       source: source.source,
       currentDispositionSetId: dispositions.dispositionSet.dispositionSetId,

@@ -235,3 +235,20 @@ it("projects a checked native boundary from the selected work item without a bou
   expect(await projectCheckoutSubjectMeta(h.options)).toMatchObject({ kind: "resolved", sessionType: "prepublication",
     integrationBoundary: boundary });
 });
+
+it("projects the singleton's boundary without reading Candidate authority", async () => {
+  const h = await fixture();
+  const owner = h.meta.reference.owner;
+  const boundary = { schemaVersion: 3, mode: "integration-boundary", workUnit: owner.name,
+    ownerUid: boundWorkUnitSubject(h.meta).uid, headSha: "a".repeat(40), locus: "review-pending",
+    readinessBinding: null, reservation: null, nextAction: { kind: "continue-review",
+      command: "arc review pre-publication demo", interactionText: "Continue the review." } };
+  await h.seed(recordReferences["review/integration-boundary"](owner), JSON.stringify(boundary));
+  const read = h.store.read.bind(h.store);
+  h.store.read = input => {
+    if (input.reference.kind === "review/candidate") throw new Error("The projection read Candidate authority");
+    return read(input);
+  };
+  expect(await projectCheckoutSubjectMeta(h.options)).toMatchObject({ kind: "resolved", sessionType: "prepublication",
+    integrationBoundary: boundary });
+});

@@ -8,7 +8,6 @@ import { composeNativePolicyGrants } from "../../../../../src/scripts/review-gat
 import { createReviewHarness } from "../../../../helpers/store/review-harness.js";
 import { createReviewCheckout, reviewBaseTipScript } from "../../../../helpers/store/review-checkout.js";
 import { bindNativeReviewPorts } from "../../../../helpers/store/native-review-ports.js";
-import { candidateFixture } from "../../../../helpers/store/tracked-write-fixture.js";
 import { extraPassDecision } from "../../../../fixtures/review-decision.js";
 import { RepositoryGitCommonStatePublisher } from "../../../../../src/lib/git-common-state.js";
 import { createReviewDecisionPort } from "../../../../../src/lib/store/kinds/review/decision/access.js";
@@ -62,8 +61,8 @@ async function storedGrantInput(decisionLane: "frontline" | "standard", targetRe
   await h.seedProject(projectId);
   const primary = await h.seedMeta("example", { owner: "test-user", branch: null }, { kind: "active" },
     { branches: [{ repository: projectId, ref: "topic/opaque", linkedAs: "adopted", excluded: [] }] });
-  const candidate = candidateFixture();
-  await h.seedCandidate(primary.reference.owner, candidate);
+  const owner = primary.reference.owner;
+  if (owner.type !== "work-item" || owner.uid === undefined) throw new Error("Expected an exact unit");
   const head = "a".repeat(40), base = "b".repeat(40);
   const checkout = await createReviewCheckout(h, { script: !targetReadable ? [] : [
     ...reviewBaseTipScript(base, [head]),
@@ -78,12 +77,11 @@ async function storedGrantInput(decisionLane: "frontline" | "standard", targetRe
   ] });
   onTestFinished(checkout.cleanup);
   await checkout.occupy("topic/opaque", { kind: "work-unit", name: "example" });
-  const owner = primary.reference.owner;
   const stored = extraPassDecision();
   if (stored.choice.kind !== "extra-pass") throw new Error("Expected an extra-pass decision");
   // No pass has completed in this checkout, so a ceiling at zero passes is the live one.
   await createReviewDecisionPort(h.store, owner).create({ ...stored, lane: decisionLane, choice: { ...stored.choice, passCount: 0 }, subject: { ...stored.subject,
-    lineage: { kind: "candidate", candidateId: candidate.attestation.candidateId }, headSha: head } });
+    lineage: { kind: "head-bound", vehicleKind: "singleton", vehicleIdentity: owner.uid, headSha: head }, headSha: head } });
   const ports = bindNativeReviewPorts({ store: h.store, owner, publisher: new RepositoryGitCommonStatePublisher(checkout.exec, checkout.cwd),
     projectId: h.projectId });
   const policyRequest = ReviewPolicyCommandRequestSchema.parse({ ...request, target: { ...target, headSha: head } });

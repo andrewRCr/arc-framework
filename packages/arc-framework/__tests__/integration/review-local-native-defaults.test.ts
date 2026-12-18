@@ -46,7 +46,7 @@ import { reviewOutcomeLaunchRequestId } from "../../src/lib/store/kinds/review/l
 import { readLatestReviewStartingPoint } from "../../src/lib/store/kinds/review/launch/starting-point.js";
 import { deriveLocalReviewTarget } from "../../src/scripts/review-gate/hosts/local/repository-target.js";
 
-async function localReviewCheckout(forLaunch = false, maxPasses = 4) {
+async function localReviewCheckout(forLaunch = false, maxPasses = 4, legacyBoundary = true) {
   const h = await createReviewRepositoryHarness();
   onTestFinished(h.cleanup);
   const { cwd, exec } = h.native;
@@ -83,6 +83,7 @@ async function localReviewCheckout(forLaunch = false, maxPasses = 4) {
   await git("add", ".");
   await git("commit", "-m", "Configure local review");
   const base = await git("rev-parse", "HEAD");
+  if (!legacyBoundary) await git("push", "origin", "main");
   await git("switch", "-c", branch);
   await writeFile(join(cwd, "example.ts"), "export const value = 1;\n");
   await git("commit", "-am", "Implement example");
@@ -93,12 +94,14 @@ async function localReviewCheckout(forLaunch = false, maxPasses = 4) {
   if (collected.status !== "collected") throw new Error(collected.detail);
   const attestation = createCandidateAttestation({ workUnit: "example", subject: collected.target.subject,
     baseRevision: forLaunch ? collected.target.revision : base, attestedBy: "andrew", attestedAt: "2026-10-20T15:00:00Z", verificationEvidenceRef: "test://verified" });
-  await h.reference.seedCandidate(primary.reference.owner, { schemaVersion: 1, semanticsVersion: "candidate-attestation/v1",
-    attestation, subject: collected.target.subject, transitions: [], lineageAttestations: [] });
-  await h.reference.seedBoundary(primary.reference.owner, IntegrationBoundaryLocusV2Schema.parse({ schemaVersion: 2,
-    mode: "pre-publication-review", workUnit: "example", candidateId: attestation.candidateId,
-    candidateSubjectDigest: collected.target.subject.subjectDigest, locus: "candidate-review-pending", reservation: null,
-    nextAction: { kind: "run-self-review", command: "self-review", interactionText: "Review the Candidate." } }));
+  if (legacyBoundary) {
+    await h.reference.seedCandidate(primary.reference.owner, { schemaVersion: 1, semanticsVersion: "candidate-attestation/v1",
+      attestation, subject: collected.target.subject, transitions: [], lineageAttestations: [] });
+    await h.reference.seedBoundary(primary.reference.owner, IntegrationBoundaryLocusV2Schema.parse({ schemaVersion: 2,
+      mode: "pre-publication-review", workUnit: "example", candidateId: attestation.candidateId,
+      candidateSubjectDigest: collected.target.subject.subjectDigest, locus: "candidate-review-pending", reservation: null,
+      nextAction: { kind: "run-self-review", command: "self-review", interactionText: "Review the Candidate." } }));
+  }
   const invoke = async (handler: typeof handleReviewLocalPrepare | typeof handleReviewLocalAttest
     | typeof handleReviewLocalResume | typeof handleReviewReduce | typeof handleReviewChunkingResolve | typeof handleReviewRespond
     | typeof handleReviewLocalCancel | typeof handleReviewResolve,
@@ -114,7 +117,10 @@ async function localReviewCheckout(forLaunch = false, maxPasses = 4) {
 }
 
 it.each(["clean", "findings"] as const)("replays a %s result and approved evidence through actual defaults after pruning, rename, and slug reuse on two clones", async outcome => {
-  const { h, cwd, exec, git, projectId, primary, attestation, invoke } = await localReviewCheckout(true);
+  const { h, cwd, exec, git, projectId, primary, invoke } = await localReviewCheckout(true, 4, false);
+  const generation = primary.reference.owner;
+  if (generation.type !== "work-item" || generation.uid === undefined) throw new Error("Expected a design-unit generation");
+  const headSha = await git("rev-parse", "HEAD");
   const branch = await git("branch", "--show-current");
   const launch = await fixtureLocalLaunch({ h, git, base: await git("rev-parse", "main"), primary, invoke }, true);
   const prepared = LocalPrepareEnvelopeSchema.parse(await invoke(handleReviewLocalPrepare, { schemaVersion: 1,
@@ -144,7 +150,7 @@ it.each(["clean", "findings"] as const)("replays a %s result and approved eviden
   const outcomes = createReviewOutcomePort(h.reference.store, primary.reference.owner);
   const stored = await outcomes.read(prepared.payload.operationId);
   expect(stored?.value).toMatchObject({ outcome, target: { repositoryId: projectId },
-    lineage: { kind: "candidate", candidateId: attestation.candidateId } });
+    lineage: { kind: "head-bound", vehicleKind: "singleton", vehicleIdentity: generation.uid, headSha } });
   if (stored === null) throw new Error("Expected the actual producer outcome");
   const readFamily = async (invocation: ReviewInvocationInput) => {
     const selected = await resolveReviewSourceInvocation(invocation, attested.payload.receiptRef, "attested-local");
@@ -155,7 +161,7 @@ it.each(["clean", "findings"] as const)("replays a %s result and approved eviden
   const family = await readFamily(h.native);
   const approval = outcome === "clean" ? null : await publishNativeReviewApproval({ ...family,
     record: composeReviewDispositionRecord(stored.value, [{ ...reviewEvidenceFixture(stored.value),
-      binding: { kind: "candidate", candidate: { workUnit: attestation.workUnit, candidateId: attestation.candidateId } } }],
+      binding: { kind: "singleton", singleton: { workUnit: generation.name, uid: generation.uid, headSha } } }],
     primary.reference.owner), now: () => "2026-10-20T15:01:00Z" });
   const reducedState = outcome === "clean" ? "advisory-complete" : "settled";
   const continuation = { schemaVersion: 1, operationId: prepared.payload.operationId, operationRef };

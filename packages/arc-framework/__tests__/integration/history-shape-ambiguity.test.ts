@@ -373,14 +373,7 @@ describe("the Candidate attestation ceremony over an ambiguous history", () => {
 });
 
 describe("the integration checkpoint over an ambiguous history", () => {
-  /**
-   * A checkpoint reached the way an operator reaches it, over a Candidate attested before the base crossed.
-   *
-   * The ceremony above refuses to attest while the pair leaves two ancestors, so this is the order that
-   * actually produces the pairing: attest over one ancestor, then let the base acquire a second. The record
-   * the checkpoint reads therefore exists, which is what carries the read past the missing-Candidate arm and
-   * into the projection that resolves the pair again.
-   */
+  /** leave an older Candidate in place while building a history with two best merge bases */
   async function attestedThenCrossed(): Promise<string> {
     const root = await attestableWorkUnit();
     const attested = await attest(root);
@@ -405,14 +398,7 @@ describe("the integration checkpoint over an ambiguous history", () => {
       .reference.owner;
   }
 
-  /**
-   * Supply the exact-coordinate observation a hosted change request carries, and nothing else.
-   *
-   * Everything the pairing is about — the drift reading, the movement plan it feeds, the projection the
-   * reconcile route consults next — stays the production composition's own, bound to the stored work item as the
-   * handler binds it. Only the host admission is arranged, because it is read from a change request no local
-   * repository has, and it is upstream of the two readings that have to disagree here.
-   */
+  /** exercise production drift and checkpoint routing with clean admission on the observed pair */
   function withHostedObservation(root: string) {
     const exec = createGitExec();
     return async (_cwd: string, workUnit: string) => checkpointIntegration(
@@ -436,7 +422,7 @@ describe("the integration checkpoint over an ambiguous history", () => {
     );
   }
 
-  it("names the merge that collapses the pair, not a rerun of the checkpoint that stopped", async () => {
+  it("names the base merge that collapses the ambiguous pair for a singleton", async () => {
     const root = await attestedThenCrossed();
 
     const run = await runHandlerAt(root, async () => {
@@ -445,9 +431,7 @@ describe("the integration checkpoint over an ambiguous history", () => {
       });
     });
 
-    // The whole point of the pairing: the drift read answers this pair with a reconciliation, and the
-    // projection the composition consults next resolves the same two revisions and refuses for the same
-    // reason. A rerun would read the identical history, so the refusal has to name the merge instead.
+    // the exact base and head let the merge resolve the same ambiguity the drift read observed
     const result = JSON.parse(run.stdout) as {
       state: string;
       reason: string;
@@ -455,11 +439,11 @@ describe("the integration checkpoint over an ambiguous history", () => {
       remedy: { text: string; argv: readonly string[] };
     };
     expect({ state: result.state, reason: result.reason, detail: result.detail }).toEqual({
-      state: "blocked",
-      reason: "composition-unavailable",
-      detail: "The revisions have more than one best merge base.",
+      state: "reconcile",
+      reason: "base-reconcile-required",
+      detail: "Reconciliation rule: ambiguous merge base requires an ordinary base reconcile.",
     });
-    expect(result.remedy.text).toContain("Merge the configured base into the branch, then re-run");
-    expect(result.remedy.argv).toEqual(["arc", "integrate", "checkpoint", WORK_UNIT]);
+    expect(result.remedy.argv).toEqual(["arc", "base", "merge", "--expected-base", expect.stringMatching(/^[0-9a-f]{40}$/u),
+      "--expected-head", expect.stringMatching(/^[0-9a-f]{40}$/u)]);
   });
 });

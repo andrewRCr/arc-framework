@@ -6,7 +6,7 @@ import type { DeliveryHostPort } from "../../../lib/delivery/host.js";
 import { readGitCandidateTargetBase } from "../../../lib/work-unit/git-candidate-effective-target.js";
 import type { DeliveryDischargeTargetLookup } from "../core/delivery-member-lookup.js";
 import type { ReviewInFlightPort, ApprovedDispositionRecordReader } from "../core/ports.js";
-import { projectEarlierReviewApplicability, type EarlierHostedAttemptApplicabilityRead } from "./earlier-review-applicability.js";
+import { projectComparedEarlierReview, projectEarlierReviewApplicability, type EarlierHostedAttemptApplicabilityRead } from "./earlier-review-applicability.js";
 import type { HostedReservationDischargeReaderArgs } from "./hosted-reservation-support.js";
 
 interface HostedApplicabilityContextInput {
@@ -31,7 +31,7 @@ export async function createHostedApplicabilityContext(input: HostedApplicabilit
   readonly lineage: LaneSubjectLineage | undefined;
   readonly readEarlierAttemptApplicability: ((sourceId: string) => Promise<EarlierHostedAttemptApplicabilityRead>) | undefined;
 }> {
-  const { baseRevision, approvedHead, changeRequest, vehicle, candidate } = input.args;
+  const { baseRevision, approvedHead, changeRequest, vehicle, candidate, singletonOwnerUid } = input.args;
   const { store, dispositions, repositoryId, rawExec } = input;
   const currentRepositoryId = await repositoryId();
   const lineage = vehicle !== undefined
@@ -41,10 +41,9 @@ export async function createHostedApplicabilityContext(input: HostedApplicabilit
         deliverableId: vehicle.deliverableId,
         workUnitId: vehicle.workUnitId,
       }
-    : candidate === undefined
-      ? undefined
-      : { kind: "candidate" as const, candidateId: candidate.attestation.candidateId };
-  const snapshot = candidate === undefined || changeRequest === null
+    : hostedSingletonLineage(approvedHead, singletonOwnerUid, candidate);
+  const readsEarlierAttempts = candidate !== undefined || lineage?.kind === "head-bound";
+  const snapshot = !readsEarlierAttempts || changeRequest === null
     ? null
     : await store.readOperationSnapshot();
   const observeEndpoints = async (): Promise<{ readonly head: string; readonly base: string }> => {
@@ -97,27 +96,35 @@ export async function createHostedApplicabilityContext(input: HostedApplicabilit
   let comparison: ReturnType<NonNullable<HostedApplicabilityContextInput["compareEarlierReview"]>> | undefined;
   const readEarlierAttemptApplicability = snapshot === null
     || changeRequest === null
-    || candidate === undefined
     || lineage === undefined
     ? undefined
     : async (sourceId: string): Promise<EarlierHostedAttemptApplicabilityRead> => {
         comparison ??= input.compareEarlierReview?.(currentRepositoryId, approvedHead);
         const compared = await comparison;
         if (compared?.kind === "unavailable") return { status: "unavailable", detail: compared.detail };
-        return projectEarlierReviewApplicability({
+        const request = {
           stateOffBranch: store.stateOffBranch,
           sourceOwner: input.nativeWorkItem === undefined ? undefined
             : { repositoryId: currentRepositoryId, workItem: input.nativeWorkItem },
           query: {
-            schemaVersion: 1,
+            schemaVersion: 1 as const,
             repositoryId: currentRepositoryId, repository: changeRequest.repository, pullRequest: changeRequest.pullRequest,
-            currentHead: approvedHead, currentBase: baseRevision, lane: "standard", sourceId, lineage,
+            currentHead: approvedHead, currentBase: baseRevision, lane: "standard" as const, sourceId, lineage,
             ...(vehicle === undefined ? {} : { currentVehicle: vehicle }),
           },
-          currentBase: baseRevision, snapshot, candidate, exec: rawExec, observeEndpoints,
+          currentBase: baseRevision, snapshot, exec: rawExec, observeEndpoints,
           comparedProducerId: compared?.producerId,
-          readDispositionRecord: (attemptId) => dispositions.readDispositionRecord(attemptId),
-        });
+          readDispositionRecord: (attemptId: string) => dispositions.readDispositionRecord(attemptId),
+        };
+        if (candidate !== undefined) return projectEarlierReviewApplicability({ ...request, candidate });
+        return compared === undefined ? { status: "unavailable", detail: "The earlier look's comparison is unavailable." }
+          : projectComparedEarlierReview({ ...request, comparedProducerId: compared.producerId });
       };
   return { currentRepositoryId, lineage, readEarlierAttemptApplicability };
+}
+
+function hostedSingletonLineage(headSha: string, ownerUid?: string, candidate?: HostedReservationDischargeReaderArgs["candidate"]):
+LaneSubjectLineage | undefined {
+  if (ownerUid !== undefined) return { kind: "head-bound", vehicleKind: "singleton", vehicleIdentity: ownerUid, headSha };
+  return candidate === undefined ? undefined : { kind: "candidate", candidateId: candidate.attestation.candidateId };
 }

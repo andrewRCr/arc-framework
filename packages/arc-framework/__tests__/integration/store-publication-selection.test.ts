@@ -18,7 +18,8 @@ import { collectGitCandidateSubject } from "../../src/lib/work-unit/git-candidat
 import { createCandidateAttestation } from "../../src/lib/work-unit/candidate-attestation.js";
 import { writeWorktreeMarker } from "../../src/lib/git/worktree-marker.js";
 import { recordReferences } from "../../src/lib/store/identity.js";
-import { readSubmissionBoundaryVersioned } from "../../src/lib/store/kinds/review/integration-boundary/access.js";
+import { readStoredSubmissionBoundaryVersioned } from "../../src/lib/store/kinds/review/integration-boundary/access.js";
+import { encodePrePublicationReplayV2 } from "../../src/scripts/review-gate/policy/pre-publication-replay.js";
 import { handleReviewPrePublication } from "../../src/handlers/review.js";
 import { buildExecutorContext } from "../../src/lib/work-unit/executor-context.js";
 import { createUserIOContext } from "../../src/lib/io-context.js";
@@ -66,19 +67,22 @@ it.each([[true, false], [false, false], [true, true]] as const)(
   const tasks = await h.reference.seed(recordReferences["work-item/task-list"](primary.reference.owner), verificationTaskList(" "));
   const collected = await collectGitCandidateSubject({ cwd, name: "example", baseBranch: "main", exec });
   if (collected.status !== "collected") throw new Error(collected.detail);
-  await h.reference.seedCandidate(primary.reference.owner, { schemaVersion: 1, semanticsVersion: "candidate-attestation/v1",
-    subject: collected.target.subject, attestation: createCandidateAttestation({ workUnit: "example",
-      subject: collected.target.subject, baseRevision: collected.target.revision, attestedBy: "test-user",
-      attestedAt: "2026-10-14T00:00:00Z", verificationEvidenceRef: "test://publication-selection" }),
-    transitions: [], lineageAttestations: [] });
+  const attestation = createCandidateAttestation({ workUnit: "example", subject: collected.target.subject,
+    baseRevision: collected.target.revision, attestedBy: "test-user", attestedAt: "2026-10-14T00:00:00Z",
+    verificationEvidenceRef: "test://publication-selection" });
+  if (delivery) await h.reference.seedCandidate(primary.reference.owner, { schemaVersion: 1, semanticsVersion: "candidate-attestation/v1",
+    subject: collected.target.subject, attestation, transitions: [], lineageAttestations: [] });
   await acceptReviewStop(cwd, { ...h.native, exec, workItem: primary.reference.owner });
   let reviewOutput = "";
-  await handleReviewPrePublication("example", { selfReview: "settled", lanes: "lanes.json" }, {
+  const review = delivery ? { resume: encodePrePublicationReplayV2({ selfReview: "settled",
+    candidateId: attestation.candidateId, candidateSubjectDigest: collected.target.subject.subjectDigest }) }
+    : { selfReview: "settled" as const, lanes: "lanes.json" };
+  await handleReviewPrePublication("example", review, {
     resolveRoot: () => cwd, write: text => { reviewOutput += text; }, setExitCode: () => undefined,
     readText: async () => "{}",
   }, undefined, { ...h.native, exec, workItem: primary.reference.owner });
   expect(JSON.parse(reviewOutput), reviewOutput).toMatchObject({
-    locus: "candidate-publish-ready", verificationTask: { id: "1.1", state: "open", projectedState: "closed",
+    locus: delivery ? "candidate-publish-ready" : "publication-ready", verificationTask: { id: "1.1", state: "open", projectedState: "closed",
       closeArgv: ["arc", "task", "close", "1.1", "--state-only"] },
   });
   expect(lifecycleSuccess(await h.reference.store.read({ reference: tasks.reference })).content).toBe(tasks.content);
@@ -90,7 +94,7 @@ it.each([[true, false], [false, false], [true, true]] as const)(
     await expect(runTaskClose({ cwd, slug: "example", exec, baseBranch: "main", store: h.reference.store,
       projectId: async () => projectId }, { ids: ["1.1"], stateOnly: true })).resolves.toMatchObject({ status: "closed", changed: true });
   }
-  const readBoundary = () => readSubmissionBoundaryVersioned(cwd, "example", { store: h.reference.store, owner: primary.reference.owner });
+  const readBoundary = () => readStoredSubmissionBoundaryVersioned(cwd, "example", { store: h.reference.store, owner: primary.reference.owner });
   const ready = await readBoundary();
   const closedPrimary = lifecycleSuccess(await h.reference.store.read({ reference: primary.reference }));
   const other = await h.reference.seedMeta("other");

@@ -1,0 +1,247 @@
+/** compose native singleton pre-publication from review closure and head-bound policy */
+import type { ReviewInvocationContext, ReviewInvocationInput } from "../scripts/review-gate/runtime/invocation.js";
+import { createReviewCompositionContext } from "../scripts/review-gate/runtime/composition-context.js";
+import { readSingletonLandingClosure } from "../scripts/review-gate/runtime/review-closure.js";
+import { readSingletonPublicationReadiness } from "../scripts/review-gate/runtime/readiness-binding.js";
+import { singletonPublicationLineage } from "../scripts/review-gate/runtime/singleton-publication.js";
+import { createPrePublicationCompositionDependencies } from "../scripts/review-gate/policy/pre-publication-composition.js";
+import { PrePublicationLaneJudgmentsSchema, prePublicationRoutingInput } from "../scripts/review-gate/policy/pre-publication-request.js";
+import { resolveReviewRouting } from "../scripts/review-gate/policy/routing.js";
+import { routingInputDiagnostics } from "../scripts/review-gate/policy/routing-reason-facts.js";
+import { bindLaneExtraPassJudgment } from "../scripts/review-gate/policy/pre-publication-lane-judgments.js";
+import { projectStandardReviewObligation } from "../scripts/review-gate/policy/standard-review-projection.js";
+import { projectReviewPolicyAttempt, type ReviewResolveEnvelope, StandardReviewPolicyCommandRequestSchema } from "../scripts/review-gate/policy/review-policy-driver.js";
+import { createSingletonStandardReviewReservation } from "../scripts/review-gate/policy/integration-boundary-locus.js";
+import type { OwnerIdentity } from "../lib/store/identity.js";
+import { readLifecycleMetaFields, readWorkUnit } from "../lib/store/lifecycle-write.js";
+import { unwrapReviewRecordResult } from "../lib/store/kinds/review/access-shared.js";
+import { readStoredSubmissionBoundaryVersioned } from "../lib/store/kinds/review/integration-boundary/access.js";
+import { SingletonPublicationBoundarySchema, type SingletonPublicationBoundary } from "../lib/store/kinds/review/integration-boundary/singleton.js";
+import { readNamedVerificationTask, projectVerificationTask } from "../lib/work-unit/verification-task.js";
+import { readReviewLaunchHead } from "../scripts/review-gate/runtime/review-launch-source.js";
+import { selectWorkBranchLink, workBranchName } from "../lib/store/lifecycle-branch.js";
+import type { ReviewPrePublicationJudgment } from "./review-pre-publication-replay.js";
+import { persistSingletonPrePublication } from "./review-pre-publication-persistence.js";
+import { spineRemedy } from "../scripts/integration/spine-refusal.js";
+import { GitObjectIdSchema } from "../scripts/review-gate/core/gate-contract-v2-schema.js";
+import type { ReviewClosure } from "../scripts/review-gate/review-closure-schema.js";
+import { handComposedReviewStopError } from "../scripts/review-gate/policy/review-terminus.js";
+import type { z } from "zod";
+type StandardReviewPolicyCommandRequest = z.infer<typeof StandardReviewPolicyCommandRequestSchema>;
+import { prePublicationPendingReviewRefusal, prePublicationRoutingMismatchRemedy } from "../scripts/review-gate/core/pre-publication-remedy.js";
+import { PendingLaneReviewError, refusePendingLaneReview } from "../scripts/review-gate/policy/pre-publication-lane-preparation.js";
+import { ReviewProducerPolicyMismatchError } from "../scripts/review-gate/policy/review-policy-evidence.js";
+import { SlugSchema } from "../lib/kernel/schema/slug.js";
+import { encodePrePublicationReplay } from "../scripts/review-gate/policy/pre-publication-replay.js";
+
+type SingletonPrePublicationInput = ReviewInvocationInput & ReviewInvocationContext & {
+  owner: OwnerIdentity;
+  ownerUid: string;
+  judgment: ReviewPrePublicationJudgment;
+  resolvePolicy(request: z.infer<typeof StandardReviewPolicyCommandRequestSchema>, lineage: ReturnType<typeof singletonPublicationLineage>): Promise<ReviewResolveEnvelope>;
+};
+
+function refusal(workUnit: string, message: string, closure?: ReviewClosure) {
+  const blocker = closure?.blockers[0];
+  return { status: "refused" as const, envelope: { schemaVersion: 1, mode: "review-pre-publication", diagnostics: [],
+    error: { code: blocker === undefined ? "invalid-input" : "review-closure-open", message },
+    remedy: spineRemedy(message, blocker?.remedy ?? "Supply current review facts and retry pre-publication",
+      ["arc", "review", "pre-publication", workUnit]), closure } };
+}
+
+/** run the singleton pre-publication procedure and persist its exact continuation */
+export async function reviewSingletonPrePublication(input: SingletonPrePublicationInput) {
+  const observation = await openSingletonPrePublication(input);
+  if (observation.status !== "observed") return observation;
+  const { repositoryId, headSha, snapshot, published, readReadiness } = observation;
+  const { owner, store, cwd, exec } = input;
+  const workUnit = owner.name;
+  const dependencies = createPrePublicationCompositionDependencies(input);
+  const progress = await readReadiness();
+  if (progress.status !== "complete") return refusal(workUnit, progress.condition);
+  const saved = snapshot.boundary?.schemaVersion === 3 ? snapshot.boundary : null;
+  const carriesReadiness = saved !== null && saved.locus !== "review-pending" && saved.headSha === headSha
+    && saved.readinessBinding === progress.digest;
+  const closureInput = { cwd, exec, store, owner, workUnit, repositoryId, act: "publish" as const, expectedHeadSha: headSha,
+    hostedReservationHead: saved?.reservation?.target.kind === "pinned-head" ? saved.headSha : undefined };
+  const closure = await readSingletonLandingClosure(closureInput);
+  const blocker = closure.blockers[0];
+  if (blocker !== undefined && carriesReadiness) return refusal(workUnit, blocker.remedy, closure);
+  if (carriesReadiness) return replaySingletonPrePublication(input, observation, saved, progress.digest, closure);
+  if (blocksSingletonPolicy(blocker, closure)) return refusal(workUnit, blocker.remedy, closure);
+  const resolution = await composeSingletonReview(input, { headSha, published, closure, dependencies,
+    reuseAuthorCheck: saved?.headSha === headSha && saved.locus !== "review-pending" });
+  if (resolution.status === "refused") return resolution;
+  const result = await finishSingletonPrePublication(input, observation, { resolution, closure, saved, readiness: progress.digest, closureInput });
+  const { diagnostics } = resolution;
+  return diagnostics.length === 0 ? result : { ...result, envelope: { ...result.envelope, diagnostics } };
+}
+
+type SingletonPrePublicationObservation = Extract<Awaited<ReturnType<typeof openSingletonPrePublication>>, { status: "observed" }>;
+
+async function replaySingletonPrePublication(input: SingletonPrePublicationInput, observation: SingletonPrePublicationObservation,
+  saved: SingletonPublicationBoundary, digest: `sha256:${string}`, closure: ReviewClosure) {
+  const { lock, headSha, snapshot, readReadiness } = observation;
+  const { cwd, store, owner } = input;
+  const stable = await lock(async () => {
+    const latest = await readReadiness();
+    const boundary = await readStoredSubmissionBoundaryVersioned(cwd, owner.name, { store, owner });
+    return (await readReviewLaunchHead(input)).headSha === headSha && boundary.version === snapshot.version
+      && latest.status === "complete" && latest.digest === digest;
+  });
+  return stable ? readyResult(saved, closure, input) : refusal(owner.name, "Review progress moved during pre-publication.");
+}
+
+async function finishSingletonPrePublication(input: SingletonPrePublicationInput, observation: SingletonPrePublicationObservation,
+  result: { resolution: Extract<Awaited<ReturnType<typeof composeSingletonReview>>, { status: "composed" }>;
+    closure: ReviewClosure; saved: SingletonPublicationBoundary | null; readiness: `sha256:${string}`;
+    closureInput: Parameters<typeof readSingletonLandingClosure>[0] }) {
+  const { ownerUid, judgment, owner } = input;
+  const { branch, headSha, published, snapshot, lock, readReadiness } = observation;
+  const { resolution, closure, saved, readiness, closureInput } = result;
+  const workUnit = owner.name;
+  const blocker = closure.blockers[0];
+  const { policy, selfReviewPending, reservation } = resolution;
+  if (blocker !== undefined && policy?.state !== "ready" && policy?.state !== "approval-required" && policy?.state !== "blocked") {
+    return refusal(workUnit, blocker.remedy, closure);
+  }
+  const pending = selfReviewPending || blocker !== undefined || !resolution.ready;
+  const projectedClosure = closure.comparison?.kind === "none" && policy?.state === "ready" && policy.nextAction === "local-prepare"
+    ? await readSingletonLandingClosure({ ...closureInput, expectsCodeRead: true }) : closure;
+  const boundary = projectSingletonBoundary({ workUnit, ownerUid, headSha, branch, pending, published, selfReviewPending,
+    judgment, readiness, reservation });
+  if (pending && saved !== null && saved.locus !== "review-pending") {
+    return { status: "ok" as const, envelope: { ...boundary, policy, closure: projectedClosure } };
+  }
+  const stored = await persistSingletonPrePublication({ ...input, boundary, readReadiness, lock,
+    expectedVersion: snapshot.version, readCoordinates: () => readReviewLaunchHead(input), branch });
+  if (!stored) return refusal(workUnit, "The head or review progress moved during pre-publication.");
+  return pending ? { status: "ok" as const, envelope: { ...boundary, policy, closure: projectedClosure } } : readyResult(boundary, closure, input);
+}
+
+async function openSingletonPrePublication(input: SingletonPrePublicationInput) {
+  const { owner, store, cwd } = input;
+  const workUnit = owner.name;
+  const context = createReviewCompositionContext(input);
+  const [repositoryId, coordinates, snapshot, primary] = await Promise.all([
+    input.projectId(), readReviewLaunchHead(input), readStoredSubmissionBoundaryVersioned(cwd, workUnit, { store, owner }),
+    readWorkUnit(store, workUnit, owner).then(result => unwrapReviewRecordResult(store, result)),
+  ]);
+  const { branch, headSha } = coordinates;
+  const meta = unwrapReviewRecordResult(store, readLifecycleMetaFields(primary));
+  const linked = selectWorkBranchLink(primary, { repository: repositoryId });
+  if (linked.kind !== "linked" || workBranchName(linked.link.ref) !== branch) {
+    return refusal(workUnit, "Pre-publication requires the design unit's linked branch.");
+  }
+  if (meta.state !== "Active" && meta.state !== "Integrating" && meta.state !== "Shipped") {
+    return refusal(workUnit, "Pre-publication requires an Active, Integrating, or Shipped design unit.");
+  }
+  const published = meta.state !== "Active";
+  const inFlight = context.family.ports.inFlight;
+  const readReadiness = () => readSingletonPublicationReadiness({ store, workItem: owner, repositoryId, inFlight });
+
+  const lock = inFlight.withReviewAdmissionLock;
+  if (lock === undefined) throw new Error("The design unit's review admission lock is unavailable.");
+  return { status: "observed" as const, repositoryId, branch, headSha, snapshot, published, readReadiness, lock };
+}
+
+function blocksSingletonPolicy(blocker: ReviewClosure["blockers"][number] | undefined, closure: ReviewClosure):
+blocker is ReviewClosure["blockers"][number] {
+  if (blocker === undefined || ["code-read-pending", "additional-pass-owed", "code-fix-read-owed"].includes(blocker.kind)) return false;
+  return blocker.kind !== "code-read-owed" || closure.acceptedStop?.kind !== "holds";
+}
+
+async function readyResult(boundary: SingletonPublicationBoundary, closure: ReviewClosure, input: SingletonPrePublicationInput) {
+  const verificationTask = await projectVerificationTask(() => readNamedVerificationTask(input.store, boundary.workUnit, input.owner));
+  return { status: "ok" as const, envelope: { ...boundary, policy: null, closure, verificationTask } };
+}
+
+async function composeSingletonReview(input: SingletonPrePublicationInput, basis: {
+  headSha: string; published: boolean; reuseAuthorCheck: boolean; closure: ReviewClosure; dependencies: ReturnType<typeof createPrePublicationCompositionDependencies>;
+}) {
+  const { judgment, owner, ownerUid } = input;
+  const lanes = PrePublicationLaneJudgmentsSchema.parse(judgment.lanes ?? {}).standard;
+  if (lanes?.terminus !== undefined) throw handComposedReviewStopError();
+  const { headSha, published, closure, dependencies } = basis;
+  const lineage = singletonPublicationLineage(ownerUid, headSha);
+  const [assurance, target, progress] = await Promise.all([
+    dependencies.readAssurance(owner.name), dependencies.resolveTarget(headSha),
+    dependencies.readLaneProgress("standard", headSha, [], lineage),
+  ]);
+  if (assurance.status === "refused") return refusal(owner.name, assurance.reason);
+  if (target.status === "refused") return refusal(owner.name, target.reason);
+  try { await refusePendingLaneReview(progress, dependencies); }
+  catch (error) {
+    if (error instanceof PendingLaneReviewError) return { status: "refused" as const,
+      envelope: prePublicationPendingReviewRefusal(error.pending, owner.name) };
+    throw error;
+  }
+  const composed = await resolveSingletonPrePublicationPolicy(input, { assurance, target: target.target, progress, lineage,
+    published, reuseAuthorCheck: basis.reuseAuthorCheck, lanes });
+  if (composed.status === "refused") return composed;
+  const { policy, selfReviewPending, standardReview, diagnostics } = composed;
+  const owed = closure.owedOnPullRequest?.sources;
+  const reservation = owed?.[0] === undefined ? null : createSingletonStandardReviewReservation({
+    ownerUid, headSha, repository: target.target.repository, sourceId: owed[0], sources: owed, obligation: standardReview,
+  });
+  const ready = policy?.state === "pass-complete" || policy?.state === "no-op" || policy?.state === "owner-accepted"
+    || (policy?.state === "awaiting-change-request" && reservation !== null)
+    || (published && judgment.changeSet === undefined && (closure.comparison?.kind === "carries" || reservation !== null));
+  return { status: "composed" as const, policy, ready, selfReviewPending, reservation, diagnostics };
+}
+
+async function resolveSingletonPrePublicationPolicy(input: SingletonPrePublicationInput, basis: {
+  assurance: Extract<Awaited<ReturnType<ReturnType<typeof createPrePublicationCompositionDependencies>["readAssurance"]>>, { status: "resolved" }>;
+  target: StandardReviewPolicyCommandRequest["target"]; progress: Awaited<ReturnType<ReturnType<typeof createPrePublicationCompositionDependencies>["readLaneProgress"]>>;
+  lineage: ReturnType<typeof singletonPublicationLineage>; published: boolean; reuseAuthorCheck: boolean;
+  lanes: z.infer<typeof PrePublicationLaneJudgmentsSchema>["standard"];
+}) {
+  const { judgment, owner } = input;
+  const { assurance, target, progress, lineage, published, lanes } = basis;
+  const routing = resolveReviewRouting(prePublicationRoutingInput(judgment.changeSet, assurance.assurance, assurance.activity));
+  const diagnostics = routingInputDiagnostics(routing.diagnostics);
+  const attempts = progress.status === "recorded" ? progress.attempts : [];
+  const last = attempts.at(-1);
+  const lastPass = attempts.filter(attempt => attempt.logicalPass === last?.logicalPass);
+  const selfReviewPending = !published && !basis.reuseAuthorCheck && judgment.selfReview !== "settled" && assurance.activity.selfReview;
+  const standardReview = projectStandardReviewObligation(routing.decision);
+  const policyTarget = published ? { ...target, pullRequest: null } : target;
+  const request = StandardReviewPolicyCommandRequestSchema.parse({
+    schemaVersion: 1, lane: "standard", frontlineActive: false, target: policyTarget, standardReview,
+    completedPasses: progress.status === "recorded" ? progress.completedPasses : 0,
+    attempts: lastPass.map(projectReviewPolicyAttempt), invocation: lanes?.invocation,
+    ...bindLaneExtraPassJudgment(lanes, policyTarget, "standard"),
+    ...(lanes?.scopeMode === undefined ? {} : { scopeSelection: { mode: lanes.scopeMode, target: policyTarget } }),
+  });
+  let policy: ReviewResolveEnvelope | null;
+  try { policy = selfReviewPending ? null : await input.resolvePolicy(request, lineage); }
+  catch (error) {
+    if (!(error instanceof ReviewProducerPolicyMismatchError)) throw error;
+    const failed = refusal(owner.name, error.message);
+    return { ...failed, envelope: { ...failed.envelope, diagnostics, remedy: prePublicationRoutingMismatchRemedy(SlugSchema.parse(owner.name),
+      { producerReview: error.producerReview, requestReview: error.requestReview }) } };
+  }
+  return { status: "resolved" as const, policy, selfReviewPending, standardReview, diagnostics };
+}
+
+function projectSingletonBoundary(input: {
+  workUnit: string; ownerUid: string; headSha: string; branch: string; pending: boolean; published: boolean;
+  selfReviewPending: boolean; judgment: ReviewPrePublicationJudgment; readiness: `sha256:${string}`;
+  reservation: SingletonPublicationBoundary["reservation"];
+}): SingletonPublicationBoundary {
+  const { workUnit, ownerUid, headSha, readiness, pending, published, selfReviewPending, judgment } = input;
+  const common = { schemaVersion: 3, mode: "integration-boundary", workUnit, ownerUid, headSha: GitObjectIdSchema.parse(headSha) };
+  if (pending) {
+    const token = encodePrePublicationReplay({ ...(selfReviewPending || judgment.selfReview === "settled" ? { selfReview: "settled" } : {}),
+      ...(judgment.changeSet === undefined ? {} : { changeSet: judgment.changeSet }),
+      ...(judgment.lanes === undefined ? {} : { lanes: judgment.lanes }) }, 2);
+    return SingletonPublicationBoundarySchema.parse({ ...common, locus: "review-pending", readinessBinding: null,
+      reservation: null, nextAction: { kind: "continue-review", command: `arc review pre-publication ${workUnit} --resume ${token}`,
+        interactionText: selfReviewPending ? "Run the author self-review, then re-enter." : "Complete the review, then re-enter." } });
+  }
+  const nextAction = published
+    ? { kind: "continue-publication", command: `git push -u origin ${input.branch}`, interactionText: "Continue integration on the approved head." }
+    : { kind: "publish", command: `arc publish ${workUnit}`, interactionText: "Publish the design unit." };
+  return SingletonPublicationBoundarySchema.parse({ ...common, locus: published ? "publication-claimed" : "publication-ready",
+    readinessBinding: readiness, reservation: input.reservation, nextAction });
+}

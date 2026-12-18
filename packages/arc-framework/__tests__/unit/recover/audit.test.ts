@@ -21,6 +21,8 @@ import { resolveLoadSetManifest } from "../../../src/lib/load-set/projection.js"
 import type { LoadSetManifest } from "../../../src/lib/load-set/types.js";
 import type { DerivedCheckoutRow } from "../../../src/lib/locus/derived-roster.js";
 import type { DerivedLocusFrame } from "../../../src/lib/locus/derived-reader.js";
+import { DerivedLocusFrameSchema } from "../../../src/lib/locus/derived-schema.js";
+import { SingletonPublicationBoundarySchema } from "../../../src/lib/store/kinds/review/integration-boundary/singleton.js";
 import { renderStampedFile } from "../../../src/lib/store/projection/stamp.js";
 import { resolveTaskListCursor } from "../../../src/lib/task-list/cursor.js";
 import {
@@ -969,7 +971,7 @@ describe("auditRecoveryState", () => {
     expect(result.stopReasons).toContainEqual(expect.objectContaining({ kind: "task-cursor-malformed" }));
   });
 
-  it("recovers an exact execution-shaped seed through the Candidate prepublication projection", async () => {
+  it.each(["retained", "singleton"] as const)("recovers an exact execution-shaped seed through %s pre-publication", async mode => {
     const candidateId = `sha256:${"c".repeat(64)}`;
     const prepublicationLoadSet = {
       manifestVersion: 1 as const,
@@ -988,7 +990,11 @@ describe("auditRecoveryState", () => {
         workflow: "prepare-work-unit",
         taskCursor: { status: "no-open-task" },
         loadSet: prepublicationLoadSet,
-        integrationBoundary: projectCandidateReviewBoundary({ workUnit: "demo", candidateId }),
+        integrationBoundary: mode === "retained" ? projectCandidateReviewBoundary({ workUnit: "demo", candidateId })
+          : SingletonPublicationBoundarySchema.parse({ schemaVersion: 3, mode: "integration-boundary", workUnit: "demo",
+            ownerUid: "11111111-1111-4111-8111-111111111111", headSha: "b".repeat(40),
+            locus: "review-pending", readinessBinding: null, reservation: null,
+            nextAction: { kind: "continue-review", command: "arc review pre-publication demo", interactionText: "Continue review." } }),
       },
     });
     const state = derivedFrame({
@@ -1006,7 +1012,7 @@ describe("auditRecoveryState", () => {
         uncommittedFiles: [],
       }),
       recover: recover({
-        derivedLocusState: ok(state),
+        derivedLocusState: ok(DerivedLocusFrameSchema.parse(state)),
         recoveryFrame: ok(recoveryFrame({ workflow: "prepare-work-unit", sessionType: "prepublication" })),
         dirty: ok({ state: "clean", fileCount: 0 }),
         loadSet: ok(prepublicationLoadSet),

@@ -63,7 +63,7 @@ import {
 } from "../../lib/delivery/terminal-integration.js";
 import { canonicalize, type CanonicalDigest } from "../../lib/kernel/index.js";
 import { resolveSlugQuery } from "../../lib/work-unit/lifecycle-query.js";
-import { readSubmissionBoundary } from "../../lib/store/kinds/review/integration-boundary/access.js";
+import { readSubmissionBoundary, readStoredSubmissionBoundaryVersioned } from "../../lib/store/kinds/review/integration-boundary/access.js";
 import { resolveSubmissionBoundaryPath } from "../../lib/store/kinds/review/paths.js";
 import { GhDeliveryHostPort } from "../delivery/hosts/github.js";
 import {
@@ -118,6 +118,7 @@ import {
   IntegrationLifecycleSummarySchema,
   ValidatedMergeMethodSchema,
   type IntegrationCheckpointDependencies,
+  type SingletonCheckpointPort,
   type IntegrationLifecycleSummary,
   type DeliveryClassifierCommand,
   type DeliveryDriftClassificationEvidence,
@@ -125,10 +126,15 @@ import {
 import { requireReviewWorkItem } from "../../lib/store/kinds/review/access-shared.js";
 import { integrationCheckpointLocation, persistIntegrationCheckpointComposition,
   type IntegrationCheckpointCompositionInput } from "./checkpoint-store.js";
-import { createLineageReviewComposer } from "./lineage-review-composition.js";
+import { createLineageReviewComposer, composeSingletonSettlement } from "./lineage-review-composition.js";
 import { composeCanonicalSettlementPlan } from "./settlement-plan.js";
 import { composeDeliveryCheckpointArm } from "./delivery-checkpoint.js";
 import { rethrowNativeRefusal } from "../../lib/store/native-refusal.js";
+
+import { readSingletonPublicationOwner } from "../review-gate/runtime/singleton-publication.js";
+import { readSingletonPublicationReadiness } from "../review-gate/runtime/readiness-binding.js";
+import { readVerificationTask } from "../../lib/work-unit/verification-task.js";
+import type { SingletonPublicationBoundary } from "../../lib/store/kinds/review/integration-boundary/singleton.js";
 
 function nativePublicationReadiness(boundary: ReviewIntegrationBoundary): { readinessBinding?: CanonicalDigest | null } {
   return boundary.schemaVersion === 1 ? {} : {
@@ -569,8 +575,44 @@ export function createIntegrationCheckpointDependencies(options: ReviewInvocatio
     return value;
   };
 
+  const singletonVersions = new Map<string, { version: string; digest: CanonicalDigest }>();
+  const singletonSnapshot = (workUnit: string) => readStoredSubmissionBoundaryVersioned(input.cwd, workUnit,
+    { store: reviewRecordStore, owner: input.workItem });
+  const singletonReadiness = async () => readSingletonPublicationReadiness({ store: reviewRecordStore,
+    workItem: requireReviewWorkItem(input.workItem, "Singleton checkpoint"), repositoryId: await input.projectId(),
+    inFlight: context.family.ports.inFlight });
+  const readSingleton: IntegrationCheckpointDependencies["readSingleton"] = async (workUnit) => {
+    if (!reviewRecordStore.capabilities.stateOffBranch) return null;
+    const baseBranch = (await settings()).settings["branch.base"];
+    if (await readSingletonPublicationOwner(input, workUnit, baseBranch) === null) return null;
+    return { readBoundary: async (headSha) => {
+      const { boundary, version } = await singletonSnapshot(workUnit);
+      if (boundary?.schemaVersion !== 3 || boundary.locus !== "publication-claimed"
+        || boundary.headSha !== headSha || version === null) return null;
+      const readiness = await singletonReadiness();
+      if (readiness.status !== "complete") throw new Error(readiness.condition);
+      singletonVersions.set(workUnit, { version, digest: readiness.digest });
+      return { composeReady: (lifecycle, baseRevision) => composeSingletonCheckpoint({
+        approvedHead: headSha, boundary, baseBranch, baseRevision, lifecycle, resolved: openChangeRequest(),
+        readDischarge: readHostedReservationDischarge, cwd: input.cwd, exec: input.exec, settings,
+      }) };
+    } } satisfies SingletonCheckpointPort;
+  };
+  const singletonGuard = async (workUnit: string, verificationVersion?: string) => {
+    const expected = singletonVersions.get(workUnit);
+    if (expected === undefined) throw new Error("The singleton boundary was not observed.");
+    const [snapshot, readiness, verification] = await Promise.all([singletonSnapshot(workUnit), singletonReadiness(),
+      verificationVersion === undefined ? undefined : readVerificationTask(reviewRecordStore,
+        requireReviewWorkItem(input.workItem, "Singleton checkpoint"))]);
+    const verificationUnchanged = verification === undefined || verification.task.version === verificationVersion;
+    return verificationUnchanged && snapshot.version === expected.version && readiness.status === "complete" && readiness.digest === expected.digest
+      ? { status: "current" as const }
+      : { status: "moved" as const, expectedRecordVersion: expected.version, observedRecordVersion: snapshot.version };
+  };
+
   return {
     boundarySchemaVersion: reviewRecordStore.capabilities.stateOffBranch ? 2 : 1,
+    readSingleton,
     readClosure: async (workUnit, baseTipSha, expectedHeadSha) => {
       if (!reviewRecordStore.capabilities.stateOffBranch || input.workItem === undefined) return undefined;
       return readSingletonLandingClosure({ ...input, owner: input.workItem, repositoryId: await input.projectId(),
@@ -1431,10 +1473,13 @@ export function createIntegrationCheckpointDependencies(options: ReviewInvocatio
       });
     },
     composeSettlementPlan: async ({ workUnit, baseRevision, composition }) => composeCanonicalSettlementPlan(
-      (await composeLineageReview(workUnit, composition.approvedHead, baseRevision)).actions,
+      (composition.approvedBase === undefined
+        ? await composeLineageReview(workUnit, composition.approvedHead, baseRevision)
+        : await composeSingletonSettlement(input, composition.approvedHead)).actions,
     ),
-    createHandle: async ({ workUnit, approvedHead, statusSummary, settlementPlan, mergeMethod }) => {
-      const recordVersion = await candidateContext.assertRecordVersion(workUnit);
+    createHandle: async ({ workUnit, approvedHead, approvedBase, statusSummary, settlementPlan, mergeMethod, verificationVersion }) => {
+      const recordVersion = approvedBase === undefined ? await candidateContext.assertRecordVersion(workUnit)
+        : await singletonGuard(workUnit);
       if (recordVersion.status === "moved") {
         return {
           status: "recompose-required",
@@ -1452,9 +1497,10 @@ export function createIntegrationCheckpointDependencies(options: ReviewInvocatio
         throw new Error("An ARC identity is required to persist the integration checkpoint.");
       }
       const nativeOwnership = await checkpointNativeOwnership(input);
-      const handle = await persistIntegrationCheckpointComposition(
-        await integrationCheckpointLocation({ cwd: input.cwd, identity: resolvedIdentity, workUnit, store: input.store, exec: input.exec }),
-        {
+      const location = await integrationCheckpointLocation({
+        cwd: input.cwd, identity: resolvedIdentity, workUnit, store: input.store, exec: input.exec,
+      });
+      const persist = () => persistIntegrationCheckpointComposition(location, {
           workUnit,
           approvedHead,
           target: {
@@ -1470,9 +1516,43 @@ export function createIntegrationCheckpointDependencies(options: ReviewInvocatio
           mergeMethod: ValidatedMergeMethodSchema.parse(mergeMethod),
         },
       );
-      return { status: "created", handle };
+      if (approvedBase === undefined) return { status: "created", handle: await persist() };
+      const lock = context.family.ports.inFlight.withReviewAdmissionLock;
+      if (lock === undefined) throw new Error("The singleton admission lock is unavailable.");
+      return lock(async () => {
+        const latest = await singletonGuard(workUnit, verificationVersion);
+        return latest.status === "moved" ? { ...latest, status: "recompose-required" }
+          : { status: "created", handle: await persist() };
+      });
     },
   };
+}
+
+async function composeSingletonCheckpoint(input: {
+  approvedHead: string; boundary: SingletonPublicationBoundary; baseBranch: string; baseRevision: string;
+  lifecycle: IntegrationLifecycleSummary; resolved: ReturnType<typeof resolveOpenChangeRequest>;
+  cwd: string; exec: GitExec; readDischarge: HostedReservationDischargeReader; settings: () => ReturnType<typeof readConfigSettings>;
+}): Promise<ReturnType<typeof CheckpointReadyCompositionSchema.parse>> {
+  const { approvedHead, baseRevision, boundary, lifecycle } = input;
+  const { changeRequest } = await input.resolved;
+  const { targetRef, candidate: observed } = changeRequest;
+  if (targetRef.headSha !== approvedHead || observed.baseRefName !== input.baseBranch) {
+    throw new Error("The open change request does not match the approved head and configured base.");
+  }
+  const target = { repository: targetRef.repository, pullRequest: observed.number, headSha: approvedHead };
+  const [discharge, checks] = await Promise.all([
+    readSingletonCheckpointDischarge({ ...input, approvedHead, baseRevision, discharge: {
+      reservation: boundary.reservation, approvedHead, changeRequest: target, singletonOwnerUid: boundary.ownerUid,
+    } }),
+    readCheckpointHostChecks(target, false, async () => (await input.settings()).settings),
+  ]);
+  return CheckpointReadyCompositionSchema.parse({
+    approvedHead, approvedBase: baseRevision,
+    requirementSummary: { conclusion: discharge.discharged ? "satisfied" : "pending",
+      requirements: [{ id: HOSTED_REVIEW_REQUIREMENT_ID, state: discharge.discharged ? "satisfied" : "pending",
+        detail: discharge.detail }] },
+    statusSummary: { lifecycle, changeRequest: { ...target, baseRef: observed.baseRefName, headRef: targetRef.headRef, state: "open" }, ...checks },
+  });
 }
 
 async function checkpointNativeOwnership(input: ReviewInvocationContext):

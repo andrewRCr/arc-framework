@@ -1,5 +1,6 @@
 /** Exact-target review, check, and base-status reduction. */
 
+import { ContinueSingletonReviewActionSchema } from "../../lib/store/kinds/review/integration-boundary/singleton.js";
 import { projectDeliveryReviewCursor } from "./status-delivery-cursor.js";
 import { ReviewComparisonSchema, StandingAcceptedStopSchema } from "./review-closure-schema.js";
 import { projectDeliveryTerminusOffer, type DeliveryTerminusOfferBinding } from "./status-terminus-offer.js";
@@ -279,8 +280,9 @@ const RoutedReviewCoverageRequiredSchema = z.strictObject({
   coverageSelectionAction: ReviewCoverageSelectionActionSchema,
 });
 
-/** The next step a Candidate's own boundary names while its pre-publication review is outstanding. */
+/** the next step the publication boundary names while pre-publication review is outstanding */
 const PrePublicationContinuationSchema = z.discriminatedUnion("kind", [
+  ContinueSingletonReviewActionSchema,
   RunSelfReviewActionSchema,
   PublishedContinuePrePublicationActionSchema,
   LiveRunConvergenceVerificationActionSchema,
@@ -655,7 +657,8 @@ interface SingletonReviewRequest {
 export function composeSingletonReviewObligation(input: {
   readonly statusRoute?: ReviewStatusRoute;
   readonly discharge: ReviewDischargeIntervention & { readonly discharged: boolean };
-  readonly applicabilityContext: ReviewApplicabilityContext;
+  readonly applicabilityContext?: ReviewApplicabilityContext;
+  readonly publication?: { workUnitId: string; ownerUid: string; headSha: string };
   readonly request?: SingletonReviewRequest;
 }): RoutedReviewObligation {
   if (input.discharge.discharged) {
@@ -666,9 +669,9 @@ export function composeSingletonReviewObligation(input: {
   }
   const intervention = composeReviewDischargeIntervention(input.discharge, input.applicabilityContext);
   if (intervention !== null) return intervention;
-  if (input.request !== undefined) return composeSingletonRequest(input.request, input.discharge,
-    input.statusRoute ?? { kind: "work-unit", workUnitId: input.applicabilityContext.workUnitId },
-    input.applicabilityContext);
+  const boundary = input.publication ?? input.applicabilityContext;
+  if (input.request !== undefined && boundary !== undefined) return composeSingletonRequest(input.request, input.discharge,
+    input.statusRoute ?? { kind: "work-unit", workUnitId: boundary.workUnitId }, boundary);
   return { state: "review-required", detail: input.discharge.detail };
 }
 
@@ -676,7 +679,7 @@ function composeSingletonRequest(
   request: SingletonReviewRequest,
   discharge: ReviewDischargeIntervention,
   route: ReviewStatusRoute,
-  boundary: ReviewApplicabilityContext,
+  boundary: ReviewApplicabilityContext | NonNullable<Parameters<typeof composeSingletonReviewObligation>[0]["publication"]>,
 ): RoutedReviewObligation {
   const refusal = projectReviewDriverRefusal({ policy: request.admission, route });
   if (refusal !== null) return refusal;
@@ -696,7 +699,7 @@ function composeSingletonRequest(
       detail: "The singleton local-prepare action is missing its reserved obligation." };
     return RoutedReviewObligationSchema.parse({ state: "review-required", scope: "singleton", detail: discharge.detail,
       singletonLocalAction: projectSingletonLocalPrepareAction({ target: request.target,
-        lineageBoundary: { workUnitId: boundary.workUnitId, candidateId: boundary.candidateId },
+        lineageBoundary: "ownerUid" in boundary ? boundary : { workUnitId: boundary.workUnitId, candidateId: boundary.candidateId },
         standardReview: request.standardReview, judgment: request }) });
   }
   if (request.admission.state !== "ready" || request.admission.nextAction !== "hosted-request"

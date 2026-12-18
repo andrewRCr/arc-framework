@@ -36,7 +36,7 @@ import { reviewFactListingError } from "../../../lib/store/kinds/review/fact-acc
 import { ReviewOwnerSelectionError } from "../../../lib/store/kinds/review/errors.js";
 import { laneSubjectOwnerMatches } from "../core/lane-admission.js";
 import { REVIEW_SOURCE_CAPABILITIES } from "../policy/review-source-eligibility.js";
-import { compareStandingReview } from "./standing-review-comparison.js";
+import { compareStandingReviewEvidence } from "./standing-review-comparison.js";
 import { readHeldAdditionalPass } from "../../../lib/store/kinds/review/decision/held-additional-pass.js";
 
 type CriteriaLaunch = Extract<ReviewLaunch, { artifacts: unknown }>;
@@ -64,7 +64,7 @@ function unfinishedCriteriaReads(launches: readonly CriteriaLaunch[], completed:
 type ClosureOwner = { store: Store; owner: OwnerIdentity; repositoryId: string };
 type ClosureInput = ClosureOwner & Pick<ReviewInvocationInput, "cwd" | "exec"> &
   { readHead?: () => Promise<string>; expectedHeadSha?: string; baseTipSha?: string; act?: "publish" | "merge"; ownerAccepted?: boolean;
-    expectsCodeRead?: boolean; deferCodeReadToPullRequest?: boolean;
+    expectsCodeRead?: boolean; deferCodeReadToPullRequest?: boolean; readOnly?: boolean;
     hostedReservationHead?: string;
     stopComparison?: Awaited<ReturnType<typeof readAcceptedStopComparison>> };
 type CriteriaPasses = Awaited<ReturnType<typeof listAdversarialPasses>>;
@@ -316,7 +316,7 @@ export async function readReviewClosure(input: ClosureInput): Promise<ReviewClos
   const comparison = await readComparisonClosure(input, routed, context.family.ports.outcomes, headSha,
     launches[0]?.binding.kind === "singleton");
   if (await readHead() !== headSha) throw closureHeadMoved();
-  return { ...routed, ...fixes, comparison: comparison.comparison, acceptedStop: input.stopComparison?.acceptedStop,
+  return { ...routed, ...fixes, comparison: comparison.comparison, creditedLook: comparison.creditedLook, acceptedStop: input.stopComparison?.acceptedStop,
     blockers: [...pending.blockers, ...criteria, ...code.blockers, ...routed.blockers, ...fixes.blockers,
       ...comparison.blockers],
     retired: [...pending.retired, ...code.retired] };
@@ -334,24 +334,33 @@ async function readComparisonClosure(input: ClosureInput, routes: Omit<ReviewClo
   }
   const { settings } = await readConfigSettings(input.cwd);
   const sources = resolveConfiguredLanePolicy({ lane: "standard", settings }).sources;
-  const comparison = input.stopComparison?.comparison ?? await compareStandingReview({ ...input, outcomes, currentHeadSha: headSha,
+  const standing = input.stopComparison?.comparison === undefined
+    ? await compareStandingReviewEvidence({ ...input, outcomes, currentHeadSha: headSha,
     readBaseTip: () => readLocalReviewBaseTip({ ...input, baseRef: settings["branch.base"] }),
-    treatmentContext: singleton ? workUnitPathTreatmentContext(input.owner.name) : {} });
+    treatmentContext: singleton ? workUnitPathTreatmentContext(input.owner.name) : {} })
+    : { comparison: input.stopComparison.comparison };
+  const { comparison } = standing;
+  const creditedLook = creditedClosureLook(comparison, standing.credited);
   if (sources.length > 0 && comparison.kind === "could-not-run") {
-    return { comparison, blockers: [unavailableComparisonBlocker(comparison, headSha)] };
+    return { comparison, creditedLook, blockers: [unavailableComparisonBlocker(comparison, headSha)] };
   }
   if (sources.length === 0 || routes.blockers.length > 0
-    || (input.act === "publish" && routes.owedOnPullRequest !== undefined)) return { comparison, blockers: [] };
+    || (input.act === "publish" && routes.owedOnPullRequest !== undefined)) return { comparison, creditedLook, blockers: [] };
   if ((input.deferCodeReadToPullRequest === true || hostedReviewOwedAfterPublication(input, headSha, sources))
     && (comparison.kind === "none" || comparison.kind === "difference" || comparison.kind === "conflicted-reapplication")) {
-    return { comparison, blockers: [] };
+    return { comparison, creditedLook, blockers: [] };
   }
   const ended = input.stopComparison?.acceptedStop;
   const blocker = ended?.kind === "ended" && ended.next === "complete-pass"
     ? { kind: "code-read-owed" as const, headSha,
       remedy: "Run arc review local prepare for a complete pass at this head, then retry." }
     : comparisonBlocker(comparison, headSha, input.ownerAccepted !== true && input.expectsCodeRead === true);
-  return { comparison, blockers: blocker === null ? [] : [blocker] };
+  return { comparison, creditedLook, blockers: blocker === null ? [] : [blocker] };
+}
+
+function creditedClosureLook(comparison: NonNullable<ReviewClosure["comparison"]>, outcome?: ReviewOutcome): ReviewClosure["creditedLook"] {
+  return comparison.kind === "carries" && outcome !== undefined
+    ? { producerId: outcome.attemptId, headSha: outcome.target.headSha } : undefined;
 }
 
 function hostedReviewOwedAfterPublication(input: ClosureInput, headSha: string, sources: readonly string[]): boolean {

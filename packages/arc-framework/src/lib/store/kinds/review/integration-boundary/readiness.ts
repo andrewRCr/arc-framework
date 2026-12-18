@@ -2,6 +2,10 @@
 import { canonicalDigest, sortByCanonicalBytes, type CanonicalDigest } from "../../../../kernel/index.js";
 import { laneSubjectOwner, type LaneSubjectOwner } from "../../../../../scripts/review-gate/core/lane-admission.js";
 import type { ListingOutcome, StoreRecord } from "../../../read.js";
+import type { StoreView } from "../../../write-check.js";
+import type { OwnerIdentity, StateVersion } from "../../../identity.js";
+import { reviewListingRefusal } from "../fact-access.js";
+import { StoreRefusalError } from "../../../refusal-error.js";
 import { parseReviewOutcome } from "../outcome/parser.js";
 import { reviewOutcomeKey } from "../outcome/key.js";
 import { parseReviewEvidence } from "../evidence/parser.js";
@@ -25,12 +29,18 @@ export interface ReviewReadinessInput {
   subjectOwner: LaneSubjectOwner;
   inFlight: readonly ReadinessInFlightAttempt[];
 }
+interface SingletonReadinessInput {
+  singletonFacts: readonly Pick<StoreRecord, "reference" | "content">[];
+  subjectOwner: Extract<LaneSubjectOwner, { kind: "head-bound" }>;
+  inFlight: readonly ReadinessInFlightAttempt[];
+}
 export type ReviewReadinessBinding = { status: "complete"; digest: CanonicalDigest }
   | { status: "incomplete"; condition: string };
 
 /** Select standard-lane progress for one subject owner without backend-version dependence. */
-export function deriveReviewReadinessBinding(input: ReviewReadinessInput): ReviewReadinessBinding {
+export function deriveReviewReadinessBinding(input: ReviewReadinessInput | SingletonReadinessInput): ReviewReadinessBinding {
   try {
+    if ("singletonFacts" in input) return deriveSingletonReadiness(input);
     const outcomes = readListing(input.outcomes, "review/outcome", parseReviewOutcome, reviewOutcomeKey)
       .filter(({ value }) => value.lane === "standard"
         && canonicalDigest(laneSubjectOwner(value.lineage)) === canonicalDigest(input.subjectOwner));
@@ -75,4 +85,46 @@ function readListing<T>(listing: ReviewReadinessListing, kind: string, parse: (c
     keys.add(key);
     return { key, value, digest: canonicalDigest(JSON.parse(record.content) as unknown) };
   });
+}
+
+const singletonReadinessKinds = ["review/launch", "review/outcome", "review/evidence",
+  "review/evidence-root-selection", "review/decision", "review/adversarial-pass"] as const;
+
+/** read the complete owner-scoped review facts consumed by closure */
+export async function readSingletonReadinessFacts(view: Pick<StoreView, "list">, owner: OwnerIdentity):
+Promise<readonly StoreRecord[]> {
+  const list = (kind: (typeof singletonReadinessKinds)[number], asOf?: StateVersion) =>
+    view.list({ family: "review", kind, owner, ...(asOf === undefined ? {} : { asOf }) });
+  const [first, ...kinds] = singletonReadinessKinds;
+  const launches = await list(first);
+  const launchRecords = readinessRecords(launches);
+  const asOf = launches.status === "ok" && launches.result.status !== "unreadable" ? launches.result.asOf : undefined;
+  const remaining = await Promise.all(kinds.map(kind => list(kind, asOf)));
+  return [...launchRecords, ...remaining.flatMap(readinessRecords)];
+}
+
+function readinessRecords(result: Awaited<ReturnType<StoreView["list"]>>): StoreRecord[] {
+  const refusal = reviewListingRefusal(result);
+  if (refusal !== null) throw new StoreRefusalError(refusal, true);
+  return result.status === "ok" && result.result.status === "complete" ? result.result.records : [];
+}
+
+function deriveSingletonReadiness(input: SingletonReadinessInput): ReviewReadinessBinding {
+  const facts = input.singletonFacts.map(({ reference, content }) => ({
+    kind: reference.kind, key: reference.key, digest: canonicalDigest(JSON.parse(content) as unknown),
+  }));
+  const outcomes = input.singletonFacts.flatMap(({ reference, content }) => {
+    if (reference.kind !== "review/outcome") return [];
+    const outcome = parseReviewOutcome(content);
+    if (outcome === null) throw new Error("review/outcome: invalid content");
+    return [outcome];
+  });
+  const endedAttempts = new Set(outcomes.map(outcome => outcome.attemptId));
+  const endedAdmissions = new Set(outcomes.flatMap(outcome => outcome.hosted === undefined ? [] : [outcome.hosted.admission.admissionId]));
+  const pending = input.inFlight.filter(attempt => !endedAttempts.has(attempt.attemptId)
+    && (attempt.hosted === undefined || !endedAdmissions.has(attempt.hosted.admission.admissionId)));
+  return { status: "complete", digest: canonicalDigest({
+    domain: "arc.review.singleton-readiness/v1", owner: input.subjectOwner.vehicleIdentity,
+    facts: sortByCanonicalBytes(facts), pending: sortByCanonicalBytes(pending.map(attempt => canonicalDigest(attempt))),
+  }) };
 }

@@ -1,3 +1,4 @@
+import { boundaryV2Fixture } from "../../fixtures/review-boundary.js";
 /** Ordinary next-look composition retains the selected Candidate history. */
 import { mkdtemp, mkdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -19,7 +20,7 @@ import { RepositoryGitCommonStatePublisher } from "../../../src/lib/git-common-s
 import { resolveRepositoryIdentity } from "../../../src/scripts/review-gate/hosts/local/git-common-state.js";
 import { readResolveNextPassContext } from "../../../src/handlers/review-next-pass-context.js";
 
-it("counts an inherited complete look from stored Candidate history without a Candidate file", async ({ onTestFinished }) => {
+it("counts an inherited look when replaying a retained Candidate boundary", async ({ onTestFinished }) => {
   const older = candidateFixture();
   const harness = createLifecycleHarness();
   const meta = await harness.seedMeta("example", { branch: null }, { kind: "active" }, { branches: [{
@@ -37,6 +38,10 @@ it("counts an inherited complete look from stored Candidate history without a Ca
   const options = { store: fixture.harness.store, owner: fixture.owner };
   const prior = await readCandidateRecordVersioned("/unavailable", "example", options);
   await writeCandidateRecord("/unavailable", "example", current, prior.version, options);
+  await harness.seed(recordReferences["review/integration-boundary"](fixture.owner), JSON.stringify({
+    ...boundaryV2Fixture(), candidateId: current.attestation.candidateId,
+    candidateSubjectDigest: current.subject.subjectDigest,
+  }));
   const root = await mkdtemp(join(tmpdir(), "review-next-context-"));
   onTestFinished(() => rm(root, { recursive: true, force: true }));
   await mkdir(join(root, ".arc", "active"), { recursive: true });

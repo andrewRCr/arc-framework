@@ -501,6 +501,7 @@ export interface HostedReservationDischargeReaderArgs {
   approvedHead: string;
   changeRequest: { repository: string; pullRequest: number } | null;
   vehicle?: DeliveryReviewMemberVehicle;
+  singletonOwnerUid?: string;
   candidate?: CandidateManagedRecordV1;
   invocation?: HostedRequestEnvelope["invocation"];
 }

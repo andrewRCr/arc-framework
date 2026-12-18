@@ -1,4 +1,5 @@
 /** Repository-owned next-pass facts for the ordinary review resolve command. */
+import { readSingletonPublicationLineage, type SingletonPublicationLineage } from "../scripts/review-gate/runtime/singleton-publication.js";
 import type { GitExec } from "../lib/git/exec.js";
 import { readConfigSettings } from "../lib/config/status-reader.js";
 import { RepositoryGitCommonStatePublisher } from "../lib/git-common-state.js";
@@ -39,6 +40,7 @@ async function readCandidateContext(input: ReviewInvocationInput, workUnit: stri
 export async function readResolveNextPassContext(input: ReviewInvocationOptions & {
   readonly readObservedBaseTip?: () => Promise<string>;
   readonly request: ReviewPolicyCommandRequest;
+  readonly singletonLineage?: SingletonPublicationLineage;
   readonly configuredSources: readonly string[];
   readonly confirmApplicability?: (predecessor: ReviewResult, current: ReviewResult) => Promise<IncrementalPredecessorApplicability>;
   readonly root: string;
@@ -61,8 +63,11 @@ export async function readResolveNextPassContext(input: ReviewInvocationOptions 
   const target = await deriveLocalReviewTarget({ exec, cwd: root, repositoryId, baseRef: settings["branch.base"], observedBaseTipSha });
   const live = await readLocalReviewLiveContext(invocation);
   const workUnit = live.context.workUnit?.identity;
-  const { candidate, ancestors } = await readCandidateContext(invocation, workUnit);
-  const lineage: LaneSubjectLineage = terminalResult?.admission.lineage ?? (candidate !== null
+  const singletonLineage = input.singletonLineage ?? (workUnit === undefined || live.context.errand !== null
+    ? undefined : await readSingletonPublicationLineage(invocation, target));
+  const { candidate, ancestors } = singletonLineage === undefined
+    ? await readCandidateContext(invocation, workUnit) : { candidate: null, ancestors: [] };
+  const lineage: LaneSubjectLineage = terminalResult?.admission.lineage ?? singletonLineage ?? (candidate !== null
     ? { kind: "candidate", candidateId: candidate.attestation.candidateId }
     : { kind: "head-bound", vehicleKind: live.context.errand === null ? "review-target" : "errand",
         vehicleIdentity: live.context.errand?.claimId ?? target.targetId, headSha: target.headSha });

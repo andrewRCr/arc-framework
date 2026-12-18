@@ -324,7 +324,8 @@ export function projectPendingResponseSource(
  * `known`, as local review preparation records it — and any other key the caller adds is rejected by
  * the router's own normalization, which still routes a change set with a rejected fact as unknown.
  */
-function routingInput(
+/** bind author routing facts to observed assurance and method activity */
+export function prePublicationRoutingInput(
   changeSet: unknown,
   assurance: ReviewAssuranceInput,
   activity: ReviewMethodActivity,
@@ -650,7 +651,7 @@ export async function composePrePublicationReviewRequest(
   const { reservationTarget, immutable } = targets;
 
   const routing = resolveReviewRouting(
-    routingInput(input.changeSet, assurance.assurance, assurance.activity),
+    prePublicationRoutingInput(input.changeSet, assurance.assurance, assurance.activity),
   );
   const standardReview = projectStandardReviewObligation(routing.decision);
 

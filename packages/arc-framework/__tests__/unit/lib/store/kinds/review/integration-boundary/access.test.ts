@@ -1,7 +1,7 @@
 /** Boundary access retains the filesystem contract while selecting explicit stores. */
 import { expect, it } from "vitest";
 import { canonicalize, digestBytes } from "../../../../../../../src/lib/kernel/canonical/canonical-json.js";
-import { prepareSubmissionBoundaryPut, readSubmissionBoundary, readSubmissionBoundaryVersioned, writeSubmissionBoundary } from
+import { prepareSubmissionBoundaryPut, readStoredSubmissionBoundaryVersioned, readSubmissionBoundary, readSubmissionBoundaryVersioned, writeSubmissionBoundary } from
   "../../../../../../../src/lib/store/kinds/review/integration-boundary/access.js";
 import { parseIntegrationBoundaryLocus } from
   "../../../../../../../src/scripts/review-gate/policy/integration-boundary-locus.js";
@@ -168,4 +168,18 @@ it("writes a boundary selected under a work item's earlier name to the work unit
       condition: "The selected work item `former` cannot hold design unit `example`'s review record." });
   await writeSubmissionBoundary("/unavailable", value, null, { store: h.store, owner: earlier });
   expect((await readSubmissionBoundaryVersioned("/unavailable", "example", { store: h.store, owner })).boundary).toEqual(value);
+});
+
+it("reads the singleton's stored boundary and exact version without Candidate authority", async () => {
+  const h = createLifecycleHarness();
+  const { owner } = (await h.seedMeta("example")).reference;
+  if (owner.type !== "work-item" || owner.uid === undefined) throw new Error("Expected an exact design unit");
+  const boundary = {
+    schemaVersion: 3, mode: "integration-boundary", workUnit: owner.name, ownerUid: owner.uid,
+    headSha: "a".repeat(40), locus: "review-pending", readinessBinding: null, reservation: null,
+    nextAction: { kind: "continue-review", command: "arc review pre-publication example", interactionText: "Continue review." },
+  };
+  const stored = await h.seed(recordReferences["review/integration-boundary"](owner), JSON.stringify(boundary));
+  await expect(readStoredSubmissionBoundaryVersioned("/unavailable", owner.name, { store: h.store, owner }))
+    .resolves.toEqual({ boundary, version: stored.version });
 });

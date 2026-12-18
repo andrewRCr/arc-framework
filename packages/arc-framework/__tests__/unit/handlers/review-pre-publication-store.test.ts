@@ -1,7 +1,7 @@
 /** Native pre-publication defaults retain the named primary before accessing review facts. */
 import { expect, it, onTestFinished, vi } from "vitest";
 import { randomUUID } from "node:crypto";
-import { mkdir, writeFile } from "node:fs/promises";
+import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { handleReviewPrePublication } from "../../../src/handlers/review.js";
 import { CandidateManagedRecordV1Schema, createCandidateAttestation, createCandidateSubjectSnapshot, createCandidateReviewResponseEvidence } from "../../../src/lib/work-unit/candidate-attestation.js";
@@ -9,27 +9,26 @@ import { replayTokenFromAction, decodePrePublicationReplay, decodePrePublication
 import { FrontlineReviewWorkError } from "../../../src/lib/store/kinds/review/stored-frontline.js";
 import { RecordVersionSchema, recordReferences } from "../../../src/lib/store/identity.js";
 import { bothLanesReplayV1, bothLanesReplayV2, frontlineResolverBoundaryV2, frontlineRespondBoundaryV2 } from "../../fixtures/stored-frontline/boundaries-and-replay.js";
-import { canonicalDigest, SlugSchema, type CanonicalDigest } from "../../../src/lib/kernel/index.js";
+import { canonicalDigest, type CanonicalDigest } from "../../../src/lib/kernel/index.js";
 import type { OwnerIdentity } from "../../../src/lib/store/identity.js";
 import { IntegrationBoundaryLocusV2Schema } from "../../../src/scripts/review-gate/policy/integration-boundary-locus-v2.js";
 import { createProjectIdentityReader } from "../../../src/lib/store/project-identity.js";
-import { StoreRefusalSchema } from "../../../src/lib/store/refusal.js";
 import { createReviewHarness } from "../../helpers/store/review-harness.js";
 import { createReviewTarget } from "../../../src/scripts/review-gate/core/gate-contract-v2.js";
 import type { PreBindingDeliveryReviewTarget } from "../../../src/scripts/review-gate/policy/pre-publication-delivery-targets.js";
 import { deliveryMember, nativeDeliveryCompositionDependencies } from "../../helpers/store/native-delivery-composition.js";
 import { createReviewCheckout, reviewBaseTipScript } from "../../helpers/store/review-checkout.js";
 import { lifecycleSuccess } from "../../helpers/store/lifecycle-harness.js";
-import { projectPublicationBoundary, projectCandidateReviewResumeBoundary, recoverAttestedOwnerTerminusBoundary } from "../../../src/scripts/review-gate/policy/integration-boundary-locus.js";
-import { writeSubmissionBoundary, readSubmissionBoundaryVersioned } from "../../../src/lib/store/kinds/review/integration-boundary/access.js";
+import { projectCandidateReviewResumeBoundary } from "../../../src/scripts/review-gate/policy/integration-boundary-locus.js";
+import { writeSubmissionBoundary, readSubmissionBoundaryVersioned, readStoredSubmissionBoundaryVersioned } from "../../../src/lib/store/kinds/review/integration-boundary/access.js";
 
 import { createReviewCompositionContext } from "../../../src/scripts/review-gate/runtime/composition-context.js";
-import { readReviewReadinessBinding } from "../../../src/scripts/review-gate/runtime/readiness-binding.js";
+import { readReviewReadinessBinding, readSingletonPublicationReadiness } from "../../../src/scripts/review-gate/runtime/readiness-binding.js";
 import { readCandidateRecord, readCandidateRecordVersioned, writeCandidateRecord } from "../../../src/lib/store/kinds/review/candidate/access.js";
 import { composePrePublicationReviewRequest } from "../../../src/scripts/review-gate/policy/pre-publication-request.js";
 import { createPrePublicationCompositionDependencies } from "../../../src/scripts/review-gate/policy/pre-publication-composition.js";
 import { PrePublicationReviewEnvelopeSchema } from "../../../src/scripts/review-gate/policy/pre-publication-procedure.js";
-import { readAdvancedPrePublicationReentry, readPrePublicationProgress } from "../../../src/handlers/review-pre-publication-progress.js";
+import { readPrePublicationProgress } from "../../../src/handlers/review-pre-publication-progress.js";
 
 import { createReviewDecisionPort } from "../../../src/lib/store/kinds/review/decision/access.js";
 import { createReviewOutcomePort } from "../../../src/lib/store/kinds/review/outcome/access.js";
@@ -72,7 +71,7 @@ it("reports damaged publication listings as durable corruption and continues aft
     .rejects.toMatchObject({ code: "corrupt-state", message: expect.stringContaining(condition) });
   expect(await h.run(false, {}, undefined, { readReadinessBinding: read })).toMatchObject({
     error: { code: "corrupt-state", message: expect.stringContaining(condition) } });
-  expect(await h.run()).toMatchObject({ nextAction: { kind: "run-self-review" } });
+  expect(await h.run()).toMatchObject({ locus: "review-pending", nextAction: { kind: "continue-review" } });
 });
 
 it("requires owner selection before reading readiness and continues after the boundary selects it", async () => {
@@ -85,7 +84,7 @@ it("requires owner selection before reading readiness and continues after the bo
       remedy: { text: expect.stringContaining("Run the command from the work item's checkout"),
         argv: ["arc", "review", "pre-publication", "example"] } });
   expect(await h.store.version()).toEqual(version);
-  expect(await h.run()).toMatchObject({ nextAction: { kind: "run-self-review" } });
+  expect(await h.run()).toMatchObject({ locus: "review-pending", nextAction: { kind: "continue-review" } });
 });
 async function fixture(project = true, head = "a".repeat(40)) {
   const h = createReviewHarness();
@@ -94,6 +93,8 @@ async function fixture(project = true, head = "a".repeat(40)) {
   const checkout = await createReviewCheckout(h, { script: [
     ...reviewBaseTipScript(base, [head]),
     { match: ["rev-parse", "HEAD"], responses: [{ stdout: head }] },
+    { match: ["rev-parse", "--verify", "HEAD"], responses: [{ stdout: head }] },
+    { match: ["status", "--porcelain=v2", "--untracked-files=normal"], responses: [{ stdout: "" }] },
     { match: ["rev-parse", "--verify", "HEAD^{commit}"], responses: [{ stdout: head }] },
     { match: ["for-each-ref", "--format=%(objectname)", "refs/remotes/origin/main"], responses: [{ stdout: base }] },
     { match: ["merge-base", "--all", head, base], responses: [{ stdout: base }] },
@@ -124,10 +125,16 @@ async function fixture(project = true, head = "a".repeat(40)) {
   onTestFinished(() => { rawGitByCheckout.delete(checkout.cwd); });
   onTestFinished(checkout.cleanup);
   await checkout.occupy(branch, { kind: "work-unit", name: "example" });
-  const seedCandidate = async (convergence = false, existingPrimary?: Awaited<ReturnType<typeof h.seedMeta>>) => {
-    const primary = existingPrimary ?? await h.seedMeta("example", { branch: null }, { kind: "active" }, {
+  const seedSingleton = async () => {
+    const primary = await h.seedMeta("example", { branch: null }, { kind: "active" }, {
       branches: [{ repository: projectId, ref: branch, linkedAs: "adopted", excluded: [] }],
     });
+    const owner = primary.reference.owner;
+    if (owner.type !== "work-item" || owner.uid === undefined) throw new Error("Expected the design unit's generation");
+    return { ...owner, uid: owner.uid };
+  };
+  const seedCandidate = async (convergence = false) => {
+    const owner = await seedSingleton();
     const subject = createCandidateSubjectSnapshot([]);
     let candidate = CandidateManagedRecordV1Schema.parse({ schemaVersion: 1, semanticsVersion: "candidate-attestation/v1", subject,
       attestation: createCandidateAttestation({ workUnit: "example", subject, baseRevision: head, attestedBy: "test-user",
@@ -143,12 +150,12 @@ async function fixture(project = true, head = "a".repeat(40)) {
         applicability: "full", approvedVerification: "full", verificationEvidenceRefs: ["verified-response"], implementationChanged: true });
       candidate = CandidateManagedRecordV1Schema.parse({ ...candidate, attestation, subject: oldSubject, transitions: [response] });
     }
-    await h.seedCandidate(primary.reference.owner, candidate);
-    await h.seedBoundary(primary.reference.owner, IntegrationBoundaryLocusV2Schema.parse({ schemaVersion: 2,
+    await h.seedCandidate(owner, candidate);
+    await h.seedBoundary(owner, IntegrationBoundaryLocusV2Schema.parse({ schemaVersion: 2,
       mode: "pre-publication-review", workUnit: "example", candidateId: candidate.attestation.candidateId,
       candidateSubjectDigest: subject.subjectDigest, locus: "candidate-review-pending", reservation: null,
       nextAction: { kind: "run-self-review", command: "self-review", interactionText: "Review the Candidate." } }));
-    return primary.reference.owner;
+    return owner;
   };
   const invoke = async (options: Parameters<typeof handleReviewPrePublication>[1], lanes: unknown,
     overrides: Parameters<typeof handleReviewPrePublication>[2] = {}) => {
@@ -158,7 +165,7 @@ async function fixture(project = true, head = "a".repeat(40)) {
     { ...checkout, projectId: createProjectIdentityReader(checkout.store) });
     return JSON.parse(output) as unknown;
   };
-  return { ...checkout, head, seedCandidate, seedMeta: h.seedMeta, invoke,
+  return { ...checkout, head, seedSingleton, seedCandidate, seedMeta: h.seedMeta, invoke,
     run: (settled = false, lanes: unknown = {}, resume?: string,
       overrides?: Parameters<typeof handleReviewPrePublication>[2]) => invoke(
       resume === undefined ? settled ? { selfReview: "settled", lanes: "lanes.json" } : {} : { resume }, lanes, overrides),
@@ -168,30 +175,19 @@ async function fixture(project = true, head = "a".repeat(40)) {
 
 it("reaches self-review through the native default without an injected owner or metadata file", async () => {
   const h = await fixture();
-  await h.seedCandidate();
-  const version = lifecycleSuccess(await h.store.version());
+  const owner = await h.seedSingleton();
   const result = await h.run();
-  expect(result, JSON.stringify(result)).toMatchObject({ locus: "candidate-review-pending", nextAction: { kind: "run-self-review" } });
-  expect(lifecycleSuccess(await h.store.version())).toBe(version);
-});
-
-it("persists native full convergence and emits merge verification through the default command", async () => {
-  const h = await fixture();
-  const owner = await h.seedCandidate(true);
-  await writeFile(join(h.cwd, ".arc/system/arc-config.yml"), "branch.base: main\nreview.standard_sources: [codex-pr]\n");
-  const result = await runWithFreshJudgment(h);
-  expect(result, JSON.stringify(result)).toMatchObject({ schemaVersion: 2, locus: "candidate-convergence-verification-pending",
-    nextAction: { kind: "run-convergence-verification", verificationKind: "merge" } });
-  expect((await readSubmissionBoundaryVersioned(h.cwd, "example", { store: h.store, owner })).boundary)
-    .toMatchObject({ schemaVersion: 2, locus: "candidate-convergence-verification-pending",
-      nextAction: { verificationKind: "merge" } });
+  expect(result, JSON.stringify(result)).toMatchObject({ schemaVersion: 3, headSha: h.head, ownerUid: owner.uid,
+    locus: "review-pending", nextAction: { kind: "continue-review" } });
+  expect((await readStoredSubmissionBoundaryVersioned(h.cwd, owner.name, { store: h.store, owner })).boundary)
+    .toMatchObject({ schemaVersion: 3, locus: "review-pending", headSha: h.head, ownerUid: owner.uid });
 });
 
 const sensitiveChangeSet = { changeSetState: "known", contentKind: "code-bearing", reviewRisk: "sensitive",
   changeDeterminacy: "ordinary", ownership: "self", surfaceAuthority: "ordinary" };
 
-function runWithFreshJudgment(h: Awaited<ReturnType<typeof fixture>>, selfReview: "settled" | null = "settled") {
-  return h.invoke({ changeSet: "change-set.json", lanes: "lanes.json", selfReview: selfReview ?? undefined }, {},
+function runWithFreshJudgment(h: Awaited<ReturnType<typeof fixture>>) {
+  return h.invoke({ changeSet: "change-set.json", lanes: "lanes.json", selfReview: "settled" }, {},
     { readText: async source => JSON.stringify(source === "change-set.json" ? sensitiveChangeSet : {}) });
 }
 
@@ -204,22 +200,6 @@ async function advancedReplayFixture() {
   if (response?.transitionKind !== "review-response") throw new Error("expected a verified response");
   return { h, owner, response };
 }
-
-it("continues a verified advance with fresh judgment when author self-review is inactive", async () => {
-  const { h } = await advancedReplayFixture();
-  const methods = join(h.cwd, ".arc/system/methods");
-  await mkdir(methods, { recursive: true });
-  await writeFile(join(methods, "code-review-author.md"),
-    "---\nname: code-review-author\ndescription: Author review\noverride-active: false\nactive: false\n---\n");
-  const refused = await h.run();
-  const recovered = await runWithFreshJudgment(h, null);
-  expect(recovered, JSON.stringify(recovered)).toMatchObject({ locus: "candidate-convergence-verification-pending",
-    reservation: { obligation: { reasons: expect.arrayContaining(["self-review-inactive"]) } } });
-  expect(refused).toMatchObject({ remedy: {
-    argv: ["arc", "review", "pre-publication", "example", "--change-set", "change-set.json", "--lanes", "lanes.json"],
-    text: expect.stringContaining("add --self-review settled when the author check ran"),
-  } });
-});
 
 it("retains author judgment after a verified response advances the Candidate", async () => {
   const { h, response } = await advancedReplayFixture();
@@ -238,18 +218,6 @@ it("retains author judgment after a verified response advances the Candidate", a
   expect(next).toEqual({ candidateId: response.candidateId, candidateSubjectDigest: response.newTarget.subject.subjectDigest,
     changeSet: sensitiveChangeSet, selfReview: "settled",
     lanes: { standard: { scopeMode: "whole-target" } } });
-});
-
-it.each(["no token", "unproven token"])("names the judgment inputs for a verified advance with %s", async mode => {
-  const { h, response } = await advancedReplayFixture();
-  const resume = mode === "no token" ? undefined : encodePrePublicationReplayV2({ candidateId: response.candidateId,
-    candidateSubjectDigest: canonicalDigest("different subject"), selfReview: "settled", changeSet: sensitiveChangeSet });
-  const refused = await h.run(false, {}, resume);
-  expect(refused, JSON.stringify(refused)).toMatchObject({ error: { code: "invalid-input" },
-    remedy: { text: expect.stringMatching(/--change-set.*--lanes.*--self-review/u) } });
-  const recovered = await runWithFreshJudgment(h);
-  expect(recovered, JSON.stringify(recovered)).toMatchObject({ locus: "candidate-convergence-verification-pending",
-    reservation: { obligation: { reasons: ["sensitive-change-set"] } } });
 });
 
 it.each(["examined", "no longer examined"] as const)("checks a carried scope confirmation when its target is %s", async state => {
@@ -286,7 +254,7 @@ it("retains the project-identity remedy and reaches self-review after repair", a
   expect(await h.run()).toMatchObject({ error: { code: "project-identity-unavailable" },
     remedy: { argv: ["arc", "review", "pre-publication", "example"] } });
   await h.seedProject(projectId);
-  expect(await h.run()).toMatchObject({ locus: "candidate-review-pending", nextAction: { kind: "run-self-review" } });
+  expect(await h.run()).toMatchObject({ locus: "review-pending", nextAction: { kind: "continue-review" } });
 });
 
 it("reports an unreadable native review listing as the store's refusal and reaches self-review after repair", async () => {
@@ -295,37 +263,28 @@ it("reports an unreadable native review listing as the store's refusal and reach
   h.store.state.unreadable.add("review");
   expect(await h.run()).toMatchObject({ error: { code: "store-refused" } });
   h.store.state.unreadable.clear();
-  expect(await h.run()).toMatchObject({ locus: "candidate-review-pending", nextAction: { kind: "run-self-review" } });
+  expect(await h.run()).toMatchObject({ locus: "review-pending", nextAction: { kind: "continue-review" } });
 });
 
-it("reports a refused Candidate history read as the store's refusal rather than a Candidate delta", async () => {
+it("prepares a singleton without reading retained Candidate history", async () => {
   const h = await fixture(), owner = await h.seedCandidate();
-  const currentRecord = await readCandidateRecordVersioned(h.cwd, "example", { store: h.store, owner });
-  const current = currentRecord.record;
-  if (current === null) throw new Error("Expected the attested Candidate");
-  const next = { ...current, attestation: createCandidateAttestation({ ...current.attestation, subject: current.subject,
-    attestedAt: "2026-10-20T12:00:00Z", supersedes: current.attestation.candidateId }) };
-  await writeCandidateRecord(h.cwd, "example", next, currentRecord.version, { store: h.store, owner });
-  const history = h.store.history.bind(h.store);
-  let refused = true;
-  h.store.history = async input => refused && input.reference.kind === "review/candidate" ? { status: "refused",
-    refusal: StoreRefusalSchema.parse({ code: "namespace-corrupt", class: "terminal", namespace: "work-item",
-      condition: "Candidate history is unavailable.", remedy: { text: "Restore the Candidate history, then retry." } }) }
-    : history(input);
-  expect(await h.run()).toMatchObject({ error: { code: "store-refused",
-    message: expect.stringContaining("Candidate history is unavailable.") } });
-  refused = false;
-  const repaired = await h.run();
-  expect(repaired).not.toHaveProperty("error");
-  expect(repaired).toMatchObject({ candidateId: next.attestation.candidateId });
+  const candidate = recordReferences["review/candidate"](owner);
+  const read = h.store.read.bind(h.store), history = h.store.history.bind(h.store);
+  h.store.read = input => {
+    if (input.reference.kind === candidate.kind) throw new Error("read the retained Candidate");
+    return read(input);
+  };
+  h.store.history = input => {
+    if (input.reference.kind === candidate.kind) throw new Error("read the retained Candidate history");
+    return history(input);
+  };
+  expect(await h.run()).toMatchObject({ schemaVersion: 3, locus: "review-pending" });
 });
 
-it("keeps the missing-Candidate response and reaches self-review after the records are created", async () => {
+it("rejects an unlinked design unit before reading readiness", async () => {
   const h = await fixture();
-  const primary = await h.seedMeta("example");
-  expect(await h.run()).toMatchObject({ error: { message: "No managed Candidate record exists for `example`." } });
-  await h.seedCandidate(false, primary);
-  expect(await h.run()).toMatchObject({ locus: "candidate-review-pending", nextAction: { kind: "run-self-review" } });
+  await h.seedMeta("example");
+  expect(await h.run()).toMatchObject({ error: { message: "Pre-publication requires the design unit's linked branch." } });
 });
 
 async function seedLegacyStop(h: Awaited<ReturnType<typeof fixture>>, owner: OwnerIdentity) {
@@ -342,7 +301,7 @@ it.each(["same", "scope", "invocation"] as const)("compares native post-attest c
   await seedLegacyStop(h, owner);
   const lanes = { standard: { scopeMode: "whole-target" as const,
     ceilingOverride: { exhaustedPassCount: 0, nextPass: 1 } } };
-  expect(await h.run(true, lanes)).toMatchObject({ locus: "candidate-publish-ready" });
+  expect(await startSavedLegacyReview(h, owner, lanes)).toMatchObject({ locus: "candidate-publish-ready" });
   const recorded = await createReviewDecisionPort(h.store, owner).list();
   if (recorded.status !== "complete") throw new Error(recorded.reason);
   expect(recorded.records).toEqual(expect.arrayContaining([expect.objectContaining({ value: expect.objectContaining({
@@ -365,123 +324,23 @@ it.each(["same", "scope", "invocation"] as const)("compares native post-attest c
     : { error: { code: "post-attest-judgment-mismatch" } });
 });
 
-it("records native readiness with the selected Candidate's complete review binding", async () => {
-  const h = await fixture(), owner = await h.seedCandidate();
-  const key = await seedSingletonStop(h, owner);
-  const result = await h.run(true);
-  const decisions = createReviewDecisionPort(h.store, owner);
-  const listing = await decisions.list();
-  if (listing.status !== "complete") throw new Error(listing.reason);
-  const termini = listing.records.filter(({ value }) => value.choice.kind === "accepted-stop");
-  expect(termini).toHaveLength(1);
-  const decision = termini[0];
-  if (decision === undefined) throw new Error("expected accepted terminus decision");
-  const decisionKey = reviewDecisionKey(decision.value);
-  expect(decision.value).toMatchObject({ lane: "standard", decidedBy: "test-user", basis: { passCount: 0 },
-    subject: { headSha: h.head } });
-  expect(decisionKey).toBe(key);
-  expect(result).toMatchObject({ terminus: decisionKey });
-  const stored = (await readSubmissionBoundaryVersioned(h.cwd, "example", { store: h.store, owner })).boundary;
-  const candidate = await readCandidateRecord(h.cwd, "example", { store: h.store, owner });
-  if (candidate === null) throw new Error("expected the current Candidate");
+it("records native readiness over the design unit's accepted stop and complete facts", async () => {
+  const h = await fixture(), owner = await h.seedSingleton();
+  await seedSingletonStop(h, owner);
   const { family } = createReviewCompositionContext({ ...h, workItem: owner });
-  const binding = await readReviewReadinessBinding({ store: h.store, workItem: owner, inFlight: family.ports.inFlight,
-    repositoryId: projectId, candidateId: candidate.attestation.candidateId, headSha: "a".repeat(40) });
+  const binding = await readSingletonPublicationReadiness({ store: h.store, workItem: owner,
+    inFlight: family.ports.inFlight, repositoryId: projectId });
   if (binding.status !== "complete") throw new Error(binding.condition);
-  expect(result, JSON.stringify(result)).toMatchObject({ schemaVersion: 2, locus: "candidate-publish-ready", readinessBinding: binding.digest });
-  expect(stored).toMatchObject({ schemaVersion: 2, locus: "candidate-publish-ready", readinessBinding: binding.digest });
-  expect(stored).toHaveProperty("terminus", decisionKey);
-  expect(stored).not.toHaveProperty("standardLaneOwnerVersion");
-});
-
-it("retains a hosted reservation on readiness refresh and replaces it after a Candidate re-root", async () => {
-  const h = await fixture(), owner = await h.seedCandidate();
-  const lanes = {};
-  const changeSet = { schemaVersion: 1, changeSetState: "known", contentKind: "code-bearing", reviewRisk: "routine",
-    changeDeterminacy: "ordinary", ownership: "self", surfaceAuthority: "ordinary" };
-  await writeFile(join(h.cwd, ".arc/system/arc-config.yml"), "branch.base: main\nreview.standard_sources: [codex-pr]\n");
-  const run = async () => {
-    let output = "";
-    await handleReviewPrePublication("example", { selfReview: "settled", lanes: "lanes.json", changeSet: "change.json" }, {
-      resolveRoot: () => h.cwd, readText: async source => JSON.stringify(source === "lanes.json" ? lanes : changeSet),
-      write: text => { output += text; }, setExitCode: () => {} }, undefined, { ...h, projectId: createProjectIdentityReader(h.store) });
-    return JSON.parse(output) as unknown;
-  };
-  expect(await run()).toMatchObject({ locus: "candidate-publish-ready" });
-  const first = await readSubmissionBoundaryVersioned(h.cwd, "example", { store: h.store, owner });
-  if (first.boundary?.reservation === null || first.boundary?.reservation === undefined) throw new Error("Expected the hosted reservation");
-  const token = encodePrePublicationReplayV2({ candidateId: first.boundary.candidateId,
-    candidateSubjectDigest: first.boundary.candidateSubjectDigest, selfReview: "settled", changeSet, lanes });
-  const resume = projectCandidateReviewResumeBoundary({ workUnit: "example", candidateId: first.boundary.candidateId,
-    candidateSubjectDigest: first.boundary.candidateSubjectDigest!, reservation: first.boundary.reservation,
-    postAttestContinuation: { reviewedHead: "a".repeat(40), nextAction: { kind: "continue-pre-publication-review",
-      command: `arc review pre-publication example --resume ${token}`, interactionText: "Resume readiness." } } }, 2);
-  await writeSubmissionBoundary(h.cwd, resume, first.version, { store: h.store, owner });
-  expect(await h.run(false, {}, token)).toHaveProperty("reservation", first.boundary.reservation);
-  const currentRecord = await readCandidateRecordVersioned(h.cwd, "example", { store: h.store, owner });
-  const current = currentRecord.record;
-  if (current === null) throw new Error("Expected the attested Candidate");
-  const next = { ...current, attestation: createCandidateAttestation({ ...current.attestation, subject: current.subject,
-    attestedAt: "2026-10-20T12:00:00Z", supersedes: current.attestation.candidateId }) };
-  await writeCandidateRecord(h.cwd, "example", next, currentRecord.version, { store: h.store, owner });
-  const refreshed = await run();
-  expect(refreshed).toMatchObject({ locus: "candidate-publish-ready", candidateId: next.attestation.candidateId });
-  const last = (await readSubmissionBoundaryVersioned(h.cwd, "example", { store: h.store, owner })).boundary;
-  expect(last?.reservation).toMatchObject({ sources: first.boundary.reservation.sources, target: first.boundary.reservation.target });
-  expect(last?.reservation?.reservationId).not.toBe(first.boundary.reservation.reservationId);
-});
-
-it.each(["candidate-publish-ready", "publication-pending"] as const)("re-enters native %s without recomposing saved judgments or changing records", async locus => {
-  const h = await fixture(), owner = await h.seedCandidate();
-  await seedLegacyStop(h, owner);
-  const first = await h.run(true);
-  expect(first).toMatchObject({ schemaVersion: 2, locus: "candidate-publish-ready" });
-  const ready = await readSubmissionBoundaryVersioned(h.cwd, "example", { store: h.store, owner });
-  if (ready.boundary?.schemaVersion !== 2 || ready.boundary.locus !== "candidate-publish-ready") throw new Error("expected native readiness");
-  const expected = locus === "candidate-publish-ready" ? ready.boundary : projectPublicationBoundary({ workUnit: "example", branch: "topic/opaque",
-    candidateId: ready.boundary.candidateId, candidateSubjectDigest: ready.boundary.candidateSubjectDigest,
-    reservation: ready.boundary.reservation, terminus: ready.boundary.terminus, readinessBinding: ready.boundary.readinessBinding, changeRequest: null }, 2);
-  if (locus === "publication-pending") await writeSubmissionBoundary(h.cwd, expected, ready.version, { store: h.store, owner });
+  const result = await h.run(true);
+  const stored = (await readStoredSubmissionBoundaryVersioned(h.cwd, owner.name, { store: h.store, owner })).boundary;
+  const readiness = { schemaVersion: 3, locus: "publication-ready", ownerUid: owner.uid, headSha: h.head,
+    readinessBinding: binding.digest };
+  expect(result, JSON.stringify(result)).toMatchObject(readiness);
+  expect(stored).toMatchObject(readiness);
   const before = await h.store.version();
-  expect(await h.run()).toMatchObject({ ...expected });
+  expect(await h.run()).toMatchObject(readiness);
   expect(await h.store.version()).toEqual(before);
 });
-
-it("keeps the saved legacy stop's exact readiness replay when its code reader is unavailable", async () => {
-  const h = await fixture(), owner = await h.seedCandidate();
-  if (owner.type !== "work-item" || owner.uid === undefined) throw new Error("Expected a work-unit owner generation");
-  const key = reviewDecisionKey((await seedLegacyStop(h, owner)).value);
-  expect(await h.run(true)).toMatchObject({ locus: "candidate-publish-ready", terminus: key });
-  await createReviewLaunch(h.store, owner, { schemaVersion: 1, id: randomUUID(), repositoryId: projectId, criteria: [],
-    recordedAt: new Date().toISOString(), binding: { kind: "singleton", singleton: { workUnit: owner.name, uid: owner.uid,
-      headSha: h.head } }, artifacts: { design: [{ part: "spec", version: RecordVersionSchema.parse("spec-version") }],
-      taskList: RecordVersionSchema.parse("task-version") }, skippedReads: [{ read: "code", reason: "no-reader" }] }, []);
-  const before = await h.store.version();
-  expect(await h.run()).toMatchObject({ locus: "candidate-publish-ready", terminus: key, closure: { blockers: [] } });
-  expect(await h.store.version()).toEqual(before);
-});
-
-it("refuses native readiness when the Candidate became current during composition, then records it on retry", async () => {
-  const h = await fixture(), owner = await h.seedCandidate();
-  await seedLegacyStop(h, owner);
-  const lanes = {};
-  const before = await readSubmissionBoundaryVersioned(h.cwd, "example", { store: h.store, owner });
-  expect(await h.run(true, lanes, undefined, { readCandidate: async () => ({ status: "missing" }) })).toMatchObject({
-    error: { code: "invalid-input", message: "Standard review progress changed while publication readiness was being composed." } });
-  expect(await readSubmissionBoundaryVersioned(h.cwd, "example", { store: h.store, owner })).toEqual(before);
-  expect(await h.run(true, lanes)).toMatchObject({ schemaVersion: 2, locus: "candidate-publish-ready" });
-  expect((await readSubmissionBoundaryVersioned(h.cwd, "example", { store: h.store, owner })).boundary)
-    .toMatchObject({ schemaVersion: 2, locus: "candidate-publish-ready", readinessBinding: expect.stringMatching(/^sha256:/u) });
-});
-
-const readyLanes = {};
-
-/** Store a concluded standard-lane pass over the Candidate, which publication readiness binds, as a concurrent writer would. */
-async function recordStandardOutcome(owner: OwnerIdentity, h: Awaited<ReturnType<typeof fixture>>, candidateId: CanonicalDigest) {
-  const target = createHostedHandleFixture({ repositoryId: projectId }).admission.reviewTarget;
-  await createReviewOutcomePort(h.store, owner).create(ReviewOutcomeSchema.parse(localOutcome({ target,
-    lineage: { kind: "candidate", candidateId } })));
-}
 
 async function liveReadinessBinding(h: Awaited<ReturnType<typeof fixture>>, owner: OwnerIdentity, candidateId: CanonicalDigest) {
   const { family } = createReviewCompositionContext({ ...h, workItem: owner });
@@ -490,72 +349,6 @@ async function liveReadinessBinding(h: Awaited<ReturnType<typeof fixture>>, owne
   if (binding.status !== "complete") throw new Error(binding.condition);
   return binding.digest;
 }
-
-it("refuses native readiness when review progress moves before its locked write, then records the moved binding on retry", async () => {
-  const h = await fixture(), owner = await h.seedCandidate();
-  const legacyStop = await seedLegacyStop(h, owner);
-  const before = await readSubmissionBoundaryVersioned(h.cwd, "example", { store: h.store, owner });
-  if (before.boundary === null) throw new Error("expected the Candidate boundary");
-  const candidateId = before.boundary.candidateId, stale = await liveReadinessBinding(h, owner, candidateId);
-  let moved = false;
-  const refusal = await h.run(true, readyLanes, undefined, { withStandardLaneLock: async (_root, _candidate, _head, action) => {
-    // Another pass concludes after composition read the binding and before this write takes the lane lock.
-    if (!moved) { moved = true; await recordStandardOutcome(owner, h, candidateId); }
-    return action();
-  } });
-  expect(refusal).toMatchObject({ error: { code: "invalid-input",
-    message: "Standard review progress changed while publication readiness was being composed." } });
-  expect(await readSubmissionBoundaryVersioned(h.cwd, "example", { store: h.store, owner })).toEqual(before);
-  const listing = await createReviewDecisionPort(h.store, owner).list();
-  if (listing.status !== "complete") throw new Error(listing.reason);
-  expect(listing.records).toEqual([legacyStop]);
-  const current = await liveReadinessBinding(h, owner, candidateId);
-  expect(current).not.toBe(stale);
-  expect(await h.run(true, readyLanes)).toMatchObject({ schemaVersion: 2, locus: "candidate-publish-ready", readinessBinding: current });
-  expect((await readSubmissionBoundaryVersioned(h.cwd, "example", { store: h.store, owner })).boundary)
-    .toMatchObject({ locus: "candidate-publish-ready", readinessBinding: current });
-});
-
-it("recomposes native re-entry over review progress that moved after readiness, writing nothing, then records the moved binding", async () => {
-  const h = await fixture(), owner = await h.seedCandidate();
-  await seedLegacyStop(h, owner);
-  expect(await h.run(true, readyLanes)).toMatchObject({ locus: "candidate-publish-ready" });
-  const ready = await readSubmissionBoundaryVersioned(h.cwd, "example", { store: h.store, owner });
-  if (ready.boundary?.schemaVersion !== 2 || ready.boundary.locus !== "candidate-publish-ready") throw new Error("expected native readiness");
-  const boundary = ready.boundary;
-  await recordStandardOutcome(owner, h, boundary.candidateId);
-  const input = { ...h, workItem: owner }, context = createReviewCompositionContext(input);
-  const dependencies = createPrePublicationCompositionDependencies(input), before = await h.store.version();
-  expect(await readAdvancedPrePublicationReentry({ root: h.cwd, workUnit: "example", currentHead: "a".repeat(40),
-    boundary, replay: null, orderingRecoveryPresent: false, plainReentry: true }, {
-    readCandidate: (_root, workUnit) => dependencies.readCandidate(workUnit),
-    readStandardLaneOwnerVersion: async () => { throw new Error("repository progress read"); },
-    readReadinessBinding: (_root, candidateId, headSha) => readReviewReadinessBinding({ store: h.store, workItem: owner,
-      inFlight: context.family.ports.inFlight, repositoryId: projectId, candidateId, headSha }),
-  })).toEqual({ status: "compose" });
-  expect(await h.store.version()).toEqual(before);
-  const current = await liveReadinessBinding(h, owner, boundary.candidateId);
-  expect(current).not.toBe(boundary.readinessBinding);
-  expect(await h.run(true, readyLanes)).toMatchObject({ schemaVersion: 2, locus: "candidate-publish-ready", readinessBinding: current });
-});
-
-it("retains native advanced authority by Candidate and subject without a checkout-head binding", async () => {
-  const h = await fixture(), owner = await h.seedCandidate();
-  await seedLegacyStop(h, owner);
-  await h.run(true);
-  const saved = await readSubmissionBoundaryVersioned(h.cwd, "example", { store: h.store, owner });
-  if (saved.boundary?.schemaVersion !== 2 || saved.boundary.locus !== "candidate-publish-ready") throw new Error("Expected native readiness");
-  const input = { ...h, workItem: owner }, context = createReviewCompositionContext(input);
-  const dependencies = createPrePublicationCompositionDependencies(input), before = await h.store.version();
-  expect(await readAdvancedPrePublicationReentry({ root: h.cwd, workUnit: "example", currentHead: "b".repeat(40),
-    boundary: saved.boundary, replay: null, orderingRecoveryPresent: false, plainReentry: true }, {
-    readCandidate: (_root, workUnit) => dependencies.readCandidate(workUnit),
-    readStandardLaneOwnerVersion: async () => { throw new Error("repository progress read"); },
-    readReadinessBinding: (_root, candidateId, headSha) => readReviewReadinessBinding({ store: h.store, workItem: owner,
-      inFlight: context.family.ports.inFlight, repositoryId: projectId, candidateId, headSha }),
-  })).toMatchObject({ status: "continued", envelope: { locus: "candidate-publish-ready" } });
-  expect(await h.store.version()).toEqual(before);
-});
 
 const savedFrontlineActions = [
   ["resolver", frontlineResolverBoundaryV2.expected.nextAction],
@@ -620,7 +413,7 @@ it("recovers native attestation ordering against its stored version and records 
   const h = await fixture(), owner = await h.seedCandidate();
   await seedLegacyStop(h, owner);
   const lanes = {};
-  expect(await h.run(true, lanes)).toMatchObject({ locus: "candidate-publish-ready" });
+  expect(await startSavedLegacyReview(h, owner, lanes)).toMatchObject({ locus: "candidate-publish-ready" });
   const ready = await readSubmissionBoundaryVersioned(h.cwd, "example", { store: h.store, owner });
   if (ready.boundary?.schemaVersion !== 2 || ready.boundary.locus !== "candidate-publish-ready"
     || ready.boundary.candidateSubjectDigest === null) throw new Error("Expected native readiness");
@@ -702,79 +495,20 @@ async function seedSingletonStop(h: Awaited<ReturnType<typeof fixture>>, owner: 
 }
 
 it("uses the exact recorded singleton stop for publication readiness", async () => {
-  const h = await fixture(), owner = await h.seedCandidate();
+  const h = await fixture(), owner = await h.seedSingleton();
   await writeFile(join(h.cwd, ".arc/system/arc-config.yml"), "branch.base: main\nreview.standard_sources: [delegated-agent]\n");
-  const key = await seedSingletonStop(h, owner);
-  expect(await h.run(true)).toMatchObject({ schemaVersion: 2, locus: "candidate-publish-ready", terminus: key });
-  expect(await h.run()).toMatchObject({ schemaVersion: 2, locus: "candidate-publish-ready", terminus: key });
+  await seedSingletonStop(h, owner);
+  const expected = { schemaVersion: 3, locus: "publication-ready", closure: { acceptedStop: { kind: "holds" } } };
+  expect(await h.run(true)).toMatchObject(expected);
+  expect(await h.run()).toMatchObject(expected);
 });
-
-it.each([null, "recorded-owner"])("resolves a stored headless terminus with author %s through the default readiness path", async author => {
-  const h = await fixture(), owner = await h.seedCandidate();
-  const snapshot = await readSubmissionBoundaryVersioned(h.cwd, "example", { store: h.store, owner });
-  if (snapshot.boundary?.candidateSubjectDigest === null || snapshot.boundary === null) throw new Error("expected Candidate boundary");
-  const { candidateId, candidateSubjectDigest } = snapshot.boundary;
-  const port = createReviewDecisionPort(h.store, owner);
-  const recorded = await port.create({ schemaVersion: 1,
-    subject: { lineage: { kind: "candidate", candidateId }, headSha: null, subjectDigest: candidateSubjectDigest },
-    lane: "standard", choice: { kind: "terminus" }, decidedBy: author, decidedAt: null, basis: { passCount: 2 } });
-  const key = reviewDecisionKey(recorded.value);
-  await writeFile(join(h.cwd, ".arc/system/arc-config.yml"), "branch.base: main\nreview.standard_sources: [delegated-agent]\n");
-  const result = await h.run(true);
-  expect(result, JSON.stringify(result)).toMatchObject({ schemaVersion: 2, locus: "candidate-publish-ready", terminus: key });
-  const stored = (await readSubmissionBoundaryVersioned(h.cwd, "example", { store: h.store, owner })).boundary;
-  expect(stored).toMatchObject({ schemaVersion: 2, locus: "candidate-publish-ready", terminus: key });
-  const listing = await port.list();
-  if (listing.status !== "complete") throw new Error(listing.reason);
-  expect(listing.records.filter(({ value }) => value.choice.kind === "terminus"))
-    .toMatchObject([{ value: { decidedBy: author, basis: { passCount: 2 } } }]);
-  expect((await port.read(key))?.version).toBe(recorded.version);
-  const before = await h.store.version();
-  expect(await h.run()).toMatchObject({ terminus: key, locus: "candidate-publish-ready" });
-  expect(await h.store.version()).toEqual(before);
-});
-
-it.each(["live", "missing", "wrong-kind", "withdrawn", "wrong-lineage", "superseded"] as const)(
-  "validates a retained native %s terminus before policy and recovers with a live key", async kind => {
-    const h = await fixture(), owner = await h.seedCandidate();
-    const snapshot = await readSubmissionBoundaryVersioned(h.cwd, "example", { store: h.store, owner });
-    const boundary = snapshot.boundary;
-    if (boundary?.schemaVersion !== 2) throw new Error("expected native boundary");
-    const port = createReviewDecisionPort(h.store, owner);
-    const decision = { schemaVersion: 1 as const,
-      subject: { lineage: { kind: "candidate" as const, candidateId: boundary.candidateId }, headSha: null,
-        subjectDigest: boundary.candidateSubjectDigest }, lane: "standard" as const, choice: { kind: "terminus" as const },
-      decidedBy: null, decidedAt: null, basis: { passCount: 2 } };
-    const recorded = await port.create(decision);
-    let liveKey = reviewDecisionKey(recorded.value), retainedKey = liveKey;
-    if (kind === "missing") retainedKey = canonicalDigest({ missing: true });
-    if (kind === "wrong-kind") retainedKey = reviewDecisionKey((await port.create({ ...decision, basis: null,
-      choice: { kind: "extra-pass", passCount: 2, precondition: { kind: "ceiling", targetBinding: { kind: "call-target" } } } })).value);
-    if (kind === "wrong-lineage") retainedKey = reviewDecisionKey((await port.create({ ...decision,
-      subject: { lineage: { kind: "delivery-member", planId: "123e4567-e89b-42d3-a456-426614174000",
-        deliverableId: canonicalDigest({ member: 1 }), workUnitId: SlugSchema.parse("example") }, headSha: "a".repeat(40), subjectDigest: null } })).value);
-    if (kind === "withdrawn") await port.create({ ...decision, basis: null, choice: { kind: "withdrawal", decisionKey: liveKey } });
-    if (kind === "withdrawn" || kind === "superseded") liveKey = reviewDecisionKey((await port.create({ ...decision,
-      decidedBy: "recorded-owner", decidedAt: "2026-10-20T16:00:00Z" })).value);
-    await writeSubmissionBoundary(h.cwd, { ...boundary, terminus: retainedKey }, snapshot.version, { store: h.store, owner });
-    const retained = await readSubmissionBoundaryVersioned(h.cwd, "example", { store: h.store, owner });
-    await writeFile(join(h.cwd, ".arc/system/arc-config.yml"), "branch.base: main\nreview.standard_sources: [delegated-agent]\n");
-    if (kind !== "live") {
-      const version = await h.store.version();
-      expect(await h.run(true)).toMatchObject({ error: { message: expect.stringMatching(/terminus/i) } });
-      expect(await h.store.version()).toEqual(version);
-      await writeSubmissionBoundary(h.cwd, { ...boundary, terminus: liveKey }, retained.version, { store: h.store, owner });
-    }
-    expect(await h.run(true)).toMatchObject({ schemaVersion: 2, locus: "candidate-publish-ready", terminus: liveKey });
-  });
 
 
 it("reads a native singleton stop before self-review and reuses it when the saved command reaches readiness", async () => {
-  const h = await fixture(), owner = await h.seedCandidate();
+  const h = await fixture(), owner = await h.seedSingleton();
   const key = await seedSingletonStop(h, owner);
-  const before = await readSubmissionBoundaryVersioned(h.cwd, "example", { store: h.store, owner });
   const result = await h.run();
-  expect(result).toMatchObject({ schemaVersion: 2, nextAction: { kind: "run-self-review" } });
+  expect(result).toMatchObject({ schemaVersion: 3, nextAction: { kind: "continue-review" } });
   const decisions = createReviewDecisionPort(h.store, owner), listing = await decisions.list();
   if (listing.status !== "complete") throw new Error(listing.reason);
   const termini = listing.records.filter(({ value }) => value.choice.kind === "accepted-stop");
@@ -782,15 +516,14 @@ it("reads a native singleton stop before self-review and reuses it when the save
   const decision = termini[0];
   if (decision === undefined) throw new Error("expected accepted terminus");
   expect(reviewDecisionKey(decision.value)).toBe(key);
-  expect(result).toHaveProperty("terminus", key);
-  expect(await readSubmissionBoundaryVersioned(h.cwd, "example", { store: h.store, owner })).toEqual(before);
+  expect(result).toHaveProperty("closure.acceptedStop.kind", "holds");
   const token = replayTokenFromAction((result as { nextAction: { command: string } }).nextAction.command, "example");
   const replay = decodePrePublicationReplayV2(token);
   expect(replay).toMatchObject({ selfReview: "settled" });
   expect(replay).not.toHaveProperty("lanes");
   expect(replay).not.toHaveProperty("lanes.standard.terminus");
   expect(replay).not.toHaveProperty("frontlineCeilingHeadSha");
-  expect(await h.run(false, {}, token)).toMatchObject({ schemaVersion: 2, locus: "candidate-publish-ready", terminus: key });
+  expect(await h.run(false, {}, token)).toMatchObject({ schemaVersion: 3, locus: "publication-ready" });
   expect(await decisions.read(key)).toEqual(decision);
   const after = await decisions.list();
   if (after.status !== "complete") throw new Error(after.reason);
@@ -802,7 +535,7 @@ it("reports the routing inputs a change set's normalization rejected beside the 
   await h.seedCandidate();
   const facts = { contentKind: "code-bearing", reviewRisk: "routine", changeDeterminacy: "ordinary", ownership: "self",
     surfaceAuthority: "ordinary" };
-  expect(await h.runChangeSet({ ...facts, contentKind: "prose" })).toMatchObject({ locus: "candidate-review-pending",
+  expect(await h.runChangeSet({ ...facts, contentKind: "prose" })).toMatchObject({ locus: "review-pending",
     diagnostics: [{ code: "routing-input-rejected", message: "Rejected or missing routing input: contentKind" }] });
   expect(await h.runChangeSet(facts)).not.toHaveProperty("diagnostics");
 });
@@ -929,12 +662,22 @@ async function savePendingReplay(h: Awaited<ReturnType<typeof fixture>>, owner: 
   snapshot.version, { store: h.store, owner });
 }
 
+async function startSavedLegacyReview(h: Awaited<ReturnType<typeof fixture>>, owner: OwnerIdentity,
+  lanes: ReturnType<typeof decodePrePublicationReplayV2>["lanes"]) {
+  const { boundary } = await readSubmissionBoundaryVersioned(h.cwd, owner.name, { store: h.store, owner });
+  if (boundary === null || boundary.candidateSubjectDigest === null) throw new Error("Expected a legacy Candidate boundary");
+  const token = encodePrePublicationReplayV2({ candidateId: boundary.candidateId,
+    candidateSubjectDigest: boundary.candidateSubjectDigest, selfReview: "settled", lanes });
+  await savePendingReplay(h, owner, token);
+  return h.run(false, {}, token);
+}
+
 it.each(["count", "absent", "withdrawn", "head", "digest", "reference"] as const)(
   "refuses a stripped saved grant whose recorded authority has a different %s", async fault => {
     const h = await fixture(), owner = await h.seedCandidate();
     await seedLegacyStop(h, owner);
     const lanes = { standard: { ceilingOverride: { exhaustedPassCount: 0, nextPass: 1 } } };
-    expect(await h.run(true, lanes)).toMatchObject({ locus: "candidate-publish-ready" });
+    expect(await startSavedLegacyReview(h, owner, lanes)).toMatchObject({ locus: "candidate-publish-ready" });
     const snapshot = await readSubmissionBoundaryVersioned(h.cwd, "example", { store: h.store, owner });
     if (snapshot.boundary?.candidateSubjectDigest === null || snapshot.boundary === null) throw new Error("Expected Candidate");
     await savePendingReplay(h, owner, encodePrePublicationReplayV2({ candidateId: snapshot.boundary.candidateId,
@@ -1139,8 +882,8 @@ it("asks a fresh scope judgment for a later member's mismatch after an earlier m
 
 it("retains the stored stop when a readiness write conflicts and succeeds on retry", async () => {
   const h = await fixture(), owner = await h.seedCandidate();
-  const key = reviewDecisionKey((await seedLegacyStop(h, owner)).value);
-  const before = await readSubmissionBoundaryVersioned(h.cwd, "example", { store: h.store, owner });
+  const key = await seedSingletonStop(h, owner);
+  const before = await readStoredSubmissionBoundaryVersioned(h.cwd, "example", { store: h.store, owner });
   const write = h.store.write.bind(h.store), batch = h.store.batch.bind(h.store);
   let refuseBoundary = true;
   h.store.write = async input => {
@@ -1158,12 +901,12 @@ it("retains the stored stop when a readiness write conflicts and succeeds on ret
     }
     return batch(input);
   };
-  expect(await h.run(true)).toMatchObject({ error: { message: expect.stringMatching(/boundary.*changed|boundary.*version/i) } });
+  expect(await h.run(true)).toMatchObject({ error: { message: expect.stringContaining("review progress moved") } });
   const decisions = createReviewDecisionPort(h.store, owner), listing = await decisions.list();
   if (listing.status !== "complete") throw new Error(listing.reason);
   expect(listing.records.map(({ value }) => reviewDecisionKey(value))).toEqual([key]);
-  expect(await readSubmissionBoundaryVersioned(h.cwd, "example", { store: h.store, owner })).toEqual(before);
-  expect(await h.run(true)).toMatchObject({ schemaVersion: 2, locus: "candidate-publish-ready", terminus: key });
+  expect(await readStoredSubmissionBoundaryVersioned(h.cwd, "example", { store: h.store, owner })).toEqual(before);
+  expect(await h.run(true)).toMatchObject({ schemaVersion: 3, locus: "publication-ready" });
   expect(await decisions.list()).toEqual(listing);
 });
 
@@ -1200,36 +943,6 @@ it("retains a concurrent decision conflict's remedy and reuses that decision on 
   expect(await decisions.read(key)).toEqual(recorded);
 });
 
-
-it.each([null, "original-owner"])("carries a recovered singleton decision to the attested subject with author %s", async decidedBy => {
-  const h = await fixture(), owner = await h.seedCandidate();
-  const snapshot = await readSubmissionBoundaryVersioned(h.cwd, "example", { store: h.store, owner });
-  const current = snapshot.boundary;
-  if (current?.schemaVersion !== 2 || current.candidateSubjectDigest === null) throw new Error("Expected native boundary");
-  const decisions = createReviewDecisionPort(h.store, owner);
-  const recorded = await decisions.create({ schemaVersion: 1,
-    subject: { lineage: { kind: "candidate", candidateId: current.candidateId }, headSha: null,
-      subjectDigest: canonicalDigest({ earlierSubject: true }) }, lane: "standard", choice: { kind: "terminus" },
-    decidedBy, decidedAt: null, basis: { passCount: 2 } });
-  const key = reviewDecisionKey(recorded.value);
-  const published = projectPublicationBoundary({ workUnit: "example", branch: "topic/opaque", candidateId: current.candidateId,
-    candidateSubjectDigest: recorded.value.subject.subjectDigest, reservation: null, changeRequest: null,
-    terminus: key, readinessBinding: null }, 2);
-  const recovered = recoverAttestedOwnerTerminusBoundary({ workUnit: "example", candidateId: current.candidateId,
-    candidateSubjectDigest: current.candidateSubjectDigest, repairCurrent: true, stored: published });
-  if (recovered === null) throw new Error("Expected non-semantic boundary recovery");
-  await writeSubmissionBoundary(h.cwd, recovered, snapshot.version, { store: h.store, owner });
-  const termini = async () => { const listing = await decisions.list();
-    if (listing.status !== "complete") throw new Error(listing.reason);
-    return listing.records.filter(record => record.value.choice.kind === "terminus"); };
-  const before = await termini();
-  const ready = await h.run(true);
-  expect(ready, JSON.stringify(ready)).toMatchObject({ schemaVersion: 2, locus: "candidate-publish-ready", terminus: key });
-  const replay = await h.run();
-  expect(replay, JSON.stringify(replay)).toMatchObject({ schemaVersion: 2, locus: "candidate-publish-ready", terminus: key });
-  expect(await termini()).toEqual(before);
-  expect(await decisions.read(key)).toEqual(recorded);
-});
 
 
 it("drops a native terminus when an approved fix advances the private Candidate subject", async () => {

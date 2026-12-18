@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { expect, it, onTestFinished } from "vitest";
 
 import { SlugSchema } from "../../src/lib/kernel/index.js";
-import { readSubmissionBoundaryVersioned } from "../../src/lib/store/kinds/review/integration-boundary/access.js";
+import { readStoredSubmissionBoundaryVersioned } from "../../src/lib/store/kinds/review/integration-boundary/access.js";
 import { readCandidateRecord } from "../../src/lib/store/kinds/review/candidate/access.js";
 import { ReviewOutcomeSchema } from "../../src/lib/store/kinds/review/outcome/schema.js";
 import { listReviewLaunches } from "../../src/lib/store/kinds/review/launch/access.js";
@@ -82,17 +82,14 @@ async function singleton(options: { adopt?: boolean; seed?: boolean; incremental
   const withInput = (args: string[], request: unknown) => runArcWithStdin(args, cwd,
     `${JSON.stringify(request)}\n`, { env: host.env });
   const review = (args: string[], request: unknown) => withInput(["review", ...args, "-"], request);
-  const attested = await cli(["attest", slug, "--json"]);
-  expect(attested.exitCode, attested.stdout + attested.stderr).toBe(0);
   const exec = makeGitExec(cwd);
   const { family, store, projectId } = createReviewCompositionContext({ cwd, exec, workItem: owner });
   if (family.mode !== "stored") throw new Error("Expected stored review records");
   const repositoryId = await projectId();
   const target = await deriveLocalReviewTarget({ cwd, exec, baseRef: "main", repositoryId });
-  const candidate = await readCandidateRecord(cwd, slug, { exec, store, owner });
-  if (candidate === null) throw new Error("Expected a verified Candidate");
+  if (owner.type !== "work-item" || owner.uid === undefined) throw new Error("Expected an exact design unit");
   const prior = ReviewOutcomeSchema.parse(localOutcome({ target,
-    lineage: { kind: "candidate", candidateId: candidate.attestation.candidateId },
+    lineage: { kind: "head-bound", vehicleKind: "singleton", vehicleIdentity: owner.uid, headSha: target.headSha },
     vehicle: { kind: "work-unit", identity: slug }, rubricDigest: STANDARD_REVIEW_RUBRIC_IDENTITY.digest,
     reasons: [options.incremental ? "routine-code" : "sensitive-change-set"],
     retrigger: options.incremental ? "incremental" : "full-final",
@@ -101,10 +98,8 @@ async function singleton(options: { adopt?: boolean; seed?: boolean; incremental
     await family.ports.outcomes.create(prior);
     await seedLocalReviewLaunch(store, owner, prior);
   }
-  // a Candidate attested after adoption stays current when base later removes the path
   if (options.adopt !== false) {
     await runGit("push", "origin", `${adopted}:main`);
-    readResult(await cli(["attest", slug, "--json"]), 0);
   }
   return { cwd, branch, git: runGit, cli, review, host, base, adopted, prior, changeSet, lanes, routing, head: target.headSha, store, owner, exec, repositoryId,
     open: async () => { await runGit("push", "-u", "origin", branch); await host.open(); },
@@ -121,7 +116,7 @@ const replayReadiness = (f: Fixture) => f.cli(["review", "pre-publication", slug
 const checkpoint = (f: Fixture) => f.cli(["integrate", "checkpoint", slug]);
 const merge = (f: Fixture, handle: string, refuse = false) => f.cli(["integrate", "merge", slug, "--checkpoint", handle],
   refuse ? { ARC_TEST_HOST_REFUSAL: "1" } : undefined);
-const boundary = (f: Fixture) => readSubmissionBoundaryVersioned(f.cwd, slug, f);
+const boundary = (f: Fixture) => readStoredSubmissionBoundaryVersioned(f.cwd, slug, f);
 const candidate = (f: Fixture) => readCandidateRecord(f.cwd, slug, f);
 const request = (f: Fixture) => ({ ...localPrepareRequest(), routingFacts: f.routing });
 
@@ -131,7 +126,7 @@ async function reviewRecords(f: Fixture) {
 
 async function readyForPublish(f: Fixture) {
   const ready = readResult(await readiness(f), 0);
-  expect(ready, JSON.stringify(ready)).toMatchObject({ locus: "candidate-publish-ready" });
+  expect(ready, JSON.stringify(ready)).toMatchObject({ schemaVersion: 3, locus: expect.stringMatching(/^publication-(ready|claimed)$/u) });
 }
 
 async function checkpointHandle(f: Fixture) {
@@ -175,8 +170,8 @@ async function finishPublication(f: Fixture, resumed: boolean, orderedProducer?:
     remedy: { text: expect.stringContaining("change-set") },
   });
   let renewed = readResult(await readiness(f), 0);
-  if (orderedProducer !== undefined && renewed.locus !== "candidate-publish-ready") {
-    expect(renewed, JSON.stringify(renewed)).toMatchObject({ locus: "candidate-review-pending",
+  if (orderedProducer !== undefined && !["publication-ready", "publication-claimed"].includes(renewed.locus)) {
+    expect(renewed, JSON.stringify(renewed)).toMatchObject({ locus: "review-pending",
       policy: { state: expect.stringMatching(/^(coverage-required|ready)$/u) } });
     if (renewed.policy.state === "coverage-required") {
       expect(renewed.policy).toMatchObject({ nextAction: "select-coverage", payload: {
@@ -194,7 +189,7 @@ async function finishPublication(f: Fixture, resumed: boolean, orderedProducer?:
     await attestRead(f.review, complete, "complete-after-deletion");
     renewed = readResult(await readiness(f), 0);
   }
-  expect(renewed, JSON.stringify(renewed)).toMatchObject({ locus: "candidate-publish-ready" });
+  expect(renewed, JSON.stringify(renewed)).toMatchObject({ locus: resumed ? "publication-claimed" : "publication-ready" });
   expect(readResult(await publish(f), 0)).toMatchObject({ status: resumed ? "unchanged" : "published" });
 }
 
@@ -301,7 +296,7 @@ it.each([
   if (handle !== undefined) await expectComparison(f, handle);
   else {
     const replay = readResult(await replayReadiness(f), 0);
-    expect(replay, JSON.stringify(replay)).toMatchObject({ locus: "candidate-publish-ready" });
+    expect(replay, JSON.stringify(replay)).toMatchObject({ locus: "publication-ready" });
   }
   expect(await reviewRecords(f)).toEqual(before);
   await moveReviewBase(f, advanced, reviewedPath);
@@ -349,19 +344,16 @@ it.each(["active", "resumed", "merged"] as const)("keeps the accepted stop throu
   expect(stop.startingPoint).toEqual({ diffBaseSha: f.base, headSha: f.head });
   await f.git("push", "origin", `${f.adopted}:main`);
   const fixedHead = await applySingletonFix(f);
-  expect(readResult(await fix.perform(), 0)).toMatchObject({ state: "candidate-advanced" });
+  expect(readResult(await fix.perform(), 0)).toMatchObject({ state: "singleton-advanced" });
   const decision = await f.decisions();
   expect(decision).toMatchObject({ status: "complete", records: expect.arrayContaining([
     expect.objectContaining({ reference: stop.reference, value: stop.decision }),
   ]) });
   const before = await reviewRecords(f);
-  const verify = readResult(await f.cli(["attest", slug, "--json"]), 1);
-  expect(verify).toMatchObject({ reason: "verification-evidence-required", nextAction: { scope: "focused" } });
-  readResult(await f.cli(["attest", slug, "--scope", "focused", "--verification-evidence-ref", "check:convergence-passed", "--json"]), 0);
   const advanced = await moveReviewBase(f, f.adopted);
   const ready = readResult(await readiness(f), 0);
-  expect.soft(ready, JSON.stringify(ready)).toMatchObject({ locus: "candidate-publish-ready",
-    terminus: stop.reference.key, closure: { blockers: [], acceptedStop: { kind: "holds", risk: acceptedRisk },
+  expect.soft(ready, JSON.stringify(ready)).toMatchObject({ locus: "publication-ready",
+    closure: { blockers: [], acceptedStop: { kind: "holds", decisionKey: stop.reference.key, risk: acceptedRisk },
       skippedCodeFixReads: [expect.objectContaining({ dispositionSetId: fix.term.dispositionSetId,
         headSha: fixedHead, reason: "owner-accepted" })],
     } });
@@ -427,19 +419,13 @@ it.each([false, true])("holds a complete pass across a fix and fresh CLI process
   });
   const fixedHead = await applySingletonFix(f);
   expect(fixedHead).not.toBe(f.head);
-  const moved = readResult(await f.cli(["attest", slug, "--json"]), 1);
-  expect(moved, JSON.stringify(moved)).toMatchObject({ status: "blocked", nextAction: "establish-new-root",
-    continuation: { argv: ["arc", "attest", slug, "--new-root", "--expected-candidate", expect.any(String),
-      "--expected-subject", expect.any(String), "--json"] },
-  });
-  readResult(await f.cli(moved.continuation.argv.slice(1)), 0);
   if (resumed) await f.open();
   const before = await reviewRecords(f);
   const closure = { blockers: expect.arrayContaining([expect.objectContaining({
     kind: "additional-pass-owed", headSha: fixedHead, decisionKey: key, remedy: expect.stringContaining("arc review local prepare"),
   })]) };
   const pre = readResult(await readiness(f), 0);
-  expect.soft(pre, JSON.stringify(pre)).toMatchObject({ locus: "candidate-review-pending", closure,
+  expect.soft(pre, JSON.stringify(pre)).toMatchObject({ locus: "review-pending", closure,
     policy: { state: "ready", nextAction: "local-prepare", payload: { coverage: "complete" } },
   });
   const refused = readResult(await publish(f), 1);
@@ -447,8 +433,7 @@ it.each([false, true])("holds a complete pass across a fix and fresh CLI process
   if (oldHandle !== undefined) {
     const cp = readResult(await checkpoint(f), 0);
     expect(cp, JSON.stringify(cp)).toMatchObject({
-      state: "candidate-publication-required", reason: "candidate-publication-stale", nextAction: "resume-pre-publication",
-      payload: { attestArgv: ["arc", "attest", slug, "--json"] },
+      state: "blocked", reason: "review-closure-open", payload: { closure },
     });
     const staleApproval = readResult(await merge(f, oldHandle), 0);
     expect(staleApproval, JSON.stringify(staleApproval)).toMatchObject({
@@ -468,14 +453,14 @@ it.each([false, true])("holds a complete pass across a fix and fresh CLI process
   if (resumed) await expectLandingSuccess(f, await checkpointHandle(f));
 }, testTimeout);
 
-it.each([false, true])("refuses a changed Candidate with a saved publication boundary (resumed: %s)", async resumed => {
+it.each([false, true])("refuses a changed head with a saved publication boundary (resumed: %s)", async resumed => {
   const f = await singleton();
   await startPublication(f, resumed);
   const initial = { records: await reviewRecords(f), candidate: await candidate(f), claim: await boundary(f) };
   await applySingletonFix(f);
   const refused = readResult(await publish(f), 1);
   expect(refused, JSON.stringify(refused)).toMatchObject({ status: "rejected",
-    reason: "The current Candidate identity is absent or stale; re-attest it.",
+    reason: "Review closure remains open.",
     remedy: { argv: ["arc", "publish", slug] },
   });
   expect(await reviewRecords(f)).toEqual(initial.records);
@@ -491,7 +476,7 @@ it.each([false, true])("carries a disjoint base advance through publication and 
   const reviewed = await reviewRecords(f);
   await moveReviewBase(f, f.adopted);
   expect(readResult(await replayReadiness(f), 0)).toMatchObject({
-    locus: resumed ? "publication-pending" : "candidate-publish-ready",
+    locus: resumed ? "publication-claimed" : "publication-ready",
     closure: { comparison: { kind: "carries" }, blockers: [] },
   });
   expect(readResult(await publish(f), 0)).toMatchObject({
@@ -499,4 +484,29 @@ it.each([false, true])("carries a disjoint base advance through publication and 
   });
   expect(await reviewRecords(f)).toEqual(reviewed);
   if (handle !== undefined) await expectLandingSuccess(f, handle);
+}, testTimeout);
+
+it("checks and merges a singleton fix after its fresh read", async () => {
+  const f = await singleton({ adopt: false, seed: false, incremental: true });
+  const fix = await approvedSingletonFix(f);
+  const head = await applySingletonFix(f);
+  expect(readResult(await fix.perform(), 0)).toMatchObject({ state: "singleton-advanced" });
+  const looked = await prepareRead(f.review, { ...request(f), launch: await followUpLaunch(f) }, "complete");
+  await attestRead(f.review, looked, "review-fixed-singleton");
+  await readyForPublish(f);
+  expect(readResult(await publish(f), 0)).toMatchObject({ status: "published" });
+  await f.open();
+  const ready = readResult(await checkpoint(f), 0);
+  expect(ready, JSON.stringify(ready)).toMatchObject({ state: "ready", payload: {
+    approvedHead: head, approvedBase: f.base, closure: { blockers: [], creditedLook: { producerId: looked.operationId, headSha: head } },
+    mergeGate: { state: "passed" }, verificationTask: { state: "closed" },
+    interlockSurface: { machineEvidence: { text: expect.stringContaining(looked.operationId) } },
+  } });
+  const approval: string = ready.payload.interlockSurface.machineEvidence.text;
+  expect(approval).toContain(`Named target: main at last observed base ${f.base}.`);
+  expect(approval).toContain("Closed Verification task 1.1");
+  expect(approval).toContain("1 review-response action");
+  expect(ready.payload).not.toHaveProperty("candidateTailDiff");
+  expect(await candidate(f)).toBeNull();
+  expect(readResult(await merge(f, ready.payload.checkpointHandle), 0)).toMatchObject({ state: "merged" });
 }, testTimeout);

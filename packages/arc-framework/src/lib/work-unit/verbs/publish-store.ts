@@ -16,6 +16,8 @@ import { recordReferences, type RecordReference } from "../../store/identity.js"
 import { CandidateManagedRecordV1Schema } from "../../store/kinds/review/candidate/schema.js";
 import { describeRecordConflicts } from "../../store/conflict-diagnostics.js";
 import { isNativeTypedRefusal, nativeRefusalReport } from "../../store/native-refusal.js";
+import { SingletonPublicationBoundarySchema, type SingletonPublicationBoundary } from "../../store/kinds/review/integration-boundary/singleton.js";
+import { SubmissionBoundaryVersionConflictError } from "../../store/kinds/review/integration-boundary/access.js";
 import { PublicationClaimRefusal } from "../../store/kinds/review/integration-boundary/publication.js";
 
 type PublicationReject = (reason: string, refusal?: StoreRefusal, remedy?: Remedy) => Extract<PublishResult, { status: "rejected" }>;
@@ -107,7 +109,7 @@ function rejectPublicationClaim(error: unknown, reject: PublicationReject): Extr
 type ReconciledPublication = { status: "ready"; reconcile: Extract<PublishResult, { status: "published" }>["reconcile"] }
   | Extract<PublishResult, { status: "rejected" | "reconcile-failed" | "reconcile-pending" }>;
 
-async function reconcilePublication(ctx: CurrentWuReconcileHost, params: PublishParams, metaPath: string,
+async function reconcilePublication(ctx: CurrentWuReconcileHost, params: Pick<PublishParams, "name" | "allowAdvisories">, metaPath: string,
   reference: RecordReference, reject: PublicationReject): Promise<ReconciledPublication> {
   const prepared = await ctx.currentWuReconcile.prepare({ slug: params.name, metaPath, reference });
   if (prepared.status === "conflict") return reject(`Current design-unit reconcile refused: ${prepared.reason}`);
@@ -137,29 +139,19 @@ async function inspectPublication(ctx: ExecuteTransitionContext & { store: Store
   reject: PublicationReject): Promise<
   { status: "ready"; branch: string; metaPath: string; primary: StoreRecord; candidateObservation: RecordObservation }
   | Extract<PublishResult, { status: "rejected" | "unchanged" }>> {
-  const read = params.reference === undefined ? await readWorkUnit(ctx.store, params.name)
-    : await ctx.store.read({ reference: params.reference });
-  if (read.status === "refused") return reject(read.refusal.condition, read.refusal);
-  const parsed = readLifecycleMetaFields(read.result);
-  if (parsed.status === "refused") return reject(parsed.refusal.condition, parsed.refusal);
-  const meta = parsed.result, metaPath = await workUnitMetaPath(ctx.cwd, read.result);
-  if (meta.state !== "Active" && meta.state !== "Integrating" && meta.state !== "Shipped") return reject(
-    "Publication requires an Active, Integrating, or Shipped design unit.",
-  );
-  const pause = await checkAdvancingPause(ctx.store, params.name, read.result);
-  if (pause.status === "rejected") return reject(pause.reason, pause.refusal, pause.remedy);
-  const branch = await linkedWorkBranch(ctx, read.result);
-  if (branch === null) return reject("The design unit has no unambiguous branch link; activate its work branch first.");
-  const candidate = await readPublicationCandidate(ctx.store, read.result);
+  const inspection = await inspectPublicationUnit(ctx, params, reject);
+  if (inspection.status === "rejected") return inspection;
+  const { primary, meta, metaPath, branch } = inspection;
+  const candidate = await readPublicationCandidate(ctx.store, primary);
   if (candidate.status === "refused") return reject(candidate.refusal.condition, candidate.refusal);
   if (!params.candidateCurrent || candidate.result?.candidateId !== params.candidateId) return reject("The current Candidate identity is absent or stale; re-attest it.");
   if (params.candidateVersion !== undefined && params.candidateVersion !== candidate.result.observation.expected?.version) {
     return reject("The Candidate changed after its checked version was read. Recompute Candidate authorization, then retry.");
   }
   if (meta.state === "Shipped" || (meta.state === "Integrating" && meta.currentWorkflow === "integrate-work-unit")) {
-    return resumeIntegratingPublication(params, { branch, store: ctx.store, owner: read.result.reference.owner }, reject);
+    return resumeIntegratingPublication(params, { branch, store: ctx.store, owner: primary.reference.owner }, reject);
   }
-  return { status: "ready", branch, metaPath, primary: read.result, candidateObservation: candidate.result.observation };
+  return { status: "ready", branch, metaPath, primary, candidateObservation: candidate.result.observation };
 }
 
 async function readPublicationCandidate(store: Store, primary: StoreRecord): Promise<StoreResult<
@@ -201,4 +193,92 @@ async function resumeIntegratingPublication(params: PublishParams, context: {
     candidateId: params.candidateId, candidateSubjectDigest: params.candidateSubjectDigest,
     reservation: authorization.reservation, terminus: authorization.terminus, changeRequest: null,
     ...("readinessBinding" in boundary ? { readinessBinding: boundary.readinessBinding } : {}) }, 2) };
+}
+
+
+async function inspectPublicationUnit(ctx: ExecuteTransitionContext & { store: Store },
+  params: Pick<PublishParams, "reference" | "name">, reject: PublicationReject) {
+  const read = params.reference === undefined ? await readWorkUnit(ctx.store, params.name)
+    : await ctx.store.read({ reference: params.reference });
+  if (read.status === "refused") return reject(read.refusal.condition, read.refusal);
+  const parsed = readLifecycleMetaFields(read.result);
+  if (parsed.status === "refused") return reject(parsed.refusal.condition, parsed.refusal);
+  const meta = parsed.result, metaPath = await workUnitMetaPath(ctx.cwd, read.result);
+  if (meta.state !== "Active" && meta.state !== "Integrating" && meta.state !== "Shipped") return reject(
+    "Publication requires an Active, Integrating, or Shipped design unit.",
+  );
+  const pause = await checkAdvancingPause(ctx.store, params.name, read.result);
+  if (pause.status === "rejected") return reject(pause.reason, pause.refusal, pause.remedy);
+  const branch = await linkedWorkBranch(ctx, read.result);
+  if (branch === null) return reject("The design unit has no unambiguous branch link; activate its work branch first.");
+  return { status: "ready" as const, primary: read.result, meta, branch, metaPath };
+}
+
+interface SingletonPublishParams extends Pick<PublishParams, "name" | "reference" | "nextAction" | "allowAdvisories"> {
+  boundary: SingletonPublicationBoundary;
+  mergeGate: NonNullable<PublishParams["mergeGate"]>;
+  readHead(): Promise<string>;
+  readClosureBlocker?(): Promise<string | undefined>;
+  prepareClaim(boundary: SingletonPublicationBoundary): Promise<Mutation>;
+}
+
+/** publish the observed singleton head or replay its exact claim */
+export async function runSingletonStorePublish(ctx: ExecuteTransitionContext & CurrentWuReconcileHost & { store: Store },
+  params: SingletonPublishParams): Promise<PublishResult<SingletonPublicationBoundary>> {
+  const reject: PublicationReject = (reason, refusal, remedy = refusal?.remedy ?? prePublicationRemedy(params.name)) => ({
+    status: "rejected", reason, ...(refusal === undefined ? {} : { refusal }),
+    remedy: spineRemedy(reason, remedy.text, remedy.argv ?? ["arc", "publish", params.name]),
+  });
+  const observed = await inspectPublicationUnit(ctx, params, reject);
+  if (observed.status === "rejected") return observed;
+  if (params.boundary.locus === "review-pending") return reject("The design unit has no settled publication readiness.");
+  const replay = observed.meta.state === "Shipped" || observed.meta.state === "Integrating";
+  const reconciled = replay ? null : await reconcilePublication(ctx, params, observed.metaPath, observed.primary.reference, reject);
+  if (reconciled !== null && reconciled.status !== "ready") return reconciled;
+  const latest = replay ? observed : await inspectPublicationUnit(ctx, params, reject);
+  if (latest.status === "rejected") return latest;
+  return claimSingletonPublication(ctx, params, { latest, replay, reconcile: reconciled?.reconcile, reject });
+}
+
+async function claimSingletonPublication(ctx: ExecuteTransitionContext & { store: Store }, params: SingletonPublishParams, input: {
+  latest: Extract<Awaited<ReturnType<typeof inspectPublicationUnit>>, { status: "ready" }>;
+  replay: boolean;
+  reconcile?: Extract<PublishResult, { status: "published" }>["reconcile"];
+  reject: PublicationReject;
+}): Promise<PublishResult<SingletonPublicationBoundary>> {
+  const { latest, replay, reconcile, reject } = input;
+  const { primary, metaPath } = latest;
+  if (await params.readHead() !== params.boundary.headSha) return reject("The checkout moved after pre-publication readiness.");
+  const boundary = SingletonPublicationBoundarySchema.parse({ ...params.boundary, locus: "publication-claimed",
+    nextAction: { kind: "continue-publication", command: `git push -u origin ${latest.branch}`,
+      interactionText: "Push the published head and open or resume its change request." } });
+  const verified = await verifyPublicationWitnesses({ ...params, requireClosedVerificationTask: true }, ctx.store, primary.reference.owner);
+  if (verified.status === "rejected") return verified;
+  const blocker = await params.readClosureBlocker?.();
+  if (blocker !== undefined) return reject("Review closure remains open.", undefined,
+    { text: blocker, argv: ["arc", "publish", params.name] });
+  let claim: Mutation;
+  try {
+    claim = await params.prepareClaim(boundary);
+  } catch (error) {
+    if (error instanceof SubmissionBoundaryVersionConflictError) return reject("The publication boundary moved while claiming it.");
+    return rejectPublicationClaim(error, reject);
+  }
+  if (await params.readHead() !== boundary.headSha) return reject("The checkout moved while claiming publication.");
+  const observations = verified.taskObservation === undefined ? [] : [verified.taskObservation];
+  const evidence = { mergeGate: verified.mergeGate, verificationTask: verified.verificationTask };
+  if (replay) {
+    const written = await ctx.store.batch({
+      writes: [claim], observations: [...observations, { reference: primary.reference,
+        expected: { version: primary.version, conflicts: primary.conflicts } }], provenance: { verb: "publish", lifecycleAction: "publish" },
+    });
+    return written.status === "ok" ? { status: "unchanged", boundary, ...evidence }
+      : reject(written.refusal.condition, written.refusal);
+  }
+  if (reconcile === undefined || latest.meta.state !== "Active") return reject("The design unit moved during publication.");
+  const outcome = await executeTransition(ctx, { verb: "publish", slug: params.name, inputs: {
+    storeTransition: { primary, additionalWrites: [claim], observations }, softFields: { nextAction: params.nextAction ?? boundary.nextAction.interactionText },
+  } });
+  if (outcome.status === "ok") return { status: "published", outcome, metaPath, reconcile, boundary, ...evidence };
+  return outcome.status === "rejected" ? reject(outcome.message, outcome.refusal, outcome.remedy) : reject(outcome.message);
 }

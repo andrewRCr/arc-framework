@@ -224,15 +224,15 @@ const PUBLISH_RESUME_REMEDY = (name: string): SpineRemedy => spineRemedy(
 );
 
 /** The outcome of a `publish` attempt, including reconcile stops before phase mutation. */
-export type PublishResult =
+export type PublishResult<TBoundary = ReviewIntegrationBoundary> =
   | { status: "rejected"; reason: string; remedy: SpineRemedy; refusal?: StoreRefusal }
-  | { status: "unchanged"; boundary: ReviewIntegrationBoundary; mergeGate?: HeadMergeGateEvidence; verificationTask?: VerificationTaskEvidence }
+  | { status: "unchanged"; boundary: TBoundary; mergeGate?: HeadMergeGateEvidence; verificationTask?: VerificationTaskEvidence }
   | {
       status: "published";
       outcome: TransitionOutcome;
       metaPath: string;
       reconcile: Extract<CurrentWuReconcileResult, { status: "clean" | "pending" | "applied" }>;
-      boundary: ReviewIntegrationBoundary;
+      boundary: TBoundary;
       mergeGate?: HeadMergeGateEvidence;
       verificationTask?: VerificationTaskEvidence;
     }
@@ -251,7 +251,9 @@ export type PublishResult =
       reconcile: Extract<CurrentWuReconcileResult, { status: "conflict" }>;
     };
 
-async function verifyPublicationMergeGate(params: PublishParams): Promise<
+type PublicationWitnessInput = Pick<PublishParams, "name" | "reference" | "mergeGate" | "requireClosedVerificationTask">;
+
+async function verifyPublicationMergeGate(params: PublicationWitnessInput): Promise<
   { status: "ready"; mergeGate?: HeadMergeGateEvidence } | Extract<PublishResult, { status: "rejected" }>
 > {
   if (params.mergeGate === undefined) return { status: "ready" };
@@ -264,7 +266,7 @@ async function verifyPublicationMergeGate(params: PublishParams): Promise<
   }
 }
 
-async function verifyPublicationTask(params: PublishParams, store: Store | undefined, owner = params.reference?.owner): Promise<
+async function verifyPublicationTask(params: PublicationWitnessInput, store: Store | undefined, owner = params.reference?.owner): Promise<
   { status: "ready"; verificationTask?: VerificationTaskEvidence; taskObservation?: RecordObservation }
     | Extract<PublishResult, { status: "rejected" }>
 > {
@@ -280,7 +282,7 @@ async function verifyPublicationTask(params: PublishParams, store: Store | undef
 }
 
 /** Observe the publication witnesses and retain the task record version for the write. */
-export async function verifyPublicationWitnesses(params: PublishParams, store: Store | undefined, owner?: OwnerIdentity): Promise<
+export async function verifyPublicationWitnesses(params: PublicationWitnessInput, store: Store | undefined, owner?: OwnerIdentity): Promise<
   { status: "ready"; mergeGate?: HeadMergeGateEvidence; verificationTask?: VerificationTaskEvidence; taskObservation?: RecordObservation }
     | Extract<PublishResult, { status: "rejected" }>
 > {

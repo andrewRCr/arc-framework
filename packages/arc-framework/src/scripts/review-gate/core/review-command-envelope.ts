@@ -510,6 +510,10 @@ export const RespondEnvelopeSchema = z.union([
       conditionalPassAuthorizationId: CanonicalDigestSchema.optional(),
     }),
   ),
+  envelopeVariant("review-respond", "singleton-advanced", "continue-review",
+    DispositionPayloadSchema.extend({ fixAuthorizationId: CanonicalDigestSchema })),
+  envelopeVariant("review-respond", "singleton-current", "continue-review",
+    DispositionPayloadSchema.extend({ fixAuthorizationId: CanonicalDigestSchema })),
   envelopeVariant(
     "review-respond",
     "errand-advanced",

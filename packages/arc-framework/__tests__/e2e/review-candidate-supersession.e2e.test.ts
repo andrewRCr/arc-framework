@@ -1,3 +1,4 @@
+import { encodePrePublicationReplayV2 } from "../../src/scripts/review-gate/policy/pre-publication-replay.js";
 import { evaluatorDisclosure } from "../fixtures/evaluator-disclosure.js";
 import { withReviewReport } from "../fixtures/review-report-input.js";
 /** Real-CLI regression for review pass accounting across an explicit Candidate supersession. */
@@ -324,9 +325,10 @@ describe("Candidate review usage across supersession", () => {
     expect(nextPassContext).toEqual({ completePasses: 1, convergence: "unconverged", responseDue: false, incremental: null });
 
     await git(root, ["remote", "add", "origin", OFFLINE_ORIGIN]);
-    const continuation = await runArc([
-      "review", "pre-publication", "example", "--self-review", "settled",
-    ], root, { env: OFFLINE_ENV });
+    const { record: retained } = await readCandidate(root);
+    const token = encodePrePublicationReplayV2({ candidateId: retained.attestation.candidateId,
+      candidateSubjectDigest: retained.subject.subjectDigest, selfReview: "settled" });
+    const continuation = await runArc(["review", "pre-publication", "example", "--resume", token], root, { env: OFFLINE_ENV });
     expect(continuation.exitCode, JSON.stringify(continuation)).toBe(0);
     expect(JSON.parse(continuation.stdout)).toMatchObject({
       locus: "candidate-review-pending",
@@ -379,8 +381,10 @@ describe("Candidate review usage across supersession", () => {
     await expectNothingStaged(root);
     await git(root, ["remote", "add", "origin", OFFLINE_ORIGIN]);
 
+    const token = encodePrePublicationReplayV2({ candidateId: second.attestation.candidateId,
+      candidateSubjectDigest: second.subject.subjectDigest, selfReview: "settled" });
     const reviewed = await runArc(
-      ["review", "pre-publication", "example", "--self-review", "settled"],
+      ["review", "pre-publication", "example", "--resume", token],
       root,
       { env: OFFLINE_ENV },
     );
@@ -396,7 +400,7 @@ describe("Candidate review usage across supersession", () => {
     });
 
     const replay = await runArc(
-      ["review", "pre-publication", "example", "--self-review", "settled"],
+      ["review", "pre-publication", "example", "--resume", token],
       root,
       { env: OFFLINE_ENV },
     );

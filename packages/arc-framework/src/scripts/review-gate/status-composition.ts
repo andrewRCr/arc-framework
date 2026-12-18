@@ -35,6 +35,7 @@ import {
 } from "../../lib/work-unit/git-candidate-subject.js";
 import {
   readSubmissionBoundaryVersioned,
+  readStoredSubmissionBoundaryVersioned,
 } from "../../lib/store/kinds/review/integration-boundary/access.js";
 import { validateDeliveryPublicReviewContinuation } from
   "../../lib/delivery/public-review-continuation.js";
@@ -89,7 +90,7 @@ import {
   projectHostedReservationPolicyProgress,
 } from "./policy/hosted-reservation-admission.js";
 import { selectReviewCoverageChoice } from "./policy/review-coverage-selection.js";
-import { composePublishedSingletonReview, readSingletonAcceptedStopStatus } from "./status-singleton.js";
+import { composePublishedSingletonReview, readHeadBoundSingletonStatus, readSingletonAcceptedStopStatus } from "./status-singleton.js";
 import { readSingletonStatusPassFailure } from "./status-pass-failure.js";
 import { readUnreservedObligation, type UnreservedReviewObligation } from "./status-unreserved-obligation.js";
 import {
@@ -373,10 +374,13 @@ export async function readRoutedObligation(
   invocation = selected;
   const reviewRecordStore = invocation.store;
   try {
-    const boundary = (await readSubmissionBoundaryVersioned(cwd, workUnit, { store: reviewRecordStore, owner: invocation.workItem })).boundary;
+    const boundary = (await readStoredSubmissionBoundaryVersioned(cwd, workUnit, { store: reviewRecordStore, owner: invocation.workItem })).boundary;
     if (boundary === null) {
       return { state: "blocked", detail: "The publication boundary is unavailable." };
     }
+    if (boundary.schemaVersion === 3) return await readHeadBoundSingletonStatus({ ...invocation, cwd, exec, boundary,
+      target: { repository: target.repository, pullRequest, headSha: target.headSha }, judgment, baseTipSha: currentBaseRevision,
+      statusRoute: options.statusRoute ?? { kind: "target", target } });
     const versionedRecord = await readCandidateRecordVersioned(cwd, workUnit, { store: reviewRecordStore, owner: invocation.workItem });
     if (versionedRecord.record === null || versionedRecord.version === null) {
       return { state: "blocked", detail: "The managed Candidate record behind the reservation is unavailable." };

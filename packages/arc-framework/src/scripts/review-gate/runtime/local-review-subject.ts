@@ -1,5 +1,8 @@
 /** Shared checkout vehicle, lineage, and Candidate inheritance resolution for local review consumers. */
-import type { ReviewInvocationInput } from "./invocation.js";
+import { readConfigSettings } from "../../../lib/config/status-reader.js";
+import { readStoredSubmissionBoundary } from "../../../lib/store/kinds/review/integration-boundary/access.js";
+import { readSingletonPublicationOwner, singletonPublicationLineage } from "./singleton-publication.js";
+import { resolveReviewInvocation, type ReviewInvocationInput } from "./invocation.js";
 import type { CandidateManagedRecordV1, CandidateSupersessionAncestor } from "../../../lib/work-unit/candidate-attestation.js";
 import { LaneSubjectLineageSchema } from "../core/lane-admission.js";
 import { resolveLocalReviewVehicle } from "../hosts/local/review-authority.js";
@@ -44,6 +47,8 @@ export function createLocalReviewSubjectResolver(input: ReviewInvocationInput & 
         });
       }
       if (vehicle.kind === "work-unit") {
+        const lineage = await boundSingletonLineage(input, vehicle.identity, headSha);
+        if (lineage !== undefined) return lineage;
         const boundary = await readLocalWorkUnitBoundary(input.cwd, vehicle.identity, undefined,
           { store: input.store, exec: input.exec, owner: input.workItem });
         return LaneSubjectLineageSchema.parse({
@@ -64,4 +69,15 @@ export function createLocalReviewSubjectResolver(input: ReviewInvocationInput & 
     },
     resolveSupersessionAncestors: (workUnitId, candidateId) => input.candidateReader.readSupersessionAncestors(workUnitId, candidateId),
   };
+}
+
+async function boundSingletonLineage(input: ReviewInvocationInput, name: string, headSha: string) {
+  if (input.store?.capabilities.stateOffBranch !== true) return undefined;
+  const stored = await readStoredSubmissionBoundary(input.cwd, name, { ...input, owner: input.workItem });
+  if (stored?.schemaVersion === 3) return singletonPublicationLineage(stored.ownerUid, headSha);
+  if (stored !== null) return undefined;
+  const invocation = { ...input, ...resolveReviewInvocation(input) };
+  const { settings } = await readConfigSettings(input.cwd);
+  const owner = await readSingletonPublicationOwner(invocation, name, settings["branch.base"]);
+  return owner === null ? undefined : singletonPublicationLineage(owner.uid, headSha);
 }

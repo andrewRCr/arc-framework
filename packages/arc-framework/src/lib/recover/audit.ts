@@ -483,7 +483,7 @@ async function auditLoadSet(
     fresh: options.recover.loadSet.value,
   });
   const archivalRelocation = await archivedIntegrationRelocation(options, verdict);
-  const prepublicationProjection = candidatePrepublicationProjection(options, verdict);
+  const prepublicationProjection = prepublicationBoundaryProjection(options, verdict);
   if (verdict.diverged && archivalRelocation === null && prepublicationProjection === null
     && integrationCorrection.status !== "accepted") {
     stopReasons.push({
@@ -500,14 +500,14 @@ async function auditLoadSet(
   } else if (prepublicationProjection !== null) {
     explainedDrift.push({
       kind: "load-set-prepublication-projection",
-      message: "the Candidate boundary replaced the old execution recovery context with prepublication",
+      message: "the publication boundary replaced the old execution recovery context with prepublication",
       detail: prepublicationProjection,
     });
   }
   return verdict;
 }
 
-function candidatePrepublicationProjection(
+function prepublicationBoundaryProjection(
   options: AuditRecoveryStateOptions,
   verdict: LoadSetAuditVerdict,
 ): { slug: string; diff: LoadSetAuditVerdict["diff"] } | null {

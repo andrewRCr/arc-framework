@@ -93,7 +93,8 @@ export function applyPrePublicationExtraPassJudgment<Request extends ReviewPolic
     ? applied : omitSpentReviewCeilingOverride(applied);
 }
 
-function bindLaneExtraPassJudgment(judgment: ReviewLaneJudgment | undefined, target: ReviewPolicyTarget, lane: ReviewLane):
+/** carry the requested grants into policy so it can resolve their stored authority */
+export function bindLaneExtraPassJudgment(judgment: ReviewLaneJudgment | undefined, target: ReviewPolicyTarget, lane: ReviewLane):
   Pick<ReviewPolicyCommandRequest, "ceilingOverride" | "additionalPassAuthorization"> {
   const ceiling = judgment?.ceilingOverride, additional = judgment?.additionalPassAuthorization;
   return { ...(ceiling === undefined ? {} : { ceilingOverride: { ...ceiling, target, lane } }),

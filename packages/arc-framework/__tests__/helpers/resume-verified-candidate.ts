@@ -45,19 +45,14 @@ export async function captureCandidateFixResume(root: string, original: Candidat
   };
 }
 
-/** Check the refusal without a token, then resume from the subject reviewed before the fix. */
+/** resume the retained authority from the subject reviewed before the fix */
 export async function resumeVerifiedCandidate(root: string, original: CandidateManagedRecordV1 | null, native: boolean) {
   const argv = ["review", "pre-publication", "example"];
   if (!native) return runArc(argv, root);
   if (original === null) throw new Error("expected the Candidate before its verified response");
 
-  const refused = await runArc(argv, root);
-  expect(refused.exitCode, refused.stderr || refused.stdout).toBe(1);
-  expect(JSON.parse(refused.stdout)).toMatchObject({ error: { code: "invalid-input" },
-    remedy: { text: expect.stringMatching(/--change-set.*--lanes.*--self-review/u) } });
-
-  const token = encodePrePublicationReplay({ candidateId: original.attestation.candidateId,
-    candidateSubjectDigest: original.subject.subjectDigest, changeSet, lanes }, 2);
+  const previous = { candidateId: original.attestation.candidateId, candidateSubjectDigest: original.subject.subjectDigest };
+  const token = encodePrePublicationReplay({ ...previous, changeSet, lanes }, 2);
   const resumed = await runArc([...argv, "--resume", token], root);
   expect(resumed.exitCode, resumed.stderr || resumed.stdout).toBe(0);
   const envelope = PrePublicationReviewEnvelopeSchema.parse(JSON.parse(resumed.stdout));

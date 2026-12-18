@@ -7,7 +7,7 @@ import { readConfigSettings } from "../../../lib/config/status-reader.js";
 import { RepositoryGitCommonStatePublisher } from "../../../lib/git-common-state.js";
 import { createRawGitExec } from "../../../lib/io-context.js";
 import { createLocalReviewCandidateReader } from "./local-prepare-composition.js";
-import { readSubmissionBoundaryVersioned } from "../../../lib/store/kinds/review/integration-boundary/access.js";
+import { readStoredSubmissionBoundary } from "../../../lib/store/kinds/review/integration-boundary/access.js";
 import { spineRemedy, SpineRemedySchema, type SpineRemedy } from "../../integration/spine-refusal.js";
 import { createReviewTarget } from "../core/gate-contract-v2.js";
 import type { LaneProgressState } from "../core/operation-state-schema.js";
@@ -49,7 +49,8 @@ async function readNextContext(input: LaneReadBoundary & {
   const resultReader = createReadOnlyRepositoryReviewResultReader(input.publisher, input.target.repositoryId, input);
   const predecessor = await resultReader.readResult(terminal.attemptId);
   const { obligation, reasons, rubricVersion, rubricDigest, retrigger, count } = predecessor.requirement;
-  const boundary = input.workUnitId === undefined ? null : (await readSubmissionBoundaryVersioned(input.cwd, input.workUnitId, { store: input.store, exec: input.exec, owner: input.workItem })).boundary;
+  const boundary = input.workUnitId === undefined ? null : await readStoredSubmissionBoundary(input.cwd, input.workUnitId,
+    { store: input.store, exec: input.exec, owner: input.workItem });
   const standardReview = boundary?.reservation?.obligation ?? { obligation, reasons, rubricVersion, rubricDigest, retrigger, count };
   const candidate = input.lineage.kind === "candidate" && input.workUnitId !== undefined
     ? await input.candidateReader.read(input.workUnitId) : null;

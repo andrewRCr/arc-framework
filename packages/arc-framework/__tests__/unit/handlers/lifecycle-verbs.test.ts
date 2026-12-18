@@ -330,6 +330,7 @@ const mockWriteSubmissionBoundary = vi.fn();
 vi.mock("../../../src/lib/store/kinds/review/integration-boundary/access.js", async (orig) => ({
   ...(await orig<typeof import("../../../src/lib/store/kinds/review/integration-boundary/access.js")>()),
   readSubmissionBoundaryVersioned: (...a: unknown[]) => mockReadSubmissionBoundaryVersioned(...a),
+  readStoredSubmissionBoundaryVersioned: (...a: unknown[]) => mockReadSubmissionBoundaryVersioned(...a),
   writeSubmissionBoundary: (...a: unknown[]) => mockWriteSubmissionBoundary(...a),
 }));
 

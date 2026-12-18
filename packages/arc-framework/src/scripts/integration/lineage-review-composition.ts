@@ -9,6 +9,10 @@ import { readConfigSettings } from "../../lib/config/status-reader.js";
 import { RepositoryGitCommonStatePublisher } from "../../lib/git-common-state.js";
 import { createRawGitExec } from "../../lib/io-context.js";
 import { FrontlineReviewWorkError, namesRetiredReviewWork } from "../../lib/store/kinds/review/stored-frontline.js";
+import { listReviewLaunches, reviewLaunchRequestIds } from "../../lib/store/kinds/review/launch/access.js";
+import { reviewOutcomeLaunchRequestId } from "../../lib/store/kinds/review/launch/request-id.js";
+import { createReviewResponsePort } from "../../lib/store/kinds/review/evidence-root-selection/responses.js";
+import { composeReviewDispositionRecord } from "../../lib/store/kinds/review/evidence/composed-record.js";
 import { readCandidateRecord } from "../../lib/store/kinds/review/candidate/access.js";
 import { candidateReviewResponses } from "../../lib/work-unit/candidate-attestation.js";
 import {
@@ -256,4 +260,28 @@ export function createLineageReviewComposer(options: ReviewInvocationInput): (
     }
     return value;
   };
+}
+
+/** compose the unit's responses to launched looks using the selected approval branch */
+export async function composeSingletonSettlement(options: ReviewInvocationInput, approvedHead: string):
+Promise<LineageReviewComposition> {
+  const { input, publisher, store, workItem } = createLineageReviewContext(options);
+  if (workItem?.type !== "work-item" || workItem.uid === undefined) throw new Error("Select the exact design unit.");
+  const [launches, responses] = await Promise.all([
+    listReviewLaunches(store, workItem), createReviewResponsePort(store, workItem).list(),
+  ]);
+  const requestIds = reviewLaunchRequestIds(launches.map(launch => launch.value));
+  const approved = responses.outcomes.flatMap(({ value: outcome }) => {
+    if (!requestIds.has(reviewOutcomeLaunchRequestId(outcome) ?? "")) return [];
+    const evidence = responses.evidence.map(record => record.value).filter(record =>
+      record.dispositionSet.producerId === outcome.attemptId && record.binding?.kind === "singleton");
+    if (evidence.length === 0) return [];
+    const record = composeReviewDispositionRecord(outcome, evidence, workItem);
+    if (record.source.kind === "frontline") throw new FrontlineReviewWorkError("unit");
+    return [{ approved: record, source: record.source, origin: outcome.target }];
+  }).sort((left, right) => left.approved.currentDispositionSetId.localeCompare(right.approved.currentDispositionSetId));
+  if (approved.length === 0) return { dispositionIds: [], actions: [] };
+  const fixTarget = await deriveApprovedSettledTarget(input, publisher, approvedHead);
+  return { dispositionIds: approved.map(({ approved }) => approved.currentDispositionSetId),
+    actions: approved.map(record => composeApprovedSettlementAction({ ...record, fixTarget })) };
 }

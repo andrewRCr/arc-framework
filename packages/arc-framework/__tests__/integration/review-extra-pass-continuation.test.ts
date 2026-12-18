@@ -18,6 +18,7 @@ import { collectGitCandidateSubject } from "../../src/lib/work-unit/git-candidat
 import { createCandidateAttestation, createCandidateReviewResponseEvidence } from "../../src/lib/work-unit/candidate-attestation.js";
 import { writeCandidateRecord, readCandidateRecordVersioned } from "../../src/lib/store/kinds/review/candidate/access.js";
 import { writeSubmissionBoundary } from "../../src/lib/store/kinds/review/integration-boundary/access.js";
+import { encodePrePublicationReplayV2 } from "../../src/scripts/review-gate/policy/pre-publication-replay.js";
 import { projectCandidateReviewBoundary } from "../../src/scripts/review-gate/policy/integration-boundary-locus.js";
 import { writeWorktreeMarker } from "../../src/lib/git/worktree-marker.js";
 import { publishNativeReviewApproval } from "../../src/scripts/review-gate/runtime/native-review-approval.js";
@@ -182,7 +183,11 @@ async function subject(native: boolean) {
     predecessor => readLaneResponsePerformance(context.family.ports.inFlight, predecessor))).toMatchObject({ status: "performed" });
   const prepublish = async (judgments: unknown, expectedExits: number[] = []) => {
     let output = ""; const exits: number[] = [];
-    await handleReviewPrePublication(name, { selfReview: "settled", lanes: "lanes.json", changeSet: "facts.json" }, {
+    const changeSet = { changeSetState: "known", ...routingFacts };
+    const options = native ? { resume: encodePrePublicationReplayV2({ selfReview: "settled",
+      candidateId: candidate.attestation.candidateId, candidateSubjectDigest: fixed.subject.subjectDigest,
+      changeSet, lanes: judgments }) } : { selfReview: "settled" as const, lanes: "lanes.json", changeSet: "facts.json" };
+    await handleReviewPrePublication(name, options, {
       resolveRoot: () => cwd, readText: async source => JSON.stringify(source === "facts.json"
         ? { changeSetState: "known", ...routingFacts } : judgments), write: text => { output += text; },
       setExitCode: code => exits.push(code) }, undefined, input);
