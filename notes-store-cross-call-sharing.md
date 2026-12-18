@@ -2982,21 +2982,21 @@ delta; no independent pass, which the amendment procedure omits at `low`, and no
 
 **Sweep.**
 
-| Element                         | Disposition                                                                      |
-| ------------------------------- | -------------------------------------------------------------------------------- |
-| § The bar, G1 and G2            | Unaffected: the bar holds at 200 units, and starts stay equal at both sizes      |
-| § Non-Goals ¶1                  | Amended line appended (A3)                                                       |
-| § Non-Goals ¶2                  | Unaffected: `query-cache` still takes the reads past about 250 to 300 live units |
-| § 1.7                           | Unaffected: it already separates the reads' part from the pull's                 |
-| § 2.1, the seams                | Unaffected: they serve the reads                                                 |
-| § 10, the latency ADR           | Unaffected text: what the larger store grows includes the six misses             |
-| § Alternatives & Rationale, C   | Folded: the index holds the commands' reads, not the pull's own work (A3)        |
-| § Alternatives & Rationale, D   | Unaffected: it speaks of the reads' cost                                         |
-| SC1, SC2 and SC6                | Unaffected                                                                       |
-| SC11                            | Unaffected text: this record is what it asks for                                 |
-| 6.3.b (done)                    | Unaffected: its 2,000-unit bounds are the measured ones A3 keeps                 |
-| 6.4                             | Unaffected text: its ADR records what the larger store grows                     |
-| 6.6                             | Unaffected text: it re-runs the timing job and closes A3                         |
+| Element                       | Disposition                                                                      |
+| ----------------------------- | -------------------------------------------------------------------------------- |
+| § The bar, G1 and G2          | Unaffected: the bar holds at 200 units, and starts stay equal at both sizes      |
+| § Non-Goals ¶1                | Amended line appended (A3)                                                       |
+| § Non-Goals ¶2                | Unaffected: `query-cache` still takes the reads past about 250 to 300 live units |
+| § 1.7                         | Unaffected: it already separates the reads' part from the pull's                 |
+| § 2.1, the seams              | Unaffected: they serve the reads                                                 |
+| § 10, the latency ADR         | Unaffected text: what the larger store grows includes the six misses             |
+| § Alternatives & Rationale, C | Folded: the index holds the commands' reads, not the pull's own work (A3)        |
+| § Alternatives & Rationale, D | Unaffected: it speaks of the reads' cost                                         |
+| SC1, SC2 and SC6              | Unaffected                                                                       |
+| SC11                          | Unaffected text: this record is what it asks for                                 |
+| 6.3.b (done)                  | Unaffected: its 2,000-unit bounds are the measured ones A3 keeps                 |
+| 6.4                           | Unaffected text: its ADR records what the larger store grows                     |
+| 6.6                           | Unaffected text: it re-runs the timing job and closes A3                         |
 
 ## A4 — macOS command bounds (2026-12-16)
 
@@ -3143,3 +3143,70 @@ them.
 | 2.5 (done)                              | Unaffected: its comparison stands, and SC12's cases with it |
 | 7.1                                     | Unaffected text                                             |
 | The task list's `store-moved` criterion | Unaffected: see Criteria above                              |
+
+## A10 — A resumed rename's origin after a promotion (2026-12-18)
+
+**Finding.** Standard review pass 1 (`agg-F11`, major): a promotion that keeps the Errand's slug records no former name,
+so the unit's first rename records that slug as its only alias. On resume, `renameOrigin` left out a first alias equal to
+the promotion receipt's slug, found no origin and refused, so an interrupted rename could not finish its checkout move,
+branch catch-up or remote step. A unit promoted from `shared` to `grown` and never renamed, and one promoted as `shared`
+and then renamed to `grown`, both carry name `grown`, aliases `[shared]` and receipt slug `shared`, so no reading of the
+stored record told them apart. Third look on this cause: the verification passes' 6.R5.c (the history walk) and 6.R6.b
+(the promotion's alias, `cb20dc8635`), then this.
+
+**Options.** (a) The promotion receipt names the unit promoted to; small, keeps SC8, adds one optional part to a stored
+field. (b) Read the unit's history only in the one ambiguous shape; reverses SC8 for that case. (c) Refuse the ambiguous
+resume with manual repair steps; leaves an interrupted rename stuck, which the recovery-complete refusal rule does not
+allow.
+
+**Decision** (approved 2026-12-18, option (a)). Both promotion paths write `errand-v1/<slug>/<claim>/<name>`;
+`renameOrigin` leaves out the first alias only when it is the receipt's slug and the named unit differs from it, and a
+receipt that names no unit keeps the earlier rule.
+
+**Superseded text** (§ Compatibility ¶1, before A10):
+
+> No stored format changes: the registry already holds former names, and the version keeper, the manifest and record
+> versions are unchanged.
+
+**Depth and review.** Depth `low`, read over the finding and the gap: the decision was taken at the findings round, and
+it adds one optional part to one stored field and narrows one rule. Spec-review's coherence and grounding slices, with
+both reader checks, ran over the delta and its surrounding text: § 4's new bullet, § Compatibility, SC8, SC16 and
+§ Testing's former-names bullet agree, and the bullet's symbols (`renameOrigin`, `MetaPromotionReceiptSchema`,
+`promotionMeta`, `metaOverrides`) are the receipt's only writers and its rename reader. No independent pass, which the
+amendment procedure omits at `low`.
+
+**Sweep.**
+
+| Element                        | Disposition                                                          |
+| ------------------------------ | -------------------------------------------------------------------- |
+| § 4, a resumed rename's origin | Added (A10)                                                          |
+| § Compatibility ¶1             | Revised in place (A10)                                               |
+| SC8                            | Unaffected: the origin still reads no history                        |
+| SC16                           | Appended (A10)                                                       |
+| § Testing, former names        | Revised in place (A10)                                               |
+| 6.R6 and 6.R6.b (done)         | `_Amended in:_` on 6.R6's Goal; the review fix changes 6.R6.b's rule |
+| A6 and A9                      | Unaffected: records of their own increments                          |
+
+## A11 — SC6 and the landing fetch's submodules (2026-12-18)
+
+**Finding.** Standard review pass 1, two minor findings on the design record. `agg-F13`: SC6 still requires the timing
+cases to fail on a median over bound on macOS, while SC15, the latency ADR and the tests report macOS command medians
+without failing, and A4 superseded only § 1.6 ¶1. `agg-F14`: the Delivery Non-Goal names the empty refmap as the one
+change in delivery code, but the landing fetch also passes `--no-recurse-submodules` (6.R6.d, `1825685977`), which A9
+recorded as meeting the spec.
+
+**Decision** (approved 2026-12-18). Record only: SC15 supersedes SC6 under A4's decision, and the landing fetch's
+submodule skip is named in § 2.3, § Testing and the Non-Goal's `Amended` line. No code changes.
+
+**Superseded text** (SC6, before A11):
+
+> **SC6.** The timing cases fail on a median over bound on Linux, macOS and Windows, and both timing jobs run a Linux
+> leg.
+
+**Superseded text** (§ Non-Goals ¶7, its second sentence, before A11):
+
+> The one change in delivery code is the landing fetch's empty refmap (§ 2.3).
+
+**Depth and review.** Depth `low`: both corrections bring the record to what is built and verified. Spec-review's
+coherence and grounding slices, with both reader checks, ran over the delta: SC9 and § Platforms stay true, and
+`observeGitDeliveryLandingResult` passes `--no-recurse-submodules`. No independent pass at `low`.
