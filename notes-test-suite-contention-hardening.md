@@ -338,6 +338,20 @@ shards than burst files, so three shards take the rest of the suite.
 | ------------- | ------------ | ---------- | ---------------------------------------- |
 | `50179838413` | `7b2d5f9c23` | 2026-12-17 | The Linux leg's first run; Phases 1 to 3 |
 
+`50179838413`: all six Linux shard reports, each burst file alone in shards 1 to 3 (3, 9 and 5 minutes), the other
+three shards 41 to 44 minutes, 3,078 Linux files with no failure. Every row on all three platforms carries `meta`, and
+all but about 4,900 a platform carry `location`. The unlocated rows are the 18 store conformance files', as § 4
+expects, plus 107 a platform that helper modules register: `registerDeliveryPositionSuite`'s and
+`registerCandidateLineageSuite`'s cases in six files, and `registerProjectionBurstSuite`'s 26 in the two projection
+burst files. That last helper is on the wrapper list, which maps a row through its location (8.5), so the entry maps
+none of them. This is a finding for the mapping task's audit.
+
+Windows and macOS failed 1,306 cases, 1,199 of which `main`'s nightly `50019012247` also fails. No case shared with
+that nightly records a different limit on Windows or macOS. The other 107 (100 Windows timeouts, 4 other Windows
+failures, 3 macOS timeouts) each end at a limit the source declares before and after the conversion. 66 failed in at
+least one of the four nightlies before it. The run's passing Windows cases took a median 5 to 14% longer than those five
+nightlies', so cases near their limits tipped over.
+
 ## Known Windows timeouts in the branch's runs, 2026-12-17
 
 Owner, 4:04 pm CT, after Phase 2's platform dispatch `50142161681` failed them on both attempts: the 13
