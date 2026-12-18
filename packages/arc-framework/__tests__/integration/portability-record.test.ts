@@ -5,6 +5,9 @@ import { expect, it } from "vitest";
 import { NESTED_CALL_LIMIT } from "../helpers/call-limit.js";
 import { makeVitestControllerFixture, runVitestControllerFixture } from "../helpers/vitest-controller-fixture.js";
 import { parsePortabilityRecord, PORTABILITY_RECORD_FILE, PORTABILITY_RECORD_ENV } from "../../src/lib/portability-record.js";
+import { decidePortability } from "../../src/lib/portability-check/rule.js";
+import { readKnownFailures } from "../../src/lib/portability-known-failures.js";
+import { shardRecord } from "../helpers/portability-record-fixture.js";
 
 type Fixture = Awaited<ReturnType<typeof makeVitestControllerFixture>>;
 
@@ -109,6 +112,42 @@ it("keeps test errors in order with their causes and describe hook errors on the
         { name: "Error", message: "cleanup after body", causes: [] },
       ] }),
     ]));
+  });
+}, 2 * NESTED_CALL_LIMIT);
+
+it("records each removal an aggregated teardown failure holds, so text naming one root leaves the other red", async () => {
+  await withFixture(async (fixture) => {
+    await writeFile(join(fixture.packageRoot, "tests/unit-teardown.test.mjs"), `
+      import { afterEach, it } from "vitest";
+      afterEach(() => {
+        throw new AggregateError([
+          new Error("Failed to remove '/tmp/arc-first-root' after 10 attempts (last error: EBUSY)."),
+          new Error("Failed to remove '/tmp/arc-prepared-copy-1' after 10 attempts (last error: EBUSY)."),
+        ], "2 removals failed");
+      });
+      it("leaf", () => {});
+    `);
+    const result = await run(fixture);
+    expect(result.code, result.stdout + result.stderr).toBe(1);
+    const record = await readRecord(fixture.root);
+    const task = record.tasks.find(candidate => candidate.kind === "test");
+    expect(task?.errors.map(({ message }) => message)).toEqual([
+      "Failed to remove '/tmp/arc-first-root' after 10 attempts (last error: EBUSY).",
+      "Failed to remove '/tmp/arc-prepared-copy-1' after 10 attempts (last error: EBUSY).",
+    ]);
+
+    const windows = shardRecord("Windows", 1, 1, { tasks: record.tasks });
+    const list = readKnownFailures(JSON.stringify({ entries: [{ platform: "windows", file: task?.file, kind: "test",
+      name: task?.name, cause: "per-file", text: "arc-first-root" }] }));
+    if (!list.ok) throw new Error(list.problems.join("\n"));
+    const coverage = { recorded: 1, counts: [1] };
+    const decision = decidePortability({
+      id: "1", head: "a".repeat(40), checkoutHead: "a".repeat(40), latestAttempt: 1,
+      records: { Windows: new Map([[1, new Map([[1, windows]])]]), macOS: new Map([[1, new Map([[1, shardRecord("macOS")]])]]) },
+      lastAttempts: { Windows: new Map([[1, 1]]), macOS: new Map([[1, 1]]) },
+      coverage: { Windows: coverage, macOS: coverage }, problems: [], knownFailures: list.entries,
+    });
+    expect(decision.redItems).toMatchObject([{ error: { message: expect.stringContaining("arc-prepared-copy-1") } }]);
   });
 }, 2 * NESTED_CALL_LIMIT);
 

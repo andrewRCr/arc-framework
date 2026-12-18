@@ -16,13 +16,13 @@ import type { GitExec } from "../../src/lib/git/exec.js";
 import { observeRepositoryDeliveryPosition } from "../../src/lib/session-init/delivery-position-facts.js";
 import { deliveryThreeMemberStackPlanFixture } from "../fixtures/delivery-plan.js";
 import { deliveryStateFixture } from "../fixtures/delivery-state.js";
-import { createTempRepoCore, removeGitBackedDir } from "../helpers/temp-repo.js";
+import { createTempRepoCore, removeGitBackedDirs } from "../helpers/temp-repo.js";
 
 const execFileAsync = promisify(execFile);
 const roots: string[] = [];
 
 afterEach(async () => {
-  await Promise.all(roots.splice(0).map((root) => removeGitBackedDir(root)));
+  await removeGitBackedDirs(roots.splice(0));
 });
 
 describe("sequential delivery landing proof", () => {

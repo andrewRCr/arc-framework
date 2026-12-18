@@ -73,7 +73,7 @@ import { STANDARD_REVIEW_RUBRIC_IDENTITY } from
   "../../src/scripts/review-gate/policy/standard-review.js";
 import { makeGitExec } from "../helpers/integration.js";
 import { runHandlerAt } from "../helpers/handler.js";
-import { createTempRepoCore, removeGitBackedDir } from "../helpers/temp-repo.js";
+import { createTempRepoCore, removeGitBackedDirs } from "../helpers/temp-repo.js";
 import { useInRepoStoreForEach } from "../helpers/in-repo-store-override.js";
 
 // Every Errand here is an in-repo identity ref, its reviews in the repository's own operation stores.
@@ -83,7 +83,7 @@ const execFileAsync = promisify(execFile);
 const roots: string[] = [];
 
 afterEach(async () => {
-  await Promise.all(roots.splice(0).map((root) => removeGitBackedDir(root)));
+  await removeGitBackedDirs(roots.splice(0));
 });
 
 async function git(cwd: string, args: readonly string[]): Promise<string> {

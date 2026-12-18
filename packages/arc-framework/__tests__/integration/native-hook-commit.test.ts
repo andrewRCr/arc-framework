@@ -4,12 +4,12 @@ import { chmod, mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { afterEach, expect, it, vi } from "vitest";
 import { commitThroughManager } from "../fixtures/checks/hook-manager.js";
-import { createTempRepoCore, removeGitBackedDir } from "../helpers/temp-repo.js";
+import { createTempRepoCore, removeGitBackedDirs } from "../helpers/temp-repo.js";
 import { git } from "../e2e/helpers.js";
 import { TestTimeLimitError } from "../helpers/test-time-limit-error.js";
 
 const roots: string[] = [];
-afterEach(async () => { await Promise.all(roots.splice(0).map(root => removeGitBackedDir(root))); });
+afterEach(async () => { await removeGitBackedDirs(roots.splice(0)); });
 
 async function repository(script: string): Promise<string> {
   const root = await createTempRepoCore({ prefix: "arc-hook-termination-" });

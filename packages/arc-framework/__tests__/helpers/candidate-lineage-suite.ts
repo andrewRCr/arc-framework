@@ -121,6 +121,7 @@ import {
   cleanupTempDir,
   createTempRepo,
 } from "../helpers/integration.js";
+import { removeGitBackedDirs } from "../helpers/temp-repo.js";
 import {
   copyPreparedRepository,
   prepareRepositoryTemplate,
@@ -405,11 +406,11 @@ function initializedTemplate(): Promise<PreparedRepositoryTemplate> {
 }
 
 afterAll(async () => {
-  await Promise.all([...initializedTemplates.values()].map(async (template) => cleanupTempDir((await template).root)));
+  await removeGitBackedDirs(await Promise.all([...initializedTemplates.values()].map(async (template) => (await template).root)));
 });
 
 afterEach(async () => {
-  await Promise.all(roots.splice(0).map(async (root) => cleanupTempDir(root)));
+  await removeGitBackedDirs(roots.splice(0));
 });
 
 function envelope(result: HandlerRunResult): Envelope {

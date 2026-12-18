@@ -93,20 +93,27 @@ export async function removeGitBackedDir(
 export type GitBackedDirRemover = (path: string) => Promise<void>;
 
 /**
- * Remove multiple git-backed directories, attempting every path before
- * propagating the first teardown failure.
+ * remove several git-backed directories, waiting for every removal before reporting each failure
  *
- * @param paths - Absolute paths to remove.
- * @param remove - Removal implementation; injectable for deterministic tests.
- * @throws The first removal failure after every path has been attempted.
+ * one failure is thrown as it is and two or more as an `AggregateError`, whose errors Vitest records separately on the
+ * task, so no root's failed removal hides behind another's
+ *
+ * @param paths - absolute paths to remove
+ * @param remove - removal implementation; injectable for deterministic tests
  */
 export async function removeGitBackedDirs(
   paths: readonly string[],
   remove: GitBackedDirRemover = removeGitBackedDir,
 ): Promise<void> {
   const results = await Promise.allSettled(paths.map((path) => remove(path)));
-  const failure = results.find((result) => result.status === "rejected");
-  if (failure?.status === "rejected") throw failure.reason;
+  const failures = results.flatMap((result) => result.status === "rejected" ? [result.reason as unknown] : []);
+  throwFailures(failures);
+}
+
+/** throw one failure as it is, or several as an `AggregateError` */
+function throwFailures(failures: readonly unknown[]): void {
+  if (failures.length === 1) throw failures[0];
+  if (failures.length > 1) throw new AggregateError(failures, `${failures.length} removals failed`);
 }
 
 /**

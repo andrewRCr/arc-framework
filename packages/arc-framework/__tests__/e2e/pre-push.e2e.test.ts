@@ -18,7 +18,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 
-import { removeGitBackedDir } from "../helpers/temp-repo.js";
+import { removeGitBackedDirs } from "../helpers/temp-repo.js";
 import { restrictedGitPath } from "../helpers/restricted-git-path.js";
 import { toForwardSlash } from "../../src/lib/fs.js";
 
@@ -89,7 +89,7 @@ beforeAll(() => {
 });
 
 afterEach(async () => {
-  await Promise.all(repos.map((d) => removeGitBackedDir(d)));
+  await removeGitBackedDirs(repos);
   repos = [];
 });
 

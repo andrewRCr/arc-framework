@@ -55,11 +55,11 @@ import { approvedRecord } from "../fixtures/review-response-proof.js";
 import { makeGitExec } from "../helpers/integration.js";
 import { createIntegrationCheckpointDependencies } from "../../src/scripts/integration/checkpoint-composition.js";
 import { handleCandidateApplicabilityResolve } from "../../src/handlers/candidate.js";
-import { createTempRepoCore, removeGitBackedDir } from "../helpers/temp-repo.js";
+import { createTempRepoCore, removeGitBackedDirs } from "../helpers/temp-repo.js";
 import { useInRepoStoreForEach } from "../helpers/in-repo-store-override.js";
 
 const roots: string[] = [];
-afterEach(async () => { await Promise.all(roots.splice(0).map(root => removeGitBackedDir(root))); });
+afterEach(async () => { await removeGitBackedDirs(roots.splice(0)); });
 async function candidateFix(local = false, member = false, hostedFirst = false, unchecked = false, fullFinal = false,
   sources = ["codex-pr", "coderabbit-pr", "delegated-agent"], maxPasses = 4,
   minorFix?: { verification: "focused" | "full" }) {

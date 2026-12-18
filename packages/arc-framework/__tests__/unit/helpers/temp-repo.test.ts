@@ -112,4 +112,20 @@ describe("removeGitBackedDirs", () => {
     expect(error).toBeInstanceOf(Error);
     expect((error as Error).message).toContain("stuck teardown diagnostic");
   });
+
+  it("throws one failure as it is and two or more as an AggregateError holding each in order", async () => {
+    const remove = async (path: string): Promise<void> => {
+      if (path !== "/tmp/kept") throw new Error(`Failed to remove '${path}'`);
+    };
+
+    const one = await removeGitBackedDirs(["/tmp/kept", "/tmp/first"], remove).catch((candidate: unknown) => candidate);
+    const two = await removeGitBackedDirs(["/tmp/first", "/tmp/kept", "/tmp/arc-prepared-copy-1"], remove)
+      .catch((candidate: unknown) => candidate);
+
+    expect(one).not.toBeInstanceOf(AggregateError);
+    expect(one).toMatchObject({ message: "Failed to remove '/tmp/first'" });
+    expect(two).toBeInstanceOf(AggregateError);
+    expect((two as AggregateError).errors.map((error: Error) => error.message))
+      .toEqual(["Failed to remove '/tmp/first'", "Failed to remove '/tmp/arc-prepared-copy-1'"]);
+  });
 });

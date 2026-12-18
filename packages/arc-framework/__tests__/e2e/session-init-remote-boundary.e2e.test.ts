@@ -18,6 +18,7 @@ import { promisify } from "node:util";
 import { describe, expect, it } from "vitest";
 
 import { cleanupTempDir, createTempRepo, git, removeGitBackedDir, runArc } from "./helpers.js";
+import { removeGitBackedDirs } from "../helpers/temp-repo.js";
 
 const execFileAsync = promisify(execFile);
 
@@ -116,7 +117,7 @@ describe("session-init E2E — real remote-access boundaries", () => {
       const defaults = help.stdout.split("Defaults:")[1]?.split("Choose one:")[0]?.replace(/\s+/gu, " ");
       expect.soft(defaults).toMatch(/session.remote_sync[^.]*even with --local or --no-fetch/u);
     } finally {
-      await Promise.all([cleanupTempDir(client), cleanupTempDir(publisher), removeGitBackedDir(remote)]);
+      await removeGitBackedDirs([client, publisher, remote]);
     }
   });
 

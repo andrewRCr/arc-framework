@@ -137,7 +137,8 @@ import {
 import { HostedFindingSchema } from "../../src/scripts/review-gate/hosted/await.js";
 import { CLI_PATH } from "../helpers/cli-spawn.js";
 import { runHandlerAt, type HandlerRunResult } from "../helpers/handler.js";
-import { cleanupTempDir, createTempRepo } from "../helpers/integration.js";
+import { createTempRepo } from "../helpers/integration.js";
+import { removeGitBackedDirs } from "../helpers/temp-repo.js";
 import { expectPinnedObservation } from "../helpers/pinned-observation.js";
 import { useInRepoStore } from "../helpers/in-repo-store-override.js";
 import { IN_REPO_STORE_OVERRIDE } from "../../src/lib/store/selection.js";
@@ -415,7 +416,7 @@ function initializedTemplate(): Promise<PreparedRepositoryTemplate> {
 }
 
 afterAll(async () => {
-  await Promise.all([...initializedTemplates.values()].map(async (template) => cleanupTempDir((await template).root)));
+  await removeGitBackedDirs(await Promise.all([...initializedTemplates.values()].map(async (template) => (await template).root)));
 });
 
 function quoteShellArgument(value: string): string {
@@ -423,7 +424,7 @@ function quoteShellArgument(value: string): string {
 }
 
 afterEach(async () => {
-  await Promise.all(roots.splice(0).map((root) => cleanupTempDir(root)));
+  await removeGitBackedDirs(roots.splice(0));
 });
 
 function memberSnapshot(state: DeliveryStateV1, index: number) {

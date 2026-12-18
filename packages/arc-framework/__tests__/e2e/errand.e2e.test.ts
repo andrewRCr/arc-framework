@@ -35,6 +35,7 @@ import { inProcessReview, localReviewResult, type PreparedLocalReview } from "..
 import { createRawGitExec } from "../../src/lib/io-context.js";
 import { responsePolicyRequest } from "../fixtures/review-response-policy.js";
 import { makeGitExec } from "../helpers/integration.js";
+import { removeGitBackedDirs } from "../helpers/temp-repo.js";
 import { readErrandRoutedObligation } from "../../src/scripts/review-gate/status-errand.js";
 import { TransientIdentityRecordV3Schema, serializeTransientIdentityRecord } from "../../src/lib/errand/identity-record.js";
 import { renderQueueSet } from "../../src/lib/inbox/queue-storage.js";
@@ -458,7 +459,7 @@ describe("arc review respond for an Errand", () => {
   });
 
   afterEach(async () => {
-    await Promise.all(dirs.splice(0).map((dir) => cleanupTempDir(dir)));
+    await removeGitBackedDirs(dirs.splice(0));
   });
 
   /** Open a full-protection Errand whose committed change carries one reviewed major finding. */

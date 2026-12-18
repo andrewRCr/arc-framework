@@ -23,7 +23,7 @@ import { promisify } from "node:util";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 
 import { writeFakeProgram } from "../helpers/fake-program.js";
-import { removeGitBackedDir } from "../helpers/temp-repo.js";
+import { removeGitBackedDirs } from "../helpers/temp-repo.js";
 
 const execFileAsync = promisify(execFile);
 const repositoryRoot = resolve(dirname(fileURLToPath(import.meta.url)), "../../../..");
@@ -174,7 +174,7 @@ beforeAll(async () => {
 });
 
 afterEach(async () => {
-  await Promise.all(repositories.splice(0).map((root) => removeGitBackedDir(root)));
+  await removeGitBackedDirs(repositories.splice(0));
 });
 
 describe("installed commit-msg gating", () => {

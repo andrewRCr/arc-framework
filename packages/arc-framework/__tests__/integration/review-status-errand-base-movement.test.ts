@@ -37,7 +37,7 @@ import { reviewInFlight } from "../fixtures/review-response-policy.js";
 import { useInRepoStoreForEach } from "../helpers/in-repo-store-override.js";
 import { makeGitExec, execFileAsync } from "../helpers/integration.js";
 import { readStoreRecord, seedProjectIdentity, seedStore } from "../helpers/store/seed-store.js";
-import { createTempRepoCore, removeGitBackedDir } from "../helpers/temp-repo.js";
+import { createTempRepoCore, removeGitBackedDirs } from "../helpers/temp-repo.js";
 
 const roots: string[] = [];
 const repository = "owner/repo";
@@ -48,7 +48,7 @@ const claimId = "0123456789abcdef0123456789abcdef";
 const hostedFailureReason = "provider-supplemental-marker-unattributed";
 
 afterEach(async () => {
-  await Promise.all(roots.splice(0).map((root) => removeGitBackedDir(root)));
+  await removeGitBackedDirs(roots.splice(0));
 });
 
 const IDENTITY = SlugSchema.parse("andrew");

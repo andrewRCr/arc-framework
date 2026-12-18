@@ -7,7 +7,6 @@ import { resolve } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 
 import {
-  cleanupTempDir,
   addBareRemote,
   DEFAULT_PROMPTS,
   execFileAsync,
@@ -18,6 +17,7 @@ import {
   readFile,
   writeFile,
 } from "../helpers/integration.js";
+import { removeGitBackedDirs } from "../helpers/temp-repo.js";
 import { initInTempRepo } from "../helpers/init-temp-repo.js";
 import {
   copyPreparedRepository,
@@ -139,7 +139,7 @@ async function absolutePathOccurrences(root: string, path: string): Promise<stri
 }
 
 afterEach(async () => {
-  await Promise.all([...roots].map(async (root) => cleanupTempDir(root)));
+  await removeGitBackedDirs([...roots]);
   roots.clear();
 });
 

@@ -10,7 +10,7 @@ import { promisify } from "node:util";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { resolveRealProgram, writeFakeProgram } from "../helpers/fake-program.js";
-import { removeGitBackedDir } from "../helpers/temp-repo.js";
+import { removeGitBackedDirs } from "../helpers/temp-repo.js";
 
 const execFileAsync = promisify(execFile);
 const repositoryRoot = resolve(dirname(fileURLToPath(import.meta.url)), "../../../..");
@@ -110,7 +110,7 @@ async function runHook(
 }
 
 afterEach(async () => {
-  await Promise.all(fixtures.splice(0).map((root) => removeGitBackedDir(root)));
+  await removeGitBackedDirs(fixtures.splice(0));
 });
 
 describe("commit-msg shim gating", () => {

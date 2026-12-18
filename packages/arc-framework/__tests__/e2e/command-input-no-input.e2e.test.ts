@@ -11,6 +11,7 @@ import { selectNoInputInvocations } from "../helpers/no-input-invocations.js";
 import { useInRepoStoreForEach, withInRepoStore } from "../helpers/in-repo-store-override.js";
 import { NO_INPUT_MATRIX, type NoInputMatrixCase } from "../fixtures/command-input/no-input-matrix.js";
 import { cleanupTempDir, createTempRepo, git, runArc, runArcNoTty, runArcWithStdin } from "./helpers.js";
+import { removeGitBackedDirs } from "../helpers/temp-repo.js";
 
 const STUB_CLASS_CASE_TIMEOUT_MS = 30_000;
 const STORE_READ_TOKEN_REF = "refs/arc/tmp/version";
@@ -55,16 +56,14 @@ describe("command-input no-input matrix", () => {
     inRepoTemplate = await withInRepoStore(() => prepareRepositoryTemplate(inRepoShape, initializeMatrixRepository));
   });
   afterAll(async () => {
-    await Promise.all([initializedTemplate, inRepoTemplate].map(async (template) => {
-      if (template !== undefined) await cleanupTempDir(template.root);
-    }));
+    await removeGitBackedDirs([initializedTemplate, inRepoTemplate].flatMap((template) => template === undefined ? [] : [template.root]));
   });
 
   afterEach(async () => {
     await Promise.all(spawnedWorktrees.splice(0).map(async ({ repository, path }) => {
       await git(repository, ["worktree", "remove", "--force", path]).catch(() => cleanupTempDir(path));
     }));
-    await Promise.all(repositories.splice(0).map((path) => cleanupTempDir(path)));
+    await removeGitBackedDirs(repositories.splice(0));
   });
 
   it("detects other ref writes when a refusal snapshot allows the store read token", async () => {

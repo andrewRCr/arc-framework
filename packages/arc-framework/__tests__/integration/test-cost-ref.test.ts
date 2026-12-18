@@ -9,13 +9,13 @@ import { promisify } from "node:util";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { DEFAULT_TEST_COST_REF_DEPENDENCIES, measureTestCostAtRef } from "../../src/lib/test-cost/ref.js";
-import { createTempRepoCore, removeGitBackedDir } from "../helpers/temp-repo.js";
+import { createTempRepoCore, removeGitBackedDirs } from "../helpers/temp-repo.js";
 
 const execFileAsync = promisify(execFile);
 const lockfile = '{\n  "lockfileVersion": 3\n}\n';
 const roots: string[] = [];
 afterEach(async () => {
-  await Promise.all(roots.splice(0).map(async (root) => removeGitBackedDir(root)));
+  await removeGitBackedDirs(roots.splice(0));
 });
 
 async function git(cwd: string, ...args: string[]): Promise<string> {
