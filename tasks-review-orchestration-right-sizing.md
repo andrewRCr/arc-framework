@@ -424,15 +424,14 @@ builds that ask runs (Tasks 5.1.a, 5.2.a, 6.2.b and 7.2), which lists the conten
   exactly the marks and criteria-read results that read its old text.
 
     - `[ ]` **3.4.a Re-marking at a moved head**
-        - Build `test-first` (one behavior at a time):
-            - the comparison carries and no fix's read runs: the marks carry, and the gates run at the new head
-            - a criteria-only fix whose code-lane comparison carries still has its criteria read, and every criterion
-              is re-marked at the new head, one unrelated to the finding included
-            - a read of the difference runs, local or hosted: every criterion is re-marked at the new head
-            - no read runs, the reads off or none able to run: every criterion is re-marked
-            - the head moved between the marks and the first look: every criterion is re-marked
-            - an accepted stop given with fixes: none is re-marked, and the ask says so
-            - the launch witnessing a re-marking checks the marks and requests no gate run
+        - A launch at a moved head returns and records how the marks stand (`criteriaMarking`), every criterion or
+          none: where the comparison carries and no fix's read runs, the marks carry and the gates run at the new head;
+          a read of the difference, local or hosted, or a criteria-only fix's bounded read under a code carry binds the
+          earlier marks and owes every mark after it; where no read can run, every criterion is re-marked at once. A
+          `marks-only` launch witnesses the re-marking (`review-launch-marks.ts`): it checks the head and every
+          criterion's mark, evidence pointer and any deviation, admits no look, takes no pass and requests no gate run,
+          and resumes the missing step after a restart or a second head move. A stop given with fixes re-marks none and
+          says the marks are accepted unconfirmed. An Errand's launch carries no marks.
 
     - `[x]` **3.4.b An amended design part at a fixed head**
         - A launch at the same head compares the task list and design parts it binds with those the latest prior launch
