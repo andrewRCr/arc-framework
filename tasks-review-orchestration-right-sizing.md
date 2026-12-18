@@ -320,42 +320,16 @@ builds that ask runs (Tasks 5.1.a, 5.2.a, 6.2.b and 7.2), which lists the conten
   the re-audit.
 
     - `[ ]` **3.1.a Closure by one rule**
-        - Build `test-first` (one behavior at a time):
-            - closure, the bar and starting points read only looks a launch names; disclosure and pass numbering read
-              every stored attempt of the owner
-            - each look a launch names has its findings disposed and their approved responses performed, whether or
-              not it counts as coverage, criteria reads and refused hosted completions included
-            - each approved code fix has its read, or the comparison carries it, or a stop declines it
-            - each approved criteria fix has the criteria reader's read where one can run, whatever the comparison
-              finds, or a stop declines it
-            - a code fix approved before code review was turned off owes no code read, and the ask says so
-            - no look is pending at any head, and no additional-pass decision is unconsumed
-            - a pending look whose head the change moved off is retired by the CLI and named in the next ask, and its
-              read is owed again where the comparison calls for one
-            - so is a local result recorded at a head that moved before its last head check: its findings are not
-              taken in, as today (`reduceLocal` returns `prepare-current-target` before reading them), and closure
-              does not wait on them
-            - retiring ends a local dispatch, and a hosted request whether reserved, acknowledged or ambiguous in
-              delivery, with today's `stale-target` ending (`retireStalePendingAdmission`), which blocks nothing at the
-              new head, and refuses its late result; Tasks 4.2.b and 4.4 end looks the same way
-            - a concluded look's findings can be disposed and its approved fixes performed after the head moved, where
-              the respond path refuses a stale target today (`confirmResponseTarget`); the fix binds the new head and
-              never claims the old look saw it
-            - an approved response counts as performed on its performance record where it approved a fix, and at its
-              approval where it approved none; the host-thread settlement it names is carried to the merge, which runs
-              it after the approval, and closure does not wait on it
-            - a retained earlier attempt does not settle a lane by itself (`projectHostedReservationDischarge`)
-            - closure at an act is what is owed before that act: a code pass on the pull request is owed at the merge
-              and not at publication
-            - a code pass the launch records as owed on the pull request stays owed at the merge, the source list
-              emptied after the launch included
-            - a routed code review that no reader can run keeps closure open until an accepted stop
-            - a criteria fix approved with code review on, then the source list emptied and the session resumed: the
-              driver does not return `no-op` past it (for a standard request on its own target, `resolveReviewPolicy`
-              returns `no-op` on empty sources first today), and its bounded criteria read still runs
-            - one command-level case holds an unfinished look at an old head while the source list is emptied, an
-              approved criteria fix with code review off, and a refused hosted completion with findings not disposed,
-              across an interruption, a stale attempt's retirement and a late return
+        - One closure rule (`runtime/review-closure.ts`) reads only the looks a launch names; disclosure and pass
+          numbering still read every stored attempt. It blocks a pending or unfinished look at any head, findings not
+          disposed, an approved response not performed (a fix by its performance record, no fix at its approval), an
+          approved fix's owed read, an unconsumed additional pass, and a pull-request read at the merge only.
+          `review resolve`, pre-publication, `publish`, the checkpoint, `integrate merge` and `errand merge` read it
+          and return its blockers and retired looks. A look at a head the change moved off is retired (`stale-target`
+          where today's transition writes, by head mismatch for an ambiguous or index-only one), and a criteria read
+          is unfinished until its pass record. A local result's confirmation is written by attest and resume after the
+          last head check (`launch/local-confirmation.ts`); a head back at a look's commit makes it current again.
+          Settlement keeps its existing routes. Test fixtures now name the launches behind the looks they seed.
 
     - `[ ]` **3.1.b The comparison at publication and the merge**
         - On the singleton and Errand paths the comparison replaces only the review's carry and closure decisions:
