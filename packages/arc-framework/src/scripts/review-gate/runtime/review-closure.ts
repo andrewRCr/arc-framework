@@ -37,6 +37,7 @@ import { ReviewOwnerSelectionError } from "../../../lib/store/kinds/review/error
 import { laneSubjectOwnerMatches } from "../core/lane-admission.js";
 import { REVIEW_SOURCE_CAPABILITIES } from "../policy/review-source-eligibility.js";
 import { compareStandingReview } from "./standing-review-comparison.js";
+import { readHeldAdditionalPass } from "../../../lib/store/kinds/review/decision/held-additional-pass.js";
 
 type CriteriaLaunch = Extract<ReviewLaunch, { artifacts: unknown }>;
 
@@ -170,7 +171,28 @@ function readCodeEnding(closure: CodeClosure, launch: ReviewLaunch, outcome: Rev
   }
 }
 
-async function readAdditionalPassClosure(input: ClosureInput, code: CodeClosure, headSha: string): Promise<ReviewClosure["blockers"]> {
+async function readAdditionalPassClosure(input: ClosureInput, code: CodeClosure, headSha: string): Promise<Omit<ReviewClosure, "retired">> {
+  const held = await readHeldAdditionalPass(input);
+  if (held !== undefined) return heldPassClosure(input, held.value, headSha);
+  return { blockers: await readLegacyAdditionalPassClosure(input, code, headSha) };
+}
+
+async function heldPassClosure(input: ClosureInput, value: NonNullable<Awaited<ReturnType<typeof readHeldAdditionalPass>>>["value"],
+  headSha: string): Promise<Omit<ReviewClosure, "retired">> {
+  const { settings } = await readConfigSettings(input.cwd);
+  const { sources } = resolveConfiguredLanePolicy({ lane: "standard", settings });
+  const hostedOnly = sources.length > 0 && sources.every(source => REVIEW_SOURCE_CAPABILITIES[source]?.requiresPullRequest === true);
+  const decisionKey = reviewDecisionKey(value);
+  if (input.act === "publish" && hostedOnly) return { blockers: [], owedOnPullRequest: { headSha, decisionKey, sources: [...sources] } };
+  const run = hostedOnly ? "Run the additional complete pass on the pull request with arc review hosted request."
+    : sources.length === 0 ? "Restore a routed reviewer and run the additional complete pass."
+    : "Run the additional complete pass with arc review local prepare.";
+  return { blockers: [{ kind: "additional-pass-owed", headSha, decisionKey,
+    ...(value.choice.basis.kind === "producer" ? { producerId: value.choice.basis.producerId } : {}),
+    remedy: `${run} Alternatively, obtain an Owner-accepted stop naming this held pass, then retry.` }] };
+}
+
+async function readLegacyAdditionalPassClosure(input: ClosureInput, code: CodeClosure, headSha: string): Promise<ReviewClosure["blockers"]> {
   if (code.concluded.length === 0) return [];
   const listing = await createReviewDecisionPort(input.store, input.owner).list();
   if (listing.status !== "complete") throw reviewFactListingError(listing);
@@ -264,7 +286,10 @@ function responseBlockers(launch: ReviewLaunch, outcome: ReviewOutcome, approval
 export async function readReviewClosure(input: ClosureInput): Promise<ReviewClosure> {
   const launches = (await listReviewLaunches(input.store, input.owner)).map(record => record.value)
     .filter(launch => launch.repositoryId === input.repositoryId);
-  if (launches.length === 0 && input.act === undefined && input.stopComparison === undefined) return { blockers: [], retired: [] };
+  if (launches.length === 0 && input.act === undefined && input.stopComparison === undefined) {
+    const held = await readHeldAdditionalPass(input);
+    if (held === undefined) return { blockers: [], retired: [] };
+  }
   const context = createReviewCompositionContext({ ...input, workItem: input.owner, projectId: () => Promise.resolve(input.repositoryId) });
   if (context.family.mode !== "stored") return { blockers: [], retired: [] };
   const looks = currentLaunchIntents(launches).flatMap(({ id, binding, codeRead }) => codeRead === undefined ? []
@@ -284,14 +309,15 @@ export async function readReviewClosure(input: ClosureInput): Promise<ReviewClos
   ]);
   const routes = input.ownerAccepted === true ? { blockers: [] }
     : await readRoutedClosure(input, launches, context.family.ports.outcomes, input.act);
-  const fixes = await readPerformedFixClosure(input, code, routes, context.family.ports.outcomes, headSha,
-    launches[0]?.binding.kind === "singleton");
   const additional = await readAdditionalPassClosure(input, code, headSha);
-  const comparison = await readComparisonClosure(input, routes, context.family.ports.outcomes, headSha,
+  const routed = { ...routes, ...additional, blockers: [...routes.blockers, ...additional.blockers] };
+  const fixes = await readPerformedFixClosure(input, code, routed, context.family.ports.outcomes, headSha,
+    launches[0]?.binding.kind === "singleton");
+  const comparison = await readComparisonClosure(input, routed, context.family.ports.outcomes, headSha,
     launches[0]?.binding.kind === "singleton");
   if (await readHead() !== headSha) throw closureHeadMoved();
-  return { ...routes, ...fixes, comparison: comparison.comparison, acceptedStop: input.stopComparison?.acceptedStop,
-    blockers: [...pending.blockers, ...criteria, ...code.blockers, ...routes.blockers, ...fixes.blockers, ...additional,
+  return { ...routed, ...fixes, comparison: comparison.comparison, acceptedStop: input.stopComparison?.acceptedStop,
+    blockers: [...pending.blockers, ...criteria, ...code.blockers, ...routed.blockers, ...fixes.blockers,
       ...comparison.blockers],
     retired: [...pending.retired, ...code.retired] };
 }

@@ -70,7 +70,9 @@ const CodeFixBlockerSchema = CodeFixReadSchema.extend({
 });
 const AdditionalPassBlockerSchema = CodeFindingBlockerSchema.extend({
   kind: z.literal("additional-pass-owed"),
+  launchId: ClosureLookShape.launchId.optional(),
   decisionKey: ReviewCanonicalDigestSchema,
+  producerId: CodeFindingBlockerSchema.shape.producerId.optional(),
 });
 
 export const ReviewClosureSchema = z.strictObject({
@@ -81,7 +83,10 @@ export const ReviewClosureSchema = z.strictObject({
   retired: z.array(z.strictObject(ClosureLookShape)),
   comparison: ReviewComparisonSchema.optional(),
   acceptedStop: StandingAcceptedStopSchema.optional(),
-  owedOnPullRequest: z.strictObject({ ...ClosureLookShape, sources: z.array(z.string()).min(1) }).optional(),
+  owedOnPullRequest: z.union([
+    z.strictObject({ ...ClosureLookShape, sources: z.array(z.string()).min(1) }),
+    z.strictObject({ decisionKey: ReviewCanonicalDigestSchema, headSha: GitObjectIdSchema, sources: z.array(z.string()).min(1) }),
+  ]).optional(),
   skippedCodeFixReads: z.array(CodeFixReadSchema.extend({ reason: z.enum(["review-off", "owner-accepted"]) })).optional(),
 });
 export type ReviewClosure = z.infer<typeof ReviewClosureSchema>;

@@ -60,6 +60,8 @@ function additionalRequest(input: NativeExtraPassInput): RequestedExtraPass | un
   const key = referenceKey(full, targetless), value = full ?? targetless;
   if (value === undefined) return;
   const headSha = full?.target.headSha ?? targetless?.headSha;
+  if (value.basis !== undefined) refuseExtraPass("Use a held-pass basis from the linked singleton or full Errand checkout.");
+  if (value.precedingProducerId === undefined) refuseExtraPass("Supply the additional pass producer.");
   // an already consumed judgment names the old pass even when allocation has moved ahead
   if (key === undefined && alreadyConsumedAdditionalPass(input, value, headSha)) return;
   if (input.lane !== "standard" || value.nextPass !== (input.nextLogicalPass ?? value.completedPasses + 1)) {

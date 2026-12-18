@@ -1,5 +1,6 @@
 /** Live standard-lane capacity admission at a producer effect boundary. */
 
+import { additionalPassBasis, projectAdditionalPassBasis, sameAdditionalPassBasis } from "./review-additional-pass.js";
 import {
   ReviewCeilingOverrideSchema,
   ReviewLaneJudgmentSchema,
@@ -83,7 +84,7 @@ function sameAdditionalPassAuthority(
   targetless: NonNullable<ReviewLaneJudgment["additionalPassAuthorization"]>,
 ): boolean {
   return full.target.headSha === targetless.headSha
-    && full.precedingProducerId === targetless.precedingProducerId
+    && sameAdditionalPassBasis(additionalPassBasis(full), additionalPassBasis(targetless))
     && full.completedPasses === targetless.completedPasses
     && full.nextPass === targetless.nextPass;
 }
@@ -133,7 +134,7 @@ export function bindJudgment(input: Pick<StandardExecutionInput, "target" | "jud
     ? undefined : {
         target: { ...input.target, headSha: additional.headSha },
         lane: "standard" as const,
-        precedingProducerId: additional.precedingProducerId,
+        ...projectAdditionalPassBasis(additional),
         completedPasses: additional.completedPasses,
         nextPass: additional.nextPass,
         ...(additional.decisionKey === undefined ? {} : { decisionKey: additional.decisionKey }),

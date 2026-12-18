@@ -440,6 +440,7 @@ async function resolveErrandLaneAtHead(input: {
     sources: [terminal.sourceId, ...configured.sources.filter((source) => source !== terminal.sourceId)],
     selectionSources: configured.sources,
     maxPasses: configured.maxPasses,
+    ...(input.additionalPassAuthorization?.basis === undefined ? {} : { heldAdditionalPass: true as const }),
     nextPassContext,
     passNumbers: launched === undefined ? undefined : { next: launched.next, terminal: terminal.logicalPass },
     completedTerminalPasses: launched?.completedPasses,
@@ -697,6 +698,7 @@ async function nextErrandPassObligation(input: {
   }, { terminalResponsePerformed: false }, {
     sources: configured.sources,
     maxPasses: configured.maxPasses, nextPassContext, chosenCoverage,
+    ...(input.additionalPassAuthorization?.basis === undefined ? {} : { heldAdditionalPass: true as const }),
     passNumbers: launched === undefined ? undefined : { next: launched.next }, resultReader: input.resultReader,
     dispositionStore,
     readResponsePerformance: (producer) => readLaneResponsePerformance(store, producer),
@@ -842,7 +844,7 @@ export async function readErrandRoutedObligation(options: ReviewInvocationInput 
     const { progress, grants, selectOwner } = await readErrandStatusPassGrants({ ...input, exec,
       operationStore: store, repositoryId, claimId: selected.record.claimId });
     const stop = await readErrandAcceptedStopStatus({ ...input, exec, owner: selected.workItem, repositoryId });
-    if (stop !== undefined) return stop;
+    if (stop !== undefined && grants.additionalPassAuthorization?.basis === undefined) return stop;
     const standing = family.mode === "stored" && selected.workItem !== undefined && grants.additionalPassAuthorization === undefined
       ? await compareStandingReviewEvidence({ ...input, exec, store: input.store, owner: selected.workItem, repositoryId,
         outcomes: family.ports.outcomes, currentHeadSha: input.target.headSha, baseTipSha: input.currentBaseOid, treatmentContext: {} })
@@ -957,8 +959,10 @@ export async function readErrandRoutedObligation(options: ReviewInvocationInput 
       || (!refused && (!latest.complete || (latest.attempt.outcome !== "clean" && latest.attempt.outcome !== "settled-findings")))) {
       return { state: "review-required", detail: "The exact Errand standard-review lane is not settled.", comparison };
     }
+    const basis = grants.additionalPassAuthorization?.basis;
     const heldPredecessor = refused && grants.additionalPassAuthorization !== undefined
-      ? progress.attempts.find(attempt => attempt.attemptId === grants.additionalPassAuthorization?.precedingProducerId)
+      ? progress.attempts.find(attempt => attempt.attemptId === (basis?.kind === "producer" ? basis.producerId
+        : grants.additionalPassAuthorization?.precedingProducerId))
       : undefined;
     const terminal = heldPredecessor ?? latest.attempt;
     const resultReader = createRepositoryReviewResultReader(publisher, input);

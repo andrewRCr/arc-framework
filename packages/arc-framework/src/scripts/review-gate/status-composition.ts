@@ -530,14 +530,16 @@ export async function readRoutedObligation(
     // reserved source's own verdict on the lane.
     const { reservation } = boundary;
     const accepted = subject.member === null && reservation?.target.kind !== "delivery"
+      && judgment?.additionalPassAuthorization === undefined
       ? await readSingletonAcceptedStopStatus({ ...invocation, cwd, exec, headSha: target.headSha, baseTipSha: currentBaseRevision })
       : undefined;
     if (accepted !== undefined) return accepted;
     if (reservation === null) {
-      await composeNativePublishedStatusGrants({ ...invocation, cwd, exec, record, candidateSubjectDigest,
+      const grants = await composeNativePublishedStatusGrants({ ...invocation, cwd, exec, record, candidateSubjectDigest,
         baseRevision: singletonDiffBase, member: subject.member,
         target: { repository: target.repository, pullRequest, headSha: target.headSha }, judgment });
-      return readUnreservedObligation(boundary);
+      return grants?.additionalPassAuthorization?.basis === undefined ? readUnreservedObligation(boundary)
+        : { state: "review-required", detail: "The Owner's complete pass is still owed. Resolve the review lane to continue." };
     }
     const readDischarge = createHostedReservationDischargeReader({
       ...invocation,

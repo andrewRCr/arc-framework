@@ -12,14 +12,52 @@ export const ReviewPolicyTargetSchema = z.strictObject({
   headSha: GitObjectIdSchema,
 }).readonly();
 
-export const ReviewAdditionalPassAuthorizationSchema = z.strictObject({
-  target: ReviewPolicyTargetSchema,
-  lane: z.literal("standard"),
-  precedingProducerId: ReviewIdentifierSchema,
+export const HeldAdditionalPassBasisSchema = z.discriminatedUnion("kind", [
+  z.strictObject({ kind: z.literal("producer"), producerId: ReviewIdentifierSchema }),
+  z.strictObject({ kind: z.literal("accepted-stop"), decisionKey: ReviewCanonicalDigestSchema }),
+]);
+export type HeldAdditionalPassBasis = z.infer<typeof HeldAdditionalPassBasisSchema>;
+
+type AdditionalBasisInput = { basis?: HeldAdditionalPassBasis; precedingProducerId?: string };
+
+/** Bind the current basis and continue reading ordinary producer-only grants. */
+export function additionalPassBasis(input: AdditionalBasisInput): HeldAdditionalPassBasis | undefined {
+  return input.basis ?? (input.precedingProducerId === undefined ? undefined
+    : { kind: "producer", producerId: input.precedingProducerId });
+}
+
+/** Compare both choices of admission basis without depending on the input's serialized form. */
+export function sameAdditionalPassBasis(left: HeldAdditionalPassBasis | undefined, right: HeldAdditionalPassBasis | undefined): boolean {
+  if (left?.kind === "producer") return right?.kind === "producer" && left.producerId === right.producerId;
+  if (left?.kind === "accepted-stop") return right?.kind === "accepted-stop" && left.decisionKey === right.decisionKey;
+  return right === undefined;
+}
+
+/** Preserve the chosen wire fields when relaying authority into a canonical identity. */
+export function projectAdditionalPassBasis(input: AdditionalBasisInput): AdditionalBasisInput {
+  if (input.basis !== undefined) return { basis: input.basis };
+  return input.precedingProducerId === undefined ? {} : { precedingProducerId: input.precedingProducerId };
+}
+
+const additionalPassFields = {
+  precedingProducerId: ReviewIdentifierSchema.optional(),
+  basis: HeldAdditionalPassBasisSchema.optional(),
   completedPasses: CompletedReviewPassCountSchema,
   nextPass: ReviewPassSchema,
   decisionKey: ReviewCanonicalDigestSchema.optional(),
-}).readonly();
+};
+const hasExactBasis = (input: AdditionalBasisInput) => (input.basis === undefined) !== (input.precedingProducerId === undefined);
+const exactBasisMessage = "Supply one additional-pass basis.";
+export const ReviewAdditionalPassJudgmentSchema = z.strictObject({
+  headSha: GitObjectIdSchema,
+  ...additionalPassFields,
+}).refine(hasExactBasis, exactBasisMessage).readonly();
+
+export const ReviewAdditionalPassAuthorizationSchema = z.strictObject({
+  target: ReviewPolicyTargetSchema,
+  lane: z.literal("standard"),
+  ...additionalPassFields,
+}).refine(hasExactBasis, exactBasisMessage).readonly();
 export type ReviewAdditionalPassAuthorization = z.infer<typeof ReviewAdditionalPassAuthorizationSchema>;
 
 function sameReviewTarget(
@@ -38,11 +76,12 @@ function convergedSignal(signal: { coverageAdequate: boolean; materialFix: boole
 /** Retain an immutable additional-pass predecessor independently of successor source eligibility. */
 export function verifiedAdditionalPassPredecessor(request: {
   attempts: readonly ReviewAttempt[];
-  additionalPassAuthorization?: { precedingProducerId: string };
+  additionalPassAuthorization?: AdditionalBasisInput;
+  heldAdditionalPass?: true;
   verifiedTerminalSignal?: { reviewOperationId: string };
 }): ReviewAttempt | undefined {
   const terminal = request.attempts.at(-1);
-  return request.additionalPassAuthorization !== undefined
+  return (request.additionalPassAuthorization !== undefined || request.heldAdditionalPass === true)
     && (terminal?.outcome === "clean" || terminal?.outcome === "findings")
     && request.verifiedTerminalSignal?.reviewOperationId === terminal.reviewOperationId
     ? terminal : undefined;
@@ -91,6 +130,7 @@ export function invalidAdditionalPassReason(input: {
   | "preceding-producer-mismatch" | "pass-not-converged" | null {
   const { authorization } = input;
   if (authorization === undefined) return null;
+  if (authorization.basis !== undefined) return "preceding-producer-mismatch";
   if (!sameReviewTarget(authorization.target, input.target)) return "target-mismatch";
   if (authorization.completedPasses !== input.completedPasses) return "pass-count-mismatch";
   if (authorization.nextPass !== (input.nextLogicalPass ?? input.completedPasses + 1)) return "next-pass-mismatch";
@@ -107,7 +147,7 @@ export function invalidAdditionalPassReason(input: {
 /** Project a full additional grant into a relay judgment without losing its recorded decision. */
 export function projectReviewAdditionalPassJudgment(authorization: ReviewAdditionalPassAuthorization):
   Omit<ReviewAdditionalPassAuthorization, "target" | "lane"> & { readonly headSha: string } {
-  return { headSha: authorization.target.headSha, precedingProducerId: authorization.precedingProducerId,
+  return { headSha: authorization.target.headSha, ...projectAdditionalPassBasis(authorization),
     completedPasses: authorization.completedPasses, nextPass: authorization.nextPass,
     ...(authorization.decisionKey === undefined ? {} : { decisionKey: authorization.decisionKey }) };
 }

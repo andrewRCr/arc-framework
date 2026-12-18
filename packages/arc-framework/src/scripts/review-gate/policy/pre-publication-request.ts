@@ -453,7 +453,8 @@ async function composeStandardReview(input: ComposeStandardReviewInput) {
   const continuationInput = applyPrePublicationExtraPassJudgment(policyInput, { lane, policyTarget, judgment, native });
   const bound = await bindReviewPolicyContinuationEvidence(continuationInput, {
     terminalResponsePerformed: evidenceDependencies.terminalResponseSettled,
-  }, { ...evidenceDependencies, nextPassContext });
+  }, { ...evidenceDependencies, nextPassContext,
+    ...(extraPassAuthority.additionalPassAuthorization?.basis === undefined ? {} : { heldAdditionalPass: true as const }) });
   const standard = applyPrePublicationExtraPassJudgment(bound, { lane, policyTarget, judgment: callerJudgment, native });
   return { standard, pendingSource };
 }

@@ -67,11 +67,16 @@ async function localReviewCheckout(forLaunch = false, maxPasses = 4) {
   await writeFile(join(cwd, ".gitignore"), ".arc/system/.internal/\n.arc/user/\n");
   const bin = join(cwd, ".arc/system/.internal/host-bin");
   await mkdir(bin, { recursive: true });
-  await writeFile(join(bin, "gh"), "#!/usr/bin/env node\nconst a=process.argv.slice(2);\n"
+  const gh = "#!/usr/bin/env node\nconst a=process.argv.slice(2);\n"
     + "if(a[0]==='pr'&&a[1]==='list') console.log('[]');\n"
     + "else if(a[0]==='repo'&&a[1]==='view') console.log(JSON.stringify({nameWithOwner:'owner/repository'}));\n"
-    + "else {console.error('Unexpected gh invocation',a);process.exit(1);}\n");
+    + "else {console.error('Unexpected gh invocation',a);process.exit(1);}\n";
+  await writeFile(join(bin, "gh"), gh);
   await chmod(join(bin, "gh"), 0o755);
+  if (process.platform === "win32") {
+    await writeFile(join(bin, "gh.cjs"), gh);
+    await writeFile(join(bin, "gh.cmd"), `@"${process.execPath}" "%~dp0gh.cjs" %*\r\n`);
+  }
   vi.stubEnv("PATH", `${bin}${delimiter}${process.env.PATH ?? ""}`);
   onTestFinished(() => { vi.unstubAllEnvs(); });
   await writeFile(join(cwd, "example.ts"), "export const value = 0;\n");
@@ -275,6 +280,158 @@ it("admits and attests a launched redo at logical pass two after an older failed
     records: expect.arrayContaining([expect.objectContaining({ state: expect.objectContaining({
       kind: "lane-progress", completedPasses: 1,
     }) })]) });
+}, 60_000);
+
+async function prepareHeldLocalPass() {
+  const fixture = await launchableLocalReview();
+  const { request, launch, invoke } = fixture;
+  const currentLaunch = { ...launch, criteriaReaderUnavailable: true };
+  const first = LocalPrepareEnvelopeSchema.parse(await invoke(handleReviewLocalPrepare, { ...request, launch: currentLaunch }));
+  if (first.state !== "ready") throw new Error(JSON.stringify(first));
+  await invoke(handleReviewLocalAttest, {
+    ...localReviewResult(first.payload, "original-complete-pass", []), operationRef: first.payload.operationRef,
+  });
+  const headSha = first.payload.target.headSha;
+  const prepared = LocalPrepareEnvelopeSchema.parse(await invoke(handleReviewLocalPrepare, { ...request, launch: currentLaunch,
+    coverageAdmission: { requestedCoverage: "complete" },
+    policyJudgment: { additionalPassAuthorization: {
+      headSha, precedingProducerId: first.payload.operationId, completedPasses: 1, nextPass: 3,
+    } },
+  }));
+  if (prepared.state !== "ready") throw new Error(JSON.stringify(prepared));
+  expect(prepared.payload.operationId).not.toBe(first.payload.operationId);
+  return { ...fixture, launch: currentLaunch, prepared: prepared.payload };
+}
+
+it("releases a held local pass only after recovering its receipt at the same head", async () => {
+  const { h, owner, git, invoke, outcomes, prepared } = await prepareHeldLocalPass();
+  const { operationId, operationRef, target: { headSha } } = prepared;
+  const store = h.reference.store;
+  const interrupted = new Proxy(store, { get(backend, key) {
+    if (key !== "write") return Reflect.get(backend, key, backend) as unknown;
+    return async (input: Parameters<typeof store.write>[0]) => {
+      const result = await backend.write(input);
+      if (input.reference.kind === "review/outcome" && result.status === "ok") throw new Error("Interrupted after receipt");
+      return result;
+    };
+  } });
+  const attest = { ...localReviewResult(prepared, "held-complete-pass", []), operationRef };
+  await invoke(handleReviewLocalAttest, attest,
+    { ...h.native, store: interrupted }, null);
+  expect((await outcomes.read(operationId))?.value.local?.receipt).toBeDefined();
+  const resolve = (head: string) => invoke(handleReviewResolve,
+    { ...responsePolicyRequestFixture({ headSha: head }), completedPasses: 0, attempts: [] }, h.native, null);
+  expect(await resolve(headSha)).toMatchObject({ closure: { blockers: [
+    { kind: "code-read-pending", headSha }, { kind: "additional-pass-owed", headSha },
+  ] } });
+  expect(await invoke(handleReviewLocalResume, { schemaVersion: 1, operationId, operationRef })).toMatchObject({ state: "review-complete" });
+  expect(await resolve(headSha)).toMatchObject({ closure: { blockers: [] } });
+  const decisions = await createReviewDecisionPort(store, owner).list();
+  expect(decisions).toMatchObject({ status: "complete", records: expect.arrayContaining([
+    expect.objectContaining({ value: expect.objectContaining({
+      choice: expect.objectContaining({ kind: "local-result-confirmed", outcomeKey: operationId }),
+    }) }),
+  ]) });
+  await git("commit", "--allow-empty", "-m", "Advance after confirmation");
+  expect(await invoke(handleReviewLocalAttest, attest, h.native, null)).toMatchObject({
+    state: "stale-target", payload: { receiptRecorded: true },
+  });
+  expect(await resolve(await git("rev-parse", "HEAD"))).toMatchObject({ closure: { blockers: [], retired: [] } });
+}, 60_000);
+
+it.each(["before-append", "after-append", "before-replay"] as const)(
+  "keeps a held local pass when the head moves %s", async when => {
+    const { h, owner, git, invoke, outcomes, prepared } = await prepareHeldLocalPass();
+    const { operationId, operationRef, target } = prepared;
+    const attest = { ...localReviewResult(prepared, "held-stale-pass", []), operationRef };
+    const move = () => git("commit", "--allow-empty", "-m", "Advance while the pass runs");
+    const store = h.reference.store;
+    const modified = new Proxy(store, { get(backend, key) {
+      if (key !== "write") return Reflect.get(backend, key, backend) as unknown;
+      return async (input: Parameters<typeof store.write>[0]) => {
+        const result = await backend.write(input);
+        if (input.reference.kind === "review/outcome" && result.status === "ok") {
+          if (when === "after-append") await move();
+          if (when === "before-replay") throw new Error("Interrupted after receipt");
+        }
+        return result;
+      };
+    } });
+    if (when === "before-append") await move();
+    const first = await invoke(handleReviewLocalAttest, attest, { ...h.native, store: modified }, null);
+    const replay = when === "before-replay";
+    if (replay) await move();
+    const recorded = when !== "before-append";
+    const checked = replay ? await invoke(handleReviewLocalAttest, attest, h.native, null) : first;
+    expect(checked).toMatchObject({ state: "stale-target", payload: { receiptRecorded: recorded } });
+    expect((await outcomes.read(operationId))?.value.local?.receipt !== undefined).toBe(recorded);
+    if (recorded) expect(await invoke(handleReviewReduce, { schemaVersion: 1, operationId, operationRef }, h.native, null))
+      .toMatchObject({ state: "stale-target" });
+    const headSha = await git("rev-parse", "HEAD");
+    const lookup = responsePolicyRequestFixture({ headSha });
+    expect(await invoke(handleReviewResolve, { ...lookup, completedPasses: 0, attempts: [] }, h.native, null)).toMatchObject({
+      closure: { blockers: [{ kind: "additional-pass-owed", headSha }], retired: [{ headSha: target.headSha }] },
+    });
+    const decisions = await createReviewDecisionPort(store, owner).list();
+    if (decisions.status !== "complete") throw new Error(decisions.reason);
+    expect(decisions.records.some(({ value }) => value.choice.kind === "local-result-confirmed"
+      && value.choice.outcomeKey === operationId)).toBe(false);
+    const progress = createReviewCompositionContext({ ...h.native, workItem: owner }).family.ports.inFlight.nativeFacts;
+    expect(await progress?.readLaunchedPassProgress?.(operationId)).toBeUndefined();
+  }, 60_000);
+
+it("keeps a confirmed held pass's starting point and historical response after the head moves", async () => {
+  const { h, owner, git, invoke, outcomes, prepared } = await prepareHeldLocalPass();
+  const { target, operationRef } = prepared;
+  const finding = { findingId: "historical-held-finding", severity: "major", locus: "example.ts:1", evidenceUrlOrId: "source:example.ts:1" };
+  const attested = LocalAttestEnvelopeSchema.parse(await invoke(handleReviewLocalAttest, {
+    ...localReviewResult(prepared, "held-findings", [finding]), operationRef,
+  }));
+  if (attested.state !== "attested-current") throw new Error(JSON.stringify(attested));
+  await git("commit", "--allow-empty", "-m", "Advance after confirmation");
+  const headSha = await git("rev-parse", "HEAD");
+  const request = responsePolicyRequestFixture({ headSha });
+  expect(await invoke(handleReviewResolve, { ...request, attempts: [], completedPasses: 0 }, h.native, null)).toMatchObject({
+    closure: { blockers: [{ kind: "findings-undisposed", producerId: prepared.operationId, headSha: target.headSha }], retired: [] },
+  });
+  expect(await readLatestReviewStartingPoint({ ...h.native, store: h.reference.store, owner, outcomes, repositoryId: target.repositoryId }))
+    .toEqual({ kind: "read", startingPoint: { headSha: target.headSha, diffBaseSha: target.diffBaseSha } });
+  const response = await invoke(handleReviewRespond, withReviewReport({
+    schemaVersion: 1, source: { kind: "attested-local", receiptRef: attested.payload.receiptRef },
+    proposal: { proposedVerification: "focused", severityGatingPolicy: { minorGating: "record-only" },
+      findings: [{ findingId: finding.findingId, sourceVerification: "verified", verificationRefs: ["source:example.ts:1"],
+        verifiedSeverity: "major", disposition: "fix", title: "Incorrect value", issue: "The value is incorrect.",
+        rationale: "The source confirms the finding.", recommendation: "Correct the value.", openQuestions: [] }] },
+  }), h.native, null);
+  expect(response).toMatchObject({ state: "awaiting-approval", payload: {
+    approvalPolicyBinding: { finalAttempt: { reviewOperationId: prepared.operationId } },
+  } });
+}, 60_000);
+
+it("keeps a single held pass through cancellation and a retry of its launch", async () => {
+  const { h, owner, invoke, prepared, request, launch } = await prepareHeldLocalPass();
+  const store = h.reference.store;
+  const original = (await listReviewLaunches(store, owner)).at(-1)?.value;
+  const heldPass = original?.codeRead?.heldPass;
+  if (original === undefined || heldPass === undefined) throw new Error("Expected the launch to name the hold");
+  const { operationId, operationRef, target: { headSha } } = prepared;
+  expect(await invoke(handleReviewLocalCancel, { schemaVersion: 1, operationId, operationRef })).toMatchObject({ state: "cancelled" });
+  const lookup = responsePolicyRequestFixture({ headSha });
+  expect(await invoke(handleReviewResolve, { ...lookup, completedPasses: 0, attempts: [] }, h.native, null)).toMatchObject({
+    closure: { blockers: [{ kind: "additional-pass-owed", headSha, decisionKey: heldPass }] },
+  });
+  const replacement = LocalPrepareEnvelopeSchema.parse(await invoke(handleReviewLocalPrepare, { ...request, launch,
+    retryOfLaunchId: original.id, coverageAdmission: { requestedCoverage: "complete" },
+  }));
+  if (replacement.state !== "ready") throw new Error(JSON.stringify(replacement));
+  expect(replacement.payload.operationId).not.toBe(operationId);
+  expect((await listReviewLaunches(store, owner)).at(-1)?.value.codeRead).toMatchObject({
+    heldPass, logicalPass: original.codeRead?.logicalPass, retryGeneration: 1,
+  });
+  const decisions = await createReviewDecisionPort(store, owner).list();
+  if (decisions.status !== "complete") throw new Error(decisions.reason);
+  expect(decisions.records.filter(({ value }) => value.choice.kind === "held-additional-pass").map(record => record.reference.key))
+    .toEqual([heldPass]);
 }, 60_000);
 
 it("retires a receipt whose last check saw a move and confirms it if resumed at its original head", async () => {

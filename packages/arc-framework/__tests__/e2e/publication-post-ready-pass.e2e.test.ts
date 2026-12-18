@@ -15,6 +15,7 @@ import { selectStore } from "../../src/lib/store/create.js";
 import { createDefaultStorePorts } from "../../src/lib/store/default-ports.js";
 import { listReviewLaunches } from "../../src/lib/store/kinds/review/launch/access.js";
 import { seedWorkUnit } from "../helpers/store/seed-work-unit.js";
+import { STANDARD_REVIEW_RUBRIC_IDENTITY } from "../../src/scripts/review-gate/policy/standard-review.js";
 import { adversarialPassFixture } from "../fixtures/review-adversarial-pass.js";
 
 const OFFLINE_ORIGIN = "https://arc-fixture.example/arc-framework/example.git";
@@ -100,7 +101,18 @@ async function attachOriginWithoutPr(root: string): Promise<Record<string, strin
   await git(root, ["config", `url.file://${remote}.insteadOf`, OFFLINE_ORIGIN]);
   await mkdir(bin);
   const gh = join(bin, "gh");
-  const host = "#!/usr/bin/env node\nconsole.log('[]');\n";
+  const host = `#!/usr/bin/env node
+const fs = require("node:fs");
+const [command, verb] = process.argv.slice(2);
+const pr = ${JSON.stringify(join(bin, "pr-state"))};
+if (command === "pr" && verb === "view" && fs.existsSync(pr)) {
+  console.log(JSON.stringify({ state: fs.readFileSync(pr, "utf8"), isDraft: false }));
+} else if (command === "pr" && verb === "close") {
+  fs.writeFileSync(pr, "CLOSED");
+} else {
+  console.log("[]");
+}
+`;
   await writeFile(gh, host, { mode: 0o755 });
   if (process.platform === "win32") {
     await writeFile(join(bin, "gh.cjs"), host);
@@ -358,6 +370,64 @@ it("publishes with the launched pull-request read still owed", async () => {
   expect(JSON.parse(ready.stdout), ready.stdout + ready.stderr).toMatchObject({ locus: "candidate-publish-ready", closure });
   const published = await publish(root, env);
   expect(JSON.parse(published.stdout), published.stdout + published.stderr).toMatchObject({ status: "published", closure });
+}, 120_000);
+
+it.each(["delegated-agent", "codex-pr"])("applies the singleton publication rule to a stored %s hold", async source => {
+  const root = await createReviewRepo(true, true, source);
+  onTestFinished(() => cleanupTempDir(root));
+  const env = await attachOriginWithoutPr(root);
+  await writeFile(join(root, ".git", "prepublication-change-set.json"), JSON.stringify({
+    changeSetState: "known", contentKind: "code-bearing", reviewRisk: "routine", changeDeterminacy: "ordinary",
+    ownership: "self", surfaceAuthority: "ordinary",
+  }));
+  await writeFile(join(root, ".git", "prepublication-lanes.json"), JSON.stringify({ standard: { scopeMode: "whole-target" } }));
+  const stop = await recordStop(root, env);
+  expect(JSON.parse((await prePublication(root, env)).stdout)).toMatchObject({ locus: "candidate-publish-ready" });
+  const headSha = await git(root, ["rev-parse", "HEAD"]);
+  const target = { repository: "arc-framework/example", pullRequest: null, headSha };
+  const request = { schemaVersion: 1, lane: "standard", target, attempts: [], completedPasses: 0,
+    standardReview: { obligation: "required", reasons: ["routine-code"], count: 1, retrigger: "incremental",
+      rubricVersion: STANDARD_REVIEW_RUBRIC_IDENTITY.version, rubricDigest: STANDARD_REVIEW_RUBRIC_IDENTITY.digest },
+    additionalPassAuthorization: { target, lane: "standard", completedPasses: 0, nextPass: 1,
+      basis: { kind: "accepted-stop", decisionKey: stop.key } },
+  };
+  const choice = await runArcWithStdin(["review", "resolve", "-"], root, JSON.stringify(request), { env });
+  expect(JSON.parse(choice.stdout), choice.stdout + choice.stderr).toMatchObject(source === "codex-pr"
+    ? { state: "awaiting-change-request" } : { state: "ready", nextAction: "local-prepare", payload: { coverage: "complete" } });
+  const result = await publish(root, env);
+  if (source === "codex-pr") {
+    expect(JSON.parse(result.stdout), result.stdout + result.stderr).toMatchObject({ status: "published",
+      closure: { blockers: [], owedOnPullRequest: { decisionKey: expect.any(String), sources: [source] } } });
+    const key = JSON.parse(result.stdout).closure.owedOnPullRequest.decisionKey;
+    const hostState = join(root, ".git", "fixture-bin", "pr-state");
+    await writeFile(hostState, "OPEN");
+    const reopened = await runArc(["reopen", "example"], root, { env });
+    expect(reopened.exitCode, reopened.stdout + reopened.stderr).toBe(0);
+    expect(await readFile(hostState, "utf8")).toBe("CLOSED");
+    const { additionalPassAuthorization, ...resume } = request;
+    void additionalPassAuthorization;
+    const check = await runArcWithStdin(["review", "resolve", "-"], root, JSON.stringify(resume), { env });
+    expect(JSON.parse(check.stdout), check.stdout + check.stderr).toMatchObject({ state: "closure-open",
+      closure: { blockers: [{ kind: "additional-pass-owed", decisionKey: key }] } });
+    const ready = await prePublication(root, env);
+    expect(JSON.parse(ready.stdout), ready.stdout + ready.stderr).toMatchObject({
+      closure: { blockers: [], owedOnPullRequest: { decisionKey: key } },
+    });
+    const retry = await publish(root, env);
+    expect(JSON.parse(retry.stdout), retry.stdout + retry.stderr).toMatchObject({ status: "published",
+      closure: { owedOnPullRequest: { decisionKey: key } } });
+    return;
+  }
+  expect(JSON.parse(result.stdout), result.stdout + result.stderr).toMatchObject({ status: "rejected",
+    closure: { blockers: [{ kind: "additional-pass-owed", decisionKey: expect.any(String) }] } });
+  const pass = await prepareLocal(root, undefined, env, await localLaunch(root, env));
+  await finishClean(root, pass, "complete-held-pass");
+  const ready = await prePublication(root, env);
+  expect(JSON.parse(ready.stdout), ready.stdout + ready.stderr).toMatchObject({
+    locus: "candidate-publish-ready", closure: { blockers: [] },
+  });
+  const published = await publish(root, env);
+  expect(JSON.parse(published.stdout), published.stdout + published.stderr).toMatchObject({ status: "published" });
 }, 120_000);
 
 it("does not meet the publication bar with a local result from before launches", async () => {

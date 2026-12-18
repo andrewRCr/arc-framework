@@ -31,6 +31,28 @@ function withdrawal(value: ReviewDecision, decidedBy: string | null = value.deci
     choice: { kind: "withdrawal", decisionKey: reviewDecisionKey(value) }, basis: null });
 }
 
+function heldPass(own = owner, basis: Extract<ReviewDecision["choice"], { kind: "held-additional-pass" }>["basis"]
+  = { kind: "producer", producerId: "producer-1" }, completedPasses = 1): ReviewDecision {
+  const headSha = "a".repeat(40);
+  return ReviewDecisionSchema.parse({ ...terminusDecision(), basis: null,
+    subject: { headSha, subjectDigest: null, lineage: { kind: "head-bound", vehicleKind: "singleton",
+      vehicleIdentity: own.type === "work-item" ? own.uid : undefined, headSha } },
+    choice: { kind: "held-additional-pass", owner: own, repositoryId: "project", vehicle: "singleton",
+      generation: 1, completedPasses, basis },
+  });
+}
+
+function zeroPassStop(): ReviewDecision {
+  const headSha = "a".repeat(40);
+  const baseTipSha = "b".repeat(40);
+  const pair = { headSha, diffBaseSha: baseTipSha };
+  return ReviewDecisionSchema.parse({ ...heldPass(), basis: { passCount: 0 },
+    choice: { kind: "accepted-stop", offer: { owner, repositoryId: "project", vehicle: "singleton", branch: "review-work",
+      baseRef: "main", baseTipSha, pair, passCount: 0, fixes: [], withdrawals: [] },
+      pair, covers: "The remaining risk.", reason: "Accept it." },
+  });
+}
+
 describe("decision write check", () => {
   it.each(["decision", "outcome"] as const)("requires conflict resolution before using related %s history", async (kind) => {
     const producer = ReviewOutcomeSchema.parse(localOutcome());
@@ -51,6 +73,23 @@ describe("decision write check", () => {
     expect(await check(value, [], `sha256:${"f".repeat(64)}`)).toEqual(expect.arrayContaining([
       expect.objectContaining({ rule: "review.decision.key" }),
     ]));
+  });
+  it("refuses a held additional pass written under a different work-item generation", async () => {
+    const value = heldPass(otherOwner);
+    expect(await check(value)).toEqual([expect.objectContaining({ rule: "review.decision.hold-owner" })]);
+  });
+  it("requires the exact recorded basis of a new held pass", async () => {
+    const stop = zeroPassStop();
+    const value = heldPass(owner, { kind: "accepted-stop", decisionKey: reviewDecisionKey(stop) }, 0);
+    expect(await check(value)).toMatchObject([{ rule: "review.decision.hold-basis" }]);
+    expect(await check(value, [decisionRecord(stop)])).toEqual([]);
+    const unlaunched = ReviewOutcomeSchema.parse(localOutcome());
+    expect(await check(heldPass(owner, { kind: "producer", producerId: unlaunched.attemptId }), [outcomeRecord(unlaunched)]))
+      .toMatchObject([{ rule: "review.decision.hold-basis" }]);
+  });
+  it("excludes a held pass from generic withdrawal", async () => {
+    const value = heldPass();
+    expect(await check(withdrawal(value), [decisionRecord(value)])).toMatchObject([{ rule: "review.decision.hold-withdrawal" }]);
   });
   it("requires a withdrawal to name a non-withdrawal decision on the same work item", async () => {
     const target = terminusDecision();

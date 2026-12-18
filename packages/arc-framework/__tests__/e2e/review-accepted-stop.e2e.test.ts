@@ -324,6 +324,52 @@ it("retires a hosted request before its later finding can enter review", async (
   });
 }, testTimeout);
 
+it.each([
+  { moved: false, fails: false },
+  { moved: true, fails: false },
+  { moved: false, fails: true },
+  { moved: true, fails: true },
+])("runs a held hosted pass after dispatch retirement (moved=$moved, failed=$fails)", async ({ moved, fails }) => {
+  const fixture = await hostedCheckout();
+  const original = requestResult(await fixture.request({ launch: await fixture.launchInput() }));
+  const stop = await accept(fixture);
+  if (moved) {
+    await fixture.git("commit", "--allow-empty", "-m", "Move after the stop");
+    await fixture.git("push", "origin", "HEAD");
+  }
+  const headSha = await fixture.git("rev-parse", "HEAD");
+  const target = { ...fixture.action.target, headSha };
+  const requestTime = "2026-10-19T12:01:00Z";
+  const request = async () => fixture.request({ target, launch: await fixture.launchInput(headSha),
+    additionalPassAuthorization: { target, lane: "standard", completedPasses: 0, nextPass: 2,
+      basis: { kind: "accepted-stop", decisionKey: stop.reference.key } },
+  });
+  await fixture.deliverReceipt({ requestTime, rejectRequest: fails }, headSha);
+  const started = await request();
+  if (fails) {
+    expect(JSON.parse(started.stdout), started.stdout + started.stderr).toMatchObject({ state: "terminal-failure" });
+    const offer = await fixture.stop({ schemaVersion: 1, action: "offer" });
+    expect(JSON.parse(offer.stdout)).toMatchObject({ payload: { offer: { passCount: 0 } } });
+  } else {
+    const current = requestResult(started);
+    const olderAwait = await fixture.awaitReview(original.action);
+    expect(olderAwait.stdout).toContain("already ended as stale-target");
+    await fixture.deliverReceipt({ requestTime, finding: true, findingHead: fixture.headSha, withoutClean: true,
+      receiptTime: moved ? requestTime : timestamp }, headSha);
+    const pending = await fixture.awaitReview({ ...current.action, timeoutSeconds: 1, initialPollIntervalSeconds: 1 });
+    expect(JSON.parse(pending.stdout), pending.stdout + pending.stderr).toMatchObject({ state: "pending" });
+    await fixture.deliverReceipt({ requestTime }, headSha);
+    const completed = await fixture.awaitReview(current.action);
+    expect(JSON.parse(completed.stdout), completed.stdout + completed.stderr).toMatchObject({
+      state: "clean", completion: { kind: "starting-point", startingPoint: { headSha } },
+    });
+  }
+  const result = await fixture.resolve({ schemaVersion: 1, lane: "standard", target, standardReview,
+    completedPasses: 0, attempts: [] });
+  const blockers = JSON.parse(result.stdout).closure?.blockers;
+  expect(blockers.some((blocker: { kind: string }) => blocker.kind === "additional-pass-owed")).toBe(fails);
+}, testTimeout);
+
 it.each(["singleton", "errand"] as const)("reports the accepted risk on the %s before and after base advances", async vehicle => {
   const fixture = await hostedCheckout(undefined, 5, vehicle);
   const stop = await accept(fixture);

@@ -88,7 +88,8 @@ export async function resolveErrandActClosure(input: Invocation, request: Reques
     continuation: spineRemedy(blocker.remedy, "After addressing the obligation, recheck the act",
       ["arc", "review", "resolve", "-"], request),
   };
-  const deferredSources = deferCodeReadToPullRequest && closure.comparison?.kind !== "carries" ? [...sources] : undefined;
+  const deferredSources = errandAct === "push" ? closure.owedOnPullRequest?.sources
+    ?? (deferCodeReadToPullRequest && closure.comparison?.kind !== "carries" ? [...sources] : undefined) : undefined;
   return { ...facts, state: "act-ready", nextAction: errandAct === "push" ? "push" : "request-approval",
     ...(deferredSources === undefined ? {} : { deferredSources }) };
 }

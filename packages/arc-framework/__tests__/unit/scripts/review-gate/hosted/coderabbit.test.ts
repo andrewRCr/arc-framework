@@ -628,34 +628,20 @@ Review finished.`,
     });
   });
 
-  it("refuses attribution while an earlier request remains unresolved", async () => {
-    const adapter = new CodeRabbitHostedAdapter(port({
+  it.each([HEAD, "e".repeat(40)])("requires the earlier generation to settle before the request on %s", async earlierHead => {
+    const handle = requestHandle("complete");
+    const current = requestComment();
+    const observe = (reply: HostedGitHubIssueComment | undefined) => new CodeRabbitHostedAdapter(port({
+      readReviews: () => Promise.resolve([review({ headSha: earlierHead })]),
       readIssueComments: () => Promise.resolve([
-        earlierRequestComment(),
-        requestComment(),
-        refusalReply(),
+        earlierRequestComment(), current, refusalReply(), ...(reply === undefined ? [] : [reply]),
       ]),
-    }));
-
-    await expect(adapter.observe(requestHandle("complete"))).resolves.toEqual({
-      kind: "terminal-failure",
-      reason: "provider-request-generation-overlap",
-    });
-  });
-
-  it("recognizes the current refusal after an earlier request received an authenticated reply", async () => {
-    const adapter = new CodeRabbitHostedAdapter(port({
-      readIssueComments: () => Promise.resolve([
-        earlierRequestComment(),
-        earlierCommandReply(),
-        requestComment(),
-        refusalReply(),
-      ]),
-    }));
-
-    await expect(adapter.observe(requestHandle("complete"))).resolves.toEqual({
-      kind: "terminal-failure",
-      reason: "provider-request-refused: Review skipped: 200 files exceed the limit of 150.",
+    })).observe(handle);
+    const overlap = { kind: "terminal-failure", reason: "provider-request-generation-overlap" };
+    await expect(observe(undefined)).resolves.toEqual(overlap);
+    await expect(observe(earlierCommandReply({ createdAt: REQUESTED_AT, updatedAt: REQUESTED_AT }))).resolves.toEqual(overlap);
+    await expect(observe(earlierCommandReply())).resolves.toMatchObject({
+      kind: "terminal-failure", reason: expect.stringContaining("provider-request-refused"),
     });
   });
 

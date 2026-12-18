@@ -2137,8 +2137,7 @@ async function resolveResponsePosition(
     const currentness = lineage === null
       ? null
       : projectEffectiveCandidateCurrentness(lineage.effective);
-    const historical = (source.errand !== undefined || lineage !== null)
-      && await dependencies.readLaunchConclusion?.(source.result) === "concluded";
+    const historical = await dependencies.readLaunchConclusion?.(source.result) === "concluded";
     if (!historical && (currentness === null || !("status" in currentness) || currentness.status !== "current")) {
       return { kind: "refused" as const, envelope: source.errand === undefined
         ? staleTargetEnvelope(source.operationId, confirmation.attemptedTarget, confirmation.currentTarget)

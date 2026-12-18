@@ -18,6 +18,7 @@ import type { HostedReservationDischarge, HostedReservationDischargeReader } fro
 import type { StandardReviewReservationV1 } from "./policy/integration-boundary-locus.js";
 import { composeSingletonReviewObligation, type RoutedReviewObligation } from "./status.js";
 import type { ReviewStatusPolicyJudgment } from "./status-judgment.js";
+import { readHeldAdditionalPass } from "../../lib/store/kinds/review/decision/held-additional-pass.js";
 import { composeNativePublishedStatusGrants } from "./runtime/native-published-status-grants.js";
 import { projectAcceptedStopStatus, readAcceptedStopComparison } from "./runtime/accepted-stop-policy.js";
 
@@ -28,6 +29,7 @@ export async function readSingletonAcceptedStopStatus(input: ReviewInvocationInp
   const { store, workItem: owner, projectId } = resolveReviewInvocation(input);
   if (!store.capabilities.stateOffBranch || owner === undefined) return undefined;
   const coordinates = { ...input, store, owner, repositoryId: await projectId() };
+  if (await readHeldAdditionalPass(coordinates) !== undefined) return undefined;
   return projectAcceptedStopStatus(coordinates, await readAcceptedStopComparison(coordinates));
 }
 
@@ -100,7 +102,25 @@ async function readSingletonStatusDischarge(options: PublishedSingletonInput) {
   };
   const discharge = await readDischarge(dischargeInput);
   input.judgment = await composeNativePublishedStatusGrants({ ...input, requestedCoverage: discharge.requestCoverage });
-  return { input, dischargeInput, discharge };
+  const held = input.store.capabilities.stateOffBranch && input.judgment?.additionalPassAuthorization?.basis !== undefined;
+  return { input, dischargeInput, discharge: held ? await projectHeldSingletonDischarge(input, discharge) : discharge };
+}
+
+async function projectHeldSingletonDischarge(input: PublishedSingletonInput, discharge: HostedReservationDischarge):
+Promise<HostedReservationDischarge> {
+  const grant = input.judgment?.additionalPassAuthorization;
+  if (grant === undefined || discharge.awaitAction !== undefined || discharge.localResumeAction !== undefined
+    || discharge.responsePlan !== undefined) return discharge;
+  const configured = input.reservation.sources;
+  const store = createReviewCompositionContext(input).family.ports.inFlight;
+  const progress = await store.nativeFacts?.readLaunchedPassProgress?.();
+  return { ...discharge, discharged: false, detail: "The Owner's complete pass is still owed.",
+    nextSource: discharge.nextSource ?? configured[0] ?? null,
+    completedPasses: grant.completedPasses, passNumbers: { next: grant.nextPass },
+    requestAttempts: discharge.requestAttempts ?? [], requestCoverage: "complete", correctionScope: undefined,
+    coverageSelectionAction: undefined, applicabilityAuthority: undefined,
+    nextPassContext: { completePasses: progress?.completePasses ?? 0, convergence: "none", responseDue: false, incremental: null },
+  };
 }
 
 async function resolveSingletonRequest(
@@ -128,6 +148,8 @@ async function resolveSingletonRequest(
     additionalPassAuthorization: input.judgment?.additionalPassAuthorization,
     ...(invocation === undefined ? {} : { invocation }),
   }, {
+    ...(family.mode === "stored" && input.judgment?.additionalPassAuthorization?.basis !== undefined
+      ? { heldAdditionalPass: true as const } : {}),
     resultReader: createRepositoryReviewResultReader(publisher, input),
     dispositionStore: family.ports.dispositions,
     readResponsePerformance: (predecessor) => readLaneResponsePerformance(store, predecessor),
@@ -142,7 +164,8 @@ async function resolveSingletonRequest(
     standardReview: input.reservation.obligation,
     admission,
     sourceId,
-    coverage: input.judgment?.coverage ?? discharge.requestCoverage ?? "complete",
+    coverage: input.judgment?.additionalPassAuthorization?.basis === undefined
+      ? input.judgment?.coverage ?? discharge.requestCoverage ?? "complete" : "complete",
     correctionScope: discharge.correctionScope,
     ceilingOverride: input.judgment?.ceilingOverride,
     additionalPassAuthorization: input.judgment?.additionalPassAuthorization,

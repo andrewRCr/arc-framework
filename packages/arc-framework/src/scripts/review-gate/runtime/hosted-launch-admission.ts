@@ -16,11 +16,27 @@ import type { ReviewCompositionContext } from "./composition-context.js";
 import type { HostedLaunchInput } from "./hosted-request-input.js";
 import type { ReviewInvocationInput } from "./invocation.js";
 import { prepareReviewLaunch } from "./review-launch-command.js";
+import { readHeldAdditionalPass } from "../../../lib/store/kinds/review/decision/held-additional-pass.js";
+import { reviewDecisionKey } from "../../../lib/store/kinds/review/decision/key.js";
+import { ReviewOwnerSelectionError } from "../../../lib/store/kinds/review/errors.js";
 
 export type HostedLaunchRead = Extract<ReviewLaunchCodeRead, { kind: "hosted" }> & { stopped?: boolean };
 
 class HostedLaunchError extends Error {
   readonly code = "invalid-input";
+}
+
+/** require a fresh hosted pass owed by a held decision to have a launch */
+export async function requireHeldHostedLaunch(
+  context: Pick<ReviewCompositionContext, "workItem" | "store" | "family">,
+  repositoryId: string, input: HostedLaunchInput,
+): Promise<void> {
+  if (input.launch !== undefined || input.launchId !== undefined || context.family.mode !== "stored"
+    || context.workItem === undefined) return;
+  const held = await readHeldAdditionalPass({ store: context.store, owner: context.workItem, repositoryId });
+  if (held === undefined) return;
+  throw new ReviewOwnerSelectionError("invalid-input", "The held additional pass requires an exact hosted launch.",
+    { text: "Run arc review changeset resolve with forLaunch set to true and retry with the launch input, or replay the exact launch ID." });
 }
 
 /** select an exact hosted launch in the same owner generation as request admission */
@@ -77,14 +93,25 @@ export function hostedLaunchWriter(input: ReviewInvocationInput, requested: Host
     }
     const requestId = hostedLaunchRequestId(admission);
     const write = requested.launch === undefined || published === requestId ? undefined
-      : await prepareReviewLaunch(requested.launch, input, { target: admission.reviewTarget,
-        codeRead: { kind: "hosted", logicalPass: admission.logicalPass, retryGeneration: 0, requestId, admission: observed } });
+      : await prepareHostedLaunch(requested.launch, input, admission, observed, requestId);
     if (write !== undefined) {
       await write();
       published = requestId;
     }
     await reserve(admission, requestId);
   };
+}
+
+async function prepareHostedLaunch(launch: NonNullable<HostedLaunchInput["launch"]>, input: ReviewInvocationInput,
+  admission: HostedAdmission, observed: AdmittedHostedReviewRequest, requestId: HostedLaunchRead["requestId"]) {
+  const held = input.store === undefined || input.workItem === undefined || admission.requestedCoverage !== "complete"
+    ? undefined : await readHeldAdditionalPass({
+    store: input.store, owner: input.workItem, repositoryId: admission.repositoryId,
+  });
+  return prepareReviewLaunch(launch, input, { target: admission.reviewTarget, codeRead: {
+    kind: "hosted", logicalPass: admission.logicalPass, retryGeneration: 0, requestId, admission: observed,
+    ...(held === undefined ? {} : { heldPass: reviewDecisionKey(held.value) }),
+  } });
 }
 
 /** a resumed launch can reuse its pass while only its own intent and reservation hold the slot */

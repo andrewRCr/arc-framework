@@ -112,23 +112,27 @@ it.each(["ceiling", "additional"] as const)("records and relays a native %s gran
   await h.git("switch", "-c", "topic/owner");
   const grant = kind === "ceiling" ? { ceilingOverride: { target: produced.request.target, lane: "standard",
     exhaustedPassCount: 1, nextPass: 2 } } : { additionalPassAuthorization: { target: produced.request.target,
-    lane: "standard", completedPasses: 1, nextPass: 2, precedingProducerId: produced.outcome.attemptId } };
+    lane: "standard", completedPasses: 1, nextPass: 2, basis: { kind: "producer", producerId: produced.outcome.attemptId } } };
   const resolved = await h.run({ ...produced.request, ...grant });
   expect(resolved.exits, JSON.stringify(resolved.value)).toEqual([]);
   const decisions = createReviewDecisionPort(h.reference.store, produced.primary.reference.owner);
   const listing = await decisions.list();
   expect(listing.status).toBe("complete");
   if (listing.status !== "complete") throw new Error(listing.reason);
-  const grants = listing.records.filter(({ value }) => value.choice.kind === "extra-pass");
+  const grants = listing.records.filter(({ value }) => value.choice.kind === "extra-pass" || value.choice.kind === "held-additional-pass");
   expect(grants).toHaveLength(1);
   const record = grants[0]!;
-  expect(record.value).toMatchObject({ decidedBy: "andrew", lane: "standard", choice: { kind: "extra-pass",
-    passCount: 1, precondition: { kind, targetBinding: { kind: "policy-target", repository: "owner/repo", pullRequest: null } } } });
+  expect(record.value).toMatchObject({ decidedBy: "andrew", lane: "standard", choice: kind === "ceiling" ? {
+    kind: "extra-pass", passCount: 1,
+    precondition: { kind, targetBinding: { kind: "policy-target", repository: "owner/repo", pullRequest: null } },
+  } : { kind: "held-additional-pass", completedPasses: 1, basis: { kind: "producer", producerId: produced.outcome.attemptId } } });
   const key = reviewDecisionKey(record.value), version = lifecycleSuccess(await h.reference.store.version());
   await h.git("config", "arc.identity", "another-user");
   const field = kind === "ceiling" ? "ceilingOverride" : "additionalPassAuthorization";
   const relay = await h.run({ ...produced.request, [field]: { ...grant[field], decisionKey: key } });
   expect(relay.exits, JSON.stringify(relay.value)).toEqual([]);
+  if (kind === "additional") expect(relay.value).toMatchObject({ state: "closure-open",
+    closure: { blockers: [{ kind: "additional-pass-owed", decisionKey: key }] } });
   expect(lifecycleSuccess(await h.reference.store.version())).toBe(version);
   expect(await decisions.read(key)).toEqual(record);
 }, 30_000);

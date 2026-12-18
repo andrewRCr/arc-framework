@@ -243,8 +243,8 @@ it.each([false, true].flatMap(native => (["whole-target", "chunked"] as const).m
   if (h.context.family.mode === "stored") {
     const listing = await h.context.family.ports.decisions.list();
     if (listing.status !== "complete") throw new Error(listing.reason);
-    const grant = listing.records.find(({ value }) => value.choice.kind === "extra-pass" && value.choice.passCount === 3
-      && value.choice.precondition.kind === "additional");
+    const grant = listing.records.find(({ value }) => value.choice.kind === "held-additional-pass"
+      && value.choice.basis.kind === "producer" && value.choice.basis.producerId === predecessor.producerId);
     if (grant === undefined || judgment.additionalPassAuthorization === undefined) throw new Error("Expected the successor decision");
     expect(grant.value.decidedBy).toBe("andrew");
     judgment = { ...judgment, additionalPassAuthorization: { ...judgment.additionalPassAuthorization, decisionKey: reviewDecisionKey(grant.value) } };
@@ -264,10 +264,13 @@ it.each([false, true].flatMap(native => (["whole-target", "chunked"] as const).m
     const key = judgment.additionalPassAuthorization?.decisionKey;
     if (key === undefined) throw new Error("Expected the original decision key");
     expect((await h.context.family.ports.decisions.read(key))?.value).toMatchObject({ decidedBy: "andrew",
-      choice: { passCount: 3, precondition: { kind: "additional", precedingProducerId: predecessor.producerId } } });
-    const refused = await h.prepublish(lanes(), [1]);
-    expect(refused).toMatchObject({ error: { code: "invalid-input" } });
-    expect(refused.error.message).toContain("matching live decision reference");
+      choice: { kind: "held-additional-pass", completedPasses: 3,
+        basis: { kind: "producer", producerId: predecessor.producerId } } });
+    const recorded = await h.context.family.ports.decisions.list();
+    const replay = await h.prepublish(lanes());
+    expect(["candidate-convergence-verification-pending", "candidate-publish-ready"], JSON.stringify(replay)).toContain(replay.locus);
+    expect(replay.closure?.blockers ?? []).toEqual([]);
+    expect(await h.context.family.ports.decisions.list()).toEqual(recorded);
   }
   const settled = await h.prepublish({});
   expect(["candidate-convergence-verification-pending", "candidate-publish-ready"]).toContain(settled.locus);
@@ -303,8 +306,8 @@ it.each([false, true])("public additional pass admits the complete successor of 
   if (h.context.family.mode === "stored") {
     const listing = await h.context.family.ports.decisions.list();
     if (listing.status !== "complete") throw new Error(listing.reason);
-    const grant = listing.records.find(({ value }) => value.choice.kind === "extra-pass" && value.choice.passCount === 3
-      && value.choice.precondition.kind === "additional");
+    const grant = listing.records.find(({ value }) => value.choice.kind === "held-additional-pass"
+      && value.choice.basis.kind === "producer" && value.choice.basis.producerId === predecessor.producerId);
     if (grant === undefined || judgment.additionalPassAuthorization === undefined) throw new Error("Expected the successor decision");
     judgment = { ...judgment, additionalPassAuthorization: { ...judgment.additionalPassAuthorization, decisionKey: reviewDecisionKey(grant.value) } };
   }

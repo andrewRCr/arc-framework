@@ -55,6 +55,10 @@ export interface ReceiptChanges {
   finding?: boolean;
   secondFinding?: boolean;
   rejectRequest?: boolean;
+  requestTime?: string;
+  receiptTime?: string;
+  findingHead?: string;
+  withoutClean?: boolean;
   ambiguousRequest?: boolean;
 }
 
@@ -155,9 +159,9 @@ export async function hostedCheckout(history?: History, ceiling = maxPasses, veh
     statusAt: (head: string, repo = repository) => cli(["status", "--target", JSON.stringify({ repository: repo, headRef: branch, headSha: head })]),
     launchedProgress: () => inFlight.nativeFacts?.readLaunchedPassProgress?.(),
     launches: () => listReviewLaunches(store, workItem),
-    launchInput: async () => {
+    launchInput: async (head = headSha) => {
       const sized = await invoke(["changeset", "resolve"], { schemaVersion: 1, forLaunch: true,
-        target: { kind: "change-set", baseRef: "main", diffBaseSha: mergeBase, headSha } });
+        target: { kind: "change-set", baseRef: "main", diffBaseSha: mergeBase, headSha: head } });
       expect(sized.exitCode, sized.stdout + sized.stderr).toBe(0);
       return { schemaVersion: 1, sizing: JSON.parse(sized.stdout), purpose: "follow-up", marks: vehicle !== "singleton" ? []
         : [{ locus: "Success Criteria > 1", state: "[x]", evidence: "source:change.ts", deviation: null }] };
@@ -308,16 +312,20 @@ export async function writeHostedBoundary(bin: string, headSha: string, baseSha:
   const pull = { number: pullRequest, state: "open", merged: false, draft: false,
     head: { ref: branch, sha: headSha, repo: { full_name: repository } },
     base: { ref: baseRef, sha: baseSha, repo: { full_name: repository } } };
+  const requestTime = completion?.requestTime ?? timestamp;
+  const receiptTime = completion?.receiptTime ?? requestTime;
   const comment = { node_id: "request-comment", html_url: `${candidate.url}#issuecomment-123`, body: "@codex review",
-    user: { id: 123 }, created_at: timestamp, updated_at: timestamp };
+    user: { id: 123 }, created_at: requestTime, updated_at: requestTime };
   const receipt = { ...comment, node_id: "review-receipt", html_url: `${candidate.url}#issuecomment-456`,
     body: `Codex Review: Did not find any major issues\nReviewed commit: ${headSha}`,
+    created_at: receiptTime, updated_at: receiptTime,
     user: { id: 199175422 }, performed_via_github_app: { id: 1144995 } };
+  const findingHead = completion?.findingHead ?? headSha;
   const findingReview = {
     node_id: "review-finding", html_url: `${candidate.url}#pullrequestreview-789`, user: receipt.user,
-    state: "COMMENTED", commit_id: headSha, submitted_at: timestamp,
+    state: "COMMENTED", commit_id: findingHead, submitted_at: receiptTime,
     body: ["<!-- codex-code-review-finding:v1 -->", "### 💡 Codex Review",
-      `https://github.com/${repository}/blob/${headSha}/change.ts#L1`,
+      `https://github.com/${repository}/blob/${findingHead}/change.ts#L1`,
       "**<sub><sub>![P1 Badge](https://img.shields.io/badge/P1-orange)</sub></sub> Verify the default**",
       "The default changes the public result."].join("\n"),
   };
@@ -367,7 +375,7 @@ else if (args[1] === ${JSON.stringify(`${issue}?per_page=100`)}) {
       : ["update-ref", "refs/remotes/origin/main", completion.nextTip])},
     { cwd: ${JSON.stringify(completion.cwd)} });`}
   require("node:fs").appendFileSync(${JSON.stringify(receiptSeen)}, "receipt");
-  console.log(${JSON.stringify(JSON.stringify([[receipt]]))});
+  console.log(${JSON.stringify(JSON.stringify([completion.withoutClean === true ? [] : [receipt]]))});
 }
 `}
 else { console.error("Unexpected gh arguments:", ...args); process.exitCode = 1; }

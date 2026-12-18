@@ -19,6 +19,8 @@ import type { LocalReviewAuthority } from "../core/local-review-authority.js";
 import type { LocalPrepareDependencies, LocalPrepareRequest } from "./local-prepare.js";
 import { LocalPrepareCommandError } from "./local-prepare-error.js";
 import { readReviewLaunchHead, readReviewLaunchSource } from "./review-launch-source.js";
+import { readHeldAdditionalPass } from "../../../lib/store/kinds/review/decision/held-additional-pass.js";
+import { reviewDecisionKey } from "../../../lib/store/kinds/review/decision/key.js";
 
 type LocalCodeRead = Extract<ReviewLaunchCodeRead, { kind: "local" }>;
 type LaunchContext = ReviewInvocationInput & { store: Store; workItem: OwnerIdentity; projectId: () => Promise<string> };
@@ -83,8 +85,11 @@ export function createLocalLaunchAdmissionPort(input: LaunchContext,
       const replaced = new Set(launches.map(launch => launch.supersedes));
       const matching = launches.find(launch => launch.codeRead?.requestId === requestId
         && !replaced.has(launch.id) && launch.id !== supersedes);
+      const held = matching === undefined && admission.coverageAdmission.requestedCoverage === "complete"
+        ? await readHeldAdditionalPass({ store: input.store, owner: input.workItem, repositoryId: target.repositoryId }) : undefined;
+      const heldPass = matching?.codeRead?.heldPass ?? (held === undefined ? undefined : reviewDecisionKey(held.value));
       const codeRead = { kind: "local" as const, requestId, baseTipSha, logicalPass, retryGeneration,
-        orderedRead: orderedRead ?? null };
+        orderedRead: orderedRead ?? null, ...(heldPass === undefined ? {} : { heldPass }) };
       if (matching !== undefined) {
         if (request === undefined && isDeepStrictEqual(matching.codeRead, codeRead)) return;
         throw new LocalPrepareCommandError(`launch ${matching.id} already names this request; prepare using its exact launch ID`);
@@ -145,7 +150,9 @@ export async function localLaunchProgress(input: {
   authority: LocalReviewAuthority;
 }, owner: LaneProgressState | null, ordered: boolean) {
   const { launch: request, launchReplay } = input.request;
-  if (request === undefined && launchReplay === undefined && !ordered) return { owner, allocation: undefined };
+  const heldComplete = input.request.policyJudgment?.additionalPassAuthorization?.basis !== undefined
+    && input.request.coverageAdmission?.requestedCoverage !== "incremental";
+  if (request === undefined && launchReplay === undefined && !ordered && !heldComplete) return { owner, allocation: undefined };
   const { launches, readBaseTip } = input.dependencies;
   if (launches === undefined || readBaseTip === undefined || input.authority.vehicle.kind === "delivery-member") {
     throw new LocalPrepareCommandError("a launched read requires the stored review owner and its observed target");

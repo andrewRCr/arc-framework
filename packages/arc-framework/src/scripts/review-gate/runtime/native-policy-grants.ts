@@ -1,4 +1,5 @@
 /** Compose ordinary native pass authority from exact subjects before pure policy runs. */
+import { projectAdditionalPassBasis } from "../policy/review-additional-pass.js";
 import { createRawGitExec } from "../../../lib/io-context.js";
 import { readSubmissionBoundary } from "../../../lib/store/kinds/review/integration-boundary/access.js";
 import { readCandidateRecord } from "../../../lib/store/kinds/review/candidate/access.js";
@@ -30,9 +31,9 @@ export function projectNativePolicyGrants<Request extends Pick<ReviewPolicyComma
     ...(additional === undefined && request.additionalPassAuthorization !== undefined ? { additionalPassAuthorization: undefined } : {}),
     ...(ceiling === undefined || (incremental && request.ceilingOverride === undefined) ? {} : {
       ceilingOverride: { ...ceiling, target: request.target, lane: request.lane } }),
-    ...(additional === undefined || (incremental && request.additionalPassAuthorization === undefined) ? {} : {
+    ...(additional === undefined || (additional.basis === undefined && incremental && request.additionalPassAuthorization === undefined) ? {} : {
       additionalPassAuthorization: { target: { ...request.target, headSha: additional.headSha }, lane: "standard",
-        precedingProducerId: additional.precedingProducerId, completedPasses: additional.completedPasses,
+        ...projectAdditionalPassBasis(additional), completedPasses: additional.completedPasses,
         nextPass: additional.nextPass, decisionKey: additional.decisionKey } }) };
 }
 
@@ -70,8 +71,8 @@ function fallbackLineage(candidate: CandidateManagedRecordV1 | null, errand: { c
 // A carried ceiling or additional-pass judgment, or an ordinary extra-pass decision stored for the request's lane.
 function carriesNativeJudgment(request: ReviewPolicyCommandRequest, records: readonly { value: ReviewDecision }[]): boolean {
   return request.ceilingOverride !== undefined || request.additionalPassAuthorization !== undefined
-    || records.some(({ value }) => value.lane === request.lane && value.choice.kind === "extra-pass"
-      && value.choice.precondition.kind !== "approved-fix");
+    || records.some(({ value }) => value.lane === request.lane && (value.choice.kind === "held-additional-pass"
+      || (value.choice.kind === "extra-pass" && value.choice.precondition.kind !== "approved-fix")));
 }
 
 /** Persist carried judgments and project live grants for the generic resolver's already bound work item. */
@@ -112,12 +113,17 @@ export async function composeNativePolicyGrants(input: ReviewInvocationInput & {
     ceilingOverride: request.ceilingOverride, additionalPassAuthorization: request.additionalPassAuthorization,
     subject: { lineage, headSha: target.headSha, subjectDigest: lineage.kind === "candidate" ? null : target.targetId } };
   // the observed Candidate subject is needed to authorize a new grant
-  const needsSubject = legacyTerminus || requestedExtraPasses({ ...value, facts }).some(choice => choice.decisionKey === undefined);
+  const needsSubject = legacyTerminus || requiresExactGrantSubject({ ...value, facts });
   const subject = needsSubject ? await readNativeDecisionSubject({ ...input, target, lineage, workUnit, candidate }) : value.subject;
   const resolved = await resolveNativeInvocationExtraPassJudgment(input, facts, { ...value, subject });
   const accepted = legacyTerminus ? await resolveDeliveryPolicyTerminus(input, facts, subject, workUnit) : terminus;
   return { ...projectNativePolicyGrants(request, resolved, input.incremental),
     ...(accepted === undefined ? {} : { terminus: accepted }) };
+}
+
+function requiresExactGrantSubject(input: Parameters<typeof requestedExtraPasses>[0]): boolean {
+  return input.additionalPassAuthorization?.basis === undefined
+    && requestedExtraPasses(input).some(choice => choice.decisionKey === undefined);
 }
 
 async function readPolicyTerminusContext(input: Parameters<typeof composeNativePolicyGrants>[0],

@@ -1,11 +1,22 @@
 /** Immutable envelopes for review choices outside Candidate selections. */
 import { z } from "zod";
-import { ReviewPolicyTargetSchema } from "../../../../../scripts/review-gate/policy/review-additional-pass.js";
+import { HeldAdditionalPassBasisSchema, ReviewPolicyTargetSchema } from "../../../../../scripts/review-gate/policy/review-additional-pass.js";
 import { LaneSubjectLineageSchema } from "../../../../../scripts/review-gate/core/lane-admission.js";
 import { GitObjectIdSchema, ReviewCanonicalDigestSchema, ReviewIdentifierSchema } from
   "../../../../../scripts/review-gate/core/gate-contract-v2-schema.js";
 import { CompletedReviewPassCountSchema } from "../../../../../scripts/review-gate/core/review-pass.js";
 import { AcceptedStopChoiceSchema } from "./accepted-stop-schema.js";
+import { OwnerIdentitySchema } from "../../../identity.js";
+
+const HeldAdditionalPassChoiceSchema = z.strictObject({
+  kind: z.literal("held-additional-pass"),
+  owner: OwnerIdentitySchema.refine(owner => owner.type === "work-item" && owner.uid !== undefined),
+  repositoryId: ReviewIdentifierSchema,
+  vehicle: z.enum(["singleton", "errand"]),
+  generation: z.int().positive(),
+  completedPasses: CompletedReviewPassCountSchema,
+  basis: HeldAdditionalPassBasisSchema,
+});
 
 const OrdinaryTargetBindingSchema = z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("call-target") }),
@@ -24,6 +35,7 @@ const DecisionChoiceSchema = z.discriminatedUnion("kind", [
     precondition: ExtraPassPreconditionSchema }),
   z.strictObject({ kind: z.literal("terminus") }),
   AcceptedStopChoiceSchema,
+  HeldAdditionalPassChoiceSchema,
   z.strictObject({ kind: z.literal("lane-skip") }),
   z.strictObject({ kind: z.literal("withdrawal"), decisionKey: ReviewCanonicalDigestSchema }),
   z.strictObject({ kind: z.literal("local-result-confirmed"), requestId: ReviewCanonicalDigestSchema,
@@ -58,6 +70,13 @@ export const ReviewDecisionSchema = ReviewDecisionObjectSchema.superRefine((valu
   if (choice.kind === "accepted-stop") {
     if (!bindsAcceptedStop(value, choice)) fail(acceptedStopBasisMessage);
     return;
+  }
+  if (choice.kind === "held-additional-pass" && (value.lane !== "standard" || value.decidedAt === null
+    || value.decidedBy === null || value.subject.headSha === null || value.subject.subjectDigest !== null
+    || value.subject.lineage.kind !== "head-bound" || value.subject.lineage.headSha !== value.subject.headSha
+    || value.subject.lineage.vehicleKind !== choice.vehicle || choice.owner.type !== "work-item"
+    || value.subject.lineage.vehicleIdentity !== choice.owner.uid)) {
+    fail("a held additional pass binds the change's owner and the head of the Owner's choice");
   }
   if ((choice.kind === "terminus") !== (value.basis !== null)) fail("only a terminus carries a pass-count basis");
   if (choice.kind === "terminus" && (value.lane !== "standard"

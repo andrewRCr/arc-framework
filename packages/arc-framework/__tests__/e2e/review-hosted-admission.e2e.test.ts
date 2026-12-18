@@ -304,7 +304,9 @@ it.each(["reject", "fix", "carry"] as const)("disposes a refused hosted finding 
     originatingHeadSha: fixture.headSha, producedHeadSha: await fixture.git("rev-parse", "HEAD"),
   } } }] });
   if (scenario === "carry") {
-    expect(await resolveCurrent()).toMatchObject({ closure: { blockers: [] } });
+    expect(await resolveCurrent()).toMatchObject({ closure: { blockers: [
+      { kind: "additional-pass-owed", producerId: prior?.attemptId },
+    ] } });
     return;
   }
   expect(await resolveCurrent()).toMatchObject({ closure: { blockers: [{ kind: "code-fix-read-owed" }] } });
@@ -393,6 +395,68 @@ async function seedPendingOnEarlierCandidate(fixture: Awaited<ReturnType<typeof 
   return { id, handle };
 }
 
+it("runs a held complete pass again when the head moves during its hosted request", async () => {
+  const fixture = await hostedCheckout(undefined, 1);
+  const prior = await seedConcludedLocalRead(fixture);
+  const request = requestResult(await fixture.request({ launch: await fixture.launchInput(), additionalPassAuthorization: {
+    target: fixture.action.target, lane: "standard", precedingProducerId: prior.attemptId, completedPasses: 1, nextPass: 2,
+  } }));
+  await fixture.git("commit", "--allow-empty", "-m", "Advance during the held pass");
+  await fixture.git("push", "origin", "HEAD");
+  const headSha = await fixture.git("rev-parse", "HEAD");
+  await fixture.reportHead(headSha);
+  const stale = await fixture.awaitReview(request.action);
+  expect(JSON.parse(stale.stdout), stale.stdout + stale.stderr).toMatchObject({ state: "stale-target", actualHeadSha: headSha });
+  const retry = requestResult(await fixture.request({
+    target: { ...fixture.action.target, headSha }, launch: await fixture.launchInput(headSha),
+  }));
+  expect(retry.handle.admission).toMatchObject({ logicalPass: 3, reviewTarget: { headSha } });
+  expect(await fixture.dispatches()).toBe("requestrequest");
+}, testTimeout);
+
+it("releases the held pass on the hosted launch's sealed current-head completion", async () => {
+  const fixture = await hostedCheckout();
+  const prior = await seedConcludedLocalRead(fixture);
+  const request = requestResult(await fixture.request({ launch: await fixture.launchInput(), additionalPassAuthorization: {
+    target: fixture.action.target, lane: "standard", precedingProducerId: prior.attemptId, completedPasses: 1, nextPass: 2,
+  } }));
+  const { target, vehicle } = fixture.action;
+  if (vehicle?.kind !== "errand") throw new Error("Expected an Errand review");
+  const resolve = async () => JSON.parse((await fixture.resolve({ schemaVersion: 1, lane: "standard", target,
+    standardReview: vehicle.standardReview, completedPasses: 0, attempts: [] })).stdout);
+  expect(await resolve()).toMatchObject({ closure: { blockers: expect.arrayContaining([
+    expect.objectContaining({ kind: "additional-pass-owed", decisionKey: expect.any(String) }),
+  ]) } });
+  await fixture.deliverReceipt({});
+  const completed = await fixture.awaitReview(request.action);
+  expect(JSON.parse(completed.stdout), completed.stdout + completed.stderr).toMatchObject({
+    state: "clean", completion: { kind: "starting-point", startingPoint: { headSha: fixture.headSha } },
+  });
+  expect(await resolve()).toMatchObject({ closure: { blockers: [] } });
+}, testTimeout);
+
+it("admits a singleton's held pass after its hosted reservation has discharged at the ceiling", async () => {
+  const fixture = await hostedCheckout(undefined, 1, "singleton");
+  const launch = { ...await fixture.launchInput(), criteriaReaderUnavailable: true };
+  const first = requestResult(await fixture.request({ launch }));
+  await fixture.deliverReceipt({});
+  const finished = HostedAwaitCommandResultSchema.parse(JSON.parse((await fixture.awaitReview(first.action)).stdout));
+  if (finished.state !== "clean" || !("reviewOperationId" in finished.attempt)) throw new Error(JSON.stringify(finished));
+  const target = fixture.action.target;
+  const choice = { target, lane: "standard", basis: { kind: "producer", producerId: finished.attempt.reviewOperationId },
+    completedPasses: 1, nextPass: 2 };
+  const status = await fixture.status("--additional-pass", JSON.stringify(choice));
+  const action = JSON.parse(status.stdout).routedObligation?.action;
+  expect(JSON.parse(status.stdout), status.stdout + status.stderr).toMatchObject({ routedObligation: {
+    state: "review-required", action: { target, coverage: "complete",
+      additionalPassAuthorization: { ...choice, decisionKey: expect.any(String) } },
+  } });
+  expect(JSON.parse((await fixture.status()).stdout)).toMatchObject({ routedObligation: { action } });
+  const next = requestResult(await fixture.request({ ...action, launch }));
+  expect(next.handle.admission.logicalPass).toBe(2);
+  expect((await fixture.launches()).at(-1)?.value.codeRead).toMatchObject({ heldPass: expect.any(String) });
+}, testTimeout);
+
 it("keeps an additional complete pass held after its hosted receipt is refused", async () => {
   const fixture = await hostedCheckout();
   const prior = await seedConcludedLocalRead(fixture);
@@ -407,7 +471,7 @@ it("keeps an additional complete pass held after its hosted receipt is refused",
   const status = await fixture.status();
   expect(status.exitCode, status.stdout + status.stderr).toBe(0);
   expect(JSON.parse(status.stdout)).toMatchObject({ routedObligation: { state: "review-required", action: {
-    coverage: "complete", additionalPassAuthorization: { precedingProducerId: prior.attemptId, completedPasses: 2, nextPass: 3 },
+    coverage: "complete", additionalPassAuthorization: { basis: { kind: "producer", producerId: prior.attemptId }, completedPasses: 2, nextPass: 3 },
   } } });
   const vehicle = fixture.action.vehicle;
   if (vehicle?.kind !== "errand") throw new Error("Expected the Errand policy");
@@ -797,14 +861,20 @@ it("admits a held additional hosted pass three on a completed count of one", asy
   expect(status.exitCode, status.stdout + status.stderr).toBe(0);
   const { routedObligation } = JSON.parse(status.stdout);
   expect(routedObligation).toMatchObject({ state: "review-required", action: {
-    additionalPassAuthorization: { ...grant, decisionKey: expect.any(String) },
+    additionalPassAuthorization: { basis: { kind: "producer", producerId: grant.precedingProducerId }, decisionKey: expect.any(String) },
   } });
+  const carried = routedObligation.action.additionalPassAuthorization;
+  const missing = await fixture.request({ additionalPassAuthorization: carried });
+  expect(JSON.parse(missing.stdout), missing.stdout + missing.stderr).toMatchObject({
+    error: { message: expect.stringContaining("launch") }, remedy: { text: expect.stringContaining("changeset resolve") },
+  });
   const request = requestResult(await fixture.request({ launch: await fixture.launchInput(),
-    additionalPassAuthorization: routedObligation.action.additionalPassAuthorization }));
+    additionalPassAuthorization: carried }));
   expect(request.handle.admission.logicalPass).toBe(3);
+  expect((await fixture.launches()).at(-1)?.value.codeRead).toMatchObject({ heldPass: carried.decisionKey });
   expect(await createReviewDecisionPort(fixture.store, fixture.workItem).list()).toMatchObject({ status: "complete",
-    records: [{ value: { choice: { kind: "extra-pass", passCount: 1,
-      precondition: { kind: "additional", precedingProducerId: finished.attempt.reviewOperationId } } } }],
+    records: [{ value: { choice: { kind: "held-additional-pass", completedPasses: 1,
+      basis: { kind: "producer", producerId: finished.attempt.reviewOperationId } } } }],
   });
 }, testTimeout);
 

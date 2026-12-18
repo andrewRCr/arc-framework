@@ -16,7 +16,7 @@ const ReviewLaunchReadSkipSchema = z.strictObject({
 });
 export type ReviewLaunchReadSkip = z.infer<typeof ReviewLaunchReadSkipSchema>;
 
-const codeRead = { requestId: CanonicalDigestSchema, logicalPass: ReviewPassSchema };
+const codeRead = { requestId: CanonicalDigestSchema, logicalPass: ReviewPassSchema, heldPass: CanonicalDigestSchema.optional() };
 const AdmittedHostedReviewRequestSchema = z.strictObject({
   headSha: GitObjectIdSchema,
   admittedBase: ReviewIdentifierSchema,

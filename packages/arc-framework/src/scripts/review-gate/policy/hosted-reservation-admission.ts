@@ -84,7 +84,7 @@ type EvidenceBoundHostedReservationPolicyInput = HostedReservationPolicyInput & 
 type HostedReservationEvidenceDependencies = Pick<
   EvidenceBoundReviewPolicyDependencies,
   "resultReader" | "dispositionStore" | "confirmTarget" | "confirmIncrementalApplicability"
-    | "readResponsePerformance" | "nextPassContext"
+    | "readResponsePerformance" | "nextPassContext" | "heldAdditionalPass"
 > & { readonly confirmCurrentApplicability?: (predecessor: ReviewResult) => Promise<IncrementalPredecessorApplicability> };
 
 /** Project driver-grade progress for one delivery member across exact head movement. */
@@ -720,7 +720,8 @@ export async function assertEvidenceBoundCandidateHostedReservationPolicyAdmissi
   input: Parameters<typeof assertCandidateHostedReservationPolicyAdmission>[0],
   dependencies: HostedReservationEvidenceDependencies,
 ): Promise<void> {
-  assertCandidateHostedReservationPosition(input);
+  if (dependencies.heldAdditionalPass === true) assertHostedCoverageAdmission(input.provider, "complete");
+  else assertCandidateHostedReservationPosition(input);
   const currentHeadAttempts = input.progress?.attempts.filter((attempt) => (
     candidateCapacityAttemptMatchesTarget(attempt, input.target)
   )) ?? [];
@@ -747,7 +748,7 @@ export async function assertEvidenceBoundCandidateHostedReservationPolicyAdmissi
     throw new Error("Hosted Candidate request progress names a source outside the reservation.");
   }
   const completedPasses = candidateHostedCompletedPasses(input);
-  const verifiedSettledPredecessor = await verifyCandidateAdditionalPassPredecessor(
+  const verifiedSettledPredecessor = dependencies.heldAdditionalPass !== true && await verifyCandidateAdditionalPassPredecessor(
     input, completed, attempts, completedPasses, dependencies,
   );
   const latest = completed.at(-1);

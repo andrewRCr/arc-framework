@@ -127,7 +127,9 @@ function createLocalPolicyRequest(
           : { scopeSelection: { mode: judgment.scopeMode, target: policyTarget } }),
         ...(invocation === undefined ? {} : { invocation }),
         ...(ceilingOverride === undefined ? {} : { ceilingOverride }),
-        ...(additionalPassAuthorization === undefined ? {} : { additionalPassAuthorization }),
+        ...(additionalPassAuthorization === undefined
+          || (additionalPassAuthorization.basis !== undefined && request.coverageAdmission?.requestedCoverage === "incremental")
+          ? {} : { additionalPassAuthorization }),
         ...(judgment?.terminus === undefined ? {} : { terminus: judgment.terminus }),
       };
   return policyRequest;
@@ -198,8 +200,13 @@ async function validateLocalPolicyAdmission(
         order, nextPassInput, context, policyTarget, readObservedBaseTip, attempts: policyRequest.attempts,
         predecessorOperationId,
       });
-      const policyDependencies = { ...evidenceDependencies, selectionSources: evidenceDependencies.sources, nextPassContext,
-        chosenCoverage: coverageAdmission?.requestedCoverage };
+      const held = context.operationStore.stateOffBranch === true && policyRequest.additionalPassAuthorization?.basis !== undefined
+        && coverageAdmission?.requestedCoverage !== "incremental";
+      const selectedCoverage = held ? { requestedCoverage: "complete" as const } : coverageAdmission;
+      const coverageContext = held ? { ...nextPassContext, incremental: null } : nextPassContext;
+      const policyDependencies = { ...evidenceDependencies, selectionSources: evidenceDependencies.sources,
+        nextPassContext: coverageContext, chosenCoverage: selectedCoverage?.requestedCoverage,
+        ...(held ? { heldAdditionalPass: true as const } : {}) };
       const unresolved = await resolveEvidenceBoundReviewPolicyContinuation(policyRequest, {
         terminalResponsePerformed,
       }, policyDependencies);
@@ -210,10 +217,10 @@ async function validateLocalPolicyAdmission(
         exec: context.input.rawGit ?? createRawGitExec(context.input.cwd),
         ...(order === undefined ? {} : { reviewDifference: buildReviewDifferenceInput(order.comparison) }) });
       const coverage = resolveLocalReviewCoverageSelection({
-        policy: unresolved, target, sourceId: "delegated-agent", standardReview, nextPassContext, facts,
+        policy: unresolved, target, sourceId: "delegated-agent", standardReview, nextPassContext: coverageContext, facts,
         completedPasses: request.completedPasses,
         predecessorOperationId: order?.predecessor?.attemptId ?? predecessorOperationId,
-        ...(coverageAdmission === undefined ? {} : { coverageAdmission }),
+        ...(selectedCoverage === undefined ? {} : { coverageAdmission: selectedCoverage }),
       });
       if (coverage.state === "coverage-required") return order === undefined ? coverage : { ...coverage, nextPassFacts: facts };
       const resolution = await assertEvidenceBoundReviewExecutionAdmission(policyRequest, {

@@ -72,6 +72,7 @@ export interface EvidenceBoundReviewPolicyDependencies {
   readonly stateOffBranch?: true;
   /** The owning composition proved the invoking checkout is the subject's own Errand. */
   readonly errandVehicle?: boolean;
+  readonly heldAdditionalPass?: true;
 }
 
 function parseEvidenceBoundInput(input: unknown, dependencies: EvidenceBoundReviewPolicyDependencies): ReviewPolicyBoundRequest {
@@ -423,7 +424,7 @@ async function deriveVerifiedTerminalSignal(
 function provenSubjectFacts(
   dependencies: EvidenceBoundReviewPolicyDependencies,
 ): Pick<ReviewPolicyRequest, "stateOffBranch" | "errandVehicle" | "nextPassContext" | "selectionSources" | "configuredSources"
-  | "chosenCoverage" | "passNumbers"> {
+  | "chosenCoverage" | "passNumbers" | "heldAdditionalPass"> {
   return {
     ...(dependencies.passNumbers === undefined ? {} : { passNumbers: dependencies.passNumbers }),
     ...(dependencies.selectionSources === undefined ? {} : { selectionSources: dependencies.selectionSources }),
@@ -432,6 +433,7 @@ function provenSubjectFacts(
     ...(dependencies.chosenCoverage === undefined ? {} : { chosenCoverage: dependencies.chosenCoverage }),
     ...(dependencies.stateOffBranch === true ? { stateOffBranch: true } : {}),
     ...(dependencies.errandVehicle === true ? { errandVehicle: true } : {}),
+    ...(dependencies.heldAdditionalPass === true ? { heldAdditionalPass: true } : {}),
   };
 }
 
@@ -586,6 +588,10 @@ export async function bindReviewPolicyContinuationEvidence(
     resultReader,
   });
   const terminal = resolveReviewPolicy(boundTerminal);
+  if (boundTerminal.heldAdditionalPass === true && terminal.state === "ready" && producer !== undefined) {
+    return ReviewPolicyRequestSchema.parse({ ...boundTerminal, scopeSelection: request.scopeSelection,
+      additionalPassAuthorization: request.additionalPassAuthorization });
+  }
   const additionalPass = request.additionalPassAuthorization === undefined
     ? null
     : resolveReviewPolicy({

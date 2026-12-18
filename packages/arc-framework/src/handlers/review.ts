@@ -38,6 +38,7 @@ import { confirmReviewCorrectionLeg } from "../scripts/review-gate/policy/review
 
 import { readOwedReviewSources } from "../scripts/review-gate/runtime/review-launch-routing.js";
 import { readActReviewClosure, readReviewClosure } from "../scripts/review-gate/runtime/review-closure.js";
+import { readHeldAdditionalPass } from "../lib/store/kinds/review/decision/held-additional-pass.js";
 import { compareSingletonReviewProducer } from "../scripts/review-gate/runtime/standing-review-comparison.js";
 import { hasDeliveryReviewPlan, readAcceptedStopComparison, readAcceptedStopFailure } from "../scripts/review-gate/runtime/accepted-stop-policy.js";
 import type { ReviewIntegrationBoundary } from "../lib/store/kinds/review/integration-boundary/schema.js";
@@ -234,7 +235,7 @@ import { readCommittedReviewDifference } from "../scripts/review-gate/runtime/lo
 import { HostedPendingLocalReviewError } from "../scripts/review-gate/core/hosted-request-refusal.js";
 import { HostedRequestInputSchema, type HostedLaunchInput } from "../scripts/review-gate/runtime/hosted-request-input.js";
 import { reviewAttemptLaunchRequestId } from "../lib/store/kinds/review/launch/request-id.js";
-import { assertHostedLaunchObservation, assertHostedLaunchPass, hostedLaunchWriter,
+import { assertHostedLaunchObservation, assertHostedLaunchPass, hostedLaunchWriter, requireHeldHostedLaunch,
   readHostedLaunch, readHostedLaunchRequestIds, selectHostedLaunchPolicyProgress, type HostedLaunchRead }
   from "../scripts/review-gate/runtime/hosted-launch-admission.js";
 import { checkHostedEarlierCoverage, hostedChangeRequestObservationError, HostedRequestObservationError,
@@ -1640,22 +1641,27 @@ async function resolveBoundReviewPolicy(
   if (sources.length === 0 || request.standardReview.obligation === "exempt" || stoppedFailure !== undefined) {
     const composed = await composeNativePolicyGrants({ ...bound, cwd: root, exec, request,
       operationStore, resultReader, baseBranch: settings["branch.base"], incremental: false, readObservedBaseTip });
-    return resolveEvidenceBoundReviewPolicy(composed, dependencies);
+    return resolveEvidenceBoundReviewPolicy(composed, { ...dependencies, ...heldPolicyAuthority(composed, operationStore.stateOffBranch === true) });
   }
   const nextPassContext = await readResolveNextPassContext({
     ...bound, request, root, exec, operationStore, resultReader, dispositionStore, configuredSources: sources,
     confirmApplicability: dependencies.confirmIncrementalApplicability, readObservedBaseTip,
   });
-  const resolveAt = async (chosenCoverage?: "complete") => resolveEvidenceBoundReviewPolicyContinuation(
-    await composeNativePolicyGrants({ ...bound, cwd: root, exec, request, operationStore, resultReader,
+  const resolveAt = async (chosenCoverage?: "complete") => {
+    const composed = await composeNativePolicyGrants({ ...bound, cwd: root, exec, request, operationStore, resultReader,
       baseBranch: settings["branch.base"], incremental: chosenCoverage === undefined && nextPassContext.incremental !== null,
-      readObservedBaseTip }),
-    { terminalResponsePerformed: !nextPassContext.responseDue },
-    { ...dependencies, nextPassContext, ...(chosenCoverage === undefined ? {} : { chosenCoverage }) });
+      readObservedBaseTip });
+    return resolveEvidenceBoundReviewPolicyContinuation(composed, { terminalResponsePerformed: !nextPassContext.responseDue },
+      { ...dependencies, ...heldPolicyAuthority(composed, operationStore.stateOffBranch === true), nextPassContext, ...(chosenCoverage === undefined ? {} : { chosenCoverage }) });
+  };
   const policy = await resolveAt();
   // A hosted source reviews only complete coverage, so its offer counts against the complete-pass ceiling.
   return policy.state === "ready" && policy.nextAction === "hosted-request" && nextPassContext.incremental !== null
     ? resolveAt("complete") : policy;
+}
+
+function heldPolicyAuthority(request: Pick<StandardReviewPolicyCommandRequest, "additionalPassAuthorization">, native: boolean) {
+  return !native || request.additionalPassAuthorization?.basis === undefined ? {} : { heldAdditionalPass: true as const };
 }
 
 export interface ReviewReadinessHandlerDependencies {
@@ -3021,6 +3027,9 @@ async function readHostedRequestContext(input: ReviewInvocationInput & {
     ? await input.index.read(input.repositoryId, input.request) : null;
   const selected = await resolveHostedRequestInvocation(input, input.request, legacy);
   const context = createReviewCompositionContext(selected);
+  if (input.request.vehicle?.kind !== "delivery-member") {
+    await requireHeldHostedLaunch(context, input.repositoryId, input.launchInput);
+  }
   const launchReplay = await readHostedLaunch(context, input.repositoryId, input.launchInput);
   const indexed = launchReplay === undefined ? legacy : await input.index.read(input.repositoryId, input.request, launchReplay.requestId);
   // Natively an entry naming no owner predates the flip, and its execution state stayed behind with it.
@@ -3275,6 +3284,9 @@ async function executeDefaultHostedRequest(
         const launchedCapacity = launched ? { completedPasses: 0, ...launchedProgress, next: logicalPass } : undefined;
         const indexedCompletedPasses = launchedCapacity?.completedPasses ?? laneProgress?.completedPasses ?? 0;
         request = await resolveGrants(request, progress, launchedCapacity);
+        if (deliveryVehicle === null && !launched) {
+          await requireHeldHostedLaunch({ ...bound, family }, context.repositoryId, launchInput);
+        }
         if (deliveryVehicle !== null) {
           if (context.reservation === null) {
             throw new Error("Hosted delivery-member review requires a carried reservation.");
@@ -3375,6 +3387,8 @@ async function executeDefaultHostedRequest(
         if (standardReview === undefined || sources === undefined) {
           throw new Error("Hosted review capacity lacks standard-review authority.");
         }
+        const held = launched && request.coverage === "complete" && bound.workItem !== undefined
+          ? await readHeldAdditionalPass({ store: bound.store, owner: bound.workItem, repositoryId: context.repositoryId }) : undefined;
         if (context.candidateRecord !== null) {
           const dischargeReader = createHostedReservationDischargeReader({
             ...bound,
@@ -3419,6 +3433,7 @@ async function executeDefaultHostedRequest(
             ...(request.additionalPassAuthorization === undefined ? {}
               : { additionalPassAuthorization: request.additionalPassAuthorization }),
           }, {
+            ...(held === undefined ? {} : { heldAdditionalPass: true as const }),
             resultReader: createRepositoryReviewResultReader(publisher, bound),
             dispositionStore: family.ports.dispositions,
             confirmTarget: (attemptedTarget) => Promise.resolve(attemptedTarget),
@@ -3481,6 +3496,7 @@ async function executeDefaultHostedRequest(
           maxPasses: policy.maxPasses,
           resultReader,
           nextPassContext,
+          ...(held === undefined ? {} : { heldAdditionalPass: true as const }),
           chosenCoverage: "complete",
           ...(launchedCapacity === undefined ? {} : { passNumbers: { next: logicalPass, terminal: launchedCapacity.terminal },
             completedTerminalPasses: launchedCapacity.completedPasses }),

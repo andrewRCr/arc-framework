@@ -54,6 +54,25 @@ describe("resolveReviewPolicy", () => {
       .toBe(conditionalPassAuthorizationId);
   });
 
+  it.each(["delegated-agent", "codex-pr"])("opens a complete %s pass past a proved incremental chain at the ceiling", sourceId => {
+    const producerId = "verified-incremental-producer";
+    const request = {
+      schemaVersion: 1, target, lane: "standard", sources: ["delegated-agent", "codex-pr"],
+      selectionSources: [sourceId], configuredSources: ["delegated-agent", "codex-pr"], completedPasses: 2, maxPasses: 1,
+      standardReview: { ...standardReview, retrigger: "incremental" },
+      attempts: [{ sourceId: "delegated-agent", outcome: "clean", reviewOperationId: producerId }],
+      verifiedTerminalSignal: { reviewOperationId: producerId, coverageAdequate: true, materialFix: false,
+        effectiveCoverage: "incremental", confirmedFindingCount: 0, maxConfirmedSeverity: null },
+      nextPassContext: { completePasses: 1, convergence: "converged", responseDue: false,
+        incremental: { basis: "delta-check", scope: { schemaVersion: 1, predecessorProducerId: producerId,
+          predecessorHeadSha: "c".repeat(40), basisHeadSha: "c".repeat(40), headSha: target.headSha, requiredFindings: [] } } },
+    };
+    expect(resolveReviewPolicy(request)).toMatchObject({ state: "pass-complete" });
+    expect(resolveReviewPolicy({ ...request, heldAdditionalPass: true })).toMatchObject({
+      state: "ready", payload: { sourceId, coverage: "complete", ceilingOverrideApplied: true, pass: 3 },
+    });
+  });
+
   it("retains the immutable producer when projecting terminal lane progress", () => {
     expect(projectReviewPolicyAttempt({
       attemptId: "hosted/attempt-1",

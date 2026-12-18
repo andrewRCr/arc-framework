@@ -4,6 +4,7 @@ import { readConfigSettings } from "../../../lib/config/status-reader.js";
 import { deriveAcceptedStopStartingPoint } from "../../../lib/git/accepted-stop-starting-point.js";
 import { createReviewDecisionPort } from "../../../lib/store/kinds/review/decision/access.js";
 import { reviewDecisionKey } from "../../../lib/store/kinds/review/decision/key.js";
+import { readHeldAdditionalPass } from "../../../lib/store/kinds/review/decision/held-additional-pass.js";
 import { projectAcceptedReviewRisk, readAcceptedStopPair } from "../../../lib/store/kinds/review/decision/accepted-stop.js";
 import { AcceptedStopDecisionSchema, type ReviewDecision } from "../../../lib/store/kinds/review/decision/schema.js";
 import { acceptedStopDisclosure, AcceptedStopOfferSchema, type AcceptedStopOffer } from
@@ -78,12 +79,23 @@ Promise<AcceptedStopOffer> {
   if (offer.kind !== "offered") throw stopRefusal(offer.detail, offer.kind === "reconcile-first" ? offer.remedy : offer.recovery.remedy);
   const { family } = createReviewCompositionContext({ ...input, workItem: owner });
   const progress = await family.ports.inFlight.nativeFacts?.readLaunchedPassProgress?.();
+  if (terms.heldPass !== undefined) await requireOfferedHeldPass(input, terms.heldPass);
   const current = await readReviewLaunchHead(input);
   if (current.headSha !== headSha || current.branch !== branch || await readLocalReviewBaseTip(input) !== baseTipSha) {
     throw changedOffer("The branch, head or base tip moved while observing the stop.");
   }
   return AcceptedStopOfferSchema.parse({ ...terms, repositoryId, owner, vehicle: lineage.vehicleKind,
     branch, baseRef, baseTipSha, pair: offer.startingPoint, passCount: progress?.completedPasses ?? 0 });
+}
+
+async function requireOfferedHeldPass(input: StopCheckout, key: NonNullable<AcceptedStopOffer["heldPass"]>): Promise<void> {
+  const decisions = createReviewDecisionPort(input.store, input.owner);
+  const saved = (await decisions.read(key))?.value;
+  if (saved?.choice.kind === "extra-pass" && saved.choice.precondition.kind === "additional"
+    && saved.subject.headSha === input.headSha) return;
+  if ((await readHeldAdditionalPass(input, decisions))?.reference.key !== key) {
+    throw changedOffer("The additional pass named by this stop is no longer the current hold for this change.");
+  }
 }
 
 async function recordedStop(input: StopCheckout, written: StoredReviewFact<ReviewDecision>): Promise<ReviewStopEnvelope> {

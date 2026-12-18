@@ -1,12 +1,12 @@
 /** Pure schema and decoding for persisted pre-publication replay inputs. */
+import { ReviewAdditionalPassJudgmentSchema } from "./review-additional-pass.js";
 import { z } from "zod";
 import { RecordVersionSchema } from "../../../lib/store/identity.js";
 import { canonicalize } from "../../../lib/kernel/canonical/canonical-json.js";
 import { CanonicalDigestSchema } from "../../../lib/kernel/index.js";
 import {
-  GitObjectIdSchema, ReviewCanonicalDigestSchema, ReviewIdentifierSchema, ReviewTargetSchema,
+  GitObjectIdSchema, ReviewTargetSchema,
 } from "../core/gate-contract-v2-schema.js";
-import { CompletedReviewPassCountSchema, ReviewPassSchema } from "../core/review-pass.js";
 import { ReviewScopeModeSchema } from "../core/review-primitives.js";
 import { ReviewCeilingJudgmentSchema } from "./review-ceiling-override.js";
 
@@ -60,13 +60,7 @@ const StoredReplayLaneSchema = z.strictObject({
     z.strictObject({ mode: z.literal("force"), sourceId: z.string().regex(/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/u) }).readonly(),
   ]).optional(),
   ceilingOverride: ReviewCeilingJudgmentSchema.optional(),
-  additionalPassAuthorization: z.strictObject({
-    headSha: GitObjectIdSchema,
-    precedingProducerId: ReviewIdentifierSchema,
-    completedPasses: CompletedReviewPassCountSchema,
-    nextPass: ReviewPassSchema,
-    decisionKey: ReviewCanonicalDigestSchema.optional(),
-  }).readonly().optional(),
+  additionalPassAuthorization: ReviewAdditionalPassJudgmentSchema.optional(),
 });
 const StoredReplayLanesSchema = z.strictObject({
   frontline: StoredReplayLaneSchema.optional(),

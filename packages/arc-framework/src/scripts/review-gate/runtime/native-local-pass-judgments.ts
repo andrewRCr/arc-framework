@@ -34,11 +34,13 @@ export function createNativeLocalPassJudgmentResolver(context: LocalPassJudgment
     if (listing.status !== "complete") throw reviewFactListingError(listing);
     const requested = request.policyJudgment?.ceilingOverride !== undefined || request.policyJudgment?.additionalPassAuthorization !== undefined
       || request.deliveryAdmission?.ceilingOverride !== undefined || request.deliveryAdmission?.additionalPassAuthorization !== undefined;
-    if (!requested && !listing.records.some(({ value }) => value.lane === "standard" && value.choice.kind === "extra-pass"
+    const hasHeldChoice = listing.records.some(({ value }) => value.choice.kind === "held-additional-pass");
+    if (!requested && !hasHeldChoice && !listing.records.some(({ value }) => value.lane === "standard" && value.choice.kind === "extra-pass"
       && value.choice.precondition.kind !== "approved-fix")) return request;
     const repositoryId = await facts.readProjectId();
     const owned = await readLocalPassOwner(request, context, repositoryId);
-    if (requested && owned.completedTarget !== undefined) return request;
+    if (requested && owned.completedTarget !== undefined && !hasHeldChoice
+      && request.policyJudgment?.additionalPassAuthorization?.basis === undefined) return request;
     const bound = await readLocalPassSubject(request, { ...context, deriveTarget }, repositoryId, owned);
     const settings = (await readConfigSettings(context.input.cwd)).settings;
     const policyTarget = request.deliveryAdmission?.target
@@ -53,7 +55,8 @@ export function createNativeLocalPassJudgmentResolver(context: LocalPassJudgment
       refusedAfter: launched?.refusedAfter,
       judgment: request.policyJudgment, ceilingOverride: request.deliveryAdmission?.ceilingOverride,
       additionalPassAuthorization: request.deliveryAdmission?.additionalPassAuthorization };
-    const needsSubject = requestedExtraPasses({ ...value, facts }).some(choice => choice.decisionKey === undefined);
+    const needsSubject = value.judgment?.additionalPassAuthorization?.basis === undefined
+      && value.additionalPassAuthorization?.basis === undefined && requestedExtraPasses({ ...value, facts }).some(choice => choice.decisionKey === undefined);
     const subject = !needsSubject ? value.subject : await readNativeDecisionSubject({ ...context.input,
       target: bound.target, lineage: bound.lineage, workUnit: bound.workUnit, baseBranch: settings["branch.base"] });
     const resolved = await resolveNativeInvocationExtraPassJudgment(context.input, facts, { ...value, subject });
