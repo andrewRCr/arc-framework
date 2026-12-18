@@ -562,9 +562,10 @@ Errand's close clears the unit's in-flight review state. The landing through the
               `candidate-publication-boundary-staged` go with the record for those vehicles
             - `candidate-unexplained-delta` becomes the comparison, and `candidate-convergence-pending` the fix's
               read and its checks
-            - the ready result, its rendered approval and its handle bind the head, the base, closure and
-              verification where the Candidate, its tail and its version guard were, on the direct and the reconciled
-              route; the lifecycle, hosted, host-check and merge-method guards stay
+            - the ready result and its rendered approval bind the head, the base, closure and verification where the
+              Candidate and its tail were, on the direct and the reconciled route; the handle keeps its contents and is
+              issued only after a last guard reads that evidence again, where the Candidate's version was; the
+              lifecycle, hosted, host-check and merge-method guards stay
             - the Errand merge's `bounded-review-residual` (state `applicability-judgment-required`) becomes the
               comparison, with no judgment asked, and its `review-applicability-fresh` refusals go, on a reconcile's
               result too
