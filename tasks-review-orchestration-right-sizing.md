@@ -365,9 +365,6 @@ builds that ask runs (Tasks 5.1.a, 5.2.a, 6.2.b and 7.2), which lists the conten
   the fixes it was given with and any movement that leaves what would land unchanged, ends on a difference, and reads
   as accepted risk, never as a clean result.
 
-- _Note:_ How stored native termination reaches and withdraws today is recorded in
-  `notes-review-orchestration-right-sizing.md` § Held for the re-audit.
-
     - `[x]` **3.2.a The command and its record**
         - `arc review stop` offers the stop and records the Owner's answer as one create-only `accepted-stop` choice
           in `review/decision` (`decision/accepted-stop*.ts`, `runtime/review-stop-command.ts`). The offer binds the
@@ -393,13 +390,13 @@ builds that ask runs (Tasks 5.1.a, 5.2.a, 6.2.b and 7.2), which lists the conten
           bullet for the stop, built here; see the notes).
 
     - `[ ]` **3.2.c What it covers**
-        - Build `test-first` (one behavior at a time):
-            - fixes given with it get no fresh read, and the criteria unconfirmed for them are accepted in the same
-              record; no criterion is re-marked and the gates still run
-            - fixes approved before or with it are still performed unless the Owner withdraws them in its ask
-            - its ask and the merge ask under it say that a finding posted later on the pull request is not taken in as
-              a finding, and that another complete pass can be taken (Task 3.3)
-            - no result or report renders it as a clean review
+        - A fix the stop covers is performed with its read skipped as accepted risk, and the stop's record takes the
+          identities of the criteria its fixes' launches bound (`unconfirmedCriteria`); marks are kept and the gates,
+          checks and host refusals still hold. An approved fix not withdrawn stays owed. A code-fix withdrawal names
+          its whole approved set: a split is refused at offer and accept, naming `arc review respond`'s supersession
+          and a fresh offer, and a withdrawn set's performance is refused; a criteria fix is withdrawn per finding. The
+          stop, resolve, status, publication, the checkpoint and both merges report accepted risk with the Owner's
+          reason and pass count, that a later hosted finding is not taken in, and that another pass can be taken.
 
 ### `[ ]` **3.3 An additional complete pass held by the change — D1.12**
 
