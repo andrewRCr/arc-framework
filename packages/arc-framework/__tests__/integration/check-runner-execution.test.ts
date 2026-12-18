@@ -1,6 +1,6 @@
 /** Selected execution preparation composes real source capture and one adapter conversation. */
 import { afterEach, expect, it } from "vitest";
-import { access, readFile } from "node:fs/promises";
+import { access, readFile, readdir } from "node:fs/promises";
 import { join } from "node:path";
 import { removeGitBackedDir, removeGitBackedDirs } from "../helpers/temp-repo.js";
 import { prepareSelectedCheckExecution } from "../../src/lib/checks/runner/execution.js";
@@ -23,7 +23,8 @@ it("prepares fixed source and explicit bindings, then removes them only after ca
     expect(execution.planId).toMatch(/^[0-9a-f-]{36}$/u);
     const explicit = execution.environment.EXPLICIT_FILE;
     if (explicit?.kind !== "file" || explicit.state !== "file") throw new Error("Expected frozen explicit file");
-    await removeGitBackedDir(root);
+    // Windows keeps a directory the open session works in, so the checkout loses its content and not its root
+    await Promise.all((await readdir(root)).map(name => removeGitBackedDir(join(root, name))));
     expect(await readFile(join(execution.source.root, "input.txt"), "utf8")).toBe("captured source\r\n");
     expect(await readFile(explicit.path)).toEqual(Buffer.from([0, 255, 13, 10]));
     expect(execution.sourceIndex.read("input.txt")).toMatchObject({ status: "present" });

@@ -12,7 +12,7 @@ import { mkdtemp, mkdir, writeFile, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { removeGitBackedDir, removeGitBackedDirs } from "../../helpers/temp-repo.js";
+import { createRemovalSweep, removeGitBackedDir, removeGitBackedDirs } from "../../helpers/temp-repo.js";
 
 async function pathExists(path: string): Promise<boolean> {
   try {
@@ -74,6 +74,20 @@ describe("removeGitBackedDir", () => {
     expect(remove).toHaveBeenCalledTimes(3);
   });
 
+  it("hands a path its attempts could not remove to the sweep instead of throwing", async () => {
+    const defer = vi.fn();
+
+    await expect(removeGitBackedDir("/tmp/arc-held-path", { remove: failingRemove("EBUSY", Infinity), defer, attempts: 3, sleep: noSleep }))
+      .resolves.toBeUndefined();
+
+    expect(defer).toHaveBeenCalledExactlyOnceWith("/tmp/arc-held-path");
+  });
+
+  it("retries EPERM, which Windows also raises for a path still in use", async () => {
+    await expect(removeGitBackedDir("/tmp/arc-in-use", { remove: failingRemove("EPERM", 1), sleep: noSleep }))
+      .resolves.toBeUndefined();
+  });
+
   it("resolves cleanly when the path is missing (force semantics)", async () => {
     const missing = join(tmpdir(), "arc-rm-missing-does-not-exist-xyz");
 
@@ -92,6 +106,53 @@ describe("removeGitBackedDir", () => {
     expect(error).toBeInstanceOf(Error);
     expect((error as NodeJS.ErrnoException).code).toBe("EACCES");
     expect(remove).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("createRemovalSweep", () => {
+  it("waits for each deferred path to be released and removes it", async () => {
+    const held = new Map([["/tmp/arc-first", 2], ["/tmp/arc-second", 0]]);
+    const removed: string[] = [];
+    const sweep = createRemovalSweep({ sleep: noSleep, remove: async (path) => {
+      const left = held.get(path) ?? 0;
+      held.set(path, left - 1);
+      if (left > 0) throw Object.assign(new Error("EBUSY"), { code: "EBUSY" });
+      removed.push(path);
+    } });
+    sweep.defer("/tmp/arc-first");
+    sweep.defer("/tmp/arc-second");
+
+    await sweep.finish();
+
+    expect(removed).toEqual(["/tmp/arc-second", "/tmp/arc-first"]);
+  });
+
+  it("fails naming each path still held when its time runs out", async () => {
+    let now = 0;
+    const sweep = createRemovalSweep({ remove: failingRemove("EBUSY", Infinity), budgetMs: 1_000, now: () => now,
+      sleep: async (ms) => { now += ms; } });
+    sweep.defer("/tmp/arc-first");
+    sweep.defer("/tmp/arc-second");
+
+    const error = await sweep.finish().catch((candidate: unknown) => candidate);
+
+    expect(error).toBeInstanceOf(AggregateError);
+    expect((error as AggregateError).errors.map((each: Error) => each.message)).toEqual([
+      expect.stringMatching(/\/tmp\/arc-first.*EBUSY/u), expect.stringMatching(/\/tmp\/arc-second.*EBUSY/u),
+    ]);
+  });
+
+  it("reports a failure waiting cannot cure without holding up the other paths", async () => {
+    const removed: string[] = [];
+    const sweep = createRemovalSweep({ sleep: noSleep, remove: async (path) => {
+      if (path === "/tmp/arc-denied") throw Object.assign(new Error("denied"), { code: "EACCES" });
+      removed.push(path);
+    } });
+    sweep.defer("/tmp/arc-denied");
+    sweep.defer("/tmp/arc-freed");
+
+    await expect(sweep.finish()).rejects.toMatchObject({ code: "EACCES" });
+    expect(removed).toEqual(["/tmp/arc-freed"]);
   });
 });
 
