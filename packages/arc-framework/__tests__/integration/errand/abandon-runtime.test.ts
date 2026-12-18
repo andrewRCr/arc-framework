@@ -169,6 +169,36 @@ it("keeps the branch when an unoccupied base moves before the exact ref transact
   }
 });
 
+it("keeps the branch when a checked-out base is rewound before the exact ref transaction", async () => {
+  const root = await mkdtemp(join(tmpdir(), "arc-abandon-base-"));
+  const primary = join(root, "primary");
+  const git = (args: string[]): string =>
+    execFileSync("git", args, { cwd: primary, encoding: "utf8", stdio: ["pipe", "pipe", "pipe"] }).trim();
+  try {
+    execFileSync("git", ["init", "-q", "--initial-branch=main", primary], { stdio: "pipe" });
+    git(["config", "user.name", "Test"]);
+    git(["config", "user.email", "test@example.com"]);
+    git(["commit", "-q", "--allow-empty", "-m", "base"]);
+    git(["commit", "-q", "--allow-empty", "-m", "errand work merged into base"]);
+    const head = git(["rev-parse", "HEAD"]);
+    git(["branch", "chore/discard", head]);
+    const transaction = makeGitExecInput(primary);
+    // the checked-out base is rewound past the branch head just before the delete
+    const rewindFirst: GitExecInput = async (args, input, options) => {
+      git(["reset", "-q", "--hard", "HEAD~1"]);
+      return transaction(args, input, options);
+    };
+
+    await expect(reapZeroDeltaBranch(makeGitExec(primary), rewindFirst, "main", paused(head), head, primary))
+      .resolves.toMatchObject({ kind: "preserved" });
+
+    expect(git(["rev-parse", "--abbrev-ref", "HEAD"])).toBe("main");
+    expect(git(["rev-parse", "chore/discard"])).toBe(head);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
 it("removes a zero-delta branch while a Git operation holds another checkout's HEAD, leaving that lock alone", async () => {
   const root = await mkdtemp(join(tmpdir(), "arc-abandon-locks-"));
   const primary = join(root, "primary"), other = join(root, "other");

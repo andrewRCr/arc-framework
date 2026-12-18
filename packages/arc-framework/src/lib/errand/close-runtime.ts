@@ -8,7 +8,7 @@ import { readCloseLandingCommit } from "./close-store-landing.js";
 import { guardCloseSubjectBranch } from "./close-subject-branch.js";
 import type { ProjectionRemovalSlots } from "../git/worktree-removal.js";
 import type { GitExec, GitExecInput } from "../git/exec.js";
-import { scanRegisteredWorktrees } from "../git/worktree-roster.js";
+import { scanRegisteredWorktrees, type RegisteredWorktree } from "../git/worktree-roster.js";
 import type { DerivedLocusFrame } from "../locus/derived-reader.js";
 import {
   createGhChangeRequestLifecyclePort,
@@ -426,8 +426,19 @@ function createPostSettlementCloseGuard(
       : {
           kind: "refused",
           reason: "role-conflict",
-          message: describeErrandBranchOccupant(occupied),
+          message: await describeCloseBranchOccupant(exec, target, occupied),
         };
   };
   return { checkoutPath, revalidate };
+}
+
+/** name the occupant, and once the close has deleted the branch under it, the steps that let the close re-run */
+async function describeCloseBranchOccupant(exec: GitExec, target: CloseTarget, occupied: RegisteredWorktree): Promise<string> {
+  const occupant = describeErrandBranchOccupant(occupied);
+  const local = await resolveOptionalCommit(exec, `refs/heads/${target.record.branch}`);
+  if (local.kind !== "absent") return occupant;
+  const head = closeTargetHead(target);
+  return `${occupant} The close already deleted that branch at ${head}, so the checkout has no commit. `
+    + `Restore the branch with git branch ${target.record.branch} ${head}, switch that checkout to another branch, `
+    + `then retry arc errand close ${target.record.slug}.`;
 }

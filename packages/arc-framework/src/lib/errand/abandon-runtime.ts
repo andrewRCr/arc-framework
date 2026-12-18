@@ -210,7 +210,7 @@ export async function reapZeroDeltaBranch(
       if (actual !== workItem.localHead) throw new Error("The exact local branch head changed; retry teardown.");
       await deleteWorkItemZeroDeltaRefs(execInput, primaryCheckoutPath, workItem);
     } else {
-      const removed = await deleteErrandZeroDeltaLocal(inPrimary, execInput, primaryCheckoutPath, base, record.branch, expectedHead, baseHead.oid, roster.worktrees, head);
+      const removed = await deleteErrandZeroDeltaLocal(execInput, primaryCheckoutPath, base, record.branch, expectedHead, baseHead.oid, head);
       if (removed !== undefined) return removed;
     }
     return { kind: "removed" };
@@ -241,7 +241,7 @@ async function deleteWorkItemZeroDeltaRefs(execInput: GitExecInput, cwd: string,
   await execInput(["update-ref", "--stdin"], commands.join("\n"), { cwd });
 }
 
-/** atomically verify an unoccupied base ref while deleting the exact local Errand branch */
+/** atomically verify the base ref while deleting the exact local Errand branch */
 export async function deleteAbandonedBranchAtExactBase(
   execInput: GitExecInput,
   cwd: string,
@@ -325,16 +325,11 @@ async function zeroDeltaBase(exec: GitExec, base: string, workItem: WorkItemZero
   return container === undefined ? { kind: "absent" } : { kind: "present", oid: container.oid };
 }
 
-async function deleteErrandZeroDeltaLocal(exec: GitExec, execInput: GitExecInput, cwd: string, base: string, branch: string,
-  expectedHead: string, baseOid: string, worktrees: readonly import("../git/worktree-roster.js").RegisteredWorktree[],
-  head: Awaited<ReturnType<typeof resolveOptionalCommit>>): Promise<AbandonBranchCleanupResult | undefined> {
-      if (head.kind !== "present" || head.oid !== expectedHead) return { kind: "preserved", reason: "the exact local branch head changed" };
-      if (worktrees.some((worktree) => worktree.branch === base)) {
-        const currentBase = await resolveOptionalCommit(exec, `refs/heads/${base}`);
-        if (currentBase.kind === "error") return { kind: "preserved", reason: currentBase.message };
-        if (currentBase.kind !== "present" || currentBase.oid !== baseOid) return { kind: "preserved", reason: "the local base head changed during cleanup" };
-        await exec("git", ["update-ref", "-d", `refs/heads/${branch}`, expectedHead]);
-      } else await deleteAbandonedBranchAtExactBase(execInput, cwd, { base, baseHead: baseOid, branch: branch, branchHead: expectedHead });
+async function deleteErrandZeroDeltaLocal(execInput: GitExecInput, cwd: string, base: string, branch: string,
+  expectedHead: string, baseOid: string, head: Awaited<ReturnType<typeof resolveOptionalCommit>>): Promise<AbandonBranchCleanupResult | undefined> {
+  if (head.kind !== "present" || head.oid !== expectedHead) return { kind: "preserved", reason: "the exact local branch head changed" };
+  // checked out or not, the base is verified in the same ref transaction that deletes the branch
+  await deleteAbandonedBranchAtExactBase(execInput, cwd, { base, baseHead: baseOid, branch, branchHead: expectedHead });
 }
 
 async function proveZeroDelta(exec: GitExec, workItem: WorkItemZeroDeltaBranch | null, expectedHead: string, baseOid: string): Promise<ZeroDeltaBranchResult | undefined> {
