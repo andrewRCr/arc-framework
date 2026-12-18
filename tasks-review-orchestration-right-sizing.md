@@ -511,10 +511,6 @@ builds that ask runs (Tasks 5.1.a, 5.2.a, 6.2.b and 7.2), which lists the conten
 - _Goal:_ A base conflict resolved by hand is committed, compared and read with its conflicted paths named before it
   is pushed, and its resolution and the alternatives set aside are disclosed at the stop that follows.
 
-- _Note:_ The singleton's route for a hand-resolved merge is written into both workflows, before publication (Task
-  7.1.a) and after it (Task 7.1.b). The readers that refuse a head ahead of the remote today are in
-  `notes-review-orchestration-right-sizing.md` § Held for the re-audit.
-
     - `[x]` **3.5.a A local read accepts a head ahead of the remote**
         - A local read accepts a head proven ahead by Git ancestry from the branch's live remote head, or from the
           matching open pull request's head where the remote ref is absent (`change-request.ts`); a visible
