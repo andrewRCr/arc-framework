@@ -269,6 +269,23 @@ describe("review status", () => {
     });
   });
 
+  it("offers a local read at a checkout proven ahead of the observed remote", async () => {
+    const action = { schemaVersion: 1 as const, operationId: "local-review/prior" };
+    const observation = {
+      actualHeadSha: oid("f"),
+      localRead: { headSha: target.headSha, required: true },
+      requiredChecks: "unavailable" as const,
+      routedObligation: { state: "review-required" as const, scope: "singleton" as const,
+        detail: "Local findings remain open.", localResumeAction: action },
+    };
+    await expect(resolveReviewStatus({ target }, port(observation))).resolves.toMatchObject({
+      target,
+      state: "review-required",
+      nextAction: "review-local-resume",
+      action,
+    });
+  });
+
   it("routes a newly advanced base back through the checkpoint", async () => {
     await expect(resolveReviewStatus({ target }, port({
       baseContained: false,

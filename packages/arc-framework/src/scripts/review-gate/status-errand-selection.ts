@@ -1,4 +1,4 @@
-/** Preserve the established identity and exact-branch selection for stored Errand status. */
+/** select the established identity and branch for stored Errand status */
 import { storeRemedyText } from "../../lib/store/native-refusal.js";
 import type { Store } from "../../lib/store/contract.js";
 import type { OwnerIdentity } from "../../lib/store/identity.js";
@@ -15,8 +15,7 @@ export type ErrandStatusSelection = { readonly kind: "none" } | { readonly kind:
 };
 
 /**
- * Check exact branch, ordinary purpose, state, and retained target. The stored reader supplies only ordinary claims
- * belonging to the active identity; repository-backed callers supply their complete transient claim set.
+ * check the exact branch, ordinary purpose, state, and retained repository against the supplied claims
  */
 export function matchingOrdinaryErrand(
   records: readonly TransientIdentityRecord[],
@@ -35,7 +34,6 @@ export function matchingOrdinaryErrand(
   if (record.state === "awaiting-merge" && (
     record.changeRequest.repositoryRef.toLowerCase() !== target.repository.toLowerCase()
     || record.changeRequest.headRef !== target.headRef
-    || record.changeRequest.headSha !== target.headSha
   )) {
     return { kind: "blocked", detail: "The Errand identity's change request does not match the exact target." };
   }

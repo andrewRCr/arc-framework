@@ -25,6 +25,20 @@ export interface ChangeRequestResolutionPort {
   isAncestor(ancestor: string, descendant: string): Promise<boolean>;
 }
 
+type HeadRefs = Awaited<ReturnType<ChangeRequestResolutionPort["readHeadRef"]>>;
+
+/** the branch and request observations needed by a local reader */
+export interface LocalChangeRequestResolutionPort extends ChangeRequestResolutionPort {
+  confirmLocalCandidate(repository: string, candidate: ChangeRequestCandidate): Promise<boolean>;
+}
+
+/** a descendant proved for a local read */
+export interface LocalHeadAdvance {
+  readonly target: ChangeRequestTargetRef;
+  readonly ancestorSha: string;
+  readonly candidate: ChangeRequestCandidate | null;
+}
+
 export const ChangeRequestMergeCoordinatesSchema = z.strictObject({
   repository: z.string().trim().min(1),
   changeRequest: z.number().int().positive(),
@@ -337,4 +351,68 @@ export async function resolveChangeRequest(
       detail: error instanceof Error ? error.message : String(error),
     };
   }
+}
+
+type LocalRequestResolution = {
+  readonly resolution: ChangeRequestResolveResult;
+  readonly refs: HeadRefs | null;
+  readonly advance?: LocalHeadAdvance;
+  readonly detail?: string;
+};
+
+/** reuse exact resolution facts to prove a checkout descendant for a local read */
+export async function resolveLocalChangeRequest(
+  input: Omit<ChangeRequestResolveInput, "requireRemote">,
+  port: LocalChangeRequestResolutionPort,
+): Promise<LocalRequestResolution> {
+  const observed: { refs: HeadRefs | null } = { refs: null };
+  const resolution = await resolveChangeRequest(input, { ...port, readHeadRef: async (headRef) => {
+    observed.refs = await port.readHeadRef(headRef);
+    return observed.refs;
+  } });
+  const refs = observed.refs;
+  const result = { resolution, refs };
+  if (refs === null || resolution.targetRef === null || input.headSha !== refs.local) return result;
+  const candidate = localOpenCandidate(resolution);
+  const hostHead = candidate?.headRefOid;
+  const ancestorSha = refs.remote === input.headSha ? hostHead : refs.remote ?? hostHead;
+  if (ancestorSha === undefined || ancestorSha === input.headSha) return result;
+  if (resolution.state === "blocked") {
+    return { ...result, detail: `${resolution.detail} Restore the matching branch and change request, then retry.` };
+  }
+  try {
+    return { ...result, ...await proveLocalHeadAdvance(port, resolution.targetRef, resolution, ancestorSha, candidate) };
+  } catch (error) {
+    return { ...result, detail: error instanceof Error ? error.message : String(error) };
+  }
+}
+
+function localOpenCandidate(resolution: ChangeRequestResolveResult): ChangeRequestCandidate | null {
+  if (resolution.state === "open") return resolution.candidate;
+  if (resolution.state !== "ambiguous" || resolution.candidates.length !== 1) return null;
+  const candidate = resolution.candidates[0];
+  return candidate?.state === "OPEN" ? candidate : null;
+}
+
+async function proveLocalHeadAdvance(
+  port: LocalChangeRequestResolutionPort,
+  target: ChangeRequestTargetRef,
+  resolution: ChangeRequestResolveResult,
+  ancestorSha: string,
+  candidate: ChangeRequestCandidate | null,
+): Promise<Pick<LocalRequestResolution, "advance" | "detail">> {
+  if (!await port.isAncestor(ancestorSha, target.headSha)) {
+    return { detail: `The local head does not descend from the observed branch or pull request head ${ancestorSha}. Fetch and reconcile the branch, then retry.` };
+  }
+  if (candidate === null && resolution.state !== "none") return {};
+  if (candidate !== null && (candidate.headRefName !== target.headRef
+    || !await port.confirmLocalCandidate(target.repository, candidate))) {
+    return { detail: "The open pull request does not match the repository, branch, base and head observed for the local read. Restore the matching request or refresh its coordinates, then retry." };
+  }
+  const requestHead = candidate?.headRefOid;
+  if (requestHead !== undefined && requestHead !== ancestorSha && requestHead !== target.headSha
+    && !await port.isAncestor(requestHead, target.headSha)) {
+    return { detail: `The local head does not descend from pull request head ${requestHead}. Fetch and reconcile the branch, then retry.` };
+  }
+  return { advance: { target, ancestorSha, candidate } };
 }

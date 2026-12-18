@@ -64,9 +64,13 @@ import {
 } from "./policy/hosted-reservation-discharge.js";
 import {
   resolveChangeRequest,
+  resolveLocalChangeRequest,
   type ChangeRequestCandidate,
+  type ChangeRequestResolveInput,
   type ChangeRequestTargetRef,
+  type LocalChangeRequestResolutionPort,
 } from "./change-request.js";
+import { readAheadReviewStatus } from "./status-local-read.js";
 import { createGhChangeRequestResolutionPort } from "./hosts/github/change-request.js";
 import { GhDeliveryHostPort } from "../delivery/hosts/github.js";
 import { aggregateChecks } from "./checks-await.js";
@@ -317,7 +321,8 @@ export async function readRoutedObligation(
     readonly statusRoute?: ReviewStatusRoute;
     readonly baseMovement?: BaseMovementObservation | null;
     readonly remote?: string;
-    readonly changeRequestCandidate?: Pick<ChangeRequestCandidate, "baseRefName" | "url">;
+    readonly changeRequestCandidate?: Pick<ChangeRequestCandidate, "baseRefName" | "url">
+      & Partial<Pick<ChangeRequestCandidate, "headRefOid">>;
     readonly preparedNativeLanding?: {
       readonly planId: string;
       readonly operationId: string;
@@ -769,6 +774,19 @@ async function readStatusHostChecks(cwd: string, target: ChangeRequestTargetRef,
   };
 }
 
+async function readStatusRequest(input: ChangeRequestResolveInput, port: LocalChangeRequestResolutionPort, exact: boolean):
+Promise<Awaited<ReturnType<typeof resolveLocalChangeRequest>>> {
+  if (!exact) return resolveLocalChangeRequest(input, port);
+  const refs = await port.readHeadRef(input.headRef);
+  const resolution = await resolveChangeRequest(input, { ...port, readHeadRef: () => Promise.resolve(refs) });
+  return { refs, resolution };
+}
+
+function sameStatusTarget(left: ChangeRequestTargetRef, right: ChangeRequestTargetRef): boolean {
+  return left.repository.toLowerCase() === right.repository.toLowerCase()
+    && left.headRef === right.headRef && left.headSha === right.headSha;
+}
+
 /** Bind GitHub, publication-boundary, and Git base reads to the status reducer. */
 export function createReviewStatusPort(
   options: ReviewInvocationInput & {
@@ -794,33 +812,26 @@ export function createReviewStatusPort(
     observe: async (target, ceilingOverride, coverage, sourceId, additionalPassAuthorization) => {
       try {
         const remote = input.remote ?? "origin";
-        const changeRequestPort = createGhChangeRequestResolutionPort(input.exec, input.cwd, remote);
+        const port = createGhChangeRequestResolutionPort(input.exec, input.cwd, remote);
         const memberLookup = new RepositoryDeliveryMemberLookup(input);
         const baseRef = (await readConfigSettings(input.cwd)).settings["branch.base"];
-        const refs = await changeRequestPort.readHeadRef(target.headRef);
-        const actualHeadSha = refs.remote ?? refs.local ?? target.headSha;
-        const matchesPrecomputedTarget = precomputed !== undefined
-          && precomputed.target.repository.toLowerCase() === target.repository.toLowerCase()
-          && precomputed.target.headRef === target.headRef
-          && precomputed.target.headSha === target.headSha;
-        const resolution = await resolveChangeRequest(
-          {
-            headRef: target.headRef,
-            headSha: target.headSha,
-            baseRef,
-            acceptableBaseRefs: await resolveAcceptableDeliveryBaseRefs(
-              memberLookup,
-              matchesPrecomputedTarget ? precomputed.deliveryLookupHeadSha : target.headSha,
-            ),
-          },
-          changeRequestPort,
-        );
+        const matchesPrecomputedTarget = precomputed !== undefined && sameStatusTarget(precomputed.target, target);
+        const parameters = { headRef: target.headRef, headSha: target.headSha, baseRef,
+          acceptableBaseRefs: await resolveAcceptableDeliveryBaseRefs(
+            memberLookup, matchesPrecomputedTarget ? precomputed.deliveryLookupHeadSha : target.headSha),
+        };
+        const { advance, detail, refs, resolution } = await readStatusRequest(parameters, port, matchesPrecomputedTarget);
+        const actualHeadSha = refs?.remote ?? refs?.local ?? target.headSha;
         const subject = await resolveReviewSubject({
           ...input,
           headRef: target.headRef,
           headSha: matchesPrecomputedTarget ? precomputed.deliveryLookupHeadSha : target.headSha,
           memberLookup,
         });
+        if (detail !== undefined) throw new Error(detail);
+        if (advance !== undefined) {
+          return await readAheadReviewStatus({ ...input, advance, subject, baseRef, remote, port, rawExec, repository: target.repository });
+        }
         if (
           resolution.state !== "open"
           || resolution.targetRef.repository.toLowerCase() !== target.repository.toLowerCase()

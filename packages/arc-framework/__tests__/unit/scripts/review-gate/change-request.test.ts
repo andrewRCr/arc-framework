@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import {
   resolveChangeRequest,
+  resolveLocalChangeRequest,
   type ChangeRequestResolutionPort,
 } from "../../../../src/scripts/review-gate/change-request.js";
 
@@ -343,5 +344,46 @@ describe("exact-head change-request resolution", () => {
         candidate({ number: 42, baseRefName: "main" }),
       ],
     }))).resolves.toMatchObject({ state: "open", candidate: { number: 42, baseRefName: "main" } });
+  });
+});
+
+describe("local change-request resolution", () => {
+  const ancestor = "b".repeat(40);
+  const priorRequest = candidate({ headRefOid: ancestor });
+  const localPort = { ...port({ isAncestor: async (older, newer) => older === ancestor && newer === headSha }),
+    confirmLocalCandidate: async () => true };
+
+  it("uses the retained open request head when the remote branch ref is absent", async () => {
+    const local = await resolveLocalChangeRequest(request, { ...localPort,
+      readHeadRef: async () => ({ local: headSha, remote: null }), listByHead: async () => [priorRequest] });
+    expect(local.advance).toMatchObject({ ancestorSha: ancestor, candidate: priorRequest });
+    expect(local.resolution.state).toBe("ambiguous");
+  });
+
+  it("admits a local advance of the remote branch with no pull request", async () => {
+    const local = await resolveLocalChangeRequest(request, { ...localPort,
+      readHeadRef: async () => ({ local: headSha, remote: ancestor }) });
+    expect(local.advance).toMatchObject({ ancestorSha: ancestor, candidate: null });
+    expect(local.resolution.state).toBe("none");
+  });
+
+  it("distinguishes a failed branch lookup from a missing ref and can retry", async () => {
+    const readHeadRef = vi.fn<ChangeRequestResolutionPort["readHeadRef"]>()
+      .mockRejectedValueOnce(new Error("Could not read the remote branch"))
+      .mockResolvedValue({ local: headSha, remote: null });
+    const observed = { ...localPort, readHeadRef, listByHead: async () => [priorRequest] };
+    const failed = await resolveLocalChangeRequest(request, observed);
+    expect(failed.advance).toBeUndefined();
+    expect(failed.resolution).toMatchObject({ state: "blocked", reason: "host-failure", detail: "Could not read the remote branch" });
+    expect((await resolveLocalChangeRequest(request, observed)).advance).toMatchObject({ ancestorSha: ancestor });
+  });
+
+  it("refuses a different source repository even when both heads are related", async () => {
+    const observed = { ...localPort, readHeadRef: async () => ({ local: headSha, remote: ancestor }),
+      listByHead: async () => [priorRequest] };
+    const refused = await resolveLocalChangeRequest(request, { ...observed, confirmLocalCandidate: async () => false });
+    expect(refused).toMatchObject({ detail: expect.stringContaining("repository") });
+    expect(refused.advance).toBeUndefined();
+    expect((await resolveLocalChangeRequest(request, observed)).advance).toMatchObject({ ancestorSha: ancestor });
   });
 });

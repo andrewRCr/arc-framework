@@ -1017,12 +1017,19 @@ const ReviewStatusBaseShape = {
   baseMovementDetail: z.string().trim().min(1).optional(),
   baseMovementCause: z.enum(["read-failed", "ambiguous", "unrelated"]).optional(),
   deliveryCursor: DeliveryReviewCursorSchema.optional(),
+  localReadRequired: z.boolean().optional(),
 };
 
 const ReviewStatusSettledSchema = z.strictObject({
   ...ReviewStatusBaseShape,
   state: z.literal("settled"),
   nextAction: z.literal("continue-reconcile"),
+});
+const ReviewStatusLocalCurrentSchema = z.strictObject({
+  ...ReviewStatusBaseShape,
+  state: z.literal("local-review-current"),
+  nextAction: z.literal("none"),
+  localReadRequired: z.literal(false),
 });
 const ReviewStatusMemberDischargedSchema = z.strictObject({
   ...ReviewStatusBaseShape,
@@ -1208,6 +1215,7 @@ const ReviewStatusDriverRefusalSchema = z.strictObject({
 });
 export type ReviewStatusResult =
   | z.infer<typeof ReviewStatusSettledSchema>
+  | z.infer<typeof ReviewStatusLocalCurrentSchema>
   | z.infer<typeof ReviewStatusMemberDischargedSchema>
   | z.infer<typeof ReviewStatusRunReviewSchema>
   | z.infer<typeof ReviewStatusPrePublicationSchema>
@@ -1232,6 +1240,7 @@ export type ReviewStatusResult =
   | z.infer<typeof ReviewStatusBlockedSchema>;
 const ReviewStatusResultSchemaInternal: z.ZodType<ReviewStatusResult> = z.union([
   ReviewStatusSettledSchema,
+  ReviewStatusLocalCurrentSchema,
   ReviewStatusMemberDischargedSchema,
   ReviewStatusRunReviewSchema,
   ReviewStatusPrePublicationSchema,
@@ -1288,6 +1297,8 @@ export const ReviewStatusCommandResultSchema: z.ZodType<ReviewStatusCommandResul
 
 export interface ReviewStatusObservation {
   actualHeadSha: string;
+  /** the checkout head proved current for local review only */
+  localRead?: { readonly headSha: string; readonly required: boolean };
   requiredChecksDetail?: string;
   requiredChecks: RequiredCheckStatus;
   hostReview?: HostReviewStatus;
@@ -1341,7 +1352,31 @@ function projectReviewBaseMovement(observation: ReviewStatusObservation): {
   };
 }
 
-/** Reduce live exact-target evidence to one orchestration action. */
+function projectLocalReadStatus(base: z.infer<z.ZodObject<typeof ReviewStatusBaseShape>>, required: boolean): ReviewStatusResult {
+  const obligation = base.routedObligation;
+  const local = { ...base, requiredChecks: "unavailable" as const,
+    hostReview: { state: "unavailable" as const, detail: "The local head has no exact hosted review state." } };
+  if (!required && obligation.state === "settled" && !("conjunction" in obligation)) {
+    return { ...local, state: "local-review-current", nextAction: "none", localReadRequired: false };
+  }
+  if (obligation.state === "review-required" && "singletonLocalAction" in obligation) {
+    return { ...local, state: "review-required", nextAction: "review-singleton-local-prepare", localReadRequired: true,
+      action: obligation.singletonLocalAction };
+  }
+  if (obligation.state === "review-required" && "localResumeAction" in obligation && "scope" in obligation) {
+    return { ...local, state: "review-required", nextAction: "review-local-resume", localReadRequired: true,
+      action: obligation.localResumeAction };
+  }
+  if (obligation.state === "review-required" && Object.keys(obligation).length === 2 && base.currentBaseOid !== null) {
+    return { ...local, state: "review-required", nextAction: "run-review", localReadRequired: true };
+  }
+  const detail = obligation.state === "blocked" ? obligation.detail
+    : "Review actions requiring the host need the current local head published and reported by the change request.";
+  return { ...local, routedObligation: { state: "blocked", detail }, state: "blocked", nextAction: "stop",
+    reason: "status-unavailable", detail, remedy: reviewStatusRetryRemedy(base.target) };
+}
+
+/** reduce exact or local-only target evidence to one orchestration action */
 export async function resolveReviewStatus(
   input: ReviewStatusTargetInput,
   port: ReviewStatusPort,
@@ -1393,6 +1428,9 @@ export async function resolveReviewStatus(
           }),
         }),
   };
+  if (observation.localRead?.headSha === request.target.headSha) {
+    return projectLocalReadStatus(base, observation.localRead.required);
+  }
   if (actualHeadSha !== request.target.headSha) {
     return {
       ...base,

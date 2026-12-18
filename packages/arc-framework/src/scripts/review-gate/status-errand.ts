@@ -73,6 +73,8 @@ interface ExactErrandStatusTarget {
 }
 
 type OrdinaryErrand = Extract<TransientIdentityRecord, { kind: "errand"; purpose: "errand" }>;
+type ErrandStatusCandidate = Pick<ChangeRequestCandidate, "baseRefName" | "url">
+  & Partial<Pick<ChangeRequestCandidate, "headRefOid">>;
 /** The identity fields that bind review producers to one Errand claim. */
 interface ErrandClaim {
   readonly slug: string;
@@ -149,7 +151,8 @@ async function reviewCoversCurrentBase(
   ).verdict === "carries";
 }
 
-async function selectErrandStatus(input: ReviewInvocationInput, identity: string, exec: GitExec,
+/** read the ordinary Errand claim from the selected status backend */
+export async function selectErrandStatus(input: ReviewInvocationInput, identity: string, exec: GitExec,
   target: ExactErrandStatusTarget): Promise<ErrandStatusSelection> {
   if (input.store?.capabilities.stateOffBranch === true) return readStoredStatusErrandSelection(input.store, identity, target);
   const snapshot = await readTransientIdentitySnapshot({ exec, identity });
@@ -158,6 +161,26 @@ async function selectErrandStatus(input: ReviewInvocationInput, identity: string
     return { kind: "blocked", detail: "The transient identity needed to select the review vehicle is unreadable." };
   }
   return matchingOrdinaryErrand([...snapshot.records.values()], target);
+}
+
+async function matchesAwaitingErrandStatus(input: {
+  readonly exec: GitExec;
+  readonly record: Extract<OrdinaryErrand, { state: "awaiting-merge" }>;
+  readonly target: ExactErrandStatusTarget;
+  readonly changeRequestCandidate?: ErrandStatusCandidate;
+  readonly remote?: string;
+}): Promise<boolean> {
+  const { exec, record, target, changeRequestCandidate: candidate } = input;
+  if (candidate === undefined) return false;
+  const configured = await resolveChangeRequestLifecycleConfiguration(exec, candidate.baseRefName, input.remote ?? "origin");
+  const retained = record.changeRequest;
+  return configured !== null && retained.baseRef === candidate.baseRefName
+    && retained.hostRef.toLowerCase() === configured.hostRef.toLowerCase()
+    && retained.hostRef.toLowerCase() === new URL(candidate.url).hostname.toLowerCase()
+    && retained.repositoryRef.toLowerCase() === configured.repositoryRef.toLowerCase()
+    && (retained.headSha === target.headSha || (candidate.headRefOid === target.headSha
+      && await isAncestor((command, args, options) => exec(command, args, { ...options, objectAccess: "local-only" }),
+        retained.headSha, target.headSha)));
 }
 
 function localProducerBelongsToErrand(result: Extract<ReviewResult, { kind: "attested-local" }>, errand: ErrandClaim): boolean {
@@ -756,7 +779,7 @@ export async function readErrandRoutedObligation(options: ReviewInvocationInput 
   readonly target: ExactErrandStatusTarget;
   readonly pullRequest: number;
   readonly remote?: string;
-  readonly changeRequestCandidate?: Pick<ChangeRequestCandidate, "baseRefName" | "url">;
+  readonly changeRequestCandidate?: ErrandStatusCandidate;
   readonly currentBaseOid?: string;
   readonly baseMovement?: BaseMovementObservation | null;
   readonly ceilingOverride?: ReviewCeilingOverride;
@@ -775,21 +798,9 @@ export async function readErrandRoutedObligation(options: ReviewInvocationInput 
     if (selected.kind === "none") return null;
     if (selected.kind === "blocked") return blocked(selected.detail);
     errandSelected = true;
-    if (selected.record.state === "awaiting-merge") {
-      const candidate = input.changeRequestCandidate;
-      const configured = candidate === undefined ? null : await resolveChangeRequestLifecycleConfiguration(
-        exec,
-        candidate.baseRefName,
-        input.remote ?? "origin",
-      );
-      const retained = selected.record.changeRequest;
-      if (candidate === undefined || configured === null
-        || retained.baseRef !== candidate.baseRefName
-        || retained.hostRef.toLowerCase() !== configured.hostRef.toLowerCase()
-        || retained.hostRef.toLowerCase() !== new URL(candidate.url).hostname.toLowerCase()
-        || retained.repositoryRef.toLowerCase() !== configured.repositoryRef.toLowerCase()) {
-        return blocked("The Errand identity's change request does not match the exact target.");
-      }
+    if (selected.record.state === "awaiting-merge"
+      && !await matchesAwaitingErrandStatus({ ...input, exec, record: selected.record })) {
+      return blocked("The Errand identity's change request does not match the exact target.");
     }
     if (!await branchAtHead(exec, input.target.headRef, input.remote ?? "origin", input.target.headSha)) {
       return blocked("The Errand identity's branch does not match the exact review head.");

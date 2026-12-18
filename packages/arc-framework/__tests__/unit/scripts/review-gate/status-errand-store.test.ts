@@ -82,6 +82,21 @@ it("names the Errand when its stored frontline work stops the status read", asyn
   expect((stopped as FrontlineReviewWorkError).remedy.text).toContain("This Errand has frontline review work");
 });
 
+it("selects the awaiting-merge claim by repository and branch when the recorded head differs", async () => {
+  const h = createReviewHarness();
+  await h.seedProject(projectId);
+  const record = TransientIdentityRecordSchema.parse({ version: 3, kind: "errand", purpose: "errand", slug: "repair",
+    claimId: "1".repeat(32), intent: "Repair one issue", owner: "test-user", origin: "description", originEntry: null,
+    branch, state: "awaiting-merge", savedHead: null,
+    changeRequest: { repositoryRef: "owner/repository", hostRef: "github.com", baseRef: "main", headRef: branch, headSha: head },
+    createdAt: "2026-10-19T12:00:00Z", updatedAt: "2026-10-19T12:00:00Z" });
+  if (record.kind !== "errand") throw new Error("Expected ordinary Errand");
+  await h.seedErrand(record);
+  await expect(readStoredStatusErrandSelection(h.store, "test-user", {
+    repository: "owner/repository", headRef: branch, headSha: "d".repeat(40),
+  })).resolves.toMatchObject({ kind: "matched", record });
+});
+
 it("relays an unconsumed conditional approval for an Errand's complete hosted pass at the ceiling", async () => {
   const h = await fixture(), priorHead = "c".repeat(40);
   await appendFile(join(h.cwd, ".arc/system/arc-config.yml"), "review.standard_sources: [coderabbit-pr,delegated-agent]\n");

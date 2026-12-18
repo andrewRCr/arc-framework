@@ -41,6 +41,8 @@ import { createCandidateAttestation, serializeCandidateManagedRecord } from
   "../../src/lib/work-unit/candidate-attestation.js";
 import { collectGitCandidateSubject } from "../../src/lib/work-unit/git-candidate-subject.js";
 import { seedStore } from "../helpers/store/seed-store.js";
+import { createReviewStatusPort } from "../../src/scripts/review-gate/status-composition.js";
+import { continuation, localPrepareRequest } from "../helpers/review-protocol.js";
 
 const slug = SlugSchema.parse("hosted-admission");
 const identity = SlugSchema.parse("review-author");
@@ -66,7 +68,7 @@ interface ReceiptChanges {
   rejectRequest?: boolean;
 }
 
-async function hostedCheckout(history?: History, ceiling = maxPasses, vehicle: "errand" | "singleton" = "errand") {
+async function hostedCheckout(history?: History, ceiling = maxPasses, vehicle: "errand" | "awaiting-errand" | "singleton" = "errand") {
   const { sibling: cwd, origin, cleanup } = await setupWorktreeSiblings({ siblingBranch: branch });
   onTestFinished(cleanup);
   const exec = makeGitExec(cwd);
@@ -85,11 +87,12 @@ async function hostedCheckout(history?: History, ceiling = maxPasses, vehicle: "
   await git("add", ".");
   await git("commit", "-m", "Configure review");
   const { mergeBase, baseTipSha, headSha, readTarget, olderTarget, ambiguousTip } = await prepareHistory(cwd, exec, git, history);
-  const workItem = vehicle === "errand" ? await seedHostedErrand(cwd) : await seedHostedSingleton(cwd, exec, headSha, mergeBase);
+  const workItem = vehicle === "singleton" ? await seedHostedSingleton(cwd, exec, headSha, mergeBase)
+    : await seedHostedErrand(cwd, vehicle === "awaiting-errand" ? headSha : undefined);
   const target = { repository, pullRequest, headSha };
   const policy = resolveReviewPolicy(withReviewNextPassContext({
     schemaVersion: 1, target, lane: "standard", sources: ["codex-pr"], completedPasses: 0,
-    maxPasses: ceiling, attempts: [], ...(vehicle === "errand" ? { errandVehicle: true } : {}),
+    maxPasses: ceiling, attempts: [], ...(vehicle === "singleton" ? {} : { errandVehicle: true }),
     invocation: { mode: "force", sourceId: "codex-pr" },
     standardReview: { obligation: "required", reasons: ["sensitive-change-set"], count: 1, retrigger: "full-final",
       rubricVersion: STANDARD_REVIEW_RUBRIC_IDENTITY.version, rubricDigest: STANDARD_REVIEW_RUBRIC_IDENTITY.digest },
@@ -125,11 +128,14 @@ async function hostedCheckout(history?: History, ceiling = maxPasses, vehicle: "
     },
     retarget: () => writeHostedBoundary(bin, headSha, baseTipSha, "other-base"),
     retargetToMain: () => writeHostedBoundary(bin, headSha, baseTipSha),
+    reportHead: (head: string) => writeHostedBoundary(bin, head, baseTipSha),
     rejectRequest: () => writeHostedBoundary(bin, headSha, baseTipSha, "main", { cwd, rejectRequest: true }),
     dispatches: () => readFile(join(bin, "dispatched"), "utf8").catch(() => ""),
     awaitReview: (input: unknown, interruption?: HostedWriteInterruption) => invoke(["hosted", "await"], input, interruption),
     respond: (input: unknown) => invoke(["respond"], input),
     resolve: (input: unknown) => invoke(["resolve"], input),
+    prepareLocal: () => invoke(["local", "prepare"], localPrepareRequest()),
+    cancelLocal: (input: unknown) => invoke(["local", "cancel"], input),
     completeOnBase: async (baseAfterReceipt = "main") => {
       const nextTip = await git("commit-tree", `${baseTipSha}^{tree}`, "-p", baseTipSha, "-m", "Advance base during the review");
       await writeHostedBoundary(bin, headSha, baseTipSha, "main", { cwd, nextTip, baseAfterReceipt });
@@ -140,13 +146,14 @@ async function hostedCheckout(history?: History, ceiling = maxPasses, vehicle: "
     git, cwd, exec, ambiguousTip,
     request: (extra = {}, interruption?: HostedWriteInterruption) => invoke(["hosted", "request"], { ...action, ...extra }, interruption),
     status: (...flags: string[]) => cli(["status", "--target", JSON.stringify({ repository, headRef: branch, headSha }), ...flags]),
+    statusAt: (head: string, repo = repository) => cli(["status", "--target", JSON.stringify({ repository: repo, headRef: branch, headSha: head })]),
     launchedProgress: () => inFlight.nativeFacts?.readLaunchedPassProgress?.(),
     launches: () => listReviewLaunches(store, workItem),
     launchInput: async () => {
       const sized = await invoke(["changeset", "resolve"], { schemaVersion: 1, forLaunch: true,
         target: { kind: "change-set", baseRef: "main", diffBaseSha: mergeBase, headSha } });
       expect(sized.exitCode, sized.stdout + sized.stderr).toBe(0);
-      return { schemaVersion: 1, sizing: JSON.parse(sized.stdout), purpose: "follow-up", marks: vehicle === "errand" ? []
+      return { schemaVersion: 1, sizing: JSON.parse(sized.stdout), purpose: "follow-up", marks: vehicle !== "singleton" ? []
         : [{ locus: "Success Criteria > 1", state: "[x]", evidence: "source:change.ts", deviation: null }] };
     },
   };
@@ -180,11 +187,14 @@ require("node:module").syncBuiltinESMExports();
     ARC_TEST_HOSTED_WRITE: interruption };
 }
 
-async function seedHostedErrand(cwd: string) {
+async function seedHostedErrand(cwd: string, retainedHead?: string) {
   const record = TransientIdentityRecordV3Schema.parse({
-    version: 3, kind: "errand", purpose: "errand", state: "open", slug, branch, claimId, owner: identity,
+    version: 3, kind: "errand", purpose: "errand", slug, branch, claimId, owner: identity,
     origin: "description", originEntry: null, intent: "Prepare the change",
-    savedHead: null, changeRequest: null, createdAt: timestamp, updatedAt: timestamp,
+    savedHead: null, createdAt: timestamp, updatedAt: timestamp,
+    ...(retainedHead === undefined ? { state: "open", changeRequest: null } : { state: "awaiting-merge", changeRequest: {
+      repositoryRef: repository, hostRef: "github.com", baseRef: "main", headRef: branch, headSha: retainedHead,
+    } }),
   });
   await writeWorktreeMarker(cwd, { spawnedByArc: true, createdFor: { kind: "errand", slug, claimId },
     spawningIdentity: identity, createdAt: timestamp, provisioning: "ready" });
@@ -312,6 +322,9 @@ async function writeHostedBoundary(bin: string, headSha: string, baseSha: string
   await writeFile(join(bin, "gh"), `#!/usr/bin/env node
 const args = process.argv.slice(2);
 if (args[0] === "pr" && args[1] === "list") console.log(${JSON.stringify(JSON.stringify([candidate]))});
+else if (args[0] === "pr" && args[1] === "view" && args[2] === ${JSON.stringify(candidate.url)}) {
+  console.log(${JSON.stringify(JSON.stringify({ ...candidate, isCrossRepository: false }))});
+}
 else if (args[0] === "api" && args[1] === "user") console.log('{"id":123}');
 else if (args[0] === "api" && args[1] === ${JSON.stringify(endpoint)}) {
   console.log(require("node:fs").existsSync(${JSON.stringify(receiptSeen)})
@@ -359,6 +372,133 @@ it("observes the remote base after the provider receipt", async () => {
     kind: "starting-point", observation: { baseTipSha: tip, pullRequestHeadSha: fixture.headSha },
     startingPoint: { diffBaseSha: fixture.mergeBase, headSha: fixture.headSha },
   } });
+}, testTimeout);
+
+it("reads a hand-resolved base merge on an awaiting Errand before its push", async () => {
+  const fixture = await hostedCheckout(undefined, maxPasses, "awaiting-errand");
+  const { git, cwd } = fixture;
+  await git("switch", "--detach", fixture.baseTipSha);
+  await writeFile(join(cwd, "change.ts"), "export const value = false;\n");
+  await git("add", "change.ts");
+  await git("commit", "-m", "Add the base version of the change");
+  await git("push", "origin", "HEAD:main");
+  await git("fetch", "origin", "main");
+  await git("switch", branch);
+  await expect(git("merge", "origin/main")).rejects.toThrow("CONFLICT");
+  await writeFile(join(cwd, "change.ts"), "export const value = Boolean(process.env.VALUE);\n");
+  await git("add", "change.ts");
+  await git("commit", "-m", "Resolve the base conflict");
+  const ahead = await git("rev-parse", "HEAD");
+  const status = await fixture.statusAt(ahead);
+  expect(status.exitCode, status.stdout + status.stderr).toBe(0);
+  expect(JSON.parse(status.stdout)).toMatchObject({ state: "review-required", nextAction: "run-review",
+    target: { headSha: ahead }, requiredChecks: "unavailable" });
+  expect(await git("ls-remote", "--heads", "origin", `refs/heads/${branch}`)).toBe(`${fixture.headSha}\trefs/heads/${branch}`);
+  await git("push", "origin", branch);
+  await fixture.reportHead(ahead);
+  const published = JSON.parse((await fixture.statusAt(ahead)).stdout);
+  expect(published).toMatchObject({ state: "review-required", nextAction: "run-review", target: { headSha: ahead } });
+  expect(published).not.toHaveProperty("localReadRequired");
+}, testTimeout);
+
+it("prepares a delegated local read at an unpushed head ahead of the open request", async () => {
+  const fixture = await hostedCheckout();
+  await writeFile(join(fixture.cwd, ".arc", "system", "arc-config.yml"),
+    "branch.base: main\nreview.standard_sources: [delegated-agent]\n");
+  await writeFile(join(fixture.cwd, "change.ts"), "export const value = false;\n");
+  await fixture.git("commit", "-am", "Advance the local branch");
+  const ahead = await fixture.git("rev-parse", "HEAD");
+  const prepared = await fixture.prepareLocal();
+  expect(prepared.exitCode, prepared.stdout + prepared.stderr).toBe(0);
+  const result = JSON.parse(prepared.stdout);
+  expect(result).toMatchObject({ state: "ready", nextAction: "launch-review", payload: { target: { headSha: ahead } } });
+  const cancelled = await fixture.cancelLocal({ schemaVersion: 1, ...continuation(result.payload) });
+  expect(JSON.parse(cancelled.stdout)).toMatchObject({ state: "cancelled" });
+  expect(await fixture.dispatches()).toBe("");
+}, testTimeout);
+
+it("keeps hosted admission behind the live remote after status admits the local head", async () => {
+  const fixture = await hostedCheckout();
+  await fixture.git("commit", "--allow-empty", "-m", "Advance the local branch");
+  const headSha = await fixture.git("rev-parse", "HEAD");
+  const status = await fixture.statusAt(headSha);
+  expect(JSON.parse(status.stdout)).toMatchObject({ state: "review-required", nextAction: "run-review" });
+  await fixture.reportHead(headSha);
+  const request = { target: { repository, pullRequest, headSha } };
+  const refused = await fixture.request(request);
+  expect(refused.exitCode, refused.stdout + refused.stderr).toBe(1);
+  expect(JSON.parse(refused.stdout)).toMatchObject({
+    error: { message: expect.stringContaining("remote branch ref does not match the exact head") },
+  });
+  expect(await fixture.dispatches()).toBe("");
+  await fixture.git("push", "origin", branch);
+  const admitted = await fixture.request(request);
+  expect(admitted.exitCode, admitted.stdout + admitted.stderr).toBe(0);
+  expect(await fixture.dispatches()).toBe("request");
+}, testTimeout);
+
+it.each(["diverged", "unrelated"])("refuses a %s live remote even when the retained pull request is an ancestor", async (history) => {
+  const fixture = await hostedCheckout(undefined, maxPasses, "awaiting-errand");
+  await fixture.git("commit", "--allow-empty", "-m", "Advance the local branch");
+  const local = await fixture.git("rev-parse", "HEAD");
+  const parents = history === "diverged" ? ["-p", fixture.headSha] : [];
+  const remote = await fixture.git("commit-tree", `${fixture.headSha}^{tree}`, ...parents, "-m", "Advance the remote branch");
+  await fixture.git("push", "--force", "origin", `${remote}:refs/heads/${branch}`);
+  expect(JSON.parse((await fixture.statusAt(local)).stdout)).toMatchObject({ state: "blocked", nextAction: "stop",
+    detail: expect.stringContaining(remote), remedy: { argv: expect.arrayContaining(["status"]) } });
+  await fixture.git("merge", "--no-edit", "--allow-unrelated-histories", remote);
+  const reconciled = await fixture.git("rev-parse", "HEAD");
+  expect(JSON.parse((await fixture.statusAt(reconciled)).stdout)).toMatchObject({ state: "review-required" });
+}, testTimeout);
+
+it.each(["repository", "base"])("refuses a foreign %s and accepts the corrected status target", async (field) => {
+  const fixture = await hostedCheckout(undefined, maxPasses, "awaiting-errand");
+  await fixture.git("commit", "--allow-empty", "-m", "Advance the local branch");
+  const headSha = await fixture.git("rev-parse", "HEAD");
+  if (field === "base") await fixture.retarget();
+  const status = await fixture.statusAt(headSha, field === "repository" ? "owner/foreign" : repository);
+  expect(JSON.parse(status.stdout)).toMatchObject({ state: "blocked",
+    detail: expect.stringContaining(field === "base" ? "different base" : "repository") });
+  if (field === "base") await fixture.retargetToMain();
+  expect(JSON.parse((await fixture.statusAt(headSha)).stdout)).toMatchObject({ state: "review-required" });
+}, testTimeout);
+
+it("refuses to report the local head under another Errand claim generation", async () => {
+  const fixture = await hostedCheckout(undefined, maxPasses, "awaiting-errand");
+  await fixture.git("commit", "--allow-empty", "-m", "Advance the local branch");
+  const headSha = await fixture.git("rev-parse", "HEAD");
+  const workItem = OwnerIdentitySchema.parse({ ...fixture.workItem, uid: "7a84b5ee-1f83-4fb4-9c4b-843c94241581" });
+  const candidate = { number: pullRequest, url: `https://github.com/${repository}/pull/${pullRequest}`, state: "OPEN",
+    baseRefName: "main", headRefName: branch, headRefOid: fixture.headSha };
+  const result = await createReviewStatusPort({ cwd: fixture.cwd, store: fixture.store, workItem,
+    exec: (command, args, options) => command === "git" ? fixture.exec(command, args, options)
+      : Promise.resolve({ stdout: JSON.stringify(args[1] === "list" ? [candidate] : { ...candidate, isCrossRepository: false }) }),
+  }).observe({ repository, headRef: branch, headSha });
+  expect(result.routedObligation).toMatchObject({ state: "blocked", detail: expect.stringContaining("another claim generation") });
+  expect(JSON.parse((await fixture.statusAt(headSha)).stdout)).toMatchObject({ state: "review-required" });
+}, testTimeout);
+
+it.each(["errand", "singleton"] as const)("reports no read owed for a clean and equal local merge on %s", async (vehicle) => {
+  const fixture = await hostedCheckout(undefined, maxPasses, vehicle);
+  const requested = await fixture.request({ launch: await fixture.launchInput() });
+  expect(requested.exitCode, requested.stdout + requested.stderr).toBe(0);
+  await fixture.deliverReceipt({});
+  const completed = await fixture.awaitReview(JSON.parse(requested.stdout).action);
+  expect(JSON.parse(completed.stdout)).toMatchObject({ state: "clean", completion: { kind: "starting-point" } });
+  const before = await fixture.launches();
+  const base = await fixture.advanceBase();
+  await fixture.git("merge", "--no-edit", base);
+  const ahead = await fixture.git("rev-parse", "HEAD");
+  const status = await fixture.statusAt(ahead);
+  expect(JSON.parse(status.stdout)).toMatchObject({ state: "local-review-current", nextAction: "none",
+    localReadRequired: false, currentBaseOid: base, requiredChecks: "unavailable", target: { headSha: ahead } });
+  expect(await fixture.launches()).toEqual(before);
+  await writeFile(join(fixture.cwd, "change.ts"), "export const value = false;\n");
+  await fixture.git("commit", "-am", "Change the reviewed result");
+  const changed = await fixture.git("rev-parse", "HEAD");
+  expect(JSON.parse((await fixture.statusAt(changed)).stdout)).toMatchObject({ state: "review-required", nextAction: "run-review",
+    localReadRequired: true });
+  expect(await fixture.launches()).toEqual(before);
 }, testTimeout);
 
 it("uses a credited hosted pair ahead of an older local pair", async () => {

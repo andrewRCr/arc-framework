@@ -1,0 +1,131 @@
+/** compose local-only status for an observed checkout advance */
+import { workUnitPathTreatmentContext } from "../../lib/base-drift/current-adapters.js";
+import { resolveChangeRequestLifecycleConfiguration } from "../../lib/errand/change-request-lifecycle.js";
+import { isErrandBranchType } from "../../lib/errand/branch-type.js";
+import { resolveSoleMergeBase } from "../../lib/git/base-overlap.js";
+import { resolveIdentity } from "../../lib/git/identity.js";
+import type { RawGitExec } from "../../lib/git/exec.js";
+import { compareReviewToHead } from "../../lib/git/review-comparison.js";
+import { sameOwner, type OwnerIdentity } from "../../lib/store/identity.js";
+import { readSubmissionBoundaryVersioned } from "../../lib/store/kinds/review/integration-boundary/access.js";
+import { readLatestReviewStartingPoint } from "../../lib/store/kinds/review/launch/starting-point.js";
+import type { LocalChangeRequestResolutionPort, LocalHeadAdvance } from "./change-request.js";
+import type { ReviewSubjectResolution } from "./core/review-subject.js";
+import { readLocalReviewBaseTip } from "./hosts/local/repository-target.js";
+import { readRepositoryIdentity } from "./hosts/local/git-common-state.js";
+import { createReviewCompositionContext } from "./runtime/composition-context.js";
+import type { ReviewInvocationInput } from "./runtime/invocation.js";
+import { resolveNamedReviewWorkUnitInvocation } from "./runtime/review-work-unit.js";
+import { selectErrandStatus } from "./status-errand.js";
+import type { ErrandStatusSelection } from "./status-errand-selection.js";
+import type { ReviewStatusObservation } from "./status.js";
+
+type LocalStatusInput = ReviewInvocationInput & {
+  readonly advance: LocalHeadAdvance;
+  readonly subject: ReviewSubjectResolution;
+  readonly baseRef: string;
+  readonly remote: string;
+  readonly repository: string;
+  readonly port: LocalChangeRequestResolutionPort;
+  readonly rawExec?: RawGitExec;
+};
+
+type LocalStatusOwner = { readonly workItem?: OwnerIdentity; readonly workUnitId?: string };
+
+async function readErrandOwner(input: LocalStatusInput, selection: Extract<ErrandStatusSelection, { kind: "matched" }>):
+Promise<LocalStatusOwner> {
+  const { record, workItem } = selection;
+  if (input.workItem !== undefined && (workItem === undefined || !sameOwner(input.workItem, workItem))) {
+    throw new Error("The selected Errand belongs to another claim generation. Re-enter from the owning checkout, then retry.");
+  }
+  if (record.state === "awaiting-merge") {
+    const { candidate, target } = input.advance;
+    const retained = record.changeRequest;
+    const configured = await resolveChangeRequestLifecycleConfiguration(input.exec, input.baseRef, input.remote);
+    if (candidate === null || configured === null || retained.baseRef !== input.baseRef
+      || retained.hostRef.toLowerCase() !== configured.hostRef.toLowerCase()
+      || !await input.port.isAncestor(retained.headSha, target.headSha)) {
+      throw new Error("The retained Errand request does not match this branch, base and head history. Restore the matching request and reconcile its head before retrying.");
+    }
+  }
+  return { workItem };
+}
+
+async function readLocalStatusOwner(input: LocalStatusInput): Promise<LocalStatusOwner> {
+  const { target } = input.advance;
+  if (isErrandBranchType(target.headRef.split("/", 1)[0] ?? "")) {
+    const exec: typeof input.exec = (command, args, options) => input.exec(command, args, { ...options, cwd: input.cwd });
+    const identity = await resolveIdentity({ exec });
+    const selection = identity === null ? { kind: "none" as const } : await selectErrandStatus(input, identity, exec, target);
+    if (selection.kind === "blocked") throw new Error(selection.detail);
+    if (selection.kind === "matched") return readErrandOwner({ ...input, exec }, selection);
+  }
+  const { subject } = input;
+  if (subject.status !== "resolved" || subject.member !== null) {
+    throw new Error("The local branch has no matching singleton or ordinary Errand owner. Resolve its claim and retry from the owning checkout.");
+  }
+  const invocation = await resolveNamedReviewWorkUnitInvocation({ ...input,
+    workItem: subject.workItem ?? input.workItem }, subject.workUnitId);
+  if (input.workItem !== undefined && (invocation.workItem === undefined || !sameOwner(input.workItem, invocation.workItem))) {
+    throw new Error("The selected design unit belongs to another generation. Re-enter from the owning checkout, then retry.");
+  }
+  const { boundary } = await readSubmissionBoundaryVersioned(input.cwd, subject.workUnitId, { ...invocation, owner: invocation.workItem });
+  if (invocation.workItem === undefined && boundary === null) {
+    throw new Error("The local branch has no verified design-unit owner. Restore its publication boundary or retry from the owning checkout.");
+  }
+  if (boundary?.locus === "delivery-status-required" || boundary?.reservation?.target.kind === "delivery") {
+    throw new Error("Delivery status requires its exact published target. Use the work unit's delivery status route.");
+  }
+  return { workItem: invocation.workItem, workUnitId: subject.workUnitId };
+}
+
+async function localReadRequired(input: LocalStatusInput, owner: LocalStatusOwner, baseTipSha: string): Promise<boolean> {
+  if (owner.workItem === undefined) return true;
+  const context = createReviewCompositionContext({ ...input, workItem: owner.workItem });
+  if (context.family.mode !== "stored") return true;
+  const repositoryId = await readRepositoryIdentity(context.publisher, context);
+  if (repositoryId === null) throw new Error("The review repository identity is unavailable. Restore it, then retry status.");
+  const standing = await readLatestReviewStartingPoint({ ...input, store: context.store, repositoryId,
+    owner: owner.workItem, outcomes: context.family.ports.outcomes });
+  if (standing.kind === "unavailable") throw new Error(`${standing.detail} Restore the reviewed commits and retry status.`);
+  if (standing.startingPoint === null) return true;
+  const comparison = await compareReviewToHead({ ...input, baseTipSha, currentHeadSha: input.advance.target.headSha,
+    startingPoint: standing.startingPoint,
+    ...(owner.workUnitId === undefined ? {} : { treatmentContext: workUnitPathTreatmentContext(owner.workUnitId) }),
+  });
+  if (comparison.kind === "could-not-run") throw new Error(`${comparison.detail} ${comparison.recovery.remedy}`);
+  if (comparison.kind === "reconcile-first") throw new Error(`${comparison.detail} ${comparison.remedy}`);
+  return comparison.kind !== "carries";
+}
+
+/** read the branch's owner and observed base before exposing a local-only review obligation */
+export async function readAheadReviewStatus(input: LocalStatusInput): Promise<ReviewStatusObservation> {
+  const { target, candidate, ancestorSha } = input.advance;
+  if (target.repository.toLowerCase() !== input.repository.toLowerCase()) {
+    throw new Error(`The target repository ${input.repository} differs from the observed repository ${target.repository}. Retry with the matching repository.`);
+  }
+  if (candidate !== null && candidate.baseRefName !== input.baseRef) {
+    throw new Error(`The pull request targets ${candidate.baseRefName}. Restore the configured base ${input.baseRef}, then retry.`);
+  }
+  const owner = await readLocalStatusOwner(input);
+  const currentBaseOid = await readLocalReviewBaseTip(input);
+  const exec: typeof input.exec = (command, args, options) => input.exec(command, args,
+    { ...options, cwd: input.cwd, objectAccess: "local-only" });
+  const mergeBase = await resolveSoleMergeBase({ exec, leftRevision: currentBaseOid, rightRevision: target.headSha });
+  if (mergeBase.status !== "resolved") {
+    throw new Error(`The local head and observed base need one merge base (${mergeBase.status}). Fetch and reconcile the base before retrying.`);
+  }
+  const required = await localReadRequired(input, owner, currentBaseOid);
+  const localHead = (await exec("git", ["rev-parse", "--verify", `refs/heads/${target.headRef}^{commit}`])).stdout.trim();
+  if (localHead !== target.headSha) throw new Error("The local branch moved during the read. Recompose status for its new head.");
+  return {
+    actualHeadSha: ancestorSha,
+    localRead: { headSha: target.headSha, required },
+    requiredChecks: "unavailable",
+    routedObligation: required ? { state: "review-required", detail: "The current checkout head can be reviewed locally before its push." }
+      : { state: "settled", detail: "The standing review carries to the current checkout head." },
+    currentBaseOid,
+    baseContained: mergeBase.mergeBase === currentBaseOid,
+    ...(owner.workUnitId === undefined ? {} : { workUnitId: owner.workUnitId }),
+  };
+}

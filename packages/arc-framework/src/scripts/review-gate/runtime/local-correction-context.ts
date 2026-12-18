@@ -10,13 +10,13 @@ import { readLiveErrandClaimId } from "../hosts/local/live-context.js";
 import type { ApprovedDispositionRecordReader, ReviewOperationStateStore } from "../core/ports.js";
 import type { ReviewInvocationInput } from "./invocation.js";
 import { createGhChangeRequestResolutionPort } from "../hosts/github/change-request.js";
-import { resolveChangeRequest } from "../change-request.js";
+import { resolveChangeRequest, resolveLocalChangeRequest } from "../change-request.js";
 import { readLaneResponsePerformance } from "../lane-progress.js";
 import { confirmReviewCorrectionLeg } from "../policy/review-next-pass.js";
 import { confirmErrandFixResponseApplicability, confirmPrivateCandidateCorrectionBasis,
   confirmNonDeliveryIncrementalApplicability } from "../policy/local-review-coverage-selection.js";
 
-/** Resolve the exact public or private change-request target without publishing state. */
+/** resolve the public or private policy coordinates for the local checkout */
 export async function resolveLocalPolicyTarget(
   input: { cwd: string; exec: GitExec; headRef?: string },
   repositoryId: string,
@@ -29,14 +29,20 @@ export async function resolveLocalPolicyTarget(
   if (branch === "" || branch === "HEAD") {
     throw new Error("Local review requires an attached originating branch.");
   }
-  const changeRequest = await resolveChangeRequest({
-    headRef: branch,
-    headSha: target.headSha,
-    baseRef,
-  }, createGhChangeRequestResolutionPort(input.exec, input.cwd));
+  const request = { headRef: branch, headSha: target.headSha, baseRef };
+  const port = createGhChangeRequestResolutionPort(input.exec, input.cwd);
+  const local = target.kind === "delivery-member" ? null : await resolveLocalChangeRequest(request, port);
+  const changeRequest = local?.resolution ?? await resolveChangeRequest(request, port);
+  if (local?.detail !== undefined) throw new Error(local.detail);
+  const advance = local?.advance;
+  if (advance !== undefined) {
+    return { repository: advance.target.repository, pullRequest: advance.candidate?.number ?? null, headSha: target.headSha };
+  }
   if (changeRequest.targetRef !== null && (changeRequest.state === "blocked"
     || changeRequest.state === "ambiguous")) {
-    throw new Error("Local review could not resolve exact change-request authority.");
+    const condition = changeRequest.state === "blocked" ? changeRequest.detail
+      : "The host did not identify one change request whose head the checkout contains.";
+    throw new Error(`${condition} Restore the matching branch and change request, then retry local review.`);
   }
   const policyTarget = changeRequest.targetRef === null
     ? {

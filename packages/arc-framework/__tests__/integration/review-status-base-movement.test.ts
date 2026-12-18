@@ -1278,9 +1278,8 @@ describe("review status over a history leaving two merge bases", () => {
   /**
    * A Candidate attested over its own criss-cross merge, whose base becomes the second best ancestor after.
    *
-   * The two halves cannot both precede the attestation: collecting a subject over a pair with two best
-   * ancestors is refused, so a Candidate could never have been attested there. Publishing the base afterwards
-   * is also the order a real one reaches this state in — the branch is attested, and then the base moves.
+   * the two halves cannot both precede the attestation because collecting a subject over a pair with two best
+   * ancestors is refused. the branch is attested and pushed before the base moves.
    */
   async function attestedUnderAnAmbiguousBase(): Promise<Awaited<ReturnType<typeof singletonUnderReview>>> {
     let publishBase: (() => Promise<void>) | undefined;
@@ -1289,6 +1288,7 @@ describe("review status over a history leaving two merge bases", () => {
         cwd: root, publishBase: "on-request",
       }));
     });
+    await git(fixture.root, ["push", "origin", HEAD_REF]);
     await publishBase?.();
     return fixture;
   }
