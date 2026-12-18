@@ -757,8 +757,8 @@ has a former name in the registry; on the 500-unit fixture the two agree for all
 have a former name.
 
 - **The registry is the record** of an ended unit's former names, for reports and applies alike, so the two cannot
-  disagree. No path walks history for former names. A rename made before the registry kept them is not seen; no real
-  project's store predates the import.
+  disagree. No path walks an ended unit's history for former names (A12). A rename made before the registry kept them is
+  not seen; no real project's store predates the import.
 - **How a reader gets them.** A listed transition record carries its owner's registry entry as `aliases`, as a work
   unit's primary record carries its own. `decodeRecord` already reads that entry to admit a record whose parsed owner
   name is a former one, and `lineageCandidates` already resolves a lineage lookup from it. `StoreRecordSchema` refuses
@@ -782,13 +782,11 @@ have a former name.
   (`terminalAliasRecords` in each file), and only then walks history. Both keep the listing and every refusal, so a
   damaged lineage record still stops them instead of reading as a missing unit, and look the name up in the same map,
   built from the listed records' `aliases`.
-- **A resumed rename's origin comes from the unit's own former names** (`renameOrigin`,
-  `lib/store/lifecycle-rename.ts`): the last of its `aliases`, less the one a promotion recorded. A promotion that
-  changes the Errand's name records the Errand's slug as the unit's first former name, and one that keeps it records
-  none, so the promotion receipt (`MetaPromotionReceiptSchema`) names the unit it promoted to,
-  `errand-v1/<slug>/<claim>/<name>`, in both promotion paths (`promotionMeta`, `metaOverrides`). The first alias is left
-  out only when it is the receipt's slug and the named unit differs from it. A receipt written before names no unit, and
-  keeps the earlier rule: a first alias equal to its slug is left out. (A10)
+- **A resumed rename reads its old name from the unit's own history** (`renameOrigin`, `lib/store/lifecycle-rename.ts`):
+  the newest earlier name the unit's `work-item/meta` record carried. With none, the rename refuses. This is one read of
+  a live unit's history, made only on a retry, and not one of the walks this section removes. The unit's `aliases` can't
+  stand in for it: a promotion that changes the Errand's name records the Errand's slug among them, and no stored record
+  tells that name from one a rename left. The promotion receipt keeps its format. (A12)
 
 **What binds an apply.** A transition record's version (`refRecordVersion`) covers only its own blob and format, and
 stays so: a checkout awaiting cleanup holds that version in its retirement stamp (`readRetiredOrigin`;
@@ -1077,10 +1075,9 @@ start's report scope with the supplied checkout observation; the pull's skip; th
 ### Compatibility
 
 ARC is before its first public release, so contracts change in place. The status envelope's user-reference slot changes
-its presence rule (§ 5), and `StoreRecordSchema` admits `aliases` on a transition record (§ 4). A promotion receipt
-gains an optional part, the unit it promoted to (§ 4) (A10). No other stored format changes: the registry already holds
-former names, and the version keeper, the manifest and record versions are unchanged. The in-repository backend reads as
-today.
+its presence rule (§ 5), and `StoreRecordSchema` admits `aliases` on a transition record (§ 4). No stored format changes:
+the registry already holds former names, and the version keeper, the manifest and record versions are unchanged (A12).
+The in-repository backend reads as today.
 
 ### Platforms
 
@@ -1152,8 +1149,8 @@ condition 4).
   holds now resolves to that unit, a query that names a UID is unaffected, and the rest are refused or reported
   ambiguous as today; `terminalAliasRecord` and `terminalPrerequisiteRecord` resolve through the registry, and each
   still refuses an incomplete listing and a conflicted transition record. A rename stopped after its records moved
-  resumes from its origin after a promotion that kept the Errand's name and after one that changed it, a unit promoted
-  under a new name refuses a rename to its own name, and a receipt that names no unit resumes as before (A10).
+  resumes from its origin after a promotion that kept the Errand's name and after one that changed it, and a unit
+  promoted under a new name refuses a rename to its own name (A12).
 - **Session start's report scope:** no user-reference slot in a linked checkout holding a unit; a slot in the primary
   with and without a unit; none where the identity is unknown; the slot in `runSessionInitStatus`' result on a failed
   checkout-identity probe; none on a failed worktree probe, which publishes no identity; the schema's presence rule.
@@ -1213,6 +1210,10 @@ bounds are set from the fixture once the build lands.
 16. **SC16.** A rename stopped after its records moved resumes from the name it renamed from, whether the unit's
     promotion kept the Errand's name or changed it. A unit promoted under a new name and never renamed refuses a rename
     to its own name, and a receipt that names no unit resumes as before. (A10)
+17. **SC17.** No path reads an ended unit's history for former names: `readTerminalReferenceAliases` has no caller. A
+    rename stopped after its records moved resumes from the name it renamed from, read from the unit's own history,
+    whichever build promoted the unit and whether or not the promotion kept the Errand's name. A unit promoted under a
+    new name and never renamed refuses a rename to its own name. (A12)
 
 ## Open Questions
 
@@ -1243,3 +1244,5 @@ the bounds table's rows are keyed in code, and the fixture builder's internal sh
   promotion. _Supersedes:_ § Compatibility ¶1. _Trigger:_ agg-F11 review. _Work:_ review-fix. _Revalidated:_ review-fix.
 - **A11** — 2026-12-18 — design: SC15 supersedes SC6 under A4, and the landing fetch also skips submodules.
   _Supersedes:_ SC6; § Non-Goals ¶7. _Trigger:_ agg-F13, agg-F14 review. _Work:_ review-fix. _Revalidated:_ review-fix.
+- **A12** — 2026-12-18 — design: a resumed rename gets its old name from history; A10's receipt part goes. _Supersedes:_
+  SC8, SC16; § 4 ¶3, ¶8; § Compatibility ¶1. _Trigger:_ agg-F4 review. _Work:_ review-fix. _Revalidated:_ review-fix.
