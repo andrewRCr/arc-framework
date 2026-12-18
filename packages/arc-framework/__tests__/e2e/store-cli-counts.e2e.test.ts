@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
   compareStoreLatencyCounts, storeLatencyBounds, unmeasuredStoreLatencyCountRows, type StoreLatencyRun,
 } from "../../src/lib/store/projection/latency-bounds.js";
+import { createDefaultRefStorePorts, createRefStore, recordReferences } from "../../src/lib/store/index.js";
 import type { PreparedRepositoryTemplate } from "../helpers/prepared-repository.js";
 import { invocations, type Invocation, type TimingFixture } from "../helpers/store/cli-invocations.js";
 import { requireProjectionCatchUp, requireProjectionStart, requireStatePull } from "../helpers/store/cli-run-evidence.js";
@@ -10,6 +11,8 @@ import {
   copyProjectionTimingRepository, createProjectionTimingTemplates, projectionLatencyCounts,
 } from "../helpers/store/ref-projection-timing.js";
 import { TIMING_CURRENT_UNIT } from "../helpers/store/ref-projection-timing-checkouts.js";
+import { timingTerms } from "../helpers/store/ref-projection-timing-workload.js";
+import { success } from "../helpers/store/suite-tools.js";
 import {
   projectionIndexVersion, publishedTimingRefs, seededProjectionWindow, timingUnitCheckout,
 } from "../helpers/store/timing-evidence-fixture.js";
@@ -49,12 +52,16 @@ function runInvocation(invocation: Invocation, cwd: string): Promise<MeasuredSto
   });
 }
 
+function currentUnit(fixture: TimingFixture) {
+  const current = fixture.owners.find(owner => owner.reference.owner.name === TIMING_CURRENT_UNIT);
+  if (!current) throw new Error("Missing fixture current unit");
+  return current;
+}
+
 async function measureCase(fixture: TimingFixture, invocation: Invocation, location: Location): Promise<StoreLatencyRun> {
   const template = location.size === "small" ? fixture.baseline : fixture.archive;
   const longIdle = invocation.case === "long-idle";
-  const current = fixture.owners.find(owner => owner.reference.owner.name === TIMING_CURRENT_UNIT);
-  if (!current) throw new Error("Missing fixture current unit");
-  const window = longIdle ? await seededProjectionWindow(template, current) : undefined;
+  const window = longIdle ? await seededProjectionWindow(template, currentUnit(fixture)) : undefined;
   const refs = invocation.sessionStart ? await publishedTimingRefs(template.root) : undefined;
   return await withFixtureCopy(template, longIdle, async (root, cwd) => {
     try {
@@ -83,6 +90,16 @@ describe.skipIf(process.platform !== "linux").sequential("store CLI counts", () 
     fixture = await createProjectionTimingTemplates(projectionLatencyCounts);
   }, TEMPLATE_BUILD_TIMEOUT_MS);
   afterAll(async () => { await fixture?.cleanup(); });
+
+  it.each(["baseline", "archive"] as const)("holds the measured number of distinct terms in the %s fixture's current unit", async size => {
+    if (!fixture) throw new Error("Projection fixtures did not build");
+    const store = createRefStore(createDefaultRefStorePorts({ checkoutRoot: fixture[size].root, backingRepository: async () => null }));
+    const reference = recordReferences["work-item/notes"](currentUnit(fixture).reference.owner);
+    const { size: terms } = timingTerms([success(await store.read({ reference }))]);
+    expect(terms).toBe(projectionLatencyCounts.workload?.slugWords);
+    // the latency bar is stated for a current unit with at least this many, whatever the fixture is set to
+    expect(terms).toBeGreaterThanOrEqual(800);
+  });
 
   for (const { invocation, small: smallLocation, large: largeLocation } of countCases) {
     const { command } = smallLocation;

@@ -21,6 +21,14 @@ export interface TimingWorkloadCommit {
 export const timingCohort = OwnerIdentitySchema.parse({ type: "cohort", name: "timing-cohort" });
 export const timingTask = { id: "1.a", title: "Check reference intake" };
 
+/**
+ * the distinct generated terms that records hold
+ * @returns each term once, so a repeated or truncated term list comes out short
+ */
+export function timingTerms(records: readonly { content: string }[]): Set<string> {
+  return new Set(records.flatMap(record => record.content.match(/\btiming-term-\d{4}\b/gu) ?? []));
+}
+
 interface TimingInboxSeed {
   list: string;
   kind: "personal/inbox" | "work-item/inbound" | "project-inbox/inbox";

@@ -8,6 +8,7 @@ import { readStoreProjectViewInput } from "../../src/lib/status/store-project-in
 import { createDefaultRefStorePorts, createRefStore, sameOwner, type ListInput } from "../../src/lib/store/index.js";
 import { ParsedMetaRecordSchema } from "../../src/lib/active/meta-schema.js";
 import { createProjectionTimingTemplates, type ProjectionTimingCounts } from "../helpers/store/ref-projection-timing.js";
+import { timingTerms } from "../helpers/store/ref-projection-timing-workload.js";
 import { success } from "../helpers/store/suite-tools.js";
 
 // a hang guard only: these cases check what the fixture holds, not how fast it builds. Windows builds the templates
@@ -64,8 +65,7 @@ it("seeds the same volume of dependency names and current-unit words at both siz
       .filter(record => sameOwner(record.reference.owner, current.reference.owner));
     const words = new Set(currentRecords.flatMap(record => record.content.match(/\b[a-z0-9]+(?:-[a-z0-9]+)+\b/gu) ?? []));
     // the generated terms alone carry the requested volume, so a repeated or truncated term list fails
-    const terms = new Set(currentRecords.flatMap(record => record.content.match(/\btiming-term-\d{4}\b/gu) ?? []));
-    expect.soft(terms.size).toBe(reducedCounts.workload.slugWords);
+    expect.soft(timingTerms(currentRecords).size).toBe(reducedCounts.workload.slugWords);
     expect.soft([...formerNames].filter(name => words.has(name)).length).toBeGreaterThanOrEqual(2);
     expect.soft([...endedNames].filter(name => words.has(name)).length).toBeGreaterThanOrEqual(2);
     expect(currentRecords.map(record => record.reference.kind)).toEqual(expect.arrayContaining(["work-item/task-list", "work-item/notes"]));
