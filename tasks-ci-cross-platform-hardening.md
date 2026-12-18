@@ -445,7 +445,10 @@ hook at its time limit.
 
 - **Additional Context:** `notes-ci-cross-platform-hardening.md` § Fix evidence
 
-    - Find the parent with `dirname` in place of `lastIndexOf("/")`.
+- _Outcome:_ `writeRepositoryFile` creates the parent `dirname` gives. Proving runs `50306754003` and `50306763235`
+  pass 55 of the cause's 57 cases on hosted Windows, and the tenfold retry `50346360881` the two that met time
+  limits there; all 57 entries left the list, with four `per-file` `publication-spine` cases that passed there after
+  failing on every nightly. That file's cases that pass on some nightlies keep their entries.
 
 ### `[ ]` **5.4 Fix `restricted-path`**
 
