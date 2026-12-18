@@ -492,7 +492,7 @@ hook at its time limit.
   run `50363348838`), and the 34 entries left the list under the decision in `notes-ci-cross-platform-hardening.md`
   § Phase 5 findings. Running those tests under PowerShell is captured as `2f230409`.
 
-### `[ ]` **5.6 Fix `linked-git-file`**
+### `[x]` **5.6 Fix `linked-git-file`**
 
 - _Goal:_ Prepared copies' pointer rewrites succeed on Windows, their removals do not fail after a time limit, and no
   teardown hides one root's failed removal behind another's.
@@ -506,7 +506,7 @@ hook at its time limit.
           `prepared-repository.test.ts`, `teardown-stale-projection.e2e` and `publication-spine.e2e`, and their
           entries left the list.
 
-    - `[ ]` **5.6.b Diagnose and fix the failed removals**
+    - `[x]` **5.6.b Diagnose and fix the failed removals**
         - The operation a time limit abandoned runs on and keeps the copy in use (§ Phase 5 findings in the notes).
           `removeGitBackedDir` now leaves a path still in use to a sweep after the file's tests
           (`__tests__/helpers/removal-sweep.ts`, a setup file of the integration and E2E projects), which waits up to
