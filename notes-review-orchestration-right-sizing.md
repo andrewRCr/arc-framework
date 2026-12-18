@@ -2342,12 +2342,14 @@ spec already states (gate steps 1 and 2): no amendment row, no spec edit, no sto
 - **A test misclassified in 4.1.a's inventory:** the first case of `store-ref-candidate-slug-reuse.test.ts` (listed C)
   runs the selection command on completed units with no delivery plan, so it is a singleton case and takes the new
   refusal.
-- **For the Owner, not blocking: a delivery plan is found by name, not by UID.** Found by the 4.1.b build, which
-  reproduced it. `DeliveryPlanV1Schema` stores `workUnitId` as a slug, and a slug is free again once its holder is
-  archived (`checkCreationAdmission`), so an archived unit not yet merged, whose name a live unit with a private plan
-  has reused, reads as having that plan and takes the Candidate route. It lands as it does today, the older way. The gap
-  predates this unit. Class: contrived (a reused name, before the first unit merges, with a private plan on the second).
-  Recommended: won't fix.
+- **A delivery plan is found by name, not by UID: routed, no change here.** Found by the 4.1.b build, which reproduced
+  it. `DeliveryPlanV1Schema` stores `workUnitId` as a slug, and a slug is free again once its holder is archived
+  (`checkCreationAdmission`), so an archived unit not yet merged, whose name a live unit with a private plan has reused,
+  reads as having that plan and takes the Candidate route. The gap predates this unit. This session recommended won't
+  fix; the Owner said no (2026-12-18, 5:00 pm CT, through project-manager.ARC): it is covered by `64e10f25`, which
+  `delivery-rebuild-continuity` owns (its draft § Stored formats and criterion 27, the authoring unit's UID on plans).
+  Routed there as `63677e36` on the Owner's approval in this session (5:01 pm CT), naming the lookup this unit adds
+  (`readSingletonPublicationOwner`). This unit adds no rule, second selector, stored field or test for it.
 
 #### A2 — the landing asks show no disclosure line (2026-12-18)
 
