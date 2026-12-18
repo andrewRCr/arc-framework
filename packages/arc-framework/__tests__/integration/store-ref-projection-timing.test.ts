@@ -362,6 +362,8 @@ describe.skipIf(process.env.ARC_STORE_BURSTS !== "1").sequential("native project
       const fanOut = await fanOutMedians(fixture, observer, directories);
       const materialization = await materializationMedians(fixture.baseline, fixture.owners, observer, directories);
       const bounds = projectionPerformanceBounds();
+      // the notice thresholds above are not what the ten-file case is held to, so the report names its enforced bound too
+      const fanOutBound = storeFanOutMedianBound(process.platform);
       const rawMediansMs = Object.fromEntries(Object.entries({ start: baseline.noChange, archiveStart: archive.noChange,
         oneFile: fanOut.oneFile, tenFiles: fanOut.tenFiles, materialization }).map(([key, value]) => [key, value.medianMs]));
       const gitAdjustment = { status: "not-established", creditMs: 0,
@@ -372,13 +374,13 @@ describe.skipIf(process.env.ARC_STORE_BURSTS !== "1").sequential("native project
         openedStart: "complete starts, alternating two standard fixtures with zero and one archived file opened",
         materialization: "every sample after the first reuses the process-wide lookup capture the first one built",
       };
-      const result = { platform: process.platform, node: process.version, samples: SAMPLES, bounds, measured, nativeFixtureBuildMs: fixture.buildMs,
+      const result = { platform: process.platform, node: process.version, samples: SAMPLES, bounds,
+        enforcedBoundsMs: { tenFiles: fanOutBound ?? null }, measured, nativeFixtureBuildMs: fixture.buildMs,
         baseline, archive, archivePairs, archiveSave, openedStart, fanOut, materialization, rawMediansMs,
         gitAdjustment, qualifiedMediansMs: rawMediansMs };
       report = result;
       await writeTimingReport(result);
       for (const value of Object.values(rawMediansMs)) { expect(Number.isFinite(value)).toBe(true); expect(value).toBeGreaterThanOrEqual(0); }
-      const fanOutBound = storeFanOutMedianBound(process.platform);
       if (fanOutBound === undefined) throw new Error(`ten-file fan-out has no time bound on ${process.platform}.`);
       const fanOutFailure = projectionTimingFailure(fanOut.tenFiles.medianMs, fanOutBound, "ten-file fan-out");
       if (fanOutFailure !== undefined) throw new Error(fanOutFailure);
