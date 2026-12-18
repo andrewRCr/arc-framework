@@ -38,7 +38,7 @@ export interface PendingHostedSettlement {
  *
  * @returns The unsettled host findings, or null when none is owed or the response is not yet performed.
  */
-export function pendingHostedSettlement(attempt: LaneAttempt): PendingHostedSettlement | null {
+export function pendingHostedSettlement(attempt: Pick<LaneAttempt, "attemptId" | "hosted" | "outcome" | "responsePerformance">): PendingHostedSettlement | null {
   const hosted = attempt.hosted;
   if (attempt.outcome !== "findings" || hosted === undefined || hosted.dispositionSetId === null
     || attempt.responsePerformance?.dispositionSetId !== hosted.dispositionSetId) return null;

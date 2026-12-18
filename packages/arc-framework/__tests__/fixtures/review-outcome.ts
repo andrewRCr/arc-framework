@@ -73,7 +73,7 @@ export function localOutcome(options: {
   vehicle?: LocalReviewAuthority["vehicle"]; coverageAdmission?: LocalReviewCoverageAdmission;
   deliveryAdmission?: DeliveryLocalReviewAdmission; outcome?: "clean" | "findings" | "terminal-failure";
   findings?: NormalizedReviewFinding[]; retrigger?: StandardReviewObligationProjection["retrigger"];
-  reasons?: StandardReviewObligationProjection["reasons"];
+  reasons?: StandardReviewObligationProjection["reasons"]; rubricDigest?: StandardReviewObligationProjection["rubricDigest"];
   authority?: Partial<LocalReviewAuthority>; policyBindingDigest?: string; requestMechanism?: string;
 } = {}) {
   const target = options.target ?? createHostedHandleFixture().admission.reviewTarget;
@@ -84,7 +84,7 @@ export function localOutcome(options: {
   const effectiveCoverage = outcome === "terminal-failure" ? null : coverageAdmission.requestedCoverage;
   const requirement = createReviewRequirement({
     target, projection: { obligation: "required", reasons: options.reasons ?? ["sensitive-change-set"], rubricVersion: "standard-review/v1",
-      rubricDigest: canonicalDigest({ rubric: 1 }), retrigger: options.retrigger ?? "full-final", count: 1 },
+      rubricDigest: options.rubricDigest ?? canonicalDigest({ rubric: 1 }), retrigger: options.retrigger ?? "full-final", count: 1 },
     acceptableSources: [{ sourceKind: "agent", qualifier: "standard-review/v1" }], initialAdmission: "automatic",
   });
   if (requirement === null) throw new Error("expected required review");

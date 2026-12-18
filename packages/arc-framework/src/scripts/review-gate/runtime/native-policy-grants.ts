@@ -108,7 +108,7 @@ export async function composeNativePolicyGrants(input: ReviewInvocationInput & {
   const launched = lineage.kind === "delivery-member" ? undefined : await facts.readLaunchedPassProgress?.(result?.producerId);
   const completedPasses = launched?.completedPasses ?? (progress.status === "recorded" ? progress.completedPasses : 0) + inherited.inheritedCompletedPasses;
   const value = { repositoryId, lane: request.lane, completedPasses, nextLogicalPass: launched?.next,
-    terminalLogicalPass: launched?.terminal, policyTarget: request.target,
+    terminalLogicalPass: launched?.terminal, refusedAfter: launched?.refusedAfter, policyTarget: request.target,
     ceilingOverride: request.ceilingOverride, additionalPassAuthorization: request.additionalPassAuthorization,
     subject: { lineage, headSha: target.headSha, subjectDigest: lineage.kind === "candidate" ? null : target.targetId } };
   // The observed Candidate subject is read only to record a new decision or to bind a terminus to it.

@@ -67,7 +67,7 @@ async function readNativeTerminalGrants(input: Parameters<typeof resolveHostedTe
     subject: { lineage: input.lineage, headSha: input.currentTarget.headSha,
       subjectDigest: input.lineage.kind === "candidate" ? null : input.currentTarget.targetId },
     lane: "standard", completedPasses: request.completedPasses, policyTarget: request.target,
-    nextLogicalPass: launched?.next, terminalLogicalPass: launched?.terminal });
+    nextLogicalPass: launched?.next, terminalLogicalPass: launched?.terminal, refusedAfter: launched?.refusedAfter });
   const sameHead = input.currentTarget.headSha === input.terminal.producerTarget.headSha;
   const judgment = sameHead ? resolved.judgment : { ceilingOverride: resolved.judgment?.ceilingOverride };
   return projectNativePolicyGrants(request, { ...resolved, judgment }, false);

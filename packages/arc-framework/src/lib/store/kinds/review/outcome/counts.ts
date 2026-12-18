@@ -3,6 +3,11 @@ import { laneSubjectOwnerMatches, type LaneSubjectLineage } from "../../../../..
 import type { ReviewOutcome } from "./schema.js";
 import { reviewOutcomeIsSettled, type ReviewOutcomeEvidence } from "./settlement.js";
 
+/** count creditable complete passes and completed refusals against the same ceiling */
+export function reviewOutcomeSpentCompletePass(outcome: ReviewOutcome): boolean {
+  return outcome.effectiveCoverage === "complete" || outcome.hosted?.sealedResult?.completion?.kind === "refused-completion";
+}
+
 /** One validated lineage owner and the records its lane history carries. */
 export interface ReviewOutcomeHistory {
   lineage: LaneSubjectLineage;
@@ -31,7 +36,7 @@ function countHistory(history: ReviewOutcomeHistory, lane: ReviewOutcome["lane"]
     && (outcome.outcome === "clean" || outcome.outcome === "findings")
     && !reviewOutcomeIsOutdated(outcome, history.evidence, superseded));
   return { completedPasses: new Set(finished.map(({ logicalPass }) => logicalPass)).size,
-    completePasses: new Set(finished.filter(({ effectiveCoverage }) => effectiveCoverage === "complete")
+    completePasses: new Set(finished.filter(reviewOutcomeSpentCompletePass)
       .map(({ logicalPass }) => logicalPass)).size };
 }
 

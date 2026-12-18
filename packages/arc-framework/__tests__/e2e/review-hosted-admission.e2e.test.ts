@@ -5,23 +5,28 @@ import { delimiter, join } from "node:path";
 import { expect, it, onTestFinished } from "vitest";
 import { serializeTransientIdentityRecord, TransientIdentityRecordV3Schema } from "../../src/lib/errand/identity-record.js";
 import { writeWorktreeMarker } from "../../src/lib/git/worktree-marker.js";
-import { SlugSchema } from "../../src/lib/kernel/index.js";
+import { canonicalDigest, SlugSchema } from "../../src/lib/kernel/index.js";
 import { OwnerIdentitySchema, recordReferences } from "../../src/lib/store/identity.js";
 import { deriveLocalReviewTarget } from "../../src/scripts/review-gate/hosts/local/repository-target.js";
 import { LaneAttemptSchema } from "../../src/scripts/review-gate/core/operation-state-schema.js";
 import { recordHostedRequestAdmission } from "../../src/scripts/review-gate/lane-progress-hosted-request.js";
 import { HostedRequestOwnerIndex } from "../../src/scripts/review-gate/hosts/local/hosted-request-owner-index.js";
+import { createRepositoryReviewResultReader } from "../../src/scripts/review-gate/hosts/local/review-result-reader-composition.js";
 import { createHostedHandleFixture } from "../fixtures/hosted-review.js";
-import { recordLaneAttempt } from "../../src/scripts/review-gate/lane-progress.js";
+import { readLaneProgress, readLaneProgressOwner, recordLaneAttempt } from "../../src/scripts/review-gate/lane-progress.js";
 import { createReviewCompositionContext } from "../../src/scripts/review-gate/runtime/composition-context.js";
 import { ReviewOutcomeSchema } from "../../src/lib/store/kinds/review/outcome/schema.js";
 import { localOutcome } from "../fixtures/review-outcome.js";
 import { createReviewLaunch, listReviewLaunches } from "../../src/lib/store/kinds/review/launch/access.js";
+import { readLatestReviewStartingPoint } from "../../src/lib/store/kinds/review/launch/starting-point.js";
 import { reviewLaunchRequestId, reviewOutcomeLaunchRequestId } from "../../src/lib/store/kinds/review/launch/request-id.js";
 import { resolveReviewInvocation } from "../../src/scripts/review-gate/runtime/invocation.js";
 import { projectIdentityRecord } from "../../src/lib/store/project-identity.js";
 import { STANDARD_REVIEW_RUBRIC_IDENTITY } from "../../src/scripts/review-gate/policy/standard-review.js";
 import { resolveReviewPolicy } from "../../src/scripts/review-gate/policy/review-policy-driver.js";
+import { projectHostedReservationDischarge } from "../../src/scripts/review-gate/policy/hosted-reservation-discharge.js";
+import { createStandardReviewReservation } from "../../src/scripts/review-gate/policy/integration-boundary-locus.js";
+import { resolveEvidenceBoundReviewPolicy } from "../../src/scripts/review-gate/policy/review-policy-evidence.js";
 import { withReviewNextPassContext } from "../fixtures/review-next-pass.js";
 import { makeGitExec } from "../helpers/integration.js";
 import { setupWorktreeSiblings } from "../helpers/multi-clone.js";
@@ -40,9 +45,16 @@ const cliTimeout = 20_000;
 const testTimeout = 60_000;
 const maxPasses = 5;
 
-type History = "base-drops-reviewed-change" | "base-advances-cleanly";
+type History = "base-drops-reviewed-change" | "base-advances-cleanly" | "crisscross";
 
-async function hostedCheckout(history?: History) {
+interface ReceiptChanges {
+  nextTip?: string | null;
+  baseAfterReceipt?: string;
+  headAfterReceipt?: string;
+  finding?: boolean;
+}
+
+async function hostedCheckout(history?: History, ceiling = maxPasses) {
   const { sibling: cwd, origin, cleanup } = await setupWorktreeSiblings({ siblingBranch: branch });
   onTestFinished(cleanup);
   const exec = makeGitExec(cwd);
@@ -54,13 +66,13 @@ async function hostedCheckout(history?: History) {
   const system = join(cwd, ".arc", "system");
   await mkdir(system, { recursive: true });
   await writeFile(join(system, "arc-config.yml"),
-    `branch.base: main\nreview.standard_sources: [codex-pr]\nreview.standard_max_passes: ${maxPasses}\n`);
+    `branch.base: main\nreview.standard_sources: [codex-pr]\nreview.standard_max_passes: ${ceiling}\n`);
   await mkdir(join(cwd, ".arc", "user"), { recursive: true });
   await writeFile(join(cwd, ".arc", "user", ".npmignore"), "*\n");
   await writeFile(join(cwd, ".gitignore"), ".arc/system/.internal/\n.arc/user/*\n!.arc/user/.npmignore\n");
   await git("add", ".");
   await git("commit", "-m", "Configure review");
-  const { mergeBase, baseTipSha, headSha, readTarget, olderTarget } = await prepareHistory(cwd, exec, git, history);
+  const { mergeBase, baseTipSha, headSha, readTarget, olderTarget, ambiguousTip } = await prepareHistory(cwd, exec, git, history);
   const record = TransientIdentityRecordV3Schema.parse({
     version: 3, kind: "errand", purpose: "errand", state: "open", slug, branch, claimId, owner: identity,
     origin: "description", originEntry: null, intent: "Prepare the change",
@@ -77,7 +89,7 @@ async function hostedCheckout(history?: History) {
   const target = { repository, pullRequest, headSha };
   const policy = resolveReviewPolicy(withReviewNextPassContext({
     schemaVersion: 1, target, lane: "standard", sources: ["codex-pr"], completedPasses: 0,
-    maxPasses, attempts: [], errandVehicle: true, invocation: { mode: "force", sourceId: "codex-pr" },
+    maxPasses: ceiling, attempts: [], errandVehicle: true, invocation: { mode: "force", sourceId: "codex-pr" },
     standardReview: { obligation: "required", reasons: ["sensitive-change-set"], count: 1, retrigger: "full-final",
       rubricVersion: STANDARD_REVIEW_RUBRIC_IDENTITY.version, rubricDigest: STANDARD_REVIEW_RUBRIC_IDENTITY.digest },
   }));
@@ -87,12 +99,13 @@ async function hostedCheckout(history?: History) {
   onTestFinished(() => rm(bin, { recursive: true, force: true }));
   await writeHostedBoundary(bin, headSha, baseTipSha);
   if (errand === undefined) throw new Error("Missing Errand owner");
+  const cli = (args: string[]) => runCli(["review", ...args], {
+    cwd, timeout: cliTimeout, env: { PATH: `${bin}${delimiter}${process.env.PATH}` },
+  });
   const invoke = async (command: string[], input: unknown) => {
     const requestFile = join(bin, "request.json");
     await writeFile(requestFile, JSON.stringify(input));
-    return runCli(["review", ...command, requestFile], {
-      cwd, timeout: cliTimeout, env: { PATH: `${bin}${delimiter}${process.env.PATH}` },
-    });
+    return cli([...command, requestFile]);
   };
   const workItem = errand.reference.owner;
   const { store, family, publisher } = createReviewCompositionContext({ ...resolveReviewInvocation({ cwd, exec }), cwd, exec, workItem });
@@ -100,11 +113,24 @@ async function hostedCheckout(history?: History) {
   const { inFlight, outcomes } = family.ports;
   return {
     mergeBase, baseTipSha, headSha, readTarget, olderTarget, workItem, store, outcomes, inFlight, publisher, action,
+    resultReader: createRepositoryReviewResultReader(publisher, { store, workItem }), dispositions: family.ports.dispositions,
     claims: () => inFlight.readReviewPassClaims(),
     unavailableBase: () => git("update-ref", "-d", "refs/remotes/origin/main"),
     retarget: () => writeHostedBoundary(bin, headSha, baseTipSha, "other-base"),
+    retargetToMain: () => writeHostedBoundary(bin, headSha, baseTipSha),
     dispatches: () => readFile(join(bin, "dispatched"), "utf8").catch(() => ""),
+    awaitReview: (input: unknown) => invoke(["hosted", "await"], input),
+    completeOnBase: async (baseAfterReceipt = "main") => {
+      const nextTip = await git("commit-tree", `${baseTipSha}^{tree}`, "-p", baseTipSha, "-m", "Advance base during the review");
+      await writeHostedBoundary(bin, headSha, baseTipSha, "main", { cwd, nextTip, baseAfterReceipt });
+      return nextTip;
+    },
+    deliverReceipt: (changes: ReceiptChanges) => writeHostedBoundary(bin, headSha, baseTipSha, "main", { cwd, ...changes }),
+    receiptReads: () => readFile(join(bin, "receipt-seen"), "utf8").catch(() => ""),
+    git, cwd, exec, ambiguousTip,
     request: (extra = {}) => invoke(["hosted", "request"], { ...action, ...extra }),
+    status: () => cli(["status", "--target", JSON.stringify({ repository, headRef: branch, headSha })]),
+    launchedProgress: () => inFlight.nativeFacts?.readLaunchedPassProgress?.(),
     launches: () => listReviewLaunches(store, errand.reference.owner),
     launchInput: async () => {
       const sized = await invoke(["changeset", "resolve"], { schemaVersion: 1, forLaunch: true,
@@ -130,7 +156,8 @@ async function prepareHistory(cwd: string, exec: ReturnType<typeof makeGitExec>,
   await git("add", "change.ts");
   await git("commit", "-m", "Prepare the change");
   const readTarget = await deriveLocalReviewTarget({ cwd, exec, baseRef: "main", repositoryId });
-  if (history !== undefined) {
+  const ambiguousTip = history === "crisscross" ? await createCrisscross(git, initialBase, readTarget.headSha) : undefined;
+  if (history === "base-advances-cleanly" || history === "base-drops-reviewed-change") {
     const baseParent = history === "base-drops-reviewed-change" ? readTarget.headSha : initialBase;
     const tip = await git("commit-tree", `${initialBase}^{tree}`, "-p", baseParent, "-m", "Advance base after the local read");
     await git("push", "origin", `${tip}:main`);
@@ -143,10 +170,19 @@ async function prepareHistory(cwd: string, exec: ReturnType<typeof makeGitExec>,
   const baseTipSha = await git("rev-parse", "refs/remotes/origin/main");
   const mergeBase = await git("merge-base", "HEAD", baseTipSha);
   const headSha = await git("rev-parse", "HEAD");
-  return { mergeBase, baseTipSha, headSha, readTarget, olderTarget };
+  return { mergeBase, baseTipSha, headSha, readTarget, olderTarget, ambiguousTip };
 }
 
-async function writeHostedBoundary(bin: string, headSha: string, baseSha: string, baseRef = "main") {
+async function createCrisscross(git: (...args: string[]) => Promise<string>, base: string, change: string) {
+  const other = await git("commit-tree", `${base}^{tree}`, "-p", base, "-m", "Fork base");
+  const reviewed = await git("commit-tree", `${change}^{tree}`, "-p", change, "-p", other, "-m", "Merge into change");
+  const tip = await git("commit-tree", `${change}^{tree}`, "-p", other, "-p", change, "-m", "Merge into base");
+  await git("reset", "--hard", reviewed);
+  return tip;
+}
+
+async function writeHostedBoundary(bin: string, headSha: string, baseSha: string, baseRef = "main",
+  completion?: ReceiptChanges & { cwd: string }) {
   const endpoint = `repos/${repository}/pulls/${pullRequest}`;
   const issue = `repos/${repository}/issues/${pullRequest}/comments`;
   const candidate = { number: pullRequest, url: `https://github.com/${repository}/pull/${pullRequest}`, state: "OPEN",
@@ -156,18 +192,288 @@ async function writeHostedBoundary(bin: string, headSha: string, baseSha: string
     base: { ref: baseRef, sha: baseSha, repo: { full_name: repository } } };
   const comment = { node_id: "request-comment", html_url: `${candidate.url}#issuecomment-123`, body: "@codex review",
     user: { id: 123 }, created_at: timestamp, updated_at: timestamp };
+  const receipt = { ...comment, node_id: "review-receipt", html_url: `${candidate.url}#issuecomment-456`,
+    body: `Codex Review: Did not find any major issues\nReviewed commit: ${headSha}`,
+    user: { id: 199175422 }, performed_via_github_app: { id: 1144995 } };
+  const findingReview = {
+    node_id: "review-finding", html_url: `${candidate.url}#pullrequestreview-789`, user: receipt.user,
+    state: "COMMENTED", commit_id: headSha, submitted_at: timestamp,
+    body: ["<!-- codex-code-review-finding:v1 -->", "### 💡 Codex Review",
+      `https://github.com/${repository}/blob/${headSha}/change.ts#L1`,
+      "**<sub><sub>![P1 Badge](https://img.shields.io/badge/P1-orange)</sub></sub> Verify the default**",
+      "The default changes the public result."].join("\n"),
+  };
+  const completedPull = { ...pull, head: { ...pull.head, sha: completion?.headAfterReceipt ?? headSha },
+    base: { ...pull.base, sha: completion?.nextTip ?? baseSha, ref: completion?.baseAfterReceipt ?? baseRef } };
+  const receiptSeen = join(bin, "receipt-seen");
   await writeFile(join(bin, "gh"), `#!/usr/bin/env node
 const args = process.argv.slice(2);
 if (args[0] === "pr" && args[1] === "list") console.log(${JSON.stringify(JSON.stringify([candidate]))});
 else if (args[0] === "api" && args[1] === "user") console.log('{"id":123}');
-else if (args[0] === "api" && args[1] === ${JSON.stringify(endpoint)}) console.log(${JSON.stringify(JSON.stringify(pull))});
+else if (args[0] === "api" && args[1] === ${JSON.stringify(endpoint)}) {
+  console.log(require("node:fs").existsSync(${JSON.stringify(receiptSeen)})
+    ? ${JSON.stringify(JSON.stringify(completedPull))} : ${JSON.stringify(JSON.stringify(pull))});
+}
 else if (args[0] === "api" && args[1] === ${JSON.stringify(issue)} && args.includes("POST")) {
   require("node:fs").appendFileSync(${JSON.stringify(join(bin, "dispatched"))}, "request");
   console.log(${JSON.stringify(JSON.stringify(comment))});
 }
+${completion === undefined ? "" : `
+else if (args[1] === ${JSON.stringify(`${endpoint}/reviews?per_page=100`)}) {
+  console.log(${JSON.stringify(JSON.stringify([completion.finding === true ? [findingReview] : []]))});
+}
+else if (args[1] === "graphql") console.log('{"data":{"repository":{"pullRequest":{"reviewThreads":{"nodes":[],"pageInfo":{"hasNextPage":false}}}}}}');
+else if (args[1] === ${JSON.stringify(`${issue}?per_page=100`)}) {
+  ${completion.nextTip === undefined ? "" : `require("node:child_process").execFileSync("git",
+    ${JSON.stringify(completion.nextTip === null ? ["update-ref", "-d", "refs/remotes/origin/main"]
+      : ["update-ref", "refs/remotes/origin/main", completion.nextTip])},
+    { cwd: ${JSON.stringify(completion.cwd)} });`}
+  require("node:fs").appendFileSync(${JSON.stringify(receiptSeen)}, "receipt");
+  console.log(${JSON.stringify(JSON.stringify([[receipt]]))});
+}
+`}
 else { console.error("Unexpected gh arguments:", ...args); process.exitCode = 1; }
 `, { mode: 0o755 });
 }
+
+it("observes the remote base after the provider receipt", async () => {
+  const fixture = await hostedCheckout();
+  const request = await fixture.request({ launch: await fixture.launchInput() });
+  expect(request.exitCode, request.stdout + request.stderr).toBe(0);
+  const tip = await fixture.completeOnBase();
+  const result = await fixture.awaitReview(JSON.parse(request.stdout).action);
+  expect(result.exitCode, result.stdout + result.stderr).toBe(0);
+  expect(JSON.parse(result.stdout)).toMatchObject({ state: "clean", completion: {
+    kind: "starting-point", observation: { baseTipSha: tip, pullRequestHeadSha: fixture.headSha },
+    startingPoint: { diffBaseSha: fixture.mergeBase, headSha: fixture.headSha },
+  } });
+}, testTimeout);
+
+it("uses a credited hosted pair ahead of an older local pair", async () => {
+  const fixture = await hostedCheckout("base-advances-cleanly");
+  await seedConcludedLocalRead(fixture);
+  const request = await fixture.request({ launch: await fixture.launchInput() });
+  expect(request.exitCode, request.stdout + request.stderr).toBe(0);
+  await fixture.completeOnBase();
+  const completed = await fixture.awaitReview(JSON.parse(request.stdout).action);
+  expect(completed.exitCode, completed.stdout + completed.stderr).toBe(0);
+  expect(await readLatestReviewStartingPoint({ ...fixture, owner: fixture.workItem, repositoryId })).toEqual({
+    kind: "read", startingPoint: { diffBaseSha: fixture.mergeBase, headSha: fixture.headSha },
+  });
+}, testTimeout);
+
+it("keeps a refused look's findings and earlier pair after the pass is spent", async () => {
+  const fixture = await hostedCheckout("base-advances-cleanly");
+  await seedConcludedLocalRead(fixture);
+  const request = await fixture.request({ launch: await fixture.launchInput() });
+  expect(request.exitCode, request.stdout + request.stderr).toBe(0);
+  const { action, handle } = JSON.parse(request.stdout);
+  await fixture.deliverReceipt({ baseAfterReceipt: "other-base", finding: true });
+  const completed = await fixture.awaitReview(action);
+  expect(completed.exitCode, completed.stdout + completed.stderr).toBe(0);
+  const reply = JSON.parse(completed.stdout);
+  expect.soft(reply).toMatchObject({ state: "findings", nextAction: "triage", completion: {
+    kind: "refused-completion", countsPass: true,
+  }, findings: [{ severity: "major", locus: "change.ts:1" }] });
+  const result = await fixture.resultReader.readResult(reply.attempt.reviewOperationId);
+  expect.soft(result).toMatchObject({ admission: { effectiveCoverage: null }, findings: [{ locus: "change.ts:1" }] });
+  const progress = await readLaneProgressOwner(fixture.inFlight, { repositoryId, headSha: fixture.headSha,
+    lineage: handle.admission.lineage, lane: "standard",
+  });
+  expect.soft(progress).toMatchObject({ completedPasses: 2, attempts: expect.arrayContaining([
+    expect.objectContaining({ outcome: "findings", logicalPass: 2, terminalProducer: true }),
+  ]) });
+  expect(await readLatestReviewStartingPoint({ ...fixture, owner: fixture.workItem, repositoryId })).toEqual({
+    kind: "read", startingPoint: { diffBaseSha: fixture.readTarget.diffBaseSha, headSha: fixture.readTarget.headSha },
+  });
+}, testTimeout);
+
+it("keeps an additional complete pass held after its hosted receipt is refused", async () => {
+  const fixture = await hostedCheckout();
+  const prior = await seedConcludedLocalRead(fixture);
+  const request = await fixture.request({ launch: await fixture.launchInput(), additionalPassAuthorization: {
+    target: fixture.action.target, lane: "standard", precedingProducerId: prior.attemptId, completedPasses: 1, nextPass: 2,
+  } });
+  expect(request.exitCode, request.stdout + request.stderr).toBe(0);
+  await fixture.deliverReceipt({ baseAfterReceipt: "other-base" });
+  const completed = await fixture.awaitReview(JSON.parse(request.stdout).action);
+  expect(completed.exitCode, completed.stdout + completed.stderr).toBe(0);
+  await fixture.retargetToMain();
+  const status = await fixture.status();
+  expect(status.exitCode, status.stdout + status.stderr).toBe(0);
+  expect(JSON.parse(status.stdout)).toMatchObject({ routedObligation: { state: "review-required", action: {
+    coverage: "complete", additionalPassAuthorization: { precedingProducerId: prior.attemptId, completedPasses: 2, nextPass: 3 },
+  } } });
+}, testTimeout);
+
+it("keeps an unobserved request and takes the later receipt on an await-only retry", async () => {
+  const fixture = await hostedCheckout();
+  const request = await fixture.request({ launch: await fixture.launchInput() });
+  expect(request.exitCode, request.stdout + request.stderr).toBe(0);
+  const { action, handle } = JSON.parse(request.stdout);
+  await fixture.deliverReceipt({ nextTip: null });
+  const first = await fixture.awaitReview(action);
+  const stopped = JSON.parse(first.stdout);
+  expect.soft(first.exitCode, first.stdout + first.stderr).toBe(0);
+  expect.soft(stopped).toMatchObject({ state: "completion-not-observed", nextAction: "await",
+    completion: { providerRunSpent: true, requestOpen: true, countsPass: false }, action: expect.objectContaining({ handle }) });
+  expect(await fixture.outcomes.list()).toMatchObject({ status: "complete", records: [] });
+  expect((await fixture.claims()).filter(claim => claim.pendingOperationId !== undefined))
+    .toMatchObject([{ logicalPass: 1, pendingOperationId: handle.admission.admissionId }]);
+  await fixture.deliverReceipt({ nextTip: fixture.baseTipSha, finding: true });
+  const retry = await fixture.awaitReview(stopped.action ?? action);
+  expect(retry.exitCode, retry.stdout + retry.stderr).toBe(0);
+  expect(JSON.parse(retry.stdout)).toMatchObject({ state: "findings", completion: { kind: "starting-point" },
+    findings: [{ locus: "change.ts:1" }] });
+  expect(await fixture.launchedProgress()).toMatchObject({ completedPasses: 1, completePasses: 1, next: 2 });
+  expect(await fixture.dispatches()).toBe("request");
+  expect(await fixture.receiptReads()).toBe("receiptreceipt");
+}, testTimeout);
+
+it.each([
+  { movement: "head", reason: "pull-request-head-changed" },
+  { movement: "retarget", reason: "pull-request-base-changed" },
+  { movement: "unrelated", reason: "merge-base-changed" },
+  { movement: "ambiguous", reason: "merge-base-changed" },
+  { movement: "earlier coverage", reason: "earlier-coverage-changed" },
+  { movement: "rewind", reason: "base-tip-not-descendant" },
+] as const)("refuses a receipt after $movement moves during polling", async ({ movement, reason }) => {
+  const fixture = await hostedCheckout(movement === "ambiguous" ? "crisscross"
+    : movement === "rewind" || movement === "earlier coverage" ? "base-advances-cleanly" : undefined);
+  if (movement === "earlier coverage") await seedConcludedLocalRead(fixture);
+  const request = await fixture.request({ launch: await fixture.launchInput() });
+  expect(request.exitCode, request.stdout + request.stderr).toBe(0);
+  await fixture.deliverReceipt(await completionMovement(fixture, movement));
+  const result = await fixture.awaitReview(JSON.parse(request.stdout).action);
+  expect(result.exitCode, result.stdout + result.stderr).toBe(0);
+  expect.soft(JSON.parse(result.stdout)).toMatchObject({ state: "clean", completion: {
+    kind: "refused-completion", countsPass: true, reason,
+    ...(movement === "unrelated" || movement === "ambiguous" ? { observation: { mergeBase: { status: movement } } } : {}),
+  } });
+  const count = movement === "earlier coverage" ? 2 : 1;
+  expect(await fixture.launchedProgress()).toMatchObject({ completePasses: count, completedPasses: count, next: count + 1 });
+  expect(await fixture.dispatches()).toBe("request");
+  expect(await fixture.receiptReads()).toBe("receipt");
+}, testTimeout);
+
+async function completionMovement(fixture: Awaited<ReturnType<typeof hostedCheckout>>,
+  movement: "head" | "retarget" | "unrelated" | "ambiguous" | "earlier coverage" | "rewind"): Promise<ReceiptChanges> {
+  const { git, cwd, baseTipSha } = fixture;
+  switch (movement) {
+    case "head": return { headAfterReceipt: await git("commit-tree", "HEAD^{tree}", "-p", "HEAD", "-m", "Move PR head") };
+    case "retarget": return { baseAfterReceipt: "other-base" };
+    case "unrelated": return { nextTip: await git("commit-tree", `${baseTipSha}^{tree}`, "-m", "Unrelated base") };
+    case "ambiguous": {
+      if (fixture.ambiguousTip === undefined) throw new Error("Missing crisscross base tip");
+      return { nextTip: fixture.ambiguousTip };
+    }
+    case "earlier coverage": {
+      await git("switch", "--detach", baseTipSha);
+      await writeFile(join(cwd, "change.ts"), "export const value = false;\n");
+      await git("add", "change.ts");
+      await git("commit", "-m", "Edit a path from the earlier review");
+      const tip = await git("rev-parse", "HEAD");
+      await git("switch", branch);
+      return { nextTip: tip };
+    }
+    case "rewind": return { nextTip: fixture.mergeBase };
+  }
+}
+
+it("charges a refused completion once after reload and gives it no coverage or bar", async () => {
+  const fixture = await hostedCheckout(undefined, 1);
+  const request = await fixture.request({ launch: await fixture.launchInput() });
+  expect(request.exitCode, request.stdout + request.stderr).toBe(0);
+  const { action } = JSON.parse(request.stdout);
+  await fixture.completeOnBase("other-base");
+  const first = await fixture.awaitReview(action);
+  expect(first.exitCode, first.stdout + first.stderr).toBe(0);
+  expect(JSON.parse(first.stdout)).toMatchObject({ state: "clean", completion: { kind: "refused-completion" } });
+  expect(await fixture.awaitReview(action)).toMatchObject({ exitCode: 0 });
+  const saved = await fixture.outcomes.list();
+  expect.soft(saved).toMatchObject({ status: "complete", records: [{ value: { effectiveCoverage: null,
+    hosted: { effectiveCoverage: null, sealedResult: { completion: { kind: "refused-completion" } } } } }] });
+  const counts = await fixture.launchedProgress();
+  expect.soft(counts).toMatchObject({ completedPasses: 1, completePasses: 1, next: 2 });
+  expect.soft(counts?.lastComplete).toBeUndefined();
+  await fixture.retargetToMain();
+  const status = await fixture.status();
+  expect(status.exitCode, status.stdout + status.stderr).toBe(0);
+  expect(JSON.parse(status.stdout)).toMatchObject({ routedObligation: { state: "approval-required",
+    consequence: { exhaustedPassCount: 1, nextPass: 2 } } });
+}, testTimeout);
+
+it("keeps a reservation open for a fresh read after a refused completion", async () => {
+  const fixture = await hostedCheckout();
+  const request = await fixture.request({ launch: await fixture.launchInput() });
+  expect(request.exitCode, request.stdout + request.stderr).toBe(0);
+  const { action, handle } = JSON.parse(request.stdout);
+  await fixture.completeOnBase("other-base");
+  const completed = await fixture.awaitReview(action);
+  expect(completed.exitCode, completed.stdout + completed.stderr).toBe(0);
+  const { attempt } = JSON.parse(completed.stdout);
+  const target = { repository, pullRequest, headSha: fixture.headSha };
+  const standardReview = fixture.action.vehicle?.kind === "errand" ? fixture.action.vehicle.standardReview : undefined;
+  if (standardReview === undefined) throw new Error("Expected standard Errand review terms");
+  const reservation = createStandardReviewReservation({ candidateId: canonicalDigest(target), sourceId: "codex-pr",
+    obligation: standardReview, repository, headSha: fixture.headSha });
+  const resolveTerminalPolicy = () => resolveEvidenceBoundReviewPolicy(
+    { schemaVersion: 1, lane: "standard", target, standardReview, attempts: [attempt], completedPasses: 1 },
+    { sources: ["codex-pr"], maxPasses, resultReader: fixture.resultReader, dispositionStore: fixture.dispositions,
+      nextPassContext: { completePasses: 1, convergence: "none", incremental: null, responseDue: false },
+      confirmTarget: async current => current });
+  const discharge = await projectHostedReservationDischarge({ reservation, span: [fixture.headSha], target,
+    readLaneProgress: headSha => readLaneProgress(fixture.inFlight, {
+      repositoryId, headSha, lane: "standard", lineage: handle.admission.lineage,
+    }), resolveTerminalPolicy, resolveEarlierTerminalPolicy: resolveTerminalPolicy });
+  expect(discharge).toMatchObject({ discharged: false, nextSource: "codex-pr", completedPasses: 1 });
+}, testTimeout);
+
+it("seals completion observations in the result identity and replays them", async () => {
+  const fixture = await hostedCheckout();
+  const request = await fixture.request({ launch: await fixture.launchInput() });
+  expect(request.exitCode, request.stdout + request.stderr).toBe(0);
+  const { action } = JSON.parse(request.stdout);
+  await fixture.completeOnBase();
+  const first = await fixture.awaitReview(action);
+  expect(first.exitCode, first.stdout + first.stderr).toBe(0);
+  const { completion, hostedResultId } = JSON.parse(first.stdout);
+  const saved = await fixture.outcomes.list();
+  expect(saved.status).toBe("complete");
+  if (saved.status !== "complete") throw new Error("Completion could not be reloaded");
+  const outcome = saved.records[0]?.value;
+  const seal = outcome?.hosted?.sealedResult;
+  expect(seal).toMatchObject({ hostedResultId, completion });
+  expect(ReviewOutcomeSchema.safeParse({ ...outcome, hosted: { ...outcome?.hosted,
+    sealedResult: { ...seal, completion: { ...completion, observation: { ...completion.observation,
+      baseTipSha: fixture.baseTipSha } } } } }).success).toBe(false);
+  await fixture.retarget();
+  await fixture.unavailableBase();
+  const replay = await fixture.awaitReview(action);
+  expect(replay.exitCode, replay.stdout + replay.stderr).toBe(0);
+  expect(JSON.parse(replay.stdout)).toEqual(JSON.parse(first.stdout));
+}, testTimeout);
+
+it("replays a hosted result with no launch or completion observation", async () => {
+  const fixture = await hostedCheckout();
+  const request = await fixture.request();
+  expect(request.exitCode, request.stdout + request.stderr).toBe(0);
+  const { action } = JSON.parse(request.stdout);
+  await fixture.completeOnBase();
+  const first = await fixture.awaitReview(action);
+  expect(first.exitCode, first.stdout + first.stderr).toBe(0);
+  const completed = JSON.parse(first.stdout);
+  expect(completed.state).toBe("clean");
+  expect(completed).not.toHaveProperty("completion");
+  const saved = await fixture.outcomes.list();
+  expect(saved).toMatchObject({ status: "complete", records: [{ value: { effectiveCoverage: "complete",
+    hosted: { sealedResult: { hostedResultId: completed.hostedResultId } } } }] });
+  await fixture.retarget();
+  await fixture.unavailableBase();
+  const replay = await fixture.awaitReview(action);
+  expect(replay.exitCode, replay.stdout + replay.stderr).toBe(0);
+  expect(JSON.parse(replay.stdout)).toEqual(completed);
+}, testTimeout);
 
 it("admits the merge base of the observed remote tip instead of the local base branch", async () => {
   const fixture = await hostedCheckout();
@@ -200,10 +506,11 @@ async function seedConcludedLocalRead(fixture: Awaited<ReturnType<typeof hostedC
   const target = options.target ?? fixture.readTarget;
   const outcome = ReviewOutcomeSchema.parse(localOutcome({
     target, logicalPass: options.logicalPass, vehicle: { kind: "errand", identity: slug, claimId },
+    rubricDigest: STANDARD_REVIEW_RUBRIC_IDENTITY.digest,
     lineage: { kind: "head-bound", vehicleKind: "errand", vehicleIdentity: claimId, headSha: target.headSha },
   }));
   await outcomes.create(outcome);
-  if (options.unlaunched === true) return;
+  if (options.unlaunched === true) return outcome;
   const requestId = reviewOutcomeLaunchRequestId(outcome);
   if (requestId === null) throw new Error("Missing local request ID");
   await createReviewLaunch(store, workItem, { schemaVersion: 1, id: randomUUID(), repositoryId,
@@ -211,6 +518,7 @@ async function seedConcludedLocalRead(fixture: Awaited<ReturnType<typeof hostedC
     codeRead: { kind: "local", logicalPass: outcome.logicalPass, retryGeneration: outcome.retryGeneration,
       baseTipSha: target.diffBaseSha, requestId },
   }, []);
+  return outcome;
 }
 
 it("refuses when base removed earlier reviewed coverage without spending a pass", async () => {

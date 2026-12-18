@@ -46,13 +46,18 @@ async function startingPointForLaunch(git: LocalGit, launch: ReviewLaunch, outco
 Promise<StartingPointResult> {
   const { codeRead, binding } = launch;
   const headSha = binding.kind === "singleton" ? binding.singleton.headSha : binding.headSha;
-  // a bounded correction's stored range does not establish that it received a whole tree difference
-  if (codeRead?.kind !== "local" || outcome?.local?.receipt === undefined || outcome.lane !== "standard"
+  if (outcome === undefined || outcome.lane !== "standard"
     || outcome.lineage.kind === "delivery-member" || outcome.target.headSha !== headSha
     || outcome.target.repositoryId !== launch.repositoryId || outcome.effectiveCoverage !== "complete"
     || (outcome.outcome !== "clean" && outcome.outcome !== "findings")) {
     return { kind: "read", startingPoint: null };
   }
+  if (codeRead?.kind === "hosted") {
+    const completion = outcome.hosted?.sealedResult?.completion;
+    return { kind: "read", startingPoint: completion?.kind === "starting-point" ? completion.startingPoint : null };
+  }
+  // a bounded correction's stored range does not establish that it received a whole tree difference
+  if (codeRead?.kind !== "local" || outcome.local?.receipt === undefined) return { kind: "read", startingPoint: null };
   const result = await deriveLocalReadStartingPoint({ ...git, admittedHeadSha: headSha, observedBaseTipSha: codeRead.baseTipSha,
     read: { kind: "code-complete", input: buildLocalCompleteReviewInput(outcome.target.diffBaseSha, headSha) } });
   if (result.kind === "credited") return { kind: "read", startingPoint: result.startingPoint };

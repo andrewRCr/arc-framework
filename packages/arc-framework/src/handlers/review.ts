@@ -255,6 +255,7 @@ import {
   type HostedReviewObserver,
 } from "../scripts/review-gate/hosted/await.js";
 import { resolveHostedAwaitTiming } from "../scripts/review-gate/hosted/await-config.js";
+import { observeHostedCompletion } from "../scripts/review-gate/runtime/hosted-completion-observation.js";
 import { AwaitTimingError, resolveAwaitTiming, type AwaitTimingDiagnostic, type ResolvedAwaitTiming }
   from "../scripts/review-gate/await-timing.js";
 import {
@@ -305,7 +306,6 @@ import {
   hostedFixNotPerformedResult,
   settleHostedFinding,
   withVerifiedFixHeadRetry,
-  type HostedSettlementPort,
 } from "../scripts/review-gate/hosted/settle.js";
 import { explainHostedSettlementBindingMismatch } from
   "../scripts/review-gate/hosted/settlement-binding.js";
@@ -1963,7 +1963,7 @@ function defaultHostedHandlerBoundary(): HostedReviewHandlerBoundary {
 function createHostedAdapters(runner: HostedProcessRunner = hostedGhRunner): {
   adapters: readonly HostedReviewAdapter[];
   observers: readonly HostedReviewObserver[];
-  port: HostedSettlementPort;
+  port: GhHostedReviewPort;
 } {
   const port = new GhHostedReviewPort(runner);
   const adapters = [
@@ -3413,7 +3413,7 @@ export interface ReviewHostedAwaitHandlerDependencies extends HostedReviewHandle
 }
 
 function defaultHostedAwaitDependencies(context: InteractionContext, invocation: HostedReviewHandlerInvocationOptions = {}): ReviewHostedAwaitHandlerDependencies {
-  const { observers } = createHostedAdapters(invocation.hostedRunner);
+  const hosted = createHostedAdapters(invocation.hostedRunner);
   const root = resolveArcRoot(invocation.cwd ?? process.cwd());
   const exec = invocation.exec ?? createGitExec(context.subprocess);
   const bound = root === null ? invocation : resolveReviewInvocation({ ...invocation, cwd: root, exec });
@@ -3425,7 +3425,7 @@ function defaultHostedAwaitDependencies(context: InteractionContext, invocation:
       await requireReviewRepository(exec, root);
       const request = HostedAwaitEnvelopeSchema.parse(input);
       const selected = await resolveHostedAwaitInvocation({ ...bound, cwd: root, exec }, request);
-      return awaitSelectedHostedReview(selected, request, root, publisher, observers)
+      return awaitSelectedHostedReview(selected, request, root, publisher, hosted)
         .catch(completingFrontlineReviewVehicle(() => selected));
     },
   };
@@ -3433,8 +3433,9 @@ function defaultHostedAwaitDependencies(context: InteractionContext, invocation:
 
 async function awaitSelectedHostedReview(selected: ReviewInvocationInput, request: HostedAwaitEnvelope, root: string,
   publisher: RepositoryGitCommonStatePublisher,
-  observers: ReturnType<typeof createHostedAdapters>["observers"]): Promise<unknown> {
-  const store = createReviewCompositionContext(selected).family.ports.inFlight;
+  { observers, port }: ReturnType<typeof createHostedAdapters>): Promise<unknown> {
+  const composition = createReviewCompositionContext(selected);
+  const store = composition.family.ports.inFlight;
   const repositoryId = await resolveRepositoryIdentity(publisher, undefined, selected);
   if (request.handle.admission.repositoryId !== repositoryId) {
     throw new Error("Hosted await does not match the current repository.");
@@ -3457,6 +3458,9 @@ async function awaitSelectedHostedReview(selected: ReviewInvocationInput, reques
         },
       });
     },
+    ...(composition.family.mode !== "stored" || request.handle.vehicle?.kind === "delivery-member" ? {} : {
+      complete: (result: Awaited<ReturnType<typeof awaitHostedReview>>) => observeHostedCompletion({ ...selected, ...composition }, port, result),
+    }),
     now: () => new Date().toISOString(),
   });
   const result = resolved.result;

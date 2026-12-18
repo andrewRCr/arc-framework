@@ -27,6 +27,7 @@ import { ReviewAttemptSchema } from "../policy/review-policy-attempt.js";
 import { HostedGitHubReadError } from "./github.js";
 import { AWAIT_POLL_INTERVAL_LIMIT_MS, AWAIT_TIMEOUT_LIMIT_MS } from "../await-timing.js";
 import { ReviewCommandDiagnosticSchema } from "../core/review-command-diagnostic.js";
+import { HostedCompletionSchema, UnobservedHostedCompletionSchema } from "./completion.js";
 
 const HostedFindingNavigationShape = {
   sourceOrdinal: ReviewFindingSourceOrdinalSchema,
@@ -245,8 +246,9 @@ const HostedAwaitResultBaseSchema = HostedAwaitRequestSchema.safeExtend({
 
 const HostedAwaitCleanResultSchema = HostedAwaitResultBaseSchema.safeExtend({
   state: z.literal("clean"),
-  nextAction: z.literal("complete"),
+  nextAction: z.enum(["complete", "review-again"]),
   reviewUrl: z.url(),
+  completion: HostedCompletionSchema.optional(),
   ...HostedTerminalCoverageShape,
   responseSourceRef: z.string().trim().min(1).optional(),
   hostedResultId: CanonicalDigestSchema.optional(),
@@ -257,6 +259,7 @@ const HostedAwaitFindingsResultSchema = HostedAwaitResultBaseSchema.safeExtend({
   state: z.literal("findings"),
   nextAction: z.literal("triage"),
   reviewUrl: z.url(),
+  completion: HostedCompletionSchema.optional(),
   findings: NonEmptyHostedFindingsSchema,
   ...HostedTerminalCoverageShape,
   responseSourceRef: z.string().trim().min(1).optional(),
@@ -265,6 +268,12 @@ const HostedAwaitFindingsResultSchema = HostedAwaitResultBaseSchema.safeExtend({
 });
 
 const HostedAwaitNonTerminalResultSchema = z.union([
+  HostedAwaitResultBaseSchema.safeExtend({
+    state: z.literal("completion-not-observed"),
+    nextAction: z.literal("await"),
+    action: HostedAwaitActionSchema,
+    completion: UnobservedHostedCompletionSchema,
+  }),
   HostedAwaitResultBaseSchema.safeExtend({
     state: z.literal("pending"),
     nextAction: z.literal("await"),
@@ -305,13 +314,21 @@ const HostedAwaitObservedResultSchema = z.union([
   HostedAwaitNonTerminalResultSchema, HostedAwaitCleanResultSchema, HostedAwaitFindingsResultSchema,
 ]);
 
+/** whether the acknowledged provider must prove a requested incremental range */
+export function hostedRequiresCoverageEvidence(handle: HostedRequestHandle): boolean {
+  return handle.provider === "coderabbit-pr" && handle.requestedCoverage === "incremental";
+}
+
 function validateHostedTerminalCoverage(
   result: z.infer<typeof HostedAwaitObservedResultSchema>,
   context: z.RefinementCtx,
 ): void {
   if (result.state !== "clean" && result.state !== "findings") return;
-  const nativeIncremental = result.handle.provider === "coderabbit-pr"
-    && result.handle.requestedCoverage === "incremental";
+  if (result.state === "clean"
+    && (result.nextAction === "review-again") !== (result.completion?.kind === "refused-completion")) {
+    context.addIssue({ code: "custom", path: ["nextAction"], message: "clean receipts require a fresh read after a refused completion" });
+  }
+  const nativeIncremental = hostedRequiresCoverageEvidence(result.handle);
   if (nativeIncremental !== (result.coverageEvidence !== undefined)) {
     context.addIssue({
       code: "custom",
@@ -430,7 +447,7 @@ async function observeHostedReview(
   }
   const observation = parsed.data;
   if ((observation.kind === "clean" || observation.kind === "findings")
-    && handle.provider === "coderabbit-pr" && handle.requestedCoverage === "incremental"
+    && hostedRequiresCoverageEvidence(handle)
     && observation.coverageEvidence === undefined) {
     return { kind: "return", value: { ...base(handle), state: "terminal-failure", nextAction: "stop",
       reason: "Hosted incremental review is unavailable. Run a local fix check on delegated-agent or request a complete hosted pass." } };

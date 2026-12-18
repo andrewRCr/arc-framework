@@ -551,14 +551,16 @@ export async function readHostedAwaitReplay(
   const recorded = await readHostedRequestProgress(store, handle);
   const sealedResult = recorded.attempt.hosted?.sealedResult;
   if (sealedResult === undefined) return null;
+  const completion = sealedResult.completion === undefined ? {} : { completion: sealedResult.completion };
   const result = sealedResult.outcome === "clean"
     ? {
         schemaVersion: 1 as const,
         mode: "review-hosted-await" as const,
         handle,
         state: "clean" as const,
-        nextAction: "complete" as const,
+        nextAction: sealedResult.completion?.kind === "refused-completion" ? "review-again" as const : "complete" as const,
         reviewUrl: sealedResult.reviewUrl,
+        ...completion,
         ...(sealedResult.coverageEvidence === undefined
           ? {}
           : { coverageEvidence: sealedResult.coverageEvidence }),
@@ -571,6 +573,7 @@ export async function readHostedAwaitReplay(
         nextAction: "triage" as const,
         reviewUrl: sealedResult.reviewUrl,
         findings: sealedResult.findings,
+        ...completion,
         ...(sealedResult.coverageEvidence === undefined
           ? {}
           : { coverageEvidence: sealedResult.coverageEvidence }),
@@ -589,6 +592,7 @@ export async function resolveHostedAwaitResult(
     repositoryId: string;
     handle: HostedRequestHandle;
     observe(): Promise<HostedAwaitResult>;
+    complete?: (result: HostedAwaitResult) => Promise<HostedAwaitResult>;
     now(): string;
   },
 ): Promise<{
@@ -603,6 +607,19 @@ export async function resolveHostedAwaitResult(
   if (replay !== null) return replay;
   await readHostedAcknowledgedRequest(store, input.handle);
   const result = await input.observe();
+  const record = (observed: HostedAwaitResult) => persistHostedAwaitResult(store, input, observed);
+  if (input.complete === undefined || (result.state !== "clean" && result.state !== "findings")) return record(result);
+  const complete = input.complete;
+  const settle = async () => {
+    // a concurrent await may have sealed the same receipt while this call polled the provider
+    const sealed = await readHostedAwaitReplay(store, input.handle);
+    return sealed ?? await record(await complete(result));
+  };
+  return store.withReviewAdmissionLock === undefined ? settle() : store.withReviewAdmissionLock(settle);
+}
+
+async function persistHostedAwaitResult(store: ReviewOperationStateStore,
+  input: { repositoryId: string; handle: HostedRequestHandle; now(): string }, result: HostedAwaitResult) {
   const progress = await recordHostedAwaitAttempt(store, {
     repositoryId: input.repositoryId,
     result,
@@ -650,6 +667,7 @@ function hostedAwaitBinding(
               outcome: result.state,
               reviewUrl: result.reviewUrl,
               findings: result.state === "findings" ? result.findings : [],
+              ...(result.completion === undefined ? {} : { completion: result.completion }),
               ...(result.coverageEvidence === undefined
                 ? {}
                 : { coverageEvidence: result.coverageEvidence }),
@@ -700,7 +718,8 @@ export async function recordHostedAwaitAttempt(
     }
     return recorded.progress;
   }
-  const effectiveCoverage = result.state === "clean" || result.state === "findings"
+  const effectiveCoverage = (result.state === "clean" || result.state === "findings")
+    && result.completion?.kind !== "refused-completion"
     ? handle.provider === "coderabbit-pr" && handle.requestedCoverage === "incremental"
       ? result.coverageEvidence?.status === "established" ? "incremental" : null
       : handle.effectiveCoverage

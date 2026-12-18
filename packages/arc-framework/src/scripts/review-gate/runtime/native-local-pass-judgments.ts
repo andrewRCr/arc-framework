@@ -50,6 +50,7 @@ export function createNativeLocalPassJudgmentResolver(context: LocalPassJudgment
       subjectDigest: bound.lineage.kind === "candidate" ? null : bound.target.targetId }, policyTarget,
       completedPasses: launched?.completedPasses ?? bound.completedPasses,
       nextLogicalPass: launched?.next, terminalLogicalPass: launched?.terminal, lane: "standard" as const,
+      refusedAfter: launched?.refusedAfter,
       judgment: request.policyJudgment, ceilingOverride: request.deliveryAdmission?.ceilingOverride,
       additionalPassAuthorization: request.deliveryAdmission?.additionalPassAuthorization };
     const needsSubject = requestedExtraPasses({ ...value, facts }).some(choice => choice.decisionKey === undefined);

@@ -68,7 +68,9 @@ function additionalRequest(input: NativeExtraPassInput): RequestedExtraPass | un
   if (headSha !== input.subject.headSha || value.completedPasses !== input.completedPasses) {
     refuseExtraPass("Bind the additional judgment to the current standard-lane head, logical count and next pass.");
   }
-  return { choice: { kind: "extra-pass", passCount: value.completedPasses,
+  const refusedAfter = key !== undefined && input.refusedAfter?.producerId === value.precedingProducerId
+    ? input.refusedAfter : undefined;
+  return { choice: { kind: "extra-pass", passCount: refusedAfter?.completedPasses ?? value.completedPasses,
     precondition: { kind: "additional", precedingProducerId: value.precedingProducerId, targetBinding: binding(full) } },
     ...(key === undefined ? {} : { decisionKey: key }) };
 }

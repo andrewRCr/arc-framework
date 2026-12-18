@@ -80,7 +80,7 @@ export type HostedReviewCompletion =
   | RefusedHostedReviewCompletion
   | UnobservedHostedReviewCompletion;
 
-interface UnobservedHostedReviewCompletion {
+export interface UnobservedHostedReviewCompletion {
   readonly kind: "completion-not-observed";
   readonly detail: string;
   readonly countsPass: false;
@@ -89,7 +89,8 @@ interface UnobservedHostedReviewCompletion {
   readonly remedy: { readonly kind: "retry-completion" };
 }
 
-function completionNotObserved(detail: string): UnobservedHostedReviewCompletion {
+/** keep an acknowledged request open if the completion cannot be observed */
+export function completionNotObserved(detail: string): UnobservedHostedReviewCompletion {
   return {
     kind: "completion-not-observed", detail, countsPass: false, requestOpen: true, providerRunSpent: true,
     remedy: { kind: "retry-completion" },
@@ -113,18 +114,8 @@ async function checkObservation(
   observation: HostedReviewObservation,
 ): Promise<CheckedObservation | ObservationFailure> {
   if (observation.kind === "unavailable") return observation;
-  const history = await readHistoryCompleteness({ exec });
-  if (history.kind !== "complete") {
-    return {
-      kind: "unavailable",
-      detail: history.kind === "shallow"
-        ? "Fetch the complete history with git fetch --unshallow, then retry."
-        : "Git could not establish whether the local history is complete.",
-    };
-  }
-  if (!isGitObjectId(headSha) || !isGitObjectId(observation.baseTipSha)) {
-    return { kind: "unavailable", detail: "The head and observed base tip must be exact commit IDs." };
-  }
+  const failure = await checkObservationInputs(exec, headSha, observation.baseTipSha);
+  if (failure !== null) return failure;
   const observedBase = observation.mergeBase;
   if (observedBase.status === "unavailable") return { kind: "unavailable", detail: observedBase.detail };
   const actualBase = await resolveSoleMergeBase({
@@ -134,6 +125,22 @@ async function checkObservation(
     return { kind: "unavailable", detail: "Could not verify the observed merge base for the request head and base tip." };
   }
   return { ...observation, mergeBase: observedBase };
+}
+
+async function checkObservationInputs(exec: GitExec, headSha: string, baseTipSha: string): Promise<ObservationFailure | null> {
+  const history = await readHistoryCompleteness({ exec });
+  if (history.kind !== "complete") {
+    return {
+      kind: "unavailable",
+      detail: history.kind === "shallow"
+        ? "Fetch the complete history with git fetch --unshallow, then retry."
+        : "Git could not establish whether the local history is complete.",
+    };
+  }
+  if (!isGitObjectId(headSha) || !isGitObjectId(baseTipSha)) {
+    return { kind: "unavailable", detail: "The head and observed base tip must be exact commit IDs." };
+  }
+  return null;
 }
 
 function sameMergeBase(expected: ObservedMergeBase, actual: SoleMergeBaseResult): boolean {
@@ -188,17 +195,68 @@ export async function admitHostedReview(
   };
 }
 
+interface LiveHostedReviewHead {
+  readonly pullRequestHeadSha: string;
+  readonly pullRequestBase: string;
+}
+
+interface LiveHostedReviewObservation extends LiveHostedReviewHead {
+  readonly kind: "live";
+  readBaseTip(): Promise<string>;
+}
+
+type LiveHostedReviewCompletion =
+  | UnobservedHostedReviewCompletion
+  | (Exclude<HostedReviewCompletion, UnobservedHostedReviewCompletion> & {
+    observation: LiveHostedReviewHead & { baseTipSha: string; mergeBase: ObservedMergeBase };
+  })
+  | (RefusedHostedReviewCompletion & { reason: "pull-request-head-changed"; observation: LiveHostedReviewHead });
+
 /** determine whether a hosted completion leaves a starting point */
+export function completeHostedReview(options: HostedReviewGitOptions, request: AdmittedHostedReviewRequest,
+  snapshot: HostedReviewObservation): Promise<HostedReviewCompletion>;
+export function completeHostedReview(options: HostedReviewGitOptions, request: AdmittedHostedReviewRequest,
+  snapshot: LiveHostedReviewObservation): Promise<LiveHostedReviewCompletion>;
 export async function completeHostedReview(
   options: HostedReviewGitOptions,
   request: AdmittedHostedReviewRequest,
-  snapshot: HostedReviewObservation,
-): Promise<HostedReviewCompletion> {
+  snapshot: HostedReviewObservation | LiveHostedReviewObservation,
+): Promise<HostedReviewCompletion | LiveHostedReviewCompletion> {
   const exec = localGit(options);
+  if (snapshot.kind === "live") return completeLiveHostedReview(options, exec, request, snapshot);
   const observation = await checkObservation(exec, request.headSha, snapshot);
   if (observation.kind === "unavailable") {
     return completionNotObserved(observation.detail);
   }
+  return completeCheckedHostedReview(options, exec, request, observation);
+}
+
+async function completeLiveHostedReview(options: HostedReviewGitOptions, exec: GitExec,
+  request: AdmittedHostedReviewRequest, snapshot: LiveHostedReviewObservation): Promise<LiveHostedReviewCompletion> {
+  const { pullRequestHeadSha, pullRequestBase } = snapshot;
+  const head = { pullRequestHeadSha, pullRequestBase };
+  if (!isGitObjectId(pullRequestHeadSha)) return completionNotObserved("Could not observe the exact pull request head.");
+  if (pullRequestHeadSha !== request.headSha) {
+    const reason = "pull-request-head-changed";
+    return { ...refusedCompletion(reason, "The pull request head changed during the hosted review."), reason, observation: head };
+  }
+  let baseTipSha: string;
+  try {
+    baseTipSha = await snapshot.readBaseTip();
+  } catch (error) {
+    return completionNotObserved(error instanceof Error ? error.message : String(error));
+  }
+  const failure = await checkObservationInputs(exec, request.headSha, baseTipSha);
+  if (failure !== null) return completionNotObserved(failure.detail);
+  const mergeBase = await resolveSoleMergeBase({ exec, leftRevision: baseTipSha, rightRevision: request.headSha });
+  if (mergeBase.status === "unavailable") return completionNotObserved(mergeBase.detail);
+  const observation = { ...head, baseTipSha, mergeBase };
+  const verdict = await completeCheckedHostedReview(options, exec, request, { ...observation, kind: "observed" });
+  return verdict.kind === "completion-not-observed" ? verdict : { ...verdict, observation };
+}
+
+async function completeCheckedHostedReview(options: HostedReviewGitOptions, exec: GitExec,
+  request: AdmittedHostedReviewRequest, observation: CheckedObservation): Promise<HostedReviewCompletion> {
   const difference = changedMergeBase(request, observation);
   if (difference !== null) return difference;
   const tipMovement = await checkTipMovement(exec, request.observation.baseTipSha, observation.baseTipSha);
@@ -220,7 +278,7 @@ export async function completeHostedReview(
 
 interface RefusedHostedReviewCompletion {
   readonly kind: "refused-completion";
-  readonly reason: "merge-base-changed" | "base-tip-not-descendant" | "pull-request-base-changed"
+  readonly reason: "pull-request-head-changed" | "merge-base-changed" | "base-tip-not-descendant" | "pull-request-base-changed"
     | "earlier-coverage-changed";
   readonly detail: string;
   readonly countsPass: true;

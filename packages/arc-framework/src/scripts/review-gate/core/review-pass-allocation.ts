@@ -17,6 +17,7 @@ export interface LaunchedReviewPassProgress {
   completedPasses: number;
   completePasses: number;
   lastComplete?: number;
+  refusedAfter?: { producerId: string; completedPasses: number };
   terminal: number;
   next: number;
 }

@@ -67,6 +67,7 @@ async function resolveNativeErrandPassGrants(input: ReviewInvocationInput & Erra
     subject: { lineage: { kind: "head-bound", vehicleKind: "errand", vehicleIdentity: input.claimId, headSha: target.headSha },
       headSha: target.headSha, subjectDigest: target.targetId }, lane: "standard", completedPasses: input.completedPasses,
     policyTarget: input.policyTarget, nextLogicalPass: input.launched?.next, terminalLogicalPass: input.launched?.terminal,
+    refusedAfter: input.launched?.refusedAfter,
     ceilingOverride: input.ceilingOverride, additionalPassAuthorization: input.additionalPassAuthorization });
   const ceiling = resolved.judgment?.ceilingOverride, additional = resolved.judgment?.additionalPassAuthorization;
   return { ...(ceiling === undefined ? {} : { ceilingOverride: { ...ceiling, target: input.policyTarget, lane: "standard" } }),

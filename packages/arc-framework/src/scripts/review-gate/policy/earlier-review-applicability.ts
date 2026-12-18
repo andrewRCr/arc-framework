@@ -237,7 +237,8 @@ export async function projectEarlierReviewApplicability(
         ? {}
         : { priorVehicle, currentVehicle: query.currentVehicle }),
     };
-    const projection = retainedByFixResponse
+    const refused = candidate.hosted?.completionRefused === true;
+    const projection = refused || retainedByFixResponse
       ? undefined
       : input.projectApplicability === undefined
       ? await projectGitReviewContributionApplicability({
@@ -300,7 +301,7 @@ export async function projectEarlierReviewApplicability(
         : { chunkSeriesComplete: candidate.chunkSeriesComplete }),
       producerTarget: candidate.reviewTarget,
       ...(candidate.hosted === undefined ? {} : { hosted: candidate.hosted }),
-      applicability: authority === null
+      applicability: refused ? "request-review" as const : authority === null
         ? "retain-prior-attempt" as const
         : reviewApplicabilityConsumerAction(authority),
       ...(retainedByFixResponse ? { retentionBasis: "verified-fix-response" as const } : {}),

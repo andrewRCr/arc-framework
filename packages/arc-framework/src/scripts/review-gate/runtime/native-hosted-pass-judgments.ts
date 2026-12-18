@@ -60,6 +60,7 @@ async function composeHostedGrants<Request extends StandardGrantRequest>(input: 
   const resolved = await resolveNativeInvocationExtraPassJudgment(input, facts, { repositoryId: input.repositoryId,
     subject: { lineage: input.lineage, headSha: input.reviewTarget.headSha, subjectDigest: input.decisionSubjectDigest },
     lane: "standard", completedPasses, nextLogicalPass: launched?.next, terminalLogicalPass: launched?.terminal,
+    refusedAfter: launched?.refusedAfter,
     policyTarget: request.target,
     ceilingOverride: request.ceilingOverride, additionalPassAuthorization: request.additionalPassAuthorization });
   const { lane, ...projected } = projectNativePolicyGrants({ target: request.target, lane: "standard" as const,

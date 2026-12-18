@@ -38,6 +38,7 @@ import { confirmReviewCorrectionLeg, deriveReviewNextPassContext } from "./polic
 import { GitObjectIdSchema, type ReviewTarget } from "./core/gate-contract-v2-schema.js";
 import type { ReviewResult } from "./core/review-result.js";
 import type { LaneProgressState } from "./core/operation-state-schema.js";
+import type { LaunchedReviewPassProgress } from "./core/review-pass-allocation.js";
 import type { ChangeRequestCandidate } from "./change-request.js";
 import { HostedProviderIdSchema } from "./hosted/request.js";
 import { errandReviewContinuationDecision } from "./errand-review-continuation.js";
@@ -366,6 +367,7 @@ async function resolveErrandLaneAtHead(input: {
   readonly additionalPassAuthorization?: ReviewAdditionalPassAuthorization;
   readonly sourceId?: string;
   readonly automaticGrants?: NativeAutomaticGrants;
+  readonly progressThroughRefusal?: LaunchedReviewPassProgress;
 }): Promise<ReviewResolveEnvelope> {
   const { store, terminal, result, policyTarget } = input;
   const settings = (await readConfigSettings(input.cwd)).settings;
@@ -375,10 +377,11 @@ async function resolveErrandLaneAtHead(input: {
   });
   const requirement = result.requirement;
   const dispositionStore = input.dispositionStore;
-  const launched = await store.nativeFacts?.readLaunchedPassProgress?.(result.producerId);
+  const launched = input.progressThroughRefusal ?? await store.nativeFacts?.readLaunchedPassProgress?.(result.producerId);
   const completedPasses = launched?.completedPasses ?? input.completedPasses;
   const nextPassContext = await deriveReviewNextPassContext({
-    completePasses: launched?.completePasses ?? input.completePasses, completedPasses, predecessorLogicalPass: launched?.terminal,
+    completePasses: launched?.completePasses ?? input.completePasses, completedPasses,
+    predecessorLogicalPass: launched === undefined ? undefined : terminal.logicalPass,
     predecessor: result, currentTarget: result.target, currentLineage: result.admission.lineage,
     rangeProof: { cwd: input.cwd, exec: input.exec },
     deltaAdmission: { sources: configured.sources, surface: "open-pr-errand" },
@@ -413,7 +416,7 @@ async function resolveErrandLaneAtHead(input: {
     selectionSources: configured.sources,
     maxPasses: configured.maxPasses,
     nextPassContext,
-    passNumbers: launched === undefined ? undefined : { next: launched.next, terminal: launched.terminal },
+    passNumbers: launched === undefined ? undefined : { next: launched.next, terminal: terminal.logicalPass },
     completedTerminalPasses: launched?.completedPasses,
     resultReader: input.resultReader,
     dispositionStore,
@@ -896,11 +899,15 @@ export async function readErrandRoutedObligation(options: ReviewInvocationInput 
       }
     }
     if (!currentClaimAttempt && obsoleteClaimDetail !== null) return blocked(obsoleteClaimDetail);
-    if (latest === null || !latest.complete || progress.completedPasses === 0
-      || (latest.attempt.outcome !== "clean" && latest.attempt.outcome !== "settled-findings")) {
+    const refused = latest?.attempt.hosted?.sealedResult?.completion?.kind === "refused-completion";
+    if (latest === null || progress.completedPasses === 0
+      || (!refused && (!latest.complete || (latest.attempt.outcome !== "clean" && latest.attempt.outcome !== "settled-findings")))) {
       return { state: "review-required", detail: "The exact Errand standard-review lane is not settled." };
     }
-    const terminal = latest.attempt;
+    const heldPredecessor = refused && grants.additionalPassAuthorization !== undefined
+      ? progress.attempts.find(attempt => attempt.attemptId === grants.additionalPassAuthorization?.precedingProducerId)
+      : undefined;
+    const terminal = heldPredecessor ?? latest.attempt;
     const resultReader = createRepositoryReviewResultReader(publisher, input);
     const result = await resultReader.readResult(terminal.attemptId);
     if (result.admission.lineage.kind !== "head-bound"
@@ -909,6 +916,19 @@ export async function readErrandRoutedObligation(options: ReviewInvocationInput 
       || result.target.headSha !== input.target.headSha) {
       return blocked("The terminal review producer does not match the exact Errand claim and head.");
     }
+    if (refused && heldPredecessor === undefined) {
+      const settlement = pendingHostedSettlement(terminal);
+      if (settlement !== null) return projectHostedSettlementRefusal(settlement);
+      const settings = (await readConfigSettings(input.cwd)).settings;
+      const baseRef = input.changeRequestCandidate?.baseRefName;
+      return await nextErrandPassObligation({ ...input, ...grants, store, resultReader, dispositionStore, result, publisher,
+        errand: selected.record, policyTarget: { repository: input.target.repository, pullRequest: input.pullRequest,
+          headSha: input.target.headSha }, statusTarget: input.target,
+        configured: resolveConfiguredLanePolicy({ lane: "standard", settings }),
+        completedPasses: progress.completedPasses, completePasses: progress.completePasses,
+        currentBase: await currentErrandDiffBase(exec, input.target.headSha, input.currentBaseOid, baseRef),
+      });
+    }
     const policy = await resolveErrandLaneAtHead({
       automaticGrants: grants.automaticGrants,
       dispositionStore,
@@ -916,6 +936,8 @@ export async function readErrandRoutedObligation(options: ReviewInvocationInput 
       policyTarget: { repository: input.target.repository, pullRequest: input.pullRequest,
         headSha: input.target.headSha },
       completedPasses: progress.completedPasses, completePasses: progress.completePasses, terminal, result,
+      progressThroughRefusal: heldPredecessor === undefined ? undefined
+        : await store.nativeFacts?.readLaunchedPassProgress?.(latest.attempt.attemptId),
       ...(grants.ceilingOverride === undefined ? {} : { ceilingOverride: grants.ceilingOverride }),
       ...(grants.additionalPassAuthorization === undefined ? {}
         : { additionalPassAuthorization: grants.additionalPassAuthorization }),

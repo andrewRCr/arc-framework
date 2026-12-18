@@ -10,6 +10,7 @@ import { requestedExtraPasses, refuseExtraPass, projectedCeilingPass, type Extra
 import type { ReviewPolicyRequest, ReviewCeilingOverride, ReviewAdditionalPassAuthorization } from "../policy/review-policy-driver.js";
 import type { NativeReviewFactPorts } from "../core/ports.js";
 import { canonicalize } from "../../../lib/kernel/index.js";
+import type { LaunchedReviewPassProgress } from "../core/review-pass-allocation.js";
 
 export interface NativeExtraPassInput {
   facts: Pick<NativeReviewFactPorts, "decisions" | "readProjectId">;
@@ -19,6 +20,7 @@ export interface NativeExtraPassInput {
   completedPasses: number;
   nextLogicalPass?: number;
   terminalLogicalPass?: number;
+  refusedAfter?: LaunchedReviewPassProgress["refusedAfter"];
   policyTarget: ReviewPolicyRequest["target"];
   ceilingOverride?: ReviewCeilingOverride;
   additionalPassAuthorization?: ReviewAdditionalPassAuthorization;
@@ -54,7 +56,7 @@ export async function resolveNativeExtraPassJudgment(input: NativeExtraPassInput
   }), ...(additional?.choice.kind !== "extra-pass" || additional.choice.precondition.kind !== "additional"
     || additional.subject.headSha === null ? {} : { additionalPassAuthorization: {
       headSha: additional.subject.headSha, precedingProducerId: additional.choice.precondition.precedingProducerId,
-      completedPasses: additional.choice.passCount, nextPass: input.nextLogicalPass ?? additional.choice.passCount + 1, decisionKey: reviewDecisionKey(additional),
+      completedPasses: input.completedPasses, nextPass: input.nextLogicalPass ?? input.completedPasses + 1, decisionKey: reviewDecisionKey(additional),
     } }) };
   return Object.keys(judgment).length === 0 ? {} : { judgment };
 }

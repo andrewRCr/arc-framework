@@ -1721,6 +1721,7 @@ async function withoutResponseDecisionReferences(request: z.infer<typeof Respond
       subject: { lineage: source.result.admission.lineage, headSha: source.target.headSha, subjectDigest: null },
       lane: policy.lane, completedPasses: source.launchedProgress?.completedPasses ?? policy.completedPasses,
       nextLogicalPass: source.launchedProgress?.next, terminalLogicalPass: source.launchedProgress?.terminal,
+      refusedAfter: source.launchedProgress?.refusedAfter,
       policyTarget: policy.target,
       ...(ceiling === undefined ? {} : { ceilingOverride: ceiling }),
       ...(additional === undefined ? {} : { additionalPassAuthorization: additional }) });

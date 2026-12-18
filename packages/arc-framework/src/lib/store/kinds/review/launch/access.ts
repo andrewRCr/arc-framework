@@ -8,6 +8,7 @@ import { createReviewFactAccess, reviewFactListingError } from "../fact-access.j
 import type { StoredReviewFact } from "../../../../../scripts/review-gate/core/ports.js";
 import { reviewOutcomeLaunchRequestId } from "./request-id.js";
 import type { ReviewOutcome } from "../outcome/schema.js";
+import { reviewOutcomeSpentCompletePass } from "../outcome/counts.js";
 import { ReviewLaunchSchema, type ReviewLaunch } from "./schema.js";
 
 function launchAccess(store: Store, owner: OwnerIdentity) {
@@ -66,6 +67,12 @@ export function countLaunchedProducerPasses(launches: readonly ReviewLaunch[], o
   if (producer === undefined) return undefined;
   const throughProducer = ordered.slice(0, ordered.indexOf(producer) + 1);
   const complete = throughProducer.filter(outcome => outcome.effectiveCoverage === "complete");
+  const standing = throughProducer.filter(outcome => outcome.hosted?.sealedResult?.completion?.kind !== "refused-completion").at(-1);
+  const refusedAfter = standing === undefined || standing === producer ? undefined : {
+    producerId: standing.attemptId,
+    completedPasses: new Set(throughProducer.slice(0, throughProducer.indexOf(standing) + 1).map(outcome => outcome.logicalPass)).size,
+  };
   return { terminal: producer.logicalPass, completedPasses: new Set(throughProducer.map(outcome => outcome.logicalPass)).size,
-    completePasses: new Set(complete.map(outcome => outcome.logicalPass)).size, lastComplete: complete.at(-1)?.logicalPass };
+    completePasses: new Set(throughProducer.filter(reviewOutcomeSpentCompletePass).map(outcome => outcome.logicalPass)).size,
+    lastComplete: complete.at(-1)?.logicalPass, refusedAfter };
 }

@@ -188,7 +188,8 @@ export async function projectHostedReservationDischarge(input: {
     if (progress.status !== "recorded") continue;
     completedPassesByHead.set(headSha, progress.completedPasses);
     attemptsByHead.set(headSha, progress.attempts.filter((attempt) => (
-      attemptMatchesTarget(attempt, headSha, target)
+      attemptMatchesTarget(attempt, headSha, attempt.hosted?.sealedResult?.completion?.kind === "refused-completion"
+        ? { ...target, baseRevision: undefined } : target)
     )));
   }
   const allAttempts = [...attemptsByHead.values()].flat();
@@ -318,6 +319,13 @@ export async function projectHostedReservationDischarge(input: {
   });
   const dischargeAfterRetained = async (detail: string): Promise<HostedReservationDischarge> =>
     await retainedFindingsBeforeRequest() ?? { discharged: true, detail, nextSource: null };
+  const completion = producer?.hosted?.sealedResult?.completion;
+  if (completion?.kind === "refused-completion") {
+    return await retainedFindingsBeforeRequest() ?? {
+      ...requestContext(), discharged: false, detail: completion.detail,
+      nextSource: requestSources[0] ?? null, requestCoverage: "complete",
+    };
+  }
   const currentTerminalIsLatest = latestTerminal !== undefined && earlierHistoryReady
     && latestTerminal.logicalPass >= retainedTerminalLogicalPass;
   const selectedClean = latestTerminal && selectedOwnerCleanAttempt([latestTerminal], reservation);
@@ -395,7 +403,8 @@ export async function projectHostedReservationDischarge(input: {
         const earlier = activeEarlierBySource?.get(sourceId);
         return earlier?.status === "complete"
           ? earlier.attempts.filter((attempt) => (
-              (attempt.outcome === "clean" || attempt.outcome === "settled-findings")
+              attempt.hosted?.completionRefused !== true
+              && (attempt.outcome === "clean" || attempt.outcome === "settled-findings")
               && (attempt.applicability === "request-review"
                 || attempt.applicability === "retain-prior-attempt")
             ))

@@ -304,12 +304,13 @@ export async function recordLocalReceiptConclusion(
   });
 }
 
-/** Count terminal complete looks once per logical pass within one lane owner. */
+/** count each logical pass charged to this lane owner's complete-pass ceiling */
 export function countCompleteLogicalPasses(attempts: readonly LaneAttempt[]): number {
   return new Set(attempts.filter((attempt) => (
     attempt.terminalProducer
       && (attempt.local?.effectiveCoverage === "complete"
-        || attempt.hosted?.effectiveCoverage === "complete")
+        || attempt.hosted?.effectiveCoverage === "complete"
+        || attempt.hosted?.sealedResult?.completion?.kind === "refused-completion")
   )).map(({ logicalPass }) => logicalPass)).size;
 }
 
