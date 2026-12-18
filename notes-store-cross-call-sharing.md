@@ -3210,3 +3210,60 @@ submodule skip is named in § 2.3, § Testing and the Non-Goal's `Amended` line.
 **Depth and review.** Depth `low`: both corrections bring the record to what is built and verified. Spec-review's
 coherence and grounding slices, with both reader checks, ran over the delta: SC9 and § Platforms stay true, and
 `observeGitDeliveryLandingResult` passes `--no-recurse-submodules`. No independent pass at `low`.
+
+## A12 — A resumed rename reads history again (2026-12-18)
+
+**Finding.** Standard review pass 2. `agg-F4` (major): a unit an earlier build promoted under its Errand's own name
+carries a receipt that names no unit, so its first interrupted rename still refused, where `main` resumes it. SC16 said
+such a receipt "resumes as before". `agg-F12`, `agg-F2` and `agg-F3` are gaps in the same rule and in the receipt's
+fourth part: an Errand alias taken for a rename, an in-repository promotion begun on an earlier build, and a receipt
+whose last part nothing checks.
+
+**Cause.** 6.R5.c stopped reading history for a resumed rename because SC8 said that no path reads a unit's history for
+former names. SC8 was written against the walks at session start, one for each ended unit. The rule that replaced the
+read infers a rename from aliases, which a promotion also writes, and it drew a finding in the second verification pass
+(6.R6.b), in pass 1 (`agg-F11`) and here.
+
+**Options.** (a) Read the unit's own history on a resumed rename, as `main` does, and take the receipt's fourth part
+back out. (b) Keep A10 and state the gap for older receipts as a limit.
+
+**Decision** (approved 2026-12-18, option (a)). `renameOrigin` reads the unit's history, and the receipt keeps
+`errand-v1/<slug>/<claim>`. `lifecycle-rename.ts`, `meta-schema.ts`, `promote-runtime.ts` and `promote-store.ts` return to
+the merge base's text. No receipt with a fourth part is stored in this project, whose one receipt has three.
+
+**Superseded text** (§ 4 ¶3, its second sentence, before A12):
+
+> No path walks history for former names.
+
+**Superseded text** (§ 4 ¶8, before A12):
+
+> **A resumed rename's origin comes from the unit's own former names** (`renameOrigin`, `lib/store/lifecycle-rename.ts`):
+> the last of its `aliases`, less the one a promotion recorded. A promotion that changes the Errand's name records the
+> Errand's slug as the unit's first former name, and one that keeps it records none, so the promotion receipt
+> (`MetaPromotionReceiptSchema`) names the unit it promoted to, `errand-v1/<slug>/<claim>/<name>`, in both promotion
+> paths (`promotionMeta`, `metaOverrides`). The first alias is left out only when it is the receipt's slug and the named
+> unit differs from it. A receipt written before names no unit, and keeps the earlier rule: a first alias equal to its
+> slug is left out. (A10)
+
+**Superseded text** (§ Compatibility ¶1, its second and third sentences, before A12):
+
+> A promotion receipt gains an optional part, the unit it promoted to (§ 4) (A10). No other stored format changes: the
+> registry already holds former names, and the version keeper, the manifest and record versions are unchanged.
+
+**Depth and review.** Depth `low`: the decision was taken at the findings round and returns the code to what `main`
+does. Spec-review's coherence and grounding slices, with both reader checks, ran over the delta and its surrounding
+text. No independent pass, which the amendment procedure omits at `low`; the fix check reads the change.
+
+**Sweep.**
+
+| Element                             | Disposition                                                            |
+| ----------------------------------- | ---------------------------------------------------------------------- |
+| § 4 ¶3 and ¶8                       | Revised in place (A12)                                                 |
+| § Compatibility ¶1                  | Revised in place (A12): no stored format changes                       |
+| § Testing, former names             | Revised in place (A12): the older-receipt case is gone                 |
+| SC8, SC16                           | Superseded by SC17 (A12)                                               |
+| § Alternatives & Rationale          | Unaffected: its declined walk is the one over every ended unit         |
+| ADR-048, former names               | Unaffected: it decides ended units' former names                       |
+| 6.R5 and 6.R6 (done)                | `_Amended in:_` on each Goal; 6.R5.c's and 6.R6.b's rules are replaced |
+| A6, A9, A10                         | Unaffected: records of their own increments                            |
+| Storage-coupling register, receipts | Withdrawn: the receipt's format no longer changes                      |
