@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import type { SessionInitAgenda } from "../../../src/commands/agenda/schema.js";
-import type { SessionInitProbeResult } from "../../../src/commands/status/types.js";
+import type { SessionHandoffResult, SessionInitProbeResult } from "../../../src/commands/status/types.js";
 import { measuredJson } from "./cli-output-evidence.js";
 import type { MeasuredStoreCli } from "./measure-cli.js";
 import { TIMING_STATE_REMOTE } from "./ref-projection-timing-checkouts.js";
@@ -59,8 +59,16 @@ export type BranchEvidenceCommand = "session-init" | "session-handoff" | "agenda
 // the timing fixture leaves general session context files unseeded
 const timingAgendaSurfaces = new Set(["header", "base-drift", "current-wu-reconcile", "missing-file", "freshness-gap"]);
 
-// the seeded identity makes handoff run every probe a timed sample must include
-const handoffProbes = ["head", "pushability", "inboxState", "worktree"] as const;
+type ProbeSlot<Envelope> = {
+  [Name in keyof Envelope]-?: NonNullable<Envelope[Name]> extends { ok: boolean } ? Name : never;
+}[keyof Envelope];
+
+// the seeded identity makes handoff run every probe, and the type holds this list to all the envelope declares
+const handoffProbes = {
+  derivedLocusState: true, handoffLocus: true, dirty: true, worktree: true, user: true, syncInterlock: true,
+  active: true, head: true, pushability: true, restateCandidates: true, releaseRouting: true, inboxState: true,
+  pathSet: true,
+} satisfies Record<ProbeSlot<SessionHandoffResult>, true>;
 
 /** require the seeded branch comparisons in the status envelope or agenda */
 export function requireBranchEvidence(run: MeasuredStoreCli, command: BranchEvidenceCommand): void {
@@ -84,7 +92,7 @@ export function requireBranchEvidence(run: MeasuredStoreCli, command: BranchEvid
     }
   }
   if (command === "session-handoff") {
-    for (const name of handoffProbes) {
+    for (const name of Object.keys(handoffProbes)) {
       const slot = envelope[name];
       assert(isRecord(slot) && slot.ok === true, `${part} must publish a successful ${name} slot`);
     }
