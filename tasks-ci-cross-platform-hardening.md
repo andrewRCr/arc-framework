@@ -377,6 +377,17 @@ landing run.
           skipped on Windows. `commit-msg-shim`'s listed case passes and leaves the list. `validate-config`'s fails
           as on `main`, comparing a native path with a mixed-separator one, and moved to `path-spelling`.
 
+### `[ ]` **4.R Extend `posix-keyed-fake` to `reconfigure.test.ts`'s status fake**
+
+- _Goal:_ `reconfigure.test.ts`'s three refusal cases, which fail on Windows in a `git status` fake keyed by
+  POSIX-spelled paths while `findUncommittedPaths` passes native ones, pass there, and their entries leave the list.
+
+- **Additional Context:** `notes-ci-cross-platform-hardening.md` § Fix evidence
+
+    - The fake, and the test's check of the status call's arguments, read each argument through `fixturePath` as
+      Task 4.1's fakes do. The cases' current failure is the one `posix-keyed-fake`'s trace selects, so under spec § 6
+      they are that landed fix's to clear.
+
 ## **Phase 5:** The remaining shared fixes and the landing run
 
 _Purpose:_ Fix the remaining shared causes in § 6's order, then land the whole-suite run that shows none left.
