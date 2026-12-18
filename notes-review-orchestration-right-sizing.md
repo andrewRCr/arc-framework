@@ -2285,6 +2285,17 @@ spec already states (gate steps 1 and 2): no amendment row, no spec edit, no sto
   merge gate's evidence and the closed verification task belong to. Set aside: a new member on the composition record,
   or a proof in the handle's syntax, which the merge would compare with nothing, and which a base-only move that keeps
   the approval (Task 3.1.b) would contradict. The design holds (gate step 1).
+- **Phase 3's platform dispatch (runs `50349971013` and `50362880790`, both at `4a30f834c5`).** The first was cut off at
+  the 60-minute job limit on both platforms: its 325 files were planned as one shard each, the fault the inbox already
+  holds. Before that, macOS finished 90 files with two failing cases and Windows 23 files with 94, most of them failing
+  in `main`'s nightly too (`50019012247`, `50264924094`) or new cases at their limits. The second ran the files that had
+  not run, less 25 already failing on `main`'s Windows nightly: macOS passed all of them. On Windows both attempts
+  failed only on the 30 s limit, 12 cases both times: 11 in `pre-publication-delta` and one in
+  `store-lifecycle-consumers-differential`. `main`'s nightly takes 18 to 31 s for the same cases. The verdict script
+  calls ten the branch's because they passed on `main`; the count of Git processes does not support that. Over those two
+  files and `respond-errand-context` the branch starts 16,074 against the merge base's 16,317, and each case that failed
+  twice is within 6% of its count on `main`. No macOS result from this branch covers the 12 of those 25 files that macOS
+  had not reached.
 
 ## From the draft
 
