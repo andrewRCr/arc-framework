@@ -1,9 +1,10 @@
 import { expect, it, onTestFinished } from "vitest";
 import { createHash } from "node:crypto";
 import { mkdir, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { createReviewRepositoryHarness } from "../helpers/store/review-differential.js";
 import { recordReferences } from "../../src/lib/store/identity.js";
+import type { Store } from "../../src/lib/store/contract.js";
 import { createReviewDecisionPort } from "../../src/lib/store/kinds/review/decision/access.js";
 import { deriveLocalReviewTarget } from "../../src/scripts/review-gate/hosts/local/repository-target.js";
 import { responsePolicyRequestFixture } from "../fixtures/review-response-policy.js";
@@ -24,9 +25,13 @@ import { createHostedHandleFixture } from "../fixtures/hosted-review.js";
 import { createReviewCompositionContext } from "../../src/scripts/review-gate/runtime/composition-context.js";
 import { ReviewChunkingResolveEnvelopeSchema } from "../../src/scripts/review-gate/core/review-command-envelope.js";
 import { recordHostedRequestAdmission, recordHostedRequestConclusion } from "../../src/scripts/review-gate/lane-progress.js";
-import { recordReviewLaunch } from "../../src/scripts/review-gate/runtime/review-launch-command.js";
+import { prepareReviewLaunch, recordReviewLaunch } from "../../src/scripts/review-gate/runtime/review-launch-command.js";
 import { reviewLaunchRequestId, reviewOutcomeLaunchRequestId } from "../../src/lib/store/kinds/review/launch/request-id.js";
 import { TransientIdentityRecordSchema } from "../../src/lib/errand/identity-record.js";
+import { createReviewOutcomePort } from "../../src/lib/store/kinds/review/outcome/access.js";
+import { ReviewOutcomeSchema } from "../../src/lib/store/kinds/review/outcome/schema.js";
+import { hostedOutcome, localOutcome } from "../fixtures/review-outcome.js";
+import { resolveWorkUnitSpecExportPath } from "../../src/lib/layout/index.js";
 
 const project = "123e4567-e89b-42d3-a456-426614174099";
 const branch = "topic/linked";
@@ -39,6 +44,7 @@ async function launchCheckout(options: { layered?: boolean; criteria?: string; a
   const { cwd, exec } = h.native;
   const git = async (...args: string[]) => (await exec("git", args, { cwd })).stdout.trim();
   const base = await git("rev-parse", "HEAD");
+  await git("update-ref", "refs/remotes/origin/main", base);
   await git("switch", "-c", branch);
   await git("commit", "--allow-empty", "-m", "Implement example");
   await h.reference.seedProject(project);
@@ -72,14 +78,16 @@ async function launchCheckout(options: { layered?: boolean; criteria?: string; a
     return JSON.parse(output.join("")) as unknown;
   }
   async function launch(sizing: unknown, purpose = "criteria-walk", suppliedMarks = marks, postPublicationFixes?: unknown,
-    criteriaFixesOf?: number, options: { criteriaFixWitness?: unknown; criteriaReaderUnavailable?: true; localCodeReaderUnavailable?: true; codeSource?: "codex-pr" } = {}) {
+    criteriaFixesOf?: number, options: { criteriaFixWitness?: unknown; criteriaReaderUnavailable?: true;
+      localCodeReaderUnavailable?: true; codeSource?: "codex-pr"; store?: Store } = {}) {
     const output: string[] = [];
+    const { store = h.reference.store, ...routing } = options;
     await handleReviewLaunch("-", {
       resolveRoot: () => cwd, readText: async () => JSON.stringify({
-        schemaVersion: 1, sizing, purpose, marks: suppliedMarks, postPublicationFixes, criteriaFixesOf, ...options,
+        schemaVersion: 1, sizing, purpose, marks: suppliedMarks, postPublicationFixes, criteriaFixesOf, ...routing,
       }),
       write: value => output.push(value), setExitCode: () => {},
-    }, undefined, h.native);
+    }, undefined, { ...h.native, store });
     return JSON.parse(output.join("")) as unknown;
   }
   return { h, owner, meta, spec, rfc, taskList, git, size, launch };
@@ -252,6 +260,27 @@ async function readCriteria(f: Awaited<ReturnType<typeof launchCheckout>>, resul
   return JSON.parse(saved.content);
 }
 
+async function editArtifact(f: Awaited<ReturnType<typeof launchCheckout>>, artifact: typeof f.taskList, content: string) {
+  const store = f.h.reference.store;
+  const written = lifecycleSuccess(await store.write({
+    action: "put", reference: artifact.reference, expected: artifact.version, content,
+    provenance: { verb: "save", lifecycleAction: "edit" },
+  }));
+  return lifecycleSuccess(await store.read({ reference: written.reference }));
+}
+
+async function launchAndRecordCriteria(f: Awaited<ReturnType<typeof launchCheckout>>, supplied = marks) {
+  const { payload: { launch } } = ReviewLaunchEnvelopeSchema.parse(await f.launch(await f.size(), "criteria-walk", supplied));
+  const { payload: { key } } = ReviewAdversarialRecordEnvelopeSchema.parse(await recordCriteria(f, launch.id));
+  return { launch, pass: key.number };
+}
+
+function supersessionLog(reference: string) {
+  return ["", "## Amendments", "",
+    "- **A1** — 2026-12-16 — design: retire the original requirement.",
+    `  _Supersedes:_ ${reference}. _Trigger:_ door. _Work:_ none. _Revalidated:_ pending → verify-design-unit.`, ""].join("\n");
+}
+
 it("records the criteria pass at its launched head after another commit", async () => {
   const f = await launchCheckout();
   const { payload: { launch } } = ReviewLaunchEnvelopeSchema.parse(await f.launch(await f.size()));
@@ -287,6 +316,320 @@ it("records different launch identities for two criteria passes at one head", as
   expect(firstPass.payload.key).not.toEqual(secondPass.payload.key);
   expect(await readCriteria(f, firstPass)).toMatchObject({ launchId: first.id });
   expect(await readCriteria(f, secondPass)).toMatchObject({ launchId: second.id });
+}, 30_000);
+
+it("voids only the new criterion at the same head and carries the earlier mark and criteria result", async () => {
+  const f = await launchCheckout();
+  const { launch: first, pass } = await launchAndRecordCriteria(f);
+  await editArtifact(f, f.spec, f.spec.content + "\nAlso retain the review report.\n");
+  await editArtifact(f, f.taskList, f.taskList.content + "- [ ] The review report is retained.\n");
+  const added = { ...marks[0]!, locus: "Success Criteria > 2", evidence: "source:report" };
+  const result = await f.launch(await f.size(), "follow-up", [added]);
+  expect(result).toMatchObject({
+    state: "recorded",
+    payload: {
+      launch: { binding: first.binding, criteria: [marks[0], added] },
+      criteriaAmendment: {
+        previousLaunchId: first.id, voided: [], affected: [expect.objectContaining({ locus: added.locus })],
+        carriedResults: [{ launchId: first.id, pass, loci: [marks[0]?.locus] }],
+      },
+    },
+  });
+}, 30_000);
+
+it("refuses a prepared amendment when another launch has already witnessed its marks", async () => {
+  const f = await launchCheckout();
+  const first = await launchAndRecordCriteria(f);
+  await editArtifact(f, f.spec, f.spec.content + "\nRequire a retained report.\n");
+  await editArtifact(f, f.taskList, f.taskList.content + "- [x] The review report is retained.\n");
+  const fresh = { ...marks[0]!, locus: "Success Criteria > 2" };
+  const sizing = ReviewChunkingResolveEnvelopeSchema.parse(await f.size());
+  const delayed = await prepareReviewLaunch({ schemaVersion: 1, sizing, purpose: "follow-up", marks: [fresh] }, f.h.native);
+  const completed = ReviewLaunchEnvelopeSchema.parse(await f.launch(sizing, "follow-up", [fresh]));
+  await expect(delayed()).rejects.toThrow("The preceding criteria launch changed");
+  expect((await listReviewLaunches(f.h.reference.store, f.owner)).map(entry => entry.value.id))
+    .toEqual([first.launch.id, completed.payload.launch.id]);
+  expect(await recordCriteria(f, completed.payload.launch.id)).toMatchObject({
+    state: "recorded", payload: { criteriaReadScope: [expect.objectContaining({ locus: fresh.locus })] },
+  });
+}, 30_000);
+
+it("voids the old result at an unchanged locus when its criterion text changes", async () => {
+  const stable = { ...marks[0]!, locus: "Success Criteria > 2" };
+  const fresh = { ...marks[0]!, evidence: "source:updated-result" };
+  const f = await launchCheckout({ criteria: criteria + "- [x] Keep the recorded findings.\n" });
+  const { launch, pass } = await launchAndRecordCriteria(f, [...marks, stable]);
+  await editArtifact(f, f.spec, f.spec.content + "\nRequire the current exact head.\n");
+  await editArtifact(f, f.taskList, f.taskList.content.replace("an exact reviewed head", "the current exact head"));
+  expect(await f.launch(await f.size(), "follow-up", [fresh])).toMatchObject({
+    state: "recorded", payload: {
+      launch: { criteria: [fresh, stable] },
+      criteriaAmendment: {
+        voided: [expect.objectContaining({ locus: fresh.locus })],
+        affected: [expect.objectContaining({ locus: fresh.locus })],
+        carriedResults: [{ launchId: launch.id, pass, loci: [stable.locus] }],
+        voidedResults: [{ launchId: launch.id, pass, loci: [fresh.locus] }],
+      },
+    },
+  });
+}, 30_000);
+
+it("voids moved and renumbered criteria while carrying the duplicate text at its original locus", async () => {
+  const numbered = { ...marks[0]!, locus: "Success Criteria > 2", evidence: "source:report" };
+  const duplicate = { ...marks[0]!, locus: "Success Criteria > Existing copy > 1", evidence: "source:kept-copy" };
+  const moved = { ...marks[0]!, locus: "Success Criteria > Moved > 1", evidence: "source:moved" };
+  const renumbered = { ...numbered, locus: marks[0]!.locus, evidence: "source:renumbered" };
+  const firstText = "- [x] The change has an exact reviewed head.\n";
+  const secondText = "- [x] The review report is retained.\n";
+  const existing = "\n### Existing copy\n\n" + firstText;
+  const f = await launchCheckout({ criteria: criteria + secondText + existing });
+  const { launch, pass } = await launchAndRecordCriteria(f, [...marks, numbered, duplicate]);
+  await editArtifact(f, f.spec, f.spec.content + "\nGroup the amended obligations.\n");
+  await editArtifact(f, f.taskList, f.taskList.content.replace(criteria + secondText + existing,
+    "## Success Criteria\n\n" + secondText + existing + "\n### Moved\n\n" + firstText));
+  expect(await f.launch(await f.size(), "follow-up", [renumbered, moved])).toMatchObject({
+    state: "recorded", payload: {
+      launch: { criteria: [renumbered, duplicate, moved] },
+      criteriaAmendment: {
+        voided: [expect.objectContaining({ locus: marks[0]?.locus }), expect.objectContaining({ locus: numbered.locus })],
+        affected: [expect.objectContaining({ locus: renumbered.locus }), expect.objectContaining({ locus: moved.locus })],
+        carriedResults: [{ launchId: launch.id, pass, loci: [duplicate.locus] }],
+        voidedResults: [{ launchId: launch.id, pass, loci: [marks[0]?.locus, numbered.locus] }],
+      },
+    },
+  });
+}, 30_000);
+
+it.each(["spec", "prd", "rfc"] as const)("voids unchanged superseded text identified by a %s amendment", async part => {
+  const duplicate = { ...marks[0]!, locus: "Success Criteria > 2", evidence: "source:separate-obligation" };
+  const f = await launchCheckout({ layered: part !== "spec", criteria: criteria + "- [x] The change has an exact reviewed head.\n" });
+  const { launch, pass } = await launchAndRecordCriteria(f, [...marks, duplicate]);
+  const artifact = part === "rfc" ? f.rfc : f.spec;
+  if (artifact === null) throw new Error("Expected the RFC");
+  const amended = await editArtifact(f, artifact, artifact.content + supersessionLog("\u00a7 Success Criteria ¶1"));
+  const superseded = { ...marks[0]!, state: "[~]" as const, evidence: "Amendment A1", deviation: "Requirement retired" };
+  expect(await f.launch(await f.size(), "follow-up", [superseded])).toMatchObject({
+    state: "recorded", payload: {
+      launch: {
+        artifacts: { design: expect.arrayContaining([{ part, version: amended.version }]), taskList: f.taskList.version },
+        criteria: [superseded, duplicate],
+      },
+      criteriaAmendment: {
+        voided: [expect.objectContaining({ locus: superseded.locus, digest: "criteria" in launch ? launch.criteria[0]?.digest : undefined })],
+        affected: [expect.objectContaining({ locus: superseded.locus, digest: "criteria" in launch ? launch.criteria[0]?.digest : undefined })],
+        carriedResults: [{ launchId: launch.id, pass, loci: [duplicate.locus] }],
+        voidedResults: [{ launchId: launch.id, pass, loci: [superseded.locus] }],
+      },
+    },
+  });
+}, 30_000);
+
+it("refuses to carry evidence across an unavailable bound design version and retries after restoration", async () => {
+  const f = await launchCheckout();
+  const { launch } = await launchAndRecordCriteria(f);
+  await editArtifact(f, f.spec, f.spec.content + "\nChange the design introduction.\n");
+  const store = f.h.reference.store;
+  const missing = Object.create(store) as Store;
+  missing.history = async input => {
+    const history = await store.history(input);
+    if (input.reference.kind !== "work-item/spec" || history.status !== "ok") return history;
+    return { status: "ok", result: history.result.filter(entry => entry.version !== f.spec.version) };
+  };
+  const sizing = await f.size();
+  expect(await f.launch(sizing, "follow-up", [], undefined, undefined, { store: missing })).toMatchObject({
+    error: { code: "corrupt-state", message: expect.stringContaining(f.spec.version) },
+    remedy: { text: expect.stringContaining("Restore the exact artifact version") },
+  });
+  expect((await listReviewLaunches(store, f.owner)).map(entry => entry.value.id)).toEqual([launch.id]);
+  expect(await f.launch(sizing, "follow-up", [])).toMatchObject({ state: "recorded" });
+}, 30_000);
+
+it("refuses an ambiguous supersession reference without changing the prior launch or pass and retries after repair", async () => {
+  const second = { ...marks[0]!, locus: "Success Criteria > 2" };
+  const f = await launchCheckout({ criteria: criteria + "- [x] Keep the recorded findings.\n" });
+  const { launch, pass } = await launchAndRecordCriteria(f, [...marks, second]);
+  const amended = await editArtifact(f, f.spec, f.spec.content
+    + supersessionLog("\u00a7 Success Criteria ¶1 or \u00a7 Success Criteria ¶2"));
+  const superseded = { ...marks[0]!, state: "[~]" as const, evidence: "Amendment A1", deviation: "Requirement retired" };
+  expect(await f.launch(await f.size(), "follow-up", [superseded])).toMatchObject({
+    error: { code: "invalid-input", message: expect.stringContaining("does not identify one prior criterion") },
+    remedy: { text: expect.stringContaining("exact earlier Success Criteria") },
+  });
+  expect((await listReviewLaunches(f.h.reference.store, f.owner)).map(entry => entry.value.id)).toEqual([launch.id]);
+  await editArtifact(f, amended, f.spec.content + supersessionLog("\u00a7 Success Criteria ¶1"));
+  expect(await f.launch(await f.size(), "follow-up", [superseded])).toMatchObject({
+    state: "recorded", payload: { criteriaAmendment: { voidedResults: [{ launchId: launch.id, pass, loci: [superseded.locus] }] } },
+  });
+}, 30_000);
+
+it("requires the task-list locus when the amendment's section reference can point into the specification", async () => {
+  const f = await launchCheckout();
+  const initialSpec = await editArtifact(f, f.spec, f.spec.content + "\n## Success Criteria\n\nThe overall report is useful.\n");
+  const { launch, pass } = await launchAndRecordCriteria(f);
+  const ambiguous = await editArtifact(f, initialSpec, initialSpec.content + supersessionLog("\u00a7 Success Criteria ¶1"));
+  const superseded = { ...marks[0]!, state: "[~]" as const, evidence: "Amendment A1", deviation: "Requirement retired" };
+  expect(await f.launch(await f.size(), "follow-up", [superseded])).toMatchObject({
+    error: { code: "invalid-input", message: expect.stringContaining("could also refer to the design") },
+  });
+  expect((await listReviewLaunches(f.h.reference.store, f.owner)).map(entry => entry.value.id)).toEqual([launch.id]);
+  await editArtifact(f, ambiguous, initialSpec.content + supersessionLog(superseded.locus));
+  expect(await f.launch(await f.size(), "follow-up", [superseded])).toMatchObject({
+    state: "recorded", payload: { criteriaAmendment: { voidedResults: [{ launchId: launch.id, pass, loci: [superseded.locus] }] } },
+  });
+}, 30_000);
+
+it("carries every criterion through unrelated design prose without opening another criteria read", async () => {
+  const f = await launchCheckout();
+  const { launch, pass } = await launchAndRecordCriteria(f);
+  await editArtifact(f, f.spec, f.spec.content + "\nReword the introduction.\n");
+  const updated = ReviewLaunchEnvelopeSchema.parse(await f.launch(await f.size(), "follow-up", []));
+  expect(updated.payload).toMatchObject({
+    launch: { criteria: marks },
+    criteriaAmendment: {
+      previousLaunchId: launch.id, affected: [], voided: [], voidedResults: [],
+      carriedResults: [{ launchId: launch.id, pass, loci: [marks[0]?.locus] }],
+    },
+  });
+  expect(updated.payload.launch).not.toHaveProperty("criteriaRead");
+}, 30_000);
+
+it("reports author marks as the only check of affected criteria when no criteria reader is available", async () => {
+  const f = await launchCheckout();
+  const { launch, pass } = await launchAndRecordCriteria(f);
+  const superseded = { ...marks[0]!, state: "[~]" as const, evidence: "Amendment A1", deviation: "Requirement retired" };
+  await editArtifact(f, f.spec, f.spec.content + supersessionLog("\u00a7 Success Criteria ¶1"));
+  const result = ReviewLaunchEnvelopeSchema.parse(await f.launch(await f.size(), "follow-up", [superseded], undefined,
+    undefined, { criteriaReaderUnavailable: true }));
+  expect(result.payload).toMatchObject({
+    launch: { criteria: [superseded], skippedReads: expect.arrayContaining([{ read: "criteria", reason: "no-reader" }]) },
+    criteriaAmendment: { marksOnly: true, voidedResults: [{ launchId: launch.id, pass, loci: [superseded.locus] }] },
+  });
+  expect(result.payload.launch).not.toHaveProperty("criteriaRead");
+  expect(await recordCriteria(f, result.payload.launch.id)).toMatchObject({
+    error: { code: "invalid-input", message: expect.stringContaining("did not admit a criteria read") },
+  });
+}, 30_000);
+
+it("records the bounded scope after a later edit and carries only that result into a successive amendment", async () => {
+  const stable = { ...marks[0]!, locus: "Success Criteria > 2", evidence: "source:reported-findings" };
+  const firstNew = { ...marks[0]!, evidence: "source:updated-result" };
+  const secondNew = { ...stable, evidence: "source:updated-findings" };
+  const f = await launchCheckout({ criteria: criteria + "- [x] Keep the recorded findings.\n" });
+  const first = await launchAndRecordCriteria(f, [...marks, stable]);
+  const amendedSpec = await editArtifact(f, f.spec, f.spec.content + "\nRequire the current exact head.\n");
+  const amendedTasks = await editArtifact(f, f.taskList, f.taskList.content.replace("an exact reviewed head", "the current exact head"));
+  const bounded = ReviewLaunchEnvelopeSchema.parse(await f.launch(await f.size(), "follow-up", [firstNew])).payload;
+  expect(bounded.launch.id).not.toBe(first.launch.id);
+  expect(bounded).toMatchObject({
+    launch: { binding: first.launch.binding, criteriaRead: { diffBaseSha: await f.git("rev-parse", "HEAD^") } },
+    criteriaAmendment: { affected: [expect.objectContaining({ locus: firstNew.locus })], marksOnly: false },
+  });
+  await editArtifact(f, amendedSpec, amendedSpec.content + "\nRequire the complete set of findings.\n");
+  await editArtifact(f, amendedTasks, amendedTasks.content.replace("the recorded findings", "all recorded findings"));
+  const recorded = await recordCriteria(f, bounded.launch.id);
+  expect(recorded).toMatchObject({
+    state: "recorded", payload: { criteriaReadScope: bounded.criteriaAmendment?.affected },
+  });
+  const { payload: { key } } = ReviewAdversarialRecordEnvelopeSchema.parse(recorded);
+  expect(await readCriteria(f, recorded)).toMatchObject({
+    launchId: bounded.launch.id, artifacts: { taskList: amendedTasks.version },
+  });
+  expect(await recordCriteria(f, bounded.launch.id)).toEqual(recorded);
+  expect(await f.launch(await f.size(), "follow-up", [secondNew])).toMatchObject({
+    state: "recorded", payload: {
+      launch: { criteria: [firstNew, secondNew] },
+      criteriaAmendment: {
+        affected: [expect.objectContaining({ locus: secondNew.locus })],
+        voidedResults: [{ launchId: first.launch.id, pass: first.pass, loci: [secondNew.locus] }],
+        carriedResults: [{ launchId: bounded.launch.id, pass: key.number, loci: [firstNew.locus] }],
+      },
+    },
+  });
+}, 30_000);
+
+it("carries no result for a locus whose text changed in an intervening task-list launch", async () => {
+  const f = await launchCheckout();
+  await launchAndRecordCriteria(f);
+  const updated = await editArtifact(f, f.taskList, f.taskList.content.replace("an exact reviewed head", "the current exact head"));
+  const revised = { ...marks[0]!, evidence: "source:new-head-check" };
+  const intermediate = ReviewLaunchEnvelopeSchema.parse(await f.launch(await f.size(), "criteria-walk", [revised]));
+  await editArtifact(f, f.spec, f.spec.content + "\nRequire the report to be retained.\n");
+  await editArtifact(f, updated, updated.content + "- [x] The report is retained.\n");
+  const added = { ...marks[0]!, locus: "Success Criteria > 2" };
+  expect(await f.launch(await f.size(), "follow-up", [added])).toMatchObject({
+    state: "recorded", payload: { criteriaAmendment: {
+      previousLaunchId: intermediate.payload.launch.id, affected: [expect.objectContaining({ locus: added.locus })],
+      voidedResults: [], carriedResults: [],
+    } },
+  });
+}, 30_000);
+
+it("keeps the completed code pass and reports the design versions supplied to it before the amendment", async () => {
+  const f = await launchCheckout();
+  const directory = join(f.h.native.cwd, ".arc/system");
+  await mkdir(directory, { recursive: true });
+  const config = join(directory, "arc-config.yml");
+  await writeFile(config, "review.standard_sources: [delegated-agent]\n");
+  const sizing = ReviewChunkingResolveEnvelopeSchema.parse(await f.size());
+  const outcome = ReviewOutcomeSchema.parse(localOutcome({ target: sizing.payload.target,
+    outcome: "findings", findings: [{ findingId: "F1", sourceOrdinal: 1, severity: "major", locus: "source:1", evidenceUrlOrId: "review:F1" }] }));
+  const requestId = reviewOutcomeLaunchRequestId(outcome);
+  if (requestId === null) throw new Error("Expected a local code request");
+  const { payload: { launch } } = ReviewLaunchEnvelopeSchema.parse(await recordReviewLaunch({
+    schemaVersion: 1, sizing, purpose: "criteria-walk", marks,
+  }, f.h.native, { target: sizing.payload.target, codeRead: { kind: "local", requestId,
+    logicalPass: outcome.logicalPass, retryGeneration: 0, baseTipSha: sizing.payload.target.diffBaseSha } }));
+  const outcomes = createReviewOutcomePort(f.h.reference.store, f.owner);
+  const original = await outcomes.create(outcome);
+  await recordCriteria(f, launch.id);
+  await editArtifact(f, f.spec, f.spec.content + "\nRequire a retained review report.\n");
+  await editArtifact(f, f.taskList, f.taskList.content + "- [x] The report is retained.\n");
+  await writeFile(config, "review.standard_sources: [codex-pr]\n");
+  const added = { ...marks[0]!, locus: "Success Criteria > 2" };
+  const amended = ReviewLaunchEnvelopeSchema.parse(await f.launch(await f.size(), "follow-up", [added])).payload.launch;
+  const recorded = await recordCriteria(f, amended.id);
+  expect(recorded).toMatchObject({ state: "recorded", payload: { earlierCodePasses: [{
+    launchId: launch.id, attemptId: outcome.attemptId, kind: "local", design: [{ part: "spec", version: f.spec.version }],
+  }] } });
+  expect(amended).not.toHaveProperty("codeRead");
+  expect(amended).not.toHaveProperty("owedCodeRead");
+  expect(amended).not.toHaveProperty("supersedes");
+  expect(await outcomes.read(outcome.attemptId)).toEqual(original);
+}, 30_000);
+
+it.each([false, true])("reports a hosted code pass's committed review copy from its diff (%s)", async hasCopy => {
+  const f = await launchCheckout();
+  const { cwd } = f.h.native;
+  await mkdir(join(cwd, ".arc/system"), { recursive: true });
+  await writeFile(join(cwd, ".arc/system/arc-config.yml"), "review.standard_sources: [codex-pr]\n");
+  if (hasCopy) {
+    const path = resolveWorkUnitSpecExportPath(f.owner.name);
+    await mkdir(dirname(join(cwd, path)), { recursive: true });
+    await writeFile(join(cwd, path), f.spec.content);
+    await f.git("add", "--", path);
+    await f.git("commit", "-m", "Export the specification");
+  }
+  const sizing = ReviewChunkingResolveEnvelopeSchema.parse(await f.size());
+  const target = sizing.payload.target;
+  const outcome = ReviewOutcomeSchema.parse(hostedOutcome({ repositoryId: project, reviewTarget: target, provider: "codex-pr",
+    target: { repository: "owner/repository", pullRequest: 42, headSha: target.headSha } }));
+  const requestId = reviewOutcomeLaunchRequestId(outcome);
+  if (requestId === null) throw new Error("Expected a hosted code request");
+  const { payload: { launch } } = ReviewLaunchEnvelopeSchema.parse(await recordReviewLaunch({
+    schemaVersion: 1, sizing, purpose: "criteria-walk", marks,
+  }, f.h.native, { target, codeRead: { kind: "hosted", requestId, logicalPass: outcome.logicalPass, retryGeneration: 0,
+    admission: { headSha: target.headSha, admittedBase: target.baseRef, earlierStartingPoint: null,
+      observation: { baseTipSha: target.diffBaseSha, mergeBaseSha: target.diffBaseSha, pullRequestBase: target.baseRef } } } }));
+  await createReviewOutcomePort(f.h.reference.store, f.owner).create(outcome);
+  await recordCriteria(f, launch.id);
+  await editArtifact(f, f.spec, f.spec.content + "\nRequire a retained review report.\n");
+  await editArtifact(f, f.taskList, f.taskList.content + "- [x] The report is retained.\n");
+  const amendment = ReviewLaunchEnvelopeSchema.parse(await f.launch(await f.size(), "follow-up",
+    [{ ...marks[0]!, locus: "Success Criteria > 2" }]));
+  const recorded = ReviewAdversarialRecordEnvelopeSchema.parse(await recordCriteria(f, amendment.payload.launch.id));
+  expect(recorded.payload.earlierCodePasses).toEqual([
+    { launchId: launch.id, attemptId: outcome.attemptId, kind: "hosted", reviewCopyInDiff: hasCopy },
+  ]);
 }, 30_000);
 
 it("replays an approved criteria pass after interruption and refuses a changed replay", async () => {

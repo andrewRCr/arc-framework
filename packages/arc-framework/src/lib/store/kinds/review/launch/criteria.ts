@@ -10,10 +10,17 @@ export const ReviewLaunchMarkSchema = z.strictObject({
 });
 export type ReviewLaunchMark = z.infer<typeof ReviewLaunchMarkSchema>;
 
-export const ReviewLaunchCriterionSchema = ReviewLaunchMarkSchema.extend({
+const criterionIdentity = {
   headingPath: z.array(z.string().min(1)).min(1),
   ordinal: z.number().int().positive(),
   digest: ReviewCanonicalDigestSchema,
-}).refine(value => value.locus === [...value.headingPath, value.ordinal].join(" > "),
-  "The criterion locus must identify the exact heading path and ordinal");
+};
+const exactLocus = (value: { locus: string; headingPath: string[]; ordinal: number }) =>
+  value.locus === [...value.headingPath, value.ordinal].join(" > ");
+const exactLocusMessage = "The criterion locus must identify the exact heading path and ordinal";
+export const ReviewLaunchCriterionIdentitySchema = z.strictObject({
+  locus: ReviewLaunchMarkSchema.shape.locus, ...criterionIdentity,
+}).refine(exactLocus, exactLocusMessage);
+export type ReviewLaunchCriterionIdentity = z.infer<typeof ReviewLaunchCriterionIdentitySchema>;
+export const ReviewLaunchCriterionSchema = ReviewLaunchMarkSchema.extend(criterionIdentity).refine(exactLocus, exactLocusMessage);
 export type ReviewLaunchCriterion = z.infer<typeof ReviewLaunchCriterionSchema>;

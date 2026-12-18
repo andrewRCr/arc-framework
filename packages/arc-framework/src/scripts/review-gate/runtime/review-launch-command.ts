@@ -4,11 +4,12 @@ import { isDeepStrictEqual } from "node:util";
 import { createReviewLaunch } from "../../../lib/store/kinds/review/launch/access.js";
 import { sameOwner } from "../../../lib/store/identity.js";
 import { ReviewOwnerSelectionError } from "../../../lib/store/kinds/review/errors.js";
-import { ReviewLaunchEnvelopeSchema, type ReviewLaunchRequest } from "../core/review-launch-command-schema.js";
+import { ReviewLaunchEnvelopeSchema, type CriteriaAmendment, type ReviewLaunchRequest } from "../core/review-launch-command-schema.js";
 import { validateReviewTarget } from "../core/gate-contract-v2.js";
 import { resolveReviewInvocation, type ReviewInvocationInput } from "./invocation.js";
 import { readReviewLaunchHead, readReviewLaunchSource } from "./review-launch-source.js";
 import { bindReviewLaunchCriteria } from "./review-launch-criteria.js";
+import { prepareCriteriaAmendment, publishCriteriaAmendment } from "./review-launch-amendment.js";
 import { bindCriteriaFixRead, bindCriteriaFixWitness } from "./review-launch-criteria-fixes.js";
 import { readReviewLaunchRouting } from "./review-launch-routing.js";
 import { readLocalReviewBaseTip, resolveObservedReviewDiffBase } from "../hosts/local/repository-target.js";
@@ -20,6 +21,36 @@ type LaunchInput = ReviewInvocationInput & ReturnType<typeof resolveReviewInvoca
 type LaunchSource = Awaited<ReturnType<typeof readReviewLaunchSource>>;
 type CodeReadAdmission = { target: ReviewTarget; codeRead: ReviewLaunchCodeRead; supersedes?: string };
 type LaunchRouting = Awaited<ReturnType<typeof readReviewLaunchRouting>>;
+type PreparedAmendment = Awaited<ReturnType<typeof prepareCriteriaAmendment>>;
+
+function amendmentPayload(amendment: PreparedAmendment, request: ReviewLaunchRequest): { criteriaAmendment?: CriteriaAmendment } {
+  if (amendment === undefined) return {};
+  return { criteriaAmendment: { ...amendment.facts,
+    marksOnly: amendment.facts.affected.length > 0 && request.criteriaReaderUnavailable === true } };
+}
+
+function launchRecordedAt(previousRecordedAt: string | undefined): string {
+  const precedingInstant = previousRecordedAt === undefined ? 0 : Date.parse(previousRecordedAt);
+  return new Date(Math.max(Date.now(), precedingInstant + 1)).toISOString();
+}
+
+function findLaunchAmendment(source: LaunchSource, request: ReviewLaunchRequest, input: LaunchInput, target: ReviewTarget,
+  admission?: CodeReadAdmission) {
+  if (source.basis.kind !== "singleton" || admission !== undefined
+    || request.criteriaFixesOf !== undefined || request.criteriaFixWitness !== undefined) return undefined;
+  return prepareCriteriaAmendment({ store: input.store, owner: source.basis.owner,
+    repositoryId: target.repositoryId, headSha: target.headSha },
+  source.basis.artifacts, source.taskList?.content ?? "", request.marks);
+}
+
+function requireCodeReadRoute(routing: LaunchRouting, request: ReviewLaunchRequest, admission?: CodeReadAdmission): void {
+  if (admission !== undefined && (routing.skippedReads.some(skip => skip.read === "code")
+    || (admission.codeRead.kind === "local" && request.localCodeReaderUnavailable === true)
+    || (admission.codeRead.kind === "local" && request.codeSource !== undefined && request.codeSource !== "delegated-agent"))) {
+    throw new ReviewOwnerSelectionError("invalid-input", "The current routing skips the code read.",
+      { text: "Launch the remaining reads with the current routing, or enable a code reader before preparing another look." });
+  }
+}
 
 /** require the exact branch and head captured by the caller's sizing */
 async function confirmReviewLaunchSizing(request: ReviewLaunchRequest, input: Pick<ReviewInvocationInput, "cwd" | "exec">) {
@@ -67,51 +98,56 @@ export async function prepareReviewLaunch(request: ReviewLaunchRequest, options:
     throw new ReviewOwnerSelectionError("invalid-input", "The review owner or artifact versions changed since sizing.",
       { text: "Size the current inputs again and renew any affected criteria marks." });
   }
-  const routing = await readReviewLaunchRouting(input.cwd, source.basis, request);
-  if (admission !== undefined && (routing.skippedReads.some(skip => skip.read === "code")
-    || (admission.codeRead.kind === "local" && request.localCodeReaderUnavailable === true)
-    || (admission.codeRead.kind === "local" && request.codeSource !== undefined && request.codeSource !== "delegated-agent"))) {
-    throw new ReviewOwnerSelectionError("invalid-input", "The current routing skips the code read.",
-      { text: "Launch the remaining reads with the current routing, or enable a code reader before preparing another look." });
-  }
+  const amendment = await findLaunchAmendment(source, request, input, target, admission);
+  const routing: LaunchRouting = amendment === undefined
+    ? await readReviewLaunchRouting(input.cwd, source.basis, request)
+    : { skippedReads: request.criteriaReaderUnavailable === true ? [{ read: "criteria", reason: "no-reader" }] : [] };
+  requireCodeReadRoute(routing, request, admission);
   if (source.basis.kind === "errand" && admission === undefined && routing.owedCodeRead === undefined) {
     return () => Promise.resolve({ schemaVersion: 1, mode: "review-launch", state: "no-reads", nextAction: "none", payload: {},
       diagnostics: [{ code: "no-review-reads", message: "No review reads ran or are owed for this Errand." }] });
   }
-  const launch = await composeReviewLaunch(source, { request, input, routing, target, admission });
+  const launch = await composeReviewLaunch(source, { request, input, routing, target, admission, amendment });
   const diagnostics = routing.skippedReads.length === 2 ? [
     { code: "no-review-reads", message: "No review reads ran. The launch records the criteria marks and both skip reasons." },
   ] : [];
-  return async () => {
+  const publish = async (): Promise<z.infer<typeof ReviewLaunchEnvelopeSchema>> => {
     await confirmReviewLaunchSizing(request, input);
     const written = await createReviewLaunch(input.store, source.basis.owner, launch, source.observed);
     return { schemaVersion: 1, mode: "review-launch", state: "recorded", nextAction: "none", diagnostics,
-      payload: { reference: written.reference, version: written.version, launch: written.value } };
+      payload: { reference: written.reference, version: written.version, launch: written.value,
+        ...amendmentPayload(amendment, request) } };
   };
+  return amendment === undefined ? publish : () => publishCriteriaAmendment({
+    ...input, owner: source.basis.owner, repositoryId, headSha: target.headSha,
+  }, amendment.facts.previousLaunchId, publish);
 }
 
-async function composeReviewLaunch(source: LaunchSource, { request, input, routing, target, admission }: {
+async function composeReviewLaunch(source: LaunchSource, { request, input, routing, target, admission, amendment }: {
   request: ReviewLaunchRequest; input: LaunchInput; routing: LaunchRouting; target: ReviewTarget; admission?: CodeReadAdmission;
+  amendment?: PreparedAmendment;
 }): Promise<ReviewLaunch> {
   const { owner } = source.basis;
   if (owner.type !== "work-item" || owner.uid === undefined) throw new Error("Launch owner has no work-item generation.");
   const { skippedReads, owedCodeRead } = routing;
   const { codeRead, supersedes } = admission ?? {};
   const observedTip = codeRead?.kind === "hosted" ? codeRead.admission.observation.baseTipSha : codeRead?.baseTipSha;
-  const header = { id: randomUUID(), schemaVersion: 1 as const, recordedAt: new Date().toISOString(), repositoryId: target.repositoryId,
+  const recordedAt = launchRecordedAt(amendment?.previousRecordedAt);
+  const header = { id: randomUUID(), schemaVersion: 1 as const, recordedAt, repositoryId: target.repositoryId,
     ...(skippedReads.length === 0 ? {} : { skippedReads }),
     ...(supersedes === undefined ? {} : { supersedes }),
     ...(codeRead !== undefined ? { codeRead } : owedCodeRead === undefined ? {} : { owedCodeRead }) };
   const fixRead = await bindCriteriaFixRead(request, source.basis, input.store);
   const criteriaFixWitness = await bindCriteriaFixWitness(request, source.basis, input, target);
+  const readCriteria = request.criteriaReaderUnavailable !== true && amendment?.facts.affected.length !== 0;
   return source.basis.kind === "singleton" ? {
     ...header,
     binding: { kind: "singleton" as const, singleton: { workUnit: owner.name, uid: owner.uid, headSha: target.headSha } },
     artifacts: source.basis.artifacts,
-    criteria: bindReviewLaunchCriteria(source.taskList?.content ?? "", request.marks),
-    ...(request.criteriaReaderUnavailable === true ? {} : {
+    criteria: amendment?.criteria ?? bindReviewLaunchCriteria(source.taskList?.content ?? "", request.marks),
+    ...(readCriteria ? {
       criteriaRead: { ...await observeCriteriaRead(input, target, observedTip), ...fixRead },
-    }),
+    } : {}),
     ...(criteriaFixWitness === undefined ? {} : { criteriaFixWitness }),
     ...(request.postPublicationFixes === undefined ? {} : { postPublicationFixes: request.postPublicationFixes }),
   } : { ...header, binding: { kind: "errand" as const, headSha: target.headSha } };

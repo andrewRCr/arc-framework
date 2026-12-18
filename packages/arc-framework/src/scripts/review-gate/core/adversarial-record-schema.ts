@@ -4,6 +4,8 @@ import { SlugSchema } from "../../../lib/kernel/index.js";
 import { RecordVersionSchema } from "../../../lib/store/identity.js";
 import { RemedySchema } from "../../../lib/store/refusal.js";
 import { ReviewAdversarialActivitySchema, ReviewAdversarialPassHeaderShape, validateReviewAdversarialPassHeader } from "../../../lib/store/kinds/review/adversarial-pass/schema.js";
+import { ReviewLaunchCriterionIdentitySchema } from "../../../lib/store/kinds/review/launch/criteria.js";
+import { ReviewLaunchArtifactsSchema } from "../../../lib/store/kinds/review/launch/artifacts.js";
 import { ReviewCommandHeaderShape, reviewCommandEnvelopeVariant } from "./review-command-envelope-base.js";
 
 export const ReviewAdversarialRecordRequestSchema = z.strictObject({
@@ -15,10 +17,19 @@ export const ReviewAdversarialRecordRequestSchema = z.strictObject({
   validateReviewAdversarialPassHeader(value, context, value.launchId === undefined);
 });
 export type ReviewAdversarialRecordRequest = z.infer<typeof ReviewAdversarialRecordRequestSchema>;
+const passIdentity = { launchId: z.uuid(), attemptId: z.string().min(1) };
+const EarlierCodePassSchema = z.discriminatedUnion("kind", [
+  z.strictObject({ ...passIdentity, kind: z.literal("local"), design: ReviewLaunchArtifactsSchema.shape.design }),
+  z.strictObject({ ...passIdentity, kind: z.literal("hosted"), reviewCopyInDiff: z.boolean() }),
+]);
+export type EarlierCodePass = z.infer<typeof EarlierCodePassSchema>;
+
 export const ReviewAdversarialRecordEnvelopeSchema = reviewCommandEnvelopeVariant(
   "review-adversarial-record", "recorded", "none", z.strictObject({
     key: z.strictObject({ activity: ReviewAdversarialActivitySchema, number: z.number().int().positive().max(Number.MAX_SAFE_INTEGER) }),
     version: RecordVersionSchema,
+    criteriaReadScope: z.array(ReviewLaunchCriterionIdentitySchema).min(1).optional(),
+    earlierCodePasses: z.array(EarlierCodePassSchema).min(1).optional(),
   }),
 );
 export type ReviewAdversarialRecordEnvelope = z.infer<typeof ReviewAdversarialRecordEnvelopeSchema>;

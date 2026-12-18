@@ -15,6 +15,8 @@ import { ReviewAdversarialRecordEnvelopeSchema } from "../core/adversarial-recor
 import type { ReviewAdversarialRecordRequest, ReviewAdversarialRecordEnvelope } from "../core/adversarial-record-schema.js";
 import type { ReviewInvocationInput } from "./invocation.js";
 import { resolveReviewInvocation } from "./invocation.js";
+import { readAmendmentCriteriaScope } from "./review-launch-amendment.js";
+import { readEarlierCodePasses } from "./review-launch-earlier-code.js";
 import { adversarialRecordStep } from "../../../lib/store/pre-flip-steps.js";
 
 /** Recoverable input or storage failure at the adversarial recording boundary. */
@@ -49,7 +51,12 @@ export async function recordApprovedAdversarialPass(request: ReviewAdversarialRe
   void workUnit;
   const pass = ReviewAdversarialPassSchema.parse({ ...header, artifacts,
     ...(codeHead === undefined ? {} : { codeHead }), ...(launchId === undefined ? {} : { launchId }) });
-  return savePass(input.store, owner, pass);
+  const amendment = launch === undefined ? undefined : await readAmendmentCriteriaScope(input.store, owner, launch);
+  const earlierCodePasses = launch === undefined || amendment === undefined ? []
+    : await readEarlierCodePasses(options, input.store, owner, launch, amendment.launches);
+  const result = await savePass(input.store, owner, pass);
+  return amendment === undefined ? result : { ...result, payload: { ...result.payload, criteriaReadScope: amendment.affected,
+    ...(earlierCodePasses.length === 0 ? {} : { earlierCodePasses }) } };
 }
 
 function passRecorded(key: PassKey, version: RecordVersion): ReviewAdversarialRecordEnvelope {
@@ -100,6 +107,10 @@ async function requireCriteriaLaunch(input: ReturnType<typeof resolveReviewInvoc
     || launch.binding.singleton.uid !== owner.uid || launch.repositoryId !== await input.projectId()) {
     throw new AdversarialRecordError("invalid-input", "The criteria launch does not belong to this design unit generation.",
       { text: "Supply the launch that began this design unit's criteria read, then retry." });
+  }
+  if (launch.skippedReads?.some(skip => skip.read === "criteria") === true) {
+    throw new AdversarialRecordError("invalid-input", "This launch did not admit a criteria read.",
+      { text: "Use the recorded author marks, or launch a fresh criteria read when a reader can run." });
   }
   return launch;
 }

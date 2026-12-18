@@ -5,7 +5,7 @@ import { reviewCommandEnvelopeVariant } from "./review-command-envelope-base.js"
 import { RecordReferenceSchema, RecordVersionSchema } from "../../../lib/store/identity.js";
 import { CriteriaFixSelectionSchema, CriteriaPassNumberSchema, ReviewLaunchPostPublicationFixesSchema, ReviewLaunchSchema } from "../../../lib/store/kinds/review/launch/schema.js";
 import { StandardReviewSourceIdSchema } from "../policy/review-source-id.js";
-import { ReviewLaunchMarkSchema } from "../../../lib/store/kinds/review/launch/criteria.js";
+import { ReviewLaunchCriterionIdentitySchema, ReviewLaunchMarkSchema } from "../../../lib/store/kinds/review/launch/criteria.js";
 
 export const ReviewLaunchRequestSchema = z.strictObject({
   schemaVersion: z.literal(1),
@@ -21,10 +21,24 @@ export const ReviewLaunchRequestSchema = z.strictObject({
 });
 export type ReviewLaunchRequest = z.infer<typeof ReviewLaunchRequestSchema>;
 
+const CriteriaResultSliceSchema = z.strictObject({
+  launchId: z.uuid(), pass: CriteriaPassNumberSchema, loci: z.array(z.string().min(1)),
+});
+export const CriteriaAmendmentSchema = z.strictObject({
+  previousLaunchId: z.uuid(),
+  voided: z.array(ReviewLaunchCriterionIdentitySchema),
+  affected: z.array(ReviewLaunchCriterionIdentitySchema),
+  carriedResults: z.array(CriteriaResultSliceSchema),
+  voidedResults: z.array(CriteriaResultSliceSchema),
+  marksOnly: z.boolean(),
+});
+export type CriteriaAmendment = z.infer<typeof CriteriaAmendmentSchema>;
+
 export const RecordedReviewLaunchEnvelopeSchema = reviewCommandEnvelopeVariant("review-launch", "recorded", "none", z.strictObject({
   reference: RecordReferenceSchema,
   version: RecordVersionSchema,
   launch: ReviewLaunchSchema,
+  criteriaAmendment: CriteriaAmendmentSchema.optional(),
 }));
 export const ReviewLaunchEnvelopeSchema = z.discriminatedUnion("state", [
   RecordedReviewLaunchEnvelopeSchema,
