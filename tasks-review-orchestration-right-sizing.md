@@ -535,7 +535,7 @@ Errand's close clears the unit's in-flight review state. The landing through the
           closure and the comparison; the store's write guard derives the same digest (`readiness.ts`) from the
           launches, outcomes, evidence, its selected root, decisions and criteria passes; status, recovery and reopen
           read it. Looks and fixes use the unit's head-bound lineage and binding. An older published or Shipped boundary
-          upgrades on a bare pre-publication, and a saved older replay stays until Task 4.2. `arc rename` refuses a unit
+          upgrades on a bare pre-publication, and a saved older replay stays until Task 4.1.e. `arc rename` refuses a unit
           with a recorded boundary, as it refused one with a Candidate.
 
     - `[x]` **4.1.d The checkpoint's refusals**
