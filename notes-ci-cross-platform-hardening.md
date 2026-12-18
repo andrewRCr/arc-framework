@@ -303,8 +303,8 @@ against `ci.yml`, the check and the verify, prepare and integrate workflows; its
 - **`real-program` (Task 5.1).** `one-shot-script-entrypoints` and `review-gate-packaging` launch `npm` through
   `execFileWithTimeLimit` under a deadline. They move to `execaWithTimeLimit`
   (`__tests__/helpers/execa-with-time-limit.ts`), not a bare `execa`, so each keeps its `TestTimeLimitError`; its
-  rejection carries execa's `exitCode`.
-  `validate-links.test.ts`'s drive-root cases skip Windows by design, and its 32 listed cases run the script directly.
+  rejection carries execa's `exitCode`. `validate-links.test.ts`'s drive-root cases skip Windows by design, and its
+  32 listed cases run the script directly.
 - **`path-spelling` (Task 5.2).** About 43 of its 94 entries print a native path where a POSIX one was expected. The
   rest are read against the fix's trace first, under § Fix evidence step 5:
     - `unit/delivery/lifecycle-contribution`'s three cases fail on "managed path: backslashes are not …", the product
