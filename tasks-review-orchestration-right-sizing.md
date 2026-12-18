@@ -333,27 +333,14 @@ builds that ask runs (Tasks 5.1.a, 5.2.a, 6.2.b and 7.2), which lists the conten
           hosted admission e2e's checkout fixture moved to a helper and its Errand conflict cases to their own file.
 
     - `[ ]` **3.1.b The comparison at publication and the merge**
-        - On the singleton and Errand paths the comparison replaces only the review's carry and closure decisions:
-          the review proof (`projectGitReviewContributionApplicability`) and base overlap at an unchanged head
-          (`analyzeBaseOverlap` in `src/lib/git/base-overlap.ts`). The movement planner (`classifyBaseMovement` in
-          `base-distance.ts`), the integration's final plans and a stack member's proof keep `analyzeBaseOverlap`.
-        - The Errand's carry is part of it (`readCarriedErrandReview` in `src/scripts/review-gate/status-errand.ts`,
-          `readHostedErrandNextPassContext`).
-        - Build `test-first` (one behavior at a time):
-            - the Errand's carry gives the comparison's verdict in place of a whole new look: it carries, reads the
-              difference or the conflicted paths, reconciles first, or retries; a head that only carried never becomes
-              a starting point
-            - a carried result, bound to its own head, serves as the preceding look for the driver and for hosted
-              admission
-            - with no starting point the comparison returns none; where nothing is owed before the act, the act
-              proceeds and its ask says what is owed, and where a read is owed, closure is open on it
-            - base moving ends a carry at an unmoved head, after a merge approval too, and the command stops with the
-              read as its continuation
-            - base's move alone does not undo a merge approval, which binds the head, the target, the merge method
-              and its policy fingerprint, and is asked again where one of those changes
-            - nor does a base move while a host refusal or currentness requirement is classified; both merge commands
-              observe again there, where today they void it (`drift-reconcile`, `base-moved`)
-            - base removing reviewed content after the merge was planned, at an unmoved head, is read at the merge
+        - On the singleton and Errand paths the comparison (`runtime/standing-review-comparison.ts`, over the credited
+          outcome `launch/starting-point.ts` now returns) decides carry and closure where the review proof and
+          same-head base overlap did: pre-publication, publication, the checkpoint and merge, earlier-hosted retention,
+          Errand status, next-pass admission and the Errand merge. The movement planner, the integration's final plans
+          and a stack member's proof keep `analyzeBaseOverlap`. A carried Errand result is the preceding look for the
+          driver and hosted admission. Both merge commands keep an approval through a base-only move and observe again
+          after a host refusal or currentness requirement; a base deletion at an unmoved head stops the merge with the
+          read as its continuation. The verdict is a command fact; no stored shape changed.
 
     - `[ ]` **3.1.c One order for both terminal paths**
         - Build `test-first` (one behavior at a time):
