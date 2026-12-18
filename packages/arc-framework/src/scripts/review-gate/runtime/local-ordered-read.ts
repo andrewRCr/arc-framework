@@ -15,6 +15,7 @@ import type { ReviewOutcomePort } from "../core/ports.js";
 import { resolveConfiguredLanePolicy } from "../policy/lane-policy-config.js";
 import { LocalPrepareCommandError } from "./local-prepare-error.js";
 import { compareStandingReviewEvidence } from "./standing-review-comparison.js";
+import { readAcceptedStopComparison } from "./accepted-stop-policy.js";
 import type { ReviewNextPassContext } from "../policy/review-next-pass-schema.js";
 import { readLocalReviewBaseTip } from "../hosts/local/repository-target.js";
 import { corroborateLocalReviewOwner, readLocalReviewLiveContext } from "../hosts/local/live-context.js";
@@ -26,17 +27,18 @@ import type { LocalPrepareRequest } from "./local-prepare-request.js";
 export interface LocalComparisonOrder {
   startingPoint: ReviewStartingPoint;
   comparison: ReviewReadVerdict;
-  predecessor: ReviewOutcome;
+  predecessor?: ReviewOutcome;
 }
 
 /** bind narrower coverage to the credited producer without a commit range or a performed fix */
 export function orderedLocalNextPass(order: LocalComparisonOrder, completePasses: number,
   requiredFindings: readonly IncrementalReviewFindingInstruction[]): ReviewNextPassContext {
   const { predecessor, comparison } = order;
+  if (predecessor === undefined) return { completePasses, convergence: "none", responseDue: false, incremental: null };
   const previousScope = predecessor.correctionScope;
   return { completePasses, convergence: "none", responseDue: false, incremental: { basis: "ordered-read", scope: {
-    schemaVersion: 1, predecessorProducerId: predecessor.attemptId, predecessorHeadSha: comparison.startingHeadSha,
-    headSha: comparison.currentHeadSha, basisHeadSha: previousScope?.basisHeadSha ?? comparison.startingHeadSha,
+    schemaVersion: 1, predecessorProducerId: predecessor.attemptId, predecessorHeadSha: predecessor.target.headSha,
+    headSha: comparison.currentHeadSha, basisHeadSha: previousScope?.basisHeadSha ?? predecessor.target.headSha,
     requiredFindings: [...(previousScope?.requiredFindings ?? []), ...requiredFindings],
   } } };
 }
@@ -52,7 +54,9 @@ export async function readLocalComparisonOrder(
   const { sources } = resolveConfiguredLanePolicy({ lane: "standard", settings });
   if (!sources.includes("delegated-agent") || target.baseRef !== settings["branch.base"]) return undefined;
   await requireUnreplacedGitObjects(input.exec, input.cwd, "local review comparison");
-  const { comparison, startingPoint, credited } = await compareStandingReviewEvidence({
+  const stop = await readAcceptedStopComparison({ ...input, repositoryId: target.repositoryId, headSha: target.headSha,
+    baseRef: target.baseRef, readObservedBaseTip: input.readBaseTip });
+  const { comparison, startingPoint, credited } = stop ?? await compareStandingReviewEvidence({
     ...input, outcomes, repositoryId: target.repositoryId, currentHeadSha: target.headSha,
   });
   if (comparison.kind === "could-not-run") {
@@ -62,7 +66,7 @@ export async function readLocalComparisonOrder(
     throw new LocalPrepareCommandError(`${comparison.detail} ${comparison.remedy}`);
   }
   if (comparison.kind !== "difference" && comparison.kind !== "conflicted-reapplication") return undefined;
-  if (startingPoint === undefined || credited === undefined) throw new Error("Missing the producer of the compared review.");
+  if (startingPoint === undefined) throw new Error("Missing the starting point of the compared review.");
   return { comparison, startingPoint, predecessor: credited };
 }
 

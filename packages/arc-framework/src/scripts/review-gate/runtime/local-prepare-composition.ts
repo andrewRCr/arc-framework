@@ -212,7 +212,7 @@ async function validateLocalPolicyAdmission(
       const coverage = resolveLocalReviewCoverageSelection({
         policy: unresolved, target, sourceId: "delegated-agent", standardReview, nextPassContext, facts,
         completedPasses: request.completedPasses,
-        predecessorOperationId: order?.predecessor.attemptId ?? predecessorOperationId,
+        predecessorOperationId: order?.predecessor?.attemptId ?? predecessorOperationId,
         ...(coverageAdmission === undefined ? {} : { coverageAdmission }),
       });
       if (coverage.state === "coverage-required") return order === undefined ? coverage : { ...coverage, nextPassFacts: facts };
@@ -238,8 +238,9 @@ async function resolveLocalNextPass({ order, nextPassInput, context, policyTarge
   predecessorOperationId?: string;
 }) {
   if (order !== undefined) {
-    const requiredFindings = order.predecessor.outcome === "clean" ? []
-      : (await readIncrementalPredecessorResponseEvidence(await context.resultReader.readResult(order.predecessor.attemptId),
+    const { predecessor } = order;
+    const requiredFindings = predecessor === undefined || predecessor.outcome === "clean" ? []
+      : (await readIncrementalPredecessorResponseEvidence(await context.resultReader.readResult(predecessor.attemptId),
         context.dispositionStore, nextPassInput.readResponsePerformance)).requiredFindings;
     return orderedLocalNextPass(order, nextPassInput.completePasses, requiredFindings);
   }

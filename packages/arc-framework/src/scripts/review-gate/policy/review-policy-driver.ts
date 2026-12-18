@@ -69,15 +69,23 @@ interface ReviewPassProgressInput {
   scopeSelection?: { mode: z.infer<typeof ReviewScopeModeSchema> };
   additionalPassAuthorization?: { precedingProducerId: string };
   verifiedTerminalSignal?: VerifiedTerminalReviewSignal;
+  terminus?: unknown;
+}
+
+function hasHeadBoundStop(request: ReviewPassProgressInput): boolean {
+  const { terminus } = request;
+  return typeof terminus === "object" && terminus !== null && "owner" in terminus && terminus.owner !== undefined;
 }
 
 function lastEligibleAttempt(request: ReviewPassProgressInput): ReviewAttempt | undefined {
   const predecessor = verifiedAdditionalPassPredecessor(request);
   if (predecessor !== undefined) return predecessor;
   const scope = request.scopeSelection?.mode ?? "whole-target";
+  const stopped = hasHeadBoundStop(request);
   for (let index = request.attempts.length - 1; index >= 0; index -= 1) {
     const attempt = request.attempts[index];
     if (attempt !== undefined
+      && !(stopped && attempt.outcome === "stale-target")
       && sourceDiagnostic(attempt.sourceId, request.lane, scope, request.target.pullRequest, "stored-attempt") === null) {
       return attempt;
     }
@@ -304,6 +312,7 @@ function validateConfiguredAttempts(
   const scope = request.scopeSelection?.mode ?? "whole-target";
   const predecessor = verifiedAdditionalPassPredecessor(request);
   for (const [attemptIndex, attempt] of request.attempts.entries()) {
+    if (hasHeadBoundStop(request) && attempt.outcome === "stale-target") continue;
     const sourceIndex = request.sources.indexOf(attempt.sourceId);
     const diagnostic = sourceDiagnostic(attempt.sourceId, request.lane, scope, request.target.pullRequest);
     const historicalScopeAttempt = diagnostic?.code === "source-scope-ineligible"
@@ -655,6 +664,15 @@ export function resolveReviewPolicy(input: unknown): ReviewResolveEnvelope {
   const request = ReviewPolicyRequestSchema.parse(input);
   const scope = request.scopeSelection?.mode ?? "whole-target";
   const lastAttempt = lastEligibleAttempt(request);
+  return reviewPolicyGuard(request, scope, lastAttempt)
+    ?? projectReviewAttemptPolicy(request, scope, lastAttempt)
+    ?? (request.terminus === undefined ? resolveNextReviewPass(request, scope) : ownerAcceptedEnvelope(request, scope));
+}
+
+type PolicyScope = z.infer<typeof ReviewScopeModeSchema>;
+
+function reviewPolicyGuard(request: ReviewPolicyRequest, scope: PolicyScope, lastAttempt: ReviewAttempt | undefined):
+ReviewResolveEnvelope | undefined {
   if (request.scopeSelection !== undefined
     && !sameTarget(request.scopeSelection.target, request.target)) {
     return resolveEnvelope({
@@ -671,7 +689,8 @@ export function resolveReviewPolicy(input: unknown): ReviewResolveEnvelope {
       message: "The selected review scope does not belong to the current target.",
     }]);
   }
-  if (request.sources.length === 0 || request.standardReview.obligation === "exempt") {
+  const headBoundStop = hasHeadBoundStop(request);
+  if ((request.sources.length === 0 && !headBoundStop) || request.standardReview.obligation === "exempt") {
     return resolveEnvelope({
       state: "no-op",
       nextAction: "none",
@@ -710,9 +729,12 @@ export function resolveReviewPolicy(input: unknown): ReviewResolveEnvelope {
       message: `The review ceiling override is invalid: ${invalidOverrideReason}.`,
     }]);
   }
-  const ceilingOverrideApplied = !incrementalNextPass(request) && (request.ceilingOverride !== undefined
-    || (request.additionalPassAuthorization !== undefined
-      && ceilingPassCount(request) >= request.maxPasses));
+  return undefined;
+}
+
+function projectReviewAttemptPolicy(request: ReviewPolicyRequest, scope: PolicyScope, lastAttempt: ReviewAttempt | undefined):
+ReviewResolveEnvelope | undefined {
+  const headBoundStop = hasHeadBoundStop(request);
   if (lastAttempt?.outcome === "partial" && scope === "chunked") {
     return resolveEnvelope({
       state: "chunk-pending",
@@ -728,7 +750,9 @@ export function resolveReviewPolicy(input: unknown): ReviewResolveEnvelope {
       },
     });
   }
-  if (lastAttempt !== undefined && isBlockingReviewOutcome(lastAttempt.outcome)) {
+  if (lastAttempt !== undefined && isBlockingReviewOutcome(lastAttempt.outcome)
+    && !(headBoundStop && lastAttempt.outcome === "terminal-failure"
+      && REVIEW_SOURCE_CAPABILITIES[lastAttempt.sourceId]?.requiresPullRequest === true)) {
     return resolveEnvelope({
       state: "blocked",
       nextAction: "stop",
@@ -745,71 +769,82 @@ export function resolveReviewPolicy(input: unknown): ReviewResolveEnvelope {
       message: `Review source '${lastAttempt.sourceId}' returned ${lastAttempt.outcome}.`,
     }]);
   }
-  if (lastAttempt !== undefined
-    && (lastAttempt.outcome === "clean" || lastAttempt.outcome === "findings")) {
-    const pass = request.passNumbers?.terminal ?? request.completedPasses;
-    const signal = request.verifiedTerminalSignal;
-    if (signal === undefined) {
-      throw new Error("terminal attempt requires a verified terminal signal");
-    }
-    if (!signal.coverageAdequate && request.terminus !== undefined && request.nextPassContext?.responseDue === false) {
-      return ownerAcceptedEnvelope(request, scope);
-    }
-    if (!signal.coverageAdequate
-      && !(request.additionalPassAuthorization !== undefined && isConvergedFixCheckCompleteSuccessor(request))) {
-      return resolveEnvelope({
-        state: "coverage-required",
-        nextAction: "select-coverage",
-        payload: {
-          lane: request.lane,
-          scope,
-          sourceId: lastAttempt.sourceId,
-          pass,
-          completedPasses: request.completedPasses,
-          consumedPass: true,
-          attemptedSources: request.attempts,
-          verifiedTerminalSignal: projectTerminalSignal(signal),
-          responseRequired: request.nextPassContext?.responseDue ?? lastAttempt.outcome === "findings",
-        },
-      });
-    }
-    const materialFix = lastAttempt.outcome === "findings" && signal.materialFix;
-    if (materialFix && !request.terminalResponseSettled) {
-      return resolveEnvelope({
-        state: "findings",
-        nextAction: "respond",
-        payload: {
-          lane: request.lane,
-          scope,
-          sourceId: lastAttempt.sourceId,
-          pass,
-          completedPasses: request.completedPasses,
-          consumedPass: true,
-          attemptedSources: request.attempts,
-          verifiedTerminalSignal: projectTerminalSignal(signal),
-          postResponseAction: "resolve-next-pass",
-        },
-      });
-    }
-    if (request.additionalPassAuthorization === undefined
-      && !(materialFix && request.terminalResponseSettled)) {
-      return resolveEnvelope({
-        state: "pass-complete",
-        nextAction: "none",
-        payload: {
-          lane: request.lane,
-          scope,
-          sourceId: lastAttempt.sourceId,
-          pass,
-          completedPasses: request.completedPasses,
-          consumedPass: true,
-          attemptedSources: request.attempts,
-          verifiedTerminalSignal: projectTerminalSignal(signal),
-        },
-      });
-    }
+  if (lastAttempt?.outcome === "clean" || lastAttempt?.outcome === "findings") {
+    return projectConcludedAttempt(request, scope, lastAttempt, headBoundStop);
   }
-  if (request.terminus !== undefined) return ownerAcceptedEnvelope(request, scope);
+  return undefined;
+}
+
+function projectConcludedAttempt(request: ReviewPolicyRequest, scope: PolicyScope,
+  lastAttempt: Extract<ReviewAttempt, { reviewOperationId: string }>, headBoundStop: boolean): ReviewResolveEnvelope | undefined {
+  const pass = request.passNumbers?.terminal ?? request.completedPasses;
+  const signal = request.verifiedTerminalSignal;
+  if (signal === undefined) {
+    throw new Error("terminal attempt requires a verified terminal signal");
+  }
+  if (!signal.coverageAdequate && request.terminus !== undefined && request.nextPassContext?.responseDue === false) {
+    return ownerAcceptedEnvelope(request, scope);
+  }
+  if (!signal.coverageAdequate
+    && !(request.additionalPassAuthorization !== undefined && isConvergedFixCheckCompleteSuccessor(request))) {
+    return resolveEnvelope({
+      state: "coverage-required",
+      nextAction: "select-coverage",
+      payload: {
+        lane: request.lane,
+        scope,
+        sourceId: lastAttempt.sourceId,
+        pass,
+        completedPasses: request.completedPasses,
+        consumedPass: true,
+        attemptedSources: request.attempts,
+        verifiedTerminalSignal: projectTerminalSignal(signal),
+        responseRequired: request.nextPassContext?.responseDue ?? lastAttempt.outcome === "findings",
+      },
+    });
+  }
+  const materialFix = lastAttempt.outcome === "findings" && signal.materialFix;
+  if (materialFix && !request.terminalResponseSettled) {
+    return resolveEnvelope({
+      state: "findings",
+      nextAction: "respond",
+      payload: {
+        lane: request.lane,
+        scope,
+        sourceId: lastAttempt.sourceId,
+        pass,
+        completedPasses: request.completedPasses,
+        consumedPass: true,
+        attemptedSources: request.attempts,
+        verifiedTerminalSignal: projectTerminalSignal(signal),
+        postResponseAction: "resolve-next-pass",
+      },
+    });
+  }
+  if (request.additionalPassAuthorization === undefined
+    && !(materialFix && request.terminalResponseSettled)) {
+    if (headBoundStop) return ownerAcceptedEnvelope(request, scope);
+    return resolveEnvelope({
+      state: "pass-complete",
+      nextAction: "none",
+      payload: {
+        lane: request.lane,
+        scope,
+        sourceId: lastAttempt.sourceId,
+        pass,
+        completedPasses: request.completedPasses,
+        consumedPass: true,
+        attemptedSources: request.attempts,
+        verifiedTerminalSignal: projectTerminalSignal(signal),
+      },
+    });
+  }
+  return undefined;
+}
+
+function resolveNextReviewPass(request: ReviewPolicyRequest, scope: PolicyScope): ReviewResolveEnvelope {
+  const ceilingOverrideApplied = !incrementalNextPass(request) && (request.ceilingOverride !== undefined
+    || (request.additionalPassAuthorization !== undefined && ceilingPassCount(request) >= request.maxPasses));
   const selection = selectReviewSources(withCeilingFixCheck(request, ceilingPassCount(request) >= request.maxPasses));
   if (selection.refusal !== null) return sourceSelectionRefusal(request, scope, selection.refusal);
   if (ceilingPassCount(request) >= request.maxPasses
@@ -834,6 +869,11 @@ export function resolveReviewPolicy(input: unknown): ReviewResolveEnvelope {
       message: `The ${request.lane} lane has exhausted its configured pass ceiling.`,
     }]);
   }
+  return resolveSelectedReviewSource(request, scope, selection, ceilingOverrideApplied);
+}
+
+function resolveSelectedReviewSource(request: ReviewPolicyRequest, scope: PolicyScope,
+  selection: ReturnType<typeof selectReviewSources>, ceilingOverrideApplied: boolean): ReviewResolveEnvelope {
   const selectedSourceId = request.invocation?.mode === "force"
     ? request.invocation.sourceId
     : undefined;

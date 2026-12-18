@@ -2,14 +2,16 @@ import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, it } from "vitest";
 import { continuation } from "../helpers/review-protocol.js";
+import { acceptReviewStop } from "../helpers/accept-review-stop.js";
 import {
   slug, branch, claimId, repository, pullRequest, testTimeout, maxPasses, type History, hostedCheckout,
   requestResult, seedConcludedLocalRead
 } from "../helpers/hosted-admission-e2e.js";
 
 async function conflictFixture(history?: History, sources?: string, vehicle: "errand" | "awaiting-errand" = "awaiting-errand",
-  fileThreshold?: number) {
+  fileThreshold?: number, stopBeforeConflict = false) {
   const fixture = await hostedCheckout(history, maxPasses, vehicle, sources, fileThreshold);
+  const acceptedStop = stopBeforeConflict ? await acceptReviewStop(fixture.cwd) : undefined;
   const { git, cwd } = fixture;
   await git("switch", "--detach", fixture.baseTipSha);
   await writeFile(join(cwd, "change.ts"), history === "binary-conflict" ? "base\0" : "export const value = false;\n");
@@ -26,7 +28,7 @@ async function conflictFixture(history?: History, sources?: string, vehicle: "er
     lane: "reviewed",
     mergeMethod: { method: "merge", policyFingerprint: `sha256:${"d".repeat(64)}` },
   };
-  return { ...fixture, expectedBase, mergeRequest,
+  return { ...fixture, expectedBase, mergeRequest, acceptedStop,
     start: (manual = true) => fixture.errandMerge({ kind: "reconcile-base", request: mergeRequest, expectedBase, manual }) };
 }
 
@@ -64,6 +66,20 @@ async function commitConflictResolution(fixture: Awaited<ReturnType<typeof confl
   await fixture.git("commit", "-m", "Resolve the base conflict");
   return fixture.git("rev-parse", "HEAD");
 }
+
+it("ends the accepted stop on a hand-resolved base merge before its push", async () => {
+  const fixture = await conflictFixture(undefined, "delegated-agent", "errand", undefined, true);
+  const resume = await beginConflict(fixture);
+  const actualHead = await commitConflictResolution(fixture);
+  const result = await fixture.errandMerge(resume);
+  expect(result.exitCode, result.stderr || result.stdout).toBe(0);
+  expect(JSON.parse(result.stdout)).toMatchObject({ state: "merged", actualHead, review: {
+    kind: "local-read", acceptedStop: { kind: "ended", decisionKey: fixture.acceptedStop?.reference.key },
+    input: { difference: { commits: [fixture.headSha, actualHead], conflictedPaths: ["change.ts"] } },
+  } });
+  expect(await fixture.git("ls-remote", "--heads", "origin", `refs/heads/${branch}`)).toBe(
+    `${fixture.headSha}\trefs/heads/${branch}`);
+}, testTimeout);
 
 it("resumes an interrupted Errand reconcile at the hand-committed resolution", async () => {
   const fixture = await conflictFixture();

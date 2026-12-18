@@ -547,20 +547,20 @@ describe("arc review respond for an Errand", () => {
     } });
   }, 60_000);
 
-  it("keeps an attested failed run blocking under a stop while exempt and disabled routing still no-op", async () => {
+  it("preserves a local failure attested before accepting the stop", async () => {
     const { repository, invocation } = await openReviewErrand();
     const prepared = (await inProcessReview.prepare(repository, {
       schemaVersion: 1, evaluatorIdentity: "reviewer-1", routingFacts: reviewRoutingFacts, launch: await errandReviewLaunch(repository),
     }, invocation)).payload as unknown as PreparedLocalReview;
     const stop = ["review", "stop", "-"];
     const offer = await invokeReview(repository, stop, { schemaVersion: 1, action: "offer" });
-    await invokeReview(repository, stop, { schemaVersion: 1, action: "accept", ...offer.payload,
-      judgment: { mode: "owner-accepted", reason: "Proceed at the current head.", covers: "The first code pass." },
-    });
     const completion = localReviewResult(prepared, "failed-run", []);
     await inProcessReview.attest(repository, { ...completion, result: {
       ...completion.result as object, status: "failed", result: null,
     } }, invocation);
+    await invokeReview(repository, stop, { schemaVersion: 1, action: "accept", ...offer.payload,
+      judgment: { mode: "owner-accepted", reason: "Proceed at the current head.", covers: "The first code pass." },
+    });
     const request = { ...responsePolicyRequestFixture({ headSha: prepared.target.headSha }), attempts: [], completedPasses: 0 };
     const resolve = (input = request) => invokeReview(repository, ["review", "resolve", "-"], input);
     expect(await resolve()).toMatchObject({ state: "blocked", payload: { outcome: "terminal-failure", consumedPass: false } });
@@ -568,7 +568,7 @@ describe("arc review respond for an Errand", () => {
       .toMatchObject({ state: "no-op", nextAction: "none" });
     const config = join(repository, ".arc", "system", "arc-config.yml");
     await writeFile(config, (await readFile(config, "utf8")).replace("review.standard_sources: [delegated-agent]", "review.standard_sources: []"));
-    expect(await resolve()).toMatchObject({ state: "no-op", nextAction: "none" });
+    expect(await resolve()).toMatchObject({ state: "blocked", payload: { outcome: "terminal-failure" } });
   }, 60_000);
 
   it("persists and idempotently replays a verified fix without Candidate lineage", async () => {
@@ -643,6 +643,12 @@ describe("arc review respond for an Errand", () => {
       reference: original.payload.reference, version: original.payload.version,
       startingPoint: { diffBaseSha, headSha: fixedHead }, decision: original.payload.decision,
     } });
+    const tip = (await git(repository, ["commit-tree", `${diffBaseSha}^{tree}`, "-p", diffBaseSha, "-m", "Advance base"])).trim();
+    await git(repository, ["push", "origin", `${tip}:main`]);
+    const currentHead = (await git(repository, ["rev-parse", "HEAD"])).trim();
+    const current = responsePolicyRequestFixture({ headSha: currentHead });
+    expect(await invokeReview(repository, ["review", "resolve", "-"], { ...current, attempts: [], completedPasses: 0 }))
+      .toMatchObject({ state: "owner-accepted", payload: { terminus: { decisionKey: (original.payload.reference as { key: string }).key } } });
   }, 60_000);
 
   it("settles the Errand through an incremental correction pass after its verified fix", async () => {

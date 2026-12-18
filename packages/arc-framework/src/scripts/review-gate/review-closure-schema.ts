@@ -24,6 +24,13 @@ export const ReviewComparisonSchema = z.discriminatedUnion("kind", [
   }),
 ]);
 
+export const StandingAcceptedStopSchema = z.discriminatedUnion("kind", [
+  z.strictObject({ kind: z.enum(["holds", "blocked"]), decisionKey: ReviewCanonicalDigestSchema }),
+  z.strictObject({ kind: z.literal("ended"), decisionKey: ReviewCanonicalDigestSchema,
+    differenceKey: ReviewCanonicalDigestSchema, next: z.enum(["difference", "complete-pass"]) }),
+  z.strictObject({ kind: z.literal("lost"), decisionKey: ReviewCanonicalDigestSchema }),
+]);
+
 const ClosureLookShape = { launchId: z.uuid(), headSha: GitObjectIdSchema };
 const CriteriaReadBlockerSchema = z.strictObject({
   ...ClosureLookShape,
@@ -71,6 +78,7 @@ export const ReviewClosureSchema = z.strictObject({
   ])),
   retired: z.array(z.strictObject(ClosureLookShape)),
   comparison: ReviewComparisonSchema.optional(),
+  acceptedStop: StandingAcceptedStopSchema.optional(),
   owedOnPullRequest: z.strictObject({ ...ClosureLookShape, sources: z.array(z.string()).min(1) }).optional(),
   skippedCodeFixReads: z.array(CodeFixReadSchema.extend({ reason: z.literal("review-off") })).optional(),
 });

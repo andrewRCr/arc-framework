@@ -311,6 +311,30 @@ it("publishes under a stop given after base removed content from a credited read
   expect(JSON.parse(published.stdout)).toMatchObject({ status: "published" });
 }, 120_000);
 
+it("keeps the Owner's stop when the singleton Candidate advances to an equivalent head", async () => {
+  const root = await createReviewRepo(true, true);
+  onTestFinished(() => cleanupTempDir(root));
+  const env = await attachOriginWithoutPr(root);
+  await writeFile(join(root, ".git", "prepublication-change-set.json"), JSON.stringify({
+    changeSetState: "known", contentKind: "code-bearing", reviewRisk: "routine", changeDeterminacy: "ordinary",
+    ownership: "self", surfaceAuthority: "ordinary",
+  }));
+  await writeFile(join(root, ".git", "prepublication-lanes.json"), "{}");
+  const reference = await recordStop(root, env);
+  const original = await prePublication(root, env);
+  expect(JSON.parse(original.stdout), original.stdout + original.stderr).toMatchObject({
+    locus: "candidate-publish-ready", terminus: reference.key,
+  });
+  await git(root, ["commit", "--allow-empty", "-m", "Advance the Candidate without changing its tree"]);
+  const attested = await runArc(["attest", "example", "--json"], root);
+  expect(attested.exitCode, attested.stdout + attested.stderr).toBe(0);
+  const ready = await runArc(["review", "pre-publication", "example"], root, { env });
+  expect(JSON.parse(ready.stdout), ready.stdout + ready.stderr).toMatchObject({
+    locus: "candidate-publish-ready", terminus: reference.key,
+    closure: { acceptedStop: { kind: "holds", decisionKey: reference.key }, comparison: { kind: "carries" }, blockers: [] },
+  });
+}, 120_000);
+
 it("publishes with the launched pull-request read still owed", async () => {
   const root = await createReviewRepo(true, true, "codex-pr");
   onTestFinished(() => cleanupTempDir(root));

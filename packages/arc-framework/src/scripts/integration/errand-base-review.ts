@@ -23,24 +23,28 @@ import { resolveReviewChunkingCommand } from "../review-gate/policy/review-chunk
 import { STANDARD_REVIEW_RUBRIC_IDENTITY } from "../review-gate/policy/standard-review.js";
 import { readReviewLaunchSizingBasis } from "../review-gate/runtime/review-launch-source.js";
 import { createReviewCompositionContext } from "../review-gate/runtime/composition-context.js";
+import { readAcceptedStopComparison } from "../review-gate/runtime/accepted-stop-policy.js";
+import { StandingAcceptedStopSchema } from "../review-gate/review-closure-schema.js";
 import { IntegrationMergeTargetSchema, type IntegrationMergeTarget } from "./merge.js";
 import { SpineRemedySchema, spineRemedy, type SpineRemedy } from "./spine-refusal.js";
 
 const oid = BaseMergeInputSchema.shape.expectedHead;
 const paths = z.array(z.string().min(1)).min(1);
+const stopFact = { acceptedStop: StandingAcceptedStopSchema.optional() };
 const ConflictReviewSchema = z.discriminatedUnion("kind", [
-  z.strictObject({ kind: z.literal("not-required"), reason: z.enum(["carries", "review-off"]) }),
+  z.strictObject({ ...stopFact, kind: z.literal("not-required"), reason: z.enum(["carries", "review-off"]) }),
   z.strictObject({
+    ...stopFact,
     kind: z.literal("local-read"),
     source: z.literal("delegated-agent"),
     input: LocalCompleteReviewInputSchema,
     conflictedPaths: paths.readonly(),
     continuation: SpineRemedySchema,
   }),
-  z.strictObject({ kind: z.literal("push-for-hosted"), continuation: SpineRemedySchema,
+  z.strictObject({ ...stopFact, kind: z.literal("push-for-hosted"), continuation: SpineRemedySchema,
     push: z.strictObject({ requiresApproval: z.boolean(), argv: z.array(z.string().min(1)).min(1) }) }),
-  z.strictObject({ kind: z.literal("hosted-request"), continuation: SpineRemedySchema }),
-  z.strictObject({ kind: z.literal("accepted-stop"), reason: z.string().min(1), detail: z.string().min(1) }),
+  z.strictObject({ ...stopFact, kind: z.literal("hosted-request"), continuation: SpineRemedySchema }),
+  z.strictObject({ ...stopFact, kind: z.literal("accepted-stop"), reason: z.string().min(1), detail: z.string().min(1) }),
 ]);
 
 export const ResolvedErrandConflictSchema = MergedBaseResultSchema.extend({
@@ -61,7 +65,7 @@ type ReviewRoutingInput = {
   afterPush?: SpineRemedy;
 };
 
-async function readStandingReview(input: ReviewContext): Promise<ReviewStartingPoint | null> {
+async function readStandingReview(input: ComparisonContext, baseRef: string) {
   const { workItem } = input;
   if (workItem === undefined) return null;
   const context = createReviewCompositionContext(input);
@@ -71,7 +75,9 @@ async function readStandingReview(input: ReviewContext): Promise<ReviewStartingP
   const standing = await readLatestReviewStartingPoint({ ...input, store: context.store, repositoryId,
     owner: workItem, outcomes: context.family.ports.outcomes });
   if (standing.kind === "unavailable") throw new Error(`${standing.detail} Restore the earlier reviewed commits and retry.`);
-  return standing.startingPoint;
+  const stop = await readAcceptedStopComparison({ ...input, store: context.store, repositoryId,
+    owner: workItem, headSha: input.currentHeadSha, baseRef });
+  return { startingPoint: standing.startingPoint, stop };
 }
 
 async function compareStandingReview(context: ComparisonContext, startingPoint: ReviewStartingPoint | null) {
@@ -85,7 +91,11 @@ async function compareStandingReview(context: ComparisonContext, startingPoint: 
     if (composition.state === "unavailable") throw new Error(`${composition.detail} Repair the Git observation and retry.`);
     return null;
   }
-  const comparison = await compareReviewToHead({ ...context, startingPoint, treatmentContext: {} });
+  return compareReviewToHead({ ...context, startingPoint, treatmentContext: {} });
+}
+
+function requireReviewableComparison(comparison: Awaited<ReturnType<typeof compareStandingReview>>) {
+  if (comparison === null) return null;
   if (comparison.kind === "could-not-run") throw new Error(`${comparison.detail} ${comparison.recovery.remedy}`);
   if (comparison.kind === "reconcile-first") {
     throw new Error(`${comparison.detail} Preserve the resolution and restart from the original Errand head against the new base, or retry once the conflict is cleared on base.`);
@@ -97,21 +107,23 @@ async function compareStandingReview(context: ComparisonContext, startingPoint: 
 export async function planErrandConflictReview(
   input: ReviewRoutingInput, context: ComparisonContext,
 ): Promise<z.infer<typeof ConflictReviewSchema>> {
-  const startingPoint = await readStandingReview(context);
-  const comparison = await compareStandingReview(context, startingPoint);
-  if (comparison?.kind === "carries") return { kind: "not-required", reason: "carries" };
+  const standing = await readStandingReview(context, input.target.baseRef);
+  const startingPoint = standing?.startingPoint ?? null;
+  const comparison = requireReviewableComparison(standing?.stop?.comparison ?? await compareStandingReview(context, startingPoint));
+  const acceptedStop = standing?.stop?.acceptedStop;
+  if (comparison?.kind === "carries") return { kind: "not-required", reason: "carries", acceptedStop };
   const { settings } = await readConfigSettings(context.cwd);
   const { sources } = resolveConfiguredLanePolicy({ lane: "standard", settings });
-  if (sources.length === 0) return { kind: "not-required", reason: "review-off" };
+  if (sources.length === 0) return { kind: "not-required", reason: "review-off", acceptedStop };
   if (!sources.includes("delegated-agent") || input.localCodeReaderUnavailable === true) {
-    return routeHostedConflictReview(input, context, sources, startingPoint);
+    return { ...await routeHostedConflictReview(input, context, sources, startingPoint), acceptedStop };
   }
   const diffBase = await resolveObservedReviewDiffBase({ ...context, headSha: context.currentHeadSha });
   const reviewInput = buildLocalCompleteReviewInput(diffBase, comparison === null ? context.currentHeadSha : {
     ...comparison, conflictedPaths: [...new Set([...comparison.conflictedPaths, ...input.conflictedPaths])].sort(),
   });
   return {
-    kind: "local-read", source: "delegated-agent", input: reviewInput,
+    kind: "local-read", source: "delegated-agent", input: reviewInput, acceptedStop,
     conflictedPaths: reviewInput.difference?.conflictedPaths ?? input.conflictedPaths,
     continuation: spineRemedy("The exact resolution needs a local read before the Errand can proceed.",
       "After the quality gates, supply the local prepare request for this head",

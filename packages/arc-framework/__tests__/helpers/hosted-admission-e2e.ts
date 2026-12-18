@@ -126,9 +126,12 @@ export async function hostedCheckout(history?: History, ceiling = maxPasses, veh
     awaitReview: (input: unknown, interruption?: HostedWriteInterruption) => invoke(["hosted", "await"], input, interruption),
     respond: (input: unknown) => invoke(["respond"], input),
     resolve: (input: unknown) => invoke(["resolve"], input),
+    stop: (input: unknown) => invoke(["stop"], input),
     sizeReview: (input: unknown) => invoke(["changeset", "resolve"], input),
     recordAdversarial: (input: unknown) => invoke(["adversarial", "record"], input),
     prepareLocal: (extra = {}) => invoke(["local", "prepare"], { ...localPrepareRequest(), ...extra }),
+    resumeLocal: (input: unknown) => invoke(["local", "resume"], input),
+    attestLocal: (input: unknown) => invoke(["local", "attest"], input),
     cancelLocal: (input: unknown) => invoke(["local", "cancel"], input),
     completeOnBase: async (baseAfterReceipt = "main") => {
       const nextTip = await git("commit-tree", `${baseTipSha}^{tree}`, "-p", baseTipSha, "-m", "Advance base during the review");
@@ -378,15 +381,15 @@ export function requestResult(result: RunCliResult) {
 }
 
 export async function seedConcludedLocalRead(fixture: Awaited<ReturnType<typeof hostedCheckout>>, options: {
-  target?: typeof fixture.readTarget; logicalPass?: number; recordedAt?: string; unlaunched?: boolean;
+  target?: typeof fixture.readTarget; logicalPass?: number; recordedAt?: string; endedAt?: string; unlaunched?: boolean;
 } = {}) {
   const { workItem, store, outcomes } = fixture;
   const target = options.target ?? fixture.readTarget;
-  const outcome = ReviewOutcomeSchema.parse(localOutcome({
+  const outcome = ReviewOutcomeSchema.parse({ ...localOutcome({
     target, logicalPass: options.logicalPass, vehicle: { kind: "errand", identity: slug, claimId },
     rubricDigest: STANDARD_REVIEW_RUBRIC_IDENTITY.digest,
     lineage: { kind: "head-bound", vehicleKind: "errand", vehicleIdentity: claimId, headSha: target.headSha },
-  }));
+  }), ...(options.endedAt === undefined ? {} : { endedAt: options.endedAt }) });
   await outcomes.create(outcome);
   if (options.unlaunched === true) return outcome;
   const requestId = reviewOutcomeLaunchRequestId(outcome);

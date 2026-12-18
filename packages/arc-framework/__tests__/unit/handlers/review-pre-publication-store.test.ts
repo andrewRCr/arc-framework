@@ -1,5 +1,5 @@
 /** Native pre-publication defaults retain the named primary before accessing review facts. */
-import { expect, it, onTestFinished } from "vitest";
+import { expect, it, onTestFinished, vi } from "vitest";
 import { randomUUID } from "node:crypto";
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -49,8 +49,17 @@ import { publishNativeReviewApproval } from "../../../src/scripts/review-gate/ru
 import { publishNativeConditionalPass } from "../../../src/scripts/review-gate/runtime/native-conditional-pass.js";
 import { publishNativeReviewPerformance } from "../../../src/scripts/review-gate/runtime/native-review-performance.js";
 import { createReviewResponsePort } from "../../../src/lib/store/kinds/review/evidence-root-selection/responses.js";
+import type { RawGitExec } from "../../../src/lib/git/exec.js";
+import { scriptRawGitExec } from "../../helpers/git-exec-fake.js";
 
 const projectId = "123e4567-e89b-42d3-a456-426614174099";
+const rawGitByCheckout = vi.hoisted(() => new Map<string, RawGitExec>());
+
+vi.mock(import("../../../src/lib/git/process-executor.js"), async (importOriginal) => {
+  const original = await importOriginal();
+  return { ...original, createExecaRawGitExec: (...args: Parameters<typeof original.createExecaRawGitExec>) =>
+    rawGitByCheckout.get(args[0] ?? process.cwd()) ?? original.createExecaRawGitExec(...args) };
+});
 
 it("reports damaged publication listings as durable corruption and continues after repair", async () => {
   const h = await fixture();
@@ -89,6 +98,8 @@ async function fixture(project = true, head = "a".repeat(40)) {
     { match: ["for-each-ref", "--format=%(objectname)", "refs/remotes/origin/main"], responses: [{ stdout: base }] },
     { match: ["merge-base", "--all", head, base], responses: [{ stdout: base }] },
     { match: ["merge-base", "--all", base, head], responses: [{ stdout: base }] },
+    { match: ["merge-tree", "--write-tree", base, base], responses: [{ stdout: "c".repeat(40) }] },
+    { match: ["merge-tree", "--write-tree", "--merge-base", base, base, base], responses: [{ stdout: "c".repeat(40) }] },
     { match: ["diff", "--cached", "--name-only", "--no-renames", "-z", base, "--"], responses: [{ stdout: "" }] },
     { match: ["diff", "--name-only", "--no-renames", "-z", base, head, "--"], responses: [{ stdout: "" }] },
     { match: ["config", "--get", "remote.origin.url"], responses: [{ stdout: "https://github.com/owner/repository.git" }] },
@@ -104,6 +115,13 @@ async function fixture(project = true, head = "a".repeat(40)) {
       { match: ["rev-parse", `${revision}^{tree}`], responses: [{ stdout: "c".repeat(40) }] },
     ]),
   ] });
+  const tree = { stdout: Buffer.from(`${"c".repeat(40)}\0`) };
+  rawGitByCheckout.set(checkout.cwd, scriptRawGitExec([
+    { match: ["merge-tree", "--write-tree", "--name-only", "-z", "--no-messages", base, head], responses: [tree] },
+    { match: ["merge-tree", "--write-tree", "--merge-base", base, "--name-only", "-z", "--no-messages", base, head],
+      responses: [tree] },
+  ]).exec);
+  onTestFinished(() => { rawGitByCheckout.delete(checkout.cwd); });
   onTestFinished(checkout.cleanup);
   await checkout.occupy(branch, { kind: "work-unit", name: "example" });
   const seedCandidate = async (convergence = false, existingPrimary?: Awaited<ReturnType<typeof h.seedMeta>>) => {

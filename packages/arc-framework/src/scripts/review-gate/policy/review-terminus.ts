@@ -3,6 +3,7 @@
 import { z } from "zod";
 
 import { ReviewOwnerSelectionError } from "../../../lib/store/kinds/review/errors.js";
+import { OwnerIdentitySchema } from "../../../lib/store/identity.js";
 import { DeliveryReviewMemberVehicleSchema } from "../../../lib/delivery/review-vehicle.js";
 import { ReviewCanonicalDigestSchema, ReviewIdentifierSchema } from "../core/gate-contract-v2-schema.js";
 import { CompletedReviewPassCountSchema } from "../core/review-pass.js";
@@ -38,6 +39,7 @@ export const NativeOwnerAcceptedReviewTerminusSchema = OwnerAcceptedReviewTermin
   semanticsVersion: z.literal("review-terminus/v2"),
   decisionKey: ReviewCanonicalDigestSchema,
   acceptedBy: ReviewIdentifierSchema.nullable(),
+  owner: OwnerIdentitySchema.optional(),
 }).readonly();
 /** Native decision projection bound by the owning composition. */
 export type NativeOwnerAcceptedReviewTerminus = z.infer<typeof NativeOwnerAcceptedReviewTerminusSchema>;

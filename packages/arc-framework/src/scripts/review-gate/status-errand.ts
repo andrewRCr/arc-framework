@@ -47,6 +47,7 @@ import { STANDARD_REVIEW_RUBRIC_IDENTITY } from "./policy/standard-review.js";
 import { resolveConfiguredLanePolicy } from "./policy/lane-policy-config.js";
 import { projectReviewPolicyAttempt } from "./policy/review-policy-driver.js";
 import { compareStandingReviewEvidence } from "./runtime/standing-review-comparison.js";
+import { readAcceptedStopComparison, readAttestedLocalFailure } from "./runtime/accepted-stop-policy.js";
 import type {
   ReviewAdditionalPassAuthorization, ReviewCeilingOverride, ReviewResolveEnvelope,
 } from "./policy/review-policy-driver.js";
@@ -835,11 +836,13 @@ export async function readErrandRoutedObligation(options: ReviewInvocationInput 
     const store = family.ports.inFlight;
     const dispositionStore = family.ports.dispositions;
     const failure = await readReviewStatusPassFailure({ ...input, operationStore: store, repositoryId,
-      headSha: input.target.headSha, route: { kind: "target", target: input.target },
+      headSha: input.target.headSha, baseTipSha: input.currentBaseOid, route: { kind: "target", target: input.target },
       lineage: { kind: "head-bound", vehicleKind: "errand", vehicleIdentity: selected.record.claimId, headSha: input.target.headSha } });
     if (failure !== null) return failure;
     const { progress, grants, selectOwner } = await readErrandStatusPassGrants({ ...input, exec,
       operationStore: store, repositoryId, claimId: selected.record.claimId });
+    const stop = await readErrandAcceptedStopStatus({ ...input, exec, owner: selected.workItem, repositoryId });
+    if (stop !== undefined) return stop;
     const standing = family.mode === "stored" && selected.workItem !== undefined && grants.additionalPassAuthorization === undefined
       ? await compareStandingReviewEvidence({ ...input, exec, store: input.store, owner: selected.workItem, repositoryId,
         outcomes: family.ports.outcomes, currentHeadSha: input.target.headSha, baseTipSha: input.currentBaseOid, treatmentContext: {} })
@@ -1028,14 +1031,38 @@ export async function readErrandRoutedObligation(options: ReviewInvocationInput 
   }
 }
 
+async function readErrandAcceptedStopStatus(input: ReviewInvocationInput & {
+  store: NonNullable<ReviewInvocationInput["store"]>;
+  owner?: ReviewInvocationInput["workItem"]; repositoryId: string; target: ExactErrandStatusTarget;
+  currentBaseOid?: string; changeRequestCandidate?: ErrandStatusCandidate; remote?: string;
+}): Promise<RoutedReviewObligation | undefined> {
+  if (input.owner === undefined || !input.store.capabilities.stateOffBranch) return undefined;
+  const { target, owner } = input;
+  const stop = await readAcceptedStopComparison({ ...input, owner, headSha: target.headSha,
+    baseTipSha: input.currentBaseOid, baseRef: input.changeRequestCandidate?.baseRefName });
+  if (stop === undefined) return undefined;
+  if (!await branchAtHead(input.exec, target.headRef, input.remote ?? "origin", target.headSha)) {
+    return blocked("The Errand identity's branch moved during review status composition.");
+  }
+  const { acceptedStop, comparison } = stop;
+  if (comparison.kind === "carries") {
+    const failed = await readAttestedLocalFailure({ ...input, owner, headSha: target.headSha });
+    return failed === undefined ? { state: "settled", detail: "The Owner's accepted review risk still holds.", acceptedStop, comparison }
+      : { state: "blocked", detail: "Resolve the failed local review before retrying status.", acceptedStop, comparison };
+  }
+  return projectErrandComparisonRefusal(comparison, acceptedStop);
+}
+
 function projectErrandComparisonRefusal(
   comparison: Exclude<Awaited<ReturnType<typeof compareStandingReviewEvidence>>["comparison"], { kind: "carries" | "none" }>,
+  acceptedStop?: NonNullable<Awaited<ReturnType<typeof readAcceptedStopComparison>>>["acceptedStop"],
 ): RoutedReviewObligation {
   if (comparison.kind === "could-not-run") return {
-    state: "blocked", detail: `${comparison.detail} ${comparison.recovery.remedy}`, comparison,
+    state: "blocked", detail: `${comparison.detail} ${comparison.recovery.remedy}`, comparison, acceptedStop,
   };
   if (comparison.kind === "reconcile-first") return {
-    state: "blocked", detail: `${comparison.detail} ${comparison.remedy}`, comparison,
+    state: "blocked", detail: `${comparison.detail} ${comparison.remedy}`, comparison, acceptedStop,
   };
-  return { state: "review-required", detail: "The difference from the last read needs review.", comparison };
+  return { state: "review-required", comparison, acceptedStop, detail: acceptedStop?.kind === "ended"
+    ? "The difference from the accepted stop needs review." : "The difference from the last read needs review." };
 }

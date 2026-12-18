@@ -15,7 +15,9 @@ import { readConfirmedLocalResults } from "./local-confirmation.js";
 import { createReviewDecisionPort } from "../decision/access.js";
 import type { ReviewLaunch } from "./schema.js";
 import { readAcceptedStop, readAcceptedStopPair } from "../decision/accepted-stop.js";
+import { reviewDecisionKey } from "../decision/key.js";
 
+type AcceptedStop = NonNullable<Awaited<ReturnType<typeof readAcceptedStop>>>;
 type StartingPointResult = { kind: "read"; startingPoint: null }
   | { kind: "read"; startingPoint: ReviewStartingPoint; outcome: ReviewOutcome }
   | { kind: "unavailable"; detail: string };
@@ -34,7 +36,7 @@ export async function readLatestReviewStartingPoint(input: StartingPointInput & 
 Promise<{ kind: "read"; startingPoint: ReviewStartingPoint | null } | { kind: "unavailable"; detail: string }> {
   const launches = await repositoryLaunches(input);
   const stop = input.includeAcceptedStop === true ? await readAcceptedStop(input) : undefined;
-  const result = await readLaunchStartingPoint(input, launches, stop?.value.decidedAt ?? undefined);
+  const result = await readLaunchStartingPoint(input, launches, stop);
   if (result.kind === "unavailable") return result;
   const startingPoint = result.startingPoint ?? (stop === undefined ? null
     : await readAcceptedStopPair(input, stop.value.choice, launches));
@@ -42,8 +44,8 @@ Promise<{ kind: "read"; startingPoint: ReviewStartingPoint | null } | { kind: "u
 }
 
 /** find the newest credited pair together with the exact immutable result behind it */
-export async function readLatestReviewStartingPointEvidence(input: StartingPointInput): Promise<StartingPointResult> {
-  return readLaunchStartingPoint(input, await repositoryLaunches(input));
+export async function readLatestReviewStartingPointEvidence(input: StartingPointInput, after?: AcceptedStop): Promise<StartingPointResult> {
+  return readLaunchStartingPoint(input, await repositoryLaunches(input), after);
 }
 
 async function repositoryLaunches(input: StartingPointInput): Promise<ReviewLaunch[]> {
@@ -52,7 +54,7 @@ async function repositoryLaunches(input: StartingPointInput): Promise<ReviewLaun
 }
 
 async function readLaunchStartingPoint(input: StartingPointInput, launches: readonly ReviewLaunch[],
-  after?: string): Promise<StartingPointResult> {
+  after?: AcceptedStop): Promise<StartingPointResult> {
   const active = reviewLaunchRequestIds(launches);
   if (active.size === 0) return { kind: "read", startingPoint: null };
   const outcomes = await input.outcomes.list();
@@ -63,15 +65,23 @@ async function readLaunchStartingPoint(input: StartingPointInput, launches: read
     const concluded = value.local === undefined || confirmed.has(reviewOutcomeKey(value));
     return concluded && id !== null && active.has(id) ? [[id, value] as const] : [];
   }));
-  const stopInstant = after === undefined ? -Infinity : Date.parse(after);
   let standing: StartingPointResult = { kind: "read", startingPoint: null };
+  let later: StartingPointResult = { kind: "read", startingPoint: null };
   for (const launch of launches) {
     const outcome = launch.codeRead === undefined ? undefined : endings.get(launch.codeRead.requestId);
-    if (outcome === undefined || Date.parse(outcome.endedAt) <= stopInstant) continue;
+    if (outcome === undefined) continue;
     const result = await startingPointForLaunch(input, launch, outcome, standing);
-    if (result.kind === "unavailable" || result.startingPoint !== null) standing = result;
+    if (result.kind === "read" && result.startingPoint === null) continue;
+    standing = result;
+    if (after !== undefined && readEndedAfterStop(outcome, after)) later = result;
   }
-  return standing;
+  return after === undefined ? standing : later;
+}
+
+function readEndedAfterStop(outcome: ReviewOutcome, stop: AcceptedStop): boolean {
+  if (stop.value.decidedAt === null) return true;
+  const order = Date.parse(outcome.endedAt) - Date.parse(stop.value.decidedAt);
+  return order > 0 || (order === 0 && reviewOutcomeKey(outcome).localeCompare(reviewDecisionKey(stop.value)) > 0);
 }
 
 async function startingPointForLaunch(git: LocalGit, launch: ReviewLaunch, outcome: ReviewOutcome | undefined,

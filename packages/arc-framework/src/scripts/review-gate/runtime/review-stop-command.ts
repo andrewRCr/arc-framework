@@ -22,6 +22,7 @@ import { createReviewResponsePort } from "../../../lib/store/kinds/review/eviden
 import { listReviewLaunches, reviewLaunchRequestIds } from "../../../lib/store/kinds/review/launch/access.js";
 import { reviewOutcomeLaunchRequestId } from "../../../lib/store/kinds/review/launch/request-id.js";
 import { resolveReviewInvocation, type ReviewInvocationInput } from "./invocation.js";
+import { retireStopPendingLooks } from "./review-closure-pending.js";
 
 const header = { schemaVersion: 1, mode: "review-stop" } as const;
 const emptyTerms = { fixes: [], withdrawals: [] };
@@ -86,6 +87,13 @@ async function recordedStop(input: StopCheckout, written: StoredReviewFact<Revie
   const { reference, version, value } = written;
   const decision = AcceptedStopDecisionSchema.safeParse(value);
   if (!decision.success) throw new Error("Restore the accepted stop at its exact decision key and retry.");
+  const context = createReviewCompositionContext({ ...input, workItem: input.owner });
+  if (context.family.mode === "stored") {
+    const launches = (await listReviewLaunches(input.store, input.owner)).map(record => record.value);
+    await retireStopPendingLooks({ ...input, ...context, ports: context.family.ports,
+      readHead: async () => (await readReviewLaunchHead(input)).headSha },
+    input.repositoryId, launches, decision.data.choice.offer.pair.headSha, decision.data.decidedAt);
+  }
   const startingPoint = await readAcceptedStopPair(input, decision.data.choice);
   return { ...header, diagnostics: [], state: "owner-accepted", nextAction: "none",
     payload: { reference, version, decision: decision.data, startingPoint } };
@@ -137,7 +145,7 @@ async function acceptStop(input: StopCheckout, request: Extract<ReviewStopReques
   await requireApprovedFixes(input, offer);
   const current = await observeOffer(input, offer);
   if (offerId !== offerIdentity(current)) throw changedOffer("The checkout or review progress changed since the offer.");
-  return recordedStop(input, await decisions.create(decision));
+  return recordedStop(input, await decisions.create({ ...decision, decidedAt: new Date().toISOString() }));
 }
 
 /** offer a stop or record the Owner's exact response to the same offer */

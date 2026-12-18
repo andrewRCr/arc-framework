@@ -25,6 +25,21 @@ function isAcceptedStop(record: StoredReviewFact<ReviewDecision>): record is Sto
   return record.value.choice.kind === "accepted-stop";
 }
 
+/** find the owner's hosted launches whose pre-admission or ambiguous state a recorded stop supersedes */
+export async function readStoppedHostedLaunches(input: OwnerContext, launches: readonly ReviewLaunch[]): Promise<ReadonlySet<string>> {
+  if (!launches.some(launch => launch.codeRead?.kind === "hosted")) return new Set();
+  const listing = await createReviewDecisionPort(input.store, input.owner).list();
+  if (listing.status !== "complete") throw reviewFactListingError(listing);
+  const stops = listing.records.filter(isAcceptedStop).map(({ value }) => value).filter(value =>
+    value.choice.offer.repositoryId === input.repositoryId && sameOwner(value.choice.offer.owner, input.owner));
+  return new Set(launches.filter(launch => {
+    const { codeRead } = launch;
+    return launch.repositoryId === input.repositoryId && codeRead?.kind === "hosted" && stops.some(stop =>
+      stop.choice.offer.pair.headSha === codeRead.admission.headSha
+      && Date.parse(launch.recordedAt) <= Date.parse(stop.decidedAt ?? ""));
+  }).map(launch => launch.id));
+}
+
 /** take the latest unwithdrawn stop for this repository and owner generation */
 export async function readAcceptedStop(input: OwnerContext): Promise<StoredReviewFact<Stop> | undefined> {
   const listing = await createReviewDecisionPort(input.store, input.owner).list();

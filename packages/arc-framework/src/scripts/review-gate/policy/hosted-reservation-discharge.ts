@@ -1,5 +1,6 @@
 /** Discharge evidence for a hosted-review reservation carried across publication. */
 import { latestCompletedLaneAttempt } from "./review-next-pass.js";
+import { readAcceptedStopComparison, readAttestedLocalFailure } from "../runtime/accepted-stop-policy.js";
 import type { NativeReviewFactPorts } from "../core/ports.js";
 import { createHostedTerminalDischargeProjection } from "./hosted-terminal-discharge.js";
 import { resolveHostedTerminalPolicy, type HostedTerminalProducer } from "../runtime/hosted-terminal-policy.js";
@@ -141,6 +142,7 @@ function currentFindingReferences(input: ReviewInvocationInput, repositoryId: st
 export async function projectHostedReservationDischarge(input: {
   reservation: StandardReviewReservationV1 | null;
   onlyLaunched?: boolean;
+  ownerAccepted?: boolean;
   nextPassContext?: ReviewNextPassContext;
   invocation?: HostedRequestEnvelope["invocation"];
   span: readonly string[];
@@ -177,6 +179,7 @@ export async function projectHostedReservationDischarge(input: {
     ? reservation.sources
     : configuredSourceSuffix(reservation.sources, input.invocation.sourceId);
   if (input.target === null) {
+    if (input.ownerAccepted === true) return acceptedReservationDischarge();
     return {
       discharged: false,
       detail: "The reserved hosted review has no exact open change-request target.",
@@ -232,6 +235,7 @@ export async function projectHostedReservationDischarge(input: {
   if (currentFindings !== null) return currentFindings;
   const pending = pendingHostedReservationReview(currentAttempts, reservation, "current", input.bindCurrentOperationRef);
   if (pending !== null) return pending;
+  if (input.ownerAccepted === true) return acceptedReservationDischarge();
   const earlierReader = input.readEarlierAttemptApplicability;
   const activeEarlierBySource = earlierReader === undefined ? null : new Map(await Promise.all(
     reservation.sources.map(async (sourceId) => [sourceId, await earlierReader(sourceId)] as const),
@@ -602,6 +606,10 @@ export async function projectHostedReservationDischarge(input: {
   };
 }
 
+function acceptedReservationDischarge(): HostedReservationDischarge {
+  return { discharged: true, detail: "The Owner's accepted review risk still holds.", nextSource: null };
+}
+
 /**
  * Bind the repository's durable lane progress and Candidate span to the discharge projection.
  *
@@ -784,6 +792,8 @@ export function createHostedReservationDischargeReader(options: ReviewInvocation
     const discharge = await projectHostedReservationDischarge({
       reservation, nextPassContext,
       onlyLaunched: context.family.mode === "stored" && vehicle === undefined,
+      ownerAccepted: vehicle === undefined && await hasAcceptedReservationStop({ ...input, repositoryId: currentRepositoryId,
+        headSha: approvedHead, readObservedBaseTip }),
       ...(store.stateOffBranch === true ? { nativePassGrants: true as const } : {}),
       ...(invocation === undefined ? {} : { invocation }),
       span,
@@ -957,6 +967,15 @@ export function createHostedReservationDischargeReader(options: ReviewInvocation
       });
     },
   });
+}
+
+async function hasAcceptedReservationStop(input: ReviewInvocationInput & {
+  store: NonNullable<ReviewInvocationInput["store"]>; repositoryId: string; headSha: string; readObservedBaseTip(): Promise<string>;
+}): Promise<boolean> {
+  const { workItem: owner, store, headSha } = input;
+  if (owner === undefined || !store.capabilities.stateOffBranch) return false;
+  const stop = await readAcceptedStopComparison({ ...input, owner });
+  return stop?.acceptedStop.kind === "holds" && await readAttestedLocalFailure({ ...input, owner, headSha }) === undefined;
 }
 function retainedTerminalEvidence(onlyLaunched: boolean | undefined, attempts: EarlierApplicableAttempt[]): EarlierApplicableAttempt[] {
   return onlyLaunched === true ? [] : attempts;

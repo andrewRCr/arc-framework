@@ -10,6 +10,7 @@ import { resolveRepositoryIdentity } from "./hosts/local/git-common-state.js";
 import { findHostedPassFailure } from "./lane-progress-hosted-request.js";
 import { readCandidateInheritedLaneProgress, readLaneProgressOwner } from "./lane-progress.js";
 import { createReviewCompositionContext } from "./runtime/composition-context.js";
+import { readAcceptedStopComparison } from "./runtime/accepted-stop-policy.js";
 import type { ReviewInvocationInput } from "./runtime/invocation.js";
 import { reviewStatusRouteArgv, type ReviewStatusRoute } from "./status-route.js";
 import type { z } from "zod";
@@ -23,6 +24,7 @@ export async function readReviewStatusPassFailure(input: ReviewInvocationInput &
   repositoryId: string;
   lineage: LaneSubjectLineage;
   headSha: string;
+  baseTipSha?: string;
   route: ReviewStatusRoute;
   candidate?: CandidateManagedRecordV1;
 }): Promise<PassFailure | null> {
@@ -31,6 +33,7 @@ export async function readReviewStatusPassFailure(input: ReviewInvocationInput &
   if (owner === null || owner.attempts.length === 0) return null;
   const failed = await selectStatusPassFailure(input, owner);
   if (failed === undefined) return null;
+  if (await hostedFailureCoveredByStop(input)) return null;
   const { logicalPass } = failed;
   const failure = failed.hosted?.requestFailureReason;
   const detail = `Review source '${failed.sourceId}' ended logical pass ${logicalPass} at this head with ${failed.outcome} `
@@ -39,6 +42,13 @@ export async function readReviewStatusPassFailure(input: ReviewInvocationInput &
   return { state: "blocked", reason: "source-attempt-terminal", detail, remedy: spineRemedy(detail,
     "A new head starts the next attempt. Push a fix commit or a base merge, then re-run status"
       + updatedTarget, reviewStatusRouteArgv(input.route)) };
+}
+
+async function hostedFailureCoveredByStop(input: Parameters<typeof readReviewStatusPassFailure>[0]): Promise<boolean> {
+  const { workItem: owner, store, lineage } = input;
+  if (lineage.kind === "delivery-member" || owner === undefined || store?.capabilities.stateOffBranch !== true) return false;
+  const standing = await readAcceptedStopComparison({ ...input, store, owner });
+  return standing?.acceptedStop.kind === "holds";
 }
 
 async function selectStatusPassFailure(input: Parameters<typeof readReviewStatusPassFailure>[0],
@@ -64,6 +74,7 @@ async function selectStatusPassFailure(input: Parameters<typeof readReviewStatus
 export async function readSingletonStatusPassFailure(input: ReviewInvocationInput & {
   record: CandidateManagedRecordV1;
   target: { headSha: string };
+  baseTipSha?: string;
   statusRoute: ReviewStatusRoute;
 }): Promise<PassFailure | null> {
   const context = createReviewCompositionContext(input);

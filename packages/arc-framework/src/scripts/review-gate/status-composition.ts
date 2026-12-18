@@ -741,7 +741,8 @@ export async function readRoutedObligation(
       ...(judgment === undefined ? {} : { judgment }),
       readDischarge,
     };
-    return await readSingletonStatusPassFailure(singleton) ?? await composePublishedSingletonReview(singleton);
+    return await readSingletonStatusPassFailure({ ...singleton, baseTipSha: currentBaseRevision })
+      ?? await composePublishedSingletonReview(singleton);
   } catch (error) {
     rethrowNativeRefusal(error);
     return {

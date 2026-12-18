@@ -24,12 +24,12 @@ import { readPendingCodeLooks } from "./review-closure-pending.js";
 import { readOwedReviewSources } from "./review-launch-routing.js";
 import { createReviewDecisionPort } from "../../../lib/store/kinds/review/decision/access.js";
 import type { ReviewDecision } from "../../../lib/store/kinds/review/decision/schema.js";
-import type { AcceptedStopOffer } from "../../../lib/store/kinds/review/decision/accepted-stop-schema.js";
 import type { ReviewIntegrationBoundary } from "../../../lib/store/kinds/review/integration-boundary/schema.js";
 import { nativeBoundaryTerminusReference, resolveNativeReviewTerminus } from "./native-terminus.js";
-import { readAttestedLocalFailure, readExactAcceptedStopRecord } from "./accepted-stop-policy.js";
+import { readAcceptedStopComparison, readAttestedLocalFailure } from "./accepted-stop-policy.js";
 import { resolveConfiguredLanePolicy } from "../policy/lane-policy-config.js";
 import { reviewDecisionKey } from "../../../lib/store/kinds/review/decision/key.js";
+import { readStoppedHostedLaunches } from "../../../lib/store/kinds/review/decision/accepted-stop.js";
 import { reviewFactListingError } from "../../../lib/store/kinds/review/fact-access.js";
 import { ReviewOwnerSelectionError } from "../../../lib/store/kinds/review/errors.js";
 import { laneSubjectOwnerMatches } from "../core/lane-admission.js";
@@ -61,7 +61,9 @@ function unfinishedCriteriaReads(launches: readonly CriteriaLaunch[], completed:
 type ClosureOwner = { store: Store; owner: OwnerIdentity; repositoryId: string };
 type ClosureInput = ClosureOwner & Pick<ReviewInvocationInput, "cwd" | "exec"> &
   { readHead?: () => Promise<string>; expectedHeadSha?: string; baseTipSha?: string; act?: "publish" | "merge"; ownerAccepted?: boolean;
-    expectsCodeRead?: boolean; deferCodeReadToPullRequest?: boolean; exactStop?: Pick<AcceptedStopOffer, "pair" | "baseTipSha"> };
+    expectsCodeRead?: boolean; deferCodeReadToPullRequest?: boolean;
+    hostedReservationHead?: string;
+    stopComparison?: Awaited<ReturnType<typeof readAcceptedStopComparison>> };
 type CriteriaPasses = Awaited<ReturnType<typeof listAdversarialPasses>>;
 type CodeFixRead = NonNullable<ReviewClosure["skippedCodeFixReads"]>[number];
 type CodeFix = { fact: Omit<CodeFixRead, "reason">; producerId: string; origin: string; findings: readonly string[] };
@@ -247,7 +249,7 @@ function responseBlockers(launch: ReviewLaunch, outcome: ReviewOutcome, approval
 export async function readReviewClosure(input: ClosureInput): Promise<ReviewClosure> {
   const launches = (await listReviewLaunches(input.store, input.owner)).map(record => record.value)
     .filter(launch => launch.repositoryId === input.repositoryId);
-  if (launches.length === 0 && input.act === undefined) return { blockers: [], retired: [] };
+  if (launches.length === 0 && input.act === undefined && input.stopComparison === undefined) return { blockers: [], retired: [] };
   const context = createReviewCompositionContext({ ...input, workItem: input.owner, projectId: () => Promise.resolve(input.repositoryId) });
   if (context.family.mode !== "stored") return { blockers: [], retired: [] };
   const looks = currentLaunchIntents(launches).flatMap(({ id, binding, codeRead }) => codeRead === undefined ? []
@@ -256,10 +258,11 @@ export async function readReviewClosure(input: ClosureInput): Promise<ReviewClos
   const readHead = input.readHead ?? (async () => (await input.exec("git", ["rev-parse", "--verify", "HEAD^{commit}"],
     { cwd: input.cwd })).stdout.trim());
   const headSha = await readHead();
-  const expectedHead = input.expectedHeadSha ?? input.exactStop?.pair.headSha;
+  const expectedHead = input.expectedHeadSha ?? input.stopComparison?.currentHeadSha;
   if (expectedHead !== undefined && expectedHead !== headSha) throw closureHeadMoved();
+  const stoppedHostedLaunches = await readStoppedHostedLaunches(input, launches);
   const pending = await readPendingCodeLooks({ ...input, ...context, ports: context.family.ports, readHead },
-    input.repositoryId, looks, headSha);
+    input.repositoryId, looks, headSha, stoppedHostedLaunches);
   const [criteria, code] = await Promise.all([readCriteriaBlockers(input, launches), readCodeBlockers(input, launches, headSha)]);
   const routes = input.ownerAccepted === true ? { blockers: [] }
     : await readRoutedClosure(input, launches, context.family.ports.outcomes, input.act);
@@ -269,7 +272,7 @@ export async function readReviewClosure(input: ClosureInput): Promise<ReviewClos
   const comparison = await readComparisonClosure(input, routes, context.family.ports.outcomes, headSha,
     launches[0]?.binding.kind === "singleton");
   if (await readHead() !== headSha) throw closureHeadMoved();
-  return { ...routes, ...fixes, comparison: comparison.comparison,
+  return { ...routes, ...fixes, comparison: comparison.comparison, acceptedStop: input.stopComparison?.acceptedStop,
     blockers: [...pending.blockers, ...criteria, ...code.blockers, ...routes.blockers, ...fixes.blockers, ...additional,
       ...comparison.blockers],
     retired: [...pending.retired, ...code.retired] };
@@ -282,12 +285,12 @@ function closureHeadMoved(): ReviewOwnerSelectionError {
 
 async function readComparisonClosure(input: ClosureInput, routes: Omit<ReviewClosure, "retired">,
   outcomes: ReviewOutcomePort, headSha: string, singleton: boolean): Promise<Omit<ReviewClosure, "retired">> {
-  if (input.act === undefined) return { blockers: [] };
-  // the offer already proved a clean composition at these exact commits
-  if (input.exactStop !== undefined) return { comparison: { kind: "carries" }, blockers: [] };
+  if (input.act === undefined) {
+    return readResolveComparisonClosure(input.stopComparison?.comparison, headSha);
+  }
   const { settings } = await readConfigSettings(input.cwd);
   const sources = resolveConfiguredLanePolicy({ lane: "standard", settings }).sources;
-  const comparison = await compareStandingReview({ ...input, outcomes, currentHeadSha: headSha,
+  const comparison = input.stopComparison?.comparison ?? await compareStandingReview({ ...input, outcomes, currentHeadSha: headSha,
     readBaseTip: () => readLocalReviewBaseTip({ ...input, baseRef: settings["branch.base"] }),
     treatmentContext: singleton ? workUnitPathTreatmentContext(input.owner.name) : {} });
   if (sources.length > 0 && comparison.kind === "could-not-run") {
@@ -295,11 +298,27 @@ async function readComparisonClosure(input: ClosureInput, routes: Omit<ReviewClo
   }
   if (sources.length === 0 || routes.blockers.length > 0
     || (input.act === "publish" && routes.owedOnPullRequest !== undefined)) return { comparison, blockers: [] };
-  if (input.deferCodeReadToPullRequest === true
+  if ((input.deferCodeReadToPullRequest === true || hostedReviewOwedAfterPublication(input, headSha, sources))
     && (comparison.kind === "none" || comparison.kind === "difference" || comparison.kind === "conflicted-reapplication")) {
     return { comparison, blockers: [] };
   }
-  const blocker = comparisonBlocker(comparison, headSha, input.ownerAccepted !== true && input.expectsCodeRead === true);
+  const ended = input.stopComparison?.acceptedStop;
+  const blocker = ended?.kind === "ended" && ended.next === "complete-pass"
+    ? { kind: "code-read-owed" as const, headSha,
+      remedy: "Run arc review local prepare for a complete pass at this head, then retry." }
+    : comparisonBlocker(comparison, headSha, input.ownerAccepted !== true && input.expectsCodeRead === true);
+  return { comparison, blockers: blocker === null ? [] : [blocker] };
+}
+
+function hostedReviewOwedAfterPublication(input: ClosureInput, headSha: string, sources: readonly string[]): boolean {
+  return input.act === "publish" && input.stopComparison?.acceptedStop.kind === "ended" && input.hostedReservationHead === headSha
+    && sources.every(source => REVIEW_SOURCE_CAPABILITIES[source]?.requiresPullRequest === true);
+}
+
+function readResolveComparisonClosure(comparison: NonNullable<ReviewClosure["comparison"]> | undefined, headSha: string):
+Omit<ReviewClosure, "retired"> {
+  const blocker = comparison?.kind === "could-not-run" || comparison?.kind === "reconcile-first"
+    ? comparisonBlocker(comparison, headSha, false) : null;
   return { comparison, blockers: blocker === null ? [] : [blocker] };
 }
 
@@ -323,18 +342,22 @@ ReviewClosure["blockers"][number] | null {
   }
 }
 
-/** bind closure to the stop recorded for the exact head and observed base */
+/** bind closure to the stop assessed at the current head and observed base */
 export async function readActReviewClosure(input: ClosureInput & {
   subject: ReviewDecision["subject"]; boundary?: ReviewIntegrationBoundary | null; exactPublicationReplay?: boolean;
+  reservation?: ReviewIntegrationBoundary["reservation"];
 }): Promise<ReviewClosure> {
-  const stop = await readExactAcceptedStopRecord({ ...input, headSha: input.subject.headSha ?? undefined });
-  const exactStop = stop?.value.choice.offer;
-  const ownerAccepted = exactStop !== undefined || await readLegacyPublicationReplayStop(input);
-  const closure = await readReviewClosure({ ...input, exactStop, ownerAccepted });
-  if (exactStop === undefined || input.expectsCodeRead !== true) return closure;
-  const { settings } = await readConfigSettings(input.cwd);
-  if (resolveConfiguredLanePolicy({ lane: "standard", settings }).sources.length === 0) return closure;
-  const { headSha } = exactStop.pair;
+  const stopComparison = await readAcceptedStopComparison({ ...input, headSha: input.subject.headSha ?? undefined });
+  const ownerAccepted = stopComparison?.acceptedStop.kind === "holds" || await readLegacyPublicationReplayStop(input);
+  const reservation = input.reservation === undefined ? input.boundary?.reservation : input.reservation;
+  const hostedReservationHead = reservation?.target.kind === "pinned-head" ? reservation.target.headSha : undefined;
+  return readAcceptedActClosure({ ...input, stopComparison, ownerAccepted, hostedReservationHead });
+}
+
+async function readAcceptedActClosure(input: ClosureInput): Promise<ReviewClosure> {
+  const closure = await readReviewClosure(input);
+  if (input.stopComparison?.acceptedStop.kind !== "holds" || input.expectsCodeRead === false) return closure;
+  const headSha = input.stopComparison.currentHeadSha;
   const failure = await readAttestedLocalFailure({ ...input, headSha });
   if (failure === undefined) return closure;
   return { ...closure, blockers: [...closure.blockers, { kind: "code-read-owed", headSha,
@@ -353,9 +376,8 @@ async function readLegacyPublicationReplayStop(input: Parameters<typeof readActR
 
 /** read the singleton's closure and recorded stop at landing */
 export async function readSingletonLandingClosure(input: ClosureInput & { workUnit: string }): Promise<ReviewClosure> {
-  const stop = await readExactAcceptedStopRecord({ ...input, headSha: input.expectedHeadSha });
-  const exactStop = stop?.value.choice.offer;
-  return readReviewClosure({ ...input, exactStop, ownerAccepted: exactStop !== undefined });
+  const stopComparison = await readAcceptedStopComparison({ ...input, headSha: input.expectedHeadSha });
+  return readAcceptedActClosure({ ...input, stopComparison, ownerAccepted: stopComparison?.acceptedStop.kind === "holds" });
 }
 
 async function readRoutedClosure(input: ClosureOwner, launches: readonly ReviewLaunch[],

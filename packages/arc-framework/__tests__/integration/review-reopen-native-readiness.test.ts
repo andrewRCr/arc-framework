@@ -174,5 +174,9 @@ it.each([{ accepted: false, keepPr: false }, { accepted: false, keepPr: true },
   expect((await readBoundary()).boundary).toMatchObject({ candidateId: newCandidate.attestation.candidateId, terminus: null });
   const rerooted = await review({});
   expect(rerooted).toMatchObject({ locus: "candidate-publish-ready", terminus: null });
+  if (accepted) expect(rerooted).toMatchObject({ closure: { blockers: [],
+    acceptedStop: { kind: "ended", decisionKey: ready.terminus, next: "complete-pass" },
+    comparison: { kind: "difference", currentHeadSha: newHead },
+  } });
   expect(rerooted.reservation).not.toBeNull();
 }, 30_000);

@@ -1,7 +1,7 @@
 /** Exact-target review, check, and base-status reduction. */
 
 import { projectDeliveryReviewCursor } from "./status-delivery-cursor.js";
-import { ReviewComparisonSchema } from "./review-closure-schema.js";
+import { ReviewComparisonSchema, StandingAcceptedStopSchema } from "./review-closure-schema.js";
 import { projectDeliveryTerminusOffer, type DeliveryTerminusOfferBinding } from "./status-terminus-offer.js";
 import { singletonNeedsLocalPrepare, SingletonLocalPrepareActionSchema, projectSingletonLocalPrepareAction } from "./singleton-local-prepare-action.js";
 import type { StandardReviewObligationProjection } from "./policy/standard-review-projection-schema.js";
@@ -291,6 +291,7 @@ export const RoutedReviewObligationSchema = z.union([
     state: z.enum(["settled", "review-required", "blocked"]),
     detail: z.string().min(1),
     comparison: ReviewComparisonSchema.optional(),
+    acceptedStop: StandingAcceptedStopSchema.optional(),
   }),
   z.strictObject({
     state: z.literal("review-required"),

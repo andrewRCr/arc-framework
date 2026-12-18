@@ -16,7 +16,7 @@ import type { ReviewPolicyCommandRequest, ReviewPolicyBoundRequest } from "../po
 import type { ReviewInvocationInput } from "./invocation.js";
 import { resolveNativeInvocationExtraPassJudgment } from "./native-extra-pass.js";
 import { nativeBoundaryTerminusReference, resolveNativeReviewTerminus } from "./native-terminus.js";
-import { hasDeliveryReviewPlan, readExactAcceptedStop } from "./accepted-stop-policy.js";
+import { hasDeliveryReviewPlan, readStandingAcceptedStop } from "./accepted-stop-policy.js";
 import type { NativeExtraPassResolution } from "./native-extra-pass.js";
 import { requestedExtraPasses } from "./native-extra-pass-input.js";
 import { reviewFactListingError } from "../../../lib/store/kinds/review/fact-access.js";
@@ -143,6 +143,6 @@ async function resolvePolicyStop(input: Parameters<typeof composeNativePolicyGra
   const { store, workItem: owner, request } = input;
   const repositoryId = await input.operationStore.nativeFacts?.readProjectId();
   if (repositoryId === undefined) return undefined;
-  return readExactAcceptedStop({ ...input, store, owner, repositoryId, headSha: request.target.headSha, baseRef: input.baseBranch,
+  return readStandingAcceptedStop({ ...input, store, owner, repositoryId, headSha: request.target.headSha, baseRef: input.baseBranch,
     readObservedBaseTip: input.readObservedBaseTip });
 }

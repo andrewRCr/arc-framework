@@ -1,9 +1,15 @@
-/** bind an accepted stop to the unchanged head and observed base before policy reduces it */
-import { readAcceptedStop } from "../../../lib/store/kinds/review/decision/accepted-stop.js";
+/** assess the change's accepted stop before policy reduces it */
+import { readAcceptedStop, readAcceptedStopPair } from "../../../lib/store/kinds/review/decision/accepted-stop.js";
+import { compareAcceptedStopToHead } from "../../../lib/git/accepted-stop-starting-point.js";
+import type { ReviewComparisonOptions, ReviewComparisonVerdict, ReviewStartingPoint } from "../../../lib/git/review-comparison.js";
+import { workUnitPathTreatmentContext } from "../../../lib/base-drift/current-adapters.js";
+import { canonicalDigest } from "../../../lib/kernel/index.js";
+import { readConfigSettings } from "../../../lib/config/status-reader.js";
 import { reviewDecisionKey } from "../../../lib/store/kinds/review/decision/key.js";
 import type { OwnerIdentity } from "../../../lib/store/identity.js";
 import type { Store } from "../../../lib/store/contract.js";
 import { createReviewOutcomePort } from "../../../lib/store/kinds/review/outcome/access.js";
+import { readLatestReviewStartingPointEvidence } from "../../../lib/store/kinds/review/launch/starting-point.js";
 import { listReviewLaunches, reviewLaunchRequestIds } from "../../../lib/store/kinds/review/launch/access.js";
 import { reviewOutcomeLaunchRequestId } from "../../../lib/store/kinds/review/launch/request-id.js";
 import { reviewFactListingError } from "../../../lib/store/kinds/review/fact-access.js";
@@ -11,37 +17,85 @@ import { RepositoryDeliveryMemberLookup } from "../hosts/local/delivery-member-l
 import { ReviewOwnerSelectionError } from "../../../lib/store/kinds/review/errors.js";
 import type { ReviewInvocationInput } from "./invocation.js";
 import { readReviewLaunchHead } from "./review-launch-source.js";
-import { readLocalReviewBaseTip } from "../hosts/local/repository-target.js";
+import { LocalTargetDerivationError, readLocalReviewBaseTip } from "../hosts/local/repository-target.js";
 import { NativeOwnerAcceptedReviewTerminusSchema, type NativeOwnerAcceptedReviewTerminus } from "../policy/review-terminus.js";
 import type { ReviewPolicyCommandRequest } from "../policy/review-policy-driver.js";
+import type { ReviewClosure } from "../review-closure-schema.js";
+import type { ReviewOutcome } from "../../../lib/store/kinds/review/outcome/schema.js";
 
-type ExactStopInput = Pick<ReviewInvocationInput, "cwd" | "exec"> & {
+type StopInput = Pick<ReviewInvocationInput, "cwd" | "exec"> & {
   store: Store; owner: OwnerIdentity; repositoryId: string; headSha?: string; baseTipSha?: string; baseRef?: string;
   readObservedBaseTip?: () => Promise<string>;
+} & Pick<ReviewComparisonOptions, "rawExec">;
+type StopRecord = NonNullable<Awaited<ReturnType<typeof readAcceptedStop>>>;
+type StopComparison = {
+  stop: StopRecord;
+  currentHeadSha: string;
+  acceptedStop: NonNullable<ReviewClosure["acceptedStop"]>;
+  comparison: ReviewComparisonVerdict;
+  startingPoint?: ReviewStartingPoint;
+  credited?: ReviewOutcome;
 };
 
-/** read the accepted stop that binds the current head and observed base */
-export async function readExactAcceptedStopRecord(input: ExactStopInput): ReturnType<typeof readAcceptedStop> {
+/** assess the owner's latest stop against what would land at the current head */
+export async function readAcceptedStopComparison(input: StopInput): Promise<StopComparison | undefined> {
   const stop = await readAcceptedStop(input);
   if (stop === undefined) return undefined;
   const { offer } = stop.value.choice;
+  const baseRef = input.baseRef ?? (await readConfigSettings(input.cwd)).settings["branch.base"].trim();
   const current = await readReviewLaunchHead(input);
-  if (current.headSha !== offer.pair.headSha || current.branch !== offer.branch
+  if (current.branch !== offer.branch
     || (input.headSha !== undefined && input.headSha !== current.headSha)
-    || (input.baseRef !== undefined && input.baseRef !== offer.baseRef)) return undefined;
-  const observedTip = input.baseTipSha ?? await (input.readObservedBaseTip?.()
-    ?? readLocalReviewBaseTip({ ...input, baseRef: offer.baseRef }));
-  return observedTip === offer.baseTipSha ? stop : undefined;
+    || baseRef !== offer.baseRef) return undefined;
+  const evidence = { ...input, outcomes: createReviewOutcomePort(input.store, input.owner) };
+  const later = await readLatestReviewStartingPointEvidence(evidence, stop);
+  if (later.kind === "unavailable") return blockedStop(stop, current.headSha, later.detail, "Restore the reviewed commits and retry.");
+  if (later.startingPoint !== null) return undefined;
+  return compareAcceptedStop(input, stop, current.headSha, evidence);
 }
 
-/** project the driver authority for a stop at its offered coordinates */
-export async function readExactAcceptedStop(input: ExactStopInput): Promise<NativeOwnerAcceptedReviewTerminus | undefined> {
-  const stop = await readExactAcceptedStopRecord(input);
-  if (stop === undefined) return undefined;
-  const { value } = stop;
+async function compareAcceptedStop(input: StopInput, stop: StopRecord, currentHeadSha: string,
+  evidence: Parameters<typeof readLatestReviewStartingPointEvidence>[0]): Promise<StopComparison> {
+  const { offer } = stop.value.choice;
+  const decisionKey = reviewDecisionKey(stop.value);
+  const observedTip = input.baseTipSha ?? await (input.readObservedBaseTip?.()
+    ?? readLocalReviewBaseTip({ ...input, baseRef: offer.baseRef })).catch((error: unknown) => {
+      if (error instanceof LocalTargetDerivationError && error.reason === "unavailable-base-tip") return undefined;
+      throw error;
+    });
+  if (observedTip === undefined) return blockedStop(stop, currentHeadSha, "The live base tip is unavailable.", "Fetch the base branch and retry.");
+  const startingPoint = await readAcceptedStopPair(input, stop.value.choice);
+  const earlier = await readLatestReviewStartingPointEvidence(evidence);
+  const credited = earlier.kind === "read" && earlier.startingPoint !== null ? earlier.outcome : undefined;
+  const assessment = await compareAcceptedStopToHead({ ...input, startingPoint, currentHeadSha,
+    baseTipSha: observedTip, hasConcludedRead: credited !== undefined,
+    treatmentContext: offer.vehicle === "singleton" ? workUnitPathTreatmentContext(input.owner.name) : {} });
+  const facts = { stop, currentHeadSha, startingPoint, credited };
+  if (assessment.kind === "holds") return { ...facts, acceptedStop: { kind: "holds", decisionKey }, comparison: { kind: "carries" } };
+  if (assessment.kind === "blocked") return { ...facts, acceptedStop: { kind: "blocked", decisionKey }, comparison: assessment.comparison };
+  if (assessment.next === "new-starting-point") return { ...facts, acceptedStop: { kind: "lost", decisionKey },
+    comparison: { kind: "could-not-run", reason: "starting-point-lost", detail: assessment.detail,
+      recovery: { kind: "new-starting-point", remedy: assessment.remedy } } };
+  if (earlier.kind === "unavailable") return blockedStop(stop, currentHeadSha, earlier.detail, "Restore the reviewed commits and retry.");
+  const { comparison, next } = assessment;
+  const differenceKey = canonicalDigest({ domain: "arc.review.stop-difference/v1",
+    decisionKey, trees: comparison.trees, conflictedPaths: comparison.conflictedPaths });
+  return { ...facts, acceptedStop: { kind: "ended", decisionKey, differenceKey, next }, comparison };
+}
+
+function blockedStop(stop: StopRecord, currentHeadSha: string, detail: string, remedy: string): StopComparison {
+  return { stop, currentHeadSha, acceptedStop: { kind: "blocked", decisionKey: reviewDecisionKey(stop.value) },
+    comparison: { kind: "could-not-run", reason: "git-failure", detail, recovery: { kind: "retry", remedy } } };
+}
+
+/** project the driver authority for a standing stop */
+export async function readStandingAcceptedStop(input: StopInput): Promise<NativeOwnerAcceptedReviewTerminus | undefined> {
+  const standing = await readAcceptedStopComparison(input);
+  if (standing?.acceptedStop.kind !== "holds") return undefined;
+  const { value } = standing.stop;
   return NativeOwnerAcceptedReviewTerminusSchema.parse({ schemaVersion: 2, semanticsVersion: "review-terminus/v2",
     kind: "owner-accepted", lane: "standard", decisionKey: reviewDecisionKey(value),
-    acceptedBy: value.decidedBy, completedPasses: value.choice.offer.passCount });
+    owner: value.choice.offer.owner, acceptedBy: value.decidedBy, completedPasses: value.choice.offer.passCount });
 }
 
 /** recover the launched local failure which still owns review at this exact head */
@@ -62,10 +116,9 @@ export async function readAttestedLocalFailure(input: { store: Store; owner: Own
 }
 
 /** route a failed run through the driver even when the caller omitted it from the attempt list */
-export async function readAcceptedStopFailure(input: Parameters<typeof readExactAcceptedStop>[0], request: ReviewPolicyCommandRequest,
-  sources: readonly string[]) {
-  if (sources.length === 0 || request.standardReview.obligation === "exempt") return undefined;
-  const stop = await readExactAcceptedStop({ ...input, headSha: request.target.headSha });
+export async function readAcceptedStopFailure(input: StopInput, request: ReviewPolicyCommandRequest) {
+  if (request.standardReview.obligation === "exempt") return undefined;
+  const stop = await readStandingAcceptedStop({ ...input, headSha: request.target.headSha });
   if (stop === undefined) return undefined;
   return readAttestedLocalFailure({ ...input, headSha: request.target.headSha });
 }

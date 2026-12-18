@@ -536,7 +536,9 @@ it("resumes a committed criteria-only fix under a stop with the earlier marks un
     skippedReads: expect.arrayContaining([{ read: "criteria", reason: "owner-accepted" }]),
   } } });
   expect(ReviewLaunchEnvelopeSchema.parse(result).payload.launch).not.toHaveProperty("criteriaRead");
-  expect(await resolveLaunchClosure(f)).toMatchObject({ state: "no-op", closure: { blockers: [], retired: [] } });
+  expect(await resolveLaunchClosure(f)).toMatchObject({ state: "owner-accepted", closure: {
+    acceptedStop: { kind: "holds" }, comparison: { kind: "carries" }, blockers: [], retired: [],
+  } });
 }, 30_000);
 
 it("keeps a moved criteria read open until its pass is recorded at the launched head", async () => {

@@ -4,6 +4,7 @@ import type { AdmittedHostedReviewRequest } from "../../../lib/git/hosted-review
 import { listReviewLaunches, reviewLaunchRequestIds } from "../../../lib/store/kinds/review/launch/access.js";
 import { readConfirmedLocalResults } from "../../../lib/store/kinds/review/launch/local-confirmation.js";
 import { createReviewDecisionPort } from "../../../lib/store/kinds/review/decision/access.js";
+import { readStoppedHostedLaunches } from "../../../lib/store/kinds/review/decision/accepted-stop.js";
 import { reviewAttemptLaunchRequestId, reviewLaunchRequestId } from "../../../lib/store/kinds/review/launch/request-id.js";
 import { requireReviewWorkItem } from "../../../lib/store/kinds/review/access-shared.js";
 import type { ReviewLaunchCodeRead } from "../../../lib/store/kinds/review/launch/schema.js";
@@ -16,7 +17,7 @@ import type { HostedLaunchInput } from "./hosted-request-input.js";
 import type { ReviewInvocationInput } from "./invocation.js";
 import { prepareReviewLaunch } from "./review-launch-command.js";
 
-export type HostedLaunchRead = Extract<ReviewLaunchCodeRead, { kind: "hosted" }>;
+export type HostedLaunchRead = Extract<ReviewLaunchCodeRead, { kind: "hosted" }> & { stopped?: boolean };
 
 class HostedLaunchError extends Error {
   readonly code = "invalid-input";
@@ -36,7 +37,8 @@ export async function readHostedLaunch(
   if (found?.value.codeRead?.kind !== "hosted" || launches.some(({ value }) => value.supersedes === launch.launchId)) {
     throw new HostedLaunchError("Select the exact current hosted launch of this review owner, then retry.");
   }
-  return found.value.codeRead;
+  const stopped = await readStoppedHostedLaunches({ ...input, owner, repositoryId }, [found.value]);
+  return { ...found.value.codeRead, stopped: stopped.has(found.value.id) };
 }
 
 /** require the launch to describe the target and base tip observed for this request */
