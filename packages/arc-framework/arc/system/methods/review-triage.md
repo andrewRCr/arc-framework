@@ -102,13 +102,13 @@ fix adds, and recommend one response:
   capture only when the finding names an observed failure, stored data that holds the shape, or lost work; otherwise
   mark it won't fix.
 
-Only severe harm overrides a contrived trigger: lost saved work or commits, a durable record silently wrong, or
-authority passing to someone who did not already have it, which a process that can already write the checkout never
+Only severe harm overrides an unusual or contrived trigger: lost saved work or commits, a durable record silently wrong,
+or authority passing to someone who did not already have it, which a process that can already write the checkout never
 gains. For such harm, recommend the smallest fix that fails closed. A fix that adds a rule, state, or guard layer needs
-a seen or normal-use trigger. A finding worth doing is never rejected for being outside the change, and a minor finding
-worth fixing is fixed in the change, not deferred. A won't fix never drops behavior the work's purpose names, and a
-shorter review is never the reason. When unsure of an unusual or contrived trigger, say what is uncertain and recommend
-won't fix; otherwise, when unsure, say so and recommend the fix.
+a seen or normal-use trigger. A finding worth doing is never rejected only for being outside the change, and a minor
+finding worth fixing is fixed in the change, not deferred. A won't fix never drops behavior the work's purpose names,
+and a shorter review is never the reason. When unsure of an unusual or contrived trigger, say what is uncertain and
+recommend won't fix; otherwise, when unsure, say so and recommend the fix.
 
 `reportedNit` and `verifiedNit` are legal only with their respective `minor` grades. Neither is a severity or a
 disposition. A verified nit is always record-only. Other verified minor findings follow `minorGating: blocking |

@@ -145,13 +145,13 @@ recommend settling it.
 For an unusual trigger, recommend a smaller settlement, such as refusing the case with a remedy, or won't fix, unless
 settling it fully takes a line or two. For a contrived trigger, recommend won't fix: a `reject` whose action starts
 `Won't fix:` and names the case, its likelihood, and the loss; it makes no capture. When unsure of an unusual or
-contrived trigger, say what is uncertain and recommend won't fix. Only severe harm overrides a contrived trigger: lost
-saved work or commits, a durable record silently wrong, or authority passing to someone who did not already have it,
-which a process that can already write the checkout never gains. For such harm, recommend the smallest settlement that
-fails closed. A settlement that adds a rule, state, or guard layer needs a seen or normal-use trigger. A deferred
-finding becomes an inbox capture only when it names an observed failure, stored data that holds the shape, or lost work;
-otherwise mark it won't fix. Neither leaving a point to the build nor marking it won't fix drops behavior the unit's
-purpose names, and a shorter review is never the reason.
+contrived trigger, say what is uncertain and recommend won't fix. Only severe harm overrides an unusual or contrived
+trigger: lost saved work or commits, a durable record silently wrong, or authority passing to someone who did not
+already have it, which a process that can already write the checkout never gains. For such harm, recommend the smallest
+settlement that fails closed. A settlement that adds a rule, state, or guard layer needs a seen or normal-use trigger. A
+deferred finding becomes an inbox capture only when it names an observed failure, stored data that holds the shape, or
+lost work; otherwise mark it won't fix. Neither leaving a point to the build nor marking it won't fix drops behavior the
+unit's purpose names, and a shorter review is never the reason.
 
 For a determinacy confirmation without a stored draft, settle and return the findings without recording an adversarial
 pass. For other planning passes, record each pass with `arc review adversarial record` following
