@@ -819,6 +819,7 @@ pass their bounds on Linux, macOS and Windows.
   former name, a `store-moved` refusal keeps the pull's notices, a parse the session does not keep runs on each read,
   and every case the spec's testing section lists is a test (A6).
     - _Amended in:_ 6.R6 (A9)
+    - _Amended in:_ standard review, pass 2 (A12)
 
     - `[x]` **6.R5.a Require every composed part in the measured output**
         - `requireCurrentUnit` requires plain status's three slots `ok` and a ready view with no diagnostics. The agenda
@@ -859,6 +860,7 @@ pass their bounds on Linux, macOS and Windows.
   no promoted Errand's slug for a former name, the locus case resolves the ended sibling's review with that sibling's
   history missing, and the landing fetch fetches no submodule (A9).
     - _Amended in:_ standard review, pass 1 (A10)
+    - _Amended in:_ standard review, pass 2 (A12)
 
     - `[x]` **6.R6.a Keep every applied pull's notices when the command stops**
         - The handle keeps each pull applied through it (`unwrittenPulls`), and a consumer that writes a pull's notices
@@ -948,7 +950,9 @@ pass their bounds on Linux, macOS and Windows.
   worktree identity is `primary`. Where the checkout-identity probe fails with the user identity known,
   `runSessionInitStatus`' result carries it and the command prints no envelope (SC7)
 
-- `[x]` `readTerminalReferenceAliases` is gone, and no path reads a unit's history for former names (SC8)
+- `[~]` `readTerminalReferenceAliases` is gone, and no path reads a unit's history for former names (SC8)
+    - **Superseded:** by SC17 (A12): no path reads an ended unit's history for them, and a resumed rename reads the
+      renamed unit's own.
 
 - `[x]` Delivery's landing fetch writes no ref under `refs/replace/` or `refs/arc/`, whatever refspecs are configured
   (SC9)
