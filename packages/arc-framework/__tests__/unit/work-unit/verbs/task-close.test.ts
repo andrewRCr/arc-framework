@@ -328,3 +328,28 @@ it("uncapture refuses an abbreviated SHA before any record changes", async () =>
     reason: expect.stringContaining("Invalid commit SHA") });
   expect(await h.readMeta()).toEqual(before);
 });
+it("a failed subject lookup for the earlier commits writes nothing, and the repaired close applies", async () => {
+  const h = await harness(undefined, undefined, undefined, `${second}\n${first}`);
+  const beforeTasks = await h.readTasks(), beforeMeta = await h.readMeta(), original = h.ctx.exec;
+  const refreshed = { status: "available" as const, commits: [{ sha: first, authorTime: null, committerTime: null }], beforeRefresh: [], baseRefreshed: null, warnings: [] };
+  const failure = new Error("log interrupted");
+  let broken = true;
+  h.ctx.exec = async (command, args, options) => {
+    if (!args.includes("log")) return original(command, args, options);
+    if (broken) throw failure;
+    return { stdout: `${first} earlier work\n`, stderr: "" };
+  };
+  await expect(runTaskClose(h.ctx, { ids: ["1.1.a"], refreshed })).rejects.toBe(failure);
+  expect(await h.readTasks()).toEqual(beforeTasks);
+  expect(await h.readMeta()).toEqual(beforeMeta);
+  broken = false;
+  expect(await runTaskClose(h.ctx, { ids: ["1.1.a"], refreshed })).toMatchObject({ status: "closed", changed: true, earlier: [{ sha: first, subject: "earlier work" }] });
+});
+it.each(["unlinked", "ambiguous"])("uncapture from an %s checkout names its own verb in the refusal", async (kind) => {
+  const links: Links = { branches: kind === "ambiguous" ? [branch(), { ...branch(), ref: "refs/heads/feat/demo" }] : [branch()], taskCaptures: { "1.1.a": [held(first)] } };
+  const h = await harness(tasks(), links);
+  if (kind === "unlinked") h.ctx.exec = scriptGitExec([{ match: ["symbolic-ref", "--quiet", "HEAD"], responses: [{ stdout: "other-branch" }] }]).exec;
+  const refused = await runTaskUncapture(h.ctx, { ids: ["1.1.a"], commits: [first] });
+  expect(refused).toMatchObject({ status: "refused", code: "branch-unlinked", reason: `Task uncapture requires a linked work branch (${kind}).` });
+  if (kind === "ambiguous") expect(refused).toMatchObject({ remedy: { text: expect.stringContaining("retry arc task uncapture") } });
+});

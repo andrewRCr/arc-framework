@@ -44,7 +44,7 @@ export interface PreparedTaskClose { status: "prepared"; store: Store; meta: Sto
 export async function prepareTaskClose(ctx: TaskVerbContext, params: TaskCloseParams, options: { precommit?: boolean } = {}): Promise<PreparedTaskClose | TaskRefusal> {
   const basis = await readTaskBasis(ctx, params.ids ?? [], "close");
   if (basis.status === "refused") return basis;
-  const linked = await linkedBranch(ctx, basis.meta);
+  const linked = await linkedBranch(ctx, basis.meta, "close");
   if (linked.status === "refused") return linked;
   const { repository, link } = linked;
   if (params.stateOnly === true || (params.commits?.length ?? 0) > 0) return { ...basis, branch: link, repository };
@@ -84,6 +84,7 @@ export async function runTaskClose(ctx: TaskVerbContext, params: TaskCloseParams
     commits, explicit: (params.commits?.length ?? 0) > 0 });
   const links = params.stateOnly === true ? prepared.meta.links
     : mergeLifecycleLinks(prepared.meta.links, { taskCaptures: plan.taskCaptures, branches: [plan.branch] });
+  const earlier = await earlierCaptures(ctx, params.refreshed, commits, plan.attributions);
   const changed = prepared.targets.content !== prepared.tasks.content || JSON.stringify(links) !== JSON.stringify(prepared.meta.links);
   if (changed) {
     const result = await batchLifecycleWrites(prepared.store, [recordPut(prepared.tasks, { content: prepared.targets.content }), recordPut(prepared.meta, { links })],
@@ -94,7 +95,7 @@ export async function runTaskClose(ctx: TaskVerbContext, params: TaskCloseParams
     ...(commit.copyKey === undefined ? {} : { copyKey: commit.copyKey }) })) : [];
   return { status: "closed", ids: prepared.targets.ids, changed, captured: commits.map((commit) => commit.sha), attributions: plan.attributions,
     uncapturedTasks: plan.uncapturedTasks, warnings: prepared.snapshot?.warnings ?? [],
-    earlier: await earlierCaptures(ctx, params.refreshed, commits, plan.attributions),
+    earlier,
     shared: explicit.flatMap((commit) => {
       const holders = holdersOf(prepared.meta.links, commit).filter((task) => !prepared.targets.ids.includes(task));
       return holders.length === 0 ? [] : [{ sha: commit.sha, holders }];
@@ -109,7 +110,7 @@ export async function runTaskClose(ctx: TaskVerbContext, params: TaskCloseParams
 export async function runTaskUncapture(ctx: TaskVerbContext, params: TaskUncaptureParams): Promise<TaskUncaptureResult> {
   const basis = await readMetaBasis(ctx, "uncapture");
   if (basis.status === "refused") return basis;
-  const linked = await linkedBranch(ctx, basis.meta);
+  const linked = await linkedBranch(ctx, basis.meta, "uncapture");
   if (linked.status === "refused") return linked;
   const { repository, link } = linked;
   const requested = await requestedCaptures(ctx, repository, params.commits);
@@ -179,13 +180,13 @@ async function requestedCaptures(ctx: TaskVerbContext, repository: string, reque
   return commits.map((sha) => ({ repository, sha, ...(keys.get(sha)?.copyKey === undefined ? {} : { copyKey: keys.get(sha)?.copyKey }) }));
 }
 
-async function linkedBranch(ctx: TaskVerbContext, meta: StoreRecord): Promise<{ status: "linked"; repository: string; link: BranchLink } | TaskRefusal> {
+async function linkedBranch(ctx: TaskVerbContext, meta: StoreRecord, operation: "close" | "uncapture"): Promise<{ status: "linked"; repository: string; link: BranchLink } | TaskRefusal> {
   const project = await resolveProjectIdentity(ctx.projectId);
   if (project.status === "unavailable") return { status: "refused", code: project.refusal?.code ?? "project-identity-unavailable",
     reason: project.reason, remedy: project.remedy, ...(project.refusal === undefined ? {} : { refusal: project.refusal }) };
   const relation = await resolveLinkedCheckoutBranch({ exec: ctx.exec, cwd: ctx.cwd, repository: project.id, branches: meta.links?.branches ?? [] });
   return relation.kind === "linked" ? { status: "linked", repository: project.id, link: relation.link }
-    : unlinkedTaskRefusal(meta, relation, ctx.slug, project.id);
+    : unlinkedTaskRefusal(meta, relation, ctx.slug, project.id, operation);
 }
 
 function planUncapture(links: Links | undefined, ids: readonly string[], requested: readonly CommitCapture[]): TaskRefusal
@@ -256,17 +257,19 @@ async function readTaskInventory(checkoutRoot: string, store: Store): Promise<Ta
   return undefined;
 }
 
-/** Compose the same branch condition and repair for close and its read-only commit listing.
+/** Compose the same branch condition and repair for close, uncapture and the read-only commit listing.
  * @param meta - Selected work-unit record and its branch links.
  * @param relation - The checkout's unresolved relationship to those links.
  * @param slug - Work unit whose lifecycle may need repair.
  * @param repository - Current project's stable identity.
- * @returns The close's exact refusal and ordered human repair.
+ * @param operation - Task verb the refusal names and its remedy retries.
+ * @returns The verb's exact refusal and ordered human repair.
  */
-export function unlinkedTaskRefusal(meta: StoreRecord, relation: Exclude<LinkedCheckoutBranch, { kind: "linked" }>, slug: string, repository: string): TaskRefusal {
+export function unlinkedTaskRefusal(meta: StoreRecord, relation: Exclude<LinkedCheckoutBranch, { kind: "linked" }>, slug: string, repository: string,
+  operation: "close" | "uncapture" = "close"): TaskRefusal {
   const fields = ParsedMetaRecordSchema.parse(meta.fields);
-  const repair = relation.kind === "ambiguous" ? `Repair duplicate branch links for ${relation.branch} in this project, then retry arc task close.`
+  const repair = relation.kind === "ambiguous" ? `Repair duplicate branch links for ${relation.branch} in this project, then retry arc task ${operation}.`
     : relation.kind === "no-link" ? fields.state === "Planning" ? "Run arc activate." : `Run arc deactivate ${slug}, then arc activate.`
       : `Run git switch ${(meta.links?.branches ?? []).filter((link) => link.repository === repository).map((link) => workBranchName(link.ref)).join(" or ")}.`;
-  return refuseTask(`Task close requires a linked work branch (${relation.kind}).`, repair, "branch-unlinked");
+  return refuseTask(`Task ${operation} requires a linked work branch (${relation.kind}).`, repair, "branch-unlinked");
 }
