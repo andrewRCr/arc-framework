@@ -5095,6 +5095,20 @@
 - _Captured during:_ `ci-cross-platform-hardening` Task 5.2 (Owner-approved, 10:52 am CT 12-18), from the Windows
   portability proving runs of its `path-spelling` fix.
 
+### `[ ]` **Size named-file portability dispatches from measured hosted durations**
+
+- _Created:_ `2026-12-18`
+- _Id:_ `1e33da36`
+
+- _Observation:_ A `portability_files` dispatch's shard planner undercounts the selected files' hosted durations, so a
+  selection it places in one shard can reach the 60-minute job limit. In `ci-cross-platform-hardening`, Phase 4's
+  phase-close dispatch (run `50295990402`-era selection) hit it and had to be split by hand into five groups, and every
+  later proving dispatch was split defensively. The phase-close rule in `DEV-RULES.PROJECT` § Platform feedback at
+  phase close assumes the planner places the selection safely.
+- _Approach:_ Feed the planner the hosted per-file durations the nightly records already hold, or split the selection
+  across more shards when its estimate is near the limit.
+- _Captured during:_ `ci-cross-platform-hardening` Phase 5 deferred-review batch (friction, captured unattended).
+
 ## Work Unit
 
 ### `[ ]` **Re-derive stub launch from ordinary lifecycle status**
