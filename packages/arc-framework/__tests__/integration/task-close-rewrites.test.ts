@@ -133,6 +133,24 @@ it("a rewritten copy's SHA finds its captured original for the holder notice and
   expect(await runTaskUncapture(ctx, { ids: ["1.1.a"], commits: [copy] })).toEqual({ status: "uncaptured", removed: [{ task: "1.1.a", sha: earlier }], excluded: [] });
   expect((await links()).taskCaptures?.["1.1.a"]).toBeUndefined();
 });
+it("a rewritten copy removed from its only holder is excluded and recaptured by the SHA it was named with", async () => {
+  const earlier = await commit("earlier\n");
+  expect((await runTaskClose(ctx, { ids: ["1.1.a"], commits: [earlier] })).status).toBe("closed");
+  await git(["commit", "--amend", "--no-edit"]); const copy = await git(["rev-parse", "HEAD"]);
+  expect(await runTaskUncapture(ctx, { ids: ["1.1.a"], commits: [copy] })).toEqual({ status: "uncaptured", removed: [{ task: "1.1.a", sha: earlier }], excluded: [copy] });
+  expect(await runTaskClose(ctx, { ids: ["1.1.b"] })).toMatchObject({ status: "closed", captured: [] });
+  expect(await runTaskClose(ctx, { ids: ["1.1.a"], commits: [copy] })).toMatchObject({ status: "closed", captured: [copy] });
+  expect((await links()).branches?.[0]?.excluded).toEqual([]);
+});
+it("uncapture removes an original and its rewritten copy named together", async () => {
+  const earlier = await commit("earlier\n");
+  expect((await runTaskClose(ctx, { ids: ["1.1.a"], commits: [earlier] })).status).toBe("closed");
+  await git(["commit", "--amend", "--no-edit"]); const copy = await git(["rev-parse", "HEAD"]);
+  expect((await runTaskClose(ctx, { ids: ["1.1.a"], commits: [copy] })).status).toBe("closed");
+  expect(await runTaskUncapture(ctx, { ids: ["1.1.a"], commits: [earlier, copy] })).toMatchObject({ status: "uncaptured",
+    removed: [{ task: "1.1.a", sha: earlier }, { task: "1.1.a", sha: copy }], excluded: [earlier, copy] });
+  expect((await links()).taskCaptures?.["1.1.a"]).toBeUndefined();
+});
 it("a content amend of excluded work stays excluded and reports its original", async () => {
   const earlier = await commit("earlier\n"); const original = await capture(earlier); const prior = await links();
   await putLinks({ ...prior, branches: prior.branches?.map((branch) => ({ ...branch, excluded: [original] })) });

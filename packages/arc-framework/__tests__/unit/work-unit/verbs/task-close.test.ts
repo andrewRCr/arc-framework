@@ -313,13 +313,20 @@ it("uncapture excludes a commit no task holds until an explicit close captures i
   expect(links?.taskCaptures).toEqual({ "1.2": [held(first)] });
   expect(links?.branches?.[0]?.excluded).toEqual([]);
 });
-it("uncapture refuses a task that does not hold the commit, names its holder, and then removes it from that holder", async () => {
-  const h = await harness(tasks("x", "x", "x"), { branches: [branch()], taskCaptures: { "1.1.b": [held(first)] } });
+it("uncapture refuses a task that does not hold the commit, names the holders without choosing one, and then removes the chosen link", async () => {
+  const h = await harness(tasks("x", "x", "x"), { branches: [branch()], taskCaptures: { "1.1.b": [held(first)], "1.2": [held(first)] } });
   const before = await h.readMeta();
-  expect(await runTaskUncapture(h.ctx, { ids: ["1.1.a"], commits: [first] })).toMatchObject({ status: "refused", code: "capture-not-held",
-    reason: `Task 1.1.a does not hold commit ${first}.`, remedy: { text: expect.stringContaining(`arc task uncapture 1.1.b --commit ${first}`) } });
+  expect(await runTaskUncapture(h.ctx, { ids: ["1.1.b", "1.1.a"], commits: [first] })).toMatchObject({ status: "refused", code: "capture-not-held",
+    reason: `Task 1.1.a does not hold commit ${first}.`,
+    remedy: { text: "Nothing was removed. Tasks holding it: 1.1.b, 1.2. Rerun arc task uncapture with only the tasks whose link is wrong." } });
   expect(await h.readMeta()).toEqual(before);
   expect(await runTaskUncapture(h.ctx, { ids: ["1.1.b"], commits: [first] })).toMatchObject({ status: "uncaptured", removed: [{ task: "1.1.b", sha: first }] });
+});
+it.each([["1.1.a", "1.1.b"], ["1.1.b", "1.1.a"]])("uncapture from %s then %s keeps the copy key either link records", async (...ids) => {
+  const keyed = { ...held(first), copyKey: `v1:${"d".repeat(64)}:${"e".repeat(64)}` };
+  const h = await harness(tasks("x", "x", "x"), { branches: [branch()], taskCaptures: { "1.1.a": [held(first)], "1.1.b": [keyed] } });
+  expect(await runTaskUncapture(h.ctx, { ids, commits: [first] })).toMatchObject({ status: "uncaptured", excluded: [first] });
+  expect((await h.readMeta()).links?.branches?.[0]?.excluded).toEqual([keyed]);
 });
 it("uncapture refuses an abbreviated SHA before any record changes", async () => {
   const h = await harness(tasks(), { branches: [branch()], taskCaptures: { "1.1.a": [held(first)] } });
@@ -328,7 +335,7 @@ it("uncapture refuses an abbreviated SHA before any record changes", async () =>
     reason: expect.stringContaining("Invalid commit SHA") });
   expect(await h.readMeta()).toEqual(before);
 });
-it("a failed subject lookup for the earlier commits writes nothing, and the repaired close applies", async () => {
+it("a failed subject lookup for the earlier commits writes nothing, and the plain retry captures every commit", async () => {
   const h = await harness(undefined, undefined, undefined, `${second}\n${first}`);
   const beforeTasks = await h.readTasks(), beforeMeta = await h.readMeta(), original = h.ctx.exec;
   const refreshed = { status: "available" as const, commits: [{ sha: first, authorTime: null, committerTime: null }], beforeRefresh: [], baseRefreshed: null, warnings: [] };
@@ -343,7 +350,7 @@ it("a failed subject lookup for the earlier commits writes nothing, and the repa
   expect(await h.readTasks()).toEqual(beforeTasks);
   expect(await h.readMeta()).toEqual(beforeMeta);
   broken = false;
-  expect(await runTaskClose(h.ctx, { ids: ["1.1.a"], refreshed })).toMatchObject({ status: "closed", changed: true, earlier: [{ sha: first, subject: "earlier work" }] });
+  expect(await runTaskClose(h.ctx, { ids: ["1.1.a"] })).toMatchObject({ status: "closed", changed: true, captured: [second, first] });
 });
 it.each(["unlinked", "ambiguous"])("uncapture from an %s checkout names its own verb in the refusal", async (kind) => {
   const links: Links = { branches: kind === "ambiguous" ? [branch(), { ...branch(), ref: "refs/heads/feat/demo" }] : [branch()], taskCaptures: { "1.1.a": [held(first)] } };

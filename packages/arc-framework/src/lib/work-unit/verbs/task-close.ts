@@ -25,13 +25,13 @@ export interface TaskCloseParams { ids?: readonly string[]; commits?: readonly s
 /** Captured close outcome with attribution and refresh reporting. */
 export type TaskCloseResult = TaskRefusal | { status: "closed"; ids: string[]; changed: boolean; captured: string[]; attributions: TaskAttribution[]; uncapturedTasks: string[]; warnings: string[];
   earlier: EarlierCapture[]; shared: SharedCapture[] };
-/** A commit the wrapper's close took that was on the branch before the wrapper's own commit. */
+/** a commit the wrapper's close took that was on the branch before the wrapper's own commit */
 export interface EarlierCapture { sha: string; subject: string }
-/** An explicitly captured commit that tasks outside this close already hold. */
+/** an explicitly captured commit that tasks outside this close already hold */
 export interface SharedCapture { sha: string; holders: string[] }
-/** Explicit tasks and the commits whose capture links to remove. */
+/** explicit tasks and the commits whose capture links to remove */
 export interface TaskUncaptureParams { ids: readonly string[]; commits: readonly string[] }
-/** Removed links, and the commits no task holds afterwards, which default capture now skips. */
+/** removed links, and the commits no task holds afterwards, which default capture now skips */
 export type TaskUncaptureResult = TaskRefusal | { status: "uncaptured"; removed: { task: string; sha: string }[]; excluded: string[] };
 /** Exact preparation shared with the release wrapper before it commits. */
 export interface PreparedTaskClose { status: "prepared"; store: Store; meta: StoreRecord; tasks: StoreRecord; targets: PreparedTaskTargets; branch: BranchLink; repository: string; snapshot?: Extract<DefaultCaptureSetResult, { status: "available" }> }
@@ -102,10 +102,10 @@ export async function runTaskClose(ctx: TaskVerbContext, params: TaskCloseParams
     }) };
 }
 
-/** Remove capture links from named tasks; a commit no task holds afterwards joins the branch's exclusions.
- * @param ctx - Work-unit checkout and operational boundaries
- * @param params - Named tasks and the commits to remove from each
- * @returns Removed links and newly excluded commits, or a refusal with no write
+/** remove capture links from named tasks; a commit no task holds afterwards joins the branch's exclusions
+ * @param ctx - work-unit checkout and operational boundaries
+ * @param params - named tasks and the commits to remove from each
+ * @returns removed links and newly excluded commits, as the caller named them, or a refusal with no write
  */
 export async function runTaskUncapture(ctx: TaskVerbContext, params: TaskUncaptureParams): Promise<TaskUncaptureResult> {
   const basis = await readMetaBasis(ctx, "uncapture");
@@ -118,15 +118,14 @@ export async function runTaskUncapture(ctx: TaskVerbContext, params: TaskUncaptu
   const plan = planUncapture(basis.meta.links, params.ids, requested);
   if ("status" in plan) return plan;
   const remaining = { ...basis.meta.links?.taskCaptures, ...plan.next };
-  const orphaned = plan.dropped.filter((capture, index) => capture.repository === repository
-    && plan.dropped.findIndex((other) => other.sha === capture.sha) === index
-    && !Object.values(remaining).some((held) => held.some((other) => sameCapture(other, capture))));
-  const excluded = [...link.excluded, ...orphaned.filter((capture) => !link.excluded.some((held) => held.sha === capture.sha))];
+  const orphaned = requested.map((commit) => withStoredKey(commit, plan.dropped))
+    .filter((commit) => !Object.values(remaining).some((held) => held.some((capture) => sameCapture(capture, commit))));
+  const excluded = [...link.excluded.filter((prior) => !orphaned.some((commit) => commit.repository === prior.repository && commit.sha === prior.sha)), ...orphaned];
   const links = mergeLifecycleLinks(basis.meta.links, { taskCaptures: Object.fromEntries(Object.entries(plan.next).filter(([, held]) => held.length > 0)),
     branches: [{ ...link, excluded }] }, { taskCaptures: Object.entries(plan.next).filter(([, held]) => held.length === 0).map(([task]) => task) });
   const result = await batchLifecycleWrites(basis.store, [recordPut(basis.meta, { links })], { verb: "task-uncapture", lifecycleAction: "uncapture" });
   if (result.status === "refused") return taskStoreRefusal(result.refusal);
-  return { status: "uncaptured", removed: plan.removed, excluded: orphaned.map((capture) => capture.sha) };
+  return { status: "uncaptured", removed: plan.removed, excluded: orphaned.map((commit) => commit.sha) };
 }
 
 /** Defer an open task and its open subtasks, resolving parent markers in the same batch.
@@ -194,15 +193,19 @@ function planUncapture(links: Links | undefined, ids: readonly string[], request
   const next: Record<string, CommitCapture[]> = {};
   const removed: { task: string; sha: string }[] = [], dropped: CommitCapture[] = [];
   for (const task of new Set(ids)) {
-    for (const commit of requested) {
-      const held = next[task] ?? links?.taskCaptures?.[task] ?? [];
-      const matches = held.filter((capture) => sameCapture(capture, commit));
-      if (matches.length === 0) return notHeldRefusal(task, commit, links);
-      next[task] = held.filter((capture) => !sameCapture(capture, commit));
-      removed.push(...matches.map((capture) => ({ task, sha: capture.sha }))); dropped.push(...matches);
-    }
+    const held = links?.taskCaptures?.[task] ?? [];
+    const missing = requested.find((commit) => !held.some((capture) => sameCapture(capture, commit)));
+    if (missing !== undefined) return notHeldRefusal(task, missing, links);
+    const matches = held.filter((capture) => requested.some((commit) => sameCapture(capture, commit)));
+    next[task] = held.filter((capture) => !matches.includes(capture));
+    removed.push(...matches.map((capture) => ({ task, sha: capture.sha }))); dropped.push(...matches);
   }
   return { next, removed, dropped };
+}
+
+// this clone may lack the object a key is computed from, while a link still records the key
+function withStoredKey(commit: CommitCapture, stored: readonly CommitCapture[]): CommitCapture {
+  return commit.copyKey === undefined ? stored.find((capture) => capture.copyKey !== undefined && sameCapture(capture, commit)) ?? commit : commit;
 }
 
 function holdersOf(links: Links | undefined, commit: CommitCapture): string[] {
@@ -213,7 +216,7 @@ function notHeldRefusal(task: string, commit: CommitCapture, links: Links | unde
   const holders = holdersOf(links, commit);
   return refuseTask(`Task ${task} does not hold commit ${commit.sha}.`, holders.length === 0
     ? `No task holds ${commit.sha}; check the SHA against the close's report and retry.`
-    : `Tasks holding it: ${holders.join(", ")}. Rerun arc task uncapture ${holders.join(" ")} --commit ${commit.sha}, naming only tasks that hold it.`,
+    : `Nothing was removed. Tasks holding it: ${holders.join(", ")}. Rerun arc task uncapture with only the tasks whose link is wrong.`,
   "capture-not-held");
 }
 
@@ -257,13 +260,13 @@ async function readTaskInventory(checkoutRoot: string, store: Store): Promise<Ta
   return undefined;
 }
 
-/** Compose the same branch condition and repair for close, uncapture and the read-only commit listing.
- * @param meta - Selected work-unit record and its branch links.
- * @param relation - The checkout's unresolved relationship to those links.
- * @param slug - Work unit whose lifecycle may need repair.
- * @param repository - Current project's stable identity.
- * @param operation - Task verb the refusal names and its remedy retries.
- * @returns The verb's exact refusal and ordered human repair.
+/** compose the same branch condition and repair for close, uncapture and the read-only commit listing
+ * @param meta - selected work-unit record and its branch links
+ * @param relation - the checkout's unresolved relationship to those links
+ * @param slug - work unit whose lifecycle may need repair
+ * @param repository - current project's stable identity
+ * @param operation - task verb the refusal names and its remedy retries
+ * @returns the verb's exact refusal and ordered human repair
  */
 export function unlinkedTaskRefusal(meta: StoreRecord, relation: Exclude<LinkedCheckoutBranch, { kind: "linked" }>, slug: string, repository: string,
   operation: "close" | "uncapture" = "close"): TaskRefusal {

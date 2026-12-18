@@ -70,7 +70,7 @@ it("names earlier and shared captures with the commands that move or remove them
   const output = [...stdout.mock.calls, ...stderr.mock.calls].map(([chunk]) => String(chunk)).join("");
   expect(output).toContain(`${earlier} raise two join limits`);
   expect(output).toContain(`arc task uncapture 1.1 --commit ${earlier}`);
-  expect(output).toContain(`arc task close <its task> --commit ${earlier}`);
+  expect(output).toContain("If a closed task did that work, run arc task close <its task> --commit <sha>; if an open one did, name the commit with --commit when that task closes.");
   expect(output).toContain(`${shared} is also captured by Task 1.2.`);
   expect(output).toContain(`arc task uncapture 1.2 --commit ${shared}`);
   expect(output).toContain(`arc task uncapture 1.1 --commit ${shared}`);
@@ -83,5 +83,5 @@ it("reports each removed capture and the commits default capture now skips", () 
   const output = [...stdout.mock.calls, ...stderr.mock.calls].map(([chunk]) => String(chunk)).join("");
   expect(output).toContain(`Removed ${moved} from Task 3.1.`);
   expect(output).toContain(`Removed ${kept} from Task 3.1.`);
-  expect(output).toContain(`No task holds ${moved} now, so default capture skips it. Capture it to its task with arc task close <id> --commit ${moved}.`);
+  expect(output).toContain(`No task holds ${moved} now, so default capture skips it. If a closed task did that work, run arc task close <its task> --commit ${moved}; if an open one did, name the commit with --commit when that task closes.`);
 });
