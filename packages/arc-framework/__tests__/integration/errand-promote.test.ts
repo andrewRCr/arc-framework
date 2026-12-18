@@ -89,7 +89,7 @@ describe("promoteOrdinaryErrandAtRuntime", () => {
     const promotedMeta = await readFile(join(primary, ".arc/active/meta-growth.md"), "utf8");
     expect(promotedMeta).toContain("# Metadata: growth");
     expect(parseMetaRecord(promotedMeta).promotionReceipt)
-      .toBe(`errand-v1/${identity.slug}/${identity.claimId}`);
+      .toBe(`errand-v1/${identity.slug}/${identity.claimId}/growth`);
     expect(await readIdentity(exec, execInput)).toMatchObject({ slug: "growing", state: "open" });
     expect(await readMarkerSubject(primary)).toEqual({
       kind: "errand", slug: identity.slug, claimId: identity.claimId,
@@ -153,7 +153,7 @@ describe("promoteOrdinaryErrandAtRuntime", () => {
       reason: "promotion-source-invalid",
     });
     expect(parseMetaRecord(await readFile(join(primary, ".arc/active/meta-growth.md"), "utf8")).promotionReceipt)
-      .toBe(`errand-v1/${identity.slug}/${identity.claimId}`);
+      .toBe(`errand-v1/${identity.slug}/${identity.claimId}/growth`);
   });
 
   it("recovers a lost response after identity retirement but before primary marker removal", async () => {

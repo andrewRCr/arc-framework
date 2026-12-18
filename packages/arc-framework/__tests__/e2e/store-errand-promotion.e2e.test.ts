@@ -54,7 +54,7 @@ it.each(["derivation", "scale"] as const)("preserves a conflicting branch and cu
     settlement: { state: "settled", identity: "retired" } });
   const meta = await repo.read(metaReference(name));
   expect(workItemUid(meta)).toBe(uid);
-  expect(meta.fields).toMatchObject({ state: floor === "derivation" ? "Planning" : "Active", promotionReceipt: `errand-v1/${slug}/${claimId}` });
+  expect(meta.fields).toMatchObject({ state: floor === "derivation" ? "Planning" : "Active", promotionReceipt: `errand-v1/${slug}/${claimId}/${name}` });
   expect(meta.links?.branches).toEqual(expect.arrayContaining([
     expect.objectContaining({ ref: sourceBranch, linkedAs: "created" }),
     expect.objectContaining({ ref: branch, linkedAs: "created", excluded: [] }),
@@ -92,7 +92,7 @@ it.each(["files", "reftable"])("recovers the recorded cut after branch creation 
   expect(await repo.git(["merge-base", beforeRole, roleTip])).toBe(beforeRole);
   expect(JSON.parse(await repo.git(["show", `${beforeRole}:errand-${uid}.json`]))).toMatchObject({ slug, claimId, branch: sourceBranch });
   expect(workItemUid(role)).toBe(uid);
-  expect(role.fields).toMatchObject({ state: "Active", promotionReceipt: `errand-v1/${slug}/${claimId}` });
+  expect(role.fields).toMatchObject({ state: "Active", promotionReceipt: `errand-v1/${slug}/${claimId}/${name}` });
   expect(await readFile(markerPath(holder), "utf8")).toBe(marker);
   expect(await repo.git(["branch", "--show-current"], holder)).toBe(sourceBranch);
   expect(await repo.git(["rev-parse", "HEAD"], holder)).toBe(cut);

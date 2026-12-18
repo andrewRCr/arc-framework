@@ -80,7 +80,7 @@ it("resumes a rename from its record's former name without reading the unit's hi
   expect(success(await f.store.read({ reference: record.reference }))).toEqual(record);
 }, 60_000);
 
-it("resumes a promoted unit's rename from its pre-rename name without reading history", async () => {
+it.each([["names the unit", "/origin"], ["names no unit", ""]])("resumes a promoted unit's rename from its pre-rename name without reading history when the receipt %s", async (_case, promotedTo) => {
   const f = await fixture(), uid = "12345678-abcd-4abc-8abc-123456789def", claimId = "a".repeat(32);
   const errand = TransientIdentityRecordV3Schema.parse({ version: 3, kind: "errand", purpose: "errand", slug: "errand", claimId,
     intent: "Grow into a work unit", owner: "test-user", branch: "chore/errand", createdAt: "2026-10-16T00:00:00Z", updatedAt: "2026-10-16T00:00:00Z",
@@ -89,7 +89,7 @@ it("resumes a promoted unit's rename from its pre-rename name without reading hi
   const prior = success(await f.store.read({ reference: source }));
   const reference = RecordReferenceSchema.parse({ ...source, kind: "work-item/meta", owner: { ...source.owner, name: "origin" } });
   success(await f.store.batch({ writes: [{ ...recordPut(prior, { content: makeMetaFixture("origin", {
-    state: "Planning", owner: "test-user", currentWorkflow: "draft-design", promotionReceipt: `errand-v1/${errand.slug}/${claimId}`,
+    state: "Planning", owner: "test-user", currentWorkflow: "draft-design", promotionReceipt: `errand-v1/${errand.slug}/${claimId}${promotedTo}`,
   }) }), reference }], provenance: { verb: "errand-promote", lifecycleAction: "promote" } }));
   const renamed = await f.invoke(["rename", uid, "target", "--json"]);
   expect(renamed.exitCode ?? 0, renamed.stdout + renamed.stderr).toBe(0);

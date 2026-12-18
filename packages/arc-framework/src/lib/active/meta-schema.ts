@@ -51,9 +51,23 @@ export const MetaPrioritySchema = z.union([PrioritySchema, z.literal("TBD")]);
 /** semantic origin: a locator, the internal token, or an `[internal] — <prose>` narrative */
 export const MetaOriginSchema = SemanticStringSchema;
 
-/** canonical originating Errand generation retained by a promoted work unit */
+/** canonical originating Errand generation retained by a promoted work unit, then the unit's name at promotion */
 export const MetaPromotionReceiptSchema = z.string()
-  .regex(/^errand-v1\/[a-z0-9]+(?:-[a-z0-9]+)*\/[a-f0-9]{32}$/u);
+  .regex(/^errand-v1\/[a-z0-9]+(?:-[a-z0-9]+)*\/[a-f0-9]{32}(?:\/[a-z0-9]+(?:-[a-z0-9]+)*)?$/u);
+
+/** render the receipt a promotion writes, naming the Errand generation and the unit it promoted to */
+export function renderPromotionReceipt(source: { slug: string; claimId: string }, promotedTo: string): string {
+  return `errand-v1/${source.slug}/${source.claimId}/${promotedTo}`;
+}
+
+/**
+ * read a promotion receipt's parts; a receipt written before it named the promoted unit has none
+ * @returns the originating Errand generation, its slug, and the unit the promotion named, or null when it named none
+ */
+export function readPromotionReceipt(receipt: string): { generation: string; slug: string; promotedTo: string | null } {
+  const [version, slug = "", claimId, promotedTo] = receipt.split("/");
+  return { generation: `${version}/${slug}/${claimId}`, slug, promotedTo: promotedTo ?? null };
+}
 
 /** Candidate attestation identity projected into the managed work-unit record */
 export const MetaCandidateIdSchema = CanonicalDigestSchema;

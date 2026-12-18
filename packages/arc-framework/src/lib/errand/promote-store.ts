@@ -4,7 +4,7 @@ import { TransientIdentityRecordV3Schema, type TransientIdentityRecordV3 } from 
 import type { OrdinaryErrandRecord } from "./identity-transitions.js";
 import type { PromoteFloor, PromoteOrdinaryErrandDependencies, PromotionFrameReceipt, PromotionFrameResult } from "./promote.js";
 import { renderMetaFile } from "../store/kinds/meta/writers.js";
-import { ParsedMetaRecordSchema, MetaPrioritySchema, MetaWorkClassSchema } from "../active/meta-schema.js";
+import { ParsedMetaRecordSchema, MetaPrioritySchema, MetaWorkClassSchema, readPromotionReceipt, renderPromotionReceipt } from "../active/meta-schema.js";
 import { RecordReferenceSchema, sameReference } from "../store/identity.js";
 import { batchLifecycleWrites, mergeLifecycleLinks, recordWritePlacement, workUnitMetaPath } from "../store/lifecycle-write.js";
 import { workBranchName } from "../store/lifecycle-branch.js";
@@ -109,7 +109,7 @@ function promotionMeta(options: StorePromotionOptions, source: OrdinaryErrandRec
   return renderMetaFile(options.name, { owner: options.owner, branch, state: options.floor === "derivation" ? "Planning" : "Active",
     currentWorkflow: options.floor === "derivation" ? "draft-design" : "process-task-loop",
     nextAction: options.floor === "derivation" ? "Resolve the design before further implementation." : "Backfill a brief spec and task list, then continue implementation.",
-    promotionReceipt: `errand-v1/${source.slug}/${source.claimId}`,
+    promotionReceipt: renderPromotionReceipt(source, options.name),
     ...(options.priority === undefined ? {} : { priority: MetaPrioritySchema.parse(options.priority) }),
     ...(options.class === undefined ? {} : { workClass: MetaWorkClassSchema.parse(options.class) }) });
 }
@@ -153,7 +153,7 @@ function sourceFromHistory(entries: readonly HistoryEntry[],
     const parsed = TransientIdentityRecordV3Schema.safeParse(decoded);
     if (!parsed.success || parsed.data.kind !== "errand" || parsed.data.purpose !== "errand") continue;
     const source = parsed.data;
-    if (promotionReceipt !== `errand-v1/${source.slug}/${source.claimId}`) continue;
+    if (promotionReceipt === null || readPromotionReceipt(promotionReceipt).generation !== `errand-v1/${source.slug}/${source.claimId}`) continue;
     const role = entries[index - 1];
     const provenance = role?.provenance;
     const tip = role?.reference.kind === "work-item/meta" && sameReference(role.reference, meta.reference)

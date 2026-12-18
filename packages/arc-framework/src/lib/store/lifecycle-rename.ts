@@ -3,7 +3,7 @@ import { posix } from "node:path";
 import { toForwardSlash } from "../fs.js";
 import { SlugSchema } from "../kernel/index.js";
 import { parseMetaRecord } from "../active/meta-reader.js";
-import { ParsedMetaRecordSchema, MetaPauseSchema, MetaPromotionReceiptSchema } from "../active/meta-schema.js";
+import { ParsedMetaRecordSchema, MetaPauseSchema, MetaPromotionReceiptSchema, readPromotionReceipt } from "../active/meta-schema.js";
 import { recordReferences, OwnerIdentitySchema, RecordReferenceSchema, sameReference, sameOwner } from "./identity.js";
 import { readLifecycleEntries } from "./lifecycle-view.js";
 import { requireCompleteInventory } from "./lifecycle-storage.js";
@@ -96,8 +96,10 @@ async function checkRenamePublication(store: Pick<Store, "read" | "capabilities"
 function renameOrigin(primary: StoreRecord, promotionReceipt: string | null): string {
   const aliases = primary.aliases ?? [];
   const receipt = MetaPromotionReceiptSchema.safeParse(promotionReceipt);
-  // promotion records the Errand's former slug before any work-unit rename
-  const renameAliases = receipt.success && aliases[0] === receipt.data.split("/")[1] ? aliases.slice(1) : aliases;
+  const promotion = receipt.success ? readPromotionReceipt(receipt.data) : null;
+  // a promotion records the Errand's slug as a former name, before any rename, only when it names the unit otherwise
+  const promotionAlias = promotion !== null && promotion.promotedTo !== promotion.slug ? promotion.slug : null;
+  const renameAliases = promotionAlias !== null && aliases[0] === promotionAlias ? aliases.slice(1) : aliases;
   return renameAliases.at(-1) ?? primary.reference.owner.name;
 }
 /** Prepare a rename from a store view alone: the subject's admission, then its complete batch.

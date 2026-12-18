@@ -7,7 +7,7 @@ import { createRefStore } from "../../src/lib/store/create.js";
 import { createKindRegistry } from "../../src/lib/store/registry.js";
 import { PRODUCTION_REGISTRATIONS } from "../../src/lib/store/kinds/registrations.js";
 import { ArchiveQuarterSchema, SlugSchema, type Slug } from "../../src/lib/kernel/index.js";
-import { recordReferences, OwnerIdentitySchema, type RecordReference } from "../../src/lib/store/identity.js";
+import { recordReferences, OwnerIdentitySchema, RecordReferenceSchema, type RecordReference } from "../../src/lib/store/identity.js";
 import { writeRoutingReceipt } from "../../src/lib/store/kinds/routing-receipt.js";
 import { entry } from "../helpers/inbox-harness.js";
 import { listInbox } from "../../src/lib/inbox/listing.js";
@@ -441,6 +441,21 @@ it("qualifies a promotion-only alias by the missing prior work-unit rename", asy
   expect(success(await f.store.version())).toBe(before);
   expect(success(await f.store.read({ reference }))).toEqual(promoted);
   expect((await f.exec("git", ["branch", "--show-current"], { cwd: selected.holder })).stdout.trim()).toBe(retained.ref);
+}, 60_000);
+
+it("resumes a rename after a promotion that kept the Errand's name", async () => {
+  const f = await fixture(), selected = await errand(f, uidA);
+  expect(await invoke(f, selected.holder, promoteArgs("shared", "shared"))).toMatchObject({ result: { outcome: "applied" } });
+  const promoted = success(await f.store.lookup({ kind: "slug", slug: SlugSchema.parse("shared") })).reference;
+  expect(success(await f.store.read({ reference: promoted })).aliases ?? []).toEqual([]);
+  const renamed = await invoke(f, selected.holder, ["rename", uidA, "grown", "--json"]);
+  expect(renamed, JSON.stringify(renamed)).toMatchObject({ result: { status: "renamed" } });
+  const reference = RecordReferenceSchema.parse({ ...promoted, owner: { ...promoted.owner, name: "grown" } });
+  const record = success(await f.store.read({ reference }));
+  expect(record.aliases).toEqual(["shared"]);
+  const resumed = await invoke(f, selected.holder, ["rename", "grown", "grown", "--json"]);
+  expect(resumed, JSON.stringify(resumed)).toMatchObject({ result: { status: "renamed", recordBatch: "existing" } });
+  expect(success(await f.store.read({ reference }))).toEqual(record);
 }, 60_000);
 
 it("promote preserves the clash repair and takes the remaining Errand after UID close", async () => {
