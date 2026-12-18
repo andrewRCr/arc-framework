@@ -364,6 +364,8 @@ const PORTABILITY_SUITES = [
   "unit/session-init/stale-worktree-sweep.test.ts",
   "integration/work-unit/park-planning-landing.test.ts",
   "integration/teardown.test.ts",
+  "integration/git-worktree-long-paths.test.ts",
+  "integration/retirement-store.test.ts",
   "integration/retirement-store-compositions.test.ts",
   "integration/retirement-store-slots.test.ts",
   "integration/retirement-store-release.test.ts",
